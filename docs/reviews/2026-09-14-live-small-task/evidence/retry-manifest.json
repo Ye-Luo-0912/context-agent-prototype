@@ -1,0 +1,9 @@
+{
+  "reason": "initial Chat response hit 4096 output tokens before any writes",
+  "max_output_tokens": 8192,
+  "runner_sha256": "fbac30b574800ab071d9eee9c92c62a2dce24d61c4604c44cc7b13ac691ab94b",
+  "same_prompt": true,
+  "same_workspace_sources": true,
+  "fresh_process_and_task": true,
+  "checkpoint_restore": false
+}

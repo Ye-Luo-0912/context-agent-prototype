@@ -1,0 +1,199 @@
+{
+  "segment": "model-main",
+  "argv": [
+    "D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\debug\\agent-tui.exe",
+    "--grant-file=D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\live-small-task-20260914-df3ff371\\model-main\\grants.json",
+    "--max-rounds=16",
+    "--timeout-secs=420",
+    "--context=dynamic",
+    "--work",
+    "--prompt=-",
+    "D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\live-small-task-20260914-df3ff371\\workspace"
+  ],
+  "exit_code": 1,
+  "wall_ms": 423560.26,
+  "forced_tree_stop": false,
+  "run_id": "9613f6e8-f755-4fd5-931a-23d301f6c666",
+  "metrics": {
+    "event_counts": {
+      "model_started": 4,
+      "model_used": 4,
+      "tool_started": 9,
+      "tool_finished": 9,
+      "turn_completed": 0,
+      "turn_cancelled": 0,
+      "runtime_restored": 0,
+      "checkpoint_durable": 0,
+      "recovery_required": 0
+    },
+    "decision": {
+      "calls": 4,
+      "input_tokens": 25976,
+      "output_tokens": 4533,
+      "cached_input_tokens": 14464,
+      "attempts": 4,
+      "retries": 0
+    },
+    "maintenance": {
+      "passes": 6,
+      "compactions": 0,
+      "compaction_input_tokens": 0,
+      "compaction_output_tokens": 0,
+      "deferred_folds": 0
+    },
+    "tools": [
+      {
+        "name": "fs.list",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "cursor": null,
+          "entry_count": 5,
+          "has_more": false,
+          "next_start_line": null,
+          "path": ".",
+          "returned": 5,
+          "revision": "8e0aa7d8b7c9f52db4113ffc7b8607657f0cf0251c8d6d3dcc540d083d1c5b58",
+          "scan_incomplete": false
+        }
+      },
+      {
+        "name": "fs.read",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 448,
+          "covers_file": true,
+          "end_line": 7,
+          "fs_read_motive": "first",
+          "line_count": 7,
+          "line_ending": "crlf",
+          "path": "README.md",
+          "revision": "96719da271d6162d16f8d1db8d66df9f98fb5b26bac6fdd918329f0ba45be668",
+          "start_line": 1
+        }
+      },
+      {
+        "name": "fs.read",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 9248,
+          "covers_file": false,
+          "end_line": 200,
+          "fs_read_motive": "first",
+          "line_count": 236,
+          "line_ending": "crlf",
+          "path": "scripts/doc_consistency.py",
+          "revision": "51aa70bbf42f3746b18f9c33f268647ac800baf373aa17b7ff2c6ed5ffb2d530",
+          "start_line": 1
+        }
+      },
+      {
+        "name": "fs.read",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 2468,
+          "covers_file": true,
+          "end_line": 56,
+          "fs_read_motive": "first",
+          "line_count": 56,
+          "line_ending": "crlf",
+          "path": "tests/test_links.py",
+          "revision": "626a30a023164dc438db4aad11d4fcde90e62671d7da4676c98887cf82d200d2",
+          "start_line": 1
+        }
+      },
+      {
+        "name": "fs.read",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 9248,
+          "covers_file": false,
+          "end_line": 200,
+          "fs_read_motive": "checked-fresh",
+          "line_count": 236,
+          "line_ending": "crlf",
+          "path": "scripts/doc_consistency.py",
+          "revision": "51aa70bbf42f3746b18f9c33f268647ac800baf373aa17b7ff2c6ed5ffb2d530",
+          "start_line": 200
+        }
+      },
+      {
+        "name": "fs.read",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 47,
+          "covers_file": true,
+          "end_line": 2,
+          "fs_read_motive": "first",
+          "line_count": 2,
+          "line_ending": "crlf",
+          "path": "pytest.ini",
+          "revision": "bcdf34c2f86b4545e8d8bfeccc8cde3163d12b6650a67700123cb1b5463ef3a7",
+          "start_line": 1
+        }
+      },
+      {
+        "name": "fs.list",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "cursor": null,
+          "entry_count": 1,
+          "has_more": false,
+          "next_start_line": null,
+          "path": "tests",
+          "returned": 1,
+          "revision": "8120ba16dd2a2c8c77a59941fed9cf3921c1d84058df61048a7158e745bbe5ee",
+          "scan_incomplete": false
+        }
+      },
+      {
+        "name": "fs.list",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "cursor": null,
+          "entry_count": 1,
+          "has_more": false,
+          "next_start_line": null,
+          "path": "scripts",
+          "returned": 1,
+          "revision": "6c390e4f5222016f3f86b3f0165d6a997f69839bfd84ed54576a98178dc89c34",
+          "scan_incomplete": false
+        }
+      },
+      {
+        "name": "fs.read",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 9248,
+          "covers_file": false,
+          "end_line": 236,
+          "fs_read_motive": "checked-fresh",
+          "line_count": 236,
+          "line_ending": "crlf",
+          "path": "scripts/doc_consistency.py",
+          "revision": "51aa70bbf42f3746b18f9c33f268647ac800baf373aa17b7ff2c6ed5ffb2d530",
+          "start_line": 193
+        }
+      }
+    ],
+    "session_end": {
+      "approval_denied": false,
+      "exit": 1,
+      "kind": "session_end",
+      "round_budget": false,
+      "schema": "agent.headless.v1",
+      "status": "timeout",
+      "stop": "timeout",
+      "task_completed": false,
+      "task_state": "awaiting_operator_review"
+    }
+  }
+}

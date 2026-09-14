@@ -8,9 +8,11 @@
 
 远端 CI 已核对：[run 34788369834](https://github.com/Ye-Luo-0912/context-agent-prototype/actions/runs/34788369834) 绑定上述完整 SHA，七 job 全部 success，包含 Linux/Windows fmt、clippy、build 和测试，以及文档与 .NET 客户端检查。B2/C wire 实现提交 `44cdd6dd32216e7687b5e0b54806bae99b7742ad` 的 [run 34787650231](https://github.com/Ye-Luo-0912/context-agent-prototype/actions/runs/34787650231) 也已 success。前一轮回执中的“CI 运行中”保留为历史记录。
 
-A1–A3、B2 调用方完整性与 C1–C2 wire 验收均已合入上述基线；本阶段常规任务已关闭，依据和条件任务见 NEXT_TASKS。本次文档收尾的本地检查不等于这些新增文档已获远端 CI；也不从绿色 CI 推出全部源码逐行审查完成或真实供应商降本。
+A1–A3、B2 调用方完整性与 C1–C2 wire 验收均已合入上述基线；此前阶段常规任务已关闭；本轮真实小任务新发现的 headless 失败收尾问题见 NEXT_TASKS。本次文档收尾的本地检查不等于这些新增文档已获远端 CI；也不从绿色 CI 推出全部源码逐行审查完成或真实供应商降本。
 
 本次新增本机功能验证：源码 `51e053ab02504df98068f9ee28f8ed6e4a5a6daa` 的 7 个相关 crate 共 1,564 passed、0 failed、7 ignored；辅助进程重建后另复验 54 项通过。Windows、确定性模型和本地 HTTP 范围，详见 [功能验证记录](reviews/2026-09-14-functional-validation-51e053ab/REPORT.md)。这与上方远端 CI 是不同验证记录。
+
+本次真实小任务：DeepSeek Flash 在隔离工作区完成链接校验模块提取与 URL 修复，第二次尝试后 13 项固定测试及 4 组外部独立检查通过。初次响应输出截断并暴露 headless 等到总超时的问题，尚未修复；详见 [真实任务记录](reviews/2026-09-14-live-small-task/REPORT.md)。本次没有将示例产物应用到主仓库源码。
 
 ## 当前范围
 

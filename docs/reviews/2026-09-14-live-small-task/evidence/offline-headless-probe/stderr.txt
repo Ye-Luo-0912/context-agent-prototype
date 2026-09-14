@@ -1,0 +1,2 @@
+provider profile: local-output-limit @ http://127.0.0.1:59128/v1 protocol=chat context_window=128000 max_output_tokens=8 sampling=provider-default prompt_cache=provider_default responses_reasoning=provider_default digest=12ecb6290019d2fc
+serving: provider profile: local-output-limit @ http://127.0.0.1:59128/v1 protocol=chat context_window=128000 max_output_tokens=8 sampling=provider-default prompt_cache=provider_default responses_reasoning=provider_default digest=12ecb6290019d2fc | profile digest 12ecb6290019d2fc28ae957e497ecf57a6517052bebbe42a650e1322b0fda3ca

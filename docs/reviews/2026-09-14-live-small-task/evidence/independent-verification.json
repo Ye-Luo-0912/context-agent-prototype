@@ -1,0 +1,1 @@
+{"passed": 4, "checks": ["nested encoded path with query; append into caller list", "a different root is honored independently", "empty supplied path list", "missing document diagnostic unchanged"]}

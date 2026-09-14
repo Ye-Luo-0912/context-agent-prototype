@@ -1,0 +1,57 @@
+{
+  "segment": "probe",
+  "argv": [
+    "D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\debug\\agent-tui.exe",
+    "--grant-file=D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\live-small-task-20260914-df3ff371\\headless-probe\\probe\\grants.json",
+    "--max-rounds=2",
+    "--timeout-secs=3",
+    "--context=dynamic",
+    "--work",
+    "--prompt=-",
+    "D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\live-small-task-20260914-df3ff371\\headless-probe\\workspace"
+  ],
+  "exit_code": 1,
+  "wall_ms": 5640.88,
+  "forced_tree_stop": false,
+  "run_id": "5b826661-577b-4964-b8f6-c9085b91721d",
+  "metrics": {
+    "event_counts": {
+      "model_started": 1,
+      "model_used": 1,
+      "tool_started": 0,
+      "tool_finished": 0,
+      "turn_completed": 0,
+      "turn_cancelled": 0,
+      "runtime_restored": 0,
+      "checkpoint_durable": 0,
+      "recovery_required": 0
+    },
+    "decision": {
+      "calls": 1,
+      "input_tokens": 20,
+      "output_tokens": 8,
+      "cached_input_tokens": 0,
+      "attempts": 1,
+      "retries": 0
+    },
+    "maintenance": {
+      "passes": 3,
+      "compactions": 0,
+      "compaction_input_tokens": 0,
+      "compaction_output_tokens": 0,
+      "deferred_folds": 0
+    },
+    "tools": [],
+    "session_end": {
+      "approval_denied": false,
+      "exit": 1,
+      "kind": "session_end",
+      "round_budget": false,
+      "schema": "agent.headless.v1",
+      "status": "timeout",
+      "stop": "timeout",
+      "task_completed": false,
+      "task_state": "awaiting_operator_review"
+    }
+  }
+}

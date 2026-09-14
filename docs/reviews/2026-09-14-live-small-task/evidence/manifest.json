@@ -1,0 +1,15 @@
+{
+  "source_sha": "df3ff37138842ca4debc4c904c6fc2197ce6c84b",
+  "source_checker_sha256": "51aa70bbf42f3746b18f9c33f268647ac800baf373aa17b7ff2c6ed5ffb2d530",
+  "runner_sha256": "eac758d9b92b9bb2d5a82410ed80e5b2ba5604cf068b0751487ebe384618c51e",
+  "task": "checker extraction and URL handling, 13 fixed cases",
+  "limits": {
+    "model_rounds": 16,
+    "response_tokens": 4096,
+    "timeout_seconds": 420
+  },
+  "binary_sha256": "846681d99bca23ccadfaa8a0efa54ced87f80462dfbd167a8b9b48a779d2b767",
+  "provider": "DeepSeek",
+  "model": "deepseek-flash",
+  "protocol": "chat"
+}

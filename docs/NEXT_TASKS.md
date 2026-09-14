@@ -4,7 +4,15 @@
 
 ## 当前可执行任务
 
-无。本阶段文档入口收口、A1–A3 集成、B2 调用方完整性、C1–C2 wire 验收与阶段旅程均已关闭。2026-09-14 核对源码基线 `4aaa8bea89336e2ec0fd21c76d04967814b24020`，对应远端 CI 七 job 全绿，具体来源见 CURRENT。
+### Headless 模型失败及时收尾（本轮真实任务发现）
+
+真实小任务已跑通，但初次模型响应触发输出上限后，headless 一直等待总超时并返回 timeout。[真实记录与独立 localhost 复现](reviews/2026-09-14-live-small-task/REPORT.md)。
+
+入口：`crates/agent-tui/src/cli.rs::run_headless`、`Drain::is_terminal/finish`，直接关联 Runtime 模型失败/usage/回合清理事件。结果：非重试模型失败在清理完成后及时返回正确失败状态，保留 usage；不要只见 Failure 就截断后续 ModelUsed 或将尚未清理误报完成。
+
+验收：本地固定输出截断响应复现先失败后通过；有 usage 的失败、无 usage 的失败、取消/恢复围栏与普通成功不回退；不需要重新调用付费模型。本轮仅记录，尚未修复。
+
+此前文档入口收口、A/B/C 集成与功能流程验证保持已完成。
 
 收口依据：
 

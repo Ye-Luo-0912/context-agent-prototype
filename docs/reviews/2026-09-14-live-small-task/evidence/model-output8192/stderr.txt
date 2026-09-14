@@ -1,0 +1,2 @@
+provider profile: deepseek-flash @ https://api.deepseek.com/v1 protocol=chat context_window=128000 max_output_tokens=8192 sampling=provider-default prompt_cache=provider_default responses_reasoning=provider_default digest=ab2bed4f48b5772b
+serving: provider profile: deepseek-flash @ https://api.deepseek.com/v1 protocol=chat context_window=128000 max_output_tokens=8192 sampling=provider-default prompt_cache=provider_default responses_reasoning=provider_default digest=ab2bed4f48b5772b | profile digest ab2bed4f48b5772beba4da840c2afdc99fc5a4d1194822ffe0d41d27a853d763

@@ -1,0 +1,76 @@
+{
+  "source_sha": "df3ff37138842ca4debc4c904c6fc2197ce6c84b",
+  "provider": "DeepSeek",
+  "model": "deepseek-flash",
+  "protocol": "chat",
+  "context": "dynamic",
+  "isolated_workspace": true,
+  "attempts": [
+    {
+      "segment": "model-main",
+      "exit_code": 1,
+      "wall_ms": 423560.26,
+      "decision_usage": {
+        "calls": 4,
+        "input_tokens": 25976,
+        "output_tokens": 4533,
+        "cached_input_tokens": 14464,
+        "attempts": 4,
+        "retries": 0
+      },
+      "session_end": {
+        "approval_denied": false,
+        "exit": 1,
+        "kind": "session_end",
+        "round_budget": false,
+        "schema": "agent.headless.v1",
+        "status": "timeout",
+        "stop": "timeout",
+        "task_completed": false,
+        "task_state": "awaiting_operator_review"
+      }
+    },
+    {
+      "segment": "model-output8192",
+      "exit_code": 0,
+      "wall_ms": 31036.94,
+      "decision_usage": {
+        "calls": 8,
+        "input_tokens": 77335,
+        "output_tokens": 6189,
+        "cached_input_tokens": 46592,
+        "attempts": 8,
+        "retries": 0
+      },
+      "session_end": {
+        "approval_denied": false,
+        "exit": 0,
+        "kind": "session_end",
+        "round_budget": false,
+        "schema": "agent.headless.v1",
+        "status": "completed",
+        "stop": "turn_completed",
+        "task_completed": false,
+        "task_state": "awaiting_operator_review"
+      }
+    }
+  ],
+  "total_reported_main_usage": {
+    "calls": 12,
+    "input_tokens": 103311,
+    "output_tokens": 10722,
+    "cached_input_tokens": 61056
+  },
+  "acceptance": {
+    "baseline_passed": 9,
+    "baseline_failed": 4,
+    "after_passed": 13,
+    "after_failed": 0,
+    "independent_checks_passed": 4,
+    "tests_unchanged": true,
+    "unrelated_functions_unchanged": true,
+    "main_repository_checker_unchanged": true
+  },
+  "known_unfixed_issue": "headless nonretryable model failure waits for timeout instead of returning a model failure",
+  "credential_scan": "clean"
+}

@@ -1,0 +1,4 @@
+{"kind":"stage","record":{"attempts":1,"call_seq":0,"format_retries":0,"outcome":"Clean","transport_retries":0},"transport":0}
+{"kind":"stage","record":{"attempts":1,"call_seq":1,"format_retries":0,"outcome":"Clean","transport_retries":0},"transport":0}
+{"kind":"stage","record":{"attempts":1,"call_seq":2,"format_retries":0,"outcome":"Clean","transport_retries":0},"transport":0}
+{"kind":"stage","record":{"attempts":1,"call_seq":3,"format_retries":0,"known_usage":{"attempts":0,"cache_miss_input_tokens":2432,"cached_input_tokens":6016,"input_tokens":8448,"output_tokens":4096,"retries":0},"outcome":"GaveUp","transport_retries":0},"transport":0}
