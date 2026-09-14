@@ -1,0 +1,85 @@
+   Compiling agent-capability-process v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-capability-process)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.69s
+     Running unittests src\lib.rs (target\debug\deps\agent_capability_process-ecb3a094e58c15ac.exe)
+
+running 27 tests
+test capability_host::tests::legacy_plain_output_uses_request_identity_when_negotiated ... ok
+test capability_host::tests::legacy_plain_output_is_rejected_unless_negotiated ... ok
+test capability_host::tests::private_capability_dirs_are_unpredictable_and_path_safe ... ok
+test capability_host::tests::structured_response_with_empty_effects_decodes_and_uses_request_identity ... ok
+test mcp::tests::a_repeated_cursor_is_a_discovery_fault_not_a_complete_manifest ... ok
+test mcp::tests::a_second_page_failure_is_not_a_silent_complete_manifest ... ok
+test mcp::tests::adapter_connect_failure_is_a_clean_error ... ok
+test mcp::tests::a_confirmed_client_reap_stops_the_server_tree ... ok
+test mcp::tests::adapter_discovers_tools_and_invokes_them ... ok
+test mcp::tests::adapter_results_are_bounded ... ok
+test mcp::tests::adapter_exhausted_restart_budget_keeps_the_poisoned_client ... ok
+test mcp::tests::cancel_during_connect_settles_promptly_and_reaps ... ok
+test mcp::tests::cancel_during_write_aborts_without_waiting_for_the_deadline ... ok
+test mcp::tests::adapter_stop_stops_a_started_server_tree ... ok
+test mcp::tests::client_calls_tools_and_reports_errors ... ok
+test mcp::tests::client_handles_notifications_between_responses ... ok
+test mcp::tests::client_handshakes_and_lists_tools ... ok
+test mcp::tests::client_read_timeout_is_a_clean_error ... ok
+test mcp::tests::decoded_json_node_budget_poisons_the_client ... ok
+test mcp::tests::notification_bytes_are_bounded_even_below_the_count_limit ... ok
+test mcp::tests::notification_flood_is_bounded_and_poisons_the_client ... ok
+test mcp::tests::outbound_oversize_writes_nothing_and_connection_remains_usable ... ok
+test mcp::tests::oversize_frame_is_rejected_while_reading_and_poisons ... ok
+test mcp::tests::cancel_sends_notifications_cancelled_then_poisons ... ok
+test mcp::tests::paginated_discovery_finds_tools_on_the_second_page ... ok
+test mcp::tests::text_clipping_is_bounded ... ok
+test mcp::tests::request_write_is_bounded_when_the_peer_stops_reading ... ok
+
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.82s
+
+     Running unittests src\bin\mcp_mock_server.rs (target\debug\deps\mcp_mock_server-e1ec713785b96961.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\capability_process.rs (target\debug\deps\capability_process-edb22eaa4cd9747b.exe)
+
+running 26 tests
+test a_refused_system_request_does_not_poison_the_connection ... ok
+test brokered_fs_read_is_bounded_for_large_files ... ok
+test brokered_fs_read_refuses_absolute_and_escaping_paths ... ok
+test brokered_fs_read_serves_files_inside_the_workspace ... ok
+test brokered_fs_read_without_the_grant_is_refused ... ok
+test brokered_network_requests_are_refused_by_default ... ok
+test a_system_request_flood_poisons_and_kills_the_connection ... ok
+test cancellation_aborts_a_long_running_invoke_and_kills_the_child ... ok
+test from_manifest_rejects_ids_that_could_escape_a_path ... ok
+test from_manifest_rejects_non_process_transports ... ok
+test from_manifest_rejects_readonly_tools_on_write_capabilities ... ok
+test granted_permissions_reach_the_child_intact ... ok
+test invoke_before_start_fails_with_a_clear_error ... ok
+test cancellation_terminates_the_child_process ... ok
+test network_requests_are_refused_even_with_a_networkish_grant ... ok
+test nonempty_wire_effects_fail_closed_before_workspace_mutation ... ok
+test plain_tool_output_is_accepted_after_legacy_negotiation ... ok
+test plain_tool_output_is_rejected_without_legacy_negotiation ... ok
+test process_capability_round_trips_an_invoke_over_the_host ... ok
+test proven_wire_effect_stages_when_actual_intent_matches_approved_path ... ok
+test strict_sandbox_scrubs_parent_secrets_across_the_wire ... ok
+test unknown_system_ops_are_refused ... ok
+test wire_effect_for_a_different_path_fails_closed_before_prepare_write ... ok
+test wire_effect_quarantine_does_not_require_a_workspace_handle ... ok
+test wire_effect_quarantine_precedes_legacy_grant_matching ... ok
+test mcp_cancel_after_spawn_terminates_the_server_tree ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.88s
+
+     Running tests\e1_mcp_loop.rs (target\debug\deps\e1_mcp_loop-93ec50c7b5b9d81f.exe)
+
+running 1 test
+test e1_loop_config_discover_load_invoke_bounded_result_shutdown ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.12s
+
+   Doc-tests agent_capability_process
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

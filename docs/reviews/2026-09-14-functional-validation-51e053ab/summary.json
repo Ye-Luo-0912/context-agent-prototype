@@ -1,0 +1,38 @@
+{
+  "source_sha": "51e053ab02504df98068f9ee28f8ed6e4a5a6daa",
+  "platform": "Windows",
+  "rustc": "1.97.1",
+  "cargo": "1.97.1",
+  "command_exit_codes": [
+    0,
+    0,
+    0
+  ],
+  "runs": [
+    {
+      "log": "tests.log",
+      "sha256": "bf16d3c97f472f260a93a099a4eb5ae86dbd700baa98d14be572996587ac1c96",
+      "passed": 1564,
+      "failed": 0,
+      "ignored": 7,
+      "source_log_sha256": "03aaa63d9859be05d0f089c0bbb719e50ba16c256a0e8641377193ad1e6918aa"
+    },
+    {
+      "log": "fixtures.log",
+      "sha256": "94ef95f531869775daea8fe04447af2805db9f51c35e5eddc3ff7947d27b991d",
+      "passed": 0,
+      "failed": 0,
+      "ignored": 0,
+      "source_log_sha256": "e96a1a1551f8d381f598ee7587de1cb2be71cf76fde4bcbebadd462cc8a568ff"
+    },
+    {
+      "log": "fixtures-recheck.log",
+      "sha256": "501654a668651a96af1b3e0a5302c202352dada1717cc9cc379b84e16f86e596",
+      "passed": 54,
+      "failed": 0,
+      "ignored": 0,
+      "source_log_sha256": "da545923c8e17edd2537b6cfff34043b4cf095b3e20779ac37c7285ccb37a992"
+    }
+  ],
+  "log_encoding": "UTF-8 with LF line endings and one final newline; source_log_sha256 identifies original local capture"
+}
