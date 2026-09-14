@@ -1,0 +1,233 @@
+{
+  "segment": "post-fix",
+  "argv": [
+    "D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\debug\\agent-tui.exe",
+    "--grant-file=D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\headless-output-fix\\live\\post-fix\\grants.json",
+    "--max-rounds=16",
+    "--timeout-secs=180",
+    "--context=dynamic",
+    "--work",
+    "--prompt=-",
+    "D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\headless-output-fix\\live\\workspace"
+  ],
+  "exit_code": 0,
+  "wall_ms": 38367.83,
+  "forced_tree_stop": false,
+  "run_id": "2e5dd807-75d7-4828-8ed5-6d6c2b0fd5a5",
+  "metrics": {
+    "event_counts": {
+      "model_started": 7,
+      "model_used": 7,
+      "tool_started": 11,
+      "tool_finished": 11,
+      "turn_completed": 1,
+      "turn_cancelled": 0,
+      "runtime_restored": 0,
+      "checkpoint_durable": 2,
+      "recovery_required": 0
+    },
+    "decision": {
+      "calls": 7,
+      "input_tokens": 82517,
+      "output_tokens": 8546,
+      "cached_input_tokens": 60160,
+      "attempts": 7,
+      "retries": 0
+    },
+    "maintenance": {
+      "passes": 13,
+      "compactions": 0,
+      "compaction_input_tokens": 0,
+      "compaction_output_tokens": 0,
+      "deferred_folds": 0
+    },
+    "tools": [
+      {
+        "name": "fs.read",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 448,
+          "covers_file": true,
+          "end_line": 7,
+          "fs_read_motive": "first",
+          "line_count": 7,
+          "line_ending": "crlf",
+          "path": "README.md",
+          "revision": "96719da271d6162d16f8d1db8d66df9f98fb5b26bac6fdd918329f0ba45be668",
+          "start_line": 1
+        }
+      },
+      {
+        "name": "fs.read",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 9248,
+          "covers_file": false,
+          "end_line": 200,
+          "fs_read_motive": "first",
+          "line_count": 236,
+          "line_ending": "crlf",
+          "path": "scripts/doc_consistency.py",
+          "revision": "51aa70bbf42f3746b18f9c33f268647ac800baf373aa17b7ff2c6ed5ffb2d530",
+          "start_line": 1
+        }
+      },
+      {
+        "name": "fs.read",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 2468,
+          "covers_file": true,
+          "end_line": 56,
+          "fs_read_motive": "first",
+          "line_count": 56,
+          "line_ending": "crlf",
+          "path": "tests/test_links.py",
+          "revision": "626a30a023164dc438db4aad11d4fcde90e62671d7da4676c98887cf82d200d2",
+          "start_line": 1
+        }
+      },
+      {
+        "name": "fs.list",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "cursor": null,
+          "entry_count": 5,
+          "has_more": false,
+          "next_start_line": null,
+          "path": ".",
+          "returned": 5,
+          "revision": "8e0aa7d8b7c9f52db4113ffc7b8607657f0cf0251c8d6d3dcc540d083d1c5b58",
+          "scan_incomplete": false
+        }
+      },
+      {
+        "name": "fs.read",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 9248,
+          "covers_file": false,
+          "end_line": 236,
+          "fs_read_motive": "checked-fresh",
+          "line_count": 236,
+          "line_ending": "crlf",
+          "path": "scripts/doc_consistency.py",
+          "revision": "51aa70bbf42f3746b18f9c33f268647ac800baf373aa17b7ff2c6ed5ffb2d530",
+          "start_line": 193
+        }
+      },
+      {
+        "name": "fs.read",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 47,
+          "covers_file": true,
+          "end_line": 2,
+          "fs_read_motive": "first",
+          "line_count": 2,
+          "line_ending": "crlf",
+          "path": "pytest.ini",
+          "revision": "bcdf34c2f86b4545e8d8bfeccc8cde3163d12b6650a67700123cb1b5463ef3a7",
+          "start_line": 1
+        }
+      },
+      {
+        "name": "fs.write",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 2569,
+          "line_ending": "lf",
+          "path": "scripts/doc_links.py",
+          "revision": "b5f1f694a5294680fc2727028c2f4c8ff4a1f2d873523cc6d7f9f8a7753fa8bf"
+        }
+      },
+      {
+        "name": "edit.patch",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "changed": true,
+          "files": [
+            {
+              "bytes_after": 8691,
+              "bytes_before": 9248,
+              "changed": true,
+              "hunks": 2,
+              "line_ending": "crlf",
+              "line_ending_before": "crlf",
+              "line_endings_normalized": true,
+              "path": "scripts/doc_consistency.py",
+              "revision": "828e397012f8c8a68314f962edf824a679b501acb2f7daefca1322aa5c6123b7"
+            }
+          ]
+        }
+      },
+      {
+        "name": "verify.run",
+        "ok": true,
+        "artifact_ref": "artifact://v1/2e5dd807-75d7-4828-8ed5-6d6c2b0fd5a5/process/10d494d71cb9e448a08a88eccd05b33a5a96a9f39e6e7af9b16419177ee2c613",
+        "metadata": {
+          "argv": "D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\flash-workflow-env\\Scripts\\python.exe -m pytest",
+          "artifact_bytes": 1328,
+          "artifact_limit_bytes": 8388608,
+          "artifact_truncated": false,
+          "cwd": ".",
+          "exit_code": 0,
+          "lines": 21,
+          "mutates_workspace": true,
+          "outcome": "completed",
+          "output_bytes": 1328,
+          "pipes_drained": true,
+          "recipe_id": "python.pytest",
+          "recipe_revision": "python-pytest-v2",
+          "resolution_fingerprint": "05930fe8ea2d1ada8b7fc97efea171ed19cb8b0ddad07177d81043b8a6371f93",
+          "resolution_scope_key": "1c5ba3cb6afac4af462ac7659361e869ba9eeaef45bb5ce90c4a921e68fa48ac",
+          "timeout_ms": 120000,
+          "verification": true
+        }
+      },
+      {
+        "name": "git.diff",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 1654,
+          "capture_truncated": false,
+          "captured_bytes": 1653,
+          "exit_code": 0,
+          "external_filters_disabled": true
+        }
+      },
+      {
+        "name": "git.status",
+        "ok": true,
+        "artifact_ref": null,
+        "metadata": {
+          "bytes": 54,
+          "capture_truncated": false,
+          "captured_bytes": 53,
+          "exit_code": 0,
+          "external_filters_disabled": true
+        }
+      }
+    ],
+    "session_end": {
+      "approval_denied": false,
+      "exit": 0,
+      "kind": "session_end",
+      "round_budget": false,
+      "schema": "agent.headless.v1",
+      "status": "completed",
+      "stop": "turn_completed",
+      "task_completed": false,
+      "task_state": "awaiting_operator_review"
+    }
+  }
+}

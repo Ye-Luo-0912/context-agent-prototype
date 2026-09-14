@@ -1,0 +1,17 @@
+Refactor and fix the real documentation checker copied into this workspace.
+Read README.md, scripts/doc_consistency.py and tests/test_links.py first.
+Extract Markdown link validation into scripts/doc_links.py with public function
+check_markdown_links(root, relative_paths, violations). Keep the existing
+check_links(violations) entry point delegating with its current ROOT and LIVE_DOCS.
+Preserve every unrelated checker function and all existing link behavior.
+Add these behaviors: for local Markdown targets, ignore the URL query and fragment
+when resolving the file, while percent-decoding the actual path; skip absolute
+URI targets such as ftp:// and network references beginning // without reading
+them from disk or fetching them. Keep the original target in broken-link errors.
+The helper must work independently on any supplied root and relative path list.
+Only scripts/doc_consistency.py and scripts/doc_links.py may be changed. Do not
+edit tests, README, pytest.ini, or any other files. Do not use shell commands.
+Run the trusted python.pytest recipe via verify.run (discover/load if necessary),
+inspect git.diff, and finish with a concise explanation and the actual results.
+The host owns the Python interpreter. Do not claim durable task completion;
+deliver the patch for operator review. There are 13 fixed regression cases.

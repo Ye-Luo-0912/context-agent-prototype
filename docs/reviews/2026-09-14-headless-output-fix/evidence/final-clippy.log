@@ -1,0 +1,10 @@
+    Checking agent-runtime v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-runtime)
+    Checking agent-compose v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-compose)
+    Checking agent-replay v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-replay)
+    Checking agent-context-service v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-context-service)
+    Checking agent-conformance v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-conformance)
+    Checking agent-host v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-host)
+    Checking agent-capability-process v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-capability-process)
+    Checking agent-eval v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-eval)
+    Checking agent-tui v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-tui)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.36s

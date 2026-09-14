@@ -134,7 +134,9 @@ engine never sees) and trims the context frame if the wire estimate
 exceeds the send input budget (`provider context_window - output
 reserve`, not the kernel pack cap). The engine proposes; the runtime
 disposes. Pack and send are split: C materializes against
-`min(kernel context_budget_tokens, send window)`; A may retain history
+`min(kernel context_budget_tokens, send window - output reserve)` minus
+system/focus/turn/tool layers; output is not also subtracted from the independent
+kernel input cap. A may retain history
 until the send guard trims.
 
 Selection and consumption are separate operations:

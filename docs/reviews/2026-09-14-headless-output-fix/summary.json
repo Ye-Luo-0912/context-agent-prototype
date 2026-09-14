@@ -1,0 +1,55 @@
+{
+  "base_sha": "7bd0da201f72442515754c987545285d3e46dcb8",
+  "branch": "codex/headless-output-budget",
+  "platform": "Windows",
+  "rustc": "1.97.1",
+  "tests": {
+    "passed": 1344,
+    "failed": 0,
+    "ignored": 6
+  },
+  "clippy": "workspace --all-targets -D warnings passed",
+  "generic_default_output": 16384,
+  "local_deepseek_output": 32000,
+  "live": {
+    "exit_code": 0,
+    "wall_ms": 38367.83,
+    "usage": {
+      "calls": 7,
+      "input_tokens": 82517,
+      "output_tokens": 8546,
+      "cached_input_tokens": 60160,
+      "attempts": 7,
+      "retries": 0
+    },
+    "session_end": {
+      "approval_denied": false,
+      "exit": 0,
+      "kind": "session_end",
+      "round_budget": false,
+      "schema": "agent.headless.v1",
+      "status": "completed",
+      "stop": "turn_completed",
+      "task_completed": false,
+      "task_state": "awaiting_operator_review"
+    },
+    "fixed_tests_passed": 13,
+    "independent_checks_passed": 4
+  },
+  "final_production_hashes": {
+    "crates/agent-compose/src/lib.rs": "d779f23ae2f1db855596fcba2e8c4cc9f580cec956fb2a924f3dee3990539b79",
+    "crates/agent-contracts/src/event.rs": "a430d6dcb74602c7ad3fb5fe1cf9dace6b84c9302b88c97b1066c8e359d7a27b",
+    "crates/agent-runtime/src/actor/lifecycle.rs": "79ba3c37f422883fb1f057b06a44738208c6640d403dbcd50d54dc5052c4974a",
+    "crates/agent-runtime/src/actor/model.rs": "db71e9f5f7d81ff3cc81aa629d0b53eba902170427976cefc993432173806b97",
+    "crates/agent-runtime/src/actor/tools.rs": "3963af6d0d37db016058eccaeddda1e3f5e8e9e95c9e87433f016c9a05310761",
+    "crates/agent-runtime/src/actor/turn.rs": "7c87cb62b4545533c1f061fb3a9a39f2bf9f5ed463e8c828d43db055947b0f32",
+    "crates/agent-runtime/src/budget.rs": "24d8466687652ef5e649f9b8c520294247af4fdd18a55074d23ba9618bed284b",
+    "crates/agent-tui/src/cli.rs": "3e3479cd010be614874d50844107c02bbe48245b787dc3a401c19067c2de3870",
+    "crates/agent-tui/src/state.rs": "9c7d67bb4557613a0db59bb00e81d512cff31428cc3e65f9f95cb4c7bf9995da",
+    "crates/agent-replay/src/recovery.rs": "7cffbef85b0215aa5bb73511d0ee72051cce13fa761de4254c1e51aaa70faa4a"
+  },
+  "fresh_process_fixture_recheck": {
+    "passed": 11,
+    "failed": 0
+  }
+}

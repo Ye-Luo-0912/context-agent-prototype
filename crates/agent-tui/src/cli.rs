@@ -362,6 +362,7 @@ pub async fn run_headless<W: Write + Send + 'static>(
         round_budget: false,
         approval_denied: false,
         other_failure: None,
+        failed_terminal: None,
         timed_out: false,
     };
     let mut sink = BoundedJsonlSink::spawn(jsonl);
@@ -492,6 +493,7 @@ struct Drain {
     round_budget: bool,
     approval_denied: bool,
     other_failure: Option<String>,
+    failed_terminal: Option<RuntimeFailureClass>,
     timed_out: bool,
 }
 
@@ -501,13 +503,14 @@ impl Drain {
             || self.turn_cancelled
             || self.commit_failed
             || self.recovery_required
-            || self.round_budget
             || self.timed_out
+            || self.failed_terminal.is_some()
     }
 
     fn observe(&mut self, event: &RuntimeEvent) {
         match event {
             RuntimeEvent::TurnCompleted => self.turn_completed = true,
+            RuntimeEvent::TurnFailed { class, .. } => self.failed_terminal = Some(*class),
             RuntimeEvent::TurnCancelled { .. } => self.turn_cancelled = true,
             RuntimeEvent::TurnCommitFailed { .. } => self.commit_failed = true,
             RuntimeEvent::RecoveryRequired => self.recovery_required = true,
@@ -548,7 +551,13 @@ impl Drain {
                 approval_denied: true,
             };
         }
-        if self.round_budget {
+        if self.round_budget
+            && self.failed_terminal == Some(RuntimeFailureClass::RoundBudget)
+            && !self.recovery_required
+            && !self.commit_failed
+            && !self.turn_cancelled
+            && !self.timed_out
+        {
             return HeadlessOutcome {
                 exit: EXIT_ROUND_BUDGET,
                 status: "round_budget",
@@ -585,11 +594,17 @@ impl Drain {
                 approval_denied: false,
             };
         }
-        if self.other_failure.is_some() {
+        if self.failed_terminal.is_some() || self.other_failure.is_some() {
             return HeadlessOutcome {
                 exit: EXIT_ERROR,
                 status: "failed",
-                stop: "failure".into(),
+                stop: match self.failed_terminal {
+                    Some(RuntimeFailureClass::ModelOutputLimit) => "model_output_limit",
+                    Some(RuntimeFailureClass::ProviderTransport) => "provider_transport",
+                    Some(RuntimeFailureClass::InputBudget) => "input_budget",
+                    _ => "failure",
+                }
+                .into(),
                 task_completed: self.task_completed,
                 round_budget: false,
                 approval_denied: false,
@@ -716,6 +731,123 @@ mod tests {
             .find_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
             .filter(|value| value.get("kind") == Some(&json!("session_end")))
             .expect("session_end JSONL row")
+    }
+
+    struct TerminalFailureModel {
+        reported_usage: bool,
+        retryable: bool,
+    }
+
+    #[async_trait::async_trait]
+    impl ModelTransport for TerminalFailureModel {
+        fn capabilities(&self) -> ModelCapabilities {
+            ModelCapabilities::default()
+        }
+
+        async fn complete(&self, _request: ModelRequest) -> AgentResult<ModelOutput> {
+            let error = if self.retryable {
+                agent_contracts::AgentError::Transport {
+                    message: "transport exhausted its retry budget".into(),
+                    retryable: true,
+                }
+            } else {
+                agent_contracts::AgentError::ModelOutputLimit {
+                    reason: "fixed truncated response".into(),
+                }
+            };
+            Err(if self.reported_usage {
+                agent_contracts::AgentError::failed_with_usage(
+                    agent_contracts::ModelUsage {
+                        input_tokens: Some(321),
+                        output_tokens: Some(78),
+                        attempts: 1,
+                        ..Default::default()
+                    },
+                    error,
+                )
+            } else {
+                error
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn headless_model_failure_settles_promptly_and_keeps_usage() {
+        for (reported_usage, retryable) in [(true, false), (false, false), (true, true)] {
+            let temp = tempfile::tempdir().unwrap();
+            let composed = product_compose(
+                temp.path(),
+                &[],
+                Arc::new(TerminalFailureModel {
+                    reported_usage,
+                    retryable,
+                }),
+                Some(4),
+            )
+            .await
+            .unwrap();
+            let mut events = composed.subscribe();
+            composed.instance.start().await.unwrap();
+            let run = tokio::time::timeout(
+                Duration::from_secs(3),
+                run_headless(
+                    composed.handle().clone(),
+                    &mut events,
+                    HeadlessAction::Prompt {
+                        text: "report a bounded model failure".into(),
+                        work: true,
+                    },
+                    Duration::from_secs(30),
+                    Vec::new(),
+                ),
+            )
+            .await;
+            // Always release the runtime, including on the original timeout.
+            composed.shutdown().await.unwrap();
+            let (outcome, bytes) = run
+                .expect("model failure must not wait for the headless deadline")
+                .unwrap();
+            assert_eq!(outcome.exit, EXIT_ERROR);
+            assert_eq!(outcome.status, "failed");
+            assert!(!outcome.task_completed);
+            let text = String::from_utf8(bytes).unwrap();
+            let rows: Vec<serde_json::Value> = text
+                .lines()
+                .filter(|line| !line.trim().is_empty())
+                .map(|line| serde_json::from_str(line).unwrap())
+                .collect();
+            let usage: Vec<_> = rows
+                .iter()
+                .enumerate()
+                .filter(|(_, row)| row["event"]["type"] == "model_used")
+                .collect();
+            assert_eq!(
+                usage.len(),
+                1,
+                "failed attempts retain exactly one usage record"
+            );
+            if reported_usage {
+                assert_eq!(usage[0].1["event"]["input_tokens"], 321);
+                assert_eq!(usage[0].1["event"]["output_tokens"], 78);
+            } else {
+                assert_eq!(usage[0].1["event"]["usage_identity"], "unknown");
+            }
+            let terminal = rows
+                .iter()
+                .position(|row| row["event"]["type"] == "turn_failed")
+                .expect("runtime emits the settled failure terminal");
+            assert!(
+                usage[0].0 < terminal,
+                "usage must precede the failure terminal"
+            );
+            assert!(
+                !rows
+                    .iter()
+                    .any(|row| row["event"]["type"] == "turn_completed")
+            );
+            assert_eq!(session_end(&text)["status"], "failed");
+            assert_eq!(session_end(&text)["task_state"], "awaiting_operator_review");
+        }
     }
 
     #[test]
@@ -1377,6 +1509,44 @@ mod tests {
         let end = session_end(&String::from_utf8(jsonl).unwrap());
         assert_eq!(end["exit"], 2);
         assert_eq!(end["status"], "round_budget");
+    }
+
+    #[tokio::test]
+    async fn round_budget_checkpoint_failure_is_not_a_resumable_exit() {
+        let temp = tempfile::tempdir().unwrap();
+        let composed = product_compose(temp.path(), &[], Arc::new(TwoRoundThenText), Some(1))
+            .await
+            .unwrap();
+        let mut events = composed.subscribe();
+        composed.instance.start().await.unwrap();
+        let checkpoints = temp.path().join(".focus-agent/checkpoints");
+        if checkpoints.is_dir() {
+            std::fs::remove_dir(&checkpoints).unwrap();
+        }
+        std::fs::write(checkpoints, "block checkpoint directory creation").unwrap();
+        let run = tokio::time::timeout(
+            Duration::from_secs(5),
+            run_headless(
+                composed.handle().clone(),
+                &mut events,
+                HeadlessAction::Prompt {
+                    text: "keep listing".into(),
+                    work: true,
+                },
+                Duration::from_secs(30),
+                Vec::new(),
+            ),
+        )
+        .await;
+        composed.shutdown().await.unwrap();
+        let (outcome, bytes) = run.unwrap().unwrap();
+        assert_eq!(outcome.exit, EXIT_ERROR);
+        assert_eq!(outcome.stop, "recovery_required");
+        assert!(!outcome.task_completed);
+        let text = String::from_utf8(bytes).unwrap();
+        assert!(text.contains("checkpoint_write_failed"));
+        assert!(!text.contains("\"type\":\"turn_failed\""));
+        assert_eq!(session_end(&text)["status"], "failed");
     }
 
     struct CountingList {

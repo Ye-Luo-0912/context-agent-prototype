@@ -1100,6 +1100,16 @@ impl AppState {
                     );
                 }
             }
+            RuntimeEvent::TurnFailed { class, .. } => {
+                self.current_op = None;
+                self.busy = false;
+                self.streaming = false;
+                self.status = "failed".into();
+                self.tool_status = "none".into();
+                self.push_system(format!(
+                    "turn failed ({class:?}); task remains available for review or continuation"
+                ));
+            }
             RuntimeEvent::TurnCancelled { reason, .. } => {
                 self.current_op = None;
                 self.busy = false;
@@ -1156,12 +1166,10 @@ impl AppState {
                 retryable,
                 message,
             } => {
-                // A typed execution failure. A retryable failure leaves the
-                // turn busy (the runtime may retry); a terminal one stops
-                // the spinner. The class drives policy; the message is a
-                // bounded diagnostic only.
-                self.busy = retryable;
-                self.status = format!("failed ({class:?})");
+                // Failure is diagnostic, not cleanup completion. Keep the
+                // live state until the runtime's settled terminal arrives.
+                // Retryability alone must not restart or finish a turn.
+                self.status = format!("failure reported ({class:?})");
                 self.push_system(format!(
                     "execution failed ({class:?}{}): {message}",
                     if retryable { ", retryable" } else { "" }
@@ -1642,15 +1650,14 @@ mod tests {
                 .contains("retrying in 250 ms")
         );
 
-        // A terminal typed failure stops the spinner and names the class in
-        // the system line; the policy class is never reconstructed from text.
+        // A failure diagnostic is not proof that runtime cleanup finished.
         app.apply_runtime_event(envelope(RuntimeEvent::Failure {
             class: agent_contracts::RuntimeFailureClass::ProviderTransport,
             retryable: false,
             message: "window closed".into(),
         }));
-        assert!(!app.busy);
-        assert_eq!(app.status, "failed (ProviderTransport)");
+        assert!(app.busy);
+        assert_eq!(app.status, "failure reported (ProviderTransport)");
         assert!(
             app.messages
                 .last()
@@ -1658,6 +1665,16 @@ mod tests {
                 .content
                 .contains("execution failed (ProviderTransport): window closed")
         );
+        app.apply_runtime_event(envelope(RuntimeEvent::TurnFailed {
+            turn_id: turn,
+            task_id: None,
+            class: agent_contracts::RuntimeFailureClass::ProviderTransport,
+            retryable: false,
+        }));
+        assert!(!app.busy);
+        assert!(!app.streaming);
+        assert!(app.current_op.is_none());
+        assert_eq!(app.status, "failed");
     }
 
     #[test]

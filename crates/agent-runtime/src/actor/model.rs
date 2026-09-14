@@ -720,7 +720,8 @@ impl RuntimeActor {
                         .into(),
                 })
                 .await;
-            self.settle_aborted_turn().await;
+            self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
+                .await;
             return;
         }
 
@@ -778,7 +779,8 @@ impl RuntimeActor {
                     )),
                 })
                 .await;
-            self.settle_aborted_turn().await;
+            self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
+                .await;
             return;
         }
 
@@ -825,7 +827,8 @@ impl RuntimeActor {
                     ),
                 })
                 .await;
-            self.settle_aborted_turn().await;
+            self.settle_failed_turn(RuntimeFailureClass::InputBudget, false)
+                .await;
             return;
         }
 
@@ -841,7 +844,6 @@ impl RuntimeActor {
         let active_tools_tokens = approx_layer_tokens(&surface_plan.specs());
         let kernel_budget = self.services.context_budget_tokens();
         let send_window = provider_send_window(capabilities.context_window, kernel_budget);
-        let pack_window = engine_pack_window(capabilities.context_window, kernel_budget);
         // The output reserve is a hard subtraction: the answer must always
         // have room, and rendering overhead must never eat into it.
         let output_reserve = if capabilities.max_output_tokens > 0 {
@@ -849,6 +851,14 @@ impl RuntimeActor {
         } else {
             DEFAULT_OUTPUT_RESERVE
         };
+        // The kernel cap bounds input working state, not generated output.
+        // Reserve output against the provider send window exactly once.
+        // Including it in this effective total keeps ModelBudget's layer
+        // subtraction intact without letting 32k output erase a 24k input cap.
+        let pack_window = engine_pack_window(
+            Some(send_window),
+            kernel_budget.saturating_add(output_reserve),
+        );
         let proof_surface_available = surface_plan
             .specs()
             .iter()
@@ -1388,7 +1398,8 @@ impl RuntimeActor {
                     ),
                 })
                 .await;
-            self.settle_aborted_turn().await;
+            self.settle_failed_turn(RuntimeFailureClass::InputBudget, false)
+                .await;
             return;
         }
 

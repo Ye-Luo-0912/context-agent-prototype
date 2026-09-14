@@ -539,9 +539,39 @@ impl RuntimeActor {
         if let Some(turn) = self.state.turn.take()
             && !turn.input_consumed
             && let Some(applied) = turn.applied_input
-        {
-            let _ = self
+            && let Err(error) = self
                 .emit_user_input(applied.with_lifecycle(InputLifecycle::InterruptCommitted))
+                .await
+        {
+            self.require_effect_recovery(format!(
+                "input interruption audit failed while aborting the turn: {error}"
+            ))
+            .await;
+        }
+    }
+
+    /// Client-visible terminal after the same runtime cleanup used by other
+    /// abort paths. The durability barrier also flushes preceding usage rows.
+    pub(super) async fn settle_failed_turn(&mut self, class: RuntimeFailureClass, retryable: bool) {
+        let identity = self
+            .state
+            .turn
+            .as_ref()
+            .map(|turn| (turn.turn_id, self.state.task_id));
+        self.settle_aborted_turn().await;
+        if !self.state.recovery_required
+            && let Some((turn_id, task_id)) = identity
+            && let Err(error) = self
+                .core
+                .emit_event_durable(RuntimeEvent::TurnFailed {
+                    turn_id,
+                    task_id,
+                    class,
+                    retryable,
+                })
+                .await
+        {
+            self.require_effect_recovery(format!("failed-turn terminal barrier failed: {error}"))
                 .await;
         }
     }

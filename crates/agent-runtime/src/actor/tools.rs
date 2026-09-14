@@ -1596,51 +1596,52 @@ impl RuntimeActor {
                 usage,
                 ..
             } => {
-                let _ = self
+                if let Err(error) = self
                     .core
                     .emit_event(RuntimeEvent::Failure {
                         class,
                         retryable,
                         message,
                     })
-                    .await;
-                // COST-1 (E05.1)/COST-7 (R3-12): a failed MODEL round is
-                // still a real cost. When the typed failure carries usage
-                // the provider already reported, the account keeps the REAL
-                // counters under their honest identity; only a failure with
-                // no usable evidence carries the explicit unknown row. A
-                // usage-less failure is never read as a zero.
+                    .await
+                {
+                    self.require_effect_recovery(format!("model failure audit failed: {error}"))
+                        .await;
+                }
+                // Preserve exactly one known or explicitly unknown usage row
+                // before publishing the settled terminal. A failed append is
+                // recovery debt, never a successfully accounted zero.
                 if completion.kind == OpKind::Model {
-                    match usage {
-                        Some(usage) if usage.has_any_reported() => {
-                            let _ = self
-                                .core
-                                .emit_event(RuntimeEvent::ModelUsed {
-                                    input_tokens: usage.input_tokens.unwrap_or(0),
-                                    output_tokens: usage.output_tokens.unwrap_or(0),
-                                    cached_input_tokens: usage.cached_input_tokens.unwrap_or(0),
-                                    attempts: usage.attempts.max(1),
-                                    retries: usage.retries,
-                                    usage_identity: usage.usage_identity(),
-                                    role: agent_contracts::ModelCallRole::Main,
-                                    usage: Some(usage.clone()),
-                                })
-                                .await;
-                            self.mark_usage_accounted(completion.operation.operation_id);
-                        }
-                        _ => {
-                            RuntimeActor::emit_unknown_model_usage_row(
-                                &self.core,
-                                agent_contracts::ModelCallRole::Main,
-                            )
-                            .await;
-                            self.mark_usage_accounted(completion.operation.operation_id);
+                    let usage = usage
+                        .filter(|usage| usage.has_any_reported())
+                        .unwrap_or_default();
+                    let observed = usage.has_any_reported();
+                    let recorded = self
+                        .core
+                        .emit_event(RuntimeEvent::ModelUsed {
+                            input_tokens: usage.input_tokens.unwrap_or(0),
+                            output_tokens: usage.output_tokens.unwrap_or(0),
+                            cached_input_tokens: usage.cached_input_tokens.unwrap_or(0),
+                            attempts: if observed { usage.attempts.max(1) } else { 0 },
+                            retries: usage.retries,
+                            usage_identity: usage.usage_identity(),
+                            role: agent_contracts::ModelCallRole::Main,
+                            usage: Some(usage),
+                        })
+                        .await;
+                    match recorded {
+                        Ok(()) => self.mark_usage_accounted(completion.operation.operation_id),
+                        Err(error) => {
+                            self.require_effect_recovery(format!(
+                                "failed model usage audit failed: {error}"
+                            ))
+                            .await
                         }
                     }
                 }
                 // Provider failure, not runtime corruption: settle the
                 // applied input and drop the turn without fencing.
-                self.settle_aborted_turn().await;
+                self.settle_failed_turn(class, retryable).await;
                 self.drain_queued_user_input(op_tx).await;
             }
             OperationOutcome::Cancelled => {

@@ -11,7 +11,7 @@
 //!         - Output Reserve
 //!         = Input budget           (runtime final send guard)
 //!
-//! Pack window = min(kernel context_budget_tokens, send window)
+//! Pack window = min(kernel input cap + output reserve, send window)
 //!         - Output Reserve
 //!         - System Policy (includes Runtime Facts)
 //!         - Runtime Focus Frame (TaskAnchor + TaskProgress + Current Focus)
@@ -23,6 +23,8 @@
 //! The engine then only sees "you have N tokens" — it never has to
 //! understand the model request shape, and every layer is a hard
 //! subtraction (the frame budget is the remaining slice, saturated at zero).
+//! Thus increasing output within spare provider capacity does not consume the
+//! independent kernel input cap. Small provider windows still reduce input.
 //! Append-only baselines may ignore the pack query and grow until the send
 //! guard trims them.
 

@@ -1,0 +1,19 @@
+   Compiling agent-runtime v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-runtime)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 9.47s
+     Running tests\actor\main.rs (target\debug\deps\actor-3fc110099c8a2fd3.exe)
+
+running 1 test
+
+thread 'budget::a_large_response_reserve_does_not_erase_the_working_set_budget' (8088) panicked at crates\agent-runtime\tests\actor\budget.rs:50:5:
+32k output reserve fits in the 128k provider window; it must not consume the separate 24k working-set cap
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test budget::a_large_response_reserve_does_not_erase_the_working_set_budget ... FAILED
+
+failures:
+
+failures:
+    budget::a_large_response_reserve_does_not_erase_the_working_set_budget
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 93 filtered out; finished in 0.03s
+
+error: test failed, to rerun pass `-p agent-runtime --test actor`

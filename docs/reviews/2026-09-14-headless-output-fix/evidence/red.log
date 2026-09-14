@@ -1,0 +1,19 @@
+   Compiling agent-tui v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-tui)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.48s
+     Running unittests src\main.rs (target\debug\deps\agent_tui-af9627aa9cd04874.exe)
+
+running 1 test
+
+thread 'cli::tests::headless_model_failure_settles_promptly_and_keeps_usage' (35816) panicked at crates\agent-tui\src\cli.rs:781:40:
+model failure must not wait for the headless deadline: Elapsed(())
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test cli::tests::headless_model_failure_settles_promptly_and_keeps_usage ... FAILED
+
+failures:
+
+failures:
+    cli::tests::headless_model_failure_settles_promptly_and_keeps_usage
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 61 filtered out; finished in 5.69s
+
+error: test failed, to rerun pass `-p agent-tui --bin agent-tui`

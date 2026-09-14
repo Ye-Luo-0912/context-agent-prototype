@@ -1101,13 +1101,17 @@ Send window (ModelCapabilities.context_window, else the kernel pack budget)
         - Output Reserve        (max_output_tokens, or a default reserve)
         = Input budget          (runtime final send guard)
 
-Pack window = min(kernel context_budget_tokens, send window)
+Pack window = min(kernel context_budget_tokens + output reserve, send window)
         - Output Reserve
         - System Policy         (the assembled system prompt)
         - Turn Frame            (wire-form estimate of the turn stack)
         - Active Tool Schemas   (wire-form estimate of the tool specs)
         = Context Frame Budget  (the only number the engine receives)
 ```
+
+The kernel cap limits input working state. Output is reserved against the
+provider send window once; spare provider capacity can accommodate a larger
+response without consuming the independent kernel input cap.
 
 The engine packs `MaterializedContext.foreground` first, charges actual
 body tokens, and uses the remainder for the historical working set.

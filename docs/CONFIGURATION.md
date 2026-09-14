@@ -53,8 +53,29 @@ remains opt-in and the default does not send caching extensions.
 | `OPENAI_PROMPT_CACHE_MODE` | `provider_default` | `provider_default` / `responses_explicit`; explicit mode requires `OPENAI_API_PROTOCOL=responses` |
 | `OPENAI_RESPONSES_REASONING_EFFORT` | `provider_default` | `provider_default` / `none` / `low` / `high` / `max`; a pinned value requires `OPENAI_API_PROTOCOL=responses` |
 | `OPENAI_CONTEXT_WINDOW` | `128000` | integer ≥ 1024 |
-| `OPENAI_MAX_OUTPUT_TOKENS` | `4096` | integer ≥ 1 |
+| `OPENAI_MAX_OUTPUT_TOKENS` | `min(16384, OPENAI_CONTEXT_WINDOW / 4)` | integer ≥ 1, below the declared context window and ≤ `u32::MAX`; the configured model must support the value |
 | `OPENAI_TEMPERATURE` | unset = provider default | 0.0 – 2.0 |
+
+The generic coding-response default is 16,384 tokens at the default window;
+small declared windows leave at least three quarters for input unless explicitly
+overridden. This is a requested ceiling, not a promise to generate that many
+tokens or a discovered model capability. Explicit lower limits remain valid.
+For the configured DeepSeek Flash coding workflow, use `32000`; do not copy this
+value to a model with a smaller output limit. The default model, GPT-4o mini,
+supports 16,384 output tokens. A per-request maintenance budget remains separate.
+
+Runtime reserves output against the provider window once. The kernel working-set
+input cap is independent: increasing output within spare provider capacity does
+not erase the context frame. Fixed system/focus/turn/tool layers still reduce
+the engine's share, and the final assembled request must fit the provider input
+window. See [the execution contract](EXECUTION_MODEL.md).
+
+Output truncation (`length` / `max_output_tokens`) is a model-output failure,
+not a transport retry signal. Partial tool arguments are never dispatched.
+The headless result reports `failed` / `model_output_limit` after Runtime has
+settled usage and cleanup; change the budget or use smaller edits before an
+explicit continuation. The runtime does not silently raise a user cap or replay
+an uncertain effect.
 
 Sampling is an **explicit operating point**: unset means the declared
 provider-default (recorded as such in the profile digest); set means the

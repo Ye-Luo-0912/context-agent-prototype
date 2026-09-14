@@ -1,0 +1,23 @@
+   Compiling agent-conformance v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-conformance)
+   Compiling context-contextcore v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\context-contextcore)
+   Compiling agent-capability-process v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-capability-process)
+   Compiling tool-runtime v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\tool-runtime)
+   Compiling agent-runtime v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-runtime)
+   Compiling agent-context-service v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-context-service)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.71s
+     Running tests\adapter_fault_matrix.rs (target\debug\deps\adapter_fault_matrix-b7877c396a4aafc0.exe)
+
+running 11 tests
+test crash_or_poison_rejects_reuse_instead_of_silent_reconnect ... ok
+test duplicate_or_stale_id_frames_fail_closed ... ok
+test effect_disconnect_quarantines_process_wire_effects ... ok
+test json_node_bomb_fails_closed_before_the_tree_inflates ... ok
+test malformed_json_fails_closed ... ok
+test cancel_late_poisons_so_a_late_frame_cannot_reconnect ... ok
+test oversize_frames_fail_closed ... ok
+test stale_generation_is_core_platform_not_an_isolated_adapter_fault ... ok
+test truncated_and_partial_eof_fail_closed ... ok
+test version_and_schema_mismatch_fail_closed ... ok
+test notification_and_broker_floods_are_bounded ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.71s

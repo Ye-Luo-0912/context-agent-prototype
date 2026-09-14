@@ -36,6 +36,27 @@ mutation, verification change, repair stage, opportunity offer, failed
 terminal commit) as one background atomic write; the debt ledger is
 retired only by the durable acknowledgement.
 
+## Failed turns and output limits
+
+`Failure` is diagnostic, not a cleanup acknowledgement. A model operation that
+fails first records its known or explicitly unknown `ModelUsed`, settles input
+and action accounting, and drops the turn. Runtime then publishes `TurnFailed`
+with turn/task identity, failure class, and retryability after a durable journal
+barrier. An audit/barrier failure fences with `RecoveryRequired` instead.
+Deliberate pre-model refusals use the same terminal; a round-budget stop first
+lands its required resumable checkpoint. None is a successful turn commit or
+durable task completion. Replay never promotes `TurnFailed` to a success barrier.
+
+Headless clients wait for this settled terminal, preserving trailing usage,
+rather than stopping on the first failure message or waiting for a timeout.
+`retryable` describes the failed cause; exhausted transport retries still end
+the current turn. Output truncation is non-retryable and cannot dispatch partial
+tool calls. An explicit continuation retains the task authority and effect rules.
+
+The response ceiling and kernel input cap are independent. The effective engine
+input window is `min(kernel cap, provider window - output reserve)` before fixed
+system/focus/turn/tool costs; the final send guard still reserves the full output.
+
 ## Completion liveness
 
 Completion is gated, not granted: a proposal is accepted only when the

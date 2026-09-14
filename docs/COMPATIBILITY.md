@@ -32,6 +32,12 @@ compatibility declaration; each section names the owning artifact.
 - Deleting a variant or reusing a name with different fields is a
   breaking change and requires a compatibility note here plus a version
   bump of the producing binary.
+- `TurnFailed` (`turn_failed`, added 2026-09-14) is an additive, durably
+  published failed-turn terminal carrying turn/task identity, class and
+  retryability. It follows usage and cleanup, and never advances successful
+  recovery or task completion. `Failure` remains diagnostic; headless clients
+  wait for a settled terminal instead of treating retryability as lifecycle.
+  See [EXECUTION_MODEL.md](EXECUTION_MODEL.md).
 
 ## Provider wire profile
 

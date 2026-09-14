@@ -1,0 +1,22 @@
+   Compiling agent-runtime v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-runtime)
+   Compiling agent-compose v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-compose)
+   Compiling agent-tui v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-tui)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.84s
+     Running unittests src\main.rs (target\debug\deps\agent_tui-af9627aa9cd04874.exe)
+
+running 1 test
+test cli::tests::round_budget_checkpoint_failure_is_not_a_resumable_exit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 62 filtered out; finished in 2.57s
+
+     Running tests\model_failure.rs (target\debug\deps\model_failure-68a91fd4c6266966.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests\real_binary_startup.rs (target\debug\deps\real_binary_startup-2bee5fe9a07d311a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s

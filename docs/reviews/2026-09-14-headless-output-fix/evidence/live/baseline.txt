@@ -1,0 +1,123 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.3, pytest-8.4.2, pluggy-1.6.0
+rootdir: D:\Users\Ye_Luo\APP\context-agent-prototype\target\headless-output-fix\live\workspace
+configfile: pytest.ini
+collected 13 items
+
+tests\test_links.py .........FFFF
+
+================================== FAILURES ===================================
+______________ test_url_target_resolution[exists.md?download=1] _______________
+
+target = 'exists.md?download=1'
+tmp_path = WindowsPath('C:/Users/Ye_Luo/AppData/Local/Temp/pytest-of-Ye_Luo/pytest-39/test_url_target_resolution_exi0')
+
+    @pytest.mark.parametrize("target", [
+        "exists.md?download=1",
+        "space%20name.md?view=1#details",
+        "ftp://example.invalid/archive/file.md",
+        "//example.invalid/docs/index.md",
+    ])
+    def test_url_target_resolution(target, tmp_path):
+        (tmp_path / "docs").mkdir()
+        (tmp_path / "docs/exists.md").write_text("ok", encoding="utf-8")
+        (tmp_path / "docs/space name.md").write_text("ok", encoding="utf-8")
+        (tmp_path / "docs/index.md").write_text(f"[target]({target})", encoding="utf-8")
+        checker.ROOT = str(tmp_path)
+        checker.LIVE_DOCS = ["docs/index.md"]
+        violations = []
+        checker.check_links(violations)
+>       assert violations == []
+E       AssertionError: assert ['docs/index....d?download=1'] == []
+E
+E         Left contains one more item: 'docs/index.md: broken link -> exists.md?download=1'
+E         Use -v to get more diff
+
+tests\test_links.py:56: AssertionError
+_________ test_url_target_resolution[space%20name.md?view=1#details] __________
+
+target = 'space%20name.md?view=1#details'
+tmp_path = WindowsPath('C:/Users/Ye_Luo/AppData/Local/Temp/pytest-of-Ye_Luo/pytest-39/test_url_target_resolution_spa0')
+
+    @pytest.mark.parametrize("target", [
+        "exists.md?download=1",
+        "space%20name.md?view=1#details",
+        "ftp://example.invalid/archive/file.md",
+        "//example.invalid/docs/index.md",
+    ])
+    def test_url_target_resolution(target, tmp_path):
+        (tmp_path / "docs").mkdir()
+        (tmp_path / "docs/exists.md").write_text("ok", encoding="utf-8")
+        (tmp_path / "docs/space name.md").write_text("ok", encoding="utf-8")
+        (tmp_path / "docs/index.md").write_text(f"[target]({target})", encoding="utf-8")
+        checker.ROOT = str(tmp_path)
+        checker.LIVE_DOCS = ["docs/index.md"]
+        violations = []
+        checker.check_links(violations)
+>       assert violations == []
+E       AssertionError: assert ['docs/index....me.md?view=1'] == []
+E
+E         Left contains one more item: 'docs/index.md: broken link -> space%20name.md?view=1'
+E         Use -v to get more diff
+
+tests\test_links.py:56: AssertionError
+______ test_url_target_resolution[ftp://example.invalid/archive/file.md] ______
+
+target = 'ftp://example.invalid/archive/file.md'
+tmp_path = WindowsPath('C:/Users/Ye_Luo/AppData/Local/Temp/pytest-of-Ye_Luo/pytest-39/test_url_target_resolution_ftp0')
+
+    @pytest.mark.parametrize("target", [
+        "exists.md?download=1",
+        "space%20name.md?view=1#details",
+        "ftp://example.invalid/archive/file.md",
+        "//example.invalid/docs/index.md",
+    ])
+    def test_url_target_resolution(target, tmp_path):
+        (tmp_path / "docs").mkdir()
+        (tmp_path / "docs/exists.md").write_text("ok", encoding="utf-8")
+        (tmp_path / "docs/space name.md").write_text("ok", encoding="utf-8")
+        (tmp_path / "docs/index.md").write_text(f"[target]({target})", encoding="utf-8")
+        checker.ROOT = str(tmp_path)
+        checker.LIVE_DOCS = ["docs/index.md"]
+        violations = []
+        checker.check_links(violations)
+>       assert violations == []
+E       AssertionError: assert ['docs/index....hive/file.md'] == []
+E
+E         Left contains one more item: 'docs/index.md: broken link -> ftp://example.invalid/archive/file.md'
+E         Use -v to get more diff
+
+tests\test_links.py:56: AssertionError
+_________ test_url_target_resolution[//example.invalid/docs/index.md] _________
+
+target = '//example.invalid/docs/index.md'
+tmp_path = WindowsPath('C:/Users/Ye_Luo/AppData/Local/Temp/pytest-of-Ye_Luo/pytest-39/test_url_target_resolution___e0')
+
+    @pytest.mark.parametrize("target", [
+        "exists.md?download=1",
+        "space%20name.md?view=1#details",
+        "ftp://example.invalid/archive/file.md",
+        "//example.invalid/docs/index.md",
+    ])
+    def test_url_target_resolution(target, tmp_path):
+        (tmp_path / "docs").mkdir()
+        (tmp_path / "docs/exists.md").write_text("ok", encoding="utf-8")
+        (tmp_path / "docs/space name.md").write_text("ok", encoding="utf-8")
+        (tmp_path / "docs/index.md").write_text(f"[target]({target})", encoding="utf-8")
+        checker.ROOT = str(tmp_path)
+        checker.LIVE_DOCS = ["docs/index.md"]
+        violations = []
+        checker.check_links(violations)
+>       assert violations == []
+E       AssertionError: assert ['docs/index....ocs/index.md'] == []
+E
+E         Left contains one more item: 'docs/index.md: broken link -> //example.invalid/docs/index.md'
+E         Use -v to get more diff
+
+tests\test_links.py:56: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_links.py::test_url_target_resolution[exists.md?download=1]
+FAILED tests/test_links.py::test_url_target_resolution[space%20name.md?view=1#details]
+FAILED tests/test_links.py::test_url_target_resolution[ftp://example.invalid/archive/file.md]
+FAILED tests/test_links.py::test_url_target_resolution[//example.invalid/docs/index.md]
+========================= 4 failed, 9 passed in 0.31s =========================

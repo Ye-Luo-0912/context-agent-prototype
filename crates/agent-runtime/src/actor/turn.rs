@@ -748,8 +748,14 @@ impl RuntimeActor {
             // the budget stop owes a DURABLE resumable snapshot before
             // control returns, so barrier here (this waits on the store
             // write, not on the engine).
-            let _ = self.await_pending_checkpoint().await;
-            self.settle_aborted_turn().await;
+            if let Err(error) = self.await_pending_checkpoint().await {
+                self.require_effect_recovery(format!(
+                    "resume checkpoint failed at the round-budget stop: {error}"
+                ))
+                .await;
+            }
+            self.settle_failed_turn(RuntimeFailureClass::RoundBudget, false)
+                .await;
             return;
         }
         self.spawn_model_operation(op_tx).await;

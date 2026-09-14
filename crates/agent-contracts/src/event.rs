@@ -637,6 +637,17 @@ pub enum RuntimeEvent {
     /// write. It is lifecycle audit inside the same durable batch as the
     /// explicit `RuntimeCommitBarrier`; recovery keys off that marker.
     TurnCompleted,
+    /// A failed operation or refused model preparation has settled its
+    /// usage and input/action accounting, and the runtime dropped the turn.
+    /// Published durably only after cleanup; never a successful turn commit
+    /// or a task completion. `retryable` describes the cause, not an automatic
+    /// replay authorization. Failure/ModelUsed diagnostics precede this event.
+    TurnFailed {
+        turn_id: TurnId,
+        task_id: Option<TaskId>,
+        class: RuntimeFailureClass,
+        retryable: bool,
+    },
     /// The runtime fenced an active turn without committing it. This event
     /// has its own durability barrier, but it is deliberately not a
     /// `TurnCompleted`: recovery must never count cancellation as a

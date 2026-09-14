@@ -4,13 +4,7 @@
 
 ## 当前可执行任务
 
-### Headless 模型失败及时收尾（本轮真实任务发现）
-
-真实小任务已跑通，但初次模型响应触发输出上限后，headless 一直等待总超时并返回 timeout。[真实记录与独立 localhost 复现](reviews/2026-09-14-live-small-task/REPORT.md)。
-
-入口：`crates/agent-tui/src/cli.rs::run_headless`、`Drain::is_terminal/finish`，直接关联 Runtime 模型失败/usage/回合清理事件。结果：非重试模型失败在清理完成后及时返回正确失败状态，保留 usage；不要只见 Failure 就截断后续 ModelUsed 或将尚未清理误报完成。
-
-验收：本地固定输出截断响应复现先失败后通过；有 usage 的失败、无 usage 的失败、取消/恢复围栏与普通成功不回退；不需要重新调用付费模型。本轮仅记录，尚未修复。
+无。本轮 headless 模型失败收尾与合理输出预算已完成：失败终态在 usage/清理与 durable barrier 后发布，checkpoint 保存失败不报可恢复停止；默认输出 16K、本机 DeepSeek 32K，独立工作集预算不会被输出预留重复扣空。已执行 1,344 项受影响回归、workspace Clippy 及真实小任务验证，详见 [修复回执](reviews/2026-09-14-headless-output-fix/REPORT.md)。本轮无新增远端 CI 结果。
 
 此前文档入口收口、A/B/C 集成与功能流程验证保持已完成。
 

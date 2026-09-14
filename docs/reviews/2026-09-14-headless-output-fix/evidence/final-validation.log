@@ -1,0 +1,1595 @@
+   Compiling agent-replay v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-replay)
+   Compiling agent-conformance v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-conformance)
+   Compiling agent-compose v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-compose)
+   Compiling agent-runtime v0.1.0 (D:\Users\Ye_Luo\APP\context-agent-prototype\crates\agent-runtime)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 53.38s
+     Running unittests src\lib.rs (target\debug\deps\agent_compose-1a07f2518ea0d777.exe)
+
+running 40 tests
+test compactor::tests::a_missing_usage_report_is_labelled_estimated_not_observed ... ok
+test compactor::engine_source_retention::failed_model_fold_keeps_records_beyond_any_display_prefix ... ok
+test compactor::tests::an_empty_summary_keeps_the_reported_usage_evidence ... ok
+test compactor::tests::bounds_output_and_records_usage ... ok
+test compactor::tests::cache_buckets_pass_through_without_flattening ... ok
+test compactor::tests::compaction_requests_declare_the_explicit_only_cache_write_policy ... ok
+test compactor::tests::empty_model_output_is_not_a_completed_summary ... ok
+test compactor::tests::model_failure_propagates_as_summary_unavailable ... ok
+test compactor::tests::the_output_cap_reaches_the_provider_request ... ok
+test host_policies::tests::admitted_plugin_binding_derives_a_real_intent ... ok
+test host_policies::tests::binding_epochs_are_per_binding_and_survive_only_until_revocation ... ok
+test host_policies::tests::builtin_names_resolve_and_admission_cannot_shadow_them ... ok
+test host_policies::tests::duplicate_admission_is_rejected ... ok
+test host_policies::tests::reviewed_admission_installs_operator_authority_end_to_end ... ok
+test host_policies::tests::reviewed_admission_refuses_tools_outside_the_manifest_and_is_atomic ... ok
+test host_policies::tests::resolve_policy_returns_versioned_snapshots ... ok
+test host_policies::tests::shared_keeps_one_source_across_handles ... ok
+test host_policies::tests::revocation_removes_only_the_named_admitted_tool ... ok
+test host_policies::tests::verification_extension_is_builtin_and_resolves_recipe_argv ... ok
+test maintenance_budget_tests::maintenance_budget_env_parses_strictly ... ok
+test maintenance_budget_tests::the_maintenance_budget_flows_into_the_engine_config ... ok
+test mock_model::tests::demo_list_keeps_its_canned_listing_call ... ok
+test mock_model::tests::demo_write_emits_one_fs_write_then_a_plain_completion ... ok
+test model_selection_tests::a_missing_key_without_explicit_demo_is_a_configuration_error ... ok
+test model_selection_tests::a_present_key_selects_the_provider_transport ... ok
+test model_selection_tests::demo_mode_is_explicit_and_wins_over_an_absent_key ... ok
+test model_selection_tests::explicit_cache_configuration_is_checked_before_runtime_construction ... ok
+test model_selection_tests::invalid_provider_values_are_startup_errors_never_silent_defaults ... ok
+test model_selection_tests::the_profile_digest_separates_sampling_operating_points ... ok
+test model_selection_tests::output_budget_defaults_overrides_and_invalid_windows_are_checked ... ok
+test tests::disabled_refresh_with_recipes_still_composes_the_route_resolver ... ok
+test tests::default_composition_keeps_proof_refresh_closed ... ok
+test tests::empty_recipe_table_without_refresh_composes ... ok
+test tests::empty_recipe_table_with_refresh_fails_closed ... ok
+test tests::enabled_refresh_with_recipes_composes ... ok
+test tests::enabled_refresh_without_recipes_fails_closed ... ok
+test tests::failed_post_start_seam_rolls_back_and_leaves_no_runtime ... ok
+test tests::host_proof_verifier_maps_runner_outcome ... ok
+test tests::the_maintenance_transport_owns_the_compactor ... ok
+test tests::locked_effect_journal_fails_before_any_module_starts ... ok
+
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.45s
+
+     Running unittests src\bin\crash_child.rs (target\debug\deps\crash_child-203c5ab0b1ba96d5.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\cache_routing_wire_acceptance.rs (target\debug\deps\cache_routing_wire_acceptance-6c0f945d1097c98a.exe)
+
+running 3 tests
+test empty_stable_set_first_request_declares_only_b0_in_the_declared_shape ... ok
+test unconfirmed_endpoint_strips_every_cache_field_from_the_wire ... ok
+test routing_keys_route_by_task_and_lane_on_the_wire ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.87s
+
+     Running tests\cache_wire_flow.rs (target\debug\deps\cache_wire_flow-8a22429809a99e65.exe)
+
+running 1 test
+test two_production_requests_of_one_task_share_the_key_and_carry_b0_b1 ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.69s
+
+     Running tests\core3_restore_snapshot_paging.rs (target\debug\deps\core3_restore_snapshot_paging-3636511b3410bfb6.exe)
+
+running 1 test
+test snapshot_paging_keeps_its_semantics_across_a_checkpoint_restore ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.90s
+
+     Running tests\crash_resume.rs (target\debug\deps\crash_resume-ee43c97a25133b57.exe)
+
+running 4 tests
+test crash_after_effect_apply_leaves_a_reconcilable_debt_not_a_duplicate ... ok
+test crash_after_prepare_reconciles_not_applied_without_resurrecting ... ok
+test torn_checkpoint_leaves_no_envelope_and_the_store_stays_usable ... ok
+test crash_before_commit_barrier_never_resurrects_the_turn ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.40s
+
+     Running tests\kv_cache_walk.rs (target\debug\deps\kv_cache_walk-06b369411fd2c3b1.exe)
+
+running 10 tests
+test automatic::compare_deepseek_flash_automatic_cache ... ignored, DeepSeek Flash live cache comparison: at most 10 paid synthetic requests
+test boundary::failure_summary_excludes_arbitrary_provider_text ... ok
+test boundary::probe_explicit_reuse_boundary ... ignored, live provider: at most four paid calls; explicit opt-in, synthetic input only
+test capability::error_display_removes_configured_and_credential_shaped_values ... ok
+test capability::probe_cache_parameter_capability ... ignored, live provider: two tiny shape checks, not a cache-benefit measurement
+test compare_isolated_warmed_layouts ... ignored, live provider: at most 12 paid requests with five-second gaps; requires KV_CACHE_LIVE=1
+test compare_layouts_with_bounded_live_requests ... ignored, live provider: at most 10 paid requests; requires KV_CACHE_LIVE=1 and KV_CACHE_REPORT
+test boundary::changed_focus_fixture_preserves_the_bound_evidence_prefix ... ok
+test wire_difference_does_not_label_a_whole_body_hash_as_token_cache_evidence ... ok
+test layout_fixture_preserves_every_message_and_tool_definition ... ok
+
+test result: ok. 5 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests\live_walk.rs (target\debug\deps\live_walk-0e74f80ec1c1977b.exe)
+
+running 1 test
+test f6_three_live_product_walkthroughs ... ignored, live provider walkthrough; needs eval.env / OPENAI_API_KEY
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\m16_restore.rs (target\debug\deps\m16_restore-7cbe655d09c9b27d.exe)
+
+running 2 tests
+test product_budget_stop_after_a_read_only_round_still_lands_a_resumable_checkpoint ... ok
+test product_save_restore_continue_across_two_segments ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.14s
+
+     Running tests\product_flow.rs (target\debug\deps\product_flow-0fd1ccba6239de71.exe)
+
+running 1 test
+test save_restart_resume_writes_exactly_once ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.55s
+
+     Running tests\proof_supervision.rs (target\debug\deps\proof_supervision-c8590780f5150664.exe)
+
+running 1 test
+test killing_the_rust_host_cleans_the_exact_proof_tree_without_a_completion_receipt ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests\route_flow.rs (target\debug\deps\route_flow-717a913690d9b495.exe)
+
+running 1 test
+test work_plan_budget_and_continue_flow_through_the_product_composition ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.89s
+
+     Running tests\supervision_gate.rs (target\debug\deps\supervision_gate-58c04b098cd29a20.exe)
+
+running 3 tests
+test compose_refuses_a_workspace_with_an_unreadable_ledger ... ok
+test compose_refuses_a_workspace_with_an_unresolved_ledger_row ... ok
+test compose_reconciles_a_matching_row_and_proceeds ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.83s
+
+     Running unittests src\lib.rs (target\debug\deps\agent_conformance-3dd61644004106cd.exe)
+
+running 16 tests
+test checks::tests::error_envelope_accepts_structured_categories ... ok
+test checks::tests::error_envelope_flags_internal_leaks ... ok
+test checks::tests::check_catalog_fails_closed_when_a_catalog_row_cannot_be_inspected ... ok
+test checks::tests::inventory_parity_fails_closed_on_unknown_rows_and_surface_drift ... ok
+test checks::tests::frontier_state_round_trips_through_serde ... ok
+test checks::tests::inventory_parity_passes_when_aligned ... ok
+test checks::tests::inventory_surface_missing_field_is_a_violation ... ok
+test checks::tests::old_execution_state_json_deserializes_with_default_frontier ... ok
+test checks::tests::old_task_progress_view_json_parses_with_default_warnings ... ok
+test checks::tests::output_envelope_accepts_a_bounded_output ... ok
+test checks::tests::schema_contract_accepts_a_well_formed_spec ... ok
+test checks::tests::schema_contract_rejects_structural_problems ... ok
+test checks::tests::output_envelope_flags_every_cap_violation ... ok
+test checks::tests::schema_tokens_are_bounded ... ok
+test checks::tests::surface_digest_is_stable_order_independent_and_shape_sensitive ... ok
+test report::tests::report_renders_verdict_and_violations ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\adapter_fault_matrix.rs (target\debug\deps\adapter_fault_matrix-18be81f500c040bc.exe)
+
+running 11 tests
+test crash_or_poison_rejects_reuse_instead_of_silent_reconnect ... ok
+test duplicate_or_stale_id_frames_fail_closed ... ok
+test effect_disconnect_quarantines_process_wire_effects ... ok
+test json_node_bomb_fails_closed_before_the_tree_inflates ... ok
+test malformed_json_fails_closed ... ok
+test notification_and_broker_floods_are_bounded ... ok
+test oversize_frames_fail_closed ... ok
+test stale_generation_is_core_platform_not_an_isolated_adapter_fault ... ok
+test truncated_and_partial_eof_fail_closed ... ok
+test version_and_schema_mismatch_fail_closed ... ok
+test cancel_late_poisons_so_a_late_frame_cannot_reconnect ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.36s
+
+     Running tests\builtin.rs (target\debug\deps\builtin-5a80160eadf4c80e.exe)
+
+running 5 tests
+test artifact_read_is_bounded_confined_and_references_real_artifacts ... ok
+test control_tools_execute_and_stay_within_the_envelope ... ok
+test every_catalog_spec_has_a_bounded_schema ... ok
+test shipped_inventory_matches_the_production_surface_and_reports_a_digest ... ok
+test builtin_catalog_passes_the_conformance_harness ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.09s
+
+     Running tests\dependency_boundaries.rs (target\debug\deps\dependency_boundaries-f9008c3ee72d4774.exe)
+
+running 3 tests
+test source_level_narrow_edges_are_enforced ... ok
+test unregistered_crates_fail_until_assigned_a_role ... ok
+test production_dependencies_preserve_the_agent_os_boundary ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running unittests src\lib.rs (target\debug\deps\agent_contracts-458ccf7ea46805eb.exe)
+
+running 178 tests
+test artifact::tests::content_digest_is_sha256_of_exact_bytes ... ok
+test approval::tests::authority_lease_round_trips_and_validates_its_window ... ok
+test artifact::tests::draft_locator_is_distinct_from_sealed ... ok
+test artifact::tests::owner_from_prefix_sanitizes_without_inventing_path_segments ... ok
+test artifact::tests::sealed_locator_roundtrips_and_rejects_path_form ... ok
+test capability::tests::attestation_validate_refuses_bad_labels_and_disagreeing_evidence ... ok
+test capability::tests::capability_id_grammar_is_conservative ... ok
+test capability::tests::permission_classification_matches_the_boundary ... ok
+test capability::tests::process_count_quota_field_name_keeps_wire_compatibility ... ok
+test capability::tests::sandbox_evidence_must_agree_with_the_boolean_floor ... ok
+test capability::tests::untrusted_generated_fails_closed_without_full_native_attestation ... ok
+test capability::tests::wire_effect_round_trips_binary_content_over_json ... ok
+test compaction::tests::source_and_output_caps_are_hard ... ok
+test context::tests::advisory_only_task_progress_is_not_empty ... ok
+test context::tests::anchor_root_strengths_are_independent_protections ... ok
+test context::tests::clipped_window_is_never_a_coverage_proof ... ok
+test context::tests::context_map_view_caps_at_the_contract_bound ... ok
+test context::tests::context_consumption_ack_enforces_bounded_unique_id_sets ... ok
+test context::tests::context_map_view_rejects_an_over_cap_build - should panic ... ok
+test context::tests::context_search_normalization_preserves_default_and_caps_direct_calls ... ok
+test context::tests::default_coding_prompt_states_the_runtime_contract ... ok
+test context::tests::dependency_edge_roundtrips_and_accepts_the_legacy_id_form ... ok
+test context::tests::dependency_kind_consumers_keep_affinity_citation_prompt_and_residency_orthogonal ... ok
+test context::tests::externalized_entry_without_the_new_authority_fields_still_loads ... ok
+test context::tests::legacy_dependency_arrays_in_checkpoints_still_load ... ok
+test context::tests::legacy_recipe_id_loads_without_becoming_a_verification_probe ... ok
+test context::tests::legacy_window_decodes_as_complete ... ok
+test context::tests::context_map_view_serializes_transparently_and_validates_wire_data ... ok
+test context::tests::materialization_validator_accepts_a_well_formed_frame ... ok
+test context::tests::materialization_validator_bounds_counts ... ok
+test context::tests::materialization_validator_bounds_reason_and_foreground_tokens ... ok
+test context::tests::materialization_validator_rejects_duplicate_items_and_selections ... ok
+test context::tests::materialization_validator_rejects_unowned_and_dead_selections ... ok
+test context::tests::materialization_miss_surface_is_stable_and_wire_bounded ... ok
+test context::tests::materialization_validator_requires_required_ids_in_the_frame ... ok
+test context::tests::materialized_requirement_status_rejects_duplicate_and_over_cap_ids ... ok
+test context::tests::path_exactly_in_directive_is_a_path_token_not_a_substring ... ok
+test context::tests::path_token_scan_survives_cjk_filename_followed_by_fullwidth_punct ... ok
+test context::tests::visible_body_identity_requires_the_exact_revision ... ok
+test context::tests::window_cover_requires_same_revision_and_interval_containment ... ok
+test discovery::tests::discovery_search_from_call_ignores_inspect_and_load ... ok
+test discovery::tests::discovery_turn_budget_caps_count_and_identical_queries ... ok
+test discovery::tests::federate_is_context_then_tool_and_respects_limit ... ok
+test discovery::tests::resource_ref_roundtrips_uri ... ok
+test discovery::tests::tool_catalog_index_omits_surfaced_names_and_stays_bounded ... ok
+test discovery::tests::tool_search_by_mutate_role_returns_edit_patch_without_a_text_query ... ok
+test discovery::tests::tool_search_empty_query_returns_the_catalog_prefix ... ok
+test discovery::tests::tool_search_matches_description_case_insensitively ... ok
+test discovery::tests::tool_search_ranks_multi_word_needles_without_requiring_the_whole_phrase ... ok
+test error::tests::local_resource_limit_is_not_protocol_damage ... ok
+test error::tests::protocol_kind_is_preserved_without_message_parsing ... ok
+test error::tests::retry_after_is_bounded_by_construction ... ok
+test execution_facts::tests::empty_facts_never_heat_or_claim_mutations ... ok
+test execution_facts::tests::envelope_rejects_unknown_fields ... ok
+test execution_facts::tests::envelope_round_trips_and_rejects_unknown_versions ... ok
+test execution_facts::tests::legacy_tool_finished_json_without_facts_decodes_as_none ... ok
+test execution_facts::tests::mutation_footprint_mirrors_the_output_accessor_in_every_branch ... ok
+test execution_facts::tests::native_facts_round_trip_through_the_reserved_metadata_key ... ok
+test execution_facts::tests::outputs_without_the_key_keep_the_legacy_derivation_path ... ok
+test execution_facts::tests::resource_stamping_matches_the_legacy_metadata_reader ... ok
+test execution_facts::tests::sanitizer_strips_handler_native_facts_from_untrusted_output ... ok
+test execution_facts::tests::verification_stamp_is_explicit_and_heating_follows_the_same_rule ... ok
+test host_policy::tests::edit_patch_multi_file_intent_is_the_whole_target_set ... ok
+test host_policy::tests::exec_recipe_resolves_only_the_host_registered_argv ... ok
+test host_policy::tests::plugin_process_risk_does_not_bind_command_or_argv ... ok
+test host_policy::tests::edit_patch_single_file_forms_stay_single_resource ... ok
+test host_policy::tests::plugin_write_risk_does_not_bind_destination ... ok
+test ids::tests::context_item_id_accepts_bare_uuid_and_catalog_uri ... ok
+test ids::tests::other_ids_still_reject_catalog_uris ... ok
+test input::tests::accepted_input_over_the_body_cap_is_rejected ... ok
+test input::tests::body_at_the_cap_validates ... ok
+test input::tests::bounded_text_chars_is_a_stable_prefix ... ok
+test input::tests::new_preview_roundtrips_without_duplicating_content_key ... ok
+test input::tests::old_content_alias_deserializes_into_preview ... ok
+test input::tests::preview_is_capped ... ok
+test input::tests::rejected_dialogue_stays_user_steering_and_validates ... ok
+test input::tests::user_steering_rejects_tool_source ... ok
+test input::tests::rejected_record_may_carry_evidence_of_an_oversized_body ... ok
+test jcs::tests::appendix_b_number_samples ... ok
+test jcs::tests::key_order_does_not_change_the_digest_bytes ... ok
+test jcs::tests::object_keys_sort_by_utf16_code_units ... ok
+test jcs::tests::rfc8785_sample_object_is_canonical ... ok
+test label::tests::core_and_extension_round_trip_as_strings ... ok
+test label::tests::legacy_strings_deserialize_typed ... ok
+test label::tests::promotion_membership_is_typed ... ok
+test model::tests::an_exact_boundary_split_stays_valid ... ok
+test model::tests::cache_fields_are_additive_and_old_payloads_parse ... ok
+test model::tests::checkpoint_note_rebounds_deserialized_receipts ... ok
+test model::tests::checkpoint_receipts_are_bounded_and_exclude_transient_or_raw_data ... ok
+test model::tests::checkpoint_tail_keeps_the_last_exchanges_and_counts_the_rest ... ok
+test model::tests::checkpointed_wire_view_pairs_every_tool_call_with_its_result ... ok
+test model::tests::empty_zero_usage_is_structurally_empty ... ok
+test model::tests::current_state_last_preserves_complete_tool_groups_and_legacy_decoding ... ok
+test model::tests::legacy_model_used_events_default_to_unknown_identity ... ok
+test model::tests::illegal_evidence_splits_are_rejected_without_panicking ... ok
+test model::tests::legacy_usage_json_decodes_with_an_unreported_miss_counter ... ok
+test model::tests::message_serde_roundtrips_and_old_format_parses ... ok
+test model::tests::model_input_flattens_five_layers_in_order ... ok
+test model::tests::model_input_wire_view_renders_the_checkpoint_note ... ok
+test model::tests::restored_protocol_tokens_default_zero_and_round_trip ... ok
+test model::tests::turn_frame_renders_protocol_order ... ok
+test model::tests::usage_identity_follows_the_provider_report ... ok
+test model_cache::tests::changed_current_state_reuses_evidence_boundary_with_every_message_preserved ... ok
+test model_cache::tests::binding_uses_the_final_retained_evidence_and_legacy_requests_need_no_hint ... ok
+test model_cache::tests::empty_or_protocol_prefixes_do_not_create_invalid_boundaries ... ok
+test model_cache::tests::edited_dropped_reordered_prefix_and_changed_schema_invalidate_old_hint ... ok
+test operation::tests::argument_digest_is_stable_across_object_key_order ... ok
+test operation::tests::authority_checkpoint_marker_round_trips_strict_digest_and_identity ... ok
+test operation::tests::digest_wire_is_strict_lower_hex ... ok
+test operation::tests::compacted_transition_round_trips_and_rejects_a_nil_previous_marker ... ok
+test operation::tests::effect_reconciler_is_object_safe ... ok
+test operation::tests::effect_reconciliation_round_trips_and_enforces_bounds ... ok
+test operation::tests::recovery_status_round_trips_and_enforces_bounds ... ok
+test runtime_facts::tests::empty_markers_are_explicit ... ok
+test runtime_facts::tests::markers_are_sorted_deduped_and_capped ... ok
+test runtime_facts::tests::render_is_capped_and_omits_revision ... ok
+test runtime_facts::tests::sanitizes_paths_and_control_chars ... ok
+test runtime_facts::tests::set_markers_bumps_revision_only_on_change ... ok
+test schema_profile::tests::arrays_items_and_bounds_are_enforced ... ok
+test schema_profile::tests::enum_options_must_be_primitive_and_unique ... ok
+test schema_profile::tests::depth_and_size_overflow_fail_closed ... ok
+test schema_profile::tests::integer_accepts_only_json_integers ... ok
+test schema_profile::tests::missing_field_and_wrong_type_carry_pointers ... ok
+test schema_profile::tests::object_required_and_additional_properties_are_enforced ... ok
+test schema_profile::tests::primitive_schema_rejects_container_keywords ... ok
+test schema_profile::tests::required_may_name_unconstrained_keys ... ok
+test schema_profile::tests::strict_parser_rejects_duplicate_keys ... ok
+test schema_profile::tests::strict_parser_bounds_depth_and_size ... ok
+test schema_profile::tests::string_lengths_and_enum_are_enforced ... ok
+test schema_profile::tests::unsupported_keywords_fail_compilation ... ok
+test search::tests::coverage_ranks_multi_token_hits_above_single ... ok
+test search::tests::duplicate_insert_is_a_no_op ... ok
+test search::tests::empty_query_matches_nothing_and_order_is_total ... ok
+test schema_profile::tests::string_pattern_is_enforced_and_invalid_regex_fails_compile ... ok
+test search::tests::query_shape_marks_short_fragments_and_cjk_for_residual_verification ... ok
+test search::tests::query_tokenization_keeps_every_token_within_the_public_char_bound ... ok
+test search::tests::rare_tokens_outrank_common_ones_at_equal_coverage ... ok
+test search::tests::remove_drops_every_posting_and_reinsert_reindexes ... ok
+test search::tests::tokenize_caps_per_document ... ok
+test search::tests::tokenize_is_lowercase_split_and_deduped ... ok
+test search::tests::unique_prefix_extends_but_ambiguous_prefix_does_not ... ok
+test tool::tests::approved_workspace_paths_and_actual_reporting ... ok
+test tool::tests::approved_workspace_write_covers_the_same_canonical_path_only ... ok
+test tool::tests::compact_for_model_surface_strips_nested_schema_descriptions ... ok
+test tool::tests::composite_effect_aggregates_evidence_for_a_durability_failure ... ok
+test tool::tests::composite_effect_bounds_aggregated_evidence ... ok
+test tool::tests::composite_effect_commits_every_sub_effect_in_order ... ok
+test tool::tests::composite_effect_preserves_not_applied_when_nothing_landed ... ok
+test tool::tests::composite_effect_preserves_unknown_when_nothing_definitely_landed ... ok
+test tool::tests::composite_effect_reports_definite_partial_application_before_unknown ... ok
+test tool::tests::composite_effect_reports_partial_application_and_cleans_the_remainder ... ok
+test tool::tests::composite_effect_rolls_back_every_sub_effect ... ok
+test tool::tests::composite_not_applied_with_unsettled_remainder_is_unknown ... ok
+test tool::tests::composite_rollback_attempts_every_child_and_propagates_failure ... ok
+test tool::tests::deterministic_refusal_has_no_mutation_footprint ... ok
+test tool::tests::effect_ack_settlement_round_trips_typed_and_rejects_unknown_kinds ... ok
+test tool::tests::effect_intent_round_trips_and_maps_to_risk ... ok
+test tool::tests::execution_attribution_is_bounded_and_verification_fails_closed ... ok
+test tool::tests::failure_class_from_message_covers_core_cases ... ok
+test tool::tests::failure_class_is_trusted_and_strips_retryable ... ok
+test tool::tests::file_line_range_rejects_missing_zero_and_inverted_bounds ... ok
+test tool::tests::lease_report_keeps_exact_totals_with_a_bounded_sorted_sample ... ok
+test tool::tests::legacy_serialized_tool_request_defaults_to_no_effect_context ... ok
+test tool::tests::non_transactional_process_tools_are_the_named_builtins ... ok
+test tool::tests::operation_effect_context_must_match_the_dispatch_request ... ok
+test tool::tests::process_run_intent_comes_from_argv_not_an_unused_command_field ... ok
+test tool::tests::process_session_poll_and_stop_are_not_a_new_process_run ... ok
+test tool::tests::process_session_start_intent_comes_from_argv ... ok
+test tool::tests::process_tool_requests_require_core_effect_identity ... ok
+test tool::tests::process_tools_cannot_disguise_child_mutations_as_prepared_effects ... ok
+test tool::tests::proves_no_effect_covers_exactly_the_instruction_quality_refusals ... ok
+test tool::tests::shell_exec_intent_is_exact_digest_not_a_command_prefix ... ok
+test tool::tests::shell_is_an_escape_hatch_not_a_verifier ... ok
+test tool::tests::unknown_process_tool_does_not_bind_command_or_argv ... ok
+test tool::tests::untrusted_error_prose_cannot_mint_an_approval_verdict ... ok
+test tool::tests::verification_is_typed_metadata_not_a_command_needle ... ok
+test tool::tests::write_set_intent_covers_only_the_exact_set ... ok
+test search::tests::postings_cap_saturates_without_panicking ... ok
+
+test result: ok. 178 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running unittests src\lib.rs (target\debug\deps\agent_platform_protocol-377f90c8eef1b4ef.exe)
+
+running 54 tests
+test contract::tests::active_features_are_bounded_sorted_and_unique ... ok
+test contract::tests::core_envelope_fields_and_causality_fail_closed ... ok
+test contract::tests::deadline_is_monotonic_and_zero_is_not_dispatchable ... ok
+test contract::tests::envelope_shape_rejects_missing_work_and_misplaced_request_ids ... ok
+test contract::tests::digest_is_fixed_lower_hex_sha256_of_exact_bytes ... ok
+test contract::tests::every_free_string_family_has_a_hard_bound ... ok
+test contract::tests::negotiated_profile_rejects_version_feature_and_schema_drift ... ok
+test contract::tests::ping_and_pong_are_stateless_liveness_only ... ok
+test contract::tests::request_has_a_stable_serde_golden_shape ... ok
+test contract::tests::response_carrier_is_explicit_bounded_and_pair_validated ... ok
+test contract::tests::response_pair_pins_physical_and_logical_identity ... ok
+test contract::tests::retry_changes_delivery_but_preserves_logical_work ... ok
+test contract::tests::structured_error_dispositions_reject_blind_effect_retry ... ok
+test json::tests::array_and_object_width_are_enforced ... ok
+test json::tests::depth_budget_fails_before_serde_recursion_limit ... ok
+test json::tests::empty_object_array_is_rejected_by_node_budget ... ok
+test json::tests::invalid_utf8_and_trailing_junk_are_rejected ... ok
+test json::tests::frame_sized_empty_object_array_hits_data_plane_node_cap ... ok
+test json::tests::object_keys_share_the_string_budget ... ok
+test json::tests::per_string_and_total_string_budgets_are_enforced ... ok
+test json::tests::small_document_round_trips ... ok
+test json::tests::typed_projection_runs_after_the_budget ... ok
+test operation::tests::accepted_body_requires_found_truth_for_both_dispositions ... ok
+test operation::tests::cancel_ack_preserves_commit_started_and_applied_truth ... ok
+test operation::tests::operation_dtos_reject_unknown_fields ... ok
+test operation::tests::operation_query_request_has_exact_golden_shape ... ok
+test operation::tests::request_validation_pins_route_kind_and_nonzero_generation ... ok
+test operation::tests::response_rejects_invalid_nested_result_and_identity_drift ... ok
+test work::tests::approval_target_summary_is_bounded_display_text ... ok
+test work::tests::artifacts_validate_reference_and_truncation_truth ... ok
+test work::tests::artifact_pages_carry_offset_and_continuation_truth ... ok
+test work::tests::cancel_ack_round_trips_both_truths ... ok
+test work::tests::changes_listing_round_trips_and_stays_bounded ... ok
+test work::tests::checkpoint_artifacts_are_store_names_not_paths ... ok
+test work::tests::continue_route_has_empty_body_and_validated_task ... ok
+test work::tests::context_listing_round_trips_a_mirrored_item_summary ... ok
+test work::tests::expectation_fields_do_not_change_the_historical_wire_bytes ... ok
+test work::tests::multi_line_goals_are_legal_but_other_controls_fail ... ok
+test work::tests::precise_receipts_never_claim_two_truths ... ok
+test work::tests::read_only_routes_reject_work_identity_like_every_run_scoped_route ... ok
+test work::tests::reported_run_config_and_continue_readiness_stay_self_consistent ... ok
+test work::tests::run_scoped_envelopes_reject_work_identity_and_kind_drift ... ok
+test work::tests::snapshot_response_is_bounded_and_self_validating ... ok
+test work::tests::snapshot_identity_facts_are_mandatory_and_bounded ... ok
+test work::tests::steer_receipt_shapes_stay_consistent ... ok
+test work::tests::steer_response_cannot_report_landing_on_another_task ... ok
+test work::tests::submission_payload_digest_is_stable_and_content_bound ... ok
+test work::tests::submit_result_disposition_and_task_facts_must_agree ... ok
+test work::tests::submit_bounds_and_conflict_inputs_fail_closed ... ok
+test work::tests::submit_result_query_binds_the_answer_to_the_asked_request ... ok
+test work::tests::subscribe_and_approval_dto_shapes_are_bounded ... ok
+test work::tests::suspend_receipt_names_only_what_it_suspended ... ok
+test work::tests::task_detail_golden_shape_round_trips ... ok
+test work::tests::work_submit_request_has_exact_golden_shape ... ok
+
+test result: ok. 54 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests\work_fixtures.rs (target\debug\deps\work_fixtures-06d56401640328fb.exe)
+
+running 15 tests
+test cancel_fixture_pair_reports_core_truth_not_optimism ... ok
+test approval_fixture_decision_is_the_exact_serbe_variant_name ... ok
+test endpoint_derivation_fixture_pins_the_shared_suffix_rule ... ok
+test envelope_primitives_stay_fail_closed ... ok
+test continue_fixture_pair_binds_the_active_task ... ok
+test error_fixture_carries_the_structured_conflict_fact ... ok
+test event_fixture_pins_compaction_usage_identity ... ok
+test event_fixture_pins_cache_write_and_miss_facts ... ok
+test event_fixture_pins_model_usage_facts ... ok
+test fixtures_reject_drifted_envelopes ... ok
+test model_used_fixture_exposes_usage_identity_cross_language ... ok
+test snapshot_fixture_pair_is_bounded_typed_and_watermarked ... ok
+test submit_fixture_pair_means_acceptance_with_task_binding ... ok
+test subscribe_fixture_pair_starts_the_stream_at_the_watermark ... ok
+test task_completion_fixture_pins_the_retired_fact_cross_language ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running unittests src\lib.rs (target\debug\deps\agent_replay-59fa3c715b739c1d.exe)
+
+running 62 tests
+test facts::tests::comparison_coverage_matches_an_independent_fresh_replay ... ok
+test facts::tests::pinned_constraint_is_visible_in_every_engine ... ok
+test facts::tests::forbidden_facts_leak_in_append_only_but_not_in_dynamic ... ok
+test facts::tests::required_facts_are_measured_per_turn ... ok
+test frame_report::gate_tests::the_trace_gate_passes_healthy_manifests_and_flags_violations ... ok
+test frame_report::tests::pairs_shadow_manifests_with_the_following_model_round ... ok
+test frame_report::tests::uncovered_rounds_and_run_boundaries_are_visible ... ok
+test frontier::tests::non_tool_events_are_ignored ... ok
+test frontier::tests::repeat_observations_show_up_as_redundant_not_advances ... ok
+test recovery::tests::a_new_model_round_over_an_unsettled_batch_is_interruption_evidence ... ok
+test recovery::tests::abrupt_loss_leaves_an_interrupted_batch_in_the_trace ... ok
+test recovery::tests::cancelled_turn_does_not_advance_the_successful_commit_barrier ... ok
+test recovery::tests::durable_terminal_checkpoint_wins_the_pre_audit_crash_window ... ok
+test recovery::tests::explicit_barrier_never_falls_back_to_a_later_bare_turn_completed ... ok
+test recovery::tests::explicit_barrier_owns_normal_turn_and_ignores_uncommitted_terminal_tail ... ok
+test recovery::tests::failed_turn_roundtrips_without_advancing_successful_recovery ... ok
+test recovery::tests::recovery_detects_seq_gaps ... ok
+test recovery::tests::recovery_locates_the_last_committed_barrier ... ok
+test recovery::tests::recovery_rebuild_excludes_the_uncommitted_tail_but_keeps_its_diagnostics ... ok
+test recovery::tests::recovery_rebuild_honors_the_requested_engine_kind ... ok
+test recovery::tests::recovery_rebuilds_context_state_deterministically ... ok
+test recovery::tests::recovery_replay_reports_the_interrupted_batch_end_to_end ... ok
+test recovery::tests::recovery_reports_the_turn_commit_failure_and_fences_after ... ok
+test recovery::tests::recovery_with_no_successful_turn_rebuilds_empty_context_truth ... ok
+test recovery::tests::restore_consistency_ignores_events_after_the_last_committed_barrier ... ok
+test recovery::tests::restore_then_incremental_replay_matches_full_rebuild ... ok
+test recovery::tests::run_start_marker_prevents_legacy_fallback_for_a_partial_first_turn_batch ... ok
+test recovery::tests::settle_accounting_mismatch_is_a_live_integrity_violation_not_crash_evidence ... ok
+test recovery::tests::settled_batches_and_plain_text_rounds_are_never_flagged ... ok
+test recovery::tests::verify_restore_consistency_detects_a_wrong_cover_seq ... ok
+test facts::tests::render_fact_comparison_covers_all_facts ... ok
+test run_summary::exec4_tests::bounded_lines_keep_the_boundary_across_an_oversized_line ... ok
+test run_summary::tests::a_full_run_folds_into_the_projection ... ok
+test run_summary::tests::open_debts_misses_and_active_tasks_stay_visible ... ok
+test run_summary::tests::required_misses_are_counted_from_real_serialized_events ... ok
+test run_summary::tests::two_runs_in_one_file_produce_two_summaries ... ok
+test run_summary::exec4_tests::per_file_summary_budget_and_omissions_are_counted ... ok
+test scenarios::tests::all_seven_scenarios_exist_and_are_non_trivial ... ok
+test scenarios::tests::completed_task_detail_is_archived_not_resurrected ... ok
+test scenarios::tests::dynamic_context_costs_far_less_on_heavy_scenarios ... ok
+test scenarios::tests::all_scenarios_replay_cleanly_through_all_engines ... ok
+test scenarios::tests::failing_rounds_are_verified_and_archived_in_test_fix_loop ... ok
+test scenarios::tests::pinned_constraint_survives_in_all_engines ... ok
+test scenarios::tests::dynamic_saves_tokens_without_losing_failure_facts ... ok
+test scenarios::tests::scenario_turns_emit_full_gc_before_turn_completed ... ok
+test scenarios::tests::supersession_reduces_cost_on_superseded_decisions ... ok
+test tests::an_unacknowledged_preview_receives_no_replay_reinforcement ... ok
+test tests::explicit_consumption_replays_only_the_final_recorded_subset ... ok
+test tests::invalid_facts_envelope_fails_the_replay_resolution ... ok
+test tests::legacy_metadata_fallback_still_resolves_without_a_top_level_envelope ... ok
+test tests::legacy_oversized_focus_and_pin_replay_without_failing ... ok
+test tests::old_and_new_event_forms_rebuild_identical_facts ... ok
+test tests::replay_answers_lifecycle_questions ... ok
+test tests::replay_file_ignores_other_runs ... ok
+test tests::replay_persists_error_until_verified_then_archives ... ok
+test tests::replay_reads_truncated_user_input_from_body_ref ... ok
+test tests::replay_tracks_pin_and_task_completion ... ok
+test tests::top_level_facts_win_over_the_metadata_fallback ... ok
+test tests::trace_line_over_the_cap_fails_closed ... ok
+test tests::truncated_preview_without_body_ref_fails_closed ... ok
+test tests::user_input_artifact_over_the_replay_cap_fails_closed ... ok
+test scenarios::tests::rolling_summary_bounds_but_loses_history ... ok
+
+test result: ok. 62 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.66s
+
+     Running unittests src\main.rs (target\debug\deps\agent_replay-c0defda3402e109f.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\agent_runtime-aae11bc550ed4921.exe)
+
+running 416 tests
+test actor::discovery_tests::capability_search_and_inspect_are_transient ... ok
+test actor::context_requirement_observation_tests::receipt_only_revision_keeps_miss_but_root_change_stales_it ... ok
+test actor::discovery_tests::completion_gate_refusal_stays_out_of_long_term_context ... ok
+test actor::discovery_tests::off_surface_refusal_is_an_attempt_incident_not_task_history ... ok
+test actor::edit_attempt_tests::a_later_success_consumes_the_attempt ... ok
+test actor::edit_attempt_tests::identical_launch_retry_at_unchanged_revision_is_provably_equivalent ... ok
+test actor::edit_attempt_tests::identical_retry_against_unchanged_facts_is_a_duplicate ... ok
+test actor::edit_attempt_tests::launch_success_consumes_the_resolution_fact ... ok
+test actor::edit_attempt_tests::non_dedupable_failures_and_tools_stay_out_of_the_ledger ... ok
+test actor::edit_attempt_tests::non_deterministic_and_non_process_failures_stay_out_of_the_launch_ledger ... ok
+test actor::model::failure_class_tests::final_pack_complementary_windows_of_one_revision_record_the_required_miss ... ok
+test actor::model::failure_class_tests::final_pack_coverage_requires_candidate_identity_and_complete_body ... ok
+test actor::model::failure_class_tests::final_pack_drop_of_a_duplicate_that_stays_visible_is_not_a_miss ... ok
+test actor::model::failure_class_tests::final_pack_partial_copy_does_not_cover_and_identical_text_does ... ok
+test actor::model::failure_class_tests::final_pack_prefers_optional_and_records_required_budget_exclusion ... ok
+test actor::model::failure_class_tests::final_required_miss_revokes_settlement_from_the_sent_arm ... ok
+test actor::model::failure_class_tests::model_failures_keep_semantic_class_and_retryability ... ok
+test actor::model::failure_class_tests::only_the_latest_completion_result_arms_repair ... ok
+test actor::model::failure_class_tests::settlement_diagnostics_are_the_only_common_envelope_and_audit_path ... ok
+test actor::recovery_surface_tests::failed_mutating_output_with_next_directory_arms_request ... ok
+test actor::recovery_surface_tests::missing_or_empty_next_directory_never_arms_request ... ok
+test actor::recovery_surface_tests::non_mutating_producer_never_arms_request ... ok
+test actor::recovery_surface_tests::observation_missing_read_without_next_directory_never_arms_request ... ok
+test actor::recovery_surface_tests::ok_output_never_arms_request ... ok
+test actor::recovery_surface_tests::target_is_truncated_to_bounded_length ... ok
+test actor::restore::exec6_extraction_tests::pseudo_references_and_malformed_unicode_protect_nothing ... ok
+test actor::restore::exec6_extraction_tests::typed_sealed_locators_in_runtime_fields_are_the_protection_evidence ... ok
+test actor::restore::exec6_extraction_tests::the_protection_set_is_bounded ... ok
+test actor::restore_tests::actor_starts_fenced_when_core_recovery_is_unresolved ... ok
+test actor::restore_tests::actor_epoch_mismatch_poison_is_fail_closed ... ok
+test actor::restore_tests::cancelled_late_tool_value_stays_cancelled_in_core_operation_truth ... ok
+test actor::restore_tests::after_model_completion_and_cancel_keep_one_terminal_at_the_actor_fence ... ok
+test actor::restore_tests::operation_query_remains_available_behind_the_recovery_fence ... ok
+test actor::restore_tests::operation_cancel_losing_to_a_core_terminal_returns_truth_without_fencing ... ok
+test actor::restore_tests::partial_atomic_cancel_wal_failure_fences_actor_and_stays_queryable ... ok
+test actor::restore_tests::precise_operation_cancel_rejects_identity_drift_and_returns_core_truth ... ok
+test actor::restore_tests::prepared_restore_stays_fenced_and_unpublished_until_finalize ... ok
+test actor::tools::settlement_output_tests::commit_conflict_drops_proposed_revisions_and_is_typed ... ok
+test actor::restore_tests::stale_user_input_maintenance_cannot_consume_a_new_turn_continuation ... ok
+test actor::tools::settlement_output_tests::execution_cleanup_failure_is_typed_and_drops_proposed_revisions ... ok
+test budget::tests::budget_saturates_at_zero ... ok
+test budget::tests::budget_subtracts_every_layer_from_the_window ... ok
+test budget::tests::empty_layer_costs_at_most_the_wire_overhead ... ok
+test budget::tests::final_guard_cannot_omit_mandatory_schemas ... ok
+test budget::tests::final_guard_omits_only_the_largest_explicit_optional_schema ... ok
+test budget::tests::layer_tokens_follow_the_wire_form ... ok
+test budget::tests::pack_window_is_kernel_cap_min_provider ... ok
+test budget::tests::surface_bound_is_deterministic_and_smallest_first ... ok
+test actor::tools::settlement_output_tests::every_unsettled_projection_is_bounded_and_drops_proposed_facts ... ok
+test capability::tests::a_repeat_load_is_a_cheap_no_op_that_names_the_loaded_set ... ok
+test capability::tests::capability_decision_leases_release_to_warm_without_ttl ... ok
+test capability::tests::capability_output_metadata_cannot_forge_runtime_facts ... ok
+test capability::tests::capability_restore_cannot_promote_live_disabled_or_quarantined_authority ... ok
+test capability::tests::capability_restore_reports_only_registered_rows_as_applied ... ok
+test capability::tests::capability_results_carry_no_facts_and_base_facts_route_through ... ok
+test capability::tests::capability_snapshot_restore_keeps_per_tool_surface ... ok
+test capability::tests::capability_tools_cool_under_the_unified_surface_budget_with_root_protection ... ok
+test capability::tests::capability_wrapper_preserves_the_base_coverage_projection ... ok
+test budget::tests::surface_bound_never_trims_core_or_control_tools ... ok
+test capability::tests::host_persistent_load_is_a_source_until_explicit_unload ... ok
+test capability::tests::invocation_uses_the_registered_grant_not_the_live_manifest ... ok
+test capability::tests::legacy_capability_snapshot_json_without_tool_list_deserializes ... ok
+test capability::tests::legacy_whole_capability_checkpoint_migrates_to_all_tools ... ok
+test capability::tests::loading_one_capability_tool_never_surfaces_siblings ... ok
+test capability::tests::read_skill_serves_an_active_body_and_refuses_without_a_catalog ... ok
+test capability::tests::restore_unions_current_host_sources_with_checkpoint_residency ... ok
+test capability::tests::skill_declarations_are_metadata_not_runtime_contracts ... ok
+test capability::tests::unified_gc_cools_capability_tools_with_builtin_root_semantics ... ok
+test capability::tests::effectful_capability_invoke_persists_remote_ack ... ok
+test capability::tests::unloading_one_capability_tool_keeps_siblings_loaded ... ok
+test capability::tests::unrelated_loads_never_cool_sibling_tools ... ok
+test capability::tests::unified_snapshot_fences_capability_mutation_while_base_is_captured ... ok
+test checkpoint::store_tests::load_refuses_a_header_that_declares_an_over_cap_payload ... ok
+test checkpoint::store_tests::oversized_payload_refuses_before_any_file_is_created ... ok
+test checkpoint::store_tests::aggregate_byte_budget_prunes_oldest_first ... ok
+test checkpoint::store_tests::retention_and_listing_ignore_foreign_json_files ... ok
+test checkpoint::tests::checkpoint_refuses_more_than_the_bounded_ack_debt_set ... ok
+test checkpoint::tests::checkpoint_rejects_noncanonical_or_impossible_requirement_sets ... ok
+test checkpoint::tests::decode_accepts_envelope_and_legacy_json_and_fails_closed_otherwise ... ok
+test checkpoint::tests::legacy_v1_deserializes_only_to_receive_an_explicit_version_rejection ... ok
+test checkpoint::tests::legacy_v3_deserializes_only_to_receive_an_explicit_version_rejection ... ok
+test checkpoint::tests::legacy_v4_string_criteria_and_weak_claim_restore_fail_closed ... ok
+test checkpoint::store_tests::retention_prunes_the_oldest_and_keeps_the_newest ... ok
+test checkpoint::tests::v4_round_trip_preserves_a_progress_proposal_exactly ... ok
+test checkpoint::tests::v4_round_trip_preserves_task_surface_and_authority_shape ... ok
+test execution::body_cache::tests::a_window_for_another_identity_is_not_attached ... ok
+test execution::body_cache::tests::dormant_entry_stays_ineligible_when_the_identity_changed ... ok
+test execution::body_cache::tests::eligible_rows_carry_the_recorded_window_verbatim ... ok
+test execution::body_cache::tests::invalidation_rules_match_mutation_footprints ... ok
+test execution::body_cache::tests::oversized_bodies_are_never_cached ... ok
+test execution::body_cache::tests::record_is_bounded_and_lru_evicts_oldest ... ok
+test execution::body_cache::tests::unknown_window_stays_unknown_instead_of_becoming_whole_file ... ok
+test execution::classify::tests::body_in_last_prompt_is_body_visible_current ... ok
+test execution::classify::tests::descriptor_exposure_of_a_consumed_body_is_protocol_checkpoint_missing ... ok
+test execution::classify::tests::digest_change_is_changed ... ok
+test execution::classify::tests::external_descriptor_is_descriptor_only ... ok
+test execution::classify::tests::gc_warm_wins_over_fresh_identity ... ok
+test execution::classify::tests::no_fact_first_read_is_first ... ok
+test execution::classify::tests::old_selected_current_wire_name_still_parses ... ok
+test execution::classify::tests::pending_revalidation_descriptor_of_a_consumed_body_is_protocol_checkpoint_missing ... ok
+test execution::classify::tests::pending_revalidation_without_gc_is_needs_revalidation ... ok
+test execution::classify::tests::same_hash_after_unknown_is_checked_fresh_not_first ... ok
+test execution::classify::tests::selected_descriptor_without_a_body_read_stays_descriptor_only ... ok
+test execution::memo::tests::lookup_is_always_a_miss_in_phase_1 ... ok
+test execution::memo::tests::writers_and_shells_are_never_memoizable ... ok
+test execution::needs::tests::catalog_predicate_uses_warm_cold_or_external ... ok
+test execution::needs::tests::empty_inputs_derive_no_needs ... ok
+test execution::needs::tests::evidence_refs_are_evidence_needed ... ok
+test execution::needs::tests::external_catalog_is_evidence_needed ... ok
+test execution::needs::tests::open_loops_are_open_loop_needs_evidence_not_an_explore_plan ... ok
+test execution::needs::tests::user_instruction_does_not_invent_an_action_need ... ok
+test execution::tests::a_new_failure_cannot_resolve_itself_from_a_cached_resource_fact ... ok
+test execution::tests::anchor_revision_change_does_not_promote_old_pass ... ok
+test execution::tests::attempt_incidents_survive_a_checkpoint_round_trip_as_absence ... ok
+test execution::tests::attributed_exploratory_missing_read_is_evidence_not_completion_debt ... ok
+test execution::tests::attributed_task_rooted_missing_read_remains_completion_debt ... ok
+test execution::tests::cargo_test_command_is_not_a_verification_without_typed_metadata ... ok
+test execution::tests::changed_edit_refusal_advances_lineage_instead_of_erasing_history ... ok
+test execution::tests::checkpoint_body_demand_gets_existing_revalidation_quota_first ... ok
+test execution::tests::completion_repair_checkpoint_round_trips_legal_multibyte_criteria ... ok
+test execution::tests::dead_fields_are_ignored_on_old_checkpoints ... ok
+test execution::tests::dispatcher_lane_facts_verify_without_metadata_stamps ... ok
+test execution::tests::domain_equivalent_pass_requires_matching_class_identity_and_declaration ... ok
+test execution::tests::duplicate_no_progress_refusal_counts_toward_the_stall_counter ... ok
+test execution::tests::edit_target_obligation_resolves_only_at_new_digest ... ok
+test execution::tests::emission_ledger_survives_resume_serialization ... ok
+test execution::tests::evidence_vec_and_delta_ring_stay_bounded ... ok
+test execution::tests::exact_candidate_family_success_resolves_after_install_epoch_change ... ok
+test execution::tests::exact_verification_pass_reuse_requires_the_complete_current_identity ... ok
+test execution::tests::executable_obligation_opens_and_survives_unrelated_progress ... ok
+test execution::tests::executable_resolution_requires_the_exact_program_candidate_family ... ok
+test execution::tests::execution_ready_matches_verified_current_label ... ok
+test execution::tests::failed_file_observation_is_not_checked ... ok
+test execution::tests::failed_process_execution_still_bumps_the_world_revision ... ok
+test execution::tests::failed_verification_does_not_resolve_failure_history ... ok
+test execution::tests::failed_verification_is_due_not_settled ... ok
+test execution::tests::failure_after_trusted_verification_reblocks_readiness ... ok
+test execution::tests::failure_cluster_needs_the_same_failure_class ... ok
+test execution::tests::foreground_resources_are_exact_mentions_of_known_paths ... ok
+test execution::tests::frontier_advice_emits_once_until_an_advance ... ok
+test execution::tests::frontier_advisory_fires_after_threshold_and_view_rows_are_typed ... ok
+test execution::tests::fs_read_same_digest_is_redundant_and_new_digest_advances ... ok
+test execution::tests::git_status_repeat_at_same_revision_is_redundant_evidence ... ok
+test execution::tests::identical_read_after_unknown_reconfirms_without_advancing_frontier ... ok
+test execution::tests::invented_path_streak_across_spellings_surfaces_the_cluster_stall ... ok
+test execution::tests::known_edit_advances_world_and_invalidates_revision_bound_evidence ... ok
+test execution::tests::known_write_of_a_new_file_does_not_stale_current_verification ... ok
+test execution::tests::known_write_of_an_existing_digest_stales_verification ... ok
+test execution::tests::later_file_observation_replaces_the_stale_digest ... ok
+test execution::tests::legacy_failed_command_restores_fail_closed_without_typed_identity ... ok
+test execution::tests::legacy_failure_can_be_reconciled_by_exact_raw_identity ... ok
+test execution::tests::ls_is_not_a_verification_and_keeps_resource_facts ... ok
+test execution::tests::mutation_after_verification_returns_to_due ... ok
+test execution::tests::mutation_then_current_verification_is_verified_current ... ok
+test execution::tests::nl_verify_without_obligation_is_not_due ... ok
+test execution::tests::obligation_source_tools_track_live_rows_only ... ok
+test execution::tests::only_candidate_family_matched_success_resolves_the_executable_obligation ... ok
+test execution::tests::only_trusted_verify_attribution_mints_reusable_verification ... ok
+test execution::tests::open_obligation_with_current_verification_is_working ... ok
+test execution::tests::open_obligation_without_current_verification_is_working ... ok
+test execution::tests::open_turn_projection_shows_path_revision_without_persisting ... ok
+test execution::tests::open_turn_projection_skips_transient_results ... ok
+test execution::tests::open_turn_unknown_mutation_keeps_projected_checked_files ... ok
+test execution::tests::patch_files_array_updates_checked_paths_without_wiping_others ... ok
+test execution::tests::pending_revalidation_past_the_round_cap_is_not_checked ... ok
+test execution::tests::producer_metadata_cannot_forge_outcome_equivalence ... ok
+test execution::tests::progress_resets_the_stall_counter ... ok
+test execution::tests::project_marker_blocker_uses_the_typed_marker_not_command_text ... ok
+test execution::tests::recall_after_fix_note_turn_does_not_inherit_need_verify ... ok
+test execution::tests::redundant_round_does_not_clear_active_failure_cluster ... ok
+test execution::tests::refusal_observation_of_a_changed_digest_marks_the_source_changed ... ok
+test execution::tests::refusal_observation_resolves_needs_revalidation_without_a_reread ... ok
+test execution::tests::refused_mutation_stamps_the_observed_fact_without_bumping_the_world ... ok
+test execution::tests::repeated_identical_refusals_surface_the_stall_warning ... ok
+test execution::tests::repeated_identical_verification_pass_is_redundant_not_progress ... ok
+test execution::tests::restore_rejects_oversized_frontier_fields ... ok
+test execution::tests::revalidate_changed_hash_marks_verification_stale ... ok
+test execution::tests::revalidate_missing_path_drops_from_checked_view ... ok
+test execution::tests::runtime_argument_digest_not_command_text_controls_exact_failure_resolution ... ok
+test execution::tests::same_fingerprint_accumulates_and_new_fingerprint_advances_the_epoch ... ok
+test execution::tests::settlement_is_working_without_covered_mutation ... ok
+test execution::tests::spec_change_keeps_obligation_without_due_on_notes ... ok
+test execution::tests::speculative_path_miss_records_negative_fact_without_task_obligation ... ok
+test execution::tests::stale_resource_evidence_is_hidden_but_keeps_bounded_fingerprint ... ok
+test checkpoint::tests::startup_checkpoint_decode_refuses_an_oversized_file_at_the_read_bound ... ok
+test execution::tests::stall_advice_emits_once_per_non_advancing_period ... ok
+test execution::tests::success_clears_only_the_matching_failed_command ... ok
+test execution::tests::stall_signature_change_resets_the_counter ... ok
+test execution::tests::task_rooted_path_miss_stays_an_obligation ... ok
+test execution::tests::targeted_directive_keeps_unrooted_novel_evidence_off_the_task_frontier ... ok
+test execution::tests::trusted_equivalent_success_retires_nondeterministic_debt ... ok
+test execution::tests::trusted_verification_pass_keeps_an_unrelated_failure_blocker ... ok
+test execution::tests::trusted_verification_resolves_only_its_rooted_edit_blocker ... ok
+test execution::tests::typed_locator_refusals_are_incidents_but_resource_debt_stays_debt ... ok
+test execution::tests::typed_resolution_preserves_an_unrelated_failure_domain ... ok
+test execution::tests::typed_verification_does_not_keep_an_old_pass_after_mutation ... ok
+test execution::tests::unknown_after_current_pass_stales_workspace_coverage_even_when_tracked_hashes_match ... ok
+test execution::tests::unknown_after_resources_coverage_recovers_when_covered_hashes_match ... ok
+test execution::tests::unknown_footprint_never_claims_progress_but_accumulates_debt ... ok
+test execution::tests::unknown_shell_then_same_hash_is_fresh_again ... ok
+test execution::tests::unresolved_failure_overflow_survives_directives_and_stays_fail_closed ... ok
+test execution::tests::unrooted_read_failure_needs_exact_speculative_negative_attribution ... ok
+test execution::tests::untrusted_verification_pass_keeps_failed_attempts_open ... ok
+test execution::tests::verification_cap_keeps_one_current_proof_per_domain_identity ... ok
+test execution::tests::verified_current_survives_progress_only_anchor_change ... ok
+test execution::tests::view_stays_a_pure_read_and_never_consumes_the_ledger ... ok
+test execution::tests::workspace_mutation_invalidates_speculative_negative_facts ... ok
+test execution::tests::world_progress_clears_the_failure_cluster ... ok
+test frame::gate_tests::duplicate_bodies_and_unbounded_content_fail_the_gate ... ok
+test frame::gate_tests::external_refs_stay_descriptors_and_zone_stats_stay_consistent ... ok
+test frame::gate_tests::task_constraints_and_criteria_are_never_missing ... ok
+test frame::gate_tests::the_compiler_is_engine_agnostic_over_materialization_shapes ... ok
+test frame::gate_tests::unresolved_debts_and_required_misses_must_surface ... ok
+test frame::tests::cap_omissions_are_not_counted_as_duplicates ... ok
+test frame::tests::cross_zone_duplicates_are_counted_not_repeated ... ok
+test frame::tests::oversized_content_is_bounded_and_external_refs_stay_descriptors ... ok
+test frame::tests::required_misses_and_anchor_revision_travel_with_the_manifest ... ok
+test frame::tests::the_manifest_is_deterministic_and_covers_the_contract ... ok
+test host::tests::optional_accessors_error_on_a_registered_wrong_type ... ok
+test host::tests::optional_accessors_return_the_registered_service ... ok
+test host::tests::optional_accessors_treat_absence_as_none ... ok
+test opportunity::tests::basis_mismatch_between_fact_and_state_is_not_ready ... ok
+test opportunity::tests::eligible_key_is_stable_per_basis_and_moves_with_the_world ... ok
+test opportunity::tests::initial_task_is_not_ready_without_durable_work_or_verification ... ok
+test opportunity::tests::mutation_without_current_verification_is_not_ready ... ok
+test opportunity::tests::offer_key_survives_serialization_round_trip ... ok
+test opportunity::tests::open_loops_obligations_recovery_cleanup_and_pending_proposal_block_first ... ok
+test opportunity::tests::recorded_offer_keys_stay_bounded_in_execution_state ... ok
+test output::tests::bounds_unicode_output_and_preserves_both_ends ... ok
+test output::tests::oversized_provider_error_is_capped_with_a_marker ... ok
+test output::tests::preserves_output_within_the_limit ... ok
+test output::tests::provider_error_within_cap_is_preserved ... ok
+test platform::tests::accepted_subscription_projects_only_wal_first_runtime_event ... ok
+test platform::tests::authorization_consumes_deadline_before_actor_dispatch ... ok
+test platform::tests::bound_session_query_reaches_the_actor ... ok
+test platform::tests::connection_grant_ignores_forged_wire_authority_ref ... ok
+test platform::tests::core_cancelled_truth_alone_is_not_a_runtime_cancel_ack ... ok
+test platform::tests::decoded_json_node_budget_never_enters_the_actor ... ok
+test platform::tests::denied_query_never_enters_the_actor ... ok
+test platform::tests::inherited_pipe_analogue_forwards_one_frame_through_the_adapter ... ok
+test platform::tests::oversize_and_malformed_envelopes_never_enter_the_actor ... ok
+test platform::tests::query_canonicalizes_found_identity_and_rejects_drift ... ok
+test platform::tests::revoked_session_is_denied_without_entering_the_actor ... ok
+test platform::tests::session_registry_bounds_live_grants ... ok
+test platform::work::tests::approval_risk_mirrors_the_gate_declaration ... ok
+test platform::work::tests::approval_target_summary_is_sanitized_and_bounded ... ok
+test platform::work::tests::approval_target_summary_projects_the_well_known_argument_keys ... ok
+test platform::work::tests::runtime_error_cases_cover_receipt_semantics ... ok
+test platform::work::tests::session_registry_count_reflects_install_and_revoke ... ok
+test plugin::tests::activate_skill_records_intent_without_runtime_effect ... ok
+test plugin::tests::activation_flow_enable_disable_quarantine ... ok
+test plugin::tests::duplicate_install_and_unknown_ops_are_refused ... ok
+test plugin::tests::hook_order_is_deterministic_across_active_packages ... ok
+test plugin::tests::hook_order_skips_disabled_and_quarantined_packages ... ok
+test plugin::tests::hook_views_expose_the_bounded_firing_contract ... ok
+test plugin::tests::install_registers_but_never_activates ... ok
+test plugin::tests::install_rejects_invalid_manifest ... ok
+test plugin::tests::list_sorts_and_uninstall_clears ... ok
+Junction created for C:\Users\Ye_Luo\AppData\Local\Temp\.tmpenQ9IL\skills <<===>> C:\Users\Ye_Luo\AppData\Local\Temp\.tmplmFjnx
+test plugin::tests::skill_read_refuses_an_in_package_junction_to_an_outside_directory ... ok
+test plugin::tests::skill_read_refuses_an_oversized_body_instead_of_truncating ... ok
+test plugin::tests::skill_read_refuses_manifest_only_installs_and_path_escapes ... ok
+test plugin::tests::skill_read_requires_an_active_package_and_an_active_skill ... ok
+test plugin::tests::skill_read_serves_a_nested_body_through_a_real_subdirectory ... ok
+test execution::tests::thousands_of_file_observations_stay_capped ... ok
+test plugin::tests::skill_views_are_metadata_and_never_read_instructions ... ok
+test plugin::tests::skill_read_serves_an_active_skill_from_its_package_root ... ok
+test plugin::tests::test_runs_outside_the_workspace_with_a_scrubbed_env ... ok
+test plugin::tests::test_runs_self_checks_and_reports_failures ... ok
+test plugin::tests::test_that_floods_the_pipe_still_completes_bounded ... ok
+test policy::tests::acceptance_without_due_does_not_prefer_verify_tools ... ok
+test policy::tests::active_call_pins_its_tool_as_must_surface ... ok
+test policy::tests::anchor_fields_derive_typed_families ... ok
+test policy::tests::derivation_is_bounded_and_deterministic ... ok
+test policy::tests::derivation_never_names_absent_tools ... ok
+test policy::tests::empty_safe_point_derives_nothing ... ok
+test policy::tests::evidence_refs_prefer_context_manage_without_external_catalog ... ok
+test policy::tests::focus_without_anchor_derives_no_action_plan ... ok
+test policy::tests::need_evidence_prefers_context_manage ... ok
+test policy::tests::no_need_evidence_does_not_prefer_context_manage ... ok
+test policy::tests::note_turn_intent_does_not_prefer_mutate ... ok
+test policy::tests::open_loops_prefer_context_manage ... ok
+test policy::tests::question_intent_does_not_prefer_mutate ... ok
+test policy::tests::unknown_plugin_is_not_an_escape_hatch_for_need_verify ... ok
+test policy::tests::unresolved_failure_does_not_prefer_mutate ... ok
+test policy::tests::verification_due_prefers_capability_search_when_no_verifier ... ok
+test policy::tests::verification_due_prefers_declared_verify_role ... ok
+test policy::tests::verification_due_uses_escape_hatch_last ... ok
+test prompt::layout_tests::catalog_state_moves_after_history_without_freezing_or_expanding_tools ... ok
+test prompt::layout_tests::layouts_preserve_focus_selected_order_content_roles_and_checkpoint ... ok
+test prompt::layout_tests::progress_changes_only_the_last_message_when_evidence_is_unchanged ... ok
+test prompt::tests::a_body_containing_the_header_literal_does_not_decide_the_split ... ok
+test prompt::tests::a_cached_but_unrehydrated_body_proves_no_coverage ... ok
+test prompt::tests::a_clipped_read_does_not_prove_coverage_of_its_declared_range ... ok
+test prompt::tests::a_clipped_rehydrated_window_never_proves_coverage ... ok
+test prompt::tests::a_disjoint_retained_window_does_not_cancel_the_spilled_window ... ok
+test prompt::tests::a_newer_revision_window_does_not_cover_the_older_revision ... ok
+test prompt::tests::a_nonempty_selection_declares_one_epoch_message ... ok
+test prompt::tests::a_path_keyed_cache_row_cannot_answer_an_uncovered_window ... ok
+test prompt::tests::a_row_that_never_reinjects_contributes_no_window ... ok
+test prompt::tests::a_whole_file_read_still_deduplicates_the_historical_body ... ok
+test prompt::tests::an_already_covered_window_is_not_reinjected ... ok
+test prompt::tests::an_empty_selection_declares_an_explicit_empty_split ... ok
+test prompt::tests::an_identity_match_without_any_window_never_omits_the_historical_record ... ok
+test prompt::tests::an_unrelated_files_window_never_covers_a_required_same_revision_record ... ok
+test prompt::tests::assembler_checkpoints_long_turn_frames_to_the_retained_tail ... ok
+test prompt::tests::catalog_index_lists_unsurfaced_names_as_a_system_layer ... ok
+test prompt::tests::checkpoint_spill_rehydrates_only_lost_fresh_identities ... ok
+test prompt::tests::containing_window_of_the_same_revision_still_deduplicates ... ok
+test prompt::tests::covers_path_is_slash_normalized_and_not_a_prefix_cousin ... ok
+test prompt::tests::disjoint_window_of_the_same_revision_does_not_erase_the_historical_body ... ok
+test prompt::tests::external_refs_render_as_low_authority_observations ... ok
+test prompt::tests::foreground_evidence_keeps_the_body_even_when_checked ... ok
+test prompt::tests::frontier_warning_and_typed_evidence_render_under_the_cap ... ok
+test prompt::tests::identical_items_assemble_identically_regardless_of_diagnostics_counts ... ok
+test prompt::tests::injected_instructions_cannot_gain_system_precedence ... ok
+test prompt::tests::malicious_file_and_tool_content_stays_in_the_tool_role ... ok
+test prompt::tests::progress_does_not_omit_errors ... ok
+test prompt::tests::progress_identity_alone_keeps_the_only_historical_body ... ok
+test prompt::tests::progress_identity_does_not_erase_stamped_shell_evidence ... ok
+test prompt::tests::rehydrated_body_coverage_comes_from_its_own_window ... ok
+test prompt::tests::required_context_misses_are_rendered_with_recovery_paths ... ok
+test prompt::tests::required_miss_changes_do_not_invalidate_the_declared_evidence_prefix ... ok
+test prompt::tests::required_miss_rendering_is_bounded ... ok
+test prompt::tests::restored_protocol_bodies_are_accounted_apart_from_selected_context ... ok
+test prompt::tests::retained_exact_fs_read_body_deduplicates_historical_copy ... ok
+test prompt::tests::retrieved_history_never_renders_as_system ... ok
+test prompt::tests::runtime_facts_do_not_leak_host_paths_or_env ... ok
+test prompt::tests::runtime_facts_follow_policy_and_are_budgeted ... ok
+test prompt::tests::selected_working_context_renders_catalog_census_and_path ... ok
+test prompt::tests::settlement_arm_changes_only_the_settlement_fact_for_the_same_state ... ok
+test prompt::tests::stall_warning_renders_and_survives_list_trimming ... ok
+test prompt::tests::task_anchor_view_renders_in_focus_frame_without_duplicating_goal ... ok
+test prompt::tests::task_progress_drops_whole_fixed_rows_by_priority ... ok
+test prompt::tests::task_progress_is_omitted_when_not_projected ... ok
+test prompt::tests::task_progress_packing_never_cuts_a_record_mid_line ... ok
+test prompt::tests::task_progress_prompt_is_hard_capped ... ok
+test prompt::tests::volatile_item_state_does_not_rewrite_the_evidence_block ... ok
+test services::tests::services_share_one_kernel_and_round_trip_the_registry ... ok
+test status::tests::anchor_revisions_belong_to_their_own_task ... ok
+test status::tests::debts_and_misses_and_warnings_stay_bounded_and_counted ... ok
+test status::tests::the_projection_folds_a_product_like_event_sequence ... ok
+test status::tests::the_task_line_names_the_closure_state ... ok
+test surface::tests::budget_omission_after_compilation_drops_the_stale_profile ... ok
+test surface::tests::compile_schema_profiles_blocks_must_surface_and_filters_the_plan ... ok
+test surface::tests::completion_finalization_is_a_text_only_audited_surface ... ok
+test surface::tests::completion_finalization_keeps_a_reason_when_the_sample_is_full ... ok
+test surface::tests::hostile_dispatcher_omissions_are_bounded_before_entering_turn_state ... ok
+test surface::tests::keep_ready_omissions_name_their_authority ... ok
+test surface::tests::legacy_omission_rows_default_to_unknown_origin ... ok
+test plugin::tests::test_times_out_and_kills_the_tree ... ok
+test surface::tests::locally_generated_omission_names_are_defensively_bounded ... ok
+test surface::tests::must_is_never_trimmed_and_keep_ready_never_enters_the_prompt ... ok
+test surface::tests::maximal_multibyte_report_stays_below_the_wire_cap ... ok
+test surface::tests::optional_schema_rejection_stays_out_of_the_ready_report ... ok
+test surface::tests::oversized_prefer_does_not_waste_space_available_to_a_smaller_default ... ok
+test surface::tests::provider_degradation_is_deterministic_and_cannot_remove_must ... ok
+test surface::tests::omitted_rows_carry_their_authority_origin ... ok
+test surface::tests::recovery_mark_never_touches_absent_or_unrelated_tools ... ok
+test surface::tests::recovery_mark_relabels_only_the_exact_tool ... ok
+test surface::tests::selected_rows_distinguish_task_intent_from_catalog_loads ... ok
+test surface::tests::snapshot_keeps_a_valid_long_tool_identity_while_the_event_stays_bounded ... ok
+test surface::tests::task_prefer_packs_before_catalog_defaults ... ok
+test surface::tests::unsupported_schema_keywords_exclude_the_tool_from_the_surface ... ok
+test task::tests::activate_suspends_and_complete_closes ... ok
+test task::tests::an_oversized_legacy_snapshot_restores_inside_the_bounds ... ok
+test task::tests::an_uncommitted_transition_changes_nothing ... ok
+test task::tests::anchor_is_whole_set_cas_bounded_and_idempotent ... ok
+test task::tests::anchor_patch_applies_only_touched_fields ... ok
+test task::tests::anchor_patch_kind_classifies_authority ... ok
+test task::tests::anchor_root_claims_project_boundedly_with_strength_and_source ... ok
+test task::tests::anchor_root_claims_truncate_beyond_the_projection_cap ... ok
+test task::tests::anchor_survives_suspend_and_resume ... ok
+test task::tests::anchor_validation_is_bounded_and_refuses_empty_entries ... ok
+test task::tests::completed_hot_rows_retire_at_the_bounded_window_and_resumables_survive ... ok
+test task::tests::completed_task_rejects_anchor_replacement ... ok
+test task::tests::completed_task_rejects_tool_requirement_replacement ... ok
+test task::tests::completion_readiness_accepts_the_fully_settled_task ... ok
+test task::tests::completion_readiness_fences_current_table_revision_and_source_recomposition ... ok
+test task::tests::completion_readiness_rejects_open_loops_but_not_advisory_next_action ... ok
+test task::tests::completion_readiness_rejects_open_obligation_and_failed_command ... ok
+test task::tests::completion_readiness_rejects_stale_or_fabricated_identity ... ok
+test task::tests::completion_readiness_requires_a_live_claim_for_every_criterion ... ok
+test task::tests::completion_records_are_typed_one_per_completed_task ... ok
+test task::tests::completion_records_stay_queryable_inside_the_hot_window ... ok
+test task::tests::completion_repair_identity_ignores_anchor_and_world_churn ... ok
+test surface::tests::report_rows_are_bounded_but_totals_are_exact ... ok
+test task::tests::criterion_view_line_names_the_required_domain_when_declared ... ok
+test task::tests::evidence_required_without_criteria_has_an_explicit_undeclared_blocker ... ok
+test task::tests::evidence_snapshot_never_acts_as_a_completion_gate ... ok
+test task::tests::exact_current_completion_evidence_attaches_refs_and_stale_does_not ... ok
+test task::tests::explicit_operator_bypasses_semantic_blockers_but_not_commit_safety ... ok
+test task::tests::generic_anchor_updates_cannot_mint_receipts_and_boundary_change_clears_them ... ok
+test task::tests::latest_failure_or_source_change_cannot_reanimate_an_old_pass ... ok
+test task::tests::legacy_unbound_criterion_deserializes_but_fails_closed ... ok
+test task::tests::model_proposal_fails_closed_without_declared_coverage ... ok
+test task::tests::prepare_patch_anchor_bumps_revision_and_reports_kind ... ok
+test task::tests::prepare_patch_anchor_rejects_completed_and_stale_revisions ... ok
+test task::tests::progress_only_cas_keeps_current_verification_and_boundary_change_stales_it ... ok
+test task::tests::prospective_terminal_snapshot_matches_the_committed_shape ... ok
+test task::tests::receipt_requires_fact_provenance_to_share_the_declaration_identity ... ok
+test task::tests::refocusing_the_same_goal_resumes_the_same_task ... ok
+test task::tests::restore_drops_orphan_completion_records_instead_of_inheriting_them ... ok
+test task::tests::restored_anchor_cannot_follow_a_recomposed_host_table ... ok
+test task::tests::suspend_active_clears_the_active_slot ... ok
+test task::tests::suspend_and_resume_preserve_task_owned_tool_requirements ... ok
+test task::tests::task_catalog_saturation_fails_closed ... ok
+test task::tests::task_goal_over_anchor_bound_is_rejected ... ok
+test task::tests::task_state_and_verification_bases_move_independently ... ok
+test task::tests::completions_beyond_the_hot_window_keep_the_checkpoint_relation_valid ... ok
+test task::tests::tool_requirement_validation_is_bounded_and_exact_name_unique ... ok
+test task::tests::tool_requirements_are_whole_set_cas_normalized_and_idempotent ... ok
+test task::tests::unbound_convenience_constructor_is_deliberately_fail_closed ... ok
+test task::tests::unknown_task_ids_are_rejected ... ok
+test task::tests::verification_basis_consumers_agree_through_progress_boundary_and_restore ... ok
+test task::tests::whole_anchor_replace_matches_authority_semantics_of_patches ... ok
+test task::tests::the_checkpoint_task_snapshot_stays_bounded_across_a_thousand_completions ... ok
+
+test result: ok. 416 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.24s
+
+     Running tests\actor\main.rs (target\debug\deps\actor-33b5ea71b3c7ec62.exe)
+
+running 96 tests
+test barrier::failed_cancel_barrier_returns_recovery_required_and_never_claims_completion ... ok
+test barrier::failed_barrier_blocks_turn_completed_and_marks_recovery_required ... ok
+test barrier::failed_model_usage_append_never_publishes_a_settled_failure ... ok
+test barrier::failed_turn_terminal_waits_for_its_barrier_and_fences_a_failed_flush ... ok
+test barrier::partial_startup_append_failure_fences_work_without_stop_repairing_the_prefix ... ok
+test barrier::startup_flush_failure_fences_work_without_retrying_flush_on_stop ... ok
+test barrier::turn_completed_is_broadcast_only_after_the_barrier ... ok
+test barrier::work_requires_one_successful_start_and_duplicate_start_writes_no_marker ... ok
+test budget::a_large_response_reserve_does_not_erase_the_working_set_budget ... ok
+test budget::engine_receives_only_the_context_frame_budget ... ok
+test busy::actor_rejects_mutation_commands_while_a_turn_runs ... ok
+test busy::dropping_all_handles_still_shuts_down_cleanly ... ok
+test busy::cancel_then_new_turn_drops_stale_completion ... ok
+test busy::stop_ends_the_actor_cleanly ... ok
+test context_commit::partial_user_input_ingest_failure_restores_before_accepting_next_input ... ok
+test context_commit::partial_user_input_ingest_with_failed_rollback_requires_recovery ... ok
+test context_commit::user_input_maintain_failure_rolls_back_the_context_plane ... ok
+test context_commit::user_input_maintain_rollback_failure_fences_the_runtime ... ok
+test context_commit::user_input_maintained_audit_failure_fences_the_runtime ... ok
+test context_commit::user_message_accepted_audit_failure_fences_the_runtime ... ok
+test focus::failed_clear_focus_never_mutates_the_task_table ... ok
+test focus::failed_focus_never_mutates_the_task_table ... ok
+test focus::journal_failure_after_focus_never_splits_task_and_context ... ok
+test focus::maintenance_failure_rolls_back_context_before_rejecting_focus ... ok
+test focus::rollback_failure_poison_fences_further_runtime_mutation ... ok
+test input::applied_user_input_is_consumed_then_archived_when_the_turn_commits ... ok
+test input::before_model_maintain_failure_journals_the_phase_and_settles_the_input ... ok
+test input::busy_user_message_is_recorded_as_rejected_and_not_ingested ... ok
+test context_commit::checkpoint_assembly_runs_checkpoint_maintenance_once ... ok
+test input::output_broker_spills_oversized_tool_output_end_to_end ... ok
+test input::queued_user_message_applies_after_the_busy_turn_is_cancelled ... ok
+test input::structurally_empty_model_completion_does_not_complete_the_turn ... ok
+test input::user_message_event_is_a_bounded_preview_while_ingest_keeps_the_body ... ok
+test input::user_message_stores_the_exact_body_once_when_a_workspace_is_wired ... ok
+test input::focus_and_cancel_commands_do_not_go_through_the_user_message_envelope ... ok
+test materialize_cancel::a_fresh_round_runs_after_a_parked_materialization_was_cancelled ... ok
+test materialize_cancel::cancel_is_answered_while_materialization_is_parked ... ok
+test materialize_cancel::materialization_storage_failure_fences_the_round ... ok
+test materialize_cancel::stop_with_a_parked_materialization_shuts_down_bounded ... ok
+test protocol_bodies::checkpointed_fs_read_body_reenters_the_user_frame_with_a_stats_event ... ok
+test restore::checkpoint_restore_rebuilds_surface_from_suspended_task_requirements ... ok
+test restore::live_restore_cas_high_water_survives_a_checkpoint_that_removes_the_task ... ok
+test steering::cancel_only_stops_the_turn_the_caller_named ... ok
+test steering::status_reports_the_round_budget_and_why_continuation_is_unavailable ... ok
+test steering::steering_applies_to_the_named_active_task ... ok
+test steering::steering_never_creates_a_task ... ok
+test steering::steering_queues_behind_a_running_turn_and_refuses_a_full_slot ... ok
+test steering::steering_refuses_a_stale_task_expectation ... ok
+test steering::suspend_activate_and_continue_honour_the_expected_task ... ok
+test surface::action_batch_audit_failure_fences_before_following_model_decision ... ok
+test surface::active_task_tool_demand_reaches_gc_as_roots ... ok
+test surface::consumption_event_failure_rolls_back_reinforcement_and_aborts_the_turn ... ok
+test surface::directive_boundary_releases_unrooted_optional_schema_before_model_start ... ok
+test surface::exact_current_verification_pass_avoids_only_the_equivalent_dispatch ... ok
+test surface::exact_verification_identity_drift_executes_again_and_marks_the_result ... ok
+test surface::final_guard_omits_optional_schema_without_unloading_it ... ok
+test materialize_cancel::materialization_release_and_cancel_arriving_together_have_one_terminal ... ok
+test surface::final_guard_trims_to_the_input_budget_not_the_window ... ok
+test surface::keep_ready_reloads_after_gc_without_entering_the_model_surface ... ok
+test surface::lease_transition_audit_failure_fences_before_model_start ... ok
+test surface::mandatory_schema_cap_is_reported_before_model_start ... ok
+test surface::must_surface_overflow_is_unsatisfiable_before_model_start ... ok
+test surface::must_surface_schema_rejection_is_unsatisfiable_before_model_start ... ok
+test surface::oversized_materialization_is_rejected_before_the_provider ... ok
+test surface::oversized_provider_batch_is_refused_without_dispatch_and_fully_accounted ... ok
+test surface::pending_load_cohort_survives_adjacent_loads_until_each_tool_is_used ... ok
+test surface::result_delivery_lease_survives_load_and_call_then_releases_on_non_use ... ok
+test surface::reused_verification_without_a_durable_audit_record_dispatches_for_real ... ok
+test surface::schema_rejected_tools_never_reach_the_model_request ... ok
+test surface::send_guard_uses_provider_window_pack_uses_kernel_cap ... ok
+test surface::speculative_missing_path_is_reused_only_after_live_workspace_check ... ok
+test surface::surface_event_failure_aborts_before_model_start_and_provider_call ... ok
+test surface::task_completion_surface_is_gated_by_explicit_turn_intent ... ok
+test surface::task_requirement_roots_optional_schema_across_directive_reconcile ... ok
+test surface::unavailable_must_surface_is_reported_before_model_start ... ok
+test surface::unsatisfiable_round_settles_input_and_reports_typed_budget_refusal ... ok
+test surface::unsatisfiable_surface_event_failure_is_reported_and_provider_fenced ... ok
+test work::checklist_attaches_and_single_client_task_identity_is_stable ... ok
+test work::conflicting_client_request_id_is_rejected ... ok
+test work::duplicate_start_work_does_not_execute_twice ... ok
+test work::evicted_receipt_becomes_unknown_not_a_negative_proof ... ok
+test work::interleaved_set_focus_and_submit_do_not_cross_deliver ... ok
+test work::out_of_bounds_submissions_fail_closed ... ok
+test work::query_is_read_only_and_does_not_execute ... ok
+test work::recorded_request_reports_its_task_and_matches_the_named_payload ... ok
+test work::retry_while_original_work_runs_returns_its_receipt ... ok
+test work::unknown_request_is_unknown_even_when_a_same_goal_task_exists ... ok
+test work_control::approval_respond_binds_to_the_pending_request_once ... ok
+test work_control::changes_rows_locate_captured_content_through_an_artifact_reference ... ok
+test work_control::denied_subscription_has_no_runtime_event_receiver ... ok
+test work_control::session_registry_grants_and_revokes ... ok
+test work_control::sessions_without_mutation_grants_cannot_submit ... ok
+test work_control::snapshot_is_consistent_and_subscribe_reports_stale_cursors ... ok
+test work_control::submit_route_returns_receipts_and_dedups ... ok
+test work_control::subscribe_cannot_fabricate_a_watermark_after_actor_failure ... ok
+test surface::final_guard_refuses_an_unshrinkable_over_budget_request ... ok
+
+test result: ok. 96 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.41s
+
+     Running tests\approval.rs (target\debug\deps\approval-993c95a064307657.exe)
+
+running 4 tests
+test read_only_tools_never_prompt ... ok
+test write_tool_can_be_denied ... ok
+test write_tool_waits_for_allow ... ok
+test unanswered_request_times_out_and_denies ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests\host\main.rs (target\debug\deps\host-1284d5429a74b41e.exe)
+
+running 32 tests
+test capability::capabilities_cannot_duplicate_each_others_tool_names ... ok
+test capability::capabilities_can_be_registered_mid_run_and_lazy_start_on_use ... ok
+test capability::capabilities_cannot_shadow_reserved_core_tool_names ... ok
+test capability::capability_authority_is_derived_and_validated_at_registration ... ok
+test capability::capability_dependencies_are_validated ... ok
+test capability::dynamic_capabilities_reach_the_model_and_route_calls ... ok
+test capability::external_capabilities_start_experimental_regardless_of_declared_status ... ok
+test capability::missing_capability_lookup_fails_with_a_clear_error ... ok
+test capability::trusted_builtin_capabilities_keep_their_declared_status ... ok
+test catalog::catalog_rows_are_cached_and_invalidate_on_surface_changes ... ok
+test catalog::snapshot_generation_tracks_dynamic_capability_changes ... ok
+test catalog::unified_search_matches_description_and_reports_not_found ... ok
+test catalog::snapshot_never_silently_trims_a_fail_closed_required_schema ... ok
+test host::external_modules_publish_typed_services_publicly ... ok
+test host::host_registers_and_looks_up_typed_capabilities ... ok
+test host::host_rejects_a_duplicate_start ... ok
+test host::host_rejects_duplicate_capability_claims ... ok
+test host::host_start_rolls_back_everything_when_a_later_module_fails ... ok
+test host::host_starts_in_order_and_stops_in_reverse ... ok
+test host::host_stop_runs_every_stop_and_aggregates_all_errors ... ok
+test host::host_stops_capabilities_before_typed_modules ... ok
+test host::registration_rejects_oversized_or_malformed_tool_schemas ... ok
+test host::spawn_over_an_unstarted_host_panics - should panic ... ok
+test lifecycle::a_poisoned_invoke_downgrades_the_record_and_the_next_start_restarts ... ok
+test lifecycle::activation_can_be_disabled_and_quarantined_after_use ... ok
+test catalog::unified_search_pages_and_spills_to_the_workspace ... ok
+test lifecycle::concurrent_ensure_started_serializes_to_a_single_start ... ok
+test lifecycle::disable_waits_for_a_start_that_won_the_lifecycle_lock_and_then_stops ... ok
+test lifecycle::disabled_capabilities_cannot_load_or_run_until_enabled ... ok
+test lifecycle::quarantine_cancels_an_in_flight_invocation_and_stops_the_service ... ok
+test lifecycle::undeclared_permissions_receive_no_handle ... ok
+test lifecycle::failed_start_is_observable_and_a_later_start_retries ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests\instance\main.rs (target\debug\deps\instance-eba5fbd86ff7437e.exe)
+
+running 31 tests
+test anchor::autonomous_anchor_patch_applies_without_approval ... ok
+test anchor::boundary_anchor_patch_clears_approval_and_is_labeled_boundary ... ok
+test anchor::runtime_task_id_matches_the_context_task_id ... ok
+test anchor::suspend_and_resume_preserves_anchor_without_replaying_transcript ... ok
+test anchor::task_anchor_update_publishes_a_bounded_event ... ok
+test completion::completion_audit_gap_marks_recovery_but_keeps_the_commit ... ok
+test completion::completion_commits_a_typed_record_and_publishes_task_identity ... ok
+test completion::completion_failure_never_leaves_a_half_closed_task ... ok
+test completion::completion_record_carries_a_verifiable_final_output_digest ... ok
+test completion::context_manage_admit_routes_end_to_end ... ok
+test completion::task_completion_schedules_storage_gc_and_publishes_the_report ... ok
+test anchor::boundary_anchor_patch_denied_leaves_the_anchor_untouched ... ok
+test restore::concurrent_full_restores_are_serialized_across_all_state_planes ... ok
+test restore::durable_checkpoint_marker_remains_valid_after_later_epoch_transitions ... ok
+test restore::ephemeral_checkpoint_cannot_restore_across_core_instances ... ok
+test restore::failed_restore_keeps_the_existing_task_and_context_authority ... ok
+test restore::rejected_actor_restore_does_not_change_capability_flags ... ok
+test restore::restore_audit_failure_demands_recovery_and_fences_mutation ... ok
+test restore::restore_emits_the_bounded_restore_commit_event ... ok
+test restore::restore_event_reports_only_capabilities_registered_in_the_live_host ... ok
+test restore::restore_rejects_completed_task_without_a_completion_record ... ok
+test restore::restore_rejects_context_focus_that_disagrees_with_task_authority ... ok
+test restore::restore_rejects_inconsistent_redundant_task_authority ... ok
+test restore::runtime_checkpoint_roundtrips_tasks_context_and_capabilities ... ok
+test restore::tampered_authority_marker_is_rejected_before_runtime_mutation ... ok
+test restore::task_anchor_survives_checkpoint_restore ... ok
+test restore::task_plan_view_survives_a_checkpoint_roundtrip ... ok
+test shutdown::shutdown_aggregates_module_stop_errors ... ok
+test shutdown::shutdown_stops_modules_and_joins_the_actor ... ok
+test shutdown::shutdown_with_no_turn_is_a_clean_noop_path ... ok
+test completion::thousand_completed_tasks_stay_bounded_and_searchable ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 49.87s
+
+     Running tests\recall.rs (target\debug\deps\recall-0dfd752e04702438.exe)
+
+running 3 tests
+test admit_and_derive_through_the_runtime_never_duplicate_observations ... ok
+test recall_turn_pulls_external_content_back_without_polluting_the_prompt ... ok
+test task_anchor_roots_are_projected_into_materialization_hints ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests\turn\main.rs (target\debug\deps\turn-5ea62c76886a0a2b.exe)
+
+running 143 tests
+test completion::cold_proof_repair_names_the_exact_recipe_when_auto_refresh_is_off ... ok
+test completion::an_accepted_completion_leaves_a_clean_turn_for_queued_input ... ok
+test completion::completion_artifacts_are_normalized_and_stably_deduplicated ... ok
+test completion::completion_proposal_cannot_attach_a_cross_run_artifact ... ok
+test completion::completion_record_attaches_the_raw_final_response_artifact ... ok
+test completion::completion_artifacts_keep_raw_evidence_first_and_cap_the_merged_set ... ok
+test completion::completion_safe_point_rejects_a_current_run_directory_reference ... ok
+test completion::consecutive_refusals_against_the_same_basis_accrue_durably ... ok
+test completion::deferred_completion_failure_rolls_back_context_and_persists_resume_fact ... ok
+test completion::deferred_proof_refresh_failure_keeps_the_task_active ... ok
+test completion::deferred_refresh_converges_whether_the_resume_lands_early_or_late ... ok
+test completion::duplicate_completions_in_one_batch_commit_exactly_one_record ... ok
+test completion::failed_host_proof_is_not_reexecuted_on_the_same_basis ... ok
+test completion::final_assistant_response_is_persisted_in_full_before_contextitem_truncation ... ok
+test completion::focus_switch_clears_previous_tasks_raw_assistant_evidence ... ok
+test completion::hard_required_context_miss_keeps_completion_refused ... ok
+test completion::operator_only_refusals_escalate_to_a_terminal_surface ... ok
+test completion::post_commit_audit_failure_never_projects_a_pending_completion_failure ... ok
+test completion::proof_refresh_failure_keeps_the_ordinary_refusal ... ok
+test completion::proof_refresh_identity_mismatch_fails_closed ... ok
+test completion::proof_refresh_is_skipped_when_an_open_loop_blocks_completion ... ok
+test completion::proof_refresh_passes_only_proof_blocker_and_commits_completion ... ok
+test completion::proof_refresh_resolves_the_exact_recipe_without_model_history ... ok
+test completion::proof_refresh_verifier_error_keeps_the_ordinary_refusal ... ok
+test completion::refusal_persists_a_durable_repair_record_with_criterion_details ... ok
+test completion::repair_actions_without_typed_progress_cannot_loop_forever ... ok
+test completion::stale_proof_refusal_projects_a_final_verify_as_the_repair_action ... ok
+test completion::task_complete_proposal_commits_the_typed_record_at_turn_end ... ok
+test completion::task_complete_waits_for_model_when_a_sibling_action_failed ... ok
+test completion::task_complete_without_a_registered_proof_route_fails_closed ... ok
+test completion::task_complete_without_evidence_policy_returns_a_model_visible_refusal ... ok
+test completion::turn_cancellation_arms_the_deferred_verifier_token ... ok
+test completion::unloaded_surface_attempts_are_visible_but_never_completion_debt ... ok
+test directive::full_directive_survives_live_and_cold_continuation ... ok
+test directive::full_directive_without_artifact_workspace_uses_bounded_inline_body ... ok
+test directive::legacy_directive_at_the_old_preview_cap_requires_resubmission ... ok
+test directive::missing_directive_artifact_refuses_continuation_without_using_preview ... ok
+test effects::a_failed_model_round_leaves_an_unknown_usage_row ... ok
+test effects::applied_but_durability_failure_surfaces_a_recovery_state ... ok
+test effects::cancellation_bounds_a_hanging_tool_scope_close_and_fences_mutation ... ok
+test effects::cancelling_an_in_flight_model_round_leaves_an_unknown_usage_row ... ok
+test effects::capability_effect_requests_commit_behind_the_generation_fence ... ok
+test effects::committed_effect_ack_debt_emits_event_and_fences_later_mutation ... ok
+test effects::committed_effect_lands_after_the_generation_fence ... ok
+test effects::durable_effect_success_does_not_fence_later_mutation ... ok
+test effects::execution_cleanup_recovery_is_structured_fenced_and_queryable ... ok
+test effects::failed_turn_commit_emits_turn_commit_failed_and_recovery_required ... ok
+test effects::not_applied_commit_failure_reports_nothing_happened ... ok
+test effects::recovery_state_refuses_another_tool_in_the_same_turn ... ok
+test effects::stale_capability_effect_rolls_back ... ok
+test effects::stale_tool_rolls_back_its_prepared_effect ... ok
+test effects::stop_drains_a_cancelled_tool_before_dropping_its_prepared_effect ... ok
+test effects::unknown_effect_state_surfaces_truth_and_fences_later_mutation ... ok
+test focus::refocusing_the_same_goal_resumes_the_same_task ... ok
+test focus::suspend_then_refocus_resumes_the_same_task ... ok
+test ingest_cancel::cancel_during_dynamic_ingest_restores_context_and_original_directive ... ok
+test ingest_cancel::completed_dynamic_ingest_admits_once_and_reports_compaction_once ... ok
+test ingest_cancel::stop_during_dynamic_ingest_joins_compactor_and_restores_context ... ok
+test input_bounds::explicit_focus_over_anchor_bound_is_rejected ... ok
+test input_bounds::implicit_focus_normalizes_a_long_first_message_goal ... ok
+test input_bounds::oversized_pin_is_rejected ... ok
+test input_bounds::oversized_user_message_fails_closed_before_persist ... ok
+test maintenance::after_model_cancel_fences_commit_and_preserves_applied_effect ... ok
+test maintenance::after_tool_cancel_fences_commit_and_preserves_applied_effect ... ok
+test maintenance::cancel_turn_answers_while_before_model_maintenance_is_blocked ... ok
+test maintenance::cancelled_work_submission_has_no_success_receipt_and_can_retry ... ok
+test maintenance::continuation_cancel_does_not_reingest_or_replace_the_directive ... ok
+test maintenance::stop_during_user_input_joins_maintenance_and_restores_the_body ... ok
+test maintenance::user_input_cancel_rollback_failure_is_recovery_required ... ok
+test maintenance::user_input_cancel_rolls_back_before_admitting_queued_input ... ok
+test opportunity::enabled_switch_observes_but_never_leases_an_initial_task ... ok
+test opportunity::opportunity_consult_is_silent_while_the_host_switch_is_off ... ok
+test policy::expired_authority_lease_rolls_back_the_staged_effect ... ok
+test policy::hint_quota_refuses_excess_meta_tool_requests ... ok
+test prompt_layout::layout_switch_preserves_live_focus_changes_and_complete_directives ... ok
+test recovery_surface::recovery_surface_never_bypasses_the_approval_gate ... ok
+test recovery_surface::switch_off_preserves_the_catalog_cold_baseline ... ok
+test recovery_surface::typed_missing_parent_arms_exact_recovery_surface_for_one_decision ... ok
+test recovery_surface::unrelated_missing_read_never_arms_the_recovery_surface ... ok
+test safepoint::anchor_change_settles_into_resume_then_durable_before_turn_completed ... ok
+test safepoint::blocked_terminal_write_leaves_the_task_completion_pending ... ok
+test safepoint::cancel_and_status_stay_live_while_the_turn_final_gc_is_stalled ... ok
+test safepoint::checkpoint_store_writes_atomically_and_fails_closed_on_a_bad_dir ... ok
+test safepoint::continue_active_task_restarts_the_directive_without_a_new_instruction ... ok
+test safepoint::durable_ack_carries_revision_artifact_and_verifiable_payload ... ok
+test safepoint::failed_checkpoint_write_fences_continuation_until_a_retry_lands ... ok
+test safepoint::final_terminal_artifact_loads_verified_and_names_no_active_task ... ok
+test safepoint::open_loops_return_completion_to_the_model_until_resolved ... ok
+test safepoint::read_only_round_accrues_no_checkpoint_debt ... ok
+test safepoint::restore_is_refused_while_a_terminal_commit_is_parked ... ok
+test safepoint::safe_point_checkpoint_maintenance_does_not_own_the_command_branch ... ok
+test safepoint::same_reason_debt_accrued_during_background_save_survives_the_ack ... ok
+test safepoint::snapshot_sequences_increase_across_tasks_and_repeats ... ok
+test safepoint::status_stays_live_and_the_terminal_commit_settles_around_a_stalled_checkpoint_maintenance ... ok
+test completion::completions_past_the_hot_window_keep_checkpoints_restore_and_next_completion_working ... ok
+test safepoint::terminal_failure_restores_the_previous_durability_requirement ... ok
+test safepoint::two_concurrent_checkpoint_captures_both_settle_deterministically ... ok
+test safepoint::store_backpressure_is_observed_and_lifted_on_the_status_snapshot ... ok
+test scopes::actor_routes_collect_directive_into_a_full_gc_pass ... ok
+test scopes::actor_routes_lease_directive_into_the_context_engine ... ok
+test scopes::collect_audit_failure_is_not_silent ... ok
+test scopes::explicit_collect_stall_keeps_the_command_branch_free_and_defers_the_round ... ok
+test scopes::failed_tool_commit_does_not_signal_hot_entities ... ok
+test scopes::one_shot_completion_closes_the_landed_tool_scope_without_a_next_model ... ok
+test scopes::operation_accepted_audit_failure_closes_scope_without_dispatch ... ok
+test scopes::tool_commit_signals_discovered_entities_before_the_next_round ... ok
+test scopes::tool_operation_identity_is_published_after_core_admission_before_tool_start ... ok
+test scopes::tool_scope_close_failure_is_published_as_an_error ... ok
+test scopes::tool_scope_close_publishes_its_transitions ... ok
+test scopes::tool_scope_opens_at_tool_start_and_closes_when_consumed ... ok
+test scopes::turn_frame_is_execution_stack_not_long_term_memory ... ok
+test settlement::cold_restore_preserves_settlement_and_reopen_resettles ... ok
+test settlement::continuation_preserves_directive_revision_but_mutation_invalidates_old_proof ... ok
+test settlement::criterion_a_pass_advances_the_projected_repair_stage_to_criterion_b ... ok
+test settlement::criterion_change_reopens_and_trusted_pass_mints_fresh_receipts ... ok
+test settlement::declared_acceptance_is_bound_by_the_trusted_verification_pass ... ok
+test settlement::distinct_domain_passes_accumulate_criterion_receipts ... ok
+test settlement::mutation_after_settlement_reopens_and_re_verify_settles_again ... ok
+test settlement::mutation_after_settlement_without_fresh_verify_is_stale_not_settled ... ok
+test settlement::new_user_instruction_advances_directive_revision_and_invalidates_prior_proof ... ok
+test settlement::next_action_is_advisory_when_authority_and_evidence_are_complete ... ok
+test settlement::open_loop_blocks_candidate_even_with_full_coverage ... ok
+test settlement::progress_only_cas_after_a_receipt_preserves_completion_readiness ... ok
+test settlement::proposal_settlement_survives_cancel_resume_and_commits_durably ... ok
+test settlement::receipt_event_failure_fences_recovery_without_partial_readiness ... ok
+test settlement::settled_work_commits_durable_closure_with_current_verification ... ok
+test settlement::settled_work_leaves_ordinary_final_user_choice_intact ... ok
+test settlement::settlement_fact_disappears_on_reopen_and_returns_after_reverify ... ok
+test settlement::settlement_fact_is_absent_when_projection_is_off ... ok
+test settlement::settlement_fact_reaches_the_request_only_for_the_task_aware_candidate ... ok
+test settlement::task_progress_block_stays_within_cap_when_settlement_projected ... ok
+test scopes::before_model_audit_failure_fences_the_turn ... ok
+test settlement::undeclared_acceptance_stays_fail_closed_at_verified_current ... ok
+test stream::a_failed_round_with_reported_usage_keeps_the_real_counters ... ok
+test stream::actor_cancels_hanging_model_cleanly ... ok
+test stream::actor_reports_provider_usage_via_model_used ... ok
+test stream::actor_streams_model_deltas_to_subscribers ... ok
+test stream::cancel_and_late_completion_count_one_cost_exactly_once ... ok
+test stream::cancelled_model_future_does_not_retain_runtime_services_after_shutdown ... ok
+test stream::streamed_cancellation_and_shutdown_leave_a_contiguous_recovery_trace ... ok
+test task_progress::progress_proposal_applies_and_orders_its_events ... ok
+test task_progress::stale_base_revision_refuses_without_changing_task_state ... ok
+test settlement::valid_remaining_work_stays_executable_after_settlement ... ok
+
+test result: ok. 143 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 69.06s
+
+     Running unittests src\main.rs (target\debug\deps\agent_tui-af9627aa9cd04874.exe)
+
+running 63 tests
+test args::tests::global_allow_flags_fail_closed ... ok
+test args::tests::existing_restore_and_grant_conflicts_still_fail ... ok
+test args::tests::grant_file_and_jsonl_out_parse_for_headless_sessions ... ok
+test args::tests::headless_prompt_is_detected_and_default_timeout_applies ... ok
+test args::tests::timeout_is_headless_only_and_bounded ... ok
+test args::tests::max_rounds_parses_strictly_in_model_rounds ... ok
+test args::tests::unknown_flags_are_errors_not_workspace_paths ... ok
+test args::tests::work_requires_prompt_and_continue_cannot_combine ... ok
+test cli::tests::approval_denied_reads_the_typed_kernel_class_not_prose ... ok
+test cli::tests::collect_grants_rejects_more_than_the_combined_cap ... ok
+test cli::tests::e2e_budget_stop_then_continue_writes_across_segments ... ok
+test cli::tests::e2e_restored_active_task_reports_awaiting_operator_review ... ok
+test cli::tests::e2e_bug_fix_preserves_user_modifications ... ok
+test cli::tests::grant_file_loads_an_object_or_array_and_rejects_garbage ... ok
+test cli::tests::grant_file_over_the_cap_is_refused ... ok
+test cli::tests::grant_file_then_cli_grants_stay_bounded_and_cli_appends ... ok
+test cli::tests::e2e_work_records_plan_and_session_ends_awaiting_review ... ok
+test cli::tests::headless_output_disconnect_ends_the_run_with_a_typed_failure ... ok
+test cli::tests::headless_round_budget_uses_exit_two ... ok
+test cli::tests::headless_model_failure_settles_promptly_and_keeps_usage ... ok
+test cli::tests::headless_work_composes_focus_and_one_user_message ... ok
+test cli::tests::headless_write_with_a_grant_file_lands ... ok
+test cli::tests::headless_write_without_a_grant_refuses_and_does_not_imply_allow_all ... ok
+test cli::tests::jsonl_writer_creates_the_editor_capture_file ... ok
+test cli::tests::headless_write_with_a_matching_grant_lands ... ok
+test cli::tests::stdin_prompt_is_charged_at_read_time ... ok
+test doctor::export_tests::export_masks_common_credential_shapes_and_names_the_review_duty ... ok
+test doctor::export_tests::the_bundle_is_bounded_secret_free_and_self_describing ... ok
+test doctor::export_tests::the_export_header_names_the_review_before_sharing_duty ... ok
+test doctor::tests::a_healthy_workspace_gates_clean_and_reports_the_checkpoint ... ok
+test doctor::tests::a_missing_model_and_an_unreadable_store_fail_the_doctor ... ok
+test cli::tests::round_budget_checkpoint_failure_is_not_a_resumable_exit ... ok
+test session::plan_format_tests::plan_lines_render_rows_next_and_loops_with_the_progress_disclaimer ... ok
+test session::plan_format_tests::plan_lines_stay_bounded_and_name_the_empty_case ... ok
+test session::tests::load_runtime_checkpoint_reports_readable_failures ... ok
+test session::tests::plain_artifact_names_resolve_inside_the_checkpoint_dir ... ok
+test session::tests::resume_discovery_picks_the_newest_json_checkpoint ... ok
+test session::tests::startup_restore_refuses_an_oversized_file_at_the_shared_bound ... ok
+test session::exec4_restore_read_tests::restore_read_refuses_an_oversized_file_at_the_bound ... ok
+test session::tui_e2e::tui_e2e_busy_input_is_queued_named_and_applied ... ok
+test session::tui_e2e::tui_e2e_review_attributes_the_agents_change_not_the_users ... ok
+test session::tui_e2e::tui_e2e_budget_checkpoint_restore_continue_lands_the_next_segment ... ok
+test state::resync_tests::resync_rebuilds_the_projection_from_the_journal ... ok
+test state::resync_tests::resync_recovers_dialogue_events_dropped_by_a_lagged_receiver ... ok
+test state::status_projection_tests::status_projection_tracks_task_debts_and_checkpoint ... ok
+test state::status_projection_tests::the_approval_prompt_names_the_risk_and_each_argument ... ok
+test state::tests::completed_task_persists_the_result_card_artifact ... ok
+test state::tests::dialogue_events_map_to_user_assistant_and_tool_bubbles ... ok
+test state::tests::empty_card_reviews_as_no_material ... ok
+test state::tests::late_deltas_from_a_superseded_operation_are_dropped ... ok
+test state::tests::queued_input_transitions_render_explicit_disposition_lines ... ok
+test state::tests::queued_then_applied_same_id_is_a_single_user_bubble ... ok
+test state::tests::rejected_user_input_is_system_notice_not_a_turn ... ok
+test state::tests::result_card_buckets_stay_bounded ... ok
+test state::tests::result_card_folds_mutations_checks_failures_and_completion ... ok
+test state::tests::round_budget_failure_names_the_continuation_path ... ok
+test state::tests::the_transcript_window_stays_bounded_and_keeps_the_newest ... ok
+test state::tests::tool_surface_event_is_rendered_with_defensive_bounds ... ok
+test state::tests::turn_cancelled_clears_live_operation_without_claiming_completion ... ok
+test state::tests::typed_failure_and_retry_progress_render_without_claiming_idle ... ok
+test state::tests::unsatisfiable_surface_clears_a_stale_model_fence ... ok
+test ui::tests::conversation_follows_the_latest_dialogue_not_the_opening_banners ... ok
+test session::tui_e2e::tui_e2e_work_status_names_awaiting_review_then_done_closes_durably ... ok
+
+test result: ok. 63 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.15s
+
+     Running tests\model_failure.rs (target\debug\deps\model_failure-68a91fd4c6266966.exe)
+
+running 1 test
+test truncated_chat_and_responses_end_promptly_without_executing_partial_tools ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.50s
+
+     Running tests\real_binary_startup.rs (target\debug\deps\real_binary_startup-2bee5fe9a07d311a.exe)
+
+running 2 tests
+test a_missing_model_config_fails_before_creating_workspace_state ... ok
+test the_real_binary_completes_a_headless_demo_run ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.51s
+
+     Running unittests src\lib.rs (target\debug\deps\provider_openai-782a118156462d98.exe)
+
+running 147 tests
+test diagnostics::tests::http_diagnostics_report_only_exact_bounded_cache_rejections ... ok
+test diagnostics::tests::http_rejection_observation_preserves_the_failure_and_wire_on_both_protocols ... ok
+test diagnostics::tests::observer_fingerprints_actual_http_bytes_without_changing_either_protocol ... ok
+test diagnostics::tests::response_metadata_distinguishes_missing_zero_miss_write_and_conflicts ... ok
+test prompt_cache::tests::actual_http_payload_honors_the_explicit_only_no_write_shape ... ok
+test prompt_cache::tests::actual_http_payloads_carry_the_stable_cache_key_per_isolation_domain ... ok
+test prompt_cache::tests::actual_http_send_keeps_the_breakpoint_before_a_changed_state ... ok
+test prompt_cache::tests::confirmed_explicit_profile_sends_a_byte_stable_prompt_cache_key ... ok
+test prompt_cache::tests::default_unknown_and_stale_hints_keep_historical_wire_bytes ... ok
+test prompt_cache::tests::explicit_capability_requires_pinned_responses_without_alias_guessing ... ok
+test prompt_cache::tests::explicit_mode_maps_only_the_valid_boundary_and_preserves_all_roles_and_text ... ok
+test prompt_cache::tests::explicit_only_policy_without_a_valid_boundary_sends_the_no_write_shape ... ok
+test prompt_cache::tests::unconfirmed_endpoints_and_keyless_requests_keep_historical_payloads ... ok
+test prompt_cache::tests::write_policy_never_changes_unconfirmed_or_default_payloads ... ok
+test reasoning::tests::explicit_effort_is_strict_and_default_leaves_payload_unchanged ... ok
+test responses::tests::accumulates_text_function_calls_and_usage ... ok
+test responses::tests::added_full_arguments_are_not_authoritative_until_a_terminal_event ... ok
+test responses::tests::an_explicit_responses_write_counter_reaches_the_product_usage ... ok
+test responses::tests::arguments_done_name_conflict_is_rejected_not_ignored ... ok
+test responses::tests::assembled_deltas_that_contradict_the_terminal_snapshot_fail_closed ... ok
+test responses::tests::call_and_item_ids_are_distinct_namespaces_and_conflicts_are_rejected ... ok
+test responses::tests::conflicting_terminal_snapshots_are_rejected_not_silently_overridden ... ok
+test responses::tests::deltas_after_the_item_is_done_are_rejected ... ok
+test responses::tests::duplicate_terminal_events_are_idempotent_snapshots ... ok
+test responses::tests::finalize_refuses_missing_name_without_synthesizing_one ... ok
+test responses::tests::identical_terminal_snapshots_are_idempotent_across_event_kinds ... ok
+test responses::tests::incomplete_function_arguments_are_a_typed_protocol_error ... ok
+test responses::tests::known_events_require_output_index_and_typed_fields ... ok
+test responses::tests::known_terminal_events_require_their_response_shape ... ok
+test responses::tests::max_output_tokens_is_a_model_limit_not_a_transport_outage ... ok
+test responses::tests::missing_or_non_string_event_type_is_not_an_extension ... ok
+test responses::tests::one_call_id_bound_to_two_indexes_is_rejected ... ok
+test responses::tests::one_item_id_bound_to_two_indexes_is_rejected ... ok
+test responses::tests::other_incomplete_reasons_are_model_outcomes ... ok
+test responses::tests::output_item_done_is_a_bounded_non_delta_fallback ... ok
+test responses::tests::output_item_done_seals_the_slot_against_reopening ... ok
+test responses::tests::responses_cache_counter_shapes_fail_closed_or_stay_none ... ok
+test responses::tests::terminal_errors_are_not_silently_empty_completions ... ok
+test responses::tests::terminal_snapshot_rescues_an_incomplete_delta_assembly ... ok
+test responses::tests::top_level_hit_and_miss_counters_are_read_and_miss_never_becomes_a_write ... ok
+test responses::tests::unknown_well_formed_extension_event_is_ignored ... ok
+test retry::tests::a_give_up_without_any_reported_usage_stays_unknown ... ok
+test retry::tests::a_mid_stream_cancellation_keeps_the_plain_variant_and_the_stage_usage ... ok
+test diagnostics::tests::request_trace_is_bounded_and_does_not_contain_prompt_or_settings_values ... ok
+test retry::tests::a_sink_failure_keeps_the_reported_usage_of_every_attempt ... ok
+test retry::tests::a_usage_wrapped_transport_failure_stays_retryable ... ok
+test retry::tests::already_cancelled_resolves_immediately ... ok
+test retry::tests::backoff_is_checked_capped_and_deterministically_jitterable ... ok
+test retry::tests::buffered_sink_enforces_a_resident_byte_limit ... ok
+test retry::tests::buffered_sink_enforces_a_sticky_chunk_limit ... ok
+test retry::tests::buffered_sink_preserves_text_chunks_and_the_raw_chunk_limit ... ok
+test retry::tests::buffered_stream_observer_records_stage_after_replay ... ok
+test retry::tests::a_usage_reported_before_success_is_kept_and_counted_once ... ok
+test retry::tests::buffering_mode_replays_after_midstream_failure ... ok
+test retry::tests::buffering_mode_retries_malformed_tool_call_arguments_from_scratch ... ok
+test retry::tests::buffering_mode_gives_up_after_max_attempts ... ok
+test retry::tests::buffering_mode_surfaces_non_retryable_immediately ... ok
+test retry::tests::call_seq_pairs_records_and_increments_across_calls ... ok
+test retry::tests::cancellation_token_wakes_waiters ... ok
+test retry::tests::cancel_after_a_reported_usage_keeps_plain_cancelled_and_the_stage_record ... ok
+test retry::tests::cancelled_backoff_aborts_immediately ... ok
+test retry::tests::does_not_retry_non_retryable_errors ... ok
+test retry::tests::give_up_keeps_the_earlier_attempts_reported_usage ... ok
+test retry::tests::cancelled_call_still_emits_a_terminal_stage ... ok
+test retry::tests::jsonl_observer_lines_carry_distinct_transport_tags ... ok
+test retry::tests::jsonl_observer_never_grows_the_artifact_past_the_bound ... ok
+test retry::tests::jsonl_observer_without_a_path_is_a_no_op ... ok
+test retry::tests::gives_up_after_max_attempts ... ok
+test retry::tests::live_mode_does_not_replay_after_malformed_tool_call_deltas ... ok
+test retry::tests::jsonl_observer_writes_one_typed_line_per_record ... ok
+test retry::tests::local_buffer_exhaustion_and_malformed_wire_events_stay_distinct ... ok
+test retry::tests::malformed_model_tool_call_arguments_are_retryable ... ok
+test retry::tests::observer_records_clean_success_and_non_retryable_give_up ... ok
+test retry::tests::live_mode_retries_malformed_internal_tool_deltas_before_publication ... ok
+test retry::tests::observer_records_recovery_with_class_and_counts ... ok
+test retry::tests::observer_records_tool_call_format_incidents_separately ... ok
+test retry::tests::protocol_damage_is_never_retried ... ok
+test retry::tests::persistent_malformed_arguments_spend_only_one_regeneration ... ok
+test retry::tests::retry_after_is_a_bounded_floor_for_the_schedule ... ok
+test retry::tests::retry_reason_label_names_the_retried_kind ... ok
+test retry::tests::sink_that_fails_after_publication_cannot_be_replayed ... ok
+test retry::tests::stream_failure_before_any_delta_is_retried ... ok
+test retry::tests::retries_retryable_errors_with_backoff ... ok
+test retry::tests::transport_and_format_retries_have_independent_bounded_credits ... ok
+test retry::tests::stream_that_failed_after_emitting_is_not_retried ... ok
+test sse::tests::accumulates_text_and_tool_calls ... ok
+test sse::tests::an_explicit_write_field_is_the_only_write_source ... ok
+test sse::tests::captures_usage_from_stream ... ok
+test sse::tests::chat_finalize_refuses_missing_id_or_name_without_synthesizing ... ok
+test sse::tests::chat_length_finish_reason_arms_the_output_limit_flag ... ok
+test sse::tests::chat_one_id_bound_to_two_indexes_is_rejected ... ok
+test sse::tests::deepseek_top_level_cache_hit_and_miss_are_mapped ... ok
+test sse::tests::deltas_after_the_terminal_chunk_are_rejected ... ok
+test sse::tests::details_cache_tokens_take_precedence_over_deepseek_hit ... ok
+test sse::tests::framer_bounds_one_event_before_the_blank_line ... ok
+test sse::tests::framer_emits_nothing_for_empty_events_and_flushes_at_eof ... ok
+test sse::tests::framer_joins_multi_data_events_at_the_blank_line ... ok
+test sse::tests::framer_keeps_declared_event_names_and_ignores_comments_and_ids ... ok
+test sse::tests::hit_miss_without_an_explicit_write_field_reports_write_none ... ok
+test sse::tests::identity_contradictions_in_tool_call_deltas_are_rejected ... ok
+test sse::tests::illegal_or_overflowing_cache_counters_fail_typed ... ok
+test sse::tests::inconsistent_cache_counters_are_kept_as_reported_not_repaired ... ok
+test sse::tests::malformed_data_and_known_shapes_fail_but_extensions_are_ignored ... ok
+test sse::tests::malformed_tool_arguments_fail_closed ... ok
+test sse::tests::partially_reported_cache_counters_stay_none_where_absent ... ok
+test sse::tests::provider_network_error_is_not_an_empty_success ... ok
+test sse::tests::routing_validation_accepts_matching_event_and_payload_type ... ok
+test sse::tests::routing_validation_ignores_payloads_without_a_type_field ... ok
+test sse::tests::routing_validation_rejects_a_contradicting_event_name ... ok
+test tests::builds_stateless_responses_tool_continuation ... ok
+test tests::builds_wire_request ... ok
+test tests::capabilities_surface_the_declared_window ... ok
+test tests::chat_eof_without_done_refuses_the_partial_stream ... ok
+test tests::chat_flushes_trailing_done_when_the_stream_closes_without_a_blank_line ... ok
+test tests::chat_joins_multiline_data_events_before_the_blank_boundary ... ok
+test tests::chat_length_finish_reason_maps_to_output_limit ... ok
+test tests::chat_length_with_usage_keeps_the_reported_counters ... ok
+test tests::chat_missing_done_with_usage_keeps_evidence_and_without_stays_plain ... ok
+test tests::chat_usage_snapshots_within_one_attempt_settle_once ... ok
+test tests::colliding_wire_names_fail_before_the_http_call ... ok
+test tests::dotted_core_tool_ids_round_trip_on_the_wire ... ok
+test tests::error_body_is_bounded ... ok
+test tests::gateway_wrapped_upstream_400_is_retryable_real_400_is_not ... ok
+test tests::malformed_chat_sse_data_fails_with_a_typed_protocol_error ... ok
+test tests::malformed_responses_sse_data_is_not_an_ignorable_extension ... ok
+test retry::tests::two_usage_reporting_failures_sum_exactly_once_on_give_up ... ok
+test tests::request_level_output_cap_overrides_the_profile_cap ... ok
+test tests::responses_endpoint_round_trips_function_calls ... ok
+test tests::responses_failed_with_usage_keeps_the_reported_counters ... ok
+test tests::responses_joins_multiline_data_events_before_the_blank_boundary ... ok
+test tests::responses_residual_eof_frame_passes_the_routing_check ... ok
+test tests::responses_stream_with_declared_event_names_must_agree_with_payload_types ... ok
+test tests::responses_stream_with_matching_event_names_round_trips ... ok
+test tests::retry_after_accepts_delta_and_http_date_and_clamps_both ... ok
+test tests::retry_after_is_exposed_as_bounded_typed_transport_metadata ... ok
+test tests::non_2xx_error_bodies_are_read_with_a_bound ... ok
+test tests::stream_over_cap_fails_bounded ... ok
+test tests::unterminated_sse_line_is_bounded_before_decode ... ok
+test tests::valid_partial_arguments_do_not_replace_response_completed ... ok
+test tests::wire_negotiation_drops_provider_rejected_fields ... ok
+test wire_names::tests::codec_restores_core_ids_and_passes_unknown_wire_names ... ok
+test wire_names::tests::colliding_core_ids_fail_closed ... ok
+test wire_names::tests::dotted_and_colon_names_become_underscores ... ok
+test wire_names::tests::history_tool_calls_join_the_reverse_map ... ok
+test wire_names::tests::raw_history_wire_name_is_decoded_once_its_spec_is_exposed ... ok
+test wire_names::tests::streaming_delta_names_are_restored ... ok
+test tests::stalled_stream_fails_retryable_after_the_idle_bound ... ok
+
+test result: ok. 147 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.55s
+
+   Doc-tests agent_compose
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests agent_conformance
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests agent_contracts
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests agent_platform_protocol
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests agent_replay
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests agent_runtime
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests provider_openai
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

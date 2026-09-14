@@ -163,7 +163,7 @@ pub fn analyze_barrier(events: &[RuntimeEventEnvelope]) -> RecoveryBarrier {
             // TurnCancelled has its own durable audit barrier, but it
             // explicitly means that no model/context turn commit occurred.
             // It must never advance the successful-commit recovery marker.
-            RuntimeEvent::TurnCancelled { .. } => {}
+            RuntimeEvent::TurnCancelled { .. } | RuntimeEvent::TurnFailed { .. } => {}
             RuntimeEvent::TurnCommitFailed { phase, message } if failure.is_none() => {
                 failure = Some(RecoveryFailure {
                     seq: envelope.seq,
@@ -368,6 +368,7 @@ pub fn analyze_batch_interruptions(events: &[RuntimeEventEnvelope]) -> BatchInte
                 open = None;
             }
             RuntimeEvent::TurnCompleted
+            | RuntimeEvent::TurnFailed { .. }
             | RuntimeEvent::TurnCancelled { .. }
             | RuntimeEvent::TurnCommitFailed { .. } => flush(&mut open, &mut report),
             _ => {}
@@ -1188,6 +1189,33 @@ mod tests {
 
         assert!(!report.seq_contiguous);
         assert_eq!(report.seq_gap, Some((3, 4)));
+    }
+
+    #[test]
+    fn failed_turn_roundtrips_without_advancing_successful_recovery() {
+        let run = RunId::new();
+        let mut events = happy_trace(run);
+        let committed = events.last().unwrap().seq;
+        let failed = envelope(
+            run,
+            committed + 1,
+            RuntimeEvent::TurnFailed {
+                turn_id: TurnId::new(),
+                task_id: None,
+                class: agent_contracts::RuntimeFailureClass::ModelOutputLimit,
+                retryable: false,
+            },
+        );
+        let wire = serde_json::to_value(&failed).unwrap();
+        assert_eq!(wire["event"]["type"], "turn_failed");
+        assert_eq!(wire["event"]["class"], "model_output_limit");
+        events.push(serde_json::from_value(wire).unwrap());
+        let barrier = analyze_barrier(&events);
+        assert_eq!(barrier.last_committed_seq, committed);
+        assert_eq!(
+            barrier.failure, None,
+            "a provider failure is not a corrupt successful commit"
+        );
     }
 
     #[tokio::test]

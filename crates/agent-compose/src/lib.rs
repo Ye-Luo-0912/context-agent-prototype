@@ -529,7 +529,17 @@ fn provider_from_env_with_timeout(
         provider_openai::DEFAULT_DECLARED_CONTEXT_WINDOW,
         1024,
     )?;
-    let max_output_tokens = env_usize("OPENAI_MAX_OUTPUT_TOKENS", 4096, 1)?;
+    // A provider-independent coding baseline, compatible with the default
+    // model's 16k output capability. Hosts can declare a larger model budget
+    // explicitly (e.g. 32000 for DeepSeek Flash). Small declared windows
+    // keep at least three quarters for input unless explicitly overridden.
+    let default_output = 16_384.min(context_window / 4);
+    let max_output_tokens = env_usize("OPENAI_MAX_OUTPUT_TOKENS", default_output, 1)?;
+    if max_output_tokens >= context_window || max_output_tokens > u32::MAX as usize {
+        anyhow::bail!(
+            "OPENAI_MAX_OUTPUT_TOKENS must be below OPENAI_CONTEXT_WINDOW and fit in a 32-bit wire field"
+        );
+    }
     let sampling = env_checked("OPENAI_TEMPERATURE", |raw| {
         let temperature: f32 = raw
             .parse()
@@ -1594,6 +1604,62 @@ mod model_selection_tests {
             profile.responses_reasoning_effort,
             ResponsesReasoningEffort::None
         );
+    }
+
+    #[test]
+    fn output_budget_defaults_overrides_and_invalid_windows_are_checked() {
+        let _env = ENV_LOCK.lock().unwrap();
+        let _guard = EnvGuard::new(&[
+            "OPENAI_API_KEY",
+            "AGENT_DEMO",
+            "OPENAI_API_PROTOCOL",
+            "OPENAI_CONTEXT_WINDOW",
+            "OPENAI_MAX_OUTPUT_TOKENS",
+            "OPENAI_TEMPERATURE",
+            "OPENAI_PROMPT_CACHE_MODE",
+            "OPENAI_RESPONSES_REASONING_EFFORT",
+        ]);
+        unsafe { std::env::set_var("OPENAI_API_KEY", "local-test-key") };
+        let ModelSelection::Provider(model, profile) = try_model_from_env().unwrap() else {
+            panic!("provider expected")
+        };
+        assert_eq!(profile.max_output_tokens, 16_384);
+        assert_eq!(
+            model.capabilities().max_output_tokens,
+            profile.max_output_tokens
+        );
+
+        unsafe { std::env::set_var("OPENAI_MAX_OUTPUT_TOKENS", "32000") };
+        let ModelSelection::Provider(model, profile) = try_model_from_env().unwrap() else {
+            panic!("provider expected")
+        };
+        assert_eq!(profile.max_output_tokens, 32_000);
+        assert_eq!(model.capabilities().max_output_tokens, 32_000);
+
+        // Deliberate small budgets are still honored, rather than raised silently.
+        unsafe { std::env::set_var("OPENAI_MAX_OUTPUT_TOKENS", "512") };
+        let ModelSelection::Provider(_, profile) = try_model_from_env().unwrap() else {
+            panic!("provider expected")
+        };
+        assert_eq!(profile.max_output_tokens, 512);
+
+        unsafe {
+            std::env::remove_var("OPENAI_MAX_OUTPUT_TOKENS");
+            std::env::set_var("OPENAI_CONTEXT_WINDOW", "8192");
+        }
+        let ModelSelection::Provider(_, profile) = try_model_from_env().unwrap() else {
+            panic!("provider expected")
+        };
+        assert_eq!(profile.max_output_tokens, 2048);
+        for invalid in ["0", "8192", "8193", "4294967296"] {
+            unsafe { std::env::set_var("OPENAI_MAX_OUTPUT_TOKENS", invalid) };
+            assert!(
+                try_model_from_env()
+                    .unwrap_err()
+                    .to_string()
+                    .contains("OPENAI_MAX_OUTPUT_TOKENS")
+            );
+        }
     }
 
     #[test]

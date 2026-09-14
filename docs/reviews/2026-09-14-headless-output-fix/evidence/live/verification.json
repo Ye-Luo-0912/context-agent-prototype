@@ -1,0 +1,15 @@
+{
+  "nine_domain_tests_exit": 0,
+  "nine_domain_tests": "============================= test session starts =============================\nplatform win32 -- Python 3.12.3, pytest-8.4.2, pluggy-1.6.0\nrootdir: D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\headless-output-fix\\live\\workspace\nconfigfile: pytest.ini\ncollected 13 items\n\ntests\\test_links.py .............\n\n============================= 13 passed in 0.07s ==============================\n",
+  "tests_unchanged": true,
+  "diff": "scripts/doc_consistency.py | 27 ++++++++-------------------\n 1 file changed, 8 insertions(+), 19 deletions(-)",
+  "status": "M scripts/doc_consistency.py\n?? scripts/doc_links.py",
+  "helper_exists": true,
+  "delegation_verified": true,
+  "delegation_error": "",
+  "passed": true,
+  "unexpected_changes": [],
+  "unrelated_functions_unchanged": true,
+  "independent_checks_exit": 0,
+  "independent_checks": "{\"passed\": 4, \"checks\": [\"nested encoded path with query; append into caller list\", \"a different root is honored independently\", \"empty supplied path list\", \"missing document diagnostic unchanged\"]}\n"
+}
