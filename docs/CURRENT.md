@@ -4,11 +4,11 @@
 
 ## 已核对基线
 
-文档主审查基线：`2b43186b005b5e86172037f98206f4417c7e2bca`；收尾新增提交核对：`278280146df5934828962253507553762693f494`（东京时间 2026-09-14 06:19:53）。采用本文前仍须核对实际分支与工作树。
+本次核对源码基线：`4aaa8bea89336e2ec0fd21c76d04967814b24020`（2026-09-14，接手时 main，工作树干净）。采用本文前仍须核对实际分支与工作树。
 
-已知 CI（2026-09-14 更新）：clippy 阻塞与一个遗留禁用的 A2 grace 重置均已修复，run `34786157399`（`4f2fb74f`）七 job 全绿；B2 完整性收口与 C 线 wire 验收随后以 `44cdd6dd` 入 main，其 CI 结果以远端 run 记录为准。
+远端 CI 已核对：[run 34788369834](https://github.com/Ye-Luo-0912/context-agent-prototype/actions/runs/34788369834) 绑定上述完整 SHA，七 job 全部 success，包含 Linux/Windows fmt、clippy、build 和测试，以及文档与 .NET 客户端检查。B2/C wire 实现提交 `44cdd6dd32216e7687b5e0b54806bae99b7742ad` 的 [run 34787650231](https://github.com/Ye-Luo-0912/context-agent-prototype/actions/runs/34787650231) 也已 success。前一轮回执中的“CI 运行中”保留为历史记录。
 
-新提交已包含 A1–A3 与 C 线 KV 接线相关改动，不再按“仅本地回执、代码尚未提交”派工。下一动作是核对新增实现/必要边界、修复当前 CI 阻塞并完成原验收，而不是重新生成 N04–N10 实现。新提交完整 diff 尚未逐行审阅，不能从提交说明推出所有行为已获独立确认。
+A1–A3、B2 调用方完整性与 C1–C2 wire 验收均已合入上述基线；本阶段常规任务已关闭，依据和条件任务见 NEXT_TASKS。本次文档收尾的本地检查不等于这些新增文档已获远端 CI；也不从绿色 CI 推出全部源码逐行审查完成或真实供应商降本。
 
 ## 当前范围
 
@@ -20,16 +20,16 @@
 
 B1–B3（本轮 N01–N03）修复已进入 main：保护性卡片清理、pending owner 取消安全、卡片有界及哈希/结构校验。依据：[B 线回执](reviews/2026-09-14-backend-review-6eda2474/B_LINE_RECEIPT.md)。这些已修行为不原样重开。
 
-A1–A3 与 C1–C2 原回执记录的是本地实现；其相关代码现已随 `27828014` 进入 main，但本 SHA 的 CI/端到端验收未关闭。原记录：[A 线](reviews/2026-09-14-backend-review-6eda2474/A_LINE_A1_A2_A3_IMPLEMENTATION.md)、[C 线](reviews/2026-09-14-backend-review-6eda2474/C_LINE_C1_C2_IMPLEMENTATION.md)。下一动作和验收归 NEXT_TASKS。
+A1–A3 与 C1–C2 原回执记录的是旧时间点的本地实现；相关代码已合入，A2 grace 遗留短路随后修复。原记录：[A 线](reviews/2026-09-14-backend-review-6eda2474/A_LINE_A1_A2_A3_IMPLEMENTATION.md)、[C 线](reviews/2026-09-14-backend-review-6eda2474/C_LINE_C1_C2_IMPLEMENTATION.md)。包含后续修复及 wire 验收的完整基线 CI 见上方。
 
 B2 的调用方残余已关闭：hydration 完整性现在传播到 GC/reconcile（pending 未读时不可逆删除延期、search 不把未读页报成完整零命中），[回执与回归](reviews/2026-09-14-backend-review-6eda2474/STAGE_CLOSING_JOURNEY_RECEIPT.md)。
 
 正式 `agent-host` 未指定策略时仍默认 Rolling；Dynamic 是可选实现。不能用 `state.json` 中旧的 dynamic 默认记录替代实际入口配置。配置依据放在 [CONFIGURATION.md](CONFIGURATION.md)，更改默认值属于单独产品决定。
 
-尚不能宣称：无限历史热内存有界、全部源码逐行审查完成、A/C 新实现已获本 SHA 的完整绿色 CI 验证、供应商 KV 已实测降低任务费用。真实模型实验按预算和凭据条件执行，不阻塞无须模型的生产接线。
+尚不能宣称：无限历史热内存有界、全部源码逐行审查完成、供应商 KV 已实测降低任务费用。真实模型实验按预算和凭据条件执行，不阻塞无须模型的生产接线。
 
 ## 按需阅读
 
 架构边界：[ARCHITECTURE.md](ARCHITECTURE.md)；上下文规则：[CONTEXT_LIFECYCLE.md](CONTEXT_LIFECYCLE.md)；恢复操作：[RECOVERY_RUNBOOK.md](RECOVERY_RUNBOOK.md)。只读当前任务相关部分。
 
-历史报告及冻结证据保留原位置。旧 `state.json` 的里程碑数据不参与当前派工；迁移时应撤销其重复“当前状态”角色，并同步调整文档检查脚本。
+历史报告及冻结证据保留原位置。`state.json` 已迁移为 v2 导航与来源元数据，文档检查脚本已同步；旧里程碑数据保留在归档快照，不参与当前派工。

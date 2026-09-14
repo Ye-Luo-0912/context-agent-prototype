@@ -269,17 +269,11 @@ See `docs/ARCHITECTURE.md`, `docs/CONTEXT_LIFECYCLE.md`,
 authority), `docs/TOOL_ECOSYSTEM_TODO.md` (modular trust boundaries, builtin
 ACI, and extension ecosystem design queue), and `docs/ROADMAP.md`.
 
-## Current status
+## Status and historical evidence
 
-Alpha (`v0.1.0`) is packaged and released; the formal M15 reliability gate is
-closed (2026-09-04: the tenth predeclared 12-cell v4 window returned the
-mechanical verdict **PASS 12/12 with 0 NOT_RUN**, with all prior
-FAIL/censored windows kept as immutable diagnostics) and the LT-EVAL-06
-breadth evidence is banked. Current facts and the current decision live in
-the machine-readable [`docs/state.json`](docs/state.json) and the snapshot
-[`docs/CURRENT.md`](docs/CURRENT.md) — consult those before interpreting any
-historical chronology. The active feature queue is
-[`docs/NEXT_TASKS.md`](docs/NEXT_TASKS.md), delivery order is owned by
-[`docs/ROADMAP.md`](docs/ROADMAP.md), confirmed defects are triaged in
-[`docs/AUDIT_TODO.md`](docs/AUDIT_TODO.md), and the frozen formal-window
-design stays in [`docs/M15_ACCEPTANCE.md`](docs/M15_ACCEPTANCE.md).
+Current implementation facts live in [`docs/CURRENT.md`](docs/CURRENT.md),
+and remaining executable work lives in [`docs/NEXT_TASKS.md`](docs/NEXT_TASKS.md).
+[`docs/state.json`](docs/state.json) contains navigation and provenance metadata
+only. Historical milestone and experiment records apply to their recorded source
+and environment; see [`docs/M15_ACCEPTANCE.md`](docs/M15_ACCEPTANCE.md) and the
+[evidence locations](docs/state.json).

@@ -39,6 +39,7 @@ STALE_PHRASES = {
         "seven v4 valid FAIL",
         "M15 remains open",
         "latest is 10/12",
+        "Current facts and the current decision live in",
     ],
     "docs/CURRENT.md": [
         "M15 remains open",
