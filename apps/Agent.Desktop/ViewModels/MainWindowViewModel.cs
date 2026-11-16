@@ -609,6 +609,17 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     }
 
     /// <summary>上下文存储的背压状态；null 表示宿主没报，不能当成「正常」。</summary>
+    /// <summary>键值行里不要重复标签：去掉文案自带的「存储背压：」前缀。</summary>
+    public string BackpressureValue
+    {
+        get
+        {
+            const string prefix = "存储背压：";
+            var text = BackpressureText;
+            return text.StartsWith(prefix, StringComparison.Ordinal) ? text[prefix.Length..] : text;
+        }
+    }
+
     public string BackpressureText
     {
         get => _backpressureText;

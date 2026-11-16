@@ -940,6 +940,10 @@
                                    MaxWidth="580" />
                         <TextBlock Text="{Binding ScopeLine}" FontSize="10"
                                    Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                        <!-- 出处说明：本机只负责把应答送回宿主，授权判定在宿主侧 -->
+                        <TextBlock Text="本机应答仅把结果送回宿主；是否放行由宿主判定，本页不构成授权来源。"
+                                   FontSize="9.5" Foreground="{StaticResource TextMuted}"
+                                   TextWrapping="Wrap" MaxWidth="580" />
                         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                           <Button Classes="ghost" Content="拒绝" Command="{Binding DenyCommand}" />
                           <Button Classes="primary" Content="允许一次" Command="{Binding AllowCommand}" />
@@ -1205,6 +1209,9 @@
                     <Button Classes="ghost" Content="读取" FontSize="10" Command="{Binding ReadArtifactCommand}" />
                     <Button Classes="ghost" Content="下一页" FontSize="10" Command="{Binding NextArtifactPageCommand}" />
                     <Button Classes="ghost" Content="尾部" FontSize="10" Command="{Binding ReadArtifactTailCommand}" />
+                    <Button Classes="ghost" Content="复制正文" FontSize="10"
+                            IsEnabled="{Binding HasArtifactBody}"
+                            Click="OnCopyClick" Tag="{Binding ArtifactBody}" />
                   </StackPanel>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,6">
@@ -1359,10 +1366,22 @@
                 </StackPanel>
                 <TextBlock Text="本地回放来自本机缓存，不是服务端权威历史。" FontSize="9.5"
                            Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding RunConfigText}" FontSize="9.5"
-                           Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding BackpressureText}" FontSize="9.5"
-                           Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                <!-- 运行配置与背压也走键值行，与顶部连接概览一致 -->
+                <Border Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource Stroke}"
+                        BorderThickness="1" CornerRadius="{StaticResource RadiusSmall}" Padding="10,8">
+                  <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
+                      <TextBlock Text="运行配置" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                      <TextBlock Grid.Column="1" Text="{Binding RunConfigText}" FontSize="10"
+                                 Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
+                      <TextBlock Text="存储背压" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                      <TextBlock Grid.Column="1" Text="{Binding BackpressureValue}" FontSize="10"
+                                 Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
                 <Border Background="{StaticResource SurfaceInset}" CornerRadius="8" Padding="10" Margin="0,4,0,0">
                   <StackPanel Spacing="4">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
