@@ -851,9 +851,18 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
 
     public bool HasMcpConfig => McpConfigStore.ConfiguredPath is { Length: > 0 };
 
+    /// <summary>MCP 是否真的接入（文件存在才算），用于卡片上的状态徽标。</summary>
+    public string McpBadge => HasMcpConfig ? "已接入" : "未接入";
+
+    public Avalonia.Media.IBrush McpBadgeBrush => HasMcpConfig
+        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#5FB67A"))
+        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7A8089"));
+
     public void SetMcpConfig(string? path)
     {
         McpConfigStore.Set(path);
+        Raise(nameof(McpBadge));
+        Raise(nameof(McpBadgeBrush));
         Raise(nameof(McpConfigText));
         Raise(nameof(HasMcpConfig));
         AppendLog(path is { Length: > 0 }

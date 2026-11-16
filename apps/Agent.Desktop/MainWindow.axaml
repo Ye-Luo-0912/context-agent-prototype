@@ -1365,8 +1365,20 @@
                            Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
                 <Border Background="{StaticResource SurfaceInset}" CornerRadius="8" Padding="10" Margin="0,4,0,0">
                   <StackPanel Spacing="4">
-                    <TextBlock Text="MCP 外部能力（含 web 搜索）" FontSize="10"
-                               Foreground="{StaticResource TextSecondary}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <TextBlock Text="MCP 外部能力（含 web 搜索）" FontSize="10"
+                                 Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                      <Border Grid.Column="1" Background="{StaticResource SurfaceRaised}"
+                              CornerRadius="{StaticResource RadiusPill}" Padding="7,1"
+                              VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <Ellipse Width="5" Height="5" VerticalAlignment="Center"
+                                   Fill="{Binding McpBadgeBrush}" />
+                          <TextBlock Text="{Binding McpBadge}" FontSize="9"
+                                     Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </Border>
+                    </Grid>
                     <TextBlock Text="{Binding McpConfigText}" FontSize="9.5"
                                Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
                     <TextBlock Text="宿主不内置联网工具：web 搜索只能通过 MCP 服务器接入。MCP 是启动参数，改完需重新连接以重启宿主。"
