@@ -5308,6 +5308,12 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// 自检用：直接设置工件续页游标。工件正文只能靠宿主返回才有，
+    /// 自检不连宿主，但「有没有下一页」这类判断逻辑仍然值得守。
+    /// </summary>
+    internal void SetArtifactCursorForSelfCheck(ulong? nextOffset) => ArtifactNextOffset = nextOffset;
+
     /// <summary>把工具目标解析成本机绝对路径；解析不出返回 null。</summary>
     private string? ResolveLocalImagePath(string target)
     {

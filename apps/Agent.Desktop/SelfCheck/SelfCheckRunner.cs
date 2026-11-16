@@ -53,6 +53,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "图片尺寸解析", () => CheckImageDimensionsAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "失败摘要内联", () => CheckFailedSummaryAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "变更分组折叠状态", () => CheckChangeGroupToggleAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "工件续页文案", () => CheckArtifactCursorTextAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
         output.WriteLine();
@@ -613,6 +614,33 @@ internal static class SelfCheckRunner
             group.CountText.Contains("1") && group.DeltaText == "+147B",
             "组头显示次数与累计字节",
             $"CountText=\"{group.CountText}\", DeltaText=\"{group.DeltaText}\"");
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 工件页的续页文案：有游标必须给出下一页起点，没有游标必须明说已到末尾。
+    /// 文案错了会让人以为还有数据（或以为读完了），所以单独守。
+    /// </summary>
+    private static async Task CheckArtifactCursorTextAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+
+        viewModel.SetArtifactCursorForSelfCheck(null);
+        report.Expect(
+            "工件续页-无游标",
+            viewModel.ArtifactNextText.Contains("已到文件末尾"),
+            "没有下一页游标时明说已到末尾",
+            $"ArtifactNextText=\"{viewModel.ArtifactNextText}\"");
+
+        viewModel.SetArtifactCursorForSelfCheck(4096);
+        report.Expect(
+            "工件续页-有游标",
+            viewModel.ArtifactNextText.Contains("4096") && viewModel.ArtifactNextText.Contains("还有后续"),
+            "有游标时给出下一页起点字节",
+            $"ArtifactNextText=\"{viewModel.ArtifactNextText}\"");
+
+        ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
 }
