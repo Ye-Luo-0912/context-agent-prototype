@@ -930,8 +930,14 @@
                           <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold"
                                      FontSize="12.5" Foreground="{StaticResource StateWarningBright}" TextTrimming="CharacterEllipsis"
                                      VerticalAlignment="Center" />
-                          <TextBlock Grid.Column="2" Text="{Binding RequestIdLine}" FontSize="9.5"
-                                     Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding RequestIdLine}" FontSize="9.5"
+                                       Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"
+                                       ToolTip.Tip="{Binding RequestId}" />
+                            <Button Classes="ghost copy" Content="复制" FontSize="9" Padding="4,0"
+                                    Click="OnCopyClick" Tag="{Binding RequestId}"
+                                    ToolTip.Tip="复制完整请求号（应答时用来核对）" />
+                          </StackPanel>
                         </Grid>
                         <TextBlock Text="{Binding RiskLine}" FontSize="11" Foreground="{StaticResource StateWarning}"
                                    TextWrapping="Wrap" />

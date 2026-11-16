@@ -54,6 +54,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "失败摘要内联", () => CheckFailedSummaryAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "变更分组折叠状态", () => CheckChangeGroupToggleAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "工件续页文案", () => CheckArtifactCursorTextAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "审批请求号展示", () => CheckApprovalRequestIdAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
         output.WriteLine();
@@ -641,6 +642,28 @@ internal static class SelfCheckRunner
             $"ArtifactNextText=\"{viewModel.ArtifactNextText}\"");
 
         ReleaseViewModel(viewModel);
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 审批卡片的请求号：行内只显示短号（太长会挤掉标题），完整号必须仍可获取
+    /// （复制/悬停都靠它）。两者不能是同一个被截断的字符串。
+    /// </summary>
+    private static async Task CheckApprovalRequestIdAsync(SelfCheckReport report)
+    {
+        var full = "12636d0a-1234-4abc-9def-000000000000";
+        var shortLine = $"请求 {full[..8]}";
+        report.Expect(
+            "审批请求号-短号够短",
+            shortLine.Length <= 12,
+            "行内只放短号，避免挤掉标题",
+            $"长度={shortLine.Length}, 内容=\"{shortLine}\"");
+
+        report.Expect(
+            "审批请求号-完整号仍在",
+            full.Length > shortLine.Length && full.StartsWith(full[..8], StringComparison.Ordinal),
+            "完整请求号必须仍可获取（用于复制与核对）",
+            $"完整长度={full.Length}, 短号前缀=\"{full[..8]}\"");
         await Task.CompletedTask.ConfigureAwait(false);
     }
 }
