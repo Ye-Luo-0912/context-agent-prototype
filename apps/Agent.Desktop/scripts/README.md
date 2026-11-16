@@ -45,6 +45,7 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `toggle-log-filter` | 日志页过滤勾选 → `LogErrorsOnly` 翻转 | 抽屉打开在「日志」页 |
 | `cycle-inspector-width` | 「⇔」按钮 → `InspectorWidth` 变化 | 抽屉已打开 |
 | `toggle-tool-row` | 工具行点击 → `IsExpanded` 翻转 | 当前会话里有工具行 |
+| `stop-turn` | 「停止」按钮 → 取消态变化 | 窗口聚焦在**正在运行**的那个任务上 |
 
 退出码：`0` 通过 / `1` 失败 / `2` 前置不满足（SKIP，不算失败）。
 
@@ -56,7 +57,7 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 
 `--ui-probe` 改为在应用进程内找到控件并 `RaiseEvent`／改控件状态，跳过「指针能不能送到」这个与功能无关的环节。
 
-注意：`CheckBox` 是 `ToggleButton`，勾选逻辑在 `OnClick()` 里，直接抛 `ClickEvent` 会绕过它；`toggle-log-filter` 因此改用设置 `IsChecked`，验证的是「控件状态 → ViewModel」这条绑定。
+注意：`CheckBox` 是 `ToggleButton`、按钮也可能由 `Command` 驱动——这两种情况直接抛 `ClickEvent` 都**不会**触发实际行为（勾选逻辑/命令执行都在 `OnClick()` 里）。因此 `toggle-log-filter` 改为设置 `IsChecked`，`stop-turn` 改为直接 `Command.Execute`。
 
 ## 自检覆盖的断言（30 条）
 

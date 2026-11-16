@@ -1339,7 +1339,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1469,6 +1469,52 @@ public partial class MainWindow : Window
                     else
                     {
                         result = $"FAIL 工具行展开状态未变（仍为 {before}）";
+                    }
+                }
+            }
+            else if (probe == "stop-turn")
+            {
+                // 停止按钮只在回合运行中可用；点击后取消是异步的，等状态变化再判断。
+                var stopButton = FindById<Button>("stop-turn");
+                if (stopButton is null)
+                {
+                    result = "FAIL 找不到 AutomationId=stop-turn 的按钮";
+                }
+                else if (!viewModel.TurnRunning)
+                {
+                    result = "SKIP 当前没有运行中的回合（先发起一个长任务再试）";
+                    code = 2;
+                }
+                else
+                {
+                    // 按钮用 Command 驱动：RaiseEvent(ClickEvent) 不会执行命令，必须直接 Execute。
+                    var phaseBefore = viewModel.CancelPhase;
+                    var textBefore = viewModel.CancelStateText;
+                    if (stopButton.Command is { } cancelCommand && cancelCommand.CanExecute(stopButton.CommandParameter))
+                    {
+                        cancelCommand.Execute(stopButton.CommandParameter);
+                    }
+                    else
+                    {
+                        stopButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    }
+                    var waited = 0;
+                    while (waited < 8000
+                        && viewModel.CancelPhase == phaseBefore
+                        && viewModel.CancelStateText == textBefore)
+                    {
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        Thread.Sleep(200);
+                        waited += 200;
+                    }
+                    if (viewModel.CancelPhase != phaseBefore)
+                    {
+                        result = $"PASS 停止按钮发出取消：{phaseBefore} -> {viewModel.CancelPhase}（{viewModel.CancelStateText}）";
+                        code = 0;
+                    }
+                    else
+                    {
+                        result = $"FAIL 点击后取消态未变化（仍为 {phaseBefore}）";
                     }
                 }
             }

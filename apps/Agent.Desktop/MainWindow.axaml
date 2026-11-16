@@ -999,7 +999,7 @@
                           Padding="16,5" Command="{Binding SubmitCommand}" />
                   <Button Classes="ghost" Content="继续" Command="{Binding ContinueCommand}" />
                   <!-- 停止与其它动作拉开距离并带危险色：相邻同款样式极易误点 -->
-                  <Button Classes="ghost" Content="停止" Command="{Binding CancelCommand}"
+                  <Button Classes="ghost" Content="停止" Command="{Binding CancelCommand}" AutomationProperties.AutomationId="stop-turn"
                           Margin="8,0,0,0" Foreground="{StaticResource StateDanger}" />
                   <Button Classes="ghost" Content="{Binding PermissionModeText}" FontSize="10.5"
                           Padding="8,3" VerticalAlignment="Center" Margin="4,0,0,0"
