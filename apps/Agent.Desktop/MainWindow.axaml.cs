@@ -1334,7 +1334,7 @@ public partial class MainWindow : Window
     /// 执行 --ui-probe 指定的动作并把结论写入 --probe-out，然后退出。
     /// 只做「点一下控件，看状态有没有变」，不改任何业务数据。
     /// </summary>
-    private void RunUiProbe()
+    private async void RunUiProbe()
     {
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
@@ -1489,16 +1489,16 @@ public partial class MainWindow : Window
                         _ = viewModel.SubmitForTestsAsync();
                         // TurnRunning 来自快照刷新：这里必须主动刷新，
                         // 否则阻塞等待期间界面定时器不一定会推进。
-                        var boot = 0;
-                        while (boot < 60000 && !viewModel.TurnRunning)
+                        // 必须 await 等待：Thread.Sleep 阻塞 UI 线程时快照刷新推进不了，
+                        // TurnRunning 会一直是 false，探针就会误报「没有运行中回合」。
+                        var deadline = DateTime.UtcNow.AddSeconds(60);
+                        while (DateTime.UtcNow < deadline && !viewModel.TurnRunning)
                         {
+                            await Task.Delay(400).ConfigureAwait(true);
                             if (viewModel.RefreshCommand.CanExecute(null))
                             {
                                 viewModel.RefreshCommand.Execute(null);
                             }
-                            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                            Thread.Sleep(500);
-                            boot += 500;
                         }
                     }
 

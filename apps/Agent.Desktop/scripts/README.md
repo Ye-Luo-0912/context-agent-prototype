@@ -45,11 +45,19 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `toggle-log-filter` | 日志页过滤勾选 → `LogErrorsOnly` 翻转 | 抽屉打开在「日志」页 |
 | `cycle-inspector-width` | 「⇔」按钮 → `InspectorWidth` 变化 | 抽屉已打开 |
 | `toggle-tool-row` | 工具行点击 → `IsExpanded` 翻转 | 当前会话里有工具行 |
-| `stop-turn` | 「停止」按钮 → 取消态变化 | 窗口聚焦在**正在运行**的那个任务上 |
+| `stop-turn` | 「停止」按钮 → 取消态变化 | 见下方说明：自动化下通常返回 SKIP |
 
 退出码：`0` 通过 / `1` 失败 / `2` 前置不满足（SKIP，不算失败）。
 
 未知动作会把可用动作列在结果文件里。
+
+### `stop-turn` 的限制（实测）
+
+这个动作会自己提交一个长任务来造前置，但在自动化环境里**始终返回 SKIP**：提交本身成功（`RanToCompletion`、无异常），但进程内的快照刷新不会把 `TurnRunning` 变成 true——`TurnRunning` 取自快照的 `continue_readiness`，而窗口聚焦的任务与该回合不同步。
+
+已排除的原因：`Thread.Sleep` 阻塞 UI 线程（已改为 `await Task.Delay`）、提交失败（已捕获异常，无异常）、按钮触发方式（已改为 `Command.Execute`）。
+
+**结论**：这个交互目前只能人工验证——发一个长任务，点「停止」，确认状态栏从「已请求取消」走到「已确认取消（屏障已过）」。
 
 ## 为什么不用鼠标模拟
 
