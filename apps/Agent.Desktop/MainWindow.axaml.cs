@@ -1480,13 +1480,35 @@ public partial class MainWindow : Window
                 {
                     result = "FAIL 找不到 AutomationId=stop-turn 的按钮";
                 }
-                else if (!viewModel.TurnRunning)
-                {
-                    result = "SKIP 当前没有运行中的回合（先发起一个长任务再试）";
-                    code = 2;
-                }
                 else
                 {
+                    // 自己造前置：没有运行中的回合就发一个长任务，等它真的跑起来。
+                    if (!viewModel.TurnRunning)
+                    {
+                        viewModel.GoalInput = "先运行 shell 命令 sleep 120，然后一句话总结。";
+                        _ = viewModel.SubmitForTestsAsync();
+                        // TurnRunning 来自快照刷新：这里必须主动刷新，
+                        // 否则阻塞等待期间界面定时器不一定会推进。
+                        var boot = 0;
+                        while (boot < 60000 && !viewModel.TurnRunning)
+                        {
+                            if (viewModel.RefreshCommand.CanExecute(null))
+                            {
+                                viewModel.RefreshCommand.Execute(null);
+                            }
+                            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                            Thread.Sleep(500);
+                            boot += 500;
+                        }
+                    }
+
+                    if (!viewModel.TurnRunning)
+                    {
+                        result = $"SKIP 60 秒内没有运行中回合（连接={viewModel.IsConnected}, 目标长度={viewModel.GoalInput.Length}, 徽标={viewModel.RunStateBadge}, 取消态={viewModel.CancelPhase}）";
+                        code = 2;
+                    }
+                    else
+                    {
                     // 按钮用 Command 驱动：RaiseEvent(ClickEvent) 不会执行命令，必须直接 Execute。
                     var phaseBefore = viewModel.CancelPhase;
                     var textBefore = viewModel.CancelStateText;
@@ -1515,6 +1537,7 @@ public partial class MainWindow : Window
                     else
                     {
                         result = $"FAIL 点击后取消态未变化（仍为 {phaseBefore}）";
+                    }
                     }
                 }
             }
