@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Text;
 using System.Windows.Input;
+using Avalonia.Media;
 using FocusAgent.Client;
 using FocusAgent.Desktop.Fixture;
 using FocusAgent.Desktop.Infrastructure;
@@ -13,13 +14,25 @@ public sealed class TaskItemViewModel
     public string TaskId { get; init; } = string.Empty;
     public string Goal { get; init; } = string.Empty;
     public string StatusLine { get; init; } = string.Empty;
+    public IBrush StatusBrush { get; init; } = new SolidColorBrush(Color.Parse("#8A9099"));
+    public string ActivityText { get; init; } = string.Empty;
+    public DateTime? LastActivity { get; init; }
 
-    public static TaskItemViewModel From(TaskSnapshotEntry entry, bool isFocused) => new()
+    public static TaskItemViewModel From(TaskSnapshotEntry entry, bool isFocused, DateTime? lastActivity = null) => new()
     {
         TaskId = entry.TaskId,
         Goal = entry.Goal,
-        StatusLine = $"状态：{StatusText(entry.Status)} · anchor r{entry.AnchorRevision}"
-            + (isFocused ? " · 焦点" : string.Empty),
+        ActivityText = Infrastructure.TimeText.Relative(lastActivity),
+        LastActivity = lastActivity,
+        StatusLine = StatusText(entry.Status) + (isFocused ? " · 焦点" : string.Empty),
+        StatusBrush = new SolidColorBrush(Color.Parse(entry.Status switch
+        {
+            TaskSnapshotStatus.Active when isFocused => "#7C8CFF",
+            TaskSnapshotStatus.Active => "#5FB67A",
+            TaskSnapshotStatus.Suspended => "#C9A85E",
+            TaskSnapshotStatus.Completed => "#8A9099",
+            _ => "#8A9099",
+        })),
     };
 
     private static string StatusText(TaskSnapshotStatus status) => status switch
@@ -36,10 +49,84 @@ public sealed class TaskItemViewModel
 /// typed fields the server sent — the journal's internal <c>old_content</c>
 /// never travels, so nothing here is prose-inferred or reconstructed.
 /// </summary>
+public sealed class ChangeGroupViewModel
+{
+    public string Path { get; init; } = string.Empty;
+
+    public IReadOnlyList<ChangeRowViewModel> Items { get; init; } = [];
+
+    /// <summary>组内累计字节增减；为 0 时不显示。</summary>
+    public long TotalDeltaBytes { get; init; }
+
+    public string DeltaText => TotalDeltaBytes == 0 ? string.Empty : $"{(TotalDeltaBytes > 0 ? "+" : "")}{TotalDeltaBytes}B";
+
+    public bool HasDelta => TotalDeltaBytes != 0;
+
+    public string CountText => $"{Items.Count} 次";
+
+    public Avalonia.Media.IBrush DeltaBrush => TotalDeltaBytes > 0
+        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8FD6A3"))
+        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E8A0A0"));
+
+    private bool _isExpanded = true;
+
+    /// <summary>组默认展开：分组是为了少滚动，不是为了多一次点击。</summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (_isExpanded == value)
+            {
+                return;
+            }
+            _isExpanded = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(IsExpanded)));
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Glyph)));
+        }
+    }
+
+    public string Glyph => IsExpanded ? "⌃" : "⌄";
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+}
+
 public sealed class ChangeRowViewModel
 {
     public string KindText { get; init; } = string.Empty;
+
+    /// <summary>完整一行（保留给搜索/复制/悬停）。</summary>
     public string Line { get; init; } = string.Empty;
+
+    /// <summary>结构化列：路径、动作、字节变化、时间。</summary>
+    public string Path { get; init; } = string.Empty;
+
+    public string ActionText { get; init; } = string.Empty;
+
+    public string DeltaText { get; init; } = string.Empty;
+
+    public string TimeText { get; init; } = string.Empty;
+
+    /// <summary>事务号短形式，完整值在悬停里。</summary>
+    public string TxShort { get; init; } = string.Empty;
+
+    public bool HasPath => Path.Length > 0;
+
+    public Avalonia.Media.IBrush DeltaBrush => DeltaText switch
+    {
+        var text when text.StartsWith('+') => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8FD6A3")),
+        var text when text.StartsWith('-') => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E8A0A0")),
+        _ => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8")),
+    };
+
+    /// <summary>一次变更的字节增减；只有能确定 before/after 的两类才计。</summary>
+    public static long DeltaBytes(ChangeSummary change) =>
+        change.Kind is ChangeSummaryKind.MutationPrepared
+            or ChangeSummaryKind.DirectoryPrepared
+            or ChangeSummaryKind.MutationCommitted
+            or ChangeSummaryKind.DirectoryCommitted
+            ? (long)change.BytesAfter - (long)change.BytesBefore
+            : 0;
 
     public static ChangeRowViewModel From(ChangeSummary change)
     {
@@ -54,7 +141,22 @@ public sealed class ChangeRowViewModel
                 $"回滚 {change.TxId}：{change.Reason ?? "（无原因说明）"}",
             _ => $"变更 {change.TxId}",
         };
-        return new ChangeRowViewModel { KindText = kind, Line = line };
+        // 字节差只在两端都可信时给出：prepared 的 before/after 是真实文件尺寸。
+        var delta = DeltaBytes(change);
+        var deltaText = delta == 0 ? string.Empty : $"{(delta > 0 ? "+" : "")}{delta}B";
+        var time = change.TimestampMs == 0
+            ? string.Empty
+            : DateTimeOffset.FromUnixTimeMilliseconds((long)change.TimestampMs).ToLocalTime().ToString("HH:mm");
+        return new ChangeRowViewModel
+        {
+            KindText = kind,
+            Line = line,
+            Path = change.Path ?? change.EntryIdentity ?? string.Empty,
+            ActionText = change.Action ?? (change.Tool ?? string.Empty),
+            DeltaText = deltaText,
+            TimeText = time,
+            TxShort = change.TxId.Length > 8 ? change.TxId[..8] : change.TxId,
+        };
     }
 
     private static string KindTextFor(ChangeSummaryKind kind) => kind switch
@@ -86,6 +188,19 @@ public sealed class ContextItemRowViewModel
     /// never guessed from kind or prose.</summary>
     public string FreshnessLabel { get; init; } = string.Empty;
 
+    /// <summary>结构化列：范围与关注度分开显示，行不再挤成一串。</summary>
+    public string ScopeLabel { get; init; } = string.Empty;
+
+    public string AttentionLabel { get; init; } = string.Empty;
+
+    public string SourceLabel { get; init; } = string.Empty;
+
+    /// <summary>本轮已发送的项用强调色，其余中性。</summary>
+    public Avalonia.Media.IBrush FreshnessBrush =>
+        FreshnessLabel.Contains("本轮已发送", StringComparison.Ordinal)
+            ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7C8CFF"))
+            : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7A8089"));
+
     public static ContextItemRowViewModel From(ContextItemSummary item)
     {
         var kind = item.Kind.ValueKind == System.Text.Json.JsonValueKind.String
@@ -93,11 +208,17 @@ public sealed class ContextItemRowViewModel
             : "?";
         var source = string.IsNullOrEmpty(item.Source) ? "（无来源标注）" : item.Source;
         var freshness = Freshness(item);
+        var scope = item.Scope.ValueKind == System.Text.Json.JsonValueKind.String
+            ? item.Scope.GetString() ?? string.Empty
+            : string.Empty;
         return new ContextItemRowViewModel
         {
             Id = item.Id,
             KindLabel = kind,
             FreshnessLabel = freshness,
+            ScopeLabel = string.IsNullOrEmpty(item.ScopeId) ? scope : $"{scope}/{item.ScopeId}",
+            AttentionLabel = $"重要性 {item.Importance:0.##}",
+            SourceLabel = source,
             Line = $"{source} · 重要性 {item.Importance:0.##} · {freshness}",
         };
     }
@@ -152,7 +273,19 @@ public sealed class ApprovalItemViewModel : ObservableObject
 
     public string TargetLine { get => _targetLine; private set => Set(ref _targetLine, value); }
 
-    public string Title => $"{CallName} · {RequestId}";
+    /// <summary>审计用的原始风险/目标文本（不带展示前缀）。</summary>
+    public string RiskText { get; private set; } = string.Empty;
+
+    public string TargetText { get; private set; } = string.Empty;
+
+    public string Title => $"权限请求：{CallName}";
+
+    public string RequestIdShort => RequestId.Length > 8 ? RequestId[..8] : RequestId;
+
+    public string RequestIdLine => $"请求 {RequestIdShort}";
+
+    /// <summary>桌面端只能逐次决定，不能建立长期授权；这句话必须显示。</summary>
+    public string ScopeLine => "作用范围：本次调用；不建立长期授权，最终授权在宿主 Core。";
 
     public RelayCommand AllowCommand { get; }
 
@@ -178,11 +311,129 @@ public sealed class ApprovalItemViewModel : ObservableObject
         {
             riskText = entry.Risk.ToString();
         }
+        RiskText = riskText;
         RiskLine = $"风险：{riskText}（服务端 gate 标注）";
+        TargetText = entry.TargetSummary ?? string.Empty;
         TargetLine = entry.TargetSummary is { Length: > 0 } target
             ? $"目标：{target}"
             : "目标：不可用（审批请求未携带路径/命令事实）";
     }
+}
+
+/// <summary>最近项目条目：只用于左栏展示与切换。</summary>
+public sealed record ProjectItem(string Name, string Path, bool Pinned = false);
+
+/// <summary>全局搜索的一条结果（本机数据）。</summary>
+public sealed record GlobalSearchHit(
+    string ProjectPath,
+    string ProjectName,
+    string TaskId,
+    string Title,
+    string TimeLabel,
+    string? Note,
+    string MatchReason)
+{
+    public bool HasNote => !string.IsNullOrWhiteSpace(Note);
+
+    public string ReasonText => $"命中：{MatchReason}";
+}
+
+/// <summary>权限审计的一行（本机记录）。</summary>
+public sealed record ApprovalAuditRow(
+    string TimeLabel,
+    string CallName,
+    string Risk,
+    string Target,
+    string Decision,
+    string Mode)
+{
+    public bool IsDenied => Decision == "拒绝";
+
+    /// <summary>决定用色：允许=绿、拒绝=琥珀；纯展示。</summary>
+    public Avalonia.Media.IBrush DecisionBrush => IsDenied
+        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C9A85E"))
+        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#5FB67A"));
+}
+
+/// <summary>
+/// 侧栏的一个项目节点：当前项目或最近项目。任务来自快照，对话来自本机索引，
+/// 两者分开呈现——任务不是本机历史，历史也不代表当前状态。
+/// </summary>
+public sealed class ProjectNode : ObservableObject
+{
+    private bool _isExpanded = true;
+
+    public required string Name { get; init; }
+
+    public required string Path { get; init; }
+
+    public bool IsCurrent { get; init; }
+
+    public bool IsPinned { get; init; }
+
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (Set(ref _isExpanded, value))
+            {
+                Raise(nameof(Glyph));
+            }
+        }
+    }
+
+    public string Glyph => _isExpanded ? "▾" : "▸";
+
+    public System.Collections.ObjectModel.ObservableCollection<TaskItemViewModel> Tasks { get; } = [];
+
+    public System.Collections.ObjectModel.ObservableCollection<ConversationItem> Conversations { get; } = [];
+
+    public bool HasConversations => Conversations.Count > 0;
+
+    /// <summary>展开后没有任何对话时显示空态。</summary>
+    public bool IsEmpty => !HasConversations;
+
+    public string EmptyText => "暂无聊天";
+
+    /// <summary>当前项目标注「当前」，其他项目显示路径。</summary>
+    public string Subtitle => IsCurrent ? "当前项目" : Path;
+}
+
+/// <summary>其他项目里的一次对话（本机历史索引投影）。</summary>
+public sealed record ConversationItem(
+    string TaskId,
+    string Goal,
+    string TimeLabel,
+    string ProjectPath,
+    string? Note = null,
+    string? ThreadId = null,
+    string? ProjectName = null,
+    bool ShowProject = false,
+    bool IsCurrent = false,
+    bool IsGroupHeader = false,
+    string HeaderText = "")
+{
+    public bool HasNote => !string.IsNullOrWhiteSpace(Note);
+
+    /// <summary>会话列表里的日期分组头（今天 / 昨天 / 更早）。</summary>
+    public bool IsConversationRow => !IsGroupHeader;
+
+    /// <summary>跨项目那一行才显示项目名：同一项目节点里再写一遍是噪音。</summary>
+    public bool HasProjectLabel => ShowProject && !string.IsNullOrWhiteSpace(ProjectName);
+
+    /// <summary>当前正在看的对话给一个点，其余不标（不臆造未读）。</summary>
+    public bool ShowCurrentMarker => IsCurrent;
+}
+
+/// <summary>其他项目分组：名称、路径与最近几次对话。</summary>
+public sealed class ProjectSummary
+{
+    public string Name { get; init; } = string.Empty;
+    public string Path { get; init; } = string.Empty;
+    public bool Pinned { get; init; }
+    public IReadOnlyList<ConversationItem> Conversations { get; init; } = [];
+    public bool HasConversations => Conversations.Count > 0;
 }
 
 public enum TransportKind
@@ -209,6 +460,7 @@ public enum CancelRequestPhase
     Requested,
     Cancelled,
     NoActiveTurn,
+    CommitInProgress,
     Unknown,
 }
 
@@ -311,16 +563,517 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     private readonly StringBuilder _outputBuilder = new();
     private readonly DispatcherTimerHolder _fallbackTimer;
 
-    private string _connectionLabel = "未连接";
+
     private bool _isConnected;
     private string _goalInput = string.Empty;
     private string _endpoint = AgentTransports.DefaultEndpoint();
     private int _transportIndex = (int)TransportKind.RealHost;
     private ulong _watermark;
     private string _focusText = "—";
+    private string _focusTitle = "新对话";
     private string _runStateText = "运行状态：快照未获取（unavailable）。";
-    private string _planText = "计划 / open loops：快照未提供（unavailable）——不从事件文字推断。";
+    private string _runStateBadge = "未知";
+    private string _planText = "计划 / open loops：未读取任务锚点（unavailable）。";
+
+    private bool _turnRunning;
+    private bool _isEventStreamEnded;
+
+    /// <summary>事件流反复结束时的自动重建次数上限，避免无限重连。</summary>
+    private const int MaxStreamEndRebuilds = 3;
+
+    private int _streamEndRebuilds;
+
+    /// <summary>
+    /// 事件流是否已经结束（但连接对象还在）。为 true 时界面必须停止暗示「实时」：
+    /// 顶栏会显示降级，刷新快照才可能恢复。
+    /// </summary>
+    public bool IsEventStreamEnded
+    {
+        get => _isEventStreamEnded;
+        private set
+        {
+            if (Set(ref _isEventStreamEnded, value))
+            {
+                Raise(nameof(ConnectionLabel));
+            }
+        }
+    }
+    private string _runConfigText = "运行配置：未读取（unavailable）。";
+    private string _backpressureText = "存储背压：未读取（unavailable）。";
+
+    /// <summary>宿主本轮实际生效的运行配置（快照 effective_config）。</summary>
+    public string RunConfigText
+    {
+        get => _runConfigText;
+        private set => Set(ref _runConfigText, value);
+    }
+
+    /// <summary>上下文存储的背压状态；null 表示宿主没报，不能当成「正常」。</summary>
+    public string BackpressureText
+    {
+        get => _backpressureText;
+        private set => Set(ref _backpressureText, value);
+    }
+
+    /// <summary>刚提交的目标对应的用户行：用于把「已入账/已读取」贴回原来那一行。</summary>
+    private UserMessageRow? _pendingGoalRow;
+
+    /// <summary>按 input_id 记住 steer 提示行，让生命周期原地更新。</summary>
+    private readonly Dictionary<string, NoticeRow> _steerNotices = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// 本轮是否有回合在运行。只来自快照的 continue_readiness（reason=turn_running），
+    /// 不从事件流猜：这是「发送」该走 steer 还是 submit 的依据。
+    /// </summary>
+    public bool TurnRunning
+    {
+        get => _turnRunning;
+        private set
+        {
+            if (Set(ref _turnRunning, value))
+            {
+                Raise(nameof(SubmitHintText));
+            }
+        }
+    }
+
+    /// <summary>输入框下方的动作说明：运行中说明这次输入会插进当前回合。</summary>
+    public string SubmitHintText => TurnRunning
+        ? "运行中：「发送」= 插入指令到当前回合（不是新任务）"
+        : "「继续」沿当前指令；新目标永远是新任务";
     private string _bannerText = string.Empty;
+    private string _workspaceRoot = string.Empty;
+
+    /// <summary>宿主绑定的工作区根（快照里的 canonical 投影）；空表示尚未拿到快照。</summary>
+    public string WorkspaceRoot
+    {
+        get => _workspaceRoot;
+        private set
+        {
+            if (Set(ref _workspaceRoot, value))
+            {
+                Raise(nameof(WorkspaceName));
+                Raise(nameof(HasWorkspace));
+                Raise(nameof(WorkspaceDisplay));
+            }
+        }
+    }
+
+    public bool HasWorkspace => _workspaceRoot.Length > 0;
+
+    /// <summary>展示用工作区文本：未连接时明确写「未绑定」，不显示空白。</summary>
+    public string WorkspaceDisplay => _workspaceRoot.Length > 0 ? _workspaceRoot : "未绑定工作区";
+
+    /// <summary>最近打开过的工作区（不含当前），来自本机偏好。</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ProjectItem> RecentProjects { get; } = [];
+
+    public bool HasRecentProjects => RecentProjects.Count > 0;
+
+    private void RefreshRecentProjects()
+    {
+        var current = _workspaceRoot.TrimEnd('\\', '/');
+        var items = ProjectStore.Load()
+            .Where(entry => !string.Equals(
+                entry.Path.TrimEnd('\\', '/'), current, StringComparison.OrdinalIgnoreCase))
+            .Select(entry => new ProjectItem(entry.Name, entry.Path, entry.Pinned));
+        RecentProjects.ReplaceWith(items);
+        Raise(nameof(HasRecentProjects));
+    }
+
+    /// <summary>侧栏「置顶」区的项目节点。</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ProjectNode> PinnedProjects { get; } = [];
+
+    /// <summary>侧栏「项目」区的项目节点（当前项目在最前）。</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ProjectNode> ProjectNodes { get; } = [];
+
+    public bool HasPinnedProjects => PinnedProjects.Count > 0;
+
+    /// <summary>
+    /// 侧栏「项目」标题上的待批准徽标文案。
+    ///
+    /// 只反映快照的待批准请求数量——契约里的 PendingApprovalSnapshot 不含任务归属，
+    /// 所以这里不把它摊到某个会话行上，避免编造归属。
+    /// </summary>
+    public string PendingBadgeText => PendingApprovalCount > 0
+        ? $"{PendingApprovalCount} 待批准"
+        : string.Empty;
+
+    private void RaisePendingBadge() => Raise(nameof(PendingBadgeText));
+
+    private bool _pinnedSectionExpanded = true;
+    private bool _projectsSectionExpanded = true;
+
+    public bool PinnedSectionExpanded
+    {
+        get => _pinnedSectionExpanded;
+        set
+        {
+            if (Set(ref _pinnedSectionExpanded, value))
+            {
+                Raise(nameof(PinnedSectionGlyph));
+            }
+        }
+    }
+
+    public bool ProjectsSectionExpanded
+    {
+        get => _projectsSectionExpanded;
+        set
+        {
+            if (Set(ref _projectsSectionExpanded, value))
+            {
+                Raise(nameof(ProjectsSectionGlyph));
+            }
+        }
+    }
+
+    public string PinnedSectionGlyph => _pinnedSectionExpanded ? "▾" : "▸";
+
+    public string ProjectsSectionGlyph => _projectsSectionExpanded ? "▾" : "▸";
+
+    /// <summary>
+    /// 重建侧栏项目树。
+    ///
+    /// 事实来源：当前项目的任务取自快照投影（<see cref="Tasks"/>），对话取自本机
+    /// 历史索引；其他项目只有本机历史索引。这里不推断任何任务状态，也不把历史
+    /// 说成当前事实。
+    /// </summary>
+    private void RebuildProjectTree()
+    {
+        var expandedByPath = PinnedProjects.Concat(ProjectNodes)
+            .GroupBy(node => NormalizePath(node.Path), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First().IsExpanded, StringComparer.OrdinalIgnoreCase);
+
+        var nodes = new List<ProjectNode>();
+
+        // 当前项目：任务 + 本机历史。
+        var currentNode = new ProjectNode
+        {
+            Name = WorkspaceName.Length > 0 ? WorkspaceName : "当前项目",
+            Path = _workspaceRoot,
+            IsCurrent = true,
+        };
+
+        foreach (var conversation in LocalHistory)
+        {
+            currentNode.Conversations.Add(conversation);
+        }
+        nodes.Add(currentNode);
+
+        // 其他项目：只有本机历史索引。
+        foreach (var summary in OtherProjects)
+        {
+            var node = new ProjectNode
+            {
+                Name = summary.Name,
+                Path = summary.Path,
+                IsPinned = summary.Pinned,
+            };
+            foreach (var conversation in summary.Conversations)
+            {
+                node.Conversations.Add(conversation);
+            }
+            nodes.Add(node);
+        }
+
+        foreach (var node in nodes)
+        {
+            if (expandedByPath.TryGetValue(NormalizePath(node.Path), out var expanded))
+            {
+                node.IsExpanded = expanded;
+            }
+            else
+            {
+                // 首次出现默认展开：用户需要先看到内容，再决定收起。
+                node.IsExpanded = true;
+            }
+        }
+
+
+        PinnedProjects.ReplaceWith(nodes.Where(node => node.IsPinned && !node.IsCurrent));
+        ProjectNodes.ReplaceWith(nodes.Where(node => !node.IsPinned || node.IsCurrent));
+        Raise(nameof(HasPinnedProjects));
+    }
+
+    /// <summary>折叠/展开一个项目节点。</summary>
+    public void ToggleProjectNode(ProjectNode node) => node.IsExpanded = !node.IsExpanded;
+
+    /// <summary>当前对话对应的任务 id（回放任务也算）；没有对话时为空。</summary>
+    public string CurrentTaskId => _transcriptTaskId ?? string.Empty;
+
+    public bool HasCurrentTask => CurrentTaskId.Length > 0;
+
+    /// <summary>当前对话的目标文本：优先快照焦点目标，其次首条用户行。</summary>
+    public string CurrentTaskGoal
+    {
+        get
+        {
+            if (_focusGoal is { Length: > 0 } focus)
+            {
+                return focus;
+            }
+            return Transcript.OfType<UserMessageRow>().FirstOrDefault()?.Text ?? string.Empty;
+        }
+    }
+
+    /// <summary>某任务已保存的本机备注（没有返回空串）。</summary>
+    public string NoteForTask(string taskId) =>
+        LocalHistory.FirstOrDefault(item => item.TaskId == taskId)?.Note ?? string.Empty;
+
+    /// <summary>当前对话 id 变化时刷新头部菜单的可见性。</summary>
+    private void RaiseCurrentTask()
+    {
+        Raise(nameof(CurrentTaskId));
+        Raise(nameof(HasCurrentTask));
+        Raise(nameof(CurrentTaskGoal));
+    }
+
+    // ── MCP 外部能力（含 web 搜索） ──────────────────────────────────────
+    /// <summary>
+    /// MCP 配置状态。宿主不内置联网工具，web 搜索等外部能力只能通过 MCP
+    /// 服务器接入；MCP 是宿主启动参数，所以改完要重新连接（重启宿主）才生效。
+    /// </summary>
+    public string McpConfigText
+    {
+        get
+        {
+            var configured = McpConfigStore.ConfiguredPath;
+            if (configured is { Length: > 0 })
+            {
+                return $"已配置：{configured}";
+            }
+            var stored = McpConfigStore.StoredPath;
+            return stored is { Length: > 0 }
+                ? $"配置文件的路径已记录但文件不存在：{stored}"
+                : "未配置 MCP 服务器";
+        }
+    }
+
+    public bool HasMcpConfig => McpConfigStore.ConfiguredPath is { Length: > 0 };
+
+    public void SetMcpConfig(string? path)
+    {
+        McpConfigStore.Set(path);
+        Raise(nameof(McpConfigText));
+        Raise(nameof(HasMcpConfig));
+        AppendLog(path is { Length: > 0 }
+            ? $"已记录 MCP 配置：{path}（重新连接后生效）"
+            : "已清除 MCP 配置（重新连接后生效）");
+    }
+
+    // ── 全局搜索（跨项目） ───────────────────────────────────────────────
+    private bool _isGlobalSearchOpen;
+    private string _globalQuery = string.Empty;
+
+    public bool IsGlobalSearchOpen
+    {
+        get => _isGlobalSearchOpen;
+        set => Set(ref _isGlobalSearchOpen, value);
+    }
+
+    /// <summary>全局搜索词；只搜本机可得的文本（项目名、线程标题、备注）。</summary>
+    public string GlobalQuery
+    {
+        get => _globalQuery;
+        set
+        {
+            if (Set(ref _globalQuery, value))
+            {
+                RunGlobalSearch();
+            }
+        }
+    }
+
+    public System.Collections.ObjectModel.ObservableCollection<GlobalSearchHit> GlobalHits { get; } = [];
+
+    public string GlobalSearchStatus => _globalQuery.Trim().Length == 0
+        ? "输入关键词搜索项目、对话目标与本机备注"
+        : GlobalHits.Count == 0
+            ? "没有匹配的对话"
+            : $"{GlobalHits.Count} 条结果";
+
+    public void OpenGlobalSearch()
+    {
+        IsGlobalSearchOpen = true;
+        RunGlobalSearch();
+    }
+
+    public void CloseGlobalSearch()
+    {
+        IsGlobalSearchOpen = false;
+        GlobalQuery = string.Empty;
+    }
+
+    /// <summary>
+    /// 跨项目搜索。数据只来自本机：线程标题、项目名/路径、本机备注。
+    /// 不声称这是服务端历史。
+    /// </summary>
+    private void RunGlobalSearch()
+    {
+        GlobalHits.Clear();
+        var query = _globalQuery.Trim();
+        if (query.Length > 0)
+        {
+            var names = ProjectStore.Load()
+                .GroupBy(entry => NormalizePath(entry.Path), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.First().Name, StringComparer.OrdinalIgnoreCase);
+
+            foreach (var thread in ThreadStore.Load().OrderByDescending(thread => thread.LastActivityUtc))
+            {
+                var projectName = names.TryGetValue(NormalizePath(thread.WorkspaceRoot), out var stored)
+                    ? stored
+                    : System.IO.Path.GetFileName(thread.WorkspaceRoot.TrimEnd('\\', '/'));
+
+                var note = ProjectHistoryStore.Recent(thread.WorkspaceRoot, 40)
+                    .FirstOrDefault(entry => thread.TaskIds.Contains(entry.TaskId, StringComparer.Ordinal))?.Note;
+
+                var reason = thread.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    ? "目标"
+                    : (note?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
+                        ? "本机备注"
+                        : projectName.Contains(query, StringComparison.OrdinalIgnoreCase)
+                            || thread.WorkspaceRoot.Contains(query, StringComparison.OrdinalIgnoreCase)
+                                ? "项目"
+                                : null;
+                if (reason is null)
+                {
+                    continue;
+                }
+
+                GlobalHits.Add(new GlobalSearchHit(
+                    thread.WorkspaceRoot,
+                    projectName,
+                    thread.TaskIds.Count > 0 ? thread.TaskIds[^1] : string.Empty,
+                    thread.Title,
+                    Infrastructure.TimeText.Relative(thread.LastActivityUtc.ToLocalTime()),
+                    note,
+                    reason));
+            }
+        }
+        Raise(nameof(GlobalSearchStatus));
+    }
+
+    /// <summary>跳转到某条全局搜索结果（必要时先切换项目）。</summary>
+    public async Task<string> OpenGlobalHitAsync(GlobalSearchHit hit)
+    {
+        if (hit.TaskId.Length == 0)
+        {
+            return "这条对话没有可打开的任务";
+        }
+        CloseGlobalSearch();
+        if (IsCurrentProject(hit.ProjectPath))
+        {
+            OpenLocalReplay(hit.TaskId);
+            return "已打开本机回放";
+        }
+        return await OpenConversationAsync(hit.ProjectPath, hit.TaskId);
+    }
+
+    /// <summary>某个路径是否就是当前连接的工作区。</summary>
+    public bool IsCurrentProject(string path) => string.Equals(
+        NormalizePath(path), NormalizePath(_workspaceRoot), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>清空指定项目的历史索引（不动回放缓存与服务端任务）。</summary>
+    public void ClearProjectHistory(string path)
+    {
+        ProjectHistoryStore.Forget(path);
+        RefreshLocalHistory();
+        RefreshProjectHistory();
+        AppendLog($"已清空项目历史索引：{path}");
+    }
+
+    /// <summary>置顶/取消置顶一个最近项目；只影响本机排序，不改变任何服务端事实。</summary>
+    public void SetProjectPinned(string path, bool pinned)
+    {
+        ProjectStore.SetPinned(path, pinned);
+        RefreshRecentProjects();
+        RefreshProjectHistory();
+    }
+
+    /// <summary>
+    /// 切换工作区：先试连已有宿主，没有再按工作区派生管道名拉起一个。
+    /// 返回一句给用户看的结果，不隐去失败原因。
+    /// </summary>
+    public async Task<string> SwitchWorkspaceAsync(string path)
+    {
+        string target;
+        try
+        {
+            target = Path.GetFullPath(path).TrimEnd('\\', '/');
+        }
+        catch (Exception failure)
+        {
+            return $"路径无效：{failure.Message}";
+        }
+        if (!Directory.Exists(target))
+        {
+            return "目录不存在";
+        }
+        if (IsConnected
+            && string.Equals(_workspaceRoot.TrimEnd('\\', '/'), target, StringComparison.OrdinalIgnoreCase))
+        {
+            return "已在该工作区";
+        }
+
+        await DisconnectAsync();
+        Endpoint = AgentHostLauncher.PipeNameFor(target);
+        TransportIndex = (int)TransportKind.RealHost;
+
+        var connected = await TryConnectSilentlyAsync();
+        if (!connected)
+        {
+            if (!AgentHostLauncher.TryStart(target, Endpoint, out var message))
+            {
+                return message;
+            }
+            connected = await TryConnectSilentlyAsync();
+        }
+        if (!connected)
+        {
+            return "连接失败：宿主未就绪";
+        }
+
+        ProjectStore.Touch(target);
+        RefreshRecentProjects();
+        RefreshLocalHostText();
+        return $"已切换到 {ProjectStore.NameOf(target)}";
+    }
+
+    public void RemoveRecentProject(string path)
+    {
+        ProjectStore.Remove(path);
+        RefreshRecentProjects();
+    }
+
+    private async Task<bool> TryConnectSilentlyAsync()
+    {
+        try
+        {
+            await ConnectAsync();
+            return IsConnected;
+        }
+        catch (Exception failure)
+        {
+            AppendLog($"切换工作区连接失败：{failure.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>工作区显示名：取路径最后一段；根路径才退回全路径。</summary>
+    public string WorkspaceName
+    {
+        get
+        {
+            if (_workspaceRoot.Length == 0)
+            {
+                return "未绑定工作区";
+            }
+            var trimmed = _workspaceRoot.TrimEnd('\\', '/');
+            var index = trimmed.LastIndexOfAny(['\\', '/']);
+            var name = index >= 0 ? trimmed[(index + 1)..] : trimmed;
+            return name.Length > 0 ? name : trimmed;
+        }
+    }
     private string _outputText = string.Empty;
     private bool _autoRefresh = true;
 
@@ -342,10 +1095,95 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
 
     private TaskItemViewModel? _selectedTask;
     private string _taskDetailText = "任务详情：未选择任务（unavailable）。";
+    private bool _hasTaskDetail;
+    private string _detailTaskId = string.Empty;
+    private string _detailGoal = string.Empty;
+    private string _detailStatusText = string.Empty;
+    private string _detailInterpretation = string.Empty;
+    private string _detailNextAction = string.Empty;
+
+    /// <summary>详情面板是否已有结构化数据；没有时只显示一句可靠的状态说明。</summary>
+    public bool HasTaskDetail
+    {
+        get => _hasTaskDetail;
+        private set => Set(ref _hasTaskDetail, value);
+    }
+
+    public string DetailTaskId { get => _detailTaskId; private set => Set(ref _detailTaskId, value); }
+    public string DetailGoal { get => _detailGoal; private set => Set(ref _detailGoal, value); }
+    public string DetailStatusText { get => _detailStatusText; private set => Set(ref _detailStatusText, value); }
+    public string DetailInterpretation { get => _detailInterpretation; private set => Set(ref _detailInterpretation, value); }
+    public string DetailNextAction { get => _detailNextAction; private set => Set(ref _detailNextAction, value); }
+
+    public System.Collections.ObjectModel.ObservableCollection<string> DetailConstraints { get; } = [];
+    public System.Collections.ObjectModel.ObservableCollection<string> DetailCriteria { get; } = [];
+    public System.Collections.ObjectModel.ObservableCollection<string> DetailPlan { get; } = [];
+    public System.Collections.ObjectModel.ObservableCollection<string> DetailLoops { get; } = [];
+
+    public bool HasDetailConstraints => DetailConstraints.Count > 0;
+    public bool HasDetailCriteria => DetailCriteria.Count > 0;
+    public bool HasDetailPlan => DetailPlan.Count > 0;
+    public bool HasDetailLoops => DetailLoops.Count > 0;
+    public bool HasDetailNextAction => _detailNextAction.Length > 0;
+
+    private void ApplyTaskDetail(WorkTaskDetailResponse detail)
+    {
+        DetailTaskId = detail.TaskId;
+        DetailGoal = detail.Goal;
+        var status = detail.Status switch
+        {
+            TaskSnapshotStatus.Active => "活动",
+            TaskSnapshotStatus.Suspended => "已挂起",
+            TaskSnapshotStatus.Completed => "已完成",
+            _ => detail.Status.ToString(),
+        };
+        DetailStatusText = $"{status} · anchor r{detail.AnchorRevision}";
+        DetailInterpretation = detail.Anchor.CurrentInterpretation.Length > 0
+            ? detail.Anchor.CurrentInterpretation
+            : "（宿主暂未给出解释）";
+        DetailNextAction = detail.Anchor.NextAction;
+        DetailConstraints.ReplaceWith(detail.Anchor.Constraints);
+        DetailCriteria.ReplaceWith(detail.Anchor.AcceptanceCriteria);
+        DetailPlan.ReplaceWith(detail.Anchor.PlanProgress);
+        DetailLoops.ReplaceWith(detail.Anchor.OpenLoops);
+        // 状态栏那行以前只能写「快照未提供」；现在计划/open loops 来自
+        // work.task_detail 的任务锚点投影，可以如实报数而不是占位。
+        PlanText =
+            $"计划 {detail.Anchor.PlanProgress.Count} 条 · open loops {detail.Anchor.OpenLoops.Count} 条" +
+            (detail.Anchor.NextAction.Length > 0 ? $" · 建议下一步：{detail.Anchor.NextAction}" : string.Empty) +
+            $"（anchor r{detail.AnchorRevision}）";
+        Raise(nameof(HasDetailConstraints));
+        Raise(nameof(HasDetailCriteria));
+        Raise(nameof(HasDetailPlan));
+        Raise(nameof(HasDetailLoops));
+        Raise(nameof(HasDetailNextAction));
+        HasTaskDetail = true;
+    }
+
+    private void ClearTaskDetail()
+    {
+        HasTaskDetail = false;
+        DetailTaskId = string.Empty;
+        DetailGoal = string.Empty;
+        DetailStatusText = string.Empty;
+        DetailInterpretation = string.Empty;
+        DetailNextAction = string.Empty;
+        DetailConstraints.ReplaceWith([]);
+        DetailCriteria.ReplaceWith([]);
+        DetailPlan.ReplaceWith([]);
+        DetailLoops.ReplaceWith([]);
+        Raise(nameof(HasDetailConstraints));
+        Raise(nameof(HasDetailCriteria));
+        Raise(nameof(HasDetailPlan));
+        Raise(nameof(HasDetailLoops));
+        Raise(nameof(HasDetailNextAction));
+    }
     private string _changesStatusText = "变更日志：未读取（unavailable）。";
     private string _artifactReference = string.Empty;
     private string _artifactText = "工件：未读取（unavailable）。只显示服务端有界返回的正文。";
     private string _contextStatusText = "只读 Context：未读取（unavailable）。";
+    private string _contextPulseText = "上下文脉搏：尚未收到 context_prepared。";
+    private string _contextDegradedText = string.Empty;
 
 
     // ---------------------------------------------------------------------
@@ -404,8 +1242,21 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     private int _artifactReadInFlight;
 
     public MainWindowViewModel(IUiDispatcher? uiDispatcher = null)
+        : this(uiDispatcher, UiPreferences.Load())
+    {
+    }
+
+    internal MainWindowViewModel(IUiDispatcher? uiDispatcher, UiPreferences.State preferences)
     {
         _ui = uiDispatcher ?? AvaloniaUiDispatcher.Instance;
+        _isInspectorOpen = preferences.InspectorOpen;
+        _inspectorTabIndex = preferences.InspectorTabIndex;
+        _inspectorWidth = preferences.InspectorWidth;
+        _permissionMode = preferences.PermissionMode;
+        _stopHostsOnExit = preferences.StopHostsOnExit;
+        RefreshRecentProjects();
+        RefreshApprovalAudit();
+
         AsyncCommands = new AsyncCommandGroup();
         ConnectCommand = AsyncCommands.Add(
             () => ConnectAsync(),
@@ -414,6 +1265,10 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         DisconnectCommand = AsyncCommands.Add(
             () => DisconnectAsync(),
             () => IsConnected);
+        ClearReplayCommand = AsyncCommands.Add(
+            () => { ClearLocalReplay(); return Task.CompletedTask; },
+            () => true,
+            error => AppendLog($"清空回放失败：{error.Message}"));
         SubmitCommand = AsyncCommands.Add(
             () => SubmitAsync(),
             () => IsConnected && GoalInput.Trim().Length > 0,
@@ -491,11 +1346,886 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public ICommand ReadArtifactTailCommand { get; }
 
     public ObservableCollection<TaskItemViewModel> Tasks { get; } = [];
+
+
+    private List<TaskSnapshotEntry> _snapshotTasks = [];
+    private string? _focusTaskId;
+
+    private bool _stopHostsOnExit = true;
+
+    /// <summary>退出时是否停止由本应用启动的本地宿主（外部启动的不受影响）。</summary>
+    public bool StopHostsOnExit
+    {
+        get => _stopHostsOnExit;
+        set
+        {
+            if (Set(ref _stopHostsOnExit, value))
+            {
+                UiPreferences.Save(_isInspectorOpen, _inspectorTabIndex, _inspectorWidth, _permissionMode, value);
+            }
+        }
+    }
+
+    private int _permissionMode;
+    private readonly HashSet<string> _autoAnsweredApprovals = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// 0 请求批准 / 1 帮我批准（工作区写入自动允许）/ 2 完全访问（全部自动允许）。
+    /// 这是客户端策略：每个请求仍然逐次回执给宿主，不建立任何长期授权。
+    /// </summary>
+    public int PermissionMode
+    {
+        get => _permissionMode;
+        set
+        {
+            if (Set(ref _permissionMode, value))
+            {
+                Raise(nameof(PermissionModeText));
+                UiPreferences.Save(_isInspectorOpen, _inspectorTabIndex, _inspectorWidth, value);
+            }
+        }
+    }
+
+    public string PermissionModeText => _permissionMode switch
+    {
+        1 => "帮我批准",
+        2 => "完全访问",
+        _ => "请求批准",
+    };
+
+    public IReadOnlyList<string> PermissionModes { get; } =
+        ["请求批准（每次询问）", "帮我批准（工作区写入自动允许）", "完全访问（全部自动允许）"];
+
+    private bool AutoAllows(PendingApprovalSnapshot entry) => _permissionMode switch
+    {
+        2 => true,
+        1 => entry.Risk == ApprovalRisk.WorkspaceWrite,
+        _ => false,
+    };
+
+    private int _pendingApprovalCount;
+
+    /// <summary>待审批数量：只反映快照里的 pending 列表，不从事件文字推断。</summary>
+    public int PendingApprovalCount
+    {
+        get => _pendingApprovalCount;
+        private set
+        {
+            if (Set(ref _pendingApprovalCount, value))
+            {
+                Raise(nameof(HasPendingApprovals));
+                Raise(nameof(PendingApprovalText));
+            }
+        }
+    }
+
+    public bool HasPendingApprovals => _pendingApprovalCount > 0;
+
+    public string PendingApprovalText => $"待审批 {_pendingApprovalCount}";
+
+    private bool _isSidebarCollapsed;
+    private string _lastRefreshText = "快照：尚未刷新";
+
+    /// <summary>窄窗口下自动折叠侧栏；纯视图状态。</summary>
+    public bool IsSidebarCollapsed
+    {
+        get => _isSidebarCollapsed;
+        set => Set(ref _isSidebarCollapsed, value);
+    }
+
+    /// <summary>最近一次成功快照的本地时间；只反映客户端观察，不代表服务端时间。</summary>
+    public string LastRefreshText
+    {
+        get => _lastRefreshText;
+        private set => Set(ref _lastRefreshText, value);
+    }
+
+    private bool _composingNewConversation;
+
+    /// <summary>
+    /// 「新对话」清空的是本机视图，不是服务端任务：提交前保持在空白页，
+    /// 不因为快照焦点变化把旧对话重新贴回来。
+    /// </summary>
+    public void StartNewConversation()
+    {
+        _turnProducedText = false;
+        _activeThreadId = null;
+        FlushTranscriptSave();
+        _composingNewConversation = true;
+        _transcriptTaskId = null;
+        ExitReplayOnly();
+        _activeAssistantRow = null;
+        _activeToolRow = null;
+        Transcript.Clear();
+        GoalInput = string.Empty;
+        AfterTranscriptAppend();
+    }
+
+    /// <summary>新审批出现时请求视图把审批区滚到可见（只影响滚动，不改事实）。</summary>
+    public event EventHandler? ApprovalAppeared;
+
+    private bool _isInspectorOpen;
+    private bool _isRailVisible = true;
+
+    /// <summary>左侧图标导航栏是否显示（窄窗口下自动隐藏，纯视图状态）。</summary>
+    public bool IsRailVisible
+    {
+        get => _isRailVisible;
+        set => Set(ref _isRailVisible, value);
+    }
+
+    /// <summary>点图标栏「历史」时请求侧栏滚动到历史段（视图侧消费）。</summary>
+    public event EventHandler? HistoryFocusRequested;
+
+    public void RequestHistoryFocus()
+    {
+        IsSidebarCollapsed = false;
+        ProjectsSectionExpanded = true;
+        foreach (var node in ProjectNodes.Where(node => node.IsCurrent))
+        {
+            node.IsExpanded = true;
+        }
+        HistoryFocusRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private bool _isSearchOpen;
+    private string _searchQuery = string.Empty;
+    private readonly List<int> _searchHits = [];
+    private int _searchIndex = -1;
+
+    /// <summary>会话内搜索条是否展开。</summary>
+    public bool IsSearchOpen
+    {
+        get => _isSearchOpen;
+        set => Set(ref _isSearchOpen, value);
+    }
+
+    /// <summary>会话内搜索词；改变即重算命中。</summary>
+    public string SearchQuery
+    {
+        get => _searchQuery;
+        set
+        {
+            if (Set(ref _searchQuery, value))
+            {
+                RecomputeSearch();
+            }
+        }
+    }
+
+    public string SearchStatusText => _searchQuery.Trim().Length == 0
+        ? "输入关键词"
+        : _searchHits.Count == 0
+            ? "无匹配"
+            : $"{_searchIndex + 1}/{_searchHits.Count}";
+
+    /// <summary>请求视图把某一命中行滚动到可见区域。</summary>
+    public event EventHandler<int>? SearchNavigateRequested;
+
+    public void OpenSearch()
+    {
+        IsSearchOpen = true;
+        RecomputeSearch();
+    }
+
+    public void CloseSearch()
+    {
+        IsSearchOpen = false;
+        SearchQuery = string.Empty;
+    }
+
+    public void NextSearchHit() => MoveSearchHit(1);
+
+    public void PreviousSearchHit() => MoveSearchHit(-1);
+
+    private void MoveSearchHit(int delta)
+    {
+        if (_searchHits.Count == 0)
+        {
+            return;
+        }
+        _searchIndex = (_searchIndex + delta + _searchHits.Count) % _searchHits.Count;
+        ApplySearchHighlight();
+        SearchNavigateRequested?.Invoke(this, _searchHits[_searchIndex]);
+    }
+
+    /// <summary>重算命中：行级匹配（正文、工具摘要、通知），不解析渲染标记。</summary>
+    private void RecomputeSearch()
+    {
+        foreach (var row in Transcript)
+        {
+            row.IsSearchHit = false;
+            row.IsCurrentSearchHit = false;
+        }
+        _searchHits.Clear();
+        _searchIndex = -1;
+
+        var query = _searchQuery.Trim();
+        if (query.Length > 0)
+        {
+            for (var i = 0; i < Transcript.Count; i++)
+            {
+                if (Transcript[i].SearchText.Contains(query, StringComparison.OrdinalIgnoreCase))
+                {
+                    _searchHits.Add(i);
+                }
+            }
+        }
+
+        if (_searchHits.Count > 0)
+        {
+            _searchIndex = 0;
+            ApplySearchHighlight();
+            SearchNavigateRequested?.Invoke(this, _searchHits[0]);
+        }
+        Raise(nameof(SearchStatusText));
+    }
+
+    private void ApplySearchHighlight()
+    {
+        foreach (var index in _searchHits)
+        {
+            Transcript[index].IsSearchHit = true;
+        }
+        for (var i = 0; i < _searchHits.Count; i++)
+        {
+            Transcript[_searchHits[i]].IsCurrentSearchHit = i == _searchIndex;
+        }
+        Raise(nameof(SearchStatusText));
+    }
+
+    /// <summary>本机权限审计（最近 200 条），只记录审批应答本身。</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ApprovalAuditRow> ApprovalAudit { get; } = [];
+
+    public bool HasApprovalAudit => ApprovalAudit.Count > 0;
+
+    public string ApprovalAuditText => $"共 {ApprovalAudit.Count} 条（本机记录）";
+
+    private void RefreshApprovalAudit()
+    {
+        var rows = ApprovalAuditStore.Load()
+            .Select(entry => new ApprovalAuditRow(
+                entry.TimeUtc.ToLocalTime().ToString("MM-dd HH:mm:ss"),
+                entry.CallName,
+                RiskTextOf(entry.Risk),
+                entry.Target,
+                entry.Decision,
+                entry.Mode));
+        ApprovalAudit.ReplaceWith(rows);
+        Raise(nameof(HasApprovalAudit));
+        Raise(nameof(ApprovalAuditText));
+    }
+
+    private static string RiskTextOf(string risk) => risk switch
+    {
+        "WorkspaceWrite" => "工作区写入",
+        "ProcessExecution" => "进程执行",
+        _ => risk,
+    };
+
+    /// <summary>手动应答：先记审计再回执，失败也会留下记录。</summary>
+    private async Task RespondApprovalAudited(string requestId, ApprovalDecision decision)
+    {
+        _approvalRows.TryGetValue(requestId, out var row);
+        RecordApprovalAudit(
+            requestId,
+            row?.CallName ?? "未知工具",
+            row?.RiskText ?? "未知",
+            row?.TargetText ?? string.Empty,
+            decision,
+            "手动");
+        await RespondApprovalAsync(requestId, decision);
+    }
+
+    /// <summary>记录一次审批应答：本机审计，不是授权来源。</summary>
+    private void RecordApprovalAudit(
+        string requestId, string callName, string risk, string target,
+        ApprovalDecision decision, string mode)
+    {
+        ApprovalAuditStore.Append(new ApprovalAuditStore.Entry(
+            DateTime.UtcNow,
+            requestId,
+            callName,
+            risk,
+            target,
+            decision == ApprovalDecision.Allow ? "允许一次" : "拒绝",
+            mode));
+        RefreshApprovalAudit();
+    }
+
+    /// <summary>清除本机权限审计（不影响宿主已生效的应答）。</summary>
+    public void ClearApprovalAudit()
+    {
+        ApprovalAuditStore.Clear();
+        RefreshApprovalAudit();
+        AppendLog("已清除本机权限审计。");
+    }
+
+
+    /// <summary>本项目里「服务端快照没有、本机有记录」的历史对话。</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ConversationItem> LocalHistory { get; } = [];
+
+
+
+    public void ToggleProjectsSection()
+    {
+        ProjectsSectionExpanded = !ProjectsSectionExpanded;
+    }
+
+    public void TogglePinnedSection()
+    {
+        PinnedSectionExpanded = !PinnedSectionExpanded;
+    }
+
+    /// <summary>由本应用启动、当前仍存活的本地宿主数量（诊断信息，不含外部启动的）。</summary>
+    public string LocalHostText => $"本地宿主：{AgentHostLauncher.ActiveCount} 个（本应用启动）";
+
+    public void RefreshLocalHostText() => Raise(nameof(LocalHostText));
+
+    /// <summary>停止本应用启动的所有本地宿主；外部启动的不受影响。</summary>
+    public int StopLocalHosts()
+    {
+        var stopped = AgentHostLauncher.StopStartedHosts();
+        RefreshLocalHostText();
+        AppendLog($"已停止 {stopped} 个本地宿主（外部启动的未处理）。");
+        return stopped;
+    }
+
+    /// <summary>清空当前项目的本机历史索引（回放缓存保留，可单独清）。</summary>
+    public void ClearCurrentProjectHistory()
+    {
+        ProjectHistoryStore.Forget(_workspaceRoot);
+        RefreshLocalHistory();
+        RefreshProjectHistory();
+        AppendLog("已清空当前项目的本机历史索引；服务端事实不变。");
+    }
+
+    private void RefreshLocalHistory()
+    {
+        if (_workspaceRoot.Length == 0)
+        {
+            LocalHistory.ReplaceWith([]);
+            return;
+        }
+
+        // 侧栏列的是「会话线程」，不是单个任务：一次对话里的多轮任务归成一行。
+        var threads = ThreadStore.ForWorkspace(_workspaceRoot)
+            .OrderByDescending(thread => thread.LastActivityUtc)
+            .Take(8)
+            .ToArray();
+        var items = new List<ConversationItem>();
+        string? currentGroup = null;
+        foreach (var thread in threads)
+        {
+            // 日期分组只在跨天时插入一次，同一天内连续排列。
+            var group = DateGroupOf(thread.LastActivityUtc.ToLocalTime());
+            if (group != currentGroup)
+            {
+                currentGroup = group;
+                items.Add(new ConversationItem(string.Empty, string.Empty, string.Empty, _workspaceRoot,
+                    IsGroupHeader: true, HeaderText: group));
+            }
+            {
+                var lastTaskId = thread.TaskIds.Count > 0 ? thread.TaskIds[^1] : string.Empty;
+                var note = lastTaskId.Length > 0
+                    ? ProjectHistoryStore.Recent(_workspaceRoot, 40)
+                        .FirstOrDefault(entry => string.Equals(entry.TaskId, lastTaskId, StringComparison.Ordinal))?.Note
+                    : null;
+                items.Add(new ConversationItem(
+                    lastTaskId,
+                    thread.Title,
+                    Infrastructure.TimeText.Relative(thread.LastActivityUtc.ToLocalTime()),
+                    _workspaceRoot,
+                    note,
+                    thread.ThreadId,
+                    WorkspaceName,
+                    ShowProject: false,
+                    IsCurrent: string.Equals(thread.ThreadId, _transcriptTaskId, StringComparison.Ordinal)));
+            }
+        }
+        LocalHistory.ReplaceWith(items);
+    }
+
+    /// <summary>把会话行按日期分组，插入分组头。</summary>
+    private static List<ConversationItem> WithDateGroups(
+        IEnumerable<(ConversationItem Item, DateTime Activity)> rows)
+    {
+        var list = new List<ConversationItem>();
+        string? current = null;
+        foreach (var (item, activity) in rows)
+        {
+            var group = DateGroupOf(activity);
+            if (group != current)
+            {
+                current = group;
+                list.Add(new ConversationItem(
+                    string.Empty, string.Empty, string.Empty, item.ProjectPath,
+                    IsGroupHeader: true, HeaderText: group));
+            }
+            list.Add(item);
+        }
+        return list;
+    }
+
+    /// <summary>会话列表的日期分组标签（本机时区）。</summary>
+    private static string DateGroupOf(DateTime localActivity)
+    {
+        var today = DateTime.Now.Date;
+        var day = localActivity.Date;
+        if (day == today)
+        {
+            return "今天";
+        }
+        if (day == today.AddDays(-1))
+        {
+            return "昨天";
+        }
+        if (day >= today.AddDays(-7))
+        {
+            return "近 7 天";
+        }
+        return "更早";
+    }
+
+    /// <summary>最近一次清理的待确认状态（两次点击确认，避免误删）。</summary>
+    private bool _pruneArmed;
+
+    public string PruneButtonText => _pruneArmed ? "再次点击确认清理" : "清理无备注历史";
+
+
+    /// <summary>上膛后用琥珀色强调，提示这是第二次点击会真正删除。</summary>
+    public Avalonia.Media.IBrush PruneButtonBrush => _pruneArmed
+        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C9A85E"))
+        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8"));
+
+    /// <summary>
+    /// 清理没有本机备注的历史条目：第一次点击只上膛，第二次才执行。
+    /// 这是本机索引操作，回放缓存与服务端任务都不受影响。
+    /// </summary>
+    public int PruneHistoryWithoutNote()
+    {
+        if (!_pruneArmed)
+        {
+            _pruneArmed = true;
+            Raise(nameof(PruneButtonText));
+            Raise(nameof(PruneButtonBrush));
+            return -1;
+        }
+
+        _pruneArmed = false;
+        Raise(nameof(PruneButtonText));
+        Raise(nameof(PruneButtonBrush));
+        var removed = ProjectHistoryStore.PruneWithoutNote();
+        RefreshLocalHistory();
+        RefreshProjectHistory();
+        RefreshRecentProjects();
+        AppendLog(removed == 0
+            ? "清理无备注历史：没有可清理的条目。"
+            : $"清理无备注历史：移除 {removed} 条本机索引（回放缓存与服务端任务未改动）。");
+        return removed;
+    }
+
+    /// <summary>导出本机历史与备注为 JSON 文本；只读，不改动任何数据。</summary>
+    public string BuildHistoryExport()
+    {
+        var snapshot = ProjectHistoryStore.SnapshotAll();
+        var payload = new
+        {
+            exportedAtUtc = DateTime.UtcNow,
+            kind = "focus-agent.local-history",
+            note = "本机历史索引与备注；不是服务端权威历史，也不代表任务完成。",
+            projects = snapshot.Select(pair => new
+            {
+                workspace = pair.Key,
+                conversations = pair.Value.Select(item => new
+                {
+                    taskId = item.TaskId,
+                    goal = item.Goal,
+                    status = item.Status,
+                    lastSeenUtc = item.LastSeenUtc,
+                    note = item.Note,
+                }),
+            }),
+        };
+        return System.Text.Json.JsonSerializer.Serialize(
+            payload,
+            new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+    }
+
+    /// <summary>给一次历史对话写本机备注；只改本机索引，不动服务端目标。</summary>
+    public void SetHistoryNote(string taskId, string? note, string? projectPath = null)
+    {
+        ProjectHistoryStore.SetNote(projectPath ?? _workspaceRoot, taskId, note);
+        RefreshLocalHistory();
+        RefreshProjectHistory();
+    }
+
+    /// <summary>从本机移除一条历史对话（索引 + 回放缓存），不影响服务端任务。</summary>
+    public void RemoveLocalHistoryEntry(string taskId)
+    {
+        ProjectHistoryStore.ForgetConversation(_workspaceRoot, taskId);
+        var thread = ThreadStore.ForTask(taskId);
+        var key = thread?.ThreadId ?? taskId;
+        TranscriptStore.Clear(key);
+        if (thread is not null)
+        {
+            ThreadStore.Remove(thread.ThreadId);
+        }
+        if (string.Equals(key, _transcriptTaskId, StringComparison.Ordinal))
+        {
+            Transcript.Clear();
+            _activeThreadId = null;
+            _transcriptTaskId = null;
+            ExitReplayOnly();
+            AfterTranscriptAppend();
+        }
+        RefreshLocalHistory();
+        RefreshProjectHistory();
+        AppendLog($"已从本机移除历史对话 {taskId}（服务端事实不变）。");
+    }
+
+    /// <summary>清空本机对话数据：回放缓存、项目历史索引、任务观察索引。</summary>
+    public void ClearLocalData()
+    {
+        TranscriptStore.ClearAll();
+        ProjectHistoryStore.ForgetAll();
+        TaskObservationStore.Clear();
+        Transcript.Clear();
+        _transcriptTaskId = null;
+        ExitReplayOnly();
+        RefreshLocalHistory();
+        RefreshProjectHistory();
+        AfterTranscriptAppend();
+        AppendLog("已清空本机对话数据（回放、项目历史、观察索引）；服务端任务不受影响。");
+    }
+
+    /// <summary>打开本项目的一条历史对话（只读回放，不创建任务）。</summary>
+    public void OpenLocalReplay(string taskId) => ShowReplayOnly(taskId);
+
+    /// <summary>其他项目（非当前工作区）及其最近对话；只来自本机历史索引。</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ProjectSummary> OtherProjects { get; } = [];
+
+
+
+    private string? _pendingSelectTaskId;
+    private string? _replayOnlyTaskId;
+
+    /// <summary>当前对话是否只是本机回放（服务端已无该任务）。</summary>
+    public bool IsReplayOnly { get; private set; }
+
+    private void ShowReplayOnly(string taskId)
+    {
+        // 回放缓存按线程保存：任务 id 要先解析到所属线程再取文件。
+        var thread = ThreadStore.ForTask(taskId);
+        var key = thread?.ThreadId ?? taskId;
+        var rows = TranscriptStore.Load(key);
+
+        if (rows.Count == 0)
+        {
+            AppendNotice("该对话不在服务端任务列表中，且本机没有可回放的内容。");
+            return;
+        }
+        FlushTranscriptSave();
+        Transcript.Clear();
+        _activeAssistantRow = null;
+        _activeToolRow = null;
+        Transcript.Add(new NoticeRow
+        {
+            Text = "本机回放：服务端当前没有该任务，以下内容来自本机缓存，不代表当前状态。",
+        });
+        var skippedLeadingDivider = false;
+        foreach (var row in rows)
+        {
+            // 旧版本可能把回放横幅写进了缓存：加载时过滤掉，避免叠加。
+            if (row is NoticeRow notice && notice.Text.StartsWith("本机回放：", StringComparison.Ordinal))
+            {
+                continue;
+            }
+            // 缓存开头的日期分隔由下面的 EnsureLeadingDayDivider 统一补，
+            // 这里跳过它，否则横幅前后会各出现一个「今天」。
+            if (!skippedLeadingDivider && row is DayDividerRow && Transcript.Count == 1)
+            {
+                skippedLeadingDivider = true;
+                continue;
+            }
+            Transcript.Add(row);
+        }
+        CollapseAdjacentDayDividers();
+        EnsureLeadingDayDivider();
+        _activeThreadId = thread?.ThreadId;
+        _transcriptTaskId = key;
+        _replayOnlyTaskId = key;
+        RaiseCurrentTask();
+        IsReplayOnly = true;
+        AfterTranscriptAppend();
+    }
+
+    private void ExitReplayOnly()
+    {
+        _replayOnlyTaskId = null;
+        IsReplayOnly = false;
+    }
+
+    private void RefreshProjectHistory()
+    {
+        var current = NormalizePath(_workspaceRoot);
+        var summaries = ProjectStore.Load()
+            .Where(entry => !string.Equals(
+                NormalizePath(entry.Path), current, StringComparison.OrdinalIgnoreCase))
+            .Select(entry => new ProjectSummary
+            {
+                Name = entry.Name,
+                Path = entry.Path,
+                Pinned = entry.Pinned,
+                Conversations = WithDateGroups(ProjectHistoryStore.Recent(entry.Path, 3)
+                    .Select(item => (
+                        Item: new ConversationItem(
+                            item.TaskId,
+                            item.Goal,
+                            Infrastructure.TimeText.Relative(item.LastSeenUtc.ToLocalTime()),
+                            entry.Path,
+                            item.Note,
+                            ProjectName: entry.Name,
+                            ShowProject: !IsCurrentProject(entry.Path),
+                            IsCurrent: false),
+                        Activity: item.LastSeenUtc.ToLocalTime()))),
+            })
+            // 没有对话的项目也要保留：节点里显示「暂无聊天」，
+            // 否则置顶项目会整条消失。
+            .ToList();
+        OtherProjects.ReplaceWith(summaries);
+        RebuildProjectTree();
+    }
+
+    private static string NormalizePath(string path)
+    {
+        try
+        {
+            return System.IO.Path.GetFullPath(path).TrimEnd('\\', '/');
+        }
+        catch (Exception)
+        {
+            return path.TrimEnd('\\', '/');
+        }
+    }
+
+    /// <summary>打开另一个项目里的一次对话：先切项目，快照到达后再选中该任务。</summary>
+    public Task<string> OpenConversationAsync(string projectPath, string taskId)
+    {
+        _pendingSelectTaskId = taskId;
+        return SwitchWorkspaceAsync(projectPath);
+    }
+    private int _inspectorTabIndex;
+    private double _inspectorWidth = 400;
+
+    /// <summary>抽屉宽度的上下限：拖拽时按这两个值夹紧。</summary>
+    public const double MinInspectorWidth = 320;
+    public const double MaxInspectorWidth = 760;
+
+    /// <summary>默认/复位宽度。</summary>
+    public const double DefaultInspectorWidth = 460;
+
+    /// <summary>
+    /// 抽屉宽度（320–760）。拖动过程中只改视图，不写盘——
+    /// 指针每移动一次就 Save 会造成大量无意义的偏好写入。
+    /// </summary>
+    public double InspectorWidth
+    {
+        get => _inspectorWidth;
+        private set => Set(ref _inspectorWidth, Math.Clamp(value, MinInspectorWidth, MaxInspectorWidth));
+    }
+
+    /// <summary>拖拽中更新宽度（不落盘）。</summary>
+    public void SetInspectorWidthWhileDragging(double width) => InspectorWidth = width;
+
+    /// <summary>拖拽结束后把最终宽度写进偏好。</summary>
+    public void PersistInspectorWidth() =>
+        UiPreferences.Save(_isInspectorOpen, _inspectorTabIndex, _inspectorWidth, _permissionMode);
+
+    /// <summary>双击手柄：回到默认宽度并记忆。</summary>
+    public void ResetInspectorWidth()
+    {
+        InspectorWidth = DefaultInspectorWidth;
+        PersistInspectorWidth();
+    }
+
+    /// <summary>在 320 / 400 / 460 之间循环，纯视图偏好。</summary>
+    public void CycleInspectorWidth()
+    {
+        InspectorWidth = _inspectorWidth switch
+        {
+            < 380 => 400,
+            < 440 => 460,
+            _ => 320,
+        };
+        PersistInspectorWidth();
+    }
+
+    /// <summary>右侧检查抽屉是否展开（纯视图状态，不影响运行时）。</summary>
+    public bool IsInspectorOpen
+    {
+        get => _isInspectorOpen;
+        set
+        {
+            if (Set(ref _isInspectorOpen, value))
+            {
+                UiPreferences.Save(value, _inspectorTabIndex, _inspectorWidth, _permissionMode);
+            }
+        }
+    }
+
+    /// <summary>抽屉里的选中页；0 详情 / 1 变更 / 2 工件 / 3 日志 / 4 Context / 5 状态。</summary>
+    public int InspectorTabIndex
+    {
+        get => _inspectorTabIndex;
+        set
+        {
+            if (!Set(ref _inspectorTabIndex, value))
+            {
+                return;
+            }
+
+            UiPreferences.Save(_isInspectorOpen, value, _inspectorWidth, _permissionMode);
+            // 打开只读页时按需拉一次；失败只写日志，不改变任何服务端事实。
+            if (IsConnected)
+            {
+                if (value == 1 && RefreshChangesCommand.CanExecute(null))
+                {
+                    RefreshChangesCommand.Execute(null);
+                }
+                else if (value == 4 && RefreshContextCommand.CanExecute(null))
+                {
+                    RefreshContextCommand.Execute(null);
+                }
+            }
+        }
+    }
+
+    /// <summary>状态面板用的只读事实：版本、传输、端点与计数。</summary>
+    public string AppVersion => typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3) ?? "dev";
+
+    public string StatusSummary =>
+        $"版本 {AppVersion} · 工作区 {WorkspaceName}\n"
+        + $"任务 {Tasks.Count} · 回放 {Transcript.Count} 条";
+
+    public string CurrentTransportLabel =>
+        TransportIndex >= 0 && TransportIndex < Transports.Count ? Transports[TransportIndex] : "unknown";
+
+    private string? _focusGoal;
+
+    /// <summary>清空本机回放缓存：服务端任务、Core 事实与工作区都不受影响。</summary>
+    public ICommand ClearReplayCommand { get; }
+
+    private void ClearLocalReplay()
+    {
+        TranscriptStore.ClearAll();
+        Transcript.Clear();
+        _activeAssistantRow = null;
+        _activeToolRow = null;
+        var goal = (_focusGoal ?? string.Empty).Trim();
+        if (goal.Length > 0)
+        {
+            Transcript.Insert(0, new UserMessageRow { Text = goal });
+        }
+        AfterTranscriptAppend();
+        AppendLog("已清空本地对话回放；服务端任务与 Core 事实不受影响。");
+        if (IsConnected)
+        {
+            // 视图依据变了，重新对齐一次服务端快照；失败只进日志，不改状态。
+            RefreshCommand.Execute(null);
+        }
+    }
+
+    /// <summary>只清某个任务的本机回放；当前正在看的任务会保留一行目标作为占位。</summary>
+    public void ClearTaskReplay(string taskId)
+    {
+        // 对话缓存按线程保存：清掉整个线程的回放，而不是单个任务的文件。
+        var thread = ThreadStore.ForTask(taskId);
+        var key = thread?.ThreadId ?? taskId;
+        TranscriptStore.Clear(key);
+        if (thread is not null)
+        {
+            ThreadStore.Remove(thread.ThreadId);
+        }
+        if (string.Equals(key, _transcriptTaskId, StringComparison.Ordinal))
+        {
+            Transcript.Clear();
+            _activeThreadId = null;
+            _transcriptTaskId = null;
+            var goal = (_focusGoal ?? string.Empty).Trim();
+            if (goal.Length > 0)
+            {
+                Transcript.Insert(0, new UserMessageRow { Text = goal });
+            }
+            AfterTranscriptAppend();
+        }
+        AppendLog($"已清空任务 {taskId} 的本机回放；服务端事实不受影响。");
+    }
+
+
+    private void RebuildTaskList()
+    {
+        var rows = _snapshotTasks
+            .Take(MaxRenderedTasks)
+            .Select(task => TaskItemViewModel.From(
+                task,
+                task.TaskId == _focusTaskId,
+                Infrastructure.TimeText.Later(TranscriptStore.GetLastActivity(task.TaskId), TaskObservationStore.LastSeen(task.TaskId))));
+        var materialized = rows.ToList();
+        Tasks.ReplaceWith(materialized);
+
+
+        // 已连接但没有选中任务时，详情页应该说“未选择”，而不是沿用断开态的措辞。
+        if (IsConnected && _selectedTask is null)
+        {
+            TaskDetailText = "任务详情：未选择任务（unavailable）。";
+        }
+
+        // 保持/对齐选择：优先已选任务，其次焦点任务。列表行每次快照都会重建，
+        // 同一 task id 只更新绑定实例、不重复触发详情读取；只有从无到有时才读。
+        var desiredId = _selectedTask?.TaskId ?? _focusTaskId;
+        if (desiredId is not null
+            && Tasks.FirstOrDefault(task => task.TaskId == desiredId) is { } matching)
+        {
+            if (string.Equals(_selectedTask?.TaskId, matching.TaskId, StringComparison.Ordinal))
+            {
+                _selectedTask = matching;
+                Raise(nameof(SelectedTask));
+            }
+            else
+            {
+                SelectedTask = matching;
+            }
+        }
+        if (_pendingSelectTaskId is { } pending)
+        {
+            if (_snapshotTasks.Any(task => task.TaskId == pending))
+            {
+                if (Tasks.FirstOrDefault(row => row.TaskId == pending) is { } row)
+                {
+                    SelectedTask = row;
+                }
+                _pendingSelectTaskId = null;
+            }
+            else if (IsConnected && _snapshotTasks.Count >= 0 && _workspaceRoot.Length > 0)
+            {
+                // 目标项目已连接但快照里没有该任务：退回本机回放，并声明它不是当前状态。
+                ShowReplayOnly(pending);
+                _pendingSelectTaskId = null;
+            }
+        }
+        RefreshLocalHistory();
+        RefreshProjectHistory();
+        Raise(nameof(StatusSummary));
+    }
     public ObservableCollection<ApprovalItemViewModel> Approvals { get; } = [];
 
     // C3 review state (B3 read-only routes). All reads are observation-only;
     // every panel starts and resets to an explicit "unavailable".
     public ObservableCollection<ChangeRowViewModel> Changes { get; } = [];
+
+    /// <summary>按文件聚合后的变更（变更页渲染用）。</summary>
+    public ObservableCollection<ChangeGroupViewModel> ChangeGroups { get; } = [];
     public ObservableCollection<ContextItemRowViewModel> ContextItems { get; } = [];
 
     public IReadOnlyList<string> Transports => TransportLabels;
@@ -583,15 +2313,65 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     /// before any read.</summary>
     public string ArtifactText { get => _artifactText; private set => Set(ref _artifactText, value); }
 
+    private string _artifactSummary = "工件：未读取（unavailable）。";
+
+    /// <summary>结构化摘要：引用 / 大小 / 窗口范围 / 是否到末尾。</summary>
+    public string ArtifactSummary { get => _artifactSummary; private set => Set(ref _artifactSummary, value); }
+
+    private string _artifactSizeText = string.Empty;
+
+    /// <summary>大小与已读窗口区间。</summary>
+    public string ArtifactSizeText { get => _artifactSizeText; private set => Set(ref _artifactSizeText, value); }
+
+    private string _artifactBody = string.Empty;
+
+    /// <summary>正文（只显示服务端有界返回的字节解码结果）。</summary>
+    public string ArtifactBody => _artifactBody;
+
+    /// <summary>还有后续页时给出下一页起点，否则说明已到末尾。</summary>
+    public string ArtifactNextText => ArtifactNextOffset is { } next
+        ? $"还有后续 · 下一页从字节 {next} 开始"
+        : "已到文件末尾（eof）";
+
+    public bool HasArtifactBody => _artifactBody.Length > 0;
+
     /// <summary>C2 (GUI-2): the server's continuation cursor for the current
     /// artifact session — null once the last read reached eof (and before any
     /// read). Drives the「下一页」command's availability.</summary>
     private ulong? _artifactNextOffset;
 
-    public ulong? ArtifactNextOffset { get => _artifactNextOffset; private set => Set(ref _artifactNextOffset, value); }
+    public ulong? ArtifactNextOffset
+    {
+        get => _artifactNextOffset;
+        private set
+        {
+            if (Set(ref _artifactNextOffset, value))
+            {
+                Raise(nameof(ArtifactNextText));
+            }
+        }
+    }
 
     /// <summary>C3: status line of the read-only context panel.</summary>
     public string ContextStatusText { get => _contextStatusText; private set => Set(ref _contextStatusText, value); }
+
+    /// <summary>最近一次上下文准备的类型化摘要（context_prepared）。</summary>
+    public string ContextPulseText { get => _contextPulseText; private set => Set(ref _contextPulseText, value); }
+
+    /// <summary>上下文降级告警（context_degraded）；空表示没有降级报告。</summary>
+    public string ContextDegradedText
+    {
+        get => _contextDegradedText;
+        private set
+        {
+            if (Set(ref _contextDegradedText, value))
+            {
+                Raise(nameof(HasContextDegraded));
+            }
+        }
+    }
+
+    public bool HasContextDegraded => _contextDegradedText.Length > 0;
 
 
     public bool IsConnected
@@ -601,21 +2381,60 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         {
             if (Set(ref _isConnected, value))
             {
-                ConnectionLabel = value ? "已连接" : "未连接";
+                SetConnectionLabel(value ? "已连接" : "未连接");
                 AsyncCommands.RaiseCanExecute();
             }
         }
     }
 
-    public string ConnectionLabel { get => _connectionLabel; private set => Set(ref _connectionLabel, value); }
+    private string _connectionBaseLabel = "未连接";
+
+    /// <summary>
+    /// 顶栏连接文案。连接还在但事件流已断时，这里必须说清楚，
+    /// 否则「已连接」会让人以为还能实时看到进展。
+    /// </summary>
+    public string ConnectionLabel =>
+        IsEventStreamEnded && _connectionBaseLabel.Length > 0
+            ? _connectionBaseLabel + "（事件流已断）"
+            : _connectionBaseLabel;
+
+    private void SetConnectionLabel(string value)
+    {
+        _connectionBaseLabel = value;
+        Raise(nameof(ConnectionLabel));
+    }
 
     public ulong Watermark { get => _watermark; private set => Set(ref _watermark, value); }
 
     public string FocusText { get => _focusText; private set => Set(ref _focusText, value); }
 
+    /// <summary>顶栏标题：用户目标本身，不带 anchor/修订等内部术语。</summary>
+    public string FocusTitle { get => _focusTitle; private set => Set(ref _focusTitle, value); }
+
     /// <summary>Honest execution state rendered only from typed snapshot
     /// fields; before the first snapshot it says so.</summary>
     public string RunStateText { get => _runStateText; private set => Set(ref _runStateText, value); }
+
+    /// <summary>顶栏用的短徽标；完整判据在 RunStateText（悬停可见）。</summary>
+    public string RunStateBadge
+    {
+        get => _runStateBadge;
+        private set
+        {
+            if (Set(ref _runStateBadge, value))
+            {
+                Raise(nameof(RunStateBadgeBrush));
+            }
+        }
+    }
+
+    /// <summary>徽标配色：完成中性、已启动强调、未启动弱化；只影响观感。</summary>
+    public Avalonia.Media.IBrush RunStateBadgeBrush => _runStateBadge switch
+    {
+        "已完成" => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#5FB67A")),
+        "已启动" => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7C8CFF")),
+        _ => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7A8089")),
+    };
 
     /// <summary>GUI-3: the cancel request's phase and its honest text —
     /// "requested" from the moment the frame is sent, upgraded only by typed
@@ -645,6 +2464,487 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public string BannerText { get => _bannerText; private set => Set(ref _bannerText, value); }
 
     public string OutputText { get => _outputText; private set => Set(ref _outputText, value); }
+
+    /// <summary>
+    /// 对话流投影：用户目标、模型正文、工具步骤与系统提示。只做渲染，
+    /// 不产出受理/完成/授权事实。
+    /// </summary>
+    public ObservableCollection<TranscriptRow> Transcript { get; } = new();
+
+    public bool HasTranscript => Transcript.Count > 0;
+
+    /// <summary>渲染层订阅它做自动滚动；视图不解析事件内容。</summary>
+    public event EventHandler? TranscriptChanged;
+
+    private bool _isPinnedToBottom = true;
+
+    /// <summary>用户停在底部时才跟随新内容；向上翻阅读历史时不抢滚动。</summary>
+    public bool IsPinnedToBottom
+    {
+        get => _isPinnedToBottom;
+        set => Set(ref _isPinnedToBottom, value);
+    }
+
+    private AssistantMessageRow? _activeAssistantRow;
+    private ToolCallRow? _activeToolRow;
+    private string? _transcriptTaskId;
+
+    /// <summary>
+    /// 当前会话线程 id。线程是客户端的分组概念：一个线程里可以有多个任务
+    /// （每次 submit 都是新任务），它们显示在同一条对话里。
+    /// </summary>
+    private string? _activeThreadId;
+    private CancellationTokenSource? _transcriptSaveCts;
+
+    private void AfterTranscriptAppend()
+    {
+        Raise(nameof(HasTranscript));
+        Raise(nameof(StatusSummary));
+        if (IsSearchOpen)
+        {
+            RecomputeSearch();
+        }
+        TranscriptChanged?.Invoke(this, EventArgs.Empty);
+        ScheduleTranscriptSave();
+    }
+
+    /// <summary>
+    /// 焦点任务切换时换页：先把当前投影落盘，再载入目标任务的本地回放。
+    /// 回放只是本机观察到的渲染数据，不改变任何权威事实。
+    /// </summary>
+    private void SwitchTranscriptTask(string? focusId, string? focusGoal)
+    {
+        // 对话以「线程」为单位：一个线程可能含多轮任务。快照焦点是任务，
+        // 这里先解析它所属的线程，再决定要不要换对话。
+        var thread = focusId is null ? null : ThreadStore.ForTask(focusId);
+        if (thread is null
+            && focusId is not null
+            && _workspaceRoot.Length > 0
+            // 下面这个保护很关键：只有当本机既没有该任务的线程、也没有该任务自己的
+            // 回放缓存时，才补建线程。否则打开一条旧对话会顺手建出一个空线程，
+            // 把真正的历史挤到下面去。
+            && !TranscriptStore.Has(focusId)
+            && ThreadStore.ForWorkspace(_workspaceRoot)
+                .All(existing => !existing.TaskIds.Contains(focusId, StringComparer.Ordinal)))
+        {
+            // 客户端之外创建的任务也要有自己的对话行，否则它无处可看。
+            thread = ThreadStore.Create(
+                _workspaceRoot,
+                (focusGoal ?? string.Empty).Trim(),
+                focusId);
+        }
+        var key = thread?.ThreadId ?? focusId;
+
+        if (string.Equals(key, _transcriptTaskId, StringComparison.Ordinal))
+        {
+            // 同一线程内的下一轮：不换对话，直接把焦点目标更新一下。
+            _focusGoal = focusGoal ?? _focusGoal;
+            RaiseCurrentTask();
+            return;
+        }
+        FlushTranscriptSave();
+        _activeThreadId = thread?.ThreadId;
+        _transcriptTaskId = key;
+        _focusGoal = focusGoal;
+        RaiseCurrentTask();
+        Transcript.Clear();
+        _activeAssistantRow = null;
+        _activeToolRow = null;
+        if (focusId is not null)
+        {
+            foreach (var row in TranscriptStore.Load(focusId))
+            {
+                Transcript.Add(row);
+            }
+            // 本客户端之外的入口创建的任务没有用户行：用快照里的目标补上，
+            // 保证回放至少能看到「这次要做什么」。目标文本来自快照，不是编造。
+            // 首行可能是日期分隔，不能据此判断「没有用户行」。
+            var firstContent = Transcript.FirstOrDefault(row => row is not DayDividerRow);
+            if (firstContent is not UserMessageRow)
+            {
+                var goal = (focusGoal ?? string.Empty).Trim();
+                if (goal.Length > 0)
+                {
+                    var index = Transcript.Count > 0 && Transcript[0] is DayDividerRow ? 1 : 0;
+                    Transcript.Insert(index, new UserMessageRow { Text = goal });
+                }
+            }
+            CollapseAdjacentDayDividers();
+            EnsureLeadingDayDivider();
+        }
+        AfterTranscriptAppend();
+    }
+
+    private void ScheduleTranscriptSave()
+    {
+        var taskId = _transcriptTaskId;
+        // 回放内容不属于本任务的真实回放：写回去会污染缓存并产生重复横幅。
+        if (taskId is null || Transcript.Count == 0 || _replayOnlyTaskId is not null)
+        {
+            return;
+        }
+        var rows = Transcript.ToList();
+        _transcriptSaveCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _transcriptSaveCts = cts;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(700, cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            TranscriptStore.Save(taskId, rows);
+        });
+    }
+
+    private void FlushTranscriptSave()
+    {
+        if (_replayOnlyTaskId is not null)
+        {
+            return;
+        }
+        var taskId = _transcriptTaskId;
+        if (taskId is null || Transcript.Count == 0)
+        {
+            return;
+        }
+        _transcriptSaveCts?.Cancel();
+        TranscriptStore.Save(taskId, Transcript.ToList());
+    }
+
+    private void AppendUserRow(string text)
+    {
+        if (text.Length == 0)
+        {
+            return;
+        }
+        // 竞态保护：快照可能先把快照目标补成用户行（SwitchTranscriptTask），
+        // 随后受理回执再追加一次就会重复；紧邻同文视为同一行。
+        if (Transcript.Count > 0
+            && Transcript[^1] is UserMessageRow last
+            && string.Equals(last.Text, text, StringComparison.Ordinal))
+        {
+            return;
+        }
+        // 用户提交即开启新回合：清空「本回合是否产出正文」的判定。
+        _turnProducedText = false;
+        _activeToolGroup = null;
+        _turnStartedAt = DateTime.Now;
+        var row = new UserMessageRow { Text = text };
+        AddTranscriptRow(row);
+        // 记住这一行：后续 user_message_accepted 的 applied/consumed 贴回这里。
+        _pendingGoalRow = row;
+        AfterTranscriptAppend();
+    }
+
+    /// <summary>本回合的用户提交时间；没有它就不给用时数字。</summary>
+    private DateTime? _turnStartedAt;
+
+    /// <summary>
+    /// 追加一行的唯一入口：跨天时先插入日期分隔行。
+    /// 日期来自本机观察时间，不引入服务端没有的时间事实。
+    /// </summary>
+    private void AddTranscriptRow(TranscriptRow row)
+    {
+        var lastDate = Transcript.Count == 0 ? (DateTime?)null : Transcript[^1].At.Date;
+        if (lastDate is null || lastDate != row.At.Date)
+        {
+            Transcript.Add(new DayDividerRow
+            {
+                Label = DescribeDay(row.At),
+                At = row.At,
+            });
+        }
+        Transcript.Add(row);
+    }
+
+    /// <summary>
+    /// 保证对话流以日期分隔开头。回放/快照路径是批量插入行，不会逐行走
+    /// AddTranscriptRow，这里补一次，避免历史对话顶部没有日期。
+    /// </summary>
+    private void EnsureLeadingDayDivider()
+    {
+        if (Transcript.Count == 0 || Transcript[0] is DayDividerRow)
+        {
+            return;
+        }
+        Transcript.Insert(0, new DayDividerRow
+        {
+            Label = DescribeDay(Transcript[0].At),
+            At = Transcript[0].At,
+        });
+    }
+
+    /// <summary>
+    /// 折叠相邻的日期分隔行。回放横幅与缓存里的分隔可能落在同一天，
+    /// 不折叠就会出现连续两个「今天」。
+    /// </summary>
+    private void CollapseAdjacentDayDividers()
+    {
+        for (var i = Transcript.Count - 1; i > 0; i--)
+        {
+            if (Transcript[i] is DayDividerRow && Transcript[i - 1] is DayDividerRow)
+            {
+                Transcript.RemoveAt(i);
+            }
+        }
+    }
+
+    /// <summary>今天/昨天用相对说法，更早的给出月日与星期。</summary>
+    private static string DescribeDay(DateTime at)
+    {
+        var date = at.Date;
+        if (date == DateTime.Today)
+        {
+            return "今天";
+        }
+        if (date == DateTime.Today.AddDays(-1))
+        {
+            return "昨天";
+        }
+        return $"{date:M月d日} {date:dddd}";
+    }
+
+    /// <summary>用时文案：只做差值格式化，不做任何估算。</summary>
+    private static string FormatDuration(TimeSpan elapsed) => elapsed.TotalHours >= 1
+        ? $"{(int)elapsed.TotalHours} 时 {elapsed.Minutes} 分"
+        : elapsed.TotalMinutes >= 1
+            ? $"{(int)elapsed.TotalMinutes} 分 {elapsed.Seconds} 秒"
+            : $"{elapsed.Seconds} 秒";
+
+    /// <summary>
+    /// 追加回合结束胶囊。只有存在用户提交时间时才显示用时；
+    /// 结果措辞描述「本轮」，不声称任务完成。
+    /// </summary>
+    private void AppendTurnSummary(string outcome, bool failed, bool cancelled)
+    {
+        var now = DateTime.Now;
+        string duration;
+        if (_turnStartedAt is { } start)
+        {
+            var elapsed = now - start;
+            // 负值或离谱的跨度说明本机时钟不可信：宁可不给数字。
+            if (elapsed > TimeSpan.Zero && elapsed < TimeSpan.FromHours(24))
+            {
+                duration = FormatDuration(elapsed);
+            }
+            else
+            {
+                duration = string.Empty;
+            }
+        }
+        else
+        {
+            duration = string.Empty;
+        }
+
+        // 没有可用的起始时间时仍然要给出结束态：只显示「本轮结束」不显示数字。
+        // 以前这里整行跳过，于是回合一结束画面什么都不出现，看起来像卡住了。
+        AddTranscriptRow(new TurnSummaryRow
+        {
+            DurationText = duration,
+            OutcomeText = outcome,
+            IsFailed = failed,
+            IsCancelled = cancelled,
+            At = now,
+        });
+        // 起始时间留给紧随其后的 FlushTurnChanges 结算改动，不在这里清空。
+        AfterTranscriptAppend();
+    }
+
+    private NoticeRow? AppendNotice(string text) => AppendNotice(text, NoticeKind.Info);
+
+    private NoticeRow? AppendNotice(string text, NoticeKind kind)
+    {
+        if (text.Length == 0)
+        {
+            return null;
+        }
+        _activeToolGroup = null;
+        var row = new NoticeRow { Text = text, Kind = kind };
+        AddTranscriptRow(row);
+        AfterTranscriptAppend();
+        return row;
+    }
+
+    /// <summary>本轮是否已经产出过正文（用于「结束但无正文」的判定）。</summary>
+    private bool _turnProducedText;
+
+    private AssistantMessageRow EnsureAssistantRow()
+    {
+        if (_activeAssistantRow is null)
+        {
+            _activeAssistantRow = new AssistantMessageRow();
+            AddTranscriptRow(_activeAssistantRow);
+            Raise(nameof(HasTranscript));
+        }
+        return _activeAssistantRow;
+    }
+
+    private void AppendAssistantDelta(string delta)
+    {
+        if (delta.Length == 0)
+        {
+            return;
+        }
+        // 模型说话了：之后的工具调用属于新的连续段，不再并入上一组。
+        _activeToolGroup = null;
+        EnsureAssistantRow().Append(delta);
+        _turnProducedText = true;
+        TranscriptChanged?.Invoke(this, EventArgs.Empty);
+        ScheduleTranscriptSave();
+    }
+
+    private void CloseAssistantRow()
+    {
+        if (_activeAssistantRow is null)
+        {
+            return;
+        }
+        _activeAssistantRow.IsStreaming = false;
+        _activeAssistantRow = null;
+    }
+
+    /// <summary>当前仍在追加的同类工具组；遇到正文、通知或换回合就断开。</summary>
+    private ToolGroupRow? _activeToolGroup;
+
+
+    private void OpenToolRow(string name, string target)
+    {
+        CloseAssistantRow();
+        var callName = name.Length == 0 ? "tool" : name;
+        var kind = ToolGroupRow.Classify(callName, target);
+
+        // 连续同类调用并入同一组；种类变化或中途有正文就新起一组。
+        if (_activeToolGroup is null || _activeToolGroup.Kind != kind)
+        {
+            _activeToolGroup = new ToolGroupRow { Kind = kind };
+            AddTranscriptRow(_activeToolGroup);
+        }
+
+        var row = new ToolCallRow
+        {
+            Name = callName,
+            Target = target,
+        };
+        _activeToolGroup.Children.Add(row);
+        _activeToolGroup.Refresh();
+        _activeToolRow = row;
+        AfterTranscriptAppend();
+    }
+
+    /// <summary>
+    /// 从类型化参数里取一个可读目标：路径优先，其次命令/模式。只渲染参数，
+    /// 不推断工具效果；取不到就留空。
+    /// </summary>
+    private static string DescribeToolTarget(System.Text.Json.JsonElement arguments)
+    {
+        if (arguments.ValueKind != System.Text.Json.JsonValueKind.Object)
+        {
+            return string.Empty;
+        }
+        foreach (var key in new[] { "path", "file", "pattern", "query", "reference", "goal" })
+        {
+            if (arguments.TryGetProperty(key, out var value)
+                && value.ValueKind == System.Text.Json.JsonValueKind.String)
+            {
+                return Bound(value.GetString());
+            }
+        }
+        // edit.patch 的路径在 files[] 里，没有顶层 path。
+        if (arguments.TryGetProperty("files", out var files)
+            && files.ValueKind == System.Text.Json.JsonValueKind.Array)
+        {
+            var paths = new List<string>();
+            foreach (var file in files.EnumerateArray())
+            {
+                if (paths.Count >= 3)
+                {
+                    break;
+                }
+                if (file.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && file.TryGetProperty("path", out var pathValue)
+                    && pathValue.ValueKind == System.Text.Json.JsonValueKind.String)
+                {
+                    paths.Add(pathValue.GetString() ?? string.Empty);
+                }
+            }
+            if (paths.Count > 0)
+            {
+                return Bound(string.Join(", ", paths));
+            }
+        }
+        if (arguments.TryGetProperty("argv", out var argv)
+            && argv.ValueKind == System.Text.Json.JsonValueKind.Array)
+        {
+            var parts = new List<string>();
+            foreach (var item in argv.EnumerateArray())
+            {
+                if (parts.Count >= 3)
+                {
+                    break;
+                }
+                if (item.ValueKind == System.Text.Json.JsonValueKind.String)
+                {
+                    parts.Add(item.GetString() ?? string.Empty);
+                }
+            }
+            return Bound(string.Join(' ', parts));
+        }
+        if (arguments.TryGetProperty("command", out var command)
+            && command.ValueKind == System.Text.Json.JsonValueKind.String)
+        {
+            return Bound(command.GetString());
+        }
+        return string.Empty;
+
+        static string Bound(string? text)
+        {
+            var trimmed = (text ?? string.Empty).Replace('\n', ' ').Trim();
+            return trimmed.Length <= 90 ? trimmed : trimmed[..90] + "…";
+        }
+    }
+
+    private void CloseToolRow(
+        bool ok,
+        string detail,
+        string modelContent = "",
+        string artifactRef = "",
+        string editStat = "")
+    {
+        if (_activeToolRow is null)
+        {
+            return;
+        }
+        _activeToolRow.State = ok ? "完成" : "失败";
+        _activeToolRow.IsFailed = !ok;
+        if (detail.Length > 0)
+        {
+            _activeToolRow.Detail = detail;
+        }
+        // 正文/工件/增量都来自 host 的类型化输出，缺失就保持空，不补造。
+        if (modelContent.Length > 0)
+        {
+            _activeToolRow.ModelContent = modelContent;
+        }
+        if (artifactRef.Length > 0)
+        {
+            _activeToolRow.ArtifactRef = artifactRef;
+        }
+        if (editStat.Length > 0)
+        {
+            _activeToolRow.EditStat = editStat;
+        }
+        _activeToolRow = null;
+        _activeToolGroup?.Refresh();
+        TranscriptChanged?.Invoke(this, EventArgs.Empty);
+        ScheduleTranscriptSave();
+    }
+
 
     /// <summary>F13: registered command count — lifecycle drill observation,
     /// not a UI state.</summary>
@@ -768,7 +3068,50 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
 
     public string LogText { get => _logText; private set => Set(ref _logText, value); }
 
-    private void AppendLog(string line) => LogText = AppendBoundedLine(_logBuilder, line);
+    private void AppendLog(string line)
+    {
+        LogText = AppendBoundedLine(_logBuilder, line);
+        // 结构化日志行：只做等级着色与过滤，文本本身仍是本机日志原文。
+        _allLogLines.Add(line);
+        if (_allLogLines.Count > MaxOutputLines)
+        {
+            _allLogLines.RemoveRange(0, _allLogLines.Count - MaxOutputLines);
+        }
+        RebuildVisibleLog();
+    }
+
+    private readonly List<string> _allLogLines = [];
+
+    /// <summary>可见日志行（按「只看错误与警告」过滤后的投影）。</summary>
+    public System.Collections.ObjectModel.ObservableCollection<LogLine> LogLines { get; } = [];
+
+    private bool _logErrorsOnly;
+
+    /// <summary>只看错误与警告：纯视图过滤，不改变日志内容。</summary>
+    public bool LogErrorsOnly
+    {
+        get => _logErrorsOnly;
+        set
+        {
+            if (Set(ref _logErrorsOnly, value))
+            {
+                RebuildVisibleLog();
+            }
+        }
+    }
+
+    private void RebuildVisibleLog()
+    {
+        var rows = _allLogLines
+            .Where(line => !_logErrorsOnly || LogLine.Classify(line) != LogLevel.Info)
+            .Select(line => new LogLine { Text = line })
+            .ToArray();
+        LogLines.ReplaceWith(rows);
+        Raise(nameof(HasVisibleLog));
+    }
+
+    /// <summary>过滤后是否还有内容，用于空态提示。</summary>
+    public bool HasVisibleLog => LogLines.Count > 0;
 
     /// <summary>The shared bounded-append: whole-line retention cap plus the
     /// byte budget, dropping the OLDEST lines only.</summary>
@@ -822,17 +3165,22 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     {
         TransportKind.WindowsNamedPipe => new NamedPipeTransport(endpoint),
         TransportKind.UnixSocket => new UnixDomainSocketTransport(endpoint),
-        // RealHost (default) and LayoutPreview: the platform-correct LOCAL
-        // endpoint, never an OS-specific guess.
+        // RealHost (default): honor the configured endpoint so a per-workspace
+        // host on its derived pipe is reachable; the default endpoint is what
+        // Endpoint starts as, so the external-host path is unchanged.
         _ => isWindows
-            ? new NamedPipeTransport(AgentTransports.DefaultPipeName)
-            : new UnixDomainSocketTransport(
-                AgentTransports.DefaultSocketPathFor(Environment.CurrentDirectory)),
+            ? new NamedPipeTransport(endpoint)
+            : new UnixDomainSocketTransport(endpoint),
     };
 
     private async Task ConnectAsync()
     {
         await DisconnectCoreAsync();
+        // 上一代断连时写入的取消态文案不属于这一代：连接建立时清掉，
+        // 否则状态行会一直挂着「已断开」而顶栏显示「已连接」。
+        SetCancelPhase(CancelRequestPhase.Idle, "尚未发出取消请求。");
+        IsEventStreamEnded = false;
+        _streamEndRebuilds = 0;
         if ((TransportKind)TransportIndex == TransportKind.LayoutPreview)
         {
             // Explicit, clearly-labeled layout preview: drives bindings only,
@@ -840,7 +3188,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             var fixture = new FixtureAgentConnection();
             _connection = fixture;
             IsConnected = true;
-            ConnectionLabel = "已连接（布局预览，非执行器）";
+            SetConnectionLabel("已连接（布局预览，非执行器）");
             BannerText = "布局预览：仅驱动界面布局，不是执行器，不代表任何真实任务状态。默认通道是真实宿主。";
             StartEventPump(fixture);
             ApplySnapshot(await fixture.SnapshotAsync());
@@ -865,12 +3213,33 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             _reconnectFailures = 0; // a successful rebuild ends the loss streak
             BannerText = "已从快照重建（重连）。挂起的审批以服务器快照为准，不会自动通过。";
             ApplySnapshot(snapshot);
+        WorkspaceRoot = snapshot.WorkspaceRoot;
+        TaskObservationStore.Touch(
+            snapshot.Tasks.Select(task => task.TaskId),
+            snapshot.Focus?.TaskId);
+        ProjectHistoryStore.Record(
+            _workspaceRoot,
+            snapshot.Tasks.Select(task => (task.TaskId, task.Goal, task.Status.ToString())),
+            DateTime.UtcNow);
+        RefreshRecentProjects();
+        RefreshProjectHistory();
+        LastRefreshText = $"快照刷新 {DateTime.Now:HH:mm:ss}";
+
+        // 重连后抽屉里可能还留着断开态的旧文案：命中时按当前页补拉一次。
+        if (InspectorTabIndex == 1 && ChangesStatusText.Contains("未连接", StringComparison.Ordinal))
+        {
+            RefreshChangesCommand.Execute(null);
+        }
+        else if (InspectorTabIndex == 4 && ContextStatusText.Contains("未连接", StringComparison.Ordinal))
+        {
+            RefreshContextCommand.Execute(null);
+        }
             // R13: a session-level overflow completed the previous event stream;
             // this reconnect rebuilt it. If the earlier pump had ended (overflow
             // or stream fault), restart it on the rebuilt stream so new events
             // reach the UI again — the bounded drain keeps at most one callback
             // in flight regardless.
-            if (_eventPump is { IsCompleted: true })
+            if (Volatile.Read(ref _pumpRunning) == 0)
             {
                 StartEventPump(session);
             }
@@ -924,6 +3293,9 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     /// the connected session and merges its work onto the UI thread. The
     /// client's bounded queue already protects approval/terminal facts; the
     /// pump only renders and refreshes, it never drops facts.</summary>
+    /// <summary>事件泵是否在跑（1=在跑）。重连/重建时用它判断要不要续泵。</summary>
+    private int _pumpRunning;
+
     private void StartEventPump(IAgentConnection connection)
     {
         _deltaCoalescer?.Dispose();
@@ -933,33 +3305,108 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _deltaCoalescer = new DeltaCoalescer(
             EnqueueDeltaForUi,
             flushCharBudget: 256);
-        _eventPump = Task.Run(() => PumpEventsAsync(connection, _lifetime.Token));
+        _eventPump = Task.Run(async () =>
+        {
+            try
+            {
+                await PumpEventsAsync(connection, _lifetime.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _pumpRunning, 0);
+            }
+        });
     }
 
     private async Task PumpEventsAsync(IAgentConnection connection, CancellationToken token)
     {
+        Interlocked.Exchange(ref _pumpRunning, 1);
         try
         {
-            while (await connection.Events.WaitToReadAsync(token).ConfigureAwait(false))
+            while (!token.IsCancellationRequested)
             {
-                while (connection.Events.TryRead(out var notification))
+                // 每轮重新读取 Events：会话在溢出重建时会换一条新的队列，
+                // 而旧队列会被「干净关闭」。以前泵阻塞在旧队列上，醒来看到
+                // 结束就退出，于是再也没有事件——但连接看起来还是好的。
+                var events = connection.Events;
+                try
                 {
-                    if (token.IsCancellationRequested)
+                    while (await events.WaitToReadAsync(token).ConfigureAwait(false))
                     {
-                        return;
+                        while (events.TryRead(out var notification))
+                        {
+                            if (token.IsCancellationRequested)
+                            {
+                                return;
+                            }
+                            Interlocked.Increment(ref SelfCheckPumpConsumed);
+                            RelayToUi(connection, notification);
+                        }
                     }
-                    RelayToUi(connection, notification);
                 }
+                catch (OperationCanceledException)
+                {
+                    // Window closed / disconnected: the pump ends quietly.
+                    return;
+                }
+
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+                // 这条流结束了。如果会话已经换了新队列，就直接接着泵新的那条
+                // （这是溢出重建的正常路径，不需要重连）。
+                await Task.Delay(50, token).ConfigureAwait(false);
+                if (!ReferenceEquals(events, connection.Events))
+                {
+                    continue;
+                }
+                break; // 同一条队列结束：真的没有后续事件了
             }
         }
         catch (OperationCanceledException)
         {
-            // Window closed / disconnected: the pump ends quietly.
+            return;
         }
         catch (Exception failure)
         {
-            _ui.Post(() => AppendLog(
-                $"事件流结束：{failure.Message}。请从快照重建；挂起的审批不会自动通过。"));
+            _ui.Post(() =>
+            {
+                // 只有「当前这一代连接」的泵才有资格宣布事件流结束：
+                // 被替换的旧会话也会让它的队列干净关闭，那是正常的退役，
+                // 不是当前会话出问题。
+                if (!ReferenceEquals(_connection, connection))
+                {
+                    return;
+                }
+                AppendLog($"事件流结束：{failure.Message}。请从快照重建；挂起的审批不会自动通过。");
+            });
+            return;
+        }
+        // 走到这里说明事件通道被正常关闭（没有异常）。这条路径以前完全静默，
+        // 于是「顶栏已连接 + 画面不再更新」没有任何解释。现在明确记账。
+        if (!token.IsCancellationRequested)
+        {
+            _ui.Post(() =>
+            {
+                if (!ReferenceEquals(_connection, connection))
+                {
+                    // 旧世代的泵退役：不改变当前界面状态。
+                    return;
+                }
+                IsEventStreamEnded = true;
+                if (_streamEndRebuilds >= MaxStreamEndRebuilds)
+                {
+                    AppendLog("事件流反复结束，已停止自动重建。请手动刷新或重连；"
+                        + "界面上的状态停留在最后一次快照。");
+                    ScheduleSnapshotRefresh();
+                    return;
+                }
+                _streamEndRebuilds++;
+                AppendLog($"事件流已关闭（第 {_streamEndRebuilds} 次）。正在重建连接以恢复实时事件。");
+                // 通道已被干净关闭、无法复用：必须重建会话，否则永远不会再有新事件。
+                _ = RebuildAfterStreamEndAsync();
+            });
         }
     }
 
@@ -974,8 +3421,18 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     /// coalesced snapshot refresh HERE, so a render dropped under backpressure
     /// never loses state: recovery is the snapshot, not a status line.
     /// </summary>
+    /// <summary>自检探针：事件泵实际取出的通知数。</summary>
+    internal int SelfCheckPumpConsumed;
+
+    /// <summary>自检探针：到达 RelayToUi 的通知数。</summary>
+    internal int SelfCheckRelayed;
+
+    /// <summary>自检探针：真正进到分派方法的通知数。</summary>
+    internal int SelfCheckHandled;
+
     private void RelayToUi(IAgentConnection connection, WorkEventNotification notification)
     {
+        Interlocked.Increment(ref SelfCheckRelayed);
         if (!notification.IsLiveOnlyProgress)
         {
             // State is recovered by the snapshot, decoupled from the render.
@@ -1077,26 +3534,44 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         // and each delta already carries its own connection stamp when queued
         // (see EnqueueDeltaForUi), so a retired era's prose can never paint the
         // new session's output panel.
-        if (deltaText.Length > 0 && _deltaEraConnection is { } deltaEra
-            && ReferenceEquals(_connection, deltaEra))
+        try
         {
-            AppendOutput(deltaText);
-        }
-        foreach (var (connection, notification) in batch)
-        {
-            HandleEvent(connection, notification);
-        }
-        lock (_handoffGate)
-        {
-            if (_pendingUiDelta.Length > 0 || _pendingUiEvents.Count > 0)
+            if (deltaText.Length > 0 && _deltaEraConnection is { } deltaEra
+                && ReferenceEquals(_connection, deltaEra))
             {
-                // Work arrived (and was buffered) while we drained: keep a
-                // drain posted rather than let the buffer sit idle.
-                _ui.Post(DrainPendingUiEvents);
+                AppendOutput(deltaText);
+                AppendAssistantDelta(deltaText);
             }
-            else
+            foreach (var (connection, notification) in batch)
             {
-                _uiDrainPosted = false;
+                // 单条事件渲染失败不能杀死整条排空链：以前这里没有 try，
+                // 一次异常就让 _uiDrainPosted 永远停在 true，之后所有事件都不再上屏
+                // ——界面看起来「已连接」但完全冻结。
+                try
+                {
+                    HandleEvent(connection, notification);
+                }
+                catch (Exception failure)
+                {
+                    AppendLog($"[{notification.Envelope.Seq}] 事件渲染失败：{failure.Message}");
+                }
+            }
+        }
+        finally
+        {
+            // 无论成功失败都要把「已投递」标记收回来，否则排空链会断掉。
+            lock (_handoffGate)
+            {
+                if (_pendingUiDelta.Length > 0 || _pendingUiEvents.Count > 0)
+                {
+                    // Work arrived (and was buffered) while we drained: keep a
+                    // drain posted rather than let the buffer sit idle.
+                    _ui.Post(DrainPendingUiEvents);
+                }
+                else
+                {
+                    _uiDrainPosted = false;
+                }
             }
         }
     }
@@ -1106,6 +3581,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     /// state; state comes from snapshots.</summary>
     private void HandleEvent(IAgentConnection connection, WorkEventNotification notification)
     {
+        Interlocked.Increment(ref SelfCheckHandled);
         if (_lifetime.IsCancellationRequested
             || !ReferenceEquals(_connection, connection))
         {
@@ -1122,9 +3598,134 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
                 break;
             case "assistant_message":
                 _deltaCoalescer?.Flush();
+                // 同一回合内相邻的助手文本合并成一条，只在工具调用或回合结束时断开，
+                // 避免长回合被拆成一串只带时间头的碎片。
                 AppendLog($"[{envelope.Seq}] assistant 消息已入账。");
                 break;
+            case "user_message_accepted":
+            {
+                // 同一条输入的 lifecycle 会走 queued → applied → consumed → archived；
+                // 用 input_id 找回原来那行提示原地更新，而不是追加四条。
+                TryEventString(envelope.Event, "lifecycle", out var lifecycle);
+                TryEventString(envelope.Event, "input_id", out var inputId);
+                // 目标输入和 steer 的 authority 都是 user_steering，靠 causal_parent
+                // 区分：只有 steer（纠偏）才有父输入，初始目标没有。
+                TryEventString(envelope.Event, "causal_parent", out var causalParent);
+                var isSteering = causalParent.Length > 0;
+
+                if (string.Equals(lifecycle, "rejected", StringComparison.OrdinalIgnoreCase))
+                {
+                    AppendNotice(
+                        "这条输入没有入账（宿主判定忙或非法）。它未被本机采纳，也不是已提交。",
+                        NoticeKind.Failed);
+                    break;
+                }
+                if (!isSteering)
+                {
+                    // 外部提交的回合没有本机提交时刻：用「这条输入被入账/被读取」的
+                    // 观察时刻作为起点，只用于「用时」与本轮改动区间。
+                    if (lifecycle is "applied" or "consumed")
+                    {
+                        _turnStartedAt ??= DateTime.Now;
+                    }
+                    // 普通目标输入：状态贴在用户消息那一行，不新增提示行。
+                    if ((_pendingGoalRow ?? Transcript.OfType<UserMessageRow>().LastOrDefault()) is { } goalRow)
+                    {
+                        goalRow.DeliveryText = lifecycle switch
+                        {
+                            "applied" => "已入账",
+                            "consumed" => "已被模型本轮读取",
+                            "archived" => "已归档",
+                            _ => goalRow.DeliveryText,
+                        };
+                        if (lifecycle is "archived")
+                        {
+                            _pendingGoalRow = null;
+                        }
+                    }
+                    AppendLog($"[{envelope.Seq}] 用户输入已入账（{lifecycle}）。");
+                    break;
+                }
+
+                var steerText = lifecycle switch
+                {
+                    "queued" => "指令已进入本轮纠偏槽，等待执行（尚未生效）。",
+                    "applied" => "指令已被承接：由一个新的回合执行（仍在同一任务内）。",
+                    "consumed" => "指令已被模型在本轮读取采用。",
+                    "archived" => "该指令已随本轮结束归档。",
+                    _ => $"指令状态：{lifecycle}。",
+                };
+                NoticeRow? existing = null;
+                var known = inputId.Length > 0 && _steerNotices.TryGetValue(inputId, out existing);
+                if (known && existing is not null)
+                {
+                    existing.Text = steerText;
+                }
+                else if (lifecycle is "queued" or "applied")
+                {
+                    // 只在第一次见到这条纠偏时建行；后续状态原地更新，不重复刷屏。
+                    var row = AppendNotice(steerText, NoticeKind.Progress);
+                    if (inputId.Length > 0 && row is not null)
+                    {
+                        _steerNotices[inputId] = row;
+                    }
+                }
+                AppendLog($"[{envelope.Seq}] steer {lifecycle}（{inputId}）。");
+                break;
+            }
+            case "autonomous_execution_reviewed":
+            {
+                var used = ReadEventLong(envelope.Event, "decisions_used");
+                var limit = ReadEventLong(envelope.Event, "decision_limit");
+                AppendNotice(
+                    $"本轮仍在推进：宿主按自主执行复核后继续同一轮（已用决策 {used}/{limit}）。这不是新的回合。",
+                    NoticeKind.Progress);
+                break;
+            }
+            case "autonomous_execution_continued":
+            {
+                var used = ReadEventLong(envelope.Event, "decisions_used");
+                var limit = ReadEventLong(envelope.Event, "decision_limit");
+                AppendNotice(
+                    $"本轮继续（显式 Continue）：已用决策 {used}/{limit}。",
+                    NoticeKind.Progress);
+                break;
+            }
+            case "autonomous_execution_stopped":
+            {
+                TryEventString(envelope.Event, "reason", out var stopReason);
+                var used = ReadEventLong(envelope.Event, "decisions_used");
+                var limit = ReadEventLong(envelope.Event, "decision_limit");
+                if (string.Equals(stopReason, "model_needs_user_input", StringComparison.Ordinal))
+                {
+                    // 最需要用户看见的一种停下：模型主动要人。
+                    AppendNotice(
+                        $"本轮已停下，等你的下一步指令（决策 {used}/{limit}）。停下不等于完成，也不等于失败。",
+                        NoticeKind.Waiting);
+                }
+                else
+                {
+                    AppendNotice(
+                        $"本轮自主停止：{DescribeStopReason(stopReason)}（决策 {used}/{limit}）。" +
+                        "停止原因由宿主给出；是否完成为仍以服务端完成事实为准。",
+                        NoticeKind.Info);
+                }
+                break;
+            }
+            case "tool_surface_planned":
+            {
+                // 只有「本轮没有可用工具」时才提示：这是模型可能空转的真实原因。
+                if (TryEventString(envelope.Event, "status", out var status)
+                    && string.Equals(status, "unsatisfiable", StringComparison.Ordinal))
+                {
+                    AppendNotice(
+                        "本轮工具面不可满足：宿主未调用模型。这不是模型失败，需检查工具配置。",
+                        NoticeKind.Failed);
+                }
+                break;
+            }
             case "run_started":
+                // 运行开始（宿主是否发这条事件不保证），只作日志。
                 AppendLog($"[{envelope.Seq}] 运行已启动。");
                 break;
             case "focus_changed":
@@ -1133,17 +3734,111 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
                     : $"[{envelope.Seq}] 焦点任务已变更。");
                 break;
             case "turn_completed":
+                CloseAssistantRow();
+                // 「本轮结束」不等于任务完成，更不等于成功：
+                // 契约默认 OperatorClosureOnly，普通 final 不构成持久任务完成。
+                if (!_turnProducedText)
+                {
+                    AppendNotice(
+                        "本轮已结束，但没有正文输出（可能只做了工具调用）。这不代表任务完成。",
+                        NoticeKind.NoText);
+                }
+                AppendTurnSummary("本轮结束", failed: false, cancelled: false);
+                _turnProducedText = false;
+                FlushTurnChanges();
                 AppendLog($"[{envelope.Seq}] 本轮结束（以快照为准）。");
                 break;
             case "turn_cancelled":
+                // 先给被打断的那一段打标，再关闭流式行：用户能看到「到哪被打断」。
+                (_activeAssistantRow ?? Transcript.OfType<AssistantMessageRow>().LastOrDefault())?.IsInterrupted = true;
+                CloseAssistantRow();
+                AppendNotice(
+                    "本轮已取消。取消请求不等于清理完成，当前状态以快照为准。",
+                    NoticeKind.Cancelled);
+                AppendTurnSummary("本轮取消", failed: false, cancelled: true);
+                _turnProducedText = false;
+                FlushTurnChanges();
                 AppendLog($"[{envelope.Seq}] 本轮已取消（以快照为准）。");
+                break;
+            case "turn_failed":
+                CloseAssistantRow();
+                AppendNotice(
+                    "本轮执行失败——具体原因以快照与日志为准，未视为任务完成。",
+                    NoticeKind.Failed);
+                AppendTurnSummary("本轮失败", failed: true, cancelled: false);
+                _turnProducedText = false;
+                FlushTurnChanges();
+                AppendLog($"[{envelope.Seq}] 本轮失败。");
                 break;
             case "task_completed":
                 AppendLog($"[{envelope.Seq}] 任务到达终态（结果与产出以快照为准）。");
                 break;
             case "tool_started":
+                var callArgs = TryEventNested(envelope.Event, "call", "arguments", out var argsElement)
+                    && argsElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                        ? argsElement
+                        : default;
+                var startedName = TryEventNested(envelope.Event, "call", "name", out var callName)
+                    && callName.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? callName.GetString() ?? string.Empty
+                    : string.Empty;
+                OpenToolRow(startedName, DescribeToolTarget(callArgs));
+                if (_activeToolRow is { } startedRow)
+                {
+                    // 宿主事件时间戳：计时用它，比本机时钟更贴近真实执行区间。
+                    startedRow.StartedAtMs = envelope.TimestampMs;
+                    startedRow.StartedLocalUtc = DateTime.UtcNow;
+                    FillDiffLines(startedRow, callArgs);
+                }
+                AppendLog($"[{envelope.Seq}] tool_started。");
+                break;
             case "tool_finished":
-                AppendLog($"[{envelope.Seq}] {notification.EventType}（工具事件；结果内容不在此渲染）。");
+                // 只按类型化字段投影步骤状态；没有 output.ok 时不臆断成败。
+                var reported = TryEventNested(envelope.Event, "output", "ok", out var okElement)
+                    && (okElement.ValueKind == System.Text.Json.JsonValueKind.True
+                        || okElement.ValueKind == System.Text.Json.JsonValueKind.False);
+                var ok = okElement.ValueKind == System.Text.Json.JsonValueKind.True;
+                var summary = TryEventNested(envelope.Event, "output", "summary", out var summaryElement)
+                    && summaryElement.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? summaryElement.GetString() ?? string.Empty
+                    : string.Empty;
+                var modelContent = TryEventNested(envelope.Event, "output", "model_content", out var contentElement)
+                    && contentElement.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? contentElement.GetString() ?? string.Empty
+                    : string.Empty;
+                var artifactRef = TryEventNested(envelope.Event, "output", "artifact_ref", out var artifactElement)
+                    && artifactElement.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? artifactElement.GetString() ?? string.Empty
+                    : string.Empty;
+                TryEventNested(envelope.Event, "output", "tool_name", out var toolNameElement);
+                var toolNameForStat = toolNameElement.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? toolNameElement.GetString() ?? string.Empty
+                    : string.Empty;
+                var editStat = TryEventNested(envelope.Event, "output", "metadata", out var metadataElement)
+                    ? DescribeEditStat(toolNameForStat, metadataElement)
+                    : string.Empty;
+                if (_activeToolRow is { } closingRow)
+                {
+                    closingRow.DurationText = DescribeDuration(closingRow, envelope.TimestampMs);
+                }
+                // 正文/工件/增量都来自 host 的类型化输出：展开就能看到「模型当时看到的东西」。
+                var finishedImageRow = _activeToolRow;
+                CloseToolRow(
+                    reported ? ok : true,
+                    summary.Length > 1200 ? summary[..1200] : summary,
+                    modelContent.Length > 8192 ? modelContent[..8192] : modelContent,
+                    artifactRef,
+                    editStat);
+                // 「查看图片」的结果应当直接看得见：命中图片的文件自动加载本机缩略图，
+                // 不需要用户再点一次。失败只写说明，不弹窗、不影响这一行的其它内容。
+                if (finishedImageRow is { CanPreviewImage: true } imageRow
+                    && !imageRow.HasPreviewBitmap
+                    && _autoPreviewCount < MaxAutoPreviews)
+                {
+                    _autoPreviewCount++;
+                    _ = EnsureImagePreviewLoadedAsync(imageRow);
+                }
+                AppendLog($"[{envelope.Seq}] tool_finished。");
                 break;
             case "model_used":
                 if (notification.Envelope.TryGetModelUsage(out var usage))
@@ -1154,6 +3849,29 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             case "context_compacted":
                 RecordCompactionCost(envelope.Seq, envelope.Event);
                 break;
+            case "context_prepared":
+            {
+                // 只读类型化诊断字段，不从散文推断上下文状态。
+                var selected = ReadEventLong(envelope.Event, "selected_total");
+                var materializeMs = ReadEventLong(envelope.Event, "materialize_ms");
+                var turn = ReadEventNestedLong(envelope.Event, "diagnostics", "turn");
+                var activeItems = ReadEventNestedLong(envelope.Event, "diagnostics", "active_items");
+                var cooling = ReadEventNestedLong(envelope.Event, "diagnostics", "cooling_items");
+                var tokens = ReadEventNestedLong(envelope.Event, "diagnostics", "approx_active_tokens");
+                ContextPulseText =
+                    $"上下文准备（第 {turn} 轮）：活跃 {activeItems} 项 · 冷却 {cooling} 项 · " +
+                    $"估算 {tokens} tokens · 选中 {selected} 项 · 物化 {materializeMs}ms";
+                break;
+            }
+            case "context_degraded":
+            {
+                var required = ReadEventNestedLong(envelope.Event, "required_misses", "total");
+                var optional = ReadEventNestedLong(envelope.Event, "optional_misses", "total");
+                ContextDegradedText = required > 0
+                    ? $"上下文降级：必备内容缺失 {required} 项（可选缺失 {optional} 项）。缺必备项会影响完成判定。"
+                    : $"上下文降级：仅可选内容缺失 {optional} 项（不影响完成判定）。";
+                break;
+            }
             default:
                 // Accounting/diagnostic events are not rendered (bounded
                 // output) but still count as durable facts worth one
@@ -1165,6 +3883,371 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             ScheduleSnapshotRefresh();
         }
     }
+
+    /// <summary>
+    /// 读取一条工具调用的完整输出工件（目前 shell.exec 会带 artifact_ref）。
+    /// 命中缓存就不再重复请求；失败只报不可用，不伪造内容。
+    /// </summary>
+    public async Task<string> LoadArtifactAsync(ToolCallRow row)
+    {
+        var connection = _connection;
+        if (connection is null)
+        {
+            return "未连接，无法读取完整输出。";
+        }
+        if (!row.HasArtifact)
+        {
+            return "这条调用没有完整输出工件。";
+        }
+        try
+        {
+            var response = await connection.ReadArtifactAsync(
+                row.ArtifactRef,
+                maxBytes: 64 * 1024,
+                cancellationToken: _lifetime.Token);
+            var bytes = Convert.FromBase64String(response.ContentBase64);
+            var text = System.Text.Encoding.UTF8.GetString(bytes);
+            row.ModelContent = text;
+            return response.Truncated
+                ? $"已读取 {text.Length} 字符（工件共 {response.SizeBytes} 字节，超出窗口的部分未取）。"
+                : $"已读取完整输出（{response.SizeBytes} 字节）。";
+        }
+        catch (Exception failure)
+        {
+            AppendLog($"读取工件失败：{failure.Message}");
+            return $"读取失败：{failure.Message}";
+        }
+    }
+
+    /// <summary>
+    /// 运行中的工具行每秒刷新一次耗时。只用本机时钟，且只影响显示；
+    /// 真正的耗时在 tool_finished 时用宿主时间戳覆盖。
+    /// </summary>
+    public void TickRunningToolDuration()
+    {
+        if (_activeToolRow is not { } row || row.StartedLocalUtc == default)
+        {
+            return;
+        }
+        var elapsedMs = (DateTime.UtcNow - row.StartedLocalUtc).TotalMilliseconds;
+        row.DurationText = elapsedMs < 1000
+            ? $"{elapsedMs:0}ms"
+            : elapsedMs < 60_000
+                ? $"{elapsedMs / 1000:0.0}s"
+                : $"{elapsedMs / 60_000:0.0}m";
+    }
+
+    /// <summary>
+    /// 耗时。宿主给了两端时间戳就用它（同一时钟，跨越传输）；否则退回本机观测。
+    /// 只报「观测到的区间」，不声称这是模型思考时间。
+    /// </summary>
+    private static string DescribeDuration(ToolCallRow row, ulong finishedAtMs)
+    {
+        double elapsedMs;
+        if (row.StartedAtMs > 0 && finishedAtMs >= row.StartedAtMs)
+        {
+            elapsedMs = finishedAtMs - row.StartedAtMs;
+        }
+        else if (row.StartedLocalUtc != default)
+        {
+            elapsedMs = (DateTime.UtcNow - row.StartedLocalUtc).TotalMilliseconds;
+        }
+        else
+        {
+            return string.Empty;
+        }
+        return elapsedMs < 1000
+            ? $"{elapsedMs:0}ms"
+            : elapsedMs < 60_000
+                ? $"{elapsedMs / 1000:0.0}s"
+                : $"{elapsedMs / 60_000:0.0}m";
+    }
+
+    /// <summary>补丁视图的行数上限：卡片是「看个大概」，不是完整编辑器。</summary>
+    private const int MaxDiffLinesShown = 200;
+
+    /// <summary>
+    /// 把补丁参数展开成逐行视图。只用 hunk 的 old/new，不读文件、不做文本比对：
+    /// 显示的就是模型这次提交的改动。
+    /// </summary>
+    private static void FillDiffLines(ToolCallRow row, System.Text.Json.JsonElement arguments)
+    {
+        if (arguments.ValueKind != System.Text.Json.JsonValueKind.Object)
+        {
+            return;
+        }
+        var lines = row.DiffLines as List<DiffLine>;
+        if (lines is null)
+        {
+            return;
+        }
+        lines.Clear();
+
+        void Push(string? text, DiffLineKind kind)
+        {
+            if (lines.Count >= MaxDiffLinesShown || string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+            foreach (var line in text.TrimEnd('\n', '\r').Split('\n'))
+            {
+                if (lines.Count >= MaxDiffLinesShown)
+                {
+                    return;
+                }
+                var trimmed = line.TrimEnd('\r');
+                lines.Add(new DiffLine
+                {
+                    Text = trimmed.Length > 240 ? trimmed[..240] + "…" : trimmed,
+                    Kind = kind,
+                });
+            }
+        }
+
+        // edit.patch: files[].hunks[]{old,new}
+        if (arguments.TryGetProperty("files", out var files)
+            && files.ValueKind == System.Text.Json.JsonValueKind.Array)
+        {
+            foreach (var file in files.EnumerateArray())
+            {
+                if (file.ValueKind != System.Text.Json.JsonValueKind.Object)
+                {
+                    continue;
+                }
+                if (!file.TryGetProperty("hunks", out var hunks)
+                    || hunks.ValueKind != System.Text.Json.JsonValueKind.Array)
+                {
+                    continue;
+                }
+                foreach (var hunk in hunks.EnumerateArray())
+                {
+                    if (hunk.ValueKind != System.Text.Json.JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+                    if (hunk.TryGetProperty("old", out var oldValue)
+                        && oldValue.ValueKind == System.Text.Json.JsonValueKind.String)
+                    {
+                        Push(oldValue.GetString(), DiffLineKind.Removed);
+                    }
+                    if (hunk.TryGetProperty("new", out var newValue)
+                        && newValue.ValueKind == System.Text.Json.JsonValueKind.String)
+                    {
+                        Push(newValue.GetString(), DiffLineKind.Added);
+                    }
+                }
+            }
+        }
+        else
+        {
+            // append/replace/write：old 是删除，text/content/new 是新增
+            if (arguments.TryGetProperty("old", out var oldOnly))
+            {
+                Push(oldOnly.GetString(), DiffLineKind.Removed);
+            }
+            foreach (var key in new[] { "new", "text", "content" })
+            {
+                if (arguments.TryGetProperty(key, out var added)
+                    && added.ValueKind == System.Text.Json.JsonValueKind.String)
+                {
+                    Push(added.GetString(), DiffLineKind.Added);
+                }
+            }
+        }
+
+        row.LineAdded = lines.Count(line => line.Kind == DiffLineKind.Added);
+        row.LineRemoved = lines.Count(line => line.Kind == DiffLineKind.Removed);
+        if (row.LineAdded > 0 || row.LineRemoved > 0)
+        {
+            row.LineStat = $"+{row.LineAdded} -{row.LineRemoved}";
+        }
+        row.NotifyDiffFilled();
+    }
+
+    /// <summary>
+    /// 从模型提交的补丁参数里数增删行。这是补丁本身的真实行数，
+    /// 不是本机重新读文件做的 diff，也不做任何推断。
+    /// </summary>
+    private static (int Added, int Removed) CountPatchLines(System.Text.Json.JsonElement arguments)
+    {
+        if (arguments.ValueKind != System.Text.Json.JsonValueKind.Object)
+        {
+            return (0, 0);
+        }
+        var added = 0;
+        var removed = 0;
+
+        // edit.patch: files[].hunks[]{old,new}
+        if (arguments.TryGetProperty("files", out var files)
+            && files.ValueKind == System.Text.Json.JsonValueKind.Array)
+        {
+            foreach (var file in files.EnumerateArray())
+            {
+                if (file.ValueKind != System.Text.Json.JsonValueKind.Object)
+                {
+                    continue;
+                }
+                if (!file.TryGetProperty("hunks", out var hunks)
+                    || hunks.ValueKind != System.Text.Json.JsonValueKind.Array)
+                {
+                    continue;
+                }
+                foreach (var hunk in hunks.EnumerateArray())
+                {
+                    if (hunk.ValueKind != System.Text.Json.JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+                    added += CountLines(hunk, "new");
+                    removed += CountLines(hunk, "old");
+                }
+            }
+            return (added, removed);
+        }
+
+        // edit.append: {text} / edit.replace: {old,new} / fs.write: {content}
+        added += CountLines(arguments, "text") + CountLines(arguments, "content") + CountLines(arguments, "new");
+        removed += CountLines(arguments, "old");
+        return (added, removed);
+    }
+
+    private static int CountLines(System.Text.Json.JsonElement source, string property)
+    {
+        if (source.ValueKind != System.Text.Json.JsonValueKind.Object
+            || !source.TryGetProperty(property, out var value)
+            || value.ValueKind != System.Text.Json.JsonValueKind.String)
+        {
+            return 0;
+        }
+        var text = value.GetString();
+        if (string.IsNullOrEmpty(text))
+        {
+            return 0;
+        }
+        var trimmed = text.TrimEnd('\n', '\r');
+        return trimmed.Length == 0 ? 0 : trimmed.Split('\n').Length;
+    }
+
+    /// <summary>
+    /// 从 host 的 metadata 里取出编辑增量。契约给的是字节与 hunk 数，就照这些显示，
+    /// 绝不换算成「+N 行」——那是编造。
+    /// </summary>
+    private static string DescribeEditStat(string toolName, System.Text.Json.JsonElement metadata)
+    {
+        if (metadata.ValueKind != System.Text.Json.JsonValueKind.Object)
+        {
+            return string.Empty;
+        }
+        // edit.patch：files[] 里每项有 bytes_before/bytes_after/hunks
+        if (metadata.TryGetProperty("files", out var files)
+            && files.ValueKind == System.Text.Json.JsonValueKind.Array
+            && files.GetArrayLength() > 0)
+        {
+            var parts = new List<string>();
+            foreach (var file in files.EnumerateArray())
+            {
+                if (file.ValueKind != System.Text.Json.JsonValueKind.Object)
+                {
+                    continue;
+                }
+                var path = file.TryGetProperty("path", out var pathElement) && pathElement.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? pathElement.GetString() ?? "?"
+                    : "?";
+                var before = ReadEventLong(file, "bytes_before");
+                var after = ReadEventLong(file, "bytes_after");
+                var hunks = ReadEventLong(file, "hunks");
+                var delta = after - before;
+                parts.Add($"{path} {(delta >= 0 ? "+" : "")}{delta}B · {hunks} hunk");
+            }
+            return string.Join(" · ", parts);
+        }
+        // edit.append：appended_bytes
+        if (metadata.TryGetProperty("appended_bytes", out _))
+        {
+            return $"+{ReadEventLong(metadata, "appended_bytes")}B（追加）· 总计 {ReadEventLong(metadata, "total_bytes")}B";
+        }
+        // fs.read：读取窗口（行范围 + 字节），不能说成写入
+        if (toolName.Contains("read", StringComparison.OrdinalIgnoreCase))
+        {
+            var start = ReadEventLong(metadata, "start_line");
+            var end = ReadEventLong(metadata, "end_line");
+            var lines = ReadEventLong(metadata, "line_count");
+            var bytes = ReadEventLong(metadata, "bytes");
+            var range = start > 0 || end > 0 ? $"第 {start}-{end} 行 / 共 {lines} 行" : $"共 {lines} 行";
+            return $"{range} · {bytes}B";
+        }
+        if (toolName.Contains("list", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"{ReadEventLong(metadata, "entry_count")} 项";
+        }
+        // fs.write：整篇写入
+        if (metadata.TryGetProperty("bytes", out _) && metadata.TryGetProperty("path", out _))
+        {
+            return $"写入 {ReadEventLong(metadata, "bytes")}B · {ReadEventLong(metadata, "line_count")} 行";
+        }
+        return string.Empty;
+    }
+
+    /// <summary>读取一个类型化的嵌套字段（如 call.name / output.ok）；缺失即 false，不猜测。</summary>
+    private static bool TryEventNested(
+        System.Text.Json.JsonElement @event,
+        string objectName,
+        string property,
+        out System.Text.Json.JsonElement value)
+    {
+        value = default;
+        return @event.ValueKind == System.Text.Json.JsonValueKind.Object
+            && @event.TryGetProperty(objectName, out var nested)
+            && nested.ValueKind == System.Text.Json.JsonValueKind.Object
+            && nested.TryGetProperty(property, out value);
+    }
+
+    /// <summary>读取嵌套对象里的数值字段；缺失按 0 处理（只用于展示计数）。</summary>
+    private static long ReadEventNestedLong(System.Text.Json.JsonElement @event, string objectName, string property)
+    {
+        if (@event.ValueKind == System.Text.Json.JsonValueKind.Object
+            && @event.TryGetProperty(objectName, out var nested)
+            && nested.ValueKind == System.Text.Json.JsonValueKind.Object)
+        {
+            return ReadEventLong(nested, property);
+        }
+        return 0;
+    }
+
+    /// <summary>读取事件里的有界数值字段；缺失按 0 处理（只用于展示计数）。</summary>
+    private static long ReadEventLong(System.Text.Json.JsonElement @event, string property)
+    {
+        if (@event.ValueKind == System.Text.Json.JsonValueKind.Object
+            && @event.TryGetProperty(property, out var element)
+            && element.ValueKind == System.Text.Json.JsonValueKind.Number
+            && element.TryGetInt64(out var value))
+        {
+            return value;
+        }
+        return 0;
+    }
+
+    private static string DescribeRoundsSource(string source) => source switch
+    {
+        "cli" => "操作者显式设置",
+        "kernel_default" => "内核默认",
+        _ => source.Length > 0 ? source : "来源未报告",
+    };
+
+    /// <summary>把宿主的停止原因翻成一句人话；未知原因原样显示，不猜。</summary>
+    private static string DescribeStopReason(string reason) => reason switch
+    {
+        "model_ready_for_review" => "模型认为自己已给出结论",
+        "model_blocked" => "模型报告被阻塞",
+        "final_review_limit" => "达到复核上限",
+        "decision_budget" => "达到决策预算上限",
+        "cumulative_budget" => "达到累计预算上限",
+        "deadline" => "达到时限",
+        "budget_recovery_required" => "预算需要恢复",
+        "completion_repair" => "需要补齐完成证据",
+        "authority_boundary" => "触及权限边界",
+        _ => reason.Length > 0 ? reason : "未给出原因",
+    };
 
     private static bool TryEventString(System.Text.Json.JsonElement @event, string property, out string value)
     {
@@ -1382,14 +4465,9 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
 
     private async Task RunQueuedRefreshAsync()
     {
-        while (true)
+        if (Volatile.Read(ref _refreshQueued) != 0)
         {
-            Interlocked.Exchange(ref _refreshQueued, 0);
             await RefreshSnapshotCoreAsync(silent: true);
-            if (Interlocked.CompareExchange(ref _refreshQueued, 0, 1) != 1)
-            {
-                return;
-            }
         }
     }
 
@@ -1410,12 +4488,16 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         var connection = _connection;
         if (connection is null)
         {
+            Interlocked.Exchange(ref _refreshQueued, 0);
             return;
         }
         if (Interlocked.CompareExchange(ref _refreshInFlight, 1, 0) != 0)
         {
+            ScheduleSnapshotRefresh();
             return;
         }
+        // Only the caller that will issue a snapshot consumes queued demand.
+        Interlocked.Exchange(ref _refreshQueued, 0);
         try
         {
             var generation = Volatile.Read(ref _generation);
@@ -1438,20 +4520,48 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
                 return; // stale era: drop, never apply
             }
             ApplySnapshot(snapshot);
+        WorkspaceRoot = snapshot.WorkspaceRoot;
+        TaskObservationStore.Touch(
+            snapshot.Tasks.Select(task => task.TaskId),
+            snapshot.Focus?.TaskId);
+        ProjectHistoryStore.Record(
+            _workspaceRoot,
+            snapshot.Tasks.Select(task => (task.TaskId, task.Goal, task.Status.ToString())),
+            DateTime.UtcNow);
+        RefreshRecentProjects();
+        RefreshProjectHistory();
+        LastRefreshText = $"快照刷新 {DateTime.Now:HH:mm:ss}";
+
+        // 重连后抽屉里可能还留着断开态的旧文案：命中时按当前页补拉一次。
+        if (InspectorTabIndex == 1 && ChangesStatusText.Contains("未连接", StringComparison.Ordinal))
+        {
+            RefreshChangesCommand.Execute(null);
+        }
+        else if (InspectorTabIndex == 4 && ContextStatusText.Contains("未连接", StringComparison.Ordinal))
+        {
+            RefreshContextCommand.Execute(null);
+        }
         }
         finally
         {
             Interlocked.Exchange(ref _refreshInFlight, 0);
+            if (Volatile.Read(ref _refreshQueued) != 0)
+            {
+                _ui.Post(() => _ = RunQueuedRefreshAsync());
+            }
         }
     }
 
     private void ApplySnapshot(WorkSnapshotResponse snapshot)
     {
         var focusId = snapshot.Focus?.TaskId;
-        Tasks.ReplaceWith(
-            snapshot.Tasks
-                .Take(MaxRenderedTasks)
-                .Select(entry => TaskItemViewModel.From(entry, entry.TaskId == focusId)));
+        if (!_composingNewConversation && _replayOnlyTaskId is null)
+        {
+            SwitchTranscriptTask(focusId, snapshot.Focus?.Goal);
+        }
+        _snapshotTasks = snapshot.Tasks.ToList();
+        _focusTaskId = focusId;
+        RebuildTaskList();
         if (snapshot.Tasks.Count > MaxRenderedTasks)
         {
             AppendLog($"任务列表超过 {MaxRenderedTasks} 条，界面只保留前 {MaxRenderedTasks} 条（有界保留）。");
@@ -1461,13 +4571,27 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         FocusText = snapshot.Focus is null
             ? "无焦点任务"
             : $"{snapshot.Focus.Goal}（anchor r{snapshot.Focus.AnchorRevision}）";
-        RunStateText = (snapshot.RunStarted, snapshot.RunCompleted) switch
+        FocusTitle = snapshot.Focus is null ? "新对话" : snapshot.Focus.Goal;
+        // 运行态只认快照的 continue_readiness：reason=turn_running 才是「本轮在跑」。
+        TurnRunning = snapshot.ContinueReadiness is { Reason: WorkContinueReason.TurnRunning };
+        RunConfigText = snapshot.EffectiveConfig is { } config
+            ? $"上下文策略 {config.ContextPolicy} · 模型轮次上限 {config.MaxModelRounds}" +
+              $"（{DescribeRoundsSource(config.MaxModelRoundsSource)}）" +
+              (config.PromptCacheMode is { Length: > 0 } cache ? $" · 提示缓存 {cache}" : string.Empty)
+            : "运行配置：宿主未报告（unavailable）。";
+        BackpressureText = snapshot.StoreBackpressure is { } backpressure
+            ? backpressure.Active
+                ? $"存储背压：生效中（外置推迟 {backpressure.ExternalizeDeferred} 次，存储 IO 失败 {backpressure.StoreIoFailures} 次）"
+                : "存储背压：正常（上一轮已解除）"
+            : "存储背压：宿主未报告（unavailable）。";
+        // 顶栏只放一个短徽标，完整判据留在悬停说明里：一行长句会把标题挤到没有位置。
+        (RunStateBadge, RunStateText) = (snapshot.RunStarted, snapshot.RunCompleted) switch
         {
-            (true, true) => "运行状态：已完成（终态以操作员接受的语义为准）。",
-            (true, false) => "运行状态：已启动 · 未完成（受理/完成是不同事实）。",
-            _ => "运行状态：未启动。",
+            (true, true) => ("已完成", "运行状态：已完成（终态以操作员接受的语义为准）。"),
+            (true, false) => ("已启动", "运行状态：已启动 · 未完成（受理/完成是不同事实）。"),
+            _ => ("未启动", "运行状态：未启动。"),
         };
-        PlanText = "计划 / open loops：快照未提供（unavailable）——不从事件文字推断。";
+        PlanText = "计划 / open loops：未读取任务锚点（unavailable）。";
         // GUI-3: a trusted snapshot re-derives an unresolved cancel phase
         // (Requested/Unknown) from typed facts — but never while the request
         // that owns the phase is still in flight.
@@ -1502,16 +4626,31 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             {
                 continue; // defensive: a duplicated request id renders once
             }
+            if (AutoAllows(entry) && _autoAnsweredApprovals.Add(entry.RequestId))
+            {
+                var autoId = entry.RequestId;
+                AppendNotice($"已按「{PermissionModeText}」自动允许 {entry.CallName}（{entry.TargetSummary ?? "目标未提供"}）。"
+                    + "该应答只针对这一次请求，不构成长期授权。");
+                RecordApprovalAudit(
+                    autoId,
+                    entry.CallName,
+                    entry.Risk.ToString(),
+                    entry.TargetSummary ?? string.Empty,
+                    ApprovalDecision.Allow,
+                    PermissionModeText);
+                _ = RespondApprovalAsync(autoId, ApprovalDecision.Allow);
+                continue;
+            }
             if (!_approvalRows.TryGetValue(entry.RequestId, out var row))
             {
                 var requestId = entry.RequestId;
                 row = new ApprovalItemViewModel(
                     requestId,
                     AsyncCommands.Add(
-                        () => RespondApprovalAsync(requestId, ApprovalDecision.Allow),
+                        () => RespondApprovalAudited(requestId, ApprovalDecision.Allow),
                         onError: error => AppendLog($"审批失败：{error.Message}")),
                     AsyncCommands.Add(
-                        () => RespondApprovalAsync(requestId, ApprovalDecision.Deny),
+                        () => RespondApprovalAudited(requestId, ApprovalDecision.Deny),
                         onError: error => AppendLog($"审批失败：{error.Message}")));
                 _approvalRows[requestId] = row;
             }
@@ -1527,7 +4666,14 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             AsyncCommands.Remove(stale.AllowCommand);
             AsyncCommands.Remove(stale.DenyCommand);
         }
+        var previousCount = Approvals.Count;
         Approvals.ReplaceWith(rows);
+        PendingApprovalCount = rows.Count;
+        RaisePendingBadge();
+        if (rows.Count > previousCount)
+        {
+            ApprovalAppeared?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     /// <summary>GUI-3/F06: every applied snapshot (and every newly recorded
@@ -1629,6 +4775,8 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _outstandingSubmitId = null;
         _outstandingSubmitGoal = null;
         _outstandingSubmitAwaitingReceipt = false;
+        // 受理后清空输入框：否则下一次输入会接在旧文本后面。
+        GoalInput = string.Empty;
         _outstandingSubmitResolutionReported = false;
     }
 
@@ -1656,6 +4804,13 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         var goal = GoalInput.Trim();
         if (goal.Length == 0)
         {
+            return;
+        }
+        if (TurnRunning)
+        {
+            // 运行中提交会永远新建任务并顶到「忙」；这里改成插入指令，
+            // 与正常 agent 的输入框行为一致（同一句话进当前回合）。
+            await SteerAsync(connection, goal);
             return;
         }
         // While a previous submit's outcome is UNKNOWN, the same goal is
@@ -1688,12 +4843,26 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             _ = ResolveOutstandingSubmitByQueryAsync();
             return;
         }
+        catch (AgentProtocolException failure) when (
+            failure.Error.EffectState is EffectStateDisposition.OutcomeUnknown or EffectStateDisposition.Applied
+            || failure.Error.Retry == RetryDisposition.QueryBeforeRetry)
+        {
+            _outstandingSubmitAwaitingReceipt = false;
+            AppendLog($"提交结果待核对：{failure.Message}。正在核对原提交的受理记录；相同目标重试沿用原提交身份。");
+            _ = ResolveOutstandingSubmitByQueryAsync();
+            return;
+        }
         catch (AgentProtocolException failure)
         {
-            // A structured server answer is DEFINITIVE evidence that k
-            // was denied — no admission was created, so clearing is safe and honest.
+            // Only a typed no-effect result releases admission identity.
             ClearOutstandingSubmit();
             AppendLog($"提交被拒绝：{failure.Message}");
+            return;
+        }
+        catch (AgentContractViolationException failure) when (failure.RequestNotSent)
+        {
+            ClearOutstandingSubmit();
+            AppendLog($"提交未发送：{failure.Message}");
             return;
         }
         catch (Exception failure)
@@ -1709,8 +4878,29 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             _ = ResolveOutstandingSubmitByQueryAsync();
             return;
         }
-        ClearOutstandingSubmit();
-        AppendLog($"已受理：task {receipt.TaskId}（{receipt.Disposition}）。受理 ≠ 完成，完成以快照与事件为准。");
+        ClearOutstandingSubmit();        AppendLog($"已受理：task {receipt.TaskId}（{receipt.Disposition}）。受理 ≠ 完成，完成以快照与事件为准。");
+        // 只有新受理才追加用户行；幂等重试（AlreadyAccepted）不能重复渲染同一目标。
+        if (receipt.Disposition == WorkSubmitDisposition.Accepted)
+        {
+            _composingNewConversation = false;
+            ExitReplayOnly();
+
+            // 同一段对话里的每一轮都是独立任务，但显示在同一条线程下：
+            // 已有线程就追加，没有就为这次提交新建一条。
+            if (_activeThreadId is { Length: > 0 } threadId && ThreadStore.Find(threadId) is not null)
+            {
+                ThreadStore.AppendTask(threadId, receipt.TaskId, goal);
+            }
+            else
+            {
+                _activeThreadId = ThreadStore.Create(_workspaceRoot, goal, receipt.TaskId).ThreadId;
+            }
+
+            // 回放缓存按线程保存：一次对话的多轮内容在同一个文件里。
+            _transcriptTaskId = _activeThreadId;
+            RaiseCurrentTask();
+            AppendUserRow(goal);
+        }
         GoalInput = string.Empty;
         await RefreshSnapshotCoreAsync(silent: true);
     }
@@ -1720,6 +4910,58 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     /// operator's selection and any difference is stated plainly. Nothing
     /// here starts another task or switches the selection behind the
     /// operator's back.</summary>
+    /// <summary>
+    /// 把一句话插进正在运行的回合。契约的 steer 有一个「纠偏槽」：
+    /// Applied=已由新回合承接，Queued=进入当前回合的槽位待执行，Rejected=没被采纳。
+    /// 三种都如实显示，不把「已提交」说成「已生效」。
+    /// </summary>
+    private async Task SteerAsync(IAgentConnection connection, string instruction)
+    {
+        var era = CaptureRequestEra();
+        WorkSteerResponse receipt;
+        try
+        {
+            receipt = await connection.SteerAsync(instruction, _focusTaskId, _lifetime.Token);
+        }
+        catch (Exception failure)
+        {
+            if (IsRequestCurrent(era, connection) && !_lifetime.IsCancellationRequested)
+            {
+                AppendLog($"插入指令失败：{failure.Message}");
+                AppendNotice($"指令没有送达：{failure.Message}", NoticeKind.Failed);
+            }
+            return;
+        }
+        if (!IsRequestCurrent(era, connection))
+        {
+            return;
+        }
+        switch (receipt.Disposition)
+        {
+            case WorkSteerDisposition.Applied:
+            case WorkSteerDisposition.Queued:
+                AppendUserRow(instruction);
+                GoalInput = string.Empty;
+                // 状态提示交给 user_message_accepted 的 lifecycle 事件驱动：
+                // 回执这里再写一条就会和事件行重复，且回执不携带后续状态。
+                AppendLog($"steer {receipt.Disposition} task={receipt.TaskId}");
+                break;
+            default:
+                AppendNotice(
+                    $"指令未被采纳：{DescribeSteerRejection(receipt.Rejection)}。内容是空的，没有产生任何效果。",
+                    NoticeKind.Failed);
+                break;
+        }
+    }
+
+    private static string DescribeSteerRejection(WorkSteerRejection? rejection) => rejection switch
+    {
+        WorkSteerRejection.ExpectedTaskMismatch => "指定的任务不是当前任务",
+        WorkSteerRejection.NoActiveTask => "当前没有活动任务（steer 不创建任务，请用发送新建）",
+        WorkSteerRejection.QueueFull => "本轮纠偏槽已被占用（等这一槽被执行后再插）",
+        _ => "宿主未说明原因",
+    };
+
     private async Task ContinueAsync()
     {
         var connection = _connection;
@@ -1782,6 +5024,17 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             {
                 receipt = await connection.CancelCurrentTurnAsync(
                     cancellationToken: _lifetime.Token);
+            }
+            catch (AgentProtocolException failure) when (failure.IsTurnCommitInProgress)
+            {
+                if (!IsCurrentEra(generation, connection))
+                {
+                    return;
+                }
+                SetCancelPhase(CancelRequestPhase.CommitInProgress,
+                    "取消请求到达时，本轮已进入提交，宿主拒绝了取消。");
+                await RefreshSnapshotCoreAsync(silent: true);
+                return;
             }
             catch (AgentUnknownOutcomeException unknown)
             {
@@ -1873,6 +5126,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
                 AppendLog($"任务详情读取失败：{failure.Message}");
             }
             TaskDetailText = "任务详情：读取失败（unavailable）。";
+            ClearTaskDetail();
             return;
         }
         if (!IsRequestCurrent(era, connection))
@@ -1880,6 +5134,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             return; // a newer connection or selection owns the panel now
         }
         TaskDetailText = RenderTaskDetail(detail);
+        ApplyTaskDetail(detail);
     }
 
     /// <summary>Renders the typed anchor card. Every field is the task anchor's
@@ -1919,6 +5174,253 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             lines.Add($"下一步（建议，非完成判定）：{anchor.NextAction}");
         }
         return string.Join('\n', lines);
+    }
+
+    /// <summary>
+    /// 本轮结束（完成/取消/失败）时补一张改动汇总。三种结束方式都可能有写入，
+    /// 所以都要结算，而不是只在成功结束时结算。
+    /// </summary>
+    private bool _isLightboxOpen;
+    private Avalonia.Media.IImage? _lightboxImage;
+    private string _lightboxCaption = string.Empty;
+
+    /// <summary>大图浮层是否打开（纯视图状态）。</summary>
+    public bool IsLightboxOpen
+    {
+        get => _isLightboxOpen;
+        private set => Set(ref _isLightboxOpen, value);
+    }
+
+    public Avalonia.Media.IImage? LightboxImage
+    {
+        get => _lightboxImage;
+        private set => Set(ref _lightboxImage, value);
+    }
+
+    public string LightboxCaption
+    {
+        get => _lightboxCaption;
+        private set => Set(ref _lightboxCaption, value);
+    }
+
+    /// <summary>点图片打开浮层：只放大已经在本机加载好的那张图，不重新读盘。</summary>
+    public void OpenLightbox(ToolCallRow row)
+    {
+        if (row.PreviewBitmap is null)
+        {
+            return;
+        }
+        LightboxImage = row.PreviewBitmap;
+        LightboxCaption = row.PreviewCaption.Length > 0 ? row.PreviewCaption : row.Target;
+        IsLightboxOpen = true;
+    }
+
+    public void CloseLightbox() => IsLightboxOpen = false;
+
+    /// <summary>本机图片预览的体积上限：超过就不解码，避免卡住 UI。</summary>
+    private const long MaxImagePreviewBytes = 8 * 1024 * 1024;
+
+    /// <summary>一次会话里自动加载预览的次数上限，避免长会话反复解码图片。</summary>
+    private const int MaxAutoPreviews = 30;
+
+    private int _autoPreviewCount;
+
+    /// <summary>能解码的图片扩展名（svg/ico 不在其中，只提示不可预览）。</summary>
+    private static readonly string[] PreviewableImageExtensions =
+        [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"];
+
+    /// <summary>
+    /// 展开/收起工具行的本机图片预览。字节来自本机文件，界面上必须标注来源：
+    /// 这不是宿主返回的工件，只是本机对同一路径的读图。
+    /// </summary>
+    public async Task ToggleImagePreviewAsync(ToolCallRow row)
+    {
+        if (row.IsPreviewExpanded)
+        {
+            row.IsPreviewExpanded = false;
+            return;
+        }
+        row.IsExpanded = true;
+        await EnsureImagePreviewLoadedAsync(row).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// 只加载、不改变展开状态：自动预览走这条路，于是默认收起时行内显示微缩图，
+    /// 展开才看大图——两个状态都能直接看到，不需要先点一次。
+    /// </summary>
+    public async Task EnsureImagePreviewLoadedAsync(ToolCallRow row)
+    {
+        if (row.HasPreviewBitmap)
+        {
+            return;
+        }
+
+        var path = ResolveLocalImagePath(row.PreviewSource);
+        if (path is null)
+        {
+            row.PreviewNote = "本机预览：从目标里解析不出文件路径。";
+            return;
+        }
+        var extension = Path.GetExtension(path).ToLowerInvariant();
+        if (!PreviewableImageExtensions.Contains(extension))
+        {
+            row.PreviewNote = $"本机预览：{extension} 不支持在本机解码（可预览 png/jpg/gif/webp/bmp）。";
+            return;
+        }
+        if (!File.Exists(path))
+        {
+            row.PreviewNote = "本机预览：文件不存在（可能已被移动或删除）。";
+            return;
+        }
+        var length = new FileInfo(path).Length;
+        if (length > MaxImagePreviewBytes)
+        {
+            row.PreviewNote = $"本机预览：文件 {length / 1024 / 1024} MB，超过 {MaxImagePreviewBytes / 1024 / 1024} MB 上限，未解码。";
+            return;
+        }
+
+        try
+        {
+            // 先读文件头拿真实尺寸（解码会缩放，缩放后的尺寸不是原图尺寸）。
+            var dimensions = await Task.Run(() =>
+            {
+                using var stream = File.OpenRead(path);
+                return Infrastructure.ImageDimensions.TryReadPng(stream);
+            }).ConfigureAwait(true);
+
+            var bitmap = await Task.Run(() =>
+            {
+                using var stream = File.OpenRead(path);
+                // 只解码到显示需要的宽度，避免整图占用内存。
+                return Avalonia.Media.Imaging.Bitmap.DecodeToWidth(stream, 520);
+            }).ConfigureAwait(true);
+            row.PreviewBitmap = bitmap;
+            // 尺寸只在能从文件头读准时显示；读不到就不写尺寸，不拿解码尺寸冒充原图尺寸。
+            var size = dimensions is { } pixels
+                ? $"{pixels.Width}×{pixels.Height} · "
+                : string.Empty;
+            row.PreviewCaption = $"{Path.GetFileName(path)} · {size}{length / 1024} KB · 本机预览";
+            row.PreviewNote = $"读自本机文件，不是宿主返回的工件（{length} 字节）";
+        }
+        catch (Exception failure)
+        {
+            row.PreviewNote = $"本机预览失败：{failure.GetType().Name}（{failure.Message}）";
+        }
+    }
+
+    /// <summary>把工具目标解析成本机绝对路径；解析不出返回 null。</summary>
+    private string? ResolveLocalImagePath(string target)
+    {
+        var raw = target.Trim().Trim('"', '\'');
+        if (raw.Length == 0)
+        {
+            return null;
+        }
+        // 目标可能是纯路径，也可能是整条命令（模型常把路径包在 shell 里）：
+        // 先按图片扩展名扫出第一个像路径的片段，扫不到再用原文。
+        var candidate = raw;
+        var match = System.Text.RegularExpressions.Regex.Match(
+            raw,
+            @"[^\s'""`()\[\];,]+\.(?:png|jpe?g|gif|webp|bmp)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (match.Success)
+        {
+            candidate = match.Value;
+        }
+        try
+        {
+            return Path.IsPathRooted(candidate)
+                ? Path.GetFullPath(candidate)
+                : Path.GetFullPath(Path.Combine(_workspaceRoot, candidate));
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 事件流被干净关闭后重建会话。通道是一次性的，救不回来，只能新建；
+    /// 重建成功后新事件才会继续到达。
+    /// </summary>
+    private async Task RebuildAfterStreamEndAsync()
+    {
+        try
+        {
+            await Task.Delay(500, _lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        if (_lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+        if (ConnectCommand.CanExecute(null))
+        {
+            ConnectCommand.Execute(null);
+        }
+    }
+
+    private void FlushTurnChanges()
+    {
+        if (_turnStartedAt is not { } turnStartedAt)
+        {
+            return;
+        }
+        _turnStartedAt = null;
+        _ = AppendTurnChangesAsync(turnStartedAt);
+    }
+
+    /// <summary>
+    /// 本轮结束时的改动汇总。只取「时间戳不早于本轮开始」的变更记录，
+    /// 所以它说的是「本轮开始之后宿主记录的写入」，不是推断。
+    /// </summary>
+    private async Task AppendTurnChangesAsync(DateTime turnStartedAt)
+    {
+        var connection = _connection;
+        if (connection is null)
+        {
+            return;
+        }
+        var sinceMs = new DateTimeOffset(turnStartedAt).ToUnixTimeMilliseconds();
+        WorkChangesResponse response;
+        try
+        {
+            response = await connection.ReadChangesAsync(limit: MaxRenderedChanges, cancellationToken: _lifetime.Token);
+        }
+        catch (Exception failure)
+        {
+            AppendLog($"读取本轮改动失败：{failure.Message}");
+            return;
+        }
+        var items = response.Changes
+            .Where(change => (long)change.TimestampMs >= sinceMs)
+            .Where(change => !string.IsNullOrWhiteSpace(change.Path))
+            .GroupBy(change => change.Path!, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new ChangeItem
+            {
+                Path = group.Key,
+                DeltaBytes = group.Sum(change => (long)change.BytesAfter - (long)change.BytesBefore),
+                Changes = group.Count(),
+            })
+            .OrderByDescending(item => Math.Abs(item.DeltaBytes))
+            .Take(8)
+            .ToList();
+        if (items.Count == 0)
+        {
+            return;
+        }
+        var row = new ChangesSummaryRow
+        {
+            Title = $"本轮改动了 {items.Count} 个文件（宿主变更日志）",
+            Items = items,
+            TimeLabel = DateTime.Now.ToString("HH:mm"),
+            At = DateTime.Now,
+        };
+        AddTranscriptRow(row);
+        AfterTranscriptAppend();
     }
 
     /// <summary>C3: refreshes the change journal over the B3
@@ -1962,6 +5464,23 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             .Select(ChangeRowViewModel.From)
             .ToArray();
         Changes.ReplaceWith(rows);
+        // 同一文件的多次改动合成一组：条目多时先看「动过哪些文件」，再按需展开。
+        var groups = changes.Changes
+            .Take(MaxRenderedChanges)
+            .GroupBy(change => string.IsNullOrEmpty(change.Path)
+                ? change.EntryIdentity ?? "（无路径）"
+                : change.Path!)
+            .Select(group => new ChangeGroupViewModel
+            {
+                Path = group.Key,
+                Items = group.Select(ChangeRowViewModel.From).ToArray(),
+                TotalDeltaBytes = group.Sum(ChangeRowViewModel.DeltaBytes),
+            })
+            // 有路径的组排在前面（那才是「动过哪些文件」），无路径的兜底组垫底。
+            .OrderByDescending(group => group.Path != "（无路径）")
+            .ThenByDescending(group => group.Items.Count)
+            .ToArray();
+        ChangeGroups.ReplaceWith(groups);
         ChangesStatusText = changes.Changes.Count > MaxRenderedChanges
             ? $"变更日志：显示最新 {MaxRenderedChanges} 条（服务端返回 {changes.Changes.Count} 条）。"
             : $"变更日志：{rows.Length} 条（按序，最新优先）。";
@@ -2169,6 +5688,13 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             + $" · {eofNote}"
             + $" · 每页至多 {WorkArtifactRequest.MaxArtifactReadBytes} 字节";
         ArtifactText = $"{header}\n{releaseNote}{text}{tailNote}";
+        ArtifactSummary = $"工件 {page.Reference}";
+        _artifactBody = releaseNote + text + tailNote;
+        ArtifactSizeText = $"{page.SizeBytes} 字节 · 窗口 [{_artifactWindowStart},{_artifactWindowStart + (ulong)_artifactWindow.Count})";
+        Raise(nameof(ArtifactSizeText));
+        Raise(nameof(ArtifactBody));
+        Raise(nameof(HasArtifactBody));
+        Raise(nameof(ArtifactNextText));
         AsyncCommands.RaiseCanExecute();
     }
 
@@ -2367,7 +5893,9 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         // facts survive into the next era.
         SelectedTask = null;
         TaskDetailText = "任务详情：未连接（unavailable）。";
+        ClearTaskDetail();
         Changes.ReplaceWith([]);
+        ChangeGroups.ReplaceWith([]);
         ChangesStatusText = "变更日志：未连接（unavailable）。";
         ArtifactText = "工件：未连接（unavailable）。";
         // C2: the paging session belongs to the retired era — window, cursor
@@ -2391,6 +5919,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             return;
         }
         await _lifetime.CancelAsync().ConfigureAwait(false);
+        FlushTranscriptSave();
         _fallbackTimer.Dispose();
         await DisconnectCoreAsync().ConfigureAwait(false);
         if (_eventPump is { } pump)
@@ -2414,4 +5943,46 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
     {
         public void Dispose() => handle.Dispose();
     }
+}
+
+/// <summary>一条本机日志。等级只影响配色与过滤，不改变文本。</summary>
+public sealed class LogLine
+{
+    public required string Text { get; init; }
+
+    public LogLevel Level => Classify(Text);
+
+    public static LogLevel Classify(string text)
+    {
+        if (text.Contains("失败", StringComparison.Ordinal)
+            || text.Contains("错误", StringComparison.Ordinal)
+            || text.Contains("结束：", StringComparison.Ordinal)
+            || text.Contains("error", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("failed", StringComparison.OrdinalIgnoreCase))
+        {
+            return LogLevel.Error;
+        }
+        if (text.Contains("警告", StringComparison.Ordinal)
+            || text.Contains("降级", StringComparison.Ordinal)
+            || text.Contains("丢失", StringComparison.Ordinal)
+            || text.Contains("warn", StringComparison.OrdinalIgnoreCase))
+        {
+            return LogLevel.Warn;
+        }
+        return LogLevel.Info;
+    }
+
+    public Avalonia.Media.IBrush Foreground => Level switch
+    {
+        LogLevel.Error => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E8A0A0")),
+        LogLevel.Warn => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C9A85E")),
+        _ => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8")),
+    };
+}
+
+public enum LogLevel
+{
+    Info,
+    Warn,
+    Error,
 }

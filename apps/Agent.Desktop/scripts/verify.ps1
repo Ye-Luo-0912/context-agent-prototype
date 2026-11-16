@@ -1,0 +1,81 @@
+<#
+.SYNOPSIS
+    Agent.Desktop 一次完整验证：构建 → 无界面自检 → 控件事件探针。
+
+.DESCRIPTION
+    三层验证各司其职：
+      * 构建：0 警告 0 错误；
+      * 自检（--self-check）：业务状态逻辑断言，毫秒级，不连宿主；
+      * 探针（--ui-probe）：在真实窗口里触发控件事件，验证「事件是否真的接到处理器」。
+    三者任一失败即返回非 0。
+
+    ！探针会启动真实窗口并连接本地宿主，需要工作区可访问。
+
+.EXAMPLE
+    pwsh -File apps/Agent.Desktop/scripts/verify.ps1
+    pwsh -File apps/Agent.Desktop/scripts/verify.ps1 -NoBuild -Workspace D:\agent-lab\ui-v19\workspace
+#>
+param(
+    [string]$DotnetRoot = 'D:\agent-lab\dotnet',
+    [string]$Workspace = 'D:\agent-lab\ui-v19\workspace',
+    [switch]$NoBuild,
+    [switch]$SkipProbe
+)
+
+$ErrorActionPreference = 'Stop'
+$repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..\..')
+$project = Join-Path $repoRoot 'apps\Agent.Desktop\Agent.Desktop.csproj'
+$exe = Join-Path $repoRoot 'apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe'
+
+if (Test-Path (Join-Path $DotnetRoot 'dotnet.exe')) { $env:DOTNET_ROOT = $DotnetRoot }
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_NOLOGO = '1'
+$dotnet = if (Test-Path (Join-Path $DotnetRoot 'dotnet.exe')) { Join-Path $DotnetRoot 'dotnet.exe' } else { 'dotnet' }
+
+# 旧进程会锁住 bin 下的 exe。
+Get-Process Agent.Desktop -ErrorAction SilentlyContinue | Stop-Process -Force
+
+if (-not $NoBuild) {
+    Write-Host '【1/3】构建…'
+    & $dotnet build $project -v q
+    if ($LASTEXITCODE -ne 0) { Write-Host "构建失败（$LASTEXITCODE）" -ForegroundColor Red; exit $LASTEXITCODE }
+}
+
+Write-Host '【2/3】无界面自检…'
+$selfCheckReport = Join-Path $env:TEMP 'agent-desktop-selfcheck.txt'
+Remove-Item $selfCheckReport -ErrorAction SilentlyContinue
+$self = Start-Process -FilePath $exe -ArgumentList '--self-check','--self-check-out',$selfCheckReport -PassThru
+$deadline = (Get-Date).AddSeconds(120)
+while (-not $self.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 300 }
+if (-not $self.HasExited) { $self.Kill(); Write-Host '自检超时' -ForegroundColor Red; exit 3 }
+$selfCode = $self.ExitCode
+if (Test-Path $selfCheckReport) {
+    (Get-Content $selfCheckReport -Encoding UTF8) | Select-String '合计' | ForEach-Object { Write-Host $_.Line }
+}
+
+$probeResults = @()
+if (-not $SkipProbe) {
+    Write-Host '【3/3】控件事件探针…'
+    foreach ($action in @('toggle-change-group','cycle-inspector-width','toggle-log-filter')) {
+        $out = Join-Path $env:TEMP "agent-desktop-probe-$action.txt"
+        Remove-Item $out -ErrorAction SilentlyContinue
+        $proc = Start-Process -FilePath $exe -ArgumentList '--workspace',$Workspace,'--ui-probe',$action,'--probe-out',$out -PassThru
+        $until = (Get-Date).AddSeconds(60)
+        while (-not $proc.HasExited -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 300 }
+        if (-not $proc.HasExited) { $proc.Kill(); $probeResults += "FAIL $action 超时"; continue }
+        $line = if (Test-Path $out) { (Get-Content $out -Encoding UTF8 | Select-Object -First 1) } else { "FAIL $action 无结果文件" }
+        # 退出码 2 表示前置不满足（例如当前没有可折叠的分组），不算失败。
+        if ($proc.ExitCode -eq 2) { $probeResults += "SKIP $action $line" } else { $probeResults += "$line" }
+    }
+    Get-Process Agent.Desktop,agent-host -ErrorAction SilentlyContinue | Stop-Process -Force
+    $probeResults | ForEach-Object { Write-Host $_ }
+}
+
+$probeFailed = ($probeResults | Where-Object { $_ -match '^FAIL' }).Count
+Write-Host ''
+if ($selfCode -eq 0 -and $probeFailed -eq 0) {
+    Write-Host '验证通过：构建 + 自检 + 探针。' -ForegroundColor Green
+    exit 0
+}
+Write-Host "验证失败：自检退出码 $selfCode，探针失败 $probeFailed 项。" -ForegroundColor Red
+exit 1

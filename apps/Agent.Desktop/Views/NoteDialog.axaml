@@ -1,0 +1,27 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="FocusAgent.Desktop.Views.NoteDialog"
+        Title="本机备注"
+        Width="440" Height="240"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="#141519"
+        FontFamily="Inter, Microsoft YaHei UI, Segoe UI">
+
+  <StackPanel Margin="18" Spacing="10">
+    <TextBlock Text="备注只保存在本机，不会修改服务端的目标文本。"
+               FontSize="11" Foreground="#8A9099" TextWrapping="Wrap" />
+    <TextBox x:Name="NoteInput" Height="92" AcceptsReturn="True" TextWrapping="Wrap"
+             PlaceholderText="例如：等协议就绪后回来复查"
+             Background="#1B1D23" Foreground="#E8E9EC" BorderBrush="#24262D"
+             BorderThickness="1" CornerRadius="8" Padding="10,8" FontSize="12.5" />
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+      <Button Content="清除" FontSize="11" Padding="12,6" Click="OnClear"
+              Background="Transparent" Foreground="#9AA0A8" BorderThickness="0" />
+      <Button Content="取消" FontSize="11" Padding="12,6" Click="OnCancel"
+              Background="Transparent" Foreground="#9AA0A8" BorderThickness="0" />
+      <Button Content="保存" FontSize="11" Padding="14,6" Click="OnSave"
+              Background="#7C8CFF" Foreground="#10121A" BorderThickness="0" CornerRadius="8" />
+    </StackPanel>
+  </StackPanel>
+</Window>

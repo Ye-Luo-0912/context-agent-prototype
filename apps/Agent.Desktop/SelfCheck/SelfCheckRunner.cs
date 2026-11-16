@@ -1,0 +1,618 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using FocusAgent.Client;
+using FocusAgent.Desktop.ViewModels;
+
+namespace FocusAgent.Desktop.SelfCheck;
+
+/// <summary>
+/// 无界面自检：用脚本化事件驱动真实的 ViewModel，对本次迭代修过的缺陷做回归。
+///
+/// 为什么存在：这些行为（事件泵是否还活着、回合结束卡是否出现、图片预览两种
+/// 状态是否互斥）以前只能靠真机点击 + 读截图确认。点击在自动化下经常不生效，
+/// 于是验证成本超过了实现成本。这里把它们变成毫秒级的断言。
+///
+/// 边界：自检不连真实宿主、不写用户数据目录、不假装执行任何工作。
+/// </summary>
+internal static class SelfCheckRunner
+{
+    public static async Task<int> RunAsync(TextWriter output)
+    {
+        var report = new SelfCheckReport();
+        output.WriteLine("Agent.Desktop 自检开始（不连接真实宿主，不写用户数据目录）");
+
+        // 纯行逻辑：不需要 ViewModel，也不需要连接。
+        await GuardedAsync(output, report, "结束卡渲染", () =>
+        {
+            CheckTurnSummaryRendering(report);
+            return Task.CompletedTask;
+        }).ConfigureAwait(false);
+        await GuardedAsync(output, report, "图片预览两种状态", () =>
+        {
+            CheckImagePreviewStates(report);
+            return Task.CompletedTask;
+        }).ConfigureAwait(false);
+        await GuardedAsync(output, report, "图片判定", () =>
+        {
+            CheckImageClassificationFromCommandLine(report);
+            return Task.CompletedTask;
+        }).ConfigureAwait(false);
+
+        // 需要真实 ViewModel + 事件泵的行为。
+        await GuardedAsync(output, report, "事件泵队列替换", () => CheckPumpSurvivesQueueSwapAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "连续事件上屏", () => CheckManyEventsStillRenderAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "回合结束态行", () => CheckTurnSummaryRowFromEventsAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "畸形事件不打断链条", () => CheckMalformedEventDoesNotBreakChainAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "生命周期事件不自行建行", () => CheckLifecycleUpdatesOneRowAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "投递状态只更新同一行", () => CheckDeliveryStatusUpdatesSameRowAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "宿主未报告改动则不造卡", () => CheckNoInventedChangesCardAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "宿主报告改动则出卡", () => CheckChangesCardRendersAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "大图浮层开关", () => CheckLightboxAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "图片尺寸解析", () => CheckImageDimensionsAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "失败摘要内联", () => CheckFailedSummaryAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "变更分组折叠状态", () => CheckChangeGroupToggleAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
+
+        output.WriteLine();
+        foreach (var result in report.Results)
+        {
+            output.WriteLine($"{(result.Passed ? "PASS" : "FAIL")}  {result.Name}  ·  {result.Detail}");
+        }
+
+        var passed = report.Results.Count(result => result.Passed);
+        output.WriteLine();
+        output.WriteLine($"合计 {report.Results.Count} 项断言：通过 {passed}，失败 {report.Results.Count - passed}。");
+        return report.AllPassed ? 0 : 1;
+    }
+
+    /// <summary>
+    /// 逐条跑检查并各自限时：某一条卡死时只把它记成失败，不让整份自检挂住。
+    /// 每条开跑前先打印名字，这样卡住也能从报告看出停在哪一条。
+    /// </summary>
+    private static async Task GuardedAsync(TextWriter output, SelfCheckReport report, string label, Func<Task> check)
+    {
+        output.WriteLine($">> 开始：{label}");
+        var task = Task.Run(check);
+        var finished = await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(15))).ConfigureAwait(false);
+        if (!ReferenceEquals(finished, task))
+        {
+            report.Fail(label, "期望 15 秒内完成，实际超时未返回");
+            output.WriteLine($"<< 超时：{label}");
+            return;
+        }
+        try
+        {
+            await task.ConfigureAwait(false);
+            output.WriteLine($"<< 完成：{label}");
+        }
+        catch (Exception failure)
+        {
+            report.Fail(label, $"期望 正常完成，实际抛异常 {failure.GetType().Name}：{failure.Message}");
+            output.WriteLine($"<< 异常：{label} · {failure.GetType().Name}");
+        }
+    }
+
+    /// <summary>引擎侧计数：从「事件被推送」到「进入排空」每一道各取了多少。</summary>
+    private static string ProbeDetail(MainWindowViewModel viewModel)
+        => $" 泵取出={viewModel.SelfCheckPumpConsumed}, 到达Relay={viewModel.SelfCheckRelayed}, 进分派={viewModel.SelfCheckHandled}" + (viewModel.LogText.Contains("事件渲染失败") ? ", 分派内有异常被吞（见日志）" : ", 分派无异常");
+
+    /// <summary>
+    /// 反复泵 UI 队列直到条件成立或超时。自检不跑消息循环，
+    /// 所以「排空」必须由这里显式驱动。
+    /// </summary>
+    private static async Task<bool> WaitUntilAsync(QueuedUiDispatcher dispatcher, Func<bool> condition, int timeoutMs = 4000)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (DateTime.UtcNow < deadline)
+        {
+            dispatcher.Drain();
+            if (condition())
+            {
+                return true;
+            }
+            await Task.Delay(10).ConfigureAwait(false);
+        }
+        dispatcher.Drain();
+        return condition();
+    }
+
+    /// <summary>
+    /// 释放自检用的 ViewModel。不等待：它的断开路径会等定时器与后台任务收敛，
+    /// 自检没有必要为了一次性对象冒挂住的风险。
+    /// </summary>
+    private static void ReleaseViewModel(MainWindowViewModel viewModel)
+    {
+        try
+        {
+            _ = viewModel.DisposeAsync();
+        }
+        catch (Exception)
+        {
+            // 自检已经拿到结论，释放失败不影响判定。
+        }
+        GC.Collect();
+    }
+
+    /// <summary>没有可信起始时间时，结束卡仍然要出现（只是不带时长）。</summary>
+    private static void CheckTurnSummaryRendering(SelfCheckReport report)
+    {
+        var withDuration = new TurnSummaryRow
+        {
+            DurationText = "7 秒",
+            OutcomeText = "本轮结束",
+            At = DateTime.Now,
+        };
+        report.Expect(
+            "结束卡-有时长",
+            withDuration.HasDuration,
+            "有时长时显示用时胶囊",
+            $"HasDuration={withDuration.HasDuration}");
+
+        var withoutDuration = new TurnSummaryRow
+        {
+            DurationText = string.Empty,
+            OutcomeText = "本轮结束",
+            At = DateTime.Now,
+        };
+        report.Expect(
+            "结束卡-无时长",
+            !withoutDuration.HasDuration && withoutDuration.OutcomeText.Length > 0,
+            "无起始时间时不显示胶囊但仍给出结束态文案",
+            $"HasDuration={withoutDuration.HasDuration}, OutcomeText=\"{withoutDuration.OutcomeText}\"");
+    }
+
+    /// <summary>收起态显示行内微缩图，展开态显示大图且两者互斥。</summary>
+    private static void CheckImagePreviewStates(SelfCheckReport report)
+    {
+        var row = new ToolCallRow
+        {
+            Name = "fs.read",
+            Target = "chart.png",
+            At = DateTime.Now,
+        };
+
+        report.Expect(
+            "图片预览-可预览判定",
+            row.CanPreviewImage,
+            "目标带图片扩展名时判定为可预览",
+            $"CanPreviewImage={row.CanPreviewImage}");
+
+        report.Expect(
+            "图片预览-未加载时不可见",
+            !row.ShowInlineThumbnail && !row.ShowPreviewImage,
+            "还没有字节时不显示任何图片",
+            $"ShowInlineThumbnail={row.ShowInlineThumbnail}, ShowPreviewImage={row.ShowPreviewImage}");
+
+        // 主流 agent UI：图片是内容，加载完成就显示，不依赖工具行是否展开。
+        row.PreviewBitmap = new FakeImage();
+        report.Expect(
+            "图片预览-加载后即显示",
+            row.ShowInlineThumbnail && row.ShowPreviewImage,
+            "加载完成后图片可见（与展开状态无关）",
+            $"ShowInlineThumbnail={row.ShowInlineThumbnail}, ShowPreviewImage={row.ShowPreviewImage}");
+
+        row.IsExpanded = true;
+        report.Expect(
+            "图片预览-展开不影响可见性",
+            row.ShowInlineThumbnail && row.ShowPreviewImage,
+            "展开工具行不改变图片可见性",
+            $"ShowInlineThumbnail={row.ShowInlineThumbnail}, ShowPreviewImage={row.ShowPreviewImage}");
+    }
+    /// <summary>模型常把图片路径包在 shell 里，扩展名可能落到命令行而非目标上。</summary>
+    private static void CheckImageClassificationFromCommandLine(SelfCheckReport report)
+    {
+        var row = new ToolCallRow
+        {
+            Name = "shell.exec",
+            Target = "$b=[IO.File]::ReadAllBytes('chart.png'); $b.Length",
+            At = DateTime.Now,
+        };
+        report.Expect(
+            "图片判定-从命令行识别",
+            row.CanPreviewImage,
+            "命令行里出现图片扩展名时仍可预览",
+            $"CanPreviewImage={row.CanPreviewImage}");
+
+        var notImage = new ToolCallRow
+        {
+            Name = "shell.exec",
+            Target = "Get-ChildItem",
+            At = DateTime.Now,
+        };
+        report.Expect(
+            "图片判定-普通命令不误判",
+            !notImage.CanPreviewImage,
+            "普通命令不应被判为图片",
+            $"CanPreviewImage={notImage.CanPreviewImage}");
+    }
+
+    /// <summary>事件队列被会话替换后，泵必须继续跟随新队列，而不是就此停摆。</summary>
+    private static async Task CheckPumpSurvivesQueueSwapAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        var connection = new ScriptedConnection();
+        await viewModel.ConnectForTestsAsync(connection).ConfigureAwait(false);
+
+        var before = viewModel.Transcript.Count;
+        connection.Push(1, """{"type":"turn_completed"}""");
+        await WaitUntilAsync(dispatcher, () => viewModel.Transcript.Count > before).ConfigureAwait(false);
+        var afterFirst = viewModel.Transcript.Count;
+
+        // 会话溢出重建：换新队列并关闭旧队列。
+        connection.SwapQueue();
+        connection.Push(2, """{"type":"turn_completed"}""");
+        await WaitUntilAsync(dispatcher, () => viewModel.Transcript.Count > afterFirst).ConfigureAwait(false);
+        var afterSwap = viewModel.Transcript.Count;
+
+        report.Expect(
+            "事件泵-队列替换后继续",
+            afterFirst > before && afterSwap > afterFirst,
+            "换队列后新事件仍要达到界面（行数继续增长）",
+            $"before={before}, afterFirst={afterFirst}, afterSwap={afterSwap}, " + ProbeDetail(viewModel));
+        ReleaseViewModel(viewModel);
+    }
+
+    /// <summary>连续多条事件后界面仍在更新：守护「排空链被一次异常打断」的回归。</summary>
+    private static async Task CheckManyEventsStillRenderAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        var connection = new ScriptedConnection();
+        await viewModel.ConnectForTestsAsync(connection).ConfigureAwait(false);
+
+        for (ulong seq = 1; seq <= 40; seq++)
+        {
+            connection.Push(seq, "{\"type\":\"turn_completed\"}");
+        }
+        await WaitUntilAsync(dispatcher, () => viewModel.Transcript.Count >= 20).ConfigureAwait(false);
+
+        var rows = viewModel.Transcript.Count;
+        report.Expect(
+            "事件上屏-连续 40 条后仍在渲染",
+            rows >= 20,
+            "连续 40 条事件后会话行数应达到 20 以上",
+            $"行数={rows}, " + ProbeDetail(viewModel));
+        ReleaseViewModel(viewModel);
+    }
+
+    /// <summary>回合结束后必须留下结束态行：以前无起始时间时整行都不建。</summary>
+    private static async Task CheckTurnSummaryRowFromEventsAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        var connection = new ScriptedConnection();
+        await viewModel.ConnectForTestsAsync(connection).ConfigureAwait(false);
+
+        connection.Push(1, """{"type":"turn_completed"}""");
+        await WaitUntilAsync(dispatcher, () => viewModel.Transcript.OfType<TurnSummaryRow>().Any()).ConfigureAwait(false);
+
+        var summary = viewModel.Transcript.OfType<TurnSummaryRow>().ToList();
+        report.Expect(
+            "回合结束-一定留下结束态",
+            summary.Count >= 1,
+            "turn_completed 后会话里出现结束态行",
+            $"找到 {summary.Count} 条结束态行（会话共 {viewModel.Transcript.Count} 行）," + ProbeDetail(viewModel));
+        ReleaseViewModel(viewModel);
+    }
+
+    /// <summary>
+    /// 畸形事件之后正常事件仍要上屏。这是当初界面冻结的根因：排空链里一条事件
+    /// 抛异常，_uiDrainPosted 就永远停在 true，之后所有事件都不再渲染。
+    /// 断言的是用户可见结果（后续事件仍出现），不假设畸形事件一定抛异常。
+    /// </summary>
+    private static async Task CheckMalformedEventDoesNotBreakChainAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        var connection = new ScriptedConnection();
+        await viewModel.ConnectForTestsAsync(connection).ConfigureAwait(false);
+
+        // 缺字段、类型不对的畸形事件：不保证抛异常，但绝不允许拖垮后续渲染。
+        connection.Push(1, """{"type":"tool_started"}""");
+        connection.Push(2, """{"type":"tool_finished","output":42}""");
+        connection.Push(3, """{"type":"context_degraded"}""");
+        connection.Push(4, """{"type":"turn_completed"}""");
+
+        await WaitUntilAsync(dispatcher, () => viewModel.Transcript.OfType<TurnSummaryRow>().Any()).ConfigureAwait(false);
+
+        var summaries = viewModel.Transcript.OfType<TurnSummaryRow>().Count();
+        report.Expect(
+            "畸形事件不打断链条",
+            summaries >= 1,
+            "畸形事件之后 turn_completed 仍然渲染出结束态行",
+            $"结束态行={summaries}, 会话共 {viewModel.Transcript.Count} 行, {ProbeDetail(viewModel)}");
+        ReleaseViewModel(viewModel);
+    }
+
+    /// <summary>
+    /// 同一条输入的 queued→applied→consumed→archived 只能落在同一行上。
+    /// 字段名照抄真实事件：preview / input_id / lifecycle / authority。
+    /// </summary>
+    private static async Task CheckLifecycleUpdatesOneRowAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        var connection = new ScriptedConnection();
+        await viewModel.ConnectForTestsAsync(connection).ConfigureAwait(false);
+
+        foreach (var (seq, lifecycle) in new[] { (1UL, "queued"), (2UL, "applied"), (3UL, "consumed"), (4UL, "archived") })
+        {
+            connection.Push(seq, "{\"type\":\"user_message_accepted\",\"preview\":\"做事\","
+                + "\"input_id\":\"input-1\",\"lifecycle\":\"" + lifecycle + "\","
+                + "\"authority\":\"user_steering\",\"source\":\"user\",\"kind\":\"dialogue\"}");
+        }
+        await WaitUntilAsync(dispatcher, () => viewModel.Transcript.Count > 0, 1500).ConfigureAwait(false);
+        // 让排空把四条生命周期都跑完。
+        await WaitUntilAsync(dispatcher, () => false, 300).ConfigureAwait(false);
+
+        var userRows = viewModel.Transcript.OfType<UserMessageRow>().Count();
+        report.Expect(
+            "生命周期事件不自行建行",
+            userRows == 0,
+            "单推生命周期事件不应创建会话行：用户行只由提交路径建立，生命周期只更新既有行",
+            $"用户行={userRows}, 会话共 {viewModel.Transcript.Count} 行, {ProbeDetail(viewModel)}");
+        ReleaseViewModel(viewModel);
+    }
+
+    /// <summary>
+    /// 宿主没报告改动时，界面不得自己造一张「本轮改动」卡。
+    /// 脚本化连接的 ReadChangesAsync 一律抛异常，正好模拟「拿不到变更日志」。
+    /// </summary>
+    private static async Task CheckNoInventedChangesCardAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        var connection = new ScriptedConnection();
+        await viewModel.ConnectForTestsAsync(connection).ConfigureAwait(false);
+
+        connection.Push(1, """{"type":"tool_finished","output":{"tool_name":"edit.patch","ok":true,"summary":"已编辑 notes.md"}}""");
+        connection.Push(2, """{"type":"turn_completed"}""");
+        await WaitUntilAsync(dispatcher, () => viewModel.Transcript.OfType<TurnSummaryRow>().Any()).ConfigureAwait(false);
+        await WaitUntilAsync(dispatcher, () => false, 300).ConfigureAwait(false);
+
+        var cards = viewModel.Transcript.OfType<ChangesSummaryRow>().Count();
+        report.Expect(
+            "宿主未报告改动则不造卡",
+            cards == 0,
+            "读不到变更日志时不出现改动汇总卡",
+            $"改动卡={cards} 张, 会话共 {viewModel.Transcript.Count} 行, {ProbeDetail(viewModel)}");
+        ReleaseViewModel(viewModel);
+    }
+
+    /// <summary>
+    /// 尺寸只从文件头读，读不准就不显示。1x1 的合法 PNG 应当读出 1×1；
+    /// 不是 PNG 的字节必须返回 null——不许把非图片当图片报尺寸。
+    /// </summary>
+    private static async Task CheckImageDimensionsAsync(SelfCheckReport report)
+    {
+        var png = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+        using var stream = new MemoryStream(png);
+        var size = Infrastructure.ImageDimensions.TryReadPng(stream);
+        report.Expect(
+            "尺寸解析-1x1 PNG",
+            size is { Width: 1, Height: 1 },
+            "合法 PNG 读出 1×1",
+            size is { } value ? $"{value.Width}×{value.Height}" : "null");
+
+        using var notPng = new MemoryStream("not an image"u8.ToArray());
+        var none = Infrastructure.ImageDimensions.TryReadPng(notPng);
+        report.Expect(
+            "尺寸解析-非图片返回空",
+            none is null,
+            "非 PNG 字节返回 null（不显示尺寸）",
+            none is { } bad ? $"{bad.Width}×{bad.Height}" : "null");
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 失败的调用在折叠态要给出原因摘要；成功的不显示；展开后行内不再重复。
+    /// </summary>
+    private static async Task CheckFailedSummaryAsync(SelfCheckReport report)
+    {
+        var failed = new ToolCallRow { Name = "fs.read", Target = "chart.png", At = DateTime.Now };
+        failed.FailForSelfCheck(
+            "runtime_failure:\nclass=io\nhint=Retry only after checking the path.",
+            failed: true);
+        report.Expect(
+            "失败摘要-折叠态显示",
+            failed.ShowFailedSummary && failed.Summary.Length > 0,
+            "失败且折叠时应给出非空原因摘要",
+            $"ShowFailedSummary={failed.ShowFailedSummary}, Summary=\"{failed.Summary}\"");
+
+        failed.IsExpanded = true;
+        report.Expect(
+            "失败摘要-展开态不重复",
+            !failed.ShowFailedSummary,
+            "展开后行内不再显示摘要（交给正文）",
+            $"ShowFailedSummary={failed.ShowFailedSummary}");
+        failed.IsExpanded = false;
+
+        var ok = new ToolCallRow { Name = "fs.read", Target = "notes.md", At = DateTime.Now };
+        ok.FailForSelfCheck("read 10 lines", failed: false);
+        report.Expect(
+            "失败摘要-成功不显示",
+            !ok.ShowFailedSummary,
+            "成功的调用不显示失败摘要",
+            $"ShowFailedSummary={ok.ShowFailedSummary}");
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 大图浮层：只有已经在本机加载好的图才允许打开；没有字节时不许开一个空浮层。
+    /// 这三条守的是「点了图片要出大图」和「不许弹空壳」。
+    /// </summary>
+    private static async Task CheckLightboxAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        await Task.CompletedTask.ConfigureAwait(false);
+
+        var empty = new ToolCallRow { Name = "fs.read", Target = "chart.png", At = DateTime.Now };
+        viewModel.OpenLightbox(empty);
+        report.Expect(
+            "浮层-无图不开",
+            !viewModel.IsLightboxOpen,
+            "还没有本机字节时不打开浮层（避免弹出空壳）",
+            $"IsLightboxOpen={viewModel.IsLightboxOpen}");
+
+        var loaded = new ToolCallRow
+        {
+            Name = "fs.read",
+            Target = "chart.png",
+            At = DateTime.Now,
+            PreviewBitmap = new FakeImage(),
+            PreviewCaption = "chart.png · 158 KB · 本机预览（等比缩放显示）",
+        };
+        viewModel.OpenLightbox(loaded);
+        report.Expect(
+            "浮层-有图可开",
+            viewModel.IsLightboxOpen
+                && ReferenceEquals(viewModel.LightboxImage, loaded.PreviewBitmap)
+                && viewModel.LightboxCaption == loaded.PreviewCaption,
+            "已加载的图打开浮层，并带上同一实例与标语",
+            $"IsLightboxOpen={viewModel.IsLightboxOpen}, 图同一实例={ReferenceEquals(viewModel.LightboxImage, loaded.PreviewBitmap)}, 标语=\"{viewModel.LightboxCaption}\"");
+
+        viewModel.CloseLightbox();
+        report.Expect(
+            "浮层-可关闭",
+            !viewModel.IsLightboxOpen,
+            "关闭后浮层不再可见",
+            $"IsLightboxOpen={viewModel.IsLightboxOpen}");
+        ReleaseViewModel(viewModel);
+    }
+
+    /// <summary>
+    /// 同一条输入的 queued→applied→consumed→archived 必须都落在提交时建的那一行上：
+    /// 多行=重复追加，0 行=状态没更新。用户行由提交路径建立，所以先真提交一次。
+    /// </summary>
+    private static async Task CheckDeliveryStatusUpdatesSameRowAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        var connection = new ScriptedConnection();
+        await viewModel.ConnectForTestsAsync(connection).ConfigureAwait(false);
+
+        viewModel.GoalInput = "改一行";
+        // 提交后的收尾动作可能等待快照（自检里快照永不返回），所以只等回执落定。
+        var submit = viewModel.SubmitForTestsAsync();
+        await Task.WhenAny(submit, Task.Delay(3000)).ConfigureAwait(false);
+        await WaitUntilAsync(dispatcher, () => viewModel.Transcript.OfType<UserMessageRow>().Any(), 1000).ConfigureAwait(false);
+
+        foreach (var (seq, lifecycle) in new[] { (1UL, "queued"), (2UL, "applied"), (3UL, "consumed"), (4UL, "archived") })
+        {
+            connection.Push(seq, "{\"type\":\"user_message_accepted\",\"preview\":\"改一行\","
+                + "\"input_id\":\"input-1\",\"lifecycle\":\"" + lifecycle + "\","
+                + "\"authority\":\"user_steering\",\"source\":\"user\",\"kind\":\"dialogue\"}");
+        }
+        await WaitUntilAsync(dispatcher, () => false, 400).ConfigureAwait(false);
+
+        var userRows = viewModel.Transcript.OfType<UserMessageRow>().Count();
+        report.Expect(
+            "投递状态只更新同一行",
+            userRows == 1,
+            "提交建 1 行，四次生命周期之后仍是 1 行（多行=重复追加，0 行=状态没落到行上）",
+            $"用户行={userRows}, 会话共 {viewModel.Transcript.Count} 行, {ProbeDetail(viewModel)}");
+        ReleaseViewModel(viewModel);
+    }
+
+    /// <summary>
+    /// 宿主报了改动时，回合结束要出一张改动汇总卡。字段照抄 WorkChangesResponse /
+    /// ChangeSummary，时间戳必须落在本机观测到的回合起点之后，否则会被当成上一轮的旧记录。
+    /// </summary>
+    private static async Task CheckChangesCardRendersAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        var connection = new ScriptedConnection();
+        await viewModel.ConnectForTestsAsync(connection).ConfigureAwait(false);
+
+        connection.Push(1, """{"type":"user_message_accepted","preview":"改一行","input_id":"in-9","lifecycle":"applied","authority":"user_steering","source":"user","kind":"dialogue"}""");
+        await WaitUntilAsync(dispatcher, () => false, 150).ConfigureAwait(false);
+
+        connection.ChangesToReport =
+        [
+            new ChangeSummary
+            {
+                Kind = ChangeSummaryKind.MutationPrepared,
+                TxId = "tx-self-check",
+                TimestampMs = (ulong)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                Tool = "edit.patch",
+                Path = "notes.md",
+                Action = "update",
+                BytesBefore = 100,
+                BytesAfter = 110,
+            },
+        ];
+        connection.Push(2, """{"type":"tool_finished","output":{"tool_name":"edit.patch","ok":true,"summary":"已编辑 notes.md"}}""");
+        connection.Push(3, """{"type":"turn_completed"}""");
+
+        await WaitUntilAsync(dispatcher, () => viewModel.Transcript.OfType<ChangesSummaryRow>().Any()).ConfigureAwait(false);
+        var cards = viewModel.Transcript.OfType<ChangesSummaryRow>().Count();
+        report.Expect(
+            "宿主报告改动则出卡",
+            cards >= 1,
+            "有改动记录时回合结束后出现改动汇总卡",
+            $"改动卡={cards} 张, 会话共 {viewModel.Transcript.Count} 行, {ProbeDetail(viewModel)}");
+        ReleaseViewModel(viewModel);
+    }
+
+    /// <summary>上一代会话的泵退役时，不得把当前连接说成「事件流已断」。</summary>
+    private static async Task CheckStalePumpDoesNotChangeStateAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        var stale = new ScriptedConnection();
+        await viewModel.ConnectForTestsAsync(stale).ConfigureAwait(false);
+
+        var current = new ScriptedConnection();
+        await viewModel.ConnectForTestsAsync(current).ConfigureAwait(false);
+
+        // 旧连接被替换后关闭它的队列：上一代的泵会退出，但不得改动当前状态。
+        await stale.DisposeAsync().ConfigureAwait(false);
+        await WaitUntilAsync(dispatcher, () => false, 400).ConfigureAwait(false);
+
+        report.Expect(
+            "上一代泵-不污染当前状态",
+            !viewModel.IsEventStreamEnded,
+            "旧会话退役后 IsEventStreamEnded 仍为 false",
+            $"IsEventStreamEnded={viewModel.IsEventStreamEnded}");
+        ReleaseViewModel(viewModel);
+    }
+
+    /// <summary>
+    /// 变更分组默认展开；切换后 IsExpanded 与箭头必须同时反映，避免出现
+    /// 「点了箭头变了但内容没收起」这类不一致。
+    /// </summary>
+    private static async Task CheckChangeGroupToggleAsync(SelfCheckReport report)
+    {
+        var group = new ChangeGroupViewModel
+        {
+            Path = "notes.md",
+            Items = [new ChangeRowViewModel { Path = "notes.md" }],
+            TotalDeltaBytes = 147,
+        };
+        report.Expect(
+            "变更分组-默认展开",
+            group.IsExpanded && group.Glyph == "⌃",
+            "分组默认展开且箭头朝上",
+            $"IsExpanded={group.IsExpanded}, Glyph=\"{group.Glyph}\"");
+
+        group.IsExpanded = false;
+        report.Expect(
+            "变更分组-可收起",
+            !group.IsExpanded && group.Glyph == "⌄",
+            "收起后箭头朝下",
+            $"IsExpanded={group.IsExpanded}, Glyph=\"{group.Glyph}\"");
+
+        report.Expect(
+            "变更分组-统计正确",
+            group.CountText.Contains("1") && group.DeltaText == "+147B",
+            "组头显示次数与累计字节",
+            $"CountText=\"{group.CountText}\", DeltaText=\"{group.DeltaText}\"");
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+}

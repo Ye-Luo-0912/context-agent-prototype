@@ -1,22 +1,1495 @@
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using FocusAgent.Desktop.Infrastructure;
 using FocusAgent.Desktop.ViewModels;
 
 namespace FocusAgent.Desktop;
 
 public partial class MainWindow : Window
 {
+    private bool _transcriptHooked;
+
     public MainWindow()
     {
         InitializeComponent();
+        ApplyWindowPreferences();
+        Closing += (_, _) => SaveWindowPreferences();
+        // TextBox 的类处理器会先把 Enter 标记为已处理（AcceptsReturn），
+        // 因此必须用 handledEventsToo 在隧道阶段抢在它的默认行为之前发送。
+        this.AddHandler(
+            InputElement.KeyDownEvent,
+            OnWindowKeyDown,
+            RoutingStrategies.Tunnel,
+            handledEventsToo: true);
+        this.FindControl<TextBox>("ComposerInput")?.AddHandler(
+            InputElement.KeyDownEvent,
+            OnComposerKeyDown,
+            RoutingStrategies.Tunnel,
+            handledEventsToo: true);
+
+        // 抽屉调宽：在窗口层用隧道阶段接管指针。细条控件在容器里常常拿不到
+        // 命中，而窗口本身一定收得到所有输入——只有落在抽屉左边缘 6 DIP 内
+        // 才进入拖拽，其它点击完全不受影响。
+        this.AddHandler(PointerPressedEvent, OnWindowPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        this.AddHandler(PointerMovedEvent, OnWindowPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
+        this.AddHandler(PointerReleasedEvent, OnWindowPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+        // 运行中的工具行每秒刷新一次耗时；没有在跑的行时这个 tick 是空操作。
+        _toolClockTimer = new Avalonia.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(1),
+        };
+        _toolClockTimer.Tick += (_, _) =>
+        {
+            if (DataContext is MainWindowViewModel runningViewModel)
+            {
+                runningViewModel.TickRunningToolDuration();
+            }
+        };
+        _toolClockTimer.Start();
+
+        // 工作台启动即连默认端点：连接失败会显示为“未连接”，不静默重试，
+        // 也不在视图层推断服务端状态。
+        Opened += (_, _) =>
+        {
+            // --ui-probe：进程内触发控件事件，验证「事件是否真的接到处理器」。
+            // 合成鼠标点击在自动化环境里不可靠（本项目反复踩到），这里给确定答案。
+            if (!string.IsNullOrEmpty(AppStartup.UiProbe))
+            {
+                Avalonia.Threading.DispatcherTimer.RunOnce(RunUiProbe, TimeSpan.FromSeconds(2));
+            }
+
+            if (DataContext is MainWindowViewModel viewModel)
+            {
+                if (!_transcriptHooked)
+                {
+                    _transcriptHooked = true;
+                    void ScrollToEnd(object? sender, EventArgs e) =>
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            // 只有用户仍停在底部时才跟随；向上翻阅读历史不抢滚动。
+                            if (viewModel.IsPinnedToBottom)
+                            {
+                                this.FindControl<ScrollViewer>("TranscriptScroller")?.ScrollToEnd();
+                            }
+                        });
+                    viewModel.TranscriptChanged += ScrollToEnd;
+                    viewModel.TranscriptChanged += (_, _) => SyncFollowTimer(viewModel);
+                    viewModel.ApprovalAppeared += (_, _) => Dispatcher.UIThread.Post(() =>
+                    {
+                        // 审批卡在对话流末尾：出现时滚到底，让「等你批准」可见。
+                        this.FindControl<ScrollViewer>("TranscriptScroller")?.ScrollToEnd();
+                    });
+                    viewModel.SearchNavigateRequested += (_, index) =>
+                        Dispatcher.UIThread.Post(() => ScrollTranscriptToRow(index));
+                    viewModel.Transcript.CollectionChanged += ScrollToEnd;
+
+                    if (this.FindControl<ScrollViewer>("TranscriptScroller") is { } scroller)
+                    {
+                        scroller.ScrollChanged += (_, _) =>
+                        {
+                            var remaining = scroller.Extent.Height - (scroller.Offset.Y + scroller.Viewport.Height);
+                            var offsetMoved = Math.Abs(scroller.Offset.Y - _lastKnownOffset) > 0.5;
+                            _lastKnownOffset = scroller.Offset.Y;
+
+                            // 只有「滚动位置真的变了」才更新跟随状态。
+                            //
+                            // 不能只看 remaining：新行插入的瞬间 Extent 还没测量完，
+                            // remaining 会短暂变成 0，若据此判定「用户到底」就会把
+                            // 正在上翻阅读的人重新钉回底部（已实测复现过）。
+                            if (!offsetMoved)
+                            {
+                                return;
+                            }
+
+                            if (remaining <= 48)
+                            {
+                                // 位移到尾部：重新跟随（滚到底、拖到底、点按钮都走这里）。
+                                viewModel.IsPinnedToBottom = true;
+                            }
+                            else if (!_isProgrammaticScroll)
+                            {
+                                viewModel.IsPinnedToBottom = false;
+                            }
+                        };
+                        // 滚轮必须用 handledEventsToo：ScrollViewer 自己会处理滚轮并标记
+                        // 已处理，普通 += 订阅收不到（已用日志确认过）。
+                        scroller.AddHandler(
+                            InputElement.PointerWheelChangedEvent,
+                            (_, wheel) =>
+                            {
+                                if (wheel.Delta.Y > 0)
+                                {
+                                    viewModel.IsPinnedToBottom = false;
+                                }
+                            },
+                            RoutingStrategies.Tunnel | RoutingStrategies.Bubble,
+                            handledEventsToo: true);
+                        scroller.AddHandler(
+                            InputElement.KeyDownEvent,
+                            (_, key) =>
+                            {
+                                if (key.Key is Key.Up or Key.PageUp or Key.Home)
+                                {
+                                    viewModel.IsPinnedToBottom = false;
+                                }
+                            },
+                            RoutingStrategies.Tunnel,
+                            handledEventsToo: true);
+                    }
+                }
+                if (AppStartup.Workspace is { Length: > 0 } workspace)
+                {
+                    _ = OpenWorkspaceAsync(viewModel, workspace);
+                }
+                else if (!viewModel.IsConnected && viewModel.ConnectCommand.CanExecute(null))
+                {
+                    viewModel.ConnectCommand.Execute(null);
+                }
+            }
+        };
+
         // N4/F13: closing the window cancels the view model's lifetime —
         // the event pump, the fallback timer, every pending wait and the
         // session itself are released through one path.
         Closed += (_, _) =>
         {
+            // 只停本应用拉起的宿主；外部启动的保持运行（重连仍是同一实例）。
+            if (UiPreferences.Load().StopHostsOnExit)
+            {
+                AgentHostLauncher.StopStartedHosts();
+            }
             if (DataContext is MainWindowViewModel viewModel)
             {
                 _ = viewModel.DisposeAsync();
             }
         };
+    }
+
+    /// <summary>Enter 发送、Shift+Enter 换行；发送仍走同一个服务端受理路径。</summary>
+    private void OnComposerKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            return;
+        }
+        if (DataContext is MainWindowViewModel viewModel && viewModel.SubmitCommand.CanExecute(null))
+        {
+            e.Handled = true;
+            viewModel.SubmitCommand.Execute(null);
+        }
+    }
+
+    private Avalonia.Threading.DispatcherTimer? _toastTimer;
+
+    /// <summary>运行中工具行的耗时刷新（只影响显示）。</summary>
+    private Avalonia.Threading.DispatcherTimer? _toolClockTimer;
+
+    /// <summary>一次性轻提示：不打断阅读，也不进入日志或服务端事实。</summary>
+    private void ShowToast(string message)
+    {
+        if (this.FindControl<Border>("Toast") is not { } toast
+            || this.FindControl<TextBlock>("ToastText") is not { } text)
+        {
+            return;
+        }
+
+        text.Text = message;
+        toast.IsVisible = true;
+        _toastTimer?.Stop();
+        _toastTimer = new Avalonia.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(1.8),
+        };
+        _toastTimer.Tick += (_, _) =>
+        {
+            toast.IsVisible = false;
+            _toastTimer?.Stop();
+        };
+        _toastTimer.Start();
+    }
+
+    /// <summary>复制正文到剪贴板；只复制渲染用的文本，不触发任何运行时动作。</summary>
+    private void OnCopyClick(object? sender, RoutedEventArgs e)
+    {
+        var text = sender switch
+        {
+            Button { DataContext: AssistantMessageRow assistant } => assistant.Text,
+            Button { DataContext: UserMessageRow user } => user.Text,
+            Button { Tag: string tag } => tag,
+            _ => null,
+        };
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+        if (clipboard is null)
+        {
+            ShowToast("剪贴板不可用");
+            return;
+        }
+
+        clipboard.SetTextAsync(text);
+        ShowToast("已复制");
+    }
+
+    /// <summary>--workspace 启动：连接该工作区，没有宿主就拉起一个。</summary>
+    private async System.Threading.Tasks.Task OpenWorkspaceAsync(
+        MainWindowViewModel viewModel, string workspace)
+    {
+        ShowToast("正在打开工作区…");
+        var result = await viewModel.SwitchWorkspaceAsync(workspace);
+        ShowToast(result);
+    }
+
+    /// <summary>权限模式：只改客户端策略，每个请求仍逐次回执给宿主。</summary>
+    private void OnPermissionAskClick(object? sender, RoutedEventArgs e) => SetPermission(0);
+    private void OnPermissionAutoClick(object? sender, RoutedEventArgs e) => SetPermission(1);
+    private void OnPermissionFullClick(object? sender, RoutedEventArgs e) => SetPermission(2);
+
+    private void SetPermission(int mode)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        viewModel.PermissionMode = mode;
+        ShowToast($"权限模式：{viewModel.PermissionModeText}");
+    }
+
+    /// <summary>任务卡右键复制目标：只复制快照里的目标文本。</summary>
+    private void OnCopyTaskGoalClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: TaskItemViewModel task } && task.Goal.Length > 0)
+        {
+            TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(task.Goal);
+            ShowToast("目标已复制");
+        }
+    }
+
+    /// <summary>任务卡右键清空回放：只删本机缓存，不动服务端任务。</summary>
+    private void OnClearTaskReplayClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: TaskItemViewModel task }
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.ClearTaskReplay(task.TaskId);
+            ShowToast("已清空该任务回放");
+        }
+    }
+
+    /// <summary>选择一个 MCP 配置文件并记录下来（重新连接后生效）。</summary>
+    private async void OnPickMcpConfigClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "选择 MCP 配置文件（JSON 数组）",
+                AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("JSON") { Patterns = ["*.json"] }],
+            });
+            if (files.Count == 0)
+            {
+                return;
+            }
+            var path = files[0].TryGetLocalPath();
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                ShowToast("无法取得本地路径");
+                return;
+            }
+            viewModel.SetMcpConfig(path);
+            ShowToast("已记录 MCP 配置，点「应用并重连」生效");
+        }
+        catch (Exception failure)
+        {
+            ShowToast($"选择失败：{failure.Message}");
+        }
+    }
+
+    /// <summary>清除 MCP 配置（重新连接后生效）。</summary>
+    private void OnClearMcpConfigClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.SetMcpConfig(null);
+            ShowToast("已清除 MCP 配置，点「应用并重连」生效");
+        }
+    }
+
+    /// <summary>
+    /// 应用 MCP 配置：停掉本应用启动的宿主并重连，让新的 --mcp-config 生效。
+    /// 外部启动的宿主不会被停，它们的配置也不归本应用管。
+    /// </summary>
+    private async void OnApplyMcpConfigClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        try
+        {
+            viewModel.StopLocalHosts();
+            await Task.Delay(600);
+            if (viewModel.ConnectCommand.CanExecute(null))
+            {
+                viewModel.ConnectCommand.Execute(null);
+            }
+            ShowToast("已重启本地宿主并重连");
+        }
+        catch (Exception failure)
+        {
+            ShowToast($"重连失败：{failure.Message}");
+        }
+    }
+
+    /// <summary>读取一条工具调用的完整输出工件（只在宿主给了 artifact_ref 时出现）。</summary>
+    private async void OnLoadArtifactClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: ToolCallRow row }
+            || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        ShowToast(await viewModel.LoadArtifactAsync(row));
+    }
+
+    /// <summary>打开全局搜索面板并聚焦输入框。</summary>
+    private void OnOpenGlobalSearchClick(object? sender, RoutedEventArgs e) => OpenGlobalSearch();
+
+    private void OpenGlobalSearch()
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        viewModel.OpenGlobalSearch();
+        var box = this.FindControl<TextBox>("GlobalSearchBox");
+        box?.Focus();
+        box?.SelectAll();
+    }
+
+    private void OnCloseGlobalSearchClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.CloseGlobalSearch();
+        }
+    }
+
+    /// <summary>点击搜索结果：跳到那条对话（必要时切换项目）。</summary>
+    private async void OnOpenGlobalHitClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: GlobalSearchHit hit }
+            || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        ShowToast(await viewModel.OpenGlobalHitAsync(hit));
+    }
+
+    /// <summary>
+    /// 插入文件路径到目标文本。只写路径，不读取文件内容、不代表附件已上传。
+    /// 多选用空格分隔；路径带空格时加引号。
+    /// </summary>
+    private async void OnAttachFileClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "插入文件路径",
+                AllowMultiple = true,
+            });
+            if (files.Count == 0)
+            {
+                return;
+            }
+
+            var parts = files
+                .Select(file => file.TryGetLocalPath())
+                .Where(path => !string.IsNullOrWhiteSpace(path))
+                .Select(path => path!.Contains(' ') ? $"\"{path}\"" : path!)
+                .ToList();
+            if (parts.Count == 0)
+            {
+                ShowToast("没有可用的本地路径");
+                return;
+            }
+
+            var insertion = string.Join(" ", parts);
+            var existing = viewModel.GoalInput;
+            viewModel.GoalInput = existing.Length == 0 || existing.EndsWith(' ')
+                ? existing + insertion
+                : existing + " " + insertion;
+            this.FindControl<TextBox>("ComposerInput")?.Focus();
+            ShowToast($"已插入 {parts.Count} 个路径");
+        }
+        catch (Exception failure)
+        {
+            ShowToast($"选择文件失败：{failure.Message}");
+        }
+    }
+
+    /// <summary>头部菜单：复制当前对话的任务 ID（只复制展示标识）。</summary>
+    private void OnCopyCurrentTaskIdClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || !viewModel.HasCurrentTask)
+        {
+            return;
+        }
+        TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(viewModel.CurrentTaskId);
+        ShowToast("任务 ID 已复制");
+    }
+
+    /// <summary>头部菜单：复制当前对话的目标文本（来自快照或首条用户行）。</summary>
+    private void OnCopyCurrentGoalClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.CurrentTaskGoal.Length == 0)
+        {
+            return;
+        }
+        TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(viewModel.CurrentTaskGoal);
+        ShowToast("目标已复制");
+    }
+
+    /// <summary>头部菜单：给当前对话写本机备注。</summary>
+    private async void OnSetCurrentNoteClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || !viewModel.HasCurrentTask)
+        {
+            return;
+        }
+        var dialog = new Views.NoteDialog(viewModel.NoteForTask(viewModel.CurrentTaskId));
+        var result = await dialog.ShowDialog<string?>(this);
+        if (result is null)
+        {
+            return;
+        }
+        viewModel.SetHistoryNote(viewModel.CurrentTaskId, result);
+        ShowToast(string.IsNullOrWhiteSpace(result) ? "已清除备注" : "备注已保存");
+    }
+
+    /// <summary>头部菜单：清空当前对话的本机回放（不动服务端任务）。</summary>
+    private void OnClearCurrentReplayClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || !viewModel.HasCurrentTask)
+        {
+            return;
+        }
+        viewModel.ClearTaskReplay(viewModel.CurrentTaskId);
+        ShowToast("已清空该任务回放");
+    }
+
+    /// <summary>头部菜单：打开检查抽屉并切到详情页。</summary>
+    private void OnOpenCurrentInInspectorClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.IsInspectorOpen = true;
+            viewModel.InspectorTabIndex = 0;
+        }
+    }
+
+    /// <summary>详情页复制任务 ID：只复制展示标识，不复制任何运行时句柄。</summary>
+    private void OnCopyTaskIdClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.DetailTaskId.Length == 0)
+        {
+            return;
+        }
+
+        TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(viewModel.DetailTaskId);
+        ShowToast("任务 ID 已复制");
+    }
+
+    /// <summary>给一条历史对话写本机备注（不影响服务端目标文本）。</summary>
+    private async void OnSetNoteClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { DataContext: ConversationItem item }
+            || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var dialog = new Views.NoteDialog(item.Note);
+        var result = await dialog.ShowDialog<string?>(this);
+        if (result is null)
+        {
+            return; // 取消：不改
+        }
+        viewModel.SetHistoryNote(item.TaskId, result, item.ProjectPath);
+        ShowToast(string.IsNullOrWhiteSpace(result) ? "已清除备注" : "备注已保存");
+    }
+
+    /// <summary>右键移除一条本机历史（索引 + 回放缓存）。</summary>
+    private void OnRemoveHistoryEntryClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: ConversationItem item }
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.RemoveLocalHistoryEntry(item.TaskId);
+            ShowToast("已从本机移除");
+        }
+    }
+
+    /// <summary>清空本机对话数据（回放 + 项目历史 + 观察索引）。</summary>
+    private void OnClearLocalDataClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.ClearLocalData();
+            ShowToast("已清空本机对话数据");
+        }
+    }
+
+    /// <summary>打开本项目的一条历史对话（本机回放，只读）。</summary>
+    private void OnOpenLocalHistoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ConversationItem item }
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.OpenLocalReplay(item.TaskId);
+            ShowToast("已打开本机回放");
+        }
+    }
+
+    /// <summary>打开另一个项目（切换连接；宿主不存在时自动拉起）。</summary>
+    private async void OnOpenProjectClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string path } && DataContext is MainWindowViewModel viewModel)
+        {
+            ShowToast(await viewModel.SwitchWorkspaceAsync(path));
+        }
+    }
+
+    /// <summary>打开另一个项目里的某次对话。</summary>
+    private async void OnOpenConversationClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ConversationItem item }
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            ShowToast(await viewModel.OpenConversationAsync(item.ProjectPath, item.TaskId));
+        }
+    }
+
+    /// <summary>折叠/展开一个工具调用组（只影响呈现，不改变任何调用事实）。</summary>
+    private void OnToggleToolGroupClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ToolGroupRow group })
+        {
+            group.IsExpanded = !group.IsExpanded;
+        }
+    }
+
+    /// <summary>折叠/展开一个项目节点。</summary>
+    private void OnToggleProjectNodeClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ProjectNode node }
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.ToggleProjectNode(node);
+        }
+    }
+
+    /// <summary>点击节点里的任务：选中并查看详情。</summary>
+    private void OnOpenTaskFromNodeClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: TaskItemViewModel task }
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.SelectedTask = task;
+        }
+    }
+
+    /// <summary>点击节点里的对话：当前项目走本机回放，其他项目切换后再打开。</summary>
+    private async void OnOpenNodeConversationClick(object? sender, RoutedEventArgs e)
+    {
+
+        if (sender is not Button { DataContext: ConversationItem item }
+            || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+
+        if (viewModel.IsCurrentProject(item.ProjectPath))
+        {
+            viewModel.OpenLocalReplay(item.TaskId);
+            ShowToast("已打开本机回放");
+            return;
+        }
+        ShowToast(await viewModel.OpenConversationAsync(item.ProjectPath, item.TaskId));
+    }
+
+    /// <summary>右键节点：切换到此项目。</summary>
+    private async void OnSwitchToNodeProjectClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: ProjectNode node }
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            ShowToast(await viewModel.SwitchWorkspaceAsync(node.Path));
+        }
+    }
+
+    /// <summary>右键节点：在资源管理器中打开该项目目录。</summary>
+    private void OnRevealNodeProjectClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { DataContext: ProjectNode node })
+        {
+            return;
+        }
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"\"{node.Path}\"",
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception failure)
+        {
+            ShowToast($"打开失败：{failure.Message}");
+        }
+    }
+
+    /// <summary>右键节点：清空该项目的历史索引。</summary>
+    private void OnClearNodeProjectHistoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: ProjectNode node }
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.ClearProjectHistory(node.Path);
+            ShowToast("已清空该项目历史");
+        }
+    }
+
+    /// <summary>侧栏「置顶」段折叠。</summary>
+    private void OnTogglePinnedSectionClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.TogglePinnedSection();
+        }
+    }
+
+    /// <summary>置顶一个项目（纯本机排序偏好）。</summary>
+    private void OnPinProjectClick(object? sender, RoutedEventArgs e) => SetPinned(sender, true);
+
+    /// <summary>取消置顶。</summary>
+    private void OnUnpinProjectClick(object? sender, RoutedEventArgs e) => SetPinned(sender, false);
+
+    private void SetPinned(object? sender, bool pinned)
+    {
+        var path = sender switch
+        {
+            MenuItem { DataContext: ProjectItem item } => item.Path,
+            MenuItem { DataContext: ProjectSummary summary } => summary.Path,
+            MenuItem { DataContext: ProjectNode node } => node.Path,
+            _ => null,
+        };
+        if (path is null || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        viewModel.SetProjectPinned(path, pinned);
+        ShowToast(pinned ? "已置顶" : "已取消置顶");
+    }
+
+    /// <summary>从最近项目里移除一条记录（不删除磁盘目录）。</summary>
+    private void OnRemoveProjectClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string path } && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.RemoveRecentProject(path);
+        }
+    }
+
+    /// <summary>切到最近项目：连接失败会原样显示原因。</summary>
+    private async void OnSwitchProjectClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string path } && DataContext is MainWindowViewModel viewModel)
+        {
+            var result = await viewModel.SwitchWorkspaceAsync(path);
+            ShowToast(result);
+        }
+    }
+
+    /// <summary>选择文件夹作为工作区：由客户端拉起该工作区的宿主。</summary>
+    private async void OnOpenProjectFolderClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        var storage = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (storage is null)
+        {
+            ShowToast("无法打开文件夹选择器");
+            return;
+        }
+        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "选择工作区文件夹",
+            AllowMultiple = false,
+        });
+        if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { } path)
+        {
+            return;
+        }
+        var result = await viewModel.SwitchWorkspaceAsync(path);
+        ShowToast(result);
+    }
+
+    /// <summary>侧栏「其他项目」段的折叠。</summary>
+    private void OnToggleProjectsSectionClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.ToggleProjectsSection();
+        }
+    }
+
+    private void OnPrevSearchHitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.PreviousSearchHit();
+        }
+    }
+
+    private void OnNextSearchHitClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.NextSearchHit();
+        }
+    }
+
+    private void OnCloseSearchClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.CloseSearch();
+        }
+    }
+
+    /// <summary>把命中行滚动到可见区域。</summary>
+    private void ScrollTranscriptToRow(int index)
+    {
+        if (this.FindControl<ItemsControl>("TranscriptItems") is not { } items)
+        {
+            return;
+        }
+        items.ContainerFromIndex(index)?.BringIntoView();
+    }
+
+    /// <summary>
+    /// 恢复上次窗口尺寸/最大化。越界尺寸（超出屏幕工作区）按比例收进可显示范围，
+    /// 而不是拒绝恢复——显示器换了也不该让窗口跑到屏幕外。
+    /// </summary>
+    private void ApplyWindowPreferences()
+    {
+        var state = Infrastructure.UiPreferences.Load();
+        if (state.WindowMaximized)
+        {
+            WindowState = WindowState.Maximized;
+            return;
+        }
+
+        var scaling = Screens.Primary?.Scaling ?? 1.0;
+        var work = Screens.Primary?.WorkingArea;
+        var maxWidth = work is { } area ? area.Width / scaling * 0.94 : state.WindowWidth;
+        var maxHeight = work is { } area2 ? area2.Height / scaling * 0.94 : state.WindowHeight;
+        Width = Math.Max(900, Math.Min(state.WindowWidth, maxWidth));
+        Height = Math.Max(600, Math.Min(state.WindowHeight, maxHeight));
+    }
+
+    /// <summary>保存窗口尺寸；最大化时只记标记，保留还原尺寸。</summary>
+    private void SaveWindowPreferences()
+    {
+        if (WindowState == WindowState.Maximized)
+        {
+            var state = Infrastructure.UiPreferences.Load();
+            Infrastructure.UiPreferences.SaveWindow(state.WindowWidth, state.WindowHeight, true);
+            return;
+        }
+        Infrastructure.UiPreferences.SaveWindow(Bounds.Width, Bounds.Height, false);
+    }
+
+    /// <summary>清空本机权限审计（不影响宿主已生效的应答）。</summary>
+    private void OnClearApprovalAuditClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.ClearApprovalAudit();
+            ShowToast("已清空权限审计");
+        }
+    }
+
+    /// <summary>停止本应用启动的本地宿主（外部启动的不处理）。</summary>
+    private void OnStopLocalHostsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            var stopped = viewModel.StopLocalHosts();
+            ShowToast(stopped == 0 ? "没有需要停止的本地宿主" : $"已停止 {stopped} 个本地宿主");
+        }
+    }
+
+    /// <summary>图标栏「对话」：回到当前对话并聚焦输入框。</summary>
+    private void OnRailConversationClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.IsSidebarCollapsed = false;
+            viewModel.IsRailVisible = true;
+            this.FindControl<TextBox>("ComposerInput")?.Focus();
+        }
+    }
+
+    /// <summary>图标栏「历史」：展开侧栏并定位到历史段。</summary>
+    private void OnRailHistoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.RequestHistoryFocus();
+        }
+    }
+
+
+    /// <summary>图标栏「设置」：打开抽屉并切到状态页。</summary>
+    private void OnRailSettingsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.IsInspectorOpen = true;
+            viewModel.InspectorTabIndex = 5;
+        }
+    }
+
+    /// <summary>清理无备注历史（两次点击确认）。</summary>
+    private void OnPruneHistoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        var removed = viewModel.PruneHistoryWithoutNote();
+        if (removed < 0)
+        {
+            ShowToast("再点一次确认清理无备注历史");
+        }
+        else if (removed == 0)
+        {
+            ShowToast("没有可清理的条目");
+        }
+        else
+        {
+            ShowToast($"已清理 {removed} 条无备注历史");
+        }
+    }
+
+    /// <summary>导出本机历史与备注为 JSON 文件。</summary>
+    private async void OnExportHistoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        try
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "导出本机历史",
+                SuggestedFileName = $"focus-agent-history-{DateTime.Now:yyyyMMdd-HHmm}.json",
+                DefaultExtension = "json",
+                FileTypeChoices =
+                [
+                    new FilePickerFileType("JSON") { Patterns = ["*.json"] },
+                ],
+            });
+            if (file is null)
+            {
+                return;
+            }
+            await using var stream = await file.OpenWriteAsync();
+            await using var writer = new System.IO.StreamWriter(stream);
+            await writer.WriteAsync(viewModel.BuildHistoryExport());
+            ShowToast("已导出本机历史");
+        }
+        catch (Exception failure)
+        {
+            ShowToast($"导出失败：{failure.Message}");
+        }
+    }
+
+    /// <summary>在资源管理器中打开当前工作区（纯本地动作，失败只提示）。</summary>
+    private void OnRevealWorkspaceClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel || viewModel.WorkspaceRoot.Length == 0)
+        {
+            ShowToast("当前没有绑定工作区");
+            return;
+        }
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "explorer.exe",
+                Arguments = $"\"{viewModel.WorkspaceRoot}\"",
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception failure)
+        {
+            ShowToast($"打开失败：{failure.Message}");
+        }
+    }
+
+    /// <summary>清空当前项目的本机历史索引。</summary>
+    private void OnClearProjectHistoryClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.ClearCurrentProjectHistory();
+            ShowToast("已清空本项目历史");
+        }
+    }
+
+    /// <summary>侧栏手动折叠/展开。</summary>
+    private void OnToggleSidebarClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.IsSidebarCollapsed = !viewModel.IsSidebarCollapsed;
+        }
+    }
+
+    /// <summary>窄窗自动折叠侧栏、宽窗自动展开；用户手动切换在阈值内保持。</summary>
+    protected override void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != BoundsProperty || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var width = Bounds.Width;
+        if (width < 980 && !viewModel.IsSidebarCollapsed)
+        {
+            viewModel.IsSidebarCollapsed = true;
+            viewModel.IsRailVisible = false;
+        }
+        else if (width > 1120 && viewModel.IsSidebarCollapsed)
+        {
+            viewModel.IsSidebarCollapsed = false;
+            viewModel.IsRailVisible = true;
+        }
+    }
+
+    /// <summary>全局快捷键：Ctrl+N 新对话、Ctrl+K 搜索、Esc 收起抽屉。纯视图动作。</summary>
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+
+        var control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (control && e.Key == Key.N)
+        {
+            viewModel.StartNewConversation();
+            this.FindControl<TextBox>("ComposerInput")?.Focus();
+            e.Handled = true;
+        }
+        else if (control && e.Key == Key.B)
+        {
+            viewModel.IsSidebarCollapsed = !viewModel.IsSidebarCollapsed;
+            e.Handled = true;
+        }
+        else if (control && e.Key == Key.J)
+        {
+            viewModel.IsInspectorOpen = !viewModel.IsInspectorOpen;
+            e.Handled = true;
+        }
+        else if (control && e.Key is >= Key.D1 and <= Key.D7)
+        {
+            // Ctrl+1..7 直接打开抽屉并切到对应页签，页签顺序与界面一致（详情…权限）。
+            viewModel.IsInspectorOpen = true;
+            viewModel.InspectorTabIndex = e.Key - Key.D1;
+            e.Handled = true;
+        }
+        else if (control && e.Key == Key.Enter)
+        {
+            if (viewModel.SubmitCommand.CanExecute(null))
+            {
+                viewModel.SubmitCommand.Execute(null);
+            }
+            e.Handled = true;
+        }
+        else if (control && e.Key == Key.F)
+        {
+            viewModel.OpenSearch();
+            this.FindControl<TextBox>("ConversationSearchBox")?.Focus();
+            e.Handled = true;
+        }
+        else if (control && e.Key == Key.K)
+        {
+            OpenGlobalSearch();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            // Esc 退栈：大图浮层 → 全局搜索 → 会话内搜索 → 抽屉。
+            if (viewModel.IsLightboxOpen)
+            {
+                viewModel.CloseLightbox();
+                e.Handled = true;
+            }
+            else if (viewModel.IsGlobalSearchOpen)
+            {
+                viewModel.CloseGlobalSearch();
+                e.Handled = true;
+            }
+            else if (viewModel.IsSearchOpen)
+            {
+                viewModel.CloseSearch();
+                e.Handled = true;
+            }
+
+            else if (viewModel.IsInspectorOpen)
+            {
+                viewModel.IsInspectorOpen = false;
+                e.Handled = true;
+            }
+        }
+    }
+
+    /// <summary>抽屉宽度三档循环：纯视图偏好，会写入本机 ui.json。</summary>
+    private void OnCycleWidthClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.CycleInspectorWidth();
+        }
+    }
+
+    private bool _inspectorDragActive;
+    private double _inspectorDragStartX;
+    private double _inspectorDragStartWidth;
+    private DateTime _inspectorLastPressUtc;
+
+    /// <summary>抽屉左边缘的抓取宽度（DIP）。</summary>
+    private const double InspectorGrabWidth = 6;
+
+    /// <summary>指针是否落在抽屉左边缘的抓取带内。</summary>
+    private bool IsInInspectorGrabBand(Avalonia.Point position)
+    {
+        if (DataContext is not MainWindowViewModel { IsInspectorOpen: true } viewModel)
+        {
+            return false;
+        }
+        var edge = Bounds.Width - viewModel.InspectorWidth;
+        return position.X >= edge - 2 && position.X <= edge + InspectorGrabWidth;
+    }
+
+    private void OnWindowPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        var position = e.GetPosition(this);
+        if (!IsInInspectorGrabBand(position))
+        {
+            return;
+        }
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+        // 双击复位：两次按下间隔很短且都落在抓取带里。
+        var now = DateTime.UtcNow;
+        if ((now - _inspectorLastPressUtc).TotalMilliseconds < 400)
+        {
+            _inspectorLastPressUtc = DateTime.MinValue;
+            viewModel.ResetInspectorWidth();
+            e.Handled = true;
+            return;
+        }
+        _inspectorLastPressUtc = now;
+        _inspectorDragActive = true;
+        _inspectorDragStartX = position.X;
+        _inspectorDragStartWidth = viewModel.InspectorWidth;
+        e.Pointer.Capture(this);
+        e.Handled = true;
+    }
+
+    private void OnWindowPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (!_inspectorDragActive || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        var delta = e.GetPosition(this).X - _inspectorDragStartX;
+        viewModel.SetInspectorWidthWhileDragging(_inspectorDragStartWidth - delta);
+        e.Handled = true;
+    }
+
+    private void OnWindowPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!_inspectorDragActive)
+        {
+            return;
+        }
+        _inspectorDragActive = false;
+        e.Pointer.Capture(null);
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            // 拖拽结束才落盘：拖动过程中不写偏好。
+            viewModel.PersistInspectorWidth();
+        }
+        e.Handled = true;
+    }
+
+    /// <summary>展开/收起变更页的分组。</summary>
+    private void OnToggleChangeGroupClick(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is ChangeGroupViewModel group)
+        {
+            group.IsExpanded = !group.IsExpanded;
+        }
+    }
+
+    /// <summary>点会话里的图片：打开大图浮层（只放大已加载的本机预览）。</summary>
+    private void OnImageClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel
+            && (sender as Control)?.DataContext is ToolCallRow row)
+        {
+            viewModel.OpenLightbox(row);
+        }
+    }
+
+    private void OnCloseLightboxClick(object? sender, RoutedEventArgs e)
+        => (DataContext as MainWindowViewModel)?.CloseLightbox();
+
+    /// <summary>点浮层背景关闭；点在图片上不关闭。</summary>
+    private void OnLightboxBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        if ((e.Source as Control) is Avalonia.Controls.Image)
+        {
+            return;
+        }
+        viewModel.CloseLightbox();
+    }
+
+    /// <summary>检查抽屉开关：纯视图状态，不影响运行时。</summary>
+    private void OnToggleInspectorClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.IsInspectorOpen = !viewModel.IsInspectorOpen;
+        }
+    }
+
+    /// <summary>「设置与状态」直接打开抽屉的状态页。</summary>
+    private void OnOpenSettingsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.InspectorTabIndex = 5;
+            viewModel.IsInspectorOpen = true;
+        }
+    }
+
+    private Avalonia.Threading.DispatcherTimer? _followTimer;
+    private double _lastKnownOffset;
+    private bool _isProgrammaticScroll;
+
+    /// <summary>有流式行时保持跟随定时器；流式结束时做一次收尾对齐。</summary>
+    private void SyncFollowTimer(MainWindowViewModel viewModel)
+    {
+        var streaming = viewModel.Transcript.Any(row => row is AssistantMessageRow { IsStreaming: true });
+        if (streaming)
+        {
+            if (_followTimer is null)
+            {
+                _followTimer = new Avalonia.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(300),
+                };
+                _followTimer.Tick += OnFollowTick;
+            }
+            if (!_followTimer.IsEnabled)
+            {
+                _followTimer.Start();
+            }
+            return;
+        }
+
+        if (_followTimer is { IsEnabled: true })
+        {
+            _followTimer.Stop();
+        }
+        FollowTranscriptIfPinned(viewModel);
+    }
+
+    private void OnFollowTick(object? sender, EventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            FollowTranscriptIfPinned(viewModel);
+        }
+    }
+
+    private void FollowTranscriptIfPinned(MainWindowViewModel viewModel)
+    {
+        if (!viewModel.IsPinnedToBottom)
+        {
+            return;
+        }
+        if (this.FindControl<ScrollViewer>("TranscriptScroller") is { } scroller)
+        {
+            // 标记为程序化滚动：ScrollChanged 里据此区分「跟随」与「用户滚走」。
+            _isProgrammaticScroll = true;
+            scroller.ScrollToEnd();
+            _lastKnownOffset = scroller.Offset.Y;
+            Dispatcher.UIThread.Post(() => _isProgrammaticScroll = false);
+        }
+    }
+
+    /// <summary>手动回到底部：恢复跟随，之后的新内容会继续滚动。</summary>
+    private void OnScrollToBottomClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.IsPinnedToBottom = true;
+            FollowTranscriptIfPinned(viewModel);
+        }
+    }
+
+    /// <summary>工具步骤默认收起，点一下展开 host 返回的摘要。</summary>
+    private void OnToggleToolClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ToolCallRow row })
+        {
+            row.IsExpanded = !row.IsExpanded;
+        }
+    }
+
+    /// <summary>空状态建议只是填充输入框，提交仍需操作员自己点发送。</summary>
+    private void OnSuggestionClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string text } && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.GoalInput = text;
+            this.FindControl<TextBox>("ComposerInput")?.Focus();
+        }
+    }
+
+    /// <summary>
+    /// 「新对话」清空本机视图并把焦点放回输入框；新目标仍要通过一次显式提交
+    /// 建立任务，视图层不本地建任务、不清空服务端事实。
+    /// </summary>
+    private void OnNewConversationClick(object? sender, RoutedEventArgs e)
+    {
+
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.StartNewConversation();
+        }
+        this.FindControl<TextBox>("ComposerInput")?.Focus();
+    }
+    /// <summary>按 AutomationId 在可视树里找第一个控件。</summary>
+    private T? FindById<T>(string automationId) where T : Control =>
+        this.GetVisualDescendants()
+            .OfType<T>()
+            .FirstOrDefault(candidate =>
+                Avalonia.Automation.AutomationProperties.GetAutomationId(candidate) == automationId);
+
+    /// <summary>
+    /// 执行 --ui-probe 指定的动作并把结论写入 --probe-out，然后退出。
+    /// 只做「点一下控件，看状态有没有变」，不改任何业务数据。
+    /// </summary>
+    private void RunUiProbe()
+    {
+        var probe = AppStartup.UiProbe ?? string.Empty;
+        var outPath = AppStartup.ProbeOut;
+        var code = 1;
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row";
+        var result = $"未知动作：{probe}。可用动作：{knownActions}";
+        try
+        {
+            if (DataContext is not MainWindowViewModel viewModel)
+            {
+                result = "FAIL 窗口没有 ViewModel";
+            }
+            else if (probe == "toggle-change-group")
+            {
+                // 变更日志要等连接与快照就绪后才读得到：轮询等一会儿再判断，
+                // 不要用固定延时赌时序。
+                var waited = 0;
+                while (waited < 12000 && viewModel.ChangeGroups.Count == 0)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    Thread.Sleep(200);
+                    waited += 200;
+                    if (viewModel.ChangeGroups.Count == 0 && waited % 2000 == 0)
+                    {
+                        viewModel.RefreshChangesCommand.Execute(null);
+                    }
+                }
+                var group = viewModel.ChangeGroups.FirstOrDefault();
+                var button = this.GetVisualDescendants()
+                    .OfType<Button>()
+                    .FirstOrDefault(candidate =>
+                        Avalonia.Automation.AutomationProperties.GetAutomationId(candidate) == "change-group-toggle");
+                if (group is null)
+                {
+                    result = "SKIP 当前没有变更分组可折叠（未读取到变更日志）";
+                    code = 2;
+                }
+                else if (button is null)
+                {
+                    result = "FAIL 找不到 AutomationId=change-group-toggle 的按钮";
+                }
+                else
+                {
+                    var before = group.IsExpanded;
+                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var after = group.IsExpanded;
+                    if (after != before)
+                    {
+                        result = $"PASS 点击后 IsExpanded {before} -> {after}（path={group.Path}）";
+                        code = 0;
+                    }
+                    else
+                    {
+                        result = $"FAIL 点击事件未改变 IsExpanded（仍为 {before}）";
+                    }
+                }
+            }
+            else if (probe == "toggle-log-filter")
+            {
+                var check = FindById<CheckBox>("log-filter");
+                if (check is null)
+                {
+                    result = "FAIL 找不到 AutomationId=log-filter 的勾选框";
+                }
+                else
+                {
+                    var before = viewModel.LogErrorsOnly;
+                    // CheckBox 是 ToggleButton：勾选逻辑在 OnClick 里，直接 RaiseEvent(ClickEvent) 会绕过它。
+                    // 这里改 IsChecked，验证「控件状态 → ViewModel」这条绑定。
+                    check.IsChecked = !before;
+                    var after = viewModel.LogErrorsOnly;
+                    if (after != before)
+                    {
+                        result = $"PASS 勾选后 LogErrorsOnly {before} -> {after}（可见行 {viewModel.LogLines.Count}）";
+                        code = 0;
+                    }
+                    else
+                    {
+                        result = $"FAIL 勾选未改变 LogErrorsOnly（仍为 {before}）";
+                    }
+                }
+            }
+            else if (probe == "cycle-inspector-width")
+            {
+                var widthButton = FindById<Button>("inspector-width");
+                if (widthButton is null)
+                {
+                    result = "FAIL 找不到 AutomationId=inspector-width 的按钮";
+                }
+                else
+                {
+                    var before = viewModel.InspectorWidth;
+                    widthButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var after = viewModel.InspectorWidth;
+                    if (Math.Abs(after - before) > 0.5)
+                    {
+                        result = $"PASS 抽屉宽度 {before:0} -> {after:0}";
+                        code = 0;
+                    }
+                    else
+                    {
+                        result = $"FAIL 宽度未变（仍为 {before:0}）";
+                    }
+                }
+            }
+            else if (probe == "toggle-tool-row")
+            {
+                var waited = 0;
+                while (waited < 8000 && FindById<Button>("tool-row-toggle") is null)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    Thread.Sleep(200);
+                    waited += 200;
+                }
+                var rowButton = FindById<Button>("tool-row-toggle");
+                var row = (rowButton?.DataContext) as ToolCallRow;
+                if (rowButton is null || row is null)
+                {
+                    result = "SKIP 当前会话里没有工具行（先跑一个会调用工具的任务再试）";
+                    code = 2;
+                }
+                else
+                {
+                    var before = row.IsExpanded;
+                    rowButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    var after = row.IsExpanded;
+                    if (after != before)
+                    {
+                        result = $"PASS 工具行展开 {before} -> {after}（{row.Name}）";
+                        code = 0;
+                    }
+                    else
+                    {
+                        result = $"FAIL 工具行展开状态未变（仍为 {before}）";
+                    }
+                }
+            }
+        }
+        catch (Exception failure)
+        {
+            result = $"FAIL 探针异常：{failure.GetType().Name} {failure.Message}";
+        }
+
+        if (outPath is { Length: > 0 })
+        {
+            try
+            {
+                File.WriteAllText(outPath, result + Environment.NewLine);
+            }
+            catch (IOException)
+            {
+                // 结果写不出去也不能掩盖退出码。
+            }
+        }
+        Close();
+        Environment.Exit(code);
     }
 }

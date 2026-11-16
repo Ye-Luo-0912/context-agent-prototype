@@ -1,0 +1,72 @@
+# Agent.Desktop 验证工具
+
+两层自动化验证，加人工截图。**不需要模拟鼠标**：所有控件接线验证都在应用进程内触发。
+
+## 一条命令全跑
+
+```powershell
+pwsh -File apps/Agent.Desktop/scripts/verify.ps1
+```
+
+依次执行：构建（0 警告 0 错误）→ 无界面自检 → 控件事件探针。任一失败返回非 0。
+
+常用参数：
+
+| 参数 | 作用 |
+|---|---|
+| `-NoBuild` | 跳过构建，只跑验证 |
+| `-SkipProbe` | 只跑自检（不启动窗口，最快） |
+| `-Workspace <path>` | 探针使用的工作区（默认 `D:\agent-lab\ui-v19\workspace`） |
+
+## 只跑自检
+
+```powershell
+pwsh -File apps/Agent.Desktop/scripts/self-check.ps1 [-NoBuild]
+```
+
+自检特性：不开窗口、不连宿主、`LOCALAPPDATA` 临时指向 `%TEMP%` 沙箱（跑完删除），因此**不会触碰真实的 transcripts / ui.json**。
+
+退出码：`0` 全通过 / `1` 有断言失败 / `2` 自检自身异常 / `3` 超时。
+
+## 单独跑某个控件探针
+
+```powershell
+apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
+  --workspace <工作区> `
+  --ui-probe <动作> `
+  --probe-out result.txt
+```
+
+可用动作：
+
+| 动作 | 验证什么 | 前置条件 |
+|---|---|---|
+| `toggle-change-group` | 变更页分组头的点击 → `IsExpanded` 翻转 | 抽屉打开在「变更」页且已读到变更日志 |
+| `toggle-log-filter` | 日志页过滤勾选 → `LogErrorsOnly` 翻转 | 抽屉打开在「日志」页 |
+| `cycle-inspector-width` | 「⇔」按钮 → `InspectorWidth` 变化 | 抽屉已打开 |
+| `toggle-tool-row` | 工具行点击 → `IsExpanded` 翻转 | 当前会话里有工具行 |
+
+退出码：`0` 通过 / `1` 失败 / `2` 前置不满足（SKIP，不算失败）。
+
+未知动作会把可用动作列在结果文件里。
+
+## 为什么不用鼠标模拟
+
+合成鼠标点击在这个应用上**不可靠**：同一个控件快速点击常失败、慢点击也可能不命中，而同一次点击换到别的控件又能成功。历史上这导致多轮「点了没反应」的误判，实际代码是好的。
+
+`--ui-probe` 改为在应用进程内找到控件并 `RaiseEvent`／改控件状态，跳过「指针能不能送到」这个与功能无关的环节。
+
+注意：`CheckBox` 是 `ToggleButton`，勾选逻辑在 `OnClick()` 里，直接抛 `ClickEvent` 会绕过它；`toggle-log-filter` 因此改用设置 `IsChecked`，验证的是「控件状态 → ViewModel」这条绑定。
+
+## 自检覆盖的断言（28 条）
+
+大致分四类：
+
+1. **回合与事件链路**：结束卡渲染（有/无起始时间）、事件泵在队列替换后继续、连续 40 条事件仍上屏、上一代会话的泵不污染当前状态、畸形事件不打断链条；
+2. **图片**：可预览判定（含命令行里出现路径）、可见性三态、尺寸解析（PNG 头 / 非图片返回 null）、大图浮层三态；
+3. **变更与投递**：改动卡正反两面、生命周期事件不自行建行、投递状态只更新同一行、变更分组折叠与统计；
+4. **失败摘要**：折叠态显示、展开不重复、成功不显示。
+
+## 人工截图仍然需要的地方
+
+视觉布局（间距、颜色、字号、信息层级）和真实鼠标手感无法自动验证。改动涉及这些时仍需真机截图确认。
