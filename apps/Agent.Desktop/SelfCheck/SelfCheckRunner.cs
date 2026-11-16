@@ -55,6 +55,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "变更分组折叠状态", () => CheckChangeGroupToggleAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "工件续页文案", () => CheckArtifactCursorTextAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "审批请求号展示", () => CheckApprovalRequestIdAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "取消态文案", () => CheckCancelStateTextAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
         output.WriteLine();
@@ -665,5 +666,30 @@ internal static class SelfCheckRunner
             "完整请求号必须仍可获取（用于复制与核对）",
             $"完整长度={full.Length}, 短号前缀=\"{full[..8]}\"");
         await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 取消态文案不能说谎：没连接时点取消，不能变成「已确认取消」。
+    /// 契约里取消是请求，「已确认」只能来自回执。
+    /// </summary>
+    private static async Task CheckCancelStateTextAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        var initial = viewModel.CancelStateText;
+        report.Expect(
+            "取消态-初始文案",
+            initial.Contains("尚未") || initial.Contains("未发出"),
+            "初始状态必须明说还没发出取消请求",
+            $"CancelStateText=\"{initial}\"");
+
+        await viewModel.CancelForTestsAsync().ConfigureAwait(false);
+        var after = viewModel.CancelStateText;
+        report.Expect(
+            "取消态-未连接不谎报",
+            !after.Contains("已确认取消") && !after.Contains("已取消"),
+            "没有连接时点取消不得声称已取消",
+            $"CancelStateText=\"{after}\", CancelPhase={viewModel.CancelPhase}");
+        ReleaseViewModel(viewModel);
     }
 }
