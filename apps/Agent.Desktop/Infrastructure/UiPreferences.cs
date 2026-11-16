@@ -36,13 +36,20 @@ public static class UiPreferences
             if (File.Exists(PathFile))
             {
                 var state = JsonSerializer.Deserialize<State>(File.ReadAllText(PathFile));
-                if (state is not null
-                    && state.InspectorTabIndex is >= 0 and <= 6
-                    && state.InspectorWidth is >= 320 and <= 560
-                    && state.PermissionMode is >= 0 and <= 2
-                    && IsUsableSize(state.WindowWidth, state.WindowHeight))
+                if (state is not null)
                 {
-                    return state;
+                    // 逐项夹紧，而不是「有一项不合法就整份丢弃」：
+                    // 以前窗口尺寸被手动改成过小的值，会让抽屉开关、标签页、宽度一起被重置，
+                    // 用户看到的是「配置莫名其妙全没了」。
+                    var usableSize = IsUsableSize(state.WindowWidth, state.WindowHeight);
+                    return state with
+                    {
+                        InspectorTabIndex = Math.Clamp(state.InspectorTabIndex, 0, 6),
+                        InspectorWidth = Math.Clamp(state.InspectorWidth, 320, 760),
+                        PermissionMode = Math.Clamp(state.PermissionMode, 0, 2),
+                        WindowWidth = usableSize ? state.WindowWidth : DefaultWindowWidth,
+                        WindowHeight = usableSize ? state.WindowHeight : DefaultWindowHeight,
+                    };
                 }
             }
         }
@@ -62,7 +69,7 @@ public static class UiPreferences
             Write(new State(
                 inspectorOpen,
                 Math.Clamp(inspectorTabIndex, 0, 6),
-                Math.Clamp(inspectorWidth, 320, 560),
+                Math.Clamp(inspectorWidth, 320, 760),
                 Math.Clamp(permissionMode, 0, 2),
                 stopHostsOnExit,
                 existing.WindowWidth,
