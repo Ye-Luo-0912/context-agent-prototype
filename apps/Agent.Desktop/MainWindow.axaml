@@ -986,7 +986,8 @@
         <!-- Composer -->
         <Border Grid.Row="1" Background="{StaticResource SurfacePanel}" Padding="26,10,26,12">
           <StackPanel Spacing="6">
-          <Border Background="{StaticResource SurfaceCard}" BorderBrush="{StaticResource Stroke}"
+          <Border x:Name="ComposerCard" Background="{StaticResource SurfaceCard}"
+                  BorderBrush="{StaticResource Stroke}"
                   BorderThickness="1" CornerRadius="16" Padding="12,10">
             <StackPanel Spacing="4">
               <!-- @ 文件候选：只插本机工作区相对路径，不代表宿主已读取 -->
@@ -1015,6 +1016,9 @@
                        BorderThickness="0" Padding="2" FontSize="13.5"
                        KeyDown="OnComposerKeyDown" TextChanged="OnComposerTextChanged"
                        PlaceholderText="描述一个新的工作目标…  Enter 发送 · Shift+Enter 换行" />
+              <!-- 来源说明：拖入/选择的只是本机路径，不是宿主工件 -->
+              <TextBlock Text="{Binding ComposerNote}" IsVisible="{Binding HasComposerNote}"
+                         FontSize="9" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <Button Classes="ghost" Content="＋" FontSize="14" Padding="9,3"

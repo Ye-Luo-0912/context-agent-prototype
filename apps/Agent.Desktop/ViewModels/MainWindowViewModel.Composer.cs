@@ -89,6 +89,130 @@ public sealed partial class MainWindowViewModel
         Raise(nameof(FileSuggestHint));
     }
 
+    private string _composerNote = string.Empty;
+
+    /// <summary>
+    /// 输入框下方的来源说明。拖入或选择本机文件时写明「本机文件，不是宿主工件」，
+    /// 避免让人以为已经上传或宿主已经读到。
+    /// </summary>
+    public string ComposerNote
+    {
+        get => _composerNote;
+        private set
+        {
+            if (Set(ref _composerNote, value))
+            {
+                Raise(nameof(HasComposerNote));
+            }
+        }
+    }
+
+    public bool HasComposerNote => _composerNote.Length > 0;
+
+    /// <summary>
+    /// 把本机文件路径插入目标文本。工作区内的写成相对路径，工作区外的写绝对路径并说明。
+    /// 只插入路径文本，不上传、不读取内容、也不代表宿主已可见。
+    /// </summary>
+    public void InsertLocalFilePaths(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0)
+        {
+            return;
+        }
+        var inserted = new List<string>();
+        var hasOutside = false;
+        foreach (var path in paths)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                continue;
+            }
+            var relative = path;
+            // 工作区未知时不能声称「在工作区内」：按外部路径处理并如实说明。
+            if (_workspaceRoot.Length == 0)
+            {
+                hasOutside = true;
+            }
+            else
+            {
+                try
+                {
+                    var rel = Path.GetRelativePath(_workspaceRoot, path);
+                    if (!rel.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(rel))
+                    {
+                        relative = FileSuggestion.NormalizeRelative(rel);
+                    }
+                    else
+                    {
+                        hasOutside = true;
+                    }
+                }
+                catch (ArgumentException)
+                {
+                    hasOutside = true;
+                }
+            }
+            inserted.Add("@" + relative);
+        }
+        if (inserted.Count == 0)
+        {
+            return;
+        }
+
+        var joined = string.Join(' ', inserted);
+        GoalInput = GoalInput.Length == 0 || GoalInput.EndsWith(' ') || GoalInput.EndsWith('\n')
+            ? GoalInput + joined
+            : GoalInput + " " + joined;
+        ComposerNote = hasOutside
+            ? "已插入本机路径（可能在工作区外或工作区尚未绑定）。这是本机文件引用，不是宿主工件，也尚未上传。"
+            : "已插入本机工作区路径。这是文件引用，宿主是否读取取决于工具权限。";
+    }
+
+    /// <summary>
+    /// 尝试把整段输入当斜杠命令执行。只在「整段就是命令」时生效；
+    /// 命令只映射到已有动作，不新增语义。
+    /// </summary>
+    public bool TryExecuteSlashCommand()
+    {
+        if (!SlashCommands.TryParse(GoalInput, out var name))
+        {
+            return false;
+        }
+        switch (name)
+        {
+            case "/help":
+                AppendLog($"可用命令：{SlashCommands.Describe()}");
+                break;
+            case "/continue":
+                if (!ContinueCommand.CanExecute(null))
+                {
+                    AppendLog("/continue 当前不可用（没有可继续的任务或未连接）。");
+                    return true;
+                }
+                ContinueCommand.Execute(null);
+                break;
+            case "/stop":
+                if (!CancelCommand.CanExecute(null))
+                {
+                    AppendLog("/stop 当前不可用（没有运行中的回合）。");
+                    return true;
+                }
+                CancelCommand.Execute(null);
+                break;
+            case "/refresh":
+                if (RefreshCommand.CanExecute(null))
+                {
+                    RefreshCommand.Execute(null);
+                }
+                break;
+            default:
+                return false;
+        }
+        GoalInput = string.Empty;
+        CloseFileSuggest();
+        return true;
+    }
+
     /// <summary>上下移动候选；越界会回绕，和常见补全一致。</summary>
     public void MoveFileSuggest(int delta)
     {

@@ -59,6 +59,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "行级 diff", () => CheckLineDiffAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "完整输出读到卡片", () => CheckToolArtifactInlineAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "@ 文件候选解析", () => CheckFileSuggestionAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "斜杠命令与拖入路径", () => CheckComposerCommandsAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
         output.WriteLine();
@@ -821,6 +822,59 @@ internal static class SelfCheckRunner
             text == "读 @src/Main.cs 然后" && caret == 2 + "@src/Main.cs".Length,
             "采纳后应替换片段并把光标放到其后",
             $"文本=\"{text}\", 光标={caret}");
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 斜杠命令只在「整段就是命令」时生效；拖入/选择的本机路径必须标成本机引用。
+    /// </summary>
+    private static async Task CheckComposerCommandsAsync(SelfCheckReport report)
+    {
+        report.Expect(
+            "斜杠-识别命令",
+            Infrastructure.SlashCommands.TryParse("/refresh", out var name) && name == "/refresh",
+            "整段是已知命令时应命中",
+            $"命中名字=\"{name}\"");
+
+        report.Expect(
+            "斜杠-带正文不命中",
+            !Infrastructure.SlashCommands.TryParse("/refresh 顺便看看", out _)
+            && !Infrastructure.SlashCommands.TryParse("hello", out _)
+            && !Infrastructure.SlashCommands.TryParse("/unknown", out _),
+            "带正文、非命令、未知命令都不应命中",
+            "已覆盖三种反例");
+
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        viewModel.GoalInput = "/help";
+        var handled = viewModel.TryExecuteSlashCommand();
+        report.Expect(
+            "斜杠-help 生效",
+            handled && viewModel.GoalInput.Length == 0
+            && viewModel.LogLines.Any(line => line.Text.Contains("/continue", StringComparison.Ordinal)),
+            "/help 应清空输入并把命令清单写进日志",
+            $"handled={handled}, 输入长度={viewModel.GoalInput.Length}, 日志行={viewModel.LogLines.Count}");
+
+        // 自检的 VM 没有绑定工作区：此时不能声称「在工作区内」，必须如实标成外部。
+        viewModel.GoalInput = string.Empty;
+        viewModel.InsertLocalFilePaths([@"D:\agent-lab\ui-v19\workspace\notes.md"]);
+        report.Expect(
+            "拖入-未绑工作区不谎报",
+            viewModel.GoalInput.StartsWith("@", StringComparison.Ordinal)
+            && viewModel.ComposerNote.Contains("可能在工作区外", StringComparison.Ordinal)
+            && viewModel.ComposerNote.Contains("不是宿主工件", StringComparison.Ordinal),
+            "工作区未知时按外部路径说明，不得声称在工作区内",
+            $"输入=\"{viewModel.GoalInput}\", 说明=\"{viewModel.ComposerNote}\"");
+
+        viewModel.GoalInput = string.Empty;
+        viewModel.InsertLocalFilePaths([@"C:\Windows\notepad.exe"]);
+        report.Expect(
+            "拖入-不读取不上传",
+            viewModel.GoalInput.Contains("notepad.exe", StringComparison.Ordinal)
+            && !viewModel.OutputText.Contains("notepad", StringComparison.Ordinal),
+            "只插入路径文本，不读内容、不产生输出",
+            $"输入=\"{viewModel.GoalInput}\"");
+        ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
 }

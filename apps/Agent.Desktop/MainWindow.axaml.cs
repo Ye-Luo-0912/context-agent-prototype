@@ -1,3 +1,4 @@
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Input;
@@ -38,6 +39,14 @@ public partial class MainWindow : Window
         this.AddHandler(PointerPressedEvent, OnWindowPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
         this.AddHandler(PointerMovedEvent, OnWindowPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
         this.AddHandler(PointerReleasedEvent, OnWindowPointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+        // 拖放：Avalonia 12 用附加处理器而不是 XAML 事件，这里显式挂到输入框卡片上。
+        if (this.FindControl<Border>("ComposerCard") is { } composerCard)
+        {
+            Avalonia.Input.DragDrop.SetAllowDrop(composerCard, true);
+            Avalonia.Input.DragDrop.AddDragOverHandler(composerCard, OnComposerDragOver);
+            Avalonia.Input.DragDrop.AddDropHandler(composerCard, OnComposerDrop);
+        }
 
         // 运行中的工具行每秒刷新一次耗时；没有在跑的行时这个 tick 是空操作。
         _toolClockTimer = new Avalonia.Threading.DispatcherTimer
@@ -209,7 +218,19 @@ public partial class MainWindow : Window
         {
             return;
         }
-        if (viewModel is not null && viewModel.SubmitCommand.CanExecute(null))
+        if (viewModel is null)
+        {
+            return;
+        }
+
+        // 整段输入是斜杠命令时先执行命令，不提交任务。
+        if (viewModel.TryExecuteSlashCommand())
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (viewModel.SubmitCommand.CanExecute(null))
         {
             e.Handled = true;
             viewModel.SubmitCommand.Execute(null);
@@ -254,6 +275,37 @@ public partial class MainWindow : Window
         }
         box.CaretIndex = Math.Min(caret, box.Text?.Length ?? 0);
         box.Focus();
+    }
+
+    /// <summary>拖到输入框上方时只在带文件时显示可放置。</summary>
+    private void OnComposerDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = e.DataTransfer is { } transfer && transfer.Contains(DataFormat.File)
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// 放下文件：只把本机路径写进目标文本，不读取内容、不上传。
+    /// 界面另有一行说明，避免被理解成「已作为工件交给宿主」。
+    /// </summary>
+    private void OnComposerDrop(object? sender, DragEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        var paths = e.DataTransfer?.TryGetFiles()?
+            .Select(file => file.TryGetLocalPath())
+            .Where(path => path is { Length: > 0 })
+            .Select(path => path!)
+            .ToArray();
+        if (paths is { Length: > 0 })
+        {
+            viewModel.InsertLocalFilePaths(paths);
+        }
+        e.Handled = true;
     }
 
     private Avalonia.Threading.DispatcherTimer? _toastTimer;
@@ -1428,7 +1480,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1594,6 +1646,28 @@ public partial class MainWindow : Window
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
                 }
+            }
+            else if (probe == "composer-features")
+            {
+                // 斜杠命令 + 拖入路径：都留痕，便于截图确认。
+                viewModel.GoalInput = "/help";
+                var handled = viewModel.TryExecuteSlashCommand();
+                var helpLogged = viewModel.LogLines.Any(line =>
+                    line.Text.Contains("/continue", StringComparison.Ordinal));
+                var w3 = 0;
+                while (w3 < 10000 && viewModel.WorkspaceName == "未绑定工作区")
+                {
+                    await Task.Delay(300).ConfigureAwait(true);
+                    w3 += 300;
+                }
+                viewModel.InsertLocalFilePaths([Path.Combine(
+                    AppStartup.Workspace ?? "D:\\agent-lab\\ui-v19\\workspace", "notes.md")]);
+                var inserted = viewModel.GoalInput.Contains("@", StringComparison.Ordinal)
+                    && viewModel.HasComposerNote;
+                result = handled && helpLogged && inserted
+                    ? $"PASS 斜杠命令生效、路径已插入（{viewModel.ComposerNote}）"
+                    : $"FAIL handled={handled}, helpLogged={helpLogged}, inserted={inserted}";
+                code = handled && helpLogged && inserted ? 0 : 1;
             }
             else if (probe == "file-suggest-open")
             {
