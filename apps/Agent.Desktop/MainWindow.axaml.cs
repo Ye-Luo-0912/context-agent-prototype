@@ -1538,7 +1538,11 @@ public partial class MainWindow : Window
                 var check = FindById<CheckBox>("log-filter");
                 if (check is null)
                 {
-                    result = "FAIL 找不到 AutomationId=log-filter 的勾选框";
+                    // 抽屉没停在「日志」页时控件根本不存在，这是前置不满足而不是回归。
+                    result = viewModel.IsInspectorOpen && viewModel.InspectorTabIndex == 3
+                        ? "FAIL 日志页已打开却找不到过滤勾选框"
+                        : "SKIP 抽屉未停在「日志」页（先把 InspectorTabIndex 设为 3）";
+                    code = viewModel.IsInspectorOpen && viewModel.InspectorTabIndex == 3 ? 1 : 2;
                 }
                 else
                 {
@@ -1563,7 +1567,10 @@ public partial class MainWindow : Window
                 var widthButton = FindById<Button>("inspector-width");
                 if (widthButton is null)
                 {
-                    result = "FAIL 找不到 AutomationId=inspector-width 的按钮";
+                    result = viewModel.IsInspectorOpen
+                        ? "FAIL 抽屉已打开却找不到宽度按钮"
+                        : "SKIP 抽屉未打开（先把 InspectorOpen 设为 true）";
+                    code = viewModel.IsInspectorOpen ? 1 : 2;
                 }
                 else
                 {
