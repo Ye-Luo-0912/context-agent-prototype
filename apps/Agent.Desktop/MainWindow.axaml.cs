@@ -174,15 +174,86 @@ public partial class MainWindow : Window
     /// <summary>Enter 发送、Shift+Enter 换行；发送仍走同一个服务端受理路径。</summary>
     private void OnComposerKeyDown(object? sender, KeyEventArgs e)
     {
+        var viewModel = DataContext as MainWindowViewModel;
+
+        // 候选面板打开时先吃掉方向键/回车/取消，避免误提交。
+        if (viewModel is { IsFileSuggestOpen: true })
+        {
+            switch (e.Key)
+            {
+                case Key.Down:
+                    e.Handled = true;
+                    viewModel.MoveFileSuggest(1);
+                    return;
+                case Key.Up:
+                    e.Handled = true;
+                    viewModel.MoveFileSuggest(-1);
+                    return;
+                case Key.Tab:
+                case Key.Enter:
+                    if (!e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+                    {
+                        e.Handled = true;
+                        ApplyFileSuggest(sender as TextBox, viewModel);
+                        return;
+                    }
+                    break;
+                case Key.Escape:
+                    e.Handled = true;
+                    viewModel.CloseFileSuggest();
+                    return;
+            }
+        }
+
         if (e.Key != Key.Enter || e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
             return;
         }
-        if (DataContext is MainWindowViewModel viewModel && viewModel.SubmitCommand.CanExecute(null))
+        if (viewModel is not null && viewModel.SubmitCommand.CanExecute(null))
         {
             e.Handled = true;
             viewModel.SubmitCommand.Execute(null);
         }
+    }
+
+    /// <summary>输入框内容变化：维护 @ 文件候选（只看本机工作区，不调宿主）。</summary>
+    private void OnComposerTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (sender is not TextBox box || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        viewModel.OnComposerTextChanged(box.CaretIndex);
+    }
+
+    /// <summary>点击候选：先定位到它再采纳。</summary>
+    private void OnPickFileCandidateClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        if ((sender as Control)?.DataContext is FileCandidateViewModel candidate)
+        {
+            var index = viewModel.FileCandidates.IndexOf(candidate);
+            if (index >= 0)
+            {
+                viewModel.MoveFileSuggest(index - viewModel.FileSuggestIndex);
+            }
+        }
+        ApplyFileSuggest(this.FindControl<TextBox>("ComposerInput"), viewModel);
+    }
+
+    /// <summary>把候选写回输入框，并把光标放到插入内容之后。</summary>
+    private static void ApplyFileSuggest(TextBox? box, MainWindowViewModel viewModel)
+    {
+        var caret = viewModel.AcceptFileSuggest();
+        if (box is null || caret < 0)
+        {
+            return;
+        }
+        box.CaretIndex = Math.Min(caret, box.Text?.Length ?? 0);
+        box.Focus();
     }
 
     private Avalonia.Threading.DispatcherTimer? _toastTimer;
@@ -1357,7 +1428,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1522,6 +1593,61 @@ public partial class MainWindow : Window
                         ? $"PASS diff 已生成：{row.DiffLines.Count} 行（{row.DiffStatus}）"
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
+                }
+            }
+            else if (probe == "file-suggest-open")
+            {
+                // 只打开候选面板，不采纳；配合 --probe-hold 可以截图。
+                var w2 = 0;
+                while (w2 < 10000 && viewModel.WorkspaceName == "未绑定工作区")
+                {
+                    await Task.Delay(300).ConfigureAwait(true);
+                    w2 += 300;
+                }
+                viewModel.GoalInput = "@";
+                // 绑定回写会把光标重置到 0，这里等它稳定后按真实光标重新判断。
+                await Task.Delay(400).ConfigureAwait(true);
+                var box = this.FindControl<TextBox>("ComposerInput");
+                if (box is not null)
+                {
+                    box.CaretIndex = box.Text?.Length ?? 0;
+                }
+                viewModel.OnComposerTextChanged(box?.CaretIndex ?? viewModel.GoalInput.Length);
+                result = viewModel.IsFileSuggestOpen
+                    ? $"PASS 候选面板打开，{viewModel.FileCandidates.Count} 项"
+                    : "FAIL 候选面板未打开";
+                code = viewModel.IsFileSuggestOpen ? 0 : 1;
+            }
+            else if (probe == "file-suggest")
+            {
+                // 真实工作区索引：看 @ 候选能不能按片段筛出文件。
+                // 工作区根要等握手后才绑定；先等它到位再扫文件。
+                var w = 0;
+                while (w < 10000 && viewModel.WorkspaceName == "未绑定工作区")
+                {
+                    await Task.Delay(300).ConfigureAwait(true);
+                    w += 300;
+                }
+                // 用空片段列出工作区前若干文件（不依赖具体文件名）。
+                viewModel.GoalInput = "@";
+                viewModel.OnComposerTextChanged(viewModel.GoalInput.Length);
+                var count = viewModel.FileCandidates.Count;
+                var first = count > 0 ? viewModel.FileCandidates[0].RelativePath : "(无)";
+                if (count == 0)
+                {
+                    result = $"FAIL 输入 @ 后没有候选（工作区文件索引为空？root={viewModel.WorkspaceName}）";
+                    code = 1;
+                }
+                else
+                {
+                    var caret = viewModel.AcceptFileSuggest();
+                    var text = viewModel.GoalInput;
+                    // 顶层文件没有斜杠，按「插入了被选中的路径」判断。
+                    var ok = caret > 0 && text.Contains("@" + first, StringComparison.Ordinal);
+                    result = ok
+                        ? $"PASS 候选 {count} 个，首个={first}，采纳后=\"{text}\""
+                        : $"FAIL 采纳结果异常：候选 {count} 个，文本=\"{text}\"，光标={caret}";
+                    code = ok ? 0 : 1;
                 }
             }
             else if (probe == "load-tool-artifact")

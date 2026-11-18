@@ -46,6 +46,8 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `cycle-inspector-width` | 「⇔」按钮 → `InspectorWidth` 变化 | 抽屉已打开 |
 | `toggle-tool-row` | 工具行点击 → `IsExpanded` 翻转 | 当前会话里有工具行 |
 | `stop-turn` | 「停止」按钮 → 取消态变化 | 见下方说明：自动化下通常返回 SKIP |
+| `file-suggest` | `@` 候选能筛出文件并采纳插入 | 工作区已绑定（握手后） |
+| `file-suggest-open` | 只打开 `@` 候选面板（配 `--probe-hold` 截图） | 同上 |
 | `expand-change-diff` | 展开一条变更的逐行 diff | 变更日志里有带 `old_content_artifact` 且有路径的条目 |
 | `load-tool-artifact` | 把工具行的完整输出读到卡片内 | 会话里存在带 `artifact_ref` 的工具行（自动化下常返回 SKIP，改由自检覆盖） |
 

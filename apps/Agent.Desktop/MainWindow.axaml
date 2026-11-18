@@ -989,10 +989,31 @@
           <Border Background="{StaticResource SurfaceCard}" BorderBrush="{StaticResource Stroke}"
                   BorderThickness="1" CornerRadius="16" Padding="12,10">
             <StackPanel Spacing="4">
+              <!-- @ 文件候选：只插本机工作区相对路径，不代表宿主已读取 -->
+              <Border IsVisible="{Binding IsFileSuggestOpen}" Background="{StaticResource SurfaceInset}"
+                      BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="8"
+                      Padding="6,4" Margin="0,0,0,4">
+                <StackPanel Spacing="2">
+                  <ItemsControl ItemsSource="{Binding FileCandidates}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:FileCandidateViewModel">
+                        <Button Classes="ghost" HorizontalAlignment="Stretch" Padding="6,2"
+                                HorizontalContentAlignment="Left" Click="OnPickFileCandidateClick">
+                          <TextBlock Text="{Binding Display}" FontFamily="Consolas,monospace"
+                                     FontSize="10.5" Foreground="{StaticResource TextPrimary}"
+                                     TextTrimming="CharacterEllipsis" />
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="{Binding FileSuggestHint}" FontSize="8.5"
+                             Foreground="{StaticResource TextMuted}" Margin="6,0,0,0" />
+                </StackPanel>
+              </Border>
               <TextBox x:Name="ComposerInput" Text="{Binding GoalInput}" AcceptsReturn="True"
                        MinHeight="52" MaxHeight="200" TextWrapping="Wrap" Background="Transparent"
                        BorderThickness="0" Padding="2" FontSize="13.5"
-                       KeyDown="OnComposerKeyDown"
+                       KeyDown="OnComposerKeyDown" TextChanged="OnComposerTextChanged"
                        PlaceholderText="描述一个新的工作目标…  Enter 发送 · Shift+Enter 换行" />
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Orientation="Horizontal" Spacing="6">

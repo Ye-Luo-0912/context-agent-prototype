@@ -58,6 +58,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "取消态文案", () => CheckCancelStateTextAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "行级 diff", () => CheckLineDiffAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "完整输出读到卡片", () => CheckToolArtifactInlineAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "@ 文件候选解析", () => CheckFileSuggestionAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
         output.WriteLine();
@@ -774,5 +775,52 @@ internal static class SelfCheckRunner
             "没有工件时要在卡片上说明，而不是静默",
             $"OutputStatus=\"{noArtifact.OutputStatus}\"");
         ReleaseViewModel(viewModel);
+    }
+
+    /// <summary>
+    /// @ 候选的纯逻辑：只在行首/空白后的 @ 生效，前缀优先，采纳后光标落在插入内容之后。
+    /// </summary>
+    private static async Task CheckFileSuggestionAsync(SelfCheckReport report)
+    {
+        var hasQuery = Infrastructure.FileSuggestion.TryExtractQuery("请读 @src/Ma", 11, out var at, out var query);
+        report.Expect(
+            "@候选-识别片段",
+            hasQuery && at == 3 && query == "src/Ma",
+            "应识别出 @ 位置与片段内容",
+            $"命中={hasQuery}, at={at}, query=\"{query}\"");
+
+        var email = Infrastructure.FileSuggestion.TryExtractQuery("mail a@b.com", 12, out _, out _);
+        report.Expect(
+            "@候选-忽略邮箱",
+            !email,
+            "前面不是空白的 @ 不应触发候选",
+            $"命中={email}");
+
+        var spaced = Infrastructure.FileSuggestion.TryExtractQuery("读 @src 再解释", 9, out _, out _);
+        report.Expect(
+            "@候选-空白终止",
+            !spaced,
+            "片段里出现空白后应停止候选",
+            $"命中={spaced}");
+
+        var ranked = Infrastructure.FileSuggestion.Rank(
+            ["docs/readme.md", "src/main.cs", "src/Main2.cs", "xsrc/main.cs"], "src/Ma", 4);
+        // 期望：两条前缀匹配在前，包含匹配（xsrc/...）在后，无关项被剔除。
+        report.Expect(
+            "@候选-前缀优先",
+            ranked.Count == 3
+            && ranked[0].StartsWith("src/Ma", StringComparison.OrdinalIgnoreCase)
+            && ranked[1].StartsWith("src/Ma", StringComparison.OrdinalIgnoreCase)
+            && ranked[2].StartsWith("xsrc/", StringComparison.OrdinalIgnoreCase),
+            "前缀匹配排在包含匹配之前，无关项被剔除",
+            string.Join(", ", ranked));
+
+        var (text, caret) = Infrastructure.FileSuggestion.Apply("读 @src/Ma 然后", 2, "src/Ma", "src/Main.cs");
+        report.Expect(
+            "@候选-采纳替换",
+            text == "读 @src/Main.cs 然后" && caret == 2 + "@src/Main.cs".Length,
+            "采纳后应替换片段并把光标放到其后",
+            $"文本=\"{text}\", 光标={caret}");
+        await Task.CompletedTask.ConfigureAwait(false);
     }
 }
