@@ -238,18 +238,73 @@ public sealed partial class MainWindowViewModel
 
     public bool HasCollapsedRows => _collapsedRowCount > 0;
 
-    public string CollapsedRowsText =>
-        $"更早的 {_collapsedRowCount} 条已收起（仍可搜索；完整历史仍在本地）";
+    public string CollapsedRowsText
+    {
+        get
+        {
+            var later = LaterHiddenCount;
+            if (_collapsedRowCount == 0 && later == 0)
+            {
+                return string.Empty;
+            }
+            var parts = new List<string>();
+            if (_collapsedRowCount > 0)
+            {
+                parts.Add($"更早的 {_collapsedRowCount} 条已收起");
+            }
+            if (later > 0)
+            {
+                parts.Add($"更新的 {later} 条未显示");
+            }
+            return string.Join("，", parts) + "（仍可搜索；完整历史仍在本地）";
+        }
+    }
+
+    /// <summary>视图窗口起点的下标（更早有 CollapsedRowCount 行没渲染）。</summary>
+    public int ViewStart => _viewStart;
+
+    /// <summary>比当前窗口更新的、未渲染的行数。</summary>
+    public int LaterHiddenCount => Math.Max(0, Transcript.Count - _viewStart - TranscriptView.Count);
+
+    private int _viewStart;
+
+    /// <summary>
+    /// 把视图窗口移到包含指定行，返回需要滚动到的视图下标。
+    /// 搜索跳到已收起的历史时用它，保证命中行真的能被滚动到。
+    /// </summary>
+    public int EnsureTranscriptRowVisible(int transcriptIndex)
+    {
+        if (Transcript.Count == 0)
+        {
+            return -1;
+        }
+        var target = Math.Clamp(transcriptIndex, 0, Transcript.Count - 1);
+        var inWindow = target >= _viewStart && target < _viewStart + TranscriptView.Count;
+        if (!inWindow)
+        {
+            var start = Math.Clamp(target - (MaxRenderedRows / 2), 0, Math.Max(0, Transcript.Count - MaxRenderedRows));
+            SyncTranscriptView(start);
+            Raise(nameof(LaterHiddenCount));
+            Raise(nameof(CollapsedRowsText));
+        }
+        return target - _viewStart;
+    }
 
     /// <summary>
     /// 重建视图窗口：只保留最近 MaxRenderedRows 行。
     /// 只在超出上限时调用，避免每次追加都重建。
     /// </summary>
-    private void SyncTranscriptView()
+    private void SyncTranscriptView() =>
+        SyncTranscriptView(Math.Max(0, Transcript.Count - MaxRenderedRows));
+
+    /// <summary>重建视图窗口，起点由调用方决定（默认贴最新）。</summary>
+    private void SyncTranscriptView(int start)
     {
-        var start = Math.Max(0, Transcript.Count - MaxRenderedRows);
+        start = Math.Clamp(start, 0, Math.Max(0, Transcript.Count - MaxRenderedRows));
+        _viewStart = start;
         TranscriptView.Clear();
-        for (var i = start; i < Transcript.Count; i++)
+        var end = Math.Min(Transcript.Count, start + MaxRenderedRows);
+        for (var i = start; i < end; i++)
         {
             TranscriptView.Add(Transcript[i]);
         }

@@ -94,8 +94,14 @@ public partial class MainWindow : Window
                         // 审批卡在对话流末尾：出现时滚到底，让「等你批准」可见。
                         this.FindControl<ScrollViewer>("TranscriptScroller")?.ScrollToEnd();
                     });
-                    viewModel.SearchNavigateRequested += (_, index) =>
-                        Dispatcher.UIThread.Post(() => ScrollTranscriptToRow(index));
+        viewModel.SearchNavigateRequested += (_, index) =>
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                // 命中行可能不在渲染窗口里：先把窗口移过去，再滚动到它。
+                var viewIndex = viewModel.EnsureTranscriptRowVisible(index);
+                Avalonia.Threading.Dispatcher.UIThread.Post(
+                    () => ScrollTranscriptToRow(viewIndex), Avalonia.Threading.DispatcherPriority.Loaded);
+            });
                     viewModel.Transcript.CollectionChanged += ScrollToEnd;
 
                     if (this.FindControl<ScrollViewer>("TranscriptScroller") is { } scroller)

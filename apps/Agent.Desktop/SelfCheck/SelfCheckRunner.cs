@@ -916,6 +916,28 @@ internal static class SelfCheckRunner
             viewModel.TranscriptView[^1].Equals(viewModel.Transcript[^1]),
             "视图窗口必须对齐最新一行",
             "末行一致");
+
+        // 搜索结果可能落在已收起的历史里：跳转必须能把窗口移过去。
+        var viewIndex = viewModel.EnsureTranscriptRowVisible(10);
+        report.Expect(
+            "搜索跳转-移窗到命中",
+            viewModel.TranscriptView[viewIndex].Equals(viewModel.Transcript[10]),
+            "跳到已收起行时视图窗口必须移动到该行",
+            $"viewIndex={viewIndex}, 视图首行=第 {viewModel.ViewStart} 条");
+
+        report.Expect(
+            "搜索跳转-收起提示更新",
+            viewModel.CollapsedRowCount < 700 && viewModel.LaterHiddenCount > 0,
+            "向前移动后应同时报告「更早收起」与「更新未显示」",
+            $"Collapsed={viewModel.CollapsedRowCount}, Later={viewModel.LaterHiddenCount}, 文案=\"{viewModel.CollapsedRowsText}\"");
+
+        var lastIndex = viewModel.EnsureTranscriptRowVisible(999);
+        report.Expect(
+            "搜索跳转-回到底部",
+            viewModel.TranscriptView[lastIndex].Equals(viewModel.Transcript[999])
+            && viewModel.LaterHiddenCount == 0,
+            "跳到最新一行时不应再有「更新未显示」",
+            $"later={viewModel.LaterHiddenCount}");
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
