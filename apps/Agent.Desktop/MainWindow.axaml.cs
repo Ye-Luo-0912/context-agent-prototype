@@ -1480,7 +1480,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1645,6 +1645,78 @@ public partial class MainWindow : Window
                         ? $"PASS diff 已生成：{row.DiffLines.Count} 行（{row.DiffStatus}）"
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
+                }
+            }
+            else if (probe == "transcript-bench")
+            {
+                // 可复现的会话基准：注入 N 行 → 量布局与滚动耗时，并数出实际实例化的控件量。
+                // 只影响本次进程的内存数据，不写入任何存储，也不连宿主。
+                const int rows = 1500;
+                var scroller = this.FindControl<ScrollViewer>("TranscriptScroller");
+                var items = this.FindControl<ItemsControl>("TranscriptItems");
+                if (scroller is null || items is null)
+                {
+                    result = "FAIL 找不到对话区控件";
+                    code = 1;
+                }
+                else
+                {
+                    var now = DateTime.Now;
+                    for (var i = 0; i < rows; i++)
+                    {
+                        if (i % 3 == 0)
+                        {
+                            viewModel.Transcript.Add(new ToolCallRow
+                            {
+                                Name = "fs.read",
+                                Target = $"file-{i}.md",
+                                At = now,
+                            });
+                        }
+                        else
+                        {
+                            viewModel.Transcript.Add(new AssistantMessageRow
+                            {
+                                Text = $"第 {i} 条消息，用于测量长会话的布局与滚动成本。",
+                                At = now,
+                            });
+                        }
+                    }
+
+                    // 让绑定与渲染真正跑起来，否则 UpdateLayout 作用在尚未挂载的内容上。
+                    for (var pump = 0; pump < 6; pump++)
+                    {
+                        await Task.Delay(120).ConfigureAwait(true);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    }
+
+                    // 量一次「强制重排」的成本：这才受虚化影响，滚动偏移不受。
+                    var layoutWatch = System.Diagnostics.Stopwatch.StartNew();
+                    items.InvalidateMeasure();
+                    items.Measure(new Avalonia.Size(double.PositiveInfinity, double.PositiveInfinity));
+                    this.UpdateLayout();
+                    layoutWatch.Stop();
+
+                    var realized = items.GetVisualDescendants()
+                        .OfType<Control>()
+                        .Count();
+
+                    var scrollWatch = System.Diagnostics.Stopwatch.StartNew();
+                    var steps = 10;
+                    for (var step = 1; step <= steps; step++)
+                    {
+                        var extent = scroller.Extent.Height;
+                        var viewport = scroller.Viewport.Height;
+                        var max = Math.Max(1, extent - viewport);
+                        scroller.Offset = new Avalonia.Vector(0, max * step / steps);
+                        this.UpdateLayout();
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    }
+                    scrollWatch.Stop();
+
+                    result = $"BENCH 行数={rows} 已实例化控件={realized} 首屏布局={layoutWatch.ElapsedMilliseconds}ms "
+                        + $"滚动{steps}次共={scrollWatch.ElapsedMilliseconds}ms 平均={scrollWatch.ElapsedMilliseconds / (double)steps:0.0}ms";
+                    code = 0;
                 }
             }
             else if (probe == "composer-features")

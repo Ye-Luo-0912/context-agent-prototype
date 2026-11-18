@@ -596,7 +596,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     public MainWindowViewModel(IUiDispatcher? uiDispatcher = null)
         : this(uiDispatcher, UiPreferences.Load())
     {
+        HookTranscriptNotifications();
     }
+
+
 
 
     private AsyncCommandGroup AsyncCommands { get; }

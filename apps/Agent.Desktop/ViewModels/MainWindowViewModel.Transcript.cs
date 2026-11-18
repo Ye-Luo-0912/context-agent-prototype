@@ -210,6 +210,15 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     public ObservableCollection<TranscriptRow> Transcript { get; } = new();
 
+    /// <summary>
+    /// 行集合是唯一事实源：任何路径（事件、回放、测试注入）加行都要让 HasTranscript 跟上，
+    /// 否则 ScrollViewer 会一直隐藏，看起来像「什么都没发生」。
+    /// </summary>
+    private void HookTranscriptNotifications()
+    {
+        Transcript.CollectionChanged += (_, _) => Raise(nameof(HasTranscript));
+    }
+
 
     public bool HasTranscript => Transcript.Count > 0;
 
