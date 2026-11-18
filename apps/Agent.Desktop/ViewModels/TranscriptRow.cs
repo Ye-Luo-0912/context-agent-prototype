@@ -430,6 +430,26 @@ public sealed class ToolCallRow : TranscriptRow
 
     public bool HasArtifact => _artifactRef.Length > 0;
 
+    private string _outputStatus = string.Empty;
+
+    /// <summary>
+    /// 完整输出的读取结果。以前只弹一个 toast，关掉就没了；
+    /// 现在留在卡片里，用户能确认「这是完整输出」还是「只取到窗口内的一段」。
+    /// </summary>
+    public string OutputStatus
+    {
+        get => _outputStatus;
+        set
+        {
+            if (Set(ref _outputStatus, value))
+            {
+                Raise(nameof(HasOutputStatus));
+            }
+        }
+    }
+
+    public bool HasOutputStatus => _outputStatus.Length > 0;
+
     /// <summary>
     /// 编辑的增量摘要，来自 host 的 metadata（字节/hunk 数）。不换算成行数：
     /// 契约给的是字节，写成行数就是编造。

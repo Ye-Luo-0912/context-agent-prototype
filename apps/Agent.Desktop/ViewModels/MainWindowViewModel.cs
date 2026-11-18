@@ -4117,6 +4117,7 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         }
         if (!row.HasArtifact)
         {
+            row.OutputStatus = "这条调用没有完整输出工件";
             return "这条调用没有完整输出工件。";
         }
         try
@@ -4128,13 +4129,16 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
             var bytes = Convert.FromBase64String(response.ContentBase64);
             var text = System.Text.Encoding.UTF8.GetString(bytes);
             row.ModelContent = text;
-            return response.Truncated
-                ? $"已读取 {text.Length} 字符（工件共 {response.SizeBytes} 字节，超出窗口的部分未取）。"
-                : $"已读取完整输出（{response.SizeBytes} 字节）。";
+            var status = response.Truncated
+                ? $"已读取 {text.Length} 字符（工件共 {response.SizeBytes} 字节，超出窗口的部分未取）"
+                : $"已读取完整输出（{response.SizeBytes} 字节）";
+            row.OutputStatus = status;
+            return status + "。";
         }
         catch (Exception failure)
         {
             AppendLog($"读取工件失败：{failure.Message}");
+            row.OutputStatus = $"读取失败：{failure.Message}";
             return $"读取失败：{failure.Message}";
         }
     }

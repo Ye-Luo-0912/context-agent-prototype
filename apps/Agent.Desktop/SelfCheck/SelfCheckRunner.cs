@@ -57,6 +57,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "审批请求号展示", () => CheckApprovalRequestIdAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "取消态文案", () => CheckCancelStateTextAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "行级 diff", () => CheckLineDiffAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "完整输出读到卡片", () => CheckToolArtifactInlineAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
         output.WriteLine();
@@ -736,5 +737,42 @@ internal static class SelfCheckRunner
             "两侧都为空时结果为空且不算截断",
             $"行数={empty.Lines.Count}, Truncated={empty.Truncated}");
         await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 工具行的完整输出必须真正进到卡片里（ModelContent），并且留下可读状态；
+    /// 以前只弹一个 toast，关掉就无从确认「是不是完整」。
+    /// </summary>
+    private static async Task CheckToolArtifactInlineAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var connection = new ScriptedConnection { ArtifactTextBody = "line-1\nline-2\n" };
+        var viewModel = new MainWindowViewModel(dispatcher);
+        await viewModel.ConnectForTestsAsync(connection).ConfigureAwait(false);
+
+        var row = new ToolCallRow { Name = "shell.exec", Target = "Get-ChildItem" };
+        row.ArtifactRef = "artifact://demo/output";
+        await viewModel.LoadArtifactAsync(row).ConfigureAwait(false);
+
+        report.Expect(
+            "完整输出-正文进卡片",
+            row.HasModelContent && row.ModelContent.Contains("line-2", StringComparison.Ordinal),
+            "读取后正文必须进入卡片模型",
+            $"HasModelContent={row.HasModelContent}, 长度={row.ModelContent.Length}");
+
+        report.Expect(
+            "完整输出-状态留存",
+            row.HasOutputStatus && row.OutputStatus.Contains("完整输出", StringComparison.Ordinal),
+            "读取结果要留在卡片上，能分辨完整与截断",
+            $"OutputStatus=\"{row.OutputStatus}\"");
+
+        var noArtifact = new ToolCallRow { Name = "fs.read", Target = "notes.md" };
+        await viewModel.LoadArtifactAsync(noArtifact).ConfigureAwait(false);
+        report.Expect(
+            "完整输出-无工件如实说",
+            noArtifact.HasOutputStatus && noArtifact.OutputStatus.Contains("没有完整输出工件", StringComparison.Ordinal),
+            "没有工件时要在卡片上说明，而不是静默",
+            $"OutputStatus=\"{noArtifact.OutputStatus}\"");
+        ReleaseViewModel(viewModel);
     }
 }

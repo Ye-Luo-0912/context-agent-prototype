@@ -170,6 +170,11 @@
                               <Button Classes="ghost" Content="读取完整输出" FontSize="9"
                                       Padding="6,1" Click="OnLoadArtifactClick"
                                       IsVisible="{Binding HasArtifact}" />
+                              <!-- 读取结果留在卡片里：完整 vs 截断必须能分辨 -->
+                              <TextBlock Text="{Binding OutputStatus}" IsVisible="{Binding HasOutputStatus}"
+                                         FontSize="8.5" Foreground="{StaticResource TextMuted}"
+                                         VerticalAlignment="Center" MaxWidth="180"
+                                         TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding OutputStatus}" />
                               <Button Classes="ghost copy" Content="复制" FontSize="9"
                                       Padding="6,1" Click="OnCopyClick" Tag="{Binding CopyText}" />
                             </StackPanel>

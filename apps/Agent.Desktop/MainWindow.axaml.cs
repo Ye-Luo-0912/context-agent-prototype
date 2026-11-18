@@ -1357,7 +1357,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1522,6 +1522,48 @@ public partial class MainWindow : Window
                         ? $"PASS diff 已生成：{row.DiffLines.Count} 行（{row.DiffStatus}）"
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
+                }
+            }
+            else if (probe == "load-tool-artifact")
+            {
+                // 找到带完整输出工件的工具行，走真实的读取路径。
+                var waited = 0;
+                while (waited < 12000
+                    && !viewModel.Transcript.OfType<ToolCallRow>().Any(row => row.HasArtifact))
+                {
+                    await Task.Delay(400).ConfigureAwait(true);
+                    waited += 400;
+                }
+                // 没有就自己造一个：让模型跑一条会产生较大输出的 shell 命令。
+                if (!viewModel.Transcript.OfType<ToolCallRow>().Any(row => row.HasArtifact))
+                {
+                    viewModel.GoalInput =
+                        "运行 shell 命令输出 300 行文本（例如 Get-ChildItem -Recurse | Format-Table 之类），然后一句话总结。";
+                    await viewModel.SubmitForTestsAsync().ConfigureAwait(true);
+                    var budget = 0;
+                    while (budget < 120000
+                        && !viewModel.Transcript.OfType<ToolCallRow>().Any(row => row.HasArtifact))
+                    {
+                        await Task.Delay(500).ConfigureAwait(true);
+                        budget += 500;
+                    }
+                }
+
+                var row = viewModel.Transcript.OfType<ToolCallRow>()
+                    .FirstOrDefault(candidate => candidate.HasArtifact);
+                if (row is null)
+                {
+                    result = "SKIP 当前会话里没有带完整输出工件的工具行";
+                    code = 2;
+                }
+                else
+                {
+                    await viewModel.LoadArtifactAsync(row).ConfigureAwait(true);
+                    var ok = row.HasModelContent && row.HasOutputStatus;
+                    result = ok
+                        ? $"PASS 完整输出已读到卡片内（{row.ModelContent.Length} 字符；{row.OutputStatus}）"
+                        : $"FAIL 读取后没有正文或没有状态（HasModelContent={row.HasModelContent}, HasOutputStatus={row.HasOutputStatus}）";
+                    code = ok ? 0 : 1;
                 }
             }
             else if (probe == "stop-turn")

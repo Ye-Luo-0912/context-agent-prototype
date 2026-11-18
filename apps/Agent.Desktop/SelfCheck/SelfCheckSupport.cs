@@ -173,8 +173,29 @@ internal sealed class ScriptedConnection : IAgentConnection
     public Task<WorkChangesResponse> ReadChangesAsync(int? limit = null, string? afterTx = null, CancellationToken cancellationToken = default)
         => Task.FromResult(new WorkChangesResponse { Changes = ChangesToReport });
 
-    public Task<WorkArtifactResponse> ReadArtifactAsync(string reference, uint? maxBytes = null, ulong? offset = null, CancellationToken cancellationToken = default)
-        => throw Unsupported();
+    /// <summary>
+    /// 自检用：返回一段固定的工件正文，用来验证「完整输出读到卡片内」这条路径。
+    /// 默认返回 null 表示不提供工件（仍走 Unsupported 的行为）。
+    /// </summary>
+    public string? ArtifactTextBody { get; set; }
+
+    public Task<WorkArtifactResponse> ReadArtifactAsync(
+        string reference, uint? maxBytes = null, ulong? offset = null, CancellationToken cancellationToken = default)
+    {
+        if (ArtifactTextBody is null)
+        {
+            throw Unsupported();
+        }
+        var bytes = System.Text.Encoding.UTF8.GetBytes(ArtifactTextBody);
+        return Task.FromResult(new WorkArtifactResponse
+        {
+            SizeBytes = (ulong)bytes.Length,
+            Offset = 0,
+            Truncated = false,
+            NextOffset = null,
+            ContentBase64 = Convert.ToBase64String(bytes),
+        });
+    }
 
     public Task<WorkContextResponse> ReadContextAsync(uint? limit = null, CancellationToken cancellationToken = default)
         => throw Unsupported();
