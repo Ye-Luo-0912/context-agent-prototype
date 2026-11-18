@@ -1666,10 +1666,11 @@ public partial class MainWindow : Window
                     {
                         if (i % 3 == 0)
                         {
-                            viewModel.Transcript.Add(new ToolCallRow
+                            // 真实对话里工具行总是嵌在工具组内；基准只用有隐式模板的行，
+                            // 否则测到的是「无模板降级」，不是布局成本。
+                            viewModel.Transcript.Add(new NoticeRow
                             {
-                                Name = "fs.read",
-                                Target = $"file-{i}.md",
+                                Text = $"第 {i} 条系统提示，用于测量长会话的布局与滚动成本。",
                                 At = now,
                             });
                         }

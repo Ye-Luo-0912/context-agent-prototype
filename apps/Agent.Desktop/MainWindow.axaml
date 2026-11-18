@@ -757,7 +757,14 @@
                         VerticalScrollBarVisibility="Auto"
                         IsVisible="{Binding HasTranscript}">
             <StackPanel MaxWidth="860" HorizontalAlignment="Left" Spacing="10">
-              <ItemsControl x:Name="TranscriptItems" ItemsSource="{Binding Transcript}">
+              <!-- 有界保留：界面只渲染最近若干行，更早的收进提示里 -->
+              <Border IsVisible="{Binding HasCollapsedRows}" Background="{StaticResource SurfaceInset}"
+                      BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="8"
+                      Padding="10,6" Margin="0,0,0,8">
+                <TextBlock Text="{Binding CollapsedRowsText}" FontSize="9.5"
+                           Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+              </Border>
+              <ItemsControl x:Name="TranscriptItems" ItemsSource="{Binding TranscriptView}">
                                 <ItemsControl.DataTemplates>
                   <DataTemplate DataType="vm:DayDividerRow">
                     <Border Margin="0,12,0,6">

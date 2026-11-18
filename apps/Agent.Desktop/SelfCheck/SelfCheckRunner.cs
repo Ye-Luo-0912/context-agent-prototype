@@ -60,6 +60,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "完整输出读到卡片", () => CheckToolArtifactInlineAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "@ 文件候选解析", () => CheckFileSuggestionAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "斜杠命令与拖入路径", () => CheckComposerCommandsAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "长会话有界保留", () => CheckBoundedTranscriptAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
         output.WriteLine();
@@ -874,6 +875,47 @@ internal static class SelfCheckRunner
             && !viewModel.OutputText.Contains("notepad", StringComparison.Ordinal),
             "只插入路径文本，不读内容、不产生输出",
             $"输入=\"{viewModel.GoalInput}\"");
+        ReleaseViewModel(viewModel);
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 长会话的有界保留：界面只渲染最近 N 行，但完整历史一条不能丢
+    /// （搜索、导出、回放都依赖全量）。
+    /// </summary>
+    private static async Task CheckBoundedTranscriptAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        var now = DateTime.Now;
+        for (var i = 0; i < 1000; i++)
+        {
+            viewModel.Transcript.Add(new NoticeRow { Text = $"第 {i} 条", At = now });
+        }
+
+        report.Expect(
+            "长会话-全量保留",
+            viewModel.Transcript.Count == 1000,
+            "完整历史必须一条不丢（搜索与导出依赖它）",
+            $"Transcript.Count={viewModel.Transcript.Count}");
+
+        report.Expect(
+            "长会话-视图有界",
+            viewModel.TranscriptView.Count == MainWindowViewModel.MaxRenderedRows,
+            "界面视图只保留上限内的行",
+            $"TranscriptView.Count={viewModel.TranscriptView.Count}, 上限={MainWindowViewModel.MaxRenderedRows}");
+
+        report.Expect(
+            "长会话-收起数量正确",
+            viewModel.CollapsedRowCount == 700 && viewModel.HasCollapsedRows,
+            "收起数量应等于超出部分",
+            $"CollapsedRowCount={viewModel.CollapsedRowCount}");
+
+        report.Expect(
+            "长会话-视图取最新",
+            viewModel.TranscriptView[^1].Equals(viewModel.Transcript[^1]),
+            "视图窗口必须对齐最新一行",
+            "末行一致");
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }

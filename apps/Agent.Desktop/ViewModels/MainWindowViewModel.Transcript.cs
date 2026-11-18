@@ -211,12 +211,70 @@ public sealed partial class MainWindowViewModel
     public ObservableCollection<TranscriptRow> Transcript { get; } = new();
 
     /// <summary>
+    /// 视图集合：界面只渲染最近 <see cref="MaxRenderedRows"/> 行，完整历史仍在
+    /// <see cref="Transcript"/> 里（搜索、导出、回放都用全量）。这样长会话不会把
+    /// 每一行都实例化成控件。
+    /// </summary>
+    public ObservableCollection<TranscriptRow> TranscriptView { get; } = new();
+
+    /// <summary>界面最多渲染多少行；超出部分收进「更早的历史」。</summary>
+    public const int MaxRenderedRows = 300;
+
+    private int _collapsedRowCount;
+
+    /// <summary>被收起的历史行数（>0 时界面显示提示）。</summary>
+    public int CollapsedRowCount
+    {
+        get => _collapsedRowCount;
+        private set
+        {
+            if (Set(ref _collapsedRowCount, value))
+            {
+                Raise(nameof(HasCollapsedRows));
+                Raise(nameof(CollapsedRowsText));
+            }
+        }
+    }
+
+    public bool HasCollapsedRows => _collapsedRowCount > 0;
+
+    public string CollapsedRowsText =>
+        $"更早的 {_collapsedRowCount} 条已收起（仍可搜索；完整历史仍在本地）";
+
+    /// <summary>
+    /// 重建视图窗口：只保留最近 MaxRenderedRows 行。
+    /// 只在超出上限时调用，避免每次追加都重建。
+    /// </summary>
+    private void SyncTranscriptView()
+    {
+        var start = Math.Max(0, Transcript.Count - MaxRenderedRows);
+        TranscriptView.Clear();
+        for (var i = start; i < Transcript.Count; i++)
+        {
+            TranscriptView.Add(Transcript[i]);
+        }
+        CollapsedRowCount = start;
+    }
+
+    /// <summary>
     /// 行集合是唯一事实源：任何路径（事件、回放、测试注入）加行都要让 HasTranscript 跟上，
     /// 否则 ScrollViewer 会一直隐藏，看起来像「什么都没发生」。
     /// </summary>
     private void HookTranscriptNotifications()
     {
-        Transcript.CollectionChanged += (_, _) => Raise(nameof(HasTranscript));
+        Transcript.CollectionChanged += (_, _) =>
+        {
+            Raise(nameof(HasTranscript));
+            // 只在越过上限时重建窗口；平时增量追加走快路径。
+            if (Transcript.Count > MaxRenderedRows)
+            {
+                SyncTranscriptView();
+            }
+            else if (Transcript.Count > 0)
+            {
+                TranscriptView.Add(Transcript[^1]);
+            }
+        };
     }
 
 
