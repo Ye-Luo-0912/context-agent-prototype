@@ -46,10 +46,15 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `cycle-inspector-width` | 「⇔」按钮 → `InspectorWidth` 变化 | 抽屉已打开 |
 | `toggle-tool-row` | 工具行点击 → `IsExpanded` 翻转 | 当前会话里有工具行 |
 | `stop-turn` | 「停止」按钮 → 取消态变化 | 见下方说明：自动化下通常返回 SKIP |
+| `expand-change-diff` | 展开一条变更的逐行 diff | 变更日志里有带 `old_content_artifact` 且有路径的条目 |
 
 退出码：`0` 通过 / `1` 失败 / `2` 前置不满足（SKIP，不算失败）。
 
 未知动作会把可用动作列在结果文件里。
+
+### `--probe-hold <秒>`
+
+探针算完结果后不立即退出，保留窗口若干秒，便于真机截图确认视觉结果（到点自行退出，不留孤儿进程）。
 
 ### `stop-turn` 的限制（实测）
 

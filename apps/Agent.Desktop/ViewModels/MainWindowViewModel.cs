@@ -91,8 +91,73 @@ public sealed class ChangeGroupViewModel
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 }
 
-public sealed class ChangeRowViewModel
+/// <summary>一行 diff 的展示单元。</summary>
+public sealed record DiffLineViewModel(
+    string Text,
+    string Sign,
+    string OldNumber,
+    string NewNumber,
+    Avalonia.Media.IBrush Brush)
 {
+    public string NumberText => OldNumber.Length == 0 ? "      " + NewNumber : OldNumber;
+}
+
+public sealed class ChangeRowViewModel : ObservableObject
+{
+    /// <summary>宿主给出的「旧内容」工件引用；没有就不能展示 diff。</summary>
+    public string OldArtifactRef { get; init; } = string.Empty;
+
+    public bool HasOldArtifact => OldArtifactRef.Length > 0;
+
+    private bool _isExpanded;
+
+    /// <summary>这条变更的 diff 是否展开。</summary>
+    public bool IsExpanded
+    {
+        get => _isExpanded;
+        set
+        {
+            if (Set(ref _isExpanded, value))
+            {
+                Raise(nameof(DiffGlyph));
+            }
+        }
+    }
+
+    public string DiffGlyph => IsExpanded ? "⌃" : "⌄";
+
+    private string _diffStatus = "尚未读取 diff。";
+
+    /// <summary>diff 的来源与状态；必须说清旧内容来自宿主、新内容读自本机。</summary>
+    public string DiffStatus
+    {
+        get => _diffStatus;
+        set => Set(ref _diffStatus, value);
+    }
+
+    private bool _isDiffLoaded;
+
+    public bool IsDiffLoaded
+    {
+        get => _isDiffLoaded;
+        set => Set(ref _isDiffLoaded, value);
+    }
+
+    /// <summary>逐行 diff；只有展开并读取成功后才会有内容。</summary>
+    public System.Collections.ObjectModel.ObservableCollection<DiffLineViewModel> DiffLines { get; } = [];
+
+    public bool HasDiffLines => DiffLines.Count > 0;
+
+    public void ReplaceDiff(IEnumerable<DiffLineViewModel> lines)
+    {
+        DiffLines.Clear();
+        foreach (var line in lines)
+        {
+            DiffLines.Add(line);
+        }
+        Raise(nameof(HasDiffLines));
+    }
+
     public string KindText { get; init; } = string.Empty;
 
     /// <summary>完整一行（保留给搜索/复制/悬停）。</summary>
@@ -156,6 +221,7 @@ public sealed class ChangeRowViewModel
             DeltaText = deltaText,
             TimeText = time,
             TxShort = change.TxId.Length > 8 ? change.TxId[..8] : change.TxId,
+            OldArtifactRef = change.OldContentArtifact ?? string.Empty,
         };
     }
 
@@ -3902,6 +3968,140 @@ public sealed class MainWindowViewModel : ObservableObject, IAsyncDisposable
         {
             ScheduleSnapshotRefresh();
         }
+    }
+
+    /// <summary>
+    /// 展开/收起一条变更的逐行 diff。
+    /// 旧内容只能来自宿主给的 old_content_artifact；新内容读本机工作区文件。
+    /// 任一来源缺失都如实说明，绝不猜测内容。
+    /// </summary>
+    public async Task ToggleChangeDiffAsync(ChangeRowViewModel row)
+    {
+        if (row.IsExpanded)
+        {
+            row.IsExpanded = false;
+            return;
+        }
+        row.IsExpanded = true;
+        if (row.IsDiffLoaded)
+        {
+            return;
+        }
+
+        var oldText = default(string);
+        var oldSource = "旧内容：宿主未提供（unavailable）";
+        if (row.HasOldArtifact && _connection is { } connection)
+        {
+            try
+            {
+                var response = await connection.ReadArtifactAsync(
+                    row.OldArtifactRef,
+                    maxBytes: 64 * 1024,
+                    cancellationToken: _lifetime.Token).ConfigureAwait(true);
+                oldText = System.Text.Encoding.UTF8.GetString(
+                    Convert.FromBase64String(response.ContentBase64));
+                oldSource = response.Truncated
+                    ? "旧内容：宿主 artifact（已截断到窗口）"
+                    : "旧内容：宿主 artifact";
+            }
+            catch (Exception failure)
+            {
+                oldSource = $"旧内容：读取失败（{failure.Message}）";
+            }
+        }
+        else if (row.HasOldArtifact)
+        {
+            oldSource = "旧内容：未连接，读不到宿主 artifact";
+        }
+
+        var newText = default(string);
+        var newSource = default(string);
+        var localPath = ResolveChangePath(row.Path);
+        if (localPath is null)
+        {
+            newSource = "新内容：路径无法解析到本机（unavailable）";
+        }
+        else if (!File.Exists(localPath))
+        {
+            newSource = "新内容：本机文件已不存在";
+        }
+        else
+        {
+            try
+            {
+                newText = await File.ReadAllTextAsync(localPath, _lifetime.Token).ConfigureAwait(true);
+                newSource = "新内容：本机文件（读自工作区，不是宿主返回）";
+            }
+            catch (Exception failure)
+            {
+                newSource = $"新内容：读取失败（{failure.Message}）";
+            }
+        }
+
+        // 只有一侧内容时不做「比较」：单侧列表会被误读成「文件全被新增/删除」。
+        if (oldText is null || newText is null)
+        {
+            row.ReplaceDiff([]);
+            row.DiffStatus = $"{oldSource} · {newSource} · 缺少一侧内容，未做比较";
+            row.IsDiffLoaded = false;
+            return;
+        }
+
+        var diff = Infrastructure.LineDiff.Compute(oldText, newText);
+        row.ReplaceDiff(diff.Lines.Select(line => new DiffLineViewModel(
+            line.Text,
+            line.Kind switch
+            {
+                Infrastructure.DiffLineKind.Added => "+",
+                Infrastructure.DiffLineKind.Removed => "-",
+                _ => " ",
+            },
+            line.OldNumber?.ToString() ?? string.Empty,
+            line.NewNumber?.ToString() ?? string.Empty,
+            line.Kind switch
+            {
+                Infrastructure.DiffLineKind.Added => Brushes.AddedLine,
+                Infrastructure.DiffLineKind.Removed => Brushes.RemovedLine,
+                _ => Brushes.UnchangedLine,
+            })));
+        row.IsDiffLoaded = true;
+        var note = diff.Truncated ? " · 差异区过大，行序仅近似" : string.Empty;
+        row.DiffStatus =
+            $"{oldSource} · {newSource} · +{diff.AddedCount} / -{diff.RemovedCount}{note}";
+    }
+
+    /// <summary>把变更里的路径解析成本机绝对路径；解析不出返回 null。</summary>
+    private string? ResolveChangePath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || path == "（无路径）")
+        {
+            return null;
+        }
+        try
+        {
+            if (Path.IsPathRooted(path))
+            {
+                return path;
+            }
+            return _workspaceRoot.Length == 0 ? null : Path.Combine(_workspaceRoot, path);
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>diff 行的配色，集中一处避免散落。</summary>
+    private static class Brushes
+    {
+        public static readonly Avalonia.Media.IBrush AddedLine =
+            new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8FD6A3"));
+
+        public static readonly Avalonia.Media.IBrush RemovedLine =
+            new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E8A0A0"));
+
+        public static readonly Avalonia.Media.IBrush UnchangedLine =
+            new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8"));
     }
 
     /// <summary>

@@ -56,6 +56,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "工件续页文案", () => CheckArtifactCursorTextAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "审批请求号展示", () => CheckApprovalRequestIdAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "取消态文案", () => CheckCancelStateTextAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "行级 diff", () => CheckLineDiffAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
         output.WriteLine();
@@ -691,5 +692,49 @@ internal static class SelfCheckRunner
             "没有连接时点取消不得声称已取消",
             $"CancelStateText=\"{after}\", CancelPhase={viewModel.CancelPhase}");
         ReleaseViewModel(viewModel);
+    }
+
+    /// <summary>
+    /// 行级 diff 是纯函数：只改一行时只能有一删一增，公共行必须是 Unchanged。
+    /// 这个函数不参与任何判定，但渲染错了会让人误读改动范围。
+    /// </summary>
+    private static async Task CheckLineDiffAsync(SelfCheckReport report)
+    {
+        var diff = Infrastructure.LineDiff.Compute("a\nb\nc\n", "a\nB\nc\n");
+        var unchanged = diff.Lines.Count(line => line.Kind == Infrastructure.DiffLineKind.Unchanged);
+        report.Expect(
+            "diff-单行改写",
+            diff.AddedCount == 1 && diff.RemovedCount == 1 && unchanged == 2,
+            "改一行应只有一删一增，其余保持未变",
+            $"增={diff.AddedCount}, 删={diff.RemovedCount}, 未变={unchanged}");
+
+        report.Expect(
+            "diff-行号对应",
+            diff.Lines.First(line => line.Kind == Infrastructure.DiffLineKind.Removed).OldNumber == 2
+            && diff.Lines.First(line => line.Kind == Infrastructure.DiffLineKind.Added).NewNumber == 2,
+            "删除行取旧行号、新增行取新行号",
+            string.Join(", ", diff.Lines.Select(line => $"{line.Kind}:{line.OldNumber}/{line.NewNumber}")));
+
+        var addOnly = Infrastructure.LineDiff.Compute("a\nb\n", "a\nx\nb\n");
+        report.Expect(
+            "diff-纯插入",
+            addOnly.AddedCount == 1 && addOnly.RemovedCount == 0,
+            "插入一行不应产生删除行",
+            $"增={addOnly.AddedCount}, 删={addOnly.RemovedCount}");
+
+        var same = Infrastructure.LineDiff.Compute("same\n", "same\n");
+        report.Expect(
+            "diff-无变化",
+            same.AddedCount == 0 && same.RemovedCount == 0 && same.Lines.Count == 1,
+            "内容一致时不应产生增删行",
+            $"增={same.AddedCount}, 删={same.RemovedCount}, 行数={same.Lines.Count}");
+
+        var empty = Infrastructure.LineDiff.Compute(null, "");
+        report.Expect(
+            "diff-空输入",
+            empty.Lines.Count == 0 && !empty.Truncated,
+            "两侧都为空时结果为空且不算截断",
+            $"行数={empty.Lines.Count}, Truncated={empty.Truncated}");
+        await Task.CompletedTask.ConfigureAwait(false);
     }
 }

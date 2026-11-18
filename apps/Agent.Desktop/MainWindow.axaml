@@ -1189,14 +1189,43 @@
                                          HorizontalAlignment="Stretch">
                             <ItemsControl.ItemTemplate>
                               <DataTemplate x:DataType="vm:ChangeRowViewModel">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,1,8,1"
-                                      ToolTip.Tip="{Binding Line}">
-                                  <TextBlock Text="{Binding KindText}" FontSize="9"
-                                             Foreground="{StaticResource TextMuted}"
-                                             TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                  <TextBlock Grid.Column="1" Text="{Binding TimeText}" FontSize="9"
-                                             Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
-                                </Grid>
+                                <StackPanel>
+                                  <Button Classes="ghost" Padding="0,1" HorizontalAlignment="Stretch"
+                                          HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Line}"
+                                          Click="OnToggleChangeDiffClick">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="0,0,8,0">
+                                      <TextBlock Text="{Binding DiffGlyph}" FontSize="9"
+                                                 Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                                      <TextBlock Grid.Column="1" Text="{Binding KindText}" FontSize="9"
+                                                 Foreground="{StaticResource TextMuted}"
+                                                 TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                      <TextBlock Grid.Column="2" Text="{Binding TimeText}" FontSize="9"
+                                                 Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                                    </Grid>
+                                  </Button>
+                                  <!-- diff 来源必须写在界面上：旧内容来自宿主 artifact，新内容读自本机 -->
+                                  <StackPanel IsVisible="{Binding IsExpanded}" Margin="10,1,8,6" Spacing="2">
+                                    <TextBlock Text="{Binding DiffStatus}" FontSize="8.5"
+                                               Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                                    <ItemsControl ItemsSource="{Binding DiffLines}" IsVisible="{Binding HasDiffLines}">
+                                      <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DiffLineViewModel">
+                                          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6">
+                                            <TextBlock Text="{Binding NumberText}" FontFamily="Consolas,monospace"
+                                                       FontSize="9" Foreground="{StaticResource TextMuted}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Sign}"
+                                                       FontFamily="Consolas,monospace" FontSize="9"
+                                                       Foreground="{Binding Brush}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Text}"
+                                                       FontFamily="Consolas,monospace" FontSize="9"
+                                                       Foreground="{Binding Brush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                          </Grid>
+                                        </DataTemplate>
+                                      </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                  </StackPanel>
+                                </StackPanel>
                               </DataTemplate>
                             </ItemsControl.ItemTemplate>
                           </ItemsControl>

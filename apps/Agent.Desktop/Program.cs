@@ -19,6 +19,9 @@ internal static class AppStartup
 
     /// <summary>--probe-out 指定的结果文件路径。</summary>
     public static string? ProbeOut { get; set; }
+
+    /// <summary>--probe-hold 指定的保留秒数；大于 0 时探针跑完不立即退出，便于截图。</summary>
+    public static int ProbeHoldSeconds { get; set; }
 }
 
 internal static class Program
@@ -53,6 +56,9 @@ internal static class Program
         AppStartup.Workspace = workspace;
         AppStartup.UiProbe = ExtractOption(args, "--ui-probe");
         AppStartup.ProbeOut = ExtractOption(args, "--probe-out");
+        AppStartup.ProbeHoldSeconds = int.TryParse(ExtractOption(args, "--probe-hold"), out var holdSeconds)
+            ? holdSeconds
+            : 0;
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(filtered);
     }
 

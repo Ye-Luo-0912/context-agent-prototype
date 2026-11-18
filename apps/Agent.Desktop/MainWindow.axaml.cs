@@ -1171,6 +1171,24 @@ public partial class MainWindow : Window
     }
 
     /// <summary>展开/收起变更页的分组。</summary>
+    /// <summary>点一条变更展开/收起逐行 diff（旧内容来自宿主 artifact，新内容读本机）。</summary>
+    private async void OnToggleChangeDiffClick(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not ChangeRowViewModel row
+            || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        try
+        {
+            await viewModel.ToggleChangeDiffAsync(row).ConfigureAwait(true);
+        }
+        catch (Exception failure)
+        {
+            row.DiffStatus = $"读取 diff 失败：{failure.Message}";
+        }
+    }
+
     private void OnToggleChangeGroupClick(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is ChangeGroupViewModel group)
@@ -1339,7 +1357,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1472,6 +1490,40 @@ public partial class MainWindow : Window
                     }
                 }
             }
+            else if (probe == "expand-change-diff")
+            {
+                // 直接走真实路径：读宿主 artifact + 读本机文件 + 计算 diff。
+                var waited = 0;
+                while (waited < 12000 && viewModel.ChangeGroups.Count == 0)
+                {
+                    if (viewModel.RefreshChangesCommand.CanExecute(null))
+                    {
+                        viewModel.RefreshChangesCommand.Execute(null);
+                    }
+                    await Task.Delay(400).ConfigureAwait(true);
+                    waited += 400;
+                }
+
+                var row = viewModel.ChangeGroups
+                    .SelectMany(group => group.Items)
+                    .FirstOrDefault(item => item.HasOldArtifact && item.HasPath);
+                if (row is null)
+                {
+                    result = "SKIP 变更日志里没有带旧内容工件且有路径的条目";
+                    code = 2;
+                }
+                else
+                {
+                    await viewModel.ToggleChangeDiffAsync(row).ConfigureAwait(true);
+                    // 必须两侧都有内容才算真的比较过；单侧列表不是 diff。
+                    var bothSides = row.DiffStatus.Contains("旧内容：宿主 artifact", StringComparison.Ordinal)
+                        && row.DiffStatus.Contains("新内容：本机文件", StringComparison.Ordinal);
+                    result = row.HasDiffLines && bothSides
+                        ? $"PASS diff 已生成：{row.DiffLines.Count} 行（{row.DiffStatus}）"
+                        : $"FAIL diff 未成立：{row.DiffStatus}";
+                    code = row.HasDiffLines && bothSides ? 0 : 1;
+                }
+            }
             else if (probe == "stop-turn")
             {
                 // 停止按钮只在回合运行中可用；点击后取消是异步的，等状态变化再判断。
@@ -1557,6 +1609,24 @@ public partial class MainWindow : Window
             {
                 // 结果写不出去也不能掩盖退出码。
             }
+        }
+        var hold = AppStartup.ProbeHoldSeconds;
+        if (hold > 0)
+        {
+            // 保留窗口便于人工/截图确认；到时自行退出，避免留下孤儿进程。
+            var end = DateTime.UtcNow.AddSeconds(hold);
+            var timer = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            timer.Tick += (_, _) =>
+            {
+                if (DateTime.UtcNow >= end)
+                {
+                    timer.Stop();
+                    Close();
+                    Environment.Exit(code);
+                }
+            };
+            timer.Start();
+            return;
         }
         Close();
         Environment.Exit(code);
