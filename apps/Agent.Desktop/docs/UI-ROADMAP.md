@@ -105,6 +105,20 @@ P1、P2 放在其后：输入侧与性能是体验增量，不阻塞「能不能
 
 超出部分在列表顶部显示「更早的 N 条已收起（仍可搜索；完整历史仍在本地）」。
 
+### 虚拟化本身：未达成（有证据）
+
+尝试过三次，均失败，已全部回退：
+
+| 做法 | 结果 |
+|---|---|
+| `VirtualizingStackPanel` 换进原宿主（ScrollViewer 在 ItemsControl 外） | 实例化数量不变，滚动慢 7 倍 |
+| `ListBox` 替换宿主 | 虚化生效（155 控件），但行模板解析不出来 |
+| ScrollViewer 移进 `ItemsControl.Template` | XAML 嵌套结构改坏，多次失败 |
+
+**关键发现**（`--ui-probe transcript-host-diag` 实测）：`FindControl("TranscriptItems")=True` 但 `可视树同名=False`——控件被 `IsVisible=False` 隐藏时**不在可视树里**，只存在于名字作用域。之前用 `GetVisualDescendants()` 兜底查找必然失败。
+
+结论：有界保留（最近 300 行）是当前的替代方案，用户可见的问题（长会话变卡）已解决。真正的 UI 虚拟化建议单独一轮，从「先只换宿主、不动模板、用探针验证控件可达」开始。
+
 仍未解决的两条（虚拟化本身）：
 
 '

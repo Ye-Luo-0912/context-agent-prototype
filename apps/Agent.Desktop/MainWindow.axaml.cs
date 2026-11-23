@@ -1486,7 +1486,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1659,6 +1659,18 @@ public partial class MainWindow : Window
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
                 }
+            }
+            else if (probe == "transcript-host-diag")
+            {
+                // 只诊断不改行为：确认对话区的具名控件到底能不能被找到。
+                var byName = this.FindControl<ItemsControl>("TranscriptItems");
+                var visual = this.GetVisualDescendants().OfType<ItemsControl>()
+                    .FirstOrDefault(c => c.Name == "TranscriptItems");
+                var scroll = this.FindControl<ScrollViewer>("TranscriptScroller");
+                result = $"DIAG FindControl(TranscriptItems)={byName is not null} "
+                    + $"可视树同名={visual is not null} ScrollViewer={scroll is not null} "
+                    + $"树内 ItemsControl 总数={this.GetVisualDescendants().OfType<ItemsControl>().Count()}";
+                code = 0;
             }
             else if (probe == "transcript-bench")
             {

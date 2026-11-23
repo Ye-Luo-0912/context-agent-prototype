@@ -695,6 +695,20 @@ internal static class SelfCheckRunner
             !after.Contains("已确认取消") && !after.Contains("已取消"),
             "没有连接时点取消不得声称已取消",
             $"CancelStateText=\"{after}\", CancelPhase={viewModel.CancelPhase}");
+
+        // 已连接但取消结果不可知：只能报「不确定」，不能报已取消。
+        var connected = new ScriptedConnection();
+        var live = new MainWindowViewModel(dispatcher);
+        await live.ConnectForTestsAsync(connected).ConfigureAwait(false);
+        await live.CancelForTestsAsync().ConfigureAwait(false);
+        var liveText = live.CancelStateText;
+        report.Expect(
+            "取消态-不确定时不谎报",
+            live.CancelPhase is CancelRequestPhase.Unknown or CancelRequestPhase.Requested
+            && !liveText.Contains("已确认取消"),
+            "连接可用但结果未知时只能说不知道",
+            $"CancelStateText=\"{liveText}\", CancelPhase={live.CancelPhase}");
+        ReleaseViewModel(live);
         ReleaseViewModel(viewModel);
     }
 
