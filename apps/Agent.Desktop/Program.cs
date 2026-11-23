@@ -22,6 +22,15 @@ internal static class AppStartup
 
     /// <summary>--probe-hold 指定的保留秒数；大于 0 时探针跑完不立即退出，便于截图。</summary>
     public static int ProbeHoldSeconds { get; set; }
+
+    /// <summary>
+    /// --probe-tab 指定探针运行时抽屉停在哪一页（-1 表示不改）。
+    /// 用参数而不是改 ui.json，避免验证流程写入用户偏好。
+    /// </summary>
+    public static int ProbeTabIndex { get; set; } = -1;
+
+    /// <summary>探针启动时的偏好文件快照；退出前还原，避免验证改动用户设置。</summary>
+    public static string? ProbePrefsBackup { get; set; }
 }
 
 internal static class Program
@@ -59,6 +68,9 @@ internal static class Program
         AppStartup.ProbeHoldSeconds = int.TryParse(ExtractOption(args, "--probe-hold"), out var holdSeconds)
             ? holdSeconds
             : 0;
+        AppStartup.ProbeTabIndex = int.TryParse(ExtractOption(args, "--probe-tab"), out var probeTab)
+            ? Math.Clamp(probeTab, -1, 6)
+            : -1;
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(filtered);
     }
 

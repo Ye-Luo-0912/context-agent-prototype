@@ -56,10 +56,18 @@ if (Test-Path $selfCheckReport) {
 $probeResults = @()
 if (-not $SkipProbe) {
     Write-Host '【3/3】控件事件探针…'
+
+    # 探针需要抽屉停在对应页才有控件可点：用 --probe-tab 让应用自己切页，
+    # 不写 ui.json，因此不会改动用户偏好。
     foreach ($action in @('toggle-change-group','cycle-inspector-width','toggle-log-filter')) {
+        switch ($action) {
+            'toggle-change-group' { $tab = 1 }
+            'toggle-log-filter'   { $tab = 3 }
+            default               { $tab = 0 }
+        }
         $out = Join-Path $env:TEMP "agent-desktop-probe-$action.txt"
         Remove-Item $out -ErrorAction SilentlyContinue
-        $proc = Start-Process -FilePath $exe -ArgumentList '--workspace',$Workspace,'--ui-probe',$action,'--probe-out',$out -PassThru
+        $proc = Start-Process -FilePath $exe -ArgumentList '--workspace',$Workspace,'--ui-probe',$action,'--probe-out',$out,'--probe-tab',$tab -PassThru
         $until = (Get-Date).AddSeconds(60)
         while (-not $proc.HasExited -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 300 }
         if (-not $proc.HasExited) { $proc.Kill(); $probeResults += "FAIL $action 超时"; continue }
@@ -68,6 +76,7 @@ if (-not $SkipProbe) {
         if ($proc.ExitCode -eq 2) { $probeResults += "SKIP $action $line" } else { $probeResults += "$line" }
     }
     Get-Process Agent.Desktop,agent-host -ErrorAction SilentlyContinue | Stop-Process -Force
+
     $probeResults | ForEach-Object { Write-Host $_ }
 }
 

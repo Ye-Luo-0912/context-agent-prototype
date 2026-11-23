@@ -23,6 +23,44 @@ public static class UiPreferences
         double WindowHeight = DefaultWindowHeight,
         bool WindowMaximized = false);
 
+    /// <summary>
+    /// 偏好文件的原始内容快照。探针模式用它把「应用自己写进去的偏好」还原，
+    /// 让验证流程不留副作用。
+    /// </summary>
+    public static string CaptureRawText()
+    {
+        try
+        {
+            return File.Exists(PathFile) ? File.ReadAllText(PathFile) : string.Empty;
+        }
+        catch (Exception)
+        {
+            return string.Empty;
+        }
+    }
+
+    /// <summary>把偏好文件还原成给定内容；空字符串表示原本没有该文件。</summary>
+    public static void RestoreRawText(string raw)
+    {
+        try
+        {
+            if (raw.Length == 0)
+            {
+                if (File.Exists(PathFile))
+                {
+                    File.Delete(PathFile);
+                }
+                return;
+            }
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PathFile)!);
+            File.WriteAllText(PathFile, raw);
+        }
+        catch (Exception)
+        {
+            // 还原失败不影响探针结论，也不应让进程崩溃。
+        }
+    }
+
     private static string PathFile =>
         Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

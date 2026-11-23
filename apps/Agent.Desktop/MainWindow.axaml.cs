@@ -70,6 +70,15 @@ public partial class MainWindow : Window
             // 合成鼠标点击在自动化环境里不可靠（本项目反复踩到），这里给确定答案。
             if (!string.IsNullOrEmpty(AppStartup.UiProbe))
             {
+                // --probe-tab：由参数决定抽屉停在哪一页，不写 ui.json、不污染用户偏好。
+                // 探针会切页，而应用自己会在退出时保存偏好；这里先留快照，跑完还原。
+                AppStartup.ProbePrefsBackup = Infrastructure.UiPreferences.CaptureRawText();
+                if (AppStartup.ProbeTabIndex >= 0
+                    && DataContext is MainWindowViewModel probeViewModel)
+                {
+                    probeViewModel.IsInspectorOpen = true;
+                    probeViewModel.InspectorTabIndex = AppStartup.ProbeTabIndex;
+                }
                 Avalonia.Threading.DispatcherTimer.RunOnce(RunUiProbe, TimeSpan.FromSeconds(2));
             }
 
@@ -1494,6 +1503,7 @@ public partial class MainWindow : Window
             {
                 result = "FAIL 窗口没有 ViewModel";
             }
+
             else if (probe == "toggle-change-group")
             {
                 // 变更日志要等连接与快照就绪后才读得到：轮询等一会儿再判断，
@@ -1967,6 +1977,11 @@ public partial class MainWindow : Window
             };
             timer.Start();
             return;
+        }
+        // 探针跑完把偏好还原，验证流程不留副作用。
+        if (AppStartup.ProbePrefsBackup is { } backup)
+        {
+            Infrastructure.UiPreferences.RestoreRawText(backup);
         }
         Close();
         Environment.Exit(code);
