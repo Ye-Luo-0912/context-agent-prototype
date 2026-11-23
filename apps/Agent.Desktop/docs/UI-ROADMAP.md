@@ -105,7 +105,34 @@ P1、P2 放在其后：输入侧与性能是体验增量，不阻塞「能不能
 
 超出部分在列表顶部显示「更早的 N 条已收起（仍可搜索；完整历史仍在本地）」。
 
-### 虚拟化本身：未达成（有证据）
+### 虚拟化本身：技术可行但被 Markdown 控件挡住（结论有数据）
+
+用 `scripts/xaml-tree.ps1` 取证后，结构终于搞清楚了（这也是之前反复改坏的原因）：
+
+```
+ScrollViewer(TranscriptScroller) 756..976
+  StackPanel 759..975
+    Border(banner)             761..766
+    ItemsControl(TranscriptItems) 767..923
+    StackPanel(approvals)      925..974   ← 与列表同级，也在同一个 ScrollViewer 里
+```
+
+`items(TranscriptItems)` 其实在 923 行就闭合了；973 行的 `</ItemsControl>` 属于审批卡里的嵌套列表。
+之前按「973 是列表闭合」动刀，必然破坏结构。
+
+换成 ListBox（自带虚拟化）后实测：
+
+| 指标 | 全量渲染 | ListBox 虚拟化 |
+|---|---|---|
+| 实例化控件（1500 行） | 17033 | **167** |
+| 强制重排 | 66 ms | **2 ms** |
+
+**但出现不可接受的回归**：`AssistantMessageRow` 里的自定义 `MarkdownView` 在 ListBox 容器内不渲染正文（只显示 "Agent 时间" 与光标），而 `NoticeRow` 正常。已回退。
+
+下一步要做得先回答：`MarkdownView` 为什么在虚拟化容器里不出字（怀疑与它自绘/测量时机有关），修好它再切 ListBox。
+
+### 早期尝试（已回退）
+
 
 尝试过三次，均失败，已全部回退：
 

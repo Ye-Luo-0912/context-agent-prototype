@@ -74,6 +74,16 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 
 **结论**：这个交互目前只能人工验证——发一个长任务，点「停止」，确认状态栏从「已请求取消」走到「已确认取消（屏障已过）」。
 
+## `xaml-tree.ps1`：XAML 结构取证
+
+改这段 XAML 时反复因为「数错标签归属」把文件改坏，所以有了这个工具：
+
+```powershell
+pwsh -File apps/Agent.Desktop/scripts/xaml-tree.ps1 -Path apps/Agent.Desktop/MainWindow.axaml -Name TranscriptItems -Children
+```
+
+输出目标元素的完整祖先路径、自身开闭行号、以及（带 `-Children` 时）直接子元素范围。它会警告标签不匹配，能立刻发现改坏的结构。
+
 ## 为什么不用鼠标模拟
 
 合成鼠标点击在这个应用上**不可靠**：同一个控件快速点击常失败、慢点击也可能不命中，而同一次点击换到别的控件又能成功。历史上这导致多轮「点了没反应」的误判，实际代码是好的。

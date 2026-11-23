@@ -93,7 +93,7 @@ public partial class MainWindow : Window
                             // 只有用户仍停在底部时才跟随；向上翻阅读历史不抢滚动。
                             if (viewModel.IsPinnedToBottom)
                             {
-                                this.FindControl<ScrollViewer>("TranscriptScroller")?.ScrollToEnd();
+                                FindTranscriptScroller()?.ScrollToEnd();
                             }
                         });
                     viewModel.TranscriptChanged += ScrollToEnd;
@@ -101,7 +101,7 @@ public partial class MainWindow : Window
                     viewModel.ApprovalAppeared += (_, _) => Dispatcher.UIThread.Post(() =>
                     {
                         // 审批卡在对话流末尾：出现时滚到底，让「等你批准」可见。
-                        this.FindControl<ScrollViewer>("TranscriptScroller")?.ScrollToEnd();
+                        FindTranscriptScroller()?.ScrollToEnd();
                     });
         viewModel.SearchNavigateRequested += (_, index) =>
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
@@ -113,7 +113,7 @@ public partial class MainWindow : Window
             });
                     viewModel.Transcript.CollectionChanged += ScrollToEnd;
 
-                    if (this.FindControl<ScrollViewer>("TranscriptScroller") is { } scroller)
+                    if (FindTranscriptScroller() is { } scroller)
                     {
                         scroller.ScrollChanged += (_, _) =>
                         {
@@ -293,6 +293,26 @@ public partial class MainWindow : Window
     }
 
     /// <summary>拖到输入框上方时只在带文件时显示可放置。</summary>
+    private ScrollViewer? _transcriptScrollerCache;
+
+    /// <summary>
+    /// 对话区滚动容器。它现在位于 ItemsControl 的 ControlTemplate 里，
+    /// 具名查找取不到，只能在渲染后从可视树里找；找到就缓存。
+    /// </summary>
+    private ScrollViewer? FindTranscriptScroller()
+    {
+        if (_transcriptScrollerCache is { } cached && cached.Parent is not null)
+        {
+            return cached;
+        }
+        // ListBox 的 ScrollViewer 在它自己的模板里，从列表往下找。
+        _transcriptScrollerCache = this.FindControl<ItemsControl>("TranscriptItems")?
+            .GetVisualDescendants()
+            .OfType<ScrollViewer>()
+            .FirstOrDefault();
+        return _transcriptScrollerCache;
+    }
+
     private void OnComposerDragOver(object? sender, DragEventArgs e)
     {
         e.DragEffects = e.DataTransfer is { } transfer && transfer.Contains(DataFormat.File)
@@ -1427,7 +1447,7 @@ public partial class MainWindow : Window
         {
             return;
         }
-        if (this.FindControl<ScrollViewer>("TranscriptScroller") is { } scroller)
+        if (FindTranscriptScroller() is { } scroller)
         {
             // 标记为程序化滚动：ScrollChanged 里据此区分「跟随」与「用户滚走」。
             _isProgrammaticScroll = true;
@@ -1676,7 +1696,7 @@ public partial class MainWindow : Window
                 var byName = this.FindControl<ItemsControl>("TranscriptItems");
                 var visual = this.GetVisualDescendants().OfType<ItemsControl>()
                     .FirstOrDefault(c => c.Name == "TranscriptItems");
-                var scroll = this.FindControl<ScrollViewer>("TranscriptScroller");
+                var scroll = FindTranscriptScroller();
                 result = $"DIAG FindControl(TranscriptItems)={byName is not null} "
                     + $"可视树同名={visual is not null} ScrollViewer={scroll is not null} "
                     + $"树内 ItemsControl 总数={this.GetVisualDescendants().OfType<ItemsControl>().Count()}";
@@ -1687,9 +1707,9 @@ public partial class MainWindow : Window
                 // 可复现的会话基准：注入 N 行 → 量布局与滚动耗时，并数出实际实例化的控件量。
                 // 只影响本次进程的内存数据，不写入任何存储，也不连宿主。
                 const int rows = 1500;
-                var scroller = this.FindControl<ScrollViewer>("TranscriptScroller");
+                // ListBox 自带滚动容器；这里只校验列表本身可解析。
                 var items = this.FindControl<ItemsControl>("TranscriptItems");
-                if (scroller is null || items is null)
+                if (items is null)
                 {
                     result = "FAIL 找不到对话区控件";
                     code = 1;
@@ -1737,21 +1757,28 @@ public partial class MainWindow : Window
                         .OfType<Control>()
                         .Count();
 
+                    // 渲染完成后再取模板里的 ScrollViewer；取不到就只报布局数据。
+                    var scroller = FindTranscriptScroller();
                     var scrollWatch = System.Diagnostics.Stopwatch.StartNew();
                     var steps = 10;
-                    for (var step = 1; step <= steps; step++)
+                    if (scroller is not null)
                     {
-                        var extent = scroller.Extent.Height;
-                        var viewport = scroller.Viewport.Height;
-                        var max = Math.Max(1, extent - viewport);
-                        scroller.Offset = new Avalonia.Vector(0, max * step / steps);
-                        this.UpdateLayout();
-                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        for (var step = 1; step <= steps; step++)
+                        {
+                            var extent = scroller.Extent.Height;
+                            var viewport = scroller.Viewport.Height;
+                            var max = Math.Max(1, extent - viewport);
+                            scroller.Offset = new Avalonia.Vector(0, max * step / steps);
+                            this.UpdateLayout();
+                            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        }
                     }
                     scrollWatch.Stop();
 
-                    result = $"BENCH 行数={rows} 已实例化控件={realized} 首屏布局={layoutWatch.ElapsedMilliseconds}ms "
-                        + $"滚动{steps}次共={scrollWatch.ElapsedMilliseconds}ms 平均={scrollWatch.ElapsedMilliseconds / (double)steps:0.0}ms";
+                    var scrollText = scroller is null
+                        ? "滚动=未取到滚动容器"
+                        : $"滚动{steps}次共={scrollWatch.ElapsedMilliseconds}ms 平均={scrollWatch.ElapsedMilliseconds / (double)steps:0.0}ms";
+                    result = $"BENCH 行数={rows} 已实例化控件={realized} 首屏布局={layoutWatch.ElapsedMilliseconds}ms " + scrollText;
                     code = 0;
                 }
             }
