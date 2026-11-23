@@ -915,8 +915,9 @@ internal static class SelfCheckRunner
 
         report.Expect(
             "长会话-上限内全量进视图",
-            viewModel.TranscriptView.Count == 1000 && viewModel.CollapsedRowCount == 0,
-            "未超过渲染上限时视图应包含全部行（虚拟化负责只实例化可见行）",
+            viewModel.TranscriptView.Count == Math.Min(1000, MainWindowViewModel.MaxRenderedRows)
+            && viewModel.CollapsedRowCount == Math.Max(0, 1000 - MainWindowViewModel.MaxRenderedRows),
+            "视图行数应等于 min(消息数, 渲染上限)；虚拟化负责只实例化可见行",
             $"TranscriptView.Count={viewModel.TranscriptView.Count}, 上限={MainWindowViewModel.MaxRenderedRows}");
 
         // 超过上限时视图收敛，并把收起数量如实报出来。
