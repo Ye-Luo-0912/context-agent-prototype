@@ -306,7 +306,7 @@ public partial class MainWindow : Window
             return cached;
         }
         // ListBox 的 ScrollViewer 在它自己的模板里，从列表往下找。
-        _transcriptScrollerCache = this.FindControl<ItemsControl>("TranscriptItems")?
+        _transcriptScrollerCache = this.FindControl<ListBox>("TranscriptList")?
             .GetVisualDescendants()
             .OfType<ScrollViewer>()
             .FirstOrDefault();
@@ -952,7 +952,7 @@ public partial class MainWindow : Window
     /// <summary>把命中行滚动到可见区域。</summary>
     private void ScrollTranscriptToRow(int index)
     {
-        if (this.FindControl<ItemsControl>("TranscriptItems") is not { } items)
+        if (this.FindControl<ListBox>("TranscriptList") is not { } items)
         {
             return;
         }
@@ -1693,7 +1693,7 @@ public partial class MainWindow : Window
             else if (probe == "transcript-host-diag")
             {
                 // 只诊断不改行为：确认对话区的具名控件到底能不能被找到。
-                var byName = this.FindControl<ItemsControl>("TranscriptItems");
+                var byName = this.FindControl<ListBox>("TranscriptList");
                 var visual = this.GetVisualDescendants().OfType<ItemsControl>()
                     .FirstOrDefault(c => c.Name == "TranscriptItems");
                 var scroll = FindTranscriptScroller();
@@ -1708,7 +1708,7 @@ public partial class MainWindow : Window
                 // 只影响本次进程的内存数据，不写入任何存储，也不连宿主。
                 const int rows = 1500;
                 // ListBox 自带滚动容器；这里只校验列表本身可解析。
-                var items = this.FindControl<ItemsControl>("TranscriptItems");
+                var items = this.FindControl<ListBox>("TranscriptList");
                 if (items is null)
                 {
                     result = "FAIL 找不到对话区控件";
@@ -1757,6 +1757,23 @@ public partial class MainWindow : Window
                         .OfType<Control>()
                         .Count();
 
+                    // MarkdownView 用 120ms 合并定时器重建子元素：先让定时器有机会跑，
+                    // 否则会误判成「文本渲染不出来」。
+                    for (var settle = 0; settle < 3; settle++)
+                    {
+                        await Task.Delay(180).ConfigureAwait(true);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    }
+
+                    // 诊断：MarkdownView 到底有没有拿到文本、有没有建出子元素。
+                    var mdViews = items.GetVisualDescendants()
+                        .OfType<FocusAgent.Desktop.Views.MarkdownView>()
+                        .ToList();
+                    var mdSample = mdViews.Count == 0
+                        ? "无 MarkdownView"
+                        : string.Join(" | ", mdViews.Take(3).Select(view =>
+                            $"text={(view.Text?.Length ?? -1)},children={view.Children.Count}"));
+
                     // 渲染完成后再取模板里的 ScrollViewer；取不到就只报布局数据。
                     var scroller = FindTranscriptScroller();
                     var scrollWatch = System.Diagnostics.Stopwatch.StartNew();
@@ -1778,7 +1795,7 @@ public partial class MainWindow : Window
                     var scrollText = scroller is null
                         ? "滚动=未取到滚动容器"
                         : $"滚动{steps}次共={scrollWatch.ElapsedMilliseconds}ms 平均={scrollWatch.ElapsedMilliseconds / (double)steps:0.0}ms";
-                    result = $"BENCH 行数={rows} 已实例化控件={realized} 首屏布局={layoutWatch.ElapsedMilliseconds}ms " + scrollText;
+                    result = $"BENCH 行数={rows} 已实例化控件={realized} 首屏布局={layoutWatch.ElapsedMilliseconds}ms " + scrollText + $" ‖ MD[{mdViews.Count}]: {mdSample}";
                     code = 0;
                 }
             }

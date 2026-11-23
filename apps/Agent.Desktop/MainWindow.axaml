@@ -753,19 +753,88 @@
                       Click="OnCloseSearchClick" ToolTip.Tip="关闭搜索（Esc）" />
             </StackPanel>
           </Border>
-          <ScrollViewer x:Name="TranscriptScroller" Padding="26,18"
-                        VerticalScrollBarVisibility="Auto"
-                        IsVisible="{Binding HasTranscript}">
-            <StackPanel MaxWidth="860" HorizontalAlignment="Left" Spacing="10">
-              <!-- 有界保留：界面只渲染最近若干行，更早的收进提示里 -->
-              <Border IsVisible="{Binding HasCollapsedRows}" Background="{StaticResource SurfaceInset}"
+          <!-- 对话区：审批卡停靠底部、「已收起」提示停靠顶部，列表填满剩余空间。
+               列表用 ListBox：自带 ScrollViewer + 虚拟化面板。 -->
+          <DockPanel>
+              <Border DockPanel.Dock="Top" IsVisible="{Binding HasCollapsedRows}" Background="{StaticResource SurfaceInset}"
                       BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="8"
                       Padding="10,6" Margin="0,0,0,8">
                 <TextBlock Text="{Binding CollapsedRowsText}" FontSize="9.5"
                            Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
               </Border>
-              <ItemsControl x:Name="TranscriptItems" ItemsSource="{Binding TranscriptView}">
-                                <ItemsControl.DataTemplates>
+              <StackPanel IsVisible="{Binding HasPendingApprovals}" Spacing="6" Margin="0,6,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock Text="⏸" FontSize="11" Foreground="{StaticResource StateWarningBright}"
+                             VerticalAlignment="Center" />
+                  <TextBlock Text="需要你的批准才能继续（本轮已停下等待）" FontSize="10.5"
+                             Foreground="{StaticResource StateWarningBright}" VerticalAlignment="Center" />
+                </StackPanel>
+              <ItemsControl ItemsSource="{Binding Approvals}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ApprovalItemViewModel">
+                    <Border Background="{StaticResource StateWarningSurface}" BorderBrush="{StaticResource StateWarningStroke}" BorderThickness="1"
+                            CornerRadius="12" Padding="14" Margin="0,6">
+                      <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                          <Border Background="{StaticResource StateWarningStroke}" CornerRadius="6" Padding="6,2">
+                            <TextBlock Text="权限" FontSize="10" Foreground="{StaticResource StateWarningBright}" />
+                          </Border>
+                          <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold"
+                                     FontSize="12.5" Foreground="{StaticResource StateWarningBright}" TextTrimming="CharacterEllipsis"
+                                     VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding RequestIdLine}" FontSize="9.5"
+                                       Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"
+                                       ToolTip.Tip="{Binding RequestId}" />
+                            <Button Classes="ghost copy" Content="复制" FontSize="9" Padding="4,0"
+                                    Click="OnCopyClick" Tag="{Binding RequestId}"
+                                    ToolTip.Tip="复制完整请求号（应答时用来核对）" />
+                          </StackPanel>
+                        </Grid>
+                        <TextBlock Text="{Binding RiskLine}" FontSize="11" Foreground="{StaticResource StateWarning}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding TargetLine}" FontSize="11"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"
+                                   MaxWidth="580" />
+                        <TextBlock Text="{Binding ScopeLine}" FontSize="10"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                        <!-- 出处说明：本机只负责把应答送回宿主，授权判定在宿主侧 -->
+                        <TextBlock Text="本机应答仅把结果送回宿主；是否放行由宿主判定，本页不构成授权来源。"
+                                   FontSize="9.5" Foreground="{StaticResource TextMuted}"
+                                   TextWrapping="Wrap" MaxWidth="580" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                          <Button Classes="ghost" Content="拒绝" Command="{Binding DenyCommand}" />
+                          <Button Classes="primary" Content="允许一次" Command="{Binding AllowCommand}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              </StackPanel>
+            <ListBox x:Name="TranscriptList" ItemsSource="{Binding TranscriptView}"
+                     IsVisible="{Binding HasTranscript}" Padding="26,18"
+                     Background="Transparent" BorderThickness="0" Focusable="False"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto">
+              <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                  <Setter Property="Padding" Value="0" />
+                  <Setter Property="Margin" Value="0" />
+                  <Setter Property="MinHeight" Value="0" />
+                  <Setter Property="Background" Value="Transparent" />
+                  <Setter Property="Focusable" Value="False" />
+                  <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                  <Setter Property="VerticalContentAlignment" Value="Top" />
+                </Style>
+                <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+                  <Setter Property="Background" Value="Transparent" />
+                </Style>
+                <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+                  <Setter Property="Background" Value="Transparent" />
+                </Style>
+              </ListBox.Styles>
+                                <ListBox.DataTemplates>
                   <DataTemplate DataType="vm:DayDividerRow">
                     <Border Margin="0,12,0,6">
                       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
@@ -918,62 +987,9 @@
                                     </Panel>
                                   </Border>
                                 </DataTemplate>
-                </ItemsControl.DataTemplates>
-
-              </ItemsControl>
-
-              <StackPanel IsVisible="{Binding HasPendingApprovals}" Spacing="6" Margin="0,6,0,0">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <TextBlock Text="⏸" FontSize="11" Foreground="{StaticResource StateWarningBright}"
-                             VerticalAlignment="Center" />
-                  <TextBlock Text="需要你的批准才能继续（本轮已停下等待）" FontSize="10.5"
-                             Foreground="{StaticResource StateWarningBright}" VerticalAlignment="Center" />
-                </StackPanel>
-              <ItemsControl ItemsSource="{Binding Approvals}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:ApprovalItemViewModel">
-                    <Border Background="{StaticResource StateWarningSurface}" BorderBrush="{StaticResource StateWarningStroke}" BorderThickness="1"
-                            CornerRadius="12" Padding="14" Margin="0,6">
-                      <StackPanel Spacing="8">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                          <Border Background="{StaticResource StateWarningStroke}" CornerRadius="6" Padding="6,2">
-                            <TextBlock Text="权限" FontSize="10" Foreground="{StaticResource StateWarningBright}" />
-                          </Border>
-                          <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold"
-                                     FontSize="12.5" Foreground="{StaticResource StateWarningBright}" TextTrimming="CharacterEllipsis"
-                                     VerticalAlignment="Center" />
-                          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding RequestIdLine}" FontSize="9.5"
-                                       Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"
-                                       ToolTip.Tip="{Binding RequestId}" />
-                            <Button Classes="ghost copy" Content="复制" FontSize="9" Padding="4,0"
-                                    Click="OnCopyClick" Tag="{Binding RequestId}"
-                                    ToolTip.Tip="复制完整请求号（应答时用来核对）" />
-                          </StackPanel>
-                        </Grid>
-                        <TextBlock Text="{Binding RiskLine}" FontSize="11" Foreground="{StaticResource StateWarning}"
-                                   TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding TargetLine}" FontSize="11"
-                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"
-                                   MaxWidth="580" />
-                        <TextBlock Text="{Binding ScopeLine}" FontSize="10"
-                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
-                        <!-- 出处说明：本机只负责把应答送回宿主，授权判定在宿主侧 -->
-                        <TextBlock Text="本机应答仅把结果送回宿主；是否放行由宿主判定，本页不构成授权来源。"
-                                   FontSize="9.5" Foreground="{StaticResource TextMuted}"
-                                   TextWrapping="Wrap" MaxWidth="580" />
-                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                          <Button Classes="ghost" Content="拒绝" Command="{Binding DenyCommand}" />
-                          <Button Classes="primary" Content="允许一次" Command="{Binding AllowCommand}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              </StackPanel>
-            </StackPanel>
-          </ScrollViewer>
+                </ListBox.DataTemplates>
+            </ListBox>
+          </DockPanel>
 
           </DockPanel>
 

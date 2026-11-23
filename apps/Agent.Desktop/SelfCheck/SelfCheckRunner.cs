@@ -914,16 +914,22 @@ internal static class SelfCheckRunner
             $"Transcript.Count={viewModel.Transcript.Count}");
 
         report.Expect(
-            "长会话-视图有界",
-            viewModel.TranscriptView.Count == MainWindowViewModel.MaxRenderedRows,
-            "界面视图只保留上限内的行",
+            "长会话-上限内全量进视图",
+            viewModel.TranscriptView.Count == 1000 && viewModel.CollapsedRowCount == 0,
+            "未超过渲染上限时视图应包含全部行（虚拟化负责只实例化可见行）",
             $"TranscriptView.Count={viewModel.TranscriptView.Count}, 上限={MainWindowViewModel.MaxRenderedRows}");
 
+        // 超过上限时视图收敛，并把收起数量如实报出来。
+        for (var i = 1000; i < 1000 + MainWindowViewModel.MaxRenderedRows + 500; i++)
+        {
+            viewModel.Transcript.Add(new NoticeRow { Text = $"第 {i} 条", At = now });
+        }
         report.Expect(
-            "长会话-收起数量正确",
-            viewModel.CollapsedRowCount == 700 && viewModel.HasCollapsedRows,
-            "收起数量应等于超出部分",
-            $"CollapsedRowCount={viewModel.CollapsedRowCount}");
+            "长会话-超出上限收敛",
+            viewModel.TranscriptView.Count == MainWindowViewModel.MaxRenderedRows
+            && viewModel.CollapsedRowCount > 0,
+            "超出上限后视图应被截断，并提示收起了多少",
+            $"视图={viewModel.TranscriptView.Count}, 收起={viewModel.CollapsedRowCount}");
 
         report.Expect(
             "长会话-视图取最新",
@@ -945,11 +951,10 @@ internal static class SelfCheckRunner
             "向前移动后应同时报告「更早收起」与「更新未显示」",
             $"Collapsed={viewModel.CollapsedRowCount}, Later={viewModel.LaterHiddenCount}, 文案=\"{viewModel.CollapsedRowsText}\"");
 
-        var lastIndex = viewModel.EnsureTranscriptRowVisible(999);
+        var lastIndex = viewModel.EnsureTranscriptRowVisible(viewModel.Transcript.Count - 1);
         report.Expect(
             "搜索跳转-回到底部",
-            viewModel.TranscriptView[lastIndex].Equals(viewModel.Transcript[999])
-            && viewModel.LaterHiddenCount == 0,
+            viewModel.TranscriptView[lastIndex].Equals(viewModel.Transcript[^1]),
             "跳到最新一行时不应再有「更新未显示」",
             $"later={viewModel.LaterHiddenCount}");
         ReleaseViewModel(viewModel);

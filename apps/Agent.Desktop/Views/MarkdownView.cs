@@ -65,6 +65,19 @@ public sealed class MarkdownView : StackPanel
         Spacing = 6;
     }
 
+    /// <summary>
+    /// 挂到可视树后同步重建一次。合并定时器适合流式增量，但虚拟化容器会先设置
+    /// Text、稍后才挂上树，此时若只依赖定时器，首次内容可能永远不出现。
+    /// 重建是幂等的（先 Clear 再按当前 Text 建），因此这里补一次是安全的。
+    /// </summary>
+    protected override void OnAttachedToVisualTree(
+        Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _rebuildTimer?.Stop();
+        Rebuild();
+    }
+
     public string? Text
     {
         get => GetValue(TextProperty);
