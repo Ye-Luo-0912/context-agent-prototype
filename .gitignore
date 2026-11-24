@@ -26,6 +26,36 @@ apps/**/obj/
 /bash.exe.stackdump
 
 # Local tool state and Python caches (not part of any deliverable).
+/experiment-evidence/
 .trae/
 __pycache__/
 .workbuddy/
+
+# Isolated agent-autonomy build and dependency caches.
+/target-debian12-agent-feedback/
+/target-feedback-cargo-home/
+/target-debian12-agent-reliability/
+/target-debian12-agent-retry/
+/target-debian12-agent-schema-host/
+/target-debian12-agent-retry-gate/
+/target-debian12-agent-tb74-repair-20261007/
+/target-debian12-agent-tb75-optimization-20261008/
+
+# .NET test runner results
+clients/dotnet/**/TestResults/
+
+# Large local experiment/review binaries and scratch outputs (kept locally, not tracked)
+/artifacts/
+/pelican-bicycle.html
+
+# Unlinked >1 MiB raw TB audit JSON dumps (kept locally; live docs reference .md reports)
+/docs/experiments/terminal-bench-pilot/TB72_CANDIDATE_CONTINUATION_20261005.json
+/docs/experiments/terminal-bench-pilot/TB72_CONCISE_POLICY_CODING_AUTONOMOUS_E2E_20261005.json
+/docs/experiments/terminal-bench-pilot/TB73_ACCEPTANCE_RETENTION_AUTONOMOUS_E2E_20261006.json
+/docs/experiments/terminal-bench-pilot/TB74_CODE_REPAIR_AND_AUTONOMOUS_E2E_20261007.json
+/docs/experiments/terminal-bench-pilot/TB76_NETWORK_CONTINUATION_20261008.json
+/docs/experiments/terminal-bench-pilot/TB76_WORKSPACE_RESUME_AND_COMPACT_VALIDATION_20261008.json
+/docs/experiments/terminal-bench-pilot/TB78_SSE_BUFFER_AUTONOMOUS_RETEST_20261009.json
+/docs/experiments/terminal-bench-pilot/TB80_FINAL_AUDIT_20261010.json
+/docs/experiments/terminal-bench-pilot/TB81_FINAL_AUDIT_20261011.json
+/docs/experiments/terminal-bench-pilot/TB82_FINAL_AUDIT_20261011.json
