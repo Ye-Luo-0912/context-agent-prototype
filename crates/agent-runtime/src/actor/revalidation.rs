@@ -1,0 +1,464 @@
+//! Hash-only revalidation shares the existing Actor operation lane. The
+//! worker owns a clone, never live task state or effect authority.
+use super::*;
+use crate::execution::body_cache::{
+    CARRIED_READ_OWNER, CarriedReadBody, MAX_CARRIED_READS, MAX_PROTOCOL_BODIES,
+    MAX_PROTOCOL_BODY_BYTES, MAX_PROTOCOL_BODY_TOTAL_BYTES,
+};
+use agent_contracts::{FileBodyWindow, ResourceVersionOracle, ToolExecutionFacts};
+use futures_util::FutureExt;
+use std::panic::AssertUnwindSafe;
+use tokio::io::AsyncReadExt;
+use tokio::time::Instant;
+
+pub(super) const REVALIDATION_TIMEOUT: Duration = Duration::from_secs(5);
+const REVALIDATION_CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
+
+async fn revalidate_round(
+    mut execution: ExecutionState,
+    oracle: &dyn ResourceVersionOracle,
+    query: &str,
+    priority: &[String],
+    deadline: Instant,
+) -> AgentResult<ExecutionState> {
+    let check_files = execution.revalidate_file_facts(oracle, query, priority);
+    let checks =
+        match tokio::time::timeout_at(deadline, AssertUnwindSafe(check_files).catch_unwind()).await
+        {
+            Ok(Ok(checks)) => checks,
+            Ok(Err(_)) => {
+                return Err(AgentError::Internal(
+                    "resource revalidation panicked; prior freshness retained".into(),
+                ));
+            }
+            Err(_) => {
+                return Err(AgentError::Internal(
+                    "resource revalidation exceeded its 5s deadline; prior freshness retained"
+                        .into(),
+                ));
+            }
+        };
+    execution.task_notes.clear_checks();
+    execution
+        .task_notes
+        .check_sources(
+            oracle,
+            checks,
+            query,
+            execution.directive_revision,
+            deadline,
+        )
+        .await;
+    Ok(execution)
+}
+
+pub(super) struct PendingRevalidation {
+    has_external_context: bool,
+    task: JoinHandle<()>,
+    result: Arc<tokio::sync::Mutex<Option<AgentResult<RevalidatedRound>>>>,
+}
+
+struct RevalidatedRound {
+    execution: ExecutionState,
+    bodies: Vec<(FileBodyWindow, String)>,
+}
+
+fn covers_read_window(available: &FileBodyWindow, requested: &FileBodyWindow) -> bool {
+    available == requested
+        || agent_contracts::visible_body_windows_cover(
+            std::slice::from_ref(available),
+            &requested.path,
+            requested.revision.as_deref(),
+            requested.start_line,
+            requested.end_line,
+        ) && (!requested.covers_file || available.covers_file)
+}
+
+async fn load_read_windows(
+    workspace: &agent_workspace::Workspace,
+    execution: &ExecutionState,
+    relevant: &[String],
+) -> Vec<(FileBodyWindow, String)> {
+    let mut bodies = Vec::new();
+    let mut total_bytes = 0;
+    // Sealing makes a window recoverable. Only current demand warrants
+    // opening its artifact and spending model input on the body. Preserve
+    // the existing newest-first order among eligible windows.
+    for read in execution
+        .carried_reads
+        .iter()
+        .filter(|read| relevant.contains(&read.window.path))
+    {
+        if bodies.len() == MAX_PROTOCOL_BODIES {
+            break;
+        }
+        let window = &read.window;
+        if !read.validate()
+            || !execution.checked_files.iter().any(|fact| {
+                fact.path == window.path
+                    && Some(fact.digest.as_str()) == window.revision.as_deref()
+                    && fact.freshness == ResourceFreshness::Fresh
+            })
+        {
+            continue;
+        }
+        let max = (MAX_PROTOCOL_BODY_TOTAL_BYTES - total_bytes).min(MAX_PROTOCOL_BODY_BYTES);
+        if let Some(body) = retained_read_body(workspace, read, max).await {
+            total_bytes += body.len();
+            bodies.push((window.clone(), body));
+        }
+    }
+    bodies
+}
+
+async fn retained_read_body(
+    workspace: &agent_workspace::Workspace,
+    read: &CarriedReadBody,
+    max_bytes: usize,
+) -> Option<String> {
+    let locator = ArtifactLocator::parse_sealed(&read.artifact_ref).ok()?;
+    let (_, file) = workspace
+        .open_artifact_for_run(&read.artifact_ref, locator.run_id())
+        .await
+        .ok()?;
+    let mut bytes = Vec::new();
+    file.into_tokio()
+        .take(max_bytes as u64 + 1)
+        .read_to_end(&mut bytes)
+        .await
+        .ok()?;
+    if bytes.is_empty()
+        || bytes.len() > max_bytes
+        || locator.digest() != Some(ContentDigest::sha256_bytes(&bytes))
+    {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
+}
+
+impl RuntimeActor {
+    pub(super) async fn retain_read_window(
+        &mut self,
+        output: &ToolOutput,
+        facts: &ToolExecutionFacts,
+    ) {
+        let [touch] = facts.resource_touches() else {
+            return;
+        };
+        let Some(window) = crate::prompt::file_read_window_from_output(output, touch) else {
+            return;
+        };
+        let Some(revision) = window.revision.as_deref() else {
+            return;
+        };
+        let Some(turn) = self.state.turn.as_mut() else {
+            return;
+        };
+        if facts.may_mutate_workspace() != Some(false)
+            || !window.complete
+            || output.model_content.is_empty()
+            || output.model_content.len() > MAX_PROTOCOL_BODY_BYTES
+            || !turn.execution.checked_files.iter().any(|fact| {
+                fact.path == window.path
+                    && fact.digest == revision
+                    && fact.freshness == ResourceFreshness::Fresh
+            })
+        {
+            return;
+        }
+        let Some(workspace) = self.services.artifact_workspace() else {
+            return;
+        };
+        let existing = &mut turn.execution.carried_reads;
+        let deadline = Instant::now() + Duration::from_millis(250);
+        if let Some(index) = existing
+            .iter()
+            .position(|read| covers_read_window(&read.window, &window))
+        {
+            match tokio::time::timeout_at(
+                deadline,
+                retained_read_body(workspace, &existing[index], MAX_PROTOCOL_BODY_BYTES),
+            )
+            .await
+            {
+                Ok(Some(_)) => {
+                    let previous = existing.remove(index);
+                    existing.insert(0, previous);
+                    return;
+                }
+                Ok(None) => {
+                    existing.remove(index);
+                }
+                Err(_) => return,
+            }
+        }
+        // Optional observational evidence. Publish a reference only after
+        // its body has actually sealed, and bound disk delay on the actor.
+        let Ok(Ok(artifact_ref)) = tokio::time::timeout_at(
+            deadline,
+            workspace.write_artifact(
+                self.core.run_id(),
+                CARRIED_READ_OWNER,
+                "txt",
+                output.model_content.as_bytes(),
+            ),
+        )
+        .await
+        else {
+            return;
+        };
+        let read = CarriedReadBody {
+            window,
+            artifact_ref,
+        };
+        if read.validate() {
+            existing.retain(|old| {
+                (old.window.path != read.window.path || old.window.revision == read.window.revision)
+                    && !covers_read_window(&read.window, &old.window)
+            });
+            existing.insert(0, read);
+            existing.truncate(MAX_CARRIED_READS);
+        }
+    }
+
+    pub(super) async fn begin_resource_revalidation(
+        &mut self,
+        has_external_context: bool,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+    ) {
+        let mut related_paths = self
+            .state
+            .task_id
+            .and_then(|id| self.state.tasks.get(id))
+            .map(|task| {
+                let (execution, round) = self
+                    .state
+                    .turn
+                    .as_ref()
+                    .map(|turn| (&turn.execution, turn.model_round))
+                    .unwrap_or((&task.resume, 0));
+                let mut paths =
+                    execution.validation_source_paths(&task.anchor.validation_checks, round);
+                if !execution.next_action_needs_review() {
+                    paths.extend(
+                        execution
+                            .carried_reads
+                            .iter()
+                            .map(|read| &read.window.path)
+                            .filter(|path| {
+                                agent_contracts::path_exactly_in_directive(
+                                    &task.anchor.next_action,
+                                    path,
+                                )
+                            })
+                            .cloned(),
+                    );
+                }
+                paths
+            })
+            .unwrap_or_default();
+        let Some(turn) = self.state.turn.as_mut() else {
+            return;
+        };
+        let carried_paths = turn
+            .execution
+            .carried_reads
+            .iter()
+            .map(|read| read.window.path.as_str());
+        let directive = &turn.turn_frame.user_message;
+        let groups = if turn.load_carried_reads {
+            agent_contracts::mentioned_file_group_paths(directive, carried_paths.clone())
+        } else {
+            Default::default()
+        };
+        related_paths.extend(
+            carried_paths
+                .filter(|path| {
+                    agent_contracts::path_exactly_in_directive(directive, path)
+                        || groups.contains(path)
+                })
+                .map(str::to_owned),
+        );
+        let mut unique = std::collections::HashSet::new();
+        related_paths.retain(|path| unique.insert(path.clone()));
+        turn.execution.task_notes.clear_checks();
+        let load_reads = std::mem::take(&mut turn.load_carried_reads);
+        if load_reads {
+            for fact in &mut turn.execution.checked_files {
+                if turn.execution.carried_reads.iter().any(|read| {
+                    read.window.path == fact.path
+                        && read.window.revision.as_deref() == Some(fact.digest.as_str())
+                }) {
+                    fact.freshness = ResourceFreshness::NeedsRevalidation;
+                }
+            }
+        }
+        if self.services.resource_version_oracle().is_none()
+            || !(turn.execution.has_pending_file_revalidation()
+                || turn.execution.task_notes.has_resources())
+        {
+            self.continue_model_operation_after_revalidation(op_tx, has_external_context)
+                .await;
+            return;
+        }
+        debug_assert!(turn.op.is_none() && self.state.revalidation.is_none());
+        let execution = turn.execution.clone();
+        let query = turn.turn_frame.user_message.clone();
+        // Only previously observed identities, under the same eight-hash
+        // round cap. A check proposal cannot create a resource fact or PASS.
+        let mut priority = related_paths
+            .iter()
+            .filter_map(|path| {
+                execution
+                    .checked_files
+                    .iter()
+                    .find(|fact| fact.path == *path)
+                    .and_then(|fact| agent_contracts::file_body_identity(&fact.path, &fact.digest))
+            })
+            .collect::<Vec<_>>();
+        for identity in crate::prompt::checkpoint_spilled_body_identities(&turn.turn_frame) {
+            if !priority.contains(&identity) {
+                priority.push(identity);
+            }
+        }
+        priority.truncate(agent_contracts::MAX_VISIBLE_BODY_HINTS);
+        let turn_id = turn.turn_id;
+        let operation_id = OperationId::new();
+        let generation = self.state.generation;
+        let run_id = self.core.run_id();
+        let task_id = self.state.task_id;
+        let scope_id = self.state.scope_id;
+        let cancel = CancellationToken::new();
+        turn.op = Some(InFlightOp {
+            operation_id,
+            turn_id,
+            generation,
+            kind: OpKind::Revalidate,
+            scope_id: None,
+            tool_identity: None,
+            cancel: cancel.clone(),
+            abort: None,
+        });
+        let result = Arc::new(tokio::sync::Mutex::new(None));
+        let task_result = result.clone();
+        let services = self.services.clone();
+        let op_tx = op_tx.clone();
+        let task = tokio::spawn(async move {
+            let oracle = services
+                .resource_version_oracle()
+                .expect("captured host oracle");
+            let deadline = Instant::now() + REVALIDATION_TIMEOUT;
+            let outcome = revalidate_round(execution, oracle, &query, &priority, deadline).await;
+            let outcome = match outcome {
+                Ok(execution) => {
+                    let bodies = if let Some(workspace) =
+                        services.artifact_workspace().filter(|_| load_reads)
+                    {
+                        tokio::time::timeout_at(
+                            deadline,
+                            load_read_windows(workspace, &execution, &related_paths),
+                        )
+                        .await
+                        .unwrap_or_default()
+                    } else {
+                        Vec::new()
+                    };
+                    Ok(RevalidatedRound { execution, bodies })
+                }
+                Err(error) => Err(error),
+            };
+            *task_result.lock().await = Some(outcome);
+            tokio::select! {
+                biased;
+                _ = cancel.cancelled() => {}
+                _ = op_tx.send(OperationCompletion {
+                    operation: OperationResult {run_id,turn_id,task_id,scope_id,operation_id,generation,outcome:OperationOutcome::Completed},
+                    kind: OpKind::Revalidate, effect:None, lease:None, effect_id:None,
+                    argument_digest:None, attribution:None, verification_call:None,
+                    tool_identity:None, value_completion_pending:false, recovery_required:None,
+                    directive:None, disposition:ToolResultDisposition::TransientNoPersist,
+                    context_ack:None, maintenance:None, materialization:None, gc:None,
+                    task_note_write:None,
+                }) => {}
+            }
+        });
+        turn.op.as_mut().unwrap().abort = Some(task.abort_handle());
+        self.state.revalidation = Some(PendingRevalidation {
+            has_external_context,
+            task,
+            result,
+        });
+    }
+
+    /// Called only after the common operation ID / turn / generation fence.
+    pub(super) async fn continue_after_resource_revalidation(
+        &mut self,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+    ) {
+        let Some(pending) = self.state.revalidation.take() else {
+            return;
+        };
+        let outcome = pending
+            .result
+            .lock()
+            .await
+            .take()
+            .expect("revalidation completion carries result");
+        match outcome {
+            Ok(RevalidatedRound { execution, bodies }) => {
+                if let Some(turn) = self.state.turn.as_mut() {
+                    turn.execution = execution;
+                    for (window, body) in bodies.into_iter().rev() {
+                        turn.protocol_bodies.record_carried(window, &body);
+                    }
+                }
+            }
+            Err(error) => {
+                // A failed read is neither Fresh nor Missing. Keeping the
+                // prior state also keeps verification and completion gated.
+                if let Err(error) = self.core.emit_warning(error.to_string()).await {
+                    self.fail_round_preparation("resource_revalidation_audit", error)
+                        .await;
+                    return;
+                }
+            }
+        }
+        self.continue_model_operation_after_revalidation(op_tx, pending.has_external_context)
+            .await;
+    }
+
+    pub(super) async fn cancel_pending_revalidation(&mut self) -> AgentResult<()> {
+        let Some(mut pending) = self.state.revalidation.take() else {
+            return Ok(());
+        };
+        let stopped =
+            match tokio::time::timeout(REVALIDATION_CLEANUP_TIMEOUT, &mut pending.task).await {
+                Ok(Ok(())) => true,
+                Ok(Err(error)) => error.is_cancelled(),
+                Err(_) => false,
+            };
+        if !stopped {
+            let reason = "resource revalidation cleanup was not confirmed";
+            self.state.recovery_required = true;
+            self.state.turn = None;
+            let audit = self
+                .core
+                .emit_events_durable(vec![
+                    RuntimeEvent::TurnCommitFailed {
+                        phase: "resource_revalidation_cancel_cleanup".into(),
+                        message: reason.into(),
+                    },
+                    RuntimeEvent::RecoveryRequired,
+                ])
+                .await;
+            return Err(AgentError::RecoveryRequired(match audit {
+                Ok(()) => reason.into(),
+                Err(error) => format!("{reason}; recovery audit barrier failed: {error}"),
+            }));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -211,5 +211,5 @@ async fn process_host_handshake_works_under_landlock() {
         .await
         .unwrap();
     assert_eq!(value, serde_json::json!("pong"));
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }

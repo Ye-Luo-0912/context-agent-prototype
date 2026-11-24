@@ -124,6 +124,7 @@ impl ModelTransport for BudgetFinalModel {
                 }]
             },
             usage: ModelUsage::default(),
+            response_state: None,
         })
     }
 }
@@ -215,12 +216,14 @@ impl ModelTransport for SpillReadModel {
                     arguments: serde_json::json!({"path": READ_PATHS[step]}),
                 }],
                 usage: ModelUsage::default(),
+                response_state: None,
             }
         } else {
             ModelOutput {
                 content: "done".to_string(),
                 tool_calls: Vec::new(),
                 usage: ModelUsage::default(),
+                response_state: None,
             }
         })
     }

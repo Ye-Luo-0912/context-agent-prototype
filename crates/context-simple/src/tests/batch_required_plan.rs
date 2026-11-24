@@ -412,6 +412,7 @@ async fn consumption_ack_accepts_the_pending_cold_body_the_preview_served() {
     // 真实 Runtime 形状：最终帧的全部 id 进 ACK（不只是仍驻留的子集）。
     engine
         .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 1,
@@ -507,6 +508,7 @@ async fn ack_with_a_wrong_materialization_id_is_still_rejected() {
 
     let error = engine
         .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 1,
@@ -536,6 +538,7 @@ async fn ack_with_a_foreign_id_is_still_rejected() {
 
     let error = engine
         .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 1,
@@ -583,6 +586,7 @@ async fn ack_over_a_resolved_cold_id_with_a_changed_card_version_is_rejected() {
 
     let error = engine
         .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 1,

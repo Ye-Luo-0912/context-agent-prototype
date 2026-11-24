@@ -271,6 +271,7 @@ async fn provider_probe() -> DoctorStep {
             name: None,
             tool_calls: Vec::new(),
             tool_call_id: None,
+            response_state: None,
         }],
         tools: Vec::new(),
         metadata: serde_json::json!({ "purpose": "doctor-probe" }),

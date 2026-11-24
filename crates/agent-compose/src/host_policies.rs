@@ -73,6 +73,22 @@ impl HostToolPolicyRegistry {
         Self::with_builtin_extensions(recipes.host_policy().into_iter().collect())
     }
 
+    /// Bind the immutable built-in policy to the named workspace the host opened.
+    pub fn bind_project_memory(mut self, workspace: &agent_workspace::Workspace) -> Self {
+        let project = workspace.project_memory_project();
+        if let Some(policy) = self
+            .builtins
+            .iter_mut()
+            .find(|policy| policy.tool_name == agent_contracts::PROJECT_MEMORY_TOOL)
+        {
+            policy.binding = agent_contracts::HostEffectBinding::ProjectMemory { project };
+        }
+        Self {
+            snapshot: RwLock::new(None),
+            ..self
+        }
+    }
+
     /// 安装一条运维审核过的插件绑定。撞内置名或重复准入一律失败：
     /// 内置工具的授权不重新下放。成功后使快照失效并为绑定分配新纪元。
     pub fn admit(&mut self, policy: HostToolPolicy) -> Result<(), String> {

@@ -1,0 +1,288 @@
+//! Bounded regeneration of rejected model responses. This is operational
+//! history inside ExecutionState, never effect replay or completion authority.
+use super::ExecutionState;
+
+const MAX_CONSECUTIVE: u8 = 3;
+const MAX_WINDOW_ATTEMPTS: usize = 8;
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VerifiedRecoveryWindow {
+    workspace_revision: u64,
+    attempts_at_start: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelOutputRecovery {
+    attempts: usize,
+    consecutive: u8,
+    /// High-water mark even when an older workspace is restored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    verified_window: Option<VerifiedRecoveryWindow>,
+}
+
+impl ExecutionState {
+    fn verified_output_workspace(&self) -> Option<u64> {
+        (self.workspace_revision > 0
+            && self.verifications.iter().any(|fact| {
+                fact.source_tool_name == "verify.run"
+                    && fact.recipe_observation.as_ref().is_some_and(|observation| {
+                        observation.exited && observation.source_read_only
+                    })
+                    && self.is_current_exact_evidence(fact)
+            }))
+        .then_some(self.workspace_revision)
+    }
+
+    pub(crate) fn reserve_output_limit_recovery(&mut self) -> bool {
+        let verified = self.verified_output_workspace();
+        let state = self
+            .model_output_recovery
+            .get_or_insert_with(Default::default);
+        if state.attempts >= crate::autonomy::MAX_AUTONOMOUS_DECISIONS
+            || state.consecutive >= MAX_CONSECUTIVE
+        {
+            return false;
+        }
+        let opens = verified.filter(|revision| {
+            state
+                .verified_window
+                .as_ref()
+                .is_none_or(|window| *revision > window.workspace_revision)
+        });
+        let window_start = if opens.is_some() {
+            state.attempts
+        } else {
+            state.window_start(verified)
+        };
+        if state.attempts.saturating_sub(window_start) >= MAX_WINDOW_ATTEMPTS {
+            return false;
+        }
+        if let Some(workspace_revision) = opens {
+            state.verified_window = Some(VerifiedRecoveryWindow {
+                workspace_revision,
+                attempts_at_start: state.attempts,
+            });
+        }
+        state.attempts += 1;
+        state.consecutive += 1;
+        true
+    }
+
+    pub(crate) fn settle_output_limit_recovery(&mut self) {
+        if let Some(state) = self.model_output_recovery.as_mut() {
+            state.consecutive = 0;
+        }
+    }
+
+    pub(crate) fn merge_live_output_recovery(&mut self, live: &Self) {
+        if let Some(current) = &live.model_output_recovery {
+            let state = self
+                .model_output_recovery
+                .get_or_insert_with(Default::default);
+            state.attempts = state.attempts.max(current.attempts);
+            state.consecutive = state.consecutive.max(current.consecutive);
+            if let Some(live_window) = &current.verified_window {
+                match state.verified_window.as_mut() {
+                    Some(saved) if saved.workspace_revision == live_window.workspace_revision => {
+                        saved.attempts_at_start =
+                            saved.attempts_at_start.min(live_window.attempts_at_start);
+                    }
+                    saved
+                        if saved.as_ref().is_none_or(|saved| {
+                            saved.workspace_revision < live_window.workspace_revision
+                        }) =>
+                    {
+                        state.verified_window = Some(live_window.clone())
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    pub(crate) fn output_limit_recovery_note(&self, report_chars: Option<usize>) -> Option<String> {
+        let state = self
+            .model_output_recovery
+            .as_ref()
+            .filter(|state| state.consecutive > 0)?;
+        let next = report_chars.map_or(
+            "Continue from the accepted observations. Use a complete small response or scoped patch. Split long edits into bounded parts.".into(),
+            |chars| format!(
+                "If the current recipe results cover the request, submit one standalone ready_for_review with final_answer. Keep the answer text around {chars} characters with the result and requested evidence. Use a small call for any remaining gap.",
+            ),
+        );
+        let used = state
+            .attempts
+            .saturating_sub(state.window_start(self.verified_output_workspace()));
+        Some(format!(
+            "MODEL OUTPUT LIMIT RECOVERY: attempt {}/{MAX_CONSECUTIVE}, recovery window {}/{MAX_WINDOW_ATTEMPTS}, task recoveries {}. The previous model response reached its output allowance and was rejected. No tool calls from that response were executed. {next} Keep the existing permissions and budgets.",
+            state.consecutive, used, state.attempts
+        ))
+    }
+
+    pub(crate) fn validate_output_limit_recovery(&self) -> Result<(), String> {
+        if self.model_output_recovery.as_ref().is_some_and(|state| {
+            state.attempts == 0
+                || state.attempts > crate::autonomy::MAX_AUTONOMOUS_DECISIONS
+                || state.consecutive > MAX_CONSECUTIVE
+                || usize::from(state.consecutive) > state.attempts
+                || state.verified_window.as_ref().map_or(
+                    state.attempts > MAX_WINDOW_ATTEMPTS,
+                    |window| {
+                        window.workspace_revision == 0 || window.attempts_at_start >= state.attempts
+                    },
+                )
+        }) {
+            return Err("invalid model output recovery budget".into());
+        }
+        Ok(())
+    }
+}
+
+impl ModelOutputRecovery {
+    fn window_start(&self, verified: Option<u64>) -> usize {
+        self.verified_window
+            .as_ref()
+            .filter(|window| Some(window.workspace_revision) == verified)
+            .map_or(0, |window| window.attempts_at_start)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::execution::state::{VerificationFact, VerificationRecipeObservation};
+    use agent_contracts::{ContentDigest, VerificationProbe};
+
+    fn set_verified_workspace(state: &mut ExecutionState, workspace_revision: u64) {
+        state.workspace_revision = workspace_revision;
+        let digest = ContentDigest::sha256_bytes(b"fixture proof");
+        state.verifications = vec![VerificationFact {
+            summary: "fixture recipe passed".into(),
+            ok: true,
+            turn: 1,
+            anchor_revision: state.verification.spec_revision,
+            workspace_revision,
+            source_tool_name: "verify.run".into(),
+            argument_digest: digest.to_string(),
+            verification_identity: digest.to_string(),
+            directive_revision: state.directive_revision,
+            evidence_ref: None,
+            recipe_provenance: None,
+            observation_window_ms: Some((1, 2)),
+            recipe_observation: Some(Box::new(VerificationRecipeObservation {
+                probe: VerificationProbe {
+                    recipe_id: "billing".into(),
+                    recipe_revision: "1".into(),
+                    definition_digest: format!("sha256-{digest}"),
+                },
+                purpose: None,
+                exited: true,
+                source_read_only: true,
+                source_changed: false,
+                read_only_failure_witness: None,
+                comparable_failure_exit: None,
+            })),
+        }];
+    }
+
+    #[test]
+    fn output_recovery_streak_and_total_survive_roundtrip_without_new_credit() {
+        let mut state = ExecutionState::default();
+        for _ in 0..3 {
+            assert!(state.reserve_output_limit_recovery());
+        }
+        assert!(!state.reserve_output_limit_recovery());
+        let mut state: ExecutionState =
+            serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
+        assert!(!state.reserve_output_limit_recovery());
+        for _ in 3..8 {
+            state.settle_output_limit_recovery();
+            assert!(state.output_limit_recovery_note(None).is_none());
+            assert!(state.reserve_output_limit_recovery());
+        }
+        state.settle_output_limit_recovery();
+        assert!(!state.reserve_output_limit_recovery());
+        state.validate_output_limit_recovery().unwrap();
+    }
+
+    #[test]
+    fn output_recovery_checkpoint_rejects_invalid_budgets_and_loads_legacy_none() {
+        let state = ExecutionState::default();
+        let mut wire = serde_json::to_value(&state).unwrap();
+        assert!(wire.get("model_output_recovery").is_none());
+        let legacy: ExecutionState = serde_json::from_value(wire.clone()).unwrap();
+        assert!(legacy.output_limit_recovery_note(None).is_none());
+        for (attempts, consecutive) in [(0, 0), (9, 0), (2, 3), (4, 4)] {
+            wire["model_output_recovery"] =
+                serde_json::json!({"attempts":attempts,"consecutive":consecutive});
+            let state: ExecutionState = serde_json::from_value(wire.clone()).unwrap();
+            assert!(super::super::validate_resume(&state).is_err());
+        }
+    }
+
+    #[test]
+    fn a_short_recipe_report_is_optional_after_a_rejected_response() {
+        let mut state = ExecutionState::default();
+        assert!(state.reserve_output_limit_recovery());
+        let note = state.output_limit_recovery_note(Some(512)).unwrap();
+        assert!(note.contains("If the current recipe results cover the request"));
+        assert!(note.contains("512 characters"));
+        assert!(note.contains("No tool calls from that response were executed."));
+        assert!(
+            !state
+                .output_limit_recovery_note(None)
+                .unwrap()
+                .contains("ready_for_review")
+        );
+        state.settle_output_limit_recovery();
+        assert!(state.output_limit_recovery_note(Some(512)).is_none());
+    }
+
+    #[test]
+    fn verified_workspace_advances_recovery_without_refunding_lifetime_spend() {
+        let mut state = ExecutionState::default();
+        set_verified_workspace(&mut state, 1);
+        for _ in 0..MAX_WINDOW_ATTEMPTS {
+            assert!(state.reserve_output_limit_recovery());
+            state.settle_output_limit_recovery();
+        }
+        let mut older = state.clone();
+        assert!(!state.reserve_output_limit_recovery());
+        state.workspace_revision = 2;
+        assert!(
+            !state.reserve_output_limit_recovery(),
+            "an unverified write"
+        );
+
+        set_verified_workspace(&mut state, 2);
+        assert!(state.reserve_output_limit_recovery());
+        let state: ExecutionState =
+            serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
+        assert!(
+            state
+                .output_limit_recovery_note(None)
+                .unwrap()
+                .contains("task recoveries 9")
+        );
+        state.validate_output_limit_recovery().unwrap();
+
+        older.merge_live_output_recovery(&state);
+        assert!(
+            !older.reserve_output_limit_recovery(),
+            "an older checkpoint"
+        );
+        older.settle_output_limit_recovery();
+        set_verified_workspace(&mut older, 2);
+        for _ in 1..MAX_WINDOW_ATTEMPTS {
+            assert!(older.reserve_output_limit_recovery());
+            older.settle_output_limit_recovery();
+        }
+        assert!(
+            !older.reserve_output_limit_recovery(),
+            "rechecking the same workspace"
+        );
+    }
+}

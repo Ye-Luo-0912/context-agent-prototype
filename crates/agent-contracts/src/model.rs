@@ -2,6 +2,15 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+#[path = "model_budget.rs"]
+mod budget;
+#[path = "model_read_projection.rs"]
+mod read_projection;
+pub use budget::model_messages_prompt_tokens;
+#[path = "model_budget_index.rs"]
+mod budget_index;
+pub use budget_index::TurnFrameBudgetIndex;
+
 use crate::{
     AgentResult, CancellationToken, ScopeId, ToolCall, ToolOutput, ToolResultDisposition, ToolSpec,
 };
@@ -12,6 +21,98 @@ pub enum ModelRole {
     User,
     Assistant,
     Tool,
+}
+
+/// The runtime's current state projected as User data by the prompt layout.
+pub const RUNTIME_STATE_MESSAGE_NAME: &str = "runtime_state";
+
+/// A bounded, provider-scoped replay carrier, never task or effect authority.
+/// Its opaque items are not memory instructions and must not be decoded by
+/// Context. Checkpoints deliberately omit the volatile carrier on turn steps.
+// Match the finite provider response envelope; prompt and live-memory
+// budgets select retained exchanges instead of a small whole-group cutoff.
+pub const MAX_MODEL_RESPONSE_STATE_BYTES: usize = 8 * 1024 * 1024;
+pub const MAX_MODEL_RESPONSE_STATE_ITEMS: usize = 4096;
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+pub struct ModelResponseState {
+    pub protocol: String,
+    pub provider_key: String,
+    pub items: Vec<Value>,
+    /// Token planning estimate from a completed response's output usage.
+    /// Ciphertext is not plaintext; this is not a fee receipt or authority.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimated_input_tokens: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub omitted_reason: Option<String>,
+}
+
+impl std::fmt::Debug for ModelResponseState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ModelResponseState")
+            .field("protocol", &self.protocol)
+            .field("items", &self.items.len())
+            .field("phase", &self.phase)
+            .field("omitted_reason", &self.omitted_reason)
+            .finish_non_exhaustive()
+    }
+}
+
+impl ModelResponseState {
+    pub fn bounded(mut self) -> Self {
+        if self.protocol.len() > 32 || self.provider_key.len() > 128 {
+            self.protocol.clear();
+            self.provider_key.clear();
+            return self.omit("invalid_provider_identity");
+        }
+        if self
+            .phase
+            .as_deref()
+            .is_some_and(|phase| !matches!(phase, "commentary" | "final_answer"))
+        {
+            self.phase = None;
+            return self.omit("invalid_provider_phase");
+        }
+        if self
+            .omitted_reason
+            .as_ref()
+            .is_some_and(|reason| reason.len() > 128)
+        {
+            return self.omit("invalid_omission_metadata");
+        }
+        if self.items.len() > MAX_MODEL_RESPONSE_STATE_ITEMS
+            || serde_json::to_vec(&self.items)
+                .map_or(true, |bytes| bytes.len() > MAX_MODEL_RESPONSE_STATE_BYTES)
+        {
+            self.items.clear();
+            self.omitted_reason = Some("provider_items_exceeded_bound".into());
+        }
+        self
+    }
+
+    pub fn omit(mut self, reason: &str) -> Self {
+        self.items.clear();
+        self.estimated_input_tokens = None;
+        self.omitted_reason = Some(reason.chars().take(128).collect());
+        self
+    }
+
+    pub fn prompt_tokens(&self) -> usize {
+        budget::response_state_prompt_tokens(self)
+    }
+
+    pub fn is_commentary(&self) -> bool {
+        self.phase.as_deref() == Some("commentary")
+    }
+
+    pub fn needs_continuation(&self, public_text: &str) -> bool {
+        self.is_commentary()
+            || (public_text.trim().is_empty()
+                && self.items.iter().any(|item| item["type"] == "reasoning")
+                && !self.items.iter().any(|item| item["type"] == "message"))
+    }
 }
 
 #[derive(PartialEq, Debug, Clone, Serialize, Deserialize)]
@@ -27,6 +128,8 @@ pub struct ModelMessage {
     /// Which assistant tool call this result answers (role == Tool).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_call_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub response_state: Option<ModelResponseState>,
 }
 
 impl ModelMessage {
@@ -37,6 +140,7 @@ impl ModelMessage {
             name: None,
             tool_calls: Vec::new(),
             tool_call_id: None,
+            response_state: None,
         }
     }
 
@@ -47,6 +151,7 @@ impl ModelMessage {
             name: None,
             tool_calls: Vec::new(),
             tool_call_id: None,
+            response_state: None,
         }
     }
 
@@ -57,6 +162,7 @@ impl ModelMessage {
             name: None,
             tool_calls: Vec::new(),
             tool_call_id: None,
+            response_state: None,
         }
     }
 
@@ -68,6 +174,7 @@ impl ModelMessage {
             name: None,
             tool_calls: calls,
             tool_call_id: None,
+            response_state: None,
         }
     }
 
@@ -78,6 +185,7 @@ impl ModelMessage {
             name: Some(name.into()),
             tool_calls: Vec::new(),
             tool_call_id: None,
+            response_state: None,
         }
     }
 
@@ -93,6 +201,7 @@ impl ModelMessage {
             name: Some(name.into()),
             tool_calls: Vec::new(),
             tool_call_id: Some(call_id.into()),
+            response_state: None,
         }
     }
 }
@@ -103,6 +212,12 @@ impl ModelMessage {
 pub enum TurnFrameStep {
     AssistantToolCalls {
         calls: Vec<ToolCall>,
+        #[serde(default)]
+        content: String,
+        // Opaque provider state is transient, scope-bound and not a cold
+        // restore credential. Public commentary remains checkpointable.
+        #[serde(skip)]
+        response_state: Option<ModelResponseState>,
     },
     ToolResult {
         output: ToolOutput,
@@ -148,8 +263,68 @@ impl TurnFrame {
 
     pub fn push_tool_calls(&mut self, calls: Vec<ToolCall>) {
         if !calls.is_empty() {
-            self.steps.push(TurnFrameStep::AssistantToolCalls { calls });
+            self.push_model_response(String::new(), calls, None);
         }
+    }
+
+    pub fn push_model_response(
+        &mut self,
+        content: String,
+        calls: Vec<ToolCall>,
+        response_state: Option<ModelResponseState>,
+    ) {
+        // Full output stays in the run evidence. Only bounded public text
+        // enters the prompt; encrypted items are never character-truncated.
+        let content = if content.chars().count() > 4_000 {
+            format!(
+                "{}\n[assistant commentary truncated]",
+                content.chars().take(3_950).collect::<String>()
+            )
+        } else {
+            content
+        };
+        // Keep at most six carriers in the live frame. Full tool/effect
+        // receipts remain untouched; omission never asserts completion.
+        let response_state = response_state.map(ModelResponseState::bounded);
+        let mut retained = usize::from(
+            response_state
+                .as_ref()
+                .is_some_and(|state| !state.items.is_empty()),
+        );
+        let mut live_bytes = response_state.as_ref().map_or(0, |state| {
+            serde_json::to_vec(&state.items)
+                .map_or(MAX_MODEL_RESPONSE_STATE_BYTES, |bytes| bytes.len())
+        });
+        for step in self.steps.iter_mut().rev() {
+            if let TurnFrameStep::AssistantToolCalls {
+                response_state: previous,
+                ..
+            } = step
+                && previous
+                    .as_ref()
+                    .is_some_and(|state| !state.items.is_empty())
+            {
+                let bytes = previous.as_ref().map_or(0, |state| {
+                    serde_json::to_vec(&state.items)
+                        .map_or(MAX_MODEL_RESPONSE_STATE_BYTES, |bytes| bytes.len())
+                });
+                if retained >= TURN_FRAME_KEEP_EXCHANGES
+                    || live_bytes.saturating_add(bytes) > MAX_MODEL_RESPONSE_STATE_BYTES
+                {
+                    *previous = previous
+                        .take()
+                        .map(|state| state.omit("older_live_exchange_state_omitted"));
+                } else {
+                    retained += 1;
+                    live_bytes = live_bytes.saturating_add(bytes);
+                }
+            }
+        }
+        self.steps.push(TurnFrameStep::AssistantToolCalls {
+            calls,
+            content,
+            response_state,
+        });
     }
 
     pub fn push_tool_result(
@@ -266,9 +441,15 @@ impl TurnFrame {
     /// The wire view for one model request: the retained tail plus the
     /// bounded checkpoint note when older exchanges were compacted.
     pub fn checkpointed_messages(&self, keep: usize) -> Vec<ModelMessage> {
-        let (tail, checkpoint) = self.checkpoint(keep);
-        let mut messages = tail.messages();
-        if checkpoint.compacted_exchanges > 0 {
+        let Some((retain_from, compacted_exchanges)) = self.checkpoint_boundary(keep) else {
+            return self.messages();
+        };
+        let mut messages = self.messages_from_steps(&self.steps[retain_from..]);
+        if compacted_exchanges > 0 {
+            let checkpoint = TurnCheckpoint {
+                compacted_exchanges,
+                receipts: checkpoint_receipts(&self.steps[..retain_from]),
+            };
             messages.insert(
                 1,
                 ModelMessage::user(turn_checkpoint_note_with_receipts(&checkpoint)),
@@ -280,17 +461,35 @@ impl TurnFrame {
     /// Render the stack as protocol messages: the user message first, then
     /// assistant(tool_calls) / tool(tool_call_id) pairs in execution order.
     pub fn messages(&self) -> Vec<ModelMessage> {
+        self.messages_from_steps(&self.steps)
+    }
+
+    fn messages_from_steps(&self, steps: &[TurnFrameStep]) -> Vec<ModelMessage> {
         let mut messages = vec![ModelMessage::user(self.user_message.clone())];
-        for step in &self.steps {
+        let mut reads = read_projection::ReadBodyProjection::new(steps);
+        for step in steps {
             match step {
-                TurnFrameStep::AssistantToolCalls { calls } => {
-                    messages.push(ModelMessage::assistant_tool_calls(calls.clone()));
+                TurnFrameStep::AssistantToolCalls {
+                    calls,
+                    content,
+                    response_state,
+                } => {
+                    let mut message = ModelMessage::assistant_tool_calls(calls.clone());
+                    message.content = content.clone();
+                    message.response_state = response_state.clone();
+                    messages.push(message);
                 }
-                TurnFrameStep::ToolResult { output, .. } => {
+                TurnFrameStep::ToolResult { output, facts, .. } => {
+                    let mut content = reads.content(output, facts.as_deref());
+                    if let Some(projected) =
+                        crate::lossless_listing_projection(output, facts.as_deref())
+                    {
+                        content = std::borrow::Cow::Owned(projected);
+                    }
                     messages.push(ModelMessage::tool_result(
                         &output.call_id,
                         &output.tool_name,
-                        &output.model_content,
+                        content.as_ref(),
                     ));
                 }
             }
@@ -350,22 +549,9 @@ pub fn turn_checkpoint_note_with_receipts(checkpoint: &TurnCheckpoint) -> String
 fn checkpoint_receipts(compacted_steps: &[TurnFrameStep]) -> Vec<String> {
     let mut newest_first = Vec::new();
     for step in compacted_steps.iter().rev() {
-        let TurnFrameStep::ToolResult {
-            output,
-            disposition: ToolResultDisposition::PersistObservation,
-            ..
-        } = step
-        else {
+        let Some(receipt) = checkpoint_receipt(step) else {
             continue;
         };
-        let status = if output.ok { "ok" } else { "failed" };
-        let tool_name = output
-            .tool_name
-            .chars()
-            .take(MAX_TURN_CHECKPOINT_TOOL_NAME_CHARS)
-            .collect::<String>();
-        let raw = format!("{tool_name} {status}: {}", output.summary);
-        let receipt = bound_checkpoint_receipt(&raw);
         if !newest_first.contains(&receipt) {
             newest_first.push(receipt);
             if newest_first.len() >= MAX_TURN_CHECKPOINT_RECEIPTS {
@@ -375,6 +561,27 @@ fn checkpoint_receipts(compacted_steps: &[TurnFrameStep]) -> Vec<String> {
     }
     newest_first.reverse();
     newest_first
+}
+
+fn checkpoint_receipt(step: &TurnFrameStep) -> Option<String> {
+    let TurnFrameStep::ToolResult {
+        output,
+        disposition: ToolResultDisposition::PersistObservation,
+        ..
+    } = step
+    else {
+        return None;
+    };
+    let status = if output.ok { "ok" } else { "failed" };
+    let tool_name = output
+        .tool_name
+        .chars()
+        .take(MAX_TURN_CHECKPOINT_TOOL_NAME_CHARS)
+        .collect::<String>();
+    Some(bound_checkpoint_receipt(&format!(
+        "{tool_name} {status}: {}",
+        output.summary
+    )))
 }
 
 fn bound_checkpoint_receipt(receipt: &str) -> String {
@@ -409,14 +616,29 @@ fn bound_checkpoint_receipt(receipt: &str) -> String {
     bounded
 }
 
-/// Message placement only: never a Context selection, authority, or budget
-/// policy. Old serialized inputs retain their historical order.
+/// Message placement and an explicit Runtime-observation role, never a
+/// Context selection, authority or budget policy. Existing layouts retain
+/// their historical roles and old serialized inputs retain their order.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PromptLayout {
     #[default]
     Legacy,
     CurrentStateLast,
+    /// Opt-in layout: retained protocol precedes changing Context observations.
+    ProtocolBeforeContext,
+    /// Opt-in: current Runtime observations are User data after the protocol.
+    /// Fixed system policy retains its role; Core remains the authority.
+    ProtocolBeforeContextData,
+}
+
+impl PromptLayout {
+    pub fn protocol_first(self) -> bool {
+        matches!(
+            self,
+            Self::ProtocolBeforeContext | Self::ProtocolBeforeContextData
+        )
+    }
 }
 
 /// The logical model-input layers assembled by the runtime for one request:
@@ -435,6 +657,8 @@ pub enum PromptLayout {
 pub struct ModelInput {
     #[serde(default)]
     pub layout: PromptLayout,
+    /// Static instruction prefix; message roles are preserved. Runtime may
+    /// append validated original user directions here as User, never System.
     pub system_policy: Vec<ModelMessage>,
     /// Runtime-owned changing observations/policy (currently the tool
     /// catalog). Each message retains its original role and complete text.
@@ -503,11 +727,47 @@ impl From<&TurnCheckpoint> for TurnCheckpointStats {
 }
 
 impl ModelInput {
+    /// Borrow retained response-state carriers for aggregate diagnostics.
+    /// Layer order is irrelevant to these counts and byte totals.
+    pub fn response_state_carriers(&self) -> impl Iterator<Item = &ModelResponseState> {
+        self.system_policy
+            .iter()
+            .chain(&self.context_frame)
+            .chain(&self.current_state_frame)
+            .filter_map(|message| message.response_state.as_ref())
+            .chain(self.turn_frame.steps.iter().filter_map(|step| match step {
+                TurnFrameStep::AssistantToolCalls { response_state, .. } => response_state.as_ref(),
+                TurnFrameStep::ToolResult { .. } => None,
+            }))
+    }
+
     /// Convert the final packed input into a request and bind one reusable
     /// prefix. Call only after packing/coverage checks, never on an earlier
     /// selection. Legacy stops before its changing state; CurrentStateLast
     /// can also include the actual retained evidence. The turn is excluded.
     pub fn into_request(self, metadata: Value, cancel: CancellationToken) -> ModelRequest {
+        // Task-owned user sources may append to this prefix between turns.
+        // Keep the static fallback at the standing system policy; the full
+        // user prefix remains covered by the extended evidence/protocol proof.
+        let policy_end = self
+            .system_policy
+            .iter()
+            .take_while(|message| message.role == ModelRole::System)
+            .count();
+        let (messages, protocol_end, turn_message_range) = self.flatten_messages();
+        if let Some(protocol_end) = protocol_end {
+            let mut request = ModelRequest {
+                messages,
+                turn_message_range: Some(turn_message_range),
+                tools: self.tool_schemas,
+                metadata,
+                cancel,
+                cache_write_policy: Some(CacheWritePolicy::ExplicitOnly),
+                ..Default::default()
+            };
+            request.bind_protocol_reuse_boundary(policy_end, protocol_end);
+            return request;
+        }
         // C3/R1: a declared evidence split names the reusable prefix
         // precisely — system policy plus the base and epoch evidence
         // messages — instead of the whole context frame; the volatile
@@ -544,7 +804,6 @@ impl ModelInput {
         } else {
             (self.system_policy.len(), false)
         };
-        let messages = self.into_messages();
         let prefix_len = messages[..declared_len]
             .iter()
             .rposition(|message| !message.content.is_empty())
@@ -554,7 +813,7 @@ impl ModelInput {
         // as 0-based message indexes under the same last-non-empty rule.
         let cache_breakpoints = if declared_split {
             let mut breakpoints = Vec::new();
-            if let Some(index) = messages[..self.system_policy.len()]
+            if let Some(index) = messages[..policy_end]
                 .iter()
                 .rposition(|message| !message.content.is_empty())
             {
@@ -572,6 +831,7 @@ impl ModelInput {
         };
         let mut request = ModelRequest {
             messages,
+            turn_message_range: Some(turn_message_range),
             tools: self.tool_schemas,
             metadata,
             cancel,
@@ -582,6 +842,7 @@ impl ModelInput {
             prompt_cache_key: None,
             cache_write_policy: None,
             cache_breakpoints,
+            ..Default::default()
         };
         request.bind_prompt_reuse_boundary(prefix_len);
         request
@@ -602,29 +863,62 @@ impl ModelInput {
         messages
     }
 
-    /// Flatten without changing any layer's contents, selected-item order,
-    /// message roles, or tool call/result pairing. CurrentStateLast places
+    /// Flatten while preserving selected-item order and every tool
+    /// call/result pair. Exact repeated read bodies share one request-local
+    /// representation; original receipts and their identities remain intact.
+    /// CurrentStateLast places
     /// the current catalog and Focus after the complete retained protocol
     /// stack, so progress updates do not rewrite the preceding evidence.
-    /// Legacy is also used when decoding inputs that predate this layout.
+    /// Existing layouts preserve roles. ProtocolBeforeContextData explicitly
+    /// renders only the current Runtime snapshot as User data. Legacy is
+    /// also used when decoding inputs that predate these layouts.
     pub fn into_messages(&self) -> Vec<ModelMessage> {
+        self.flatten_messages().0
+    }
+
+    /// Return the retained protocol boundary and the local turn-message
+    /// span from the same rendering that produces the request.
+    fn flatten_messages(&self) -> (Vec<ModelMessage>, Option<usize>, std::ops::Range<usize>) {
         let mut messages = Vec::new();
         messages.extend(self.system_policy.iter().cloned());
+        if self.layout.protocol_first() {
+            let turn_start = messages.len();
+            messages.extend(self.turn_frame.messages());
+            let protocol_end = messages.len();
+            if let Some(checkpoint) = self.turn_checkpoint.as_ref()
+                && checkpoint.compacted_exchanges > 0
+            {
+                messages.push(ModelMessage::user(turn_checkpoint_note_with_receipts(
+                    checkpoint,
+                )));
+            }
+            messages.extend(self.context_frame.iter().cloned());
+            self.append_current_state(&mut messages);
+            return (messages, Some(protocol_end), turn_start..protocol_end);
+        }
         if self.layout == PromptLayout::Legacy {
             self.append_current_state(&mut messages);
         }
         messages.extend(self.context_frame.iter().cloned());
+        let turn_start = messages.len();
         messages.extend(self.turn_frame_wire_messages());
+        let turn_end = messages.len();
         if self.layout == PromptLayout::CurrentStateLast {
             self.append_current_state(&mut messages);
         }
-        messages
+        (messages, None, turn_start..turn_end)
     }
 
     fn append_current_state(&self, messages: &mut Vec<ModelMessage>) {
         messages.extend(self.current_state_frame.iter().cloned());
         if let Some(focus) = &self.focus_frame {
-            messages.push(ModelMessage::system(focus));
+            // Focus may contain model proposals, user text and observations.
+            // Layout only controls placement and the optional wire name.
+            let mut message = ModelMessage::user(focus);
+            if self.layout == PromptLayout::ProtocolBeforeContextData {
+                message.name = Some(RUNTIME_STATE_MESSAGE_NAME.into());
+            }
+            messages.push(message);
         }
     }
 }
@@ -751,6 +1045,27 @@ pub trait ModelEventSink: Send + Sync {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ModelRequest {
+    /// In-process provenance of the rendered current turn. Its first
+    /// message is the active user input. This does not enter the wire,
+    /// prompt cache identity, or serialized requests.
+    #[serde(skip)]
+    pub turn_message_range: Option<std::ops::Range<usize>>,
+    /// Runtime-owned diagnostic lane. It never changes the supplier payload,
+    /// request admission, cache policy or accounting, and survives retry clones.
+    #[serde(skip)]
+    pub cache_diagnostics: Option<crate::CacheRequestDiagnostics>,
+    /// Runtime-owned physical request accounting, shared across retry clones.
+    #[serde(skip)]
+    pub attempt_observer: Option<std::sync::Arc<dyn crate::ModelAttemptObserver>>,
+    /// Task-owned optimization state, never serialized into prompts or logs.
+    #[serde(skip)]
+    pub cache_session: Option<crate::PromptCacheSession>,
+    /// Frozen once outside transport retry loops. Not a restore artifact.
+    #[serde(skip)]
+    pub prepared_cache: Option<std::sync::Arc<crate::PreparedPromptCache>>,
+    /// Retry wrappers raise this BEFORE preparing the request. Zero means one.
+    #[serde(skip)]
+    pub cache_attempt_limit: u32,
     pub messages: Vec<ModelMessage>,
     pub tools: Vec<ToolSpec>,
     #[serde(default)]
@@ -834,6 +1149,17 @@ pub struct ModelUsage {
     /// never be invented here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_write_input_tokens: Option<u64>,
+    /// Provider-reported, mutually exclusive write buckets. Missing is unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write_tokens_by_ttl: Option<Box<CacheWriteTokensByTtl>>,
+    /// Conflicting provider aliases or buckets. Raw counts remain available,
+    /// but must not train the optional cache cost controller.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cache_accounting_invalid: bool,
+    /// First conflicting provider read-alias pair, kept verbatim as a
+    /// bounded diagnostic witness even when attempts are aggregated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_read_conflict: Option<Box<CacheReadConflict>>,
     /// COST-6 (R2-10): provider-reported input tokens that MISSED the
     /// prefix cache (DeepSeek's top-level `prompt_cache_miss_tokens`). This
     /// is the uncached part of the input — a read-side observation, not
@@ -844,15 +1170,47 @@ pub struct ModelUsage {
     /// trusted write costs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_miss_input_tokens: Option<u64>,
-    /// Transport attempts that produced this output. `0` on legacy events
-    /// means unknown (treat as one successful attempt). Failed attempts
-    /// usually report no usage, so recorded tokens are a lower bound when
-    /// `retries > 0`.
+    /// Physical admissions when `attempt_accounting` is present. Legacy
+    /// transports report their own attempt counts and use 0 for an
+    /// unspecified count. For legacy retries, reported tokens are a lower bound.
     #[serde(default)]
     pub attempts: u32,
     /// `attempts.saturating_sub(1)` when known.
     #[serde(default)]
     pub retries: u32,
+    /// Receipts for this logical round's physical provider requests.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt_accounting: Option<Box<crate::ModelAttemptAccounting>>,
+    /// Main-lane interval measured by Runtime around the transport call.
+    /// It includes adapter work and retries. Token counts stay independent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime_timing: Option<Box<ModelTransportTiming>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModelTransportTiming {
+    pub elapsed_ms: u64,
+    /// First text or tool payload delta observed by the sink.
+    pub first_payload_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CacheReadConflict {
+    pub details_cached_tokens: u64,
+    pub prompt_cache_hit_tokens: u64,
+}
+
+impl CacheReadConflict {
+    pub fn from_aliases(details: Option<u64>, top_level: Option<u64>) -> Option<Box<Self>> {
+        match (details, top_level) {
+            (Some(details), Some(top_level)) if details != top_level => Some(Box::new(Self {
+                details_cached_tokens: details,
+                prompt_cache_hit_tokens: top_level,
+            })),
+            _ => None,
+        }
+    }
 }
 
 /// The evidence identity of one model-call role's token record (CORE-4):
@@ -869,10 +1227,18 @@ pub enum UsageIdentity {
     /// At least partly derived by the runtime (bounded approximation over
     /// rendered text). Never presented as provider-reported.
     Estimated,
-    /// No usable evidence (aborted round, usage-less failure, legacy
-    /// record predating typed usage). The numeric fields are a lower
-    /// bound of zero and must not be summed as observed consumption.
+    /// Incomplete evidence (aborted round, usage-less failure, or an
+    /// incomplete attempt ledger). A tracked summary can carry the
+    /// reported portion as a lower bound. Missing counters remain unknown.
     Unknown,
+}
+
+/// Optional detailed cache billing. Boxing this cold extension keeps the
+/// ubiquitous usage/error envelopes small when a provider omits it.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct CacheWriteTokensByTtl {
+    pub ttl_30m_tokens: Option<u64>,
+    pub ttl_12h_tokens: Option<u64>,
 }
 
 impl ModelUsage {
@@ -880,10 +1246,60 @@ impl ModelUsage {
     /// means observed; any missing counter means unknown (the reported
     /// side stays a lower bound, never a complete bill).
     pub fn usage_identity(&self) -> UsageIdentity {
+        if self
+            .attempt_accounting
+            .as_ref()
+            .is_some_and(|trace| !trace.complete())
+        {
+            return UsageIdentity::Unknown;
+        }
         match (self.input_tokens, self.output_tokens) {
             (Some(_), Some(_)) => UsageIdentity::Observed,
             _ => UsageIdentity::Unknown,
         }
+    }
+
+    pub fn covers_dispatch(&self) -> bool {
+        self.usage_identity() == UsageIdentity::Observed
+            && self
+                .attempt_accounting
+                .as_ref()
+                .map_or(self.attempts <= 1 && self.retries == 0, |trace| {
+                    trace.admitted == self.attempts
+                })
+    }
+
+    /// Sum only reported counters. Fields absent from both operands stay
+    /// absent, and the first cache conflict stays available for diagnosis.
+    pub fn add_reported(&mut self, addition: &Self) {
+        fn add(target: &mut Option<u64>, source: Option<u64>) {
+            if let Some(source) = source {
+                *target = Some(target.unwrap_or(0).saturating_add(source));
+            }
+        }
+        self.cache_accounting_invalid |=
+            addition.cache_accounting_invalid || addition.cache_read_conflict.is_some();
+        if self.cache_read_conflict.is_none() {
+            self.cache_read_conflict = addition.cache_read_conflict.clone();
+        }
+        add(&mut self.input_tokens, addition.input_tokens);
+        add(&mut self.output_tokens, addition.output_tokens);
+        add(&mut self.cached_input_tokens, addition.cached_input_tokens);
+        add(
+            &mut self.cache_write_input_tokens,
+            addition.cache_write_input_tokens,
+        );
+        if let Some(added) = &addition.cache_write_tokens_by_ttl {
+            let target = self
+                .cache_write_tokens_by_ttl
+                .get_or_insert_with(Default::default);
+            add(&mut target.ttl_30m_tokens, added.ttl_30m_tokens);
+            add(&mut target.ttl_12h_tokens, added.ttl_12h_tokens);
+        }
+        add(
+            &mut self.cache_miss_input_tokens,
+            addition.cache_miss_input_tokens,
+        );
     }
 
     /// COST-7 (R3-12): true when the provider reported at least one
@@ -895,6 +1311,10 @@ impl ModelUsage {
             || self.output_tokens.is_some()
             || self.cached_input_tokens.is_some()
             || self.cache_write_input_tokens.is_some()
+            || self
+                .cache_write_tokens_by_ttl
+                .as_ref()
+                .is_some_and(|ttl| ttl.ttl_30m_tokens.is_some() || ttl.ttl_12h_tokens.is_some())
             || self.cache_miss_input_tokens.is_some()
     }
 }
@@ -930,6 +1350,8 @@ pub struct ModelOutput {
     pub tool_calls: Vec<ToolCall>,
     #[serde(default)]
     pub usage: ModelUsage,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub response_state: Option<ModelResponseState>,
 }
 
 /// Hard safety bound for one provider-produced parallel tool batch. This
@@ -961,6 +1383,23 @@ pub fn completion_validity(
 #[async_trait]
 pub trait ModelTransport: Send + Sync {
     fn capabilities(&self) -> ModelCapabilities;
+
+    /// Optional configured cache behavior, independent of model aliases.
+    fn cache_capabilities(&self) -> Option<crate::ModelCacheCapabilities> {
+        None
+    }
+
+    /// Optional read-only ledger snapshot under the transport's configured
+    /// trust policy. This accessor performs no network I/O or model call.
+    fn cumulative_budget_feedback(&self) -> Option<crate::CumulativeBudgetFeedback> {
+        None
+    }
+
+    /// Optional synchronous, network-free preparation outside retry loops.
+    /// It cannot grant tool authority or change the task's required content.
+    fn prepare_request(&self, _request: &mut ModelRequest) -> AgentResult<()> {
+        Ok(())
+    }
 
     async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput>;
 
@@ -998,6 +1437,187 @@ pub trait ModelTransport: Send + Sync {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn protocol_first_puts_the_goal_ahead_of_changing_evidence() {
+        let input = |layout| ModelInput {
+            layout,
+            system_policy: vec![ModelMessage::system("POLICY")],
+            context_frame: vec![ModelMessage::user("EVIDENCE")],
+            turn_frame: TurnFrame::new("GOAL"),
+            ..Default::default()
+        };
+        let order = |layout| {
+            let messages = input(layout).into_messages();
+            let goal = messages
+                .iter()
+                .position(|message| message.content == "GOAL")
+                .expect("goal is always rendered");
+            let evidence = messages
+                .iter()
+                .position(|message| message.content == "EVIDENCE")
+                .expect("evidence is always rendered");
+            (goal, evidence)
+        };
+        let (goal, evidence) = order(PromptLayout::ProtocolBeforeContext);
+        assert!(
+            goal < evidence,
+            "protocol-first must keep the goal and turn history in the append-only prefix"
+        );
+        let (goal, evidence) = order(PromptLayout::CurrentStateLast);
+        assert!(
+            evidence < goal,
+            "the historical layout keeps its original evidence-before-goal order"
+        );
+    }
+
+    #[test]
+    fn borrowed_response_state_diagnostics_match_every_layout() {
+        for layout in [
+            PromptLayout::Legacy,
+            PromptLayout::CurrentStateLast,
+            PromptLayout::ProtocolBeforeContext,
+        ] {
+            let carrier = |label: &str| {
+                let mut message = ModelMessage::user(label);
+                let mut state = local_state();
+                state.provider_key = label.into();
+                message.response_state = Some(state);
+                message
+            };
+            let mut turn = TurnFrame::new("current directive");
+            turn.push_model_response("prior model response".into(), vec![], Some(local_state()));
+            turn.push_tool_calls(vec![ToolCall {
+                id: "read".into(),
+                name: "fs.read".into(),
+                arguments: json!({"path":"large.txt"}),
+            }]);
+            turn.push_tool_result(
+                ToolOutput {
+                    call_id: "read".into(),
+                    tool_name: "fs.read".into(),
+                    ok: true,
+                    summary: "read".into(),
+                    model_content: "body without provider state".repeat(1000),
+                    artifact_ref: None,
+                    metadata: json!({"response_state":{"untrusted":"ordinary tool data"}}),
+                },
+                None,
+                crate::ToolExecutionFacts::empty(),
+            );
+            let mut omitted = carrier("current state");
+            omitted.response_state.as_mut().unwrap().items.clear();
+            omitted.response_state.as_mut().unwrap().omitted_reason =
+                Some("fixture_omission".into());
+            let input = ModelInput {
+                layout,
+                system_policy: vec![carrier("policy")],
+                context_frame: vec![carrier("context")],
+                current_state_frame: vec![omitted],
+                turn_frame: turn,
+                focus_frame: Some("current focus".into()),
+                turn_checkpoint: Some(TurnCheckpoint {
+                    compacted_exchanges: 4,
+                    receipts: vec!["receipt".into()],
+                }),
+                ..Default::default()
+            };
+            let before = input.into_messages();
+            let mut expected = before
+                .iter()
+                .filter_map(|message| message.response_state.as_ref())
+                .map(|state| serde_json::to_string(state).unwrap())
+                .collect::<Vec<_>>();
+            let mut observed = input
+                .response_state_carriers()
+                .map(|state| serde_json::to_string(state).unwrap())
+                .collect::<Vec<_>>();
+            expected.sort();
+            observed.sort();
+            assert_eq!(observed, expected);
+            assert_eq!(observed.len(), 4);
+            assert_eq!(input.into_messages(), before);
+        }
+    }
+
+    fn local_state() -> ModelResponseState {
+        ModelResponseState {
+            protocol: "openai.responses.v1".into(),
+            provider_key: "local-profile".into(),
+            estimated_input_tokens: None,
+            items: vec![
+                json!({"type":"reasoning","encrypted_content":"private-fixture","summary":[]}),
+            ],
+            phase: Some("commentary".into()),
+            omitted_reason: None,
+        }
+    }
+
+    #[test]
+    fn continuation_is_bounded_redacted_and_does_not_survive_cold_checkpoint() {
+        let mut turn = TurnFrame::new("local operator goal");
+        turn.push_model_response(
+            "public explanation".into(),
+            vec![tool_call("continuation-call")],
+            Some(local_state()),
+        );
+        assert!(!format!("{:?}", turn).contains("private-fixture"));
+        let saved = serde_json::to_string(&turn).unwrap();
+        assert!(!saved.contains("private-fixture") && !saved.contains("local-profile"));
+        let restored: TurnFrame = serde_json::from_str(&saved).unwrap();
+        let messages = restored.messages();
+        assert_eq!(messages[1].content, "public explanation");
+        assert_eq!(messages[1].tool_calls[0].id, "continuation-call");
+        assert!(messages[1].response_state.is_none());
+        let old: TurnFrame = serde_json::from_value(
+            json!({"user_message":"old","steps":[{"AssistantToolCalls":{"calls":[]}}]}),
+        )
+        .unwrap();
+        assert!(old.messages()[1].content.is_empty());
+        let mut huge = local_state();
+        huge.items[0]["encrypted_content"] = json!("x".repeat(MAX_MODEL_RESPONSE_STATE_BYTES + 1));
+        let bounded = huge.bounded();
+        assert!(bounded.items.is_empty());
+        assert_eq!(
+            bounded.omitted_reason.as_deref(),
+            Some("provider_items_exceeded_bound")
+        );
+        assert!(bounded.is_commentary());
+    }
+
+    #[test]
+    fn older_live_continuation_omission_is_explicit_and_keeps_public_calls() {
+        let mut turn = TurnFrame::new("goal");
+        for index in 0..10 {
+            turn.push_model_response(
+                format!("public-{index}"),
+                vec![tool_call(&format!("call-{index}"))],
+                Some(local_state()),
+            );
+        }
+        let messages = turn.messages();
+        assert_eq!(
+            messages
+                .iter()
+                .filter(|message| message
+                    .response_state
+                    .as_ref()
+                    .is_some_and(|state| !state.items.is_empty()))
+                .count(),
+            TURN_FRAME_KEEP_EXCHANGES
+        );
+        assert_eq!(messages[1].content, "public-0");
+        assert_eq!(messages[1].tool_calls[0].id, "call-0");
+        assert_eq!(
+            messages[1]
+                .response_state
+                .as_ref()
+                .unwrap()
+                .omitted_reason
+                .as_deref(),
+            Some("older_live_exchange_state_omitted")
+        );
+    }
 
     fn tool_call(id: &str) -> ToolCall {
         ToolCall {
@@ -1077,7 +1697,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![
                 (ModelRole::System, "policy"),
-                (ModelRole::System, "goal text"),
+                (ModelRole::User, "goal text"),
                 (ModelRole::User, "SELECTED WORKING CONTEXT"),
                 (ModelRole::User, "continue"),
                 (ModelRole::Assistant, ""),
@@ -1102,7 +1722,7 @@ mod tests {
         assert_eq!(current[1].content, "evidence");
         assert_eq!(current[current.len() - 2].content, "catalog");
         assert_eq!(current.last().unwrap().content, "current focus");
-        assert_eq!(current.last().unwrap().role, ModelRole::System);
+        assert_eq!(current.last().unwrap().role, ModelRole::User);
         for pair in current[3..7].chunks_exact(2) {
             assert_eq!(pair[0].role, ModelRole::Assistant);
             assert_eq!(pair[1].role, ModelRole::Tool);
@@ -1113,7 +1733,7 @@ mod tests {
         }
 
         // Old records had the catalog inside system_policy and no layout
-        // marker. Decoding must retain that exact historical wire order.
+        // marker. Decoding retains the historical order with focus as data.
         input
             .system_policy
             .push(input.current_state_frame.remove(0));
@@ -1129,6 +1749,7 @@ mod tests {
         assert_eq!(legacy[0].content, "policy");
         assert_eq!(legacy[1].content, "catalog");
         assert_eq!(legacy[2].content, "current focus");
+        assert_eq!(legacy[2].role, ModelRole::User);
         assert_eq!(legacy[3].content, "evidence");
         assert_eq!(legacy.last().unwrap().role, ModelRole::Tool);
     }
@@ -1166,7 +1787,7 @@ mod tests {
         assert_eq!(tail.steps.len(), 12);
         // The retained tail starts at exchange 4, not 0.
         match &tail.steps[0] {
-            TurnFrameStep::AssistantToolCalls { calls } => {
+            TurnFrameStep::AssistantToolCalls { calls, .. } => {
                 assert_eq!(calls[0].id, "call-4");
             }
             other => panic!("tail must start with an assistant tool-call group: {other:?}"),

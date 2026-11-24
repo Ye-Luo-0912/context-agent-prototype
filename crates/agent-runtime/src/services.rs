@@ -8,7 +8,7 @@
 //! the tool-execution wiring that combines them). The concrete Core stays
 //! private to `agent-core`; it never constructs or schedules Runtime services.
 
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 use agent_contracts::{
     AgentError, AgentResult, ApprovalGate, ContextEngine, ContextIngress, ContextItemId,
@@ -23,6 +23,27 @@ use agent_core::{CoreAuthorityConfig, CorePort, build_core_port, try_build_core_
 use agent_workspace::Workspace;
 
 use crate::host::ServiceRegistry;
+
+/// Host policy for reversible working-set pressure passes in a long turn.
+/// This does not advance semantic age, delete storage or grant effects.
+#[derive(Debug, Clone, Copy)]
+pub struct ContextPressurePolicy {
+    pub resident_item_limit: usize,
+    pub resident_byte_limit: u64,
+    pub min_model_round_interval: usize,
+    pub max_passes_per_turn: usize,
+}
+
+impl Default for ContextPressurePolicy {
+    fn default() -> Self {
+        Self {
+            resident_item_limit: 512,
+            resident_byte_limit: 2 * 1024 * 1024,
+            min_model_round_interval: 32,
+            max_passes_per_turn: 8,
+        }
+    }
+}
 
 /// The concrete implementations one run needs, plus the CorePort derived from
 /// them. Scheduling — context maintenance, model calls, tool lifecycle —
@@ -58,6 +79,15 @@ pub struct RuntimeServices {
     /// truncation (raw-evidence retention). `None` skips the persistence
     /// (tests and bare compositions).
     artifact_workspace: Option<Arc<Workspace>>,
+    state_file_publisher: Option<crate::autonomous_budget_store::Publisher>,
+    resource_version_oracle: Option<Arc<dyn agent_contracts::ResourceVersionOracle>>,
+    /// Shared project memory follows the host's task workspace binding.
+    /// A separately configured artifact broker cannot select another project.
+    project_memory_workspace: Option<Arc<Workspace>>,
+    /// Optional one-task host binding. It allocates files, never task authority.
+    task_workspace: Option<Arc<Workspace>>,
+    task_runtime_lease: Option<Arc<agent_workspace::TaskRuntimeLease>>,
+    context_pressure_policy: Option<ContextPressurePolicy>,
     /// Key-free serving identity from the composition root, persisted into
     /// every checkpoint's run metadata. Absent when the composition did
     /// not provide one.
@@ -75,10 +105,9 @@ pub struct RuntimeServices {
     /// Optional host-side exact verifier for the completion-gate
     /// proof-refresh transaction. `None` keeps ordinary refusals.
     proof_verifier: Option<Arc<dyn crate::verification::ProofVerifier>>,
-    /// Product opt-in: when false (the default), a completion-time proof
-    /// refresh runs inline in the actor, preserving the historical
-    /// same-round gate result. When true, the host verifier runs outside
-    /// the actor loop and the parked completion resumes when it finishes.
+    /// Legacy composition preference, retained for source compatibility.
+    /// Proof refresh now always runs outside the actor so cancellation and
+    /// status remain responsive, regardless of this configured value.
     defer_proof_refresh: bool,
     /// Product opt-in: compile the shadow Context Frame manifest and emit
     /// it as `ContextFrameShadow` diagnostics. Never changes model input.
@@ -261,6 +290,12 @@ impl RuntimeServices {
             event_journal,
             verification_coverage_declarations,
             artifact_workspace,
+            state_file_publisher: None,
+            resource_version_oracle: None,
+            project_memory_workspace: None,
+            task_workspace: None,
+            task_runtime_lease: None,
+            context_pressure_policy: None,
             provider_profile_digest,
             cache_routing,
             capability_registry,
@@ -450,10 +485,173 @@ impl RuntimeServices {
         self
     }
 
+    /// Trusted host injection of the hash-only resource version seam. This
+    /// does not grant access or provide file bodies; Core owns execution.
+    /// Compositions without an override keep using the artifact workspace.
+    pub fn with_resource_version_oracle(
+        mut self,
+        oracle: Arc<dyn agent_contracts::ResourceVersionOracle>,
+    ) -> Self {
+        self.resource_version_oracle = Some(oracle);
+        self
+    }
+
+    pub(crate) fn resource_version_oracle(
+        &self,
+    ) -> Option<&dyn agent_contracts::ResourceVersionOracle> {
+        self.resource_version_oracle.as_deref().or_else(|| {
+            self.artifact_workspace()
+                .map(|workspace| workspace as &dyn agent_contracts::ResourceVersionOracle)
+        })
+    }
+
+    /// Host-only activation of an allocated workspace. Exclusive lease and
+    /// immutable binding precede serving; no restored record grants ownership.
+    pub fn with_task_workspace(mut self, workspace: Arc<Workspace>) -> AgentResult<Self> {
+        let lease = workspace.claim_task_runtime()?;
+        self = self.with_claimed_task_workspace(workspace, lease)?;
+        Ok(self)
+    }
+
+    /// Composition claims this before any child reconciliation. The lease
+    /// remains owned by the services through Actor/host ordered shutdown.
+    pub fn with_claimed_task_workspace(
+        mut self,
+        workspace: Arc<Workspace>,
+        lease: Option<agent_workspace::TaskRuntimeLease>,
+    ) -> AgentResult<Self> {
+        if self.task_workspace_binding().is_some_and(|current| {
+            workspace
+                .task_binding()
+                .is_none_or(|next| current.fingerprint() != next.fingerprint())
+        }) {
+            return Err(AgentError::InvalidRequest(
+                "cannot replace or downgrade an isolated runtime workspace binding".into(),
+            ));
+        }
+        if workspace.task_binding().is_some() != lease.is_some() {
+            return Err(AgentError::InvalidRequest(
+                "isolated workspace requires its live runtime lease".into(),
+            ));
+        }
+        if let Some(binding) = workspace.task_binding()
+            && self.tools.workspace_scope_identity().as_deref()
+                != Some(binding.fingerprint().as_str())
+        {
+            return Err(AgentError::InvalidRequest(
+                "tool dispatcher is not bound to this isolated task workspace".into(),
+            ));
+        }
+        if let (Some(binding), Some(lease)) = (workspace.task_binding(), lease.as_ref())
+            && !lease.belongs_to(binding)
+        {
+            return Err(AgentError::InvalidRequest(
+                "runtime lease belongs to a different task workspace".into(),
+            ));
+        }
+        self.task_runtime_lease = lease.map(Arc::new);
+        self.project_memory_workspace = workspace.has_project_memory().then(|| workspace.clone());
+        if workspace.task_binding().is_some() {
+            self.task_workspace = Some(workspace);
+        }
+        Ok(self)
+    }
+
+    pub(crate) fn isolated_task_id(&self) -> Option<TaskId> {
+        self.task_runtime_lease.as_ref()?;
+        self.task_workspace
+            .as_ref()?
+            .task_binding()
+            .map(|binding| binding.task_id)
+    }
+
+    pub(crate) fn task_workspace_binding(&self) -> Option<&agent_workspace::TaskWorkspaceBinding> {
+        self.task_workspace.as_ref()?.task_binding()
+    }
+
+    pub(crate) fn project_memory_workspace(&self) -> Option<&Workspace> {
+        self.project_memory_workspace.as_deref()
+    }
+
+    pub(crate) fn validate_task_workspace(&self) -> AgentResult<()> {
+        let binding = self.task_workspace_binding();
+        let scope = binding.map(|binding| binding.fingerprint());
+        if binding.is_some() != self.task_runtime_lease.is_some()
+            || self.tools.workspace_scope_identity() != scope
+            || self.artifact_workspace.as_ref().is_some_and(|workspace| {
+                workspace
+                    .task_binding()
+                    .map(|binding| binding.fingerprint())
+                    != scope
+            })
+            || self
+                .kernel_config
+                .output_broker
+                .as_ref()
+                .is_some_and(|broker| broker.workspace_scope_identity() != scope)
+            || self
+                .proof_verifier
+                .as_ref()
+                .is_some_and(|verifier| verifier.workspace_scope_identity() != scope)
+        {
+            return Err(AgentError::RecoveryRequired("runtime task, lease, tools, artifact broker or proof route have inconsistent workspace bindings".into()));
+        }
+        if let (Some(lease), Some(binding)) = (self.task_runtime_lease.as_ref(), binding) {
+            if !lease.belongs_to(binding) {
+                return Err(AgentError::RecoveryRequired(
+                    "runtime lease has a different physical allocation".into(),
+                ));
+            }
+            lease.validate_binding().map_err(|error| {
+                AgentError::RecoveryRequired(format!("task workspace identity changed: {error}"))
+            })?;
+        }
+        Ok(())
+    }
+
+    pub fn with_context_pressure_policy(
+        mut self,
+        policy: ContextPressurePolicy,
+    ) -> AgentResult<Self> {
+        if policy.resident_item_limit == 0
+            || policy.resident_byte_limit == 0
+            || policy.min_model_round_interval == 0
+            || policy.max_passes_per_turn == 0
+            || policy.max_passes_per_turn > 64
+        {
+            return Err(AgentError::InvalidRequest(
+                "context pressure limits must be positive and at most 64 passes per turn".into(),
+            ));
+        }
+        self.context_pressure_policy = Some(policy);
+        Ok(self)
+    }
+
+    pub(crate) fn context_pressure_policy(&self) -> Option<ContextPressurePolicy> {
+        self.context_pressure_policy
+    }
+
     /// Composition-root-provided key-free serving identity, persisted with
     /// every checkpoint's run metadata.
     pub fn set_provider_profile_digest(&mut self, digest: String) {
         self.provider_profile_digest = Some(digest);
+    }
+
+    /// The host publishes a synced budget file with its storage durability
+    /// barrier. Runtime owns the record and admission policy.
+    pub fn set_autonomous_budget_publisher(
+        &mut self,
+        publisher: fn(&Path, &Path) -> AgentResult<()>,
+    ) {
+        self.set_state_file_publisher(publisher);
+    }
+
+    pub fn set_state_file_publisher(&mut self, publisher: fn(&Path, &Path) -> AgentResult<()>) {
+        self.state_file_publisher = Some(publisher);
+    }
+
+    pub(crate) fn state_file_publisher(&self) -> Option<crate::autonomous_budget_store::Publisher> {
+        self.state_file_publisher
     }
 
     /// N04: inject the stable cache-routing namespace (composition root).
@@ -470,8 +668,8 @@ impl RuntimeServices {
         self.provider_profile_digest.as_deref()
     }
 
-    /// Opt-in deferral of completion-time proof refresh (see the field
-    /// doc).
+    /// Legacy configured preference. Completion-time verification always
+    /// uses the background operation channel, including when this is false.
     pub fn defer_proof_refresh(&self) -> bool {
         self.defer_proof_refresh
     }
@@ -650,25 +848,14 @@ impl RuntimeServices {
         self.context.ingest(ingress).await
     }
 
-    pub(crate) async fn context_fs_read_residency(&self, path: &str) -> AgentResult<FsRereadClass> {
-        self.context.fs_read_residency(path).await
-    }
-
-    /// Capture the rollback basis before the actor dispatches both input
-    /// ingestion and UserInput maintenance as one cancellable operation.
-    pub(crate) async fn prepare_user_message(&self) -> AgentResult<serde_json::Value> {
-        self.context.checkpoint().await
-    }
-
-    /// Commit a successful pass, or restore ingestion and maintenance
-    /// together on failure/cancellation. Completion or a joined abort must
-    /// first prove the engine future ended, so it cannot race the restore.
-    pub(crate) async fn finish_user_message(
+    pub(crate) async fn context_fs_read_residency_for(
         &self,
-        checkpoint: serde_json::Value,
-        transition: AgentResult<ContextMaintenanceReport>,
-    ) -> AgentResult<ContextMaintenanceReport> {
-        self.finish_context_transaction("apply user message", checkpoint, transition)
+        path: &str,
+        revision: Option<&str>,
+        range: Option<(u32, u32)>,
+    ) -> AgentResult<FsRereadClass> {
+        self.context
+            .fs_read_residency_for(path, revision, range)
             .await
     }
 
@@ -748,6 +935,15 @@ impl RuntimeServices {
         task_id: TaskId,
         goal: String,
     ) -> AgentResult<ContextMaintenanceReport> {
+        self.validate_task_workspace()?;
+        if self
+            .isolated_task_id()
+            .is_some_and(|expected| expected != task_id)
+        {
+            return Err(AgentError::InvalidRequest(
+                "focus belongs to a different isolated task".into(),
+            ));
+        }
         let checkpoint = self.context.checkpoint().await?;
         let focus = FocusState::for_task(task_id, goal.clone());
         let transition = async {
@@ -991,6 +1187,7 @@ mod tests {
                 content: "ok".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }

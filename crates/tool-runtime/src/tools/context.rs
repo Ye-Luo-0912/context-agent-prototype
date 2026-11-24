@@ -50,6 +50,20 @@ enum ManageOp {
     Derive,
 }
 
+impl ManageOp {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Tag => "tag",
+            Self::Lease => "lease",
+            Self::Search => "search",
+            Self::Inspect => "inspect",
+            Self::Fetch => "fetch",
+            Self::Admit => "admit",
+            Self::Derive => "derive",
+        }
+    }
+}
+
 #[derive(Deserialize)]
 struct ManageArgs {
     op: ManageOp,
@@ -185,6 +199,67 @@ fn search_query(args: &ManageArgs, has_filter: bool) -> AgentResult<String> {
     }
 }
 
+/// Suggest discovery through the public query interface, never invent an id,
+/// read storage, dispatch a query, or replay the original operation.
+fn item_id_refusal(call_id: &str, args: &ManageArgs, message: String) -> ToolOutcome {
+    let next_arguments = (|| {
+        if optional_text(&args.continuation).is_some()
+            || [
+                &args.query,
+                &args.kind,
+                &args.scope,
+                &args.task_id,
+                &args.label,
+            ]
+            .into_iter()
+            .any(|field| optional_text(field).is_some_and(|value| value.len() > 256))
+            || args.limit.is_some_and(|limit| !(1..=64).contains(&limit))
+        {
+            return None;
+        }
+        let kind = parse_kind(&args.kind).ok()?;
+        let scope = parse_scope(&args.scope).ok()?;
+        let task = parse_task_id(&args.task_id).ok()?;
+        search_query(
+            args,
+            kind.is_some()
+                || scope.is_some()
+                || task.is_some()
+                || optional_text(&args.label).is_some(),
+        )
+        .ok()?;
+        let mut next = json!({"op":"search"});
+        for (key, field) in [
+            ("query", &args.query),
+            ("kind", &args.kind),
+            ("scope", &args.scope),
+            ("task_id", &args.task_id),
+            ("label", &args.label),
+        ] {
+            if let Some(value) = optional_text(field) {
+                next[key] = json!(value);
+            }
+        }
+        if let Some(limit) = args.limit {
+            next["limit"] = json!(limit);
+        }
+        Some(next)
+    })();
+    let repair = json!({
+        "kind":"context_item_identifier", "suggestion_only":true,
+        "original_operation":args.op.name(),
+        "item_id_format":"UUID or context://run/<UUID>; copy an exact id from context.manage search, never a content digest",
+        "next_tool":"context.manage", "next_arguments_omitted":next_arguments.is_none(),
+        "next_arguments":next_arguments,
+        "after_search":"use the returned item id in an explicit call to the original operation; scope/query/limit are search filters, not item selectors",
+    });
+    let metadata = json!({"engine_query_issued":false,"directive_issued":false,"argument_value_repair":repair});
+    ToolOutcome::Value(agent_contracts::tool_failure_output(call_id, CONTEXT_MANAGE,
+        agent_contracts::ToolFailureClass::InvalidRequest, message.clone(),
+        format!("{message}\nNo query or directive was issued. Discover a UUID through context.manage search first; normal Core checks still apply.\n{metadata}"), metadata)
+        .with_native_execution_facts(super::builtin_bound(false)))
+}
+
 #[async_trait]
 impl Tool for ContextManageTool {
     fn spec(&self) -> ToolSpec {
@@ -195,11 +270,13 @@ impl Tool for ContextManageTool {
                 "Directive ops: tag, lease, admit, derive. ",
                 "Query ops: search, inspect, fetch. search covers the whole catalog (Resident/Warm/Stored), not only the selected working context. Hits include id, source, and residency. fetch returns the catalog or stored body; catalog residency is not the selected working set. ",
                 "item_id accepts a bare UUID or the catalog uri context://run/<uuid>."
+                ," inspect/fetch require item_id, not scope/query. tag requires item_id+tag; lease requires item_id+turns; admit requires item_id+reason; derive requires item_id+fact+reason. Search first to discover the exact id; a content digest is not an item id."
             )
             .to_string(),
             input_schema: json!({
                 "type": "object",
                 "required": ["op"],
+                "description": "search uses query/filter/limit; inspect and fetch require item_id copied from a returned descriptor (UUID or context://run/UUID), not scope/query or a content digest. tag requires item_id+tag; lease item_id+turns; admit item_id+reason; derive item_id+fact+reason.",
                 "properties": {
                     "op": {
                         "type": "string",
@@ -235,6 +312,12 @@ impl Tool for ContextManageTool {
     ) -> AgentResult<ToolOutcome> {
         let args: ManageArgs = serde_json::from_value(arguments)
             .map_err(|e| AgentError::InvalidRequest(format!("context.manage args: {e}")))?;
+        if args.op != ManageOp::Search
+            && let Err(AgentError::InvalidRequest(message)) =
+                parse_item_id(&args.item_id, args.op.name())
+        {
+            return Ok(item_id_refusal(call_id, &args, message));
+        }
         match args.op {
             ManageOp::Tag => {
                 let item_id = parse_item_id(&args.item_id, "tag")?;
@@ -419,5 +502,74 @@ fn describe(action: &ContextAction) -> String {
                 files.len()
             )
         }
+    }
+}
+
+#[cfg(test)]
+mod repair_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn missing_item_id_suggests_explicit_search_without_issuing_a_query() {
+        let tool = ContextManageTool::new();
+        let result = tool
+            .execute(
+                RunId::new(),
+                "bad-inspect",
+                json!({"op":"inspect","scope":"Task","query":"retained note","limit":12}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap();
+        let ToolOutcome::Value(output) = result else {
+            panic!("invalid arguments must issue no query/directive")
+        };
+        assert!(!output.ok);
+        assert_eq!(output.metadata["engine_query_issued"], false);
+        let next = &output.metadata["argument_value_repair"]["next_arguments"];
+        assert_eq!(
+            next,
+            &json!({"op":"search","query":"retained note","scope":"Task","limit":12})
+        );
+        let corrected = tool
+            .execute(
+                RunId::new(),
+                "explicit-search",
+                next.clone(),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap();
+        assert!(matches!(
+            corrected,
+            ToolOutcome::EngineQuery {
+                query: EngineQuery::SearchExternal { .. },
+                ..
+            }
+        ));
+    }
+
+    #[tokio::test]
+    async fn digest_is_not_an_item_id_and_oversized_hints_are_not_rewritten() {
+        let tool = ContextManageTool::new();
+        let result = tool
+            .execute(
+                RunId::new(),
+                "digest",
+                json!({"op":"fetch","item_id":"a".repeat(64),"query":"x".repeat(2048)}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap();
+        let ToolOutcome::Value(output) = result else {
+            panic!("invalid id must issue no query/directive")
+        };
+        assert!(!output.ok);
+        assert!(output.metadata["argument_value_repair"]["next_arguments"].is_null());
+        assert!(output.model_content.contains("UUID"));
+        assert!(!output.is_verification());
     }
 }

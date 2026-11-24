@@ -205,6 +205,24 @@ pub struct CompletionCommitFailure {
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct ExecutionState {
+    /// Last target-bound input included in this task's restore plane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steering_sequence: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steering_turn: Option<agent_contracts::TurnId>,
+    #[serde(
+        default,
+        skip_serializing_if = "super::task_notes::TaskNotes::is_empty"
+    )]
+    pub task_notes: super::task_notes::TaskNotes,
+    /// Sealed, bounded read windows from this task. A new turn only
+    /// materializes a body after checking the current file revision.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carried_reads: Vec<super::body_cache::CarriedReadBody>,
+    /// Observation only: live autonomous admission requires the owning
+    /// Actor's monotonic budget record and explicit host opt-in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autonomous_budget: Option<Box<crate::autonomy::AutonomousRunBudget>>,
     pub anchor_revision: u64,
     /// Monotonic user-directive clock. Exact PASS reuse is deliberately
     /// limited to one directive so an explicit later request to rerun a
@@ -217,6 +235,9 @@ pub struct ExecutionState {
     /// frontier merely because their evidence key is novel.
     #[serde(default)]
     pub directive_has_rooted_evidence: bool,
+    /// Model regeneration history; never adds budget or replays tool effects.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_output_recovery: Option<Box<super::ModelOutputRecovery>>,
     /// Monotonic world clock. Bumped on any may-mutate observation.
     /// Verification facts bind to this value and do not auto-promote.
     #[serde(default)]
@@ -225,9 +246,41 @@ pub struct ExecutionState {
     pub verifications: Vec<VerificationFact>,
     /// Bounded unresolved blocker projection. Historical attempts remain in
     /// durable tool-result and obligation-transition events; they are not
-    /// copied into this checkpoint hot state. A row leaves this list only
-    /// through exact operation proof or the typed obligation matcher.
+    /// copied into this checkpoint hot state. Exact operation proof or the
+    /// typed obligation matcher retires resolved conditions. Capacity may
+    /// move an unresolved row out of this hot projection; its durable events
+    /// and conservative overflow debt remain, so this is never resolution.
     pub failed_commands: Vec<FailedCommandFact>,
+    /// Execution-instance receipts, not task completion. Re-observing a
+    /// terminal child must not replay its failure after a successful retry.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub terminal_session_observations: Vec<String>,
+    /// Native session receipts and immutable launch bases, not live-process
+    /// authority. Missing/evicted/restored instances never establish freshness.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub runtime_instances: Vec<super::NativeRuntimeInstance>,
+    #[serde(default)]
+    pub runtime_instance_overflow: bool,
+    #[serde(default = "super::instances::legacy_history")]
+    pub runtime_history: super::NativeRuntimeHistory,
+    /// Bounded accepted host observations; not a second verification authority.
+    #[serde(default)]
+    pub validation_observations: Vec<agent_contracts::ValidationObservationView>,
+    /// Bounded index into failed_commands. It preserves an original witness
+    /// for selection, without adding a second failure/completion ledger.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repair_focus: Option<super::RepairFocus>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub validation_check_observations: Vec<super::validation::CheckObservation>,
+    #[serde(default)]
+    pub validation_association_overflow: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub argument_repairs: Vec<agent_contracts::ArgumentRepairView>,
+    #[serde(default)]
+    pub decision_state: agent_contracts::ExecutionDecisionView,
+    /// Optional checkpoint stamp for assessing the model's proposed next action.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_action_basis: Option<NextActionBasis>,
     #[serde(default)]
     pub completion_commit_failure: Option<CompletionCommitFailure>,
     #[serde(default)]
@@ -283,6 +336,15 @@ pub struct ExecutionState {
     /// verification-authority revision starts a fresh episode.
     #[serde(default)]
     pub completion_repair: Option<CompletionRepairRecord>,
+    /// One bounded pure argument-route advisory; never completion debt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progress_role_diagnostic: Option<ProgressRoleDiagnostic>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ProgressRoleDiagnostic {
+    pub key: String,
+    pub attempts: u32,
 }
 
 /// The last refused `task.complete` repair stage, persisted with the basis
@@ -317,8 +379,9 @@ pub struct CompletionRepairRecord {
     /// Best (lowest) typed blocker potential reached in this episode.
     #[serde(default)]
     pub best_potential: Option<CompletionRepairPotential>,
-    /// Sticky finalization state for this episode. It ends only the current
-    /// turn; it never authorizes or records durable task completion.
+    /// Sticky terminal state for this completion episode. Its live typed
+    /// scope determines whether only closure calls or the whole turn ends;
+    /// it never authorizes or records durable task completion.
     #[serde(default)]
     pub terminal: bool,
 }
@@ -387,6 +450,11 @@ impl CompletionRepairRecord {
             && self
                 .best_potential
                 .is_none_or(|best| readiness.repair_potential() >= best)
+    }
+
+    pub(crate) fn finalizes_turn(&self, readiness: &crate::task::CompletionReadiness) -> bool {
+        self.terminal_applies(readiness)
+            && readiness.repair_scope() == crate::task::CompletionRepairScope::Turn
     }
 }
 
@@ -606,12 +674,212 @@ pub struct VerificationFact {
     /// `None` and never join domain-equivalent reuse.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipe_provenance: Option<agent_contracts::VerificationRecipeProvenance>,
+    /// Measured host invocation window. Legacy rows remain unknown.
+    /// Does not establish deployment identity or continuous requirement coverage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observation_window_ms: Option<(u64, u64)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) recipe_observation: Option<Box<VerificationRecipeObservation>>,
+}
+
+/// Native recipe observation, independent of eligibility for exact PASS reuse.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct VerificationRecipeObservation {
+    pub probe: agent_contracts::VerificationProbe,
+    pub purpose: Option<String>,
+    pub exited: bool,
+    pub source_read_only: bool,
+    #[serde(default)]
+    pub source_changed: bool,
+    /// Links a settled read-only failure to its retained incident.
+    pub read_only_failure_witness: Option<ContentDigest>,
+    /// Set only for an exact, completed process with a full sealed capture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) comparable_failure_exit: Option<i32>,
+}
+
+impl VerificationRecipeObservation {
+    fn is_valid(&self) -> bool {
+        !self.probe.recipe_id.trim().is_empty()
+            && !self.probe.recipe_revision.trim().is_empty()
+            && self.probe.recipe_id.len() <= MAX_TASK_ANCHOR_ITEM_CHARS
+            && self.probe.recipe_revision.len() <= MAX_TASK_ANCHOR_ITEM_CHARS
+            && self
+                .probe
+                .definition_digest
+                .strip_prefix("sha256-")
+                .is_some_and(|digest| digest.parse::<ContentDigest>().is_ok())
+            && self.purpose.as_ref().is_none_or(|purpose| {
+                purpose.len() <= agent_contracts::MAX_VERIFICATION_RECIPE_PURPOSE_BYTES
+            })
+            && (self.read_only_failure_witness.is_none() || (self.exited && self.source_read_only))
+            && self
+                .comparable_failure_exit
+                .is_none_or(|code| code != 0 && self.read_only_failure_witness.is_some())
+    }
+}
+
+impl VerificationFact {
+    fn comparable_failure(&self) -> Option<(&VerificationRecipeObservation, i32, ContentDigest)> {
+        if self.ok || self.verification_identity.is_empty() {
+            return None;
+        }
+        let observation = self.recipe_observation.as_deref()?;
+        Some((
+            observation,
+            observation.comparable_failure_exit?,
+            process_capture_digest(self.evidence_ref.as_deref()?)?,
+        ))
+    }
+
+    pub(crate) fn recipe_id(&self) -> Option<&str> {
+        self.recipe_observation
+            .as_ref()
+            .map(|row| row.probe.recipe_id.as_str())
+            .or_else(|| {
+                self.recipe_provenance
+                    .as_ref()
+                    .map(|row| row.recipe_id.as_str())
+            })
+    }
+
+    pub(crate) fn recipe_view(
+        &self,
+        current: bool,
+    ) -> Option<agent_contracts::RecipeVerificationView> {
+        use agent_contracts::VerificationProgressState;
+        let row = self.recipe_observation.as_ref()?;
+        Some(agent_contracts::RecipeVerificationView {
+            recipe_id: row.probe.recipe_id.clone(),
+            revision: row.probe.recipe_revision.clone(),
+            purpose: row.purpose.clone(),
+            domain: self
+                .recipe_provenance
+                .as_ref()
+                .and_then(|recipe| recipe.coverage_domain.clone()),
+            state: if !current {
+                VerificationProgressState::Stale
+            } else if !row.exited {
+                VerificationProgressState::Pending
+            } else if self.ok {
+                VerificationProgressState::Current
+            } else {
+                VerificationProgressState::Failed
+            },
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct NextActionBasis {
+    workspace_revision: u64,
+    directive_revision: u64,
+    verifier: Option<(String, u64)>,
+}
+
+impl ExecutionState {
+    fn last_host_verifier(&self) -> Option<&agent_contracts::ValidationObservationView> {
+        self.validation_observations
+            .iter()
+            .filter(|row| row.host_verification && row.process.is_some())
+            .max_by_key(|row| row.observation_window_ms.1)
+    }
+
+    fn next_action_basis(&self) -> NextActionBasis {
+        NextActionBasis {
+            workspace_revision: self.workspace_revision,
+            directive_revision: self.directive_revision,
+            verifier: self
+                .last_host_verifier()
+                .map(|row| (row.call_id.clone(), row.observation_window_ms.1)),
+        }
+    }
+
+    pub(crate) fn record_next_action_basis(&mut self) {
+        self.next_action_basis = Some(self.next_action_basis());
+    }
+
+    pub(crate) fn next_action_needs_review(&self) -> bool {
+        if let Some(accepted) = &self.next_action_basis {
+            return accepted != &self.next_action_basis();
+        }
+        // Legacy checkpoints did not bind their next action to a directive
+        // or verifier. A later workspace revision still proves staleness.
+        self.decision_state
+            .reported_plan_world
+            .is_some_and(|world| world != self.workspace_revision)
+            || self.last_host_verifier().is_some()
+    }
+
+    pub(crate) fn continuation_view(
+        &self,
+        has_next_action: bool,
+    ) -> Option<Box<agent_contracts::TaskContinuationView>> {
+        let next_action_needs_review = has_next_action && self.next_action_needs_review();
+        let recent_edits = self
+            .checked_files
+            .iter()
+            .rev()
+            .filter(|fact| fact.provenance == ResourceProvenance::MutationResult)
+            .filter(|fact| agent_contracts::resource_path_has_exact_identity(&fact.path))
+            .take(4)
+            .map(|fact| agent_contracts::ContinuationEdit {
+                path: fact.path.clone(),
+                revision: fact.digest.clone(),
+                freshness: fact.freshness,
+            })
+            .collect::<Vec<_>>();
+        let verification =
+            self.last_host_verifier()
+                .map(|row| agent_contracts::ContinuationVerification {
+                    tool: row.tool_name.clone(),
+                    call_id: row.call_id.clone(),
+                    observed_world: row.observed_world_revision,
+                    process: row.process.clone(),
+                    host_verification: row.host_verification,
+                    recipe_outcome: self
+                        .verifications
+                        .iter()
+                        .rev()
+                        .find(|fact| {
+                            fact.observation_window_ms == Some(row.observation_window_ms)
+                                && fact.workspace_revision == row.observed_world_revision
+                        })
+                        .map(|fact| fact.summary.clone()),
+                    evidence_ref: row.output_ref.clone(),
+                });
+        if !next_action_needs_review && recent_edits.is_empty() && verification.is_none() {
+            return None;
+        }
+        Some(Box::new(agent_contracts::TaskContinuationView {
+            workspace_revision: self.workspace_revision,
+            next_action_needs_review,
+            recent_edits,
+            verification,
+            verification_due: matches!(
+                self.validity(),
+                VerificationState::Pending | VerificationState::Stale | VerificationState::Failed
+            ),
+        }))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct FailedCommandFact {
     pub tool_name: String,
+    /// Native observed terminal nonzero exit, never producer display text.
+    /// Missing legacy provenance stays blocking under every host policy.
+    #[serde(default)]
+    pub native_completed_process: bool,
+    /// Advisory-only incident details. They never grant retries or resolve
+    /// debt. Legacy checkpoints retain an unknown class and one attempt.
+    #[serde(default)]
+    pub failure_class: Option<ToolFailureClass>,
+    #[serde(default)]
+    pub attempts: u32,
+    #[serde(default)]
+    pub git_repository_unavailable: bool,
     #[serde(default)]
     pub target: String,
     /// Runtime-computed argument identity. New production observations use
@@ -627,6 +895,17 @@ pub struct FailedCommandFact {
     /// argument matching.
     #[serde(default)]
     pub outcome_equivalence_key: String,
+    /// Native execution identity and settlement, independent of poll JSON.
+    /// Missing legacy data cannot prove that another launch repaired it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub session_instance_key: String,
+    #[serde(default)]
+    pub session_settled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validation_scope: Option<agent_contracts::ValidationScope>,
+    /// Binds a retained witness to this exact native result; not authority.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_observation_digest: Option<agent_contracts::ContentDigest>,
     /// Typed retry domain and blocker identity captured from trusted output
     /// facts. These fields mirror the obligation ledger so both views use
     /// one resolution predicate. Legacy rows default to NonDeterministic and
@@ -640,6 +919,10 @@ pub struct FailedCommandFact {
     pub precondition: String,
     pub summary: String,
     pub turn: u64,
+    /// Sealed output locator for inspecting this still-open incident after
+    /// protocol compaction. It is evidence data, never retry authority.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence_ref: Option<String>,
 }
 
 /// One speculative, revision-bound negative path observation.
@@ -671,6 +954,7 @@ pub struct VerificationSourceLease {
 pub struct RuntimeExecutionAttribution {
     pub host: ToolExecutionAttribution,
     pub rooted_targets: Vec<String>,
+    pub validation: Option<super::ValidationDispatchContext>,
 }
 
 impl RuntimeExecutionAttribution {
@@ -744,6 +1028,9 @@ pub(super) struct OperationIdentity {
     pub target: String,
     pub argument_digest: String,
     pub outcome_equivalence_key: String,
+    pub session_instance_key: String,
+    pub session_settled: bool,
+    pub validation_scope: Option<agent_contracts::ValidationScope>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -790,15 +1077,20 @@ impl ExecutionState {
     /// obligation is not wiped here — whether Verify is due this round is
     /// [`Self::verification_due_now`].
     pub fn on_user_turn(&mut self, message: &str) {
+        self.on_user_directions_changed();
+        self.directive_has_rooted_evidence = self.checked_files.iter().any(|row| {
+            row.freshness == ResourceFreshness::Fresh
+                && path_exactly_in_directive(message, &row.path)
+        });
+    }
+
+    pub(crate) fn on_user_directions_changed(&mut self) {
+        self.repair_focus = None;
         self.directive_revision = self.directive_revision.saturating_add(1);
         // A fresh user directive is a new liveness episode. TaskContinuation
         // deliberately bypasses this method and therefore preserves an
         // in-flight repair across checkpoint/restore.
         self.completion_repair = None;
-        self.directive_has_rooted_evidence = self.checked_files.iter().any(|row| {
-            row.freshness == ResourceFreshness::Fresh
-                && path_exactly_in_directive(message, &row.path)
-        });
     }
 
     /// Persistent obligation: something still needs a verification, even if
@@ -826,6 +1118,49 @@ impl ExecutionState {
         self.failed_commands.len().saturating_add(
             usize::try_from(self.failure_overflow.omitted_failed_commands).unwrap_or(usize::MAX),
         )
+    }
+
+    pub(crate) fn failed_command_count_after_goal_proof(
+        &self,
+        verified_step: u64,
+        retain_settled_probes: bool,
+        outside_required_domains: impl Fn(&agent_contracts::VerificationRecipeProvenance) -> bool,
+    ) -> usize {
+        self.failed_commands
+            .iter()
+            .filter(|row| {
+                let settled = row.native_completed_process
+                    && row.failure_class == Some(ToolFailureClass::ProcessExit)
+                    && row.domain == ToolFailureDomain::NonDeterministic
+                    && row.validation_scope.is_none();
+                if !settled {
+                    return true;
+                }
+                let Some(witness) = row.native_observation_digest else {
+                    return true;
+                };
+                match row.tool_name.as_str() {
+                    "process.run" | "shell.exec" => {
+                        !retain_settled_probes || row.turn > verified_step
+                    }
+                    "verify.run" => !self.verifications.iter().any(|fact| {
+                        !fact.ok
+                            && fact.recipe_observation.as_ref().is_some_and(|observation| {
+                                observation.read_only_failure_witness == Some(witness)
+                            })
+                            && fact
+                                .recipe_provenance
+                                .as_ref()
+                                .is_some_and(&outside_required_domains)
+                    }),
+                    _ => true,
+                }
+            })
+            .count()
+            .saturating_add(
+                usize::try_from(self.failure_overflow.omitted_failed_commands)
+                    .unwrap_or(usize::MAX),
+            )
     }
 
     /// Latest verification evidence, including epoch-stale rows.
@@ -874,6 +1209,50 @@ impl ExecutionState {
             }
             _ => true,
         }
+    }
+
+    pub(crate) fn verification_fact_basis_is_current(&self, fact: &VerificationFact) -> bool {
+        fact.anchor_revision == self.verification.spec_revision
+            && fact.directive_revision == self.directive_revision
+            && fact.workspace_revision == self.workspace_revision
+            && match fact.recipe_observation.as_ref() {
+                Some(row) if row.source_read_only => {
+                    !row.source_changed && !self.has_pending_file_revalidation()
+                }
+                row => {
+                    row.is_none_or(|row| {
+                        !row.source_changed && !self.has_pending_file_revalidation()
+                    }) && !self.verification.source_changed
+                        && !self.unknown_blocks_current()
+                        && self.verification.cause != VerificationCause::SpecChanged
+                }
+            }
+    }
+
+    pub(crate) fn latest_recipe_fact(&self, recipe_id: &str) -> Option<&VerificationFact> {
+        self.verifications
+            .iter()
+            .rev()
+            .find(|fact| fact.recipe_id() == Some(recipe_id))
+    }
+
+    fn is_latest_recipe_result(&self, fact: &VerificationFact) -> bool {
+        fact.recipe_id().is_none_or(|id| {
+            self.latest_recipe_fact(id)
+                .is_some_and(|latest| std::ptr::eq(fact, latest))
+        })
+    }
+
+    pub(crate) fn is_current_exact_evidence(&self, fact: &VerificationFact) -> bool {
+        fact.ok
+            && !fact.source_tool_name.is_empty()
+            && !fact.verification_identity.is_empty()
+            && self.verification_fact_basis_is_current(fact)
+            && self.is_latest_recipe_result(fact)
+            && fact.recipe_observation.as_ref().map_or_else(
+                || self.validity() == VerificationState::Current,
+                |row| row.exited,
+            )
     }
 
     pub(super) fn covered_resources_identity_confirmed(&self, paths: &[String]) -> bool {
@@ -970,6 +1349,13 @@ impl ExecutionState {
 
     pub(super) fn mark_source_changed(&mut self, path: &str) {
         self.verification.source_changed = true;
+        // A later pass from another recipe may clear the workspace warning,
+        // but cannot restore a receipt produced before the observed change.
+        for fact in &mut self.verifications {
+            if let Some(recipe) = fact.recipe_observation.as_mut() {
+                recipe.source_changed = true;
+            }
+        }
         if !matches!(self.verification.state, VerificationState::Failed) {
             self.verification.cause = VerificationCause::SourceChanged;
         }
@@ -1011,18 +1397,10 @@ impl ExecutionState {
         if self.validity() != VerificationState::Current {
             return None;
         }
-        let basis = self.verification.spec_revision;
         self.verifications
             .iter()
             .rev()
-            .find(|fact| {
-                fact.ok
-                    && !fact.source_tool_name.is_empty()
-                    && !fact.verification_identity.is_empty()
-                    && fact.anchor_revision == basis
-                    && fact.directive_revision == self.directive_revision
-                    && fact.workspace_revision == self.workspace_revision
-            })
+            .find(|fact| self.is_current_exact_evidence(fact))
             .map(|fact| fact.verification_identity.as_str())
     }
 
@@ -1139,22 +1517,17 @@ impl ExecutionState {
         attribution: &RuntimeExecutionAttribution,
     ) -> Option<VerificationFact> {
         let verification_identity = attribution.exact_verification_identity()?;
-        if self.verification.spec_revision != verification_revision
-            || self.validity() != VerificationState::Current
-        {
+        if self.verification.spec_revision != verification_revision {
             return None;
         }
         self.verifications
             .iter()
             .rev()
             .find(|fact| {
-                fact.ok
-                    && fact.anchor_revision == verification_revision
-                    && fact.directive_revision == self.directive_revision
-                    && fact.workspace_revision == self.workspace_revision
-                    && fact.source_tool_name == tool_name
+                fact.source_tool_name == tool_name
                     && fact.argument_digest == argument_digest
                     && fact.verification_identity == verification_identity
+                    && self.is_current_exact_evidence(fact)
             })
             .cloned()
     }
@@ -1183,6 +1556,11 @@ impl ExecutionState {
                     && fact.source_tool_name == tool_name
                     && fact.argument_digest == argument_digest
                     && fact.verification_identity == verification_identity
+                    && self.is_latest_recipe_result(fact)
+                    && fact
+                        .recipe_observation
+                        .as_ref()
+                        .is_none_or(|row| !row.source_changed)
             })
             .cloned()
     }
@@ -1216,7 +1594,9 @@ impl ExecutionState {
             return None;
         }
         if self.verification.spec_revision != verification_revision
-            || self.validity() != VerificationState::Current
+            || self
+                .latest_recipe_fact(&requested.recipe_id)
+                .is_some_and(|fact| !fact.ok && self.verification_fact_basis_is_current(fact))
         {
             return None;
         }
@@ -1224,10 +1604,7 @@ impl ExecutionState {
             .iter()
             .rev()
             .find(|fact| {
-                fact.ok
-                    && fact.anchor_revision == verification_revision
-                    && fact.directive_revision == self.directive_revision
-                    && fact.workspace_revision == self.workspace_revision
+                self.is_current_exact_evidence(fact)
                     && fact.recipe_provenance.as_ref().is_some_and(|recorded| {
                         recorded.class_identity_digest == requested.class_identity_digest
                             && recorded.coverage_domain.as_deref() == Some(domain)
@@ -1358,6 +1735,50 @@ impl ExecutionState {
     }
 
     pub fn view(&self) -> TaskProgressView {
+        self.view_for_working_set(&[])
+    }
+
+    pub(crate) fn retire_progress_role_diagnostic(&mut self, key: &str) {
+        if self
+            .progress_role_diagnostic
+            .as_ref()
+            .is_some_and(|row| row.key == key)
+        {
+            self.progress_role_diagnostic = None;
+        }
+    }
+
+    pub(crate) fn observe_progress_role_diagnostic(&mut self, output: &ToolOutput) {
+        if output.tool_name == "task.manage"
+            || output.failure_class() != Some(ToolFailureClass::SchemaMismatch)
+            || output.metadata["executed"] != false
+            || output.metadata["tool_role_repair"] != "task.manage"
+            || !output
+                .native_execution_facts()
+                .is_some_and(|facts| facts.may_mutate_workspace() == Some(false))
+        {
+            return;
+        }
+        let Some(key) = output.metadata["role_repair_key"]
+            .as_str()
+            .filter(|key| key.len() == 64 && key.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        else {
+            return;
+        };
+        let attempts = self
+            .progress_role_diagnostic
+            .as_ref()
+            .filter(|row| row.key == key)
+            .map_or(1, |row| row.attempts.saturating_add(1));
+        self.progress_role_diagnostic = Some(ProgressRoleDiagnostic {
+            key: key.to_owned(),
+            attempts,
+        });
+    }
+
+    /// Current directive/anchor scope changes presentation, never failure
+    /// validity. Exact resource mentions are relevance, not resolution proof.
+    pub(crate) fn view_for_working_set(&self, working_set: &[&str]) -> TaskProgressView {
         let mut failed_commands: Vec<String> = self
             .failed_commands
             .iter()
@@ -1373,9 +1794,9 @@ impl ExecutionState {
             })
             .map(|row| {
                 if row.target.is_empty() {
-                    format!("{}:{}", row.tool_name, row.summary)
+                    format!("{}:{} [observed_round={}; historical incident, not current-condition proof]", row.tool_name, row.summary, row.turn)
                 } else {
-                    format!("{} {}:{}", row.tool_name, row.target, row.summary)
+                    format!("{} {}:{} [observed_round={}; historical incident, not current-condition proof]", row.tool_name, row.target, row.summary, row.turn)
                 }
             })
             .chain(
@@ -1401,6 +1822,20 @@ impl ExecutionState {
             ));
         }
         TaskProgressView {
+            completion_repair_scope: None,
+            validation_checks: Vec::new(),
+            validation_association_overflow: self.validation_association_overflow,
+            related_sources: Vec::new(),
+            autonomous_execution: None,
+            argument_repairs: self.argument_repairs.clone(),
+            decision_state: (self.decision_state != agent_contracts::ExecutionDecisionView::default())
+                .then(|| self.decision_state.clone()),
+            validation_observations: self.validation_observations.clone(),
+            task_notes: self.task_notes.views(self.directive_revision),
+            repair_observation: self.repair_observation().cloned(),
+            discovery_searches_used: None,
+            process_sessions: None,
+            argument_role_repair: self.progress_role_diagnostic.as_ref().map(|row| format!("ARGUMENT ROLE REPAIR: {} misrouted progress proposal(s). The prior tool could not update TaskAnchor; inspect/load task.manage, then submit the same progress fields with the current base_anchor_revision. Do not add unrelated file or context fields. This is advisory only, not business failure or completion debt.", row.attempts)),
             anchor_revision: self.anchor_revision,
             workspace_revision: self.workspace_revision,
             checked_files: self
@@ -1409,10 +1844,36 @@ impl ExecutionState {
                 .filter(|row| row.freshness == ResourceFreshness::Fresh)
                 .map(|row| format!("{}@{}", row.path, row.digest))
                 .collect(),
+            missing_files: self
+                .checked_files
+                .iter()
+                .filter(|row| row.freshness == ResourceFreshness::Missing)
+                .map(|row| row.path.clone())
+                .collect(),
             verifications: self
                 .current_verifications()
-                .map(|row| format!("{}:{}", if row.ok { "ok" } else { "fail" }, row.summary))
+                .map(|row| {
+                    let interval = row.observation_window_ms
+                        .map_or_else(|| "unknown".into(), |(start, end)| format!("{start}..{end}"));
+                    format!("{}:{} [source_world={} observed_ms={} scope=recipe_only running_version=unknown continuous_coverage=unknown]",
+                        if row.ok { "ok" } else { "fail" }, row.summary, row.workspace_revision, interval)
+                })
                 .collect(),
+            verification_status: Some(agent_contracts::VerificationProgressView {
+                state: match self.validity() {
+                    VerificationState::NotRun => agent_contracts::VerificationProgressState::NotRun,
+                    VerificationState::Pending => {
+                        agent_contracts::VerificationProgressState::Pending
+                    }
+                    VerificationState::Current => {
+                        agent_contracts::VerificationProgressState::Current
+                    }
+                    VerificationState::Stale => agent_contracts::VerificationProgressState::Stale,
+                    VerificationState::Failed => agent_contracts::VerificationProgressState::Failed,
+                },
+                current_exact_pass: self.trusted_verification_identity().is_some(),
+            }),
+            task_verification: None,
             failed_commands,
             completion_commit_failure: self.completion_commit_failure.as_ref().map(|failure| {
                 format!(
@@ -1422,10 +1883,10 @@ impl ExecutionState {
             }),
             completion_repair: None,
             operational_evidence: self.evidence_rows(),
-            unresolved_blockers: self.obligation_warnings(),
-            stall_warning: self.stall_warning(),
+            unresolved_blockers: self.obligation_warnings_for_working_set(working_set),
+            stall_warning: self.stall_warning_for_working_set(working_set),
             frontier_warning: self.frontier_warning(),
-            delivery_warning: self.delivery_warning(),
+            delivery_warning: self.delivery_warning_for_working_set(working_set),
             completion_opportunity: None,
             // The task-aware settlement fact is filled by the actor only
             // when the projection switch is on and the joined label rises
@@ -1439,6 +1900,7 @@ impl ExecutionState {
     /// convergence state, so every new model request must see them until a
     /// real frontier advance resets that state. The legacy emission flags are
     /// retained for checkpoint compatibility but are no longer consumed here.
+    #[cfg(test)]
     pub(crate) fn view_emitting(&mut self) -> TaskProgressView {
         self.view()
     }
@@ -1490,7 +1952,7 @@ impl ExecutionState {
             "Re-reading known state or repeating outcomes does not move the task.".to_string()
         };
         Some(format!(
-            "EXECUTION FRONTIER UNCHANGED: {} action(s) without a provable frontier advance (recent deltas: {}). {} Act on what you know, change strategy, or finish.",
+            "EXECUTION FRONTIER UNCHANGED: {} action(s) without a provable frontier advance (recent deltas: {}). {} If the result is still open, consider what else would explain it and choose a check that would distinguish the possibilities. Use its result to advance the task.",
             self.convergence.actions_since_frontier_advance, recent, advice
         ))
     }
@@ -1500,9 +1962,28 @@ impl ExecutionState {
     /// 外部控制器改写的外部反馈文件）推进知识前沿，但不解除这里，否则
     /// "又读到一份新的监控快照"会无限推后任务级停滞（审查 5.2/§7）。
     /// 软提示：模型仍自主选择下一步；它不是验收，也不是权限来源。
+    #[cfg(test)]
     pub(super) fn delivery_warning(&self) -> Option<String> {
+        self.delivery_warning_for_working_set(&[])
+    }
+
+    fn delivery_warning_for_working_set(&self, working_set: &[&str]) -> Option<String> {
         if self.convergence.actions_since_delivery_advance < DELIVERY_ADVISORY_THRESHOLD {
             return None;
+        }
+        if self.unresolved_failed_command_count() == 0
+            && self.open_obligation_count() == 0
+            && !self.verification.failed_open
+            && !self.verification.unknown_pending
+            && self.last_evidence().is_none_or(|row| row.ok)
+        {
+            // Knowledge gathering and final readback do not advance the
+            // artifact counter. That is not evidence of a failed condition,
+            // or a reason to manufacture another mutation/verification.
+            return Some(format!(
+                "EXECUTION ACTIVITY: {} action(s) without an artifact change or host verification receipt. Reads, including feedback snapshots, may advance knowledge. This counter cannot decide whether requested work is complete. Reconcile the request with available evidence; take a necessary authorized action or give an ordinary final with results and remaining gaps. This is not task acceptance.",
+                self.convergence.actions_since_delivery_advance
+            ));
         }
         let target = if self.stall.target.is_empty() {
             "unknown target"
@@ -1515,18 +1996,151 @@ impl ExecutionState {
             .map(|class| class.as_str().to_string())
             .unwrap_or_else(|| "none recorded".into());
         Some(format!(
-            "EXECUTION DELIVERY STALL: {} action(s) without artifact or acceptance progress (unresolved failed operations: {}, last blocker: {} on {}). New observations, including an externally updated feedback file, only update knowledge: change the artifact, resolve the blocker, or finish with the current state.",
+            "EXECUTION DELIVERY STALL: {} action(s) without artifact or acceptance progress (unresolved failed operations: {}, last blocker: {} on {}). New observations, including updated feedback files, only update knowledge. Select a task-relevant condition below, change its preconditions or artifact, then repeat its check. For unavailable prerequisites, follow their handling advice; do not repeat an unchanged unavailable check just to clear this advisory. This advice adds no task requirements or completion waivers. An unrelated exit0 is not recovery. If an effect outcome is unknown, preserve the recovery fence and report the uncertainty instead of replaying it.\n{}",
             self.convergence.actions_since_delivery_advance,
             self.unresolved_failed_command_count(),
             blocker,
-            target
+            target,
+            self.recovery_advice(working_set)
         ))
+    }
+
+    /// Repeated failures can be interleaved with new reads, which reset the
+    /// consecutive signature without fixing its condition. Preserve a small
+    /// exact-operation incident count and project actionable routes from the
+    /// unresolved ledger. JSON data has no command bodies or raw argv/path.
+    fn recovery_advice(&self, working_set: &[&str]) -> String {
+        let mut unresolved = self.failed_commands.iter().enumerate().collect::<Vec<_>>();
+        // Keep the current task incident actionable even when an older
+        // diagnostic has a higher repeat count. Use the other bounded slot
+        // for repetition, and keep unavailable optional prerequisites below
+        // task failures. Projection order never settles a failure.
+        let related = |row: &FailedCommandFact| {
+            failure_resource_is_in_working_set(row.domain, &row.scope_key, working_set)
+        };
+        let has_related = unresolved.iter().any(|(_, row)| related(row));
+        let latest = unresolved
+            .iter()
+            .filter(|(_, row)| !row.git_repository_unavailable)
+            .filter(|(_, row)| !has_related || related(row))
+            .max_by_key(|(index, row)| (row.turn, *index))
+            .or_else(|| {
+                unresolved
+                    .iter()
+                    .max_by_key(|(index, row)| (row.turn, *index))
+            })
+            .map(|(index, _)| *index);
+        unresolved.sort_unstable_by_key(|(index, row)| {
+            (
+                row.git_repository_unavailable,
+                !related(row),
+                Some(*index) != latest,
+                std::cmp::Reverse((row.attempts.max(1), *index)),
+            )
+        });
+        let mut rows = Vec::new();
+        let mut prerequisites = Vec::new();
+        // Share the existing two-row budget. A missing prerequisite is not
+        // itself a task requirement, but its failure remains authoritative
+        // evidence and still needs the matching success to be reconciled.
+        for (_, row) in unresolved.into_iter().take(2) {
+            let route = match row.failure_class {
+                Some(ToolFailureClass::StaleRevision) => "read_current_revision_then_correct_edit",
+                Some(ToolFailureClass::MissingProjectMarker) => {
+                    "locate_expected_project_not_invent_marker"
+                }
+                Some(
+                    ToolFailureClass::CommandUnavailable | ToolFailureClass::ShellDialectMismatch,
+                ) => "correct_executable_or_shell_precondition",
+                Some(ToolFailureClass::InvalidRequest | ToolFailureClass::SchemaMismatch) => {
+                    "correct_arguments_from_tool_constraints"
+                }
+                Some(
+                    ToolFailureClass::Timeout
+                    | ToolFailureClass::Io
+                    | ToolFailureClass::Cancellation,
+                ) => "inspect_failure_and_effect_outcome_before_any_retry",
+                _ => "inspect_bounded_failure_output_fix_cause_then_repeat_same_check",
+            };
+            let mut advice = serde_json::json!({
+                "tool": bound_evidence_text(&row.tool_name),
+                "working_set_related": related(row),
+                "failure_class": row.failure_class.map(ToolFailureClass::as_str),
+                "operation_identity": advisory_operation_id(row),
+                "attempts": row.attempts.max(1),
+                "repetition_observed": row.attempts >= STALL_THRESHOLD,
+                "retry_condition": route,
+                "requires_same_check_success": row.domain == ToolFailureDomain::NonDeterministic,
+                "resolution_requirement": match row.domain {
+                    ToolFailureDomain::NonDeterministic => "matching_trusted_success",
+                    ToolFailureDomain::ExecutableResolution => "successful_launch_of_matching_candidate_family",
+                    ToolFailureDomain::EditTarget => "current_resource_identity_or_rooted_verification",
+                    ToolFailureDomain::ResourcePath | ToolFailureDomain::ProjectMarker => "matching_resource_observation_or_known_mutation",
+                },
+            });
+            if let Some(reference) = &row.evidence_ref {
+                advice["inspect_evidence"] = serde_json::json!({
+                    "tool": "artifact.read",
+                    "arguments": {"reference": reference},
+                    "is_current_verification": false,
+                });
+            }
+            if row.git_repository_unavailable {
+                advice["retry_condition"] = serde_json::json!(
+                    "inspect_source_with_fs_tools_or_correct_repository_environment"
+                );
+                advice["prerequisite"] = serde_json::json!("repository_unavailable");
+                advice["retry_after"] = serde_json::json!("repository_environment_changed");
+                advice["alternatives"] = serde_json::json!(["fs.list", "fs.read"]);
+                advice["handling"] = serde_json::json!(
+                    "use_source_tools_unless_history_is_required; otherwise_report_or_correct_repository; never_invent_a_repository"
+                );
+                advice["adds_task_requirement"] = serde_json::json!(false);
+                prerequisites.push(advice);
+            } else {
+                rows.push(advice);
+            }
+        }
+        let shown = rows.len() + prerequisites.len();
+        let mut advice = serde_json::json!({
+            "execution_recovery_advice": {
+                "suggestion_only": true,
+                "world_revision": self.workspace_revision,
+                "unresolved_conditions": rows,
+                "unavailable_prerequisites": prerequisites,
+                "omitted_conditions": self.unresolved_failed_command_count().saturating_sub(shown),
+                "if_no_condition_is_known": "reconcile_request_with_available_evidence_then_work_or_final",
+                "unknown_effects": "do_not_replay_without_core_recovery_authority",
+            }
+        });
+        // Detailed task-failure routes keep their two-row priority. Preserve
+        // a compact prerequisite fact as well, so those routes cannot erase
+        // a known unavailable optional tool from every later model decision.
+        let missing: std::collections::BTreeSet<_> = self
+            .failed_commands
+            .iter()
+            .filter(|row| row.git_repository_unavailable)
+            .map(|row| row.tool_name.as_str())
+            .collect();
+        if !missing.is_empty() {
+            advice["execution_recovery_advice"]["missing_optional_prerequisite_tools"] =
+                serde_json::json!(missing.into_iter().take(2).collect::<Vec<_>>());
+        }
+        advice.to_string()
     }
 
     /// 有界的确定性停滞提示。两个检测器共用：同签名重复与跨目标同类
     /// 聚类，先触发者生效。仅建议，模型仍自主选择。
+    #[cfg(test)]
     pub(super) fn stall_warning(&self) -> Option<String> {
-        if self.stall.consecutive_no_progress >= STALL_THRESHOLD {
+        self.stall_warning_for_working_set(&[])
+    }
+
+    fn stall_warning_for_working_set(&self, working_set: &[&str]) -> Option<String> {
+        if let Some(warning) = self.repeated_recipe_failure_warning() {
+            return Some(format!("{warning}\n{}", self.recovery_advice(working_set)));
+        }
+        if self.stall.consecutive_no_progress >= STALL_THRESHOLD && self.stall.failure.is_some() {
             let target = if self.stall.target.is_empty() {
                 "unknown target"
             } else {
@@ -1538,8 +2152,12 @@ impl ExecutionState {
                 .map(|class| class.as_str().to_string())
                 .unwrap_or_else(|| "no failure class".into());
             return Some(format!(
-                "EXECUTION STALL: {} on {} repeated {} time(s) without world progress (last failure: {}). Choose another strategy or finish with the current state.",
-                self.stall.tool, target, self.stall.consecutive_no_progress, failure
+                "EXECUTION STALL: {} on {} repeated {} time(s) without world progress (last failure: {}). Which assumption could explain the repeated result? Choose an observation that could overturn it, or change the failed condition and verify the outcome. For unavailable prerequisites, follow their handling advice; do not repeat an unchanged unavailable check just to clear this advisory.\n{}",
+                self.stall.tool,
+                target,
+                self.stall.consecutive_no_progress,
+                failure,
+                self.recovery_advice(working_set)
             ));
         }
         if self.stall.consecutive_no_progress > 0
@@ -1547,13 +2165,83 @@ impl ExecutionState {
             && self.failure_cluster.tried_targets.len() >= STALL_CLUSTER_DISTINCT_TARGETS as usize
         {
             return Some(format!(
-                "EXECUTION STALL: {} hit {} across {} different targets in a row without world progress. Choose another strategy or finish with the current state.",
+                "EXECUTION STALL: {} hit {} across {} different targets in a row without world progress. Locate the actual target or correct the shared precondition before retrying the matching check. For unavailable prerequisites, follow their handling advice; do not repeat an unchanged unavailable check just to clear this advisory.\n{}",
                 self.failure_cluster.tool,
                 failure.as_str(),
-                self.failure_cluster.tried_targets.len()
+                self.failure_cluster.tried_targets.len(),
+                self.recovery_advice(working_set)
             ));
         }
-        None
+        // A real unresolved failure cluster above retains priority over a
+        // later successful observation. Only the no-failure case uses the
+        // neutral route; restored counters remain visible without inventing
+        // a failed precondition.
+        if self.stall.consecutive_no_progress >= STALL_THRESHOLD {
+            return self.repeated_read_warning().or_else(|| Some(format!(
+                "REPEATED OBSERVATION: {} actions without a recorded frontier advance. Reconcile available evidence with the request; take a necessary authorized action or give an ordinary final. This counter is not a failed check or task acceptance.",
+                self.stall.consecutive_no_progress
+            )));
+        }
+        self.repeated_read_warning()
+    }
+
+    fn repeated_recipe_failure_warning(&self) -> Option<String> {
+        self.verifications.iter().enumerate().rev().find_map(|(index, latest)| {
+            let (observation, exit, digest) = latest.comparable_failure()?;
+            if !self.is_latest_recipe_result(latest) || !self.verification_fact_basis_is_current(latest) {
+                return None;
+            }
+            let recipe_id = &observation.probe.recipe_id;
+            let previous = self.verifications[..index].iter().rev()
+                .find(|fact| fact.recipe_id() == Some(recipe_id.as_str()))?;
+            let (prior, prior_exit, prior_digest) = previous.comparable_failure()?;
+            (previous.anchor_revision == latest.anchor_revision
+                && previous.directive_revision == latest.directive_revision
+                && prior.probe == observation.probe
+                && prior.read_only_failure_witness != observation.read_only_failure_witness
+                && (prior_exit, prior_digest) == (exit, digest))
+                .then(|| format!(
+                    "REPEATED RECIPE FAILURE {} previous_checked_world={} last_checked_world={}. Both completed checks captured the same failure. Compare the failing output with the current requirement. Choose a check that can distinguish explanations or a focused change that addresses the counterexample. Preserve behavior covered by passing checks.",
+                    serde_json::json!(agent_contracts::bounded_preview(recipe_id, 48)),
+                    previous.workspace_revision,
+                    latest.workspace_revision,
+                ))
+        })
+    }
+
+    fn repeated_read_warning(&self) -> Option<String> {
+        if self.stall.consecutive_no_progress == 0
+            || self.convergence.actions_since_frontier_advance < STALL_THRESHOLD
+        {
+            return None;
+        }
+        let row = self
+            .evidence
+            .iter()
+            .filter(|row| {
+                row.repeated_observations >= STALL_THRESHOLD
+                    && row.turn == self.last_turn
+                    && self.evidence_is_current(row)
+                    && (row.key.starts_with("fs.read:") || row.key.starts_with("artifact.read:"))
+            })
+            .max_by_key(|row| row.repeated_observations)?;
+        let target = match &row.validity {
+            EvidenceValidity::Resource { path, .. } => path.as_str(),
+            _ => row.evidence_ref.as_deref().unwrap_or(&row.key),
+        };
+        let encoded = serde_json::to_string(target).unwrap();
+        let identity = if encoded.chars().count() <= 180 {
+            encoded
+        } else {
+            format!(
+                "omitted_identity_sha256={}",
+                ContentDigest::sha256_bytes(target.as_bytes())
+            )
+        };
+        Some(format!(
+            "READ REVISIT: {} proven duplicate version/range observations across intervening calls; current_body_guaranteed=false; target={identity}. Reuse visible evidence or fetch a missing range. If the cause is still open, consider a competing explanation and a check that could distinguish it. Recheck changed versions and requested evidence. Repetition does not establish acceptance.",
+            row.repeated_observations,
+        ))
     }
 
     /// 收敛记账：可证明推进的 delta 清空停滞签名、失败聚类、无推进
@@ -1861,7 +2549,17 @@ impl ExecutionState {
         speculative_negative: bool,
         events: &mut Vec<agent_contracts::ExecutionObligationEvent>,
     ) {
-        if output.ok || speculative_negative {
+        if output.ok
+            || speculative_negative
+            || (output.may_mutate_workspace()
+                && output
+                    .failure_class()
+                    .is_some_and(|class| class.proves_no_effect()))
+        {
+            // Keep instruction-only refusals as incidents in the result and
+            // negative facts, consistently with push_failure. They neither
+            // open completion debt nor manufacture a later Resolved event
+            // when an unchanged file is read.
             return;
         }
         let Some(blocker) = failure_blocker_identity(output) else {
@@ -1911,9 +2609,17 @@ impl ExecutionState {
             }
             self.failure_overflow.omitted_obligations =
                 self.failure_overflow.omitted_obligations.saturating_add(1);
-            // push_failure recorded the same output before this method; cap
-            // emits one durable Overflowed transition carrying its exact
-            // scope and keeps both projections fail-closed.
+            // The obligation hot set and the recent incident working set
+            // may omit different identities. Report this obligation here;
+            // cap separately reports the incident that leaves its hot set.
+            events.push(agent_contracts::ExecutionObligationEvent {
+                kind: agent_contracts::ObligationEventKind::Overflowed,
+                domain,
+                scope_digest: scope_key,
+                epoch: 0,
+                attempts_in_epoch: 0,
+                total_attempts: 1,
+            });
             return;
         }
         self.obligations.push(ExecutionObligation {
@@ -2045,11 +2751,18 @@ impl ExecutionState {
 
     /// 有界的逐义务警告行（≤2 条）：与全局 advisory 正交，模型仍自主
     /// 选择解法，但"换名字再猜"不再能靠无关进展隐藏。
-    fn obligation_warnings(&self) -> Vec<String> {
+    fn obligation_warnings_for_working_set(&self, working_set: &[&str]) -> Vec<String> {
         let reserve_overflow = usize::from(self.failure_overflow.omitted_obligations > 0);
-        let mut warnings: Vec<String> = self
-            .obligations
-            .iter()
+        let mut obligations = self.obligations.iter().enumerate().collect::<Vec<_>>();
+        obligations.sort_by_key(|(index, row)| {
+            (
+                !failure_resource_is_in_working_set(row.domain, &row.scope_key, working_set),
+                *index,
+            )
+        });
+        let mut warnings: Vec<String> = obligations
+            .into_iter()
+            .map(|(_, row)| row)
             .take(2usize.saturating_sub(reserve_overflow))
             .map(|row| {
                 format!(
@@ -2098,7 +2811,26 @@ impl ExecutionState {
             "git.status" | "git.diff" | "git.log"
         );
         let touches = output.resource_touches();
-        let (key, validity) = if is_git_read {
+        let sealed_artifact = (output.tool_name == "artifact.read"
+            && output.native_execution_facts().is_some()
+            && !argument_digest.is_empty()
+            && !output.model_content.is_empty())
+        .then_some(output.artifact_ref.as_deref())
+        .flatten()
+        .filter(|reference| ArtifactLocator::parse_sealed(reference).is_ok());
+        let (key, validity) = if let Some(reference) = sealed_artifact {
+            // The native reader checked the sealed locator and bytes. Keep
+            // each exact page identity in the existing bounded evidence set;
+            // neither a mutable draft nor arbitrary display text qualifies.
+            let identity = format!("{reference}\0{argument_digest}");
+            (
+                format!(
+                    "artifact.read:{}",
+                    ContentDigest::sha256_bytes(identity.as_bytes())
+                ),
+                EvidenceValidity::Turn,
+            )
+        } else if is_git_read {
             (
                 output.tool_name.clone(),
                 EvidenceValidity::WorkspaceRevision(self.workspace_revision),
@@ -2121,7 +2853,14 @@ impl ExecutionState {
             return ObservationEvidence::None;
         };
         let outcome = bound_evidence_text(output.summary.trim());
-        let outcome_digest = observation_outcome_digest(output);
+        let outcome_digest = if sealed_artifact.is_some() {
+            // A sealed whole-file digest does not prove that two bounded
+            // reads exposed the same page. A changed output budget can reveal
+            // more bytes for identical arguments; count only identical text.
+            ContentDigest::sha256_bytes(output.model_content.as_bytes()).to_string()
+        } else {
+            observation_outcome_digest(output)
+        };
         // Runtime 传入的真 ArgumentDigest（OperationCompletion 计算）；
         // 空串时退化为参数摘要，保持旧轨迹可用。
         let argument_digest = if argument_digest.is_empty() {
@@ -2130,7 +2869,8 @@ impl ExecutionState {
             bound_evidence_text(argument_digest)
         };
         let coverage = observation_coverage_window(output, touches.first());
-        if let Some(existing) = self.evidence.iter_mut().find(|row| row.key == key) {
+        if let Some(index) = self.evidence.iter().position(|row| row.key == key) {
+            let existing = &mut self.evidence[index];
             let same_semantic = !existing.outcome_digest.is_empty()
                 && existing.outcome_digest == outcome_digest
                 && existing.argument_digest == argument_digest;
@@ -2166,7 +2906,20 @@ impl ExecutionState {
             // deliberately NOT part of this identity: exhausted local
             // capacity is not evidence about the world.
             let equivalent_observation = same_semantic || coverage_known;
+            if same_validity
+                && (coverage_known || sealed_artifact.is_some() && same_semantic)
+                && !coverage_advanced
+                && !coverage_untracked
+            {
+                existing.repeated_observations = existing.repeated_observations.saturating_add(1);
+            } else {
+                existing.repeated_observations = 0;
+            }
             if equivalent_observation && existing.current && same_validity && !coverage_advanced {
+                existing.turn = turn;
+                // Access recency keeps a hot read cycle from being evicted
+                // simply because its first observation was old. No cap grows.
+                self.evidence[..=index].rotate_right(1);
                 return ObservationEvidence::Repeated;
             }
             let reconfirmed = equivalent_observation && !existing.current && !coverage_advanced;
@@ -2184,6 +2937,7 @@ impl ExecutionState {
             existing.current = true;
             existing.turn = turn;
             existing.evidence_ref = output.artifact_ref.clone();
+            self.evidence[..=index].rotate_right(1);
             self.bump_evidence_revision();
             if coverage_untracked {
                 self.convergence.untracked_observations =
@@ -2205,6 +2959,7 @@ impl ExecutionState {
                 validity,
                 argument_digest,
                 outcome_digest,
+                repeated_observations: 0,
                 current: true,
                 turn,
                 evidence_ref: output.artifact_ref.clone(),
@@ -2284,6 +3039,40 @@ impl ExecutionState {
         turn: u64,
     ) {
         let blocker = failure_blocker_identity(output);
+        // Updating the same unresolved incident must not evict its original
+        // bounded native witness, even if semantic defaults change raw JSON.
+        let retained_witness = self
+            .repair_observation()
+            .map(super::repair::observation_digest)
+            .filter(|digest| {
+                self.failed_commands.iter().any(|row| {
+                    same_operation(row, identity) && row.native_observation_digest == Some(*digest)
+                })
+            });
+        let attempts = if !identity.session_instance_key.is_empty() {
+            let (total, same_instance) = self
+                .failed_commands
+                .iter()
+                .filter(|row| same_failure_slot(row, identity, blocker.as_ref()))
+                .fold((0u32, false), |(total, same), row| {
+                    (
+                        total.saturating_add(row.attempts.max(1)),
+                        same || row.session_instance_key == identity.session_instance_key,
+                    )
+                });
+            total.saturating_add(u32::from(!same_instance)).max(1)
+        } else {
+            self.failed_commands
+                .iter()
+                .find(|row| same_failure_slot(row, identity, blocker.as_ref()))
+                .filter(|row| {
+                    row.failure_class == output.failure_class()
+                        && blocker
+                            .as_ref()
+                            .is_none_or(|incoming| row.precondition == incoming.precondition)
+                })
+                .map_or(1, |row| row.attempts.max(1).saturating_add(1))
+        };
         self.failed_commands
             .retain(|row| !same_failure_slot(row, identity, blocker.as_ref()));
         let blocker = blocker.unwrap_or(FailureBlockerIdentity {
@@ -2293,14 +3082,45 @@ impl ExecutionState {
         });
         self.failed_commands.push(FailedCommandFact {
             tool_name: bound_item(&identity.tool_name),
+            native_completed_process: output.native_execution_facts().is_some_and(|facts| {
+                facts.process_outcome().is_some_and(|process| {
+                    process.state == agent_contracts::ExecutionProcessState::Exited
+                        && process.exit_code.is_some_and(|code| code != 0)
+                        && process.success == Some(false)
+                        && !process.output_pending
+                })
+            }),
+            failure_class: output.failure_class(),
+            attempts,
+            git_repository_unavailable: matches!(
+                output.tool_name.as_str(),
+                "git.status" | "git.diff"
+            ) && output.failure_class()
+                == Some(ToolFailureClass::ProcessExit)
+                && output.metadata["git_precondition"]["kind"] == "repository_unavailable"
+                && output.metadata["git_precondition"]["evidence"] == "host_git_rev_parse_c_locale",
             target: bound_item(&identity.target),
             argument_digest: bound_item(&identity.argument_digest),
             outcome_equivalence_key: bound_item(&identity.outcome_equivalence_key),
+            session_instance_key: identity.session_instance_key.clone(),
+            session_settled: identity.session_settled,
+            validation_scope: identity.validation_scope.clone(),
+            native_observation_digest: retained_witness.or_else(|| {
+                self.validation_observations
+                    .iter()
+                    .find(|row| row.call_id == output.call_id)
+                    .map(super::repair::observation_digest)
+            }),
             domain: blocker.domain,
             scope_key: blocker.scope_key,
             precondition: blocker.precondition,
             summary: bound_item(&summary),
             turn,
+            evidence_ref: output
+                .artifact_ref
+                .as_ref()
+                .filter(|reference| ArtifactLocator::parse_sealed(reference).is_ok())
+                .cloned(),
         });
     }
 
@@ -2328,6 +3148,63 @@ impl ExecutionState {
         // Store the verification basis, not the whole anchor revision, so
         // progress-only CAS does not invalidate a Current verifier.
         let basis = self.verification.spec_revision;
+        let recipe_observation = if output.tool_name == "verify.run"
+            && attribution.is_some_and(RuntimeExecutionAttribution::reusable_verification)
+        {
+            output.native_execution_facts().and_then(|facts| {
+                let probe = facts.verification_probe()?.clone();
+                facts.observation_window_ms()?;
+                if output.metadata["executed"] == false {
+                    return None;
+                }
+                let exited = facts.process_outcome().is_some_and(|process| {
+                    process.state == agent_contracts::ExecutionProcessState::Exited
+                        && !process.output_pending
+                        && process.success == Some(output.ok)
+                        && process
+                            .exit_code
+                            .is_some_and(|code| (code == 0) == output.ok)
+                });
+                let read_only_failure_witness = if exited
+                    && !output.ok
+                    && facts.may_mutate_workspace() == Some(false)
+                    && output.failure_class() == Some(ToolFailureClass::ProcessExit)
+                {
+                    self.validation_observations
+                        .iter()
+                        .rev()
+                        .find(|row| row.call_id == output.call_id)
+                        .map(super::repair::observation_digest)
+                } else {
+                    None
+                };
+                let row = VerificationRecipeObservation {
+                    probe,
+                    purpose: facts.verification_purpose().map(str::to_string),
+                    exited,
+                    source_read_only: facts.may_mutate_workspace() == Some(false),
+                    source_changed: false,
+                    read_only_failure_witness,
+                    comparable_failure_exit: if read_only_failure_witness.is_some()
+                        && !verification_identity.is_empty()
+                        && output.metadata["artifact_truncated"] == false
+                        && output.metadata["pipes_drained"] == true
+                        && output
+                            .artifact_ref
+                            .as_deref()
+                            .and_then(process_capture_digest)
+                            .is_some()
+                    {
+                        facts.process_outcome()?.exit_code
+                    } else {
+                        None
+                    },
+                };
+                row.is_valid().then(|| Box::new(row))
+            })
+        } else {
+            None
+        };
         self.verifications.push(VerificationFact {
             summary: bound_item(&output.summary),
             ok: output.ok,
@@ -2339,8 +3216,12 @@ impl ExecutionState {
             verification_identity: verification_identity.clone(),
             directive_revision: self.directive_revision,
             evidence_ref: output.artifact_ref.as_ref().map(|value| bound_item(value)),
+            observation_window_ms: output
+                .native_execution_facts()
+                .and_then(|facts| facts.observation_window_ms()),
             recipe_provenance: attribution
                 .and_then(|attribution| attribution.host.verification_recipe.clone()),
+            recipe_observation,
         });
         (output.ok && !verification_identity.is_empty()).then_some(VerificationPassTransition {
             kind: VerificationPassEventKind::Recorded,
@@ -2366,21 +3247,25 @@ impl ExecutionState {
             // only proof — a legal multi-domain task could then never
             // cover its criteria. Keep the latest fact per distinct
             // verifier identity, fill the remaining slots by recency, and
-            // stay at the same bounded cap.
+            // stay at the same bounded cap. A native recipe's latest result
+            // also supersedes a prior result of that recipe across identities.
+            fn key(fact: &VerificationFact) -> Option<(bool, &str)> {
+                fact.recipe_id().map(|id| (true, id)).or_else(|| {
+                    (!fact.verification_identity.is_empty())
+                        .then_some((false, fact.verification_identity.as_str()))
+                })
+            }
             let total = self.verifications.len();
             let mut survivors = vec![false; total];
             let mut kept = 0usize;
-            let mut seen_identities: Vec<&str> = Vec::new();
+            let mut seen = std::collections::HashSet::new();
             for (index, fact) in self.verifications.iter().enumerate().rev() {
                 if kept >= MAX_VERIFICATION_FACTS {
                     break;
                 }
-                if fact.verification_identity.is_empty()
-                    || seen_identities.contains(&fact.verification_identity.as_str())
-                {
+                if !key(fact).is_some_and(|identity| seen.insert(identity)) {
                     continue;
                 }
-                seen_identities.push(&fact.verification_identity);
                 survivors[index] = true;
                 kept += 1;
             }
@@ -2394,9 +3279,7 @@ impl ExecutionState {
                 // Recency fill skips rows whose identity is already kept:
                 // at most one retained proof per verifier identity.
                 let fact = &self.verifications[index];
-                if !fact.verification_identity.is_empty()
-                    && seen_identities.contains(&fact.verification_identity.as_str())
-                {
+                if key(fact).is_some_and(|identity| seen.contains(&identity)) {
                     continue;
                 }
                 survivors[index] = true;
@@ -2411,7 +3294,12 @@ impl ExecutionState {
             self.verifications = next;
         }
         if self.failed_commands.len() > MAX_RESUME_FAILURES {
-            let overflowed = self.failed_commands.split_off(MAX_RESUME_FAILURES);
+            // push_failure moves an updated incident to the end. Retain
+            // that recent working set; dropping the suffix would discard
+            // every new failure once the table fills. Older unresolved
+            // debt still enters the conservative overflow sentinel below.
+            let excess = self.failed_commands.len() - MAX_RESUME_FAILURES;
+            let overflowed = self.failed_commands.drain(..excess).collect::<Vec<_>>();
             if self.failure_overflow.is_empty() {
                 self.failure_overflow.directive_revision = self.directive_revision;
             }
@@ -2446,6 +3334,22 @@ impl ExecutionState {
                 && row.workspace_revision == self.workspace_revision
         })
     }
+}
+
+fn failure_resource_is_in_working_set(
+    domain: ToolFailureDomain,
+    scope_key: &str,
+    working_set: &[&str],
+) -> bool {
+    matches!(
+        domain,
+        ToolFailureDomain::EditTarget
+            | ToolFailureDomain::ResourcePath
+            | ToolFailureDomain::ProjectMarker
+    ) && agent_contracts::resource_path_has_exact_identity(scope_key)
+        && working_set
+            .iter()
+            .any(|text| path_exactly_in_directive(text, scope_key))
 }
 
 fn failure_blocker_identity(output: &ToolOutput) -> Option<FailureBlockerIdentity> {
@@ -2594,20 +3498,125 @@ pub(super) fn operation_identity(
     attribution: Option<&RuntimeExecutionAttribution>,
 ) -> OperationIdentity {
     let target = output.operation_target().unwrap_or("").to_string();
+    let session = session_execution_identity(output);
     OperationIdentity {
         tool_name: output.tool_name.clone(),
         target,
         argument_digest: argument_digest.to_string(),
-        outcome_equivalence_key: attribution
-            .and_then(|attribution| attribution.host.outcome_equivalence_key())
-            .unwrap_or_default()
-            .to_string(),
+        outcome_equivalence_key: session
+            .as_ref()
+            .map(|(_, command, _)| command.clone())
+            .or_else(|| {
+                attribution
+                    .and_then(|attribution| attribution.host.outcome_equivalence_key())
+                    .map(str::to_owned)
+            })
+            .unwrap_or_default(),
+        session_instance_key: session
+            .as_ref()
+            .map(|(instance, _, _)| instance.clone())
+            .unwrap_or_default(),
+        session_settled: session.as_ref().is_some_and(|(_, _, settled)| *settled),
+        validation_scope: output
+            .native_execution_facts()
+            .and_then(|facts| facts.validation_scope().cloned()),
+    }
+}
+
+/// Both keys come from native immutable launch facts, never poll arguments
+/// or labels. Legacy receipts can prove only one execution instance; they
+/// cannot prove equivalence of a later launch with an unknown environment.
+fn session_execution_identity(output: &ToolOutput) -> Option<(String, String, bool)> {
+    if output.tool_name != "process.session" {
+        return None;
+    }
+    let facts = output.native_execution_facts()?;
+    let invocation = facts.invocation()?;
+    if invocation.identity.tool_name != "process.session" {
+        return None;
+    }
+    let handle = facts.process_session_id()?;
+    let instance_material = agent_contracts::jcs_serialize(&serde_json::json!({
+        "schema": "session-instance/v1", "invocation": invocation, "session": handle,
+    }))
+    .ok()?;
+    let instance = ContentDigest::sha256_bytes(instance_material.as_bytes()).to_string();
+    let command = if let Some(key) = facts.process_launch_key() {
+        let material = agent_contracts::jcs_serialize(&serde_json::json!({
+            "schema": "session-command/v1", "task": invocation.identity.task_id, "launch": key,
+        }))
+        .ok()?;
+        ContentDigest::sha256_bytes(material.as_bytes()).to_string()
+    } else {
+        instance.clone()
+    };
+    let settled = output.ok
+        && facts.process_outcome().is_some_and(|process| {
+            !process.output_pending
+                && (process.state == agent_contracts::ExecutionProcessState::Stopped
+                    || process.state == agent_contracts::ExecutionProcessState::Exited
+                        && execution_result(output).is_some())
+        });
+    Some((instance, command, settled))
+}
+
+impl ExecutionState {
+    pub(super) fn observe_session_terminal_once(&mut self, output: &ToolOutput) -> bool {
+        let Some((instance, _, _)) = session_execution_identity(output) else {
+            return false;
+        };
+        if let Some(index) = self
+            .terminal_session_observations
+            .iter()
+            .position(|key| key == &instance)
+        {
+            let retained = self.terminal_session_observations.remove(index);
+            self.terminal_session_observations.push(retained);
+            return true;
+        }
+        let complete = output.ok
+            && execution_result(output).is_some()
+            && output
+                .native_execution_facts()
+                .and_then(|facts| facts.process_outcome().cloned())
+                .is_some_and(|process| {
+                    process.state == agent_contracts::ExecutionProcessState::Exited
+                        && process.success.is_some()
+                        && !process.output_pending
+                });
+        if complete {
+            self.terminal_session_observations.push(instance);
+            if self.terminal_session_observations.len()
+                > agent_contracts::MAX_PROCESS_SESSION_OBSERVATIONS
+            {
+                self.terminal_session_observations.remove(0);
+            }
+        }
+        false
     }
 }
 
 pub(super) fn same_operation(row: &FailedCommandFact, identity: &OperationIdentity) -> bool {
-    if row.tool_name != identity.tool_name {
+    if row.tool_name != identity.tool_name
+        || !same_validation_subject(
+            row.validation_scope.as_ref(),
+            identity.validation_scope.as_ref(),
+        )
+    {
         return false;
+    }
+    if row.tool_name == "process.session" {
+        if !row.session_instance_key.is_empty() && !identity.session_instance_key.is_empty() {
+            if row.session_instance_key == identity.session_instance_key {
+                return true;
+            }
+            if !row.session_settled || !identity.session_settled {
+                return false;
+            }
+        } else {
+            return !row.argument_digest.is_empty()
+                && row.argument_digest == identity.argument_digest;
+        }
     }
     if !row.outcome_equivalence_key.is_empty() && !identity.outcome_equivalence_key.is_empty() {
         return row.outcome_equivalence_key == identity.outcome_equivalence_key;
@@ -2621,13 +3630,144 @@ pub(super) fn same_operation(row: &FailedCommandFact, identity: &OperationIdenti
 }
 
 pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), String> {
+    state.task_notes.validate(None)?;
+    if state.next_action_basis.as_ref().is_some_and(|basis| {
+        basis.verifier.as_ref().is_some_and(|(id, _)| {
+            id.is_empty() || id.chars().count() > agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS
+        })
+    }) {
+        return Err("invalid next action verification identity".into());
+    }
+    if state.carried_reads.len() > super::body_cache::MAX_CARRIED_READS
+        || state.carried_reads.iter().any(|read| !read.validate())
+    {
+        return Err("invalid carried read body reference".into());
+    }
+    if let Some(budget) = &state.autonomous_budget {
+        budget.validate()?;
+    }
+    state.validate_runtime_instances()?;
+    state.validate_repair_focus()?;
+    state.validate_output_limit_recovery()?;
+    if state.failed_commands.iter().any(|row| {
+        row.validation_scope
+            .as_ref()
+            .is_some_and(|scope| !scope.is_bounded())
+    }) {
+        return Err("invalid failed-command validation scope".into());
+    }
+    if state.terminal_session_observations.len() > agent_contracts::MAX_PROCESS_SESSION_OBSERVATIONS
+        || state
+            .terminal_session_observations
+            .iter()
+            .any(|key| key.parse::<ContentDigest>().is_err())
+        || state
+            .terminal_session_observations
+            .iter()
+            .collect::<std::collections::HashSet<_>>()
+            .len()
+            != state.terminal_session_observations.len()
+    {
+        return Err("terminal session observation identities are invalid or exceed the cap".into());
+    }
+    if state.decision_state.unapplied_edits.len() > 4 {
+        return Err("decision incident list exceeds its cap".into());
+    }
+    for row in state
+        .decision_state
+        .last_result
+        .iter()
+        .chain(state.decision_state.unapplied_edits.iter())
+    {
+        if row.call_id.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS
+            || row.tool.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS
+            || row.targets.len() > 2
+            || row
+                .targets
+                .iter()
+                .any(|s| s.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS)
+            || row
+                .evidence_ref
+                .as_ref()
+                .is_some_and(|s| s.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS)
+        {
+            return Err("decision observation exceeds its text bound".into());
+        }
+    }
     if state.checked_files.len() > MAX_RESUME_FILES
         || state.verifications.len() > MAX_VERIFICATION_FACTS
         || state.failed_commands.len() > MAX_RESUME_FAILURES
         || state.negative_facts.len() > MAX_NEGATIVE_FACTS
         || state.verification_sources.len() > MAX_VERIFICATION_SOURCES
+        || state.validation_observations.len() > 4
     {
         return Err("resume list exceeds its cap".into());
+    }
+    if state
+        .validation_observations
+        .iter()
+        .any(|row| !super::validation::validate_observation(row))
+        || state.validation_check_observations.len() > agent_contracts::MAX_VALIDATION_CHECKS
+        || state.validation_check_observations.iter().any(|row| {
+            !agent_contracts::valid_validation_check_id(&row.id)
+                || row
+                    .definition
+                    .parse::<agent_contracts::ArgumentDigest>()
+                    .is_err()
+                || !super::validation::validate_observation(&row.observation)
+                || row.session_start_operation_id.is_some_and(|start| {
+                    row.observation.tool_name != "process.session"
+                        || row
+                            .observation
+                            .invocation
+                            .as_ref()
+                            .is_some_and(|invocation| invocation.identity.operation_id != start)
+                })
+                || row.basis.as_ref().is_some_and(|basis| {
+                    !super::validation::validate_consumer_basis(state, &row.observation, basis)
+                        || basis.runtime_target.as_ref().is_some_and(|target| {
+                            !state.validate_runtime_basis(
+                                &row.observation,
+                                row.proposal.as_ref(),
+                                target,
+                            )
+                        })
+                        || basis.origin_world_revision > state.workspace_revision
+                        || basis.invalidated.as_ref().is_some_and(|invalid| {
+                            invalid.world_revision > state.workspace_revision
+                                || invalid.world_revision < basis.origin_world_revision
+                                || invalid.call_id.as_ref().is_some_and(|id| {
+                                    id.chars().count() > agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS
+                                })
+                        })
+                })
+                || row.proposal.as_ref().is_some_and(|proposal| {
+                    proposal.id != row.id
+                        || agent_contracts::validation_check_definition(proposal) != row.definition
+                        || !super::validation::validate_historical_proposal(proposal)
+                })
+                || row.unresolved.as_ref().is_some_and(|prior| {
+                    prior
+                        .definition
+                        .parse::<agent_contracts::ArgumentDigest>()
+                        .is_err()
+                        || !super::validation::validate_observation(&prior.observation)
+                        || prior.proposal.as_ref().is_some_and(|proposal| {
+                            proposal.id != row.id
+                                || agent_contracts::validation_check_definition(proposal)
+                                    != prior.definition
+                                || !super::validation::validate_historical_proposal(proposal)
+                        })
+                })
+        })
+        || state.argument_repairs.len() > agent_contracts::MAX_ARGUMENT_REPAIRS
+        || state.argument_repairs.iter().any(|row| {
+            row.attempts == 0
+                || !row.repair.is_bounded()
+                || row.tool.chars().count() > agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS
+        })
+    {
+        return Err("invalid validation or argument-repair envelope".into());
     }
     if state
         .completion_commit_failure
@@ -2700,7 +3840,10 @@ pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), Str
         }
     }
     for row in &state.verifications {
-        if row.summary.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS
+        if row
+            .observation_window_ms
+            .is_some_and(|(start, end)| start == 0 || end < start)
+            || row.summary.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS
             || row.source_tool_name.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS
             || row.argument_digest.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS
             || row.verification_identity.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS
@@ -2713,11 +3856,35 @@ pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), Str
                 .evidence_ref
                 .as_ref()
                 .is_some_and(|value| value.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS)
+            || row.recipe_observation.as_ref().is_some_and(|observation| {
+                !observation.is_valid()
+                    || (row.ok && observation.read_only_failure_witness.is_some())
+                    || (observation.comparable_failure_exit.is_some()
+                        && row.comparable_failure().is_none())
+            })
         {
             return Err("verification fact exceeds its text bound".into());
         }
     }
+    if state.progress_role_diagnostic.as_ref().is_some_and(|row| {
+        row.key.len() != 64 || !row.key.bytes().all(|byte| byte.is_ascii_hexdigit())
+    }) {
+        return Err("progress role diagnostic exceeds its identity bound".into());
+    }
     for row in &state.failed_commands {
+        if (!row.session_instance_key.is_empty()
+            && (row.tool_name != "process.session"
+                || row.session_instance_key.parse::<ContentDigest>().is_err()))
+            || (row.session_settled && row.session_instance_key.is_empty())
+        {
+            return Err("session failure execution identity or settlement is invalid".into());
+        }
+        if row.git_repository_unavailable
+            && (!matches!(row.tool_name.as_str(), "git.status" | "git.diff")
+                || row.failure_class != Some(ToolFailureClass::ProcessExit))
+        {
+            return Err("Git recovery advice is inconsistent with its incident class".into());
+        }
         if row.tool_name.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS
             || row.target.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS
             || row.argument_digest.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS
@@ -2730,6 +3897,10 @@ pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), Str
             || row.scope_key.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS
             || row.precondition.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS
             || row.summary.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS
+            || row
+                .evidence_ref
+                .as_ref()
+                .is_some_and(|reference| ArtifactLocator::parse_sealed(reference).is_err())
         {
             return Err("failed command fact exceeds its text bound".into());
         }
@@ -2769,13 +3940,97 @@ pub(super) fn path_mentioned_in_query(query: &str, path: &str) -> bool {
 pub(super) fn is_command_tool(name: &str) -> bool {
     name == "shell.exec"
         || name == "process.run"
+        || name == "process.session"
         || name == "verify.run"
         || name.starts_with("git.")
+}
+
+/// Native execution truth, independent of successful observation transport.
+/// Incomplete process observations cannot resolve execution/verification debt.
+pub(super) fn execution_result(output: &ToolOutput) -> Option<bool> {
+    let facts = output.native_execution_facts();
+    execution_outcome(
+        output.ok,
+        facts.as_ref().and_then(|facts| facts.process_outcome()),
+    )
+}
+
+/// One result classifier for live incident admission and restored witnesses.
+/// Interrupted execution is unsuccessful even when the lifecycle API worked;
+/// running and undrained success establish neither failure nor repair.
+pub(super) fn execution_outcome(
+    api_ok: bool,
+    process: Option<&agent_contracts::ExecutionProcessOutcome>,
+) -> Option<bool> {
+    if !api_ok {
+        return Some(false);
+    }
+    let Some(process) = process else {
+        return Some(true);
+    };
+    use agent_contracts::ExecutionProcessState;
+    match process.state {
+        ExecutionProcessState::Running => None,
+        ExecutionProcessState::Exited if process.success == Some(false) => Some(false),
+        ExecutionProcessState::Exited
+            if process.success == Some(true)
+                && process.exit_code == Some(0)
+                && !process.output_pending =>
+        {
+            Some(true)
+        }
+        ExecutionProcessState::Exited => None,
+        ExecutionProcessState::Stopped
+        | ExecutionProcessState::TimedOut
+        | ExecutionProcessState::Cancelled => Some(false),
+    }
+}
+
+/// Display identity only: no parsing of command text and no reuse authority.
+pub(super) fn advisory_operation_id(row: &FailedCommandFact) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    for value in [
+        row.tool_name.as_str(),
+        row.argument_digest.as_str(),
+        row.outcome_equivalence_key.as_str(),
+        row.scope_key.as_str(),
+        row.target.as_str(),
+    ] {
+        hash.update((value.len() as u64).to_le_bytes());
+        hash.update(value.as_bytes());
+    }
+    if let Some(scope) = &row.validation_scope {
+        let material = serde_json::to_vec(scope).unwrap_or_default();
+        hash.update((material.len() as u64).to_le_bytes());
+        hash.update(material);
+    }
+    format!("{:x}", hash.finalize())
+}
+
+pub(super) fn same_validation_subject(
+    a: Option<&agent_contracts::ValidationScope>,
+    b: Option<&agent_contracts::ValidationScope>,
+) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(a), Some(b)) => a.phase == b.phase && a.target == b.target,
+        _ => false,
+    }
 }
 
 /// 证据文本的收紧界：outcome / 参数摘要不需要事实表级别的长度。
 fn bound_evidence_text(text: &str) -> String {
     text.chars().take(EVIDENCE_TEXT_CHARS).collect()
+}
+
+fn process_capture_digest(reference: &str) -> Option<ContentDigest> {
+    let locator = ArtifactLocator::parse_sealed(reference).ok()?;
+    if locator.owner() == "process" {
+        locator.digest()
+    } else {
+        None
+    }
 }
 
 fn observation_outcome_digest(output: &ToolOutput) -> String {

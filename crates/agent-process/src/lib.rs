@@ -15,13 +15,22 @@
 //! (`ProcessHost` and MCP stdio both own one). Local transport identity
 //! is never a Core grant.
 
+mod command_child;
 mod frame;
 mod health;
 mod host;
 mod lifecycle;
+#[cfg(target_os = "linux")]
+mod linux_group;
 mod session;
 mod supervisor;
 pub mod watchdog;
+#[cfg(windows)]
+mod windows_offline;
+#[cfg(windows)]
+mod windows_scratch;
+#[cfg(windows)]
+mod windows_tree;
 
 #[cfg(windows)]
 mod contained_spawn;
@@ -29,6 +38,21 @@ mod contained_spawn;
 pub mod integrity;
 #[cfg(target_os = "linux")]
 pub mod landlock;
+#[cfg(all(
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+mod offline_command;
+#[cfg(all(
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+mod verification_cgroup;
+#[cfg(all(
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+mod verification_scratch;
 
 pub use frame::{FrameError, FrameErrorKind, encode_frame, encode_frame_bytes, read_frame};
 pub use health::{
@@ -45,6 +69,43 @@ pub use host::{
 // wire layer directly (context-adapter) construct it through this path and
 // keep their dependency matrix clean.
 pub use agent_platform_protocol::ActiveFeatures;
+pub use command_child::{
+    CommandChild, OfflineReadScope, OfflineResourceLimits, OfflineResourceUsage,
+};
+#[cfg(windows)]
+pub use host::JobObject as ProcessJob;
+#[cfg(all(
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+pub use verification_cgroup::{CgroupIdentity, VerificationCgroupParent};
+#[cfg(windows)]
+pub use windows_offline::WindowsVerificationContainer;
+#[cfg(windows)]
+pub use windows_scratch::WindowsQuotaVolume;
+#[cfg(windows)]
+mod job_cleanup;
+#[cfg(target_os = "linux")]
+pub use linux_group::{
+    confine_process_group, peek_child_exit as observe_child_exit, process_group_is_empty,
+    process_group_is_empty_until,
+};
+
+/// Establish the managed process group before child code can run. Linux
+/// additionally prevents descendants from escaping that group at the kernel.
+pub fn configure_process_group(command: &mut std::process::Command) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+        #[cfg(target_os = "linux")]
+        unsafe {
+            command.pre_exec(confine_process_group);
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = command;
+}
 #[cfg(unix)]
 pub use host::{apply_unix_rlimits, close_inherited_fds};
 #[cfg(target_os = "linux")]

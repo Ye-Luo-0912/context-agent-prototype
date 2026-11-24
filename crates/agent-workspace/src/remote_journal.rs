@@ -29,12 +29,15 @@ const MAX_IDEMPOTENCY_KEY_BYTES: usize = 256;
 const MAX_REASON_BYTES: usize = 4_000;
 
 /// 远程调用的耐久应答。`Staged` 表示对端只提交了待 Core 提交的效果，
-/// 世界状态交给 workspace journal；其余表示这次调用本身已经结束。
+/// 世界状态交给 workspace journal；Completed 是已收到终态的调用。
+/// 历史 Failed 标记可能来自本地异常，不能充当对端确认。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RemoteEffectAck {
     Completed,
     Staged,
+    /// Legacy local-error marker; recovery keeps it ambiguous until a
+    /// trusted peer observation records a definitive acknowledgement.
     Failed,
 }
 
@@ -215,6 +218,9 @@ impl RemoteEffectJournal {
                         .into(),
                 ),
             }),
+            Some(RemoteEffectAck::Failed) => Ok(EffectReconciliation::Ambiguous {
+                reason: bounded_reason("legacy remote failed ACK may represent a local transport or cleanup failure; peer completion is unconfirmed".into()),
+            }),
             Some(ack) => Ok(EffectReconciliation::CompletedValue {
                 evidence: Some(bounded_evidence(format!(
                     "remote-effect:{}:ack:{}",
@@ -223,6 +229,25 @@ impl RemoteEffectJournal {
                 ))),
             }),
         }
+    }
+
+    /// A cancellation terminal in Core cannot prove a request already
+    /// dispatched to a peer was stopped. Check the durable transport ledger
+    /// independently before admitting new work on restart.
+    pub(crate) fn check_unconfirmed_dispatches(&self) -> AgentResult<()> {
+        let writer = self.writer.lock().expect("remote journal poisoned");
+        if let Some(error) = &writer.failed {
+            return Err(AgentError::Storage(error.clone()));
+        }
+        if let Some(effect) = writer.recovery.effects.values().find(|evidence| {
+            evidence.dispatched && matches!(evidence.ack, None | Some(RemoteEffectAck::Failed))
+        }) {
+            return Err(AgentError::RecoveryRequired(format!(
+                "remote effect {} was dispatched without a confirmed acknowledgement",
+                effect.context.effect_id
+            )));
+        }
+        Ok(())
     }
 
     fn append(&self, transition: JournalTransition) -> AgentResult<()> {
@@ -303,7 +328,7 @@ fn validate_transition(transition: &JournalTransition) -> Result<(), String> {
 
 fn in_flight_key<'a>(state: &'a RecoveryState, key: &str) -> Option<&'a RemoteEvidence> {
     state.effects.values().find(|evidence| {
-        evidence.ack.is_none()
+        matches!(evidence.ack, None | Some(RemoteEffectAck::Failed))
             && evidence
                 .idempotency_key
                 .as_deref()
@@ -339,8 +364,15 @@ fn validate_fold(state: &RecoveryState, transition: &JournalTransition) -> Resul
             )),
             None => Err(format!("remote effect {effect_id} has no reservation")),
         },
-        JournalTransition::Acknowledged { effect_id, .. } => match state.effects.get(effect_id) {
-            Some(evidence) if evidence.dispatched && evidence.ack.is_none() => Ok(()),
+        JournalTransition::Acknowledged { effect_id, ack } => match state.effects.get(effect_id) {
+            Some(evidence)
+                if evidence.dispatched
+                    && (evidence.ack.is_none()
+                        || evidence.ack == Some(RemoteEffectAck::Failed)
+                            && *ack != RemoteEffectAck::Failed) =>
+            {
+                Ok(())
+            }
             Some(_) => Err(format!(
                 "remote effect {effect_id} is not waiting for acknowledgement"
             )),
@@ -627,6 +659,40 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn legacy_failed_ack_stays_unknown_across_reopen_until_confirmed() {
+        let (workspace, directory) = workspace().await;
+        let context = remote_context("remote.unknown");
+        workspace
+            .record_remote_reserved(&context, Some("original-key"))
+            .unwrap();
+        workspace
+            .record_remote_dispatched(context.effect_id)
+            .unwrap();
+        workspace
+            .record_remote_acked(context.effect_id, RemoteEffectAck::Failed)
+            .unwrap();
+        drop(workspace);
+        let reopened = crate::Workspace::open(directory.path()).await.unwrap();
+        assert!(matches!(
+            reopened.reconcile(&context).unwrap(),
+            EffectReconciliation::Ambiguous { .. }
+        ));
+        assert!(
+            reopened
+                .record_remote_reserved(&remote_context("remote.unknown"), Some("original-key"))
+                .is_err()
+        );
+        // This is a trusted observed peer result, not a retry of the effect.
+        reopened
+            .record_remote_acked(context.effect_id, RemoteEffectAck::Completed)
+            .unwrap();
+        assert!(matches!(
+            reopened.reconcile(&context).unwrap(),
+            EffectReconciliation::CompletedValue { .. }
+        ));
+    }
+
+    #[tokio::test]
     async fn in_flight_idempotency_key_refuses_a_second_dispatch() {
         let (workspace, _directory) = workspace().await;
         let first = remote_context("cap.remote");
@@ -644,6 +710,18 @@ mod tests {
         );
         workspace
             .record_remote_acked(first.effect_id, RemoteEffectAck::Failed)
+            .unwrap();
+        assert!(matches!(
+            workspace.reconcile(&first).unwrap(),
+            EffectReconciliation::Ambiguous { .. }
+        ));
+        assert!(
+            workspace
+                .record_remote_reserved(&second, Some("same-key"))
+                .is_err()
+        );
+        workspace
+            .record_remote_acked(first.effect_id, RemoteEffectAck::Completed)
             .unwrap();
         workspace
             .record_remote_reserved(&second, Some("same-key"))

@@ -21,6 +21,10 @@ impl HostProofVerifier {
 
 #[async_trait::async_trait]
 impl ProofVerifier for HostProofVerifier {
+    fn workspace_scope_identity(&self) -> Option<String> {
+        self.runner.workspace_scope_identity()
+    }
+
     fn exact_recipe_for_domain(
         &self,
         declaration: &agent_contracts::VerificationCoverageDeclaration,
@@ -32,6 +36,15 @@ impl ProofVerifier for HostProofVerifier {
         &self,
         request: ProofVerifierRequest,
     ) -> AgentResult<ProofVerifierOutcome> {
+        if self
+            .runner
+            .workspace_task_id()
+            .is_some_and(|id| id != request.task_id)
+        {
+            return Err(agent_contracts::AgentError::InvalidRequest(
+                "proof verifier belongs to a different isolated task".into(),
+            ));
+        }
         let run = self
             .runner
             .verify_exact(request.run_id, &request.recipe_id, request.cancel)

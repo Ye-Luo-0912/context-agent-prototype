@@ -68,6 +68,13 @@ use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::watch;
 
+#[path = "host_process_variant/context_memory.rs"]
+mod context_memory;
+#[path = "host_process_variant/duplex.rs"]
+mod duplex;
+#[path = "host_process_variant/receipt_pages.rs"]
+mod receipt_pages;
+
 // ---------------------------------------------------------------------------
 // The scripted journey's fixed facts.
 // ---------------------------------------------------------------------------
@@ -116,15 +123,22 @@ enum Decision {
 /// One SSE answer carrying a single `fs.write` function call (the raw JSON
 /// TEXT arguments shape proven by cache_wire_flow).
 fn sse_function_call(call_id: &str, path: &str, content: &str) -> String {
-    let arguments = json!({"path": path, "content": content}).to_string();
+    sse_tool_call(
+        call_id,
+        "fs.write",
+        json!({"path": path, "content": content}),
+    )
+}
+
+fn sse_tool_call(call_id: &str, name: &str, arguments: serde_json::Value) -> String {
     let call = json!({
         "type": "response.output_item.done",
         "output_index": 0,
         "item": {
             "type": "function_call",
             "call_id": call_id,
-            "name": "fs.write",
-            "arguments": arguments,
+            "name": name,
+            "arguments": arguments.to_string(),
         }
     });
     let completed = json!({
@@ -325,6 +339,13 @@ async fn handle_connection(
     goal: &str,
     token: &str,
 ) {
+    let Some(body) = read_provider_request(socket).await else {
+        return;
+    };
+    answer_scripted_request(socket, log, hold, goal, token, body).await;
+}
+
+async fn read_provider_request(socket: &mut tokio::net::TcpStream) -> Option<String> {
     // Read exactly one HTTP request: headers, then content-length bytes.
     let mut buffer: Vec<u8> = Vec::new();
     let mut chunk = vec![0u8; 64 * 1024];
@@ -342,11 +363,18 @@ async fn handle_connection(
             }
         }
     }
-    let Some(body_start) = find_subsequence(&buffer, b"\r\n\r\n") else {
-        return;
-    };
-    let body = String::from_utf8_lossy(&buffer[body_start + 4..]).into_owned();
+    let body_start = find_subsequence(&buffer, b"\r\n\r\n")?;
+    Some(String::from_utf8_lossy(&buffer[body_start + 4..]).into_owned())
+}
 
+async fn answer_scripted_request(
+    socket: &mut tokio::net::TcpStream,
+    log: Arc<Mutex<ProviderLog>>,
+    hold: Arc<watch::Sender<bool>>,
+    goal: &str,
+    token: &str,
+    body: String,
+) {
     let (round, decision) = {
         let mut log = log.lock().expect("provider log mutex");
         let round = log.model_rounds;
@@ -460,9 +488,36 @@ async fn spawn_host_process(
     workdir: &std::path::Path,
     endpoint: &agent_host::LocalEndpoint,
     provider_port: u16,
+    args: &[&std::ffi::OsStr],
 ) -> anyhow::Result<HostProcess> {
-    let mut command = tokio::process::Command::new(env!("CARGO_BIN_EXE_agent-host"));
-    command.arg("--workdir").arg(workdir);
+    spawn_host_process_with_window(workdir, endpoint, provider_port, args, None).await
+}
+
+async fn spawn_host_process_with_window(
+    workdir: &std::path::Path,
+    endpoint: &agent_host::LocalEndpoint,
+    provider_port: u16,
+    args: &[&std::ffi::OsStr],
+    window: Option<usize>,
+) -> anyhow::Result<HostProcess> {
+    spawn_host_with_fault(workdir, endpoint, provider_port, args, window, None).await
+}
+
+async fn spawn_host_with_fault(
+    workdir: &std::path::Path,
+    endpoint: &agent_host::LocalEndpoint,
+    provider_port: u16,
+    args: &[&std::ffi::OsStr],
+    window: Option<usize>,
+    fault: Option<&str>,
+) -> anyhow::Result<HostProcess> {
+    let executable = std::env::var_os("AGENT_TEST_HOST_BINARY")
+        .unwrap_or_else(|| env!("CARGO_BIN_EXE_agent-host").into());
+    let mut command = tokio::process::Command::new(executable);
+    if let Some(point) = fault {
+        command.env("FOCUS_AGENT_FAILPOINTS", point);
+    }
+    command.arg("--workdir").arg(workdir).args(args);
     match endpoint {
         agent_host::LocalEndpoint::NamedPipe(name) => {
             command.arg("--pipe").arg(name);
@@ -470,6 +525,11 @@ async fn spawn_host_process(
         agent_host::LocalEndpoint::UnixSocket(path) => {
             command.arg("--socket").arg(path);
         }
+    }
+    if let Some(window) = window {
+        command
+            .env("OPENAI_CONTEXT_WINDOW", window.to_string())
+            .env("OPENAI_MAX_OUTPUT_TOKENS", "512");
     }
     command
         // The demo mock must never shadow the scripted provider.
@@ -821,7 +881,7 @@ async fn procvar_journey() -> anyhow::Result<()> {
 
     // ==================== HOST PROCESS 1 ====================
     let endpoint1 = procvar_endpoint("1");
-    let mut host1 = spawn_host_process(&root, &endpoint1, port).await?;
+    let mut host1 = spawn_host_process(&root, &endpoint1, port, &[]).await?;
     let pid1 = host1.pid;
     wait_host_ready(&mut host1, &endpoint1, "host process 1").await?;
     let mut stream = connect(&endpoint1).await;
@@ -946,7 +1006,7 @@ async fn procvar_journey() -> anyhow::Result<()> {
     //    re-initialize the stale single-instance lock the killed process
     //    left behind and start cold.
     let endpoint2 = procvar_endpoint("2");
-    let mut host2 = spawn_host_process(&root, &endpoint2, port).await?;
+    let mut host2 = spawn_host_process(&root, &endpoint2, port, &[]).await?;
     let pid2 = host2.pid;
     assert_ne!(
         pid2, pid1,
@@ -1221,3 +1281,69 @@ async fn unix_socket_procvar_two_real_host_processes_restore_one_task() {
 
 #[cfg(not(any(windows, unix)))]
 compile_error!("the host process variant requires a local transport");
+
+#[tokio::test(flavor = "multi_thread")]
+async fn isolated_named_host_reopens_the_same_workspace_after_process_exit() -> anyhow::Result<()> {
+    use std::ffi::OsStr;
+    use std::path::PathBuf;
+    let fixture = tempfile::tempdir()?;
+    let source = fixture.path().join("source");
+    let sessions = fixture.path().join("sessions");
+    std::fs::create_dir(&source)?;
+    std::fs::write(source.join("file.txt"), "source bytes")?;
+    let unused_provider = std::net::TcpListener::bind("127.0.0.1:0")?;
+    let port = unused_provider.local_addr()?.port();
+    let args = [
+        OsStr::new("--sessions-root"),
+        sessions.as_os_str(),
+        OsStr::new("--session"),
+        OsStr::new("review"),
+        OsStr::new("--isolated"),
+    ];
+    let endpoint = procvar_endpoint("iso1");
+    let mut host = spawn_host_process(&source, &endpoint, port, &args).await?;
+    wait_host_ready(&mut host, &endpoint, "first isolated host").await?;
+    let mut stream = connect(&endpoint).await;
+    let first = expect_value(exchange::<_, _, WorkSnapshotResponse>(
+        &mut stream,
+        &snapshot_request(),
+    )?);
+    let workspace = PathBuf::from(&first.workspace_root).canonicalize()?;
+    assert!(workspace.starts_with(sessions.canonicalize()?));
+    assert_ne!(workspace, source.canonicalize()?);
+    assert_eq!(
+        std::fs::read_to_string(workspace.join("file.txt"))?,
+        "source bytes"
+    );
+    std::fs::write(workspace.join("file.txt"), "independent workspace edit")?;
+    drop(stream);
+    kill_and_confirm_exit(host, "first isolated host").await?;
+
+    let endpoint = procvar_endpoint("iso2");
+    let mut host = spawn_host_process(&source, &endpoint, port, &args[..4]).await?;
+    wait_host_ready(&mut host, &endpoint, "reopened isolated host").await?;
+    let mut stream = connect(&endpoint).await;
+    let restored = expect_value(exchange::<_, _, WorkSnapshotResponse>(
+        &mut stream,
+        &snapshot_request(),
+    )?);
+    assert_eq!(
+        PathBuf::from(&restored.workspace_root).canonicalize()?,
+        workspace
+    );
+    assert_eq!(
+        std::fs::read_to_string(workspace.join("file.txt"))?,
+        "independent workspace edit"
+    );
+    assert_eq!(
+        std::fs::read_to_string(source.join("file.txt"))?,
+        "source bytes"
+    );
+    drop(stream);
+    kill_and_confirm_exit(host, "reopened isolated host").await?;
+    unused_provider.set_nonblocking(true)?;
+    assert!(
+        matches!(unused_provider.accept(), Err(e) if e.kind() == std::io::ErrorKind::WouldBlock)
+    );
+    Ok(())
+}

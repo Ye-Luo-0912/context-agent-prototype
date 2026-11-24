@@ -147,6 +147,7 @@ fn text_output(content: &str) -> ModelOutput {
         content: content.to_string(),
         tool_calls: Vec::new(),
         usage: Default::default(),
+        response_state: None,
     }
 }
 
@@ -159,6 +160,7 @@ fn write_output(path: &str, content: &str, serial: usize) -> ModelOutput {
             arguments: json!({"path": path, "content": content}),
         }],
         usage: Default::default(),
+        response_state: None,
     }
 }
 
@@ -171,6 +173,7 @@ fn read_output(path: &str, serial: usize) -> ModelOutput {
             arguments: json!({"path": path}),
         }],
         usage: Default::default(),
+        response_state: None,
     }
 }
 

@@ -287,14 +287,14 @@ mod tests {
             _request: CompactionRequest,
         ) -> agent_contracts::AgentResult<CompactionOutput> {
             Err(agent_contracts::AgentError::EmptyCompactionSummary {
-                usage: agent_contracts::ModelUsage {
+                usage: Box::new(agent_contracts::ModelUsage {
                     input_tokens: Some(140),
                     output_tokens: Some(9),
                     cached_input_tokens: Some(90),
                     attempts: 1,
                     retries: 0,
                     ..Default::default()
-                },
+                }),
             })
         }
     }

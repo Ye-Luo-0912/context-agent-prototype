@@ -55,7 +55,7 @@ impl Tool for EditReplaceTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "edit.replace".into(),
-            description: "Replace one exact substring in a workspace file. Pass `base_revision` from fs.read so a stale file is refused. Matching is exact and never fuzzy; LF and CRLF are equivalent only as logical newline tokens, while every other byte stays exact, and written newlines preserve the matched target region. For several hunks or revision-checked multi-edit, use edit.patch. Records the change in the workspace change journal. On success the changed region and the new revision are echoed, so a chained edit needs no confirm re-read.".into(),
+            description: "Replace one exact substring in a workspace file. Pass `base_revision` from a current file observation so a stale file is refused. Matching stays exact; LF/CRLF are equivalent only as logical newline tokens, and written newlines preserve the matched target region. For several hunks use edit.patch. Success returns a new revision and complete escaped UTF-8 when it fits, otherwise an explicitly partial preview; reuse complete content or read missing context.".into(),
             input_schema: json!({
                 "type": "object",
                 "required": ["path", "old", "new"],
@@ -139,7 +139,7 @@ impl Tool for EditReplaceTool {
                 current_revision,
                 &original,
                 &args.old,
-                "stale_revision: file changed since fs.read; re-read and retry. Matching stays exact.",
+                "stale_revision: file changed; use current returned evidence or read missing context before retrying. Matching stays exact.",
                 0,
             )));
         }
@@ -167,7 +167,7 @@ impl Tool for EditReplaceTool {
                         current_revision,
                         &original,
                         old.as_ref(),
-                        "no_exact_match: `old` appears 0 times after logical LF/CRLF normalization. Matching stays exact; re-read and supply a current anchor.",
+                        "no_exact_match: `old` appears 0 times after logical LF/CRLF normalization. Use current evidence for an exact anchor; read missing context.",
                         0,
                     )));
                 }
@@ -189,7 +189,7 @@ impl Tool for EditReplaceTool {
                         current_revision,
                         &original,
                         old.as_ref(),
-                        "no_exact_match: `old` appears 0 times after target line-ending normalization. Matching stays exact; re-read and supply a current anchor.",
+                        "no_exact_match: `old` appears 0 times after target line-ending normalization. Use current evidence for an exact anchor; read missing context.",
                         0,
                     )));
                 }
@@ -232,7 +232,7 @@ impl Tool for EditReplaceTool {
                         Some(n) => format!(
                             "no_exact_match: occurrence {n} requested but `old` appears only {count} times after target line-ending normalization"
                         ),
-                        None => "no_exact_match: `old` appears 0 times after target line-ending normalization. Matching stays exact; re-read and supply a current anchor.".into(),
+                        None => "no_exact_match: `old` appears 0 times after target line-ending normalization. Use current evidence for an exact anchor; read missing context.".into(),
                     };
                     return Ok(ToolOutcome::Value(edit_refusal(
                         call_id,
@@ -306,6 +306,7 @@ impl Tool for EditReplaceTool {
 
         let new_revision = content_digest(updated.as_bytes());
         let updated_line_ending = LineEnding::detect(&updated);
+        let shape = super::TextShape::new(&updated);
         let mut output = ToolOutput {
             call_id: call_id.into(),
             tool_name: "edit.replace".into(),
@@ -317,13 +318,15 @@ impl Tool for EditReplaceTool {
             // its next edit on what the file actually looks like now,
             // instead of spending a confirm `fs.read` round.
             model_content: format!(
-                "edit applied: {} ({} occurrence(s) of old text; bytes {} -> {}; revision {})\n{}",
+                "edit applied: {} ({} occurrence(s) of old text; bytes {} -> {}; revision {})\n{} file_lines={}\n{}",
                 relative,
                 count,
                 original.len(),
                 updated.len(),
                 new_revision,
-                super::edit_echo(&original, &updated, super::EDIT_ECHO_MAX_CHARS).trim_end()
+                shape.render(),
+                shape.line_count,
+                super::edit_content_observation(&original, &updated, super::EDIT_ECHO_MAX_CHARS)
             ),
             artifact_ref: None,
             metadata: json!({
@@ -338,6 +341,9 @@ impl Tool for EditReplaceTool {
                 // receive stale metadata after adding/removing EOLs.
                 "line_ending_before": line_ending.as_str(),
                 "line_ending": updated_line_ending.as_str(),
+                "eof": shape.eof,
+                "trailing_newlines": shape.trailing_newlines,
+                "line_count": shape.line_count,
                 "line_endings_normalized": line_endings_normalized,
             }),
         };
@@ -347,7 +353,18 @@ impl Tool for EditReplaceTool {
                 Some(new_revision.clone()),
             )])
             .with_verification(false)
-            .with_mutation_bound(true),
+            .with_mutation_bound(true)
+            .with_prepared_file_bodies(
+                super::rendered_file_body(
+                    &relative,
+                    &new_revision,
+                    &updated,
+                    &output.model_content,
+                    "",
+                )
+                .into_iter()
+                .collect(),
+            ),
         );
         Ok(ToolOutcome::PreparedEffect { output, effect })
     }
@@ -366,11 +383,14 @@ fn edit_refusal(
 ) -> ToolOutput {
     let candidates = candidate_regions(original, needle);
     let quoted_path = model_json_string(path);
-    let candidate_text = if candidates.is_empty() {
-        "no candidate".to_string()
-    } else {
-        candidates.join("\n---\n")
-    };
+    let candidate_text =
+        if let Some(snapshot) = super::full_text_snapshot(original, super::EDIT_ECHO_MAX_CHARS) {
+            format!("content_coverage=complete_utf8\n{snapshot}")
+        } else if candidates.is_empty() {
+            "no candidate".to_string()
+        } else {
+            candidates.join("\n---\n")
+        };
     let mut output = tool_failure_output(
         call_id,
         "edit.replace",
@@ -516,12 +536,14 @@ mod tests {
             "the success line must carry the new revision: {}",
             output.model_content
         );
-        assert!(
-            output
-                .model_content
-                .contains("     1 | fn auth() -> bool { true }"),
-            "the echo must show the changed region with line numbers: {}",
-            output.model_content
+        let literal = output
+            .model_content
+            .lines()
+            .find_map(|line| line.strip_prefix("full_text_utf8="))
+            .unwrap();
+        assert_eq!(
+            serde_json::from_str::<String>(literal).unwrap(),
+            "fn auth() -> bool { true }\nfn main() { auth(); }\n"
         );
         assert!(
             matches!(

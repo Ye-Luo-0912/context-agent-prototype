@@ -463,11 +463,29 @@ impl EffectReconciliation {
 pub trait EffectReconciler: Send + Sync {
     fn reconcile(&self, context: &OperationEffectContext) -> AgentResult<EffectReconciliation>;
 
+    /// Admit any previously retired process archives, then optionally retire
+    /// more. The host passes only Core-verified, durable process terminals.
+    /// An implementation with retired evidence must refuse an absent or
+    /// incompatible authority proof before reconciling effects from absence.
+    fn prepare_process_archives(
+        &self,
+        _authority: Option<&ProcessArchiveAuthority>,
+    ) -> AgentResult<()> {
+        Ok(())
+    }
+
     /// 清理已结算操作留下的孤儿进程树。默认无操作。
     /// 实现不得回放或提交效果，只能按已记录身份杀树。
     fn recover_orphans(&self) -> AgentResult<()> {
         Ok(())
     }
+}
+
+/// Exact process completions selected by trusted Core from its durable WAL,
+/// before the bounded hot operation table evicts historical terminals.
+pub struct ProcessArchiveAuthority {
+    pub journal_id: AuthorityJournalId,
+    pub completed: Vec<OperationEffectContext>,
 }
 
 /// A dispatch that produced a real receipt but whose typed settlement could
@@ -622,6 +640,11 @@ pub trait OperationJournal: Send + Sync {
     ) -> AgentResult<OperationJournalRecord>;
 
     fn recover(&self) -> AgentResult<OperationJournalRecovery>;
+
+    /// Immutable lineage of the currently held durable journal.
+    fn authority_journal_id(&self) -> AgentResult<AuthorityJournalId> {
+        Ok(self.authority_checkpoint_marker()?.journal_id)
+    }
 
     /// Return a marker for the exact durable folded state while holding the
     /// journal's writer lock. Implementations that cannot provide one fail

@@ -116,6 +116,7 @@ impl ModelTransport for StreamingModel {
             content: "Hello world".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -145,12 +146,14 @@ impl ModelTransport for TwoRoundToolModel {
                     arguments: json!({"path": "x"}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }
@@ -296,6 +299,7 @@ impl ModelTransport for PlainModel {
             content: "final answer".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }

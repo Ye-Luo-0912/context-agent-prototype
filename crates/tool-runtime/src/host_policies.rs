@@ -16,7 +16,7 @@ fn readonly(tool_name: &str) -> HostToolPolicy {
 /// 本分发器的内置授权项，每个被分发的工具名一条；未知名字没有条目，
 /// 保持 fail-closed。
 pub static BUILTIN_TOOL_POLICIES: LazyLock<Vec<HostToolPolicy>> = LazyLock::new(|| {
-    vec![
+    let mut policies = vec![
         readonly("fs.list"),
         readonly("fs.read"),
         readonly("search.grep"),
@@ -26,6 +26,11 @@ pub static BUILTIN_TOOL_POLICIES: LazyLock<Vec<HostToolPolicy>> = LazyLock::new(
         readonly("capability.manage"),
         readonly("context.manage"),
         readonly("task.complete"),
+        readonly("task.notes"),
+        HostToolPolicy {
+            tool_name: agent_contracts::PROJECT_MEMORY_TOOL.into(),
+            binding: HostEffectBinding::ProjectMemory { project: None },
+        },
         HostToolPolicy {
             tool_name: "fs.write".into(),
             binding: HostEffectBinding::WorkspaceWrite {
@@ -55,6 +60,20 @@ pub static BUILTIN_TOOL_POLICIES: LazyLock<Vec<HostToolPolicy>> = LazyLock::new(
             },
         },
         HostToolPolicy {
+            tool_name: "edit.json".into(),
+            binding: HostEffectBinding::WorkspaceWrite {
+                path_arg: "path".into(),
+                content_args: vec![],
+            },
+        },
+        HostToolPolicy {
+            tool_name: "edit.append".into(),
+            binding: HostEffectBinding::WorkspaceWrite {
+                path_arg: "path".into(),
+                content_args: vec!["content".into()],
+            },
+        },
+        HostToolPolicy {
             tool_name: "process.run".into(),
             binding: HostEffectBinding::ExecArgv {
                 argv_arg: "argv".into(),
@@ -74,7 +93,9 @@ pub static BUILTIN_TOOL_POLICIES: LazyLock<Vec<HostToolPolicy>> = LazyLock::new(
                 action_arg: "action".into(),
             },
         },
-    ]
+    ];
+    policies.extend(crate::native_tools::NativeToolKind::ALL.map(|kind| kind.policy()));
+    policies
 });
 
 /// 内置表之上的 [`HostToolPolicies`] 实现。无状态，组合内共享一份即可。
@@ -135,6 +156,38 @@ mod tests {
             EffectIntent::WorkspaceWrite {
                 path: "src/a.rs".into(),
                 content_bytes: "fn main() {}".len() as u64,
+            }
+        );
+    }
+
+    #[test]
+    fn json_edit_intent_binds_the_path_and_all_supplied_node_bytes() {
+        let call = ToolCall {
+            id: "json".into(),
+            name: "edit.json".into(),
+            arguments: json!({"path":"data.json","base_revision":"0".repeat(64),"hunks":[{"pointer":"/a","new":"[1,2]"},{"pointer":"/b","new":"\"中文\""}]}),
+        };
+        assert_eq!(
+            source().effect_intent(&call, &spec("edit.json", ToolRisk::WorkspaceWrite)),
+            EffectIntent::WorkspaceWrite {
+                path: "data.json".into(),
+                content_bytes: ("[1,2]".len() + "\"中文\"".len()) as u64
+            }
+        );
+    }
+
+    #[test]
+    fn append_intent_binds_the_target_and_new_chunk_bytes() {
+        let call = ToolCall {
+            id: "append".into(),
+            name: "edit.append".into(),
+            arguments: json!({"path":"report.md","base_revision":"0".repeat(64),"content":"第二段\n"}),
+        };
+        assert_eq!(
+            source().effect_intent(&call, &spec("edit.append", ToolRisk::WorkspaceWrite)),
+            EffectIntent::WorkspaceWrite {
+                path: "report.md".into(),
+                content_bytes: "第二段\n".len() as u64
             }
         );
     }

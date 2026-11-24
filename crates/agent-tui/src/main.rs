@@ -4,6 +4,7 @@ mod doctor;
 mod session;
 mod state;
 mod ui;
+mod user_replies;
 mod work;
 
 use std::{
@@ -270,10 +271,32 @@ fn main() -> anyhow::Result<()> {
     if agent_process::watchdog::run_if_armed_and_exit() {
         return Ok(());
     }
-    real_main()
+    run_async_main(real_main(), FAILED_RUNTIME_SHUTDOWN_TIMEOUT)
 }
 
-#[tokio::main]
+const FAILED_RUNTIME_SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+fn run_async_main(
+    main_future: impl std::future::Future<Output = anyhow::Result<()>>,
+    failed_shutdown_timeout: std::time::Duration,
+) -> anyhow::Result<()> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .context("create async runtime")?;
+    let result = runtime.block_on(main_future);
+    if result.is_err() {
+        // Async entry-point locals, including the interactive terminal guard,
+        // have already unwound normally. Do not let Runtime::drop now wait
+        // forever for an uninterruptible file read or spawn_blocking worker.
+        // This is only a process-exit bound: the original error and any
+        // unconfirmed Runtime/Core cleanup remain failures, never recovery
+        // permission or a claim that a blocking operation was cancelled.
+        runtime.shutdown_timeout(failed_shutdown_timeout);
+    }
+    result
+}
+
 async fn real_main() -> anyhow::Result<()> {
     let mut args = args::parse_args(std::env::args().skip(1))?;
     if args.help {
@@ -283,6 +306,12 @@ async fn real_main() -> anyhow::Result<()> {
     if let Some(raw) = args.prompt.take() {
         args.prompt = Some(cli::resolve_prompt(&raw)?);
     }
+    let user_replies = args
+        .user_replies
+        .as_deref()
+        .map(user_replies::load)
+        .transpose()?
+        .unwrap_or_default();
     args.grant_args = cli::collect_grants(&args.grant_files, &args.grant_args)?;
     let read_only = args.read_only;
     let restore_arg = args.restore_arg.clone();
@@ -292,10 +321,11 @@ async fn real_main() -> anyhow::Result<()> {
     let effect_reservation_journal = args.effect_reservation_journal.clone();
     // An invalid checkpoint must fail before the workspace, host or any
     // state is touched: read, parse and validate an explicit path up
-    // front. `--restore=latest` resolves after the workspace opens, then
-    // validates the same way before anything starts.
+    // front. `--restore=latest` resolves read-only against the selected state
+    // directory, then validates the same way before state is opened.
     let restore_latest = matches!(&restore_arg, Some(path) if path.as_os_str() == "latest");
-    let restore_checkpoint = match (&restore_arg, restore_latest) {
+    let mut restore_source = restore_arg.clone();
+    let mut restore_checkpoint = match (&restore_arg, restore_latest) {
         (Some(path), false) => Some(load_runtime_checkpoint(path)?),
         _ => None,
     };
@@ -312,47 +342,98 @@ async fn real_main() -> anyhow::Result<()> {
     // BEFORE the workspace or journal exists, so a bad key or profile is a
     // configuration error that leaves no runtime state behind (M16-01).
     // Doctor above deliberately runs keyless and stays before this.
-    let (model, serving_banner, provider_profile_digest, cache_endpoint) =
-        match try_model_from_env()? {
-            agent_compose::ModelSelection::Mock(mock) => {
-                eprintln!("demo mode: AGENT_DEMO=1 selected the explicit mock transport");
-                (
-                    mock,
-                    "serving: demo mock transport (AGENT_DEMO=1)".to_string(),
-                    None,
-                    None,
-                )
-            }
-            agent_compose::ModelSelection::Provider(provider, profile) => {
-                eprintln!("{}", profile.banner());
-                let digest = profile.digest();
-                let banner = format!("serving: {} | profile digest {digest}", profile.banner());
-                let endpoint = profile.base_url.clone();
-                (provider, banner, Some(digest), Some(endpoint))
-            }
-        };
-    let workspace = match args.state_dir.as_deref() {
-        Some(state_dir) => Workspace::open_with_state_dir(&root, state_dir).await?,
-        None => Workspace::open(&root).await?,
+    let (model, serving_banner, provider_profile) = match try_model_from_env()? {
+        agent_compose::ModelSelection::Mock(mock) => {
+            eprintln!("demo mode: AGENT_DEMO=1 selected the explicit mock transport");
+            (
+                mock,
+                "serving: demo mock transport (AGENT_DEMO=1)".to_string(),
+                None,
+            )
+        }
+        agent_compose::ModelSelection::Provider(provider, profile) => {
+            eprintln!("{}", profile.banner());
+            let digest = profile.digest();
+            let banner = format!("serving: {} | profile digest {digest}", profile.banner());
+            (provider, banner, Some(profile))
+        }
     };
-    // N04: the composition root's stable cache-routing namespace (host
-    // workspace + configured endpoint). Demo/mock compositions stay
-    // keyless.
-    let cache_routing = cache_endpoint.map(|endpoint| agent_contracts::PromptCacheRouting {
-        isolation: "tui".to_string(),
-        workspace: workspace.root().display().to_string(),
-        endpoint,
-    });
+    let provider_profile_digest = provider_profile.as_ref().map(|profile| profile.digest());
+    // Verify isolated storage and restore identity read-only. Neither an old
+    // checkpoint nor a saved directory authorizes a fresh execution or replay.
+    let task_binding = if let Some(directory) = args.task_workspace.as_deref() {
+        let binding = Workspace::inspect_task_isolation(directory).await?;
+        if restore_latest {
+            let resolved = resolve_latest_checkpoint(&binding.state_root.join("checkpoints"))?;
+            restore_checkpoint = Some(load_runtime_checkpoint(&resolved)?);
+            restore_source = Some(resolved);
+        } else if restore_arg.is_none() && isolated_state_has_history(&binding.state_root)? {
+            anyhow::bail!(
+                "existing task runtime history requires an explicit --restore; no state or effect is discarded"
+            );
+        }
+        Some(binding)
+    } else {
+        None
+    };
+    if restore_latest && task_binding.is_none() {
+        let state_dir = args
+            .state_dir
+            .clone()
+            .unwrap_or_else(|| root.join(".focus-agent"));
+        let resolved = resolve_latest_checkpoint(&state_dir.join("checkpoints"))?;
+        restore_checkpoint = Some(load_runtime_checkpoint(&resolved)?);
+        restore_source = Some(resolved);
+    }
+    if let Some(checkpoint) = &restore_checkpoint {
+        let expected = task_binding.as_ref().map(|binding| binding.fingerprint());
+        let restored = checkpoint
+            .run_metadata
+            .task_workspace_binding
+            .as_ref()
+            .map(|binding| binding.fingerprint());
+        if expected != restored {
+            anyhow::bail!(
+                "checkpoint workspace isolation binding does not match this task directory; refused before opening runtime state"
+            );
+        }
+    }
+    let workspace = if let Some(pool) = args.isolate_task_pool.as_deref() {
+        Workspace::prepare_task_isolation(
+            &root,
+            pool,
+            agent_contracts::TaskId::new(),
+            Default::default(),
+        )
+        .await?
+    } else if let Some(directory) = args.task_workspace.as_deref() {
+        let workspace = Workspace::open_task_isolation(directory).await?;
+        if workspace
+            .task_binding()
+            .map(|binding| binding.fingerprint())
+            != task_binding.as_ref().map(|binding| binding.fingerprint())
+        {
+            anyhow::bail!("task directory binding changed between preflight and opening");
+        }
+        workspace
+    } else {
+        match args.state_dir.as_deref() {
+            Some(state_dir) => Workspace::open_with_state_dir(&root, state_dir).await?,
+            None => Workspace::open(&root).await?,
+        }
+    };
+    if let Some(binding) = workspace.task_binding() {
+        eprintln!("task workspace: {}", binding.directory.display());
+        eprintln!("workspace: {}", workspace.root().display());
+        eprintln!("state: {}", workspace.state_dir().display());
+    }
+    let cache_routing =
+        agent_compose::runtime_cache_routing("tui", false, &workspace, provider_profile.as_ref())?;
     let maintenance_cache_key = cache_routing
         .as_ref()
         .map(|routing| routing.key_for("compaction", "maintenance"));
-    let restore_checkpoint = if restore_latest {
-        let resolved = resolve_latest_checkpoint(&workspace.state_dir().join("checkpoints"))?;
-        let checkpoint = load_runtime_checkpoint(&resolved)?;
-        Some((resolved, checkpoint))
-    } else {
-        restore_checkpoint.map(|checkpoint| (restore_arg.clone().unwrap_or_default(), checkpoint))
-    };
+    let restore_checkpoint =
+        restore_checkpoint.map(|checkpoint| (restore_source.unwrap_or_default(), checkpoint));
     let journal = Arc::new(FileEventJournal::open(workspace.state_dir().join("traces")).await?);
 
     // The context engine and the model are composition-root choices shared
@@ -438,12 +519,14 @@ async fn real_main() -> anyhow::Result<()> {
         Err(std::env::VarError::NotPresent) => false,
         _ => anyhow::bail!("AGENT_DISABLE_SHELL_EXEC must be 0 or 1"),
     };
-    let mut builtin = BuiltinToolDispatcher::with_config_recipes_and_host_death_watchdog(
-        workspace.clone(),
-        Default::default(),
-        (*verification_recipes).clone(),
-        true,
-    );
+    let mut builtin = agent_compose::native_services::install_from_env(
+        BuiltinToolDispatcher::with_config_recipes_and_host_death_watchdog(
+            workspace.clone(),
+            Default::default(),
+            (*verification_recipes).clone(),
+            true,
+        ),
+    )?;
     if disable_shell_exec {
         builtin = builtin.without_optional_tool("shell.exec")?;
     }
@@ -504,6 +587,15 @@ async fn real_main() -> anyhow::Result<()> {
     .await?;
     let mut runtime_events = composed.subscribe();
     composed.instance.start().await?;
+    if args.autonomous {
+        composed
+            .handle()
+            .enable_autonomous_execution(agent_runtime::AutonomousExecutionPolicy {
+                max_final_reviews: 2,
+                max_duration_ms: args.headless_timeout().as_millis().min(u64::MAX as u128) as u64,
+            })
+            .await?;
+    }
     if let Some((path, checkpoint)) = restore_checkpoint {
         composed
             .instance
@@ -521,8 +613,14 @@ async fn real_main() -> anyhow::Result<()> {
         eprintln!("{serving_banner}");
         if let Some(task_goal) = args.task_goal.clone() {
             composed.handle().set_focus(task_goal).await?;
+            // Restore owns its saved tool-demand set. Explicit new demand
+            // with --restore is already rejected by argument validation.
+            if args.restore_arg.is_none() {
+                cli::attach_required_task_tools(composed.handle(), &args.task_required_tools)
+                    .await?;
+            }
         }
-        let action = if args.continue_task {
+        let mut action = if args.continue_task {
             cli::HeadlessAction::Continue
         } else {
             cli::HeadlessAction::Prompt {
@@ -533,23 +631,43 @@ async fn real_main() -> anyhow::Result<()> {
                 work: args.work,
             }
         };
+        if !user_replies.is_empty() {
+            action = cli::HeadlessAction::WithUserReplies {
+                action: Box::new(action),
+                replies: user_replies,
+            };
+        }
         let jsonl = jsonl_sink
             .take()
             .ok_or_else(|| anyhow::anyhow!("headless JSONL sink was not opened"))?;
-        let run = cli::run_headless(
+        let run = cli::run_headless_retained(
             composed.handle().clone(),
             &mut runtime_events,
             action,
             args.headless_timeout(),
             jsonl,
+            composed.instance.checkpoint_plane(),
+            agent_runtime::CheckpointStore::new(checkpoint_dir),
         )
         .await;
-        let shutdown_result = composed.shutdown().await;
+        // Ordered shutdown remains Runtime-owned. A missing reply must not
+        // turn a bounded headless run into an indefinitely waiting process;
+        // timing out is an explicit cleanup failure, never a recovery grant.
+        let shutdown_result =
+            match tokio::time::timeout(std::time::Duration::from_secs(30), composed.shutdown())
+                .await
+            {
+                Ok(result) => result.map_err(anyhow::Error::new),
+                Err(_) => Err(anyhow::anyhow!(
+                    "headless shutdown timed out; resource cleanup is unconfirmed"
+                )),
+            };
+        if let Err(error) = &shutdown_result {
+            eprintln!("headless shutdown: {error}");
+        }
         return match (run, shutdown_result) {
             (Err(run_error), _) => Err(run_error),
-            (Ok(_), Err(shutdown_error)) => {
-                Err(anyhow::Error::new(shutdown_error).context("runtime shutdown failed"))
-            }
+            (Ok(_), Err(shutdown_error)) => Err(shutdown_error.context("runtime shutdown failed")),
             (Ok((outcome, _sink)), Ok(())) => std::process::exit(outcome.exit),
         };
     }
@@ -604,9 +722,179 @@ async fn real_main() -> anyhow::Result<()> {
     }
 }
 
+/// Bounded read-only startup guard for a prepared task directory. Unknown
+/// entries, links and unreadable state are not emptiness. The verified static
+/// task-runtime owner identity is a lease target, not proof a run occurred.
+/// The three empty journals initialized by Workspace preparation are harmless.
+fn isolated_state_has_history(state: &std::path::Path) -> anyhow::Result<bool> {
+    for name in ["checkpoints", "traces", "processes"] {
+        let path = state.join(name);
+        match std::fs::symlink_metadata(&path) {
+            Ok(metadata) => {
+                ensure_ordinary_state_entry(&path, &metadata)?;
+                if !metadata.is_dir() || std::fs::read_dir(&path)?.next().transpose()?.is_some() {
+                    return Ok(true);
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    for name in ["changes.jsonl"] {
+        match std::fs::symlink_metadata(state.join(name)) {
+            Ok(metadata) => {
+                ensure_ordinary_state_entry(&state.join(name), &metadata)?;
+                if !metadata.is_file() || metadata.len() > 0 {
+                    return Ok(true);
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    let authority = state.join("authority");
+    match std::fs::symlink_metadata(&authority) {
+        Ok(metadata) => {
+            ensure_ordinary_state_entry(&authority, &metadata)?;
+            if !metadata.is_dir() {
+                return Ok(true);
+            }
+            for (index, entry) in std::fs::read_dir(&authority)?.enumerate() {
+                let entry = entry?;
+                if index >= 64 {
+                    anyhow::bail!(
+                        "task authority history inspection limit reached; no fresh startup is authorized"
+                    );
+                }
+                let metadata = std::fs::symlink_metadata(entry.path())?;
+                ensure_ordinary_state_entry(&entry.path(), &metadata)?;
+                let baseline_empty = matches!(
+                    entry.file_name().to_str(),
+                    Some(
+                        "workspace-effects.jsonl"
+                            | "process-effects.jsonl"
+                            | "remote-effects.jsonl"
+                    )
+                );
+                if !baseline_empty || !metadata.is_file() || metadata.len() > 0 {
+                    return Ok(true);
+                }
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error.into()),
+    }
+    Ok(false)
+}
+
+fn ensure_ordinary_state_entry(
+    path: &std::path::Path,
+    metadata: &std::fs::Metadata,
+) -> anyhow::Result<()> {
+    let linked = metadata.file_type().is_symlink();
+    #[cfg(windows)]
+    let linked = {
+        use std::os::windows::fs::MetadataExt;
+        linked || metadata.file_attributes() & 0x400 != 0
+    };
+    if linked {
+        anyhow::bail!(
+            "task history path is a link or reparse point: {}",
+            path.display()
+        );
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod guard_tests {
     use super::*;
+
+    #[test]
+    fn failed_entrypoint_exits_with_unfinished_blocking_work() {
+        const CHILD_ENV: &str = "AGENT_TUI_TEST_FAILED_ENTRYPOINT_CHILD";
+        if std::env::var_os(CHILD_ENV).is_some() {
+            let backend = RecordingTermBackend::new();
+            let recorder = backend.clone();
+            let result = run_async_main(
+                async move {
+                    let _terminal = TerminalGuard::open(backend)?;
+                    let (ready, started) = tokio::sync::oneshot::channel();
+                    tokio::task::spawn_blocking(move || {
+                        let _ = ready.send(());
+                        loop {
+                            std::thread::park();
+                        }
+                    });
+                    started.await.expect("blocking worker has actually started");
+                    anyhow::bail!("synthetic entry-point failure; cleanup remains unconfirmed")
+                },
+                std::time::Duration::from_millis(50),
+            );
+            assert!(
+                result
+                    .unwrap_err()
+                    .to_string()
+                    .contains("synthetic entry-point failure"),
+                "the original failure must survive bounded executor shutdown"
+            );
+            assert_eq!(
+                recorder.steps.lock().unwrap().as_slice(),
+                &[
+                    TermStep::EnableRaw,
+                    TermStep::EnterAlt,
+                    TermStep::Clear,
+                    TermStep::ShowCursor,
+                    TermStep::LeaveAlt,
+                    TermStep::DisableRaw,
+                ],
+                "terminal restoration must precede executor shutdown"
+            );
+            // Terminate only this test subprocess; the parked worker cannot
+            // be safely injected into the parent test harness's process.
+            std::process::exit(23);
+        }
+
+        struct TestChild(std::process::Child);
+        impl Drop for TestChild {
+            fn drop(&mut self) {
+                // This handle identifies the child we created, never a PID
+                // looked up later or an unrelated process tree.
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
+        }
+        let mut child = TestChild(
+            std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "guard_tests::failed_entrypoint_exits_with_unfinished_blocking_work",
+                    "--nocapture",
+                    "--test-threads=1",
+                ])
+                .env(CHILD_ENV, "1")
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .expect("start the isolated entry-point regression"),
+        );
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        loop {
+            if let Some(status) = child.0.try_wait().unwrap() {
+                assert_eq!(
+                    status.code(),
+                    Some(23),
+                    "child must preserve the failure path"
+                );
+                break;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "failed entry point hung during executor shutdown"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
 
     /// Test-only backend: records every operation it is asked to perform and
     /// never touches a real terminal, so the guard's state machine is

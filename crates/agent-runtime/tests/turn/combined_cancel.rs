@@ -173,6 +173,7 @@ impl ModelTransport for SequenceModel {
             },
             tool_calls,
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -812,6 +813,7 @@ impl ModelTransport for TwoAcceptedResultsModel {
             content: String::new(),
             tool_calls: vec![call(COMMITTED), call(SECOND_COMMITTED), call(CANCELLED)],
             usage: Default::default(),
+            response_state: None,
         })
     }
 }

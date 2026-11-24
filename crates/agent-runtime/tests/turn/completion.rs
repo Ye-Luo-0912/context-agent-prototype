@@ -155,6 +155,7 @@ where
                     arguments: json!({"command": "test completion fixture"}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             });
         }
         self.inner.complete(request).await
@@ -292,12 +293,14 @@ impl ModelTransport for CompletionProposalModel {
                     arguments: json!({"summary": self.summary, "artifacts": []}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }
@@ -337,12 +340,14 @@ impl ModelTransport for CompletionRefusalModel {
                     arguments: json!({"summary": "optimistic completion", "artifacts": []}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }
         } else {
             ModelOutput {
                 content: "continuing after the refusal".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             }
         })
     }
@@ -447,6 +452,7 @@ impl ToolDispatcher for CompletionProgressDispatcher {
             },
             directive: agent_contracts::RuntimeDirective::UpdateTaskProgress(
                 agent_contracts::TaskProgressProposal {
+                    validation_checks: None,
                     base_anchor_revision,
                     current_interpretation,
                     plan_progress: None,
@@ -1010,12 +1016,14 @@ impl ModelTransport for CompletionWithFailedSiblingModel {
                     },
                 ],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "handled the failed sibling".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }
@@ -1137,6 +1145,7 @@ impl ModelTransport for LongResponseModel {
             content: "x".repeat(self.0),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
     async fn complete_stream(
@@ -1275,6 +1284,7 @@ impl ModelTransport for CompletingLongModel {
                     }),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             panic!("accepted task.complete must not request a confirmation round")
@@ -1817,11 +1827,13 @@ impl ModelTransport for ScriptedCompletionModel {
                     arguments: json!({"summary": summary, "artifacts": []}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             },
             CompletionRound::Plain(text) => ModelOutput {
                 content: (*text).into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             },
         })
     }
@@ -1967,6 +1979,7 @@ async fn an_accepted_completion_leaves_a_clean_turn_for_queued_input() {
     let mut task_completed_events = 0usize;
     let mut accepted_input_bodies = std::collections::HashSet::new();
     let mut failures = Vec::new();
+    let mut warnings = Vec::new();
     let deadline = tokio::time::Instant::now() + Duration::from_secs(6);
     loop {
         match tokio::time::timeout(Duration::from_millis(100), events.recv()).await {
@@ -1977,6 +1990,10 @@ async fn an_accepted_completion_leaves_a_clean_turn_for_queued_input() {
                 // drains, so count distinct bodies.
                 RuntimeEvent::UserMessageAccepted { input } => {
                     accepted_input_bodies.insert(input.preview.clone());
+                }
+                RuntimeEvent::Warning { message } => warnings.push(message.clone()),
+                RuntimeEvent::TurnCommitFailed { phase, message } => {
+                    warnings.push(format!("commit failed at {phase}: {message}"))
                 }
                 RuntimeEvent::RecoveryRequired | RuntimeEvent::Error { .. } => {
                     failures.push(format!("{:?}", envelope.event))
@@ -2007,6 +2024,10 @@ async fn an_accepted_completion_leaves_a_clean_turn_for_queued_input() {
                 RuntimeEvent::UserMessageAccepted { input } => {
                     accepted_input_bodies.insert(input.preview.clone());
                 }
+                RuntimeEvent::Warning { message } => warnings.push(message.clone()),
+                RuntimeEvent::TurnCommitFailed { phase, message } => {
+                    warnings.push(format!("commit failed at {phase}: {message}"))
+                }
                 RuntimeEvent::RecoveryRequired | RuntimeEvent::Error { .. } => {
                     failures.push(format!("{:?}", envelope.event))
                 }
@@ -2025,7 +2046,7 @@ async fn an_accepted_completion_leaves_a_clean_turn_for_queued_input() {
     );
     assert_eq!(
         turn_completed_events, 2,
-        "the queued input must drain into a follow-up turn (tasks={task_completed_events}, failures={failures:?})"
+        "the queued input must drain into a follow-up turn (tasks={task_completed_events}, failures={failures:?}, warnings={warnings:?})"
     );
     assert_eq!(
         task_completed_events, 1,
@@ -2101,6 +2122,7 @@ impl ModelTransport for OffSurfaceAttemptModel {
             content: String::new(),
             tool_calls: vec![call],
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -2270,12 +2292,14 @@ impl ModelTransport for DoubleRefusalModel {
                     arguments: json!({"summary": "optimistic completion", "artifacts": []}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }
         } else {
             ModelOutput {
                 content: "continuing after the second refusal".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             }
         })
     }
@@ -2372,7 +2396,11 @@ impl ModelTransport for TerminalRefusalModel {
     }
 
     async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
-        let text_only = request.tools.is_empty();
+        let text_only = request.tools.is_empty()
+            || !request
+                .tools
+                .iter()
+                .any(|spec| spec.name == "task.complete");
         self.requests.lock().unwrap().push(
             request
                 .messages
@@ -2387,6 +2415,7 @@ impl ModelTransport for TerminalRefusalModel {
                 content: "completion remains operator-owned; ending this turn".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             }
         } else if matches!(round, 0 | 2 | 4) {
             ModelOutput {
@@ -2397,6 +2426,7 @@ impl ModelTransport for TerminalRefusalModel {
                     arguments: json!({"summary": "optimistic completion", "artifacts": []}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }
         } else if matches!(round, 1 | 3) {
             let base_anchor_revision = if round == 1 { 0 } else { 1 };
@@ -2411,19 +2441,21 @@ impl ModelTransport for TerminalRefusalModel {
                     }),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }
         } else {
             ModelOutput {
                 content: "unexpected non-terminal continuation".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             }
         })
     }
 }
 
 #[tokio::test]
-async fn operator_only_refusals_escalate_to_a_terminal_surface() {
+async fn operator_only_refusal_withholds_closure_without_finishing_business_surface() {
     let requests = Arc::new(std::sync::Mutex::new(Vec::new()));
     let model = Arc::new(TerminalRefusalModel {
         rounds: AtomicUsize::new(0),
@@ -2483,12 +2515,12 @@ async fn operator_only_refusals_escalate_to_a_terminal_surface() {
     }
     assert_eq!(
         refusals.len(),
-        3,
-        "the third unchanged refusal must enter finalization before another tool call"
+        1,
+        "the known-unavailable closure action must not be advertised again"
     );
 
     // The first two refusals stay on the ordinary operator-only stage.
-    for output in &refusals[..2] {
+    for output in &refusals {
         let step = &output.metadata["repair_plan"]["steps"][0];
         assert_eq!(step["kind"], "operator_required");
         assert_ne!(
@@ -2498,10 +2530,10 @@ async fn operator_only_refusals_escalate_to_a_terminal_surface() {
     }
     // The third refusal closes the semantic repair episode. The following
     // model request receives no tools and therefore cannot repeat the call.
-    let step = &refusals[2].metadata["repair_plan"]["steps"][0];
-    assert_eq!(step["kind"], "repair_stalled");
-    assert_eq!(step["terminal"], true);
-    assert_eq!(step["terminal_surface"], "ordinary_final");
+    let step = &refusals[0].metadata["repair_plan"]["steps"][0];
+    assert_eq!(step["kind"], "operator_required");
+    assert_eq!(step["scope"], "durable_task_closure");
+    assert_eq!(step["terminal_surface"], "business_tools");
     assert!(turn_completed);
     assert!(!task_completed, "ordinary final must not complete the task");
     assert_eq!(
@@ -2521,14 +2553,14 @@ async fn operator_only_refusals_escalate_to_a_terminal_surface() {
         .and_then(|task| task.resume.completion_repair.as_ref())
         .expect("a refused completion must persist its repair stage");
     assert_eq!(
-        record.refusal_count, 3,
-        "the terminal refusal must accrue on the semantic episode"
+        record.refusal_count, 1,
+        "a closure-only refusal remains durable without granting completion"
     );
-    assert!(record.terminal);
-    assert_eq!(record.plan["steps"][0]["terminal"], true);
+    assert!(!record.terminal);
+    assert_eq!(record.plan["steps"][0]["terminal"], false);
     assert_eq!(
         record.plan["steps"][0]["terminal_surface"],
-        "ordinary_final"
+        "business_tools"
     );
 
     // Deferred safe-point refusal visibility: the escalated stage reaches the
@@ -2537,8 +2569,8 @@ async fn operator_only_refusals_escalate_to_a_terminal_surface() {
     assert!(
         captured
             .iter()
-            .any(|text| text.contains("repair_stalled/terminal")),
-        "the terminal stage must be visible to a following model decision"
+            .any(|text| text.contains("operator_required/durable_task_closure")),
+        "the scoped stage must be visible to a following model decision"
     );
     assert_eq!(checkpoint.tasks.completed.len(), 0);
     assert_eq!(checkpoint.tasks.active, Some(active));
@@ -2566,6 +2598,7 @@ impl ModelTransport for ToolOnlyRepairLoopModel {
                 content: "repair stalled; operator authority is still required".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             });
         }
         if round == 0 {
@@ -2577,6 +2610,7 @@ impl ModelTransport for ToolOnlyRepairLoopModel {
                     arguments: json!({"summary": "premature", "artifacts": []}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             });
         }
         Ok(ModelOutput {
@@ -2585,11 +2619,12 @@ impl ModelTransport for ToolOnlyRepairLoopModel {
                 id: format!("cosmetic-progress-{round}"),
                 name: "task.manage".into(),
                 arguments: json!({
-                    "base_anchor_revision": round - 1,
+                    "base_anchor_revision": round,
                     "current_interpretation": format!("same operator-owned task, wording {round}"),
                 }),
             }],
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -2617,10 +2652,9 @@ async fn repair_actions_without_typed_progress_cannot_loop_forever() {
     let handle = instance.handle();
     let mut events = handle.subscribe();
     handle.start().await.unwrap();
-    handle
-        .set_focus("operator-owned completion".into())
-        .await
-        .unwrap();
+    // This task has host-declared model closure authority. Its repeated
+    // progress/proof repairs still use the existing whole-turn bound.
+    declare_completion_acceptance(handle, "model-authorized completion with unverified work").await;
     handle.user_message("try to finish".into()).await.unwrap();
 
     let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
@@ -2707,6 +2741,7 @@ impl ModelTransport for WorkAfterRefusalModel {
             },
             tool_calls,
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -2715,6 +2750,107 @@ impl ModelTransport for WorkAfterRefusalModel {
 struct WorkAfterRefusalTools {
     root: std::path::PathBuf,
     reads: AtomicUsize,
+}
+
+#[derive(Debug)]
+struct ClosureThenBusinessModel {
+    rounds: AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl ModelTransport for ClosureThenBusinessModel {
+    fn capabilities(&self) -> ModelCapabilities {
+        ModelCapabilities::default()
+    }
+
+    async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+        let round = self.rounds.fetch_add(1, Ordering::SeqCst);
+        // Three premature proposals reproduce the old completion-terminal
+        // path. Even a stale model proposal cannot shut unrelated work down.
+        let call = if request.tools.is_empty() || round > 3 {
+            None
+        } else if round < 3 {
+            Some(ToolCall {
+                id: format!("close-{round}"),
+                name: "task.complete".into(),
+                arguments: json!({"summary":"premature closure","artifacts":[]}),
+            })
+        } else {
+            Some(ToolCall {
+                id: "business-read".into(),
+                name: "fs.read".into(),
+                arguments: json!({"path":"module-1.txt"}),
+            })
+        };
+        Ok(ModelOutput {
+            content: if call.is_none() {
+                "local business fixture ended; durable closure remains operator-owned".into()
+            } else {
+                String::new()
+            },
+            tool_calls: call.into_iter().collect(),
+            usage: Default::default(),
+            response_state: None,
+        })
+    }
+}
+
+#[tokio::test]
+async fn operator_closure_refusals_do_not_end_unfinished_business_work() {
+    let dir = tempfile::tempdir().unwrap();
+    tokio::fs::write(
+        dir.path().join("module-1.txt"),
+        "BUSINESS_EVIDENCE_AFTER_CLOSURE_REFUSALS",
+    )
+    .await
+    .unwrap();
+    let tools = Arc::new(WorkAfterRefusalTools {
+        root: dir.path().into(),
+        reads: AtomicUsize::new(0),
+    });
+    let services = RuntimeServices::new(
+        CoreAuthorityConfig::default(),
+        Arc::new(TestContextEngine),
+        Arc::new(ClosureThenBusinessModel {
+            rounds: AtomicUsize::new(0),
+        }),
+        tools.clone(),
+        Arc::new(PolicyApprovalGate::read_only()),
+        None,
+    );
+    let mut host = ModuleHost::new();
+    host.start().await.unwrap();
+    let instance = RuntimeInstance::spawn(host, services);
+    let handle = instance.handle();
+    let mut events = handle.subscribe();
+    handle.start().await.unwrap();
+    handle
+        .set_focus("unfinished business work, operator-owned durable closure".into())
+        .await
+        .unwrap();
+    handle
+        .user_message("read the evidence after the refused closure proposals".into())
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            let e = events.recv().await.unwrap().event;
+            assert!(!matches!(e, RuntimeEvent::TaskCompleted { .. }));
+            if matches!(e, RuntimeEvent::TurnCompleted) {
+                break;
+            }
+        }
+    })
+    .await
+    .unwrap();
+    let checkpoint = instance.checkpoint().await.unwrap();
+    instance.shutdown().await.unwrap();
+    assert_eq!(
+        tools.reads.load(Ordering::SeqCst),
+        1,
+        "refusing durable closure must preserve authorized unfinished business tools"
+    );
+    assert!(checkpoint.tasks.active.is_some() && checkpoint.tasks.completed.is_empty());
 }
 
 #[async_trait::async_trait]
@@ -3004,6 +3140,7 @@ impl ModelTransport for ProofRefreshModel {
                     arguments: json!({"recipe_id": "completion-fixture-recipe"}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }
         } else if round == 2 {
             ModelOutput {
@@ -3014,12 +3151,14 @@ impl ModelTransport for ProofRefreshModel {
                     arguments: json!({"summary": "the fixture is verified", "artifacts": []}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }
         } else {
             ModelOutput {
                 content: "round done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             }
         })
     }
@@ -3357,6 +3496,7 @@ impl ModelTransport for RepeatedCompletionAfterProofFailureModel {
                 content: "the exact proof remains failed".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             }
         } else {
             ModelOutput {
@@ -3367,6 +3507,7 @@ impl ModelTransport for RepeatedCompletionAfterProofFailureModel {
                     arguments: json!({"summary": "still premature", "artifacts": []}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }
         })
     }
@@ -3468,10 +3609,7 @@ async fn proof_refresh_passes_only_proof_blocker_and_commits_completion() {
         output.ok,
         "the refreshed proof must admit the completion; got {output:?}"
     );
-    assert_eq!(
-        output.metadata["completion_state"],
-        "pending_terminal_commit"
-    );
+    assert_eq!(output.metadata["refused"], "deferred_proof_refresh");
     assert_eq!(
         verifier.call_count(),
         1,
@@ -3499,11 +3637,7 @@ async fn proof_refresh_failure_keeps_the_ordinary_refusal() {
     let (output, requests, checkpoint) =
         run_proof_refresh_scenario(verifier.clone(), false, false, false).await;
 
-    assert!(
-        !output.ok,
-        "a failed verifier must keep the ordinary refusal"
-    );
-    assert_eq!(output.metadata["refused"], "completion_gate");
+    assert_eq!(output.metadata["refused"], "deferred_proof_refresh");
     assert_eq!(
         verifier.call_count(),
         1,
@@ -3511,6 +3645,10 @@ async fn proof_refresh_failure_keeps_the_ordinary_refusal() {
     );
     assert_eq!(requests.len(), 1);
     assert!(checkpoint.tasks.completed.is_empty());
+    assert!(
+        checkpoint.current_task_id.is_some(),
+        "failed proof must keep the task active"
+    );
 }
 
 #[tokio::test]
@@ -3525,17 +3663,17 @@ async fn proof_refresh_identity_mismatch_fails_closed() {
     let (output, _requests, checkpoint) =
         run_proof_refresh_scenario(verifier.clone(), false, false, false).await;
 
-    assert!(
-        !output.ok,
-        "an identity mismatch must fail closed instead of trusting the PASS"
-    );
-    assert_eq!(output.metadata["refused"], "completion_gate");
+    assert_eq!(output.metadata["refused"], "deferred_proof_refresh");
     assert_eq!(
         verifier.call_count(),
         1,
         "the verifier ran, but its identity did not match the host attribution"
     );
     assert!(checkpoint.tasks.completed.is_empty());
+    assert!(
+        checkpoint.current_task_id.is_some(),
+        "mismatched proof cannot complete the task"
+    );
 }
 
 #[tokio::test]
@@ -3546,11 +3684,14 @@ async fn proof_refresh_verifier_error_keeps_the_ordinary_refusal() {
     let (output, requests, checkpoint) =
         run_proof_refresh_scenario(verifier.clone(), false, false, false).await;
 
-    assert!(!output.ok, "a verifier error must not manufacture a PASS");
-    assert_eq!(output.metadata["refused"], "completion_gate");
+    assert_eq!(output.metadata["refused"], "deferred_proof_refresh");
     assert_eq!(verifier.call_count(), 1);
     assert_eq!(requests.len(), 1);
     assert!(checkpoint.tasks.completed.is_empty());
+    assert!(
+        checkpoint.current_task_id.is_some(),
+        "verifier error cannot complete the task"
+    );
 }
 
 #[tokio::test]
@@ -3617,6 +3758,7 @@ impl ModelTransport for ProofRefreshRecordingModel {
                     arguments: json!({"recipe_id": "completion-fixture-recipe"}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }
         } else if round == 2 {
             ModelOutput {
@@ -3627,12 +3769,14 @@ impl ModelTransport for ProofRefreshRecordingModel {
                     arguments: json!({"summary": "the fixture is verified", "artifacts": []}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }
         } else {
             ModelOutput {
                 content: "round done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             }
         })
     }
@@ -3762,6 +3906,208 @@ async fn stale_proof_refusal_projects_a_final_verify_as_the_repair_action() {
 #[derive(Debug)]
 struct BridgeVerifier {
     cancelled: Arc<std::sync::atomic::AtomicBool>,
+}
+
+#[derive(Debug, Default)]
+struct SlowCleanupVerifier {
+    active: std::sync::atomic::AtomicBool,
+    cancelled: std::sync::atomic::AtomicBool,
+    release: tokio::sync::Notify,
+}
+
+#[async_trait::async_trait]
+impl agent_runtime::ProofVerifier for SlowCleanupVerifier {
+    fn exact_recipe_for_domain(
+        &self,
+        declaration: &agent_contracts::VerificationCoverageDeclaration,
+    ) -> Option<String> {
+        (declaration == &completion_acceptance_declaration())
+            .then(|| "completion-fixture-recipe".into())
+    }
+    async fn verify_exact(
+        &self,
+        request: agent_runtime::ProofVerifierRequest,
+    ) -> AgentResult<agent_runtime::ProofVerifierOutcome> {
+        self.active.store(true, Ordering::SeqCst);
+        request.cancel.cancelled().await;
+        self.cancelled.store(true, Ordering::SeqCst);
+        self.release.notified().await;
+        self.active.store(false, Ordering::SeqCst);
+        // Even a late PASS must not commit a cancelled proposal.
+        Ok(agent_runtime::ProofVerifierOutcome {
+            ok: true,
+            summary: "late proof".into(),
+            verification_identity: completion_verifier_identity(),
+        })
+    }
+}
+
+#[tokio::test]
+async fn proof_cleanup_timeout_retains_the_fence_until_observed_completion() {
+    slow_proof_cleanup_case(false).await;
+}
+
+#[tokio::test]
+async fn shutdown_retains_the_actor_until_proof_cleanup_is_observed() {
+    slow_proof_cleanup_case(true).await;
+}
+
+async fn slow_proof_cleanup_case(shutdown: bool) {
+    let verifier = Arc::new(SlowCleanupVerifier::default());
+    let model = Arc::new(ProofRefreshModel {
+        rounds: AtomicUsize::new(0),
+    });
+    let services = RuntimeServices::new(
+        CoreAuthorityConfig::default(),
+        Arc::new(TestContextEngine),
+        model.clone(),
+        Arc::new(ProofRefreshDispatcher),
+        Arc::new(PolicyApprovalGate::permissive()),
+        None,
+    )
+    .with_proof_verifier(verifier.clone())
+    .with_project_proof_refresh(true);
+    // The default legacy defer=false must also leave the actor responsive.
+    let mut host = ModuleHost::new();
+    host.start().await.unwrap();
+    let instance = RuntimeInstance::spawn(host, services);
+    let handle = instance.handle().clone();
+    handle.start().await.unwrap();
+    handle
+        .set_focus("finish only with evidence".into())
+        .await
+        .unwrap();
+    let task_id = handle.list_tasks().await.unwrap()[0].id;
+    handle
+        .patch_task_anchor(
+            task_id,
+            0,
+            agent_runtime::AnchorPatch {
+                completion_policy: Some(
+                    agent_runtime::task::TaskCompletionPolicy::EvidenceRequired,
+                ),
+                acceptance_criteria: Some(vec![
+                    agent_runtime::task::AcceptanceCriterion::declared(
+                        "trusted completion fixture passes",
+                        &completion_acceptance_declaration(),
+                    ),
+                ]),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let mut events = handle.subscribe();
+    handle
+        .user_message("verify the fixture".into())
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !matches!(
+            events.recv().await.unwrap().event,
+            RuntimeEvent::TurnCompleted
+        ) {}
+    })
+    .await
+    .unwrap();
+    handle.user_message("finish the task".into()).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !verifier.active.load(Ordering::SeqCst) {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    tokio::time::timeout(Duration::from_millis(500), handle.status_snapshot())
+        .await
+        .unwrap()
+        .unwrap();
+    if !shutdown {
+        handle
+            .user_message("queued correction survives cleanup".into())
+            .await
+            .unwrap();
+    }
+    let ack = tokio::time::timeout(Duration::from_secs(8), handle.cancel_turn())
+        .await
+        .unwrap();
+    assert!(
+        matches!(ack, Err(AgentError::RecoveryRequired(_))),
+        "{ack:?}"
+    );
+    assert!(verifier.active.load(Ordering::SeqCst) && verifier.cancelled.load(Ordering::SeqCst));
+    let snapshot = handle.status_snapshot().await.unwrap();
+    assert_eq!(
+        snapshot.continue_readiness.reason,
+        agent_runtime::work::ContinueReason::CleanupInFlight
+    );
+    let rounds = model.rounds.load(Ordering::SeqCst);
+    assert!(handle.user_message("new input".into()).await.is_err());
+    assert!(handle.continue_active_task().await.is_err());
+    assert!(handle.set_focus("another task".into()).await.is_err());
+    assert_eq!(model.rounds.load(Ordering::SeqCst), rounds);
+    if shutdown {
+        let stopping = tokio::spawn(instance.shutdown());
+        // Pass the bounded cleanup wait. The actor must remain owned and
+        // queryable after Stop has reported its unconfirmed cleanup.
+        tokio::time::sleep(Duration::from_millis(5200)).await;
+        assert!(
+            !stopping.is_finished(),
+            "shutdown must not detach the verifier"
+        );
+        assert_eq!(
+            handle
+                .status_snapshot()
+                .await
+                .unwrap()
+                .continue_readiness
+                .reason,
+            agent_runtime::work::ContinueReason::CleanupInFlight
+        );
+        verifier.release.notify_one();
+        assert!(
+            tokio::time::timeout(Duration::from_secs(5), stopping)
+                .await
+                .unwrap()
+                .unwrap()
+                .is_err()
+        );
+        assert!(!verifier.active.load(Ordering::SeqCst));
+        while let Ok(event) = events.try_recv() {
+            assert!(!matches!(event.event, RuntimeEvent::TaskCompleted { .. }));
+        }
+        return;
+    }
+    verifier.release.notify_one();
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while !matches!(
+            events.recv().await.unwrap().event,
+            RuntimeEvent::TurnCompleted
+        ) {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    let checkpoint = instance.checkpoint().await.unwrap();
+    assert!(
+        checkpoint.tasks.completed.is_empty(),
+        "a cancelled late PASS cannot complete the task"
+    );
+    assert_eq!(checkpoint.current_task_id, Some(task_id));
+    assert!(
+        model.rounds.load(Ordering::SeqCst) > rounds,
+        "queued correction resumes only after confirmed cleanup"
+    );
+    assert!(
+        checkpoint
+            .tasks
+            .tasks
+            .iter()
+            .any(|task| task.id == task_id
+                && task.turn_intent == "queued correction survives cleanup")
+    );
+    instance.shutdown().await.unwrap();
 }
 
 #[async_trait::async_trait]
@@ -4100,3 +4446,6 @@ async fn completions_past_the_hot_window_keep_checkpoints_restore_and_next_compl
     }
     fresh.shutdown().await.unwrap();
 }
+
+#[path = "completion/steering.rs"]
+mod steering;

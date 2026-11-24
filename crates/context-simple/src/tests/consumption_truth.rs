@@ -58,6 +58,7 @@ async fn ack_trimmed_item_stops_being_previously_selected() {
     // confirms it was never rendered.
     engine
         .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 1,
@@ -151,6 +152,7 @@ async fn acked_foreground_body_reads_back_as_previously_selected() {
     // The model consumed the foreground body; the ack carries only that id.
     engine
         .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 1,

@@ -5,16 +5,64 @@
 //! write bumps `workspace_revision` (old PASS is omitted) but keeps
 //! `path@revision` facts and marks them `NeedsRevalidation`.
 
+use std::collections::{HashMap, HashSet};
+
 use agent_contracts::{
-    FrontierDelta, MutationFootprint, ResourceFreshness, ResourceVersionOracle, ToolOutput,
+    AgentResult, FrontierDelta, MutationFootprint, ResourceFreshness, ResourceVersionOracle,
+    ToolOutput,
 };
+use futures_util::StreamExt as _;
 
 use super::state::{
     ExecutionState, FrontierProgress, MAX_REVALIDATE_PER_ROUND, ObservationEvidence,
     ResourceObservation, RuntimeExecutionAttribution, VerificationCause, VerificationCoverage,
     bound_item, is_command_tool, operation_identity, path_mentioned_in_query, same_operation,
 };
-use super::{ResourceFactKind, ResourceProvenance};
+use super::{ResourceFact, ResourceFactKind, ResourceProvenance};
+
+pub(crate) type ResourceRevisionChecks = HashMap<String, AgentResult<Option<String>>>;
+
+pub(crate) async fn check_resource_revisions(
+    oracle: &dyn ResourceVersionOracle,
+    paths: Vec<String>,
+) -> ResourceRevisionChecks {
+    revision_checks(oracle, paths).collect().await
+}
+
+pub(crate) async fn check_resource_revisions_until(
+    oracle: &dyn ResourceVersionOracle,
+    paths: Vec<String>,
+    deadline: tokio::time::Instant,
+) -> ResourceRevisionChecks {
+    let mut checks = std::pin::pin!(revision_checks(oracle, paths));
+    let mut completed = HashMap::new();
+    while let Ok(Some((path, result))) = tokio::time::timeout_at(deadline, checks.next()).await {
+        completed.insert(path, result);
+    }
+    completed
+}
+
+fn revision_checks(
+    oracle: &dyn ResourceVersionOracle,
+    paths: Vec<String>,
+) -> impl futures_util::Stream<Item = (String, AgentResult<Option<String>>)> + '_ {
+    let mut seen = HashSet::new();
+    let checks = paths
+        .into_iter()
+        .filter(move |path| seen.insert(path.clone()))
+        .map(move |path| async move {
+            let result = oracle.revision(&path).await;
+            (path, result)
+        });
+    futures_util::stream::iter(checks).buffer_unordered(4)
+}
+
+/// The host oracle certifies file bytes. A listing digest names a directory
+/// snapshot and cannot be revalidated by opening that path as a regular file.
+fn pending_file_revalidation(fact: &ResourceFact) -> bool {
+    fact.freshness == ResourceFreshness::NeedsRevalidation
+        && fact.kind != ResourceFactKind::DirectoryListing
+}
 
 impl ExecutionState {
     /// Account a no-dispatch exact PASS reuse without duplicating the
@@ -152,7 +200,39 @@ impl ExecutionState {
         let mut resource_observation = ResourceObservation::None;
         let mut negative_fact_events = Vec::new();
         let mut verification_pass_events = Vec::new();
-        let footprint = output.mutation_footprint();
+        let native_resources = output
+            .native_execution_facts()
+            .map(|facts| facts.resource_touches().to_vec())
+            .unwrap_or_else(|| output.resource_touches());
+        // This is a workspace observation before dispatch result invalidation,
+        // never a receipt for the loaded code version of an opaque child.
+        let source_versions = attribution
+            .and_then(|attribution| attribution.validation.as_ref())
+            .map(|context| context.sources.clone())
+            .unwrap_or_else(|| {
+                self.checked_files
+                    .iter()
+                    .filter(|row| {
+                        row.freshness == ResourceFreshness::Fresh && !row.digest.is_empty()
+                    })
+                    .rev()
+                    .take(agent_contracts::MAX_VALIDATION_SOURCES)
+                    .map(|row| agent_contracts::ResourceKey {
+                        path: row.path.clone(),
+                        revision: Some(row.digest.clone()),
+                    })
+                    .collect::<Vec<_>>()
+            });
+        self.observe_native_instance(
+            output,
+            attribution.and_then(|attribution| attribution.validation.as_ref()),
+        );
+        // The native host's explicit bound wins over the legacy name-based
+        // may-mutate fallback, just as it does for validation invalidation.
+        let footprint = output
+            .native_execution_facts()
+            .map(|facts| facts.mutation_footprint(output.ok, output.may_mutate_workspace()))
+            .unwrap_or_else(|| output.mutation_footprint());
         match &footprint {
             MutationFootprint::None => {}
             MutationFootprint::Known(_) | MutationFootprint::Unknown => {
@@ -160,17 +240,131 @@ impl ExecutionState {
                 negative_fact_events.extend(self.invalidate_negative_facts_for_world_change());
             }
         }
+        self.invalidate_validation_checks(output, &footprint);
         // Unknown mutation：无法知道改了什么，旧事实先全部降级为待复核；
         // 本输出自己盖的可信章随后照常入表。必须在 upsert 之前做。
         if matches!(footprint, MutationFootprint::Unknown) {
             self.mark_facts_needs_revalidation();
         }
         let identity = operation_identity(output, argument_digest, attribution);
+        // Only the host-native substrate may declare an invocation interval.
+        // Producer JSON, labels and opaque exit0 cannot mint coverage or PASS.
+        if let Some(facts) = output.native_execution_facts()
+            && let Some(interval) = facts.observation_window_ms()
+        {
+            let cap = agent_contracts::MAX_VALIDATION_OUTPUT_TAIL_CHARS;
+            let partial = output.model_content.chars().count() > cap;
+            let head = if partial {
+                output
+                    .model_content
+                    .chars()
+                    .take(cap / 2)
+                    .collect::<String>()
+            } else {
+                String::new()
+            };
+            let tail = output
+                .model_content
+                .chars()
+                .rev()
+                .take(cap - head.chars().count())
+                .collect::<String>()
+                .chars()
+                .rev()
+                .collect::<String>();
+            let snapshot = (output.model_content.len()
+                <= agent_contracts::MAX_TOOL_MODEL_CONTENT_CHARS * 4)
+                .then(|| agent_contracts::ValidationOutputSnapshot {
+                    sha256: agent_contracts::ContentDigest::sha256_bytes(
+                        output.model_content.as_bytes(),
+                    ),
+                    bytes: output.model_content.len(),
+                    head_bytes: (0, head.len()),
+                    tail_bytes: (
+                        output.model_content.len() - tail.len(),
+                        output.model_content.len(),
+                    ),
+                    head_sha256: agent_contracts::ContentDigest::sha256_bytes(head.as_bytes()),
+                    tail_sha256: agent_contracts::ContentDigest::sha256_bytes(tail.as_bytes()),
+                });
+            let source_basis = self
+                .checked_files
+                .iter()
+                .filter(|row| row.freshness == ResourceFreshness::Fresh)
+                .take(2)
+                .map(|row| bound_item(&format!("{}@{}", row.path, row.digest)))
+                .collect();
+            self.validation_observations
+                .retain(|row| row.call_id != output.call_id);
+            self.validation_observations
+                .push(agent_contracts::ValidationObservationView {
+                    invocation: facts.invocation().cloned(),
+                    declared_scope: facts.validation_scope().cloned(),
+                    process: facts.process_outcome().cloned(),
+                    source_versions,
+                    call_id: bound_item(&output.call_id),
+                    tool_name: bound_item(&output.tool_name),
+                    ok: output.ok,
+                    observed_world_revision: self.workspace_revision,
+                    observation_window_ms: interval,
+                    source_basis,
+                    host_verification: is_verification,
+                    launch_context: facts.launch_context().cloned(),
+                    reported: facts.reported_validation().cloned(),
+                    output_ref: output
+                        .artifact_ref
+                        .as_ref()
+                        .filter(|reference| reference.chars().count() <= 200)
+                        .cloned(),
+                    output_tail: tail,
+                    output_head: head,
+                    output_snapshot: snapshot,
+                    output_tail_partial: partial
+                        || output.metadata["artifact_truncated"] == true
+                        || output.metadata["pipes_drained"] == false
+                        || facts
+                            .process_outcome()
+                            .is_some_and(|process| process.output_pending),
+                });
+            if self.validation_observations.len() > 4 {
+                self.validation_observations.remove(0);
+            }
+        }
         // Unknown mutation 的 PASS-stale 标记以观察前的验证史为准
         // （本输出若自带验证结果，不得把自己标成待复核）。
         let had_prior_verification_evidence = self.last_evidence().is_some();
-        if output.ok {
-            let touches = output.resource_touches();
+        // A successful poll API is not a successful child. Keep the API
+        // receipt above intact, but drive execution debt and convergence
+        // from the native process outcome. Running/undrained success cannot
+        // clear failures; a known failed child remains failure even while
+        // output is pending. Re-observing a terminal execution cannot replay
+        // its incident after a later equivalent execution repaired it.
+        let execution_result = super::state::execution_result(output);
+        let repeated_terminal = self.observe_session_terminal_once(output);
+        let instruction_no_dispatch = matches!(
+            output.failure_class(),
+            Some(
+                agent_contracts::ToolFailureClass::SchemaMismatch
+                    | agent_contracts::ToolFailureClass::DuplicateNoProgress
+                    | agent_contracts::ToolFailureClass::ApprovalDenied
+            )
+        ) && output.metadata["executed"] == false
+            && output.native_execution_facts().is_some_and(|facts| {
+                facts.may_mutate_workspace() == Some(false)
+                    && (output.failure_class()
+                        != Some(agent_contracts::ToolFailureClass::ApprovalDenied)
+                        || facts.approval_refusal().is_some())
+            });
+        // Only a native no-mutation bound can establish that this refused
+        // instruction never dispatched. Producer executed=false text alone
+        // cannot suppress real execution debt. The incident/stall still stays.
+        let apply_execution_result =
+            execution_result.is_some() && !repeated_terminal && !instruction_no_dispatch;
+        let mut execution_output = output.clone();
+        execution_output.ok = execution_result == Some(true);
+        let output = &execution_output;
+        if output.ok && apply_execution_result {
+            let touches = native_resources.clone();
             // Provenance is diagnostic only: which kind of trusted
             // observation last stamped this fact.
             let provenance = if is_verification {
@@ -226,7 +420,7 @@ impl ExecutionState {
                     self.verification.coverage = VerificationCoverage::Workspace;
                 }
             }
-        } else {
+        } else if apply_execution_result {
             // a refused mutation still observed the world —
             // the tool read the target to refuse it, so its trusted
             // path+revision stamp is real world truth even though the
@@ -235,7 +429,7 @@ impl ExecutionState {
             // failed *read* saw nothing and stays out of the fact
             // table.
             if output.may_mutate_workspace() {
-                for touch in output.resource_touches() {
+                for touch in native_resources.clone() {
                     if let Some(revision) = touch
                         .revision
                         .clone()
@@ -251,7 +445,7 @@ impl ExecutionState {
                     }
                 }
             }
-            if let Some(touch) = output.resource_touches().first() {
+            if let Some(touch) = native_resources.first() {
                 // A typed precondition refusal on a mutating call (no exact
                 // anchor, ambiguous anchor, stale revision, path boundary)
                 // proves the trusted handler applied nothing and spawned
@@ -284,7 +478,7 @@ impl ExecutionState {
                 self.push_failure(output, &identity, output.summary.clone(), turn);
             }
         }
-        if is_verification && !output.ok {
+        if is_verification && !output.ok && apply_execution_result {
             let _ = self.push_verification(output, argument_digest, attribution, turn);
             self.verification.cause = VerificationCause::FailureRepair;
             self.verification.failed_open = true;
@@ -292,7 +486,12 @@ impl ExecutionState {
         if matches!(footprint, MutationFootprint::Unknown) && had_prior_verification_evidence {
             self.verification.unknown_pending = true;
         }
-        self.record_verification_source(&output.tool_name, argument_digest, attribution);
+        if !matches!(footprint, MutationFootprint::None) {
+            self.task_notes.clear_checks();
+        }
+        if apply_execution_result {
+            self.record_verification_source(&output.tool_name, argument_digest, attribution);
+        }
         let (speculative_negative, negative_transitions) =
             self.observe_negative_fact(output, argument_digest, turn, attribution);
         negative_fact_events.extend(negative_transitions);
@@ -303,14 +502,21 @@ impl ExecutionState {
         // 义务账本：先解析（本输出可能已解除旧义务或推进 epoch），再
         // 登记新失败；账目事件随 FrontierObservation 出账（ ）。
         let mut obligation_events = Vec::new();
-        self.resolve_failure_blockers(output, attribution, &mut obligation_events);
-        self.record_obligation(
-            output,
-            &identity,
-            speculative_negative,
-            &mut obligation_events,
-        );
+        if apply_execution_result {
+            self.resolve_failure_blockers(output, attribution, &mut obligation_events);
+            self.record_obligation(
+                output,
+                &identity,
+                speculative_negative,
+                &mut obligation_events,
+            );
+        }
         self.cap(&mut obligation_events);
+        self.update_repair_focus(
+            &identity,
+            &output.call_id,
+            apply_execution_result && !output.ok,
+        );
         self.refresh_validity();
         // Deterministic frontier classification: a verification
         // result is always typed evidence; otherwise footprint decides —
@@ -403,6 +609,57 @@ impl ExecutionState {
             obs_evidence,
             progress,
         );
+        let touches = native_resources;
+        if output.ok && matches!(footprint, MutationFootprint::Known(_)) {
+            // Reads/currentness repairs cannot assert the intended edit
+            // landed. Only a successful mutation on the exact target retires
+            // this advisory incident; it never changes completion debt.
+            self.decision_state.unapplied_edits.retain(|row| {
+                !row.targets
+                    .iter()
+                    .any(|path| touches.iter().any(|touch| &touch.path == path))
+            });
+        }
+        let result = agent_contracts::DecisionResultView {
+            call_id: bound_item(&output.call_id),
+            tool: bound_item(&output.tool_name),
+            ok: output.ok,
+            failure: output.failure_class(),
+            targets: touches
+                .iter()
+                .take(2)
+                .map(|touch| bound_item(&touch.path))
+                .collect(),
+            observed_round: turn,
+            observed_world: self.workspace_revision,
+            evidence_ref: output
+                .artifact_ref
+                .as_deref()
+                .filter(|value| {
+                    value.chars().count() <= agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS
+                })
+                .map(str::to_owned),
+        };
+        if !output.ok
+            && matches!(
+                output.tool_name.as_str(),
+                "edit.patch" | "edit.replace" | "fs.write"
+            )
+            && output
+                .failure_class()
+                .is_some_and(|class| class.proves_no_effect())
+            && !result.targets.is_empty()
+        {
+            self.decision_state
+                .unapplied_edits
+                .retain(|row| row.targets != result.targets);
+            self.decision_state.unapplied_edits.push(result.clone());
+            if self.decision_state.unapplied_edits.len() > 4 {
+                self.decision_state.unapplied_edits.remove(0);
+            }
+        }
+        self.decision_state.last_result = Some(result);
+        self.decision_state.observation_round = turn;
         super::state::FrontierObservation {
             delta,
             actions_since_frontier_advance: self.convergence.actions_since_frontier_advance,
@@ -428,6 +685,13 @@ impl ExecutionState {
         self.revalidate_with_priority(oracle, query, &[]).await;
     }
 
+    /// Whether the next round has a fact the file-byte oracle can certify.
+    /// Directory snapshots stay pending until a fresh listing; they neither
+    /// occupy the hash quota nor spawn an otherwise empty Actor operation.
+    pub(crate) fn has_pending_file_revalidation(&self) -> bool {
+        self.checked_files.iter().any(pending_file_revalidation)
+    }
+
     /// Same bounded hash-only revalidation, with exact body identities that
     /// the protocol checkpoint is about to spill ranked first. Verification
     /// coverage and current directive mentions follow; the cap remains 8.
@@ -437,11 +701,24 @@ impl ExecutionState {
         query: &str,
         priority_body_identities: &[String],
     ) {
+        self.revalidate_file_facts(oracle, query, priority_body_identities)
+            .await;
+    }
+
+    /// Return the attempted lookups so advisory task notes can reuse them
+    /// within this round. Only the original file-fact candidates below can
+    /// update the execution ledger.
+    pub(crate) async fn revalidate_file_facts(
+        &mut self,
+        oracle: &dyn ResourceVersionOracle,
+        query: &str,
+        priority_body_identities: &[String],
+    ) -> ResourceRevisionChecks {
         let mut pending: Vec<usize> = self
             .checked_files
             .iter()
             .enumerate()
-            .filter(|(_, fact)| fact.freshness == ResourceFreshness::NeedsRevalidation)
+            .filter(|(_, fact)| pending_file_revalidation(fact))
             .map(|(index, _)| index)
             .collect();
         pending.sort_by_key(|&index| {
@@ -468,23 +745,33 @@ impl ExecutionState {
             )
         });
         pending.truncate(MAX_REVALIDATE_PER_ROUND);
+        let paths = pending
+            .iter()
+            .map(|&index| self.checked_files[index].path.clone())
+            .collect();
+        let checks = check_resource_revisions(oracle, paths).await;
+        // Apply in the original priority order after independent reads.
         for index in pending {
-            let key = self.checked_files[index].path.clone();
-            let prior = self.checked_files[index].digest.clone();
-            match oracle.revision(&key).await {
-                Ok(Some(revision)) => {
-                    if !prior.is_empty() && revision != prior {
-                        self.mark_source_changed(&key);
+            let fact = &self.checked_files[index];
+            match checks.get(&fact.path) {
+                Some(Ok(Some(revision))) => {
+                    if !fact.digest.is_empty() && *revision != fact.digest {
+                        let path = fact.path.clone();
+                        self.mark_source_changed(&path);
                         self.verification.unknown_pending = false;
                     }
-                    self.checked_files[index].digest = bound_item(&revision);
+                    self.checked_files[index].digest = bound_item(revision);
                     self.checked_files[index].freshness = ResourceFreshness::Fresh;
                     self.checked_files[index].provenance = ResourceProvenance::Read;
                 }
-                Ok(None) => {
+                Some(Ok(None)) => {
+                    if !fact.digest.is_empty() {
+                        let path = fact.path.clone();
+                        self.mark_source_changed(&path);
+                    }
                     self.checked_files[index].freshness = ResourceFreshness::Missing;
                 }
-                Err(_) => {}
+                _ => {}
             }
         }
         if self.verification.unknown_pending
@@ -496,5 +783,91 @@ impl ExecutionState {
             self.verification.unknown_pending = false;
         }
         self.refresh_validity();
+        checks
+    }
+}
+
+#[cfg(test)]
+mod revalidation_eligibility_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn exact_reads_overlap_and_apply_to_their_own_paths() {
+        struct Oracle(tokio::sync::Barrier);
+        #[async_trait::async_trait]
+        impl ResourceVersionOracle for Oracle {
+            async fn revision(&self, path: &str) -> agent_contracts::AgentResult<Option<String>> {
+                self.0.wait().await;
+                Ok(Some(format!("digest-{path}")))
+            }
+        }
+        let mut state = ExecutionState {
+            checked_files: (0..4)
+                .map(|index| ResourceFact {
+                    path: format!("path-{index}.rs"),
+                    digest: "old".into(),
+                    freshness: ResourceFreshness::NeedsRevalidation,
+                    turn: index,
+                    provenance: ResourceProvenance::Read,
+                    kind: ResourceFactKind::FileBody,
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let oracle = Oracle(tokio::sync::Barrier::new(4));
+        tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            state.revalidate_with_priority(&oracle, "path-2.rs", &[]),
+        )
+        .await
+        .unwrap();
+        for fact in &state.checked_files {
+            assert_eq!(fact.freshness, ResourceFreshness::Fresh);
+            assert_eq!(fact.digest, format!("digest-{}", fact.path));
+        }
+    }
+
+    #[test]
+    fn directory_only_pending_facts_do_not_require_an_actor_revalidation_operation() {
+        let state = ExecutionState {
+            checked_files: vec![ResourceFact {
+                path: "src".into(),
+                digest: "listing-digest".into(),
+                freshness: ResourceFreshness::NeedsRevalidation,
+                turn: 1,
+                provenance: ResourceProvenance::Read,
+                kind: ResourceFactKind::DirectoryListing,
+            }],
+            ..Default::default()
+        };
+        assert!(!state.has_pending_file_revalidation());
+        assert_eq!(
+            state.fact_for("src").unwrap().freshness,
+            ResourceFreshness::NeedsRevalidation
+        );
+    }
+
+    #[test]
+    fn file_and_metadata_pending_facts_keep_the_existing_actor_gate() {
+        for kind in [ResourceFactKind::FileBody, ResourceFactKind::Metadata] {
+            for (freshness, expected) in [
+                (ResourceFreshness::Fresh, false),
+                (ResourceFreshness::Missing, false),
+                (ResourceFreshness::NeedsRevalidation, true),
+            ] {
+                let state = ExecutionState {
+                    checked_files: vec![ResourceFact {
+                        path: "source.txt".into(),
+                        digest: "file-digest".into(),
+                        freshness,
+                        turn: 1,
+                        provenance: ResourceProvenance::Read,
+                        kind,
+                    }],
+                    ..Default::default()
+                };
+                assert_eq!(state.has_pending_file_revalidation(), expected);
+            }
+        }
     }
 }

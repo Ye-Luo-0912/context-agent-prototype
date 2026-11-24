@@ -617,6 +617,46 @@ fn run_hidden_command_with<F>(
 where
     F: FnOnce(&[String]) -> anyhow::Result<Vec<String>>,
 {
+    let timeout = Duration::from_millis(if spec.timeout_ms == 0 {
+        DEFAULT_TIMEOUT_MS
+    } else {
+        spec.timeout_ms.clamp(1, MAX_TIMEOUT_MS)
+    });
+    run_contained_command(root, spec, resolve, timeout, None)
+}
+
+/// Native harness commands retain their caller's deadline and tail capture.
+/// Containment, reap and drain confirmation share the file-suite runner.
+pub(crate) fn run_native_command(
+    root: &Path,
+    argv: &[String],
+    timeout: Duration,
+    tail_cap: usize,
+) -> HiddenCommandResult {
+    let spec = SuiteHiddenCommand {
+        argv: argv.to_vec(),
+        timeout_ms: 0,
+        expect_exit: 0,
+    };
+    run_contained_command(
+        root,
+        &spec,
+        |argv| Ok(argv.to_vec()),
+        timeout,
+        Some(tail_cap),
+    )
+}
+
+fn run_contained_command<F>(
+    root: &Path,
+    spec: &SuiteHiddenCommand,
+    resolve: F,
+    timeout: Duration,
+    tail_cap: Option<usize>,
+) -> HiddenCommandResult
+where
+    F: FnOnce(&[String]) -> anyhow::Result<Vec<String>>,
+{
     if spec.argv.is_empty() {
         return HiddenCommandResult {
             argv: spec.argv.clone(),
@@ -625,11 +665,6 @@ where
             ..HiddenCommandResult::default()
         };
     }
-    let timeout = Duration::from_millis(if spec.timeout_ms == 0 {
-        DEFAULT_TIMEOUT_MS
-    } else {
-        spec.timeout_ms.clamp(1, MAX_TIMEOUT_MS)
-    });
     let argv = match resolve(&spec.argv) {
         Ok(argv) => argv,
         Err(error) => {
@@ -658,7 +693,7 @@ where
         command.env("CARGO_TERM_COLOR", "never");
         command.env("CARGO_INCREMENTAL", "0");
     }
-    let mut child = match command.spawn() {
+    let mut child = match agent_process::CommandChild::spawn(&mut command) {
         Ok(child) => child,
         Err(error) => {
             return HiddenCommandResult {
@@ -670,34 +705,67 @@ where
             };
         }
     };
-    let stdout_pipe = child.stdout.take();
-    let stderr_pipe = child.stderr.take();
-    let stdout_handle = std::thread::spawn(move || drain_option(stdout_pipe));
-    let stderr_handle = std::thread::spawn(move || drain_option(stderr_pipe));
+    let stdout_pipe = child.take_stdout();
+    let stderr_pipe = child.take_stderr();
+    let (stdout_tx, stdout_rx) = std::sync::mpsc::channel();
+    let (stderr_tx, stderr_rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = stdout_tx.send(drain_option(stdout_pipe, tail_cap));
+    });
+    std::thread::spawn(move || {
+        let _ = stderr_tx.send(drain_option(stderr_pipe, tail_cap));
+    });
     let started = Instant::now();
+    let mut wait_error = None;
     let (timed_out, exit) = loop {
         match child.try_wait() {
             Ok(Some(status)) => break (false, status.code()),
             Ok(None) if started.elapsed() >= timeout => {
-                let _ = child.kill();
-                let _ = child.wait();
                 break (true, None);
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(10)),
             Err(error) => {
-                return HiddenCommandResult {
-                    argv: argv.clone(),
-                    expect_exit: spec.expect_exit,
-                    stderr: format!("wait failed: {error}"),
-                    passed: false,
-                    ..HiddenCommandResult::default()
-                };
+                wait_error = Some(format!("wait failed: {error}"));
+                break (false, None);
             }
         }
     };
-    let (stdout, stdout_truncated) = stdout_handle.join().unwrap_or_default();
-    let (stderr, stderr_truncated) = stderr_handle.join().unwrap_or_default();
-    let passed = !timed_out && exit == Some(spec.expect_exit);
+    // Parent exit alone is not settlement: descendants can still own the
+    // pipes. Stop the owned containment before waiting for bounded drains.
+    let cleanup = child.terminate(Duration::from_secs(1));
+    let cleanup_confirmed = matches!(
+        cleanup,
+        agent_process::ProcessCleanupOutcome::AlreadyExited
+            | agent_process::ProcessCleanupOutcome::ExitConfirmed
+    );
+    let drain_deadline = Instant::now() + Duration::from_secs(1);
+    let stdout_result = stdout_rx
+        .recv_timeout(drain_deadline.saturating_duration_since(Instant::now()))
+        .ok()
+        .and_then(Result::ok);
+    let stderr_result = stderr_rx
+        .recv_timeout(drain_deadline.saturating_duration_since(Instant::now()))
+        .ok()
+        .and_then(Result::ok);
+    let drains_complete = stdout_result.is_some() && stderr_result.is_some();
+    let (stdout, stdout_truncated) = stdout_result.unwrap_or((String::new(), true));
+    let (mut stderr, stderr_truncated) = stderr_result.unwrap_or((String::new(), true));
+    if let Some(error) = wait_error.as_ref() {
+        stderr.push_str(error);
+    }
+    if !cleanup_confirmed {
+        stderr.push_str(&format!(
+            "\nnative command cleanup unconfirmed: {cleanup:?}"
+        ));
+    }
+    if !drains_complete {
+        stderr.push_str("\nnative command output drain unconfirmed");
+    }
+    let passed = !timed_out
+        && exit == Some(spec.expect_exit)
+        && wait_error.is_none()
+        && cleanup_confirmed
+        && drains_complete;
     HiddenCommandResult {
         argv,
         expect_exit: spec.expect_exit,
@@ -822,14 +890,46 @@ fn is_secret_env(key: &str) -> bool {
     .any(|needle| upper.contains(needle))
 }
 
-fn drain_option<R: Read>(pipe: Option<R>) -> (String, bool) {
+fn drain_option<R: Read>(
+    pipe: Option<R>,
+    tail_cap: Option<usize>,
+) -> std::io::Result<(String, bool)> {
     match pipe {
-        Some(mut reader) => drain_capped(&mut reader),
-        None => (String::new(), false),
+        Some(mut reader) => match tail_cap {
+            Some(cap) => drain_tail(&mut reader, cap),
+            None => drain_capped(&mut reader),
+        },
+        None => Ok((String::new(), false)),
     }
 }
 
-fn drain_capped<R: Read>(reader: &mut R) -> (String, bool) {
+fn drain_tail<R: Read>(reader: &mut R, cap: usize) -> std::io::Result<(String, bool)> {
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 4096];
+    let mut truncated = false;
+    loop {
+        match reader.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                buf.extend_from_slice(&chunk[..n]);
+                if buf.len() > cap {
+                    buf.drain(..buf.len() - cap);
+                    truncated = true;
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    let text = String::from_utf8_lossy(&buf);
+    let mut cut = text.len().saturating_sub(cap);
+    while !text.is_char_boundary(cut) {
+        cut += 1;
+    }
+    Ok((text[cut..].to_owned(), truncated || cut > 0))
+}
+
+fn drain_capped<R: Read>(reader: &mut R) -> std::io::Result<(String, bool)> {
     let mut buf = Vec::new();
     let mut chunk = [0u8; 4096];
     let mut truncated = false;
@@ -848,15 +948,66 @@ fn drain_capped<R: Read>(reader: &mut R) -> (String, bool) {
                     truncated = true;
                 }
             }
-            Err(_) => break,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
         }
     }
-    (String::from_utf8_lossy(&buf).into_owned(), truncated)
+    Ok((String::from_utf8_lossy(&buf).into_owned(), truncated))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn child_holding_pipes(exit_parent: bool) -> Vec<String> {
+        let tail = if exit_parent { "" } else { ";time.sleep(20)" };
+        crate::harvest::python_interpreter().unwrap().command_argv([
+            "-c".to_string(), format!("import subprocess,sys,time;subprocess.Popen([sys.executable,'-c',\"import time;time.sleep(10);print('LATE_CHILD')\"]);print('TREE_STARTED',flush=True){tail}")
+        ])
+    }
+
+    #[test]
+    fn review_hidden_timeout_ends_the_tree_and_the_pipe_drains() {
+        let temp = tempfile::tempdir().unwrap();
+        let spec = SuiteHiddenCommand {
+            argv: child_holding_pipes(false),
+            timeout_ms: 1_000,
+            expect_exit: 0,
+        };
+        let started = Instant::now();
+        let result = run_hidden_command_with(temp.path(), &spec, |argv| Ok(argv.to_vec()));
+        assert!(result.timed_out);
+        assert!(
+            result.stdout.contains("TREE_STARTED"),
+            "fixture must actually spawn its descendant: {result:?}"
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(3),
+            "pipe inherited by a descendant exceeded the deadline: {result:?}"
+        );
+        assert!(!result.stdout.contains("LATE_CHILD"));
+    }
+
+    #[test]
+    fn review_hidden_parent_exit_does_not_leave_pipe_holding_descendants() {
+        let temp = tempfile::tempdir().unwrap();
+        let spec = SuiteHiddenCommand {
+            argv: child_holding_pipes(true),
+            timeout_ms: 1_000,
+            expect_exit: 0,
+        };
+        let started = Instant::now();
+        let result = run_hidden_command_with(temp.path(), &spec, |argv| Ok(argv.to_vec()));
+        assert!(
+            result.passed,
+            "the successful parent should retain its exit: {result:?}"
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(3),
+            "parent exit must settle its owned descendants"
+        );
+        assert!(!result.stdout.contains("LATE_CHILD"));
+    }
 
     fn ok_argv() -> Vec<String> {
         if cfg!(windows) {

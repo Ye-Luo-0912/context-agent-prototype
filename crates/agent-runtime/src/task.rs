@@ -142,6 +142,8 @@ fn bounded_hot_pair_window<R: HotTaskRow>(
 /// One long-lived task the runtime knows about.
 #[derive(Debug, Clone)]
 pub struct TaskRecord {
+    /// Optional cache optimization costs follow this task, not a global map.
+    pub cache_session: agent_contracts::PromptCacheSession,
     pub id: TaskId,
     pub goal: String,
     pub status: TaskStatus,
@@ -165,6 +167,7 @@ pub struct TaskRecord {
     /// Full current instruction identity, bound to this task and persisted
     /// with its resume state. None on legacy checkpoints.
     pub current_directive: Option<crate::TaskDirective>,
+    pub directive_history: crate::TaskDirectiveHistory,
 }
 
 /// The bounded, revisioned tool-requirement slice of a TaskAnchor.
@@ -383,6 +386,9 @@ pub struct TaskAnchor {
     pub acceptance_coverage: Vec<AcceptanceCoverage>,
     /// Ordered plan progress: what has been done and what is next.
     pub plan_progress: Vec<String>,
+    /// Bounded autonomous check scope; never acceptance or permission authority.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub validation_checks: Vec<agent_contracts::ValidationCheckProposal>,
     /// Open loops the task is still working: unresolved questions,
     /// pending verifications, follow-ups.
     pub open_loops: Vec<String>,
@@ -425,6 +431,7 @@ pub struct AnchorPatch {
     pub acceptance_coverage: Option<Vec<AcceptanceCoverage>>,
     /// `TaskAnchor.plan_progress` — autonomous.
     pub plan_progress: Option<Vec<String>>,
+    pub validation_checks: Option<Vec<agent_contracts::ValidationCheckProposal>>,
     /// `TaskAnchor.open_loops` — autonomous.
     pub open_loops: Option<Vec<String>>,
     /// `TaskAnchor.next_action` — autonomous.
@@ -469,6 +476,9 @@ impl AnchorPatch {
         }
         if let Some(value) = &self.acceptance_coverage {
             next.acceptance_coverage = value.clone();
+        }
+        if let Some(value) = &self.validation_checks {
+            next.validation_checks = value.clone();
         }
         if let Some(value) = &self.plan_progress {
             next.plan_progress = value.clone();
@@ -576,6 +586,7 @@ pub fn anchor_root_claims(anchor: &TaskAnchor) -> Vec<agent_contracts::AnchorRoo
 /// sees, not a heap item and not a copy of task authority.
 pub fn task_anchor_view(anchor: &TaskAnchor) -> agent_contracts::TaskAnchorView {
     agent_contracts::TaskAnchorView {
+        user_directives: None,
         revision: anchor.revision,
         original_goal: anchor.original_goal.clone(),
         current_interpretation: anchor.current_interpretation.clone(),
@@ -586,8 +597,10 @@ pub fn task_anchor_view(anchor: &TaskAnchor) -> agent_contracts::TaskAnchorView 
             .map(|criterion| criterion.view_line())
             .collect(),
         plan_progress: anchor.plan_progress.clone(),
+        validation_checks: anchor.validation_checks.clone(),
         open_loops: anchor.open_loops.clone(),
         next_action: anchor.next_action.clone(),
+        continuation: None,
     }
 }
 
@@ -622,6 +635,8 @@ pub(crate) enum CompletionIntent {
     ModelProposal,
     ExplicitOperator,
 }
+
+pub(crate) use agent_contracts::CompletionRepairScope;
 
 /// Task-authority identity used by completion decisions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -767,6 +782,8 @@ pub(crate) struct CompletionReadiness {
     pub task_state_current: bool,
     pub commit_safe: bool,
     pub verified_ready: bool,
+    /// Evidence already joined to the current host acceptance criteria.
+    pub acceptance_evidence: Option<Vec<String>>,
     blockers: Vec<CompletionBlocker>,
     /// Bounded details of currently uncovered acceptance criteria, carried
     /// from the derivation so repair stages name the exact criterion instead
@@ -803,6 +820,27 @@ pub(crate) const COMPLETION_REPAIR_TERMINAL_REFUSALS: u32 = 3;
 pub(crate) const COMPLETION_REPAIR_NO_PROGRESS_STEPS: u32 = 6;
 
 impl CompletionReadiness {
+    pub(crate) fn repair_scope(&self) -> CompletionRepairScope {
+        let blockers = self.applicable_blockers();
+        let closure_authority = |blocker: &CompletionBlocker| {
+            matches!(
+                blocker,
+                CompletionBlocker::OperatorClosureOnly
+                    | CompletionBlocker::AcceptanceUndeclared
+                    | CompletionBlocker::AcceptanceDeclarationStale { .. }
+            )
+        };
+        if blockers.iter().any(closure_authority)
+            && !blockers
+                .iter()
+                .any(|blocker| blocker.requires_operator_repair() && !closure_authority(blocker))
+        {
+            CompletionRepairScope::DurableClosure
+        } else {
+            CompletionRepairScope::Turn
+        }
+    }
+
     pub fn allows_completion(&self) -> bool {
         self.commit_safe
             && (self.verified_ready || self.intent == CompletionIntent::ExplicitOperator)
@@ -990,6 +1028,7 @@ pub struct CompletionRecordDraft {
 
 /// Derive the single completion decision for the current task and execution
 /// projection. The function owns no actor state and performs no mutation.
+#[cfg(test)]
 pub(crate) fn derive_completion_readiness(
     intent: CompletionIntent,
     actor_task_id: Option<TaskId>,
@@ -997,6 +1036,26 @@ pub(crate) fn derive_completion_readiness(
     execution: Option<&crate::execution::ExecutionState>,
     safety: CompletionSafety,
     current_declarations: &[agent_contracts::VerificationCoverageDeclaration],
+) -> CompletionReadiness {
+    derive_completion_readiness_with_probe_policy(
+        intent,
+        actor_task_id,
+        active_task,
+        execution,
+        safety,
+        current_declarations,
+        false,
+    )
+}
+
+pub(crate) fn derive_completion_readiness_with_probe_policy(
+    intent: CompletionIntent,
+    actor_task_id: Option<TaskId>,
+    active_task: Option<&TaskRecord>,
+    execution: Option<&crate::execution::ExecutionState>,
+    safety: CompletionSafety,
+    current_declarations: &[agent_contracts::VerificationCoverageDeclaration],
+    retain_settled_probe_failures: bool,
 ) -> CompletionReadiness {
     let mut blockers = Vec::with_capacity(MAX_COMPLETION_BLOCKERS);
     let mut uncovered_criteria: Vec<UncoveredCriterion> = Vec::new();
@@ -1020,6 +1079,7 @@ pub(crate) fn derive_completion_readiness(
                 workspace_revision: execution.workspace_revision,
             });
 
+    let mut acceptance_evidence = None;
     match active_task {
         None => push(CompletionBlocker::NoActiveTask),
         Some(task) => {
@@ -1047,12 +1107,11 @@ pub(crate) fn derive_completion_readiness(
                 push(CompletionBlocker::VerificationBasisStale);
             }
 
-            let trusted = verification_basis
+            let legacy_trusted = verification_basis
                 .as_ref()
                 .and_then(|basis| current_trusted_verification(execution, basis));
-            if trusted.is_none() {
-                push(CompletionBlocker::VerificationNotCurrent);
-            }
+            let mut criterion_proof = None;
+            let mut current_goal_proved = false;
 
             if task.anchor.acceptance_criteria.is_empty() {
                 push(CompletionBlocker::AcceptanceUndeclared);
@@ -1078,28 +1137,39 @@ pub(crate) fn derive_completion_readiness(
                         remaining: stale_declarations.min(u32::MAX as usize) as u32,
                     });
                 }
+                let mut evidence = Vec::new();
                 let uncovered = task
                     .anchor
                     .acceptance_criteria
                     .iter()
                     .enumerate()
                     .filter(|(index, criterion)| {
-                        let uncovered = !task.anchor.acceptance_coverage.iter().any(|receipt| {
-                            receipt.criterion_index as usize == *index
-                                && receipt.coverage_domain == criterion.coverage_domain
-                                && receipt.domain_declaration_revision
-                                    == criterion.domain_declaration_revision
-                                && receipt.domain_source_digest == criterion.domain_source_digest
-                                && declarations_current
+                        let proof = verification_basis.as_ref().and_then(|basis| {
+                            (declarations_current
                                 && criterion_matches_current_declaration(
                                     criterion,
                                     current_declarations,
-                                )
-                                && verification_basis.as_ref().is_some_and(|basis| {
-                                    acceptance_receipt_fact(execution, task, basis, receipt)
-                                        .is_some()
-                                })
+                                ))
+                            .then(|| {
+                                acceptance_criterion_fact(execution, task, basis, *index, criterion)
+                            })
+                            .flatten()
                         });
+                        if let Some(proof) = proof {
+                            if criterion_proof.is_none_or(
+                                |latest: &crate::execution::VerificationFact| {
+                                    proof.turn > latest.turn
+                                },
+                            ) {
+                                criterion_proof = Some(proof);
+                            }
+                            if let Some(reference) = &proof.evidence_ref
+                                && !evidence.contains(reference)
+                            {
+                                evidence.push(reference.clone());
+                            }
+                        }
+                        let uncovered = proof.is_none();
                         if uncovered && uncovered_criteria.len() < MAX_UNCOVERED_CRITERION_DETAILS {
                             uncovered_criteria.push(UncoveredCriterion {
                                 criterion_index: (*index).min(u32::MAX as usize) as u32,
@@ -1118,6 +1188,14 @@ pub(crate) fn derive_completion_readiness(
                         remaining: uncovered.min(u32::MAX as usize) as u32,
                     });
                 }
+                current_goal_proved = stale_declarations == 0 && uncovered == 0;
+                if current_goal_proved {
+                    acceptance_evidence = Some(evidence);
+                }
+            }
+            let trusted = criterion_proof.or(legacy_trusted);
+            if trusted.is_none() {
+                push(CompletionBlocker::VerificationNotCurrent);
             }
             if !task.anchor.open_loops.is_empty() {
                 push(CompletionBlocker::OpenLoops {
@@ -1136,7 +1214,28 @@ pub(crate) fn derive_completion_readiness(
                     remaining: obligations.min(u32::MAX as usize) as u32,
                 });
             }
-            let failed_commands = execution.unresolved_failed_command_count();
+            let failed_commands = if current_goal_proved {
+                execution.failed_command_count_after_goal_proof(
+                    trusted.expect("current host proof").turn,
+                    retain_settled_probe_failures && intent == CompletionIntent::ModelProposal,
+                    |provenance| {
+                        provenance.coverage_domain.as_deref().is_some_and(|domain| {
+                            current_declarations.iter().any(|declaration| {
+                                declaration.domain_id == domain
+                                    && Some(declaration.declaration_revision)
+                                        == provenance.domain_declaration_revision
+                                    && declaration.source_digest == provenance.domain_source_digest
+                            }) && !task
+                                .anchor
+                                .acceptance_criteria
+                                .iter()
+                                .any(|criterion| criterion.coverage_domain == domain)
+                        })
+                    },
+                )
+            } else {
+                execution.unresolved_failed_command_count()
+            };
             if failed_commands > 0 {
                 push(CompletionBlocker::FailedCommands {
                     remaining: failed_commands.min(u32::MAX as usize) as u32,
@@ -1145,14 +1244,16 @@ pub(crate) fn derive_completion_readiness(
         }
     }
 
-    finish_completion_readiness(
+    let mut readiness = finish_completion_readiness(
         intent,
         task_state_basis,
         verification_basis,
         blockers,
         safety,
         uncovered_criteria,
-    )
+    );
+    readiness.acceptance_evidence = acceptance_evidence;
+    readiness
 }
 
 fn declarations_are_canonical(
@@ -1192,6 +1293,114 @@ fn criterion_matches_current_declaration(
             declaration.declaration_revision == criterion.domain_declaration_revision
                 && declaration.source_digest == criterion.domain_source_digest
         })
+}
+
+fn recipe_matches_criterion(
+    recipe: &agent_contracts::VerificationRecipeProvenance,
+    criterion: &AcceptanceCriterion,
+) -> bool {
+    recipe.coverage_domain.as_deref() == Some(criterion.coverage_domain.as_str())
+        && recipe.domain_declaration_revision == Some(criterion.domain_declaration_revision)
+        && recipe.domain_source_digest == criterion.domain_source_digest
+}
+
+pub(crate) fn acceptance_criterion_fact<'a>(
+    state: &'a crate::execution::ExecutionState,
+    task: &TaskRecord,
+    basis: &VerificationBasis,
+    index: usize,
+    criterion: &AcceptanceCriterion,
+) -> Option<&'a crate::execution::VerificationFact> {
+    if criterion_has_current_failure(state, criterion) {
+        return None;
+    }
+    task.anchor.acceptance_coverage.iter().find_map(|receipt| {
+        (receipt.criterion_index as usize == index
+            && receipt.coverage_domain == criterion.coverage_domain
+            && receipt.domain_declaration_revision == criterion.domain_declaration_revision
+            && receipt.domain_source_digest == criterion.domain_source_digest)
+            .then(|| acceptance_receipt_fact(state, task, basis, receipt))
+            .flatten()
+    })
+}
+
+fn criterion_has_current_failure(
+    state: &crate::execution::ExecutionState,
+    criterion: &AcceptanceCriterion,
+) -> bool {
+    state.verifications.iter().any(|fact| {
+        !fact.ok
+            && state.verification_fact_basis_is_current(fact)
+            && fact.recipe_provenance.as_ref().is_some_and(|recipe| {
+                recipe_matches_criterion(recipe, criterion)
+                    && state
+                        .latest_recipe_fact(&recipe.recipe_id)
+                        .is_some_and(|latest| std::ptr::eq(fact, latest))
+            })
+    })
+}
+
+pub(crate) fn project_task_verification(
+    task: &TaskRecord,
+    state: &crate::execution::ExecutionState,
+    current_declarations: &[agent_contracts::VerificationCoverageDeclaration],
+) -> Option<Box<agent_contracts::TaskVerificationView>> {
+    use agent_contracts::{
+        CriterionVerificationView, TaskVerificationView, VerificationProgressState as State,
+    };
+    let mut latest = std::collections::BTreeMap::new();
+    for fact in state.verifications.iter().rev() {
+        if let Some(id) = fact.recipe_id() {
+            latest.entry(id).or_insert(fact);
+        }
+    }
+    if latest.is_empty() && task.anchor.acceptance_criteria.is_empty() {
+        return None;
+    }
+    let basis = VerificationBasis {
+        task_id: task.id,
+        verification_revision: task.anchor.verification_revision,
+        directive_revision: state.directive_revision,
+        workspace_revision: state.workspace_revision,
+    };
+    let declarations_current = declarations_are_canonical(current_declarations);
+    let criteria = task
+        .anchor
+        .acceptance_criteria
+        .iter()
+        .enumerate()
+        .map(|(index, criterion)| {
+            let status = if !declarations_current
+                || !criterion_matches_current_declaration(criterion, current_declarations)
+            {
+                State::Stale
+            } else if criterion_has_current_failure(state, criterion) {
+                State::Failed
+            } else if acceptance_criterion_fact(state, task, &basis, index, criterion).is_some() {
+                State::Current
+            } else if latest.values().any(|fact| {
+                fact.recipe_provenance
+                    .as_ref()
+                    .is_some_and(|recipe| recipe_matches_criterion(recipe, criterion))
+                    && !state.verification_fact_basis_is_current(fact)
+            }) {
+                State::Stale
+            } else {
+                State::Pending
+            };
+            CriterionVerificationView {
+                index: index as u32,
+                domain: criterion.coverage_domain.clone(),
+                state: status,
+            }
+        })
+        .collect::<Vec<_>>();
+    let recipes = latest
+        .values()
+        .filter_map(|fact| fact.recipe_view(state.verification_fact_basis_is_current(fact)))
+        .collect::<Vec<_>>();
+    (!criteria.is_empty() || !recipes.is_empty())
+        .then(|| Box::new(TaskVerificationView { criteria, recipes }))
 }
 
 fn finish_completion_readiness(
@@ -1254,6 +1463,7 @@ fn finish_completion_readiness(
         task_state_current,
         commit_safe,
         verified_ready,
+        acceptance_evidence: None,
         blockers,
         uncovered_criteria,
     }
@@ -1290,7 +1500,6 @@ pub(crate) fn acceptance_receipt_fact<'a>(
     receipt: &AcceptanceCoverage,
 ) -> Option<&'a crate::execution::VerificationFact> {
     if state.verification.spec_revision != basis.verification_revision
-        || state.validity() != crate::execution::VerificationState::Current
         || receipt.task_id != Some(task.id)
         || receipt.verification_revision != basis.verification_revision
         || receipt.directive_revision != basis.directive_revision
@@ -1304,9 +1513,7 @@ pub(crate) fn acceptance_receipt_fact<'a>(
         return None;
     }
     state.verifications.iter().rev().find(|fact| {
-        fact.ok
-            && !fact.source_tool_name.is_empty()
-            && fact.anchor_revision == basis.verification_revision
+        fact.anchor_revision == basis.verification_revision
             && fact.directive_revision == basis.directive_revision
             && fact.workspace_revision == basis.workspace_revision
             && fact.verification_identity == receipt.verification_identity
@@ -1316,6 +1523,7 @@ pub(crate) fn acceptance_receipt_fact<'a>(
                         == Some(receipt.domain_declaration_revision)
                     && provenance.domain_source_digest == receipt.domain_source_digest
             })
+            && state.is_current_exact_evidence(fact)
     })
 }
 
@@ -1524,15 +1732,22 @@ impl TaskManager {
         }
         task.turn_intent = intent;
         task.current_directive = None;
+        task.directive_history.complete = false;
         task.resume.on_user_turn(text);
     }
 
     /// Install the preview, full input identity and directive revision in
     /// the same Actor-owned transition, after context application succeeds.
-    pub(crate) fn apply_user_directive(&mut self, text: &str, directive: crate::TaskDirective) {
+    pub(crate) fn apply_user_directive(
+        &mut self,
+        text: &str,
+        directive: crate::TaskDirective,
+        history: crate::TaskDirectiveHistory,
+    ) {
         self.on_user_turn(text);
         if let Some(task) = self.active.and_then(|id| self.get_mut(id)) {
             task.current_directive = Some(directive);
+            task.directive_history = history;
         }
     }
 
@@ -1571,6 +1786,26 @@ impl TaskManager {
     /// anchor text bound: nothing may be committed, persisted, or
     /// published past those limits.
     pub fn prepare_create(&self, goal: &str) -> AgentResult<(TaskTxn, TaskId)> {
+        self.prepare_create_in_workspace(goal, None)
+    }
+
+    /// An isolated host allocates one task id, but only this Actor-owned
+    /// transaction creates task truth. A second goal needs another allocation.
+    pub(crate) fn prepare_create_in_workspace(
+        &self,
+        goal: &str,
+        workspace_task: Option<TaskId>,
+    ) -> AgentResult<(TaskTxn, TaskId)> {
+        if let Some(id) = workspace_task
+            && self.tasks.iter().any(|task| {
+                task.id != id || task.goal != goal || task.status == TaskStatus::Completed
+            })
+        {
+            return Err(AgentError::InvalidRequest(
+                "isolated workspace hosts one task; use a separate task workspace for a new goal"
+                    .into(),
+            ));
+        }
         if goal.chars().count() > MAX_TASK_ANCHOR_TEXT_CHARS {
             return Err(AgentError::InvalidRequest(format!(
                 "task goal has {} chars, above the {MAX_TASK_ANCHOR_TEXT_CHARS} cap",
@@ -1604,7 +1839,7 @@ impl TaskManager {
                         resumable
                     )));
                 }
-                let id = TaskId::new();
+                let id = workspace_task.unwrap_or_default();
                 Ok((
                     TaskTxn {
                         plan: TaskPlan::Create {
@@ -1718,6 +1953,7 @@ impl TaskManager {
                 task.status
             };
             task_rows.push(crate::checkpoint::TaskRecordSnapshot {
+                cache_ledger: task.cache_session.ledger(),
                 id: task.id,
                 goal: task.goal.clone(),
                 status,
@@ -1727,6 +1963,7 @@ impl TaskManager {
                 anchor: task.anchor.clone(),
                 resume: task.resume.clone(),
                 turn_intent: task.turn_intent.clone(),
+                directive_history: task.directive_history.clone(),
                 current_directive: task.current_directive.clone(),
             });
         }
@@ -1942,6 +2179,11 @@ impl TaskManager {
             replacement.acceptance_coverage.clear();
         }
         normalize_anchor(&mut replacement)?;
+        if patch.validation_checks.is_some() {
+            task.resume
+                .validate_validation_check_update(&replacement.validation_checks)
+                .map_err(AgentError::InvalidRequest)?;
+        }
         let changed_fields = anchor_changed_fields(&task.anchor, &replacement);
         // A patch that moves only runtime-evolvable fields advances the
         // record CAS without touching the verification basis; a boundary
@@ -2059,6 +2301,7 @@ impl TaskManager {
                 self.suspend_previous(prev_active);
                 let now = now_ms();
                 self.tasks.push(TaskRecord {
+                    cache_session: Default::default(),
                     id: target,
                     goal: goal.clone(),
                     status: TaskStatus::Active,
@@ -2071,6 +2314,7 @@ impl TaskManager {
                     },
                     resume: crate::execution::ExecutionState::default(),
                     turn_intent: String::new(),
+                    directive_history: crate::TaskDirectiveHistory::new_task(),
                     current_directive: None,
                 });
                 self.active = Some(target);
@@ -2161,6 +2405,17 @@ impl TaskManager {
         // hot-state bounds — newest kept, oldest retired with the same
         // counters, so a restored runtime cannot inherit unbounded growth.
         self.enforce_hot_bounds();
+    }
+
+    /// Explicit Runtime restore cannot rewind outside process/DB state.
+    /// A transactional TaskManager rollback alone does not call this seam.
+    pub(crate) fn invalidate_validation_after_run_restore(&mut self) {
+        for task in &mut self.tasks {
+            task.resume.task_notes.clear_checks();
+            if task.status != TaskStatus::Completed {
+                task.resume.invalidate_validation_after_restore();
+            }
+        }
     }
 
     /// EXEC-2/EXEC-5: retire the oldest completed hot rows together with
@@ -2265,6 +2520,8 @@ pub(crate) fn normalize_tool_requirements(
 /// Validate and bound one task-owned anchor before it enters the task table.
 /// The revision field is owned by the CAS flow and is left untouched here.
 pub(crate) fn normalize_anchor(anchor: &mut TaskAnchor) -> AgentResult<()> {
+    agent_contracts::validate_validation_checks(&anchor.validation_checks)
+        .map_err(AgentError::InvalidRequest)?;
     check_bounded_text("anchor original_goal", &anchor.original_goal)?;
     check_bounded_text(
         "anchor current_interpretation",
@@ -2491,6 +2748,11 @@ pub(crate) fn anchor_changed_fields(old: &TaskAnchor, new: &TaskAnchor) -> Vec<S
     consider(
         "plan_progress",
         old.plan_progress != new.plan_progress,
+        &mut changed,
+    );
+    consider(
+        "validation_checks",
+        old.validation_checks != new.validation_checks,
         &mut changed,
     );
     consider("open_loops", old.open_loops != new.open_loops, &mut changed);
@@ -2848,6 +3110,7 @@ mod tests {
         let checkpoint = crate::checkpoint::RuntimeCheckpoint {
             version: crate::checkpoint::RUNTIME_CHECKPOINT_VERSION,
             run_metadata: crate::checkpoint::RunMetadata {
+                task_workspace_binding: None,
                 run_id: agent_contracts::RunId::new(),
                 created_at_ms: 1,
                 provider_profile_digest: String::new(),
@@ -2996,6 +3259,7 @@ mod tests {
         for index in 0..100 {
             let id = TaskId::new();
             completed_rows.push(crate::checkpoint::TaskRecordSnapshot {
+                cache_ledger: Default::default(),
                 id,
                 goal: format!("old task {index}"),
                 status: TaskStatus::Completed,
@@ -3005,6 +3269,7 @@ mod tests {
                 anchor: TaskAnchor::default(),
                 resume: crate::execution::ExecutionState::default(),
                 turn_intent: String::new(),
+                directive_history: Default::default(),
                 current_directive: None,
             });
             records.push(CompletionRecord {
@@ -3022,6 +3287,7 @@ mod tests {
             });
         }
         let active_row = crate::checkpoint::TaskRecordSnapshot {
+            cache_ledger: Default::default(),
             id: active_id,
             goal: "the active task".into(),
             status: TaskStatus::Active,
@@ -3031,6 +3297,7 @@ mod tests {
             anchor: TaskAnchor::default(),
             resume: crate::execution::ExecutionState::default(),
             turn_intent: String::new(),
+            directive_history: Default::default(),
             current_directive: None,
         };
         let mut rows = vec![active_row];
@@ -3067,6 +3334,7 @@ mod tests {
     fn restore_drops_orphan_completion_records_instead_of_inheriting_them() {
         let active_id = TaskId::new();
         let mut rows = vec![crate::checkpoint::TaskRecordSnapshot {
+            cache_ledger: Default::default(),
             id: active_id,
             goal: "the active task".into(),
             status: TaskStatus::Active,
@@ -3076,12 +3344,14 @@ mod tests {
             anchor: TaskAnchor::default(),
             resume: crate::execution::ExecutionState::default(),
             turn_intent: String::new(),
+            directive_history: Default::default(),
             current_directive: None,
         }];
         let mut records = Vec::new();
         for index in 0..10 {
             let id = TaskId::new();
             rows.push(crate::checkpoint::TaskRecordSnapshot {
+                cache_ledger: Default::default(),
                 id,
                 goal: format!("old task {index}"),
                 status: TaskStatus::Completed,
@@ -3091,6 +3361,7 @@ mod tests {
                 anchor: TaskAnchor::default(),
                 resume: crate::execution::ExecutionState::default(),
                 turn_intent: String::new(),
+                directive_history: Default::default(),
                 current_directive: None,
             });
             records.push(CompletionRecord {
@@ -3207,6 +3478,7 @@ mod tests {
                 source_field_id: field.into(),
             };
         let anchor = TaskAnchor {
+            validation_checks: Vec::new(),
             original_goal: "goal".into(),
             current_interpretation: "interpretation".into(),
             constraints: vec!["c1".into()],
@@ -3538,6 +3810,7 @@ mod tests {
             )
             .with_verification_identity_material("test-runner:v2|env:win"),
             rooted_targets: Vec::new(),
+            ..Default::default()
         };
         let verify = agent_contracts::ToolOutput {
             call_id: "v".into(),
@@ -3659,6 +3932,7 @@ mod tests {
         let task = tasks.get(id).unwrap();
         let snapshot = TaskManagerSnapshot {
             tasks: vec![TaskRecordSnapshot {
+                cache_ledger: Default::default(),
                 id,
                 goal: task.goal.clone(),
                 status: TaskStatus::Active,
@@ -3668,6 +3942,7 @@ mod tests {
                 anchor: task.anchor.clone(),
                 resume: task.resume.clone(),
                 turn_intent: String::new(),
+                directive_history: Default::default(),
                 current_directive: None,
             }],
             active: Some(id),
@@ -3834,6 +4109,7 @@ mod tests {
 
     fn evolved_anchor() -> TaskAnchor {
         TaskAnchor {
+            validation_checks: Vec::new(),
             revision: 0, // the CAS flow re-stamps this
             verification_revision: 0,
             original_goal: "task A".into(),
@@ -4264,6 +4540,8 @@ mod tests {
                 verification_identity: identity.clone(),
                 directive_revision: 2,
                 evidence_ref: None,
+                observation_window_ms: None,
+                recipe_observation: None,
                 recipe_provenance: Some(agent_contracts::VerificationRecipeProvenance {
                     recipe_id: "test.verify".into(),
                     recipe_revision: "v1".into(),
@@ -4313,10 +4591,21 @@ mod tests {
 
     fn readiness_with_declarations(
         intent: CompletionIntent,
+        anchor: TaskAnchor,
+        execution: crate::execution::ExecutionState,
+        safety: CompletionSafety,
+        declarations: &[agent_contracts::VerificationCoverageDeclaration],
+    ) -> CompletionReadiness {
+        readiness_with_probe_policy(intent, anchor, execution, safety, declarations, false)
+    }
+
+    fn readiness_with_probe_policy(
+        intent: CompletionIntent,
         mut anchor: TaskAnchor,
         execution: crate::execution::ExecutionState,
         safety: CompletionSafety,
         declarations: &[agent_contracts::VerificationCoverageDeclaration],
+        allow_history: bool,
     ) -> CompletionReadiness {
         let mut tasks = TaskManager::new();
         let (txn, id) = tasks.prepare_create("close the loop").unwrap();
@@ -4328,14 +4617,92 @@ mod tests {
         task.anchor = anchor;
         task.resume = execution;
         let task = tasks.get(id).unwrap();
-        derive_completion_readiness(
+        derive_completion_readiness_with_probe_policy(
             intent,
             Some(id),
             Some(task),
             Some(&task.resume),
             safety,
             declarations,
+            allow_history,
         )
+    }
+
+    #[test]
+    fn completion_readiness_probe_history_requires_current_full_host_goal_proof() {
+        let (mut execution, _) = settled_execution();
+        execution
+            .failed_commands
+            .push(crate::execution::FailedCommandFact {
+                tool_name: "process.run".into(),
+                failure_class: Some(agent_contracts::ToolFailureClass::ProcessExit),
+                native_completed_process: true,
+                native_observation_digest: Some(agent_contracts::ContentDigest::sha256_bytes(
+                    b"native exited probe",
+                )),
+                turn: 0,
+                attempts: 1,
+                ..Default::default()
+            });
+        let anchor = settled_anchor(1);
+        let call = |a, e, policy| {
+            readiness_with_probe_policy(
+                CompletionIntent::ModelProposal,
+                a,
+                e,
+                CompletionSafety::default(),
+                &[test_declaration()],
+                policy,
+            )
+        };
+        assert!(!call(anchor.clone(), execution.clone(), false).allows_completion());
+        assert!(call(anchor.clone(), execution.clone(), true).allows_completion());
+        assert_eq!(
+            execution.failed_commands.len(),
+            1,
+            "history is retained, never erased"
+        );
+        assert!(
+            !readiness_with_probe_policy(
+                CompletionIntent::ModelProposal,
+                anchor.clone(),
+                execution.clone(),
+                CompletionSafety {
+                    recovery_required: true,
+                    ..Default::default()
+                },
+                &[test_declaration()],
+                true
+            )
+            .allows_completion()
+        );
+        let mut stale = execution.clone();
+        stale.workspace_revision += 1;
+        assert!(!call(anchor.clone(), stale, true).allows_completion());
+        let mut uncovered = anchor.clone();
+        uncovered.acceptance_coverage.clear();
+        assert!(!call(uncovered, execution.clone(), true).allows_completion());
+        let mut legacy = execution.clone();
+        legacy.failed_commands[0].native_completed_process = false;
+        assert!(!call(anchor.clone(), legacy, true).allows_completion());
+        let mut verifier_failure = execution.clone();
+        verifier_failure.failed_commands[0].tool_name = "verify.run".into();
+        assert!(!call(anchor.clone(), verifier_failure, true).allows_completion());
+        let mut pending = execution.clone();
+        pending.failed_commands[0].failure_class = Some(agent_contracts::ToolFailureClass::Timeout);
+        assert!(!call(anchor.clone(), pending, true).allows_completion());
+        let mut linked = execution.clone();
+        linked.failed_commands[0].validation_scope = Some(
+            serde_json::from_value(serde_json::json!({"phase":"delivery","target":"goal"}))
+                .unwrap(),
+        );
+        assert!(!call(anchor.clone(), linked, true).allows_completion());
+        let mut newer = execution.clone();
+        newer.failed_commands[0].turn = 2;
+        assert!(!call(anchor.clone(), newer, true).allows_completion());
+        let mut omitted = execution.clone();
+        omitted.failure_overflow.omitted_failed_commands = 1;
+        assert!(!call(anchor, omitted, true).allows_completion());
     }
 
     #[test]
@@ -4545,6 +4912,43 @@ mod tests {
     }
 
     #[test]
+    fn pass_from_another_recipe_does_not_clear_required_recipe_failure() {
+        for failure_first in [false, true] {
+            let (mut execution, _) = settled_execution();
+            let mut failed = execution.verifications[0].clone();
+            failed.ok = false;
+            let mut other_pass = execution.verifications[0].clone();
+            other_pass.recipe_provenance.as_mut().unwrap().recipe_id = "other.verify".into();
+            other_pass
+                .recipe_provenance
+                .as_mut()
+                .unwrap()
+                .coverage_domain = None;
+            other_pass.verification_identity =
+                agent_contracts::ContentDigest::sha256_bytes(b"unrelated verifier").to_string();
+            if failure_first {
+                execution.verifications.extend([failed, other_pass]);
+            } else {
+                execution.verifications.extend([other_pass, failed]);
+            }
+            execution.verification.failed_open = !failure_first;
+            let readiness = readiness(
+                CompletionIntent::ModelProposal,
+                settled_anchor(execution.anchor_revision),
+                execution,
+                CompletionSafety::default(),
+            );
+            assert!(readiness.acceptance_evidence.is_none());
+            assert!(!readiness.allows_completion());
+            assert!(
+                readiness
+                    .blockers
+                    .contains(&CompletionBlocker::AcceptanceUncovered { remaining: 1 })
+            );
+        }
+    }
+
+    #[test]
     fn completion_readiness_requires_a_live_claim_for_every_criterion() {
         let (execution, _) = settled_execution();
         let mut anchor = settled_anchor(1);
@@ -4662,6 +5066,7 @@ mod tests {
             task_state_current: true,
             commit_safe: true,
             verified_ready: false,
+            acceptance_evidence: None,
             blockers: vec![CompletionBlocker::FailedCommands { remaining: 1 }],
             uncovered_criteria: Vec::new(),
         };
@@ -4704,6 +5109,71 @@ mod tests {
         assert!(
             !record.matches_episode(&moved),
             "a new user directive starts a new semantic repair episode"
+        );
+    }
+
+    #[test]
+    fn closure_authority_scope_preserves_every_operator_safety_fence_and_legacy_terminal_record() {
+        let readiness = |blockers| CompletionReadiness {
+            intent: CompletionIntent::ModelProposal,
+            task_state_basis: None,
+            verification_basis: None,
+            task_state_current: true,
+            commit_safe: false,
+            verified_ready: false,
+            acceptance_evidence: None,
+            blockers,
+            uncovered_criteria: Vec::new(),
+        };
+        for authority in [
+            CompletionBlocker::OperatorClosureOnly,
+            CompletionBlocker::AcceptanceUndeclared,
+            CompletionBlocker::AcceptanceDeclarationStale { remaining: 1 },
+        ] {
+            let scope = readiness(vec![
+                authority,
+                CompletionBlocker::OpenLoops { remaining: 2 },
+                CompletionBlocker::FailedCommands { remaining: 1 },
+                CompletionBlocker::VerificationNotCurrent,
+            ]);
+            assert_eq!(scope.repair_scope(), CompletionRepairScope::DurableClosure);
+        }
+        for safety in [
+            CompletionBlocker::NoActiveTask,
+            CompletionBlocker::TaskIdentityMismatch,
+            CompletionBlocker::TaskNotActive,
+            CompletionBlocker::TaskStateStale,
+            CompletionBlocker::VerificationBasisStale,
+            CompletionBlocker::RequiredContextUnavailable { remaining: 1 },
+            CompletionBlocker::RecoveryRequired,
+            CompletionBlocker::CancelCleanupPending,
+            CompletionBlocker::OperationInFlight,
+            CompletionBlocker::PendingToolWork,
+        ] {
+            assert_eq!(
+                readiness(vec![CompletionBlocker::OperatorClosureOnly, safety]).repair_scope(),
+                CompletionRepairScope::Turn
+            );
+        }
+        let scoped = readiness(vec![CompletionBlocker::OperatorClosureOnly]);
+        let record:crate::execution::CompletionRepairRecord=serde_json::from_value(serde_json::json!({
+            "basis_anchor_revision":null,"basis_verification_revision":null,"basis_directive_revision":null,"basis_workspace_revision":null,
+            "plan":{"steps":[{"kind":"repair_stalled","terminal_surface":"ordinary_final"}]},
+            "text":"old diagnostic says stop all tools","refused_at_ms":1,"refusal_count":6,
+            "no_progress_steps":6,"terminal":true})).unwrap();
+        assert!(record.terminal_applies(&scoped));
+        assert!(
+            !record.finalizes_turn(&scoped),
+            "legacy plan/text are diagnostics, not whole-turn authority"
+        );
+        let unsafe_state = readiness(vec![
+            CompletionBlocker::OperatorClosureOnly,
+            CompletionBlocker::RecoveryRequired,
+        ]);
+        assert!(record.finalizes_turn(&unsafe_state));
+        assert_eq!(
+            readiness(vec![CompletionBlocker::VerificationNotCurrent]).repair_scope(),
+            CompletionRepairScope::Turn
         );
     }
 

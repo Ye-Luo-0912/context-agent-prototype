@@ -1,6 +1,6 @@
 use std::{
     collections::{HashMap, VecDeque},
-    path::{Component, Path},
+    path::{Component, Path, PathBuf},
     sync::Arc,
     time::Duration,
 };
@@ -12,6 +12,9 @@ use agent_contracts::{
 };
 use tokio::sync::{Mutex, broadcast, oneshot};
 use uuid::Uuid;
+
+mod grant_uses;
+use grant_uses::{GrantReceipt, GrantUseStore};
 
 #[derive(Debug, Clone)]
 pub struct PolicyApprovalGate {
@@ -47,6 +50,7 @@ impl ApprovalGate for PolicyApprovalGate {
             ToolRisk::ReadOnly => true,
             ToolRisk::WorkspaceWrite => self.allow_workspace_write,
             ToolRisk::ProcessExecution => self.allow_process_execution,
+            ToolRisk::ExternalRequest => false,
         };
         Ok(if allowed {
             ApprovalDecision::Allow
@@ -90,8 +94,8 @@ impl ApprovalBroker {
     }
 
     async fn push(&self, request: ApprovalRequest) {
-        let _ = self.notify.send(request.clone());
-        self.pending.lock().await.push_back(request);
+        self.pending.lock().await.push_back(request.clone());
+        let _ = self.notify.send(request);
     }
 
     async fn remove(&self, request_id: &str) {
@@ -100,7 +104,7 @@ impl ApprovalBroker {
     }
 }
 
-/// Prompts the user for every workspace-write / process-execution call by
+/// Prompts the user for every non-read-only call by
 /// broadcasting an `ApprovalRequest` and waiting for the UI's decision.
 ///
 /// The wait is bounded by `answer_timeout` (default 5 minutes) so a missing
@@ -136,8 +140,7 @@ impl InteractiveApprovalGate {
             return false;
         };
         self.broker.remove(request_id).await;
-        let _ = sender.send(decision);
-        true
+        sender.send(decision).is_ok()
     }
 }
 
@@ -166,15 +169,7 @@ impl ApprovalGate for InteractiveApprovalGate {
             .await;
 
         tokio::select! {
-            decision = rx => {
-                // The responder answered (and already removed the pending
-                // entries); a dropped sender without a decision surfaces as
-                // a denial — never as a silent allow.
-                self.broker.remove(&request_id).await;
-                Ok(decision.map_err(|_| {
-                    AgentError::ApprovalDenied("approval request dropped (no responder)".into())
-                })?)
-            }
+            biased;
             _ = cancel.cancelled() => {
                 // The operation this approval belonged to was cancelled:
                 // stop waiting immediately and remove every pending entry —
@@ -183,6 +178,12 @@ impl ApprovalGate for InteractiveApprovalGate {
                 self.decisions.lock().await.remove(&request_id);
                 self.broker.remove(&request_id).await;
                 Err(AgentError::Cancelled)
+            }
+            decision = rx => {
+                self.broker.remove(&request_id).await;
+                decision.map_err(|_| {
+                    AgentError::ApprovalDenied("approval request dropped (no responder)".into())
+                })
             }
             _ = tokio::time::sleep(self.answer_timeout) => {
                 self.decisions.lock().await.remove(&request_id);
@@ -229,7 +230,8 @@ pub struct GrantAuditEntry {
 /// fence — the grant is an approval decision, not a sandbox bypass.
 pub struct TaskApprovalGate {
     inner: Arc<dyn ApprovalGate>,
-    grants: Mutex<HashMap<String, GrantEntry>>,
+    grants: Arc<Mutex<HashMap<String, GrantEntry>>>,
+    durable_uses: Option<Arc<GrantUseStore>>,
     audit: Mutex<VecDeque<GrantAuditEntry>>,
     now: Box<dyn Fn() -> u64 + Send + Sync>,
     /// 宿主授权映射：内置与已准入插件的"参数→效果"绑定。组合根注入与
@@ -241,6 +243,7 @@ pub struct TaskApprovalGate {
 struct GrantEntry {
     grant: StandingGrant,
     runs_used: u32,
+    receipt: Option<GrantReceipt>,
 }
 
 impl TaskApprovalGate {
@@ -255,7 +258,8 @@ impl TaskApprovalGate {
     ) -> Self {
         Self {
             inner,
-            grants: Mutex::new(HashMap::new()),
+            grants: Arc::new(Mutex::new(HashMap::new())),
+            durable_uses: None,
             audit: Mutex::new(VecDeque::new()),
             now,
             host_policies: None,
@@ -269,13 +273,47 @@ impl TaskApprovalGate {
         self
     }
 
+    /// Use the exclusively owned session state directory. Existing sessions
+    /// require receipts for finite grants because older hosts left no usable
+    /// proof of their debit history.
+    pub fn with_durable_grant_uses(
+        mut self,
+        state_dir: PathBuf,
+        require_existing: bool,
+        publisher: fn(&Path, &Path) -> AgentResult<()>,
+    ) -> Self {
+        self.durable_uses = Some(Arc::new(GrantUseStore::new(
+            state_dir,
+            require_existing,
+            publisher,
+        )));
+        self
+    }
+
     /// Establish a standing grant. The grant is validated (target scope is
     /// clean and inside the workspace, risk is a real effect class, not
     /// already expired) before it can match anything.
     pub async fn grant(&self, grant: StandingGrant) -> AgentResult<()> {
+        if self.install_grant(grant).await? {
+            Ok(())
+        } else {
+            Err(AgentError::RecoveryRequired(
+                "finite standing grant requires a matching use receipt".into(),
+            ))
+        }
+    }
+
+    /// Install an operator's grant. Returns false when a finite grant's
+    /// durable use history cannot be matched to the presented policy.
+    pub async fn install_grant(&self, grant: StandingGrant) -> AgentResult<bool> {
         if grant.id.is_empty() {
             return Err(AgentError::InvalidRequest(
                 "grant id must not be empty".into(),
+            ));
+        }
+        if grant.target.project_memory.is_some() && grant.risk != ToolRisk::WorkspaceWrite {
+            return Err(AgentError::InvalidRequest(
+                "project memory grants require write risk".into(),
             ));
         }
         match grant.risk {
@@ -283,6 +321,18 @@ impl TaskApprovalGate {
                 return Err(AgentError::InvalidRequest(
                     "standing grants cover write/process effects, not read-only calls".into(),
                 ));
+            }
+            ToolRisk::WorkspaceWrite if grant.target.project_memory.is_some() => {
+                if grant.target.workspace_path_prefix.is_some()
+                    || grant.target.exec_argv_prefix.is_some()
+                    || grant.target.shell_command_digest.is_some()
+                    || grant.target.external_tool.is_some()
+                    || grant.constraint.max_content_bytes.is_some()
+                {
+                    return Err(AgentError::InvalidRequest(
+                        "a project memory grant covers one project catalog".into(),
+                    ));
+                }
             }
             ToolRisk::WorkspaceWrite => {
                 let Some(prefix) = &grant.target.workspace_path_prefix else {
@@ -323,20 +373,80 @@ impl TaskApprovalGate {
                     }
                 }
             }
+            ToolRisk::ExternalRequest => {
+                let binding = grant
+                    .target
+                    .external_tool
+                    .as_deref()
+                    .and_then(|name| self.host_policies.as_ref()?.policy_for(name));
+                if !matches!(
+                    binding.map(|policy| &policy.binding),
+                    Some(agent_contracts::HostEffectBinding::ExternalRequest {
+                        per_call: false,
+                        ..
+                    })
+                ) || !matches!(grant.constraint.max_runs, Some(1..=1000))
+                    || grant.target.workspace_path_prefix.is_some()
+                    || grant.target.exec_argv_prefix.is_some()
+                    || grant.target.shell_command_digest.is_some()
+                    || grant.constraint.max_content_bytes.is_some()
+                {
+                    return Err(AgentError::InvalidRequest(
+                        "outbound grants need one eligible host-bound external_tool and max_runs between 1 and 1000".into(),
+                    ));
+                }
+            }
         }
         if grant.expires_at_ms <= (self.now)() {
+            if self.durable_uses.is_some() && grant.constraint.max_runs.is_some() {
+                return Ok(false);
+            }
             return Err(AgentError::InvalidRequest(
                 "grant is already expired".into(),
             ));
         }
-        self.grants.lock().await.insert(
+        let mut book = self.grants.clone().lock_owned().await;
+        if let (Some(max), Some(store)) = (grant.constraint.max_runs, self.durable_uses.clone()) {
+            return tokio::task::spawn_blocking(move || {
+                let id = grant.id.clone();
+                book.remove(&id);
+                let Some((receipt, runs_used)) = store.install(&grant, max)? else {
+                    return Ok(false);
+                };
+                book.insert(
+                    id,
+                    GrantEntry {
+                        grant,
+                        runs_used,
+                        receipt: Some(receipt),
+                    },
+                );
+                Ok(true)
+            })
+            .await
+            .map_err(|error| AgentError::Internal(format!("standing grant install: {error}")))?;
+        }
+        book.insert(
             grant.id.clone(),
             GrantEntry {
                 grant,
                 runs_used: 0,
+                receipt: None,
             },
         );
-        Ok(())
+        Ok(true)
+    }
+
+    pub async fn remaining_grant_uses(&self, id: &str) -> Option<u32> {
+        let book = self.grants.lock().await;
+        let entry = book
+            .get(id)
+            .filter(|entry| entry.grant.expires_at_ms > (self.now)())?;
+        entry
+            .grant
+            .constraint
+            .max_runs
+            .map(|max| max - entry.runs_used)
     }
 
     /// Revoke a grant by id; returns whether one was live.
@@ -368,6 +478,18 @@ impl TaskApprovalGate {
         }
         match intent {
             EffectIntent::ReadOnly => false,
+            EffectIntent::ProjectMemory(write) => {
+                grant.target.project_memory == Some(write.project)
+            }
+            EffectIntent::ExternalRequest {
+                tool,
+                target,
+                per_call,
+            } => {
+                !per_call
+                    && !target.is_empty()
+                    && grant.target.external_tool.as_deref() == Some(tool.as_str())
+            }
             EffectIntent::WorkspaceWrite {
                 path,
                 content_bytes,
@@ -460,6 +582,10 @@ impl TaskApprovalGate {
 fn intent_label(intent: &EffectIntent) -> String {
     match intent {
         EffectIntent::ReadOnly => "read-only".to_string(),
+        EffectIntent::ProjectMemory(write) => {
+            format!("project memory {:?} note '{}'", write.kind, write.note_id)
+        }
+        EffectIntent::ExternalRequest { tool, .. } => format!("outbound request via {tool}"),
         EffectIntent::WorkspaceWrite { path, .. } => {
             format!("workspace write to '{path}'")
         }
@@ -552,8 +678,11 @@ impl TaskApprovalGate {
             return Ok(ApprovalDecision::Allow.into());
         }
 
+        let mut book = self.grants.clone().lock_owned().await;
+        if cancel.is_cancelled() {
+            return Err(AgentError::Cancelled);
+        }
         let now = (self.now)();
-        let mut book = self.grants.lock().await;
         // Prune expired grants first, so an expired grant never matches and
         // `active_grants` stays accurate.
         book.retain(|_, entry| entry.grant.expires_at_ms > now);
@@ -572,6 +701,7 @@ impl TaskApprovalGate {
         }
 
         let mut matched_id: Option<String> = None;
+        let mut persist_debit = false;
         let mut exhausted: Option<ApprovalDenialReason> = None;
         for (id, entry) in book.iter_mut() {
             if !Self::grant_matches(&entry.grant, &intent) {
@@ -595,17 +725,46 @@ impl TaskApprovalGate {
             matched_id = Some(id.clone());
             if matches!(
                 intent,
-                EffectIntent::ExecArgv { .. } | EffectIntent::ShellExec { .. }
+                EffectIntent::ExecArgv { .. }
+                    | EffectIntent::ShellExec { .. }
+                    | EffectIntent::ExternalRequest { .. }
+                    | EffectIntent::ProjectMemory(_)
             ) {
-                entry.runs_used += 1;
+                entry.runs_used = entry.runs_used.saturating_add(1);
+                persist_debit = entry.receipt.is_some();
             }
             break;
         }
-        drop(book);
-
         if let Some(id) = matched_id {
-            self.record(&call.name, spec.risk, Some(id)).await;
-            return Ok(ApprovalDecision::Allow.into());
+            let expiry = book[&id].grant.expires_at_ms;
+            if persist_debit {
+                let receipt_id = id.clone();
+                // A cancelled waiter must not release the grant book while
+                // a detached disk write could still change the high-water.
+                tokio::task::spawn_blocking(move || {
+                    let entry = &book[&receipt_id];
+                    entry
+                        .receipt
+                        .as_ref()
+                        .expect("matched receipt")
+                        .persist(entry.runs_used)
+                })
+                .await
+                .map_err(|error| {
+                    AgentError::Internal(format!("standing grant debit: {error}"))
+                })??;
+            } else {
+                drop(book);
+            }
+            if cancel.is_cancelled() {
+                return Err(AgentError::Cancelled);
+            }
+            if (self.now)() < expiry {
+                self.record(&call.name, spec.risk, Some(id)).await;
+                return Ok(ApprovalDecision::Allow.into());
+            }
+        } else {
+            drop(book);
         }
 
         self.record(&call.name, spec.risk, None).await;

@@ -4,9 +4,9 @@ use agent_contracts::{
     ContextIngress, ContextItem, ContextItemId, ContextItemSummary, ContextKind,
     ContextMaintenanceReport, ContextMaintenanceTrigger, ContextQuery, ContextRetention,
     ContextScope, ContextSearchCoverage, ContextSearchCoverageStop, ContextSearchObservation,
-    ContextStateTransition, CoreLabel, FocusState, FsRereadClass, Label, MAX_RESOURCE_TOUCHES,
-    MaterializedContext, ScopeId, ScopeKind, ScopeState, StoreReconcileReport, UsageIdentity,
-    bound_compaction_output, normalize_resource_path,
+    ContextStateTransition, CoreLabel, FileBodyWindow, FocusState, FsRereadClass, Label,
+    MAX_RESOURCE_TOUCHES, MaterializedContext, ScopeId, ScopeKind, ScopeState,
+    StoreReconcileReport, UsageIdentity, bound_compaction_output, normalize_resource_path,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -175,6 +175,16 @@ pub struct SimpleContextConfig {
     /// Ablation: pay for an LLM episode card even without a semantic delta.
     /// Default false. Do not retune production policy from this flag.
     pub force_episode_llm_distill: bool,
+    /// Episode compactor calls between maintenance reports, including ingest.
+    /// Standalone engines default to unbounded; composition supplies host limits.
+    pub max_compactor_calls_per_maintain: usize,
+    /// Cumulative observed/estimated tokens before another call is admitted.
+    /// A running call may overshoot. Unknown usage blocks further calls under
+    /// a finite ceiling until maintenance closes this window.
+    pub max_compactor_tokens_per_maintain: u64,
+    /// Matching episode opportunities skipped after a failed source. Changed
+    /// task/source clears it. Unrelated maintenance does not advance backoff.
+    pub compact_failure_backoff_maintains: u32,
     /// User-hot entities last this many *additional* user turns after a
     /// structured resource touch. Default 2. Tool stdout never seeds this.
     pub tool_hot_ttl_turns: u64,
@@ -306,6 +316,9 @@ impl Default for SimpleContextConfig {
             max_ledger_records: 4096,
             gc_work_batch: 4096,
             force_episode_llm_distill: false,
+            max_compactor_calls_per_maintain: usize::MAX,
+            max_compactor_tokens_per_maintain: u64::MAX,
+            compact_failure_backoff_maintains: 0,
             tool_hot_ttl_turns: 2,
             recent_file_bodies: crate::index::entity::MAX_RECENT_FILE_BODIES,
             recent_file_body_lease_turns: 0,
@@ -520,7 +533,6 @@ pub(crate) fn settle_metadata_residency(
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct PendingCardBatch {
     pub(crate) installed: usize,
-    pub(crate) consumed_missing: usize,
     pub(crate) io_failed: usize,
     pub(crate) timed_out: usize,
     pub(crate) oversized: usize,
@@ -581,6 +593,13 @@ pub(crate) struct PendingMaterialization {
     /// ack can stamp final-frame exposure for bodies the model consumed
     /// without changing their residency.
     pub(crate) foreground_paths: Vec<(ContextItemId, String)>,
+    body_paths: Vec<(ContextItemId, String)>,
+    descriptor_paths: Vec<(ContextItemId, String)>,
+    external_descriptor_paths: Vec<(ContextItemId, String)>,
+    /// Exact, unclipped file windows this preview offered. A preview alone
+    /// proves no exposure; the successful final-frame ack filters by id.
+    body_windows: Vec<(ContextItemId, FileBodyWindow)>,
+    foreground_body_windows: Vec<(ContextItemId, FileBodyWindow)>,
     /// Q1 (2026-09-16 review 6afa25df): pending cold locators for ids this
     /// preview served whose only residency owner at preview end was a
     /// spill-card row (a later install in the same resolution demoted the
@@ -681,6 +700,14 @@ pub(crate) struct State {
     /// `path@rev`.
     #[serde(default)]
     pub(crate) selected_body_paths: HashSet<String>,
+    /// Last successful final frame's bounded, versioned file windows. Old
+    /// checkpoints have no proof, so path-only exposure never upgrades one.
+    #[serde(default)]
+    pub(crate) selected_body_windows: Vec<FileBodyWindow>,
+    #[serde(default)]
+    pub(crate) selected_window_descriptor_paths: HashSet<String>,
+    #[serde(default)]
+    pub(crate) external_window_descriptor_paths: HashSet<String>,
     #[serde(default)]
     pub(crate) selected_descriptor_paths: HashSet<String>,
     #[serde(default)]
@@ -947,6 +974,142 @@ fn classify_fs_read(state: &State, path: &str) -> FsRereadClass {
     FsRereadClass::Stored
 }
 
+/// Unlike the legacy path-only query, this classifier can establish that
+/// the requested *interval* was visible. Disjoint reads of the same file
+/// revision are exploration, and unknown or clipped coverage is no proof.
+fn classify_fs_read_window(
+    state: &State,
+    path: &str,
+    revision: Option<&str>,
+    range: Option<(u32, u32)>,
+) -> FsRereadClass {
+    if !agent_contracts::resource_path_has_exact_identity(path) {
+        return FsRereadClass::FirstRead;
+    }
+    let path = normalize_resource_path(path);
+    let legacy = classify_fs_read(state, &path);
+    let Some(revision) = revision.map(str::trim).filter(|rev| !rev.is_empty()) else {
+        return match legacy {
+            FsRereadClass::PreviouslySelected => FsRereadClass::ResidentUnselected,
+            other => other,
+        };
+    };
+    let Some((start, end)) = range.filter(|(start, end)| *start > 0 && end >= start) else {
+        return match legacy {
+            FsRereadClass::PreviouslySelected => FsRereadClass::ResidentUnselected,
+            other => other,
+        };
+    };
+    if agent_contracts::visible_body_windows_cover(
+        &state.selected_body_windows,
+        &path,
+        Some(revision),
+        Some(start),
+        Some(end),
+    ) {
+        return FsRereadClass::PreviouslySelected;
+    }
+    let overlaps =
+        |item_path: Option<&str>, item_revision: Option<&str>, a: Option<u32>, b: Option<u32>| {
+            item_path.is_some_and(|p| normalize_resource_path(p) == path)
+                && item_revision == Some(revision)
+                && match (a, b) {
+                    (Some(a), Some(b)) if a > 0 && b >= a => a <= end && start <= b,
+                    // Unknown historical bounds are a resident owner, not a
+                    // claim that any particular interval was consumed.
+                    _ => true,
+                }
+        };
+    let matches = |item: &ContextItem| {
+        overlaps(
+            entity::observation_file_path(item),
+            item.file_revision.as_deref(),
+            item.file_start_line,
+            item.file_end_line,
+        )
+    };
+    let in_heap = state.items.iter().any(matches);
+    let in_warm = state.eviction_buffer.iter().any(matches)
+        || state.pending_externalize_retry.iter().any(matches);
+    let in_store = state.external.iter().any(|entry| {
+        overlaps(
+            entry.file_path.as_deref(),
+            entry.file_revision.as_deref(),
+            entry.file_start_line,
+            entry.file_end_line,
+        )
+    });
+    if !in_heap && !in_warm && !in_store {
+        return FsRereadClass::FirstRead;
+    }
+    if state.selected_window_descriptor_paths.contains(&path) {
+        return FsRereadClass::SelectedDescriptor;
+    }
+    if state.external_window_descriptor_paths.contains(&path) {
+        return FsRereadClass::ExternalDescriptor;
+    }
+    if in_heap {
+        FsRereadClass::ResidentUnselected
+    } else if in_warm {
+        FsRereadClass::Warm
+    } else {
+        FsRereadClass::Stored
+    }
+}
+
+fn complete_materialized_file_window(
+    item: &agent_contracts::MaterializedItem,
+    hints: &agent_contracts::ContextHints,
+) -> Option<FileBodyWindow> {
+    if item.partial_body
+        || item.kind != ContextKind::ToolObservation
+        || item.source.as_deref() != Some("tool:fs.read")
+    {
+        return None;
+    }
+    let path = item.file_path.as_deref().map(normalize_resource_path)?;
+    let revision = item
+        .file_revision
+        .as_deref()
+        .filter(|revision| !revision.trim().is_empty())?;
+    let (start, end) = (item.file_start_line?, item.file_end_line?);
+    if path.is_empty() || start == 0 || end < start {
+        return None;
+    }
+    // The historical item is descriptor-priced precisely when this rule
+    // holds. Its id is then not body proof; the final protocol window ack
+    // (from Runtime's packed request) supplies that proof separately.
+    if materialized_file_is_descriptor(item, hints) {
+        return None;
+    }
+    Some(FileBodyWindow {
+        path,
+        revision: Some(revision.to_owned()),
+        start_line: Some(start),
+        end_line: Some(end),
+        covers_file: false,
+        complete: true,
+    })
+}
+
+fn materialized_file_is_descriptor(
+    item: &agent_contracts::MaterializedItem,
+    hints: &agent_contracts::ContextHints,
+) -> bool {
+    item.kind == ContextKind::ToolObservation
+        && item.source.as_deref() == Some("tool:fs.read")
+        && !item.content.contains(item::INEXACT_FILE_IDENTITY_MARK)
+        && item.file_path.as_deref().is_some_and(|path| {
+            agent_contracts::visible_body_windows_cover(
+                &hints.visible_body_windows,
+                path,
+                item.file_revision.as_deref(),
+                item.file_start_line,
+                item.file_end_line,
+            )
+        })
+}
+
 impl State {
     /// Apply dirty catalog ids, or rebuild after a wholesale store replace.
     /// Search and GC recall consume this directory; callers must sync
@@ -1111,9 +1274,12 @@ pub struct SimpleContextEngine {
     #[cfg(test)]
     pub(crate) card_read_failure_bomb: std::sync::atomic::AtomicU32,
     /// 与 B 共用的有界压缩器。缺省为 None：任务摘要仍用 runtime 给的原文。
-    /// 注入后，任务完成和 episode 旋转会蒸馏成带 `DerivedFrom` 的派生摘要，
-    /// 原文条目保留。
+    /// 注入后，episode 旋转可蒸馏成带 `DerivedFrom` 的派生摘要；任务
+    /// 完成仍直接保存 Runtime 验证的 CompletionRecord。原文条目保留。
     compactor: Option<Arc<dyn BoundedCompactor>>,
+    /// Live admission survives checkpoint rollback. This is not a cold-start
+    /// spending ledger; every successful maintain closes one reporting window.
+    distill_budget: Arc<crate::distill_budget::DistillBudget>,
     /// Last catalog search's Stored-body I/O. Not checkpointed.
     search_observation: std::sync::Mutex<ContextSearchObservation>,
     /// S3: typed candidate coverage of the last search — the model-facing
@@ -1127,6 +1293,10 @@ pub struct SimpleContextEngine {
     /// issues one (V5: an in-place `restore` enforces this by clearing the
     /// slot and bumping the restore generation).
     search_continuation: std::sync::Mutex<Option<IssuedSearchContinuation>>,
+    /// Bounded per-query progress for path/entity required-card scans.
+    /// A locator only schedules the next read; it never proves coverage or
+    /// grants ownership. Ephemeral and cleared on successful restore.
+    required_cold_cursors: std::sync::Mutex<Vec<RequiredColdCursor>>,
     /// W2 (V5): process-lifetime monotonic serial stamped into every
     /// continuation token. It never resets — not on chain completion, not on
     /// a new query, not on restore — so a completed chain's token identity
@@ -1156,6 +1326,13 @@ struct IssuedSearchContinuation {
     covered_ids: Vec<ContextItemId>,
 }
 
+const MAX_REQUIRED_COLD_CURSORS: usize = 8;
+
+struct RequiredColdCursor {
+    query_key: String,
+    next: (ContextItemId, String),
+}
+
 impl SimpleContextEngine {
     pub fn new(config: SimpleContextConfig) -> Self {
         let state = State {
@@ -1179,9 +1356,11 @@ impl SimpleContextEngine {
             #[cfg(test)]
             card_read_failure_bomb: std::sync::atomic::AtomicU32::new(0),
             compactor: None,
+            distill_budget: Arc::new(crate::distill_budget::DistillBudget::default()),
             search_observation: std::sync::Mutex::new(ContextSearchObservation::default()),
             last_search_coverage: std::sync::Mutex::new(ContextSearchCoverage::complete()),
             search_continuation: std::sync::Mutex::new(None),
+            required_cold_cursors: std::sync::Mutex::new(Vec::new()),
             continuation_serial: std::sync::atomic::AtomicU64::new(0),
             continuation_epoch: std::sync::atomic::AtomicU64::new(0),
         }
@@ -1190,6 +1369,34 @@ impl SimpleContextEngine {
     pub fn with_compactor(mut self, compactor: Arc<dyn BoundedCompactor>) -> Self {
         self.compactor = Some(compactor);
         self
+    }
+
+    fn advance_required_cold_cursor(&self, query_key: &str, next: &(ContextItemId, String)) {
+        let mut cursors = self
+            .required_cold_cursors
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(index) = cursors
+            .iter()
+            .position(|cursor| cursor.query_key == query_key)
+        {
+            cursors.remove(index);
+        }
+        cursors.push(RequiredColdCursor {
+            query_key: query_key.to_owned(),
+            next: next.clone(),
+        });
+        if cursors.len() > MAX_REQUIRED_COLD_CURSORS {
+            cursors.remove(0);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn required_cold_cursor_count(&self) -> usize {
+        self.required_cold_cursors
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .len()
     }
 
     fn record_search_observation(&self, observation: ContextSearchObservation) {
@@ -1343,13 +1550,19 @@ impl SimpleContextEngine {
             .map(|focus| focus.goal.clone())
     }
 
-    async fn run_distill(&self, job: &DistillJob) -> CompactionOutput {
+    /// The flag distinguishes an actual nonempty summary from a fallback.
+    /// Both carry their original usage, but a fallback cannot replace a
+    /// prior episode card whose suffix the fallback output cap may omit.
+    async fn run_distill(&self, job: &DistillJob) -> (CompactionOutput, bool) {
         let fallback = bound_compaction_output(&job.fallback);
         let Some(compactor) = &self.compactor else {
-            return CompactionOutput {
-                text: fallback,
-                ..CompactionOutput::default()
-            };
+            return (
+                CompactionOutput {
+                    text: fallback,
+                    ..CompactionOutput::default()
+                },
+                false,
+            );
         };
         match compactor
             .compact(CompactionRequest {
@@ -1360,37 +1573,41 @@ impl SimpleContextEngine {
         {
             Ok(mut output) => {
                 output.text = bound_compaction_output(&output.text);
-                if output.text.is_empty() {
+                let summarized = !output.text.is_empty();
+                if !summarized {
                     output.text = fallback;
                 }
-                output
+                (output, summarized)
             }
             // COST-7 (R2-11): the call failed, but evidence the provider
             // already reported (an empty-summary error carries the billed
             // call's usage) stays in the account under its honest identity
             // — a partially-reported call degrades to Unknown with the
             // known values as the lower bound, never a fabricated 0/0.
-            Err(error) => match error.reported_usage() {
-                Some(usage) => CompactionOutput {
-                    text: fallback,
-                    input_tokens: usage.input_tokens.unwrap_or(0),
-                    output_tokens: usage.output_tokens.unwrap_or(0),
-                    usage_identity: usage.usage_identity(),
-                    cached_input_tokens: usage.cached_input_tokens,
-                    cache_write_input_tokens: usage.cache_write_input_tokens,
-                    cache_miss_input_tokens: usage.cache_miss_input_tokens,
-                    attempts: usage.attempts,
-                    retries: usage.retries,
+            Err(error) => (
+                match error.reported_usage() {
+                    Some(usage) => CompactionOutput {
+                        text: fallback,
+                        input_tokens: usage.input_tokens.unwrap_or(0),
+                        output_tokens: usage.output_tokens.unwrap_or(0),
+                        usage_identity: usage.usage_identity(),
+                        cached_input_tokens: usage.cached_input_tokens,
+                        cache_write_input_tokens: usage.cache_write_input_tokens,
+                        cache_miss_input_tokens: usage.cache_miss_input_tokens,
+                        attempts: usage.attempts,
+                        retries: usage.retries,
+                    },
+                    None => CompactionOutput {
+                        text: fallback,
+                        // No typed evidence at all: whether the provider
+                        // processed (and billed) work before failing is
+                        // unknowable.
+                        usage_identity: UsageIdentity::Unknown,
+                        ..CompactionOutput::default()
+                    },
                 },
-                None => CompactionOutput {
-                    text: fallback,
-                    // No typed evidence at all: whether the provider
-                    // processed (and billed) work before failing is
-                    // unknowable.
-                    usage_identity: UsageIdentity::Unknown,
-                    ..CompactionOutput::default()
-                },
-            },
+                false,
+            ),
         }
     }
 
@@ -1571,7 +1788,6 @@ impl SimpleContextEngine {
         let dir = crate::store::store_dir(&self.config);
         let mut found: Vec<(ContextItemId, String, agent_contracts::ExternalizedContext)> =
             Vec::new();
-        let mut consumed: Vec<ContextItemId> = Vec::new();
         let mut missing = 0u64;
         let mut io_failures = 0u64;
         let mut batch = PendingCardBatch::default();
@@ -1597,8 +1813,8 @@ impl SimpleContextEngine {
                 }
                 Ok(crate::store::ExternalCardRead::Missing)
                 | Ok(crate::store::ExternalCardRead::Corrupt(_)) => {
-                    consumed.push(*item_id);
                     missing += 1;
+                    failed_rows.push((*item_id, hash.clone()));
                 }
                 Ok(crate::store::ExternalCardRead::IoFailed(_)) => {
                     io_failures += 1;
@@ -1649,8 +1865,8 @@ impl SimpleContextEngine {
             if let Some(scope_id) = entry.scope_id
                 && state.scopes.by_id(scope_id).is_none()
             {
-                consumed.push(item_id);
                 missing += 1;
+                failed_rows.push((item_id, hash));
                 continue;
             }
             // S3: reserve the entry's estimated metadata bytes and one entry
@@ -1676,14 +1892,7 @@ impl SimpleContextEngine {
             entry_room -= 1;
             claimed.push((entry, hash));
         }
-        if !consumed.is_empty() {
-            let consumed: HashSet<ContextItemId> = consumed.into_iter().collect();
-            state
-                .pending_external_cards
-                .retain(|(id, _)| !consumed.contains(id));
-        }
         batch.installed = claimed.len();
-        batch.consumed_missing = missing as usize;
         batch.io_failed = io_failures as usize;
         state
             .external
@@ -1716,7 +1925,6 @@ impl SimpleContextEngine {
         // so the next take reaches pages after them. Owners stay queued the
         // whole time; only their position changes.
         if batch.installed == 0
-            && batch.consumed_missing == 0
             && !failed_rows.is_empty()
             && state.pending_external_cards.len() > failed_rows.len()
         {
@@ -1878,31 +2086,11 @@ impl SimpleContextEngine {
         let coverage = self
             .record_search_coverage(query_key, resumed, hydration)
             .await;
-        if hydration.complete || !hits.is_empty() {
-            // W2 (V3): the atomic result — the pass's hits, coverage facts and
-            // observation travel together.
-            return Ok(agent_contracts::ContextSearchResult {
-                hits,
-                coverage,
-                observation,
-            });
-        }
-        let continuation_hint = coverage
-            .continuation
-            .as_deref()
-            .map(|token| {
-                format!(
-                    "; rerun the same search with continuation=\"{token}\" to advance to the \
-                     next cold page"
-                )
-            })
-            .unwrap_or_default();
-        Err(AgentError::Context(format!(
-            "context search coverage incomplete: {} pending spill page(s) could not be paged in \
-             this pass (stopped: {}) and may contain matches; reporting an empty result would \
-             be a false zero-match{continuation_hint}",
-            hydration.remaining, coverage.stop
-        )))
+        Ok(agent_contracts::ContextSearchResult {
+            hits,
+            coverage,
+            observation,
+        })
     }
 
     /// S3 + W2 (V4): turn one drain outcome into the caller-visible coverage
@@ -1963,6 +2151,25 @@ impl SimpleContextEngine {
         // continuation, and the only way forward is a fresh search (which
         // the caller can issue immediately). `ContextItemId` is fixed-size,
         // so the entry count is the byte bound as well.
+        if resumed
+            && hydration.stopped == HydrationStop::Unreadable
+            && slot
+                .as_ref()
+                .is_some_and(|prior| prior.covered_ids == covered)
+        {
+            *slot = None;
+            let coverage = ContextSearchCoverage {
+                complete: false,
+                unread_pages: hydration.remaining,
+                stop: ContextSearchCoverageStop::Unreadable,
+                continuation: None,
+            };
+            *self
+                .last_search_coverage
+                .lock()
+                .unwrap_or_else(|p| p.into_inner()) = coverage.clone();
+            return coverage;
+        }
         if covered.len() > self.config.search_continuation_max_covered_ids {
             *slot = None;
             let coverage = ContextSearchCoverage {
@@ -2139,13 +2346,18 @@ impl SimpleContextEngine {
     /// moment a restore returns). Returns whether the entry became live.
     /// N02: the pending row keeps its owner until the read verifies — a
     /// cancelled or dropped fetch leaves the row queued; a transient I/O
-    /// failure keeps it retryable; only an installed entry or a verified
-    /// absent/damaged card consumes it.
-    async fn hydrate_card_for(&self, item_id: ContextItemId) -> bool {
-        matches!(
-            self.hydrate_card_for_outcome(item_id).await.outcome,
-            PendingIdOutcome::Installed
-        )
+    /// failure keeps it retryable. Only an installed entry consumes the
+    /// pending locator: an unread card cannot prove empty dependencies.
+    async fn hydrate_card_for(&self, item_id: ContextItemId) -> AgentResult<bool> {
+        match self.hydrate_card_for_outcome(item_id).await.outcome {
+            PendingIdOutcome::Missing | PendingIdOutcome::IoFailed => Err(AgentError::Context(
+                format!("context card for {item_id} could not be read; ownership is retained"),
+            )),
+            PendingIdOutcome::Corrupt => Err(AgentError::Context(format!(
+                "context card for {item_id} failed integrity validation"
+            ))),
+            outcome => Ok(matches!(outcome, PendingIdOutcome::Installed)),
+        }
     }
 
     /// W1 (V2): the per-id card service lane, typed. The same lane
@@ -2153,10 +2365,9 @@ impl SimpleContextEngine {
     /// one card per service, never budget- or cap-blocked, settling its own
     /// residency. The typed outcome lets the required-ref resolution report
     /// *why* a body is unavailable instead of folding every failure into
-    /// "absent": a verified absent/structurally-invalid card consumed its
-    /// row (a permanent fact), a damaged card names the read failure, a
-    /// transient I/O failure keeps the row retryable, and `NoPendingRow`
-    /// means the id has no cold owner at all.
+    /// "absent": missing, structurally invalid and damaged cards retain
+    /// their unknown dependencies; transient I/O failures stay retryable.
+    /// Only `NoPendingRow` means the id has no cold locator at all.
     ///
     /// B1: a decided-in-favor read also returns the card's entry, so the
     /// required-ref resolution can plan from the version the row authorizes
@@ -2188,9 +2399,6 @@ impl SimpleContextEngine {
                 if let Some(scope_id) = entry.scope_id
                     && state.scopes.by_id(scope_id).is_none()
                 {
-                    state
-                        .pending_external_cards
-                        .retain(|(id, _)| *id != item_id);
                     state.external_cards_missing = state.external_cards_missing.saturating_add(1);
                     return PendingIdRead::without_entry(PendingIdOutcome::Missing);
                 }
@@ -2237,9 +2445,6 @@ impl SimpleContextEngine {
                 entry: Some(Box::new(entry)),
             },
             crate::store::ExternalCardRead::Missing => {
-                state
-                    .pending_external_cards
-                    .retain(|(id, _)| *id != item_id);
                 state.external_cards_missing = state.external_cards_missing.saturating_add(1);
                 PendingIdRead::without_entry(PendingIdOutcome::Missing)
             }
@@ -2248,9 +2453,6 @@ impl SimpleContextEngine {
             // outcome names the read failure — absence is not proven by an
             // undecodable file.
             crate::store::ExternalCardRead::Corrupt(_) => {
-                state
-                    .pending_external_cards
-                    .retain(|(id, _)| *id != item_id);
                 state.external_cards_missing = state.external_cards_missing.saturating_add(1);
                 PendingIdRead::without_entry(PendingIdOutcome::Corrupt)
             }
@@ -2272,8 +2474,7 @@ impl SimpleContextEngine {
     /// same [`HydrationBudget`] shape the drain uses (items + absolute
     /// deadline; the hot caps do not apply — nothing installs):
     /// - a readable card contributes its `scope_id` (a verified reference);
-    /// - a missing/damaged card references nothing (its row is dead — the
-    ///   drain's missing accounting consumes it independently);
+    /// - a missing/damaged card has unknown references and blocks retirement;
     /// - a transient I/O failure, or rows left when the budget stops, make
     ///   the remainder *unknown*: no retirement proof exists this pass.
     ///
@@ -2311,8 +2512,8 @@ impl SimpleContextEngine {
                 }
                 Ok(crate::store::ExternalCardRead::Missing)
                 | Ok(crate::store::ExternalCardRead::Corrupt(_)) => {
-                    // A dead row references nothing; the drain's own missing
-                    // accounting owns consuming it.
+                    permit.pending_unknown = true;
+                    return permit;
                 }
                 Ok(crate::store::ExternalCardRead::IoFailed(_)) | Err(_) => {
                     // A transient failure or a read that outlived the
@@ -2416,24 +2617,68 @@ impl SimpleContextEngine {
         }
         // Entity/path keys: bounded scan of the pending rows. Only a card
         // whose entities/path match a key installs (through the per-id
-        // lane); the scan itself never mutates state.
-        let rows: Vec<(ContextItemId, String)> = {
+        // lane). Repeating a query must advance beyond a nonmatching
+        // prefix; independent query keys retain independent progress.
+        // Canonicalize sets before hashing so reordered equivalent hints
+        // do not consume another cursor. The digest and the eight stored
+        // locators have fixed size regardless of the history length.
+        entity_keys.sort();
+        entity_keys.dedup();
+        let mut foreground_paths = foreground_paths;
+        foreground_paths.sort();
+        foreground_paths.dedup();
+        let budget = HydrationBudget::for_operation(&self.config);
+        let (rows, pending_count, query_key) = {
             let state = self.state.lock().await;
-            state.pending_external_cards.clone()
+            let key_bytes = serde_json::to_vec(&(
+                state.focus.as_ref().map(|focus| focus.task_id),
+                &entity_keys,
+                &foreground_paths,
+            ))
+            .expect("required cold scan keys serialize");
+            let query_key = agent_contracts::ContentDigest::sha256_bytes(&key_bytes).to_string();
+            let pending = &state.pending_external_cards;
+            let cursors = self
+                .required_cold_cursors
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let start = cursors
+                .iter()
+                .find(|cursor| cursor.query_key == query_key)
+                .and_then(|cursor| pending.iter().position(|row| row == &cursor.next))
+                .unwrap_or(0);
+            // Copy only this operation's read plan, together with each
+            // row's successor. A vanished/version-changed locator merely
+            // restarts the walk; it cannot authorize another card version.
+            let rows: Vec<_> = (0..budget.max_items.min(pending.len()))
+                .map(|offset| {
+                    let index = (start + offset) % pending.len();
+                    (
+                        pending[index].clone(),
+                        pending[(index + 1) % pending.len()].clone(),
+                    )
+                })
+                .collect();
+            (rows, pending.len(), query_key)
         };
         if rows.is_empty() {
+            resolution.pending_unread = pending_count;
             return resolution;
         }
-        let budget = HydrationBudget::for_operation(&self.config);
         let dir = crate::store::store_dir(&self.config);
         let mut examined = 0usize;
-        for (index, (item_id, hash)) in rows.iter().enumerate() {
+        for (index, ((item_id, hash), next)) in rows.iter().enumerate() {
             let remaining = budget
                 .deadline
                 .saturating_duration_since(std::time::Instant::now());
             if index >= budget.max_items || remaining.is_zero() {
                 break;
             }
+            // Scheduling progress is not a coverage fact. Advance before
+            // awaiting so a cancelled or transiently failing first row
+            // cannot keep every later row unreachable. Its owner remains
+            // pending and this pass still counts the row as unread.
+            self.advance_required_cold_cursor(&query_key, next);
             // Only a *decided* read counts as examined: a verified card
             // (match or not) or a verified dead row proves something about
             // this ref; a transient I/O failure or a read cancelled at the
@@ -2475,18 +2720,30 @@ impl SimpleContextEngine {
             let Some(matched) = decided else {
                 continue;
             };
-            examined += 1;
             if matched && !resolution.per_id.contains_key(item_id) {
                 // Same B1 capture as the exact-id lane: this install (or a
                 // later one in the same scan) can demote an earlier target.
-                let read = self.hydrate_card_for_outcome(*item_id).await;
+                let remaining = budget
+                    .deadline
+                    .saturating_duration_since(std::time::Instant::now());
+                let Ok(read) =
+                    tokio::time::timeout(remaining, self.hydrate_card_for_outcome(*item_id)).await
+                else {
+                    continue;
+                };
                 if let Some(entry) = read.entry {
                     resolution.capture(*item_id, entry);
                 }
                 resolution.per_id.insert(*item_id, read.outcome);
+                if read.outcome == PendingIdOutcome::IoFailed {
+                    continue;
+                }
             }
+            examined += 1;
         }
-        resolution.pending_unread = rows.len().saturating_sub(examined);
+        // Each preview proves only its own window. Do not accumulate
+        // examined counts across queries/passes into a false zero-match.
+        resolution.pending_unread = pending_count.saturating_sub(examined);
         resolution
     }
 }
@@ -2670,7 +2927,7 @@ impl ContextEngine for SimpleContextEngine {
             let mut directive_target: Option<ContextItemId> = None;
             if let ContextIngress::ContextDirective { action } = &ingress {
                 let target = directive_item_id(action);
-                self.hydrate_card_for(target).await;
+                self.hydrate_card_for(target).await?;
                 directive_target = Some(target);
             }
             self.hydrate_pending_cards_within_budget(&[]).await;
@@ -2810,9 +3067,9 @@ impl ContextEngine for SimpleContextEngine {
                     // which yields identical values for every producer class
                     // today.
                     let native_facts = output.native_execution_facts();
-                    let verify_recipe = facts
-                        .as_deref()
-                        .or(native_facts.as_ref())
+                    let execution_facts = facts.as_deref().or(native_facts.as_ref());
+                    let observation = crate::observation::classify(&output, execution_facts);
+                    let verify_recipe = execution_facts
                         .and_then(|facts| facts.verification_probe())
                         .cloned();
                     let facts = facts
@@ -2820,27 +3077,59 @@ impl ContextEngine for SimpleContextEngine {
                         .filter(|f| !f.resource_touches().is_empty());
                     let (heats, touches) = match facts {
                         Some(facts) => (
-                            facts.heats_working_set(output.ok),
+                            facts.heats_working_set(output.ok && !observation.failed),
                             facts.resource_touches().to_vec(),
                         ),
-                        None => (output.heats_working_set(), output.resource_touches()),
+                        None => (
+                            output.heats_working_set() && !observation.failed,
+                            output.resource_touches(),
+                        ),
                     };
                     let file_path = touches.first().map(|touch| touch.path.clone());
                     let file_revision = touches.first().and_then(|touch| touch.revision.clone());
-                    if output.tool_name == "fs.read"
+                    let file_range = output.file_line_range();
+                    // ToolOutput::file_path() already trims: inspect the
+                    // original producer value before that information is
+                    // lost. Typed touches remain usable for legacy scope
+                    // estimates, but cannot substitute for exact raw identity.
+                    let exact_file_identity = output
+                        .metadata
+                        .get("path")
+                        .and_then(Value::as_str)
+                        .is_some_and(agent_contracts::resource_path_has_exact_identity);
+                    if output.ok
+                        && output.tool_name == "fs.read"
                         && let Some(path) = file_path.as_deref()
                         && !path.is_empty()
                     {
-                        let class = classify_fs_read(&state, path);
+                        let class = if exact_file_identity {
+                            classify_fs_read_window(
+                                &state,
+                                path,
+                                file_revision.as_deref(),
+                                file_range,
+                            )
+                        } else {
+                            FsRereadClass::FirstRead
+                        };
                         state.record_fs_reread(class);
                     }
-                    let file_range = output.file_line_range();
                     let mut content = output.model_content;
+                    if output.ok && output.tool_name == "fs.read" && !exact_file_identity {
+                        content.push_str(item::INEXACT_FILE_IDENTITY_MARK);
+                    }
+                    if output.tool_name == "fs.read"
+                        && ["truncated", "window_truncated"].iter().any(|key| {
+                            output.metadata.get(key).and_then(Value::as_bool) == Some(true)
+                        })
+                    {
+                        content.push_str(item::INCOMPLETE_BODY_MARK);
+                    }
                     if let Some(artifact_ref) = output.artifact_ref {
                         content.push_str("\nartifact: ");
                         content.push_str(&artifact_ref);
                     }
-                    let ok = output.ok;
+                    let ok = !observation.failed;
                     let round = state.tool_round;
                     let kind = if ok {
                         ContextKind::ToolObservation
@@ -2865,6 +3154,7 @@ impl ContextEngine for SimpleContextEngine {
                         if ok { 0.58 } else { 0.82 },
                         Some(format!("tool:{}", output.tool_name)),
                     );
+                    crate::observation::index_identity(&mut item, &output.call_id, execution_facts);
                     // Successful tool identity is the stamped resource,
                     // never tokens mined from stdout. Failed Error items
                     // keep content entities for search and relevance, never proof.
@@ -2909,7 +3199,10 @@ impl ContextEngine for SimpleContextEngine {
                     }
                     // Only the same task and host check definition can
                     // verify an earlier fault. Text/entity overlap is not proof.
-                    if self.config.error_verification && ok && output.tool_name == "verify.run" {
+                    if self.config.error_verification
+                        && observation.can_verify
+                        && output.tool_name == "verify.run"
+                    {
                         reachability::queue_error_verifications(
                             &mut state,
                             &format!(
@@ -2955,6 +3248,15 @@ impl ContextEngine for SimpleContextEngine {
                 }
                 ContextIngress::FocusChanged { mut focus } => {
                     focus.generation += 1;
+                    if state.focus.as_ref().map(|old| old.task_id) != Some(focus.task_id) {
+                        // Independent tasks do not inherit the previous
+                        // model request's body exposure merely because a
+                        // relative path and content digest happen to match.
+                        state.selected_body_windows.clear();
+                        state.selected_window_descriptor_paths.clear();
+                        state.external_window_descriptor_paths.clear();
+                        state.pending_materialization = None;
+                    }
                     // A new focus replaces user-hot and drops leftover
                     // tool-hot from the previous task.
                     state.tool_hot.clear();
@@ -3183,37 +3485,13 @@ impl ContextEngine for SimpleContextEngine {
         }
 
         if let Some(job) = distill {
-            let output = self.run_distill(&job).await;
-            // E04/CTX-3: the card states its own coverage — sources the
-            // budget left out stay visible as an omission, not a silent
-            // shrink.
-            let text = if job.excluded_sources > 0 {
-                format!(
-                    "[episode covers {} of {} sources; earlier sources stay retrievable]
-{}",
-                    job.source_ids.len(),
-                    job.source_ids.len() + job.excluded_sources,
-                    output.text
-                )
-            } else {
-                output.text
+            let Some(mut permit) = self.distill_budget.admit(&job, &self.config) else {
+                // Optional summary withheld. Raw sources keep their normal
+                // lifecycle; no fallback card or fabricated model usage.
+                return Ok(());
             };
-            let mut state = self.state.lock().await;
-            insert_derived_summary(
-                &mut state,
-                &self.config,
-                job.task_id,
-                job.summary_scope_id,
-                text,
-                &job.source_ids,
-                job.source_label,
-            );
-            // COST-7 (R2-11): every compaction call is accounted, whatever
-            // its counters — the old "non-zero tokens only" gate made a
-            // failed call's Unknown 0/0 row vanish, so a billed-but-failed
-            // distill disappeared from the ledger entirely. The identity
-            // tells consumers whether zero is a fact or a missing report.
-            state.pending_compactions.push(ContextCompaction {
+            let (output, summarized) = self.run_distill(&job).await;
+            let cost = ContextCompaction {
                 reason: job.reason,
                 input_tokens: output.input_tokens,
                 output_tokens: output.output_tokens,
@@ -3224,13 +3502,52 @@ impl ContextEngine for SimpleContextEngine {
                 cache_miss_input_tokens: output.cache_miss_input_tokens,
                 attempts: output.attempts,
                 retries: output.retries,
-            });
+            };
+            permit.observe(cost.clone(), summarized);
+            // E04/CTX-3: the card states its own coverage — sources the
+            // budget left out stay visible as an omission, not a silent
+            // shrink.
+            let mut text = if job.excluded_sources > 0 {
+                format!(
+                    "[episode covers {} of {} sources; omitted sources stay retrievable]
+{}",
+                    job.source_ids.len(),
+                    job.source_ids.len() + job.excluded_sources,
+                    output.text
+                )
+            } else {
+                output.text
+            };
+            if job.partial_sources > 0 {
+                text = format!(
+                    "[episode input includes partial text from {} source; omitted text stays retrievable]\n{text}",
+                    job.partial_sources
+                );
+            }
+            let mut state = self.state.lock().await;
+            insert_derived_summary(
+                &mut state,
+                &self.config,
+                job.task_id,
+                job.summary_scope_id,
+                text,
+                &job.source_ids,
+                job.source_label,
+                job.partial_sources == 0 && summarized,
+            );
+            // COST-7 (R2-11): every compaction call is accounted, whatever
+            // its counters — the old "non-zero tokens only" gate made a
+            // failed call's Unknown 0/0 row vanish, so a billed-but-failed
+            // distill disappeared from the ledger entirely. The identity
+            // tells consumers whether zero is a fact or a missing report.
+            state.pending_compactions.push(cost);
             state.compaction_input_tokens = state
                 .compaction_input_tokens
                 .saturating_add(output.input_tokens);
             state.compaction_output_tokens = state
                 .compaction_output_tokens
                 .saturating_add(output.output_tokens);
+            permit.commit();
         }
 
         Ok(())
@@ -3251,19 +3568,17 @@ impl ContextEngine for SimpleContextEngine {
         if matches!(trigger, ContextMaintenanceTrigger::BeforeModel)
             && state.last_maintained_seq == state.event_seq
         {
-            return Ok(ContextMaintenanceReport::default());
+            let mut report = ContextMaintenanceReport::default();
+            self.distill_budget.report(&mut report);
+            return Ok(report);
         }
         state.event_seq += 1;
         let now_tick = state.event_seq;
         state.last_maintained_seq = now_tick;
         let turn = state.turn;
-        Ok(minor::run_minor(
-            &mut state,
-            &self.config,
-            trigger,
-            now_tick,
-            turn,
-        ))
+        let mut report = minor::run_minor(&mut state, &self.config, trigger, now_tick, turn);
+        self.distill_budget.report(&mut report);
+        Ok(report)
     }
 
     async fn gc(&self) -> AgentResult<ContextGcReport> {
@@ -3498,7 +3813,6 @@ impl ContextEngine for SimpleContextEngine {
                     AgentError::Internal("context materialization id is exhausted".into())
                 })?;
         let materialization_id = state.materialization_revision;
-        let foreground_plan = materializer::plan_foreground(&state, &query, &[], &resolution);
         let required_plan =
             materializer::plan_required_with_resolution(&state, &query, &resolution);
         drop(state);
@@ -3515,12 +3829,28 @@ impl ContextEngine for SimpleContextEngine {
             }
         }
         let dir = crate::store::store_dir(&self.config);
-        let (foreground_result, required_result) = tokio::join!(
-            materializer::realize_foreground(foreground_plan, &dir),
-            materializer::realize_required(required_plan, &dir),
+        let (required_bodies, required_misses) =
+            materializer::realize_required(required_plan, &dir).await;
+        // Reserve mandatory bodies before allocating optional foreground.
+        // This is a packing preview, not a consumption or residency mutation.
+        let mut required_preview = MaterializedContext::default();
+        materializer::apply_required(
+            &mut required_preview,
+            &query,
+            &required_bodies,
+            required_misses.clone(),
         );
-        let (foreground, optional_misses) = foreground_result;
-        let (required_bodies, required_misses) = required_result;
+        let foreground_budget =
+            materializer::required_preview_budget(&required_preview, query.budget_tokens);
+        let state = self.state.lock().await;
+        let foreground_plan =
+            materializer::plan_foreground(&state, &query, &required_preview.items, &resolution);
+        drop(state);
+        // The foreground plan owns its selected projections. Release the
+        // mandatory preview before disk reads and final working-set packing.
+        drop(required_preview);
+        let (foreground, optional_misses) =
+            materializer::realize_foreground(foreground_plan, &dir, foreground_budget).await;
         let used: usize = foreground
             .iter()
             .map(|item| item::approx_tokens(&item.content))
@@ -3556,16 +3886,18 @@ impl ContextEngine for SimpleContextEngine {
             }
         }
         let mut state = self.state.lock().await;
-        let mut materialized = materializer::materialize(&mut state, &self.config, &packed_query);
+        let mut materialized =
+            materializer::materialize(&mut state, &self.config, &packed_query, &foreground);
         materialized.materialization_id = materialization_id;
         materialized.foreground = foreground;
         materialized.optional_misses = optional_misses;
         materializer::apply_required(
             &mut materialized,
             &packed_query,
-            required_bodies,
+            &required_bodies,
             required_misses,
         );
+        materializer::remove_duplicate_foreground(&mut materialized);
         materialized.validate_materialization()?;
         state.pending_materialization = Some(PendingMaterialization {
             id: materialization_id,
@@ -3586,6 +3918,55 @@ impl ContextEngine for SimpleContextEngine {
                 .filter_map(|item| {
                     let path = item.file_path.as_deref().map(normalize_resource_path)?;
                     (!path.is_empty()).then_some((item.item_id, path))
+                })
+                .collect(),
+            body_paths: materialized
+                .items
+                .iter()
+                .filter(|item| !materialized_file_is_descriptor(item, &packed_query.hints))
+                .filter_map(|item| {
+                    item.file_path
+                        .as_deref()
+                        .map(|path| (item.item_id, normalize_resource_path(path)))
+                })
+                .collect(),
+            descriptor_paths: materialized
+                .items
+                .iter()
+                .filter(|item| materialized_file_is_descriptor(item, &packed_query.hints))
+                .filter_map(|item| {
+                    item.file_path
+                        .as_deref()
+                        .map(|path| (item.item_id, normalize_resource_path(path)))
+                })
+                .collect(),
+            external_descriptor_paths: materialized
+                .external
+                .iter()
+                .filter_map(|entry| {
+                    entry
+                        .file_path
+                        .as_deref()
+                        .map(|path| (entry.item_id, normalize_resource_path(path)))
+                })
+                .collect(),
+            body_windows: materialized
+                .items
+                .iter()
+                .filter_map(|item| {
+                    complete_materialized_file_window(item, &packed_query.hints)
+                        .map(|window| (item.item_id, window))
+                })
+                .collect(),
+            foreground_body_windows: materialized
+                .foreground
+                .iter()
+                .filter_map(|item| {
+                    complete_materialized_file_window(
+                        item,
+                        &agent_contracts::ContextHints::default(),
+                    )
+                    .map(|window| (item.item_id, window))
                 })
                 .collect(),
             pending_cold_items: materialized
@@ -3672,6 +4053,40 @@ impl ContextEngine for SimpleContextEngine {
             .filter(|(item_id, _)| ack.foreground_item_ids.contains(item_id))
             .map(|(_, path)| path.clone())
             .collect();
+        let mut final_body_windows: Vec<FileBodyWindow> = ack.file_body_windows.clone();
+        let mut final_body_paths: HashSet<String> = pending
+            .body_paths
+            .iter()
+            .filter(|(id, _)| acked_item_ids.contains(id))
+            .map(|(_, path)| path.clone())
+            .collect();
+        let final_descriptor_paths: HashSet<String> = pending
+            .descriptor_paths
+            .iter()
+            .filter(|(id, _)| acked_item_ids.contains(id))
+            .map(|(_, path)| path.clone())
+            .collect();
+        let final_external_descriptor_paths: HashSet<String> = pending
+            .external_descriptor_paths
+            .iter()
+            .filter(|(id, _)| ack.external_item_ids.contains(id))
+            .map(|(_, path)| path.clone())
+            .collect();
+        final_body_windows.extend(
+            pending
+                .body_windows
+                .iter()
+                .filter(|(id, _)| acked_item_ids.contains(id))
+                .map(|(_, window)| window.clone()),
+        );
+        final_body_windows.extend(
+            pending
+                .foreground_body_windows
+                .iter()
+                .filter(|(id, _)| ack.foreground_item_ids.contains(id))
+                .map(|(_, window)| window.clone()),
+        );
+        final_body_windows.truncate(agent_contracts::MAX_VISIBLE_BODY_WINDOWS);
         // The preview's cold locators, cloned out so the owned copy survives
         // the pending borrow into the stamping loop below.
         let preview_cold = pending.pending_cold_items.clone();
@@ -3710,22 +4125,16 @@ impl ContextEngine for SimpleContextEngine {
         // of the final request stops counting as selected, and a
         // foreground-only body the model consumed is attributed as consumed
         // on its next reread instead of reading as unselected/GC-rewarmed.
-        let mut final_body_paths: std::collections::HashSet<String> =
-            std::collections::HashSet::new();
-        for item in state.items.iter().chain(state.eviction_buffer.iter()) {
-            if acked_item_ids.contains(&item.id)
-                && let Some(path) = crate::index::entity::observation_file_path(item)
-            {
-                let path = normalize_resource_path(path);
-                if !path.is_empty() {
-                    final_body_paths.insert(path);
-                }
-            }
-        }
         for path in &acked_foreground_paths {
             final_body_paths.insert(path.clone());
         }
+        for window in &final_body_windows {
+            final_body_paths.insert(normalize_resource_path(&window.path));
+        }
         state.selected_body_paths = final_body_paths.clone();
+        state.selected_body_windows = final_body_windows;
+        state.selected_window_descriptor_paths = final_descriptor_paths;
+        state.external_window_descriptor_paths = final_external_descriptor_paths;
         state
             .selected_descriptor_paths
             .retain(|path| !final_body_paths.contains(path));
@@ -3763,6 +4172,16 @@ impl ContextEngine for SimpleContextEngine {
     async fn fs_read_residency(&self, path: &str) -> AgentResult<FsRereadClass> {
         let state = self.state.lock().await;
         Ok(classify_fs_read(&state, path))
+    }
+
+    async fn fs_read_residency_for(
+        &self,
+        path: &str,
+        revision: Option<&str>,
+        range: Option<(u32, u32)>,
+    ) -> AgentResult<FsRereadClass> {
+        let state = self.state.lock().await;
+        Ok(classify_fs_read_window(&state, path, revision, range))
     }
 
     async fn inspect(&self, limit: usize) -> AgentResult<Vec<ContextItemSummary>> {
@@ -3815,21 +4234,17 @@ impl ContextEngine for SimpleContextEngine {
         &self,
         query: agent_contracts::ContextSearchQuery,
     ) -> AgentResult<Vec<agent_contracts::ExternalizedContext>> {
-        Ok(self
-            .search_report_with_continuation(query, None)
-            .await?
-            .hits)
+        legacy_search_hits(self.search_report_with_continuation(query, None).await?)
     }
-
     async fn search_external_continuation(
         &self,
         query: agent_contracts::ContextSearchQuery,
         continuation: &str,
     ) -> AgentResult<Vec<agent_contracts::ExternalizedContext>> {
-        Ok(self
-            .search_report_with_continuation(query, Some(continuation))
-            .await?
-            .hits)
+        legacy_search_hits(
+            self.search_report_with_continuation(query, Some(continuation))
+                .await?,
+        )
     }
 
     /// W2 (V3): the serving engine's atomic channel — one pass, one value:
@@ -3868,7 +4283,7 @@ impl ContextEngine for SimpleContextEngine {
         // F2: an id lookup works the moment a restore returns — a spill row
         // still on the pending directory pages in its own card, without
         // touching the rest of the tail.
-        self.hydrate_card_for(item_id).await;
+        self.hydrate_card_for(item_id).await?;
         let mut state = self.state.lock().await;
         state.sync_catalog();
         // 目录级 inspect：Resident/Warm 投影 heap，Stored 用 map 描述符。
@@ -3887,7 +4302,7 @@ impl ContextEngine for SimpleContextEngine {
         let _gate = self.op_gate.lock().await;
         // F2: a pending spill row pages in by id before the read plan, so a
         // bounded restore never makes a stored body unreachable.
-        self.hydrate_card_for(item_id).await;
+        self.hydrate_card_for(item_id).await?;
         // Catalog bodies (Resident / Warm) are returned from heap/buffer.
         // Catalog residency is not the selected working set; this is a
         // stamped read, not a reactivation. Stored bodies still come from
@@ -4031,9 +4446,8 @@ impl ContextEngine for SimpleContextEngine {
         // CTX-9 残余：外置尾重水化——分片 checkpoint 只携带内联段，卡片
         // 由这里从既有 store 读回。op_gate 已把整个 restore 与 GC/其他
         // restore 串行化：卡片 IO 不持 state 锁，不会交错任何结构变更。
-        // 卡片缺失/损坏（典型：已过保留窗的旧 checkpoint，其条目随后被
-        // Storage GC 删除）→ 该条目缺席＋计数如实上报，恢复整体不失败
-        // ——与旧 checkpoint 的 blob 缺失同一诚实降级，绝不伪造完整。
+        // 缺失或损坏的卡片留在 pending 并计数上报，恢复整体可降级继续，
+        // 但其依赖仍未知；不能靠移除 owner 产生完整目录或删除许可。
         //
         // F2: the read is *bounded* — at most `external_restore_card_batch`
         // cards are paged in before restore returns. The rest stay as
@@ -4068,20 +4482,23 @@ impl ContextEngine for SimpleContextEngine {
                         deferred_cards.push((*id, hash.clone()));
                         io_failed_cards += 1;
                     }
-                    // 缺失、损坏与哈希失配同一诚实计数（数据不存在的
-                    // 永久事实，恢复如实降级）。
+                    // Missing or corrupt metadata leaves its outgoing
+                    // dependencies unknown; retain the checkpoint locator.
                     crate::store::ExternalCardRead::Missing
-                    | crate::store::ExternalCardRead::Corrupt(_) => missing_cards += 1,
+                    | crate::store::ExternalCardRead::Corrupt(_) => {
+                        missing_cards += 1;
+                        deferred_cards.push((*id, hash.clone()));
+                    }
                 }
             }
         }
-        if !rehydrated.is_empty() || missing_cards > 0 {
+        if !rehydrated.is_empty() {
             let mut entries: Vec<agent_contracts::ExternalizedContext> = next.external.take_all();
             entries.extend(rehydrated.iter().map(|(entry, _)| entry.clone()));
             entries.sort_by_key(|entry| entry.externalized_at_tick);
             next.external.replace_all(entries);
-            next.external_cards_missing = next.external_cards_missing.saturating_add(missing_cards);
         }
+        next.external_cards_missing = next.external_cards_missing.saturating_add(missing_cards);
         next.external_card_io_failures = next
             .external_card_io_failures
             .saturating_add(io_failed_cards);
@@ -4174,6 +4591,10 @@ impl ContextEngine for SimpleContextEngine {
             .search_continuation
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+        self.required_cold_cursors
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clear();
         Ok(())
     }
 
@@ -4476,6 +4897,24 @@ fn directive_item_id(action: &ContextAction) -> ContextItemId {
         | ContextAction::AnchorRoots { .. }
         | ContextAction::CheckedFiles { .. } => ContextItemId::new(),
     }
+}
+
+fn legacy_search_hits(
+    report: agent_contracts::ContextSearchResult,
+) -> AgentResult<Vec<agent_contracts::ExternalizedContext>> {
+    if report.hits.is_empty() && !report.coverage.complete {
+        let hint = report
+            .coverage
+            .continuation
+            .as_deref()
+            .map(|token| format!("; continuation=\"{token}\""))
+            .unwrap_or_default();
+        return Err(AgentError::Context(format!(
+            "context search coverage incomplete: {} unread pages (stopped: {}); not a proven zero-match{hint}",
+            report.coverage.unread_pages, report.coverage.stop
+        )));
+    }
+    Ok(report.hits)
 }
 
 #[cfg(test)]

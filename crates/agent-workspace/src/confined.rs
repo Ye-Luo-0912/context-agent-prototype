@@ -21,8 +21,8 @@
 //!   `FILE_OPEN_REPARSE_POINT`, plus an explicit reparse-tag check after
 //!   every open (any nonzero tag — symlink, junction, mount point,
 //!   cloud placeholder — is rejected); the atomic replace uses
-//!   `SetFileInformationByHandle` with `FILE_RENAME_INFO` relative to the
-//!   parent handle.
+//!   `NtSetInformationFile` on the staged file handle within its pinned
+//!   parent directory.
 //!
 //! Not covered: bind mounts on Unix (they require privileges to create and
 //! are a directory, not a link) and the workspace root itself (it is
@@ -46,18 +46,18 @@ use windows_sys::Wdk::{
     Storage::FileSystem::{
         FILE_CREATE, FILE_DIRECTORY_FILE, FILE_DISPOSITION_INFORMATION, FILE_NON_DIRECTORY_FILE,
         FILE_OPEN, FILE_OPEN_FOR_BACKUP_INTENT, FILE_OPEN_IF, FILE_OPEN_REPARSE_POINT,
-        FILE_SYNCHRONOUS_IO_NONALERT, FileDispositionInformation, FileRenameInformation,
-        NtCreateFile, NtSetInformationFile,
+        FILE_RENAME_INFORMATION, FILE_SYNCHRONOUS_IO_NONALERT, FileDispositionInformation,
+        FileRenameInformation, NtCreateFile, NtSetInformationFile,
     },
 };
 #[cfg(windows)]
 use windows_sys::Win32::{
-    Foundation::{GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE, UNICODE_STRING},
+    Foundation::{GENERIC_READ, GENERIC_WRITE, HANDLE, STATUS_INVALID_HANDLE, UNICODE_STRING},
     Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_ATTRIBUTE_TAG_INFO,
-        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_RENAME_INFO,
-        FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileAttributeTagInfo,
-        GetFileInformationByHandle, GetFileInformationByHandleEx, SYNCHRONIZE,
+        BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS,
+        FILE_FLAG_OPEN_REPARSE_POINT, FILE_ID_INFO, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE, FileAttributeTagInfo, FileIdInfo, GetFileInformationByHandle,
+        GetFileInformationByHandleEx, SYNCHRONIZE,
     },
     System::IO::IO_STATUS_BLOCK,
 };
@@ -126,6 +126,67 @@ impl std::fmt::Debug for ConfinedDir {
 }
 
 impl ConfinedDir {
+    /// Open one directory entry relative to this handle.
+    pub fn child_directory(&self, name: &OsStr) -> io::Result<Self> {
+        require_child_name(name)?;
+        self.open_child_dir(name)
+    }
+
+    pub fn still_child_directory(&self, name: &OsStr, directory: &Self) -> io::Result<bool> {
+        require_child_name(name)?;
+        self.named_entry_matches_dir(name, directory)
+    }
+
+    /// Open one regular file for reading, with the same confinement as a workspace read.
+    pub fn child_file(&self, name: &OsStr) -> io::Result<std::fs::File> {
+        require_child_name(name)?;
+        let file = self.open_existing(name)?;
+        if !file.metadata()?.is_file() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected a regular file",
+            ));
+        }
+        Ok(file)
+    }
+
+    /// Create or open an ordinary state subdirectory.
+    pub fn state_directory(&self, name: &OsStr) -> io::Result<Self> {
+        require_child_name(name)?;
+        match self.create_child_dir(name) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+        self.open_child_dir(name)
+    }
+
+    /// Hold a nonblocking lock on a pinned state file for a read/modify/write operation.
+    pub fn lock_state_file(&self, name: &OsStr) -> io::Result<std::fs::File> {
+        require_child_name(name)?;
+        let file = self.open_or_create_regular_file(name)?;
+        file.try_lock()?;
+        Ok(file)
+    }
+
+    /// Publish a state entry via an atomic, handle-relative replacement.
+    /// Rebuildable, checksummed caches can skip the durability barrier.
+    pub fn write_state_file(&self, name: &OsStr, bytes: &[u8], durable: bool) -> io::Result<()> {
+        use std::io::Write as _;
+        require_child_name(name)?;
+        let temporary = format!(".state-{}.tmp", agent_contracts::RunId::new());
+        let temporary = OsStr::new(&temporary);
+        let mut file = self.create_new_file(temporary)?;
+        let result = file
+            .write_all(bytes)
+            .and_then(|()| if durable { file.sync_all() } else { Ok(()) })
+            .and_then(|()| self.replace_file(&file, temporary, name));
+        if result.is_err() {
+            let _ = self.remove_open_file(&file, temporary);
+        }
+        result.and_then(|()| if durable { self.sync_all() } else { Ok(()) })
+    }
+
     /// Open a workspace root directory handle. The root is canonicalized by
     /// the caller; `O_NOFOLLOW` / reparse rejection still guards it here so
     /// a swapped root cannot redirect the descent.
@@ -365,17 +426,7 @@ impl ConfinedDir {
         }
         #[cfg(windows)]
         {
-            let mut info = std::mem::MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::zeroed();
-            // SAFETY: `info` is a correctly sized output buffer and the
-            // directory handle remains live for the call.
-            let ok = unsafe {
-                GetFileInformationByHandle(self.handle.as_raw_handle(), info.as_mut_ptr())
-            };
-            if ok == 0 {
-                return Err(io::Error::last_os_error());
-            }
-            // SAFETY: successful API call initialized the structure.
-            let info = unsafe { info.assume_init() };
+            let info = windows_handle_info(self.handle.as_raw_handle())?;
             let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
             Ok(format!("windows:{}:{index}", info.dwVolumeSerialNumber))
         }
@@ -816,25 +867,38 @@ impl ConfinedDir {
     /// The file is resolved relative to this pinned directory and links are
     /// never followed. Callers still own serialization, locking and sync.
     pub(crate) fn open_or_create_regular_file(&self, name: &OsStr) -> io::Result<std::fs::File> {
+        self.open_regular_journal(name, true)
+    }
+
+    /// An already-published journal member must exist. Reopening it cannot
+    /// manufacture an empty replacement when recovery evidence is missing.
+    pub(crate) fn open_existing_journal(&self, name: &OsStr) -> io::Result<std::fs::File> {
+        self.open_regular_journal(name, false)
+    }
+
+    fn open_regular_journal(&self, name: &OsStr, create: bool) -> io::Result<std::fs::File> {
         #[cfg(unix)]
         {
             let cname = to_cstring(name)?;
-            // SAFETY: `cname` is NUL-terminated. O_NOFOLLOW rejects a link,
-            // and opening a directory read/write fails instead of accepting
-            // it as the authority journal.
-            let fd = unsafe {
-                libc::openat(
-                    self.fd.as_raw_fd(),
-                    cname.as_ptr(),
-                    libc::O_RDWR | libc::O_CREAT | libc::O_NOFOLLOW | libc::O_CLOEXEC,
-                    0o600,
-                )
-            };
+            let mut flags = libc::O_RDWR | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC;
+            if create {
+                flags |= libc::O_CREAT;
+            }
+            // SAFETY: `cname` is NUL-terminated. O_NOFOLLOW rejects links and
+            // O_NONBLOCK prevents an unexpected FIFO from blocking recovery.
+            let fd = unsafe { libc::openat(self.fd.as_raw_fd(), cname.as_ptr(), flags, 0o600) };
             if fd < 0 {
                 return Err(io::Error::last_os_error());
             }
             // SAFETY: `fd` is a fresh descriptor with no other owner.
-            Ok(unsafe { std::fs::File::from_raw_fd(fd) })
+            let file = unsafe { std::fs::File::from_raw_fd(fd) };
+            if !file.metadata()?.is_file() {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "journal is not a regular file",
+                ));
+            }
+            Ok(file)
         }
         #[cfg(windows)]
         {
@@ -842,7 +906,7 @@ impl ConfinedDir {
                 self.handle.as_raw_handle(),
                 name,
                 GENERIC_READ | GENERIC_WRITE | SYNCHRONIZE,
-                FILE_OPEN_IF,
+                if create { FILE_OPEN_IF } else { FILE_OPEN },
                 FILE_NON_DIRECTORY_FILE | FILE_OPEN_REPARSE_POINT,
             )?;
             // Own the handle before the tag check (WORKSPACE-02).
@@ -854,7 +918,7 @@ impl ConfinedDir {
         #[cfg(not(any(unix, windows)))]
         {
             let mut options = std::fs::OpenOptions::new();
-            options.create(true).read(true).write(true);
+            options.create(create).read(true).write(true);
             options.open(self.display.join(name))
         }
     }
@@ -899,48 +963,53 @@ impl ConfinedDir {
         }
         #[cfg(windows)]
         {
-            let _ = from_name;
+            require_child_name(to_name)?;
             let to_wide: Vec<u16> = to_name.encode_wide().collect();
-            let name_bytes = (to_wide.len() * 2) as u32;
-            // `FileName` is a trailing flexible array that starts at its own
-            // offset (the struct also carries tail padding); copying to
-            // `size_of` would leave the kernel reading an empty name.
-            //
-            // The rename goes through NtSetInformationFile, not the
-            // SetFileInformationByHandle wrapper: the wrapper's FileRenameInfo
-            // class rejects a nonzero RootDirectory with ERROR_INVALID_PARAMETER
-            // on this Windows generation, while the native call honors the
-            // pinned directory handle. RootDirectory pins this directory so
-            // the rename cannot be redirected by a path swap.
-            let name_offset = std::mem::offset_of!(FILE_RENAME_INFO, FileName);
-            let total = name_offset + name_bytes as usize;
-            let mut buf = vec![0u8; total];
-            // SAFETY: `info` points into `buf` which is large enough for the
-            // struct; the name is copied at the FileName offset and
-            // `FileNameLength` tells the kernel how many bytes follow.
-            // RootDirectory pins this directory so the rename cannot be
-            // redirected by a path swap.
+            if to_wide.contains(&0) || to_wide.contains(&u16::from(b':')) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "expected a file name",
+                ));
+            }
+            let name_bytes = std::mem::size_of_val(to_wide.as_slice());
+            let total = u32::try_from(std::mem::size_of::<FILE_RENAME_INFORMATION>() + name_bytes)
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "file name too long"))?;
+            let mut storage = vec![0usize; (total as usize).div_ceil(std::mem::size_of::<usize>())];
+            let info = storage.as_mut_ptr().cast::<FILE_RENAME_INFORMATION>();
+            // SAFETY: the word buffer is aligned for the native header and
+            // includes space for the full UTF-16 name at the flexible-array offset.
             unsafe {
-                let info = buf.as_mut_ptr() as *mut FILE_RENAME_INFO;
                 (*info).Anonymous.ReplaceIfExists = 1;
-                (*info).RootDirectory = self.handle.as_raw_handle();
-                (*info).FileNameLength = name_bytes;
+                (*info).FileNameLength = name_bytes as u32;
                 std::ptr::copy_nonoverlapping(
-                    to_wide.as_ptr() as *const u8,
-                    buf.as_mut_ptr().add(name_offset),
-                    name_bytes as usize,
+                    to_wide.as_ptr(),
+                    std::ptr::addr_of_mut!((*info).FileName).cast::<u16>(),
+                    to_wide.len(),
                 );
+            }
+            // SAFETY: the file handle and initialized buffer remain live for
+            // each synchronous call. Only RootDirectory changes between calls.
+            let rename_into = |directory| unsafe {
+                (*info).RootDirectory = directory;
                 let mut io_status: IO_STATUS_BLOCK = std::mem::zeroed();
-                let status = NtSetInformationFile(
+                NtSetInformationFile(
                     from_file.as_raw_handle(),
                     &mut io_status,
-                    buf.as_ptr() as *const core::ffi::c_void,
-                    buf.len() as u32,
+                    info.cast(),
+                    total,
                     FileRenameInformation,
-                );
-                if status < 0 {
-                    return Err(ntstatus_to_io(status));
-                }
+                )
+            };
+            let mut status = rename_into(self.handle.as_raw_handle());
+            if status == STATUS_INVALID_HANDLE {
+                // Some Windows hosts reject a directory handle embedded in rename
+                // information. A single leaf with a null root renames in the
+                // source directory. Verify that location before using this form.
+                self.verify_staged_sibling(from_name, from_file)?;
+                status = rename_into(std::ptr::null_mut());
+            }
+            if status < 0 {
+                return Err(ntstatus_to_io(status));
             }
             Ok(())
         }
@@ -949,6 +1018,25 @@ impl ConfinedDir {
             let _ = from_file;
             std::fs::rename(self.display.join(from_name), self.display.join(to_name))
         }
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn verify_staged_sibling(
+        &self,
+        name: &OsStr,
+        file: &std::fs::File,
+    ) -> io::Result<()> {
+        let named = self.child_file(name)?;
+        let handle = file.as_raw_handle();
+        if windows_handle_info(handle)?.nNumberOfLinks != 1
+            || windows_file_id(handle)? != windows_file_id(named.as_raw_handle())?
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "staged file must be the unique entry opened in this directory",
+            ));
+        }
+        Ok(())
     }
 
     /// Remove a file under this handle. Used to clean up staged temp files;
@@ -1016,6 +1104,19 @@ impl ConfinedDir {
             self.remove_file(name)
         }
     }
+}
+
+fn require_child_name(name: &OsStr) -> io::Result<()> {
+    let mut components = Path::new(name).components();
+    if matches!(components.next(), Some(std::path::Component::Normal(part)) if part == name)
+        && components.next().is_none()
+    {
+        return Ok(());
+    }
+    Err(io::Error::new(
+        io::ErrorKind::InvalidInput,
+        "expected a single file or directory name",
+    ))
 }
 
 /// An open file handle pinned by `ConfinedDir::open_existing` /
@@ -1087,6 +1188,43 @@ fn to_cstring(name: &OsStr) -> io::Result<std::ffi::CString> {
 #[cfg(windows)]
 const SHARE_ALL: u32 = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
 
+#[cfg(windows)]
+fn windows_handle_info(handle: HANDLE) -> io::Result<BY_HANDLE_FILE_INFORMATION> {
+    let mut info = std::mem::MaybeUninit::uninit();
+    // SAFETY: the API initializes the typed buffer on success.
+    unsafe {
+        if GetFileInformationByHandle(handle, info.as_mut_ptr()) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(info.assume_init())
+    }
+}
+
+#[cfg(windows)]
+fn windows_file_id(handle: HANDLE) -> io::Result<(u64, [u8; 16])> {
+    let mut info = std::mem::MaybeUninit::<FILE_ID_INFO>::uninit();
+    // SAFETY: the information class, length, and buffer type match.
+    let info = unsafe {
+        if GetFileInformationByHandleEx(
+            handle,
+            FileIdInfo,
+            info.as_mut_ptr().cast(),
+            std::mem::size_of::<FILE_ID_INFO>() as u32,
+        ) == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        info.assume_init()
+    };
+    if info.FileId.Identifier == [0; 16] {
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "file identity unavailable",
+        ));
+    }
+    Ok((info.VolumeSerialNumber, info.FileId.Identifier))
+}
+
 /// Directory handles must support traversal (relative opens) *and* adding
 /// entries (the atomic replace renames into the directory through the
 /// handle), so read and write access are combined.
@@ -1099,27 +1237,16 @@ const DELETE_ACCESS: u32 = 0x0001_0000;
 
 #[cfg(windows)]
 fn open_root_handle(path: &Path) -> io::Result<std::os::windows::io::OwnedHandle> {
-    use std::os::windows::io::FromRawHandle;
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
-    // SAFETY: `wide` is a valid NUL-terminated wide path; OPEN_REPARSE_POINT
-    // means a swapped root link is opened, then rejected by the tag check.
-    let handle = unsafe {
-        CreateFileW(
-            wide.as_ptr(),
-            DIR_ACCESS,
-            SHARE_ALL,
-            std::ptr::null(),
-            OPEN_EXISTING,
-            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
-            std::ptr::null_mut(),
-        )
-    };
-    if handle == INVALID_HANDLE_VALUE {
-        return Err(io::Error::last_os_error());
-    }
-    // Own the handle before the tag check (WORKSPACE-02).
-    // SAFETY: `handle` is a fresh kernel handle with no other owner.
-    let owned = unsafe { std::os::windows::io::OwnedHandle::from_raw_handle(handle) };
+    use std::os::windows::{fs::OpenOptionsExt, io::OwnedHandle};
+    // Let std perform Windows long-path conversion. OPEN_REPARSE_POINT
+    // still opens the leaf itself so the tag check rejects a swapped root.
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .access_mode(DIR_ACCESS)
+        .share_mode(SHARE_ALL)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    let owned = OwnedHandle::from(file);
     check_not_reparse(owned.as_raw_handle(), path)?;
     Ok(owned)
 }
@@ -1245,6 +1372,3 @@ fn ntstatus_to_io(status: i32) -> io::Error {
         other => io::Error::other(format!("NTSTATUS {other:#010x}")),
     }
 }
-
-#[cfg(windows)]
-const OPEN_EXISTING: u32 = 3;

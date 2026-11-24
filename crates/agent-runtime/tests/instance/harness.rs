@@ -333,12 +333,14 @@ impl ModelTransport for AdmitScriptedModel {
                     }),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }
@@ -357,6 +359,7 @@ impl ModelTransport for QuietModel {
             content: "ok".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
     async fn complete_stream(
@@ -372,6 +375,7 @@ impl ModelTransport for QuietModel {
             content: "ok".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }

@@ -11,26 +11,38 @@
 //! OpenAI 函数名不允许 `.` / `:`。出网时由 `wire_names` 换成 `_`，回包还原成
 //! Core 工具 id，避免 `fs.list` 这类内建名被上游 400。
 
+mod adaptive_cache;
+mod budget_feedback;
+mod cache_diagnostics;
+#[cfg(test)]
+mod cache_probe_tests;
 mod chat_thinking;
 mod diagnostics;
+mod gateway_session;
 mod prompt_cache;
+mod quota;
 mod reasoning;
 mod responses;
 mod retry;
+mod service_tier;
 mod sse;
 mod wire_names;
 
+pub use adaptive_cache::OpenAiAdaptiveCacheConfig;
 pub use chat_thinking::ChatThinkingMode;
 pub use diagnostics::{
-    OpenAiCallObserver, PromptCacheRejection, WireHttpErrorObservation, WireInputObservation,
+    IncompleteReasonState, IncompleteResponseDiagnostic, OpenAiCallObserver, PromptCacheRejection,
+    ResponsesIncompleteReason, WireHttpErrorObservation, WireInputObservation,
     WireRequestObservation, WireResponseObservation,
 };
+pub use gateway_session::GatewaySession;
 pub use prompt_cache::OpenAiPromptCacheMode;
 pub use reasoning::ResponsesReasoningEffort;
 pub use retry::{
     CallStage, JsonlRetryObserver, NullRetryObserver, RetryClass, RetryIncident, RetryObserver,
     RetryingTransport, StageOutcome,
 };
+pub use service_tier::OpenAiServiceTier;
 
 use std::{
     sync::atomic::{AtomicU8, Ordering},
@@ -38,9 +50,9 @@ use std::{
 };
 
 use agent_contracts::{
-    AgentError, AgentResult, CacheWritePolicy, ModelCapabilities, ModelChunk, ModelEventSink,
-    ModelOutput, ModelProtocolErrorKind, ModelRequest, ModelRole, ModelTransport, ModelUsage,
-    RetryAfterMillis,
+    AgentError, AgentResult, CacheWritePolicy, ModelAttemptProtocol, ModelCapabilities, ModelChunk,
+    ModelEventSink, ModelOutput, ModelProtocolErrorKind, ModelRequest, ModelRole, ModelTransport,
+    ModelTransportProblem, ModelUsage, RetryAfterMillis,
 };
 use async_trait::async_trait;
 use futures_util::{StreamExt, TryStreamExt};
@@ -144,20 +156,33 @@ const MAX_ERROR_BODY_CHARS: usize = 512;
 /// Total bytes accepted from one streaming response before the transport
 /// fails: a broken or malicious provider must not make the runtime buffer
 /// an unbounded model stream (the resource boundary).
-pub const DEFAULT_MAX_STREAM_BYTES: usize = 16 * 1024 * 1024;
+pub const DEFAULT_MAX_STREAM_BYTES: usize = 32 * 1024 * 1024;
 
 /// Conservative declared send window when the compatible API does not
 /// advertise one through this adapter. Not a claim about any specific
 /// model's real limit; override with `OPENAI_CONTEXT_WINDOW`.
 pub const DEFAULT_DECLARED_CONTEXT_WINDOW: usize = 128_000;
 
-/// 5xx and 429 are retryable. A genuine 400 (bad schema, illegal tool
+/// 408, 5xx and temporary 429 are retryable. Explicit permanent quota/account
+/// codes are not. A genuine 400 (bad schema, illegal tool
 /// name, context overflow) is not. Some compatible gateways wrap a
 /// transient upstream failure as HTTP 400 `invalid_request_error` with
 /// message `Upstream request failed`; that body is retryable, because the
 /// same payload later succeeds. Do not treat every 400 as retryable.
 fn http_status_retryable(code: u16, body: &str) -> bool {
-    if (500..600).contains(&code) || code == 429 {
+    if code == 429
+        && let Ok(value) = serde_json::from_str::<Value>(body)
+        && let Some(error) = value.get("error").filter(|value| value.is_object())
+        && ["code", "type"].iter().any(|field| {
+            matches!(
+                error.get(*field).and_then(Value::as_str),
+                Some("insufficient_quota" | "usage_limit_reached" | "account_deactivated")
+            )
+        })
+    {
+        return false;
+    }
+    if (500..600).contains(&code) || matches!(code, 408 | 429) {
         return true;
     }
     code == 400 && gateway_wrapped_upstream_failure(body)
@@ -182,13 +207,22 @@ fn responses_endpoint_unsupported(code: u16, body: &str) -> bool {
 /// decoding, with a per-chunk deadline. An oversized or indefinitely
 /// streaming error body is truncated and marked instead of exhausting
 /// memory or hanging the turn (PROVIDER-01).
-async fn bounded_error_body(response: reqwest::Response, read_timeout: Duration) -> String {
+async fn bounded_error_body(
+    response: reqwest::Response,
+    read_timeout: Duration,
+    cancel: &agent_contracts::CancellationToken,
+) -> AgentResult<String> {
     use futures_util::StreamExt as _;
     const MAX_ERROR_BODY_BYTES: usize = 8 * 1024;
     let mut stream = response.bytes_stream();
     let mut body: Vec<u8> = Vec::new();
     loop {
-        match tokio::time::timeout(read_timeout, stream.next()).await {
+        let next = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => return Err(AgentError::Cancelled),
+            next = tokio::time::timeout(read_timeout, stream.next()) => next,
+        };
+        match next {
             Err(_) => {
                 body.extend_from_slice(
                     b"
@@ -226,7 +260,7 @@ async fn bounded_error_body(response: reqwest::Response, read_timeout: Duration)
             }
         }
     }
-    String::from_utf8_lossy(&body).into_owned()
+    Ok(String::from_utf8_lossy(&body).into_owned())
 }
 
 fn truncate_error_body(body: &str) -> String {
@@ -276,10 +310,17 @@ fn parse_responses_event(payload: &str) -> AgentResult<Value> {
 pub struct OpenAiProvider {
     config: OpenAiConfig,
     prompt_cache_mode: OpenAiPromptCacheMode,
+    adaptive_cache: Option<OpenAiAdaptiveCacheConfig>,
     responses_reasoning_effort: ResponsesReasoningEffort,
     chat_thinking: ChatThinkingMode,
+    gateway_session: GatewaySession,
+    service_tier: OpenAiServiceTier,
     client: Client,
     negotiated_protocol: AtomicU8,
+    require_relay_retry_authorization: bool,
+    trust_relay_stop_reasons: bool,
+    budget_feedback: Option<std::sync::Arc<budget_feedback::BudgetFeedbackTracker>>,
+    cache_capabilities: Option<agent_contracts::ModelCacheCapabilities>,
 }
 
 impl OpenAiProvider {
@@ -288,17 +329,23 @@ impl OpenAiProvider {
         // enable reqwest's `system-proxy` feature so Windows Internet
         // Settings are honored; HTTP_PROXY/HTTPS_PROXY are still read
         // from the process environment either way.
-        let client = Client::builder()
-            .timeout(config.timeout)
+        let client = model_http_client_builder(config.timeout)
             .build()
             .expect("build reqwest client");
         Self {
             config,
             prompt_cache_mode: OpenAiPromptCacheMode::ProviderDefault,
+            adaptive_cache: None,
             responses_reasoning_effort: ResponsesReasoningEffort::ProviderDefault,
             chat_thinking: ChatThinkingMode::ProviderDefault,
+            gateway_session: GatewaySession::Disabled,
+            service_tier: OpenAiServiceTier::ProviderDefault,
             client,
             negotiated_protocol: AtomicU8::new(PROTOCOL_UNKNOWN),
+            require_relay_retry_authorization: false,
+            trust_relay_stop_reasons: false,
+            budget_feedback: None,
+            cache_capabilities: None,
         }
     }
 
@@ -310,16 +357,30 @@ impl OpenAiProvider {
         Self {
             config,
             prompt_cache_mode: OpenAiPromptCacheMode::ProviderDefault,
+            adaptive_cache: None,
             responses_reasoning_effort: ResponsesReasoningEffort::ProviderDefault,
             chat_thinking: ChatThinkingMode::ProviderDefault,
+            gateway_session: GatewaySession::Disabled,
+            service_tier: OpenAiServiceTier::ProviderDefault,
             client,
             negotiated_protocol: AtomicU8::new(PROTOCOL_UNKNOWN),
+            require_relay_retry_authorization: false,
+            trust_relay_stop_reasons: false,
+            budget_feedback: None,
+            cache_capabilities: None,
         }
     }
 
     /// Opt in to a confirmed caching extension. Reject protocol mismatch
     /// before a request is sent; never negotiate or silently retry it away.
     pub fn with_prompt_cache_mode(mut self, mode: OpenAiPromptCacheMode) -> Result<Self, String> {
+        Self::validate_cache_capabilities(self.cache_capabilities, mode)?;
+        if self.adaptive_cache.is_some() && mode != OpenAiPromptCacheMode::ResponsesExplicit {
+            return Err(
+                "cannot disable confirmed explicit capability with adaptive caching configured"
+                    .into(),
+            );
+        }
         mode.validate_protocol(self.config.protocol)?;
         self.prompt_cache_mode = mode;
         Ok(self)
@@ -341,10 +402,144 @@ impl OpenAiProvider {
         self.chat_thinking = mode;
         Ok(self)
     }
+
+    /// Opt in only for a confirmed gateway protocol. This carries the
+    /// existing opaque task-routing key; it cannot grant effects or prove hits.
+    pub fn with_gateway_session(mut self, mode: GatewaySession) -> Self {
+        self.gateway_session = mode;
+        self
+    }
+
+    /// Pin a processing tier on both supported endpoints. An upstream rejection
+    /// stays visible; the provider never silently removes it or changes models.
+    pub fn with_service_tier(mut self, tier: OpenAiServiceTier) -> Self {
+        self.service_tier = tier;
+        self
+    }
+
+    /// The trusted host explicitly selects a relay that records an unfinished
+    /// inference before authorizing a retry. Local timeouts and stream errors
+    /// cannot authorize another request while that relay may still be working.
+    /// The default preserves ordinary provider status/retry classification.
+    pub fn with_relay_retry_authorization(mut self, enabled: bool) -> Self {
+        self.require_relay_retry_authorization = enabled;
+        self
+    }
+
+    /// Interpret budget refusals from a host-selected local relay. This
+    /// does not enable the relay's separate retry authorization protocol.
+    pub fn with_trusted_relay_stop_reasons(mut self, enabled: bool) -> Result<Self, String> {
+        if enabled {
+            let url = reqwest::Url::parse(&self.config.base_url)
+                .map_err(|_| "invalid relay URL".to_owned())?;
+            let loopback = url
+                .host_str()
+                .and_then(|host| {
+                    host.trim_matches(['[', ']'])
+                        .parse::<std::net::IpAddr>()
+                        .ok()
+                })
+                .is_some_and(|ip| ip.is_loopback());
+            if url.scheme() != "http"
+                || !loopback
+                || !url.username().is_empty()
+                || url.password().is_some()
+                || url.query().is_some()
+                || url.fragment().is_some()
+            {
+                return Err("relay stop reasons require a literal loopback HTTP endpoint".into());
+            }
+            self.client = model_http_client_builder(self.config.timeout)
+                .no_proxy()
+                .build()
+                .map_err(|error| format!("build direct relay client: {error}"))?;
+        }
+        self.trust_relay_stop_reasons = enabled;
+        Ok(self)
+    }
+
+    pub fn with_cumulative_budget_feedback(mut self, enabled: bool) -> Result<Self, String> {
+        self.budget_feedback = if enabled {
+            Some(budget_feedback::BudgetFeedbackTracker::shared(
+                &self.config.base_url,
+                &self.config.api_key,
+            )?)
+        } else {
+            None
+        };
+        Ok(self)
+    }
+
+    fn validate_cache_capabilities(
+        profile: Option<agent_contracts::ModelCacheCapabilities>,
+        mode: OpenAiPromptCacheMode,
+    ) -> Result<(), String> {
+        if let Some(profile) = profile {
+            let explicit =
+                profile.mechanism == agent_contracts::CacheMechanism::ExplicitBreakpoints;
+            if explicit != (mode == OpenAiPromptCacheMode::ResponsesExplicit) {
+                return Err(
+                    "declared cache mechanism conflicts with configured request mode".into(),
+                );
+            }
+        }
+        Ok(())
+    }
+
+    pub fn with_cache_capabilities(
+        mut self,
+        profile: Option<agent_contracts::ModelCacheCapabilities>,
+    ) -> Result<Self, String> {
+        Self::validate_cache_capabilities(profile, self.prompt_cache_mode)?;
+        self.cache_capabilities = profile;
+        Ok(self)
+    }
+
+    fn map_protocol_error(&self, error: ProtocolError) -> AgentError {
+        if self.require_relay_retry_authorization && !error.relay_retry_authorized {
+            deny_unqualified_transport_retry(error.error)
+        } else {
+            error.error
+        }
+    }
+}
+
+fn model_http_client_builder(timeout: Duration) -> reqwest::ClientBuilder {
+    // The Runtime and RetryingTransport count and authorize attempts. HTTP
+    // defaults must not move a prompt to a redirect or retry beneath them.
+    Client::builder()
+        .timeout(timeout)
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
 }
 
 #[async_trait]
 impl ModelTransport for OpenAiProvider {
+    fn cache_capabilities(&self) -> Option<agent_contracts::ModelCacheCapabilities> {
+        self.cache_capabilities.or(match self.prompt_cache_mode {
+            OpenAiPromptCacheMode::ResponsesExplicit => {
+                Some(agent_contracts::ModelCacheCapabilities {
+                    mechanism: agent_contracts::CacheMechanism::ExplicitBreakpoints,
+                    usage_reporting: agent_contracts::CacheUsageReporting::ReadWrite,
+                })
+            }
+            OpenAiPromptCacheMode::ResponsesKeyed => {
+                Some(agent_contracts::ModelCacheCapabilities {
+                    mechanism: agent_contracts::CacheMechanism::AutomaticPrefix,
+                    usage_reporting: agent_contracts::CacheUsageReporting::Read,
+                })
+            }
+            _ => None,
+        })
+    }
+    fn cumulative_budget_feedback(&self) -> Option<agent_contracts::CumulativeBudgetFeedback> {
+        self.budget_feedback
+            .as_ref()
+            .map(|source| source.feedback())
+    }
+    fn prepare_request(&self, request: &mut ModelRequest) -> AgentResult<()> {
+        self.prepare_adaptive_cache(request)
+    }
     fn capabilities(&self) -> ModelCapabilities {
         ModelCapabilities {
             streaming: true,
@@ -370,7 +565,8 @@ impl ModelTransport for OpenAiProvider {
 impl OpenAiProvider {
     /// Inspect the actual serialized HTTP request and optional service-reported
     /// metadata without recording bodies or changing the request. This is an
-    /// opt-in diagnostic path; normal Runtime calls do no diagnostic hashing.
+    /// opt-in detailed diagnostic path. Runtime also attaches its independent,
+    /// bounded generic cache diagnostics through ModelRequest.
     pub async fn complete_stream_observed(
         &self,
         request: ModelRequest,
@@ -383,11 +579,50 @@ impl OpenAiProvider {
 
     async fn complete_stream_inner(
         &self,
-        request: ModelRequest,
+        mut request: ModelRequest,
         sink: &dyn ModelEventSink,
         observer: Option<&dyn OpenAiCallObserver>,
     ) -> AgentResult<ModelOutput> {
-        let codec = ToolNameCodec::from_request(&request)?;
+        if request.cancel.is_cancelled() {
+            return Err(AgentError::Cancelled);
+        }
+        let owns_preparation = request.prepared_cache.is_none();
+        self.prepare_adaptive_cache(&mut request)?;
+        let prepared = request.prepared_cache.clone();
+        if let Some(cache) = &prepared
+            && !cache.begin_attempt()
+        {
+            return Err(AgentError::Model(
+                "prepared cache request attempt limit exceeded".into(),
+            ));
+        }
+        let budget_call = self.budget_feedback.as_ref().map(|source| source.begin());
+        let result = self
+            .complete_prepared_stream(&request, sink, observer)
+            .await;
+        drop(budget_call);
+        if let Some(source) = &self.budget_feedback {
+            source.refresh(&request.cancel).await;
+        }
+        if let Some(cache) = &prepared {
+            cache.observe_attempt(match &result {
+                Ok(output) => Some(&output.usage),
+                Err(error) => error.reported_usage(),
+            });
+            if owns_preparation {
+                request.finish_cache_request(result.is_ok());
+            }
+        }
+        result
+    }
+
+    async fn complete_prepared_stream(
+        &self,
+        request: &ModelRequest,
+        sink: &dyn ModelEventSink,
+        observer: Option<&dyn OpenAiCallObserver>,
+    ) -> AgentResult<ModelOutput> {
+        let codec = ToolNameCodec::from_request(request)?;
         let selected = match self.config.protocol {
             OpenAiProtocol::ChatCompletions => PROTOCOL_CHAT,
             OpenAiProtocol::Responses => PROTOCOL_RESPONSES,
@@ -396,19 +631,19 @@ impl OpenAiProvider {
 
         if selected == PROTOCOL_CHAT {
             return self
-                .complete_chat_stream(&request, sink, &codec, observer)
+                .complete_protocol_stream(request, sink, &codec, observer, PROTOCOL_CHAT)
                 .await
-                .map_err(|error| error.error);
+                .map_err(|error| self.map_protocol_error(error));
         }
         if selected == PROTOCOL_RESPONSES {
             return self
-                .complete_responses_stream(&request, sink, &codec, observer)
+                .complete_protocol_stream(request, sink, &codec, observer, PROTOCOL_RESPONSES)
                 .await
-                .map_err(|error| error.error);
+                .map_err(|error| self.map_protocol_error(error));
         }
 
         match self
-            .complete_responses_stream(&request, sink, &codec, observer)
+            .complete_protocol_stream(request, sink, &codec, observer, PROTOCOL_RESPONSES)
             .await
         {
             Ok(output) => {
@@ -416,16 +651,16 @@ impl OpenAiProvider {
                     .store(PROTOCOL_RESPONSES, Ordering::Release);
                 Ok(output)
             }
-            Err(error) if error.endpoint_unsupported => {
+            Err(error) if error.endpoint_unsupported && !self.require_relay_retry_authorization => {
                 let output = self
-                    .complete_chat_stream(&request, sink, &codec, observer)
+                    .complete_protocol_stream(request, sink, &codec, observer, PROTOCOL_CHAT)
                     .await
-                    .map_err(|error| error.error)?;
+                    .map_err(|error| self.map_protocol_error(error))?;
                 self.negotiated_protocol
                     .store(PROTOCOL_CHAT, Ordering::Release);
                 Ok(output)
             }
-            Err(error) => Err(error.error),
+            Err(error) => Err(self.map_protocol_error(error)),
         }
     }
 }
@@ -433,6 +668,167 @@ impl OpenAiProvider {
 struct ProtocolError {
     error: AgentError,
     endpoint_unsupported: bool,
+    relay_retry_authorized: bool,
+}
+
+struct ProtocolAttempt {
+    protocol: ModelAttemptProtocol,
+    diagnostic: Option<agent_contracts::CacheDiagnosticAttempt>,
+    admitted: Option<u32>,
+}
+
+fn relay_stop_reason(
+    headers: &reqwest::header::HeaderMap,
+    actual_url: &str,
+    expected_url: &str,
+    relay_protocol_enabled: bool,
+) -> Option<&'static str> {
+    if !relay_protocol_enabled || actual_url != expected_url {
+        return None;
+    }
+    let mut values = headers.get_all("x-relay-stop-reason").iter();
+    let value = values.next()?.to_str().ok()?;
+    if values.next().is_some() {
+        return None;
+    }
+    match value {
+        "input_limit" => Some("input_limit"),
+        "output_limit" => Some("output_limit"),
+        "request_limit" => Some("request_limit"),
+        "price_limit" => Some("price_limit"),
+        "budget_exceeded" => Some("budget_exceeded"),
+        "usage_unknown" => Some("usage_unknown"),
+        "responses_tool_item_identity_conflict" => Some("responses_tool_item_identity_conflict"),
+        "ledger_write_failed" => Some("ledger_write_failed"),
+        "request_in_flight" => Some("request_in_flight"),
+        "closed" => Some("closed"),
+        "retry_request_limit" => Some("retry_request_limit"),
+        "retry_run_limit" => Some("retry_run_limit"),
+        "retry_unknown_streak_limit" => Some("retry_unknown_streak_limit"),
+        "retry_attempt_headroom" => Some("retry_attempt_headroom"),
+        "retry_input_headroom" => Some("retry_input_headroom"),
+        "retry_output_headroom" => Some("retry_output_headroom"),
+        "retry_price_headroom" => Some("retry_price_headroom"),
+        "retry_record_write_failed" => Some("retry_record_write_failed"),
+        _ => None,
+    }
+}
+
+fn relay_admission_refusal(
+    response: &reqwest::Response,
+    expected_url: &str,
+    enabled: bool,
+) -> Option<AgentError> {
+    use agent_contracts::ModelAdmissionLimit;
+    if response.status().as_u16() != 429 {
+        return None;
+    }
+    let limit = match relay_stop_reason(
+        response.headers(),
+        response.url().as_str(),
+        expected_url,
+        enabled,
+    )? {
+        "input_limit" => ModelAdmissionLimit::Input,
+        "output_limit" => ModelAdmissionLimit::Output,
+        "request_limit" => ModelAdmissionLimit::Requests,
+        "price_limit" => ModelAdmissionLimit::Cost,
+        "budget_exceeded" => ModelAdmissionLimit::Budget,
+        _ => return None,
+    };
+    Some(AgentError::ModelAdmissionRefused { limit })
+}
+
+fn relay_incomplete_reason(
+    headers: &reqwest::header::HeaderMap,
+    actual_url: &str,
+    expected_url: &str,
+    relay_protocol_enabled: bool,
+) -> Option<ResponsesIncompleteReason> {
+    // This describes a strict relay's buffered outcome. It never authorizes
+    // replaying the same request or changing usage settlement/budgets.
+    if relay_stop_reason(headers, actual_url, expected_url, relay_protocol_enabled)
+        != Some("usage_unknown")
+    {
+        return None;
+    }
+    let mut values = headers.get_all("x-relay-incomplete-reason").iter();
+    let value = values.next()?.to_str().ok()?;
+    if values.next().is_some() {
+        return None;
+    }
+    ResponsesIncompleteReason::parse(value)
+}
+
+fn http_failure_message(code: u16, body: &str, relay_stop: Option<&str>) -> String {
+    let mut message = format!("HTTP {code}: {}", truncate_error_body(body));
+    if let Some(reason) = relay_stop {
+        message.push_str(&format!(" [relay_stop_reason={reason}]"));
+    }
+    message
+}
+
+fn relay_output_regeneration_authorized(
+    response: &reqwest::Response,
+    expected_url: &str,
+    enabled: bool,
+) -> bool {
+    if response.status().as_u16() != 502
+        || relay_incomplete_reason(
+            response.headers(),
+            response.url().as_str(),
+            expected_url,
+            enabled,
+        ) != Some(ResponsesIncompleteReason::MaxOutputTokens)
+    {
+        return false;
+    }
+    let mut values = response
+        .headers()
+        .get_all("x-relay-output-limit-recovery")
+        .iter();
+    matches!(values.next(),Some(value) if value.as_bytes()==b"buffered_new_decision_v1")
+        && values.next().is_none()
+}
+
+/// A header on the actual configured request endpoint is a host protocol
+/// signal. Provider text, stream output and a redirected endpoint cannot
+/// manufacture it. The relay issues this only after durable accounting.
+fn relay_retry_authorized(response: &reqwest::Response, expected_url: &str) -> bool {
+    if response.url().as_str() != expected_url
+        || !matches!(response.status().as_u16(), 408 | 500 | 502 | 503 | 504)
+    {
+        return false;
+    }
+    let mut values = response
+        .headers()
+        .get_all("x-relay-retry-authorized")
+        .iter();
+    matches!(values.next(), Some(value) if value.as_bytes() == b"buffered_function_inference_v1")
+        && values.next().is_none()
+}
+
+fn deny_unqualified_transport_retry(error: AgentError) -> AgentError {
+    match error {
+        AgentError::FailedWithUsage { usage, source } => AgentError::FailedWithUsage {
+            usage,
+            source: Box::new(deny_unqualified_transport_retry(*source)),
+        },
+        AgentError::Transport { message, .. } | AgentError::TransportRetryAfter { message, .. } => {
+            AgentError::Transport {
+                retryable: false,
+                message,
+            }
+        }
+        AgentError::ModelTransport {
+            problem, message, ..
+        } => AgentError::ModelTransport {
+            problem,
+            message,
+            retryable: false,
+        },
+        other => other,
+    }
 }
 
 impl ProtocolError {
@@ -440,13 +836,36 @@ impl ProtocolError {
         Self {
             error: AgentError::Transport { retryable, message },
             endpoint_unsupported: false,
+            relay_retry_authorized: false,
         }
+    }
+
+    fn interruption(problem: ModelTransportProblem, message: String) -> Self {
+        Self::from(AgentError::ModelTransport {
+            problem,
+            retryable: true,
+            message,
+        })
+    }
+
+    fn response_read(error: LinesCodecError) -> Self {
+        let timeout = matches!(&error, LinesCodecError::Io(error)
+            if error.kind() == std::io::ErrorKind::TimedOut
+                || error.get_ref().and_then(|source| source.downcast_ref::<reqwest::Error>())
+                    .is_some_and(reqwest::Error::is_timeout));
+        let problem = if timeout {
+            ModelTransportProblem::Timeout
+        } else {
+            ModelTransportProblem::IncompleteStream
+        };
+        Self::interruption(problem, format!("stream error: {error}"))
     }
 
     fn http_transport(
         retryable: bool,
         retry_after: Option<RetryAfterMillis>,
         message: String,
+        relay_retry_authorized: bool,
     ) -> Self {
         let error = match (retryable, retry_after) {
             (true, Some(retry_after_ms)) => AgentError::TransportRetryAfter {
@@ -458,6 +877,7 @@ impl ProtocolError {
         Self {
             error,
             endpoint_unsupported: false,
+            relay_retry_authorized,
         }
     }
 
@@ -468,6 +888,7 @@ impl ProtocolError {
                 message: format!("HTTP {code}: {}", truncate_error_body(body)),
             },
             endpoint_unsupported: true,
+            relay_retry_authorized: false,
         }
     }
 }
@@ -477,6 +898,7 @@ impl From<AgentError> for ProtocolError {
         Self {
             error,
             endpoint_unsupported: false,
+            relay_retry_authorized: false,
         }
     }
 }
@@ -496,31 +918,138 @@ fn seal_attempt_usage(error: ProtocolError, usage: Option<ModelUsage>) -> Protoc
     ProtocolError {
         error: AgentError::failed_with_usage(usage.unwrap_or_default(), error.error),
         endpoint_unsupported: error.endpoint_unsupported,
+        relay_retry_authorized: error.relay_retry_authorized,
     }
 }
 
 impl OpenAiProvider {
+    async fn complete_protocol_stream(
+        &self,
+        request: &ModelRequest,
+        sink: &dyn ModelEventSink,
+        codec: &ToolNameCodec,
+        observer: Option<&dyn OpenAiCallObserver>,
+        protocol: u8,
+    ) -> Result<ModelOutput, ProtocolError> {
+        let mut attempt = ProtocolAttempt {
+            protocol: if protocol == PROTOCOL_CHAT {
+                ModelAttemptProtocol::ChatCompletions
+            } else {
+                ModelAttemptProtocol::Responses
+            },
+            diagnostic: request
+                .cache_diagnostics
+                .as_ref()
+                .map(|trace| trace.attempt()),
+            admitted: None,
+        };
+        let result = if protocol == PROTOCOL_CHAT {
+            self.complete_chat_stream(request, sink, codec, observer, &mut attempt)
+                .await
+        } else {
+            self.complete_responses_stream(request, sink, codec, observer, &mut attempt)
+                .await
+        };
+        let usage = match &result {
+            Ok(output) => Some(&output.usage),
+            Err(error) => error.error.reported_usage(),
+        };
+        if let Some(diagnostic) = attempt.diagnostic {
+            diagnostic.finish(usage, result.is_ok());
+        }
+        if let (Some(audit), Some(number)) = (&request.attempt_observer, attempt.admitted)
+            && let Err(error) = audit.settle(number, usage).await
+        {
+            return Err(ProtocolError::from(AgentError::failed_with_usage(
+                usage.cloned().unwrap_or_default(),
+                error,
+            )));
+        }
+        result
+    }
+
     async fn send_wire_request(
         &self,
         url: &str,
         payload: &Value,
-        protocol: &'static str,
         observer: Option<&dyn OpenAiCallObserver>,
+        request: &ModelRequest,
+        attempt: &mut ProtocolAttempt,
     ) -> Result<reqwest::Response, ProtocolError> {
-        let outgoing = self
+        let cancel = &request.cancel;
+        let protocol = match attempt.protocol {
+            ModelAttemptProtocol::ChatCompletions => "chat_completions",
+            ModelAttemptProtocol::Responses => "responses",
+        };
+        if cancel.is_cancelled() {
+            return Err(ProtocolError::from(AgentError::Cancelled));
+        }
+        let builder = self
             .client
             .post(url)
             .bearer_auth(&self.config.api_key)
-            .json(payload)
+            .json(payload);
+        let outgoing = self
+            .gateway_session
+            .apply(builder, request.prompt_cache_key.as_deref())
+            .map_err(ProtocolError::from)?
             .build()
             .map_err(|error| ProtocolError::transport(true, format!("request failed: {error}")))?;
         if let Some(body) = outgoing.body().and_then(reqwest::Body::as_bytes) {
             diagnostics::observe_request(observer, protocol, body, payload);
         }
-        self.client
-            .execute(outgoing)
-            .await
-            .map_err(|error| ProtocolError::transport(true, format!("request failed: {error}")))
+        let send = async {
+            if let Some(audit) = &request.attempt_observer {
+                attempt.admitted = Some(audit.admit(attempt.protocol).await?);
+                if cancel.is_cancelled() {
+                    return Err(ProtocolError::from(AgentError::Cancelled));
+                }
+            }
+            if let Some(diagnostic) = &mut attempt.diagnostic
+                && let Some(body) = outgoing.body().and_then(reqwest::Body::as_bytes)
+            {
+                let routing = cache_diagnostics::routing_digest(outgoing.headers());
+                diagnostic.observe_wire(
+                    cache_diagnostics::capture(protocol, body, payload)
+                        .with_routing_digest(routing),
+                );
+            }
+            self.client.execute(outgoing).await.map_err(|error| {
+                let message = format!("request failed: {error}");
+                if error.is_timeout() {
+                    ProtocolError::interruption(ModelTransportProblem::Timeout, message)
+                } else {
+                    ProtocolError::transport(true, message)
+                }
+            })
+        };
+        let response = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => Err(ProtocolError::from(AgentError::Cancelled)),
+            result = send => result,
+        }?;
+        if let Some(wait) = quota::descriptor(
+            response.status().as_u16(),
+            response.headers(),
+            response.url().as_str(),
+            url,
+            self.require_relay_retry_authorization && protocol == "responses",
+            quota::now_ms(),
+        ) {
+            drop(response);
+            let delay = quota::wait(wait, &self.config.api_key, cancel)
+                .await
+                .map_err(ProtocolError::from)?;
+            // No model output was delivered. The existing retry wrapper still
+            // charges this retry and observes the original cancellation/budget.
+            return Err(ProtocolError::http_transport(
+                true,
+                delay,
+                "trusted relay quota wait ended with an exact-body retry grant".into(),
+                true,
+            ));
+        }
+        Ok(response)
     }
 
     async fn complete_chat_stream(
@@ -529,29 +1058,51 @@ impl OpenAiProvider {
         sink: &dyn ModelEventSink,
         codec: &ToolNameCodec,
         observer: Option<&dyn OpenAiCallObserver>,
+        attempt: &mut ProtocolAttempt,
     ) -> Result<ModelOutput, ProtocolError> {
         let mut payload = build_chat_wire_request(request, &self.config, codec);
+        self.prompt_cache_mode
+            .apply_chat_key(&mut payload, request.prompt_cache_key.as_deref());
         self.chat_thinking.apply(&mut payload);
+        self.service_tier.apply(&mut payload);
         let url = format!(
             "{}/chat/completions",
             self.config.base_url.trim_end_matches('/')
         );
 
         let response = self
-            .send_wire_request(&url, &payload, "chat_completions", observer)
+            .send_wire_request(&url, &payload, observer, request, attempt)
             .await?;
 
         let status = response.status();
         if !status.is_success() {
             let code = status.as_u16();
+            if let Some(error) =
+                relay_admission_refusal(&response, &url, self.trust_relay_stop_reasons)
+            {
+                diagnostics::observe_http_error(observer, "chat_completions", code, "", None);
+                cache_diagnostics::rejected(&mut attempt.diagnostic, code, "");
+                return Err(ProtocolError::from(error));
+            }
+            let relay_authorized = relay_retry_authorized(&response, &url);
+            let relay_stop = relay_stop_reason(
+                response.headers(),
+                response.url().as_str(),
+                &url,
+                self.require_relay_retry_authorization,
+            );
             let retry_after =
                 parse_retry_after(response.headers().get(RETRY_AFTER), SystemTime::now());
-            let body = bounded_error_body(response, self.config.timeout).await;
-            diagnostics::observe_http_error(observer, "chat_completions", code, &body);
+            let body = bounded_error_body(response, self.config.timeout, &request.cancel)
+                .await
+                .map_err(ProtocolError::from)?;
+            diagnostics::observe_http_error(observer, "chat_completions", code, &body, None);
+            cache_diagnostics::rejected(&mut attempt.diagnostic, code, &body);
             return Err(ProtocolError::http_transport(
-                http_status_retryable(code, &body),
+                relay_authorized || http_status_retryable(code, &body),
                 retry_after,
-                format!("HTTP {code}: {}", truncate_error_body(&body)),
+                http_failure_message(code, &body, relay_stop),
+                relay_authorized,
             ));
         }
 
@@ -589,8 +1140,8 @@ impl OpenAiProvider {
                         )));
                     }
                     _ = tokio::time::sleep_until(idle_deadline) => {
-                        return Err(ProtocolError::transport(
-                            true,
+                        return Err(ProtocolError::interruption(
+                            ModelTransportProblem::Timeout,
                             format!(
                                 "provider stream stalled: no bytes for {:?}",
                                 self.config.timeout
@@ -649,10 +1200,7 @@ impl OpenAiProvider {
                                 ));
                             }
                             Some(Err(error)) => {
-                                return Err(ProtocolError::transport(
-                                    true,
-                                    format!("stream error: {error}"),
-                                ));
+                                return Err(ProtocolError::response_read(error));
                             }
                             None => {
                                 // The stream closed without a trailing blank
@@ -692,8 +1240,9 @@ impl OpenAiProvider {
                 return Err(ProtocolError::from(AgentError::failed_with_usage(
                     usage,
                     AgentError::ModelOutputLimit {
-                        reason: "Chat Completions stream ended with finish_reason=length;                          the model output was truncated"
-                            .into(),
+                        reason: accumulator.take_terminal_error().unwrap_or_else(|| {
+                            "Chat Completions stream ended with finish_reason=length".into()
+                        }),
                     },
                 )));
             }
@@ -709,7 +1258,8 @@ impl OpenAiProvider {
             if !saw_done {
                 return Err(ProtocolError::from(AgentError::failed_with_usage(
                     usage,
-                    AgentError::Transport {
+                    AgentError::ModelTransport {
+                        problem: ModelTransportProblem::IncompleteStream,
                         retryable: true,
                         message: "Chat Completions stream ended before the [DONE] marker".into(),
                     },
@@ -737,6 +1287,7 @@ impl OpenAiProvider {
                 content,
                 tool_calls,
                 usage,
+                response_state: None,
             })
         };
         match read.await {
@@ -751,29 +1302,78 @@ impl OpenAiProvider {
         sink: &dyn ModelEventSink,
         codec: &ToolNameCodec,
         observer: Option<&dyn OpenAiCallObserver>,
+        attempt: &mut ProtocolAttempt,
     ) -> Result<ModelOutput, ProtocolError> {
-        let mut payload =
-            build_responses_wire_request(request, &self.config, codec, self.prompt_cache_mode);
-        self.responses_reasoning_effort.apply(&mut payload);
+        let rendered;
+        let payload = if let Some(prepared) = &request.prepared_cache {
+            prepared.payload()
+        } else {
+            let mut payload =
+                build_responses_wire_request(request, &self.config, codec, self.prompt_cache_mode);
+            self.responses_reasoning_effort.apply(&mut payload);
+            self.service_tier.apply(&mut payload);
+            rendered = payload;
+            &rendered
+        };
         let url = format!("{}/responses", self.config.base_url.trim_end_matches('/'));
         let response = self
-            .send_wire_request(&url, &payload, "responses", observer)
+            .send_wire_request(&url, payload, observer, request, attempt)
             .await?;
 
         let status = response.status();
         if !status.is_success() {
             let code = status.as_u16();
+            if let Some(error) =
+                relay_admission_refusal(&response, &url, self.trust_relay_stop_reasons)
+            {
+                diagnostics::observe_http_error(observer, "responses", code, "", None);
+                cache_diagnostics::rejected(&mut attempt.diagnostic, code, "");
+                return Err(ProtocolError::from(error));
+            }
+            let relay_authorized = relay_retry_authorized(&response, &url);
+            let relay_stop = relay_stop_reason(
+                response.headers(),
+                response.url().as_str(),
+                &url,
+                self.require_relay_retry_authorization,
+            );
+            let incomplete_reason = relay_incomplete_reason(
+                response.headers(),
+                response.url().as_str(),
+                &url,
+                self.require_relay_retry_authorization,
+            );
+            let output_regeneration = relay_output_regeneration_authorized(
+                &response,
+                &url,
+                self.require_relay_retry_authorization,
+            );
             let retry_after =
                 parse_retry_after(response.headers().get(RETRY_AFTER), SystemTime::now());
-            let body = bounded_error_body(response, self.config.timeout).await;
-            diagnostics::observe_http_error(observer, "responses", code, &body);
+            let body = bounded_error_body(response, self.config.timeout, &request.cancel)
+                .await
+                .map_err(ProtocolError::from)?;
+            diagnostics::observe_http_error(observer, "responses", code, &body, incomplete_reason);
+            cache_diagnostics::rejected(&mut attempt.diagnostic, code, &body);
             if responses_endpoint_unsupported(code, &body) {
                 return Err(ProtocolError::unsupported(code, &body));
             }
+            let mut message = http_failure_message(code, &body, relay_stop);
+            if let Some(reason) = incomplete_reason {
+                message.push_str(&format!(" [relay_incomplete_reason={}]", reason.as_str()));
+            }
+            if output_regeneration {
+                // Keep transport retry disabled. Runtime may make a new,
+                // smaller decision; the relay retains the old reservation.
+                return Err(ProtocolError::from(AgentError::ModelOutputLimit {
+                    reason: message,
+                }));
+            }
             return Err(ProtocolError::http_transport(
-                http_status_retryable(code, &body),
+                relay_authorized || http_status_retryable(code, &body),
                 retry_after,
-                format!("HTTP {code}: {}", truncate_error_body(&body)),
+                message,
+                relay_authorized,
             ));
         }
 
@@ -805,8 +1405,8 @@ impl OpenAiProvider {
                         )));
                     }
                     _ = tokio::time::sleep_until(idle_deadline) => {
-                        return Err(ProtocolError::transport(
-                            true,
+                        return Err(ProtocolError::interruption(
+                            ModelTransportProblem::Timeout,
                             format!(
                                 "provider stream stalled: no bytes for {:?}",
                                 self.config.timeout
@@ -855,7 +1455,7 @@ impl OpenAiProvider {
                                 ));
                             }
                             Some(Err(error)) => {
-                                return Err(ProtocolError::transport(true, format!("stream error: {error}")));
+                                return Err(ProtocolError::response_read(error));
                             }
                             None => {
                                 // Stream closed without a trailing blank line;
@@ -909,7 +1509,8 @@ impl OpenAiProvider {
             if !accumulator.is_completed() {
                 return Err(ProtocolError::from(AgentError::failed_with_usage(
                     usage,
-                    AgentError::Transport {
+                    AgentError::ModelTransport {
+                        problem: ModelTransportProblem::IncompleteStream,
                         retryable: true,
                         message: "Responses stream ended before the response.completed marker"
                             .into(),
@@ -918,22 +1519,18 @@ impl OpenAiProvider {
             }
             // Same take-by-value as the Chat path: every failure from here
             // on already carries this attempt's snapshot.
-            let (content, tool_calls, usage) = std::mem::take(&mut accumulator)
-                .finalize()
+            let mut output = std::mem::take(&mut accumulator)
+                .finalize_with_state(responses_provider_key(&self.config))
                 .map_err(|error| {
                     ProtocolError::from(AgentError::failed_with_usage(usage, error))
                 })?;
-            let tool_calls = codec.remap_calls(tool_calls);
+            output.tool_calls = codec.remap_calls(output.tool_calls);
             // C4 (R6): a Done-sink failure must not discard the usage this
             // (billed) attempt already reported.
             sink.on_chunk(ModelChunk::Done).await.map_err(|error| {
-                ProtocolError::from(AgentError::failed_with_usage(usage.clone(), error))
+                ProtocolError::from(AgentError::failed_with_usage(output.usage.clone(), error))
             })?;
-            Ok(ModelOutput {
-                content,
-                tool_calls,
-                usage,
-            })
+            Ok(output)
         };
         match read.await {
             Ok(output) => Ok(output),
@@ -947,11 +1544,9 @@ fn build_chat_wire_request(
     config: &OpenAiConfig,
     codec: &ToolNameCodec,
 ) -> Value {
-    // C1/C2 (R2/R3): this adapter has no confirmed cache capability signal
-    // for the Chat dialect (the explicit mode is Responses-only and
-    // validated at configuration time), so neither the routing key nor any
-    // write-policy shape is mapped here: the payload stays byte-identical
-    // for every request, keyed or not, policy-marked or not.
+    // Unconfirmed Chat endpoints retain their historical wire bytes. The
+    // explicit ChatKeyed opt-in adds only routing metadata at the send site;
+    // no Chat mode translates a write policy into unsupported breakpoints.
     let messages: Vec<Value> = request
         .messages
         .iter()
@@ -1093,11 +1688,34 @@ pub(crate) fn place_declared_breakpoint(payload: &mut Value) -> DeclaredBreakpoi
     }
 }
 
+fn responses_provider_key(config: &OpenAiConfig) -> String {
+    // Account/endpoint/model identity is private and one-way, never a key,
+    // task authority or a server-side conversation reference.
+    agent_contracts::ContentDigest::sha256_bytes(
+        format!(
+            "responses\n{}\n{}\n{}",
+            config.base_url, config.model, config.api_key
+        )
+        .as_bytes(),
+    )
+    .to_string()
+}
+
 fn build_responses_wire_request(
     request: &ModelRequest,
     config: &OpenAiConfig,
     codec: &ToolNameCodec,
     cache_mode: OpenAiPromptCacheMode,
+) -> Value {
+    build_responses_wire_mapped(request, config, codec, cache_mode, None)
+}
+
+fn build_responses_wire_mapped(
+    request: &ModelRequest,
+    config: &OpenAiConfig,
+    codec: &ToolNameCodec,
+    cache_mode: OpenAiPromptCacheMode,
+    mut message_ends: Option<&mut Vec<usize>>,
 ) -> Value {
     let confirmed_explicit = cache_mode == OpenAiPromptCacheMode::ResponsesExplicit;
     let boundary_index = confirmed_explicit
@@ -1117,45 +1735,103 @@ fn build_responses_wire_request(
         std::collections::HashSet::new()
     };
     let mut input = Vec::with_capacity(request.messages.len());
+    let provider_key = responses_provider_key(config);
     for (message_index, message) in request.messages.iter().enumerate() {
         let first_new_item = input.len();
-        match message.role {
-            ModelRole::System | ModelRole::User | ModelRole::Assistant => {
-                if !message.content.is_empty() {
-                    let content = if boundary_index == Some(message_index)
-                        && !declared_breakpoints.contains(&message_index)
-                    {
-                        json!([{
-                            "type": "input_text",
-                            "text": message.content,
-                            "prompt_cache_breakpoint": {"mode": "explicit"},
-                        }])
-                    } else {
-                        json!(message.content)
-                    };
-                    input.push(json!({
-                        "role": role_name(message.role),
-                        "content": content,
-                    }));
-                }
-                if message.role == ModelRole::Assistant {
-                    input.extend(message.tool_calls.iter().map(|call| {
-                        json!({
-                            "type": "function_call",
-                            "call_id": call.id,
-                            "name": codec.to_wire(&call.name),
-                            "arguments": call.arguments.to_string(),
+        let replay = message.response_state.as_ref().filter(|state| {
+            message.role == ModelRole::Assistant
+                && state.protocol == "openai.responses.v1"
+                && state.provider_key == provider_key
+                && state
+                    .omitted_reason
+                    .as_deref()
+                    .is_none_or(|reason| reason == "input_budget_partial_reasoning")
+                && !state.items.is_empty()
+                && state.items.len() <= agent_contracts::MAX_MODEL_RESPONSE_STATE_ITEMS
+                && serde_json::to_vec(&state.items)
+                    .is_ok_and(|v| v.len() <= agent_contracts::MAX_MODEL_RESPONSE_STATE_BYTES)
+                && state.items.iter().all(|item| match item["type"].as_str() {
+                    Some("reasoning") => {
+                        item["encrypted_content"].is_string() || item["summary"].is_array()
+                    }
+                    Some("message") => item["role"].as_str().is_none_or(|role| role == "assistant"),
+                    Some("function_call") => message.tool_calls.iter().any(|call| {
+                        item["call_id"] == call.id
+                            && item["name"].as_str().is_some_and(|name| {
+                                codec.decode_wire_name(name) == codec.decode_wire_name(&call.name)
+                            })
+                            && item["arguments"]
+                                .as_str()
+                                .and_then(|v| serde_json::from_str::<Value>(v).ok())
+                                .as_ref()
+                                == Some(&call.arguments)
+                    }),
+                    _ => false,
+                })
+                && message.tool_calls.iter().all(|call| {
+                    state
+                        .items
+                        .iter()
+                        .filter(|item| {
+                            item["type"] == "function_call" && item["call_id"] == call.id
                         })
-                    }));
-                }
+                        .count()
+                        == 1
+                })
+        });
+        if let Some(state) = replay {
+            input.extend(state.items.iter().cloned());
+        } else {
+            if message.response_state.is_some() {
+                input.push(json!({"role":"user", "content":"PROVIDER CONTINUATION: unavailable or omitted for this exchange (bounded state/profile validation). Public commentary and executed call receipts remain; this is not task completion or retry authority."}));
             }
-            ModelRole::Tool => {
-                if let Some(call_id) = &message.tool_call_id {
-                    input.push(json!({
-                        "type": "function_call_output",
-                        "call_id": call_id,
-                        "output": message.content,
-                    }));
+            match message.role {
+                ModelRole::System | ModelRole::User | ModelRole::Assistant => {
+                    if !message.content.is_empty() {
+                        let content = if boundary_index == Some(message_index)
+                            && !declared_breakpoints.contains(&message_index)
+                        {
+                            json!([{
+                                "type": "input_text",
+                                "text": message.content,
+                                "prompt_cache_breakpoint": {"mode": "explicit"},
+                            }])
+                        } else {
+                            json!(message.content)
+                        };
+                        input.push(json!({
+                            "role": role_name(message.role),
+                            "content": content,
+                        }));
+                        if message.role == ModelRole::Assistant
+                            && let Some(phase) = message
+                                .response_state
+                                .as_ref()
+                                .and_then(|state| state.phase.as_deref())
+                            && matches!(phase, "commentary" | "final_answer")
+                        {
+                            input.last_mut().unwrap()["phase"] = json!(phase);
+                        }
+                    }
+                    if message.role == ModelRole::Assistant {
+                        input.extend(message.tool_calls.iter().map(|call| {
+                            json!({
+                                "type": "function_call",
+                                "call_id": call.id,
+                                "name": codec.to_wire(&call.name),
+                                "arguments": call.arguments.to_string(),
+                            })
+                        }));
+                    }
+                }
+                ModelRole::Tool => {
+                    if let Some(call_id) = &message.tool_call_id {
+                        input.push(json!({
+                            "type": "function_call_output",
+                            "call_id": call_id,
+                            "output": message.content,
+                        }));
+                    }
                 }
             }
         }
@@ -1196,6 +1872,9 @@ fn build_responses_wire_request(
                 );
             }
         }
+        if let Some(ends) = message_ends.as_deref_mut() {
+            ends.push(input.len());
+        }
     }
 
     let tools: Vec<Value> = request
@@ -1207,6 +1886,10 @@ fn build_responses_wire_request(
                 "name": codec.to_wire(&tool.name),
                 "description": tool.description,
                 "parameters": tool.input_schema,
+                // ToolSpec schemas retain optional fields and general JSON
+                // Schema semantics. Do not let Responses silently normalize
+                // them into a different strict schema than Chat Completions.
+                "strict": false,
             })
         })
         .collect();
@@ -1216,6 +1899,7 @@ fn build_responses_wire_request(
         "tools": tools,
         "stream": true,
         "store": false,
+        "include": ["reasoning.encrypted_content"],
     });
     if confirmed_explicit && (boundary_index.is_some() || !request.cache_breakpoints.is_empty()) {
         // N04: declared breakpoints alone (with the confirmed capability)
@@ -1246,12 +1930,7 @@ fn build_responses_wire_request(
     // guarantees to keep stable per task/isolation domain; the transport
     // never derives one. Unknown endpoints and keyless requests keep the
     // exact historical payload.
-    if confirmed_explicit
-        && let Some(key) = request.prompt_cache_key.as_deref()
-        && !key.is_empty()
-    {
-        wire["prompt_cache_key"] = json!(key);
-    }
+    cache_mode.apply_responses_key(&mut wire, request.prompt_cache_key.as_deref());
     if config.send_stream_options {
         wire["stream_options"] = json!({ "include_obfuscation": false });
     }
@@ -1298,7 +1977,186 @@ mod tests {
     use agent_contracts::{
         CancellationToken, ModelMessage, ModelTransport, ToolSemanticRole, ToolSpec,
     };
+    use std::sync::Arc;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[test]
+    fn relay_incomplete_diagnostics_are_endpoint_bound_and_not_retry_authority() {
+        let url = "http://127.0.0.1:1234/v1/responses";
+        for reason in [
+            "max_output_tokens",
+            "max_messages",
+            "content_filter",
+            "steered",
+        ] {
+            let mut headers = reqwest::header::HeaderMap::new();
+            headers.insert("x-relay-stop-reason", "usage_unknown".parse().unwrap());
+            headers.insert("x-relay-incomplete-reason", reason.parse().unwrap());
+            assert_eq!(
+                relay_incomplete_reason(&headers, url, url, true)
+                    .unwrap()
+                    .as_str(),
+                reason
+            );
+            assert_eq!(relay_incomplete_reason(&headers, url, url, false), None);
+            assert_eq!(
+                relay_incomplete_reason(&headers, "http://other/v1/responses", url, true),
+                None
+            );
+            headers.append("x-relay-incomplete-reason", reason.parse().unwrap());
+            assert_eq!(relay_incomplete_reason(&headers, url, url, true), None);
+            headers.insert(
+                "x-relay-incomplete-reason",
+                "untrusted-secret".parse().unwrap(),
+            );
+            assert_eq!(relay_incomplete_reason(&headers, url, url, true), None);
+            headers.insert("x-relay-incomplete-reason", reason.parse().unwrap());
+            headers.insert(
+                "x-relay-stop-reason",
+                "retryable_upstream_inference".parse().unwrap(),
+            );
+            assert_eq!(relay_incomplete_reason(&headers, url, url, true), None);
+        }
+    }
+
+    #[test]
+    fn relay_retry_policy_stops_remain_diagnostic_and_never_authorize_retry() {
+        let url = "http://127.0.0.1:1234/v1/responses";
+        for reason in [
+            "responses_tool_item_identity_conflict",
+            "retry_request_limit",
+            "retry_run_limit",
+            "retry_unknown_streak_limit",
+            "retry_attempt_headroom",
+            "retry_input_headroom",
+            "retry_output_headroom",
+            "retry_price_headroom",
+            "retry_record_write_failed",
+        ] {
+            let mut headers = reqwest::header::HeaderMap::new();
+            headers.insert("x-relay-stop-reason", reason.parse().unwrap());
+            assert_eq!(relay_stop_reason(&headers, url, url, true), Some(reason));
+            assert_eq!(relay_stop_reason(&headers, url, url, false), None);
+            let error = deny_unqualified_transport_retry(AgentError::Transport {
+                retryable: true,
+                message: http_failure_message(423, "", relay_stop_reason(&headers, url, url, true)),
+            });
+            assert!(matches!(
+                error,
+                AgentError::Transport {
+                    retryable: false,
+                    ..
+                }
+            ));
+            assert!(error.to_string().contains(reason));
+        }
+    }
+
+    #[test]
+    fn relay_stop_reason_is_opt_in_endpoint_bound_and_never_retry_authority() {
+        let url = "http://127.0.0.1:1234/v1/responses";
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert("x-relay-stop-reason", "input_limit".parse().unwrap());
+        assert_eq!(
+            relay_stop_reason(&headers, url, url, true),
+            Some("input_limit")
+        );
+        assert_eq!(relay_stop_reason(&headers, url, url, false), None);
+        assert_eq!(
+            relay_stop_reason(&headers, "http://other/v1/responses", url, true),
+            None
+        );
+        let message = http_failure_message(429, "", Some("input_limit"));
+        let error = deny_unqualified_transport_retry(AgentError::Transport {
+            retryable: true,
+            message,
+        });
+        assert!(
+            matches!(error,AgentError::Transport { retryable:false, message } if message.contains("relay_stop_reason=input_limit"))
+        );
+        headers.append("x-relay-stop-reason", "input_limit".parse().unwrap());
+        assert_eq!(relay_stop_reason(&headers, url, url, true), None);
+        headers.insert("x-relay-stop-reason", "untrusted text".parse().unwrap());
+        assert_eq!(relay_stop_reason(&headers, url, url, true), None);
+    }
+
+    #[tokio::test]
+    async fn review_pre_cancelled_requests_never_reach_http() {
+        for protocol in [
+            OpenAiProtocol::ChatCompletions,
+            OpenAiProtocol::Responses,
+            OpenAiProtocol::Auto,
+        ] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = tokio::spawn(async move {
+                if let Ok(Ok((mut socket, _))) =
+                    tokio::time::timeout(Duration::from_millis(200), listener.accept()).await
+                {
+                    read_complete_http_request(&mut socket).await;
+                    socket.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await.unwrap();
+                    true
+                } else {
+                    false
+                }
+            });
+            let mut config = dummy_config(format!("http://{address}/v1"));
+            config.protocol = protocol;
+            let provider =
+                OpenAiProvider::with_client(config, Client::builder().no_proxy().build().unwrap());
+            let request = fs_list_request();
+            request.cancel.cancel();
+            let result = provider.complete(request).await;
+            let reached_http = server.await.unwrap();
+            assert!(
+                !reached_http,
+                "pre-cancelled {protocol:?} request reached HTTP"
+            );
+            assert!(
+                matches!(result, Err(error) if matches!(error.failure_source(), AgentError::Cancelled))
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn review_cancellation_interrupts_waiting_for_http_headers() {
+        for protocol in [OpenAiProtocol::ChatCompletions, OpenAiProtocol::Responses] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let (sent, received) = tokio::sync::oneshot::channel();
+            let release = std::sync::Arc::new(tokio::sync::Notify::new());
+            let server_release = release.clone();
+            let server = tokio::spawn(async move {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                read_complete_http_request(&mut socket).await;
+                sent.send(()).unwrap();
+                server_release.notified().await;
+                let _ = socket.write_all(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+            });
+            let mut config = dummy_config(format!("http://{address}/v1"));
+            config.protocol = protocol;
+            let provider =
+                OpenAiProvider::with_client(config, Client::builder().no_proxy().build().unwrap());
+            let request = fs_list_request();
+            let cancel = request.cancel.clone();
+            let mut call = tokio::spawn(async move { provider.complete(request).await });
+            received.await.unwrap();
+            cancel.cancel();
+            let cancelled = tokio::time::timeout(Duration::from_millis(250), &mut call).await;
+            release.notify_one();
+            server.await.unwrap();
+            let result = match cancelled {
+                Ok(result) => result.unwrap(),
+                Err(_) => {
+                    let _ = call.await;
+                    panic!("{protocol:?} ignored cancellation while waiting for headers");
+                }
+            };
+            assert!(
+                matches!(result, Err(error) if matches!(error.failure_source(), AgentError::Cancelled))
+            );
+        }
+    }
 
     /// COST-4 (D02): a request-level output ceiling overrides the
     /// transport's profile cap in BOTH wire dialects — the compactor's
@@ -1553,8 +2411,143 @@ mod tests {
         assert_eq!(wire["input"][3]["type"], "function_call_output");
         assert_eq!(wire["input"][3]["call_id"], "call-1");
         assert_eq!(wire["tools"][0]["type"], "function");
+        assert_eq!(wire["tools"][0]["strict"], false);
+        assert_eq!(
+            wire["tools"][0]["parameters"],
+            request.tools[0].input_schema
+        );
         assert_eq!(wire["tools"][0]["name"], "fs_list");
         assert!(wire["tools"][0].get("function").is_none());
+    }
+
+    #[test]
+    fn continuation_foreign_profile_bad_call_and_oversize_fall_back_to_public_receipts() {
+        let config = dummy_config("https://local.invalid/v1".into());
+        let call = agent_contracts::ToolCall {
+            id: "call-1".into(),
+            name: "fs.read".into(),
+            arguments: json!({"path":"source.txt"}),
+        };
+        let mut message = ModelMessage::assistant_tool_calls(vec![call]);
+        message.content = "public plan".into();
+        let state = agent_contracts::ModelResponseState {
+            protocol: "openai.responses.v1".into(),
+            provider_key: responses_provider_key(&config),
+            estimated_input_tokens: None,
+            items: vec![
+                json!({"type":"reasoning","encrypted_content":"local-opaque","summary":[]}),
+                json!({"type":"function_call","call_id":"call-1","name":"fs_read","arguments":"{\"path\":\"source.txt\"}"}),
+            ],
+            phase: Some("commentary".into()),
+            omitted_reason: None,
+        };
+        for variant in 0..5 {
+            let mut changed = state.clone();
+            match variant {
+                1 => changed.provider_key = "foreign-profile".into(),
+                2 => changed.items[1]["name"] = json!("fs_write"),
+                3 => changed.items.push(changed.items[1].clone()),
+                4 => {
+                    changed.items[0]["encrypted_content"] =
+                        json!("x".repeat(agent_contracts::MAX_MODEL_RESPONSE_STATE_BYTES + 1))
+                }
+                _ => {}
+            }
+            message.response_state = Some(changed);
+            let request = ModelRequest {
+                messages: vec![
+                    message.clone(),
+                    ModelMessage::tool_result("call-1", "fs.read", "observed"),
+                ],
+                ..Default::default()
+            };
+            let codec = ToolNameCodec::from_request(&request).unwrap();
+            let wire = build_responses_wire_request(
+                &request,
+                &config,
+                &codec,
+                OpenAiPromptCacheMode::ProviderDefault,
+            );
+            let input = wire["input"].as_array().unwrap();
+            assert_eq!(
+                input
+                    .iter()
+                    .filter(|item| item["type"] == "function_call")
+                    .count(),
+                1
+            );
+            assert_eq!(
+                input
+                    .iter()
+                    .filter(|item| item["type"] == "function_call_output")
+                    .count(),
+                1
+            );
+            assert_eq!(
+                input.iter().any(|item| item["type"] == "reasoning"),
+                variant == 0
+            );
+            if variant != 0 {
+                assert!(input.iter().any(|item| item["role"]=="assistant" && item["content"]=="public plan"));
+            }
+        }
+    }
+
+    #[test]
+    fn responses_patch_wire_matches_relay_contract_fixture() {
+        // The Python relay HTTP test consumes these same tools/input fields.
+        // Build them with the real Native codec and Responses serializer so a
+        // relay fixture cannot silently bypass the edit.patch -> edit_patch hop.
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../scripts/tests/fixtures/native_edit_patch_responses_wire.json"
+        ))
+        .unwrap();
+        let request = ModelRequest {
+            messages: vec![
+                ModelMessage::assistant_tool_calls(vec![agent_contracts::ToolCall {
+                    id: "call-old".into(),
+                    name: "edit.patch".into(),
+                    arguments: json!({}),
+                }]),
+                ModelMessage::tool_result("call-old", "edit.patch", "ok"),
+            ],
+            tools: ["edit.patch", "fs.read"]
+                .iter()
+                .zip(fixture["tools"].as_array().unwrap())
+                .map(|(name, tool)| ToolSpec {
+                    name: (*name).into(),
+                    description: tool["description"].as_str().unwrap().into(),
+                    input_schema: tool["parameters"].clone(),
+                    risk: if *name == "edit.patch" {
+                        agent_contracts::ToolRisk::WorkspaceWrite
+                    } else {
+                        agent_contracts::ToolRisk::ReadOnly
+                    },
+                    output_budget: None,
+                    roles: vec![],
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let mut config = dummy_config("http://127.0.0.1:9/v1".into());
+        config.protocol = OpenAiProtocol::Responses;
+        let codec = ToolNameCodec::from_request(&request).unwrap();
+        let wire = build_responses_wire_request(
+            &request,
+            &config,
+            &codec,
+            OpenAiPromptCacheMode::ProviderDefault,
+        );
+        assert_eq!(wire["tools"], fixture["tools"]);
+        assert_eq!(wire["input"], fixture["input"]);
+        assert_eq!(wire["tools"][0]["name"], "edit_patch");
+        assert_eq!(wire["tools"][0]["strict"], false);
+        assert_eq!(codec.decode_wire_name("edit_patch"), "edit.patch");
+        assert_eq!(request.tools[0].name, "edit.patch");
+        assert_eq!(
+            request.tools[0].input_schema["properties"]["files"]["maxItems"],
+            16
+        );
     }
 
     #[test]
@@ -1608,6 +2601,51 @@ mod tests {
         }
     }
 
+    #[test]
+    fn cache_capability_declaration_is_explicit_and_survives_retry_wrapping() {
+        let automatic = agent_contracts::ModelCacheCapabilities {
+            mechanism: agent_contracts::CacheMechanism::AutomaticPrefix,
+            usage_reporting: agent_contracts::CacheUsageReporting::Read,
+        };
+        let explicit = agent_contracts::ModelCacheCapabilities {
+            mechanism: agent_contracts::CacheMechanism::ExplicitBreakpoints,
+            usage_reporting: agent_contracts::CacheUsageReporting::ReadWrite,
+        };
+        let config = dummy_config("https://unconfirmed.invalid/v1".into());
+        assert_eq!(
+            OpenAiProvider::new(config.clone()).cache_capabilities(),
+            None
+        );
+        assert!(
+            OpenAiProvider::new(config.clone())
+                .with_cache_capabilities(Some(explicit))
+                .is_err()
+        );
+        let provider = OpenAiProvider::new(config.clone())
+            .with_cache_capabilities(Some(automatic))
+            .unwrap();
+        assert_eq!(
+            RetryingTransport::new(provider, 2, Duration::ZERO).cache_capabilities(),
+            Some(automatic)
+        );
+        let config = OpenAiConfig {
+            protocol: OpenAiProtocol::Responses,
+            ..config
+        };
+        assert!(
+            OpenAiProvider::new(config.clone())
+                .with_cache_capabilities(Some(automatic))
+                .unwrap()
+                .with_prompt_cache_mode(OpenAiPromptCacheMode::ResponsesExplicit)
+                .is_err()
+        );
+        let provider = OpenAiProvider::new(config)
+            .with_prompt_cache_mode(OpenAiPromptCacheMode::ResponsesExplicit)
+            .unwrap();
+        assert_eq!(provider.cache_capabilities(), Some(explicit));
+        assert!(provider.with_cache_capabilities(Some(automatic)).is_err());
+    }
+
     fn fs_list_request() -> ModelRequest {
         ModelRequest {
             messages: vec![ModelMessage::user("list files")],
@@ -1638,7 +2676,7 @@ mod tests {
         }
     }
 
-    async fn read_complete_http_request(socket: &mut tokio::net::TcpStream) {
+    pub(super) async fn read_complete_http_request(socket: &mut tokio::net::TcpStream) -> Vec<u8> {
         const MAX_TEST_REQUEST_BYTES: usize = 64 * 1024;
         let mut request = Vec::new();
         let mut buf = [0u8; 4096];
@@ -1668,9 +2706,207 @@ mod tests {
                 })
                 .unwrap_or_default();
             if request.len() >= header_end.saturating_add(content_length) {
-                return;
+                return request;
             }
         }
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
+    enum AttemptRow {
+        Admitted(ModelAttemptProtocol, u32),
+        Settled(u32, Option<(u64, u64)>),
+    }
+
+    #[derive(Default)]
+    struct AttemptAudit {
+        refuse: bool,
+        rows: std::sync::Mutex<Vec<AttemptRow>>,
+    }
+
+    #[async_trait::async_trait]
+    impl agent_contracts::ModelAttemptObserver for AttemptAudit {
+        async fn admit(&self, protocol: ModelAttemptProtocol) -> AgentResult<u32> {
+            if self.refuse {
+                return Err(AgentError::RecoveryRequired(
+                    "attempt journal unavailable".into(),
+                ));
+            }
+            let mut rows = self.rows.lock().unwrap();
+            let number = rows
+                .iter()
+                .filter(|row| matches!(row, AttemptRow::Admitted(..)))
+                .count() as u32
+                + 1;
+            rows.push(AttemptRow::Admitted(protocol, number));
+            Ok(number)
+        }
+
+        async fn settle(&self, number: u32, usage: Option<&ModelUsage>) -> AgentResult<()> {
+            self.rows.lock().unwrap().push(AttemptRow::Settled(
+                number,
+                usage.and_then(|usage| usage.input_tokens.zip(usage.output_tokens)),
+            ));
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn auto_fallback_accounts_for_both_protocol_requests() {
+        use agent_contracts::ModelAttemptProtocol::{ChatCompletions, Responses};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let audit = Arc::new(AttemptAudit::default());
+        let server = tokio::spawn({
+            let audit = audit.clone();
+            async move {
+                let (mut first, _) = listener.accept().await.unwrap();
+                assert!(
+                    read_complete_http_request(&mut first)
+                        .await
+                        .starts_with(b"POST /v1/responses ")
+                );
+                assert_eq!(
+                    *audit.rows.lock().unwrap(),
+                    [AttemptRow::Admitted(Responses, 1)]
+                );
+                first
+                    .write_all(
+                        b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    )
+                    .await
+                    .unwrap();
+                drop(first);
+                let (mut second, _) = listener.accept().await.unwrap();
+                assert!(
+                    read_complete_http_request(&mut second)
+                        .await
+                        .starts_with(b"POST /v1/chat/completions ")
+                );
+                assert_eq!(
+                    *audit.rows.lock().unwrap(),
+                    [
+                        AttemptRow::Admitted(Responses, 1),
+                        AttemptRow::Settled(1, None),
+                        AttemptRow::Admitted(ChatCompletions, 2)
+                    ]
+                );
+                let sse = concat!(
+                    "data: {\"choices\":[{\"delta\":{\"content\":\"fallback\"}}]}\n\n",
+                    "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":3}}\n\n",
+                    "data: [DONE]\n\n",
+                );
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{sse}",
+                    sse.len()
+                );
+                second.write_all(response.as_bytes()).await.unwrap();
+            }
+        });
+        let mut config = dummy_config(format!("http://{address}/v1"));
+        config.protocol = OpenAiProtocol::Auto;
+        let client = model_http_client_builder(config.timeout)
+            .no_proxy()
+            .build()
+            .unwrap();
+        let provider = OpenAiProvider::with_client(config, client);
+        let mut request = fs_list_request();
+        request.attempt_observer = Some(audit.clone());
+        let output = provider.complete(request).await.unwrap();
+        server.await.unwrap();
+        assert_eq!(output.content, "fallback");
+        assert_eq!(
+            audit.rows.lock().unwrap().last(),
+            Some(&AttemptRow::Settled(2, Some((12, 3))))
+        );
+    }
+
+    #[tokio::test]
+    async fn refused_attempt_admission_sends_no_http_request() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let config = dummy_config(format!("http://{}/v1", listener.local_addr().unwrap()));
+        let client = model_http_client_builder(config.timeout)
+            .no_proxy()
+            .build()
+            .unwrap();
+        let provider = OpenAiProvider::with_client(config, client);
+        let mut request = fs_list_request();
+        request.attempt_observer = Some(Arc::new(AttemptAudit {
+            refuse: true,
+            ..Default::default()
+        }));
+        let error = provider.complete(request).await.unwrap_err();
+        assert!(matches!(error, AgentError::RecoveryRequired(_)), "{error}");
+        assert!(
+            tokio::time::timeout(Duration::from_millis(150), listener.accept())
+                .await
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn model_transport_returns_redirect_without_resending_the_post() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let request = read_complete_http_request(&mut socket).await;
+            assert!(request.starts_with(b"POST /v1/chat/completions "));
+            socket.write_all(b"HTTP/1.1 307 Temporary Redirect\r\nLocation: /alternate\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                .await.unwrap();
+            drop(socket);
+            assert!(
+                tokio::time::timeout(Duration::from_millis(150), listener.accept())
+                    .await
+                    .is_err()
+            );
+        });
+        let config = dummy_config(format!("http://{address}/v1"));
+        let client = model_http_client_builder(config.timeout)
+            .no_proxy()
+            .build()
+            .unwrap();
+        let provider = OpenAiProvider::with_client(config, client);
+        let error = provider.complete(fs_list_request()).await.unwrap_err();
+        assert!(error.to_string().contains("307"), "{error}");
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn cumulative_budget_metadata_failure_preserves_output_and_never_replays_model_call() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut model, _) = listener.accept().await.unwrap();
+            let request = read_complete_http_request(&mut model).await;
+            assert!(request.starts_with(b"POST /v1/chat/completions "));
+            let payload = "data: {\"choices\":[{\"delta\":{\"content\":\"done\"}}]}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":3}}\n\ndata: [DONE]\n\n";
+            model.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",payload.len()).as_bytes()).await.unwrap();
+            let (mut metadata, _) = listener.accept().await.unwrap();
+            let request = read_complete_http_request(&mut metadata).await;
+            assert!(request.starts_with(b"GET /v1/budget-status "));
+            metadata
+                .write_all(
+                    b"HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                )
+                .await
+                .unwrap();
+        });
+        let provider = OpenAiProvider::with_client(
+            dummy_config(format!("http://{address}/v1")),
+            reqwest::Client::builder().no_proxy().build().unwrap(),
+        )
+        .with_cumulative_budget_feedback(true)
+        .unwrap();
+        let transport = RetryingTransport::new(provider, 3, Duration::from_millis(1));
+        let output = transport.complete(fs_list_request()).await.unwrap();
+        assert_eq!(output.content, "done");
+        assert_eq!(output.usage.input_tokens, Some(12));
+        assert_eq!(output.usage.output_tokens, Some(3));
+        assert_eq!(
+            transport.cumulative_budget_feedback().unwrap().state,
+            agent_contracts::CumulativeBudgetState::Unavailable
+        );
+        server.await.unwrap();
     }
 
     async fn serve_sse_once(sse: &'static str) -> std::net::SocketAddr {
@@ -1778,6 +3014,48 @@ Connection: close
         );
     }
 
+    #[tokio::test]
+    async fn chat_output_limit_depends_on_structured_evidence_and_keeps_usage() {
+        for (sse, structured) in [
+            (
+                concat!(
+                    "data: {\"error\":{\"code\":\"max_output_tokens\",\"message\":\"stopped\"},\"usage\":{\"prompt_tokens\":31,\"completion_tokens\":8}}\n\n",
+                    "data: [DONE]\n\n",
+                ),
+                true,
+            ),
+            (
+                concat!(
+                    "data: {\"error\":{\"message\":\"empty reply: the whole output spent on reasoning (8192 tokens)\"},\"usage\":{\"prompt_tokens\":31,\"completion_tokens\":8}}\n\n",
+                    "data: [DONE]\n\n",
+                ),
+                false,
+            ),
+        ] {
+            let addr = serve_sse_once(sse).await;
+            let provider = OpenAiProvider::with_client(
+                dummy_config(format!("http://{addr}/v1")),
+                Client::builder().no_proxy().build().unwrap(),
+            );
+            let error = provider.complete(fs_list_request()).await.unwrap_err();
+            assert_eq!(error.reported_usage().unwrap().input_tokens, Some(31));
+            if structured {
+                assert!(matches!(
+                    error.failure_source(),
+                    AgentError::ModelOutputLimit { .. }
+                ));
+            } else {
+                assert!(matches!(
+                    error.failure_source(),
+                    AgentError::Transport {
+                        retryable: true,
+                        ..
+                    }
+                ));
+            }
+        }
+    }
+
     /// COST-7 (R3-12): a length-truncated stream the provider already
     /// billed keeps its reported counters on the typed failure — the
     /// known usage is not downgraded to unknown by the failure itself.
@@ -1834,6 +3112,14 @@ Connection: close
             .expect("the partial usage frame is real evidence");
         assert_eq!(usage.input_tokens, Some(40));
         assert_eq!(usage.output_tokens, None, "absent counters stay absent");
+        assert!(matches!(
+            error.failure_source(),
+            AgentError::ModelTransport {
+                problem: ModelTransportProblem::IncompleteStream,
+                retryable: true,
+                ..
+            }
+        ));
 
         let addr = serve_sse_once(concat!(
             "data: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"length\"}]}
@@ -2062,7 +3348,8 @@ Connection: close
         assert!(
             matches!(
                 &error,
-                AgentError::Transport {
+                AgentError::ModelTransport {
+                    problem: ModelTransportProblem::Timeout,
                     retryable: true,
                     ..
                 }
@@ -2388,7 +3675,8 @@ Connection: close
             .unwrap_err();
         assert!(matches!(
             error,
-            AgentError::Transport {
+            AgentError::ModelTransport {
+                problem: ModelTransportProblem::IncompleteStream,
                 retryable: true,
                 ..
             }
@@ -2421,7 +3709,8 @@ Connection: close
             .unwrap_err();
         assert!(matches!(
             &error,
-            AgentError::Transport {
+            AgentError::ModelTransport {
+                problem: ModelTransportProblem::IncompleteStream,
                 retryable: true,
                 ..
             }
@@ -2670,7 +3959,8 @@ Connection: close
         assert!(
             matches!(
                 source,
-                AgentError::Transport {
+                AgentError::ModelTransport {
+                    problem: ModelTransportProblem::Timeout,
                     retryable: true,
                     ..
                 }
@@ -2735,7 +4025,8 @@ Connection: close
         assert!(
             matches!(
                 source,
-                AgentError::Transport {
+                AgentError::ModelTransport {
+                    problem: ModelTransportProblem::IncompleteStream,
                     retryable: true,
                     ..
                 }
@@ -2894,7 +4185,8 @@ Connection: close
         assert!(
             matches!(
                 source,
-                AgentError::Transport {
+                AgentError::ModelTransport {
+                    problem: ModelTransportProblem::Timeout,
                     retryable: true,
                     ..
                 }
@@ -2969,5 +4261,337 @@ Connection: close
         assert_eq!(output.usage.input_tokens, Some(100));
         assert_eq!(output.usage.output_tokens, Some(32));
         assert_eq!(output.usage.attempts, 2);
+    }
+
+    const RELAY_COMPLETED_FIXTURE: &str = "data: {\"type\":\"response.completed\",\"response\":{\"usage\":{\"input_tokens\":3,\"output_tokens\":2}}}\n\n";
+    const RELAY_RETRY_HEADER_FIXTURE: &str =
+        "X-Relay-Retry-Authorized: buffered_function_inference_v1\r\n";
+
+    fn relay_test_provider(addr: std::net::SocketAddr, timeout: Duration) -> OpenAiProvider {
+        let mut config = dummy_config(format!("http://{addr}/v1"));
+        config.protocol = OpenAiProtocol::Responses;
+        config.timeout = timeout;
+        OpenAiProvider::with_client(
+            config,
+            Client::builder()
+                .no_proxy()
+                .timeout(timeout)
+                .build()
+                .unwrap(),
+        )
+    }
+
+    async fn serve_relay_reply_sequence(
+        replies: Vec<(u16, &'static str, String)>,
+    ) -> (std::net::SocketAddr, tokio::task::JoinHandle<Vec<Vec<u8>>>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let mut requests = Vec::new();
+            for (status, headers, body) in replies {
+                let (mut socket, _) =
+                    tokio::time::timeout(Duration::from_secs(3), listener.accept())
+                        .await
+                        .unwrap()
+                        .unwrap();
+                requests.push(read_complete_http_request(&mut socket).await);
+                let response = format!(
+                    "HTTP/1.1 {status} Fixture\r\n{headers}Content-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                socket.write_all(response.as_bytes()).await.unwrap();
+            }
+            requests
+        });
+        (addr, server)
+    }
+
+    #[tokio::test]
+    async fn trusted_chat_budget_refusal_stops_retry_without_changing_provider_429() {
+        for recognized in [true, false] {
+            let headers = if recognized {
+                "X-Relay-Stop-Reason: input_limit\r\n"
+            } else {
+                ""
+            };
+            let expected = if recognized { 1 } else { 2 };
+            let reply = (429, headers, String::new());
+            let (addr, server) = serve_relay_reply_sequence(vec![reply; expected]).await;
+            let mut provider = relay_test_provider(addr, Duration::from_secs(2))
+                .with_trusted_relay_stop_reasons(true)
+                .unwrap();
+            provider.config.protocol = OpenAiProtocol::ChatCompletions;
+            let transport = RetryingTransport::new_buffering(provider, 2, Duration::from_millis(1))
+                .with_jitter(|delay, _| delay);
+            let error = transport.complete(fs_list_request()).await.unwrap_err();
+            if recognized {
+                assert!(matches!(
+                    error.failure_source(),
+                    AgentError::ModelAdmissionRefused {
+                        limit: agent_contracts::ModelAdmissionLimit::Input,
+                    }
+                ));
+            } else {
+                assert!(matches!(
+                    error.failure_source(),
+                    AgentError::Transport {
+                        retryable: true,
+                        ..
+                    }
+                ));
+            }
+            assert_eq!(server.await.unwrap().len(), expected);
+        }
+    }
+
+    #[tokio::test]
+    async fn relay_authority_blocks_total_timeout_reissue_while_sse_is_still_active() {
+        // Real HTTP and continuing SSE distinguish a total deadline from an
+        // idle timeout. The default provider remains a three-attempt control;
+        // the trusted-relay mode must stop after its first unknown attempt.
+        for strict in [false, true] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let stop = CancellationToken::new();
+            let server_stop = stop.clone();
+            let server = tokio::spawn(async move {
+                let mut requests = 0;
+                let mut frames = 0;
+                for _ in 0..3 {
+                    let accepted = tokio::select! {
+                        _ = server_stop.cancelled() => break,
+                        accepted = listener.accept() => accepted.unwrap(),
+                    };
+                    let mut socket = accepted.0;
+                    read_complete_http_request(&mut socket).await;
+                    requests += 1;
+                    socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n").await.unwrap();
+                    loop {
+                        if socket
+                            .write_all(b": active-inference-fixture\n\n")
+                            .await
+                            .is_err()
+                        {
+                            break;
+                        }
+                        frames += 1;
+                        tokio::select! {
+                            _ = server_stop.cancelled() => return (requests, frames),
+                            _ = tokio::time::sleep(Duration::from_millis(20)) => {}
+                        }
+                    }
+                }
+                (requests, frames)
+            });
+            let provider = relay_test_provider(addr, Duration::from_millis(200))
+                .with_relay_retry_authorization(strict);
+            let transport = RetryingTransport::new_buffering(provider, 3, Duration::from_millis(1))
+                .with_jitter(|delay, _| delay);
+            let sink = RecordingSink::default();
+            let result = tokio::time::timeout(
+                Duration::from_secs(3),
+                transport.complete_stream(fs_list_request(), &sink),
+            )
+            .await;
+            stop.cancel();
+            let (requests, frames) = server.await.unwrap();
+            let error = result.unwrap().unwrap_err();
+            assert_eq!(requests, if strict { 1 } else { 3 });
+            assert!(
+                frames >= 2,
+                "the peer must continue SSE during the deadline"
+            );
+            assert!(error.to_string().contains("stream error"), "{error}");
+            assert!(error.reported_usage().is_none());
+            if strict {
+                assert!(matches!(
+                    error.failure_source(),
+                    AgentError::ModelTransport {
+                        problem: ModelTransportProblem::Timeout,
+                        retryable: false,
+                        ..
+                    }
+                ));
+                assert!(sink.chunks.lock().unwrap().is_empty());
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn relay_authority_accepts_recorded_header_and_preserves_identical_bounded_retry() {
+        let (addr, server) = serve_relay_reply_sequence(vec![
+            (503, RELAY_RETRY_HEADER_FIXTURE, String::new()),
+            (200, "", RELAY_COMPLETED_FIXTURE.into()),
+        ])
+        .await;
+        let provider =
+            relay_test_provider(addr, Duration::from_secs(2)).with_relay_retry_authorization(true);
+        let transport = RetryingTransport::new_buffering(provider, 3, Duration::from_millis(1))
+            .with_require_reported_usage_for_format_retry(true)
+            .with_jitter(|delay, _| delay);
+        let output = transport.complete(fs_list_request()).await.unwrap();
+        let requests = server.await.unwrap();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[0], requests[1]);
+        assert_eq!(output.usage.attempts, 2);
+        assert_eq!(output.usage.input_tokens, Some(3));
+        assert_eq!(output.usage.output_tokens, Some(2));
+    }
+
+    #[tokio::test]
+    async fn relay_authority_rejects_body_markers_wrong_headers_and_unsafe_statuses() {
+        for (status, headers) in [
+            (503, ""),
+            (503, "X-Relay-Retry-Authorized: unrecognized_v1\r\n"),
+            (
+                503,
+                "X-Relay-Retry-Authorized: buffered_function_inference_v1\r\nX-Relay-Retry-Authorized: buffered_function_inference_v1\r\n",
+            ),
+            (401, RELAY_RETRY_HEADER_FIXTURE),
+            (429, RELAY_RETRY_HEADER_FIXTURE),
+            (423, RELAY_RETRY_HEADER_FIXTURE),
+        ] {
+            let (addr, server) = serve_relay_reply_sequence(vec![(
+                status,
+                headers,
+                "buffered_function_inference_v1 request_timeout".into(),
+            )])
+            .await;
+            let provider = relay_test_provider(addr, Duration::from_secs(2))
+                .with_relay_retry_authorization(true);
+            let transport = RetryingTransport::new_buffering(provider, 3, Duration::from_millis(1));
+            let error = transport.complete(fs_list_request()).await.unwrap_err();
+            assert_eq!(server.await.unwrap().len(), 1);
+            assert!(matches!(
+                error.failure_source(),
+                AgentError::Transport {
+                    retryable: false,
+                    ..
+                }
+            ));
+            assert!(error.reported_usage().is_none());
+        }
+    }
+
+    #[tokio::test]
+    async fn relay_authority_does_not_negotiate_a_second_wire_request_from_provider_text() {
+        let (addr, server) = serve_relay_reply_sequence(vec![(
+            404,
+            "",
+            "Responses endpoint is not supported".into(),
+        )])
+        .await;
+        let mut provider =
+            relay_test_provider(addr, Duration::from_secs(2)).with_relay_retry_authorization(true);
+        provider.config.protocol = OpenAiProtocol::Auto;
+        let error = provider.complete(fs_list_request()).await.unwrap_err();
+        assert_eq!(server.await.unwrap().len(), 1);
+        assert!(error.to_string().contains("HTTP 404"), "{error}");
+        assert!(matches!(
+            error.failure_source(),
+            AgentError::Transport {
+                retryable: false,
+                ..
+            }
+        ));
+    }
+
+    #[tokio::test]
+    async fn relay_authority_keeps_format_retry_only_when_this_attempt_has_usage() {
+        for (known, streamed) in [(false, false), (false, true), (true, false), (true, true)] {
+            let usage = if known {
+                "\"usage\":{\"input_tokens\":4,\"output_tokens\":1}"
+            } else {
+                ""
+            };
+            let malformed = format!(
+                "data: {{\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{{\"type\":\"function_call\",\"call_id\":\"fc_1\",\"name\":\"fs_list\",\"arguments\":\"{{\"}}}}\n\ndata: {{\"type\":\"response.completed\",\"response\":{{{usage}}}}}\n\n"
+            );
+            let mut replies = vec![(200, "", malformed)];
+            if known {
+                replies.push((200, "", RELAY_COMPLETED_FIXTURE.into()));
+            }
+            let (addr, server) = serve_relay_reply_sequence(replies).await;
+            let provider = relay_test_provider(addr, Duration::from_secs(2))
+                .with_relay_retry_authorization(true);
+            let transport = RetryingTransport::new_buffering(provider, 3, Duration::from_millis(1))
+                .with_require_reported_usage_for_format_retry(true);
+            let result = if streamed {
+                transport
+                    .complete_stream(fs_list_request(), &RecordingSink::default())
+                    .await
+            } else {
+                transport.complete(fs_list_request()).await
+            };
+            assert_eq!(server.await.unwrap().len(), if known { 2 } else { 1 });
+            if known {
+                let output = result.unwrap();
+                assert_eq!(output.usage.input_tokens, Some(7));
+                assert_eq!(output.usage.output_tokens, Some(3));
+            } else {
+                let error = result.unwrap_err();
+                assert!(matches!(
+                    error.failure_source(),
+                    AgentError::ModelProtocol {
+                        kind: ModelProtocolErrorKind::MalformedToolCall,
+                        ..
+                    }
+                ));
+                assert!(error.reported_usage().is_none());
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn permanent_structured_429_does_not_retry_but_normal_statuses_remain_bounded() {
+        for code in [
+            "insufficient_quota",
+            "usage_limit_reached",
+            "account_deactivated",
+        ] {
+            let body = json!({"error":{"code":code,"type":"rate_limit_exceeded"}}).to_string();
+            let (addr, server) = serve_relay_reply_sequence(vec![(429, "", body)]).await;
+            let transport = RetryingTransport::new_buffering(
+                relay_test_provider(addr, Duration::from_secs(2)),
+                3,
+                Duration::from_millis(1),
+            );
+            let error = transport.complete(fs_list_request()).await.unwrap_err();
+            assert_eq!(server.await.unwrap().len(), 1);
+            assert!(matches!(
+                error.failure_source(),
+                AgentError::Transport {
+                    retryable: false,
+                    ..
+                }
+            ));
+        }
+        for status in [408, 429, 503] {
+            let (addr, server) = serve_relay_reply_sequence(vec![
+                (
+                    status,
+                    "",
+                    json!({"error":{"code":"rate_limit_exceeded"}}).to_string(),
+                ),
+                (200, "", RELAY_COMPLETED_FIXTURE.into()),
+            ])
+            .await;
+            let transport = RetryingTransport::new_buffering(
+                relay_test_provider(addr, Duration::from_secs(2)),
+                3,
+                Duration::from_millis(1),
+            );
+            let output = transport.complete(fs_list_request()).await.unwrap();
+            assert_eq!(server.await.unwrap().len(), 2);
+            assert_eq!(output.usage.attempts, 2);
+        }
+        assert!(!http_status_retryable(
+            429,
+            r#"{"error":{"type":"insufficient_quota"}}"#
+        ));
+        assert!(http_status_retryable(
+            429,
+            r#"{"error":{"code":"rate_limit_exceeded","message":"insufficient_quota"}}"#
+        ));
     }
 }

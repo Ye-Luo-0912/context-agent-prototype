@@ -23,6 +23,9 @@ pub(crate) struct DistillJob {
     /// How many episode members were left out of the input by the source
     /// budget (rendered onto the card so the omission is visible).
     pub(crate) excluded_sources: usize,
+    /// Included sources whose body exceeded the input limit. Provenance
+    /// names the source, but must not imply that its complete body was read.
+    pub(crate) partial_sources: usize,
     pub(crate) source_label: &'static str,
     pub(crate) reason: CompactionReason,
 }
@@ -54,7 +57,7 @@ pub(crate) fn plan_episode_distill(
     // supersedes it does so WITH coverage (its content was actually read).
     // A prior card that does not fit the budget is not superseded at all
     // and stays retrievable.
-    let members: Vec<(ContextItemId, &str)> = state
+    let mut members: Vec<_> = state
         .items
         .iter()
         .filter(|item| {
@@ -67,8 +70,17 @@ pub(crate) fn plan_episode_distill(
                 && (item.source.as_deref() == Some(EPISODE_DERIVED_SOURCE)
                     || item.created_tick >= opened_tick)
         })
-        .map(|item| (item.id, item.content.as_str()))
         .collect();
+    // Keep task directions and semantic notes ahead of raw read output.
+    // Within each class, creation order is independent of residency arrival.
+    // Selected sources are rendered chronologically after packing.
+    members.sort_unstable_by_key(|item| {
+        (
+            !item::is_raw_evidence_kind(item.kind),
+            item.created_tick,
+            item.id.0,
+        )
+    });
     if members.is_empty() {
         return None;
     }
@@ -79,42 +91,61 @@ pub(crate) fn plan_episode_distill(
     if !config.force_episode_llm_distill && !episode_worth_llm_distill(state, opened_tick, task) {
         return None;
     }
-    // Source-level packing (E04/CTX-3): walk the members newest-first and
-    // take a source WHOLE or not at all. Only the newest source may be
-    // truncated when it alone exceeds the budget (then nothing older fits).
+    // Take a source whole when it fits. Only the first preferred source may
+    // be truncated when it alone exceeds the budget.
     // `source_ids` therefore never names a source the compactor did not
     // see, and every left-out member is counted for the card's coverage
     // note.
-    let mut picked: Vec<(ContextItemId, &str)> = Vec::new();
+    let mut picked = Vec::new();
     let mut excluded_sources = 0usize;
+    let mut partial_sources = 0usize;
     let mut budget = agent_contracts::COMPACTION_SOURCE_CHARS;
-    for (id, content) in members.iter().rev() {
+    for item in members.iter().rev() {
         if picked.len() >= MAX_DISTILL_SOURCES {
             excluded_sources += 1;
             continue;
         }
-        let cost = content.chars().count() + 1;
+        let chars = item.content.chars().take(budget + 1).count();
+        let cost = chars + 1;
         if cost <= budget {
             budget -= cost;
-            picked.push((*id, *content));
+            picked.push(*item);
         } else if picked.is_empty() {
-            // Newest source alone over the budget: it enters truncated and
-            // everything older is excluded.
+            // The first preferred source alone exceeds the budget. Its
+            // prefix is included and every other source remains retrievable.
             excluded_sources += members.len() - 1;
-            picked.push((*id, *content));
+            partial_sources += usize::from(chars > budget);
+            picked.push(*item);
             break;
         } else {
             excluded_sources += 1;
         }
     }
-    picked.reverse();
+    picked.sort_unstable_by_key(|item| (item.created_tick, item.id.0));
     let mut source = String::new();
     let mut source_ids = Vec::new();
-    for (id, content) in &picked {
-        source_ids.push(*id);
-        source.push_str(content);
-        source.push('\n');
+    if partial_sources > 0 {
+        source.push_str(
+            "[partial source: input contains a prefix only; full source remains retrievable]\n",
+        );
     }
+    let mut remaining = agent_contracts::COMPACTION_SOURCE_CHARS - source.chars().count();
+    for item in &picked {
+        source_ids.push(item.id);
+        // Bound copying itself, including a potentially very large source.
+        // The notice consumes the same character budget as the source body.
+        for ch in item
+            .content
+            .chars()
+            .chain(std::iter::once('\n'))
+            .take(remaining)
+        {
+            source.push(ch);
+            remaining -= 1;
+        }
+    }
+    // Tell the compactor about the same missing suffix that the card will
+    // disclose. The notice shares the existing input cap with the prefix.
     let source = bound_compaction_source(&source);
     let summary_scope_id = state
         .scopes
@@ -137,6 +168,7 @@ pub(crate) fn plan_episode_distill(
         source,
         source_ids,
         excluded_sources,
+        partial_sources,
         source_label: EPISODE_DERIVED_SOURCE,
         reason: CompactionReason::EpisodeRotation,
     })
@@ -186,6 +218,7 @@ fn item_carries_semantic_delta(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn insert_derived_summary(
     state: &mut State,
     config: &SimpleContextConfig,
@@ -194,6 +227,7 @@ pub(crate) fn insert_derived_summary(
     content: String,
     source_ids: &[ContextItemId],
     source_label: &str,
+    can_replace_sources: bool,
 ) -> ContextItemId {
     let mut item = item::make_item(
         state,
@@ -216,10 +250,13 @@ pub(crate) fn insert_derived_summary(
         });
     }
     let id = dependency::push_linked(state, config, item);
-    if source_label == EPISODE_DERIVED_SOURCE {
+    if source_label == EPISODE_DERIVED_SOURCE && can_replace_sources {
         // E04/CTX-3: a prior card is superseded only when its content
         // actually entered this card's input (it is among the sources) —
-        // replacement WITH coverage, never an unconditional revocation.
+        // replacement WITH complete source coverage, never an unconditional
+        // revocation. A partial prefix may establish provenance but cannot
+        // authorize ending the unread prior card's semantic lifecycle.
+        // A fallback also keeps prior cards live: no summary was produced.
         queue_prior_episode_cards(state, task_id, id, source_ids);
     }
     id
@@ -241,6 +278,7 @@ pub(crate) fn insert_task_summary(
         content,
         source_ids,
         TASK_SUMMARY_SOURCE,
+        true,
     );
 }
 

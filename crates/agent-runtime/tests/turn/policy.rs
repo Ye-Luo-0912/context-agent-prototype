@@ -51,12 +51,14 @@ impl ModelTransport for HintModel {
                     arguments: json!({"item_id": self.item_id.to_string(), "keep": true}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }
@@ -231,12 +233,14 @@ impl ModelTransport for LeaseToolModel {
                     arguments: json!({"path": "src/main.rs", "content": "fn main() {}"}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }

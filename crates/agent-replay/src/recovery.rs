@@ -527,6 +527,7 @@ pub async fn verify_runtime_restore_consistency(
         RuntimeEvent::RuntimeCommitBarrier {
             kind: agent_contracts::RuntimeCommitKind::TaskCompletion,
             checkpoint_sequence: Some(sequence),
+            ..
         } if *sequence == checkpoint.snapshot_sequence => Some(envelope.seq),
         _ => None,
     });
@@ -771,6 +772,7 @@ mod tests {
             seq,
             RuntimeEvent::ContextConsumed {
                 ack: ContextConsumptionAck {
+                    file_body_windows: Vec::new(),
                     turn_id: TurnId::new(),
                     operation_id: OperationId::new(),
                     model_round,
@@ -882,6 +884,7 @@ mod tests {
                     event: RuntimeEvent::RuntimeCommitBarrier {
                         kind: agent_contracts::RuntimeCommitKind::Turn,
                         checkpoint_sequence: None,
+                        turn: None,
                     },
                 });
             }
@@ -916,6 +919,7 @@ mod tests {
             RuntimeEvent::RuntimeCommitBarrier {
                 kind: agent_contracts::RuntimeCommitKind::TaskCompletion,
                 checkpoint_sequence: Some(7),
+                turn: None,
             },
         ));
         assert_eq!(analyze_barrier(&events).last_committed_seq, committed + 2);
@@ -951,6 +955,7 @@ mod tests {
                 RuntimeEvent::RuntimeCommitBarrier {
                     kind: agent_contracts::RuntimeCommitKind::RunStart,
                     checkpoint_sequence: None,
+                    turn: None,
                 },
             ),
             // The lifecycle member reached the journal, but appending the
@@ -1312,6 +1317,7 @@ mod tests {
                 RuntimeEvent::RuntimeCommitBarrier {
                     kind: agent_contracts::RuntimeCommitKind::Turn,
                     checkpoint_sequence: None,
+                    turn: None,
                 },
             ),
         ];
@@ -1356,12 +1362,14 @@ mod tests {
             version: agent_runtime::RUNTIME_CHECKPOINT_VERSION,
             unresolved_ack_debts: Vec::new(),
             run_metadata: RunMetadata {
+                task_workspace_binding: None,
                 run_id: run,
                 created_at_ms: 1,
                 provider_profile_digest: String::new(),
             },
             tasks: TaskManagerSnapshot {
                 tasks: vec![TaskRecordSnapshot {
+                    cache_ledger: Default::default(),
                     id: task_id,
                     goal: "finish atomically".into(),
                     status: TaskStatus::Completed,
@@ -1372,6 +1380,7 @@ mod tests {
                     resume: ExecutionState::default(),
                     turn_intent: String::new(),
                     current_directive: None,
+                    directive_history: Default::default(),
                 }],
                 active: None,
                 completed: vec![completion],

@@ -45,6 +45,11 @@ pub const CONTEXT_SEARCH_MAX_QUERY_CHARS: usize = 256;
 /// may choose smaller limits; none may make the model-facing result larger.
 #[async_trait]
 pub trait OutputBroker: Send + Sync {
+    /// Task-local host storage identity; no model metadata can set it.
+    fn workspace_scope_identity(&self) -> Option<String> {
+        None
+    }
+
     /// Bound `output` under the run's artifact store. `run_id` selects the
     /// artifact directory so spills land with the run's other artifacts.
     async fn bound(&self, run_id: RunId, budget: Option<usize>, output: ToolOutput) -> ToolOutput;
@@ -58,6 +63,7 @@ pub enum ToolRisk {
     ReadOnly,
     WorkspaceWrite,
     ProcessExecution,
+    ExternalRequest,
 }
 
 impl ToolRisk {
@@ -66,6 +72,7 @@ impl ToolRisk {
             Self::ReadOnly => "read_only",
             Self::WorkspaceWrite => "workspace_write",
             Self::ProcessExecution => "process_execution",
+            Self::ExternalRequest => "external_request",
         }
     }
 }
@@ -96,6 +103,8 @@ pub const MAX_WORKSPACE_WRITE_SET: usize = 16;
 pub enum EffectIntent {
     /// A read-only call; nothing to authorize.
     ReadOnly,
+    /// A write to the named project's advisory catalog.
+    ProjectMemory(crate::ProjectMemoryWrite),
     /// A workspace write: the workspace-relative target path and a
     /// conservative byte estimate of the content being written.
     WorkspaceWrite { path: String, content_bytes: u64 },
@@ -114,6 +123,13 @@ pub enum EffectIntent {
         dialect: String,
         command_digest: String,
     },
+    /// An outbound request. Some host bindings require a fresh decision
+    /// (for example a request sending a workspace image).
+    ExternalRequest {
+        tool: String,
+        target: String,
+        per_call: bool,
+    },
 }
 
 impl EffectIntent {
@@ -122,10 +138,11 @@ impl EffectIntent {
     pub fn risk(&self) -> ToolRisk {
         match self {
             Self::ReadOnly => ToolRisk::ReadOnly,
-            Self::WorkspaceWrite { .. } | Self::WorkspaceWriteSet { .. } => {
-                ToolRisk::WorkspaceWrite
-            }
+            Self::WorkspaceWrite { .. }
+            | Self::WorkspaceWriteSet { .. }
+            | Self::ProjectMemory(_) => ToolRisk::WorkspaceWrite,
             Self::ExecArgv { .. } | Self::ShellExec { .. } => ToolRisk::ProcessExecution,
+            Self::ExternalRequest { .. } => ToolRisk::ExternalRequest,
         }
     }
 
@@ -156,6 +173,10 @@ impl EffectIntent {
     pub fn covers(&self, actual: &EffectIntent) -> bool {
         match (self, actual) {
             (Self::ReadOnly, Self::ReadOnly) => true,
+            (Self::ProjectMemory(_), Self::ProjectMemory(_)) => self == actual,
+            (Self::ExternalRequest { tool, target, .. }, Self::ExternalRequest { .. }) => {
+                !tool.is_empty() && !target.is_empty() && self == actual
+            }
             (
                 Self::WorkspaceWrite {
                     path: approved,
@@ -707,31 +728,13 @@ impl ToolSpec {
         matches!(self.name.as_str(), CAPABILITY_MANAGE | CAPABILITY_SEARCH)
     }
 
-    /// Round-surface form: truncate the tool description and drop nested
-    /// JSON-schema `description` keys. Inspect / catalog search still see
-    /// the producer spec; only the model-facing tools array is compacted.
+    /// Compact narrative purpose only. Root schema `description` carries
+    /// producer-declared call semantics; property annotations carry units and
+    /// identifier roles. Neither is expendable narrative or effect authority.
     pub fn compact_for_model_surface(mut self) -> Self {
         self.description =
             crate::discovery::truncate_chars(&self.description, MAX_TOOL_SURFACE_DESCRIPTION_CHARS);
-        strip_json_schema_descriptions(&mut self.input_schema);
         self
-    }
-}
-
-fn strip_json_schema_descriptions(value: &mut Value) {
-    match value {
-        Value::Object(map) => {
-            map.remove("description");
-            for nested in map.values_mut() {
-                strip_json_schema_descriptions(nested);
-            }
-        }
-        Value::Array(items) => {
-            for nested in items {
-                strip_json_schema_descriptions(nested);
-            }
-        }
-        _ => {}
     }
 }
 
@@ -1784,6 +1787,9 @@ pub trait Effect: Send + Sync {
     fn actual_workspace_writes(&self) -> Option<Vec<ActualWorkspaceWrite>> {
         None
     }
+    fn actual_project_memory_write(&self) -> Option<&crate::ProjectMemoryWrite> {
+        None
+    }
     /// Apply the prepared effect (atomic rename, outbox send, ...) and
     /// return the ACI v2 receipt: what happened to the world, how durably
     /// it is recorded, and the evidence reference. `NotApplied` leaves the
@@ -2226,6 +2232,14 @@ pub enum RuntimeDirective {
     /// CAS 结果写回模型可见输出，过期修订当场可重试。结构上不携带
     /// goal/constraints 字段，用户权威边界不可能被此指令触碰。
     UpdateTaskProgress(TaskProgressProposal),
+    TaskNotes(crate::TaskNoteRequest),
+    ProjectMemory(crate::ProjectMemoryRequest),
+    /// Model-reported continuation/yield intent. Runtime validates its exact
+    /// active task/anchor and evidence references; it grants no authority.
+    ReportExecutionDisposition {
+        base_anchor_revision: u64,
+        report: Box<crate::ExecutionDispositionReport>,
+    },
 }
 
 /// 一次有界任务进度提案。只允许更新自治字段（当前理解、计划进度、
@@ -2235,6 +2249,8 @@ pub enum RuntimeDirective {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskProgressProposal {
     pub base_anchor_revision: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validation_checks: Option<Vec<crate::ValidationCheckProposal>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current_interpretation: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2404,6 +2420,9 @@ pub enum ToolSurfaceOmissionReason {
     SchemaBudget,
     ProviderInputBudget,
     Unavailable,
+    /// A typed completion refusal applies to durable closure only. Other
+    /// tools keep their original requirements and authorization boundaries.
+    CompletionAuthorityUnavailable,
     /// Runtime entered a bounded completion-repair finalization decision.
     /// This is a text-only model round, so no action schema is offered.
     CompletionFinalization,
@@ -2421,6 +2440,7 @@ impl ToolSurfaceOmissionReason {
             Self::SchemaBudget => "round schema budget",
             Self::ProviderInputBudget => "provider input budget",
             Self::Unavailable => "not available at the safe point",
+            Self::CompletionAuthorityUnavailable => "durable closure authority unavailable",
             Self::CompletionFinalization => "completion repair finalization",
             Self::DecisionBudgetFinalization => "decision budget finalization",
             Self::AuthorityExhaustedFinalization => "exhausted grant finalization",
@@ -2570,6 +2590,10 @@ pub struct ToolSurfaceSnapshot {
     /// silently skipping validation.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub schema_rejected: Vec<String>,
+    /// Runtime-owned definitions exposed with this immutable model surface.
+    /// They bind validation references, never tool or completion authority.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub validation_definitions: std::collections::BTreeMap<String, String>,
 }
 
 /// The unified tool/capability lifecycle shared by the builtin catalog and
@@ -2755,6 +2779,18 @@ pub const MAX_TOOL_SURFACE_DESCRIPTION_CHARS: usize = 96;
 
 #[async_trait]
 pub trait ToolDispatcher: Send + Sync {
+    /// Ordered host teardown. Success requires owned resources to be
+    /// confirmed stopped and durably settled, not just a Drop signal.
+    async fn shutdown(&self) -> AgentResult<()> {
+        Ok(())
+    }
+
+    /// Host construction identity for task-local workspace routes. It is not
+    /// a ToolSpec/model grant. Unknown adapters cannot claim an isolated route.
+    fn workspace_scope_identity(&self) -> Option<String> {
+        None
+    }
+
     /// The current tool surface. MUST be pure: a model round reads it for
     /// the budget, the prompt and tool-call validation, so the surface has
     /// to stay stable within a round.
@@ -2871,6 +2907,13 @@ pub trait ToolDispatcher: Send + Sync {
     /// translation inside hosts disappears without a consumer-side change.
     fn execution_facts(&self, _output: &ToolOutput) -> crate::execution_facts::ToolExecutionFacts {
         crate::execution_facts::ToolExecutionFacts::empty()
+    }
+
+    /// Pure, nonblocking host handle inventory. Unknown providers return
+    /// None, never a fabricated empty set. Does not poll, drain, signal or
+    /// launch children; only authorized tool calls update observations.
+    fn process_sessions(&self, _task_id: crate::TaskId) -> Option<crate::ProcessSessionInventory> {
+        None
     }
 
     /// Whether the host's current recipe table declares these two exact
@@ -3114,7 +3157,7 @@ mod tests {
     }
 
     #[test]
-    fn compact_for_model_surface_strips_nested_schema_descriptions() {
+    fn compact_for_model_surface_preserves_call_semantics() {
         let spec = ToolSpec {
             name: "edit.patch".into(),
             description: "x".repeat(200),
@@ -3131,11 +3174,10 @@ mod tests {
         }
         .compact_for_model_surface();
         assert!(spec.description.chars().count() <= MAX_TOOL_SURFACE_DESCRIPTION_CHARS);
-        assert!(spec.input_schema.get("description").is_none());
-        assert!(
-            spec.input_schema["properties"]["path"]
-                .get("description")
-                .is_none()
+        assert_eq!(spec.input_schema["description"], "root");
+        assert_eq!(
+            spec.input_schema["properties"]["path"]["description"],
+            "target"
         );
         assert_eq!(spec.input_schema["properties"]["path"]["type"], "string");
     }

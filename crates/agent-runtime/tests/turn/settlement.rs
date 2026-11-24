@@ -121,6 +121,7 @@ impl ModelTransport for SettlementModel {
                     arguments: json!({"path": "src/lib.rs", "revision": revision, "body": "// v"}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             },
             Step::Verify(revision) => ModelOutput {
                 content: String::new(),
@@ -130,6 +131,7 @@ impl ModelTransport for SettlementModel {
                     arguments: json!({"command": "cargo test", "revision": revision}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             },
             Step::VerifyOther(revision) => ModelOutput {
                 content: String::new(),
@@ -139,6 +141,7 @@ impl ModelTransport for SettlementModel {
                     arguments: json!({"command": "cargo test -- api", "revision": revision}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             },
             Step::Manage(base_anchor_revision) => ModelOutput {
                 content: String::new(),
@@ -151,6 +154,7 @@ impl ModelTransport for SettlementModel {
                     }),
                 }],
                 usage: Default::default(),
+                response_state: None,
             },
             Step::Complete(summary) => ModelOutput {
                 content: String::new(),
@@ -160,11 +164,13 @@ impl ModelTransport for SettlementModel {
                     arguments: json!({"summary": summary, "artifacts": []}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             },
             Step::Plain(text) => ModelOutput {
                 content: (*text).into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             },
         })
     }
@@ -334,6 +340,7 @@ impl ToolDispatcher for SettlementToolDispatcher {
                     metadata: json!({}),
                 },
                 directive: RuntimeDirective::UpdateTaskProgress(TaskProgressProposal {
+                    validation_checks: None,
                     base_anchor_revision: request.call.arguments["base_anchor_revision"]
                         .as_u64()
                         .unwrap(),
@@ -1499,8 +1506,10 @@ async fn cold_restore_preserves_settlement_and_reopen_resettles() {
 /// than the whole message.
 fn progress_block_bounds(request: &str) -> Option<(usize, usize)> {
     let start = request.find("TASK PROGRESS anchor_rev=")?;
-    let end = request[start..]
-        .find("\nCURRENT DIRECTIVE")
+    let end = ["\nCURRENT DIRECTIVE", "\nCURRENT FOCUS"]
+        .iter()
+        .filter_map(|header| request[start..].find(*header))
+        .min()
         .map(|offset| start + offset)
         .unwrap_or(request.len());
     Some((start, end))
@@ -1636,8 +1645,8 @@ async fn task_progress_block_stays_within_cap_when_settlement_projected() {
     instance.shutdown().await.unwrap();
 }
 
-/// T1/R2 fixture: an engine that ignores the pack budget and, on its LAST
-/// materialization (the settled final round), returns one REQUIRED body far
+/// T1/R2 fixture: an engine that ignores the pack budget and, starting with
+/// the settled final round, consistently returns one REQUIRED body far
 /// larger than the whole context frame budget. Earlier rounds stay clean so
 /// the task can settle; the runtime's final packing layer must then displace
 /// the body in that round, record the typed `BudgetExcluded` required miss,
@@ -1647,8 +1656,10 @@ async fn task_progress_block_stays_within_cap_when_settlement_projected() {
 #[derive(Debug, Default)]
 struct OversizedRequiredBodyEngine {
     calls: std::sync::atomic::AtomicUsize,
-    /// The 1-based materialization call that carries the oversized body.
+    /// The first 1-based materialization call carrying the oversized body.
+    /// Re-previewing that decision does not erase its required evidence.
     oversized_on_call: usize,
+    required_item_id: ContextItemId,
 }
 
 const OVERSIZED_REQUIRED_BODY_MARKER: &str = "OVERSIZED-REQUIRED-BODY-MARKER";
@@ -1658,6 +1669,7 @@ impl OversizedRequiredBodyEngine {
         Self {
             calls: std::sync::atomic::AtomicUsize::new(0),
             oversized_on_call,
+            required_item_id: ContextItemId::new(),
         }
     }
 }
@@ -1675,7 +1687,7 @@ impl ContextEngine for OversizedRequiredBodyEngine {
     }
     async fn materialize(&self, _query: ContextQuery) -> AgentResult<MaterializedContext> {
         let call = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-        if call != self.oversized_on_call {
+        if call < self.oversized_on_call {
             return Ok(MaterializedContext {
                 materialization_id: 0,
                 focus: None,
@@ -1691,7 +1703,7 @@ impl ContextEngine for OversizedRequiredBodyEngine {
                 diagnostics: ContextDiagnostics::default(),
             });
         }
-        let item_id = ContextItemId::new();
+        let item_id = self.required_item_id;
         Ok(MaterializedContext {
             materialization_id: 0,
             focus: None,
@@ -1761,14 +1773,16 @@ async fn settlement_instance_with_overbudget_required_body(
     RuntimeInstance,
     RuntimeEventEnvelopeCollector,
     Arc<std::sync::Mutex<Vec<ModelRequest>>>,
+    Arc<OversizedRequiredBodyEngine>,
 ) {
     let full_requests = Arc::new(std::sync::Mutex::new(Vec::new()));
     let workspace = Arc::new(agent_workspace::Workspace::open(dir).await.unwrap());
+    let context = Arc::new(OversizedRequiredBodyEngine::settling_final_round(
+        script.len(),
+    ));
     let services = RuntimeServices::new(
         CoreAuthorityConfig::default(),
-        Arc::new(OversizedRequiredBodyEngine::settling_final_round(
-            script.len(),
-        )),
+        context.clone(),
         Arc::new(SettlementModel {
             script,
             rounds: AtomicUsize::new(0),
@@ -1788,7 +1802,7 @@ async fn settlement_instance_with_overbudget_required_body(
     let collector = RuntimeEventEnvelopeCollector {
         events: instance.handle().subscribe(),
     };
-    (instance, collector, full_requests)
+    (instance, collector, full_requests, context)
 }
 
 /// R2 counterexample: the round that packs a required-body loss revokes the
@@ -1801,14 +1815,20 @@ async fn settlement_instance_with_overbudget_required_body(
 #[tokio::test]
 async fn settlement_projection_revocation_republishes_counts_from_the_final_request() {
     let dir = tempfile::tempdir().unwrap();
-    let (instance, collector, requests) = settlement_instance_with_overbudget_required_body(
-        dir.path(),
-        vec![Step::Write("r2"), Step::Verify("r2"), Step::Plain("done")],
-        true,
-    )
-    .await;
+    let (instance, collector, requests, context) =
+        settlement_instance_with_overbudget_required_body(
+            dir.path(),
+            vec![Step::Write("r2"), Step::Verify("r2"), Step::Plain("done")],
+            true,
+        )
+        .await;
     started_task_with_patch(&instance, settled_patch()).await;
     let events = user_turn(&instance, collector).await;
+    let previews = context.calls.load(std::sync::atomic::Ordering::SeqCst);
+    assert!(
+        (4..=6).contains(&previews),
+        "the third model decision re-previews stable required evidence within the local bound"
+    );
     assert!(
         settlement_labels(&events).contains(&SettlementLabel::SettledCandidate),
         "the verified mutation settles the candidate before the final round"

@@ -35,11 +35,14 @@ dependencies = [
  "agent-workspace",
  "anyhow",
  "async-trait",
+ "base64",
  "context-baselines",
  "context-contextcore",
  "context-simple",
  "provider-openai",
+ "regex",
  "reqwest",
+ "serde",
  "serde_json",
  "sha2",
  "tempfile",
@@ -256,6 +259,7 @@ dependencies = [
  "agent-compose",
  "agent-contracts",
  "agent-core",
+ "agent-platform-protocol",
  "agent-process",
  "agent-runtime",
  "agent-storage",
@@ -503,6 +507,7 @@ version = "0.1.0"
 dependencies = [
  "agent-contracts",
  "async-trait",
+ "libc",
  "serde",
  "serde_json",
  "tempfile",
@@ -2524,6 +2529,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "tokio",
+ "uuid",
  "windows-sys 0.59.0",
 ]
 

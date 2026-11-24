@@ -16,11 +16,9 @@
 //! that handled-access set: the child cannot signal processes outside
 //! its landlock domain (parent, siblings, the rest of the machine).
 //!
-//! Deliberate scope: filesystem *reads* are not handled. The child must
-//! be able to load its executable and shared libraries, so a read fence
-//! would have to enumerate loader paths (fragile across distros); instead
-//! reads stay gated by the application-level broker (`fs.read` answered
-//! by the host under the invocation's grant). UDP, raw sockets, netlink
+//! Capability-host rules leave filesystem reads to the application broker.
+//! The offline verification runner can add a separate filesystem layer for
+//! executable files, regular-file reads and directory opens. UDP, raw sockets, netlink
 //! and pathname Unix sockets stay unhandled (Landlock has no UDP bit;
 //! seccomp/AppContainer stay out of v0). Windows has no Landlock.
 //!
@@ -42,23 +40,28 @@
 //! confined tree from escalating at exec.
 
 use std::ffi::CString;
+use std::fs::File;
 use std::io;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::io::RawFd;
+use std::os::unix::io::{AsRawFd, FromRawFd, OwnedFd, RawFd};
 use std::path::{Path, PathBuf};
 
 /// Landlock syscall numbers (x86_64 and aarch64; stable since 5.13).
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-const SYS_LANDLOCK_CREATE_RULESET: i64 = 444;
+const SYS_LANDLOCK_CREATE_RULESET: libc::c_long = libc::SYS_landlock_create_ruleset;
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-const SYS_LANDLOCK_ADD_RULE: i64 = 445;
+const SYS_LANDLOCK_ADD_RULE: libc::c_long = libc::SYS_landlock_add_rule;
 #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
-const SYS_LANDLOCK_RESTRICT_SELF: i64 = 446;
+const SYS_LANDLOCK_RESTRICT_SELF: libc::c_long = libc::SYS_landlock_restrict_self;
 
 /// `LANDLOCK_RULE_PATH_BENEATH`.
 const RULE_PATH_BENEATH: usize = 1;
 
+const FS_EXECUTE: u64 = 1;
 const FS_WRITE_FILE: u64 = 1 << 1;
+const FS_READ_FILE: u64 = 1 << 2;
+const FS_READ_DIR: u64 = 1 << 3;
+const READ_AND_EXECUTE: u64 = FS_READ_FILE | FS_READ_DIR | FS_EXECUTE;
 const FS_REMOVE_DIR: u64 = 1 << 4;
 const FS_REMOVE_FILE: u64 = 1 << 5;
 const FS_MAKE_CHAR: u64 = 1 << 6;
@@ -145,6 +148,19 @@ struct PathBeneathAttr {
 pub fn available() -> bool {
     let attr = RulesetAttrFs {
         handled_access_fs: WRITE_ACCESS,
+    };
+    close_if_ruleset(unsafe {
+        create_ruleset(
+            std::ptr::from_ref(&attr).cast(),
+            std::mem::size_of::<RulesetAttrFs>(),
+        )
+    })
+}
+
+/// The write policy needs both cross-directory link/rename and truncate controls.
+pub(crate) fn write_confinement_available() -> bool {
+    let attr = RulesetAttrFs {
+        handled_access_fs: WRITE_ACCESS | FS_REFER | FS_TRUNCATE,
     };
     close_if_ruleset(unsafe {
         create_ruleset(
@@ -374,64 +390,170 @@ impl Drop for ChildRules {
 /// async-signal-safe. On error the spawn fails (fail closed: a child that
 /// cannot be confined does not run).
 pub fn apply_in_child(rules: &ChildRules) -> io::Result<()> {
+    apply_rules(&rules.write_root_fds, None)
+}
+
+pub(crate) fn apply_scratch_write_confinement(scratch: &File, dev_null: &File) -> io::Result<()> {
+    apply_rules(&[scratch.as_raw_fd()], Some(dev_null.as_raw_fd()))
+}
+
+fn apply_rules(roots: &[RawFd], verifier_dev_null: Option<RawFd>) -> io::Result<()> {
     // Newest ABI first: TCP deny (no net-port rules → every TCP port
     // denied) and abstract-Unix plus signal scope when the kernel knows
     // them; older kernels still get the write fence alone.
     let (ruleset_fd, handled) = create_handled_ruleset()?;
+    // SAFETY: create_handled_ruleset returns a fresh descriptor on success.
+    let ruleset = unsafe { OwnedFd::from_raw_fd(ruleset_fd) };
+    let required = FS_REFER | FS_TRUNCATE;
+    let verification_scratch = verifier_dev_null.is_some();
+    if verification_scratch && handled & required != required {
+        return Err(io::Error::from_raw_os_error(libc::EOPNOTSUPP));
+    }
 
-    // One rule per write root, granting the write set (plus truncate when
-    // the kernel handles it). `FS_REFER` and `FS_IOCTL_DEV` stay
-    // ungranted: cross-tree renames are denied even between two write
-    // roots, and newly opened character/block devices cannot ioctl.
+    // Only a verifier's single scratch directory gets REFER so compilers
+    // can publish staged outputs across its subdirectories. Landlock
+    // requires REFER at both parents. Ordinary write roots keep it denied.
+    // No rules grant `FS_IOCTL_DEV`.
     // No `LANDLOCK_RULE_NET_PORT` rules are added: handled TCP
     // bind/connect with an empty port set is deny-all.
-    let granted = WRITE_ACCESS | (handled & FS_TRUNCATE);
-    for fd in &rules.write_root_fds {
-        let attr = PathBeneathAttr {
-            allowed_access: granted,
-            parent_fd: *fd,
-        };
-        let ret = unsafe {
-            libc::syscall(
-                SYS_LANDLOCK_ADD_RULE,
-                ruleset_fd as usize,
-                RULE_PATH_BENEATH,
-                &attr as *const PathBeneathAttr as usize,
-                0usize,
-            )
-        };
-        if ret < 0 {
-            let error = io::Error::last_os_error();
-            unsafe {
-                libc::close(ruleset_fd);
-            }
-            return Err(error);
-        }
+    let scratch_access = if verification_scratch { FS_REFER } else { 0 };
+    let granted = WRITE_ACCESS | (handled & FS_TRUNCATE) | scratch_access;
+    for fd in roots {
+        add_path_rule(&ruleset, *fd, granted)?;
     }
+    if let Some(fd) = verifier_dev_null {
+        add_path_rule(&ruleset, fd, FS_WRITE_FILE | FS_TRUNCATE)?;
+    }
+    restrict_self(&ruleset)
+}
 
-    // `landlock_restrict_self` requires the no_new_privs bit (or
-    // CAP_SYS_ADMIN), so set it first. This also hardens the exec that
-    // follows: a setuid/setgid binary can no longer escalate. `apply_
-    // unix_rlimits` sets the same bit on Linux even when landlock is
-    // skipped. `syscall(SYS_prctl)` stays async-signal-safe
-    // inside pre_exec; libc 0.2 does not export `prctl`/`PR_*` on gnu.
-    const PR_SET_NO_NEW_PRIVS: libc::c_long = 38;
-    if unsafe { libc::syscall(libc::SYS_prctl, PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) } < 0 {
-        let error = io::Error::last_os_error();
-        unsafe {
-            libc::close(ruleset_fd);
-        }
-        return Err(error);
-    }
-
-    let ret = unsafe { libc::syscall(SYS_LANDLOCK_RESTRICT_SELF, ruleset_fd as usize, 0usize) };
-    unsafe {
-        libc::close(ruleset_fd);
-    }
+fn add_path_rule(ruleset: &OwnedFd, parent_fd: RawFd, allowed_access: u64) -> io::Result<()> {
+    let attr = PathBeneathAttr {
+        allowed_access,
+        parent_fd,
+    };
+    let ret = unsafe {
+        libc::syscall(
+            SYS_LANDLOCK_ADD_RULE,
+            ruleset.as_raw_fd(),
+            RULE_PATH_BENEATH,
+            std::ptr::from_ref(&attr),
+            0usize,
+        )
+    };
     if ret < 0 {
         return Err(io::Error::last_os_error());
     }
     Ok(())
+}
+
+fn restrict_self(ruleset: &OwnedFd) -> io::Result<()> {
+    // The pre-exec path may have already set no_new_privs for seccomp.
+    if unsafe { libc::syscall(libc::SYS_prctl, libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) } < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let ret = unsafe { libc::syscall(SYS_LANDLOCK_RESTRICT_SELF, ruleset.as_raw_fd(), 0usize) };
+    if ret < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// A read/exec allowlist composed in the parent. Applying it in pre_exec
+/// only installs the already-built ruleset for this child and its descendants.
+pub(crate) struct ReadRules {
+    ruleset: OwnedFd,
+    roots: Vec<File>,
+}
+
+impl ReadRules {
+    pub(crate) fn new() -> io::Result<Self> {
+        let attr = RulesetAttrFs {
+            handled_access_fs: READ_AND_EXECUTE | FS_REFER,
+        };
+        let fd = unsafe {
+            create_ruleset(
+                std::ptr::from_ref(&attr).cast(),
+                std::mem::size_of_val(&attr),
+            )
+        };
+        if fd < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Self {
+            ruleset: unsafe { OwnedFd::from_raw_fd(fd as RawFd) },
+            roots: Vec::new(),
+        })
+    }
+
+    pub(crate) fn allow(&mut self, path: File, directory: bool, execute: bool) -> io::Result<()> {
+        let mut access = FS_READ_FILE;
+        if directory {
+            access |= FS_READ_DIR;
+        }
+        if execute {
+            access |= FS_EXECUTE;
+        }
+        self.add_root(path, access)
+    }
+
+    pub(crate) fn allow_scratch(&mut self, path: File) -> io::Result<()> {
+        self.add_root(path, READ_AND_EXECUTE | FS_REFER)
+    }
+
+    fn add_root(&mut self, path: File, access: u64) -> io::Result<()> {
+        add_path_rule(&self.ruleset, path.as_raw_fd(), access)?;
+        // WSL's DrvFS can lose the rule's association with the path after
+        // the last O_PATH reference closes. Retain the roots in the parent.
+        self.roots.push(path);
+        Ok(())
+    }
+
+    pub(crate) fn apply_in_child(&self) -> io::Result<()> {
+        restrict_self(&self.ruleset)
+    }
+
+    pub(crate) fn apply_with_mounted_scratch(&self, scratch: &File) -> io::Result<()> {
+        // Each spawn installs a fresh ruleset. The mounted scratch inode
+        // only exists in this child and cannot be granted by the parent.
+        add_path_rule(
+            &self.ruleset,
+            scratch.as_raw_fd(),
+            READ_AND_EXECUTE | FS_REFER,
+        )?;
+        self.apply_in_child()
+    }
+}
+
+/// Open a canonical policy path without following a path component that
+/// became a symlink between host validation and installing the rule.
+pub(crate) fn open_policy_path(path: &Path) -> io::Result<File> {
+    let c = CString::new(path.as_os_str().as_bytes())
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "path contains a NUL byte"))?;
+    open_policy_cstr(&c, 0)
+}
+
+pub(crate) fn open_policy_directory(path: &std::ffi::CStr) -> io::Result<File> {
+    open_policy_cstr(path, libc::O_DIRECTORY)
+}
+
+fn open_policy_cstr(path: &std::ffi::CStr, flags: libc::c_int) -> io::Result<File> {
+    let mut how: libc::open_how = unsafe { std::mem::zeroed() };
+    how.flags = (libc::O_PATH | libc::O_CLOEXEC | flags) as u64;
+    how.resolve = libc::RESOLVE_NO_SYMLINKS;
+    let fd = unsafe {
+        libc::syscall(
+            libc::SYS_openat2,
+            libc::AT_FDCWD,
+            path.as_ptr(),
+            std::ptr::from_ref(&how),
+            std::mem::size_of_val(&how),
+        )
+    };
+    if fd < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(unsafe { File::from_raw_fd(fd as RawFd) })
 }
 
 /// Open one directory as an `O_PATH` fd (no read/write permission needed —

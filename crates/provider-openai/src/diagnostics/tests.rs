@@ -25,6 +25,63 @@ impl OpenAiCallObserver for Recorder {
 }
 
 #[test]
+fn incomplete_diagnostics_work_without_model_or_usage_and_never_export_unknown_text() {
+    for (response, reason, state) in [
+        (
+            json!({"incomplete_details":{"reason":"max_output_tokens"}}),
+            json!("max_output_tokens"),
+            "recognized",
+        ),
+        (
+            json!({"incomplete_details":{"reason":"max_messages"}}),
+            json!("max_messages"),
+            "recognized",
+        ),
+        (
+            json!({"incomplete_details":{"reason":"content_filter"}}),
+            json!("content_filter"),
+            "recognized",
+        ),
+        (
+            json!({"incomplete_details":{"reason":"steered"}}),
+            json!("steered"),
+            "recognized",
+        ),
+        (json!({}), Value::Null, "missing"),
+        (json!({"incomplete_details":null}), Value::Null, "null"),
+        (
+            json!({"incomplete_details":{"reason":"private-synthetic-secret"}}),
+            Value::Null,
+            "unrecognized",
+        ),
+        (
+            json!({"incomplete_details":{"reason":["private-synthetic-secret"]}}),
+            Value::Null,
+            "invalid",
+        ),
+        (
+            json!({"status":"completed","incomplete_details":{"reason":"max_output_tokens"}}),
+            Value::Null,
+            "conflicting_status",
+        ),
+    ] {
+        let recorder = Recorder::default();
+        observe_response(
+            Some(&recorder),
+            "responses",
+            &json!({"type":"response.incomplete","response":response}),
+        );
+        let observations = recorder.responses.lock().unwrap();
+        assert_eq!(observations.len(), 1);
+        let encoded = serde_json::to_value(&observations[0]).unwrap();
+        assert_eq!(encoded["incomplete"]["reason"], reason);
+        assert_eq!(encoded["incomplete"]["reason_state"], state);
+        assert!(!encoded.to_string().contains("private-synthetic-secret"));
+        assert!(observations[0].input_tokens.is_none());
+    }
+}
+
+#[test]
 fn http_diagnostics_report_only_exact_bounded_cache_rejections() {
     let recorder = Recorder::default();
     let cases = [
@@ -36,12 +93,92 @@ fn http_diagnostics_report_only_exact_bounded_cache_rejections() {
         (400, json!({"error":{"message":"prompt_cache_breakpoint is not supported on this model"},"private":"s".repeat(8192)}).to_string(), None),
     ];
     for (status, body, expected) in cases {
-        observe_http_error(Some(&recorder), "responses", status, &body);
+        observe_http_error(Some(&recorder), "responses", status, &body, None);
         let errors = recorder.http_errors.lock().unwrap();
         let error = errors.last().unwrap();
         assert_eq!(error.status_code, status);
         assert_eq!(error.reported_cache_rejection, expected);
         assert!(!serde_json::to_string(error).unwrap().contains("private"));
+    }
+}
+
+#[tokio::test]
+async fn relay_incomplete_http_diagnostic_reaches_public_observer_without_changing_budget() {
+    for (enabled, grant) in [(false, false), (true, false), (true, true), (false, true)] {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let body = read_body(&mut socket).await;
+            let recovery = if grant {
+                "X-Relay-Output-Limit-Recovery: buffered_new_decision_v1\r\n"
+            } else {
+                ""
+            };
+            socket.write_all(format!("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nX-Relay-Stop-Reason: usage_unknown\r\nX-Relay-Incomplete-Reason: max_output_tokens\r\n{recovery}Connection: close\r\n\r\n").as_bytes()).await.unwrap();
+            body
+        });
+        let provider = OpenAiProvider::with_client(
+            OpenAiConfig {
+                api_key: "fixture-not-a-provider-key".into(),
+                base_url: format!("http://{address}/v1"),
+                model: "provider-independent-alias".into(),
+                protocol: OpenAiProtocol::Responses,
+                max_output_tokens: 64,
+                timeout: Duration::from_secs(3),
+                send_stream_options: true,
+                send_max_tokens: true,
+                max_stream_bytes: 65536,
+                context_window: None,
+                sampling: SamplingPolicy::ProviderDefault,
+            },
+            reqwest::Client::builder().no_proxy().build().unwrap(),
+        )
+        .with_relay_retry_authorization(enabled);
+        let recorder = Recorder::default();
+        let error = provider
+            .complete_stream_observed(
+                ModelRequest {
+                    messages: vec![ModelMessage::user("fixture")],
+                    cancel: Default::default(),
+                    ..Default::default()
+                },
+                &crate::NoopSink,
+                &recorder,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error
+                .to_string()
+                .contains("relay_incomplete_reason=max_output_tokens"),
+            enabled
+        );
+        if enabled && grant {
+            assert!(matches!(
+                error,
+                agent_contracts::AgentError::ModelOutputLimit { .. }
+            ));
+        } else if enabled {
+            assert!(matches!(
+                error,
+                agent_contracts::AgentError::Transport {
+                    retryable: false,
+                    ..
+                }
+            ));
+        }
+        {
+            let errors = recorder.http_errors.lock().unwrap();
+            assert_eq!(errors.len(), 1);
+            assert_eq!(
+                errors[0].relay_incomplete_reason,
+                enabled.then_some(ResponsesIncompleteReason::MaxOutputTokens)
+            );
+        }
+        let wire: Value = serde_json::from_slice(&server.await.unwrap()).unwrap();
+        assert_eq!(wire["model"], "provider-independent-alias");
+        assert_eq!(wire["max_output_tokens"], 64);
     }
 }
 
@@ -208,6 +345,76 @@ async fn read_body(socket: &mut tokio::net::TcpStream) -> Vec<u8> {
 }
 
 #[tokio::test]
+async fn cache_alias_conflicts_reach_public_usage_and_never_become_a_hit_ratio() {
+    for protocol in [OpenAiProtocol::ChatCompletions, OpenAiProtocol::Responses] {
+        for conflict in [false, true] {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let details = if conflict { 0 } else { 80 };
+            let server = tokio::spawn(async move {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let _request = read_body(&mut socket).await;
+                let event = if protocol == OpenAiProtocol::ChatCompletions {
+                    json!({"choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}],
+                        "usage":{"prompt_tokens":100,"completion_tokens":5,"prompt_tokens_details":{"cached_tokens":details},"prompt_cache_hit_tokens":80}})
+                } else {
+                    json!({"type":"response.completed","response":{"status":"completed","output":[],
+                        "usage":{"input_tokens":100,"output_tokens":5,"input_tokens_details":{"cached_tokens":details},"prompt_cache_hit_tokens":80}}})
+                };
+                let body = format!("data: {event}\n\ndata: [DONE]\n\n");
+                socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).as_bytes()).await.unwrap();
+            });
+            let provider = OpenAiProvider::with_client(
+                OpenAiConfig {
+                    api_key: "local-fixture".into(),
+                    base_url: format!("http://{address}/v1"),
+                    model: "fixture".into(),
+                    protocol,
+                    max_output_tokens: 64,
+                    timeout: Duration::from_secs(5),
+                    send_stream_options: true,
+                    send_max_tokens: true,
+                    max_stream_bytes: 64 * 1024,
+                    context_window: None,
+                    sampling: SamplingPolicy::ProviderDefault,
+                },
+                reqwest::Client::builder().no_proxy().build().unwrap(),
+            );
+            let result = provider
+                .complete(ModelRequest {
+                    messages: vec![ModelMessage::user("local cache accounting fixture")],
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            server.await.unwrap();
+            assert_eq!(result.usage.cached_input_tokens, Some(details));
+            assert_eq!(result.usage.cache_accounting_invalid, conflict);
+            let mut summary = agent_contracts::CacheUsageSummary::default();
+            summary.observe(
+                agent_contracts::UsageIdentity::Observed,
+                Some(&result.usage),
+            );
+            if conflict {
+                let witness = result.usage.cache_read_conflict.as_ref().unwrap();
+                assert_eq!(
+                    (
+                        witness.details_cached_tokens,
+                        witness.prompt_cache_hit_tokens
+                    ),
+                    (0, 80)
+                );
+                assert_eq!(summary.invalid_cache_observations, 1);
+                assert!(summary.hit_ratio_on_covered_input().is_none());
+            } else {
+                assert_eq!(summary.invalid_cache_observations, 0);
+                assert_eq!(summary.hit_ratio_on_covered_input(), Some(0.8));
+            }
+        }
+    }
+}
+
+#[tokio::test]
 async fn observer_fingerprints_actual_http_bytes_without_changing_either_protocol() {
     for protocol in [OpenAiProtocol::Responses, OpenAiProtocol::ChatCompletions] {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -296,5 +503,180 @@ async fn observer_fingerprints_actual_http_bytes_without_changing_either_protoco
             response.cache_write_input_tokens,
             (protocol == OpenAiProtocol::Responses).then_some(4)
         );
+    }
+}
+
+#[tokio::test]
+async fn service_tier_reaches_both_endpoints_and_reports_actual_tier_without_guessing() {
+    for protocol in [OpenAiProtocol::Responses, OpenAiProtocol::ChatCompletions] {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let mut bodies = Vec::new();
+            for _ in 0..3 {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                bodies.push(read_body(&mut socket).await);
+                // A requested fast/priority tier may be downgraded. Preserve
+                // this endpoint-reported default rather than echoing the request.
+                let sse = if protocol == OpenAiProtocol::Responses {
+                    "data: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"ok\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"service_tier\":\"default\",\"usage\":{\"input_tokens\":2,\"output_tokens\":1}}}\n\n"
+                } else {
+                    "data: {\"service_tier\":\"default\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":2,\"completion_tokens\":1}}\n\ndata: [DONE]\n\n"
+                };
+                socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{sse}",sse.len()).as_bytes()).await.unwrap();
+            }
+            bodies
+        });
+        for tier in [
+            crate::OpenAiServiceTier::ProviderDefault,
+            crate::OpenAiServiceTier::Fast,
+            crate::OpenAiServiceTier::Priority,
+        ] {
+            let provider = OpenAiProvider::with_client(
+                OpenAiConfig {
+                    api_key: "local-fixture-only".into(),
+                    base_url: format!("http://{address}/v1"),
+                    model: "fixture".into(),
+                    protocol,
+                    max_output_tokens: 64,
+                    timeout: Duration::from_secs(5),
+                    send_stream_options: true,
+                    send_max_tokens: true,
+                    max_stream_bytes: 64 * 1024,
+                    context_window: None,
+                    sampling: SamplingPolicy::ProviderDefault,
+                },
+                reqwest::Client::builder().no_proxy().build().unwrap(),
+            )
+            .with_service_tier(tier);
+            let recorder = Recorder::default();
+            let request = ModelRequest {
+                messages: vec![ModelMessage::user("keep original input")],
+                ..Default::default()
+            };
+            let output = provider
+                .complete_stream_observed(request, &crate::NoopSink, &recorder)
+                .await
+                .unwrap();
+            assert_eq!(output.content, "ok");
+            let requested =
+                (tier != crate::OpenAiServiceTier::ProviderDefault).then(|| tier.as_str());
+            assert_eq!(
+                recorder.requests.lock().unwrap()[0].requested_service_tier,
+                requested
+            );
+            assert!(
+                recorder
+                    .responses
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|r| r.reported_service_tier == Some("default"))
+            );
+        }
+        let bodies = server.await.unwrap();
+        let baseline: serde_json::Value = serde_json::from_slice(&bodies[0]).unwrap();
+        assert!(baseline.get("service_tier").is_none());
+        for (body, tier) in bodies[1..].iter().zip(["fast", "priority"]) {
+            let mut value: serde_json::Value = serde_json::from_slice(body).unwrap();
+            assert_eq!(
+                value.as_object_mut().unwrap().remove("service_tier"),
+                Some(json!(tier))
+            );
+            assert_eq!(value, baseline);
+        }
+    }
+    let recorder = Recorder::default();
+    for response in [
+        json!({}),
+        json!({"service_tier":"private-text"}),
+        json!({"service_tier":3}),
+    ] {
+        observe_response(
+            Some(&recorder),
+            "responses",
+            &json!({"type":"response.completed","response":response}),
+        );
+    }
+    assert!(
+        recorder
+            .responses
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|r| r.reported_service_tier.is_none())
+    );
+}
+
+#[tokio::test]
+async fn output_limit_classification_rejects_wrong_status_stop_and_duplicate_diagnostics() {
+    for (status, stop, reason_headers) in [
+        (
+            401,
+            "usage_unknown",
+            "X-Relay-Incomplete-Reason: max_output_tokens\r\n",
+        ),
+        (
+            502,
+            "input_limit",
+            "X-Relay-Incomplete-Reason: max_output_tokens\r\n",
+        ),
+        (
+            502,
+            "usage_unknown",
+            "X-Relay-Incomplete-Reason: content_filter\r\n",
+        ),
+        (
+            502,
+            "usage_unknown",
+            "X-Relay-Incomplete-Reason: max_output_tokens\r\nX-Relay-Incomplete-Reason: max_output_tokens\r\n",
+        ),
+    ] {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            read_body(&mut socket).await;
+            socket.write_all(format!("HTTP/1.1 {status} Error\r\nContent-Length: 0\r\nX-Relay-Stop-Reason: {stop}\r\n{reason_headers}X-Relay-Output-Limit-Recovery: buffered_new_decision_v1\r\nConnection: close\r\n\r\n").as_bytes()).await.unwrap();
+        });
+        let provider = OpenAiProvider::with_client(
+            OpenAiConfig {
+                api_key: "fixture".into(),
+                base_url: format!("http://{address}/v1"),
+                model: "any-provider".into(),
+                protocol: OpenAiProtocol::Responses,
+                max_output_tokens: 64,
+                timeout: Duration::from_secs(3),
+                send_stream_options: true,
+                send_max_tokens: true,
+                max_stream_bytes: 65536,
+                context_window: None,
+                sampling: SamplingPolicy::ProviderDefault,
+            },
+            reqwest::Client::builder().no_proxy().build().unwrap(),
+        )
+        .with_relay_retry_authorization(true);
+        let error = provider
+            .complete_stream(
+                ModelRequest {
+                    messages: vec![ModelMessage::user("fixture")],
+                    cancel: Default::default(),
+                    ..Default::default()
+                },
+                &crate::NoopSink,
+            )
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(
+                error.failure_source(),
+                agent_contracts::AgentError::Transport {
+                    retryable: false,
+                    ..
+                }
+            ),
+            "{error}"
+        );
+        server.await.unwrap();
     }
 }

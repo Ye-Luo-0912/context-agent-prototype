@@ -10,6 +10,105 @@ use sha2::{Digest, Sha256};
 use crate::{ContentDigest, ModelRequest, ModelRole};
 
 const METADATA_KEY: &str = "prompt_reuse_boundary";
+const PROTOCOL_KEY: &str = "protocol_reuse_boundary";
+
+/// Final logical layer proof. Roles, calls, opaque state and tools are bound;
+/// legal provider blocks are checked again after actual wire rendering.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProtocolReuseBoundary {
+    version: u8,
+    static_end: usize,
+    protocol_end: usize,
+    stable_end: usize,
+    prefix_digest: ContentDigest,
+}
+
+impl ProtocolReuseBoundary {
+    pub fn static_end(&self) -> usize {
+        self.static_end
+    }
+    pub fn protocol_end(&self) -> usize {
+        self.protocol_end
+    }
+    pub fn stable_end(&self) -> usize {
+        self.stable_end
+    }
+
+    fn derive(request: &ModelRequest, static_end: usize, protocol_end: usize) -> Option<Self> {
+        if static_end > protocol_end || protocol_end > request.messages.len() {
+            return None;
+        }
+        let prefix = &request.messages[..protocol_end];
+        if prefix[..static_end].iter().any(|m| {
+            !m.tool_calls.is_empty()
+                || m.tool_call_id.is_some()
+                || m.response_state.is_some()
+                || !matches!(m.role, ModelRole::System | ModelRole::User)
+        }) {
+            return None;
+        }
+        let mut pending = std::collections::BTreeSet::new();
+        let mut seen = std::collections::BTreeSet::new();
+        let mut stable_end = protocol_end;
+        let mut group_start = static_end;
+        for (index, message) in prefix.iter().enumerate().skip(static_end) {
+            if pending.is_empty() {
+                group_start = index;
+            }
+            if message
+                .response_state
+                .as_ref()
+                .is_some_and(|s| !s.items.is_empty())
+            {
+                stable_end = stable_end.min(group_start);
+            }
+            match message.role {
+                ModelRole::Assistant => {
+                    if !pending.is_empty() || message.tool_call_id.is_some() {
+                        return None;
+                    }
+                    for call in &message.tool_calls {
+                        if call.id.is_empty()
+                            || !seen.insert(call.id.as_str())
+                            || !pending.insert(call.id.as_str())
+                        {
+                            return None;
+                        }
+                    }
+                }
+                ModelRole::Tool => {
+                    if !message.tool_calls.is_empty()
+                        || !pending.remove(message.tool_call_id.as_deref()?)
+                    {
+                        return None;
+                    }
+                }
+                _ => {
+                    if !pending.is_empty()
+                        || !message.tool_calls.is_empty()
+                        || message.tool_call_id.is_some()
+                    {
+                        return None;
+                    }
+                }
+            }
+        }
+        if !pending.is_empty() {
+            return None;
+        }
+        let prefix_digest =
+            serialized_digest(&(static_end, protocol_end, stable_end, prefix, &request.tools))
+                .ok()?;
+        Some(Self {
+            version: 1,
+            static_end,
+            protocol_end,
+            stable_end,
+            prefix_digest,
+        })
+    }
+}
 
 /// One complete-message boundary before the changing turn/current state.
 /// The digest binds all preceding messages (including roles) and tool schemas.
@@ -44,17 +143,39 @@ impl PromptReuseBoundary {
         }
         // Stream into a constant-size digest; do not allocate another copy
         // of the complete prompt or retain previous requests.
-        let mut writer = DigestWriter(Sha256::new());
-        serde_json::to_writer(&mut writer, &(prefix, &request.tools)).ok()?;
         Some(Self {
             version: 1,
             message_count,
-            prefix_digest: ContentDigest::from_bytes(writer.0.finalize().into()),
+            prefix_digest: serialized_digest(&(prefix, &request.tools)).ok()?,
         })
     }
 }
 
 impl ModelRequest {
+    pub fn protocol_reuse_boundary(&self) -> Option<ProtocolReuseBoundary> {
+        let proof: ProtocolReuseBoundary =
+            serde_json::from_value(self.metadata.get(PROTOCOL_KEY)?.clone()).ok()?;
+        (proof.version == 1
+            && ProtocolReuseBoundary::derive(self, proof.static_end, proof.protocol_end).as_ref()
+                == Some(&proof))
+        .then_some(proof)
+    }
+
+    pub(crate) fn bind_protocol_reuse_boundary(&mut self, static_end: usize, protocol_end: usize) {
+        if self.metadata.is_null() {
+            self.metadata = serde_json::json!({});
+        }
+        let Some(metadata) = self.metadata.as_object_mut() else {
+            return;
+        };
+        metadata.remove(METADATA_KEY);
+        metadata.remove(PROTOCOL_KEY);
+        if let Some(proof) = ProtocolReuseBoundary::derive(self, static_end, protocol_end) {
+            self.metadata[PROTOCOL_KEY] =
+                serde_json::to_value(proof).expect("fixed protocol proof");
+        }
+    }
+
     /// Read a typed hint from the existing application metadata envelope.
     /// Legacy requests have none. Malformed, out-of-range or stale hints
     /// are ignored; the full request must still be sent unchanged.
@@ -139,6 +260,14 @@ impl PromptCacheRouting {
             ContentDigest::from_bytes(hasher.finalize().into())
         )
     }
+}
+
+pub(super) fn serialized_digest(
+    value: &impl Serialize,
+) -> Result<ContentDigest, serde_json::Error> {
+    let mut writer = DigestWriter(Sha256::new());
+    serde_json::to_writer(&mut writer, value)?;
+    Ok(ContentDigest::from_bytes(writer.0.finalize().into()))
 }
 
 struct DigestWriter(Sha256);

@@ -1,0 +1,668 @@
+//! Staged catalog replacement and exact Core-effect recovery. The next
+//! writer seals the previous commit before replacing its catalog anchor.
+use std::{
+    ffi::{OsStr, OsString},
+    fs::File,
+    io::{Read, Write},
+};
+
+use agent_contracts::{
+    CancellationToken, Effect, EffectDurability, EffectReceipt, EffectReconciliation,
+    OperationEffectContext, PROJECT_MEMORY_TOOL, ProjectMemoryWrite, ProjectMemoryWriteKind,
+    TaskId,
+};
+
+use super::*;
+
+const RECEIPTS: &str = "receipts";
+const RECEIPT_STAGE: &str = "receipt.stage";
+const MAX_RECEIPT_BYTES: u64 = 16 * 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct PublicationReceipt {
+    context: OperationEffectContext,
+    target: ProjectMemoryWrite,
+    session: String,
+    memory_id: ContentDigest,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SealedReceipt {
+    digest: ContentDigest,
+    receipt: PublicationReceipt,
+}
+
+impl Catalog {
+    pub(super) fn payload_digest(&self) -> AgentResult<ContentDigest> {
+        digest(&(&self.entries, &self.heads, &self.last_write))
+    }
+}
+
+impl Workspace {
+    /// Trusted host entry used to seed project findings.
+    pub async fn publish_project_note(&self, note: TaskNote) -> AgentResult<ContentDigest> {
+        let scope = self.project_memory_scope()?;
+        tokio::task::spawn_blocking(move || {
+            let target = ProjectMemoryWrite {
+                project: scope.project,
+                kind: ProjectMemoryWriteKind::Publish,
+                note_id: note.id.clone(),
+                note_revision: note.revision,
+            };
+            let prepared = scope.prepare(
+                note.task_id,
+                target,
+                Some(note),
+                None,
+                None,
+                &CancellationToken::new(),
+            )?;
+            let id = prepared.memory_id;
+            match prepared.apply() {
+                EffectReceipt::Applied {
+                    durability: EffectDurability::Durable,
+                    ..
+                } => Ok(id),
+                receipt => Err(AgentError::Storage(receipt.summary())),
+            }
+        })
+        .await
+        .map_err(|error| storage("publish worker", error))?
+    }
+
+    pub async fn prepare_project_memory_write(
+        &self,
+        context: OperationEffectContext,
+        target: ProjectMemoryWrite,
+        note: Option<TaskNote>,
+        publisher_revision: u64,
+        cancel: CancellationToken,
+    ) -> AgentResult<(ContentDigest, Box<dyn Effect>)> {
+        let scope = self.project_memory_scope()?;
+        context.validate().map_err(AgentError::InvalidRequest)?;
+        let task = context
+            .identity
+            .task_id
+            .filter(|_| context.identity.tool_name == PROJECT_MEMORY_TOOL)
+            .ok_or_else(|| {
+                AgentError::InvalidRequest("project memory write requires its original task".into())
+            })?;
+        #[cfg(feature = "test-faults")]
+        let test_cancel = cancel.clone();
+        let prepared = tokio::task::spawn_blocking(move || {
+            scope.prepare(
+                task,
+                target,
+                note,
+                Some(publisher_revision),
+                Some(context),
+                &cancel,
+            )
+        })
+        .await
+        .map_err(|error| {
+            AgentError::RecoveryRequired(format!("project memory preparation stopped: {error}"))
+        })??;
+        #[cfg(feature = "test-faults")]
+        if let Some(delay) = crate::storage_faults::active_plan(&self.storage_faults)
+            .and_then(|plan| plan.project_memory_prepare_delay)
+        {
+            tokio::select! {
+                biased;
+                _ = test_cancel.cancelled() => {
+                    Box::new(prepared).rollback("cancelled project memory preparation").await?;
+                    return Err(AgentError::Cancelled);
+                }
+                _ = tokio::time::sleep(delay) => {}
+            }
+        }
+        Ok((prepared.memory_id, Box::new(prepared)))
+    }
+
+    pub(crate) fn reconcile_project_memory_write(
+        &self,
+        context: &OperationEffectContext,
+    ) -> AgentResult<EffectReconciliation> {
+        if context.identity.tool_name == PROJECT_MEMORY_TOOL
+            && let Some(scope) = &self.project_memory
+        {
+            return scope.reconcile(context);
+        }
+        Ok(EffectReconciliation::NotManaged)
+    }
+}
+
+impl ProjectMemoryScope {
+    pub(super) fn verify_heads(&self, catalog: &Catalog) -> AgentResult<()> {
+        if let Some(receipt) = &catalog.last_write {
+            self.verify_receipt(receipt)?;
+        }
+        if catalog.heads.values().any(|head| {
+            head.revision == 0
+                || head
+                    .replaces_revision
+                    .is_some_and(|revision| revision == 0 || revision >= head.revision)
+        }) {
+            return Err(storage(
+                "verify catalog",
+                "invalid project memory revision history",
+            ));
+        }
+        for entry in &catalog.entries {
+            let note_digest = digest(&entry.note)?;
+            if catalog.heads.get(&self.entry_id(entry)).is_none_or(|head| {
+                head.revision != entry.note.revision
+                    || head.note_digest != note_digest
+                    || head.withdrawn
+            }) {
+                return Err(storage(
+                    "verify catalog",
+                    "retained note disagrees with its revision",
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    fn mutable_catalog(&self, dir: &ConfinedDir) -> AgentResult<Catalog> {
+        let mut catalog = self.read_catalog(dir)?.map_or_else(
+            || Catalog {
+                version: VERSION,
+                project: self.project,
+                digest: ContentDigest::sha256_bytes(b""),
+                entries: Vec::new(),
+                heads: BTreeMap::new(),
+                last_write: None,
+            },
+            |snapshot| snapshot.catalog.clone(),
+        );
+        if catalog.version == LEGACY_VERSION {
+            for entry in &catalog.entries {
+                catalog.heads.insert(
+                    self.entry_id(entry),
+                    RevisionHead {
+                        revision: entry.note.revision,
+                        note_digest: digest(&entry.note)?,
+                        withdrawn: false,
+                        replaces_revision: None,
+                    },
+                );
+            }
+        }
+        catalog.version = VERSION;
+        Ok(catalog)
+    }
+
+    fn prepare(
+        &self,
+        task: TaskId,
+        target: ProjectMemoryWrite,
+        note: Option<TaskNote>,
+        publisher_revision: Option<u64>,
+        context: Option<OperationEffectContext>,
+        cancel: &CancellationToken,
+    ) -> AgentResult<PreparedProjectMemory> {
+        validate_note_id(&target.note_id).map_err(AgentError::InvalidRequest)?;
+        if target.project != self.project || task.0.is_nil() || target.note_revision == 0 {
+            return Err(AgentError::InvalidRequest(
+                "project memory write has an invalid project, task or revision".into(),
+            ));
+        }
+        cancelled(cancel)?;
+        let memory_id = self.note_id(&self.session, task, &target.note_id);
+        let dir = open_or_create_child_dir(&self.directory, OsStr::new(DIR), "project memory")?;
+        self.directory
+            .sync_all()
+            .map_err(|error| storage("sync project directory", error))?;
+        let lock = writer_lock(&dir)?;
+        let mut catalog = self.mutable_catalog(&dir)?;
+        match (target.kind, note) {
+            (ProjectMemoryWriteKind::Publish, Some(note))
+                if note.task_id == task
+                    && note.id == target.note_id
+                    && note.revision == target.note_revision =>
+            {
+                publish_entry(self, &mut catalog, memory_id, note, publisher_revision)?;
+            }
+            (ProjectMemoryWriteKind::Withdraw, None) => {
+                let head = catalog
+                    .heads
+                    .get_mut(&memory_id)
+                    .filter(|head| head.revision == target.note_revision)
+                    .ok_or_else(|| {
+                        AgentError::InvalidRequest(
+                            "withdraw requires this task's exact published revision".into(),
+                        )
+                    })?;
+                head.withdrawn = true;
+                catalog
+                    .entries
+                    .retain(|entry| self.entry_id(entry) != memory_id);
+            }
+            _ => {
+                return Err(AgentError::InvalidRequest(
+                    "project memory write does not match its captured note".into(),
+                ));
+            }
+        }
+
+        // An unacknowledged publication from another session remains
+        // recoverable even if this call replaces or evicts its note.
+        if let Some(previous) = catalog.last_write.take() {
+            self.seal_receipt(&dir, previous)?;
+        }
+        catalog.last_write = context.map(|context| PublicationReceipt {
+            context,
+            target: target.clone(),
+            session: self.session.clone(),
+            memory_id,
+        });
+        catalog.digest = catalog.payload_digest()?;
+        let bytes = encode(&catalog)?;
+        if bytes.len() as u64 > MAX_CATALOG_BYTES {
+            return Err(storage("encode catalog", "catalog capacity reached"));
+        }
+        cancelled(cancel)?;
+        let mut stage = StagedFile::new(dir, STAGE, &bytes)?;
+        if cancel.is_cancelled() {
+            stage.rollback()?;
+            return Err(AgentError::Cancelled);
+        }
+        Ok(PreparedProjectMemory {
+            stage,
+            target,
+            memory_id,
+            _lock: lock,
+        })
+    }
+
+    fn verify_receipt(&self, receipt: &PublicationReceipt) -> AgentResult<()> {
+        receipt
+            .context
+            .validate()
+            .map_err(|error| storage("verify receipt", error))?;
+        if receipt.target.project != self.project
+            || receipt.context.identity.tool_name != PROJECT_MEMORY_TOOL
+            || !valid_project_session_name(&receipt.session)
+            || validate_note_id(&receipt.target.note_id).is_err()
+            || receipt.target.note_revision == 0
+            || receipt.context.identity.task_id.is_none_or(|task| {
+                self.note_id(&receipt.session, task, &receipt.target.note_id) != receipt.memory_id
+            })
+        {
+            return Err(storage(
+                "verify receipt",
+                "project memory effect identity mismatch",
+            ));
+        }
+        Ok(())
+    }
+
+    fn seal_receipt(
+        &self,
+        catalog_dir: &ConfinedDir,
+        receipt: PublicationReceipt,
+    ) -> AgentResult<()> {
+        self.verify_receipt(&receipt)?;
+        let dir =
+            open_or_create_child_dir(catalog_dir, OsStr::new(RECEIPTS), "project memory receipts")?;
+        // Both the receipt file and its path must survive a catalog replacement.
+        catalog_dir
+            .sync_all()
+            .map_err(|error| storage("sync receipts directory entry", error))?;
+        let name = receipt.context.effect_id.to_string();
+        if let Some(prior) = self.read_receipt(&dir, &name)? {
+            if prior != receipt {
+                return Err(storage(
+                    "seal receipt",
+                    "effect ID is already bound to another publication",
+                ));
+            }
+            return dir
+                .sync_all()
+                .map_err(|error| storage("sync prior receipt", error));
+        }
+        let seal = SealedReceipt {
+            digest: digest(&receipt)?,
+            receipt,
+        };
+        let mut staged = StagedFile::new(dir, RECEIPT_STAGE, &encode(&seal)?)?;
+        match staged.install(&name, None) {
+            EffectReceipt::Applied {
+                durability: EffectDurability::Durable,
+                ..
+            } => Ok(()),
+            receipt => Err(storage("seal prior commit", receipt.summary())),
+        }
+    }
+
+    fn read_receipt(
+        &self,
+        dir: &ConfinedDir,
+        name: &str,
+    ) -> AgentResult<Option<PublicationReceipt>> {
+        let file = match dir.open_existing(OsStr::new(name)) {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(storage("open receipt", error)),
+        };
+        let mut bytes = Vec::new();
+        file.take(MAX_RECEIPT_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|error| storage("read receipt", error))?;
+        if bytes.len() as u64 > MAX_RECEIPT_BYTES {
+            return Err(storage("read receipt", "receipt exceeds its byte limit"));
+        }
+        let seal: SealedReceipt =
+            serde_json::from_slice(&bytes).map_err(|error| storage("decode receipt", error))?;
+        if seal.digest != digest(&seal.receipt)?
+            || seal.receipt.context.effect_id.to_string() != name
+        {
+            return Err(storage(
+                "verify receipt",
+                "receipt digest or effect ID disagrees",
+            ));
+        }
+        self.verify_receipt(&seal.receipt)?;
+        Ok(Some(seal.receipt))
+    }
+
+    fn reconcile(&self, context: &OperationEffectContext) -> AgentResult<EffectReconciliation> {
+        let dir = match self.directory.open_child_dir(OsStr::new(DIR)) {
+            Ok(dir) => dir,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Ok(EffectReconciliation::NotApplied { evidence: None });
+            }
+            Err(error) => return Err(storage("open catalog for recovery", error)),
+        };
+        let _lock = writer_lock(&dir)?;
+        let catalog = self.read_catalog(&dir)?;
+        let latest = catalog
+            .as_ref()
+            .and_then(|snapshot| snapshot.catalog.last_write.as_ref())
+            .filter(|last| last.context.effect_id == context.effect_id);
+        let sealed = match dir.open_child_dir(OsStr::new(RECEIPTS)) {
+            Ok(receipts) => {
+                let matched = self.read_receipt(&receipts, &context.effect_id.to_string())?;
+                receipts
+                    .sync_all()
+                    .map_err(|error| storage("confirm receipt durability", error))?;
+                matched
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            Err(error) => return Err(storage("open receipts for recovery", error)),
+        };
+        if let (Some(latest), Some(sealed)) = (latest, sealed.as_ref())
+            && latest != sealed
+        {
+            return Err(storage(
+                "reconcile effect",
+                "catalog and sealed receipt disagree",
+            ));
+        }
+        clear_stage(&dir, OsStr::new(STAGE))?;
+        dir.sync_all()
+            .map_err(|error| storage("confirm catalog durability", error))?;
+        self.directory
+            .sync_all()
+            .map_err(|error| storage("confirm project durability", error))?;
+        Ok(match latest.or(sealed.as_ref()) {
+            Some(receipt) if &receipt.context == context && receipt.session == self.session => {
+                EffectReconciliation::Applied {
+                    durability: EffectDurability::Durable,
+                    evidence: Some(effect_evidence(
+                        receipt.memory_id,
+                        receipt.target.note_revision,
+                    )),
+                }
+            }
+            Some(_) => EffectReconciliation::Ambiguous {
+                reason: "project memory receipt belongs to another operation or session".into(),
+            },
+            None => EffectReconciliation::NotApplied { evidence: None },
+        })
+    }
+}
+
+fn publish_entry(
+    scope: &ProjectMemoryScope,
+    catalog: &mut Catalog,
+    id: ContentDigest,
+    note: TaskNote,
+    publisher_revision: Option<u64>,
+) -> AgentResult<()> {
+    if encode(&note)?.len() > MAX_TASK_NOTE_BYTES {
+        return Err(AgentError::InvalidRequest(
+            "project note exceeds its byte limit".into(),
+        ));
+    }
+    let prior = catalog.heads.get(&id);
+    let new_head = RevisionHead {
+        revision: note.revision,
+        note_digest: digest(&note)?,
+        withdrawn: false,
+        replaces_revision: prior.and_then(|head| {
+            if head.revision == note.revision {
+                head.replaces_revision
+            } else {
+                Some(head.revision)
+            }
+        }),
+    };
+    if let Some(head) = prior {
+        if head.revision > note.revision || head.revision == note.revision && head != &new_head {
+            return Err(AgentError::InvalidRequest(
+                "project memory has a different, withdrawn or newer revision".into(),
+            ));
+        }
+    } else if catalog.heads.len() >= MAX_REVISION_HEADS {
+        return Err(storage("publish note", "revision catalog capacity reached"));
+    }
+    if let Some(index) = catalog
+        .entries
+        .iter()
+        .position(|entry| scope.entry_id(entry) == id)
+    {
+        let entry = &mut catalog.entries[index];
+        if entry.note.revision == note.revision {
+            entry.publisher_directive_revision =
+                entry.publisher_directive_revision.max(publisher_revision);
+            return Ok(());
+        }
+        catalog.entries.remove(index);
+    }
+    catalog.heads.insert(id, new_head);
+    catalog.entries.push(Publication {
+        session: scope.session.clone(),
+        note,
+        publisher_directive_revision: publisher_revision,
+    });
+    Ok(())
+}
+
+struct PreparedProjectMemory {
+    stage: StagedFile,
+    target: ProjectMemoryWrite,
+    memory_id: ContentDigest,
+    _lock: File,
+}
+
+impl PreparedProjectMemory {
+    fn apply(mut self) -> EffectReceipt {
+        self.stage.install(
+            CATALOG,
+            Some(effect_evidence(self.memory_id, self.target.note_revision)),
+        )
+    }
+
+    fn discard(mut self) -> AgentResult<()> {
+        self.stage.rollback()
+    }
+}
+
+#[async_trait::async_trait]
+impl Effect for PreparedProjectMemory {
+    fn describe(&self) -> String {
+        format!(
+            "{:?} project note {} revision {}",
+            self.target.kind, self.target.note_id, self.target.note_revision
+        )
+    }
+
+    fn actual_project_memory_write(&self) -> Option<&ProjectMemoryWrite> {
+        Some(&self.target)
+    }
+
+    async fn commit(self: Box<Self>) -> EffectReceipt {
+        tokio::task::spawn_blocking(move || self.apply())
+            .await
+            .unwrap_or_else(|error| EffectReceipt::Unknown {
+                error: format!("project memory commit worker stopped: {error}"),
+            })
+    }
+
+    async fn rollback(self: Box<Self>, _reason: &str) -> AgentResult<()> {
+        tokio::task::spawn_blocking(move || self.discard())
+            .await
+            .map_err(|error| {
+                AgentError::RecoveryRequired(format!(
+                    "project memory rollback worker stopped: {error}"
+                ))
+            })?
+    }
+}
+
+struct StagedFile {
+    dir: ConfinedDir,
+    name: OsString,
+    file: Option<File>,
+}
+
+impl StagedFile {
+    fn new(dir: ConfinedDir, name: &str, bytes: &[u8]) -> AgentResult<Self> {
+        let name = OsString::from(name);
+        clear_stage(&dir, &name)?;
+        let file = dir
+            .create_new_file(&name)
+            .map_err(|error| storage("create stage", error))?;
+        let mut staged = Self {
+            dir,
+            name,
+            file: Some(file),
+        };
+        let file = staged.file.as_mut().expect("opened stage");
+        if let Err(error) = file.write_all(bytes).and_then(|_| file.sync_all()) {
+            staged.rollback()?;
+            return Err(storage("sync stage", error));
+        }
+        Ok(staged)
+    }
+
+    fn install(&mut self, destination: &str, evidence: Option<String>) -> EffectReceipt {
+        let file = self.file.as_ref().expect("staged file");
+        let destination = OsStr::new(destination);
+        let replacement = self
+            .dir
+            .named_entry_matches_file(&self.name, file)
+            .and_then(|matches| {
+                if !matches {
+                    return Err(io::Error::other("project memory stage was substituted"));
+                }
+                self.dir.replace_file(file, &self.name, destination)
+            });
+        if let Err(error) = replacement {
+            // As with source edits, confirm the replacement's identity
+            // before describing a failed rename as unapplied.
+            match self.dir.named_entry_matches_file(destination, file) {
+                Ok(false) => return self.failed_replacement(error),
+                Err(check) if check.kind() == io::ErrorKind::NotFound => {
+                    return self.failed_replacement(error);
+                }
+                Ok(true) => {}
+                Err(check) => {
+                    return EffectReceipt::Unknown {
+                        error: format!(
+                            "project memory replacement could not be confirmed: {error}; {check}"
+                        ),
+                    };
+                }
+            }
+        }
+        self.file.take();
+        let durability = match self.dir.sync_all() {
+            Ok(()) => EffectDurability::Durable,
+            Err(error) => {
+                EffectDurability::DurabilityFailed(storage("sync replaced file", error).to_string())
+            }
+        };
+        EffectReceipt::Applied {
+            durability,
+            evidence,
+        }
+    }
+
+    fn failed_replacement(&mut self, error: io::Error) -> EffectReceipt {
+        match self.rollback() {
+            Ok(()) => EffectReceipt::NotApplied {
+                error: storage("replace staged file", error).to_string(),
+            },
+            Err(error) => EffectReceipt::Unknown {
+                error: error.to_string(),
+            },
+        }
+    }
+
+    fn rollback(&mut self) -> AgentResult<()> {
+        let Some(file) = self.file.take() else {
+            return Ok(());
+        };
+        let removal = self.dir.remove_open_file(&file, &self.name);
+        drop(file);
+        removal.and_then(|()| self.dir.sync_all()).map_err(|error| {
+            AgentError::RecoveryRequired(format!("project memory stage cleanup failed: {error}"))
+        })
+    }
+}
+
+impl Drop for StagedFile {
+    fn drop(&mut self) {
+        let _ = self.rollback();
+    }
+}
+
+fn writer_lock(dir: &ConfinedDir) -> AgentResult<File> {
+    let lock = dir
+        .open_or_create_regular_file(OsStr::new(LOCK))
+        .map_err(|error| storage("open writer lock", error))?;
+    lock.try_lock()
+        .map_err(|error| storage("acquire writer lock", error))?;
+    Ok(lock)
+}
+
+fn clear_stage(dir: &ConfinedDir, name: &OsStr) -> AgentResult<()> {
+    match dir.open_staged_for_cleanup(name) {
+        Ok(abandoned) => dir
+            .remove_open_file(&abandoned, name)
+            .map_err(|error| storage("remove abandoned stage", error)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(storage("open abandoned stage", error)),
+    }
+}
+
+fn digest<T: Serialize>(value: &T) -> AgentResult<ContentDigest> {
+    Ok(ContentDigest::sha256_bytes(&encode(value)?))
+}
+
+fn effect_evidence(id: ContentDigest, revision: u64) -> String {
+    format!("project-memory:{id}:{revision}")
+}
+
+fn cancelled(cancel: &CancellationToken) -> AgentResult<()> {
+    if cancel.is_cancelled() {
+        Err(AgentError::Cancelled)
+    } else {
+        Ok(())
+    }
+}

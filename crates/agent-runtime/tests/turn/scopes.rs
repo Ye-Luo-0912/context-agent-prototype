@@ -180,7 +180,7 @@ async fn turn_frame_is_execution_stack_not_long_term_memory() {
     }
 
     // First model round: policy + Runtime Facts + user + current Focus;
-    // no tool frame yet. Moving Focus preserves its System role and text.
+    // no tool frame yet. Focus remains a separate data message.
     let requests = model.requests.lock().await;
     assert_eq!(requests.len(), 2, "two model rounds expected");
     let first = &requests[0];
@@ -190,7 +190,7 @@ async fn turn_frame_is_execution_stack_not_long_term_memory() {
             ModelRole::System,
             ModelRole::System,
             ModelRole::User,
-            ModelRole::System
+            ModelRole::User
         ]
     );
     assert!(first.last().unwrap().content.contains("CURRENT FOCUS"));
@@ -347,6 +347,7 @@ impl ModelTransport for OneShotCompletionModel {
                 arguments,
             }],
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -1169,12 +1170,14 @@ impl ModelTransport for DirectiveModel {
                     arguments: json!({}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }

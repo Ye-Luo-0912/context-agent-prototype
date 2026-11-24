@@ -3,34 +3,30 @@
 //! 不能证明子进程改了哪些文件；只能证明是否启动、是否看到退出、
 //! 以及仍存活的 PID 是否还是当时那个孩子。恢复不得回放命令。
 //! Spawn 记录按启动那次的 `OperationEffectContext` 键控：`process.session`
-//! poll/stop 不 spawn，它们自己的身份即使已经按 PID 记过 exit，仍是
-//! `NotApplied`。
+//! poll/stop 不 spawn，退出回执绑定原启动效果；查询 poll/stop 自身的
+//! operation 仍是 `NotApplied`。旧 PID-only 回执不被提升为新身份凭据。
 
 use std::{
-    collections::HashMap,
-    ffi::OsStr,
-    fs::File,
-    io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
-    path::{Path, PathBuf},
+    collections::{HashMap, HashSet},
+    path::PathBuf,
     sync::Mutex,
 };
 
+use crate::ConfinedDir;
 use agent_contracts::{
-    AgentError, AgentResult, EffectId, EffectReconciliation, OperationEffectContext,
-    is_non_transactional_process_tool,
+    AgentError, AgentResult, EffectId, EffectReconciliation, OperationEffectContext, OperationId,
+    ProcessArchiveAuthority, RunId, is_non_transactional_process_tool,
 };
 use agent_process::{
     ProcessCleanupOutcome, capture_process_identity, terminate_matching_process_tree,
 };
 use serde::{Deserialize, Serialize};
-use sha2::{Digest as _, Sha256};
 
-use crate::ConfinedDir;
+mod retirement;
+mod segments;
+use retirement::{ArchiveInventory, Manifest, RetiredEffect, Retirement};
+use segments::{ActiveSegment, Segments};
 
-const JOURNAL_VERSION: u32 = 1;
-const MAX_FRAME_BYTES: usize = 16 * 1024;
-const MAX_FILE_BYTES: u64 = 256 * 1024 * 1024;
-const MAX_RECORDS: usize = 65_536;
 const MAX_IDENTITY_TOKEN_BYTES: usize = 128;
 const MAX_REASON_BYTES: usize = 4_000;
 
@@ -45,6 +41,18 @@ enum JournalTransition {
     Exited {
         pid: u32,
         exit_code: Option<i32>,
+    },
+    ExitedBound {
+        context: Box<OperationEffectContext>,
+        pid: u32,
+        identity_token: String,
+        exit_code: Option<i32>,
+    },
+    SegmentStarted {
+        nonce: RunId,
+    },
+    SegmentSealed {
+        successor: RunId,
     },
 }
 
@@ -67,25 +75,37 @@ struct SpawnEvidence {
     pid: u32,
     identity_token: String,
     exit_code: Option<Option<i32>>,
+    legacy_exit: bool,
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default)]
 struct RecoveryState {
     last_seq: u64,
     /// 按 effect 记账，PID 退出后允许复用。
     spawns: HashMap<EffectId, SpawnEvidence>,
+    operations: HashSet<OperationId>,
+    pids: HashMap<u32, PidHistory>,
+}
+
+#[derive(Debug)]
+struct PidHistory {
+    open: Option<EffectId>,
+    reused: bool,
 }
 
 struct WriterState {
-    file: File,
+    active: ActiveSegment,
     recovery: RecoveryState,
+    retirement: Retirement,
+    startup_inventory: Option<ArchiveInventory>,
     failed: Option<String>,
 }
 
 pub(crate) struct ProcessEffectJournal {
-    _authority_dir: ConfinedDir,
     path: PathBuf,
     writer: Mutex<WriterState>,
+    /// Retain the owner lock until after the active file has closed.
+    segments: Segments,
 }
 
 impl std::fmt::Debug for ProcessEffectJournal {
@@ -99,54 +119,136 @@ impl std::fmt::Debug for ProcessEffectJournal {
 
 impl ProcessEffectJournal {
     pub(crate) fn open(authority_dir: ConfinedDir) -> AgentResult<Self> {
-        let path = authority_dir.display().join("process-effects.jsonl");
-        let existed = authority_dir
-            .open_existing(OsStr::new("process-effects.jsonl"))
-            .is_ok();
-        let mut file = authority_dir
-            .open_or_create_regular_file(OsStr::new("process-effects.jsonl"))
-            .map_err(|error| {
-                AgentError::Storage(format!(
-                    "open process effect journal {}: {error}",
-                    path.display()
-                ))
-            })?;
-        file.try_lock().map_err(|error| {
-            AgentError::Storage(format!(
-                "lock process effect journal {} exclusively: {error}",
-                path.display()
-            ))
-        })?;
-        if !existed {
-            file.sync_all().map_err(|error| {
-                AgentError::Storage(format!(
-                    "sync new process effect journal {}: {error}",
-                    path.display()
-                ))
-            })?;
-            authority_dir.sync_all().map_err(|error| {
-                AgentError::Storage(format!(
-                    "sync process effect journal directory {}: {error}",
-                    authority_dir.display().display()
-                ))
-            })?;
-        }
-        let recovery = recover_file(&mut file, &path)?;
-        file.seek(SeekFrom::End(0)).map_err(|error| {
-            AgentError::Storage(format!(
-                "seek process effect journal {}: {error}",
-                path.display()
-            ))
-        })?;
+        let path = authority_dir.display().join(segments::BASE_NAME);
+        let segments::Opened {
+            segments,
+            active,
+            recovery,
+            retirement,
+            inventory,
+        } = Segments::open(authority_dir)?;
         Ok(Self {
-            _authority_dir: authority_dir,
             path,
             writer: Mutex::new(WriterState {
-                file,
+                active,
                 recovery,
+                retirement,
+                startup_inventory: Some(inventory),
                 failed: None,
             }),
+            segments,
         })
+    }
+
+    pub(crate) fn prepare_archives(
+        &self,
+        authority: Option<&ProcessArchiveAuthority>,
+    ) -> AgentResult<()> {
+        let mut writer = self.writer.lock().expect("process journal poisoned");
+        if let Some(error) = &writer.failed {
+            return Err(AgentError::Storage(error.clone()));
+        }
+        let result = self.prepare_archives_locked(&mut writer, authority);
+        if let Err(error) = &result {
+            writer.failed = Some(error.to_string());
+        }
+        result
+    }
+
+    fn prepare_archives_locked(
+        &self,
+        writer: &mut WriterState,
+        authority: Option<&ProcessArchiveAuthority>,
+    ) -> AgentResult<()> {
+        let inventory = writer.startup_inventory.take();
+        let Some(authority) = authority else {
+            // Admission belongs to this Core owner, even when a caller
+            // reuses a Workspace handle from an earlier composition.
+            writer.retirement.verified = writer.retirement.manifest.is_none();
+            return writer.retirement.ensure_verified();
+        };
+        let completed: HashMap<_, _> = authority
+            .completed
+            .iter()
+            .map(|row| (row.identity.operation_id, row))
+            .collect();
+        if let Some(manifest) = &writer.retirement.manifest
+            && (manifest.journal != authority.journal_id
+                || manifest.retired.iter().any(|retired| {
+                    !completed
+                        .get(&retired.operation)
+                        .is_some_and(|proof| proof.effect_id == retired.effect)
+                }))
+        {
+            return Err(retirement::invalid(
+                "retired records are not covered by the durable Core journal",
+            ));
+        }
+        writer.retirement.verified = true;
+        if let Some(inventory) = inventory
+            && self.segments.pruning_enabled()
+        {
+            self.retire_new_segments(writer, inventory, authority, &completed)?;
+        }
+        if let Some(manifest) = &writer.retirement.manifest {
+            self.segments.cleanup_retired(manifest)?;
+        }
+        self.segments
+            .rotate_if_needed(&mut writer.active, &mut writer.recovery.last_seq)
+    }
+
+    fn retire_new_segments(
+        &self,
+        writer: &mut WriterState,
+        inventory: ArchiveInventory,
+        authority: &ProcessArchiveAuthority,
+        completed: &HashMap<OperationId, &OperationEffectContext>,
+    ) -> AgentResult<()> {
+        let selected = retirement::select(&inventory, &writer.recovery, completed);
+        if selected.is_empty() {
+            return Ok(());
+        }
+        let mut next = writer
+            .retirement
+            .manifest
+            .clone()
+            .unwrap_or_else(|| Manifest::new(authority.journal_id));
+        let mut effects = HashSet::new();
+        for index in selected {
+            let archive = &inventory.sealed[index];
+            next.cuts.insert(archive.number, archive.cut.clone());
+            effects.extend(archive.effects.iter().copied());
+        }
+        for &effect in &effects {
+            let row = &writer.recovery.spawns[&effect];
+            next.retired.push(RetiredEffect {
+                operation: row.context.identity.operation_id,
+                effect,
+            });
+        }
+        next.retired.sort_unstable_by_key(|row| row.operation.0);
+        let next = Retirement::new(Some(next), true)?;
+        // No file may be cleaned before this publication. If the optional
+        // compact index is full, retain the archives and keep working.
+        if !self
+            .segments
+            .publish_retirement(next.manifest.as_ref().expect("manifest to publish"))?
+        {
+            return Ok(());
+        }
+        for effect in effects {
+            let row = writer
+                .recovery
+                .spawns
+                .remove(&effect)
+                .expect("certified spawn");
+            writer
+                .recovery
+                .operations
+                .remove(&row.context.identity.operation_id);
+        }
+        writer.retirement = next;
+        Ok(())
     }
 
     pub(crate) fn record_spawned(
@@ -173,17 +275,81 @@ impl ProcessEffectJournal {
         })
     }
 
-    pub(crate) fn record_exited(&self, pid: u32, exit_code: Option<i32>) -> AgentResult<()> {
-        {
-            let writer = self.writer.lock().expect("process journal poisoned");
-            if let Some(error) = &writer.failed {
-                return Err(AgentError::Storage(error.clone()));
-            }
-            if open_spawn_by_pid(&writer.recovery, pid).is_none() {
-                return Ok(());
-            }
+    pub(crate) fn exit_recorded(
+        &self,
+        context: &OperationEffectContext,
+        pid: u32,
+        exit_code: Option<i32>,
+    ) -> AgentResult<bool> {
+        context.validate().map_err(AgentError::InvalidRequest)?;
+        let writer = self.writer.lock().expect("process journal poisoned");
+        if let Some(error) = &writer.failed {
+            return Err(AgentError::Storage(error.clone()));
         }
-        self.append(JournalTransition::Exited { pid, exit_code })
+        writer.retirement.ensure_verified()?;
+        let row = writer
+            .recovery
+            .spawns
+            .get(&context.effect_id)
+            .ok_or_else(|| {
+                AgentError::InvalidRequest("process exit has no matching effect reservation".into())
+            })?;
+        if row.context != *context || row.pid != pid {
+            return Err(AgentError::InvalidRequest(
+                "process exit identity differs from its spawn".into(),
+            ));
+        }
+        match row.exit_code {
+            Some(previous) if previous != exit_code || row.legacy_exit => {
+                Err(AgentError::RecoveryRequired(
+                    "process exit conflicts with its recorded outcome".into(),
+                ))
+            }
+            Some(_) => Ok(true),
+            None => Ok(false),
+        }
+    }
+
+    pub(crate) fn record_exited(
+        &self,
+        context: &OperationEffectContext,
+        pid: u32,
+        exit_code: Option<i32>,
+    ) -> AgentResult<()> {
+        context.validate().map_err(AgentError::InvalidRequest)?;
+        let mut writer = self.writer.lock().expect("process journal poisoned");
+        if let Some(error) = &writer.failed {
+            return Err(AgentError::Storage(error.clone()));
+        }
+        writer.retirement.ensure_verified()?;
+        let evidence = writer
+            .recovery
+            .spawns
+            .get(&context.effect_id)
+            .ok_or_else(|| {
+                AgentError::InvalidRequest("process exit has no matching effect reservation".into())
+            })?;
+        if evidence.context != *context || evidence.pid != pid {
+            return Err(AgentError::InvalidRequest(
+                "process exit identity differs from its spawn".into(),
+            ));
+        }
+        if let Some(previous) = evidence.exit_code {
+            return if previous == exit_code && !evidence.legacy_exit {
+                Ok(())
+            } else {
+                Err(AgentError::RecoveryRequired(
+                    "process exit conflicts with its recorded outcome".into(),
+                ))
+            };
+        }
+        let transition = JournalTransition::ExitedBound {
+            context: Box::new(context.clone()),
+            pid,
+            identity_token: evidence.identity_token.clone(),
+            exit_code,
+        };
+        self.append_locked(&mut writer, &transition)
     }
 
     pub(crate) fn recover_orphans(&self) -> AgentResult<()> {
@@ -192,11 +358,12 @@ impl ProcessEffectJournal {
             if let Some(error) = &writer.failed {
                 return Err(AgentError::Storage(error.clone()));
             }
+            writer.retirement.ensure_verified()?;
             writer
                 .recovery
-                .spawns
+                .pids
                 .values()
-                .filter(|evidence| evidence.exit_code.is_none())
+                .filter_map(|pid| pid.open.map(|effect| &writer.recovery.spawns[&effect]))
                 .map(|evidence| (evidence.pid, evidence.identity_token.clone()))
                 .collect()
         };
@@ -229,16 +396,34 @@ impl ProcessEffectJournal {
         if let Some(error) = &writer.failed {
             return Err(AgentError::Storage(error.clone()));
         }
-        let Some(evidence) = writer
-            .recovery
-            .spawns
-            .values()
-            .find(|spawn| spawn.context == *context)
-        else {
-            return Ok(EffectReconciliation::NotApplied {
-                evidence: Some("process never spawned".into()),
+        writer.retirement.ensure_verified()?;
+        if writer.retirement.contains(context) {
+            return Ok(EffectReconciliation::Ambiguous {
+                reason: "process evidence was retired under a completed Core operation".into(),
             });
+        }
+        let evidence = match writer.recovery.spawns.get(&context.effect_id) {
+            Some(evidence) if evidence.context == *context => evidence,
+            None if !writer
+                .recovery
+                .operations
+                .contains(&context.identity.operation_id) =>
+            {
+                return Ok(EffectReconciliation::NotApplied {
+                    evidence: Some("process never spawned".into()),
+                });
+            }
+            _ => {
+                return Ok(EffectReconciliation::Ambiguous {
+                    reason: "process recovery identity differs from recorded spawn".into(),
+                });
+            }
         };
+        if evidence.legacy_exit && writer.recovery.pids[&evidence.pid].reused {
+            return Ok(EffectReconciliation::Ambiguous {
+                reason: bounded_reason("legacy pid-only exit overlaps reused process lifetimes; no bound terminal receipt".into()),
+            });
+        }
         if let Some(exit_code) = evidence.exit_code {
             let code = match exit_code {
                 Some(code) => code.to_string(),
@@ -276,26 +461,41 @@ impl ProcessEffectJournal {
     }
 
     fn append(&self, transition: JournalTransition) -> AgentResult<()> {
-        validate_transition(&transition).map_err(AgentError::InvalidRequest)?;
         let mut writer = self.writer.lock().expect("process journal poisoned");
+        self.append_locked(&mut writer, &transition)
+    }
+
+    fn append_locked(
+        &self,
+        writer: &mut WriterState,
+        transition: &JournalTransition,
+    ) -> AgentResult<()> {
+        validate_transition(transition).map_err(AgentError::InvalidRequest)?;
         if let Some(error) = &writer.failed {
             return Err(AgentError::Storage(error.clone()));
         }
-        if writer.recovery.last_seq >= MAX_RECORDS as u64 {
-            return Err(AgentError::RecoveryRequired(format!(
-                "process effect journal reached its {MAX_RECORDS} record recovery limit"
-            )));
+        writer.retirement.ensure_verified()?;
+        if let JournalTransition::Spawned { context, .. } = transition
+            && writer.retirement.contains(context)
+        {
+            return Err(retirement::invalid(
+                "cannot record a retired process identity again",
+            ));
         }
-        validate_fold(&writer.recovery, &transition).map_err(AgentError::RecoveryRequired)?;
+        validate_fold(&writer.recovery, transition).map_err(AgentError::RecoveryRequired)?;
         let seq = writer.recovery.last_seq.checked_add(1).ok_or_else(|| {
             AgentError::RecoveryRequired("process effect journal sequence exhausted".into())
         })?;
-        let record = JournalRecord {
-            version: JOURNAL_VERSION,
-            seq,
-            transition,
-        };
-        if let Err(error) = append_record(&mut writer.file, &record) {
+        // The startup inventory describes only the exact prefix read by open.
+        writer.startup_inventory = None;
+        let persisted = (|| {
+            writer.active.append(seq, transition)?;
+            apply_transition(&mut writer.recovery, transition).expect("validated transition");
+            writer.recovery.last_seq = seq;
+            self.segments
+                .rotate_if_needed(&mut writer.active, &mut writer.recovery.last_seq)
+        })();
+        if let Err(error) = persisted {
             let message = format!(
                 "process effect journal {} failed permanently: {error}",
                 self.path.display()
@@ -303,9 +503,16 @@ impl ProcessEffectJournal {
             writer.failed = Some(message.clone());
             return Err(AgentError::Storage(message));
         }
-        apply_transition(&mut writer.recovery, &record.transition).expect("validated transition");
-        writer.recovery.last_seq = seq;
         Ok(())
+    }
+}
+
+fn transition_effect(transition: &JournalTransition, state: &RecoveryState) -> Option<EffectId> {
+    match transition {
+        JournalTransition::Spawned { context, .. }
+        | JournalTransition::ExitedBound { context, .. } => Some(context.effect_id),
+        JournalTransition::Exited { pid, .. } => open_spawn_by_pid(state, *pid),
+        _ => None,
     }
 }
 
@@ -336,6 +543,21 @@ fn validate_transition(transition: &JournalTransition) -> Result<(), String> {
                 Ok(())
             }
         }
+        JournalTransition::ExitedBound {
+            context,
+            pid,
+            identity_token,
+            ..
+        } => {
+            context.validate()?;
+            if *pid == 0 || identity_token.len() > MAX_IDENTITY_TOKEN_BYTES {
+                return Err("invalid bound process exit identity".into());
+            }
+            Ok(())
+        }
+        JournalTransition::SegmentStarted { .. } | JournalTransition::SegmentSealed { .. } => {
+            Err("segment control record is not a process effect".into())
+        }
     }
 }
 
@@ -351,10 +573,7 @@ fn validate_fold(state: &RecoveryState, transition: &JournalTransition) -> Resul
                     context.effect_id
                 ));
             }
-            if state.spawns.values().any(|spawn| {
-                spawn.context.identity.operation_id == context.identity.operation_id
-                    && spawn.context != **context
-            }) {
+            if state.operations.contains(&context.identity.operation_id) {
                 return Err(format!(
                     "operation {} has conflicting process effect identity",
                     context.identity.operation_id
@@ -369,6 +588,28 @@ fn validate_fold(state: &RecoveryState, transition: &JournalTransition) -> Resul
                 Err(format!("process exit pid {pid} has no open spawn record"))
             }
         }
+        JournalTransition::ExitedBound {
+            context,
+            pid,
+            identity_token,
+            exit_code,
+        } => {
+            let row = state
+                .spawns
+                .get(&context.effect_id)
+                .ok_or("bound process exit has no spawn")?;
+            if row.context != **context || row.pid != *pid || row.identity_token != *identity_token
+            {
+                return Err("bound process exit does not match its captured spawn".into());
+            }
+            if row.legacy_exit || row.exit_code.is_some_and(|previous| previous != *exit_code) {
+                return Err("bound process exit conflicts with existing terminal evidence".into());
+            }
+            Ok(())
+        }
+        JournalTransition::SegmentStarted { .. } | JournalTransition::SegmentSealed { .. } => {
+            Err("segment control record does not fold as a process effect".into())
+        }
     }
 }
 
@@ -382,6 +623,18 @@ fn apply_transition(
             pid,
             identity_token,
         } => {
+            state.operations.insert(context.identity.operation_id);
+            state
+                .pids
+                .entry(*pid)
+                .and_modify(|history| {
+                    history.open = Some(context.effect_id);
+                    history.reused = true;
+                })
+                .or_insert(PidHistory {
+                    open: Some(context.effect_id),
+                    reused: false,
+                });
             state.spawns.insert(
                 context.effect_id,
                 SpawnEvidence {
@@ -389,149 +642,50 @@ fn apply_transition(
                     pid: *pid,
                     identity_token: identity_token.clone(),
                     exit_code: None,
+                    legacy_exit: false,
                 },
             );
             Ok(())
         }
         JournalTransition::Exited { pid, exit_code } => {
+            let effect = state
+                .pids
+                .get_mut(pid)
+                .and_then(|row| row.open.take())
+                .ok_or("missing process spawn")?;
             let evidence = state
                 .spawns
-                .values_mut()
-                .find(|spawn| spawn.pid == *pid && spawn.exit_code.is_none())
-                .ok_or_else(|| "missing process spawn".to_string())?;
+                .get_mut(&effect)
+                .ok_or("missing process spawn")?;
             evidence.exit_code = Some(*exit_code);
+            evidence.legacy_exit = true;
             Ok(())
         }
-    }
-}
-
-fn append_record(file: &mut File, record: &JournalRecord) -> AgentResult<()> {
-    let payload = serde_json::to_vec(record).map_err(|error| {
-        AgentError::Storage(format!("serialize process journal record: {error}"))
-    })?;
-    let frame = StoredFrame {
-        checksum: checksum_hex(&payload),
-        record: record.clone(),
-    };
-    let encoded = serde_json::to_vec(&frame).map_err(|error| {
-        AgentError::Storage(format!("serialize process journal frame: {error}"))
-    })?;
-    if encoded.len() > MAX_FRAME_BYTES {
-        return Err(AgentError::Storage(format!(
-            "process effect journal frame exceeds {MAX_FRAME_BYTES} bytes"
-        )));
-    }
-    let projected = file
-        .metadata()
-        .map_err(|error| AgentError::Storage(format!("stat process effect journal: {error}")))?
-        .len()
-        .checked_add(encoded.len() as u64 + 1)
-        .ok_or_else(|| AgentError::Storage("process effect journal size overflow".into()))?;
-    if projected > MAX_FILE_BYTES {
-        return Err(AgentError::RecoveryRequired(format!(
-            "process effect journal reached its {MAX_FILE_BYTES} byte hard limit"
-        )));
-    }
-    file.seek(SeekFrom::End(0))
-        .and_then(|_| file.write_all(&encoded))
-        .and_then(|_| file.write_all(b"\n"))
-        .and_then(|_| file.flush())
-        .and_then(|_| file.sync_all())
-        .map_err(|error| AgentError::Storage(format!("persist process effect journal: {error}")))
-}
-
-fn recover_file(file: &mut File, path: &Path) -> AgentResult<RecoveryState> {
-    let size = file
-        .metadata()
-        .map_err(|error| AgentError::Storage(format!("stat process effect journal: {error}")))?
-        .len();
-    if size > MAX_FILE_BYTES {
-        return Err(corrupt(path, "file exceeds hard limit"));
-    }
-    file.seek(SeekFrom::Start(0))
-        .map_err(|error| AgentError::Storage(format!("seek process effect journal: {error}")))?;
-    let mut reader =
-        BufReader::new(file.try_clone().map_err(|error| {
-            AgentError::Storage(format!("clone process effect journal: {error}"))
-        })?);
-    let mut state = RecoveryState::default();
-    let mut offset = 0_u64;
-    let mut last_good = 0_u64;
-    let mut torn_tail = false;
-    loop {
-        let mut bytes = Vec::new();
-        let read = reader
-            .by_ref()
-            .take((MAX_FRAME_BYTES + 2) as u64)
-            .read_until(b'\n', &mut bytes)
-            .map_err(|error| {
-                AgentError::Storage(format!("read process effect journal: {error}"))
-            })?;
-        if read == 0 {
-            break;
-        }
-        offset = offset
-            .checked_add(read as u64)
-            .ok_or_else(|| corrupt(path, "offset overflow"))?;
-        if !bytes.ends_with(b"\n") {
-            if offset == size {
-                torn_tail = true;
-                break;
+        JournalTransition::ExitedBound {
+            context,
+            pid,
+            exit_code,
+            ..
+        } => {
+            let evidence = state
+                .spawns
+                .get_mut(&context.effect_id)
+                .ok_or("missing bound spawn")?;
+            evidence.exit_code = Some(*exit_code);
+            let history = state.pids.get_mut(pid).ok_or("missing bound process PID")?;
+            if history.open == Some(context.effect_id) {
+                history.open = None;
             }
-            return Err(corrupt(path, "partial middle frame"));
+            Ok(())
         }
-        if bytes.len() > MAX_FRAME_BYTES + 1 {
-            return Err(corrupt(path, "frame exceeds bound"));
+        JournalTransition::SegmentStarted { .. } | JournalTransition::SegmentSealed { .. } => {
+            Err("segment control record does not modify process evidence".into())
         }
-        let frame: StoredFrame = serde_json::from_slice(&bytes[..bytes.len() - 1])
-            .map_err(|_| corrupt(path, "malformed frame"))?;
-        let payload =
-            serde_json::to_vec(&frame.record).map_err(|_| corrupt(path, "reserialize frame"))?;
-        if checksum_hex(&payload) != frame.checksum {
-            return Err(corrupt(path, "checksum mismatch"));
-        }
-        if frame.record.version != JOURNAL_VERSION {
-            return Err(corrupt(path, "unsupported version"));
-        }
-        if frame.record.seq != state.last_seq + 1 {
-            return Err(corrupt(path, "sequence gap"));
-        }
-        validate_transition(&frame.record.transition).map_err(|detail| corrupt(path, &detail))?;
-        validate_fold(&state, &frame.record.transition).map_err(|detail| corrupt(path, &detail))?;
-        apply_transition(&mut state, &frame.record.transition)
-            .map_err(|detail| corrupt(path, &detail))?;
-        state.last_seq = frame.record.seq;
-        last_good = offset;
     }
-    if torn_tail {
-        file.set_len(last_good)
-            .and_then(|_| file.sync_all())
-            .map_err(|error| {
-                AgentError::Storage(format!("repair process effect journal tail: {error}"))
-            })?;
-    }
-    Ok(state)
 }
 
-fn open_spawn_by_pid(state: &RecoveryState, pid: u32) -> Option<&SpawnEvidence> {
-    state
-        .spawns
-        .values()
-        .find(|spawn| spawn.pid == pid && spawn.exit_code.is_none())
-}
-
-fn checksum_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
-}
-
-fn corrupt(path: &Path, detail: &str) -> AgentError {
-    AgentError::RecoveryRequired(format!(
-        "process effect journal {} is corrupt: {detail}",
-        path.display()
-    ))
+fn open_spawn_by_pid(state: &RecoveryState, pid: u32) -> Option<EffectId> {
+    state.pids.get(&pid)?.open
 }
 
 fn bounded_evidence(mut text: String) -> String {
@@ -566,7 +720,7 @@ mod tests {
     use std::process::Command;
     use std::time::Duration;
 
-    fn process_context(tool_name: &str) -> OperationEffectContext {
+    pub(super) fn process_context(tool_name: &str) -> OperationEffectContext {
         OperationEffectContext {
             identity: ToolOperationIdentity {
                 run_id: RunId::new(),
@@ -737,11 +891,102 @@ mod tests {
         let pid = child.id();
         workspace.record_process_spawn(&context, pid).unwrap();
         let status = child.wait().unwrap();
-        workspace.record_process_exit(pid, status.code()).unwrap();
+        workspace
+            .record_process_exit(&context, pid, status.code())
+            .unwrap();
         assert!(matches!(
             workspace.reconcile(&context).unwrap(),
             EffectReconciliation::CompletedValue { .. }
         ));
+    }
+
+    #[tokio::test]
+    async fn delayed_exit_is_bound_to_its_effect_across_pid_reuse_and_reopen() {
+        let (workspace, directory) = workspace().await;
+        let old = process_context("process.session");
+        let current = process_context("process.session");
+        let mut child = spawn_sleeper();
+        let pid = child.id();
+        // Inject the historical lifetime; the current OS child is real.
+        workspace.record_process_spawn(&old, pid).unwrap();
+        workspace.record_process_exit(&old, pid, Some(0)).unwrap();
+        {
+            let journal = &workspace.process_journal;
+            let mut writer = journal.writer.lock().unwrap();
+            let WriterState {
+                active, recovery, ..
+            } = &mut *writer;
+            journal
+                .segments
+                .rotate(active, &mut recovery.last_seq)
+                .unwrap();
+        }
+        workspace.record_process_spawn(&current, pid).unwrap();
+        workspace.record_process_exit(&old, pid, Some(0)).unwrap();
+        let mut wrong = old.clone();
+        wrong.identity.call_id = "foreign-call".into();
+        assert!(workspace.record_process_exit(&wrong, pid, Some(0)).is_err());
+        assert!(
+            workspace
+                .record_process_exit(&current, pid + 1, Some(0))
+                .is_err()
+        );
+        let token = workspace
+            .process_journal
+            .writer
+            .lock()
+            .unwrap()
+            .recovery
+            .spawns[&current.effect_id]
+            .identity_token
+            .clone();
+        assert!(
+            workspace
+                .process_journal
+                .append(JournalTransition::ExitedBound {
+                    context: Box::new(current.clone()),
+                    pid,
+                    identity_token: format!("{token}0"),
+                    exit_code: Some(0),
+                })
+                .is_err()
+        );
+        assert!(child.try_wait().unwrap().is_none());
+        drop(workspace);
+        let reopened = crate::Workspace::open(directory.path()).await.unwrap();
+        assert!(matches!(
+            reopened.reconcile(&old).unwrap(),
+            EffectReconciliation::CompletedValue { .. }
+        ));
+        // This query contains the real current child, then preserves unknown effects.
+        let result = reopened.reconcile(&current).unwrap();
+        child.wait().unwrap();
+        assert!(matches!(result, EffectReconciliation::Ambiguous { .. }));
+    }
+
+    #[tokio::test]
+    async fn reused_pid_with_legacy_unbound_exits_stays_ambiguous() {
+        let (workspace, directory) = workspace().await;
+        let mut child = spawn_sleeper();
+        let pid = child.id();
+        let first = process_context("process.session");
+        let next = process_context("process.run");
+        for context in [&first, &next] {
+            workspace.record_process_spawn(context, pid).unwrap();
+            workspace
+                .process_journal
+                .append(JournalTransition::Exited {
+                    pid,
+                    exit_code: Some(0),
+                })
+                .unwrap();
+        }
+        drop(workspace);
+        let reopened = crate::Workspace::open(directory.path()).await.unwrap();
+        let result = reopened.reconcile(&next).unwrap();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(matches!(result, EffectReconciliation::Ambiguous { .. }));
     }
 
     #[tokio::test]

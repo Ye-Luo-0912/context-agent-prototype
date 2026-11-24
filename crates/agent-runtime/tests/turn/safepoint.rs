@@ -82,12 +82,14 @@ impl ModelTransport for OneCallThenFinishModel {
                     arguments: self.arguments.clone(),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }
@@ -552,6 +554,7 @@ impl ModelTransport for CompletionTwiceModel {
                     arguments: json!({}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else if round == 1 || round == 4 {
             Ok(ModelOutput {
@@ -562,12 +565,14 @@ impl ModelTransport for CompletionTwiceModel {
                     arguments: json!({"summary": "done"}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }
@@ -1379,12 +1384,14 @@ impl ModelTransport for TwoStageProgressModel {
                     }),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }
@@ -1765,6 +1772,39 @@ async fn status_stays_live_and_the_terminal_commit_settles_around_a_stalled_chec
     instance.start().await.unwrap();
     handle.set_focus("complete me".into()).await.unwrap();
 
+    // Establish a real retained directive first, so the old status projection
+    // would advertise Ready while the later terminal transaction was parked.
+    context.gc_gate.add_permits(1);
+    context.maintain_gate.add_permits(1);
+    let mut initial = handle.subscribe();
+    handle
+        .user_message("inspect the current state".into())
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !matches!(
+            initial.recv().await.unwrap().event,
+            RuntimeEvent::TurnCompleted
+        ) {}
+    })
+    .await
+    .unwrap();
+    while let Ok(permit) = context.gc_gate.try_acquire() {
+        permit.forget();
+    }
+    while let Ok(permit) = context.maintain_gate.try_acquire() {
+        permit.forget();
+    }
+    context.maintain_started.store(false, Ordering::SeqCst);
+    assert!(
+        handle
+            .status_snapshot()
+            .await
+            .unwrap()
+            .continue_readiness
+            .can_continue
+    );
+
     let commit_handle = handle.clone();
     let commit = tokio::spawn(async move {
         commit_handle
@@ -1786,6 +1826,15 @@ async fn status_stays_live_and_the_terminal_commit_settles_around_a_stalled_chec
         .expect("status must answer while the checkpoint maintenance is stalled")
         .unwrap();
     assert_eq!(status.focus_goal, "complete me");
+    assert!(
+        !status.continue_readiness.can_continue,
+        "a parked commit cannot advertise continuation readiness"
+    );
+    assert_eq!(
+        status.continue_readiness.reason,
+        agent_runtime::ContinueReason::CleanupInFlight
+    );
+    assert!(handle.continue_active_task().await.is_err());
 
     // Release: the maintenance lands, the transaction commits, and the
     // operator's reply arrives. The commit tail's storage boundary (full GC
@@ -1857,6 +1906,7 @@ async fn restore_is_refused_while_a_terminal_commit_is_parked() {
     let before = agent_runtime::RuntimeCheckpoint {
         version: agent_runtime::RUNTIME_CHECKPOINT_VERSION,
         run_metadata: agent_runtime::checkpoint::RunMetadata {
+            task_workspace_binding: None,
             run_id: agent_contracts::RunId::new(),
             created_at_ms: 1,
             provider_profile_digest: String::new(),
@@ -1893,7 +1943,27 @@ async fn restore_is_refused_while_a_terminal_commit_is_parked() {
     let _ = commit
         .await
         .expect("the completion must settle after the gate releases");
-    let checkpoint = instance.checkpoint().await.unwrap();
+    // A read-only capture waits for the outstanding GC owner instead of
+    // running a second maintenance pass inline on the actor. The fake
+    // engine has no op_gate, so explicitly verify this stronger boundary.
+    let checkpoint = {
+        let capture = instance.checkpoint();
+        tokio::pin!(capture);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), &mut capture)
+                .await
+                .is_err()
+        );
+        tokio::time::timeout(Duration::from_secs(2), handle.status_snapshot())
+            .await
+            .expect("status must remain live while capture waits for GC")
+            .unwrap();
+        context.gc_gate.add_permits(1);
+        tokio::time::timeout(Duration::from_secs(5), &mut capture)
+            .await
+            .expect("capture must settle after the GC owner releases")
+            .unwrap()
+    };
     assert_eq!(checkpoint.tasks.completed.len(), 1);
     assert!(
         checkpoint.current_task_id.is_none(),
@@ -1916,13 +1986,12 @@ async fn restore_is_refused_while_a_terminal_commit_is_parked() {
         "the committed record survives the restore round-trip"
     );
     assert!(restored.current_task_id.is_none());
-    context.gc_gate.add_permits(1);
     instance.shutdown().await.unwrap();
 }
 
 /// EXEC-10 (R3-10): the boundary lane is single-slot. A second checkpoint
 /// capture while one is parked must not overwrite the first — the second
-/// lands via the bounded inline path and BOTH replies are determinate.
+/// waits behind the existing owner and BOTH replies are determinate.
 #[tokio::test]
 async fn two_concurrent_checkpoint_captures_both_settle_deterministically() {
     let context = Arc::new(GatedBoundaryContext::new());
@@ -1942,7 +2011,7 @@ async fn two_concurrent_checkpoint_captures_both_settle_deterministically() {
     handle.set_focus("capture twice".into()).await.unwrap();
 
     // Two concurrent captures: A parks on the spawned maintenance; B hits
-    // the single-slot lane and lands via the bounded inline path. Both
+    // the single-slot lane and waits behind its existing owner. Both
     // replies must settle deterministically once the gate releases — neither
     // may overwrite or lose the other.
     // Release both gates from a side task so the captures' parked passes

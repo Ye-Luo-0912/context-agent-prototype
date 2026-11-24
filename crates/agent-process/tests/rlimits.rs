@@ -201,7 +201,7 @@ async fn process_host_handshake_works_under_memory_rlimit() {
         .await
         .unwrap();
     assert_eq!(value, serde_json::json!("pong"));
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -217,7 +217,7 @@ async fn process_host_handshake_works_under_file_rlimit() {
         .await
         .unwrap();
     assert_eq!(value, serde_json::json!("pong"));
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -233,7 +233,7 @@ async fn process_host_handshake_works_under_nofile_rlimit() {
         .await
         .unwrap();
     assert_eq!(value, serde_json::json!("pong"));
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[test]

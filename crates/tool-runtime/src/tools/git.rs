@@ -23,6 +23,17 @@ const GIT_TIMEOUT_MS: u64 = 20_000;
 const MODEL_OUTPUT_CHARS: usize = 12_000;
 const MAX_PIPE_BYTES: usize = super::stream::MAX_ARTIFACT_BYTES / 2;
 const MAX_DISCOVERY_BYTES: usize = 64 * 1024;
+const REPOSITORY_DISCOVERY_ARGS: &[&str] = &[
+    "rev-parse",
+    "--path-format=absolute",
+    "--show-toplevel",
+    "--git-path",
+    "objects",
+    "--git-path",
+    "index",
+    "--show-object-format",
+    "--shared-index-path",
+];
 
 struct CapturedPipe {
     bytes: Vec<u8>,
@@ -71,6 +82,11 @@ fn git_command(workspace: &Workspace) -> AgentResult<Command> {
         }
     }
     command
+        // Only fixed plumbing diagnostics below participate in the typed
+        // precondition decision. Do not guess from translated stderr.
+        .env("LC_ALL", "C")
+        .env("LANG", "C")
+        .env_remove("LANGUAGE")
         .args([
             "--no-pager",
             "--no-optional-locks",
@@ -83,7 +99,7 @@ fn git_command(workspace: &Workspace) -> AgentResult<Command> {
         .stderr(Stdio::piped())
         .kill_on_drop(true);
     #[cfg(unix)]
-    command.process_group(0);
+    agent_process::configure_process_group(command.as_std_mut());
     Ok(command)
 }
 
@@ -136,13 +152,41 @@ async fn capture_git(
     result
 }
 
+enum Discovery {
+    Metadata(String),
+    NoRepository,
+}
+
+impl Discovery {
+    fn metadata(self) -> AgentResult<String> {
+        match self {
+            Self::Metadata(value) => Ok(value),
+            Self::NoRepository => Err(AgentError::Tool(
+                "git repository disappeared during discovery".into(),
+            )),
+        }
+    }
+}
+
+// This is the exact C-locale diagnostic of the fixed host rev-parse query,
+// not a search for prose in arbitrary command output. Any extra diagnostic,
+// permission/ownership issue, truncation or other exit stays unclassified.
+fn is_no_repository_diagnostic(code: Option<i32>, stdout: &[u8], stderr: &[u8]) -> bool {
+    code == Some(128)
+        && stdout.is_empty()
+        && std::str::from_utf8(stderr).is_ok_and(|value| {
+            value.trim_end_matches(['\r', '\n'])
+                == "fatal: not a git repository (or any of the parent directories): .git"
+        })
+}
+
 async fn discover(
     workspace: &Workspace,
     args: &[&str],
     cancel: &CancellationToken,
     deadline: Instant,
     allow_missing: bool,
-) -> AgentResult<String> {
+) -> AgentResult<Discovery> {
     let mut command = git_command(workspace)?;
     command.args(args);
     let (status, stdout, stderr) =
@@ -152,6 +196,11 @@ async fn discover(
             "git repository metadata exceeds the discovery limit".into(),
         ));
     }
+    if args == REPOSITORY_DISCOVERY_ARGS
+        && is_no_repository_diagnostic(status.code(), &stdout.bytes, &stderr.bytes)
+    {
+        return Ok(Discovery::NoRepository);
+    }
     if !status.success() && !(allow_missing && status.code() == Some(1)) {
         return Err(AgentError::Tool(format!(
             "git repository discovery failed: {}",
@@ -159,7 +208,13 @@ async fn discover(
         )));
     }
     String::from_utf8(stdout.bytes)
+        .map(Discovery::Metadata)
         .map_err(|_| AgentError::Tool("git repository metadata is not UTF-8".into()))
+}
+
+enum ReadOnlyView {
+    Ready(tempfile::TempDir, Box<Command>),
+    NoRepository,
 }
 
 /// A private Git directory prevents *all* configured filters from executing,
@@ -170,29 +225,26 @@ async fn read_only_view(
     workspace: &Workspace,
     cancel: &CancellationToken,
     deadline: Instant,
-) -> AgentResult<(tempfile::TempDir, Command)> {
+) -> AgentResult<ReadOnlyView> {
     let paths = discover(
         workspace,
-        &[
-            "rev-parse",
-            "--path-format=absolute",
-            "--git-path",
-            "objects",
-            "--git-path",
-            "index",
-            "--show-object-format",
-            "--shared-index-path",
-        ],
+        REPOSITORY_DISCOVERY_ARGS,
         cancel,
         deadline,
         false,
     )
     .await?;
+    let paths = match paths {
+        Discovery::Metadata(paths) => paths,
+        Discovery::NoRepository => return Ok(ReadOnlyView::NoRepository),
+    };
     let mut paths = paths.lines();
+    let worktree = paths.next().unwrap_or("");
     let objects = paths.next().unwrap_or("");
     let index = paths.next().unwrap_or("");
     let format = paths.next().unwrap_or("");
-    if !std::path::Path::new(objects).is_absolute()
+    if !std::path::Path::new(worktree).is_absolute()
+        || !std::path::Path::new(objects).is_absolute()
         || !std::path::Path::new(index).is_absolute()
         || !matches!(format, "sha1" | "sha256")
     {
@@ -209,7 +261,8 @@ async fn read_only_view(
         deadline,
         true,
     )
-    .await?;
+    .await?
+    .metadata()?;
     let head = head.trim();
     if !head.is_empty()
         && (head.len() != if format == "sha1" { 40 } else { 64 }
@@ -229,7 +282,8 @@ async fn read_only_view(
         deadline,
         true,
     )
-    .await?;
+    .await?
+    .metadata()?;
     let view = tempfile::Builder::new()
         .prefix("focus-git-read-")
         .tempdir()
@@ -300,7 +354,10 @@ async fn read_only_view(
         .arg("--git-dir")
         .arg(view.path())
         .arg("--work-tree")
-        .arg(workspace.root())
+        // Git may discover a parent repository or a linked worktree. Its
+        // index paths are relative to this trusted root, not our narrower
+        // workspace. cwd plus confined pathspecs still limit the result.
+        .arg(worktree)
         .env("GIT_OBJECT_DIRECTORY", objects)
         .env("GIT_INDEX_FILE", index)
         .env("GIT_CONFIG_NOSYSTEM", "1")
@@ -309,26 +366,34 @@ async fn read_only_view(
             if cfg!(windows) { "NUL" } else { "/dev/null" },
         )
         .env("GIT_ATTR_NOSYSTEM", "1");
-    Ok((view, command))
+    Ok(ReadOnlyView::Ready(view, Box::new(command)))
 }
 
 pub struct GitStatusTool {
     workspace: Workspace,
+    missing_repository: std::sync::Mutex<bool>,
 }
 
 impl GitStatusTool {
     pub fn new(workspace: Workspace) -> Self {
-        Self { workspace }
+        Self {
+            workspace,
+            missing_repository: std::sync::Mutex::new(false),
+        }
     }
 }
 
 pub struct GitDiffTool {
     workspace: Workspace,
+    missing_repository: std::sync::Mutex<bool>,
 }
 
 impl GitDiffTool {
     pub fn new(workspace: Workspace) -> Self {
-        Self { workspace }
+        Self {
+            workspace,
+            missing_repository: std::sync::Mutex::new(false),
+        }
     }
 }
 
@@ -341,22 +406,95 @@ struct DiffArgs {
     staged: bool,
 }
 
+/// Reuse only a prior exact host Git absence diagnosis, and only when every
+/// possible ancestor repository marker is still absent. Symlinks (including
+/// dangling ones), bare-repository markers, missing roots and I/O uncertainty
+/// fail open to the normal Git query. No elapsed-time cache validity.
+fn repository_markers_still_absent(workspace: &Workspace) -> bool {
+    if !std::fs::metadata(workspace.root()).is_ok_and(|m| m.is_dir()) {
+        return false;
+    }
+    for directory in workspace.root().ancestors() {
+        for name in [".git", "HEAD", "objects"] {
+            match std::fs::symlink_metadata(directory.join(name)) {
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
+fn missing_repository_output(call_id: &str, tool_name: &str, reused: bool) -> ToolOutput {
+    let currentness = if reused {
+        "live_marker_absence_revalidation"
+    } else {
+        "new_git_discovery"
+    };
+    let precondition = json!({"kind":"repository_unavailable","evidence":"host_git_rev_parse_c_locale","currentness":currentness,
+        "suggestion_only":true,"retry_after":"repository_environment_changed","alternatives":["fs.list","fs.read"]});
+    let content = if reused {
+        format!(
+            "repository_unavailable revalidated by live marker checks; {tool_name} was not run. No new Git process or exit code. Use fs.list/fs.read; retry only after repository_environment_changed. The original failed prerequisite remains unresolved."
+        )
+    } else {
+        format!(
+            "Repository unavailable ({currentness}); {tool_name} was not run. Repeating unchanged Git requests does not advance this task. Use fs.list/fs.read when history is unnecessary; otherwise correct the repository environment and explicitly retry. Do not invent a repository with git init. This is a failed prerequisite, not task acceptance or authority.\n{}",
+            json!({"git_precondition":precondition})
+        )
+    };
+    agent_contracts::tool_failure_output(
+        call_id, tool_name, agent_contracts::ToolFailureClass::ProcessExit,
+        if reused { "known repository absence revalidated; no Git process executed" } else { "Git repository discovery found no repository for this workspace" },
+        content,
+        json!({"exit_code":if reused {None} else {Some(128)},"prior_exit_code":128,"discovery_performed":!reused,"operation_performed":false,
+            "negative_precondition_reused":reused,"live_absence_checked":reused,
+            "git_precondition":precondition,"recovery_hint":"Use source file tools or correct the repository environment before retrying."}),
+    ).with_native_execution_facts(super::builtin_bound(false))
+}
+
 async fn run_git(
     workspace: &Workspace,
+    missing_repository: &std::sync::Mutex<bool>,
     args: &[&str],
     run_id: RunId,
     call_id: &str,
     tool_name: &str,
     cancel: CancellationToken,
 ) -> AgentResult<ToolOutput> {
+    if cancel.is_cancelled() {
+        return Err(AgentError::Cancelled);
+    }
+    let known_missing = missing_repository
+        .lock()
+        .map(|known| *known)
+        .unwrap_or(false);
+    if known_missing && repository_markers_still_absent(workspace) {
+        if cancel.is_cancelled() {
+            return Err(AgentError::Cancelled);
+        }
+        return Ok(missing_repository_output(call_id, tool_name, true));
+    }
     let deadline = Instant::now() + Duration::from_millis(GIT_TIMEOUT_MS);
-    let (_view, mut command) = tokio::select! {
+    let view = tokio::select! {
         biased;
         _ = cancel.cancelled() => return Err(AgentError::Cancelled),
         result = timeout_at(deadline, read_only_view(workspace, &cancel, deadline)) => {
             result.map_err(|_| AgentError::Tool("git timed out".into()))??
         }
     };
+    let (_view, mut command) = match view {
+        ReadOnlyView::Ready(view, command) => (view, *command),
+        ReadOnlyView::NoRepository => {
+            if let Ok(mut known) = missing_repository.lock() {
+                *known = true;
+            }
+            return Ok(missing_repository_output(call_id, tool_name, false));
+        }
+    };
+    if let Ok(mut known) = missing_repository.lock() {
+        *known = false;
+    }
     command.args(args);
     let (status, stdout, stderr) = capture_git(command, &cancel, deadline, MAX_PIPE_BYTES).await?;
     let total_bytes = stdout.total.saturating_add(stderr.total);
@@ -489,6 +627,7 @@ impl Tool for GitStatusTool {
     ) -> AgentResult<ToolOutcome> {
         let output = run_git(
             &self.workspace,
+            &self.missing_repository,
             &[
                 "status",
                 "--short",
@@ -565,7 +704,16 @@ impl Tool for GitDiffTool {
         git_args.push(":(exclude).focus-agent".into());
         git_args.push(":(exclude).focus-agent/**".into());
         let refs: Vec<&str> = git_args.iter().map(String::as_str).collect();
-        let output = run_git(&self.workspace, &refs, run_id, call_id, "git.diff", cancel).await?;
+        let output = run_git(
+            &self.workspace,
+            &self.missing_repository,
+            &refs,
+            run_id,
+            call_id,
+            "git.diff",
+            cancel,
+        )
+        .await?;
         Ok(ToolOutcome::Value(output))
     }
 }
@@ -581,6 +729,229 @@ mod tests {
             .current_dir(root)
             .output()
             .expect("git executable is required for git tool tests")
+    }
+
+    async fn tool_value(tool: &dyn Tool) -> ToolOutput {
+        let ToolOutcome::Value(output) = tool
+            .execute(
+                RunId::new(),
+                "read",
+                json!({}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap()
+        else {
+            panic!("value");
+        };
+        output
+    }
+
+    #[test]
+    fn no_repository_classification_requires_the_exact_host_diagnostic() {
+        const ABSENT: &[u8] =
+            b"fatal: not a git repository (or any of the parent directories): .git\n";
+        assert!(is_no_repository_diagnostic(Some(128), b"", ABSENT));
+        for (code, stdout, stderr) in [
+            (Some(1), b"".as_slice(), ABSENT),
+            (Some(128), b"partial".as_slice(), ABSENT),
+            (Some(128), b"".as_slice(), b"fatal: permission denied\n".as_slice()),
+            (Some(128), b"".as_slice(), b"fatal: detected dubious ownership in repository\n".as_slice()),
+            (Some(128), b"".as_slice(), b"fatal: kein Git-Repository\n".as_slice()),
+            (None, b"".as_slice(), ABSENT),
+            (Some(128), b"".as_slice(), b"fatal: not a git repository (or any of the parent directories): .git\nextra diagnostic\n".as_slice()),
+        ] {
+            assert!(!is_no_repository_diagnostic(code, stdout, stderr));
+        }
+    }
+
+    #[tokio::test]
+    async fn git_repetition_reuses_only_live_absence_and_allows_repository_creation() {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = GitStatusTool::new(workspace);
+        let first = tool_value(&tool).await;
+        assert!(!first.ok && first.metadata["discovery_performed"] == true);
+        let second = tool_value(&tool).await;
+        assert!(!second.ok);
+        assert_eq!(second.metadata["negative_precondition_reused"], true);
+        assert_eq!(second.metadata["discovery_performed"], false);
+        assert!(second.metadata["exit_code"].is_null());
+        assert!(second.model_content.chars().count() < 300);
+        assert!(!dir.path().join(".git").exists());
+        assert!(
+            git_command(dir.path(), &["init", "--quiet"])
+                .status
+                .success()
+        );
+        std::fs::write(dir.path().join("new.txt"), "new source\n").unwrap();
+        let fresh = tool_value(&tool).await;
+        assert!(fresh.ok && fresh.model_content.contains("new.txt"));
+        assert!(!*tool.missing_repository.lock().unwrap());
+    }
+
+    #[tokio::test]
+    async fn git_repetition_present_or_uncertain_marker_does_not_reuse_absence() {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = GitStatusTool::new(workspace);
+        assert!(!tool_value(&tool).await.ok);
+        std::fs::write(dir.path().join(".git"), "gitdir: missing-real-repository\n").unwrap();
+        assert!(!repository_markers_still_absent(&tool.workspace));
+        assert!(
+            tool.execute(
+                RunId::new(),
+                "read",
+                json!({}),
+                None,
+                CancellationToken::new()
+            )
+            .await
+            .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn absent_repository_advice_is_read_only_and_not_cached_after_repair() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("source.txt"), "untouched\n").unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let status = GitStatusTool::new(workspace.clone());
+        for tool in [&status as &dyn Tool, &GitDiffTool::new(workspace)] {
+            let output = tool_value(tool).await;
+            assert!(!output.ok);
+            assert_eq!(
+                output.failure_class(),
+                Some(agent_contracts::ToolFailureClass::ProcessExit)
+            );
+            assert_eq!(
+                output.metadata["git_precondition"]["kind"],
+                "repository_unavailable"
+            );
+            assert_eq!(output.metadata["operation_performed"], false);
+            assert!(output.model_content.contains("fs.list/fs.read"));
+            assert!(
+                !dir.path().join(".git").exists(),
+                "advice must not create a repository"
+            );
+        }
+        // Only the fixture/operator changes the environment. An explicit
+        // next call performs new discovery; no negative cache blocks it.
+        assert!(
+            git_command(dir.path(), &["init", "--quiet"])
+                .status
+                .success()
+        );
+        let output = tool_value(&status).await;
+        assert!(output.ok, "{}", output.model_content);
+        assert!(output.model_content.contains("source.txt"));
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("source.txt")).unwrap(),
+            "untouched\n"
+        );
+    }
+
+    #[tokio::test]
+    async fn parent_repository_keeps_index_relative_to_its_real_root_and_limits_output() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(
+            git_command(dir.path(), &["init", "--quiet"])
+                .status
+                .success()
+        );
+        std::fs::create_dir(dir.path().join("inside")).unwrap();
+        std::fs::write(dir.path().join("inside/source.txt"), "before\n").unwrap();
+        std::fs::write(dir.path().join("outside.txt"), "outside\n").unwrap();
+        assert!(git_command(dir.path(), &["add", "."]).status.success());
+        std::fs::write(dir.path().join("inside/source.txt"), "after\n").unwrap();
+        std::fs::write(dir.path().join("outside.txt"), "outside changed\n").unwrap();
+        let workspace = Workspace::open(dir.path().join("inside")).await.unwrap();
+        let status = tool_value(&GitStatusTool::new(workspace.clone())).await;
+        assert!(status.ok, "{}", status.model_content);
+        assert!(status.model_content.contains("source.txt"));
+        assert!(!status.model_content.contains("outside.txt"));
+        assert!(
+            !status.model_content.contains(" D "),
+            "wrong worktree root invented deletion"
+        );
+        let diff = tool_value(&GitDiffTool::new(workspace)).await;
+        assert!(diff.ok, "{}", diff.model_content);
+        assert!(
+            diff.model_content.contains("+after"),
+            "{}",
+            diff.model_content
+        );
+        assert!(!diff.model_content.contains("outside.txt"));
+    }
+
+    #[tokio::test]
+    async fn linked_worktree_is_a_repository_without_a_git_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let primary = dir.path().join("primary");
+        let linked = dir.path().join("linked");
+        std::fs::create_dir(&primary).unwrap();
+        assert!(git_command(&primary, &["init", "--quiet"]).status.success());
+        std::fs::write(primary.join("source.txt"), "before\n").unwrap();
+        assert!(
+            git_command(&primary, &["add", "source.txt"])
+                .status
+                .success()
+        );
+        assert!(
+            git_command(
+                &primary,
+                &[
+                    "-c",
+                    "user.name=Fixture",
+                    "-c",
+                    "user.email=fixture@example.invalid",
+                    "commit",
+                    "--quiet",
+                    "-m",
+                    "fixture"
+                ]
+            )
+            .status
+            .success()
+        );
+        assert!(
+            git_command(
+                &primary,
+                &[
+                    "worktree",
+                    "add",
+                    "--quiet",
+                    "--detach",
+                    linked.to_str().unwrap()
+                ]
+            )
+            .status
+            .success()
+        );
+        assert!(linked.join(".git").is_file());
+        std::fs::write(linked.join("source.txt"), "after\n").unwrap();
+        let workspace = Workspace::open(&linked).await.unwrap();
+        let output = tool_value(&GitDiffTool::new(workspace)).await;
+        assert!(output.ok, "{}", output.model_content);
+        assert!(output.model_content.contains("+after"));
+    }
+
+    #[tokio::test]
+    async fn malformed_git_file_remains_unclassified() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(".git"), "not a gitfile\n").unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let result = GitStatusTool::new(workspace)
+            .execute(
+                RunId::new(),
+                "malformed",
+                json!({}),
+                None,
+                CancellationToken::new(),
+            )
+            .await;
+        assert!(matches!(result, Err(AgentError::Tool(_))), "{result:?}");
     }
 
     #[tokio::test]

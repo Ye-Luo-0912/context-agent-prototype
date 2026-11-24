@@ -8,7 +8,8 @@
 
 use agent_contracts::{
     AttentionState, ContextDiagnostics, ContextIngress, ContextItemId, ContextItemSummary,
-    ContextKind, ContextResidency, ContextRetention, ContextScope, MaterializedItem, SemanticState,
+    ContextKind, ContextResidency, ContextRetention, ContextScope, FileBodyWindow,
+    MaterializedItem, SemanticState,
 };
 
 /// Token estimator shared by the baseline engines. Must match the convention
@@ -36,6 +37,8 @@ pub(crate) struct Record {
     pub content: String,
     pub created_turn: u64,
     pub source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_window: Option<FileBodyWindow>,
 }
 
 impl Record {
@@ -77,6 +80,7 @@ pub(crate) fn records_for_ingress(ingress: &ContextIngress, turn: u64) -> Vec<Re
             content: content.clone(),
             created_turn: turn,
             source: Some("user message".into()),
+            file_window: None,
         }],
         ContextIngress::AssistantMessage { content } => vec![Record {
             id: ContextItemId::new(),
@@ -85,19 +89,39 @@ pub(crate) fn records_for_ingress(ingress: &ContextIngress, turn: u64) -> Vec<Re
             content: content.clone(),
             created_turn: turn,
             source: Some("assistant message".into()),
+            file_window: None,
         }],
-        ContextIngress::ToolObservation { output, .. } => vec![Record {
-            id: ContextItemId::new(),
-            kind: if output.ok {
-                ContextKind::ToolObservation
+        ContextIngress::ToolObservation { output, facts, .. } => {
+            let file_window = if output.ok && output.tool_name == "fs.read" {
+                facts.as_deref().and_then(|facts| {
+                    let [touch] = facts.resource_touches() else {
+                        return None;
+                    };
+                    let window = agent_contracts::file_read_window_from_output(output, touch)?;
+                    (facts.may_mutate_workspace() == Some(false)
+                        && window.revision.as_deref() == output.file_revision()
+                        && window.revision.is_some())
+                    .then_some(window)
+                })
             } else {
-                ContextKind::Error
-            },
-            scope: ContextScope::Turn,
-            content: format!("[{}] {}", output.tool_name, output.model_content),
-            created_turn: turn,
-            source: Some(format!("tool {}", output.tool_name)),
-        }],
+                None
+            };
+            vec![Record {
+                id: ContextItemId::new(),
+                kind: if file_window.is_some() {
+                    ContextKind::FileObservation
+                } else if output.ok {
+                    ContextKind::ToolObservation
+                } else {
+                    ContextKind::Error
+                },
+                scope: ContextScope::Turn,
+                content: format!("[{}] {}", output.tool_name, output.model_content),
+                created_turn: turn,
+                source: Some(format!("tool {}", output.tool_name)),
+                file_window,
+            }]
+        }
         ContextIngress::FocusChanged { .. } => {
             // Focus is runtime-owned (TurnFrame / FocusState). A/B must not
             // mint a Goal record that duplicates the current user input,
@@ -114,6 +138,7 @@ pub(crate) fn records_for_ingress(ingress: &ContextIngress, turn: u64) -> Vec<Re
             content: content.clone(),
             created_turn: turn,
             source: Some("pinned".into()),
+            file_window: None,
         }],
         ContextIngress::TaskCompleted { summary, .. } => vec![Record {
             id: ContextItemId::new(),
@@ -122,6 +147,7 @@ pub(crate) fn records_for_ingress(ingress: &ContextIngress, turn: u64) -> Vec<Re
             content: format!("TASK COMPLETED: {summary}"),
             created_turn: turn,
             source: Some("task summary".into()),
+            file_window: None,
         }],
         // Directives modify existing items; they produce no records in the
         // append/rolling baselines (which only accumulate history).
@@ -176,11 +202,26 @@ pub(crate) fn materialized_items(
                 retention: ContextRetention::Working,
                 content: record.content.clone(),
                 source: record.source.clone(),
-                file_path: None,
-                file_revision: None,
-                file_start_line: None,
-                file_end_line: None,
-                partial_body: false,
+                file_path: record
+                    .file_window
+                    .as_ref()
+                    .map(|window| window.path.clone()),
+                file_revision: record
+                    .file_window
+                    .as_ref()
+                    .and_then(|window| window.revision.clone()),
+                file_start_line: record
+                    .file_window
+                    .as_ref()
+                    .and_then(|window| window.start_line),
+                file_end_line: record
+                    .file_window
+                    .as_ref()
+                    .and_then(|window| window.end_line),
+                partial_body: record
+                    .file_window
+                    .as_ref()
+                    .is_some_and(|window| !window.complete),
             }),
     );
     items

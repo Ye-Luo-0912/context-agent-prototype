@@ -2,15 +2,15 @@
 //! journaling them (the final `AssistantMessage` carries the complete content
 //! for replay).
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::OnceLock;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use agent_contracts::{
-    AgentResult, ModelChunk, ModelEventSink, OperationId, RunId, RuntimeEvent,
-    RuntimeEventEnvelope, TurnId,
+    AgentResult, ModelChunk, ModelEventSink, ModelTransportTiming, OperationId, RunId,
+    RuntimeEvent, RuntimeEventEnvelope, TurnId,
 };
 use tokio::sync::broadcast;
 
-#[derive(Clone)]
 pub(crate) struct LiveSink {
     event_tx: broadcast::Sender<RuntimeEventEnvelope>,
     /// Durable cursor of the `ModelStarted` event that opened this stream.
@@ -22,6 +22,8 @@ pub(crate) struct LiveSink {
     turn_id: TurnId,
     operation_id: OperationId,
     generation: u64,
+    started_at: Instant,
+    first_payload_ms: OnceLock<u64>,
 }
 
 impl LiveSink {
@@ -40,7 +42,27 @@ impl LiveSink {
             turn_id,
             operation_id,
             generation,
+            started_at: Instant::now(),
+            first_payload_ms: OnceLock::new(),
         }
+    }
+
+    pub(crate) fn begin_transport(&mut self) {
+        self.started_at = Instant::now();
+    }
+
+    pub(crate) fn transport_timing(&self) -> ModelTransportTiming {
+        ModelTransportTiming {
+            elapsed_ms: self.elapsed_ms(),
+            first_payload_ms: self.first_payload_ms.get().copied(),
+        }
+    }
+
+    fn elapsed_ms(&self) -> u64 {
+        self.started_at
+            .elapsed()
+            .as_millis()
+            .min(u128::from(u64::MAX)) as u64
     }
 
     fn emit_live(&self, event: RuntimeEvent) {
@@ -64,6 +86,18 @@ impl ModelEventSink for LiveSink {
     }
 
     async fn on_chunk(&self, chunk: ModelChunk) -> AgentResult<()> {
+        let is_payload = match &chunk {
+            ModelChunk::TextDelta { delta } => !delta.is_empty(),
+            ModelChunk::ToolCallDelta {
+                name,
+                arguments_delta,
+                ..
+            } => name.as_ref().is_some_and(|name| !name.is_empty()) || !arguments_delta.is_empty(),
+            _ => false,
+        };
+        if is_payload {
+            self.first_payload_ms.get_or_init(|| self.elapsed_ms());
+        }
         match chunk {
             ModelChunk::TextDelta { delta } => {
                 self.emit_live(RuntimeEvent::ModelDelta {

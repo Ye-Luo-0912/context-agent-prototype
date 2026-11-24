@@ -3,7 +3,7 @@
 //! The structured alternative to the raw `shell.exec` string: the command is
 //! an explicit argv vector, so there is no shell to parse (and no shell
 //! injection to guard). cwd is a workspace-relative directory, env is an
-//! explicit override map layered on the inherited environment, and the
+//! explicit override map after inherited or clean environment selection, and the
 //! timeout/cancel paths kill the whole process tree (not just the direct
 //! child). Output streams into the same bounded tail + artifact shape as
 //! `shell.exec`.
@@ -14,12 +14,17 @@ use agent_contracts::{
     AgentError, AgentResult, CancellationToken, HostToolPolicy, OperationEffectContext, RunId,
     ToolOutcome, ToolOutput, ToolRisk, ToolSemanticRole, ToolSpec, attach_failure_class,
 };
-use agent_process::kill_process_tree;
 use agent_workspace::Workspace;
 use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::{io::BufWriter, process::Command, sync::mpsc, time::Duration};
+
+use crate::verification_sandbox::VerificationChild;
+use crate::{VerificationRecipe, VerificationResources, VerificationSandbox};
+
+mod child;
+use child::ProcessChild;
 
 use super::Tool;
 use super::content_digest;
@@ -634,6 +639,10 @@ impl ProcessRunTool {
 
 #[derive(Deserialize)]
 pub(crate) struct ProcessArgs {
+    #[serde(default)]
+    pub(crate) validation_check_id: Option<String>,
+    #[serde(default)]
+    pub(crate) validation_scope: Option<agent_contracts::ValidationScope>,
     pub(crate) argv: Vec<String>,
     /// Workspace-relative working directory for the process (defaults to
     /// the workspace root).
@@ -642,8 +651,31 @@ pub(crate) struct ProcessArgs {
     /// Explicit environment overrides layered on the inherited environment.
     #[serde(default)]
     pub(crate) env: HashMap<String, String>,
+    #[serde(default = "crate::child_env::inherit_environment")]
+    pub(crate) inherit_env: bool,
+    #[serde(default)]
+    pub(crate) env_remove: Vec<String>,
     #[serde(default = "default_timeout_ms")]
     pub(crate) timeout_ms: u64,
+}
+
+impl From<&VerificationRecipe> for ProcessArgs {
+    fn from(recipe: &VerificationRecipe) -> Self {
+        Self {
+            validation_check_id: None,
+            validation_scope: None,
+            argv: recipe.argv.clone(),
+            cwd: recipe.cwd.clone(),
+            env: recipe
+                .env
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect(),
+            inherit_env: recipe.sandbox.is_default(),
+            env_remove: Vec::new(),
+            timeout_ms: recipe.timeout_ms,
+        }
+    }
 }
 
 /// One fully resolved process request. Keeping the authority inputs beside the
@@ -658,6 +690,9 @@ pub(crate) struct ProcessInvocation<'a> {
     pub(crate) args: ProcessArgs,
     pub(crate) effect_context: Option<OperationEffectContext>,
     pub(crate) cancel: CancellationToken,
+    pub(crate) sandbox: VerificationSandbox,
+    pub(crate) sandbox_read_roots: &'a [std::path::PathBuf],
+    pub(crate) resources: Option<VerificationResources>,
     /// Host-owned lane (proof refresh): the composition root is the
     /// authority, so there is no Core-issued effect identity to require or
     /// persist. Intent coverage still runs against the caller-provided
@@ -723,21 +758,27 @@ impl Tool for ProcessRunTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "process.run".into(),
-            description: "Run a program with an explicit argv (no shell), optionally in a workspace-relative cwd with explicit env overrides. Program resolution: absolute paths as-is; ./name, .\\name and sub/name resolve inside the cwd; a bare name searches the cwd first, then PATH (PATHEXT-aware on Windows). A bounded output prefix streams to an artifact; only a bounded tail reaches the model. Timeout/cancel kill the whole process tree.".into(),
+            description: "argv <=120s; timeout kills tree. Long jobs: process.session. Linux: no setsid/setpgid.".into(),
             input_schema: json!({
                 "type": "object",
                 "required": ["argv"],
+                "description": super::validation_report::REPORT_GUIDANCE,
                 "properties": {
                     "argv": {
                         "type": "array",
                         "minItems": 1,
                         "maxItems": 64,
-                        "items": {"type": "string"},
-                        "description": "Program and arguments, passed verbatim (no shell parsing)"
+                        "items": {"type": "string", "maxLength": MAX_ARG_CHARS},
+                        "description": "JSON-decoded argv verbatim; no shell/unescape; multiline: script"
                     },
-                    "cwd": {"type": "string", "description": "Workspace-relative working directory"},
-                    "env": {"type": "object", "description": "Explicit environment overrides (layered on the inherited environment)"},
-                    "timeout_ms": {"type": "integer", "minimum": 100, "maximum": 120000}
+                    "cwd": {"type": ["string", "null"], "description": "Workspace-relative; null/omitted=root"},
+                    "validation_check_id":{"type":["string","null"],"minLength":1,"maxLength":agent_contracts::MAX_VALIDATION_CHECK_ID_CHARS,"pattern":"^[A-Za-z0-9_-]+$","description":"Actual declared check only; omit for setup/extraction/file generation. No PASS/grant."},
+                    "validation_scope":super::validation_report::scope_schema(),
+                    "inherit_env": {"type":"boolean", "description":"true(default)=inherit; false=explicit env only"},
+                    "env_remove": {"type":"array", "maxItems":64,"items":{"type":"string","minLength":1,"maxLength":128,"pattern":"^[A-Za-z_][A-Za-z0-9_]*$"}, "description":"Remove inherited env names; credentials stripped"},
+                    "env": {"type": "object", "description": "Overrides; credentials stripped"},
+                    "timeout_ms": {"type": "integer", "minimum": 100, "maximum": 120000,
+                        "description":"Default 30000ms; max 120000ms. Use process.session for long jobs"}
                 }
             }),
             risk: ToolRisk::ProcessExecution,
@@ -769,6 +810,9 @@ impl Tool for ProcessRunTool {
             args,
             effect_context,
             cancel,
+            sandbox: VerificationSandbox::Host,
+            sandbox_read_roots: &[],
+            resources: None,
             host_trusted: false,
         })
         .await
@@ -780,6 +824,7 @@ impl ProcessRunTool {
         &self,
         invocation: ProcessInvocation<'_>,
     ) -> AgentResult<ToolOutcome> {
+        let observation_started_ms = super::verify::observed_ms();
         let ProcessInvocation {
             tool_name,
             run_id,
@@ -789,8 +834,31 @@ impl ProcessRunTool {
             args,
             effect_context,
             cancel,
+            sandbox,
+            sandbox_read_roots,
+            resources,
             host_trusted,
         } = invocation;
+        if args
+            .validation_check_id
+            .as_deref()
+            .is_some_and(|id| !agent_contracts::valid_validation_check_id(id))
+        {
+            return Err(AgentError::InvalidRequest(
+                "invalid validation_check_id".into(),
+            ));
+        }
+        let launch_context = observed_launch_context(Some(args.inherit_env));
+        if args
+            .validation_scope
+            .as_ref()
+            .is_some_and(|scope| !scope.is_bounded())
+        {
+            return Err(AgentError::InvalidRequest(
+                "invalid validation_scope".into(),
+            ));
+        }
+        crate::child_env::validate_removed_environment(&args.env_remove)?;
         if args.argv.is_empty() {
             return Err(AgentError::InvalidRequest(format!(
                 "{tool_name} resolved to an empty argv"
@@ -929,71 +997,105 @@ impl ProcessRunTool {
             )));
         }
 
-        let mut command = Command::new(&resolution.executable);
+        let mut command = std::process::Command::new(&resolution.executable);
         command
             .args(&args.argv[1..])
             .current_dir(&cwd)
+            // This tool has no stdin protocol. Inheriting a persistent
+            // operator pipe can block child startup and lets a child consume
+            // session commands. Interactive input belongs to process.session.
+            .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
-        for (key, value) in &args.env {
-            command.env(key, value);
+            .stderr(Stdio::piped());
+        crate::child_env::configure_environment(
+            &mut command,
+            args.inherit_env,
+            &args.env_remove,
+            &args.env,
+        );
+
+        if cancel.is_cancelled() {
+            return Err(AgentError::Cancelled);
         }
-        crate::child_env::remove_provider_credentials(command.as_std_mut());
+        let mut child = if sandbox.is_default() {
+            // Make the process a process-group leader on Unix so a
+            // cancellation or timeout can kill its whole tree (`kill(-pgid)`),
+            // not just the direct child.
+            #[cfg(unix)]
+            agent_process::configure_process_group(&mut command);
+            let mut command = Command::from(command);
+            command.kill_on_drop(true);
 
-        // Make the process a process-group leader on Unix so a
-        // cancellation or timeout can kill its whole tree (`kill(-pgid)`),
-        // not just the direct child.
-        #[cfg(unix)]
-        command.process_group(0);
+            // Windows host-death containment starts before the first
+            // instruction: the child is created suspended so no descendant can
+            // be born between spawn and the job assignment below. A member
+            // born before `AssignProcessToJobObject` never joins the job and
+            // would survive the host's death while the kernel kills the
+            // assigned leader (CI run 35156892711: leader Exited, member still
+            // Running with its original identity, host stderr clean). Resume
+            // happens only after the assignment, and a child that cannot be
+            // resumed is killed and refused instead of left suspended.
+            #[cfg(windows)]
+            command.creation_flags(windows_sys::Win32::System::Threading::CREATE_SUSPENDED);
 
-        // Windows host-death containment starts before the first
-        // instruction: the child is created suspended so no descendant can
-        // be born between spawn and the job assignment below. A member
-        // born before `AssignProcessToJobObject` never joins the job and
-        // would survive the host's death while the kernel kills the
-        // assigned leader (CI run 35156892711: leader Exited, member still
-        // Running with its original identity, host stderr clean). Resume
-        // happens only after the assignment, and a child that cannot be
-        // resumed is killed and refused instead of left suspended.
-        #[cfg(windows)]
-        command.creation_flags(windows_sys::Win32::System::Threading::CREATE_SUSPENDED);
-
-        #[cfg(windows)]
-        let host_death_job = host_death_job::HostDeathJob::create();
-
-        let mut child = match command.spawn() {
-            Ok(child) => child,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                // preflight 与 spawn 之间目标被删除（或平台补全竞态）：
-                // 仍走同一条类型化路径，身份取 preflight 时盖章的值。
-                let entries = bounded_cwd_listing(&cwd);
-                return Ok(ToolOutcome::Value(agent_contracts::tool_failure_output(
-                    call_id,
-                    tool_name,
-                    agent_contracts::ToolFailureClass::PathNotFound,
-                    format!("{tool_name} refused: program_not_found ({})", args.argv[0]),
-                    format!(
-                        "program `{}` disappeared before spawn.\ncwd `{}` contains: {}",
-                        args.argv[0],
-                        cwd.display(),
-                        if entries.is_empty() {
-                            "(empty)".into()
-                        } else {
-                            entries.join(", ")
-                        }
-                    ),
-                    json!({
-                        "argv0": args.argv[0],
-                        "cwd": cwd.display().to_string(),
-                        "entries": entries,
-                        "resolution_scope_key": resolution.scope_key,
-                        "resolution_fingerprint": resolution.fingerprint,
-                        "recovery_hint": "rebuild or reinstall the binary before running it",
-                    }),
-                )));
-            }
-            Err(e) => return Err(AgentError::Tool(format!("spawn {}: {e}", args.argv[0]))),
+            let child = match command.spawn() {
+                Ok(child) => child,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    // preflight 与 spawn 之间目标被删除（或平台补全竞态）：
+                    // 仍走同一条类型化路径，身份取 preflight 时盖章的值。
+                    let entries = bounded_cwd_listing(&cwd);
+                    return Ok(ToolOutcome::Value(agent_contracts::tool_failure_output(
+                        call_id,
+                        tool_name,
+                        agent_contracts::ToolFailureClass::PathNotFound,
+                        format!("{tool_name} refused: program_not_found ({})", args.argv[0]),
+                        format!(
+                            "program `{}` disappeared before spawn.\ncwd `{}` contains: {}",
+                            args.argv[0],
+                            cwd.display(),
+                            if entries.is_empty() {
+                                "(empty)".into()
+                            } else {
+                                entries.join(", ")
+                            }
+                        ),
+                        json!({
+                            "argv0": args.argv[0],
+                            "cwd": cwd.display().to_string(),
+                            "entries": entries,
+                            "resolution_scope_key": resolution.scope_key,
+                            "resolution_fingerprint": resolution.fingerprint,
+                            "recovery_hint": "rebuild or reinstall the binary before running it",
+                        }),
+                    )));
+                }
+                Err(e) if tool_name == crate::VERIFY_RUN_TOOL_NAME => {
+                    return Ok(ToolOutcome::Value(agent_contracts::tool_failure_output(
+                        call_id,
+                        tool_name,
+                        agent_contracts::ToolFailureClass::Io,
+                        format!("verification could not start {}: {e}", args.argv[0]),
+                        format!(
+                            "The configured verifier could not start: {e}. Review the host recipe and executable installation."
+                        ),
+                        json!({
+                            "executed": false,
+                            "failure_stage": "process_launch",
+                            "os_error": e.raw_os_error(),
+                        }),
+                    )));
+                }
+                Err(e) => return Err(AgentError::Tool(format!("spawn {}: {e}", args.argv[0]))),
+            };
+            ProcessChild::Host(child)
+        } else {
+            ProcessChild::Offline(Some(VerificationChild::spawn(
+                command,
+                sandbox,
+                sandbox_read_roots,
+                resources,
+                &self.workspace,
+            )?))
         };
         // PROCESS-01 supervision ledger: record the child (with its OS
         // creation identity) so a crashed host leaves a durable trace that
@@ -1008,12 +1110,9 @@ impl ProcessRunTool {
                 match crate::supervision::lease(self.workspace.state_dir(), pid, tool_name) {
                     Ok(lease) => Some(lease),
                     Err(error) => {
-                        kill_process_tree(pid);
-                        let _ = child.start_kill();
-                        tokio::time::timeout(Duration::from_secs(5), child.wait())
-                            .await
-                            .map_err(|_| AgentError::RecoveryRequired(format!("supervision ledger unavailable ({error}); cleanup of pid {pid} was not confirmed")))?
-                            .map_err(|wait_error| AgentError::RecoveryRequired(format!("supervision ledger unavailable ({error}); cleanup of pid {pid} could not be observed: {wait_error}")))?;
+                        child.cleanup_after_refusal().await.map_err(|cleanup| {
+                            AgentError::RecoveryRequired(format!("supervision ledger unavailable ({error}); process {pid} cleanup: {cleanup}"))
+                        })?;
                         return Err(AgentError::Tool(format!(
                             "supervision ledger unavailable, refused to run an unsupervisable child (pid {pid}): {error}"
                         )));
@@ -1025,7 +1124,11 @@ impl ProcessRunTool {
         // Every early return after this point must kill the whole tree,
         // not just the direct child (`kill_on_drop` kills only the child
         // itself). The guard is disarmed only after the child is reaped.
-        let mut tree_guard = super::ProcessTreeGuard::new(child.id().unwrap_or(0));
+        let mut tree_guard = super::ProcessTreeGuard::new(if sandbox.is_default() {
+            child.id().unwrap_or(0)
+        } else {
+            0
+        });
         // Unix host-death containment (PROCESS-01): a watchdog re-entered
         // from this executable holds our read half; a SIGKILLed or aborted
         // host closes it and the watchdog kills the group. Dropping the
@@ -1056,6 +1159,11 @@ impl ProcessRunTool {
         // runners) degrades to no containment, matching the
         // capability-process host.
         #[cfg(windows)]
+        let host_death_job = sandbox
+            .is_default()
+            .then(host_death_job::HostDeathJob::create)
+            .flatten();
+        #[cfg(windows)]
         let host_death_job = match host_death_job {
             Some(job) => {
                 if !job.assign(child.id().unwrap_or(0)) {
@@ -1078,24 +1186,16 @@ impl ProcessRunTool {
         // resumed is killed and refused — never left suspended until the
         // timeout, and never resumed ahead of the assignment.
         #[cfg(windows)]
-        if !host_death_job::resume_suspended_process(child.id().unwrap_or(0)) {
+        if sandbox.is_default()
+            && !host_death_job::resume_suspended_process(child.id().unwrap_or(0))
+        {
             let stuck = child.id().unwrap_or(0);
-            kill_process_tree(stuck);
-            let _ = child.start_kill();
-            tokio::time::timeout(Duration::from_secs(5), child.wait())
-                .await
-                .map_err(|_| {
-                    AgentError::RecoveryRequired(format!(
-                        "the suspended child (pid {stuck}) could not be resumed or killed; \
-                         its exit was not confirmed"
-                    ))
-                })?
-                .map_err(|wait_error| {
-                    AgentError::RecoveryRequired(format!(
-                        "the suspended child (pid {stuck}) could not be resumed; \
-                         the kill was not observed: {wait_error}"
-                    ))
-                })?;
+            child.request_stop();
+            child.settle().await.map_err(|error| {
+                AgentError::RecoveryRequired(format!(
+                    "the suspended child (pid {stuck}) could not be resumed; cleanup: {error}"
+                ))
+            })?;
             return Err(AgentError::Tool(format!(
                 "host-death containment could not resume the suspended child (pid {stuck}); \
                  refused to run it outside the containment contract"
@@ -1109,19 +1209,16 @@ impl ProcessRunTool {
         let pid: Option<u32> = if host_trusted {
             None
         } else {
-            match super::persist_spawned_process(
-                &self.workspace,
-                &effect_context,
-                &child,
-                tool_name,
-            ) {
-                Ok(pid) => Some(pid),
-                Err(error) => {
-                    super::abandon_spawned_process(&mut child);
-                    let _ = child.start_kill();
-                    return Err(error);
-                }
+            let context = super::require_process_effect_context(&effect_context, tool_name)?;
+            let pid = child
+                .id()
+                .ok_or_else(|| AgentError::Tool("spawned process has no pid".into()))?;
+            if let Err(error) = self.workspace.record_process_spawn(context, pid) {
+                child.cleanup_after_refusal().await?;
+                tree_guard.disarm();
+                return Err(error);
             }
+            Some(pid)
         };
 
         let mut artifact = BufWriter::new(
@@ -1133,12 +1230,7 @@ impl ProcessRunTool {
         // Two fixed-buffer readers push bounded line fragments into one
         // bounded channel; a missing newline can never grow an allocation.
         let (line_tx, mut line_rx) = mpsc::channel::<StreamChunk>(512);
-        if let Some(stdout) = child.stdout.take() {
-            spawn_stdout_reader(stdout, line_tx.clone());
-        }
-        if let Some(stderr) = child.stderr.take() {
-            spawn_stderr_reader(stderr, line_tx.clone());
-        }
+        child.capture_output(&line_tx)?;
         drop(line_tx);
 
         let mut capture = StreamCapture::new();
@@ -1169,18 +1261,16 @@ impl ProcessRunTool {
                     // Kill the whole process tree, not just the direct
                     // child: a descendant that outlives the cancel is an
                     // avoidable stale mutation.
-                    kill_process_tree(child.id().unwrap_or(0));
-                    let _ = child.start_kill();
+                    child.request_stop();
                     outcome = "cancelled";
                     break;
                 }
                 _ = &mut deadline => {
-                    kill_process_tree(child.id().unwrap_or(0));
-                    let _ = child.start_kill();
+                    child.request_stop();
                     outcome = "timed out";
                     break;
                 }
-                status = child.wait(), if exited.is_none() => {
+                status = child.wait_for_exit(), if exited.is_none() => {
                     exited = Some(status.map_err(|e| AgentError::RecoveryRequired(format!("process exit could not be observed: {e}")))?);
                     if outputs_closed {
                         // Output fully drained and the process reaped:
@@ -1218,26 +1308,36 @@ impl ProcessRunTool {
                 }
             }
         }
-        if exited.is_none() {
-            exited = Some(
-                tokio::time::timeout(Duration::from_secs(5), child.wait())
-                    .await
-                    .map_err(|_| {
-                        AgentError::RecoveryRequired(
-                            "process exit was not confirmed before the cleanup deadline".into(),
-                        )
-                    })?
-                    .map_err(|e| {
-                        AgentError::RecoveryRequired(format!(
-                            "process exit could not be observed: {e}"
-                        ))
-                    })?,
-            );
+        let resource_usage = if !sandbox.is_default() || exited.is_none() {
+            let receipt = child.settle().await?;
+            exited = receipt.status.or(exited);
+            receipt.resources
+        } else {
+            None
+        };
+        if outcome != "completed" || (!sandbox.is_default() && !pipes_drained) {
+            pipes_drained = outputs_closed
+                || super::stream::drain_reaped_process_output(
+                    &mut line_rx,
+                    &mut capture,
+                    &mut artifact,
+                )
+                .await?;
         }
-        // The direct child is reaped here; background descendants that
-        // kept pipes open past the grace window are intentional
-        // completions. From this point an early return cannot leak a
-        // live process.
+        // The direct child is reaped. End the watchdog and confirm the
+        // managed group before recording exit or releasing supervision.
+        #[cfg(unix)]
+        drop(_host_death_watchdog);
+        if let Some(pid) = pid {
+            let context = effect_context.as_ref().expect("spawn identity persisted");
+            let exit_code = exited.as_ref().and_then(|status| status.code());
+            if sandbox.is_default() {
+                super::persist_process_exit(&self.workspace, context, pid, exit_code).await?;
+            } else {
+                self.workspace
+                    .record_process_exit(context, pid, exit_code)?;
+            }
+        }
         tree_guard.disarm();
         // Confirmed-reaped receipt: the child was observed exited, so its
         // supervision row is released. A failed release keeps the row —
@@ -1251,14 +1351,7 @@ impl ProcessRunTool {
                 child.id().unwrap_or(0)
             );
         }
-        if let Some(pid) = pid {
-            super::persist_process_exit(
-                &self.workspace,
-                pid,
-                exited.as_ref().and_then(|status| status.code()),
-            )?;
-        }
-        let model_content = capture.model_tail();
+        let mut model_content = capture.model_tail();
         let total_lines = capture.total_lines();
         let total_bytes = capture.total_bytes();
         let artifact_bytes = capture.artifact_bytes();
@@ -1284,20 +1377,23 @@ impl ProcessRunTool {
             .unwrap_or(&cwd)
             .to_string_lossy()
             .replace('\\', "/");
-        let artifact_note = match (artifact_truncated, artifact_ref.as_deref()) {
-            (true, Some(reference)) => Some(format!(
-                "Artifact capture truncated at {MAX_ARTIFACT_BYTES} bytes; remaining output was drained but not stored. Captured prefix: {reference}"
-            )),
-            (false, Some(reference)) => Some(format!("Full output: {reference}")),
-            (_, None) => None,
-        };
+        let artifact_note = artifact_ref.as_deref().map(|reference| {
+            super::stream::process_artifact_note(reference, artifact_truncated, pipes_drained)
+        });
         let truncation_summary = if artifact_truncated {
             ", artifact truncated"
+        } else if !pipes_drained {
+            ", output capture incomplete"
         } else {
             ""
         };
 
         let argv_text = args.argv.join(" ");
+        let timeout_source = if authority_arguments.get("timeout_ms").is_some() {
+            "explicit"
+        } else {
+            "default"
+        };
         let mut metadata = json!({
             "exit_code": exit_code,
             "timeout_ms": timeout_ms,
@@ -1315,6 +1411,37 @@ impl ProcessRunTool {
             "resolution_scope_key": resolution.scope_key,
             "resolution_fingerprint": resolution.fingerprint,
         });
+        if !sandbox.is_default() {
+            metadata["sandbox"] = json!(sandbox);
+        }
+        if let Some(limits) = resources {
+            metadata["resource_limits"] = json!(limits);
+            metadata["resource_usage"] = json!(resource_usage);
+        }
+        if !ok && let Some(usage) = resource_usage {
+            for (count, note) in [
+                (
+                    usage.oom_kills,
+                    "The kernel recorded a cgroup out-of-memory kill during this run.",
+                ),
+                (
+                    usage.task_limit_hits,
+                    "The kernel recorded attempts to exceed the cgroup task limit.",
+                ),
+            ] {
+                if count > 0 {
+                    if !model_content.is_empty() {
+                        model_content.push('\n');
+                    }
+                    model_content.push_str(note);
+                }
+            }
+        }
+        if tool_name == "process.run" {
+            metadata["timeout_source"] = json!(timeout_source);
+            metadata["default_timeout_ms"] = json!(default_timeout_ms());
+            metadata["timeout_limit_ms"] = json!(MAX_TIMEOUT_MS);
+        }
         if let Some(class) = super::classify_process_outcome(
             outcome,
             ok,
@@ -1324,9 +1451,25 @@ impl ProcessRunTool {
             &self.workspace.project_markers(),
         ) {
             attach_failure_class(&mut metadata, class);
+            if class == agent_contracts::ToolFailureClass::Timeout && tool_name == "process.run" {
+                metadata[agent_contracts::TOOL_RECOVERY_HINT_KEY] = json!(format!(
+                    "{timeout_ms}ms {timeout_source} deadline reached (cap {MAX_TIMEOUT_MS}ms). Inspect external effects before retrying; use process.session for long jobs. No retry authority."
+                ));
+            }
         }
 
+        if tool_name == crate::VERIFY_RUN_TOOL_NAME && outcome == "completed" && !ok {
+            super::code::append_verification_diagnostics(
+                &self.workspace,
+                &cwd,
+                &mut metadata,
+                &mut model_content,
+            );
+        }
         let model_content = match (model_content.is_empty(), artifact_note) {
+            (true, None) if !pipes_drained => {
+                "Output capture incomplete; no stdout/stderr bytes were retained.".to_string()
+            }
             (true, None) => "process produced no stdout/stderr".to_string(),
             (_, Some(note)) => format!("{model_content}\n\n{note}"),
             (false, None) => model_content,
@@ -1344,7 +1487,79 @@ impl ProcessRunTool {
             artifact_ref,
             metadata,
         }
-        .with_native_execution_facts(super::builtin_bound(true))))
+        .with_native_execution_facts(super::builtin_bound(true)
+            .with_invocation(effect_context.as_ref().map(|context| native_invocation(
+                context.identity.clone(),resolution.executable(),&cwd,&self.workspace)))
+            .with_reported_validation(capture.reported_validation())
+            .with_validation_check_id(args.validation_check_id.as_deref())
+            .with_validation_scope(args.validation_scope.clone())
+            .with_process_outcome(agent_contracts::ExecutionProcessOutcome {
+                state: match outcome {
+                    "completed" => agent_contracts::ExecutionProcessState::Exited,
+                    "cancelled" => agent_contracts::ExecutionProcessState::Cancelled,
+                    _ => agent_contracts::ExecutionProcessState::TimedOut,
+                },
+                exit_code, success: Some(ok), output_pending: !pipes_drained,
+            })
+            .with_launch_context(launch_context)
+            .with_observation_window(observation_started_ms, super::verify::observed_ms()))))
+    }
+}
+
+pub(crate) fn native_invocation(
+    identity: agent_contracts::ToolOperationIdentity,
+    program: &std::path::Path,
+    cwd: &std::path::Path,
+    workspace: &Workspace,
+) -> agent_contracts::NativeInvocation {
+    let program = program.to_string_lossy();
+    let cwd = cwd
+        .strip_prefix(workspace.root())
+        .unwrap_or(cwd)
+        .to_string_lossy()
+        .replace('\\', "/");
+    let cwd = if cwd.is_empty() { ".".to_string() } else { cwd };
+    agent_contracts::NativeInvocation {
+        identity,
+        paths_partial: program.chars().count() > 200 || cwd.chars().count() > 200,
+        resolved_program: program.chars().take(200).collect(),
+        cwd: cwd.chars().take(200).collect(),
+    }
+}
+
+/// Kernel observation of this launching tool host. A child may later change
+/// its identity or contact another service, so this is never deployment or
+/// permission proof. Missing observations stay unknown.
+pub(crate) fn observed_launch_context(
+    environment_inherited: Option<bool>,
+) -> agent_contracts::ExecutionLaunchContext {
+    use agent_contracts::ExecutionLaunchPlatform;
+    let platform = if cfg!(target_os = "linux") {
+        ExecutionLaunchPlatform::Linux
+    } else if cfg!(target_os = "windows") {
+        ExecutionLaunchPlatform::Windows
+    } else {
+        ExecutionLaunchPlatform::Other
+    };
+    #[cfg(target_os = "linux")]
+    let effective_uid = std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|status| {
+            status
+                .lines()
+                .find(|line| line.starts_with("Uid:"))
+                .and_then(|line| {
+                    line.split_whitespace()
+                        .nth(2)
+                        .and_then(|value| value.parse::<u32>().ok())
+                })
+        });
+    #[cfg(not(target_os = "linux"))]
+    let effective_uid = None;
+    agent_contracts::ExecutionLaunchContext {
+        platform,
+        effective_uid,
+        environment_inherited,
     }
 }
 
@@ -1534,6 +1749,57 @@ mod tests {
     use agent_contracts::{EffectReconciler, EffectReconciliation};
     use serde_json::json;
 
+    #[tokio::test]
+    async fn process_schema_matches_optional_cwd_and_existing_argv_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = ProcessRunTool::new(Workspace::open(dir.path()).await.unwrap());
+        let spec = tool.spec();
+        let profile = agent_contracts::SchemaProfile::compile(&spec.input_schema).unwrap();
+        for args in [
+            json!({"argv":["program"]}),
+            json!({"argv":["program"],"cwd":null}),
+            json!({"argv":["program"],"cwd":"."}),
+        ] {
+            profile.validate(&args).unwrap();
+            let decoded: ProcessArgs = serde_json::from_value(args).unwrap();
+            assert!(decoded.cwd.as_deref().is_none_or(|cwd| cwd == "."));
+            assert!(decoded.inherit_env && decoded.env_remove.is_empty());
+        }
+        let clean = json!({"argv":["program"],"inherit_env":false,"env_remove":["MYSQL_USER"]});
+        profile.validate(&clean).unwrap();
+        let decoded: ProcessArgs = serde_json::from_value(clean).unwrap();
+        assert!(!decoded.inherit_env && decoded.env_remove == ["MYSQL_USER"]);
+        assert!(
+            profile
+                .validate(&json!({"argv":["program"],"inherit_env":null}))
+                .is_err()
+        );
+        assert!(
+            profile
+                .validate(&json!({"argv":["program"],"env_remove":["bad=name"]}))
+                .is_err()
+        );
+        assert!(
+            profile
+                .validate(&json!({"argv":["program"],"cwd":false}))
+                .is_err()
+        );
+        assert!(
+            profile
+                .validate(&json!({"argv":["program"],"env":null}))
+                .is_err()
+        );
+        let error = profile
+            .validate(&json!({"argv":["program","界".repeat(MAX_ARG_CHARS+1)]}))
+            .unwrap_err();
+        assert_eq!(error.pointer, "/argv/1");
+        assert!(error.expected.contains("16384"));
+        assert_eq!(
+            spec.input_schema["properties"]["argv"]["items"]["maxLength"],
+            MAX_ARG_CHARS
+        );
+    }
+
     fn value(outcome: ToolOutcome) -> ToolOutput {
         match outcome {
             ToolOutcome::Value(output) => output,
@@ -1575,6 +1841,67 @@ mod tests {
 
     fn ctx(run_id: RunId, arguments: &Value) -> agent_contracts::OperationEffectContext {
         crate::tools::test_process_effect_context(run_id, "c", "process.run", arguments)
+    }
+
+    #[tokio::test]
+    async fn timeout_retains_unterminated_output_written_before_kill() {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = ProcessRunTool::new(workspace.clone());
+        #[cfg(windows)]
+        let argv = vec![
+            "cmd",
+            "/D",
+            "/S",
+            "/C",
+            "<NUL set /p =TAIL-BEFORE-TIMEOUT& echo started>started.txt& ping -n 30 127.0.0.1 >NUL",
+        ];
+        #[cfg(not(windows))]
+        let argv = vec![
+            "sh",
+            "-c",
+            "printf TAIL-BEFORE-TIMEOUT; printf started > started.txt; sleep 30",
+        ];
+        let arguments = json!({"argv":argv,"timeout_ms":2000});
+        let run_id = RunId::new();
+        let context = ctx(run_id, &arguments);
+        let output = value(
+            tokio::time::timeout(
+                Duration::from_secs(15),
+                tool.execute(
+                    run_id,
+                    "c",
+                    arguments,
+                    Some(context),
+                    CancellationToken::new(),
+                ),
+            )
+            .await
+            .expect("timeout cleanup must be bounded")
+            .unwrap(),
+        );
+        assert!(
+            dir.path().join("started.txt").exists(),
+            "the child reached its write before timeout"
+        );
+        assert_eq!(
+            output.failure_class(),
+            Some(agent_contracts::ToolFailureClass::Timeout)
+        );
+        assert!(
+            output.model_content.contains("TAIL-BEFORE-TIMEOUT"),
+            "unterminated evidence was lost: {output:?}"
+        );
+        assert_eq!(output.metadata["pipes_drained"], true);
+        assert_eq!(
+            output.metadata["artifact_bytes"],
+            "TAIL-BEFORE-TIMEOUT".len()
+        );
+        assert!(
+            !output.ok,
+            "capturing output does not turn timeout into success"
+        );
+        assert!(output.artifact_ref.is_some());
     }
 
     /// Windows containment contract: a child created suspended cannot run
@@ -2045,6 +2372,10 @@ mod tests {
             output.model_content
         );
         assert_eq!(output.metadata["cwd"], ".");
+        assert_eq!(output.metadata["timeout_source"], "default");
+        assert_eq!(output.metadata["default_timeout_ms"], 30_000);
+        assert_eq!(output.metadata["timeout_ms"], 30_000);
+        assert_eq!(output.metadata["timeout_limit_ms"], 120_000);
     }
 
     #[tokio::test]
@@ -2380,13 +2711,14 @@ mod tests {
         let argv: Vec<String> = vec![
             "cmd".into(),
             "/C".into(),
-            "echo landed> landed.txt & ping -n 20 127.0.0.1".into(),
+            "<NUL set /p =TAIL-BEFORE-CANCEL& echo landed> landed.txt & ping -n 20 127.0.0.1 >NUL"
+                .into(),
         ];
         #[cfg(not(windows))]
         let argv: Vec<String> = vec![
             "sh".into(),
             "-c".into(),
-            "echo landed > landed.txt; sleep 30".into(),
+            "printf TAIL-BEFORE-CANCEL; echo landed > landed.txt; sleep 30".into(),
         ];
 
         let cancel = CancellationToken::new();
@@ -2436,6 +2768,8 @@ mod tests {
             | EffectReconciliation::Ambiguous { .. }
             | EffectReconciliation::Applied { .. } => {}
         }
+        assert!(output.model_content.contains("TAIL-BEFORE-CANCEL"));
+        assert_eq!(output.metadata["pipes_drained"], true);
     }
 
     /// EOF-before-exit argv: the child closes stdout/stderr and keeps
@@ -2494,6 +2828,30 @@ mod tests {
             output.summary.to_ascii_lowercase().contains("timed out"),
             "the deadline arm must fire after output EOF: {}",
             output.summary
+        );
+        assert_eq!(output.metadata["timeout_source"], "explicit");
+        assert_eq!(output.metadata["default_timeout_ms"], 30_000);
+        assert_eq!(output.metadata["timeout_limit_ms"], 120_000);
+        assert_eq!(
+            output.failure_class(),
+            Some(agent_contracts::ToolFailureClass::Timeout)
+        );
+        let mut projected = output.clone();
+        let diagnosis = agent_contracts::take_runtime_diagnosis(&mut projected);
+        agent_contracts::apply_runtime_diagnosis(&mut projected, diagnosis);
+        assert!(
+            projected.metadata["_runtime"]["recovery_hint"]
+                .as_str()
+                .unwrap()
+                .contains("process.session")
+        );
+        assert!(projected.model_content.contains("8000ms explicit deadline"));
+        assert!(
+            !projected
+                .metadata
+                .as_object()
+                .unwrap()
+                .contains_key(agent_contracts::TOOL_RECOVERY_HINT_KEY)
         );
         assert!(
             elapsed >= Duration::from_secs(6),

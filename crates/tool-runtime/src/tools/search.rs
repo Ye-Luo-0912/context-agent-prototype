@@ -94,6 +94,8 @@ impl SearchGrepTool {
 #[derive(Deserialize)]
 struct GrepArgs {
     pattern: String,
+    #[serde(flatten)]
+    filter: SearchFilter,
     #[serde(default = "default_path")]
     path: String,
     #[serde(default = "default_limit")]
@@ -116,6 +118,36 @@ struct GrepArgs {
     scan_continuation: Option<String>,
 }
 
+#[derive(Default, PartialEq, Eq, Serialize, Deserialize)]
+struct SearchFilter {
+    #[serde(default)]
+    literal: bool,
+    #[serde(default)]
+    ignore_case: bool,
+    #[serde(default)]
+    path_pattern: Option<String>,
+}
+
+fn compile_search_pattern(pattern: &str, literal: bool, ignore_case: bool) -> AgentResult<Regex> {
+    if pattern.is_empty() || pattern.len() > 4_096 {
+        return Err(AgentError::InvalidRequest(
+            "search pattern must be 1..=4096 bytes".into(),
+        ));
+    }
+    let escaped;
+    let expression = if literal {
+        escaped = regex::escape(pattern);
+        &escaped
+    } else {
+        pattern
+    };
+    regex::RegexBuilder::new(expression)
+        .case_insensitive(ignore_case)
+        .size_limit(2 * 1024 * 1024)
+        .build()
+        .map_err(|error| AgentError::InvalidRequest(format!("invalid search pattern: {error}")))
+}
+
 /// Where an unfinished scan stopped, plus the query it is bound to.
 ///
 /// Persisted to a run-owned sealed artifact; the handle the model receives
@@ -130,6 +162,8 @@ struct ScanState {
     /// The regex this continuation belongs to. A different pattern is a
     /// different query and must start its own scan.
     pattern: String,
+    #[serde(default)]
+    filter: SearchFilter,
     /// The scan root this continuation belongs to.
     path: String,
     /// Last candidate that was handled (scanned or skipped). The next batch
@@ -280,6 +314,7 @@ async fn enumerate_candidates(
     root: &Path,
     after: Option<&str>,
     budget: usize,
+    path_regex: Option<&Regex>,
     cancel: &CancellationToken,
 ) -> AgentResult<CandidateBatch> {
     // At least one candidate per batch: a zero-width batch could report
@@ -341,6 +376,9 @@ async fn enumerate_candidates(
                 if after.is_some_and(|after| relative.as_str() <= after) {
                     continue;
                 }
+                if path_regex.is_some_and(|filter| !filter.is_match(&relative)) {
+                    continue;
+                }
                 heap.push((relative, path));
                 if heap.len() > budget {
                     heap.pop();
@@ -371,18 +409,21 @@ impl Tool for SearchGrepTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "search.grep".into(),
-            description: "Regex search workspace files (rg-style, bounded). Overflow returns an artifact_ref; read further lines with artifact.read. When a result reports a PARTIAL scan, its coverage line carries a scan_continuation handle: pass it back verbatim with the same pattern to keep scanning the files and lines that scan did not reach.".into(),
+            description: "Search workspace text. Large hit sets use artifact.read. PARTIAL coverage includes a scan_continuation for unscanned files and lines.".into(),
             input_schema: json!({
                 "type": "object",
                 "required": ["pattern"],
                 "properties": {
-                    "pattern": {"type": "string", "description": "Regular expression"},
-                    "path": {"type": "string", "description": "Optional workspace-relative file or directory: a file is searched directly, a directory is searched recursively"},
+                    "pattern": {"type": "string", "description": "Regex, or text with literal=true."},
+                    "path": {"type": "string", "description": "Workspace-relative file or directory (recursive)."},
+                    "literal": {"type":"boolean","description":"Treat pattern as literal text."},
+                    "ignore_case": {"type":"boolean","description":"Ignore Unicode case in content."},
+                    "path_pattern": {"type":"string","description":"Regex on workspace-relative paths with /, e.g. \\.(rs|toml)$"},
                     "limit": {"type": "integer", "minimum": 1, "maximum": 1000},
                     "scan_continuation": {
                         "type": "string",
                         "maxLength": 256,
-                        "description": "Opaque sealed handle from a previous PARTIAL scan's coverage footer. Pass it back VERBATIM together with the SAME pattern (the handle binds the original query: a different pattern or a widened path is refused) to resume scanning the files and lines that scan did not reach. Omit on a fresh search; never invent or edit one."
+                        "description": "Copy the PARTIAL scan handle verbatim. Keep the original pattern, path and filters. Omit for a new scan."
                     }
                 }
             }),
@@ -432,8 +473,14 @@ impl Tool for SearchGrepTool {
             Some(state) => state.path.clone(),
             None => args.path.clone(),
         };
-        let regex = Regex::new(&args.pattern)
-            .map_err(|e| AgentError::InvalidRequest(format!("invalid regex: {e}")))?;
+        let regex =
+            compile_search_pattern(&args.pattern, args.filter.literal, args.filter.ignore_case)?;
+        let path_regex = args
+            .filter
+            .path_pattern
+            .as_deref()
+            .map(|pattern| compile_search_pattern(pattern, false, false))
+            .transpose()?;
         if ordinary_view_blocked(&path) {
             return Ok(ToolOutcome::Value(hidden_path_output(
                 call_id,
@@ -460,7 +507,10 @@ impl Tool for SearchGrepTool {
                 let relative = display_relative(&self.workspace, &root);
                 let pending = after_path
                     .as_deref()
-                    .is_none_or(|after| relative.as_str() > after);
+                    .is_none_or(|after| relative.as_str() > after)
+                    && path_regex
+                        .as_ref()
+                        .is_none_or(|filter| filter.is_match(&relative));
                 CandidateBatch {
                     files: if pending {
                         vec![(relative, root)]
@@ -477,6 +527,7 @@ impl Tool for SearchGrepTool {
                     &root,
                     after_path.as_deref(),
                     self.files_per_batch,
+                    path_regex.as_ref(),
                     &cancel,
                 )
                 .await?
@@ -666,6 +717,7 @@ impl Tool for SearchGrepTool {
                     &ScanState {
                         version: SCAN_STATE_VERSION,
                         pattern: args.pattern.clone(),
+                        filter: args.filter,
                         path: path.clone(),
                         after_path: handled.clone(),
                         partial,
@@ -877,6 +929,11 @@ impl SearchGrepTool {
                 state.pattern, args.pattern
             )));
         }
+        if state.filter != args.filter {
+            return Err(AgentError::InvalidRequest(
+                "scan_continuation must keep the same literal, ignore_case and path_pattern options".into(),
+            ));
+        }
         if !args.path.is_empty() && args.path != state.path {
             return Err(AgentError::InvalidRequest(format!(
                 "scan_continuation is bound to path {:?}, not {:?}; omit scan_continuation to search a different path",
@@ -1065,6 +1122,42 @@ mod tests {
             effect_context: None,
             cancel: CancellationToken::new(),
         }
+    }
+
+    #[tokio::test]
+    async fn literal_unicode_search_and_path_filter_stay_bound_to_the_scan() {
+        let (workspace, root) = temp_workspace().await;
+        write(root.path(), "a.rs", "État[ok]\n").await;
+        write(root.path(), "b.rs", "état[ok]\n").await;
+        write(root.path(), "notes.txt", "état[ok]\n").await;
+        let tool = SearchGrepTool::with_files_per_batch(workspace, 1);
+        let run = RunId::new();
+        let mut args = json!({
+            "pattern": "état[ok]", "literal": true, "ignore_case": true,
+            "path_pattern": "\\.rs$"
+        });
+        let first = grep_call(&tool, run, args.clone()).await;
+        assert!(
+            first.model_content.contains("a.rs"),
+            "{}",
+            first.model_content
+        );
+        args["scan_continuation"] = json!(continuation(&first));
+        let mut widened = args.clone();
+        widened["path_pattern"] = Value::Null;
+        assert!(
+            tool.execute(run, "widened", widened, None, CancellationToken::new())
+                .await
+                .is_err()
+        );
+        let second = grep_call(&tool, run, args).await;
+        assert!(
+            second.model_content.contains("b.rs"),
+            "{}",
+            second.model_content
+        );
+        assert!(!second.model_content.contains("notes.txt"));
+        assert_eq!(second.metadata["scan_incomplete"], false);
     }
 
     #[tokio::test]

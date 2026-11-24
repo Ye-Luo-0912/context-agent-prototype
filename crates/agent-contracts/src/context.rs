@@ -101,6 +101,22 @@ pub fn normalize_resource_path(path: &str) -> String {
     stripped.chars().take(MAX_RESOURCE_PATH_CHARS).collect()
 }
 
+/// Legacy resource display keys trim and cap paths. Never use a possibly
+/// lossy display key as proof that the model saw this exact file body.
+pub fn resource_path_has_exact_identity(path: &str) -> bool {
+    if path.trim() != path {
+        return false;
+    }
+    let slashes = path.replace('\\', "/");
+    let normalized = slashes
+        .strip_prefix("./")
+        .unwrap_or(&slashes)
+        .trim_start_matches('/');
+    !normalized.is_empty()
+        && normalized.trim() == normalized
+        && normalized.chars().count() < MAX_RESOURCE_PATH_CHARS
+}
+
 /// Exact path or basename mention in a current directive. The needle must
 /// sit on a path-token boundary, so `util.py` does not match `utils.py`
 /// and `a.rs` does not match `ba.rs`. Not semantic similarity.
@@ -118,6 +134,43 @@ pub fn path_exactly_in_directive(directive: &str, path: &str) -> bool {
         .and_then(|name| name.to_str())
         .filter(|name| !name.is_empty() && *name != path)
         .is_some_and(|name| contains_as_path_token(&directive, name))
+}
+
+/// Optional recall for a group the user names, such as "modules" for
+/// `module_01.rs` and `module_02.rs`. Only distinct, already observed paths
+/// count. A filename, extension or repeated window alone cannot name a group.
+/// This is a packing hint and carries no identity or freshness evidence.
+pub fn mentioned_file_group_paths<'a>(
+    directive: &str,
+    observed: impl IntoIterator<Item = &'a str>,
+) -> HashSet<&'a str> {
+    let mut groups = std::collections::HashMap::<String, HashSet<&str>>::new();
+    for path in observed {
+        let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+        let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+        for word in crate::search::tokenize(stem) {
+            if word.chars().any(char::is_alphabetic) {
+                groups.entry(word).or_default().insert(path);
+            }
+        }
+    }
+    let mut matches = HashSet::new();
+    if groups.values().any(|paths| paths.len() > 1) {
+        // Keep paths and identifiers intact so "open module_01.rs" does
+        // not also ask for all its siblings. Sentence-final dots are prose.
+        for token in directive
+            .split(|c: char| !c.is_alphanumeric() && !matches!(c, '.' | '_' | '-' | '/' | '\\'))
+        {
+            let word = token.trim_matches('.').to_lowercase();
+            let singular = word.strip_suffix('s').filter(|_| word.is_ascii());
+            for key in std::iter::once(word.as_str()).chain(singular) {
+                if let Some(paths) = groups.get(key).filter(|paths| paths.len() > 1) {
+                    matches.extend(paths.iter().copied());
+                }
+            }
+        }
+    }
+    matches
 }
 
 fn contains_as_path_token(haystack: &str, needle: &str) -> bool {
@@ -1008,11 +1061,321 @@ pub struct ContextHints {
     /// [`visible_body_windows_cover`] with their record's own range.
     #[serde(default)]
     pub visible_body_windows: Vec<FileBodyWindow>,
+    /// Request-local estimates for exact native receipts that Runtime will
+    /// project against bodies actually present in this same request. These
+    /// estimates affect selection only; engines retain the original text.
+    /// They confer no body exposure, permission, verification or completion.
+    #[serde(default, deserialize_with = "deserialize_receipt_projection_costs")]
+    pub receipt_projection_costs: Vec<ContextReceiptProjectionCost>,
+    /// Exact text prices for complete User messages already emitted by
+    /// Runtime in this request. No original text or event identity is copied.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "deserialize_user_text_projection_costs"
+    )]
+    pub user_text_projection_costs: Vec<ContextUserTextProjectionCost>,
     /// Current-directive exact-mention ∩ ExecutionState known paths.
     /// Engines may transiently project those file bodies for this request
     /// without changing residency (no Warm→Resident, no Stored Admit).
     #[serde(default)]
     pub foreground_resources: Vec<ResourceKey>,
+}
+
+pub const MAX_RECEIPT_PROJECTION_COSTS: usize = 64;
+pub const MAX_USER_TEXT_PROJECTION_COSTS: usize = 64;
+const RECEIPT_PROJECTION_FRAME_RESERVE: usize = 64;
+
+/// Request-local price only: never exposure, source identity or authority.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContextUserTextProjectionCost {
+    pub content_sha256: crate::ContentDigest,
+    pub original_content_bytes: usize,
+    pub original_tokens: usize,
+    pub projected_tokens: usize,
+}
+
+impl ContextUserTextProjectionCost {
+    pub fn for_projection(original: &str, projected: &str) -> Option<Self> {
+        let hint = Self {
+            content_sha256: crate::ContentDigest::sha256_bytes(original.as_bytes()),
+            original_content_bytes: original.len(),
+            original_tokens: crate::tokens::approx_tokens(original),
+            projected_tokens: crate::tokens::approx_tokens(projected)
+                .saturating_add(RECEIPT_PROJECTION_FRAME_RESERVE),
+        };
+        hint.is_bounded().then_some(hint)
+    }
+    fn is_bounded(&self) -> bool {
+        (1024..=crate::USER_INPUT_MAX_BYTES).contains(&self.original_content_bytes)
+            && self.original_tokens > 0
+            && self.original_tokens <= self.original_content_bytes
+            && self.projected_tokens >= RECEIPT_PROJECTION_FRAME_RESERVE
+            && self.projected_tokens < self.original_tokens
+    }
+}
+
+fn deserialize_user_text_projection_costs<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<ContextUserTextProjectionCost>, D::Error> {
+    struct Visitor;
+    impl<'de> serde::de::Visitor<'de> for Visitor {
+        type Value = Vec<ContextUserTextProjectionCost>;
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("at most 64 bounded User text prices")
+        }
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<Self::Value, A::Error> {
+            let mut hints = Vec::new();
+            while let Some(hint) = seq.next_element::<ContextUserTextProjectionCost>()? {
+                if hints.len() >= MAX_USER_TEXT_PROJECTION_COSTS || !hint.is_bounded() {
+                    return Err(serde::de::Error::custom(
+                        "invalid User text projection costs",
+                    ));
+                }
+                hints.push(hint);
+            }
+            Ok(hints)
+        }
+    }
+    deserializer.deserialize_seq(Visitor)
+}
+
+/// Exact bytes and raw accounting must match. Conflicting valid estimates
+/// use the largest cost; Runtime independently checks the final witness.
+pub fn projected_user_text_tokens(
+    costs: &[ContextUserTextProjectionCost],
+    content: &str,
+) -> Option<usize> {
+    if costs.is_empty() || costs.len() > MAX_USER_TEXT_PROJECTION_COSTS {
+        return None;
+    }
+    let raw = crate::tokens::approx_tokens(content);
+    let digest = crate::ContentDigest::sha256_bytes(content.as_bytes());
+    costs
+        .iter()
+        .filter(|hint| {
+            hint.is_bounded()
+                && hint.original_content_bytes == content.len()
+                && hint.original_tokens == raw
+                && hint.content_sha256 == digest
+        })
+        .map(|hint| hint.projected_tokens)
+        .max()
+}
+
+/// An exact-content cost hint generated by Runtime's final receipt renderer.
+/// Contains no source body or replacement text and is never durable authority.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContextReceiptProjectionCost {
+    pub source: String,
+    pub content_sha256: crate::ContentDigest,
+    pub original_content_bytes: usize,
+    pub original_tokens: usize,
+    pub projected_tokens: usize,
+}
+
+impl ContextReceiptProjectionCost {
+    pub fn for_projection(
+        source: impl Into<String>,
+        original: &str,
+        projected: &str,
+    ) -> Option<Self> {
+        let hint = Self {
+            source: source.into(),
+            content_sha256: crate::ContentDigest::sha256_bytes(original.as_bytes()),
+            original_content_bytes: original.len(),
+            original_tokens: crate::tokens::approx_tokens(original),
+            // A heuristic framing reserve, not a wire/tokenizer upper bound.
+            // Runtime still applies its actual final-input budget guard.
+            projected_tokens: crate::tokens::approx_tokens(projected)
+                .saturating_add(RECEIPT_PROJECTION_FRAME_RESERVE),
+        };
+        hint.is_bounded().then_some(hint)
+    }
+
+    fn is_bounded(&self) -> bool {
+        self.source.starts_with("tool:")
+            && self.source.len() > 5
+            && self.source.len() <= 128
+            && !self.source.chars().any(char::is_control)
+            && self.original_content_bytes > 0
+            && self.original_content_bytes <= 256 * 1024
+            && self.original_tokens > 0
+            && self.original_tokens <= self.original_content_bytes
+            && self.projected_tokens >= RECEIPT_PROJECTION_FRAME_RESERVE
+            && self.projected_tokens < self.original_tokens
+    }
+}
+
+fn deserialize_receipt_projection_costs<'de, D>(
+    deserializer: D,
+) -> Result<Vec<ContextReceiptProjectionCost>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    // Stop at the cap rather than first allocating an unbounded Vec from wire.
+    struct Visitor;
+    impl<'de> serde::de::Visitor<'de> for Visitor {
+        type Value = Vec<ContextReceiptProjectionCost>;
+        fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.write_str("at most 64 bounded receipt projection costs")
+        }
+        fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+        where
+            A: serde::de::SeqAccess<'de>,
+        {
+            let mut hints = Vec::new();
+            while let Some(hint) = seq.next_element::<ContextReceiptProjectionCost>()? {
+                if hints.len() >= MAX_RECEIPT_PROJECTION_COSTS || !hint.is_bounded() {
+                    return Err(serde::de::Error::custom("invalid receipt projection costs"));
+                }
+                hints.push(hint);
+            }
+            Ok(hints)
+        }
+    }
+    deserializer.deserialize_seq(Visitor)
+}
+
+/// Match the original bytes and exact producer; conflicting valid estimates
+/// use the larger cost. Missing/oversized/inconsistent hints retain raw cost.
+pub fn projected_receipt_tokens(
+    costs: &[ContextReceiptProjectionCost],
+    source: Option<&str>,
+    content: &str,
+) -> Option<usize> {
+    if costs.is_empty() || costs.len() > MAX_RECEIPT_PROJECTION_COSTS {
+        return None;
+    }
+    let source = source?;
+    let raw = crate::tokens::approx_tokens(content);
+    let candidates: Vec<_> = costs
+        .iter()
+        .filter(|hint| {
+            hint.is_bounded()
+                && hint.source == source
+                && hint.original_content_bytes == content.len()
+                && hint.original_tokens == raw
+        })
+        .collect();
+    if candidates.is_empty() {
+        return None;
+    }
+    let digest = crate::ContentDigest::sha256_bytes(content.as_bytes());
+    candidates
+        .into_iter()
+        .filter(|hint| hint.content_sha256 == digest)
+        .map(|hint| hint.projected_tokens)
+        .max()
+}
+
+#[cfg(test)]
+mod receipt_projection_cost_tests {
+    use super::*;
+
+    fn hint() -> (String, ContextReceiptProjectionCost) {
+        let original = "exact native receipt ".repeat(160);
+        let hint = ContextReceiptProjectionCost::for_projection(
+            "tool:edit.patch",
+            &original,
+            "body reference",
+        )
+        .unwrap();
+        (original, hint)
+    }
+
+    #[test]
+    fn receipt_cost_requires_exact_source_bytes_and_raw_accounting() {
+        let (original, hint) = hint();
+        assert_eq!(
+            projected_receipt_tokens(
+                std::slice::from_ref(&hint),
+                Some("tool:edit.patch"),
+                &original
+            ),
+            Some(hint.projected_tokens)
+        );
+        assert_eq!(
+            projected_receipt_tokens(std::slice::from_ref(&hint), Some("tool:other"), &original),
+            None
+        );
+        let mut changed = original.clone();
+        changed.replace_range(0..1, "X");
+        assert_eq!(
+            projected_receipt_tokens(
+                std::slice::from_ref(&hint),
+                Some("tool:edit.patch"),
+                &changed
+            ),
+            None
+        );
+        let mut bad = hint.clone();
+        bad.original_tokens += 1;
+        assert_eq!(
+            projected_receipt_tokens(&[bad], Some("tool:edit.patch"), &original),
+            None
+        );
+        let mut higher = hint.clone();
+        higher.projected_tokens += 10;
+        assert_eq!(
+            projected_receipt_tokens(&[hint, higher.clone()], Some("tool:edit.patch"), &original),
+            Some(higher.projected_tokens)
+        );
+    }
+
+    #[test]
+    fn receipt_cost_wire_and_in_process_bounds_fail_closed() {
+        let (original, hint) = hint();
+        let mut hints = ContextHints {
+            receipt_projection_costs: vec![hint.clone(); MAX_RECEIPT_PROJECTION_COSTS],
+            ..Default::default()
+        };
+        let wire = serde_json::to_value(&hints).unwrap();
+        assert!(serde_json::from_value::<ContextHints>(wire).is_ok());
+        hints.receipt_projection_costs.push(hint);
+        assert_eq!(
+            projected_receipt_tokens(
+                &hints.receipt_projection_costs,
+                Some("tool:edit.patch"),
+                &original
+            ),
+            None
+        );
+        assert!(
+            serde_json::from_value::<ContextHints>(serde_json::to_value(hints).unwrap()).is_err()
+        );
+        assert!(
+            ContextReceiptProjectionCost::for_projection("system", &original, "reference")
+                .is_none()
+        );
+        assert!(
+            ContextReceiptProjectionCost::for_projection("tool:edit.patch", "short", "reference")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn old_context_hints_have_no_receipt_discount() {
+        let mut wire = serde_json::to_value(ContextHints::default()).unwrap();
+        wire.as_object_mut()
+            .unwrap()
+            .remove("receipt_projection_costs");
+        let restored: ContextHints = serde_json::from_value(wire).unwrap();
+        assert!(restored.receipt_projection_costs.is_empty());
+        assert_eq!(
+            projected_receipt_tokens(
+                &restored.receipt_projection_costs,
+                Some("tool:edit.patch"),
+                "body"
+            ),
+            None
+        );
+    }
 }
 
 /// Workspace path identity used by prompt hints. Not a GC residency key.
@@ -1052,7 +1415,12 @@ pub const MAX_FOREGROUND_TOKENS: usize = 2048;
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct TaskAnchorView {
+    /// Validated original user directions owned by Runtime, not Context.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_directives: Option<Box<UserDirectiveHistoryView>>,
     pub revision: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub validation_checks: Vec<crate::ValidationCheckProposal>,
     pub original_goal: String,
     pub current_interpretation: String,
     pub constraints: Vec<String>,
@@ -1063,6 +1431,36 @@ pub struct TaskAnchorView {
     /// 不是 planner：模型仍自主决定下一次调用。
     #[serde(default)]
     pub next_action: String,
+    /// Runtime projection of accepted workspace and verification observations.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub continuation: Option<Box<TaskContinuationView>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskContinuationView {
+    pub workspace_revision: u64,
+    pub next_action_needs_review: bool,
+    pub recent_edits: Vec<ContinuationEdit>,
+    pub verification: Option<ContinuationVerification>,
+    pub verification_due: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContinuationEdit {
+    pub path: String,
+    pub revision: String,
+    pub freshness: ResourceFreshness,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ContinuationVerification {
+    pub tool: String,
+    pub call_id: String,
+    pub observed_world: u64,
+    pub process: Option<crate::ExecutionProcessOutcome>,
+    pub host_verification: bool,
+    pub recipe_outcome: Option<String>,
+    pub evidence_ref: Option<String>,
 }
 
 impl TaskAnchorView {
@@ -1074,7 +1472,49 @@ impl TaskAnchorView {
             && self.plan_progress.is_empty()
             && self.open_loops.is_empty()
             && self.next_action.is_empty()
+            && self.validation_checks.is_empty()
+            && self.continuation.is_none()
     }
+
+    /// Context needs coverage metadata to avoid duplicate dialogue, not a
+    /// second copy of the task-owned user bodies on every selection pass.
+    pub fn context_hint(&self) -> Self {
+        Self {
+            user_directives: self.user_directives.as_ref().map(|history| {
+                Box::new(UserDirectiveHistoryView {
+                    task_id: history.task_id,
+                    complete: history.complete,
+                    explicitly_edited: history.explicitly_edited,
+                    prior: Vec::new(),
+                })
+            }),
+            revision: self.revision,
+            validation_checks: self.validation_checks.clone(),
+            original_goal: self.original_goal.clone(),
+            current_interpretation: self.current_interpretation.clone(),
+            constraints: self.constraints.clone(),
+            acceptance_criteria: self.acceptance_criteria.clone(),
+            plan_progress: self.plan_progress.clone(),
+            open_loops: self.open_loops.clone(),
+            next_action: self.next_action.clone(),
+            continuation: None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UserDirectiveView {
+    pub input_id: crate::RuntimeInputId,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UserDirectiveHistoryView {
+    pub task_id: TaskId,
+    pub complete: bool,
+    #[serde(default)]
+    pub explicitly_edited: bool,
+    pub prior: Vec<UserDirectiveView>,
 }
 
 /// 证据前沿的一轮确定性分类。只陈述世界能证明改变了什么，不是 planner。
@@ -1169,6 +1609,10 @@ pub struct ExecutionEvidence {
     /// distinguish currentness repair from genuinely new evidence.
     #[serde(default)]
     pub outcome_digest: String,
+    /// Proven duplicate observations retained across intervening targets.
+    /// Historical repetition is not proof of a currently visible body.
+    #[serde(default)]
+    pub repeated_observations: u32,
     /// Whether this row is currently valid. Invalidated rows remain in the
     /// same bounded table as dormant semantic fingerprints; prompt
     /// projection still requires this flag plus the validity binding.
@@ -1190,6 +1634,127 @@ fn default_execution_evidence_current() -> bool {
     true
 }
 
+/// Read-only projection of Runtime's existing verification validity.
+/// This does not declare a recipe, its coverage, or task completion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VerificationProgressState {
+    #[default]
+    NotRun,
+    Pending,
+    Current,
+    Stale,
+    Failed,
+}
+
+impl VerificationProgressState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NotRun => "not_run",
+            Self::Pending => "pending",
+            Self::Current => "current",
+            Self::Stale => "stale",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+/// Current evidence availability, derived by the Runtime rather than proposed
+/// by a tool or model. An exact host PASS remains scoped to its verification
+/// identity and basis; this projection cannot establish acceptance coverage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct VerificationProgressView {
+    pub state: VerificationProgressState,
+    #[serde(default)]
+    pub current_exact_pass: bool,
+}
+
+/// Current evidence for one host-declared acceptance criterion.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CriterionVerificationView {
+    pub index: u32,
+    pub domain: String,
+    pub state: VerificationProgressState,
+}
+
+/// Latest observed result for one host recipe, on its recorded source basis.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecipeVerificationView {
+    pub recipe_id: String,
+    pub revision: String,
+    pub purpose: Option<String>,
+    pub domain: Option<String>,
+    pub state: VerificationProgressState,
+}
+
+/// Runtime's bounded join of host criteria and native recipe observations.
+/// An empty criterion list leaves the relationship to the user's request open.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskVerificationView {
+    pub criteria: Vec<CriterionVerificationView>,
+    pub recipes: Vec<RecipeVerificationView>,
+}
+
+/// Host-observed invocation evidence, never a requirement PASS. Source
+/// epochs refer to Runtime observations, not an external service's loaded code.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct ValidationObservationView {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub invocation: Option<crate::NativeInvocation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub declared_scope: Option<crate::ValidationScope>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub process: Option<crate::ExecutionProcessOutcome>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub source_versions: Vec<ResourceKey>,
+    pub call_id: String,
+    pub tool_name: String,
+    pub ok: bool,
+    pub observed_world_revision: u64,
+    pub observation_window_ms: (u64, u64),
+    pub source_basis: Vec<String>,
+    pub host_verification: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launch_context: Option<crate::ExecutionLaunchContext>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reported: Option<crate::ReportedValidation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_ref: Option<String>,
+    /// Exact bounded suffix of the delivered tool text, always user-role data.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub output_tail: String,
+    #[serde(default)]
+    pub output_tail_partial: bool,
+    /// Exact prefix and suffix share the existing 512-character envelope.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub output_head: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_snapshot: Option<crate::ValidationOutputSnapshot>,
+}
+
+/// Execution observations and planning proposals have distinct lifetimes.
+/// This projection is advisory data, never acceptance or effect authority.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct DecisionResultView {
+    pub call_id: String,
+    pub tool: String,
+    pub ok: bool,
+    pub failure: Option<crate::ToolFailureClass>,
+    pub targets: Vec<String>,
+    pub observed_round: u64,
+    pub observed_world: u64,
+    pub evidence_ref: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct ExecutionDecisionView {
+    pub reported_plan_round: Option<u64>,
+    pub reported_plan_world: Option<u64>,
+    pub observation_round: u64,
+    pub last_result: Option<DecisionResultView>,
+    pub unapplied_edits: Vec<DecisionResultView>,
+}
+
 /// Bounded prompt projection of an `ExecutionState`. Operational cache only:
 /// checked resources, revision-bound verification facts, failed operations.
 /// Goal/blockers/next-actions belong to `TaskAnchor`. Bodies stay in storage.
@@ -1197,15 +1762,65 @@ fn default_execution_evidence_current() -> bool {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub struct TaskProgressView {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub task_notes: Vec<crate::TaskNoteView>,
+    /// Present only for an explicitly enabled autonomous execution.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autonomous_execution: Option<Box<crate::AutonomousExecutionView>>,
+    /// Runtime-derived control scope, not a grant, loaded target or PASS.
+    /// Absent in old views means unknown; prose is never parsed as authority.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completion_repair_scope: Option<CompletionRepairScope>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub validation_checks: Vec<crate::ValidationCheckView>,
+    /// Native evidence exceeded the bounded node association capacity.
+    /// Journals retain the call; missing coverage stays unknown.
+    #[serde(default)]
+    pub validation_association_overflow: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub related_sources: Vec<ResourceKey>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub argument_repairs: Vec<crate::ArgumentRepairView>,
     pub anchor_revision: u64,
     #[serde(default)]
     pub workspace_revision: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision_state: Option<ExecutionDecisionView>,
     /// Live actor budget for this decision, not durable task state. Never a
     /// completion claim; a resumed turn derives a new budget from its host.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decision_budget: Option<ModelDecisionBudget>,
+    /// Live attempted-search count, owned by RuntimeActor. Observational,
+    /// never a per-turn admission limit or proof of successful queries.
+    /// Absence in older views means unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub discovery_searches_used: Option<u32>,
+    /// Ephemeral host handle inventory; last observations are not current
+    /// process progress or acceptance proof.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub process_sessions: Option<crate::ProcessSessionInventory>,
+    /// Bounded no-effect argument correction; not a completion blocker.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub argument_role_repair: Option<String>,
     pub checked_files: Vec<String>,
+    /// Previously observed paths whose last workspace check confirmed absence.
+    /// An omitted path alone says nothing about its present version.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing_files: Vec<String>,
     pub verifications: Vec<String>,
+    /// Empty verification lists do not distinguish never-run, stale, pending
+    /// or failed evidence. Old serialized views have no status and remain
+    /// unknown; readers must not manufacture a NotRun fact for them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification_status: Option<VerificationProgressView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task_verification: Option<Box<TaskVerificationView>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub validation_observations: Vec<ValidationObservationView>,
+    /// One still-open native execution incident retained across diagnostic
+    /// churn. An attention projection, never verification or retry authority.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repair_observation: Option<ValidationObservationView>,
     pub failed_commands: Vec<String>,
     /// Last deferred `task.complete` terminal-commit failure. This is a
     /// bounded runtime fact, not a transcript retry instruction.
@@ -1256,6 +1871,16 @@ pub struct TaskProgressView {
 /// on ResumePoint are not enough: 32 × 200-char rows still overflow.
 pub const MAX_TASK_PROGRESS_PROMPT_CHARS: usize = 2_048;
 
+/// The part of execution affected by current completion-repair state. This
+/// observation does not waive any Core approval, recovery or budget boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CompletionRepairScope {
+    #[serde(rename = "durable_task_closure")]
+    DurableClosure,
+    Turn,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ModelDecisionBudget {
     pub current_round: usize,
@@ -1264,9 +1889,23 @@ pub struct ModelDecisionBudget {
 
 impl TaskProgressView {
     pub fn is_empty(&self) -> bool {
-        self.checked_files.is_empty()
+        self.autonomous_execution.is_none()
+            && self.completion_repair_scope.is_none()
+            && self.checked_files.is_empty()
+            && self.missing_files.is_empty()
+            && self.validation_checks.is_empty()
+            && self.related_sources.is_empty()
+            && !self.validation_association_overflow
+            && self.argument_repairs.is_empty()
+            && self.argument_role_repair.is_none()
+            && self.process_sessions.is_none()
             && self.decision_budget.is_none()
+            && self.decision_state.is_none()
+            && self.discovery_searches_used.is_none()
             && self.verifications.is_empty()
+            && self.task_verification.is_none()
+            && self.validation_observations.is_empty()
+            && self.repair_observation.is_none()
             && self.failed_commands.is_empty()
             && self.completion_commit_failure.is_none()
             && self.completion_repair.is_none()
@@ -1402,6 +2041,9 @@ pub fn visible_body_windows_cover(
     record_start_line: Option<u32>,
     record_end_line: Option<u32>,
 ) -> bool {
+    if !resource_path_has_exact_identity(path) {
+        return false;
+    }
     let Some(revision) = revision.map(str::trim).filter(|r| !r.is_empty()) else {
         return false;
     };
@@ -1410,7 +2052,8 @@ pub fn visible_body_windows_cover(
     // price and the answer must stay conservative (no coverage proof).
     let mut covering: Vec<(u32, u32)> = Vec::new();
     for window in visible_windows.iter().take(MAX_VISIBLE_BODY_WINDOWS) {
-        if window.revision.as_deref().is_none_or(|r| r != revision)
+        if !resource_path_has_exact_identity(&window.path)
+            || window.revision.as_deref().is_none_or(|r| r != revision)
             || crate::normalize_resource_path(&window.path) != path
         {
             continue;
@@ -1606,10 +2249,35 @@ pub struct ContextConsumptionAck {
     /// reinforce scoring, or change residency from it.
     #[serde(default)]
     pub foreground_item_ids: Vec<ContextItemId>,
+    /// Exact complete file intervals present in the FINAL successful request,
+    /// including retained/restored protocol bodies. Preview hints are not an ack.
+    #[serde(default)]
+    pub file_body_windows: Vec<FileBodyWindow>,
 }
 
 impl ContextConsumptionAck {
     pub fn validate(&self) -> AgentResult<()> {
+        if self.file_body_windows.len() > MAX_VISIBLE_BODY_WINDOWS {
+            return Err(AgentError::InvalidRequest(
+                "context consumption file windows exceed the cap".into(),
+            ));
+        }
+        for window in &self.file_body_windows {
+            if !resource_path_has_exact_identity(&window.path)
+                || window.path.len() > 1024
+                || window
+                    .revision
+                    .as_ref()
+                    .is_none_or(|revision| revision.is_empty() || revision.len() > 256)
+                || !window.complete
+                || (!window.covers_file
+                    && !matches!((window.start_line, window.end_line), (Some(start), Some(end)) if start > 0 && end >= start))
+            {
+                return Err(AgentError::InvalidRequest(
+                    "context consumption file window is not exact complete exposure".into(),
+                ));
+            }
+        }
         if self.item_ids.len() > CONTEXT_CONSUMPTION_ACK_ITEM_CAP {
             return Err(AgentError::InvalidRequest(format!(
                 "context consumption ack carries {} item ids, above the {} cap",
@@ -2416,6 +3084,22 @@ pub struct ContextMaintenanceReport {
     /// and unlimited budgets indistinguishable from "consumed everything".
     #[serde(default)]
     pub compaction_budget_exhausted: bool,
+    /// Sources for which Dynamic withheld optional episode distillation since
+    /// the previous maintenance report. Raw sources retain their normal
+    /// lifecycle; this does not queue an automatic retry or claim coverage.
+    #[serde(default, skip_serializing_if = "episode_count_is_zero")]
+    pub episode_distill_deferred_sources: usize,
+    /// Dynamic call/token admission was exhausted (including uncertain usage
+    /// under a finite token ceiling). Separate from Rolling's fold accounting.
+    #[serde(default, skip_serializing_if = "episode_flag_is_false")]
+    pub episode_distill_budget_exhausted: bool,
+}
+
+fn episode_count_is_zero(value: &usize) -> bool {
+    *value == 0
+}
+fn episode_flag_is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// Why a bounded compaction pass ran.
@@ -2678,10 +3362,10 @@ pub struct ExternalizedContext {
     #[serde(default)]
     pub last_access_gc_epoch: Option<u64>,
     /// Checksum of the stored blob this entry owns, captured at write time.
-    /// The startup reconcile validates blobs against it; the hot read path
-    /// (fetch) skips the hash so per-item retrieval stays IO-cheap. `None`
-    /// for entries written before checksums existed (restore reconciles
-    /// them by parsing + id match).
+    /// Fetch/materialization and reconcile verify it. New SHA-256 values
+    /// select immutable body versions; legacy FNV values retain the legacy
+    /// locator and verifier. `None` predates checksums and still requires
+    /// parsing + id validation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blob_checksum: Option<String>,
     /// Source authority captured at externalize time: which producer
@@ -2753,17 +3437,13 @@ pub struct ExternalizedContext {
 /// should see a handful of pullable refs, not the whole external history.
 pub const CONTEXT_MAP_VIEW_CAP: usize = 32;
 
-/// Default coding-agent system policy. Short on purpose: a stable runtime
-/// contract, not a retrieval tutorial. Do not name ops, prefer/avoid lists,
-/// or retune scoring from this text.
-pub const DEFAULT_CODING_AGENT_SYSTEM_PROMPT: &str = concat!(
-    "You are a focused coding agent. Work on the current task only. ",
-    "The selected working context is not the full catalog; prior evidence may remain outside this frame and can be searched or retrieved with context tools. ",
-    "Additional tools can be discovered and loaded with capability tools. ",
-    "Use observations to resolve the current task: turn confirmed defects into concrete fixes and focused verification. ",
-    "Keep required deliverables and unresolved failures in view; passing tests alone does not complete the request. ",
-    "After the requested work and relevant checks, provide a final answer with results and remaining limitations. An ordinary final answer ends the turn; durable task closure has separate authority."
-);
+/// Default task policy, shared by live Runtime and replay. It describes
+/// outcomes and authority without prescribing a domain or a fixed workflow.
+pub const DEFAULT_AGENT_SYSTEM_PROMPT: &str = include_str!("default-agent-policy.md");
+
+/// Source-compatible name retained for callers of the former domain-specific
+/// policy. Both names resolve to the same general task contract.
+pub const DEFAULT_CODING_AGENT_SYSTEM_PROMPT: &str = DEFAULT_AGENT_SYSTEM_PROMPT;
 
 /// The bounded, model-facing view of the external context map. The engine
 /// selects at most [`CONTEXT_MAP_VIEW_CAP`] refs per materialization; the
@@ -3224,6 +3904,22 @@ pub trait ContextEngine: Send + Sync {
         Ok(FsRereadClass::FirstRead)
     }
 
+    /// Attribute this exact read, not any earlier window of the same path.
+    /// Compatibility engines retain physical residency but cannot claim exact
+    /// current-body visibility without implementing interval-aware attribution.
+    async fn fs_read_residency_for(
+        &self,
+        path: &str,
+        revision: Option<&str>,
+        range: Option<(u32, u32)>,
+    ) -> AgentResult<FsRereadClass> {
+        let _ = (revision, range);
+        Ok(match self.fs_read_residency(path).await? {
+            FsRereadClass::PreviouslySelected => FsRereadClass::ResidentUnselected,
+            other => other,
+        })
+    }
+
     /// Run the conservative Storage GC: permanently delete context-store
     /// entries whose semantic lifecycle ended and that nothing references
     /// anymore. This is the *only* place information is deleted — Context
@@ -3613,6 +4309,7 @@ mod tests {
     #[test]
     fn context_consumption_ack_enforces_bounded_unique_id_sets() {
         let valid = ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 0,
@@ -3748,12 +4445,23 @@ mod tests {
     }
 
     #[test]
-    fn default_coding_prompt_states_the_runtime_contract() {
-        let prompt = DEFAULT_CODING_AGENT_SYSTEM_PROMPT;
-        assert!(prompt.contains("focused coding agent"));
-        assert!(prompt.contains("not the full catalog"));
-        assert!(prompt.contains("context tools"));
-        assert!(prompt.contains("capability tools"));
+    fn default_agent_prompt_keeps_discussion_and_execution_in_scope() {
+        let prompt = DEFAULT_AGENT_SYSTEM_PROMPT;
+        assert_eq!(DEFAULT_CODING_AGENT_SYSTEM_PROMPT, prompt);
+        assert!(prompt.contains("autonomous agent"));
+        assert!(!prompt.contains("coding agent"));
+        for required in [
+            "asks for your view",
+            "asks you to act",
+            "current working set",
+            "earlier observations",
+            "through its normal entry point",
+        ] {
+            assert!(
+                prompt.contains(required),
+                "missing task guidance {required:?}"
+            );
+        }
         assert!(
             !prompt.contains("JSON"),
             "wire syntax is not prompt policy: {prompt}"
@@ -3766,14 +4474,36 @@ mod tests {
             !prompt.contains("Use context.manage") && !prompt.contains("prefer Live"),
             "the contract names surfaces, not retrieval steps: {prompt}"
         );
-        let sentences = prompt
-            .split('.')
-            .map(str::trim)
-            .filter(|part| !part.is_empty())
-            .count();
         assert!(
-            (3..=8).contains(&sentences),
-            "keep the contract short, got {sentences} sentences: {prompt}"
+            prompt.len() <= 1600,
+            "keep the shared policy compact, got {} bytes",
+            prompt.len()
+        );
+    }
+
+    #[test]
+    fn a_group_mention_selects_distinct_observed_filenames_without_expanding_an_exact_path() {
+        let paths = [
+            "src/ledger-in.csv",
+            "src/ledger-out.csv",
+            "data/balance.csv",
+        ];
+        let ledgers = HashSet::from([paths[0], paths[1]]);
+        assert_eq!(
+            mentioned_file_group_paths("Recheck the ledgers.", paths),
+            ledgers
+        );
+        assert_eq!(
+            mentioned_file_group_paths("Look at LEDGER entries", paths),
+            ledgers
+        );
+        assert!(mentioned_file_group_paths("read src/ledger-in.csv", paths).is_empty());
+        assert!(mentioned_file_group_paths("look up csv, balance and pledgers", paths).is_empty());
+        assert!(mentioned_file_group_paths("review ledgers", [paths[0], paths[0]]).is_empty());
+        assert_eq!(
+            mentioned_file_group_paths("对照「账本」。", ["旧/账本-甲.csv", "新/账本-乙.csv"])
+                .len(),
+            2
         );
     }
 
@@ -3935,6 +4665,83 @@ mod tests {
             Some(50),
             Some(150)
         ));
+    }
+
+    #[test]
+    fn lossy_resource_display_keys_never_prove_exact_file_exposure() {
+        let prefix = "p".repeat(MAX_RESOURCE_PATH_CHARS);
+        for path in [
+            format!("{prefix}/a.rs"),
+            "src/a.rs ".into(),
+            " ./src/a.rs".into(),
+            "./ a.rs".into(),
+        ] {
+            assert!(!resource_path_has_exact_identity(&path));
+            let window = FileBodyWindow {
+                path: path.clone(),
+                revision: Some("same".into()),
+                start_line: Some(1),
+                end_line: Some(2),
+                covers_file: true,
+                complete: true,
+            };
+            assert!(!visible_body_windows_cover(
+                &[window],
+                &path,
+                Some("same"),
+                Some(1),
+                Some(2)
+            ));
+        }
+        assert!(resource_path_has_exact_identity("./src/a.rs"));
+    }
+
+    #[test]
+    fn final_file_window_ack_rejects_unbounded_partial_or_lossy_claims() {
+        let window = FileBodyWindow {
+            path: "src/a.rs".into(),
+            revision: Some("r1".into()),
+            start_line: Some(1),
+            end_line: Some(2),
+            covers_file: false,
+            complete: true,
+        };
+        let valid = ContextConsumptionAck {
+            turn_id: TurnId::new(),
+            operation_id: OperationId::new(),
+            model_round: 1,
+            materialization_id: 1,
+            item_ids: vec![],
+            external_item_ids: vec![],
+            foreground_item_ids: vec![],
+            file_body_windows: vec![window.clone()],
+        };
+        valid.validate().unwrap();
+        for bad in [
+            FileBodyWindow {
+                complete: false,
+                ..window.clone()
+            },
+            FileBodyWindow {
+                revision: None,
+                ..window.clone()
+            },
+            FileBodyWindow {
+                start_line: Some(0),
+                ..window.clone()
+            },
+            FileBodyWindow {
+                path: "src/a.rs ".into(),
+                ..window.clone()
+            },
+        ] {
+            let mut ack = valid.clone();
+            ack.file_body_windows = vec![bad];
+            assert!(ack.validate().is_err());
+        }
+        let mut too_many = valid;
+        too_many.file_body_windows = vec![window; MAX_VISIBLE_BODY_WINDOWS + 1];
+        assert!(too_many.validate().is_err());
     }
 
     #[test]

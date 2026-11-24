@@ -77,6 +77,18 @@ pub struct EffectCommitRequest {
     pub effect: Box<dyn Effect>,
 }
 
+/// The Actor captures the task note before dispatch. Core invokes its
+/// preparation only after authorizing the exact project write and reserving
+/// an effect identity. The closure can stage data but cannot commit it.
+pub type ProjectMemoryPreparer = Box<
+    dyn FnOnce(
+            agent_contracts::OperationEffectContext,
+            CancellationToken,
+        ) -> std::pin::Pin<
+            Box<dyn std::future::Future<Output = AgentResult<ToolOutcome>> + Send>,
+        > + Send,
+>;
+
 /// A request to release a prepared effect without applying it.
 ///
 /// Rollback is cleanup, so Core always attempts it even when request identity
@@ -406,6 +418,12 @@ pub trait CorePort: Send + Sync {
     fn current_authority_epoch(&self) -> u64;
 
     fn recovery_status(&self) -> AuthorityRecoveryStatus;
+    fn recovery_operations(&self) -> Vec<agent_contracts::OperationSnapshot>;
+
+    /// Runtime may report an unresolved boundary to Core. This can only
+    /// raise the authority fence; it grants no execution or recovery-clear
+    /// capability and is never a remote command or producer metadata.
+    fn require_recovery(&self, reason: &str);
 
     /// Reconcile one persisted effect-ack debt against the broker's durable
     /// reservation record, classified by the debt's effect identity.
@@ -494,6 +512,15 @@ pub trait CorePort: Send + Sync {
         surface: &ToolSurfaceSnapshot,
     ) -> CoreToolExecution;
 
+    async fn execute_published_project_memory_write(
+        &self,
+        permit: PublishedToolPermit,
+        call: ToolCall,
+        cancel: CancellationToken,
+        surface: &ToolSurfaceSnapshot,
+        prepare: ProjectMemoryPreparer,
+    ) -> CoreToolExecution;
+
     fn query_operation(&self, operation_id: OperationId) -> OperationQueryResult;
 
     fn finish_value_operation(
@@ -528,6 +555,9 @@ pub trait CorePort: Send + Sync {
 
 #[async_trait]
 impl CorePort for CoreAuthority {
+    fn require_recovery(&self, reason: &str) {
+        self.require_operation_recovery(reason);
+    }
     fn run_id(&self) -> RunId {
         CoreAuthority::run_id(self)
     }
@@ -538,6 +568,10 @@ impl CorePort for CoreAuthority {
 
     fn recovery_status(&self) -> AuthorityRecoveryStatus {
         CoreAuthority::recovery_status(self)
+    }
+
+    fn recovery_operations(&self) -> Vec<agent_contracts::OperationSnapshot> {
+        CoreAuthority::recovery_operations(self)
     }
 
     fn reconcile_effect(&self, debt: &EffectAckDebt) -> AgentResult<Option<EffectReconciliation>> {
@@ -639,7 +673,19 @@ impl CorePort for CoreAuthority {
         cancel: CancellationToken,
         surface: &ToolSurfaceSnapshot,
     ) -> CoreToolExecution {
-        CoreAuthority::execute_published_tool(self, permit, call, cancel, surface).await
+        CoreAuthority::execute_published_tool(self, permit, call, cancel, surface, None).await
+    }
+
+    async fn execute_published_project_memory_write(
+        &self,
+        permit: PublishedToolPermit,
+        call: ToolCall,
+        cancel: CancellationToken,
+        surface: &ToolSurfaceSnapshot,
+        prepare: ProjectMemoryPreparer,
+    ) -> CoreToolExecution {
+        CoreAuthority::execute_published_tool(self, permit, call, cancel, surface, Some(prepare))
+            .await
     }
 
     fn query_operation(&self, operation_id: OperationId) -> OperationQueryResult {
@@ -768,30 +814,47 @@ impl CorePort for CoreAuthority {
             // design, and real-byte caps are enforced by the workspace
             // mutation itself.
             if let Some(lease) = lease.as_ref() {
-                let approved_paths = lease.intent.approved_workspace_paths();
-                if !approved_paths.is_empty()
-                    && let Some(actual) = effect.actual_workspace_writes()
-                    && let Some(stray) = actual.iter().find(|write| {
-                        agent_contracts::canonical_workspace_relative_path(&write.path)
-                            .is_none_or(|path| !approved_paths.contains(&path))
-                    })
-                {
+                let outside_approved = match (&lease.intent, effect.actual_project_memory_write()) {
+                    (agent_contracts::EffectIntent::ProjectMemory(approved), actual) => (actual
+                        != Some(approved)
+                        || effect
+                            .actual_workspace_writes()
+                            .is_some_and(|writes| !writes.is_empty()))
+                    .then(|| "project memory change differs from the approved target".into()),
+                    (_, Some(_)) => Some("project memory change has no matching lease".into()),
+                    (_, None) => {
+                        let approved_paths = lease.intent.approved_workspace_paths();
+                        effect
+                            .actual_workspace_writes()
+                            .filter(|_| !approved_paths.is_empty())
+                            .and_then(|writes| {
+                                writes.into_iter().find(|write| {
+                                    agent_contracts::canonical_workspace_relative_path(&write.path)
+                                        .is_none_or(|path| !approved_paths.contains(&path))
+                                })
+                            })
+                            .map(|write| {
+                                format!(
+                                    "actual workspace write '{}' is outside the approved intent",
+                                    write.path
+                                )
+                            })
+                    }
+                };
+                if let Some(reason) = outside_approved {
                     if let Err(error) = settle_rejected_effect(
                         self,
                         operation_id,
                         effect_id,
                         argument_digest,
                         effect,
-                        format!(
-                            "actual workspace write '{}' is outside the approved intent",
-                            stray.path
-                        ),
+                        reason,
                     )
                     .await
                     {
                         return EffectCommitDisposition::AuthorityRecordFailed {
                             receipt: EffectReceipt::NotApplied {
-                                error: "effect commit was rejected because its actual workspace write exceeded approved authority".into(),
+                                error: "effect commit was rejected because its target exceeded approved authority".into(),
                             },
                             error,
                         };
@@ -2185,6 +2248,7 @@ mod tests {
             RuntimeEvent::RuntimeCommitBarrier {
                 kind: agent_contracts::RuntimeCommitKind::RunStart,
                 checkpoint_sequence: None,
+                ..
             }
         ));
         assert!(matches!(

@@ -458,7 +458,7 @@ async fn recalled_blob_survives_until_the_reconcile_reclaims_it() {
             .any(|item| item.id == item_id),
         "the recalled item must be resident again"
     );
-    let blob = dir.path().join(format!("{item_id}.json"));
+    let blob = crate::store::test_body_path(dir.path(), item_id);
     assert!(
         blob.exists(),
         "the recalled blob must survive the recall commit — the newest \

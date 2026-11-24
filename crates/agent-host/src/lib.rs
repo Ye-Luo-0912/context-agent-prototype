@@ -149,56 +149,62 @@ fn decode_budget() -> JsonDecodeBudget {
 // Workdir single instance.
 // ---------------------------------------------------------------------------
 
-/// One host per workspace state dir: `host.lock` is created exclusively and
-/// removed on drop. A lock whose recorded pid is provably dead is stale and
-/// is taken over; a live one refuses the second host.
+/// Hold an OS lock on one stable file per workspace. The PID preserves
+/// compatibility with a live host from before the file-lock implementation.
 pub struct SingleInstance {
-    path: PathBuf,
+    file: std::fs::File,
 }
 
 impl SingleInstance {
     pub fn acquire(state_dir: &std::path::Path) -> anyhow::Result<Self> {
+        use std::io::{Read as _, Seek as _, SeekFrom, Write as _};
         let path = state_dir.join("host.lock");
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-        {
-            Ok(mut file) => {
-                use std::io::Write as _;
-                writeln!(file, "{}", std::process::id())?;
-                Ok(Self { path })
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                let recorded = std::fs::read_to_string(&path).unwrap_or_default();
-                let pid: Option<u32> = recorded.trim().parse().ok();
-                let alive = pid
-                    .filter(|pid| *pid != std::process::id())
-                    .map(agent_process::process_is_running)
-                    .unwrap_or(false);
-                if alive {
-                    anyhow::bail!(
-                        "another host (pid {}) already serves this workspace ({} exists)",
-                        pid.unwrap_or(0),
-                        path.display()
+        match std::fs::symlink_metadata(&path) {
+            Ok(metadata) => {
+                #[cfg(windows)]
+                {
+                    use std::os::windows::fs::MetadataExt as _;
+                    anyhow::ensure!(
+                        metadata.file_attributes() & 0x400 == 0,
+                        "invalid host lock reparse point"
                     );
                 }
-                let mut file = std::fs::OpenOptions::new()
-                    .write(true)
-                    .truncate(true)
-                    .open(&path)
-                    .with_context(|| format!("taking over stale host lock {}", path.display()))?;
-                writeln!(file, "{}", std::process::id())?;
-                Ok(Self { path })
+                anyhow::ensure!(metadata.is_file(), "host lock is not a regular file");
             }
-            Err(error) => Err(error).with_context(|| format!("creating {}", path.display())),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
         }
+        let mut file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)
+            .with_context(|| format!("open host lock {}", path.display()))?;
+        file.try_lock()
+            .with_context(|| format!("another host owns {}", path.display()))?;
+
+        let mut recorded = String::new();
+        (&mut file).take(32).read_to_string(&mut recorded)?;
+        let pid = std::process::id();
+        if let Ok(previous) = recorded.trim().parse::<u32>()
+            && previous != pid
+            && agent_process::process_is_running(previous)
+        {
+            anyhow::bail!("another host (pid {previous}) already serves this workspace");
+        }
+        file.set_len(0)?;
+        file.seek(SeekFrom::Start(0))?;
+        writeln!(file, "{pid}")?;
+        Ok(Self { file })
     }
 }
 
 impl Drop for SingleInstance {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+        // Keep the same file object on disk. Unlinking while it is locked
+        // would let another process create and lock a different object.
+        let _ = self.file.set_len(0);
     }
 }
 
@@ -459,12 +465,13 @@ fn serve_unix(
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
+    let _endpoint_lease = acquire_endpoint_lease(&path)?;
     reconcile_socket_path(&path)?;
     let listener =
         UnixListener::bind(&path).with_context(|| format!("binding {}", path.display()))?;
     // From here the endpoint file is provably the one this process bound:
     // the exit path removes exactly that file, nothing else.
-    let _own_endpoint = SocketEndpointGuard { path: path.clone() };
+    let _own_endpoint = SocketEndpointGuard::capture(&listener, path.clone())?;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
     eprintln!("host: serving UDS {}", path.display());
     let live: Arc<LiveStreams> = Arc::new(LiveStreams::new());
@@ -571,10 +578,78 @@ fn serve_unix(
 /// (refuse), while a dead socket is ours to remove so this host can bind.
 #[cfg(unix)]
 fn reconcile_socket_path(path: &std::path::Path) -> anyhow::Result<()> {
+    reconcile_socket_path_with_probe(path, |path| {
+        std::os::unix::net::UnixStream::connect(path).map(drop)
+    })
+}
+
+/// Serialize the full bind/serve/unlink lifetime for this exact endpoint,
+/// including hosts for different workspaces that chose the same path.
+/// The lock file is retained: unlinking a lock inode would split ownership.
+#[cfg(unix)]
+fn acquire_endpoint_lease(path: &std::path::Path) -> anyhow::Result<std::fs::File> {
+    use std::io::Read;
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    const MARKER: &[u8] = b"focus-agent.endpoint-lock/v1\n";
+    let mut name = path
+        .file_name()
+        .context("endpoint has no file name")?
+        .to_os_string();
+    name.push(".lock");
+    let lock_path = path.with_file_name(name);
+    let open = |create: bool| {
+        let mut options = std::fs::OpenOptions::new();
+        options
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+            .mode(0o600);
+        if create {
+            options.create_new(true);
+        }
+        options.open(&lock_path)
+    };
+    let mut file = match open(true) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => open(false)?,
+        Err(error) => return Err(error.into()),
+    };
+    let metadata = file.metadata()?;
+    anyhow::ensure!(
+        metadata.is_file() && metadata.nlink() == 1 && metadata.uid() == unsafe { libc::geteuid() },
+        "endpoint lease is not an owned regular file"
+    );
+    file.try_lock().with_context(|| {
+        format!(
+            "endpoint {} is already owned by another host generation",
+            path.display()
+        )
+    })?;
+    // No initialization write is needed: a crash after first creation
+    // leaves a reusable empty lock, rather than a partial header.
+    let mut marker = Vec::new();
+    (&mut file)
+        .take(MARKER.len() as u64 + 1)
+        .read_to_end(&mut marker)?;
+    anyhow::ensure!(
+        marker.is_empty() || marker == MARKER,
+        "endpoint lock contains unrelated data; left untouched"
+    );
+    Ok(file)
+}
+
+#[cfg(unix)]
+fn reconcile_socket_path_with_probe(
+    path: &std::path::Path,
+    probe: impl FnOnce(&std::path::Path) -> std::io::Result<()>,
+) -> anyhow::Result<()> {
     use std::os::unix::fs::{FileTypeExt, MetadataExt};
-    use std::os::unix::net::UnixStream;
-    let Ok(metadata) = std::fs::symlink_metadata(path) else {
-        return Ok(());
+    let metadata = match std::fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => {
+            return Err(error).with_context(|| format!("inspect socket {}", path.display()));
+        }
     };
     if !metadata.file_type().is_socket() {
         anyhow::bail!(
@@ -588,12 +663,26 @@ fn reconcile_socket_path(path: &std::path::Path) -> anyhow::Result<()> {
             path.display()
         );
     }
-    if UnixStream::connect(path).is_ok() {
-        anyhow::bail!(
+    match probe(path) {
+        Ok(()) => anyhow::bail!(
             "refusing to start: {} is already served by a live listener",
             path.display()
-        );
+        ),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::ConnectionRefused => {}
+        Err(error) => {
+            return Err(error).with_context(|| {
+                format!(
+                    "socket liveness is unknown for {}; endpoint left untouched",
+                    path.display()
+                )
+            });
+        }
     }
+    anyhow::ensure!(
+        SocketIdentity::from_metadata(&metadata).matches(path),
+        "socket object changed during stale probe; endpoint left untouched"
+    );
     std::fs::remove_file(path)
         .with_context(|| format!("removing stale socket {}", path.display()))?;
     Ok(())
@@ -605,12 +694,60 @@ fn reconcile_socket_path(path: &std::path::Path) -> anyhow::Result<()> {
 #[cfg(unix)]
 struct SocketEndpointGuard {
     path: PathBuf,
+    identity: SocketIdentity,
+    _listener: std::os::unix::net::UnixListener,
+}
+
+#[cfg(unix)]
+#[derive(Clone, Copy)]
+struct SocketIdentity {
+    device: u64,
+    inode: u64,
+    owner: u32,
+}
+
+#[cfg(unix)]
+impl SocketIdentity {
+    fn from_metadata(metadata: &std::fs::Metadata) -> Self {
+        use std::os::unix::fs::MetadataExt;
+        Self {
+            device: metadata.dev(),
+            inode: metadata.ino(),
+            owner: metadata.uid(),
+        }
+    }
+    fn matches(self, path: &std::path::Path) -> bool {
+        use std::os::unix::fs::{FileTypeExt, MetadataExt};
+        std::fs::symlink_metadata(path).is_ok_and(|metadata| {
+            metadata.file_type().is_socket()
+                && metadata.dev() == self.device
+                && metadata.ino() == self.inode
+                && metadata.uid() == self.owner
+        })
+    }
+}
+
+#[cfg(unix)]
+impl SocketEndpointGuard {
+    fn capture(
+        listener: &std::os::unix::net::UnixListener,
+        path: PathBuf,
+    ) -> std::io::Result<Self> {
+        let metadata = std::fs::symlink_metadata(&path)?;
+        Ok(Self {
+            path,
+            identity: SocketIdentity::from_metadata(&metadata),
+            _listener: listener.try_clone()?,
+        })
+    }
 }
 
 #[cfg(unix)]
 impl Drop for SocketEndpointGuard {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+        if self.identity.matches(&self.path) {
+            let _ = std::fs::remove_file(&self.path);
+        }
     }
 }
 
@@ -1081,38 +1218,104 @@ fn process_connection<S: Read, W: Write + Send + 'static>(
     runtime: &tokio::runtime::Handle,
     read_next_frame: &NextFrameReader<S>,
 ) -> anyhow::Result<()> {
-    loop {
-        if events.closed.load(Ordering::Relaxed) {
-            // The event forwarder closed the connection (dead stream or
-            // lag overflow): the session ends here and the client
-            // reconnects, rebuilding from a fresh snapshot.
-            return Ok(());
+    fn join_request(
+        worker: Option<std::thread::ScopedJoinHandle<'_, std::io::Result<()>>>,
+    ) -> anyhow::Result<()> {
+        if let Some(worker) = worker {
+            worker
+                .join()
+                .map_err(|_| anyhow::anyhow!("request worker panicked"))??;
         }
-        // The transport-supplied reader waits for the next frame. While a
-        // subscription is live it must not hold a pending I/O that would
-        // starve the forwarder (`may_block` is false); with nothing to
-        // starve, blocking reads are preferred for their prompt disconnect
-        // detection (the named-pipe backend explains both sides).
-        let Some(frame) = read_next_frame(reader, !events.is_forwarding())? else {
-            return Ok(());
-        };
-        let request = match agent_platform_protocol::from_slice_bounded::<
-            PlatformEnvelope<serde_json::Value>,
-        >(&frame, &decode_budget())
-        {
-            Ok(request) => request,
-            Err(_) => anyhow::bail!("undecodable frame; closing connection"),
-        };
-        let response = dispatch(request, router, runtime, events);
-        events.writer.write_frame(&serde_json::to_vec(&response)?)?;
+        Ok(())
     }
+    std::thread::scope(|scope| {
+        let mut outstanding = None;
+        loop {
+            if events.closed.load(Ordering::Relaxed) {
+                // The event forwarder closed the connection (dead stream or
+                // lag overflow): the session ends here and the client
+                // reconnects, rebuilding from a fresh snapshot.
+                return Ok(());
+            }
+            // The transport-supplied reader waits for the next frame. While a
+            // subscription is live it must not hold a pending I/O that would
+            // starve the forwarder (`may_block` is false); with nothing to
+            // starve, blocking reads are preferred for their prompt disconnect
+            // detection (the named-pipe backend explains both sides).
+            if outstanding
+                .as_ref()
+                .is_some_and(std::thread::ScopedJoinHandle::is_finished)
+            {
+                join_request(outstanding.take())?;
+            }
+            let Some(frame) =
+                read_next_frame(reader, !events.is_forwarding() && outstanding.is_none())?
+            else {
+                return Ok(());
+            };
+            let request = match agent_platform_protocol::from_slice_bounded::<
+                PlatformEnvelope<serde_json::Value>,
+            >(&frame, &decode_budget())
+            {
+                Ok(request) => request,
+                Err(_) => anyhow::bail!("undecodable frame; closing connection"),
+            };
+            let route = (
+                request.route.namespace.as_str(),
+                request.route.operation.as_str(),
+            );
+            // A target-bound control or status query may be answered while a
+            // caller awaits a prior request. Other v1 mutations retain FIFO order.
+            let bypass = matches!(
+                route,
+                (
+                    "work",
+                    "input" | "inputs" | "snapshot" | "snapshot_with_turn_result"
+                ) | ("approval", "respond")
+            ) || (route == ("work", "cancel")
+                && request
+                    .payload
+                    .get("expected_turn_id")
+                    .is_some_and(|id| id.is_string()));
+            if !bypass {
+                join_request(outstanding.take())?;
+            }
+            if matches!(
+                route,
+                (
+                    "work",
+                    "submit"
+                        | "continue"
+                        | "checkpoint"
+                        | "restore"
+                        | "artifact"
+                        | "changes"
+                        | "context"
+                )
+            ) {
+                let writer = events.writer.clone();
+                let hang_up = events.hang_up.clone();
+                outstanding = Some(scope.spawn(move || {
+                    let response = dispatch::<W>(request, router, runtime, None);
+                    let result = writer.write_frame(&serde_json::to_vec(&response)?);
+                    if result.is_err() {
+                        hang_up();
+                    }
+                    result
+                }));
+                continue;
+            }
+            let response = dispatch(request, router, runtime, Some(events));
+            events.writer.write_frame(&serde_json::to_vec(&response)?)?;
+        }
+    })
 }
 
 fn dispatch<W: Write + Send + 'static>(
     request: PlatformEnvelope<serde_json::Value>,
     router: &WorkControlRouter,
     runtime: &tokio::runtime::Handle,
-    events: &mut ConnectionEvents<W>,
+    events: Option<&mut ConnectionEvents<W>>,
 ) -> serde_json::Value {
     let route = request.route.clone();
     macro_rules! run_route {
@@ -1147,6 +1350,12 @@ fn dispatch<W: Write + Send + 'static>(
         // F5: in-task steering and task lifecycle. `steer` is deliberately a
         // different route from `submit` — a correction must never be admitted
         // as new work — and both activate/suspend go to the same RuntimeActor.
+        ("work", "inputs") => {
+            run_route!(agent_platform_protocol::TaskInputsRequest, task_inputs)
+        }
+        ("work", "input") => {
+            run_route!(agent_platform_protocol::WorkInputRequest, work_input)
+        }
         ("work", "steer") => {
             run_route!(WorkSteerRequest, steer)
         }
@@ -1163,7 +1372,7 @@ fn dispatch<W: Write + Send + 'static>(
         ("work", "restore") => {
             run_route!(WorkRestoreRequest, restore)
         }
-        ("work", "snapshot") => {
+        ("work", "snapshot" | "snapshot_with_turn_result") => {
             run_route!(WorkSnapshotRequest, snapshot)
         }
         ("work", "task_detail") => {
@@ -1196,7 +1405,9 @@ fn dispatch<W: Write + Send + 'static>(
                 Ok(typed) => match runtime.block_on(router.subscribe(typed)) {
                     Ok((response, receiver)) => {
                         if let PlatformResponse::Success { value } = &response.payload {
-                            events.register_event_stream(receiver, value.watermark, runtime);
+                            events
+                                .expect("subscribe stays on the connection reader")
+                                .register_event_stream(receiver, value.watermark, runtime);
                         }
                         serde_json::to_value(&response)
                             .unwrap_or_else(|_| serde_json::json!({"status": "error"}))
@@ -1320,6 +1531,18 @@ mod winpipe {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn one_host_lock_excludes_same_process_peers_and_can_be_reopened() {
+        let fixture = tempfile::tempdir().unwrap();
+        let path = fixture.path().join("host.lock");
+        let owner = SingleInstance::acquire(fixture.path()).unwrap();
+        assert!(SingleInstance::acquire(fixture.path()).is_err());
+        drop(owner);
+        assert!(path.is_file());
+        let _next = SingleInstance::acquire(fixture.path()).unwrap();
+        assert!(SingleInstance::acquire(fixture.path()).is_err());
+    }
 
     /// B1 LIVE-DELTA: the watermark fence applies to durable facts only.
     /// Live-only progress repeats the preceding durable cursor and must pass
@@ -1519,6 +1742,95 @@ mod tests {
             path,
             default_socket_path_for(std::path::Path::new("/workspaces/beta")),
             "different workspaces must not share a default socket path"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn endpoint_guard_keeps_a_replacement_socket_and_regular_file() {
+        use std::os::unix::net::{UnixListener, UnixStream};
+        for socket_replacement in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("host.sock");
+            let listener = UnixListener::bind(&path).unwrap();
+            let guard = SocketEndpointGuard::capture(&listener, path.clone()).unwrap();
+            std::fs::remove_file(&path).unwrap();
+            let replacement = if socket_replacement {
+                Some(UnixListener::bind(&path).unwrap())
+            } else {
+                std::fs::write(&path, b"replacement data").unwrap();
+                None
+            };
+            drop(guard);
+            assert!(
+                path.exists(),
+                "an old guard cannot remove the replacement object"
+            );
+            if replacement.is_some() {
+                UnixStream::connect(&path).unwrap();
+            } else {
+                assert_eq!(std::fs::read(&path).unwrap(), b"replacement data");
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn endpoint_cleanup_refuses_unknown_probes_and_requires_the_same_stale_object() {
+        use std::os::unix::net::UnixListener;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("host.sock");
+        let listener = UnixListener::bind(&path).unwrap();
+        for errno in [libc::EMFILE, libc::EACCES, libc::EAGAIN] {
+            assert!(
+                reconcile_socket_path_with_probe(&path, |_| Err(
+                    std::io::Error::from_raw_os_error(errno)
+                ))
+                .is_err()
+            );
+            assert!(path.exists());
+        }
+        assert!(
+            reconcile_socket_path_with_probe(&path, |path| {
+                std::fs::remove_file(path)?;
+                std::fs::write(path, b"new owner")?;
+                Err(std::io::Error::from(std::io::ErrorKind::ConnectionRefused))
+            })
+            .is_err()
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), b"new owner");
+        drop(listener);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn endpoint_cleanup_removes_only_confirmed_stale_owned_sockets() {
+        use std::os::unix::net::UnixListener;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("host.sock");
+        let listener = UnixListener::bind(&path).unwrap();
+        assert!(reconcile_socket_path(&path).is_err());
+        assert!(path.exists());
+        drop(listener);
+        reconcile_socket_path(&path).unwrap();
+        assert!(!path.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn endpoint_lease_serializes_host_generations_without_replacing_its_lock_inode() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("host.sock");
+        let first = acquire_endpoint_lease(&path).unwrap();
+        assert!(acquire_endpoint_lease(&path).is_err());
+        drop(first);
+        let second = acquire_endpoint_lease(&path).unwrap();
+        drop(second);
+        assert!(dir.path().join("host.sock.lock").is_file());
+        assert!(
+            std::fs::read(dir.path().join("host.sock.lock"))
+                .unwrap()
+                .is_empty()
         );
     }
 }

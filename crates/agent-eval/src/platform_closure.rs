@@ -1317,11 +1317,13 @@ async fn drive_coordinator_inner(
 fn binding_kind(binding: &HostEffectBinding) -> &'static str {
     match binding {
         HostEffectBinding::ReadOnly => "ReadOnly",
+        HostEffectBinding::ProjectMemory { .. } => "ProjectMemory",
         HostEffectBinding::WorkspaceWrite { .. } => "WorkspaceWrite",
         HostEffectBinding::ExecArgv { .. } => "ExecArgv",
         HostEffectBinding::ExecRecipe { .. } => "ExecRecipe",
         HostEffectBinding::ShellExec { .. } => "ShellExec",
         HostEffectBinding::SessionExec { .. } => "SessionExec",
+        HostEffectBinding::ExternalRequest { .. } => "ExternalRequest",
     }
 }
 

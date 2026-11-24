@@ -49,6 +49,7 @@ impl ToolDispatcher for ProgressToolDispatcher {
             "plan_progress": arguments.get("plan_progress"),
             "open_loops": arguments.get("open_loops"),
             "next_action": arguments.get("next_action"),
+            "validation_checks": arguments.get("validation_checks"),
         }))
         .unwrap();
         Ok(ToolOutcome::RuntimeDirective {
@@ -89,12 +90,14 @@ impl ModelTransport for ProgressProposalModel {
                     arguments: self.arguments.clone(),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }
@@ -258,5 +261,31 @@ async fn stale_base_revision_refuses_without_changing_task_state() {
     assert_eq!(
         tasks[0].anchor_revision, 0,
         "task state must be untouched by a stale proposal"
+    );
+}
+
+#[tokio::test]
+async fn cyclic_requirement_graph_refuses_cas_without_anchor_change() {
+    let (instance, events) = progress_instance(json!({
+        "base_anchor_revision":0,
+        "validation_checks":[
+            {"id":"import", "requirement":"import current data", "relations":{"depends_on":["write"]}},
+            {"id":"write", "requirement":"write after import", "relations":{"depends_on":["import"]}}
+        ]
+    })).await;
+    let observations = run_progress_turn(&instance, events).await;
+    assert!(
+        observations
+            .iter()
+            .any(|(reason, _, accepted, _)| !accepted && reason.contains("cycle"))
+    );
+    assert_eq!(
+        instance.handle().list_tasks().await.unwrap()[0].anchor_revision,
+        0
+    );
+    assert!(
+        !observations
+            .iter()
+            .any(|(name, _, _, fields)| name.starts_with("anchor:") && !fields.is_empty())
     );
 }

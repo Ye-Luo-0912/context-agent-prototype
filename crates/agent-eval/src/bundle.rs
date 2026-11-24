@@ -52,22 +52,49 @@ impl PairSink {
     /// EVAL-IMMUTABLE-01：为一次运行认领 repeat 目录。已存在的目录
     /// （上一次运行，包括 provider 失败的尝试）永不隐式覆盖；本次
     /// 运行改写 `-attempt{k}` 后缀，失败尝试原样保留供审计。
-    pub fn claim(root: PathBuf, fixture_id: String, repeat: u32, repeats: u32, live: bool) -> Self {
+    pub fn claim(
+        root: PathBuf,
+        fixture_id: String,
+        repeat: u32,
+        repeats: u32,
+        live: bool,
+    ) -> anyhow::Result<Self> {
+        anyhow::ensure!(
+            matches!(
+                Path::new(&fixture_id)
+                    .components()
+                    .collect::<Vec<_>>()
+                    .as_slice(),
+                [std::path::Component::Normal(_)]
+            ),
+            "fixture evidence id must be one path component"
+        );
         let base = root.join(&fixture_id);
-        let mut repeat_dir = format!("r{repeat}");
-        let mut attempt = 1;
-        while base.join(&repeat_dir).exists() {
-            attempt += 1;
-            repeat_dir = format!("r{repeat}-attempt{attempt}");
+        fs::create_dir_all(&base)?;
+        for attempt in 1..=10_000 {
+            let repeat_dir = if attempt == 1 {
+                format!("r{repeat}")
+            } else {
+                format!("r{repeat}-attempt{attempt}")
+            };
+            match fs::create_dir(base.join(&repeat_dir)) {
+                Ok(()) => {
+                    return Ok(Self {
+                        root,
+                        fixture_id,
+                        repeat,
+                        repeats,
+                        live,
+                        repeat_dir,
+                    });
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error.into()),
+            }
         }
-        Self {
-            root,
-            fixture_id,
-            repeat,
-            repeats,
-            live,
-            repeat_dir,
-        }
+        anyhow::bail!(
+            "fixture repeat evidence has no free attempt directory within the 10000-attempt bound"
+        )
     }
 
     pub fn cell_dir(&self, engine: &str) -> PathBuf {
@@ -261,6 +288,9 @@ pub(crate) fn write_cell_parts(
     report: &HiddenReport,
 ) -> anyhow::Result<()> {
     fs::create_dir_all(dir)?;
+    // Wire captures may already occupy the cell directory. Its final
+    // evidence writer is nevertheless claimed atomically and never reused.
+    let _cell_writer = create_evidence_file(&dir.join(".cell-write"))?;
     let manifest = CellManifest {
         schema: CELL_SCHEMA.to_string(),
         fixture_id: fixture_id.to_string(),
@@ -289,11 +319,12 @@ pub(crate) fn write_cell_parts(
     };
     write_json(dir.join("manifest.json"), &manifest)?;
 
-    let mut jsonl = fs::File::create(dir.join("events.jsonl"))?;
+    let mut jsonl = create_evidence_file(&dir.join("events.jsonl"))?;
     for envelope in events {
         serde_json::to_writer(&mut jsonl, envelope)?;
         jsonl.write_all(b"\n")?;
     }
+    jsonl.sync_all()?;
 
     let (workspace_sha256, workspace_file_set_sha256, files) = hash_workspace(workspace_root)?;
     let file_list: Vec<_> = files.iter().take(WORKSPACE_LIST_CAP).collect();
@@ -865,6 +896,10 @@ fn metrics_json(metrics: &RunMetrics) -> serde_json::Value {
         "materialize_rounds": metrics.materialize_rounds,
     });
     if let Some(map) = value.as_object_mut() {
+        map.insert(
+            "read_exposure_feedback".into(),
+            json!(metrics.read_feedback),
+        );
         map.extend(
             json!({
                 "action_batches_settled": metrics.action_batches_settled,
@@ -985,8 +1020,17 @@ fn count_event(events: &[RuntimeEventEnvelope], pred: impl Fn(&RuntimeEvent) -> 
 
 fn write_json(path: PathBuf, value: &impl Serialize) -> anyhow::Result<()> {
     let text = serde_json::to_string_pretty(value)?;
-    fs::write(&path, text)?;
+    let mut file = create_evidence_file(&path)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
     Ok(())
+}
+
+fn create_evidence_file(path: &Path) -> std::io::Result<fs::File> {
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
 }
 
 fn hex_encode(bytes: impl AsRef<[u8]>) -> String {
@@ -1132,7 +1176,7 @@ mod tests {
         // manifest, so surface drift between runs is detectable from the
         // evidence alone (no trajectory inference).
         let dir = tempfile::tempdir().unwrap();
-        let pair = PairSink::claim(dir.path().to_path_buf(), "f".into(), 1, 1, false);
+        let pair = PairSink::claim(dir.path().to_path_buf(), "f".into(), 1, 1, false).unwrap();
         let events: Vec<RuntimeEventEnvelope> = Vec::new();
         let report = workload::evaluate_hidden(&workload::FIXTURES[0], std::path::Path::new("."));
         let ws = tempfile::tempdir().unwrap();
@@ -1177,14 +1221,51 @@ mod tests {
     fn claim_never_reuses_an_existing_repeat_directory() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("evidence");
-        let first = PairSink::claim(root.clone(), "fix".into(), 1, 2, true);
+        let first = PairSink::claim(root.clone(), "fix".into(), 1, 2, true).unwrap();
         assert_eq!(first.repeat_dir, "r1");
         std::fs::create_dir_all(first.repeat_path()).unwrap();
-        let second = PairSink::claim(root.clone(), "fix".into(), 1, 2, true);
+        let second = PairSink::claim(root.clone(), "fix".into(), 1, 2, true).unwrap();
         assert_eq!(second.repeat_dir, "r1-attempt2");
         std::fs::create_dir_all(second.repeat_path()).unwrap();
-        let third = PairSink::claim(root, "fix".into(), 1, 2, true);
+        let third = PairSink::claim(root, "fix".into(), 1, 2, true).unwrap();
         assert_eq!(third.repeat_dir, "r1-attempt3");
+    }
+
+    #[test]
+    fn concurrent_claims_reserve_distinct_directories_before_any_evidence_write() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("evidence");
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(16));
+        let threads: Vec<_> = (0..16)
+            .map(|_| {
+                let root = root.clone();
+                let barrier = barrier.clone();
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    let pair = PairSink::claim(root, "fixture".into(), 1, 1, false);
+                    barrier.wait();
+                    let pair = pair.unwrap();
+                    assert!(pair.repeat_path().is_dir());
+                    pair.repeat_path()
+                })
+            })
+            .collect();
+        let paths: std::collections::HashSet<_> = threads
+            .into_iter()
+            .map(|thread| thread.join().unwrap())
+            .collect();
+        assert_eq!(paths.len(), 16);
+    }
+
+    #[test]
+    fn evidence_writes_refuse_to_replace_an_existing_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("pair.json");
+        write_json(path.clone(), &json!({"attempt":1})).unwrap();
+        let original = fs::read(&path).unwrap();
+        assert!(write_json(path.clone(), &json!({"attempt":2})).is_err());
+        assert_eq!(fs::read(path).unwrap(), original);
+        assert!(PairSink::claim(dir.path().into(), "../outside".into(), 1, 1, false).is_err());
     }
 
     #[test]
@@ -1281,7 +1362,8 @@ mod tests {
             1,
             1,
             false,
-        );
+        )
+        .unwrap();
         let events = vec![
             envelope(1, RuntimeEvent::RunStarted),
             envelope(
@@ -1363,7 +1445,8 @@ mod tests {
             .iter()
             .find(|task| task.id == "python-itertools-batched")
             .expect("file task");
-        let pair = PairSink::claim(tmp.path().join("evidence"), task.id.clone(), 1, 1, true);
+        let pair =
+            PairSink::claim(tmp.path().join("evidence"), task.id.clone(), 1, 1, true).unwrap();
         let commands = vec![crate::workload::HiddenCommandResult {
             argv: vec!["python".into(), "-m".into(), "unittest".into()],
             expect_exit: 0,

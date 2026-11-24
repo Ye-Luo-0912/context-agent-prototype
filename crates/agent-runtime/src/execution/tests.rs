@@ -15,6 +15,31 @@ use agent_contracts::{
 };
 use serde_json::json;
 
+#[test]
+fn observation_activity_does_not_invent_a_failed_condition_or_require_a_mutation() {
+    let mut state = ExecutionState::default();
+    for round in 0..DELIVERY_ADVISORY_THRESHOLD as u64 + 1 {
+        state.observe_tool(
+            &read_output("report.txt", &format!("rev-{round}")),
+            0,
+            round + 1,
+        );
+    }
+    assert_eq!(state.unresolved_failed_command_count(), 0);
+    assert!(state.verifications.is_empty());
+    let before = serde_json::to_value(&state).unwrap();
+    let warning = state.delivery_warning().unwrap();
+    assert!(warning.starts_with("EXECUTION ACTIVITY:"), "{warning}");
+    assert!(!warning.contains("then repeat its check"), "{warning}");
+    assert!(
+        !warning.contains("identify_one_acceptance_check"),
+        "{warning}"
+    );
+    assert!(warning.contains("ordinary final"), "{warning}");
+    assert_eq!(serde_json::to_value(&state).unwrap(), before);
+    assert!(state.convergence.actions_since_delivery_advance >= DELIVERY_ADVISORY_THRESHOLD);
+}
+
 fn output(name: &str, ok: bool, summary: &str) -> ToolOutput {
     ToolOutput {
         call_id: "c".into(),
@@ -28,6 +53,381 @@ fn output(name: &str, ok: bool, summary: &str) -> ToolOutput {
             "revision": "abc123",
         }),
     }
+}
+
+#[test]
+fn undrained_process_capture_remains_partial_in_validation_and_checkpoint() {
+    for (pending, pipes_drained) in [(true, true), (false, false), (true, false), (false, true)] {
+        let mut observed = output("process.run", true, "bounded captured prefix")
+            .with_native_execution_facts(
+                ToolExecutionFacts::empty()
+                    .with_process_outcome(agent_contracts::ExecutionProcessOutcome {
+                        state: agent_contracts::ExecutionProcessState::Exited,
+                        exit_code: Some(0),
+                        success: Some(true),
+                        output_pending: pending,
+                    })
+                    .with_observation_window(100, 150),
+            );
+        observed.metadata["pipes_drained"] = pipes_drained.into();
+        let mut state = ExecutionState::default();
+        state.observe_tool(&observed, 0, 1);
+        assert_eq!(state.validation_observations.len(), 1);
+        assert_eq!(
+            state.validation_observations[0].output_tail_partial,
+            pending || !pipes_drained
+        );
+        let restored: ExecutionState =
+            serde_json::from_value(serde_json::to_value(&state).unwrap()).unwrap();
+        assert_eq!(
+            restored.validation_observations,
+            state.validation_observations
+        );
+        assert!(
+            state.verifications.is_empty(),
+            "pipe status cannot mint host verification"
+        );
+    }
+}
+
+#[test]
+fn session_failure_is_execution_debt_even_when_poll_api_succeeds() {
+    let failed = output("process.session", true, "poll delivered exit one")
+        .with_native_execution_facts(
+            ToolExecutionFacts::empty()
+                .with_mutation_bound(true)
+                .with_process_outcome(agent_contracts::ExecutionProcessOutcome {
+                    state: agent_contracts::ExecutionProcessState::Exited,
+                    exit_code: Some(1),
+                    success: Some(false),
+                    output_pending: false,
+                }),
+        );
+    let mut state = ExecutionState::default();
+    state.observe_tool(&failed, 1, 1);
+    assert_eq!(state.unresolved_failed_command_count(), 1);
+    assert!(!state.decision_state.last_result.as_ref().unwrap().ok);
+
+    let running = output("process.session", true, "poll delivered running")
+        .with_native_execution_facts(
+            ToolExecutionFacts::empty()
+                .with_mutation_bound(true)
+                .with_process_outcome(agent_contracts::ExecutionProcessOutcome {
+                    state: agent_contracts::ExecutionProcessState::Running,
+                    exit_code: None,
+                    success: None,
+                    output_pending: false,
+                }),
+        );
+    state.observe_tool(&running, 1, 2);
+    assert_eq!(
+        state.unresolved_failed_command_count(),
+        1,
+        "a running poll cannot repair a failed execution"
+    );
+    let mut pending_only = ExecutionState::default();
+    pending_only.observe_tool(&running, 1, 1);
+    assert_eq!(
+        pending_only.unresolved_failed_command_count(),
+        0,
+        "running is not failure either"
+    );
+}
+
+#[test]
+fn execution_result_requires_natural_complete_child_success() {
+    use agent_contracts::{ExecutionProcessOutcome, ExecutionProcessState::*};
+    for (process_state, exit_code, success, pending, expected) in [
+        (Running, None, None, false, None),
+        (Exited, Some(0), Some(true), true, None),
+        (Exited, Some(0), Some(true), false, Some(true)),
+        (Exited, Some(1), Some(false), false, Some(false)),
+        (Stopped, Some(0), Some(true), false, Some(false)),
+        (Cancelled, None, None, false, Some(false)),
+        (TimedOut, None, None, false, Some(false)),
+        (Exited, None, None, false, None),
+    ] {
+        let observed = output("process.session", true, "API receipt").with_native_execution_facts(
+            ToolExecutionFacts::empty().with_process_outcome(ExecutionProcessOutcome {
+                state: process_state,
+                exit_code,
+                success,
+                output_pending: pending,
+            }),
+        );
+        assert_eq!(super::state::execution_result(&observed), expected);
+    }
+    let mut forged = output("process.session", false, "failure");
+    forged.metadata = json!({"process_outcome":{"state":"exited","success":true,"exit_code":0}});
+    assert_eq!(super::state::execution_result(&forged), Some(false));
+}
+
+fn managed_session_result(
+    invocation: &agent_contracts::NativeInvocation,
+    handle: agent_contracts::ContextItemId,
+    success: bool,
+) -> ToolOutput {
+    ToolOutput {
+        call_id: format!("poll-{}", invocation.identity.operation_id),
+        tool_name: "process.session".into(),
+        ok: true,
+        summary: "native process observation".into(),
+        model_content: "native process observation".into(),
+        artifact_ref: None,
+        metadata: json!({}),
+    }
+    .with_native_execution_facts(
+        ToolExecutionFacts::empty()
+            .with_mutation_bound(true)
+            .with_invocation(Some(invocation.clone()))
+            .with_process_session_id(&handle.to_string())
+            .with_process_outcome(agent_contracts::ExecutionProcessOutcome {
+                state: agent_contracts::ExecutionProcessState::Exited,
+                exit_code: Some(if success { 0 } else { 1 }),
+                success: Some(success),
+                output_pending: false,
+            }),
+    )
+}
+
+fn session_invocation() -> agent_contracts::NativeInvocation {
+    agent_contracts::NativeInvocation {
+        identity: agent_contracts::ToolOperationIdentity {
+            run_id: agent_contracts::RunId::new(),
+            task_id: Some(agent_contracts::TaskId::new()),
+            turn_id: agent_contracts::TurnId::new(),
+            scope_id: None,
+            operation_id: agent_contracts::OperationId::new(),
+            generation: 1,
+            call_id: "start".into(),
+            tool_name: "process.session".into(),
+            argument_digest: agent_contracts::ArgumentDigest::from_json(
+                &json!({"action":"start","argv":["python","verify.py"]}),
+            ),
+        },
+        resolved_program: "/native/python".into(),
+        cwd: ".".into(),
+        paths_partial: false,
+    }
+}
+
+#[test]
+fn polling_one_failed_execution_with_different_waits_is_one_failure() {
+    let invocation = session_invocation();
+    let output = managed_session_result(&invocation, agent_contracts::ContextItemId::new(), false);
+    let mut state = ExecutionState::default();
+    for (round, wait) in [(1, 20000), (2, 0)] {
+        let digest = agent_contracts::ArgumentDigest::from_json(
+            &json!({"action":"poll","session_id":"same-session","wait_ms":wait}),
+        );
+        state.observe_tool_with_digest(&output, 1, round, &digest.to_string());
+    }
+    assert_eq!(
+        state.unresolved_failed_command_count(),
+        1,
+        "observation policy cannot mint a new failed execution"
+    );
+}
+
+fn launch_stamped(mut output: ToolOutput, material: &str) -> ToolOutput {
+    let facts = output
+        .native_execution_facts()
+        .unwrap()
+        .with_process_launch_key(agent_contracts::ContentDigest::sha256_bytes(
+            material.as_bytes(),
+        ));
+    output.set_native_execution_facts(facts);
+    output
+}
+
+#[test]
+fn equivalent_session_retry_settles_failure_without_replaying_old_failure_or_cleanup() {
+    let origin = session_invocation();
+    let failed = launch_stamped(
+        managed_session_result(&origin, agent_contracts::ContextItemId::new(), false),
+        "same effective launch",
+    );
+    let mut retry_origin = origin.clone();
+    retry_origin.identity.operation_id = agent_contracts::OperationId::new();
+    retry_origin.identity.call_id = "retry-start".into();
+    let success = launch_stamped(
+        managed_session_result(&retry_origin, agent_contracts::ContextItemId::new(), true),
+        "same effective launch",
+    );
+    let mut state = ExecutionState::default();
+    state.observe_tool_with_digest(&failed, 1, 1, "poll-before");
+    assert_eq!(state.unresolved_failed_command_count(), 1);
+    let running = success.clone().with_native_execution_facts(
+        success
+            .native_execution_facts()
+            .unwrap()
+            .with_process_outcome(agent_contracts::ExecutionProcessOutcome {
+                state: agent_contracts::ExecutionProcessState::Running,
+                exit_code: None,
+                success: None,
+                output_pending: false,
+            }),
+    );
+    state.observe_tool_with_digest(&running, 1, 2, "poll-new-id");
+    assert_eq!(state.unresolved_failed_command_count(), 1);
+    let undrained = success.clone().with_native_execution_facts(
+        success
+            .native_execution_facts()
+            .unwrap()
+            .with_process_outcome(agent_contracts::ExecutionProcessOutcome {
+                state: agent_contracts::ExecutionProcessState::Exited,
+                exit_code: Some(0),
+                success: Some(true),
+                output_pending: true,
+            }),
+    );
+    state.observe_tool_with_digest(&undrained, 1, 3, "poll-new-id-wait-10");
+    assert_eq!(state.unresolved_failed_command_count(), 1);
+    state.observe_tool_with_digest(&success, 1, 4, "poll-new-id-wait-0");
+    assert_eq!(state.unresolved_failed_command_count(), 0);
+    state.observe_tool_with_digest(&failed, 1, 5, "old-failed-session-wait-0");
+    assert_eq!(
+        state.unresolved_failed_command_count(),
+        0,
+        "historical observation cannot reopen a repaired execution incident"
+    );
+    let stopped = success.clone().with_native_execution_facts(
+        success
+            .native_execution_facts()
+            .unwrap()
+            .with_process_outcome(agent_contracts::ExecutionProcessOutcome {
+                state: agent_contracts::ExecutionProcessState::Stopped,
+                exit_code: None,
+                success: None,
+                output_pending: false,
+            }),
+    );
+    state.observe_tool_with_digest(&stopped, 1, 6, "cleanup-stop");
+    assert_eq!(state.unresolved_failed_command_count(), 0);
+    assert!(
+        state.verifications.is_empty(),
+        "execution success is not trusted verification"
+    );
+    let mut restored: ExecutionState =
+        serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
+    restored.observe_tool_with_digest(&failed, 1, 7, "old-failure-after-restore");
+    assert_eq!(restored.unresolved_failed_command_count(), 0);
+    super::state::validate_execution_state(&restored).unwrap();
+}
+
+#[test]
+fn changed_session_environment_task_and_unknown_legacy_launch_do_not_resolve_failure() {
+    let origin = session_invocation();
+    let failed = launch_stamped(
+        managed_session_result(&origin, agent_contracts::ContextItemId::new(), false),
+        "environment A",
+    );
+    let mut state = ExecutionState::default();
+    state.observe_tool_with_digest(&failed, 1, 1, "failure");
+    for case in 0..3 {
+        let mut other = origin.clone();
+        other.identity.operation_id = agent_contracts::OperationId::new();
+        if case == 1 {
+            other.identity.task_id = Some(agent_contracts::TaskId::new());
+        }
+        let mut output =
+            managed_session_result(&other, agent_contracts::ContextItemId::new(), true);
+        if case < 2 {
+            output = launch_stamped(
+                output,
+                if case == 0 {
+                    "environment B"
+                } else {
+                    "environment A"
+                },
+            );
+        }
+        // Ordinary producer metadata is not the native key.
+        output.metadata["process_launch_key"] = json!("environment A");
+        state.observe_tool_with_digest(&output, 1, case + 2, "unrelated-success");
+        assert_eq!(state.unresolved_failed_command_count(), 1);
+    }
+}
+
+#[test]
+fn concurrent_success_cannot_resolve_an_undrained_failed_session() {
+    let origin = session_invocation();
+    let failed = launch_stamped(
+        managed_session_result(&origin, agent_contracts::ContextItemId::new(), false),
+        "same launch",
+    );
+    let partial = failed.clone().with_native_execution_facts(
+        failed
+            .native_execution_facts()
+            .unwrap()
+            .with_process_outcome(agent_contracts::ExecutionProcessOutcome {
+                state: agent_contracts::ExecutionProcessState::Exited,
+                exit_code: Some(1),
+                success: Some(false),
+                output_pending: true,
+            }),
+    );
+    let mut other = origin.clone();
+    other.identity.operation_id = agent_contracts::OperationId::new();
+    let completed = launch_stamped(
+        managed_session_result(&other, agent_contracts::ContextItemId::new(), true),
+        "same launch",
+    );
+    let mut state = ExecutionState::default();
+    state.observe_tool_with_digest(&partial, 1, 1, "partial");
+    state.observe_tool_with_digest(&partial, 1, 2, "partial-again");
+    assert_eq!(state.unresolved_failed_command_count(), 1);
+    state.observe_tool_with_digest(&completed, 1, 3, "other-completed");
+    assert_eq!(
+        state.unresolved_failed_command_count(),
+        1,
+        "a different execution cannot settle output/descendant uncertainty of the old execution"
+    );
+    assert_eq!(
+        state.failed_commands[0].attempts, 1,
+        "polls are not fresh execution attempts"
+    );
+    state.observe_tool_with_digest(&failed, 1, 4, "old-output-now-drained");
+    state.observe_tool_with_digest(&completed, 1, 5, "repeat-concurrent-success");
+    assert_eq!(
+        state.unresolved_failed_command_count(),
+        1,
+        "a historical concurrent success is not a new repair after settlement"
+    );
+    let mut fresh = other;
+    fresh.identity.operation_id = agent_contracts::OperationId::new();
+    let repair = launch_stamped(
+        managed_session_result(&fresh, agent_contracts::ContextItemId::new(), true),
+        "same launch",
+    );
+    state.observe_tool_with_digest(&repair, 1, 6, "fresh-repair-after-settlement");
+    assert_eq!(state.unresolved_failed_command_count(), 0);
+}
+
+#[test]
+fn terminal_session_observation_receipts_are_bounded_and_legacy_defaults_empty() {
+    let mut state = ExecutionState::default();
+    for n in 0..agent_contracts::MAX_PROCESS_SESSION_OBSERVATIONS + 3 {
+        let output = managed_session_result(
+            &session_invocation(),
+            agent_contracts::ContextItemId::new(),
+            true,
+        );
+        state.observe_tool_with_digest(&output, 1, n as u64, "poll");
+    }
+    assert_eq!(
+        state.terminal_session_observations.len(),
+        agent_contracts::MAX_PROCESS_SESSION_OBSERVATIONS
+    );
+    super::state::validate_execution_state(&state).unwrap();
+    let mut wire = serde_json::to_value(&state).unwrap();
+    wire.as_object_mut()
+        .unwrap()
+        .remove("terminal_session_observations");
+    let old: ExecutionState = serde_json::from_value(wire).unwrap();
+    assert!(old.terminal_session_observations.is_empty());
+    state.terminal_session_observations.push("bad".into());
+    assert!(super::state::validate_execution_state(&state).is_err());
 }
 
 #[test]
@@ -61,6 +461,7 @@ fn attributed_exploratory_missing_read_is_evidence_not_completion_debt() {
             VerificationReuse::None,
         ),
         rooted_targets: Vec::new(),
+        ..Default::default()
     };
 
     resume.observe_tool_attributed(&miss, 1, 2, "speculative-read", &attribution);
@@ -84,6 +485,7 @@ fn attributed_task_rooted_missing_read_remains_completion_debt() {
             VerificationReuse::None,
         ),
         rooted_targets: vec!["src/required.rs".into()],
+        ..Default::default()
     };
 
     resume.observe_tool_attributed(&miss, 1, 2, "required-read", &attribution);
@@ -108,6 +510,7 @@ fn unrooted_read_failure_needs_exact_speculative_negative_attribution() {
                 VerificationReuse::None,
             ),
             rooted_targets: Vec::new(),
+            ..Default::default()
         };
 
         resume.observe_tool_attributed(&failure, 1, 2, "unadmitted-read", &attribution);
@@ -168,13 +571,24 @@ fn typed_locator_refusals_are_incidents_but_resource_debt_stays_debt() {
     // a process exit keep their debt rows.
     for class in ["no_exact_match", "ambiguous_match", "hidden_path"] {
         let mut resume = ExecutionState::default();
-        resume.observe_tool(&refused_edit("src/auth.rs", "abc123", class), 1, 2);
+        let incident = resume.observe_tool(&refused_edit("src/auth.rs", "abc123", class), 1, 2);
+        assert!(incident.obligation_events.is_empty());
         assert_eq!(
             resume.failed_commands.len(),
             0,
             "{class} refusal must not open a failed-command row"
         );
         assert_eq!(resume.unresolved_failed_command_count(), 0);
+        assert!(
+            resume.obligations.is_empty(),
+            "{class} is an incident, not debt"
+        );
+        let reread = resume.observe_tool(&read_output("src/auth.rs", "abc123"), 1, 3);
+        assert!(
+            reread.obligation_events.is_empty(),
+            "a reread does not fix an edit"
+        );
+        assert!(resume.obligations.is_empty());
         assert_eq!(resume.workspace_revision, 0);
     }
 
@@ -312,6 +726,432 @@ fn repeated_identical_refusals_surface_the_stall_warning() {
 }
 
 #[test]
+fn interleaved_novel_reads_do_not_hide_repeated_unresolved_check_advice() {
+    let mut resume = ExecutionState::default();
+    let mut failure = output("git.status", false, "Git repository unavailable");
+    failure.metadata = json!({
+        "failure_class": "process_exit",
+        "git_precondition": {
+            "kind": "repository_unavailable",
+            "evidence": "host_git_rev_parse_c_locale",
+        },
+    });
+    for round in 0..3 {
+        resume.observe_tool_with_digest(&failure, 1, round * 2 + 1, "git-status-identity");
+        let read = read_output("progress.json", &format!("changed-{round}"));
+        resume.observe_tool(&read, 1, round * 2 + 2);
+    }
+    assert!(
+        resume.stall_warning().is_none(),
+        "new knowledge resets only consecutive signature"
+    );
+    assert_eq!(resume.failed_commands[0].attempts, 3);
+    let warning = resume
+        .delivery_warning()
+        .expect("six actions without delivery");
+    let advice: serde_json::Value = serde_json::from_str(warning.lines().last().unwrap()).unwrap();
+    assert!(
+        advice["execution_recovery_advice"]["unresolved_conditions"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let row = &advice["execution_recovery_advice"]["unavailable_prerequisites"][0];
+    assert_eq!(row["tool"], "git.status");
+    assert_eq!(row["failure_class"], "process_exit");
+    assert_eq!(row["attempts"], 3);
+    assert_eq!(row["repetition_observed"], true);
+    assert_eq!(
+        row["retry_condition"],
+        "inspect_source_with_fs_tools_or_correct_repository_environment"
+    );
+    assert_eq!(row["requires_same_check_success"], true);
+    assert_eq!(row["retry_after"], "repository_environment_changed");
+    assert_eq!(row["adds_task_requirement"], false);
+    assert_eq!(row["resolution_requirement"], "matching_trusted_success");
+    assert_eq!(row["alternatives"], json!(["fs.list", "fs.read"]));
+    assert!(warning.contains("do not repeat an unchanged unavailable check"));
+    assert!(
+        row["operation_identity"]
+            .as_str()
+            .unwrap()
+            .parse::<agent_contracts::ContentDigest>()
+            .is_ok()
+    );
+    assert!(
+        !advice.to_string().contains("git-status-identity"),
+        "only hashed identities are projected"
+    );
+
+    // Checkpoint-compatible details preserve the cumulative incident count.
+    let mut restored: ExecutionState =
+        serde_json::from_slice(&serde_json::to_vec(&resume).unwrap()).unwrap();
+    super::state::validate_execution_state(&restored).unwrap();
+    let mut unrelated = git_status();
+    unrelated.tool_name = "git.diff".into();
+    restored.observe_tool_with_digest(&unrelated, 1, 8, "git-diff-identity");
+    assert_eq!(
+        restored.failed_commands[0].attempts, 3,
+        "another successful tool is not resolution"
+    );
+    restored.observe_tool_with_digest(&git_status(), 1, 9, "git-status-identity");
+    assert!(restored.failed_commands.is_empty());
+}
+
+#[test]
+fn prerequisite_advice_keeps_the_shared_bound_and_never_settles_failures() {
+    let mut resume = ExecutionState::default();
+    for tool in ["git.status", "git.diff"] {
+        let mut failure = output(tool, false, "Git repository unavailable");
+        failure.metadata = json!({
+            "failure_class":"process_exit",
+            "git_precondition":{"kind":"repository_unavailable", "evidence":"host_git_rev_parse_c_locale"},
+        });
+        for round in 0..3 {
+            resume.observe_tool_with_digest(&failure, 1, round + 1, tool);
+        }
+    }
+    let before = serde_json::to_value(&resume).unwrap();
+    let warning = resume.delivery_warning().expect("six failed observations");
+    let advice: serde_json::Value = serde_json::from_str(warning.lines().last().unwrap()).unwrap();
+    let projected = &advice["execution_recovery_advice"];
+    assert!(
+        projected["unresolved_conditions"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        projected["unavailable_prerequisites"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(projected["omitted_conditions"], 0);
+    assert!(
+        advice.to_string().len() < 1800,
+        "{}",
+        advice.to_string().len()
+    );
+    assert_eq!(
+        serde_json::to_value(&resume).unwrap(),
+        before,
+        "advice is a pure projection"
+    );
+    for row in projected["unavailable_prerequisites"].as_array().unwrap() {
+        assert_eq!(row["adds_task_requirement"], false);
+        assert_eq!(row["requires_same_check_success"], true);
+    }
+}
+
+#[test]
+fn stall_recovery_advice_is_bounded_body_free_and_keeps_unknown_effect_fence() {
+    let mut resume = ExecutionState::default();
+    for i in 0..4 {
+        let mut failure = pathless_command("process.run", false, "secret command body", "failed");
+        failure.metadata = json!({"command": format!("secret-{i}"), "failure_class": "timeout"});
+        resume.observe_tool_with_digest(&failure, 1, i + 1, &format!("digest-{i}"));
+    }
+    resume.observe_tool(&read_output("progress.json", "one"), 1, 5);
+    let warning = resume.delivery_warning().unwrap();
+    let advice: serde_json::Value = serde_json::from_str(warning.lines().last().unwrap()).unwrap();
+    let rows = advice["execution_recovery_advice"]["unresolved_conditions"]
+        .as_array()
+        .unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(advice["execution_recovery_advice"]["omitted_conditions"], 2);
+    assert!(advice.to_string().len() < 1800);
+    assert!(!advice.to_string().contains("secret"));
+    assert_eq!(
+        rows[0]["retry_condition"],
+        "inspect_failure_and_effect_outcome_before_any_retry"
+    );
+    assert!(warning.contains("preserve the recovery fence"));
+    assert_eq!(
+        resume.failed_commands.len(),
+        4,
+        "advice does not remove real failure evidence"
+    );
+}
+
+#[test]
+fn task_failures_keep_a_compact_missing_prerequisite_fact() {
+    let mut state = ExecutionState::default();
+    for name in ["git.status", "git.diff"] {
+        let mut failure = output(name, false, "repository unavailable");
+        failure.metadata = json!({
+            "failure_class":"process_exit",
+            "git_precondition":{"kind":"repository_unavailable",
+                "evidence":"host_git_rev_parse_c_locale"}
+        });
+        state.observe_tool_with_digest(&failure, 1, 1, name);
+    }
+    for i in 0..3 {
+        let failure = pathless_command("process.run", false, "private command", "failed");
+        state.observe_tool_with_digest(&failure, 1, 2 + i, &format!("task-{i}"));
+    }
+    state.convergence.actions_since_delivery_advance = DELIVERY_ADVISORY_THRESHOLD;
+    let before = serde_json::to_value(&state).unwrap();
+    let warning = state.delivery_warning().unwrap();
+    let advice: serde_json::Value = serde_json::from_str(warning.lines().last().unwrap()).unwrap();
+    let advice = &advice["execution_recovery_advice"];
+    assert_eq!(advice["unresolved_conditions"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        advice["missing_optional_prerequisite_tools"],
+        json!(["git.diff", "git.status"])
+    );
+    assert!(state.has_failures());
+    assert_eq!(serde_json::to_value(&state).unwrap(), before);
+    assert!(!advice.to_string().contains("private command"));
+}
+
+#[test]
+fn unrelated_verification_pass_cannot_clear_the_failed_check_identity() {
+    let mut resume = ExecutionState::default();
+    let mut failure = pathless_command("process.run", false, "failed check", "failed");
+    failure.metadata = json!({"command": "check-a", "failure_class": "verification_failure", "verification": true});
+    resume.observe_tool_with_digest(&failure, 1, 1, "check-a-digest");
+    let mut other = pathless_command("process.run", true, "other pass", "pass");
+    other.metadata = json!({"command": "check-b", "verification": true});
+    resume.observe_tool_with_digest(&other, 1, 2, "check-b-digest");
+    assert_eq!(resume.failed_commands.len(), 1);
+    assert_eq!(resume.failed_commands[0].argument_digest, "check-a-digest");
+    let mut matching = other;
+    matching.metadata = json!({"command": "check-a", "verification": true});
+    resume.observe_tool_with_digest(&matching, 1, 3, "check-a-digest");
+    assert!(resume.failed_commands.is_empty());
+}
+
+#[test]
+fn changed_failure_condition_starts_a_new_advisory_attempt_count_without_waiving_debt() {
+    let mut resume = ExecutionState::default();
+    let missing = missing_program("missing-tool", "epoch-a");
+    resume.observe_tool_with_digest(&missing, 1, 1, "same-call");
+    resume.observe_tool_with_digest(&missing, 1, 2, "same-call");
+    assert_eq!(resume.failed_commands[0].attempts, 2);
+    let changed = missing_program("missing-tool", "epoch-b");
+    resume.observe_tool_with_digest(&changed, 1, 3, "same-call");
+    assert_eq!(
+        resume.failed_commands[0].attempts, 1,
+        "changed precondition is not an identical repetition"
+    );
+    assert_eq!(
+        resume.open_obligation_count(),
+        1,
+        "a changed precondition is not recovery"
+    );
+    assert_eq!(resume.obligations[0].total_attempts, 3);
+}
+
+#[test]
+fn legacy_failure_advice_keeps_unknown_class_and_does_not_invent_repetition() {
+    let mut resume = ExecutionState::default();
+    resume.failed_commands.push(FailedCommandFact {
+        tool_name: "process.run".into(),
+        summary: "legacy failure".into(),
+        turn: 1,
+        ..FailedCommandFact::default()
+    });
+    let mut value = serde_json::to_value(&resume).unwrap();
+    let row = value["failed_commands"][0].as_object_mut().unwrap();
+    row.remove("failure_class");
+    row.remove("attempts");
+    row.remove("git_repository_unavailable");
+    let mut restored: ExecutionState = serde_json::from_value(value).unwrap();
+    for round in 0..DELIVERY_ADVISORY_THRESHOLD {
+        restored.observe_tool(
+            &read_output("progress.json", &format!("{round}")),
+            1,
+            round as u64 + 2,
+        );
+    }
+    let warning = restored.delivery_warning().unwrap();
+    let advice: serde_json::Value = serde_json::from_str(warning.lines().last().unwrap()).unwrap();
+    let row = &advice["execution_recovery_advice"]["unresolved_conditions"][0];
+    assert!(row["failure_class"].is_null());
+    assert_eq!(row["attempts"], 1);
+    assert_eq!(row["repetition_observed"], false);
+    assert_eq!(restored.failed_commands.len(), 1);
+}
+
+#[test]
+fn failure_output_reference_survives_checkpoint_and_does_not_resolve_debt() {
+    let reference = agent_contracts::ArtifactLocator::sealed(
+        agent_contracts::RunId::new(),
+        "process-output",
+        agent_contracts::ContentDigest::sha256_bytes(b"concrete failure"),
+    )
+    .unwrap()
+    .to_string();
+    let mut failure = output("process.run", false, "process completed (exit=1)");
+    failure.artifact_ref = Some(reference.clone());
+    failure.metadata = json!({"argv":["python3","check.py"],"exit_code":1,"_runtime":{"failure_class":"process_exit"}});
+    let mut state = ExecutionState::default();
+    state.observe_tool_with_digest(&failure, 1, 1, "exact-operation");
+    let encoded = serde_json::to_value(&state).unwrap();
+    let mut restored: ExecutionState = serde_json::from_value(encoded.clone()).unwrap();
+    for turn in 2..8 {
+        restored.observe_tool(&read_output("a.rs", "same-version"), 1, turn);
+    }
+    let view = restored.view();
+    let warning = view.delivery_warning.unwrap();
+    assert!(warning.contains("artifact.read") && warning.contains(&reference));
+    assert!(warning.contains("\"is_current_verification\":false"));
+    assert!(restored.has_failures());
+    let mut legacy = encoded;
+    legacy["failed_commands"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("evidence_ref");
+    let legacy: ExecutionState = serde_json::from_value(legacy).unwrap();
+    assert!(legacy.has_failures());
+    assert!(legacy.failed_commands[0].evidence_ref.is_none());
+    failure.artifact_ref = Some("artifact://external-path/not-an-identity".into());
+    let mut invalid = ExecutionState::default();
+    invalid.observe_tool_with_digest(&failure, 1, 1, "exact-operation");
+    assert!(invalid.failed_commands[0].evidence_ref.is_none());
+}
+
+#[test]
+fn task_failures_are_not_hidden_by_repeated_unavailable_git_prerequisites() {
+    let mut resume = ExecutionState::default();
+    for name in ["git.status", "git.diff"] {
+        let mut unavailable = output(name, false, "repository unavailable");
+        unavailable.metadata = json!({
+            "failure_class": "process_exit",
+            "git_precondition": {"kind": "repository_unavailable", "evidence": "host_git_rev_parse_c_locale"}
+        });
+        for round in 1..=10 {
+            resume.observe_tool_with_digest(&unavailable, 1, round, name);
+        }
+    }
+    let mut failure = pathless_command("process.run", false, "check failed", "failed");
+    failure.metadata = json!({"failure_class": "verification_failure"});
+    resume.observe_tool_with_digest(&failure, 1, 21, "current-check");
+    let before = serde_json::to_value(&resume).unwrap();
+    let warning = resume.delivery_warning().unwrap();
+    let advice: serde_json::Value = serde_json::from_str(warning.lines().last().unwrap()).unwrap();
+    let projected = &advice["execution_recovery_advice"];
+    assert_eq!(projected["unresolved_conditions"][0]["tool"], "process.run");
+    assert_eq!(
+        projected["unavailable_prerequisites"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(projected["omitted_conditions"], 1);
+    assert_eq!(serde_json::to_value(&resume).unwrap(), before);
+    assert_eq!(resume.failed_commands.len(), 3);
+}
+
+#[test]
+fn latest_condition_and_repeated_condition_share_the_bounded_advice() {
+    let mut resume = ExecutionState::default();
+    let mut repeated = git_status();
+    repeated.ok = false;
+    repeated.metadata = json!({"failure_class": "process_exit"});
+    for round in 1..=3 {
+        resume.observe_tool_with_digest(&repeated, 1, round, "repeated-git");
+    }
+    for round in 4..=6 {
+        let mut one_off = pathless_command("process.run", false, "one-off", "failed");
+        one_off.metadata = json!({"failure_class":"process_exit"});
+        resume.observe_tool_with_digest(&one_off, 1, round, &format!("new-{round}"));
+    }
+    let warning = resume.delivery_warning().unwrap();
+    let advice: serde_json::Value = serde_json::from_str(warning.lines().last().unwrap()).unwrap();
+    let rows = advice["execution_recovery_advice"]["unresolved_conditions"]
+        .as_array()
+        .unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["tool"], "process.run");
+    assert_eq!(rows[0]["attempts"], 1);
+    assert_eq!(rows[1]["tool"], "git.status");
+    assert_eq!(rows[1]["attempts"], 3);
+}
+
+#[test]
+fn current_working_set_prioritizes_open_failures_without_erasing_other_debt() {
+    let mut state = ExecutionState::default();
+    state.observe_tool(&failed_read("src/current.rs", "path_not_found"), 1, 1);
+    state.observe_tool(&failed_read("src/other.rs", "path_not_found"), 1, 2);
+    let mut old_diagnostic = pathless_command("process.run", false, "old probe", "probe failed");
+    old_diagnostic.metadata = json!({"failure_class":"process_exit"});
+    for turn in 3..=6 {
+        state.observe_tool_with_digest(&old_diagnostic, 1, turn, "old-probe");
+    }
+    let before = serde_json::to_value(&state).unwrap();
+    let view = state.view_for_working_set(&["inspect src/current.rs"]);
+    let advice: serde_json::Value = serde_json::from_str(
+        view.delivery_warning
+            .as_ref()
+            .unwrap()
+            .lines()
+            .last()
+            .unwrap(),
+    )
+    .unwrap();
+    let row = &advice["execution_recovery_advice"]["unresolved_conditions"][0];
+    assert_eq!(row["tool"], "fs.read");
+    assert_eq!(row["working_set_related"], true);
+    assert!(view.unresolved_blockers[0].contains("src/current.rs"));
+    assert_eq!(state.unresolved_failed_command_count(), 3);
+    assert_eq!(
+        serde_json::to_value(&state).unwrap(),
+        before,
+        "scope is not resolution evidence"
+    );
+
+    let anchor = crate::task::TaskAnchor {
+        revision: 1,
+        original_goal: "original goal".into(),
+        next_action: "inspect src/current.rs".into(),
+        ..Default::default()
+    };
+    let snapshot =
+        RoundExecutionSnapshot::capture(&mut state, "continue", None, Some(&anchor), false, None);
+    let advice: serde_json::Value = serde_json::from_str(
+        snapshot
+            .progress
+            .delivery_warning
+            .unwrap()
+            .lines()
+            .last()
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        advice["execution_recovery_advice"]["unresolved_conditions"][0]["working_set_related"],
+        true
+    );
+
+    // Actual matching evidence retires the obsolete missing-file condition.
+    // An unrelated old process failure remains unresolved.
+    state.observe_tool(&read_output("src/current.rs", "now-present"), 1, 7);
+    assert!(
+        !state
+            .failed_commands
+            .iter()
+            .any(|row| row.scope_key == "src/current.rs")
+    );
+    assert!(
+        state
+            .failed_commands
+            .iter()
+            .any(|row| row.scope_key == "src/other.rs")
+    );
+    assert!(
+        state
+            .failed_commands
+            .iter()
+            .any(|row| row.argument_digest == "old-probe")
+    );
+    assert!(!state.execution_ready());
+}
+
+#[test]
 fn progress_resets_the_stall_counter() {
     let mut resume = ExecutionState::default();
     resume.observe_tool(&output("fs.read", true, "read auth"), 1, 1);
@@ -432,6 +1272,57 @@ fn duplicate_no_progress_refusal_counts_toward_the_stall_counter() {
 }
 
 #[test]
+fn native_suppressed_duplicate_is_an_incident_without_new_debt_or_clearing_real_failure() {
+    let mut state = ExecutionState::default();
+    state.observe_tool(&output("shell.exec", false, "real failed command"), 1, 1);
+    let failures = state.failed_commands.clone();
+    let obligations = state.obligations.clone();
+    let world = state.workspace_revision;
+    let mut duplicate = output("edit.patch", false, "suppressed duplicate");
+    duplicate.metadata =
+        json!({"path":"src/auth.rs","failure_class":"duplicate_no_progress","executed":false});
+    duplicate.set_native_execution_facts(
+        agent_contracts::ToolExecutionFacts::empty()
+            .with_mutation_bound(false)
+            .with_verification(false),
+    );
+    for turn in 2..=4 {
+        state.observe_tool(&duplicate, 1, turn);
+    }
+    assert_eq!(state.failed_commands, failures);
+    assert_eq!(state.obligations, obligations);
+    assert_eq!(state.workspace_revision, world);
+    assert!(state.view().stall_warning.is_some());
+    let restored: ExecutionState =
+        serde_json::from_value(serde_json::to_value(&state).unwrap()).unwrap();
+    assert_eq!(restored.failed_commands, failures);
+}
+
+#[test]
+fn duplicate_metadata_without_native_no_dispatch_proof_does_not_suppress_failure_debt() {
+    let mut state = ExecutionState::default();
+    let mut claimed = output("edit.patch", false, "untrusted claim");
+    claimed.metadata =
+        json!({"path":"src/auth.rs","failure_class":"duplicate_no_progress","executed":false});
+    state.observe_tool(&claimed, 1, 1);
+    assert_eq!(state.failed_commands.len(), 1);
+}
+
+#[test]
+fn display_exit_metadata_does_not_establish_native_completed_probe_history() {
+    let mut state = ExecutionState::default();
+    let mut failed = output("process.run", false, "claimed exited");
+    failed.metadata = json!({"failure_class":"process_exit","process_outcome":{"state":"exited","exit_code":1,"success":false,"output_pending":false}});
+    state.observe_tool(&failed, 1, 1);
+    assert_eq!(state.failed_commands.len(), 1);
+    assert!(!state.failed_commands[0].native_completed_process);
+    assert_eq!(
+        state.failed_command_count_after_goal_proof(2, true, |_| false),
+        1
+    );
+}
+
+#[test]
 fn success_clears_only_the_matching_failed_command() {
     let mut resume = ExecutionState::default();
     let mut fail = output("shell.exec", false, "exit 1");
@@ -490,6 +1381,7 @@ fn outcome_equivalence_attribution(material: &str) -> RuntimeExecutionAttributio
         )
         .with_outcome_equivalence_material(material),
         rooted_targets: Vec::new(),
+        ..Default::default()
     }
 }
 
@@ -1359,6 +2251,7 @@ fn targeted_directive_keeps_unrooted_novel_evidence_off_the_task_frontier() {
             agent_contracts::VerificationReuse::None,
         ),
         rooted_targets: Vec::new(),
+        ..Default::default()
     };
     let observation = state.observe_tool_attributed(&git_status(), 1, 2, "git-status-a", &unrooted);
     assert_eq!(
@@ -1486,6 +2379,119 @@ fn windowed_read_at(revision: &str, start: u32, end: u32) -> ToolOutput {
     out.metadata["start_line"] = json!(start);
     out.metadata["end_line"] = json!(end);
     out
+}
+
+#[test]
+fn feedback_cycle_interleaved_versioned_reads_keep_actionable_revisit_advice() {
+    let mut state = ExecutionState::default();
+    let a = windowed_read(1, 10);
+    let mut b = windowed_read(1, 10);
+    b.metadata["path"] = json!("src/billing.rs");
+    for round in 0..4 {
+        state.observe_tool_with_digest(&a, 1, round * 2 + 1, "read-a");
+        state.observe_tool_with_digest(&b, 1, round * 2 + 2, "read-b");
+    }
+    assert!(state.stall.consecutive_no_progress < STALL_THRESHOLD);
+    let warning = state.view().stall_warning.unwrap_or_default();
+    assert!(warning.contains("READ REVISIT"), "{warning}");
+    assert!(warning.contains("src/auth.rs") || warning.contains("src/billing.rs"));
+    assert!(warning.contains("current_body_guaranteed"));
+    assert!(warning.contains("a competing explanation"));
+    let encoded = serde_json::to_vec(&state).unwrap();
+    let restored: ExecutionState = serde_json::from_slice(&encoded).unwrap();
+    super::state::validate_execution_state(&restored).unwrap();
+    assert!(
+        restored
+            .view()
+            .stall_warning
+            .unwrap_or_default()
+            .contains("READ REVISIT")
+    );
+    state.observe_tool_with_digest(&windowed_read_at("new-version", 1, 10), 1, 9, "read-a-new");
+    assert!(
+        !state
+            .view()
+            .stall_warning
+            .unwrap_or_default()
+            .contains("READ REVISIT")
+    );
+    assert_eq!(state.evidence[0].repeated_observations, 0);
+}
+
+#[test]
+fn feedback_cycle_new_or_untracked_ranges_do_not_inherit_duplicate_advice() {
+    let mut state = ExecutionState::default();
+    fill_disjoint_windows(&mut state);
+    for turn in 100..104 {
+        state.observe_tool_with_digest(&windowed_read(1, 5), 1, turn, "known-range");
+    }
+    assert!(state.evidence[0].repeated_observations >= 3);
+    let new_start = (agent_contracts::MAX_VISIBLE_BODY_WINDOWS as u32 + 1) * 10;
+    state.observe_tool_with_digest(
+        &windowed_read(new_start, new_start + 4),
+        1,
+        105,
+        "untracked-range",
+    );
+    assert_eq!(state.evidence[0].repeated_observations, 0);
+    assert!(
+        !state
+            .view()
+            .stall_warning
+            .unwrap_or_default()
+            .contains("READ REVISIT")
+    );
+}
+
+#[test]
+fn feedback_cycle_sealed_artifact_pages_are_tracked_but_mutable_drafts_are_not() {
+    let reference = format!(
+        "artifact://v1/{}/process/{}",
+        agent_contracts::RunId::new(),
+        "a".repeat(64)
+    );
+    let mut artifact = output("artifact.read", true, "read original report");
+    artifact.metadata = json!({});
+    artifact.artifact_ref = Some(reference);
+    artifact.model_content = "immutable report page".into();
+    artifact.set_native_execution_facts(ToolExecutionFacts::empty().with_mutation_bound(false));
+    let mut state = ExecutionState::default();
+    for round in 0..4 {
+        state.observe_tool_with_digest(&windowed_read(1, 5), 1, round * 2 + 1, "unrelated-read");
+        state.observe_tool_with_digest(&artifact, 1, round * 2 + 2, "sealed-page-1");
+    }
+    let row = state
+        .evidence
+        .iter()
+        .find(|row| row.key.starts_with("artifact.read:"))
+        .unwrap();
+    assert_eq!(row.repeated_observations, 3);
+    assert!(
+        state
+            .view()
+            .stall_warning
+            .unwrap_or_default()
+            .contains("READ REVISIT")
+    );
+    let mut expanded_page = artifact.clone();
+    expanded_page
+        .model_content
+        .push_str("\npreviously omitted suffix");
+    state.observe_tool_with_digest(&expanded_page, 1, 9, "sealed-page-1");
+    assert_eq!(
+        state.evidence[0].repeated_observations, 0,
+        "a larger delivered page is new evidence even with the same sealed file digest"
+    );
+    let mut draft = artifact.clone();
+    draft.artifact_ref = Some(format!(
+        "artifact://v1/{}/process-session/draft/live",
+        agent_contracts::RunId::new()
+    ));
+    let mut drafts = ExecutionState::default();
+    for turn in 1..5 {
+        drafts.observe_tool_with_digest(&draft, 1, turn, "draft-page");
+    }
+    assert!(drafts.evidence.is_empty());
 }
 
 /// Disjoint windows, one gap wide, so no two fills are adjacent or
@@ -1690,7 +2696,7 @@ fn externally_updated_feedback_reads_never_clear_the_delivery_stall() {
     let warning = resume
         .delivery_warning()
         .expect("the task-level stall must not be deferred by heartbeats");
-    assert!(warning.contains("DELIVERY STALL"), "{warning}");
+    assert!(warning.contains("EXECUTION ACTIVITY"), "{warning}");
     assert!(warning.contains("feedback"), "{warning}");
     assert_eq!(
         resume.view().delivery_warning.as_deref(),
@@ -1747,6 +2753,7 @@ fn passing_verification_clears_the_delivery_stall() {
             VerificationReuse::TaskScoped,
         ),
         rooted_targets: vec!["app/live_backup.py".into()],
+        ..Default::default()
     };
     let observation = resume.observe_tool_attributed(&verify, 1, 60, "trusted-verify", &trusted);
     assert_eq!(
@@ -2070,6 +3077,66 @@ fn executable_resolution_requires_the_exact_program_candidate_family() {
 }
 
 #[test]
+fn saturated_failure_working_set_keeps_the_current_incident_and_overflow_debt() {
+    let mut resume = ExecutionState::default();
+    let mut old = output("process.run", false, "old diagnostic failed");
+    old.metadata = json!({"failure_class":"process_exit"});
+    for index in 0..MAX_RESUME_FAILURES {
+        resume.observe_tool_with_digest(&old, 1, index as u64, &format!("old-{index}"));
+    }
+    // A long-lived repeated diagnostic must not hide a new argument failure.
+    for turn in 32..36 {
+        resume.observe_tool_with_digest(&old, 1, turn, "old-0");
+    }
+    let mut current = output("process.run", false, "missing required argv");
+    current.metadata = json!({"failure_class":"schema_mismatch", "executed":false});
+    resume.observe_tool_with_digest(&current, 1, 36, "current-read");
+
+    assert_eq!(resume.failed_commands.len(), MAX_RESUME_FAILURES);
+    assert!(
+        resume.failed_commands.iter().any(|row| {
+            row.argument_digest == "current-read"
+                && row.failure_class == Some(ToolFailureClass::SchemaMismatch)
+        }),
+        "the current refusal must remain actionable after saturation"
+    );
+    assert_eq!(resume.failure_overflow.omitted_failed_commands, 1);
+    assert_eq!(
+        resume.unresolved_failed_command_count(),
+        MAX_RESUME_FAILURES + 1
+    );
+    assert!(!resume.execution_ready());
+
+    let warning = resume.delivery_warning().unwrap();
+    let advice: serde_json::Value = serde_json::from_str(warning.lines().last().unwrap()).unwrap();
+    let rows = advice["execution_recovery_advice"]["unresolved_conditions"]
+        .as_array()
+        .unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["tool"], "process.run");
+    assert_eq!(
+        rows[0]["retry_condition"],
+        "correct_arguments_from_tool_constraints"
+    );
+    assert_eq!(
+        rows[1]["attempts"], 5,
+        "keep repeated-condition advice alongside the latest failure"
+    );
+
+    let restored: ExecutionState =
+        serde_json::from_value(serde_json::to_value(&resume).unwrap()).unwrap();
+    assert!(super::state::validate_execution_state(&restored).is_ok());
+    assert_eq!(
+        restored.unresolved_failed_command_count(),
+        MAX_RESUME_FAILURES + 1
+    );
+    assert!(
+        !restored.execution_ready(),
+        "serialization cannot waive omitted failures"
+    );
+}
+
+#[test]
 fn unresolved_failure_overflow_survives_directives_and_stays_fail_closed() {
     let mut resume = ExecutionState::default();
     let mut overflow_event = None;
@@ -2109,10 +3176,10 @@ fn unresolved_failure_overflow_survives_directives_and_stays_fail_closed() {
             .any(|warning| warning.contains("BLOCKER OVERFLOW"))
     );
 
-    // Exact observations can still retire every identity retained in the
-    // bounded hot set. They cannot guess the omitted identity, so the
-    // sentinel remains fail-closed.
-    for index in 0..MAX_OBLIGATIONS {
+    // Obligations retain the first identities while the incident working
+    // set retains the newest. Observe the union: exact checks can retire
+    // both hot sets, but cannot guess or waive their omitted debt.
+    for index in 0..=MAX_OBLIGATIONS {
         resume.observe_tool(
             &read_output(&format!("src/missing-{index}.rs"), "now-present"),
             1,
@@ -2251,6 +3318,31 @@ fn edit_target_obligation_resolves_only_at_new_digest() {
 }
 
 #[test]
+fn refused_edit_followup_survives_same_version_reads_but_actual_write_retires_it() {
+    let mut resume = ExecutionState::default();
+    resume.observe_tool(&refused_edit("src/auth.rs", "rOLD", "no_exact_match"), 1, 1);
+    assert!(
+        resume.obligations.is_empty(),
+        "advisory is not completion debt"
+    );
+    assert_eq!(resume.decision_state.unapplied_edits.len(), 1);
+    for round in 2..18 {
+        resume.observe_tool(&read_output("src/auth.rs", "rOLD"), 1, round);
+    }
+    assert_eq!(resume.decision_state.unapplied_edits[0].observed_round, 1);
+    assert_eq!(
+        resume.decision_state.last_result.as_ref().unwrap().tool,
+        "fs.read"
+    );
+    let restored: ExecutionState =
+        serde_json::from_value(serde_json::to_value(&resume).unwrap()).unwrap();
+    assert_eq!(restored.decision_state, resume.decision_state);
+    resume.observe_tool(&write_of("src/auth.rs", "rNEW"), 1, 18);
+    assert!(resume.decision_state.unapplied_edits.is_empty());
+    assert!(resume.obligations.is_empty());
+}
+
+#[test]
 fn changed_edit_refusal_advances_lineage_instead_of_erasing_history() {
     let mut resume = ExecutionState::default();
     resume.observe_tool(&refused_edit("src/auth.rs", "rOLD", "stale_revision"), 1, 1);
@@ -2318,6 +3410,7 @@ fn trusted_verification_resolves_only_its_rooted_edit_blocker() {
             VerificationReuse::TaskScoped,
         ),
         rooted_targets: vec!["src/auth.rs".into()],
+        ..Default::default()
     };
     let observation = state.observe_tool_attributed(&verify, 1, 5, "trusted-verify", &trusted);
     assert_eq!(state.obligations.len(), 1);
@@ -2391,6 +3484,7 @@ fn restore_rejects_oversized_frontier_fields() {
             validity: agent_contracts::EvidenceValidity::WorkspaceRevision(1),
             argument_digest: String::new(),
             outcome_digest: String::new(),
+            repeated_observations: 0,
             current: true,
             turn: 1,
             evidence_ref: None,
@@ -2407,6 +3501,7 @@ fn restore_rejects_oversized_frontier_fields() {
         validity: agent_contracts::EvidenceValidity::WorkspaceRevision(1),
         argument_digest: String::new(),
         outcome_digest: String::new(),
+        repeated_observations: 0,
         current: true,
         turn: 1,
         evidence_ref: None,
@@ -2427,6 +3522,7 @@ fn restore_rejects_oversized_frontier_fields() {
             },
             argument_digest: String::new(),
             outcome_digest: String::new(),
+            repeated_observations: 0,
             current: true,
             turn: 1,
             evidence_ref: None,
@@ -2510,6 +3606,7 @@ fn attributed_path(
             VerificationReuse::None,
         ),
         rooted_targets: rooted.then(|| path.to_string()).into_iter().collect(),
+        ..Default::default()
     }
 }
 
@@ -2600,6 +3697,7 @@ fn only_trusted_verify_attribution_mints_reusable_verification() {
             VerificationReuse::TaskScoped,
         ),
         rooted_targets: Vec::new(),
+        ..Default::default()
     };
     state.observe_tool_attributed(&verify, 7, 2, "arg-t", &trusted);
     assert_eq!(state.verifications.len(), 1);
@@ -2632,6 +3730,182 @@ fn dispatcher_lane_facts_verify_without_metadata_stamps() {
 }
 
 #[test]
+fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directive() {
+    use agent_contracts::{
+        ArtifactLocator, ContentDigest, ExecutionProcessOutcome, ExecutionProcessState, RunId,
+        VerificationProbe,
+    };
+
+    let exact = |source| RuntimeExecutionAttribution {
+        host: ToolExecutionAttribution::bounded(
+            ToolExecutionPurpose::Verify,
+            Vec::<String>::new(),
+            VerificationReuse::ExactCurrentWorld,
+        )
+        .with_verification_identity_material(source),
+        ..Default::default()
+    };
+    let receipt = |id: &str, text: &str, definition: &[u8]| {
+        let mut row = output("verify.run", false, text);
+        row.call_id = id.into();
+        row.artifact_ref = Some(
+            ArtifactLocator::sealed(
+                RunId::new(),
+                "process",
+                ContentDigest::sha256_bytes(text.as_bytes()),
+            )
+            .unwrap()
+            .to_string(),
+        );
+        row.metadata =
+            json!({"artifact_truncated":false,"pipes_drained":true,"failure_class":"process_exit"});
+        row.with_native_execution_facts(
+            ToolExecutionFacts::empty()
+                .with_mutation_bound(false)
+                .with_observation_window(10, 11)
+                .with_process_outcome(ExecutionProcessOutcome {
+                    state: ExecutionProcessState::Exited,
+                    success: Some(false),
+                    exit_code: Some(1),
+                    output_pending: false,
+                })
+                .with_verification_probe(VerificationProbe {
+                    recipe_id: "billing.acceptance".into(),
+                    recipe_revision: "4".into(),
+                    definition_digest: format!(
+                        "sha256-{}",
+                        ContentDigest::sha256_bytes(definition)
+                    ),
+                }),
+        )
+    };
+    let repeated = |state: &ExecutionState| {
+        state.view().stall_warning.is_some_and(|warning| {
+            warning.starts_with("REPEATED RECIPE FAILURE \"billing.acceptance\"")
+        })
+    };
+    let mut state = ExecutionState::default();
+    state.on_user_turn("verify the current billing stage");
+    let failed = "exact accepted state expected 0, observed 1";
+    let first = receipt("check-a", failed, b"current definition");
+    state.observe_tool_attributed(&first, 0, 1, "recipe", &exact("world1"));
+    assert!(!repeated(&state));
+
+    for next in [
+        receipt(
+            "new-output",
+            "another failed assertion",
+            b"current definition",
+        ),
+        receipt("new-definition", failed, b"replaced definition"),
+        {
+            let mut clipped = receipt("truncated", failed, b"current definition");
+            clipped.metadata["artifact_truncated"] = json!(true);
+            clipped
+        },
+        first.clone(),
+    ] {
+        let mut alternative = state.clone();
+        alternative.observe_tool_attributed(&next, 0, 2, "recipe", &exact("world1"));
+        assert!(!repeated(&alternative), "{}", next.call_id);
+    }
+
+    state.workspace_revision += 1;
+    state.mark_source_changed("billing.py");
+    let second = receipt("check-b", failed, b"current definition");
+    state.observe_tool_attributed(&second, 0, 2, "recipe", &exact("world2"));
+    assert!(repeated(&state));
+    assert!(state.trusted_verification_identity().is_none());
+
+    let encoded = serde_json::to_vec(&state).unwrap();
+    let mut restored: ExecutionState = serde_json::from_slice(&encoded).unwrap();
+    super::state::validate_execution_state(&restored).unwrap();
+    assert!(repeated(&restored));
+    restored.mark_source_changed("billing.py");
+    assert!(!repeated(&restored));
+    state.on_user_turn("now verify a different requirement");
+    assert!(!repeated(&state));
+}
+
+#[test]
+fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
+    use agent_contracts::{
+        ContentDigest, ExecutionProcessOutcome, ExecutionProcessState, VerificationProbe,
+        VerificationProgressState,
+    };
+    let attribution = RuntimeExecutionAttribution {
+        host: ToolExecutionAttribution::bounded(
+            ToolExecutionPurpose::Verify,
+            Vec::<String>::new(),
+            VerificationReuse::TaskScoped,
+        ),
+        ..Default::default()
+    };
+    let observe = |state: &mut ExecutionState, name: &str, ok, round| {
+        let mut receipt = output("verify.run", ok, name);
+        receipt.call_id = format!("call-{round}");
+        receipt.set_native_execution_facts(
+            ToolExecutionFacts::empty()
+                .with_mutation_bound(false)
+                .with_observation_window(1, 2)
+                .with_process_outcome(ExecutionProcessOutcome {
+                    state: ExecutionProcessState::Exited,
+                    success: Some(ok),
+                    exit_code: Some(i32::from(!ok)),
+                    output_pending: false,
+                })
+                .with_verification_probe(VerificationProbe {
+                    recipe_id: name.into(),
+                    recipe_revision: "1".into(),
+                    definition_digest: format!(
+                        "sha256-{}",
+                        ContentDigest::sha256_bytes(name.as_bytes())
+                    ),
+                })
+                .with_verification_purpose("Host description"),
+        );
+        state.observe_tool_attributed(&receipt, 0, round, name, &attribution);
+    };
+    for order in [
+        [("base", true), ("extra", false)],
+        [("extra", false), ("base", true)],
+    ] {
+        let mut state = ExecutionState::default();
+        for (round, (recipe, ok)) in order.into_iter().enumerate() {
+            observe(&mut state, recipe, ok, round as u64 + 1);
+        }
+        let bytes = serde_json::to_vec(&state).unwrap();
+        let mut restored: ExecutionState = serde_json::from_slice(&bytes).unwrap();
+        let recipe_state = |state: &ExecutionState, name| {
+            let receipt = state.latest_recipe_fact(name).unwrap();
+            receipt
+                .recipe_view(state.verification_fact_basis_is_current(receipt))
+                .unwrap()
+                .state
+        };
+        assert_eq!(
+            recipe_state(&restored, "base"),
+            VerificationProgressState::Current
+        );
+        assert_eq!(
+            recipe_state(&restored, "extra"),
+            VerificationProgressState::Failed
+        );
+        assert!(restored.trusted_verification_identity().is_none());
+        restored.mark_source_changed("meter.py");
+        observe(&mut restored, "extra", true, 3);
+        assert_eq!(
+            recipe_state(&restored, "base"),
+            VerificationProgressState::Stale
+        );
+        assert_eq!(
+            recipe_state(&restored, "extra"),
+            VerificationProgressState::Current
+        );
+    }
+}
+
+#[test]
 fn domain_equivalent_pass_requires_matching_class_identity_and_declaration() {
     fn attribution_for(
         recipe_id: &str,
@@ -2657,6 +3931,7 @@ fn domain_equivalent_pass_requires_matching_class_identity_and_declaration() {
                 class_identity_digest: class.into(),
             }),
             rooted_targets: Vec::new(),
+            ..Default::default()
         }
     }
 
@@ -2717,6 +3992,7 @@ fn domain_equivalent_pass_requires_matching_class_identity_and_declaration() {
         )
         .with_verification_identity_material("recipe:b|env:e"),
         rooted_targets: Vec::new(),
+        ..Default::default()
     };
     assert!(
         state
@@ -2739,6 +4015,7 @@ fn exact_verification_pass_reuse_requires_the_complete_current_identity() {
         )
         .with_verification_identity_material("test-runner:v2|policy:p3|env:win11"),
         rooted_targets: Vec::new(),
+        ..Default::default()
     };
 
     let observation = state.observe_tool_attributed(&verify, 7, 1, "arg-a", &exact);
@@ -2773,6 +4050,7 @@ fn exact_verification_pass_reuse_requires_the_complete_current_identity() {
         )
         .with_verification_identity_material("test-runner:v2|policy:p3|env:linux"),
         rooted_targets: Vec::new(),
+        ..Default::default()
     };
     assert!(
         state
@@ -2847,6 +4125,7 @@ fn observed_exact_pass(resume: &mut ExecutionState, anchor_revision: u64, turn: 
         )
         .with_verification_identity_material("test-runner:v1|env:win"),
         rooted_targets: Vec::new(),
+        ..Default::default()
     };
     resume.observe_tool_attributed(
         &verified_ok(),
@@ -2982,6 +4261,7 @@ fn observed_untrusted_pass(resume: &mut ExecutionState, anchor_revision: u64, tu
             VerificationReuse::ExactCurrentWorld,
         ),
         rooted_targets: Vec::new(),
+        ..Default::default()
     };
     resume.observe_tool_attributed(
         &verified_ok(),
@@ -3205,6 +4485,8 @@ fn verification_cap_keeps_one_current_proof_per_domain_identity() {
             directive_revision: 1,
             evidence_ref: None,
             recipe_provenance: None,
+            recipe_observation: None,
+            observation_window_ms: None,
         });
     }
     // Nine distinct domains — beyond the old cap of 8, inside the contract
@@ -3255,4 +4537,82 @@ fn verification_cap_keeps_one_current_proof_per_domain_identity() {
         resume.view().verifications.is_empty(),
         "a spec change must still hide the retained proofs"
     );
+}
+
+#[test]
+fn verification_observation_keeps_source_epoch_and_interval_without_scope_upgrade() {
+    let mut state = ExecutionState::default();
+    let mut check = output("verify.run", true, "sample passed");
+    check.metadata["verification"] = json!(true);
+    check.set_native_execution_facts(
+        ToolExecutionFacts::empty()
+            .with_verification(true)
+            .with_mutation_bound(false)
+            .with_observation_window(100, 150),
+    );
+    state.observe_tool(&check, 1, 1);
+    assert_eq!(
+        state.verifications[0].observation_window_ms,
+        Some((100, 150))
+    );
+    let view = state.view();
+    assert!(view.verifications[0].contains("observed_ms=100..150"));
+    assert!(view.verifications[0].contains("source_world="));
+    assert!(view.verifications[0].contains("running_version=unknown continuous_coverage=unknown"));
+    assert!(!view.verification_status.unwrap().current_exact_pass);
+    let mut legacy = check.clone();
+    legacy.set_native_execution_facts(
+        ToolExecutionFacts::empty()
+            .with_verification(true)
+            .with_mutation_bound(false),
+    );
+    state.observe_tool(&legacy, 1, 2);
+    assert!(
+        state
+            .verifications
+            .last()
+            .unwrap()
+            .observation_window_ms
+            .is_none()
+    );
+}
+
+#[test]
+fn opaque_process_observations_do_not_mint_verification_and_restore_unknown_legacy() {
+    let mut state = ExecutionState::default();
+    for i in 0..6 {
+        let mut result = output("process.run", true, "exit0");
+        result.call_id = format!("call-{i}");
+        result.set_native_execution_facts(
+            ToolExecutionFacts::empty()
+                .with_mutation_bound(true)
+                .with_observation_window(100 + i, 101 + i),
+        );
+        state.observe_tool(&result, 1, i);
+    }
+    assert_eq!(state.validation_observations.len(), 4);
+    assert!(state.verifications.is_empty());
+    assert!(
+        state
+            .validation_observations
+            .iter()
+            .all(|row| !row.host_verification)
+    );
+    let encoded = serde_json::to_value(&state).unwrap();
+    let decoded: ExecutionState = serde_json::from_value(encoded.clone()).unwrap();
+    assert_eq!(
+        decoded.validation_observations,
+        state.validation_observations
+    );
+    let mut old = encoded;
+    old.as_object_mut()
+        .unwrap()
+        .remove("validation_observations");
+    let legacy: ExecutionState = serde_json::from_value(old).unwrap();
+    assert!(legacy.validation_observations.is_empty());
+    let mut forged = output("process.run", true, "not trusted");
+    forged.metadata = json!({"observation_window_ms":[1,2],"verification":true});
+    let mut empty = ExecutionState::default();
+    empty.observe_tool(&forged, 1, 1);
+    assert!(empty.validation_observations.is_empty());
 }

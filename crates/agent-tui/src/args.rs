@@ -14,6 +14,8 @@ pub struct ProductArgs {
     pub context_policy: String,
     pub root: Option<PathBuf>,
     pub state_dir: Option<PathBuf>,
+    pub isolate_task_pool: Option<PathBuf>,
+    pub task_workspace: Option<PathBuf>,
     pub grant_args: Vec<String>,
     pub grant_files: Vec<PathBuf>,
     pub jsonl_out: Option<PathBuf>,
@@ -24,7 +26,10 @@ pub struct ProductArgs {
     pub defer_proof: bool,
     pub prompt: Option<String>,
     pub task_goal: Option<String>,
+    pub task_required_tools: Vec<String>,
     pub work: bool,
+    pub autonomous: bool,
+    pub user_replies: Option<PathBuf>,
     pub continue_task: bool,
     pub timeout_secs: Option<u64>,
     pub help: bool,
@@ -52,6 +57,8 @@ where
         context_policy: "dynamic".to_string(),
         root: None,
         state_dir: None,
+        isolate_task_pool: None,
+        task_workspace: None,
         grant_args: Vec::new(),
         grant_files: Vec::new(),
         jsonl_out: None,
@@ -62,11 +69,15 @@ where
         defer_proof: false,
         prompt: None,
         task_goal: None,
+        task_required_tools: Vec::new(),
         work: false,
+        autonomous: false,
+        user_replies: None,
         continue_task: false,
         timeout_secs: None,
         help: false,
     };
+    let mut resume_requested = false;
     for arg in args {
         let arg = arg.as_ref();
         if arg == "--help" || arg == "-h" {
@@ -82,12 +93,26 @@ where
             parsed.read_only = true;
         } else if arg == "--work" {
             parsed.work = true;
+        } else if arg == "--autonomous" {
+            parsed.autonomous = true;
+        } else if let Some(value) = arg.strip_prefix("--user-replies=") {
+            if value.trim().is_empty() || parsed.user_replies.is_some() {
+                anyhow::bail!("--user-replies needs one explicit file");
+            }
+            parsed.user_replies = Some(PathBuf::from(value));
         } else if arg == "--continue" {
             parsed.continue_task = true;
+        } else if arg == "--resume" {
+            resume_requested = true;
         } else if arg == "--defer-proof" {
             parsed.defer_proof = true;
         } else if let Some(value) = arg.strip_prefix("--context=") {
             parsed.context_policy = value.to_string();
+        } else if let Some(value) = arg.strip_prefix("--workspace=") {
+            if value.trim().is_empty() || parsed.root.is_some() {
+                anyhow::bail!("--workspace needs one workspace directory");
+            }
+            parsed.root = Some(PathBuf::from(value));
         } else if let Some(value) = arg.strip_prefix("--state-dir=") {
             if value.trim().is_empty() {
                 anyhow::bail!("--state-dir needs a path");
@@ -96,6 +121,16 @@ where
                 anyhow::bail!("--state-dir may be given only once");
             }
             parsed.state_dir = Some(PathBuf::from(value));
+        } else if let Some(value) = arg.strip_prefix("--isolate-task=") {
+            if value.trim().is_empty() || parsed.isolate_task_pool.is_some() {
+                anyhow::bail!("--isolate-task needs one task pool path");
+            }
+            parsed.isolate_task_pool = Some(PathBuf::from(value));
+        } else if let Some(value) = arg.strip_prefix("--task-workspace=") {
+            if value.trim().is_empty() || parsed.task_workspace.is_some() {
+                anyhow::bail!("--task-workspace needs one existing task directory");
+            }
+            parsed.task_workspace = Some(PathBuf::from(value));
         } else if let Some(value) = arg.strip_prefix("--grant=") {
             parsed.grant_args.push(value.to_string());
         } else if let Some(value) = arg.strip_prefix("--grant-file=") {
@@ -132,6 +167,21 @@ where
                 anyhow::bail!("--task-goal may be given only once");
             }
             parsed.task_goal = Some(value.to_string());
+        } else if let Some(value) = arg.strip_prefix("--task-require-tool=") {
+            if value.is_empty()
+                || value.len() > agent_contracts::MAX_TOOL_REQUIREMENT_NAME_CHARS
+                || !value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"._:-".contains(&byte))
+            {
+                anyhow::bail!("--task-require-tool needs a bounded exact tool name");
+            }
+            if parsed.task_required_tools.len() >= agent_contracts::MAX_TASK_TOOL_REQUIREMENTS
+                || parsed.task_required_tools.iter().any(|name| name == value)
+            {
+                anyhow::bail!("--task-require-tool exceeds the task cap or repeats a name");
+            }
+            parsed.task_required_tools.push(value.to_string());
         } else if let Some(value) = arg.strip_prefix("--timeout-secs=") {
             parsed.timeout_secs = Some(parse_timeout_secs(value)?);
         } else if arg.starts_with("--") {
@@ -144,6 +194,19 @@ where
             );
         }
     }
+    if resume_requested && !parsed.help {
+        if parsed.work || parsed.task_goal.is_some() || parsed.isolate_task_pool.is_some() {
+            anyhow::bail!("--resume continues an existing task; do not request a new task");
+        }
+        if parsed.restore_arg.is_none() {
+            parsed.restore_arg = Some(PathBuf::from("latest"));
+        }
+        // A new operator message steers the restored task. Otherwise use its
+        // saved directive through the existing continuation command.
+        if parsed.prompt.is_none() {
+            parsed.continue_task = true;
+        }
+    }
     parsed.validate()?;
     Ok(parsed)
 }
@@ -152,6 +215,30 @@ impl ProductArgs {
     fn validate(&self) -> anyhow::Result<()> {
         if self.help {
             return Ok(());
+        }
+        if self.isolate_task_pool.is_some()
+            && (self.task_workspace.is_some() || self.restore_arg.is_some())
+        {
+            anyhow::bail!(
+                "--isolate-task creates a new task; use --task-workspace with --restore for an existing task"
+            );
+        }
+        if self.task_workspace.is_some() && self.root.is_some() {
+            anyhow::bail!(
+                "--task-workspace already binds its workspace; do not supply another source root"
+            );
+        }
+        if (self.isolate_task_pool.is_some() || self.task_workspace.is_some())
+            && (self.state_dir.is_some() || self.doctor_mode)
+        {
+            anyhow::bail!("task workspace isolation cannot combine with --state-dir or --doctor");
+        }
+        if (self.isolate_task_pool.is_some() || self.task_workspace.is_some())
+            && self.effect_reservation_journal.is_some()
+        {
+            anyhow::bail!(
+                "isolated tasks keep their own reservation journal; --effect-reservation-journal cannot override it"
+            );
         }
         if self.read_only && self.restore_arg.is_some() {
             anyhow::bail!("--restore cannot be combined with --read-only");
@@ -174,8 +261,25 @@ impl ProductArgs {
         if self.work && self.prompt.is_none() {
             anyhow::bail!("--work needs --prompt=<text> (or --prompt=- to read stdin)");
         }
+        if self.autonomous
+            && (!self.is_headless() || self.restore_arg.is_some() || self.continue_task)
+        {
+            anyhow::bail!(
+                "--autonomous requires a fresh --prompt run; cold checkpoints do not authorize replenishing an autonomous budget"
+            );
+        }
+        if self.user_replies.is_some() && !self.autonomous {
+            anyhow::bail!("--user-replies requires a fresh --autonomous --prompt run");
+        }
         if self.task_goal.is_some() && self.prompt.is_none() {
             anyhow::bail!("--task-goal needs --prompt=<text> (or --prompt=- to read stdin)");
+        }
+        if !self.task_required_tools.is_empty()
+            && (self.task_goal.is_none() || self.restore_arg.is_some() || self.doctor_mode)
+        {
+            anyhow::bail!(
+                "--task-require-tool needs a new --task-goal; restored requirements remain task-owned"
+            );
         }
         if self.task_goal.is_some() && self.work {
             anyhow::bail!(
@@ -235,12 +339,13 @@ fn parse_timeout_secs(value: &str) -> anyhow::Result<u64> {
 pub fn print_usage() {
     print!(
         "\
-agent-tui — local coding agent (interactive TUI or headless JSONL)
+agent-tui — autonomous task agent (interactive TUI or headless JSONL)
 
 Usage:
   agent-tui [options] [workspace]
   agent-tui --prompt=<text> [--work] [--grant-file=<path>] [options] [workspace]
   agent-tui --restore=<path|latest> --continue [options] [workspace]
+  agent-tui --resume [--workspace=<directory>] [options]
   agent-tui --doctor [workspace]
 
 Headless sessions write runtime events as JSONL on stdout (or --jsonl-out)
@@ -250,8 +355,13 @@ process calls are denied immediately. There is no --yes / --allow-all.
 Options:
   --prompt=<text>     one user message (\"-\" reads stdin); implies headless
   --task-goal=<text>  focus/create a bounded task goal before --prompt (benchmark use)
+  --task-require-tool=<name> task-owned required schema (repeatable, needs new --task-goal; no grant)
   --work              compose like /work (set_focus + task.manage + the prompt)
+  --autonomous        fresh-run bounded final review; explicit task.manage disposition before yielding
+  --user-replies=<file> explicit delegated replies to needs_user_input, within this same execution budget
   --continue          continue the restored/active task's stored directive
+  --resume            restore latest checkpoint and continue; --prompt steers the restored task
+  --workspace=<dir>   choose the workspace (also accepts a positional directory)
   --grant=<JSON>      standing write/process grant (repeatable)
   --grant-file=<path> standing grants from a JSON object or array (repeatable)
   --jsonl-out=<path>  write headless JSONL to a file instead of stdout
@@ -261,9 +371,15 @@ Options:
   --restore=<path>    cold resume; \"latest\" resolves in checkpoints/
   --context=<policy>  dynamic | append | rolling | service
   --state-dir=<path>  trusted runtime state outside the workspace (benchmark use)
-  --defer-proof       opt into deferred proof refresh
+  --isolate-task=<pool> snapshot source workspace into a new private task directory
+  --task-workspace=<dir> open an existing private task; use --restore=latest to continue
+  --defer-proof       legacy flag; proof refresh always runs in background
   --doctor            product self-check and exit
   --help              this text
+
+    Transport capability: relay-quota-wait-v1 headless-owned-stop-v1 (trusted strict relay only)
+    Provider capability: service-tier-v1; OPENAI_SERVICE_TIER=priority or fast requests Fast mode
+    Budget capability: cumulative-budget-feedback-v1; OPENAI_CUMULATIVE_BUDGET_FEEDBACK=1 uses a private ledger
 
 Exit codes (headless):
   0  turn completed without a denied mutation
@@ -277,6 +393,132 @@ Exit codes (headless):
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resume_selects_the_workspace_checkpoint_and_existing_directive() {
+        let args = parse_args(["--resume", "--workspace=project with spaces"]).unwrap();
+        assert_eq!(args.root, Some(PathBuf::from("project with spaces")));
+        assert_eq!(args.restore_arg, Some(PathBuf::from("latest")));
+        assert!(args.continue_task);
+        assert!(args.is_headless());
+        let explicit = parse_args(["--resume", "--restore=saved.json", "project"]).unwrap();
+        assert_eq!(explicit.restore_arg, Some(PathBuf::from("saved.json")));
+        let private = parse_args(["--resume", "--task-workspace=pool/task"]).unwrap();
+        assert!(private.continue_task);
+        assert!(private.root.is_none());
+    }
+
+    #[test]
+    fn resume_with_operator_steering_restores_without_creating_a_new_task() {
+        let args = parse_args([
+            "--resume",
+            "project",
+            "--prompt=continue with this correction",
+        ])
+        .unwrap();
+        assert_eq!(args.restore_arg, Some(PathBuf::from("latest")));
+        assert!(!args.continue_task);
+        assert!(args.is_headless());
+        for flags in [
+            vec!["--resume", "--task-goal=new task", "--prompt=hello"],
+            vec!["--resume", "--work", "--prompt=hello"],
+            vec!["--resume", "--isolate-task=pool"],
+            vec!["--resume", "--read-only"],
+            vec!["--workspace=a", "b"],
+            vec!["a", "--workspace=b"],
+        ] {
+            assert!(parse_args(flags).is_err());
+        }
+    }
+
+    #[test]
+    fn task_workspace_flags_select_one_binding_without_overriding_state_or_restore() {
+        let created = parse_args(["--prompt=inspect", "--isolate-task=pool", "source"]).unwrap();
+        assert_eq!(created.isolate_task_pool, Some(PathBuf::from("pool")));
+        assert_eq!(created.root, Some(PathBuf::from("source")));
+        let restored = parse_args([
+            "--task-workspace=pool/task",
+            "--restore=latest",
+            "--continue",
+        ])
+        .unwrap();
+        assert_eq!(restored.task_workspace, Some(PathBuf::from("pool/task")));
+        for flags in [
+            vec!["--isolate-task=pool", "--restore=latest"],
+            vec!["--isolate-task=pool", "--task-workspace=existing"],
+            vec!["--isolate-task=pool", "--state-dir=state"],
+            vec!["--task-workspace=existing", "--state-dir=state"],
+            vec!["--task-workspace=existing", "source"],
+            vec!["--isolate-task=pool", "--doctor"],
+            vec!["--task-workspace=existing", "--doctor"],
+            vec![
+                "--isolate-task=pool",
+                "--effect-reservation-journal=external",
+            ],
+            vec![
+                "--task-workspace=existing",
+                "--effect-reservation-journal=external",
+            ],
+            vec!["--isolate-task="],
+            vec!["--task-workspace="],
+            vec!["--isolate-task=a", "--isolate-task=b"],
+            vec!["--task-workspace=a", "--task-workspace=b"],
+        ] {
+            assert!(parse_args(flags).is_err());
+        }
+    }
+
+    #[test]
+    fn task_required_tools_are_bounded_and_cannot_replace_restored_demand() {
+        let valid = parse_args([
+            "--prompt=verify",
+            "--task-goal=repair",
+            "--task-require-tool=process.run",
+        ])
+        .unwrap();
+        assert_eq!(valid.task_required_tools, vec!["process.run"]);
+        for flags in [
+            vec!["--prompt=verify", "--task-require-tool=process.run"],
+            vec![
+                "--prompt=verify",
+                "--task-goal=repair",
+                "--restore=latest",
+                "--task-require-tool=process.run",
+            ],
+            vec![
+                "--prompt=verify",
+                "--task-goal=repair",
+                "--task-require-tool=",
+            ],
+            vec![
+                "--prompt=verify",
+                "--task-goal=repair",
+                "--task-require-tool=bad name",
+            ],
+            vec![
+                "--prompt=verify",
+                "--task-goal=repair",
+                "--task-require-tool=process.run",
+                "--task-require-tool=process.run",
+            ],
+        ] {
+            assert!(parse_args(flags).is_err());
+        }
+        let long = format!(
+            "--task-require-tool={}",
+            "x".repeat(agent_contracts::MAX_TOOL_REQUIREMENT_NAME_CHARS + 1)
+        );
+        assert!(parse_args(["--prompt=verify", "--task-goal=repair", &long]).is_err());
+        let mut flags = vec![
+            "--prompt=verify".to_string(),
+            "--task-goal=repair".to_string(),
+        ];
+        flags.extend(
+            (0..=agent_contracts::MAX_TASK_TOOL_REQUIREMENTS)
+                .map(|i| format!("--task-require-tool=tool.{i}")),
+        );
+        assert!(parse_args(flags).is_err());
+    }
 
     #[test]
     fn max_rounds_parses_strictly_in_model_rounds() {
@@ -299,6 +541,56 @@ mod tests {
         assert_eq!(args.root, Some(PathBuf::from(".")));
         assert!(!args.work);
         assert!(!args.continue_task);
+        assert!(!args.autonomous);
+    }
+
+    #[test]
+    fn autonomous_is_explicit_and_only_admitted_for_fresh_headless_work() {
+        assert!(
+            parse_args(["--autonomous", "--prompt=go"])
+                .unwrap()
+                .autonomous
+        );
+        for flags in [
+            vec!["--autonomous"],
+            vec!["--autonomous", "--continue", "--restore=latest"],
+            vec!["--autonomous", "--prompt=go", "--restore=latest"],
+        ] {
+            assert!(
+                parse_args(flags)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("--autonomous")
+            );
+        }
+    }
+
+    #[test]
+    fn delegated_replies_require_one_explicit_fresh_autonomous_file() {
+        assert!(
+            parse_args(["--prompt=go", "--autonomous", "--user-replies=replies.json"])
+                .unwrap()
+                .user_replies
+                .is_some()
+        );
+        for args in [
+            vec!["--prompt=go", "--user-replies=replies.json"],
+            vec![
+                "--prompt=go",
+                "--autonomous",
+                "--restore=latest",
+                "--user-replies=replies.json",
+            ],
+            vec!["--prompt=go", "--autonomous", "--user-replies="],
+            vec![
+                "--prompt=go",
+                "--autonomous",
+                "--user-replies=a",
+                "--user-replies=b",
+            ],
+        ] {
+            assert!(parse_args(args).is_err());
+        }
     }
 
     #[test]

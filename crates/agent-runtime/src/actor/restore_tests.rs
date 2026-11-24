@@ -34,7 +34,7 @@ async fn next_round_completion(
         // (model/tool) completion ends the round.
         let internal = matches!(
             completion.kind,
-            super::OpKind::Maintenance | super::OpKind::Materialize
+            super::OpKind::Maintenance | super::OpKind::Materialize | super::OpKind::Revalidate
         );
         actor
             .on_operation_completed(completion, op_tx, proof_tx)
@@ -100,6 +100,100 @@ impl ContextEngine for TestContext {
 
 #[derive(Debug)]
 struct TestModel;
+
+struct DirectiveCountingContext(Arc<AtomicUsize>);
+#[async_trait]
+impl ContextEngine for DirectiveCountingContext {
+    async fn ingest(&self, ingress: ContextIngress) -> AgentResult<()> {
+        if matches!(ingress, ContextIngress::ContextDirective { .. }) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+        Ok(())
+    }
+    async fn maintain(
+        &self,
+        trigger: ContextMaintenanceTrigger,
+    ) -> AgentResult<ContextMaintenanceReport> {
+        TestContext.maintain(trigger).await
+    }
+    async fn materialize(&self, query: ContextQuery) -> AgentResult<MaterializedContext> {
+        TestContext.materialize(query).await
+    }
+    async fn open_scope(&self, kind: ScopeKind, parent: Option<ScopeId>) -> AgentResult<ScopeId> {
+        TestContext.open_scope(kind, parent).await
+    }
+    async fn close_scope(
+        &self,
+        id: ScopeId,
+    ) -> AgentResult<Vec<agent_contracts::ContextStateTransition>> {
+        TestContext.close_scope(id).await
+    }
+    async fn diagnostics(&self) -> AgentResult<ContextDiagnostics> {
+        TestContext.diagnostics().await
+    }
+    async fn inspect(&self, limit: usize) -> AgentResult<Vec<ContextItemSummary>> {
+        TestContext.inspect(limit).await
+    }
+    async fn checkpoint(&self) -> AgentResult<serde_json::Value> {
+        TestContext.checkpoint().await
+    }
+    async fn restore(&self, data: serde_json::Value) -> AgentResult<()> {
+        TestContext.restore(data).await
+    }
+}
+
+#[tokio::test]
+async fn a_current_tool_directive_cannot_cross_an_existing_recovery_fence() {
+    let entered = Arc::new(tokio::sync::Notify::new());
+    let release = Arc::new(tokio::sync::Notify::new());
+    let directives = Arc::new(AtomicUsize::new(0));
+    let services = Arc::new(RuntimeServices::new(
+        CoreAuthorityConfig::default(),
+        Arc::new(DirectiveCountingContext(directives.clone())),
+        Arc::new(OneToolModel::default()),
+        Arc::new(LateValueTool {
+            entered: entered.clone(),
+            release: release.clone(),
+            request_identity: None,
+            dispatch_completed: None,
+            risk: ToolRisk::ReadOnly,
+        }),
+        Arc::new(PolicyApprovalGate::read_only()),
+        None,
+    ));
+    let mut actor = RuntimeActor::new(services.core_port(), services);
+    mark_actor_serving(&mut actor);
+    let (op_tx, mut op_rx) = mpsc::channel(8);
+    let (proof_tx, _) = mpsc::channel(8);
+    let (reply_tx, reply_rx) = oneshot::channel();
+    actor
+        .start_turn("a current accepted control result".into(), reply_tx, &op_tx)
+        .await;
+    next_round_completion(&mut actor, &mut op_rx, &op_tx, &proof_tx).await;
+    reply_rx.await.unwrap().unwrap();
+    entered.notified().await;
+    release.notify_one();
+    let mut completion = op_rx.recv().await.unwrap();
+    assert_eq!(completion.kind, OpKind::Tool);
+    completion.directive = Some(RuntimeDirective::Context(
+        agent_contracts::ContextAction::GcHint {
+            item_id: agent_contracts::ContextItemId::new(),
+            keep_alive: true,
+        },
+    ));
+    actor
+        .require_effect_recovery("controlled unresolved usage boundary".into())
+        .await;
+    let before = directives.load(Ordering::SeqCst);
+    actor
+        .on_operation_completed(completion, &op_tx, &proof_tx)
+        .await;
+    assert_eq!(
+        directives.load(Ordering::SeqCst),
+        before,
+        "a current generation is not authority to mutate after recovery was required"
+    );
+}
 
 #[tokio::test]
 async fn stale_user_input_maintenance_cannot_consume_a_new_turn_continuation() {
@@ -337,12 +431,14 @@ impl ModelTransport for OneToolModel {
                     arguments: serde_json::json!({}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }
@@ -400,6 +496,7 @@ fn checkpoint(run_id: RunId) -> RuntimeCheckpoint {
     RuntimeCheckpoint {
         version: RUNTIME_CHECKPOINT_VERSION,
         run_metadata: RunMetadata {
+            task_workspace_binding: None,
             run_id,
             created_at_ms: 0,
             provider_profile_digest: String::new(),
@@ -433,6 +530,197 @@ async fn process_command(actor: &mut RuntimeActor, command: RuntimeCommand) {
 /// ordering itself is covered by the integration barrier tests.
 fn mark_actor_serving(actor: &mut RuntimeActor) {
     actor.state.lifecycle = ActorLifecycle::Serving;
+}
+
+struct RejectCompactionAudit(std::sync::atomic::AtomicUsize);
+#[async_trait]
+impl agent_contracts::EventJournal for RejectCompactionAudit {
+    async fn append(&self, event: &agent_contracts::RuntimeEventEnvelope) -> AgentResult<()> {
+        if matches!(event.event, RuntimeEvent::ContextCompacted { .. }) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            return Err(AgentError::Io("injected compaction audit failure".into()));
+        }
+        Ok(())
+    }
+    async fn flush(&self) -> AgentResult<()> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn stale_compaction_audit_failure_is_not_marked_settled_or_replayed() {
+    let journal = Arc::new(RejectCompactionAudit(AtomicUsize::new(0)));
+    let services = Arc::new(RuntimeServices::new(
+        CoreAuthorityConfig::default(),
+        Arc::new(TestContext),
+        Arc::new(TestModel),
+        Arc::new(TestTools),
+        Arc::new(PolicyApprovalGate::read_only()),
+        Some(journal.clone()),
+    ));
+    let mut actor = RuntimeActor::new(services.core_port(), services);
+    mark_actor_serving(&mut actor);
+    let id = OperationId::new();
+    let completion = || OperationCompletion {
+        operation: OperationResult {
+            run_id: actor.core.run_id(),
+            turn_id: TurnId::new(),
+            task_id: None,
+            scope_id: None,
+            operation_id: id,
+            generation: 0,
+            outcome: OperationOutcome::Completed,
+        },
+        kind: OpKind::Maintenance,
+        effect: None,
+        lease: None,
+        effect_id: None,
+        argument_digest: None,
+        attribution: None,
+        verification_call: None,
+        tool_identity: None,
+        value_completion_pending: false,
+        recovery_required: None,
+        directive: None,
+        disposition: ToolResultDisposition::TransientNoPersist,
+        context_ack: None,
+        materialization: None,
+        gc: None,
+        task_note_write: None,
+        maintenance: Some(Ok(ContextMaintenanceReport {
+            compactions: vec![agent_contracts::ContextCompaction {
+                reason: agent_contracts::CompactionReason::RollingFold,
+                input_tokens: 123,
+                output_tokens: 7,
+                source_items: 1,
+                usage_identity: agent_contracts::UsageIdentity::Observed,
+                cached_input_tokens: None,
+                cache_write_input_tokens: None,
+                cache_miss_input_tokens: None,
+                attempts: 1,
+                retries: 0,
+            }],
+            ..Default::default()
+        })),
+    };
+    let first = completion();
+    let duplicate = completion();
+    let (op_tx, _) = mpsc::channel(1);
+    let (proof_tx, _) = mpsc::channel(1);
+    actor.on_operation_completed(first, &op_tx, &proof_tx).await;
+    assert!(actor.state.recovery_required);
+    assert!(actor.state.usage_audit_failures.contains(&id));
+    assert!(!actor.usage_settled(id));
+    actor
+        .on_operation_completed(duplicate, &op_tx, &proof_tx)
+        .await;
+    assert_eq!(
+        journal.0.load(Ordering::SeqCst),
+        1,
+        "an unconfirmed append cannot be retried as another compaction row"
+    );
+}
+
+#[tokio::test]
+async fn usage_audit_overflow_cannot_be_erased_by_checkpoint_restore() {
+    let services = Arc::new(RuntimeServices::new(
+        CoreAuthorityConfig::default(),
+        Arc::new(TestContext),
+        Arc::new(TestModel),
+        Arc::new(TestTools),
+        Arc::new(PolicyApprovalGate::read_only()),
+        None,
+    ));
+    let mut actor = RuntimeActor::new(services.core_port(), services);
+    mark_actor_serving(&mut actor);
+    for _ in 0..=MAX_USAGE_ACCOUNTED_OPS {
+        actor.note_usage_audit_failure(OperationId::new());
+    }
+    assert_eq!(
+        actor.state.usage_audit_failures.len(),
+        MAX_USAGE_ACCOUNTED_OPS
+    );
+    assert!(actor.state.usage_audit_overflow);
+    actor.state.usage_audit_failures.clear();
+    let snapshot = checkpoint(actor.core.run_id());
+    assert!(matches!(
+        actor.prepare_restore(snapshot).await,
+        Err(AgentError::RecoveryRequired(_))
+    ));
+}
+
+#[tokio::test]
+async fn failed_budget_receipt_does_not_book_the_same_usage_twice() {
+    let services = Arc::new(RuntimeServices::new(
+        CoreAuthorityConfig::default(),
+        Arc::new(TestContext),
+        Arc::new(TestModel),
+        Arc::new(TestTools),
+        Arc::new(PolicyApprovalGate::read_only()),
+        None,
+    ));
+    let mut actor = RuntimeActor::new(services.core_port(), services);
+    mark_actor_serving(&mut actor);
+    let mut events = actor.core.event_sender().subscribe();
+    let task_id = TaskId::new();
+    let operation_id = OperationId::new();
+    actor.state.autonomous_budgets.insert(
+        task_id,
+        crate::autonomy::AutonomousRunBudget {
+            owner_run_id: actor.core.run_id(),
+            decision_limit: 8,
+            decisions_used: 1,
+            review_limit: 2,
+            reviews_used: 0,
+            transport_recoveries_used: 0,
+            started_at_ms: 1,
+            deadline_ms: 60_001,
+            observed_at_ms: 2,
+            stop_reason: None,
+            durable_receipt: Some(crate::autonomy::AutonomousBudgetReceipt {
+                last_dispatch: Some(operation_id),
+                pending_usage: true,
+                earlier_usage_unknown: false,
+                origin: Some(crate::autonomy::DispatchOrigin {
+                    run_id: actor.core.run_id(),
+                    turn_id: TurnId::new(),
+                    decision: 1,
+                    checkpoint_sequence: 0,
+                    previous_dispatch: None,
+                }),
+            }),
+        },
+    );
+    let usage = agent_contracts::ModelUsage {
+        input_tokens: Some(12),
+        output_tokens: Some(3),
+        ..Default::default()
+    };
+    let role = agent_contracts::ModelCallRole::Main;
+    assert!(matches!(
+        actor
+            .record_model_usage(operation_id, role, &usage, true)
+            .await,
+        Err(AgentError::RecoveryRequired(_))
+    ));
+    assert!(actor.usage_settled(operation_id));
+    assert_eq!(
+        actor
+            .pending_durable_autonomous_dispatch(operation_id)
+            .map(|(task, _)| task),
+        Some(task_id)
+    );
+    actor
+        .record_model_usage(operation_id, role, &usage, true)
+        .await
+        .unwrap();
+    let mut bookings = 0;
+    while let Ok(envelope) = events.try_recv() {
+        if matches!(envelope.event, RuntimeEvent::ModelUsed { .. }) {
+            bookings += 1;
+        }
+    }
+    assert_eq!(bookings, 1);
 }
 
 #[test]
@@ -1084,4 +1372,116 @@ async fn partial_atomic_cancel_wal_failure_fences_actor_and_stays_queryable() {
     actor
         .on_operation_completed(completion, &op_tx, &proof_tx)
         .await;
+}
+
+#[tokio::test]
+async fn stale_resource_revalidation_cannot_overwrite_or_drop_a_new_operation() {
+    struct Oracle {
+        calls: AtomicUsize,
+        release: tokio::sync::Notify,
+    }
+    #[async_trait]
+    impl ResourceVersionOracle for Oracle {
+        async fn revision(&self, _: &str) -> AgentResult<Option<String>> {
+            let first = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0;
+            if !first {
+                self.release.notified().await;
+            }
+            Ok(Some(if first { "old-result" } else { "new-result" }.into()))
+        }
+    }
+    let oracle = Arc::new(Oracle {
+        calls: AtomicUsize::new(0),
+        release: tokio::sync::Notify::new(),
+    });
+    let services = Arc::new(
+        RuntimeServices::new(
+            CoreAuthorityConfig::default(),
+            Arc::new(TestContext),
+            Arc::new(TestModel),
+            Arc::new(TestTools),
+            Arc::new(PolicyApprovalGate::read_only()),
+            None,
+        )
+        .with_resource_version_oracle(oracle.clone()),
+    );
+    let mut actor = RuntimeActor::new(services.core_port(), services);
+    mark_actor_serving(&mut actor);
+    let (op_tx, mut op_rx) = mpsc::channel(4);
+    let (proof_tx, _) = mpsc::channel(1);
+    let mut stale = None;
+    for text in ["old input", "new input"] {
+        let (reply_tx, reply_rx) = oneshot::channel();
+        actor.start_turn(text.into(), reply_tx, &op_tx).await;
+        let input = op_rx.recv().await.unwrap();
+        actor.on_operation_completed(input, &op_tx, &proof_tx).await;
+        reply_rx.await.unwrap().unwrap();
+        actor.state.turn.as_mut().unwrap().execution.checked_files =
+            vec![crate::execution::ResourceFact {
+                path: "source.txt".into(),
+                digest: text.into(),
+                freshness: ResourceFreshness::NeedsRevalidation,
+                turn: 1,
+                provenance: Default::default(),
+                kind: Default::default(),
+            }];
+        let before_model = op_rx.recv().await.unwrap();
+        assert_eq!(before_model.kind, OpKind::Maintenance);
+        actor
+            .on_operation_completed(before_model, &op_tx, &proof_tx)
+            .await;
+        assert_eq!(
+            actor.state.turn.as_ref().unwrap().op.as_ref().unwrap().kind,
+            OpKind::Revalidate
+        );
+        if text == "old input" {
+            stale = Some(op_rx.recv().await.unwrap());
+            actor
+                .cancel_turn(TurnCancellationReason::Requested, None)
+                .await
+                .unwrap();
+        }
+    }
+    let current_id = actor
+        .state
+        .turn
+        .as_ref()
+        .unwrap()
+        .op
+        .as_ref()
+        .unwrap()
+        .operation_id;
+    actor
+        .on_operation_completed(stale.unwrap(), &op_tx, &proof_tx)
+        .await;
+    assert_eq!(
+        actor
+            .state
+            .turn
+            .as_ref()
+            .unwrap()
+            .op
+            .as_ref()
+            .unwrap()
+            .operation_id,
+        current_id
+    );
+    assert!(actor.state.revalidation.is_some());
+    assert_eq!(
+        actor.state.turn.as_ref().unwrap().execution.checked_files[0].digest,
+        "new input"
+    );
+    oracle.release.notify_one();
+    let current = op_rx.recv().await.unwrap();
+    actor
+        .on_operation_completed(current, &op_tx, &proof_tx)
+        .await;
+    assert_eq!(
+        actor.state.turn.as_ref().unwrap().execution.checked_files[0].digest,
+        "new-result"
+    );
+    actor
+        .cancel_turn(TurnCancellationReason::Requested, None)
+        .await
+        .unwrap();
 }

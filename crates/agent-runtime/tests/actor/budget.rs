@@ -4,8 +4,8 @@ use agent_contracts::tokens::approx_tokens;
 use agent_contracts::{FocusState, ModelMessage, TaskAnchorView, ToolDispatcher};
 use agent_core::{CoreAuthorityConfig, PolicyApprovalGate};
 use agent_runtime::{
-    ModelBudget, RuntimeServices, approx_layer_tokens, engine_pack_window, focus_frame_tokens,
-    provider_send_window, spawn_runtime,
+    ModelBudget, RuntimeServices, approx_layer_tokens, engine_pack_window,
+    focus_frame_tokens_with_input, provider_send_window, spawn_runtime,
 };
 use agent_workspace::capture_host_runtime_facts;
 
@@ -51,14 +51,17 @@ async fn assert_context_frame_budget(kernel_budget: usize) {
         ..TaskAnchorView::default()
     };
     let progress = agent_contracts::TaskProgressView {
+        discovery_searches_used: Some(0),
         anchor_revision: task.anchor_revision,
+        verification_status: Some(agent_contracts::VerificationProgressView::default()),
         decision_budget: Some(agent_contracts::ModelDecisionBudget {
             current_round: 1,
             max_rounds,
         }),
         ..Default::default()
     };
-    let focus_tokens = focus_frame_tokens(Some(&focus), Some(&task_view), Some(&progress));
+    let focus_tokens =
+        focus_frame_tokens_with_input(Some(&focus), Some(&task_view), Some(&progress), "hello");
 
     // The turn is a single model round; the engine query is recorded before
     // the actor replies, so the budget is observable immediately.

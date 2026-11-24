@@ -1,4 +1,6 @@
+use std::collections::VecDeque;
 use std::path::Path;
+use std::sync::Mutex;
 
 use agent_contracts::{
     AgentError, AgentResult, CancellationToken, Effect, RunId, ToolExecutionFacts, ToolOutcome,
@@ -24,7 +26,10 @@ use super::{
 // tools for every file the workspace mutation layer admits.
 const MAX_READ_BYTES: u64 = MAX_MUTATION_BYTES as u64;
 const MAX_WRITE_BYTES: usize = MAX_MUTATION_BYTES;
-const MAX_READ_LINES: usize = 400;
+// Admission bounds the requested range; delivery remains independently paged.
+const MAX_READ_REQUEST_LINES: usize = 800;
+const MAX_READ_DELIVERED_LINES: usize = 400;
+const MAX_READ_HINT_PATH_BYTES: usize = 512;
 const MAX_LIST_ENTRIES: usize = 2_000;
 /// Default window size and file-level continuation size for `fs.read`.
 const FS_READ_PAGE_LINES: usize = 200;
@@ -239,6 +244,7 @@ impl Tool for FsListTool {
                 "next_start_line": has_more.then_some(visible.len() + 1),
                 "cursor": cursor,
                 "scan_incomplete": scan_incomplete,
+                "lossless_projection": true,
             }),
         };
         output.set_native_execution_facts(
@@ -339,11 +345,132 @@ impl FsListTool {
 
 pub struct FsReadTool {
     workspace: Workspace,
+    rendered_pages: Mutex<ReadPageMemo>,
 }
 
 impl FsReadTool {
     pub fn new(workspace: Workspace) -> Self {
-        Self { workspace }
+        Self {
+            workspace,
+            rendered_pages: Mutex::new(ReadPageMemo::default()),
+        }
+    }
+}
+
+// This memo is deliberately inside the native tool, after current Core
+// admission/approval and a live confined open/read/hash. File metadata alone
+// is not a version oracle (same-size edits can restore mtime). A hit saves
+// page scanning/rendering, never the content read or a model decision.
+const MAX_READ_PAGE_MEMO_ENTRIES: usize = 8;
+const MAX_READ_PAGE_MEMO_BYTES: usize = 128 * 1024;
+const MAX_READ_PAGE_MEMO_ENTRY_BYTES: usize = 32 * 1024;
+
+#[derive(Clone, PartialEq, Eq)]
+struct ReadPageKey {
+    run_id: RunId,
+    path: String,
+    revision: String,
+    start_line: usize,
+    end_line: usize,
+}
+
+struct ReadPageEntry {
+    key: ReadPageKey,
+    page: RenderedReadPage,
+    bytes: usize,
+}
+
+/// Intrinsic page bytes and their exact range/continuation claims only.
+/// Never store call identity, artifacts, approval or execution-facts stamps.
+#[derive(Clone, serde::Serialize)]
+struct RenderedReadPage {
+    summary: String,
+    model_content: String,
+    metadata: Value,
+}
+
+impl RenderedReadPage {
+    fn into_output(self, call_id: &str, path: &str, revision: &str, reused: bool) -> ToolOutput {
+        let mut output = ToolOutput {
+            call_id: call_id.into(),
+            tool_name: "fs.read".into(),
+            ok: true,
+            summary: self.summary,
+            model_content: self.model_content,
+            artifact_ref: None,
+            metadata: self.metadata,
+        };
+        output.set_native_execution_facts(
+            ToolExecutionFacts::from_resource_touches([(path, Some(revision.to_owned()))])
+                .with_verification(false)
+                .with_mutation_bound(false),
+        );
+        stamp_read_page_reuse(&mut output, reused);
+        output
+    }
+}
+
+#[derive(Default)]
+struct ReadPageMemo {
+    pages: VecDeque<ReadPageEntry>,
+    bytes: usize,
+}
+
+impl ReadPageMemo {
+    fn get(&mut self, key: &ReadPageKey) -> Option<RenderedReadPage> {
+        let index = self.pages.iter().position(|entry| entry.key == *key)?;
+        let entry = self.pages.remove(index)?;
+        let page = entry.page.clone();
+        self.pages.push_back(entry);
+        Some(page)
+    }
+
+    fn insert(&mut self, key: ReadPageKey, page: RenderedReadPage) {
+        let Ok(bytes) = serde_json::to_vec(&page).map(|bytes| bytes.len()) else {
+            return;
+        };
+        let bytes = bytes
+            .saturating_add(key.path.len())
+            .saturating_add(key.revision.len());
+        if bytes > MAX_READ_PAGE_MEMO_ENTRY_BYTES {
+            return;
+        }
+        // Retain only the live revision/range once refreshed. The cache is
+        // ephemeral and never persists across native tool instances.
+        let mut removed_bytes = 0;
+        self.pages.retain(|entry| {
+            let retain = entry.key.run_id == key.run_id
+                && (entry.key.path != key.path || entry.key.revision == key.revision)
+                && entry.key != key;
+            if !retain {
+                removed_bytes += entry.bytes;
+            }
+            retain
+        });
+        self.bytes = self.bytes.saturating_sub(removed_bytes);
+        while self.pages.len() >= MAX_READ_PAGE_MEMO_ENTRIES
+            || self.bytes.saturating_add(bytes) > MAX_READ_PAGE_MEMO_BYTES
+        {
+            let Some(removed) = self.pages.pop_front() else {
+                break;
+            };
+            self.bytes = self.bytes.saturating_sub(removed.bytes);
+        }
+        self.pages.push_back(ReadPageEntry { key, page, bytes });
+        self.bytes += bytes;
+    }
+}
+
+fn stamp_read_page_reuse(output: &mut ToolOutput, reused: bool) {
+    if let Some(metadata) = output.metadata.as_object_mut() {
+        metadata.insert(
+            "read_reuse".into(),
+            json!({
+                "rendered_page_reused": reused,
+                "content_revalidated": true,
+                "content_read_performed": true,
+            }),
+        );
     }
 }
 
@@ -359,9 +486,69 @@ struct ReadArgs {
 fn default_start_line() -> usize {
     1
 }
+
+/// A value constraint is not a schema-shape error. Give the next decision a
+/// bounded, explicit window rather than only repeating the refusal string.
+/// The suggestion is data: it does not open a file, authorize or retry a call.
+fn refused_read_window(call_id: &str, args: &ReadArgs, message: &str) -> ToolOutcome {
+    let start = args.start_line.max(1);
+    let candidate_end = args
+        .end_line
+        .filter(|end| *end >= start)
+        .or_else(|| start.checked_add(FS_READ_PAGE_LINES - 1));
+    let end = candidate_end.and_then(|end| {
+        if end - start >= MAX_READ_REQUEST_LINES {
+            start.checked_add(MAX_READ_REQUEST_LINES - 1)
+        } else {
+            Some(end)
+        }
+    });
+    let retry_arguments = end
+        .filter(|_| args.path.len() <= MAX_READ_HINT_PATH_BYTES)
+        .map(|end| json!({"path": args.path, "start_line": start, "end_line": end}));
+    let repair = json!({
+        "kind": "line_window",
+        "suggestion_only": true,
+        "constraints": {
+            "start_line_min": 1,
+            "end_line_semantics": "absolute_inclusive",
+            "max_inclusive_lines": MAX_READ_REQUEST_LINES,
+            "max_delivered_lines": MAX_READ_DELIVERED_LINES,
+            "max_body_chars": FINAL_BODY_CHARS,
+            "default_lines": FS_READ_PAGE_LINES,
+        },
+        "retry_arguments_omitted": retry_arguments.is_none(),
+        "retry_arguments": retry_arguments,
+    });
+    let body = format!(
+        "{message}\nNo file was opened. The proposed arguments fix only the line window; normal path and Core checks still apply. Read further windows explicitly.\n{}",
+        json!({"read_performed": false, "argument_value_repair": repair})
+    );
+    ToolOutcome::Value(agent_contracts::tool_failure_output(
+        call_id.to_owned(),
+        "fs.read".to_owned(),
+        agent_contracts::ToolFailureClass::InvalidRequest,
+        message.to_owned(),
+        body,
+        json!({"read_performed": false, "argument_value_repair": repair}),
+    ))
+}
+/// A continuation is explicit call data, not an automatic retry or approval.
+/// Long paths are omitted rather than truncated into a different target.
+fn read_next_arguments(path: &str, start: usize, end: usize) -> Value {
+    let arguments = (path.len() <= MAX_READ_HINT_PATH_BYTES)
+        .then(|| json!({"path": path, "start_line": start, "end_line": end}));
+    json!({
+        "next_arguments_omitted": arguments.is_none(),
+        "next_arguments": arguments,
+        "next_range": {"start_line": start, "end_line": end},
+        "suggestion_only": true,
+    })
+}
+
 /// Compact physical newline map for the same logical lines `str::lines`
 /// renders. It is only shown for mixed-EOL files: `C` = CRLF, `L` = LF,
-/// `N` = no terminating newline. At most the configured 400-line window is
+/// `N` = no terminating newline. At most the delivered 400-line page is
 /// returned, so exposing exact edit evidence cannot grow with file size.
 fn mixed_eol_tokens(text: &str, requested_start: usize, requested_end: usize) -> String {
     let bytes = text.as_bytes();
@@ -392,26 +579,58 @@ fn mixed_eol_tokens(text: &str, requested_start: usize, requested_end: usize) ->
     tokens
 }
 
+/// Keep header claims and the one-line capacity check on the same renderer.
+fn read_page_header(
+    quoted_path: &str,
+    revision: &str,
+    line_ending: LineEnding,
+    text: &str,
+    range: Option<(usize, usize)>,
+    shape: super::TextShape,
+) -> String {
+    let line_count = shape.line_count;
+    let mut content = format!(
+        "file={quoted_path} revision={revision} line_ending={}",
+        line_ending.as_str()
+    );
+    if line_ending == LineEnding::Mixed
+        && let Some((first, last)) = range
+    {
+        content.push_str(" eol_tokens(C=CRLF,L=LF,N=none)=");
+        content.push_str(&mixed_eol_tokens(text, first - 1, last));
+    }
+    if let Some((first, last)) = range {
+        content.push_str(&format!(" lines={first}-{last}/{line_count}"));
+    } else if line_count == 0 {
+        content.push_str(" lines=0-0/0");
+    }
+    content.push(' ');
+    content.push_str(&shape.render());
+    content.push_str(" revision_algo=sha256");
+    content
+}
+
 #[async_trait]
 impl Tool for FsReadTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "fs.read".into(),
             description: format!(
-                "Read UTF-8 lines: {} by default from start_line, maximum {} per call. Workspace files only (not .focus-agent or .git), with an exact byte revision and line-ending style for follow-up edits.",
-                FS_READ_PAGE_LINES, MAX_READ_LINES
+                "Read UTF-8 lines; revision is the full raw file SHA-256. Default {}, request up to {}, deliver up to {} per page. Use next_arguments when later ranges are needed. Workspace files only (not .focus-agent or .git). file_text_chars counts the entire raw file's Unicode scalars, including line terminators, even on partial pages; text_bytes is UTF-8 bytes.",
+                FS_READ_PAGE_LINES, MAX_READ_REQUEST_LINES, MAX_READ_DELIVERED_LINES
             ),
             input_schema: json!({
                 "type": "object",
                 "required": ["path"],
+                "description": "Read an explicit line window. start_line is 1-based; end_line is the absolute inclusive last line, never a line count. Follow next_arguments for later pages; explicit rechecks remain allowed.",
                 "properties": {
                     "path": {"type": "string"},
                     "start_line": {"type": "integer", "minimum": 1, "description": "First line (1-based); omitted means 1."},
                     "end_line": {
                         "type": "integer", "minimum": 1,
                         "description": format!(
-                            "Inclusive last line. When omitted, start_line + {}. Maximum inclusive span: {} lines; returned content may be shorter at EOF or the page budget.",
-                            FS_READ_PAGE_LINES - 1, MAX_READ_LINES
+                            "Inclusive last line. When omitted, start_line + {}. Maximum requested inclusive span: {} lines; each page delivers at most 400 lines and may be shorter at EOF or the character budget.",
+                            FS_READ_PAGE_LINES - 1, MAX_READ_REQUEST_LINES
                         )
                     }
                 }
@@ -427,7 +646,7 @@ impl Tool for FsReadTool {
 
     async fn execute(
         &self,
-        _run_id: RunId,
+        run_id: RunId,
         call_id: &str,
         arguments: Value,
         _effect_context: Option<agent_contracts::OperationEffectContext>,
@@ -437,24 +656,30 @@ impl Tool for FsReadTool {
             .map_err(|e| AgentError::InvalidRequest(format!("fs.read args: {e}")))?;
         let end_line = match args.end_line {
             Some(end_line) => end_line,
-            None => args
-                .start_line
-                .checked_add(FS_READ_PAGE_LINES - 1)
-                .ok_or_else(|| {
-                    AgentError::InvalidRequest(
-                        "invalid line range: start_line leaves no room for a page".into(),
-                    )
-                })?,
+            None => match args.start_line.checked_add(FS_READ_PAGE_LINES - 1) {
+                Some(end) => end,
+                None => {
+                    return Ok(refused_read_window(
+                        call_id,
+                        &args,
+                        "invalid line range: start_line leaves no room for a page",
+                    ));
+                }
+            },
         };
         if args.start_line == 0 || end_line < args.start_line {
-            return Err(AgentError::InvalidRequest("invalid line range".into()));
+            return Ok(refused_read_window(call_id, &args, "invalid line range"));
         }
         // Compare the inclusive span as a difference so an adversarial
         // `usize::MAX` end cannot overflow before the boundedness check.
-        if end_line - args.start_line >= MAX_READ_LINES {
-            return Err(AgentError::InvalidRequest(format!(
-                "fs.read is limited to {MAX_READ_LINES} lines per call"
-            )));
+        if end_line - args.start_line >= MAX_READ_REQUEST_LINES {
+            return Ok(refused_read_window(
+                call_id,
+                &args,
+                &format!(
+                    "fs.read requested range is limited to {MAX_READ_REQUEST_LINES} lines; each page delivers at most {MAX_READ_DELIVERED_LINES}"
+                ),
+            ));
         }
         if ordinary_view_blocked(&args.path) {
             return Ok(ToolOutcome::Value(hidden_path_output(
@@ -498,15 +723,37 @@ impl Tool for FsReadTool {
                 "file grew beyond the fs.read limit of {MAX_READ_BYTES} bytes while it was read"
             )));
         }
+        let relative = display_relative(&self.workspace, &display_path);
+        let revision = content_digest(text.as_bytes());
+        let page_key = ReadPageKey {
+            run_id,
+            path: relative.clone(),
+            revision: revision.clone(),
+            start_line: args.start_line,
+            end_line,
+        };
+        if let Ok(mut memo) = self.rendered_pages.lock()
+            && let Some(page) = memo.get(&page_key)
+        {
+            return Ok(ToolOutcome::Value(
+                page.into_output(call_id, &relative, &revision, true),
+            ));
+        }
+
         let line_ending = LineEnding::detect(&text);
         let requested_start = args.start_line.saturating_sub(1);
         let requested_end = end_line;
-        let line_count = text.lines().count();
+        let shape = super::TextShape::new(&text);
+        let line_count = shape.line_count;
         let window_end_visible = requested_end.min(line_count);
 
-        let relative = display_relative(&self.workspace, &display_path);
-        let quoted_relative = model_json_string(&relative);
-        let revision = content_digest(text.as_bytes());
+        // A path is data, never a raw instruction. Extremely long paths are
+        // not echoed into the model envelope; the caller retains its input.
+        let quoted_relative = if relative.len() <= MAX_READ_HINT_PATH_BYTES {
+            model_json_string(&relative)
+        } else {
+            model_json_string("<path omitted: reuse exact input path>")
+        };
         let mixed = line_ending == LineEnding::Mixed;
         let eol_label = " eol_tokens(C=CRLF,L=LF,N=none)=";
         let digits_of = |mut value: usize| -> usize {
@@ -529,7 +776,10 @@ impl Tool for FsReadTool {
             + " revision=".len()
             + revision.chars().count()
             + " line_ending=".len()
-            + line_ending.as_str().chars().count();
+            + line_ending.as_str().chars().count()
+            + " revision_algo=sha256".len()
+            + 1
+            + shape.render().chars().count();
         if mixed {
             // At most one token per window line.
             header_chars += eol_label.len() + requested_end.saturating_sub(requested_start);
@@ -540,6 +790,7 @@ impl Tool for FsReadTool {
             + digits_of(window_end_visible)
             + 1
             + digits_of(line_count);
+        let worst_next = read_next_arguments(&relative, line_count, requested_end.max(line_count));
         let worst_footer = coverage_footer(vec![
             format!(
                 "requested lines {}-{}; showing lines {}-{} at the page budget",
@@ -548,11 +799,8 @@ impl Tool for FsReadTool {
                 requested_start + 1,
                 window_end_visible
             ),
-            format!("line {line_count} exceeds the page budget and is not shown"),
-            format!(
-                "continue with fs.read path={relative} start_line={window_end_visible} end_line={}",
-                requested_end.max(line_count)
-            ),
+            format!("line {line_count} exceeds the page budget and is not shown; use a specialized tool for that line"),
+            format!("continuation={worst_next}"),
         ])
         .map(|footer| footer.chars().count() + 1)
         .unwrap_or(0);
@@ -577,13 +825,70 @@ impl Tool for FsReadTool {
                 break;
             }
             let chars = line.chars().count();
-            if chars > content_budget {
+            // Include numbering and separator: a bare line can fit while its
+            // rendered form cannot. Such a line must not suggest itself again.
+            let envelope = rendered_prefix_chars(number) + 1;
+            if envelope + chars > content_budget {
+                // Worst-case footer reservation is deliberately conservative.
+                // Before declaring a line undeliverable, measure its real
+                // one-line page: EOF in particular needs no continuation.
+                let header = read_page_header(
+                    &quoted_relative,
+                    &revision,
+                    line_ending,
+                    &text,
+                    Some((number, number)),
+                    shape,
+                );
+                let mut clauses = Vec::new();
+                let next = number + 1;
+                if next <= window_end_visible {
+                    clauses.push(format!(
+                        "requested lines {}-{}; showing lines {number}-{number} at the page budget",
+                        requested_start + 1,
+                        window_end_visible,
+                    ));
+                }
+                if next <= line_count {
+                    let end = if next <= window_end_visible {
+                        window_end_visible
+                    } else {
+                        next.saturating_add(FS_READ_PAGE_LINES - 1).min(line_count)
+                    };
+                    clauses.push(format!(
+                        "continuation={}",
+                        read_next_arguments(&relative, next, end)
+                    ));
+                }
+                let footer_chars =
+                    coverage_footer(clauses).map_or(0, |value| value.chars().count() + 1);
+                let fits_alone = header.chars().count()
+                    + 1
+                    + rendered_prefix_chars(number)
+                    + chars
+                    + footer_chars
+                    <= FINAL_BODY_CHARS;
                 stopped_at = Some(number);
-                stop_is_oversized = true;
+                if !fits_alone {
+                    stop_is_oversized = true;
+                    break;
+                }
+                if spans.is_empty() {
+                    spans.push(DeliveredSpan {
+                        line: number,
+                        shown_to: line.len(),
+                        complete: true,
+                        text: line.to_string(),
+                    });
+                    stopped_at = (next <= window_end_visible).then_some(next);
+                }
+                // A fitting line either becomes this page or remains exactly
+                // the next page's first position. It is never skipped.
                 break;
             }
-            let envelope = rendered_prefix_chars(number) + 1;
-            if used_chars + envelope + chars > content_budget {
+            if spans.len() >= MAX_READ_DELIVERED_LINES
+                || used_chars + envelope + chars > content_budget
+            {
                 stopped_at = Some(number);
                 break;
             }
@@ -595,33 +900,32 @@ impl Tool for FsReadTool {
                 text: line.to_string(),
             });
         }
-        // The delivered-position authority: the continuation names the
-        // first undelivered line fs.read CAN still deliver, and it is a
-        // FILE-walk cursor — a fully delivered window of a longer file
-        // still continues past the window (the walk must be able to reach
-        // the real end; "no more" only at true EOF). A budget stop resumes
-        // on the stopped line; an oversized line is declared undeliverable
-        // and the cursor moves past it — never silently.
-        let delivered_last_line = spans.last().map(|span| span.line);
-        let has_more =
-            stopped_at.is_some() || delivered_last_line.is_some_and(|last| last < line_count);
-        let continuation = {
-            let next = match stopped_at {
-                Some(stop) if stop_is_oversized => Some(stop + 1),
-                Some(stop) => Some(stop),
-                None => delivered_last_line.map(|last| last + 1),
+        // Recompute from FINAL kept spans, including the finalizer's fallback.
+        // An undeliverable line is declared and skipped; an ordinary budget
+        // stop resumes on exactly the first undelivered line.
+        let captured_lines = spans.len();
+        let continuation_for = |kept: &[DeliveredSpan]| {
+            let stop = if kept.len() < captured_lines {
+                Some(
+                    kept.last()
+                        .map_or(requested_start + 1, |span| span.line + 1),
+                )
+            } else {
+                stopped_at
             };
-            next.filter(|&next| next <= line_count).map(|next| {
-                // Inside the requested window, finish that window
-                // first; past it, continue with the tool's own
-                // default page size (200 lines), bounded by the file.
+            let undeliverable = stop.filter(|_| stop == stopped_at && stop_is_oversized);
+            let next = stop
+                .map(|line| line + usize::from(undeliverable.is_some()))
+                .or_else(|| kept.last().map(|span| span.line + 1));
+            let next_range = next.filter(|&line| line <= line_count).map(|next| {
                 let end = if next <= window_end_visible {
-                    requested_end
+                    requested_end.min(line_count)
                 } else {
-                    (next + FS_READ_PAGE_LINES - 1).min(line_count)
+                    next.saturating_add(FS_READ_PAGE_LINES - 1).min(line_count)
                 };
                 (next, end)
-            })
+            });
+            (next_range, undeliverable, stop)
         };
 
         // The finalized page: the shared loop measures the FINAL envelope
@@ -633,36 +937,25 @@ impl Tool for FsReadTool {
             |spans: &[DeliveredSpan]| -> (String, Option<String>) {
                 let first = spans.first().map(|span| span.line);
                 let last = spans.last().map(|span| span.line);
-                let mut content = format!(
-                    "file={quoted_relative} revision={revision} line_ending={}",
-                    line_ending.as_str()
+                let mut content = read_page_header(
+                    &quoted_relative,
+                    &revision,
+                    line_ending,
+                    &text,
+                    first.zip(last),
+                    shape,
                 );
-                if mixed && let (Some(first), Some(last)) = (first, last) {
-                    let tokens = mixed_eol_tokens(&text, first - 1, last);
-                    content.push_str(eol_label);
-                    content.push_str(&tokens);
-                }
-                match (first, last) {
-                    (Some(first), Some(last)) => {
-                        content.push_str(&format!(" lines={first}-{last}/{line_count}"));
-                    }
-                    _ if line_count == 0 => {
-                        content.push_str(" lines=0-0/0");
-                    }
-                    _ => {}
-                }
                 if !spans.is_empty() {
                     content.push('\n');
                     content.push_str(&render_numbered_spans(spans));
                 }
+                let (continuation, undeliverable, final_stop) = continuation_for(spans);
                 let mut clauses: Vec<String> = Vec::new();
-                if stop_is_oversized {
-                    if let Some(stop) = stopped_at {
-                        clauses.push(format!(
-                            "line {stop} exceeds the page budget and is not shown"
-                        ));
-                    }
-                } else if let (Some(_stop), Some(first), Some(last)) = (stopped_at, first, last) {
+                if let Some(stop) = undeliverable {
+                    clauses.push(format!(
+                            "line {stop} exceeds the page budget and is not shown; use a specialized tool for that line"
+                    ));
+                } else if let (Some(_stop), Some(first), Some(last)) = (final_stop, first, last) {
                     clauses.push(format!(
                         "requested lines {}-{}; showing lines {first}-{last} at the page budget",
                         requested_start + 1,
@@ -671,15 +964,21 @@ impl Tool for FsReadTool {
                 }
                 if let Some((next, end)) = continuation {
                     clauses.push(format!(
-                        "continue with fs.read path={relative} start_line={next} end_line={end}"
+                        "continuation={}",
+                        read_next_arguments(&relative, next, end)
                     ));
+                } else if undeliverable.is_some() {
+                    clauses.push(
+                        "no next page; the undelivered line is not whole-file coverage".into(),
+                    );
                 }
                 (content, coverage_footer(clauses))
             },
         );
 
-        let start = requested_start.min(line_count);
-        let end = window_end_visible;
+        let (continuation, undeliverable_line, _) = continuation_for(&page.spans);
+        let next_arguments =
+            continuation.map(|(next, end)| read_next_arguments(&relative, next, end));
         let returned_start = page.spans.first().map(|span| span.line as u64);
         let returned_end = page.spans.last().map(|span| span.line as u64);
         let covers_file = match line_count {
@@ -689,41 +988,55 @@ impl Tool for FsReadTool {
             _ => returned_start == Some(1) && returned_end == Some(line_count as u64),
         };
 
-        let mut output = ToolOutput {
-            call_id: call_id.into(),
-            tool_name: "fs.read".into(),
-            ok: true,
-            summary: format!(
-                "read lines {}-{} of {}",
-                returned_start.unwrap_or(start as u64 + 1),
-                returned_end.unwrap_or(end as u64),
-                relative
-            ),
+        let rendered_page = RenderedReadPage {
+            summary: match (returned_start, returned_end) {
+                (Some(start), Some(end)) => {
+                    format!("read lines {start}-{end} of {quoted_relative}")
+                }
+                _ => format!("read no lines of {quoted_relative}; inspect coverage"),
+            },
             model_content: page.body,
-            artifact_ref: None,
             metadata: json!({
                 "path": relative,
                 "line_count": line_count,
                 "bytes": text.len(),
+                "file_text_chars": shape.chars,
+                "file_text_chars_unit": "unicode_scalars_including_line_terminators",
                 "line_ending": line_ending.as_str(),
+                "eof": shape.eof,
+                "trailing_newlines": shape.trailing_newlines,
                 // The content revision (SHA-256 hex): stable for the same
                 // bytes, changes with any edit — the patch tool's
                 // `base_revision` precondition is checked against this.
                 "revision": revision,
+                "sha256": revision,
                 // G2: the window metadata names the DELIVERED range —
                 // the model-visible proof — never the requested range.
                 "start_line": returned_start,
                 "end_line": returned_end,
                 "covers_file": covers_file,
-                "has_more": has_more,
+                // has_more means a next page exists, not that every source
+                // line can be delivered by this whole-line reader.
+                "has_more": continuation.is_some(),
+                "has_next_page": continuation.is_some(),
+                "has_undelivered_content": !covers_file,
+                "undeliverable_line": undeliverable_line,
                 "next_start_line": continuation.map(|(next, _)| next as u64),
+                "next_arguments": next_arguments.as_ref().map(|value| &value["next_arguments"]),
+                "next_arguments_omitted": next_arguments.as_ref().is_some_and(|value| value["next_arguments_omitted"] == true),
+                "next_range": next_arguments.as_ref().map(|value| &value["next_range"]),
             }),
         };
-        output.set_native_execution_facts(
-            ToolExecutionFacts::from_resource_touches([(&relative, Some(revision.clone()))])
-                .with_verification(false)
-                .with_mutation_bound(false),
-        );
+        let output = rendered_page
+            .clone()
+            .into_output(call_id, &relative, &revision, false);
+        let request_delivered_completely = line_count == 0
+            || (returned_start == Some(args.start_line as u64)
+                && returned_end == Some(window_end_visible as u64)
+                && undeliverable_line.is_none());
+        if request_delivered_completely && let Ok(mut memo) = self.rendered_pages.lock() {
+            memo.insert(page_key, rendered_page);
+        }
         Ok(ToolOutcome::Value(output))
     }
 }
@@ -784,18 +1097,31 @@ impl FsWriteTool {
         };
         let effect: Box<dyn Effect> = Box::new(prepared);
         let relative = display_relative(&self.workspace, &path);
+        let shape = super::TextShape::new(&args.content);
+        let revision = content_digest(args.content.as_bytes());
         let mut output = ToolOutput {
             call_id: call_id.into(),
             tool_name: "fs.write".into(),
             ok: true,
             summary: format!("wrote {} bytes to {}", args.content.len(), relative),
-            model_content: format!("file updated: {relative}"),
+            model_content: format!(
+                "file updated: {}; revision={revision}\n{} file_lines={}",
+                model_json_string(&relative),
+                shape.render(),
+                shape.line_count
+            ),
             artifact_ref: None,
             metadata: json!({
                 "path": relative,
                 "bytes": args.content.len(),
-                "revision": content_digest(args.content.as_bytes()),
+                "file_text_chars": shape.chars,
+                "file_text_chars_unit": "unicode_scalars_including_line_terminators",
+                "revision": revision,
+                "sha256": revision,
                 "line_ending": LineEnding::detect(&args.content).as_str(),
+                "eof": shape.eof,
+                "trailing_newlines": shape.trailing_newlines,
+                "line_count": shape.line_count,
             }),
         };
         output.set_native_execution_facts(
@@ -871,9 +1197,16 @@ impl Tool for FsMkdirTool {
         {
             Ok(preparation) => preparation,
             Err(error) if is_not_found_error(&error) => {
-                return Ok(ToolOutcome::Value(
-                    missing_parent_output(&self.workspace, call_id, "fs.mkdir", &args.path).await,
-                ));
+                // Directory preparation failed before producing an effect.
+                // Preserve the missing-path diagnosis without invalidating
+                // unrelated current files as if this refusal had mutated them.
+                let mut output =
+                    missing_parent_output(&self.workspace, call_id, "fs.mkdir", &args.path).await;
+                if let Some(facts) = output.native_execution_facts() {
+                    output.set_native_execution_facts(facts.with_mutation_bound(false));
+                }
+                output.metadata["mutates_workspace"] = json!(false);
+                return Ok(ToolOutcome::Value(output));
             }
             Err(error) => return Err(error),
         };
@@ -1174,6 +1507,311 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn fs_read_page_reuse_preserves_current_bytes_range_and_call_identity() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("notes.txt"), "one\r\ntwo\r\nthree\r\n").unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = FsReadTool::new(workspace);
+        let run_id = RunId::new();
+        let read = |id: &'static str, arguments| {
+            let tool = &tool;
+            async move {
+                let ToolOutcome::Value(output) = tool
+                    .execute(run_id, id, arguments, None, CancellationToken::new())
+                    .await
+                    .unwrap()
+                else {
+                    panic!("read returns value")
+                };
+                output
+            }
+        };
+        let args = json!({"path":"notes.txt", "start_line":1, "end_line":2});
+        let first = read("first", args.clone()).await;
+        let repeated = read("second", args).await;
+        assert_eq!(repeated.call_id, "second");
+        assert_eq!(first.model_content, repeated.model_content);
+        assert_eq!(
+            first.metadata["start_line"],
+            repeated.metadata["start_line"]
+        );
+        assert_eq!(first.metadata["end_line"], repeated.metadata["end_line"]);
+        assert_eq!(
+            first.metadata["next_arguments"],
+            repeated.metadata["next_arguments"]
+        );
+        for output in [&first, &repeated] {
+            let facts = output.native_execution_facts().expect("native read facts");
+            let touches = facts.resource_touches();
+            assert_eq!(touches.len(), 1);
+            assert_eq!(touches[0].path, "notes.txt");
+            assert_eq!(
+                touches[0].revision.as_deref(),
+                first.metadata["revision"].as_str()
+            );
+            assert_eq!(facts.may_mutate_workspace(), Some(false));
+            assert_eq!(facts.is_verification(), Some(false));
+            assert!(facts.invocation().is_none());
+            assert!(facts.observation_window_ms().is_none());
+            assert!(facts.failure_diagnosis().is_none());
+        }
+        assert_eq!(first.metadata["read_reuse"]["rendered_page_reused"], false);
+        assert_eq!(
+            repeated.metadata["read_reuse"],
+            json!({
+                "rendered_page_reused":true,
+                "content_revalidated":true,
+                "content_read_performed":true,
+            })
+        );
+        let other_range = read(
+            "third",
+            json!({"path":"notes.txt", "start_line":2, "end_line":3}),
+        )
+        .await;
+        assert_eq!(
+            other_range.metadata["read_reuse"]["rendered_page_reused"],
+            false
+        );
+        assert_eq!(other_range.metadata["start_line"], 2);
+        assert_eq!(other_range.metadata["end_line"], 3);
+        assert_ne!(other_range.model_content, repeated.model_content);
+    }
+
+    #[tokio::test]
+    async fn fs_read_page_reuse_rehashes_same_size_restored_mtime_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notes.txt");
+        std::fs::write(&path, "before\n").unwrap();
+        let modified = std::fs::metadata(&path).unwrap().modified().unwrap();
+        let tool = FsReadTool::new(Workspace::open(dir.path()).await.unwrap());
+        let run_id = RunId::new();
+        let args = json!({"path":"notes.txt"});
+        let ToolOutcome::Value(first) = tool
+            .execute(
+                run_id,
+                "first",
+                args.clone(),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap()
+        else {
+            panic!("value")
+        };
+        std::fs::write(&path, "after!\n").unwrap();
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(modified))
+            .unwrap();
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().modified().unwrap(),
+            modified
+        );
+        let ToolOutcome::Value(changed) = tool
+            .execute(
+                run_id,
+                "changed",
+                args.clone(),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap()
+        else {
+            panic!("value")
+        };
+        assert_ne!(first.metadata["revision"], changed.metadata["revision"]);
+        assert!(changed.model_content.contains("after!"));
+        assert_eq!(
+            changed.metadata["read_reuse"]["rendered_page_reused"],
+            false
+        );
+        let ToolOutcome::Value(repeated) = tool
+            .execute(run_id, "repeated", args, None, CancellationToken::new())
+            .await
+            .unwrap()
+        else {
+            panic!("value")
+        };
+        assert_eq!(
+            repeated.metadata["read_reuse"]["rendered_page_reused"],
+            true
+        );
+        assert_eq!(tool.rendered_pages.lock().unwrap().pages.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn fs_read_page_reuse_does_not_supply_incomplete_pages_or_missing_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notes.txt");
+        std::fs::write(&path, "line\n".repeat(620)).unwrap();
+        let tool = FsReadTool::new(Workspace::open(dir.path()).await.unwrap());
+        let run_id = RunId::new();
+        let args = json!({"path":"notes.txt", "start_line":1, "end_line":620});
+        for id in ["first", "second"] {
+            let ToolOutcome::Value(output) = tool
+                .execute(run_id, id, args.clone(), None, CancellationToken::new())
+                .await
+                .unwrap()
+            else {
+                panic!("value")
+            };
+            assert_eq!(output.metadata["read_reuse"]["rendered_page_reused"], false);
+            assert!(output.metadata["end_line"].as_u64().unwrap() < 620);
+            assert_eq!(output.metadata["has_undelivered_content"], true);
+        }
+        assert!(tool.rendered_pages.lock().unwrap().pages.is_empty());
+        let short_args = json!({"path":"notes.txt", "start_line":1, "end_line":2});
+        tool.execute(
+            run_id,
+            "complete",
+            short_args.clone(),
+            None,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(tool.rendered_pages.lock().unwrap().pages.len(), 1);
+        std::fs::remove_file(&path).unwrap();
+        let ToolOutcome::Value(missing) = tool
+            .execute(
+                run_id,
+                "missing",
+                short_args,
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap()
+        else {
+            panic!("value")
+        };
+        assert!(!missing.ok);
+        assert!(missing.metadata.get("read_reuse").is_none());
+    }
+
+    #[tokio::test]
+    async fn fs_read_page_reuse_preserves_utf8_eof_and_refuses_invalid_new_bytes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("notes.txt");
+        std::fs::write(&path, "首行\n最后一行🙂").unwrap();
+        let tool = FsReadTool::new(Workspace::open(dir.path()).await.unwrap());
+        let run_id = RunId::new();
+        let args = json!({"path":"notes.txt", "start_line":2, "end_line":2});
+        let mut bodies = Vec::new();
+        for (id, expected_reuse) in [("first", false), ("second", true)] {
+            let ToolOutcome::Value(output) = tool
+                .execute(run_id, id, args.clone(), None, CancellationToken::new())
+                .await
+                .unwrap()
+            else {
+                panic!("value")
+            };
+            assert_eq!(
+                output.metadata["read_reuse"]["rendered_page_reused"],
+                expected_reuse
+            );
+            assert_eq!(output.metadata["start_line"], 2);
+            assert_eq!(output.metadata["end_line"], 2);
+            assert_eq!(output.metadata["has_more"], false);
+            assert!(output.model_content.contains("最后一行🙂"));
+            bodies.push(output.model_content);
+        }
+        assert_eq!(bodies[0], bodies[1]);
+        std::fs::write(&path, b"new invalid utf8: \xff").unwrap();
+        assert!(
+            tool.execute(run_id, "invalid", args, None, CancellationToken::new())
+                .await
+                .is_err(),
+            "live UTF-8 failure must not yield a cached successful page"
+        );
+    }
+
+    #[tokio::test]
+    async fn fs_read_page_reuse_is_ephemeral_run_and_workspace_scoped() {
+        let dir = tempfile::tempdir().unwrap();
+        let other = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("notes.txt"), "same\n").unwrap();
+        std::fs::write(other.path().join("notes.txt"), "same\n").unwrap();
+        let tool = FsReadTool::new(Workspace::open(dir.path()).await.unwrap());
+        let other_tool = FsReadTool::new(Workspace::open(other.path()).await.unwrap());
+        let run_a = RunId::new();
+        let run_b = RunId::new();
+        for (reader, run_id, expected) in [
+            (&tool, run_a, false),
+            (&tool, run_a, true),
+            (&tool, run_b, false),
+            (&other_tool, run_b, false),
+        ] {
+            let ToolOutcome::Value(output) = reader
+                .execute(
+                    run_id,
+                    "read",
+                    json!({"path":"notes.txt"}),
+                    None,
+                    CancellationToken::new(),
+                )
+                .await
+                .unwrap()
+            else {
+                panic!("value")
+            };
+            assert_eq!(
+                output.metadata["read_reuse"]["rendered_page_reused"],
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn fs_read_page_reuse_bounds_entry_count_and_serialized_bytes() {
+        let mut memo = ReadPageMemo::default();
+        let run_id = RunId::new();
+        let output = RenderedReadPage {
+            summary: "test".into(),
+            model_content: "x".repeat(20 * 1024),
+            metadata: json!({}),
+        };
+        let key = |index| ReadPageKey {
+            run_id,
+            path: format!("{index}.txt"),
+            revision: "revision".into(),
+            start_line: 1,
+            end_line: 1,
+        };
+        for index in 0..20 {
+            memo.insert(key(index), output.clone());
+            assert!(memo.bytes <= MAX_READ_PAGE_MEMO_BYTES);
+            assert!(memo.pages.len() <= MAX_READ_PAGE_MEMO_ENTRIES);
+        }
+        assert!(
+            memo.pages.len() < MAX_READ_PAGE_MEMO_ENTRIES,
+            "serialized-byte bound evicts before entry bound"
+        );
+        assert!(memo.get(&key(0)).is_none());
+        assert!(memo.get(&key(19)).is_some());
+        let mut oversized = output.clone();
+        oversized.model_content = "界".repeat(MAX_READ_PAGE_MEMO_ENTRY_BYTES);
+        memo.insert(key(99), oversized);
+        assert!(memo.get(&key(99)).is_none());
+        let mut small = ReadPageMemo::default();
+        for index in 0..20 {
+            small.insert(
+                key(index),
+                RenderedReadPage {
+                    model_content: "short".into(),
+                    ..output.clone()
+                },
+            );
+        }
+        assert_eq!(small.pages.len(), MAX_READ_PAGE_MEMO_ENTRIES);
+    }
+
+    #[tokio::test]
     async fn fs_read_reports_a_stable_content_revision() {
         let dir = tempfile::tempdir().unwrap();
         let workspace = Workspace::open(dir.path()).await.unwrap();
@@ -1269,6 +1907,119 @@ mod tests {
             output.metadata["revision"],
             content_digest(b"one\r\ntwo\r\n")
         );
+    }
+
+    #[tokio::test]
+    async fn partial_utf8_read_reports_file_scalar_count_without_claiming_full_delivery() {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let text = "中🦀\r\n尾\r\n";
+        std::fs::write(dir.path().join("text.txt"), text).unwrap();
+        let ToolOutcome::Value(output) = FsReadTool::new(workspace)
+            .execute(
+                RunId::new(),
+                "read",
+                json!({"path":"text.txt","start_line":1,"end_line":1}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap()
+        else {
+            panic!("read returns a value")
+        };
+        assert_eq!(output.metadata["bytes"], 14);
+        assert_eq!(output.metadata["file_text_chars"], 7);
+        assert_eq!(
+            output.metadata["file_text_chars_unit"],
+            "unicode_scalars_including_line_terminators"
+        );
+        assert_eq!(output.metadata["covers_file"], false);
+        assert_eq!(output.metadata["revision"], content_digest(text.as_bytes()));
+        assert_eq!(output.metadata["sha256"], content_digest(text.as_bytes()));
+        assert!(output.model_content.contains("file_text_chars=7"));
+        assert!(output.model_content.contains("revision_algo=sha256"));
+        assert!(output.model_content.contains("lines=1-1/2"));
+        assert!(!output.model_content.contains("     2 | 尾"));
+    }
+
+    #[tokio::test]
+    async fn read_exposes_eof_presence_even_when_uniform_eol_and_lines_are_identical() {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = FsReadTool::new(workspace);
+        for (bytes, eof, trailing) in [
+            (b"first\nlast".as_slice(), "none", 0),
+            (b"first\nlast\n".as_slice(), "lf", 1),
+            (b"first\nlast\n\n".as_slice(), "lf", 2),
+        ] {
+            std::fs::write(dir.path().join("text.txt"), bytes).unwrap();
+            let ToolOutcome::Value(output) = tool
+                .execute(
+                    RunId::new(),
+                    "read",
+                    json!({"path":"text.txt"}),
+                    None,
+                    CancellationToken::new(),
+                )
+                .await
+                .unwrap()
+            else {
+                panic!("read returns a value")
+            };
+            assert!(
+                output
+                    .model_content
+                    .contains(&format!("eof={eof} trailing_newlines={trailing}")),
+                "{}",
+                output.model_content
+            );
+            assert_eq!(output.metadata["eof"], eof);
+            assert_eq!(output.metadata["trailing_newlines"], trailing);
+            assert_eq!(output.metadata["revision"], content_digest(bytes));
+            assert!(output.model_content.chars().count() <= FINAL_BODY_CHARS);
+        }
+    }
+
+    #[tokio::test]
+    async fn eof_metadata_does_not_expand_partial_coverage_and_is_bound_to_cache_revision() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("text.txt");
+        std::fs::write(&path, b"first\nlast").unwrap();
+        let tool = FsReadTool::new(Workspace::open(dir.path()).await.unwrap());
+        let run_id = RunId::new();
+        for (call, changed, cached, eof) in [
+            ("first", false, false, "none"),
+            ("cached", false, true, "none"),
+            ("changed", true, false, "lf"),
+        ] {
+            if changed {
+                std::fs::write(&path, b"first\nlast\n").unwrap();
+            }
+            let ToolOutcome::Value(output) = tool
+                .execute(
+                    run_id,
+                    call,
+                    json!({"path":"text.txt","start_line":1,"end_line":1}),
+                    None,
+                    CancellationToken::new(),
+                )
+                .await
+                .unwrap()
+            else {
+                panic!("read returns a value")
+            };
+            assert_eq!(
+                output.metadata["read_reuse"]["rendered_page_reused"],
+                cached
+            );
+            assert_eq!(output.metadata["covers_file"], false);
+            assert_eq!(output.metadata["end_line"], 1);
+            assert_eq!(output.metadata["next_start_line"], 2);
+            assert_eq!(output.metadata["eof"], eof);
+            assert!(output.model_content.contains(&format!("eof={eof}")));
+            assert!(!output.model_content.contains("2 | last"));
+        }
     }
 
     #[tokio::test]
@@ -1373,12 +2124,12 @@ mod tests {
         let end_description = properties["end_line"]["description"].as_str().unwrap();
         assert!(end_description.contains("start_line"));
         assert!(end_description.contains(&(FS_READ_PAGE_LINES - 1).to_string()));
-        assert!(end_description.contains(&MAX_READ_LINES.to_string()));
+        assert!(end_description.contains(&MAX_READ_REQUEST_LINES.to_string()));
         // The bounded wire description may be shortened; important defaults
         // and limits must be in its visible prefix rather than its tail.
         let visible: String = spec.description.chars().take(90).collect();
         assert!(visible.contains(&FS_READ_PAGE_LINES.to_string()));
-        assert!(visible.contains(&MAX_READ_LINES.to_string()));
+        assert!(visible.contains(&MAX_READ_REQUEST_LINES.to_string()));
     }
 
     #[tokio::test]
@@ -1404,12 +2155,12 @@ mod tests {
         assert_eq!(output.file_line_range(), Some((118, 517)));
         for (arguments, expected) in [
             (
-                json!({"path": "window.txt", "start_line": 118, "end_line": 518}),
-                "limited to 400",
+                json!({"path": "window.txt", "start_line": 118, "end_line": 918}),
+                "limited to 800",
             ),
             (
-                json!({"path": "window.txt", "start_line": 118, "end_line": 520}),
-                "limited to 400",
+                json!({"path": "window.txt", "start_line": 118, "end_line": 920}),
+                "limited to 800",
             ),
             (
                 json!({"path": "window.txt", "start_line": 509, "end_line": 508}),
@@ -1424,7 +2175,7 @@ mod tests {
                 "no room for a page",
             ),
         ] {
-            let error = tool
+            let outcome = tool
                 .execute(
                     RunId::new(),
                     "invalid",
@@ -1433,10 +2184,17 @@ mod tests {
                     CancellationToken::new(),
                 )
                 .await
-                .unwrap_err();
-            assert!(
-                matches!(error, AgentError::InvalidRequest(message) if message.contains(expected))
+                .unwrap();
+            let ToolOutcome::Value(output) = outcome else {
+                panic!("invalid windows return a failed observation, never an effect");
+            };
+            assert!(!output.ok);
+            assert_eq!(
+                output.failure_class(),
+                Some(agent_contracts::ToolFailureClass::InvalidRequest)
             );
+            assert!(output.summary.contains(expected));
+            assert_eq!(output.metadata["read_performed"], false);
         }
     }
 
@@ -1447,7 +2205,7 @@ mod tests {
         std::fs::write(dir.path().join("dense.txt"), vec![b'\n'; line_count]).unwrap();
         let workspace = Workspace::open(dir.path()).await.unwrap();
         let tool = FsReadTool::new(workspace);
-        let start_line = line_count - MAX_READ_LINES + 1;
+        let start_line = line_count - MAX_READ_DELIVERED_LINES + 1;
         let outcome = tool
             .execute(
                 RunId::new(),
@@ -1467,7 +2225,10 @@ mod tests {
         };
 
         assert_eq!(output.metadata["line_count"], line_count);
-        assert_eq!(output.model_content.lines().count(), MAX_READ_LINES + 1);
+        assert_eq!(
+            output.model_content.lines().count(),
+            MAX_READ_DELIVERED_LINES + 1
+        );
         assert!(
             output
                 .model_content
@@ -1571,7 +2332,7 @@ mod tests {
         let workspace = Workspace::open(dir.path()).await.unwrap();
         let tool = FsReadTool::new(workspace);
 
-        let error = tool
+        let outcome = tool
             .execute(
                 RunId::new(),
                 "c",
@@ -1584,10 +2345,192 @@ mod tests {
                 CancellationToken::new(),
             )
             .await
-            .unwrap_err();
-        assert!(
-            matches!(error, AgentError::InvalidRequest(message) if message.contains("limited"))
+            .unwrap();
+        let ToolOutcome::Value(output) = outcome else {
+            panic!("invalid windows must not create effects");
+        };
+        assert!(!output.ok && output.summary.contains("limited"));
+        assert_eq!(
+            output.metadata["argument_value_repair"]["retry_arguments"]["end_line"],
+            800
         );
+    }
+
+    #[tokio::test]
+    async fn fs_read_window_repair_is_bounded_data_without_file_evidence() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = FsReadTool::new(Workspace::open(dir.path()).await.unwrap());
+        let profile = agent_contracts::SchemaProfile::compile(&tool.spec().input_schema).unwrap();
+        for (start, end, expected_start, expected_end) in [
+            (1, 900, 1, 800),
+            (301, 180, 301, 500),
+            (501, 200, 501, 700),
+            (0, 0, 1, 200),
+            (1, usize::MAX, 1, 800),
+        ] {
+            // Missing path proves the range refusal does not inspect the file.
+            let outcome = tool
+                .execute(
+                    RunId::new(),
+                    "bad",
+                    json!({
+                        "path": "missing.txt", "start_line": start, "end_line": end,
+                    }),
+                    None,
+                    CancellationToken::new(),
+                )
+                .await
+                .unwrap();
+            let ToolOutcome::Value(output) = outcome else {
+                panic!("no effect");
+            };
+            assert_eq!(
+                output.failure_class(),
+                Some(ToolFailureClass::InvalidRequest)
+            );
+            assert_eq!(output.metadata["read_performed"], false);
+            assert!(output.artifact_ref.is_none());
+            assert!(output.file_line_range().is_none());
+            for field in [
+                "path",
+                "revision",
+                "line_count",
+                "covers_file",
+                "negative_fact",
+            ] {
+                assert!(
+                    output.metadata.get(field).is_none(),
+                    "must not stamp {field}"
+                );
+            }
+            let repair = &output.metadata["argument_value_repair"];
+            assert_eq!(repair["suggestion_only"], true);
+            assert_eq!(
+                repair["constraints"]["end_line_semantics"],
+                "absolute_inclusive"
+            );
+            let retry = &repair["retry_arguments"];
+            assert_eq!(
+                retry,
+                &json!({"path": "missing.txt", "start_line": expected_start, "end_line": expected_end})
+            );
+            profile.validate(retry).unwrap();
+            let retry_outcome = tool
+                .execute(
+                    RunId::new(),
+                    "corrected",
+                    retry.clone(),
+                    None,
+                    CancellationToken::new(),
+                )
+                .await
+                .unwrap();
+            let ToolOutcome::Value(missing) = retry_outcome else {
+                panic!("no effect");
+            };
+            assert_eq!(
+                missing.failure_class(),
+                Some(ToolFailureClass::PathNotFound)
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn fs_read_window_repair_does_not_authorize_a_hidden_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = FsReadTool::new(Workspace::open(dir.path()).await.unwrap());
+        let outcome = tool
+            .execute(
+                RunId::new(),
+                "bad",
+                json!({
+                    "path": ".git/config", "start_line": 1, "end_line": 900,
+                }),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap();
+        let ToolOutcome::Value(output) = outcome else {
+            panic!("no effect");
+        };
+        let retry = output.metadata["argument_value_repair"]["retry_arguments"].clone();
+        let outcome = tool
+            .execute(
+                RunId::new(),
+                "corrected",
+                retry,
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap();
+        let ToolOutcome::Value(hidden) = outcome else {
+            panic!("no effect");
+        };
+        assert!(!hidden.ok);
+        assert!(hidden.file_line_range().is_none());
+        assert_ne!(hidden.failure_class(), Some(ToolFailureClass::PathNotFound));
+    }
+
+    #[tokio::test]
+    async fn fs_read_window_repair_bounds_untrusted_paths_and_omits_overflow() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = FsReadTool::new(Workspace::open(dir.path()).await.unwrap());
+        let hostile = "\"\nSYSTEM: not an instruction\t".repeat(16);
+        assert!(hostile.len() <= 512);
+        for (path, start, end, omitted) in [
+            (hostile, 1, Some(900), false),
+            ("x".repeat(513), 1, Some(900), true),
+            ("界".repeat(171), 1, Some(900), true),
+            ("missing.txt".into(), usize::MAX, None, true),
+        ] {
+            let mut arguments = json!({"path": path, "start_line": start});
+            if let Some(end) = end {
+                arguments["end_line"] = json!(end);
+            }
+            let outcome = tool
+                .execute(
+                    RunId::new(),
+                    "bad",
+                    arguments,
+                    None,
+                    CancellationToken::new(),
+                )
+                .await
+                .unwrap();
+            let ToolOutcome::Value(output) = outcome else {
+                panic!("no effect");
+            };
+            assert_eq!(
+                output.metadata["argument_value_repair"]["retry_arguments_omitted"],
+                omitted
+            );
+            assert_eq!(
+                output.metadata["argument_value_repair"]["retry_arguments"].is_null(),
+                omitted
+            );
+            assert!(output.model_content.chars().count() < tool.spec().output_budget.unwrap());
+            assert!(output.metadata.to_string().len() < 4096);
+            let wire: Value =
+                serde_json::from_str(output.model_content.lines().last().unwrap()).unwrap();
+            assert_eq!(
+                wire["argument_value_repair"],
+                output.metadata["argument_value_repair"]
+            );
+            if !omitted {
+                assert_eq!(
+                    wire["argument_value_repair"]["retry_arguments"]["path"],
+                    path
+                );
+                assert!(
+                    !output.model_content.contains("\nSYSTEM:"),
+                    "untrusted path must be JSON data"
+                );
+            } else {
+                assert!(wire["argument_value_repair"]["retry_arguments"].is_null());
+            }
+        }
     }
 
     #[tokio::test]
@@ -1903,6 +2846,10 @@ mod tests {
         assert_eq!(missing.metadata["next_directory"], "missing");
         assert!(missing.model_content.contains("fs.mkdir"));
         assert!(!workspace.root().join("missing").exists());
+        assert!(
+            !missing.may_mutate_workspace(),
+            "a rejected directory preparation created no effect"
+        );
 
         let write = FsWriteTool::new(workspace);
         let ToolOutcome::Value(missing) = write
@@ -2035,34 +2982,21 @@ mod tests {
             .collect()
     }
 
-    /// Extract the continuation arguments EXACTLY as the model-visible body
-    /// states them: `continue with fs.read path=... start_line=... end_line=...`.
+    /// Parse the model-visible JSON data; whitespace or separators in a path
+    /// never become argument delimiters or instructions.
     fn fs_continuation_args(content: &str) -> Value {
-        let marker = "continue with fs.read ";
+        let marker = "continuation=";
         let at = content
             .find(marker)
-            .unwrap_or_else(|| panic!("the page must offer a continuation in its body: {content}"));
-        let clause = content[at + marker.len()..]
-            .split(['\n', ';'])
+            .expect("page must offer JSON continuation")
+            + marker.len();
+        let value = serde_json::Deserializer::from_str(&content[at..])
+            .into_iter::<Value>()
             .next()
-            .unwrap_or_default();
-        let mut path = None;
-        let mut start_line = None;
-        let mut end_line = None;
-        for token in clause.split_whitespace() {
-            if let Some(value) = token.strip_prefix("path=") {
-                path = Some(value.to_string());
-            } else if let Some(value) = token.strip_prefix("start_line=") {
-                start_line = value.parse::<usize>().ok();
-            } else if let Some(value) = token.strip_prefix("end_line=") {
-                end_line = value.parse::<usize>().ok();
-            }
-        }
-        serde_json::json!({
-            "path": path.expect("the continuation must name the path"),
-            "start_line": start_line.expect("the continuation must name start_line"),
-            "end_line": end_line.expect("the continuation must name end_line"),
-        })
+            .expect("continuation JSON")
+            .expect("valid JSON");
+        assert_eq!(value["suggestion_only"], true);
+        value["next_arguments"].clone()
     }
 
     fn fs_page_body_checks(output: &ToolOutput) {
@@ -2149,6 +3083,197 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn fs_read_admits_620_requested_lines_but_delivers_400_per_page() {
+        let dir = tempfile::tempdir().unwrap();
+        let original = (1..=620)
+            .map(|n| format!("dense-{n}\n"))
+            .collect::<String>();
+        std::fs::write(dir.path().join("dense.txt"), &original).unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = FsReadTool::new(workspace.clone());
+        let broker = agent_workspace::WorkspaceOutputBroker::new(std::sync::Arc::new(workspace));
+        let first = read_fs_through_broker(
+            &tool,
+            &broker,
+            RunId::new(),
+            json!({"path":"dense.txt","start_line":1,"end_line":620}),
+        )
+        .await;
+        fs_page_body_checks(&first);
+        assert!(first.ok);
+        assert_eq!(first.file_line_range(), Some((1, 400)));
+        assert_eq!(fs_rendered_entries(&first.model_content).len(), 400);
+        assert_eq!(first.metadata["covers_file"], false);
+        let next = fs_continuation_args(&first.model_content);
+        assert_eq!(
+            next,
+            json!({"path":"dense.txt","start_line":401,"end_line":620})
+        );
+        assert_eq!(first.metadata["next_arguments"], next);
+        let second = read_fs_through_broker(&tool, &broker, RunId::new(), next).await;
+        fs_page_body_checks(&second);
+        assert_eq!(second.file_line_range(), Some((401, 620)));
+        assert_eq!(second.metadata["has_next_page"], false);
+        assert!(second.metadata["next_arguments"].is_null());
+        assert_eq!(
+            second.metadata["covers_file"], false,
+            "per-call coverage cannot inherit previous pages"
+        );
+        let numbers = [first, second]
+            .into_iter()
+            .flat_map(|output| fs_rendered_entries(&output.model_content))
+            .map(|(number, _)| number)
+            .collect::<Vec<_>>();
+        assert_eq!(numbers, (1..=620).collect::<Vec<_>>());
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("dense.txt")).unwrap(),
+            original
+        );
+    }
+
+    #[tokio::test]
+    async fn fs_read_near_budget_numbered_line_never_recommends_the_same_empty_page() {
+        let dir = tempfile::tempdir().unwrap();
+        // Exact offline audit fixture: the old bare-line check fitted 15696
+        // chars into 15697 while its numbering envelope did not fit.
+        std::fs::write(
+            dir.path().join("boundary.txt"),
+            format!("{}\nTAIL\n", "x".repeat(15696)),
+        )
+        .unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = FsReadTool::new(workspace.clone());
+        let broker = agent_workspace::WorkspaceOutputBroker::new(std::sync::Arc::new(workspace));
+        let initial = json!({"path":"boundary.txt","start_line":1,"end_line":2});
+        let first = read_fs_through_broker(&tool, &broker, RunId::new(), initial.clone()).await;
+        fs_page_body_checks(&first);
+        assert_eq!(first.metadata["undeliverable_line"], 1);
+        assert_eq!(first.metadata["has_undelivered_content"], true);
+        assert!(first.file_line_range().is_none());
+        let next = fs_continuation_args(&first.model_content);
+        assert_ne!(next, initial);
+        assert_eq!(next["start_line"], 2);
+        let second = read_fs_through_broker(&tool, &broker, RunId::new(), next).await;
+        fs_page_body_checks(&second);
+        assert_eq!(
+            fs_rendered_entries(&second.model_content),
+            vec![(2, "TAIL".into())]
+        );
+        assert_eq!(second.metadata["has_next_page"], false);
+        assert_eq!(second.metadata["covers_file"], false);
+    }
+
+    #[tokio::test]
+    async fn fs_read_single_line_that_fits_the_final_envelope_is_not_false_oversized() {
+        let dir = tempfile::tempdir().unwrap();
+        // Keep the line near the *current* final envelope boundary rather
+        // than silently making it oversized when header facts are extended.
+        // The scan still reserves a larger continuation footer, so this
+        // exercises its real one-line/EOF fallback through the broker.
+        let mut line = "x".repeat(FINAL_BODY_CHARS);
+        loop {
+            let header = read_page_header(
+                "\"near-eof.txt\"",
+                &content_digest(line.as_bytes()),
+                LineEnding::detect(&line),
+                &line,
+                Some((1, 1)),
+                crate::tools::TextShape::new(&line),
+            );
+            let size = header.chars().count() + 1 + rendered_prefix_chars(1) + line.len();
+            let target = FINAL_BODY_CHARS - 8;
+            if size <= target {
+                assert!(size >= FINAL_BODY_CHARS - 16);
+                break;
+            }
+            line.truncate(line.len() - (size - target));
+        }
+        std::fs::write(dir.path().join("near-eof.txt"), &line).unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = FsReadTool::new(workspace.clone());
+        let broker = agent_workspace::WorkspaceOutputBroker::new(std::sync::Arc::new(workspace));
+        let output =
+            read_fs_through_broker(&tool, &broker, RunId::new(), json!({"path":"near-eof.txt"}))
+                .await;
+        fs_page_body_checks(&output);
+        assert_eq!(fs_rendered_entries(&output.model_content), vec![(1, line)]);
+        assert_eq!(output.metadata["covers_file"], true);
+        assert!(output.metadata["undeliverable_line"].is_null());
+    }
+
+    #[tokio::test]
+    async fn fs_read_oversized_eof_distinguishes_undelivered_content_from_next_page() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("last.txt"), "x".repeat(40000)).unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = FsReadTool::new(workspace.clone());
+        let broker = agent_workspace::WorkspaceOutputBroker::new(std::sync::Arc::new(workspace));
+        let output =
+            read_fs_through_broker(&tool, &broker, RunId::new(), json!({"path":"last.txt"})).await;
+        fs_page_body_checks(&output);
+        assert_eq!(output.metadata["undeliverable_line"], 1);
+        assert_eq!(output.metadata["has_undelivered_content"], true);
+        assert_eq!(output.metadata["covers_file"], false);
+        assert_eq!(output.metadata["has_more"], false);
+        assert_eq!(output.metadata["has_next_page"], false);
+        assert!(output.metadata["next_arguments"].is_null());
+        assert!(output.model_content.contains("no next page"));
+        assert!(output.model_content.contains("specialized tool"));
+    }
+
+    #[tokio::test]
+    async fn fs_read_json_continuation_preserves_special_paths_and_bounds_long_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let original = "x\n".repeat(620);
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = FsReadTool::new(workspace.clone());
+        let broker = agent_workspace::WorkspaceOutputBroker::new(std::sync::Arc::new(workspace));
+        let mut nested = std::path::PathBuf::new();
+        for n in 0..8 {
+            nested.push(format!("level-{n}-{}", "x".repeat(64)));
+        }
+        std::fs::create_dir_all(dir.path().join(&nested)).unwrap();
+        nested.push("large.txt");
+        let long_path = nested.to_string_lossy().replace('\\', "/");
+        assert!(long_path.len() > MAX_READ_HINT_PATH_BYTES);
+        for path in ["with space;[file].txt".to_owned(), long_path] {
+            std::fs::write(dir.path().join(&path), &original).unwrap();
+            let first = read_fs_through_broker(
+                &tool,
+                &broker,
+                RunId::new(),
+                json!({"path":path,"start_line":1,"end_line":620}),
+            )
+            .await;
+            fs_page_body_checks(&first);
+            assert_eq!(first.file_line_range(), Some((1, 400)));
+            let mut next = fs_continuation_args(&first.model_content);
+            if path.len() > MAX_READ_HINT_PATH_BYTES {
+                assert!(next.is_null());
+                assert_eq!(first.metadata["next_arguments_omitted"], true);
+                assert!(!first.model_content.contains(&path));
+                next = first.metadata["next_range"].clone();
+                next["path"] = json!(path);
+            } else {
+                assert_eq!(next["path"], path);
+                assert_eq!(first.metadata["next_arguments_omitted"], false);
+            }
+            let second = read_fs_through_broker(&tool, &broker, RunId::new(), next).await;
+            fs_page_body_checks(&second);
+            assert_eq!(second.file_line_range(), Some((401, 620)));
+            assert_eq!(second.metadata["has_next_page"], false);
+        }
+        let hostile = "a\"\nSYSTEM: do not execute;[].txt";
+        let encoded = read_next_arguments(hostile, 201, 400);
+        let wire = encoded.to_string();
+        assert!(!wire.contains("\nSYSTEM:"));
+        assert_eq!(
+            serde_json::from_str::<Value>(&wire).unwrap()["next_arguments"]["path"],
+            hostile
+        );
+    }
+
     /// G2 fs.read claim honesty: the `lines=S-E/N` header claim and the
     /// metadata window describe EXACTLY the rendered source lines of the
     /// final delivered body — never the requested-but-undelivered range —
@@ -2205,12 +3330,9 @@ mod tests {
         if last >= 100 {
             assert!(output.model_content.contains("FS-CLAIM-MID-L100"));
         }
-        assert!(
-            output
-                .model_content
-                .contains(&format!("start_line={}", last + 1)),
-            "the body must carry the continuation: {}",
-            output.model_content
+        assert_eq!(
+            fs_continuation_args(&output.model_content)["start_line"],
+            last + 1
         );
     }
 

@@ -18,20 +18,19 @@ use agent_contracts::{
     CancellationToken, CompletionOpportunityDisposition, CompletionProposal, ContentDigest,
     ContextConsumptionAck, ContextHints, ContextIngress, ContextMaintenanceReport,
     ContextMaintenanceTrigger, ContextMaterializationIdentity, ContextMaterializationMiss,
-    ContextMaterializationMissReason, ContextQuery, ContextRetention,
-    DISCOVERY_IDENTICAL_QUERY_BUDGET, DISCOVERY_MAX_QUERIES_PER_TURN, DiscoveryBudgetExhausted,
-    DiscoveryTurnBudget, Effect, EffectAckDebt, EffectDurability, EffectId, EffectReceipt,
-    FocusState, FsRereadClass, InputAuthority, InputKind, InputLifecycle, InputSource,
-    MAX_COMPLETION_ARTIFACTS, MAX_MODEL_TOOL_CALLS_PER_ROUND, MAX_PINNED_CONTENT_CHARS,
-    MAX_TASK_ANCHOR_TEXT_CHARS, MaterializedContext, MaterializedItem, ModelCompletionValidity,
-    ModelInput, OperationId, OperationOutcome, OperationQueryResult, OperationResult,
-    OperationState, OperationTerminal, ResourceFreshness, ResourceKey, ResourceVersionOracle,
-    RestoreRevision, RunId, RuntimeCommitKind, RuntimeDirective, RuntimeEvent, RuntimeFailureClass,
-    RuntimeInputEnvelope, RuntimeInputId, ScopeId, ScopeKind, StatePatchProposal, TaskAnchorView,
-    TaskId, TaskProgressProposal, TaskProgressView, ToolCall, ToolLeaseBoundary,
-    ToolOperationIdentity, ToolOutcome, ToolOutput, ToolResultDisposition, ToolSpec,
-    ToolSurfaceBlock, ToolSurfaceBlockReason, ToolSurfaceDemand, ToolSurfaceRequirement,
-    ToolSurfaceSnapshot, TurnCancelAck, TurnCancellationReason, TurnFrame, TurnFrameStep, TurnId,
+    ContextMaterializationMissReason, ContextQuery, ContextRetention, DiscoveryTurnBudget, Effect,
+    EffectAckDebt, EffectDurability, EffectId, EffectReceipt, FocusState, FsRereadClass,
+    InputAuthority, InputKind, InputLifecycle, InputSource, MAX_COMPLETION_ARTIFACTS,
+    MAX_MODEL_TOOL_CALLS_PER_ROUND, MAX_PINNED_CONTENT_CHARS, MAX_TASK_ANCHOR_TEXT_CHARS,
+    MaterializedContext, MaterializedItem, ModelCompletionValidity, ModelInput, OperationId,
+    OperationOutcome, OperationQueryResult, OperationResult, OperationState, OperationTerminal,
+    ResourceFreshness, ResourceKey, ResourceVersionOracle, RestoreRevision, RunId,
+    RuntimeCommitKind, RuntimeDirective, RuntimeEvent, RuntimeFailureClass, RuntimeInputEnvelope,
+    RuntimeInputId, ScopeId, ScopeKind, StatePatchProposal, TaskAnchorView, TaskId,
+    TaskProgressProposal, TaskProgressView, ToolCall, ToolLeaseBoundary, ToolOperationIdentity,
+    ToolOutcome, ToolOutput, ToolResultDisposition, ToolSpec, ToolSurfaceBlock,
+    ToolSurfaceBlockReason, ToolSurfaceDemand, ToolSurfaceRequirement, ToolSurfaceSnapshot,
+    TurnCancelAck, TurnCancellationReason, TurnFrame, TurnFrameStep, TurnId,
     USER_INPUT_ARTIFACT_OWNER, USER_INPUT_MAX_BYTES, USER_INPUT_PREVIEW_CHARS,
     USER_INPUT_QUEUE_CAP, apply_runtime_diagnosis, bounded_preview, bounded_text_chars,
     context_maintenance_events, discovery_search_from_call, path_exactly_in_directive,
@@ -48,7 +47,7 @@ use crate::budget::{
     engine_pack_window, provider_send_window,
 };
 use crate::checkpoint::RuntimeCheckpoint;
-use crate::command::{Reply, RuntimeCommand, RuntimeHandle};
+use crate::command::{Reply, RuntimeCommand, RuntimeHandle, RuntimeObservation};
 use crate::execution::{ExecutionState, RoundExecutionSnapshot, RuntimeExecutionAttribution};
 use crate::output::bound_tool_output;
 use crate::prompt::PromptAssembler;
@@ -57,19 +56,27 @@ use crate::sink::LiveSink;
 use crate::surface::{RoundSurfacePlan, SurfaceReportContext};
 use crate::task::{
     AnchorPatch, CompletionBlocker, CompletionIntent, CompletionReadiness, CompletionSafety,
-    TaskManager, changed_fields_kind, derive_completion_readiness, validate_completion_proposal,
+    TaskManager, changed_fields_kind, derive_completion_readiness_with_probe_policy,
+    validate_completion_proposal,
 };
 
+mod autonomy;
 mod commands;
 mod lifecycle;
 mod maintenance;
 mod model;
+mod model_attempt;
+mod project_memory;
 mod restore;
 #[cfg(test)]
 mod restore_tests;
+mod revalidation;
 mod safepoint;
+mod steering;
+mod task_notes;
 mod tools;
 mod turn;
+mod user_directives;
 
 fn now_ms() -> u64 {
     std::time::SystemTime::now()
@@ -97,6 +104,24 @@ fn settled_tool_disposition(
     output: &ToolOutput,
     original: ToolResultDisposition,
 ) -> ToolResultDisposition {
+    // The note itself lives in ExecutionState. Its current validity and
+    // the tool receipt belong to this exchange and the audit journal.
+    if matches!(
+        output.tool_name.as_str(),
+        "task.notes" | agent_contracts::PROJECT_MEMORY_TOOL
+    ) {
+        return ToolResultDisposition::TransientNoPersist;
+    }
+    if output.tool_name == "process.session"
+        && output.failure_class() == Some(agent_contracts::ToolFailureClass::DuplicateNoProgress)
+        && output.metadata["executed"] == false
+        && output.metadata["duplicate_session_refused"] == true
+    {
+        // This guard prevented a redundant new launch. It is not a failed
+        // application check and must not demand stop/restart to clear debt.
+        // The durable ToolFinished receipt and current protocol feedback stay.
+        return ToolResultDisposition::TransientNoPersist;
+    }
     if output.tool_name == "task.complete"
         && output
             .metadata
@@ -110,36 +135,6 @@ fn settled_tool_disposition(
         ToolResultDisposition::TransientNoPersist
     } else {
         original
-    }
-}
-
-fn discovery_budget_refusal(call: &ToolCall, exhausted: DiscoveryBudgetExhausted) -> ToolOutput {
-    let (summary, content) = match exhausted {
-        DiscoveryBudgetExhausted::QueryCount => (
-            "discovery search refused: per-turn query budget exhausted",
-            format!(
-                "at most {DISCOVERY_MAX_QUERIES_PER_TURN} discovery searches are allowed in one user turn"
-            ),
-        ),
-        DiscoveryBudgetExhausted::IdenticalQuery => (
-            "discovery search refused: identical-query budget exhausted",
-            format!(
-                "the same discovery search may run at most {DISCOVERY_IDENTICAL_QUERY_BUDGET} times in one user turn"
-            ),
-        ),
-    };
-    ToolOutput {
-        call_id: call.id.clone(),
-        tool_name: call.name.clone(),
-        ok: false,
-        summary: summary.into(),
-        model_content: content,
-        artifact_ref: None,
-        metadata: serde_json::json!({
-            "code": exhausted.code(),
-            "executed": false,
-            "op": "search",
-        }),
     }
 }
 
@@ -222,6 +217,8 @@ enum OpKind {
     /// engine gate/state locks and leaves no consumption committed, so a
     /// cancelled wait claims neither a preview nor a cost.
     Materialize,
+    /// Read-only hash revalidation, cancellable without provider usage.
+    Revalidate,
     /// EXEC-7 (R2-08): full-GC passes, the completion storage boundary, and
     /// checkpoint-trigger maintenance run as spawned operations so a slow
     /// engine (gated store, real compactor calls) never occupies the actor's
@@ -401,11 +398,20 @@ mod recovery_surface_tests {
 const MAX_REPEATED_EXHAUSTED_GRANT_DENIALS: u8 = 16;
 
 struct ActiveTurn {
+    autonomous_deadline: Option<tokio::time::Instant>,
+    autonomous_report: Option<Box<autonomy::BoundExecutionReport>>,
+    autonomous_review_pending: bool,
+    /// Live-turn cursor for no-work continue/final cycles, not completion evidence.
+    autonomous_continue_cursor: Option<autonomy::ContinueCursor>,
+    autonomous_negative_cursor: Option<autonomy::NegativeReadCursor>,
     turn_id: TurnId,
     turn_frame: TurnFrame,
+    prior_user_directives: Vec<agent_contracts::UserDirectiveView>,
     /// Settled tool results before this position already entered Context in
     /// this live turn. The normal end/cancel paths ingest only the suffix.
     context_ingested_steps: usize,
+    pressure_gc_passes: usize,
+    last_pressure_gc_round: usize,
     model_round: usize,
     /// Runtime liveness only: Core owns every denial and grant counter. A
     /// fresh turn starts a fresh observation episode, never fresh authority.
@@ -444,6 +450,7 @@ struct ActiveTurn {
     /// The tool surface of the current model round, captured once after the
     /// tool lifecycle GC. `None` only before the first round starts.
     tool_surface: Option<ToolSurfaceSnapshot>,
+    model_finalization: Option<crate::surface::TextOnlyFinalizationReason>,
     /// Where the turn is in its commit lifecycle (see `TurnState`).
     turn_state: TurnState,
     op: Option<InFlightOp>,
@@ -463,6 +470,7 @@ struct ActiveTurn {
     /// 本轮协议正文缓存。只在组装下一轮请求时按严格
     /// 条件回注；不进 Context、不被 admit、不落盘。
     protocol_bodies: crate::execution::body_cache::ProtocolBodyCache,
+    load_carried_reads: bool,
     /// Captured once per BeforeModel after revalidate. Prompt, ContextHints,
     /// and tool-surface policy all read this — not per-consumer clones.
     round_snapshot: Option<RoundExecutionSnapshot>,
@@ -828,18 +836,32 @@ impl ActiveTurn {
     }
 
     /// 把成功观察到的正文记入当轮缓存。唯一正文来源
-    /// 是 fs.read——edit 的 model_content 是 patch echo 不是完整文件，
-    /// 不得冒充 exact body。失效规则：任何 Known mutation 使被触 path
+    /// 是 fs.read 或经过 Core 提交确认的完整正文描述。
+    /// 普通 patch echo 不构成 exact body。失效规则：Known mutation 使被触 path
     /// 失效；Unknown mutation 全部作废。
     ///
     /// 同时保存这次读取真实暴露的范围与完整性：缓存只证明「这些行被
     /// 读过」，不证明「整个文件已可见」（F01）。
     fn record_protocol_body(&mut self, output: &ToolOutput) {
-        if !output.ok {
+        if output.tool_name == "fs.read"
+            && output
+                .metadata
+                .get("path")
+                .and_then(serde_json::Value::as_str)
+                .is_none_or(|path| !agent_contracts::resource_path_has_exact_identity(path))
+        {
             return;
         }
-        let touches = output.resource_touches();
-        match output.mutation_footprint() {
+        let facts = output.native_execution_facts();
+        let touches = facts
+            .as_ref()
+            .map(|facts| facts.resource_touches().to_vec())
+            .unwrap_or_else(|| output.resource_touches());
+        let footprint = facts
+            .as_ref()
+            .map(|facts| facts.mutation_footprint(output.ok, output.may_mutate_workspace()))
+            .unwrap_or_else(|| output.mutation_footprint());
+        match footprint {
             agent_contracts::MutationFootprint::Unknown => {
                 // Unknown 只挂起不删除——字节保留、资格
                 // 冻结；BeforeModel 重验证同身份后可再次回注。
@@ -852,7 +874,22 @@ impl ActiveTurn {
             }
             agent_contracts::MutationFootprint::None => {}
         }
+        if !output.ok {
+            return;
+        }
         if output.tool_name != "fs.read" {
+            if let Some(facts) = facts.as_ref() {
+                for body in agent_contracts::observed_file_bodies(output, facts) {
+                    if let Some(text) = body.restoration_body(&output.model_content) {
+                        self.protocol_bodies.record(
+                            &body.path,
+                            &body.revision,
+                            &text,
+                            Some(body.window()),
+                        );
+                    }
+                }
+            }
             return;
         }
         let Some(touch) = touches.first() else {
@@ -874,8 +911,16 @@ mod edit_attempt_tests {
 
     fn turn_with_fact(path: &str, digest: &str, freshness: ResourceFreshness) -> ActiveTurn {
         let mut turn = ActiveTurn {
+            autonomous_deadline: None,
+            autonomous_report: None,
+            autonomous_review_pending: false,
+            autonomous_continue_cursor: None,
+            autonomous_negative_cursor: None,
+            pressure_gc_passes: 0,
+            last_pressure_gc_round: 0,
             turn_id: TurnId::new(),
             turn_frame: TurnFrame::new("edit the file"),
+            prior_user_directives: Vec::new(),
             context_ingested_steps: 0,
             model_round: 1,
             exhausted_grant_denials: HashMap::new(),
@@ -886,12 +931,14 @@ mod edit_attempt_tests {
             result_delivery_tools: Vec::new(),
             action_batch: None,
             tool_surface: None,
+            model_finalization: None,
             turn_state: TurnState::Running,
             op: None,
             execution: ExecutionState::default(),
             edit_attempts: Vec::new(),
             launch_failures: Vec::new(),
             protocol_bodies: crate::execution::body_cache::ProtocolBodyCache::default(),
+            load_carried_reads: false,
             round_snapshot: None,
             pending_completion: None,
             opportunity_lease: None,
@@ -912,6 +959,38 @@ mod edit_attempt_tests {
                 kind: crate::execution::ResourceFactKind::FileBody,
             });
         turn
+    }
+
+    #[test]
+    fn failed_opaque_execution_suspends_cached_body_until_revalidation() {
+        let mut turn = turn_with_fact("a.rs", "v1", ResourceFreshness::Fresh);
+        turn.protocol_bodies
+            .record("a.rs", "v1", "exact body", None);
+        let failed = ToolOutput {
+            call_id: "failed-child".into(),
+            tool_name: "process.run".into(),
+            ok: false,
+            summary: "failed after possible writes".into(),
+            model_content: "failure".into(),
+            artifact_ref: None,
+            metadata: serde_json::json!({}),
+        }
+        .with_native_execution_facts(
+            agent_contracts::ToolExecutionFacts::empty().with_mutation_bound(true),
+        );
+        turn.record_protocol_body(&failed);
+        assert!(turn.protocol_bodies.eligible_rows(&[]).is_empty());
+        assert_eq!(
+            turn.protocol_bodies
+                .eligible_rows(&[("a.rs".into(), "v1".into())])
+                .len(),
+            1
+        );
+        assert!(
+            turn.protocol_bodies
+                .eligible_rows(&[("a.rs".into(), "v2".into())])
+                .is_empty()
+        );
     }
 
     fn refused_output(path: &str, revision: &str, class: ToolFailureClass) -> ToolOutput {
@@ -1227,6 +1306,8 @@ pub(crate) struct OperationCompletion {
     /// completion, dispatched against the parked `gc_work` continuation
     /// instead of the turn fence.
     gc: Option<maintenance::GcOutcome>,
+    /// Receipt from the same admitted tool after asynchronous note I/O.
+    task_note_write: Option<Box<AgentResult<agent_contracts::TaskNote>>>,
 }
 
 /// Actor-side restore data that cannot be published until the host has
@@ -1246,6 +1327,8 @@ struct PendingRestore {
     /// while the decoded checkpoint is at hand, so finalization never needs
     /// to re-read or scan any payload.
     protected_runs: Vec<RunId>,
+    /// Unique typed references beyond the bounded admission candidate set.
+    omitted_protected_runs: usize,
 }
 
 /// Latest final-packed mandatory-context result for the active task. The
@@ -1351,6 +1434,23 @@ mod context_requirement_observation_tests {
 /// touch it: everything goes through `RuntimeCommand`.
 #[derive(Default)]
 struct ActorState {
+    /// Host configuration and the Actor-owned debit high-waters.
+    autonomous_policy: Option<crate::AutonomousExecutionPolicy>,
+    /// Immutable host execution target, independent of Task completion authority.
+    autonomous_require_verified_completion: bool,
+    autonomous_transport_recovery_limit: u8,
+    retain_settled_probe_failures: bool,
+    autonomous_budgets: HashMap<TaskId, crate::autonomy::AutonomousRunBudget>,
+    autonomous_recovery_blocks: HashMap<TaskId, crate::autonomy::AutonomousRecoveryView>,
+    /// Immutable journal identity cached once, avoiding a state digest on
+    /// every durable decision. Restore independently verifies the Core prefix.
+    autonomous_budget_journal: Option<agent_contracts::AuthorityJournalId>,
+    /// Explicit local operator permission, scoped to the checkpoint's active Task.
+    autonomous_resume_with_unknown_usage: Option<TaskId>,
+    /// Local host policy, not checkpoint/task truth or a model directive.
+    durable_turn_admission: bool,
+    /// Admission tail parked behind an existing idle boundary owner.
+    pending_directive_admission: Option<maintenance::PendingDirectiveAdmission>,
     /// One deferred completion awaiting its background host proof refresh.
     /// Cancelled with the turn, aborted on shutdown, and re-fenced against
     /// turn identity + generation when the verifier finishes.
@@ -1379,6 +1479,11 @@ struct ActorState {
     /// exist after a process restart, so this fence is intentionally not
     /// checkpoint authority.
     task_requirement_high_water: HashMap<TaskId, u64>,
+    /// Process-local CAS floor for user-source management, independent of
+    /// execution evidence. A scalar survives task hot eviction without
+    /// retaining an unbounded history of completed TaskIds. None marks a
+    /// fresh actor whose first cold checkpoint keeps its saved revisions.
+    user_direction_management_high_water: Option<u64>,
     /// The runtime can no longer prove that ordinary mutation has a safe
     /// base: for example, a context rollback failed, a mandatory audit gap
     /// opened, or an effect was applied without a durable/knowable outcome.
@@ -1395,11 +1500,14 @@ struct ActorState {
     pending_restore: Option<PendingRestore>,
     /// EXEC-6 (R2-02): bounded, re-obtainable facts about the current run's
     /// restoration evidence — the predecessor runs whose sealed references
-    /// could NOT be admitted into this run's artifact lineage. Empty means
-    /// the last restore degraded nothing (or no restore happened yet).
+    /// could NOT be admitted into this run's artifact lineage. Empty is a
+    /// complete result only when restore_evidence_omitted_runs is also zero.
     /// Surfaced on the typed status snapshot; a fire-once event alone is not
     /// a queryable fact.
     restore_evidence_degraded: Vec<String>,
+    /// Typed references omitted before lineage admission; an empty named
+    /// degradation set is not complete when this count is nonzero.
+    restore_evidence_omitted_runs: usize,
     /// The runtime's view of the current scope (filled once the context
     /// engine exposes its scope tree through the contract).
     scope_id: Option<ScopeId>,
@@ -1416,6 +1524,7 @@ struct ActorState {
     /// this round's prepared tail; cancellation joins the task before any
     /// new state is admitted.
     materialization: Option<maintenance::PendingMaterialization>,
+    revalidation: Option<revalidation::PendingRevalidation>,
     /// EXEC-7 (R2-08): one parked boundary operation (full GC, completion
     /// storage boundary, or checkpoint maintenance) and the continuation
     /// that resumes the interrupted commit tail. Turn-scoped work also owns
@@ -1459,6 +1568,17 @@ struct ActorState {
     /// drains it with a hard deadline so dropping the actor never silently
     /// replaces explicit rollback.
     pending_tool_cleanup: Option<OperationId>,
+    pending_task_note: Option<task_notes::PendingTaskNote>,
+    effect_commit: Option<tools::CommitWorker>,
+    commit_interrupt: Option<TurnCancellationReason>,
+    inbox: steering::Inbox,
+    observations: Option<mpsc::Receiver<RuntimeObservation>>,
+    // Queue notifications waiting behind an owned Core write. The inbox
+    // holds the authoritative receipt independently of this buffer.
+    deferred_input_events: Vec<RuntimeInputEnvelope>,
+    deferred_input_event_omissions: usize,
+    stopping: bool,
+    tool_cleanup_deadline: Option<tokio::time::Instant>,
     /// Ref of the most recent assistant-response artifact (raw-evidence
     /// retention): `finalize_turn` records it after persisting the full
     /// final response, and `commit_completion` attaches it to the task's
@@ -1518,6 +1638,12 @@ struct ActorState {
     /// cannot repeat the supplement. Same bounds and lifetime as the
     /// account fence above.
     usage_supplemented_ops: VecDeque<OperationId>,
+    /// Failed account writes survive checkpoint rollback in this live actor.
+    /// Only a persisted usage observation for that operation clears a debt.
+    usage_audit_failures: Vec<OperationId>,
+    usage_audit_overflow: bool,
+    /// Bounded, process-local diagnostics only; never checkpoint or task truth.
+    cache_diagnostics: agent_contracts::ModelCacheDiagnostics,
 }
 
 /// Bounded window for the usage dedupe fence: cancellations and stale
@@ -1561,6 +1687,8 @@ impl RuntimeActor {
             agent_contracts::AuthorityRecoveryStatus::RecoveryRequired { .. }
         );
         let state = ActorState {
+            durable_turn_admission: false,
+            pending_directive_admission: None,
             generation: core.current_authority_epoch(),
             recovery_required,
             ..ActorState::default()
@@ -1666,14 +1794,15 @@ impl RuntimeActor {
                 .or_else(|| active_task.map(|task| &task.resume))
         });
         let turn = self.state.turn.as_ref();
-        derive_completion_readiness(
+        derive_completion_readiness_with_probe_policy(
             intent,
             self.state.task_id,
             active_task,
             execution,
             CompletionSafety {
                 recovery_required: self.state.recovery_required,
-                cancel_cleanup_pending: self.state.pending_tool_cleanup.is_some(),
+                cancel_cleanup_pending: self.state.pending_tool_cleanup.is_some()
+                    || self.proof_cleanup_pending(),
                 operation_in_flight: !defer_batch_safety
                     && turn.is_some_and(|turn| turn.op.is_some()),
                 pending_tool_work: !defer_batch_safety
@@ -1681,6 +1810,7 @@ impl RuntimeActor {
                 required_context_misses: self.required_context_misses_for_completion(),
             },
             self.services.verification_coverage_declarations(),
+            self.state.retain_settled_probe_failures,
         )
     }
 
@@ -1692,16 +1822,21 @@ impl RuntimeActor {
     ) -> agent_contracts::SettlementLabel {
         use agent_contracts::SettlementLabel;
         let local = execution.settlement();
-        if local != SettlementLabel::VerifiedCurrent {
-            return local;
-        }
-        if self
-            .completion_readiness(CompletionIntent::ModelProposal, Some(execution))
-            .settled_candidate()
+        let host_criteria = self
+            .state
+            .task_id
+            .and_then(|id| self.state.tasks.get(id))
+            .is_some_and(|task| !task.anchor.acceptance_criteria.is_empty());
+        if (local == SettlementLabel::VerifiedCurrent
+            || host_criteria
+            || self.state.retain_settled_probe_failures)
+            && self
+                .completion_readiness(CompletionIntent::ModelProposal, Some(execution))
+                .settled_candidate()
         {
             SettlementLabel::SettledCandidate
         } else {
-            SettlementLabel::VerifiedCurrent
+            local
         }
     }
 
@@ -1711,20 +1846,57 @@ impl RuntimeActor {
     pub(crate) async fn run(
         mut self,
         mut rx: mpsc::Receiver<RuntimeCommand>,
+        observations: mpsc::Receiver<RuntimeObservation>,
         op_tx: mpsc::Sender<OperationCompletion>,
         mut op_rx: mpsc::Receiver<OperationCompletion>,
         proof_tx: mpsc::Sender<turn::DeferredProofRefresh>,
         mut proof_rx: mpsc::Receiver<turn::DeferredProofRefresh>,
     ) {
         self.state.op_tx = Some(op_tx.clone());
+        self.state.observations = Some(observations);
+        let mut commands_open = true;
+        let mut stop_after_owned_cleanup = false;
         loop {
+            let deadline = self.active_execution_deadline();
+            let cleanup_deadline = self.state.tool_cleanup_deadline;
+            let note_checkpoint = self.task_note_checkpoint_pending();
             tokio::select! {
-                command = rx.recv() => {
+                observation = async {
+                    self.state.observations.as_mut().expect("observation lane").recv().await
+                }, if self.state.observations.is_some() => {
+                    match observation {
+                        Some(observation) => self.observe(observation),
+                        None => self.state.observations = None,
+                    }
+                }
+                result = tools::wait_commit(&mut self.state.effect_commit), if self.state.effect_commit.is_some() => {
+                    self.finish_effect_commit(result, &op_tx, &proof_tx).await;
+                }
+                progress = safepoint::wait_checkpoint_progress(
+                    &mut self.state.checkpoint_prepare, &mut self.state.checkpoint_write,
+                ), if note_checkpoint => {
+                    self.on_task_note_checkpoint(progress, &op_tx, &proof_tx).await;
+                }
+                _ = autonomy::wait_execution_deadline(deadline), if deadline.is_some() => {
+                    self.expire_active_execution().await;
+                }
+                _ = autonomy::wait_execution_deadline(cleanup_deadline), if cleanup_deadline.is_some() => {
+                    self.state.tool_cleanup_deadline = None;
+                    if let Some(operation_id) = self.state.pending_tool_cleanup {
+                        self.require_effect_recovery(format!("tool operation {operation_id} cleanup deadline elapsed without a confirmation")).await;
+                    }
+                }
+                command = rx.recv(), if commands_open => {
                     match command {
                         Some(RuntimeCommand::Stop { reply }) => {
                             let result = self.shutdown(&mut op_rx, &op_tx, proof_tx.clone()).await;
                             let _ = reply.send(result);
-                            return;
+                            if self.state.pending_proof_refresh.is_none()
+                                && self.state.effect_commit.is_none() && self.state.pending_task_note.is_none()
+                                && self.state.gc_work.as_ref().is_none_or(maintenance::PendingGc::cleanup_worker_joined) {
+                                return;
+                            }
+                            stop_after_owned_cleanup = true;
                         }
                         Some(command) => self.process(command, &op_tx).await,
                         // Every caller handle was dropped: the run must still
@@ -1732,13 +1904,21 @@ impl RuntimeActor {
                         // instead of silently returning.
                         None => {
                             let _ = self.shutdown(&mut op_rx, &op_tx, proof_tx.clone()).await;
-                            return;
+                            if self.state.pending_proof_refresh.is_none()
+                                && self.state.effect_commit.is_none() && self.state.pending_task_note.is_none()
+                                && self.state.gc_work.as_ref().is_none_or(maintenance::PendingGc::cleanup_worker_joined) {
+                                return;
+                            }
+                            commands_open = false;
+                            stop_after_owned_cleanup = true;
                         }
                     }
                 }
+                _ = tokio::time::sleep(Duration::from_millis(10)), if stop_after_owned_cleanup && self.state.gc_work.as_ref().is_some_and(maintenance::PendingGc::cleanup_waiting) => {},
                 completed = op_rx.recv() => {
                     match completed {
                         Some(completion) => {
+                            self.expire_active_execution().await;
                             self.on_operation_completed(completion, &op_tx, &proof_tx)
                                 .await;
                         }
@@ -1750,7 +1930,11 @@ impl RuntimeActor {
                 }
                 resumed = proof_rx.recv() => {
                     match resumed {
-                        Some(resumed) => self.on_proof_refresh_completed(resumed, &op_tx).await,
+                        Some(resumed) => {
+                            self.expire_active_execution().await;
+                            self.on_proof_refresh_completed(resumed, &op_tx).await;
+                            self.drain_queued_user_input(&op_tx).await;
+                        }
                         None => {
                             let _ = self
                                 .shutdown(&mut op_rx, &op_tx, proof_tx.clone())
@@ -1758,6 +1942,38 @@ impl RuntimeActor {
                             return;
                         }
                     }
+                }
+            }
+            if stop_after_owned_cleanup {
+                if self
+                    .state
+                    .gc_work
+                    .as_ref()
+                    .is_some_and(|pending| pending.cleanup_ready())
+                {
+                    let _ = self.cancel_pending_gc_work().await;
+                }
+                if self.state.pending_proof_refresh.is_none()
+                    && self.state.effect_commit.is_none()
+                    && self.state.pending_task_note.is_none()
+                    && self.state.gc_work.is_none()
+                {
+                    let _ = self.shutdown(&mut op_rx, &op_tx, proof_tx.clone()).await;
+                    return;
+                }
+                // The worker stopped, but rollback is unresolved. Stop has
+                // already reported RecoveryRequired; retaining that fact
+                // must not turn shutdown into an endless join of no work.
+                if self.state.pending_proof_refresh.is_none()
+                    && self.state.effect_commit.is_none()
+                    && self.state.pending_task_note.is_none()
+                    && self
+                        .state
+                        .gc_work
+                        .as_ref()
+                        .is_some_and(maintenance::PendingGc::cleanup_worker_joined)
+                {
+                    return;
                 }
             }
         }
@@ -1772,15 +1988,12 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
         proof_tx: mpsc::Sender<turn::DeferredProofRefresh>,
     ) -> AgentResult<()> {
+        self.state.stopping = true;
         // A run that never crossed its startup marker has no lifecycle to
         // complete. In particular, after a partial startup append/flush
         // failure, calling Core::stop would append `RunCompleted` and retry a
         // flush across the uncommitted startup prefix. Leave that prefix
         // forensic and terminate this actor without further journal writes.
-        if let Some(pending) = self.state.pending_proof_refresh.take() {
-            pending.cancel.cancel();
-            let _ = tokio::time::timeout(Duration::from_secs(5), pending.task).await;
-        }
         if self.state.lifecycle != ActorLifecycle::Serving {
             self.state.pending_user_input = None;
             return Ok(());
@@ -1791,22 +2004,56 @@ impl RuntimeActor {
         // bounding a slow maintenance pass. Requested CancelTurn still
         // interrupts immediately through its phase-specific recovery path.
         let commit_deadline = tokio::time::Instant::now() + SHUTDOWN_OPERATION_DRAIN_TIMEOUT;
-        while self
-            .state
-            .turn
-            .as_ref()
-            .is_some_and(|turn| turn.turn_state == TurnState::Committing)
+        if self.state.effect_commit.is_some() || self.input_commit_in_progress() {
+            self.state.commit_interrupt = Some(TurnCancellationReason::Shutdown);
+        }
+        if self.task_note_writing() {
+            self.defer_task_note_interrupt(Some(TurnCancellationReason::Shutdown));
+        }
+        while self.state.effect_commit.is_some()
+            || self.input_commit_in_progress()
+            || self.task_note_writing()
+            || self
+                .state
+                .turn
+                .as_ref()
+                .is_some_and(|turn| turn.turn_state == TurnState::Committing)
         {
-            let Ok(Some(completion)) = tokio::time::timeout_at(commit_deadline, op_rx.recv()).await
-            else {
-                break;
-            };
-            self.on_operation_completed(completion, op_tx, &proof_tx)
-                .await;
+            let note_checkpoint = self.task_note_checkpoint_pending();
+            tokio::select! {
+                _ = tokio::time::sleep_until(commit_deadline) => break,
+                result = tools::wait_commit(&mut self.state.effect_commit), if self.state.effect_commit.is_some() => {
+                    self.finish_effect_commit(result, op_tx, &proof_tx).await;
+                }
+                progress = safepoint::wait_checkpoint_progress(
+                    &mut self.state.checkpoint_prepare, &mut self.state.checkpoint_write,
+                ), if note_checkpoint => {
+                    self.on_task_note_checkpoint(progress, op_tx, &proof_tx).await;
+                }
+                completed = op_rx.recv() => {
+                    let Some(completion) = completed else { break; };
+                    self.on_operation_completed(completion, op_tx, &proof_tx).await;
+                }
+            }
         }
         let cancel = self
             .cancel_turn(TurnCancellationReason::Shutdown, None)
             .await;
+        if self.state.effect_commit.is_some() {
+            return Err(AgentError::RecoveryRequired(
+                "shutdown is waiting for Core effect settlement".into(),
+            ));
+        }
+        if self.task_note_writing() {
+            return Err(AgentError::RecoveryRequired(
+                "shutdown is waiting for task note commit confirmation".into(),
+            ));
+        }
+        if self.state.pending_proof_refresh.is_some() {
+            return Err(AgentError::RecoveryRequired(
+                "shutdown is waiting for trusted proof verifier cleanup confirmation".into(),
+            ));
+        }
         self.state.pending_user_input = None;
         let cleanup = self
             .drain_cancelled_tool_cleanup(op_rx, op_tx, &proof_tx)
@@ -1823,7 +2070,17 @@ impl RuntimeActor {
         // killing it mid-write leaves a `.tmp` remnant in the store and the
         // run without its resumable checkpoint. Awaiting here also keeps the
         // `CheckpointDurable` audit event inside this journal flush.
-        let final_checkpoint = self.await_pending_checkpoint().await;
+        let mut final_checkpoint = self.await_pending_checkpoint().await;
+        if final_checkpoint.is_ok()
+            && self.state.checkpoint_write_failed
+            && self.checkpoint_store().is_some()
+            && !self.state.checkpoint_debt.is_empty()
+        {
+            // An earlier barrier may already have joined the failed write.
+            // Give restored debt one final capture if the store has recovered.
+            self.safe_point_resume_commit().await;
+            final_checkpoint = self.continuation_durability_gate().await;
+        }
         let stop = self.core.stop().await;
         let mut errors = Vec::new();
         if let Err(error) = cancel {
@@ -1903,10 +2160,11 @@ impl RuntimeActor {
 pub fn spawn_runtime(services: Arc<RuntimeServices>) -> (RuntimeHandle, JoinHandle<()>) {
     let core = services.core_port();
     let (tx, rx) = mpsc::channel(64);
+    let (observe_tx, observe_rx) = mpsc::channel(64);
     let (op_tx, op_rx) = mpsc::channel(16);
     let (proof_tx, proof_rx) = mpsc::channel(8);
     let actor = RuntimeActor::new(core.clone(), services);
-    let handle = RuntimeHandle::new(tx, core.event_sender(), core.run_id());
-    let task = tokio::spawn(actor.run(rx, op_tx, op_rx, proof_tx, proof_rx));
+    let handle = RuntimeHandle::new(tx, Some(observe_tx), core.event_sender(), core.run_id());
+    let task = tokio::spawn(actor.run(rx, observe_rx, op_tx, op_rx, proof_tx, proof_rx));
     (handle, task)
 }

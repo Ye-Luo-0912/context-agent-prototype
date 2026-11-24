@@ -10,7 +10,7 @@
 
 use std::collections::HashMap;
 
-use agent_contracts::{RunId, RuntimeEvent, TaskId};
+use agent_contracts::{ModelAttemptState, RunId, RuntimeEvent, TaskId, UsageIdentity};
 
 /// Bounded number of recent warning texts retained for the snapshot.
 const MAX_RETAINED_WARNINGS: usize = 3;
@@ -44,6 +44,11 @@ pub struct StatusProjection {
     input_tokens: u64,
     output_tokens: u64,
     cached_input_tokens: u64,
+    provider_attempts: u64,
+    settled_provider_attempts: u64,
+    reported_provider_attempts: u64,
+    summarized_provider_attempts: u64,
+    incomplete_provider_audit: bool,
     in_flight: Option<InFlight>,
     current_task: Option<TaskId>,
     /// Whether the CURRENT task durably completed (`TaskCompleted`). Under
@@ -96,11 +101,11 @@ impl StatusProjection {
                 input_tokens,
                 output_tokens,
                 cached_input_tokens,
+                usage,
                 ..
             } => {
                 // R3: a usage fact moves the ACCOUNT, never the activity
-                // state. `ModelUsed` carries no operation identity, and the
-                // runtime legitimately emits a SUPERSEDED operation's late
+                // state. The runtime legitimately emits a superseded operation's late
                 // counters into the current stream — clearing `in_flight`
                 // here would report "nothing is running" while a newer
                 // operation is still live. In-flight is advanced only by
@@ -113,7 +118,32 @@ impl StatusProjection {
                 self.cached_input_tokens = self
                     .cached_input_tokens
                     .saturating_add(*cached_input_tokens);
+                if let Some(trace) = usage
+                    .as_ref()
+                    .and_then(|usage| usage.attempt_accounting.as_ref())
+                {
+                    self.summarized_provider_attempts = self
+                        .summarized_provider_attempts
+                        .saturating_add(u64::from(trace.admitted));
+                    self.incomplete_provider_audit |= trace.audit_incomplete;
+                }
             }
+            RuntimeEvent::ModelAttempt { state, .. } => match state {
+                ModelAttemptState::Admitted => {
+                    self.provider_attempts = self.provider_attempts.saturating_add(1);
+                }
+                ModelAttemptState::Settled { usage } => {
+                    self.settled_provider_attempts =
+                        self.settled_provider_attempts.saturating_add(1);
+                    if usage
+                        .as_ref()
+                        .is_some_and(|usage| usage.usage_identity() == UsageIdentity::Observed)
+                    {
+                        self.reported_provider_attempts =
+                            self.reported_provider_attempts.saturating_add(1);
+                    }
+                }
+            },
             RuntimeEvent::ToolStarted { call } => {
                 self.in_flight = Some(InFlight::Tool(call.name.clone()));
             }
@@ -246,10 +276,29 @@ impl StatusProjection {
                 self.turns_cancelled
             ));
         }
+        let token_totals_partial = self.incomplete_provider_audit
+            || self.reported_provider_attempts < self.provider_attempts
+            || self.summarized_provider_attempts < self.provider_attempts;
+        let qualifier = if token_totals_partial {
+            " (reported lower bound)"
+        } else {
+            ""
+        };
         lines.push(format!(
-            "tokens: in={} out={} (cached_in={})",
+            "tokens: in={} out={} (cached_in={}){qualifier}",
             self.input_tokens, self.output_tokens, self.cached_input_tokens
         ));
+        if self.provider_attempts > 0 {
+            lines.push(format!(
+                "provider attempts: admitted={} reported_usage={} unknown_usage={} pending={}",
+                self.provider_attempts,
+                self.reported_provider_attempts,
+                self.settled_provider_attempts
+                    .saturating_sub(self.reported_provider_attempts),
+                self.provider_attempts
+                    .saturating_sub(self.settled_provider_attempts),
+            ));
+        }
         let anchor_revision = self
             .current_task
             .and_then(|task_id| self.anchor_revisions.get(&task_id))
@@ -664,10 +713,8 @@ mod tests {
                     input_tokens: Some(900),
                     output_tokens: Some(30),
                     cached_input_tokens: Some(100),
-                    cache_write_input_tokens: None,
-                    cache_miss_input_tokens: None,
                     attempts: 1,
-                    retries: 0,
+                    ..Default::default()
                 }),
             },
             RuntimeEvent::ToolStarted {

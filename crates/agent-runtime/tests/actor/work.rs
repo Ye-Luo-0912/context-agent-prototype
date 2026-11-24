@@ -12,6 +12,124 @@ use tokio::sync::broadcast::error::RecvError;
 
 use crate::harness::*;
 
+#[tokio::test]
+async fn long_work_adds_management_to_existing_requirements_without_replacing_them() {
+    use agent_contracts::{ToolSurfaceDemand, ToolSurfaceRequirement};
+    let (handle, _actor) = start(Arc::new(SilentModel)).await;
+    let goal = "retain caller-owned tool demand";
+    handle.set_focus(goal.into()).await.unwrap();
+    let id = handle.list_tasks().await.unwrap()[0].id;
+    handle
+        .replace_task_tool_requirements(
+            id,
+            0,
+            vec![ToolSurfaceRequirement {
+                tool_name: "custom.inspect".into(),
+                demand: ToolSurfaceDemand::PreferSurface,
+                reason: "caller-owned requirement".into(),
+            }],
+        )
+        .await
+        .unwrap();
+    let mut events = handle.subscribe();
+    let receipt = handle
+        .start_work(goal.into(), "with-existing-demand".into())
+        .await
+        .unwrap();
+    wait_for_turn_completed(&mut events).await;
+    assert_eq!(receipt.task_id, id);
+    assert!(receipt.task_manage_notice.is_none());
+    let task = handle
+        .list_tasks()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|t| t.id == id)
+        .unwrap();
+    assert_eq!(
+        task.tool_requirement_count, 2,
+        "long-task entry must add management alongside caller demand"
+    );
+    assert_eq!(task.tool_requirement_revision, 2);
+    // The table-level CAS below proves the original entry was retained with
+    // its exact strength/reason; an equivalent replacement is idempotent.
+    let revision = handle
+        .replace_task_tool_requirements(
+            id,
+            task.tool_requirement_revision,
+            vec![
+                ToolSurfaceRequirement {
+                    tool_name: "custom.inspect".into(),
+                    demand: ToolSurfaceDemand::PreferSurface,
+                    reason: "caller-owned requirement".into(),
+                },
+                ToolSurfaceRequirement {
+                    tool_name: "task.manage".into(),
+                    demand: ToolSurfaceDemand::PreferSurface,
+                    reason: "long-task checklist".into(),
+                },
+            ],
+        )
+        .await
+        .unwrap();
+    assert_eq!(revision, task.tool_requirement_revision);
+    handle.stop().await.unwrap();
+}
+
+#[tokio::test]
+async fn long_work_preserves_full_demand_and_reports_management_capacity() {
+    use agent_contracts::{MAX_TASK_TOOL_REQUIREMENTS, ToolSurfaceDemand, ToolSurfaceRequirement};
+    for existing_management in [false, true] {
+        let (handle, _actor) = start(Arc::new(SilentModel)).await;
+        let goal = "bounded caller-owned demand";
+        handle.set_focus(goal.into()).await.unwrap();
+        let id = handle.list_tasks().await.unwrap()[0].id;
+        let mut entries = (0..MAX_TASK_TOOL_REQUIREMENTS)
+            .map(|i| ToolSurfaceRequirement {
+                tool_name: format!("custom.tool_{i}"),
+                demand: ToolSurfaceDemand::PreferSurface,
+                reason: format!("caller requirement {i}"),
+            })
+            .collect::<Vec<_>>();
+        if existing_management {
+            entries[0].tool_name = "task.manage".into();
+            // No tool is configured in this fixture, so keep this row
+            // optional; the actual product test covers usable management.
+            entries[0].reason = "caller-specific management reason".into();
+        }
+        handle
+            .replace_task_tool_requirements(id, 0, entries.clone())
+            .await
+            .unwrap();
+        let mut events = handle.subscribe();
+        let receipt = handle
+            .start_work(goal.into(), "capacity".into())
+            .await
+            .unwrap();
+        wait_for_turn_completed(&mut events).await;
+        assert_eq!(receipt.task_id, id);
+        assert_eq!(receipt.task_manage_notice.is_some(), !existing_management);
+        let task = handle
+            .list_tasks()
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|t| t.id == id)
+            .unwrap();
+        assert_eq!(task.tool_requirement_count, MAX_TASK_TOOL_REQUIREMENTS);
+        assert_eq!(task.tool_requirement_revision, 1);
+        assert_eq!(
+            handle
+                .replace_task_tool_requirements(id, 1, entries)
+                .await
+                .unwrap(),
+            1,
+            "capacity handling must preserve every existing row exactly"
+        );
+        handle.stop().await.unwrap();
+    }
+}
+
 async fn next_user_input(
     events: &mut tokio::sync::broadcast::Receiver<RuntimeEventEnvelope>,
 ) -> (Option<TaskId>, String) {
@@ -196,7 +314,7 @@ async fn conflicting_client_request_id_is_rejected() {
     );
 }
 
-/// The long-task checklist surface attaches to an empty requirement set, the
+/// The long-task checklist surface attaches to the requirement set, the
 /// receipt reports it, and a single client's task identity stays stable
 /// across a same-goal resubmission under a new id.
 #[tokio::test]
@@ -221,7 +339,7 @@ async fn checklist_attaches_and_single_client_task_identity_is_stable() {
     assert!(matches!(task.status, agent_runtime::TaskStatus::Active));
 
     // Same goal, new id: resumes the same task instead of forking a second
-    // TaskManager identity, and the empty-set guard keeps the checklist.
+    // TaskManager identity, and the existing entry keeps attachment idempotent.
     let again = handle
         .start_work("checklist goal".into(), "req-2".into())
         .await

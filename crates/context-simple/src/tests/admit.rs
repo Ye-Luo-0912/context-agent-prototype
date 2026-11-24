@@ -621,7 +621,7 @@ async fn admit_of_a_disappeared_store_blob_is_a_silent_no_op() {
         context_store_dir: Some(dir.path().to_path_buf()),
         ..SimpleContextConfig::default()
     });
-    std::fs::remove_file(store.join(format!("{target}.json"))).unwrap();
+    std::fs::remove_file(crate::store::test_body_path(&store, target)).unwrap();
 
     engine
         .ingest(ContextIngress::ContextDirective {
@@ -907,7 +907,7 @@ async fn reconcile_store_converges_a_crash_injected_directory() {
     let mut orphan_value: serde_json::Value = serde_json::from_slice(&source).unwrap();
     orphan_value["id"] = serde_json::to_value(orphan_id).unwrap();
     std::fs::write(
-        dir.path().join(format!("{orphan_id}.json")),
+        crate::store::test_body_path(dir.path(), orphan_id),
         serde_json::to_vec(&orphan_value).unwrap(),
     )
     .unwrap();
@@ -921,13 +921,17 @@ async fn reconcile_store_converges_a_crash_injected_directory() {
     let mut stale_value: serde_json::Value = serde_json::from_slice(&source).unwrap();
     stale_value["id"] = serde_json::to_value(resident_id).unwrap();
     std::fs::write(
-        dir.path().join(format!("{resident_id}.json")),
+        crate::store::test_body_path(dir.path(), resident_id),
         serde_json::to_vec(&stale_value).unwrap(),
     )
     .unwrap();
 
     let damaged_id = ContextItemId::new();
-    std::fs::write(dir.path().join(format!("{damaged_id}.json")), b"garbage{{{").unwrap();
+    std::fs::write(
+        crate::store::test_body_path(dir.path(), damaged_id),
+        b"garbage{{{",
+    )
+    .unwrap();
     let temp_id = ContextItemId::new();
     std::fs::write(dir.path().join(format!("{temp_id}.tmp")), b"partial").unwrap();
 
@@ -945,7 +949,7 @@ async fn reconcile_store_converges_a_crash_injected_directory() {
         "the rebuilt orphan is retrievable"
     );
     assert!(
-        !dir.path().join(format!("{resident_id}.json")).exists(),
+        !crate::store::test_body_path(dir.path(), resident_id).exists(),
         "the reclaimed stale blob is gone"
     );
     let search = engine
@@ -2792,8 +2796,8 @@ async fn dependency_reserve_is_not_taken_when_expansion_is_disabled() {
             None,
         );
         item.scope_id = None;
-        // Reserve is taken only when a candidate actually has a Continuation
-        // edge; the flag alone does not tax frames with no such edge.
+        // A dangling Continuation cannot consume an expansion reserve. The
+        // affordable primary item keeps its budget even with expansion on.
         item.dependencies
             .push(agent_contracts::DependencyEdge::continuation(
                 ContextItemId::new(),
@@ -2809,9 +2813,8 @@ async fn dependency_reserve_is_not_taken_when_expansion_is_disabled() {
         .await
         .unwrap();
     assert!(
-        with_on.items.is_empty(),
-        "with expansion enabled the reserve must be carved out first, so an \
-         item exactly at the budget no longer fits"
+        !with_on.items.is_empty(),
+        "an unresolvable Continuation must not withhold the primary budget"
     );
 }
 
@@ -4289,7 +4292,7 @@ async fn admit_rejects_a_tampered_blob() {
 
     // Tamper the blob under the same id, then admit it.
     std::fs::write(
-        dir.path().join(format!("{target}.json")),
+        crate::store::test_body_path(dir.path(), target),
         serde_json::to_vec(&agent_contracts::ContextItem {
             content: "substituted body".into(),
             ..engine

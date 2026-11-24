@@ -61,6 +61,11 @@ impl RuntimeCheckpointPlane {
         self.handle.checkpoint().await
     }
 
+    /// Reserve a fresh logical sequence for a host-persisted artifact.
+    pub async fn capture_for_persistence(&self) -> AgentResult<RuntimeCheckpoint> {
+        self.handle.checkpoint_for_persistence().await
+    }
+
     /// The full two-phase restore: prepare (validate + install under the
     /// actor's recovery fence) -> apply the capability plane -> durably
     /// publish the commit. A failed marker or barrier leaves normal mutation
@@ -138,6 +143,10 @@ impl RuntimeInstance {
     /// instance path and automatic safe points therefore cannot drift.
     pub async fn checkpoint(&self) -> AgentResult<RuntimeCheckpoint> {
         self.checkpoints.capture().await
+    }
+
+    pub async fn checkpoint_for_persistence(&self) -> AgentResult<RuntimeCheckpoint> {
+        self.checkpoints.capture_for_persistence().await
     }
 
     /// Restore the whole runtime from a checkpoint through a two-phase

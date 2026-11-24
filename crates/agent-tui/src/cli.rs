@@ -12,16 +12,87 @@ use agent_contracts::{
     ToolFailureClass, ToolOutput,
 };
 use agent_core::{PolicyApprovalGate, TaskApprovalGate};
-use agent_runtime::RuntimeHandle;
+use agent_runtime::{CheckpointStore, RuntimeCheckpointPlane, RuntimeHandle};
 use tokio::sync::broadcast;
 use tokio::time::Instant;
 
 use crate::work::start_long_task;
 
+#[cfg(test)]
+#[path = "long_task_surface_tests.rs"]
+mod long_task_surface_tests;
+
+#[cfg(test)]
+#[path = "delegated_input_tests.rs"]
+mod delegated_input_tests;
+
 pub const EXIT_OK: i32 = 0;
 pub const EXIT_ERROR: i32 = 1;
 pub const EXIT_ROUND_BUDGET: i32 = 2;
 pub const EXIT_APPROVAL_DENIED: i32 = 3;
+
+// Control replies must not extend an expired run indefinitely. A timeout
+// drops only the reply waiter: it is never a cancellation acknowledgement.
+const CONTROL_REPLY_TIMEOUT: Duration = Duration::from_secs(5);
+const CANCEL_REPLY_TIMEOUT: Duration = Duration::from_secs(10);
+// The event sender can outlive Actor. Drain only its currently buffered tail
+// after command-lane closure; other retained publishers cannot extend exit.
+const ACTOR_STOP_DRAIN_LIMIT: usize = 4096;
+
+async fn bounded_control<T>(
+    stage: &'static str,
+    timeout: Duration,
+    request: impl std::future::Future<Output = agent_contracts::AgentResult<T>>,
+) -> Result<T, &'static str> {
+    match tokio::time::timeout(timeout, request).await {
+        Ok(Ok(value)) => Ok(value),
+        Ok(Err(error)) => {
+            eprintln!("headless {stage} failed: {error}");
+            Err(
+                if matches!(error, agent_contracts::AgentError::RecoveryRequired(_)) {
+                    "recovery_required"
+                } else {
+                    "runtime_error"
+                },
+            )
+        }
+        Err(_) => {
+            eprintln!("headless {stage} reply timed out; completion is unconfirmed");
+            Err("timeout")
+        }
+    }
+}
+
+/// Initialize an explicit headless task's tool demand through the existing CAS.
+/// Operator-declared tools remain mandatory; task management receives the same
+/// bounded preference as /work. Schema exposure never supplies a Core grant.
+pub async fn attach_required_task_tools(
+    handle: &RuntimeHandle,
+    names: &[String],
+) -> anyhow::Result<()> {
+    let mut requirements = names
+        .iter()
+        .map(|name| agent_contracts::ToolSurfaceRequirement {
+            tool_name: name.clone(),
+            demand: agent_contracts::ToolSurfaceDemand::MustSurface,
+            reason: "operator-declared tool for this task".into(),
+        })
+        .collect::<Vec<_>>();
+    match agent_runtime::work::with_task_management_requirement(&requirements) {
+        Ok(Some(with_management)) => requirements = with_management,
+        Ok(None) => {}
+        Err(error) => eprintln!("task.manage not attached: {error}"),
+    }
+    let task = handle
+        .status_snapshot()
+        .await?
+        .focus_task_id
+        .ok_or_else(|| anyhow::anyhow!("required tools need an active task"))?;
+    handle
+        .replace_task_tool_requirements(task, 0, requirements)
+        .await?;
+    Ok(())
+}
 /// U7: the run ended without a positive terminal event we can trust. The
 /// drain observed a gap (lagged/dropped events) or the event stream closed
 /// with no completion proof, so "no failure seen" is NOT reported as
@@ -31,8 +102,15 @@ pub const EXIT_INCOMPLETE: i32 = 4;
 
 #[derive(Debug, Clone)]
 pub enum HeadlessAction {
-    Prompt { text: String, work: bool },
+    Prompt {
+        text: String,
+        work: bool,
+    },
     Continue,
+    WithUserReplies {
+        action: Box<HeadlessAction>,
+        replies: Vec<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -332,6 +410,66 @@ impl<W: Write + Send + 'static> BoundedJsonlSink<W> {
     }
 }
 
+/// Setup/control failure has no trustworthy event drain. Still leave a
+/// bounded typed receipt instead of losing the failure before the sink starts.
+async fn finish_control_failure<W: Write + Send + 'static>(
+    handle: &RuntimeHandle,
+    jsonl: W,
+    stage: &'static str,
+    error: &'static str,
+    cancellation_requested: bool,
+) -> anyhow::Result<(HeadlessOutcome, W)> {
+    let cancellation = if cancellation_requested {
+        Some(bounded_control("cancel_turn", CANCEL_REPLY_TIMEOUT, handle.cancel_turn()).await)
+    } else {
+        None
+    };
+    let snapshot = bounded_control(
+        "final_status_snapshot",
+        CONTROL_REPLY_TIMEOUT,
+        handle.status_snapshot(),
+    )
+    .await;
+    let outcome = HeadlessOutcome {
+        exit: EXIT_ERROR,
+        status: if error == "timeout" {
+            "timeout"
+        } else {
+            "failed"
+        },
+        stop: format!("{stage}_{error}"),
+        task_completed: false,
+        round_budget: false,
+        approval_denied: false,
+    };
+    let task_id = snapshot.as_ref().ok().and_then(|s| s.focus_task_id);
+    let task_state = match &snapshot {
+        Ok(_) if task_id.is_some() => "awaiting_operator_review",
+        Ok(_) => "none",
+        Err(_) => "unknown",
+    };
+    let session = serde_json::json!({
+        "schema": "agent.headless.v1", "kind": "session_end",
+        "status": outcome.status, "exit": outcome.exit, "stop": outcome.stop,
+        "task_state": task_state, "task_completed": false,
+        "round_budget": false, "approval_denied": false,
+        "task_id_at_start": null, "task_id": task_id,
+        "task_id_observed": snapshot.is_ok(),
+        "task_snapshot_error": snapshot.as_ref().err(),
+        "cancellation_requested": cancellation_requested,
+        "cancellation_ack": cancellation.as_ref().and_then(|r| r.as_ref().ok()),
+        "cancellation_error": cancellation.as_ref().and_then(|r| r.as_ref().err()),
+        "checkpoint_saved": false, "checkpoint_artifact": null,
+        "checkpoint_retention_error": null, "event_drain_complete": false,
+    });
+    let mut sink = BoundedJsonlSink::spawn(jsonl);
+    sink.write_line(&serde_json::to_vec(&session)?)?;
+    let (jsonl, flush) = sink.finish()?;
+    flush?;
+    Ok((outcome, jsonl))
+}
+
+#[cfg(test)]
 pub async fn run_headless<W: Write + Send + 'static>(
     handle: RuntimeHandle,
     events: &mut broadcast::Receiver<RuntimeEventEnvelope>,
@@ -339,17 +477,126 @@ pub async fn run_headless<W: Write + Send + 'static>(
     timeout: Duration,
     jsonl: W,
 ) -> anyhow::Result<(HeadlessOutcome, W)> {
-    match action {
-        HeadlessAction::Prompt { text, work: true } => {
-            if let Some(warning) = start_long_task(&handle, text).await?.task_manage_notice {
-                eprintln!("{warning}");
+    run_headless_inner(handle, events, action, timeout, jsonl, None).await
+}
+
+/// Retain an open task even when this segment only read files or discovered
+/// tools. Capture through the Runtime's complete plane, then use the same
+/// bounded atomic store as the interactive /checkpoint path.
+pub async fn run_headless_retained<W: Write + Send + 'static>(
+    handle: RuntimeHandle,
+    events: &mut broadcast::Receiver<RuntimeEventEnvelope>,
+    action: HeadlessAction,
+    timeout: Duration,
+    jsonl: W,
+    plane: Arc<RuntimeCheckpointPlane>,
+    store: CheckpointStore,
+) -> anyhow::Result<(HeadlessOutcome, W)> {
+    let started = Instant::now();
+    if let Err(error) = bounded_control(
+        "enable_durable_turn_admission",
+        timeout.min(CONTROL_REPLY_TIMEOUT),
+        handle.enable_durable_turn_admission(),
+    )
+    .await
+    {
+        return finish_control_failure(&handle, jsonl, "durable_admission_setup", error, false)
+            .await;
+    }
+    run_headless_inner(
+        handle,
+        events,
+        action,
+        timeout.saturating_sub(started.elapsed()),
+        jsonl,
+        Some((plane, store)),
+    )
+    .await
+}
+
+async fn headless_interrupt() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        if let (Ok(mut interrupt), Ok(mut terminate)) = (
+            signal(SignalKind::interrupt()),
+            signal(SignalKind::terminate()),
+        ) {
+            tokio::select! { _ = interrupt.recv() => {}, _ = terminate.recv() => {} }
+            return;
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        if tokio::signal::ctrl_c().await.is_ok() {
+            return;
+        }
+    }
+    // Failed signal registration must never fabricate a stop request.
+    std::future::pending::<()>().await;
+}
+
+async fn run_headless_inner<W: Write + Send + 'static>(
+    handle: RuntimeHandle,
+    events: &mut broadcast::Receiver<RuntimeEventEnvelope>,
+    action: HeadlessAction,
+    timeout: Duration,
+    jsonl: W,
+    retention: Option<(Arc<RuntimeCheckpointPlane>, CheckpointStore)>,
+) -> anyhow::Result<(HeadlessOutcome, W)> {
+    let deadline = Instant::now() + timeout;
+    let (action, replies) = match action {
+        HeadlessAction::WithUserReplies { action, replies } => {
+            crate::user_replies::validate(&replies)?;
+            if !matches!(*action, HeadlessAction::Prompt { .. }) {
+                anyhow::bail!("delegated replies require a fresh prompt action");
+            }
+            (*action, replies)
+        }
+        action => (action, Vec::new()),
+    };
+    let replies_configured = replies.len();
+    let mut replies = std::collections::VecDeque::from(replies);
+    let mut replies_applied = 0usize;
+    let interrupt = headless_interrupt();
+    tokio::pin!(interrupt);
+    let admission = async {
+        match action {
+            HeadlessAction::Prompt { text, work: true } => {
+                if let Some(warning) = start_long_task(&handle, text).await?.task_manage_notice {
+                    eprintln!("{warning}");
+                }
+            }
+            HeadlessAction::Prompt { text, work: false } => {
+                handle.user_message(text).await?;
+            }
+            HeadlessAction::Continue => {
+                handle.continue_active_task().await?;
+            }
+            HeadlessAction::WithUserReplies { .. } => {
+                anyhow::bail!("nested delegated input action refused")
             }
         }
-        HeadlessAction::Prompt { text, work: false } => {
-            handle.user_message(text).await?;
+        anyhow::Ok(())
+    };
+    let admitted = tokio::select! {
+        biased;
+        _ = &mut interrupt => {
+            return finish_control_failure(&handle, jsonl, "turn_admission", "host_signal", true).await;
         }
-        HeadlessAction::Continue => {
-            handle.continue_active_task().await?;
+        result = tokio::time::timeout_at(deadline, admission) => result,
+    };
+    match admitted {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => {
+            eprintln!("headless turn admission failed: {error}");
+            return finish_control_failure(&handle, jsonl, "turn_admission", "runtime_error", true)
+                .await;
+        }
+        Err(_) => {
+            // Acceptance/maintenance/checkpoint work shares this deadline;
+            // dropping its reply future alone would leave a live turn.
+            return finish_control_failure(&handle, jsonl, "turn_admission", "timeout", true).await;
         }
     }
 
@@ -357,10 +604,26 @@ pub async fn run_headless<W: Write + Send + 'static>(
     // session's active task never appears in this process's live events,
     // so live-events-only observation under-reported restored sessions as
     // `none` (backlog; reproduced by the 2026-09-11 Flash cold resumes).
-    let task_active_at_start = handle.status_snapshot().await?.focus_task_id.is_some();
+    let initial_snapshot = bounded_control(
+        "initial_status_snapshot",
+        deadline
+            .saturating_duration_since(Instant::now())
+            .min(CONTROL_REPLY_TIMEOUT),
+        handle.status_snapshot(),
+    )
+    .await;
+    let task_id_at_start = match initial_snapshot {
+        Ok(snapshot) => snapshot.focus_task_id,
+        Err(error) => {
+            return finish_control_failure(&handle, jsonl, "initial_status_snapshot", error, true)
+                .await;
+        }
+    };
+    let task_active_at_start = task_id_at_start.is_some();
     let mut outcome = Drain {
         turn_completed: false,
         turn_cancelled: false,
+        interrupted: false,
         turn_failed: None,
         commit_failed: false,
         recovery_required: false,
@@ -377,12 +640,69 @@ pub async fn run_headless<W: Write + Send + 'static>(
         events_dropped: false,
         dropped_count: 0,
         closed_without_completion: false,
+        actor_stopped: false,
     };
     let mut sink = BoundedJsonlSink::spawn(jsonl);
     let mut sink_failure: Option<String> = None;
-    let deadline = Instant::now() + timeout;
+    let mut autonomous_stop_reason = None;
+    let mut input_task_id = None;
+    let mut cache_usage = agent_contracts::CacheUsageSummary::default();
     loop {
         if outcome.is_terminal() {
+            let may_reply = outcome.turn_completed
+                && outcome.settled_for_retention()
+                && outcome.task_active
+                && !outcome.task_completed
+                && !outcome.approval_denied
+                && !outcome.round_budget
+                && outcome.other_failure.is_none()
+                && sink_failure.is_none()
+                && Instant::now() < deadline
+                && autonomous_stop_reason
+                    == Some(agent_contracts::AutonomousStopReason::ModelNeedsUserInput)
+                && input_task_id.is_some()
+                && input_task_id == task_id_at_start;
+            if may_reply && let Some(text) = replies.pop_front() {
+                let target = input_task_id.expect("eligible reply has a task identity");
+                let notice = serde_json::json!({"schema":"agent.headless.v1","kind":"simulated_user_input",
+                    "origin":"user_delegated_simulation","admission":"pending","task_id":target,"ordinal":replies_applied+1,
+                    "content_sha256":agent_contracts::ContentDigest::sha256_bytes(text.as_bytes()),
+                    "grants_authority":false});
+                if let Err(error) = sink.write_line(&serde_json::to_vec(&notice)?) {
+                    sink_failure = Some(error.to_string());
+                    break;
+                }
+                let admitted = tokio::select! {
+                    biased;
+                    _ = &mut interrupt => { outcome.interrupted = true; None }
+                    result = bounded_control("delegated_user_input", deadline.saturating_duration_since(Instant::now()).min(CONTROL_REPLY_TIMEOUT),
+                        handle.steer_active_task(text, Some(target))) => Some(result),
+                };
+                match admitted {
+                    Some(Ok(agent_runtime::SteeringOutcome::Accepted {
+                        disposition: agent_runtime::SteeringDisposition::Applied,
+                        task_id,
+                    })) if task_id == target => {
+                        replies_applied += 1;
+                        outcome.turn_completed = false;
+                        autonomous_stop_reason = None;
+                        input_task_id = None;
+                        continue;
+                    }
+                    Some(Ok(agent_runtime::SteeringOutcome::Rejected { .. })) => {
+                        // The Actor proves no input was admitted. In
+                        // particular, a focus mismatch must not cancel a
+                        // different task that another client activated.
+                        outcome.other_failure = Some("delegated_user_input_target_refused".into());
+                    }
+                    _ => {
+                        // Admission may have started work before a lost reply.
+                        // Existing cancellation/retention owns that uncertainty.
+                        outcome.turn_completed = false;
+                        outcome.other_failure = Some("delegated_user_input_not_confirmed".into());
+                    }
+                }
+            }
             break;
         }
         let remaining = deadline.saturating_duration_since(Instant::now());
@@ -391,6 +711,18 @@ pub async fn run_headless<W: Write + Send + 'static>(
             break;
         }
         let envelope = tokio::select! {
+            biased;
+            _ = &mut interrupt => {
+                outcome.interrupted = true;
+                break;
+            }
+            _ = handle.actor_closed() => {
+                outcome.actor_stopped = true;
+                if let Err(error) = drain_buffered_after_actor_stop(events, &mut outcome, &mut sink) {
+                    sink_failure = Some(error.to_string());
+                }
+                break;
+            }
             received = events.recv() => match received {
                 Ok(envelope) => envelope,
                 Err(broadcast::error::RecvError::Lagged(skipped)) => {
@@ -406,12 +738,9 @@ pub async fn run_headless<W: Write + Send + 'static>(
                     continue;
                 }
                 Err(broadcast::error::RecvError::Closed) => {
-                    // U7: in production the live `RuntimeHandle` owns the
-                    // broadcast Sender, so a normal run ends on a terminal
-                    // event or timeout — never via `Closed`. A `Closed` with
-                    // no completion proof means a defensive interface caller
-                    // (e.g. an already-closed receiver) and must not be read
-                    // as success.
+                    // A separately supplied event receiver may be closed.
+                    // The live RuntimeHandle owns a Sender, so real Actor
+                    // shutdown is observed through actor_closed above.
                     outcome.closed_without_completion = true;
                     break;
                 }
@@ -421,6 +750,22 @@ pub async fn run_headless<W: Write + Send + 'static>(
                 break;
             }
         };
+        if let RuntimeEvent::AutonomousExecutionStopped {
+            reason, task_id, ..
+        } = &envelope.event
+        {
+            autonomous_stop_reason = Some(*reason);
+            input_task_id = Some(*task_id);
+        }
+        if let RuntimeEvent::ModelUsed {
+            role: agent_contracts::ModelCallRole::Main,
+            usage,
+            usage_identity,
+            ..
+        } = &envelope.event
+        {
+            cache_usage.observe(*usage_identity, usage.as_ref());
+        }
         outcome.observe(&envelope.event);
         if emit_jsonl_event(&envelope) {
             let line = serde_json::to_vec(&envelope)?;
@@ -439,23 +784,119 @@ pub async fn run_headless<W: Write + Send + 'static>(
     }
 
     let task_was_active = outcome.task_active;
+    let runtime_actor_closed = outcome.actor_stopped;
+    let event_drain_complete =
+        !outcome.events_dropped && !outcome.closed_without_completion && !runtime_actor_closed;
     // Capture the clean-completion signal before `finish()` consumes the
     // drain: we use it to decide whether to prompt the Core to cancel the
     // in-flight turn (U7 stop/output overlap).
     let turn_completed = outcome.turn_completed;
+    let interruption_requested = outcome.interrupted;
+    // Retention follows Runtime settlement, independently of the CLI verdict.
+    // A denied operation can be followed by accepted progress in the same
+    // turn. Preserve that latest state while keeping the denial and exit 3.
+    let settled_turn = outcome.settled_for_retention();
+    let cache_recovery_required = outcome.recovery_required;
     let mut result = outcome.finish();
-    // Closure semantics for scripts: `operator_accepted` = durable
-    // TaskCompleted; `awaiting_operator_review` = work produced but the
-    // task stays active (/done closes it); `none` = no active task.
-    let task_state = if result.task_completed {
-        "operator_accepted"
-    } else if task_was_active {
-        "awaiting_operator_review"
+    if result.exit == EXIT_OK {
+        use agent_contracts::AutonomousStopReason;
+        match autonomous_stop_reason {
+            Some(AutonomousStopReason::FinalReviewLimit) => {
+                result.exit = EXIT_INCOMPLETE;
+                result.status = "incomplete";
+                result.stop = "autonomous_final_review_limit".into();
+            }
+            Some(AutonomousStopReason::BudgetRecoveryRequired) => {
+                result.exit = EXIT_INCOMPLETE;
+                result.status = "incomplete";
+                result.stop = "autonomous_budget_recovery_required".into();
+            }
+            Some(AutonomousStopReason::DecisionBudget) => {
+                result.exit = EXIT_ROUND_BUDGET;
+                result.status = "stopped";
+                result.stop = "autonomous_decision_budget".into();
+                result.round_budget = true;
+            }
+            Some(AutonomousStopReason::CumulativeBudget) => {
+                result.exit = EXIT_ROUND_BUDGET;
+                result.status = "stopped";
+                result.stop = "autonomous_cumulative_budget".into();
+            }
+            Some(AutonomousStopReason::Deadline) => {
+                result.exit = EXIT_ERROR;
+                result.status = "timeout";
+                result.stop = "autonomous_deadline".into();
+            }
+            _ => {}
+        }
+    }
+    let mut checkpoint_artifact = None;
+    let mut checkpoint_error = None;
+    if sink_failure.is_none()
+        && task_was_active
+        && !result.task_completed
+        && settled_turn
+        && let Some((plane, store)) = retention
+    {
+        match retain_checkpoint(
+            &plane,
+            &store,
+            deadline.saturating_duration_since(Instant::now()),
+        )
+        .await
+        {
+            Ok(artifact) => checkpoint_artifact = Some(artifact),
+            failure => {
+                eprintln!("headless checkpoint could not be retained: {failure:?}");
+                checkpoint_error = Some("capture_or_store_failed");
+                if matches!(result.exit, EXIT_OK | EXIT_ROUND_BUDGET) {
+                    result.exit = EXIT_ERROR;
+                    result.status = "failed";
+                    result.stop = "checkpoint_save_failed".into();
+                }
+            }
+        }
+    }
+    // A non-terminal run requests cancellation before its terminal receipt.
+    // Record the Actor acknowledgement separately from the request; an
+    // unresponsive Actor is not evidence that cleanup or rollback completed.
+    let cancellation_requested = !turn_completed;
+    let cancellation = if cancellation_requested {
+        Some(bounded_control("cancel_turn", CANCEL_REPLY_TIMEOUT, handle.cancel_turn()).await)
     } else {
-        "none"
+        None
     };
+    let cancellation_ack = cancellation
+        .as_ref()
+        .and_then(|result| result.as_ref().ok());
+    let cancellation_error = cancellation
+        .as_ref()
+        .and_then(|result| result.as_ref().err())
+        .copied();
     if sink_failure.is_none() {
-        let session = serde_json::json!({
+        // A supervisor needs typed task identity to deliver verifier feedback
+        // to this task. A missing snapshot is unknown, not a new/empty task.
+        let final_snapshot = bounded_control(
+            "final_status_snapshot",
+            CONTROL_REPLY_TIMEOUT,
+            handle.status_snapshot(),
+        )
+        .await;
+        let final_snapshot_error = final_snapshot.as_ref().err().copied();
+        let final_snapshot = final_snapshot.ok();
+        // A prior active task is not a successful final observation. Keep
+        // durable TaskCompleted evidence, but otherwise label a lost Actor
+        // snapshot unknown rather than inventing operator-review readiness.
+        let task_state = if result.task_completed {
+            "operator_accepted"
+        } else {
+            match &final_snapshot {
+                Some(snapshot) if snapshot.focus_task_id.is_some() => "awaiting_operator_review",
+                Some(_) => "none",
+                None => "unknown",
+            }
+        };
+        let mut session = serde_json::json!({
             "schema": "agent.headless.v1",
             "kind": "session_end",
             "status": result.status,
@@ -465,22 +906,48 @@ pub async fn run_headless<W: Write + Send + 'static>(
             "task_completed": result.task_completed,
             "round_budget": result.round_budget,
             "approval_denied": result.approval_denied,
+            "task_id_at_start": task_id_at_start,
+            "task_id": final_snapshot.as_ref().and_then(|snapshot| snapshot.focus_task_id),
+            "task_id_observed": final_snapshot.is_some(),
+            "task_snapshot_error": final_snapshot_error,
+            "runtime_actor_closed": runtime_actor_closed,
+            "event_drain_complete": event_drain_complete,
+            "cancellation_requested": cancellation_requested,
+            "interruption_requested": interruption_requested,
+            "cancellation_ack": cancellation_ack,
+            "cancellation_error": cancellation_error,
+            "checkpoint_saved": checkpoint_artifact.is_some(),
+            "checkpoint_artifact": checkpoint_artifact,
+            "checkpoint_retention_error": checkpoint_error,
+            "cache_observation": {
+                "scope":"main_model_usage_observations",
+                "declared_capabilities":final_snapshot.as_ref().and_then(|snapshot| snapshot.model_cache_capabilities),
+                "event_drain_complete":event_drain_complete,
+                "recovery_required":cache_recovery_required,
+                "usage_audit_pending":final_snapshot.as_ref().map(|snapshot| snapshot.usage_audit_pending),
+                "hit_ratio_on_covered_input":cache_usage.hit_ratio_on_covered_input(),
+                "reporting_coverage_on_known_input":cache_usage.reporting_coverage_on_known_input(),
+                "reported":cache_usage,
+                "final_request_diagnostics": {
+                    "scope":"live_runtime_main_model_transport_attempts",
+                    "snapshot":final_snapshot.as_ref().map(|snapshot| &snapshot.cache_diagnostics),
+                },
+            },
         });
+        if let Some(reason) = autonomous_stop_reason {
+            session["autonomous_stop_reason"] = serde_json::to_value(reason)?;
+        }
+        if replies_configured > 0 {
+            session["simulated_user_inputs"] = serde_json::json!({"origin":"user_delegated_simulation",
+                "configured":replies_configured,"applied":replies_applied});
+        }
         let line = serde_json::to_vec(&session)?;
         // U7: `write_line` appends the terminating newline (see event path).
         if let Err(error) = sink.write_line(&line) {
             sink_failure = Some(error.to_string());
         }
     }
-    // U7: stop work and output drain settle separately. When the run did
-    // not reach a clean `turn_completed`, prompt the Core to cancel the
-    // in-flight turn *before* we wait on the output sink, so the runtime
-    // cleanup overlaps the (possibly slow) output drain instead of being
-    // deferred until after it. Skipped on a clean completion where there is
-    // nothing to cancel.
-    if !turn_completed {
-        let _ = handle.cancel_turn().await;
-    }
+    // The cancellation request above precedes this separately bounded flush.
     let (jsonl, flush_result) = sink.finish()?;
     if let Err(error) = flush_result {
         // The writer's own IO error is usually the disconnect cause the
@@ -514,6 +981,57 @@ pub async fn run_headless<W: Write + Send + 'static>(
     Ok((result, jsonl))
 }
 
+/// A checkpoint exists only if the complete Runtime plane was captured and
+/// the existing atomic store confirms its write. Receiver closure is no
+/// substitute for either step, and cannot promote an older checkpoint.
+async fn retain_checkpoint(
+    plane: &RuntimeCheckpointPlane,
+    store: &CheckpointStore,
+    remaining: Duration,
+) -> anyhow::Result<String> {
+    tokio::time::timeout(remaining, async {
+        let checkpoint = plane.capture().await?;
+        let bytes = serde_json::to_vec(&checkpoint)?;
+        let stored = store.write_atomic(&bytes).await?;
+        anyhow::Ok(stored.artifact)
+    })
+    .await
+    .map_err(|error| anyhow::anyhow!("headless checkpoint retention timed out: {error}"))?
+}
+
+/// Actor command receiver closure is liveness evidence, not a replacement
+/// for terminal events or usage. Preserve its queued event tail first. The
+/// bound also prevents retained background publishers from delaying exit.
+fn drain_buffered_after_actor_stop<W: Write + Send + 'static>(
+    events: &mut broadcast::Receiver<RuntimeEventEnvelope>,
+    outcome: &mut Drain,
+    sink: &mut BoundedJsonlSink<W>,
+) -> anyhow::Result<()> {
+    for _ in 0..ACTOR_STOP_DRAIN_LIMIT {
+        match events.try_recv() {
+            Ok(envelope) => {
+                outcome.observe(&envelope.event);
+                if emit_jsonl_event(&envelope) {
+                    sink.write_line(&serde_json::to_vec(&envelope)?)?;
+                }
+            }
+            Err(broadcast::error::TryRecvError::Lagged(skipped)) => {
+                outcome.events_dropped = true;
+                outcome.dropped_count += skipped;
+                eprintln!("warning: Actor stopped with {skipped} dropped runtime events");
+            }
+            Err(broadcast::error::TryRecvError::Empty | broadcast::error::TryRecvError::Closed) => {
+                return Ok(());
+            }
+        }
+    }
+    if !events.is_empty() {
+        outcome.events_dropped = true;
+        eprintln!("warning: Actor-stopped event drain reached its bounded limit");
+    }
+    Ok(())
+}
+
 fn emit_jsonl_event(envelope: &RuntimeEventEnvelope) -> bool {
     // Live-only deltas would drown a script; the durable AssistantMessage
     // and ToolFinished rows remain.
@@ -533,6 +1051,7 @@ fn approval_denied(output: &ToolOutput) -> bool {
 struct Drain {
     turn_completed: bool,
     turn_cancelled: bool,
+    interrupted: bool,
     /// A failed turn has finished its usage settlement and actor
     /// cleanup. This lifecycle fact is separate from the diagnostic Failure
     /// and from ModelUsed, both of which may arrive before it.
@@ -561,16 +1080,33 @@ struct Drain {
     /// boundary case (e.g. a caller handed in an already-closed receiver),
     /// and must not be read as success.
     closed_without_completion: bool,
+    /// The existing Actor command receiver is gone. It says nothing about
+    /// effect cleanup, checkpoint durability or Task completion.
+    actor_stopped: bool,
 }
 
 impl Drain {
+    fn settled_for_retention(&self) -> bool {
+        (self.turn_completed || self.turn_failed.is_some())
+            && !self.commit_failed
+            && !self.recovery_required
+            && !self.turn_cancelled
+            && !self.interrupted
+            && !self.timed_out
+            && !self.events_dropped
+            && !self.closed_without_completion
+            && !self.actor_stopped
+    }
+
     fn is_terminal(&self) -> bool {
         self.turn_completed
             || self.turn_cancelled
+            || self.interrupted
             || self.commit_failed
             || self.recovery_required
             || self.turn_failed.is_some()
             || self.timed_out
+            || self.actor_stopped
     }
 
     fn observe(&mut self, event: &RuntimeEvent) {
@@ -607,14 +1143,14 @@ impl Drain {
     }
 
     fn finish(self) -> HeadlessOutcome {
-        if self.approval_denied {
+        if self.interrupted {
             return HeadlessOutcome {
-                exit: EXIT_APPROVAL_DENIED,
-                status: "approval_denied",
-                stop: "approval_denied".into(),
+                exit: EXIT_ERROR,
+                status: "cancelled",
+                stop: "host_signal".into(),
                 task_completed: self.task_completed,
                 round_budget: self.round_budget,
-                approval_denied: true,
+                approval_denied: self.approval_denied,
             };
         }
         if self.round_budget
@@ -630,7 +1166,7 @@ impl Drain {
                 stop: "round_budget".into(),
                 task_completed: self.task_completed,
                 round_budget: true,
-                approval_denied: false,
+                approval_denied: self.approval_denied,
             };
         }
         if self.turn_failed.is_some()
@@ -649,7 +1185,10 @@ impl Drain {
                     "commit_failed"
                 } else if self.turn_failed == Some(RuntimeFailureClass::ModelOutputLimit) {
                     "model_output_limit"
-                } else if self.turn_failed == Some(RuntimeFailureClass::ProviderTransport) {
+                } else if self
+                    .turn_failed
+                    .is_some_and(RuntimeFailureClass::is_provider_transport)
+                {
                     "provider_transport"
                 } else if self.turn_failed == Some(RuntimeFailureClass::InputBudget) {
                     "input_budget"
@@ -659,7 +1198,17 @@ impl Drain {
                 .into(),
                 task_completed: self.task_completed,
                 round_budget: false,
-                approval_denied: false,
+                approval_denied: self.approval_denied,
+            };
+        }
+        if self.actor_stopped && !self.turn_completed {
+            return HeadlessOutcome {
+                exit: EXIT_ERROR,
+                status: "failed",
+                stop: "runtime_stopped".into(),
+                task_completed: self.task_completed,
+                round_budget: self.round_budget,
+                approval_denied: self.approval_denied,
             };
         }
         if self.timed_out {
@@ -669,7 +1218,7 @@ impl Drain {
                 stop: "timeout".into(),
                 task_completed: self.task_completed,
                 round_budget: false,
-                approval_denied: false,
+                approval_denied: self.approval_denied,
             };
         }
         if self.other_failure.is_some() {
@@ -679,7 +1228,7 @@ impl Drain {
                 stop: "failure".into(),
                 task_completed: self.task_completed,
                 round_budget: false,
-                approval_denied: false,
+                approval_denied: self.approval_denied,
             };
         }
         // U7: an observed event gap (Lagged) or a receiver that closed before
@@ -700,7 +1249,19 @@ impl Drain {
                 .into(),
                 task_completed: self.task_completed,
                 round_budget: self.round_budget,
-                approval_denied: false,
+                approval_denied: self.approval_denied,
+            };
+        }
+        // A historical tool refusal remains evidence, but cannot mask a
+        // later terminal failure, interruption, deadline or incomplete stream.
+        if self.approval_denied {
+            return HeadlessOutcome {
+                exit: EXIT_APPROVAL_DENIED,
+                status: "approval_denied",
+                stop: "approval_denied".into(),
+                task_completed: self.task_completed,
+                round_budget: self.round_budget,
+                approval_denied: true,
             };
         }
         HeadlessOutcome {
@@ -714,7 +1275,7 @@ impl Drain {
             .into(),
             task_completed: self.task_completed,
             round_budget: false,
-            approval_denied: false,
+            approval_denied: self.approval_denied,
         }
     }
 }
@@ -725,6 +1286,75 @@ mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
+
+    #[test]
+    fn historical_denial_does_not_mask_terminal_failure() {
+        for (drain, stop) in [
+            (
+                Drain {
+                    turn_failed: Some(RuntimeFailureClass::ProviderTransport),
+                    ..Default::default()
+                },
+                "provider_transport",
+            ),
+            (
+                Drain {
+                    recovery_required: true,
+                    ..Default::default()
+                },
+                "recovery_required",
+            ),
+            (
+                Drain {
+                    commit_failed: true,
+                    ..Default::default()
+                },
+                "commit_failed",
+            ),
+            (
+                Drain {
+                    timed_out: true,
+                    ..Default::default()
+                },
+                "timeout",
+            ),
+            (
+                Drain {
+                    events_dropped: true,
+                    ..Default::default()
+                },
+                "events_dropped",
+            ),
+            (
+                Drain {
+                    interrupted: true,
+                    ..Default::default()
+                },
+                "host_signal",
+            ),
+            (
+                Drain {
+                    round_budget: true,
+                    turn_failed: Some(RuntimeFailureClass::RoundBudget),
+                    ..Default::default()
+                },
+                "round_budget",
+            ),
+        ] {
+            let outcome = Drain {
+                approval_denied: true,
+                ..drain
+            }
+            .finish();
+            assert_eq!(outcome.stop, stop);
+            assert!(
+                outcome.approval_denied,
+                "retain historical refusal evidence"
+            );
+            assert_ne!(outcome.exit, EXIT_OK);
+            assert!(!outcome.task_completed);
+        }
+    }
 
     use agent_compose::{
         ComposeConfig, ContextPolicy, HostToolPolicyRegistry, MockModelTransport,
@@ -751,7 +1381,7 @@ mod tests {
         .to_string()
     }
 
-    async fn product_compose(
+    pub(super) async fn product_compose(
         root: &std::path::Path,
         grants: &[String],
         model: Arc<dyn ModelTransport>,
@@ -815,6 +1445,193 @@ mod tests {
             .find_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
             .filter(|value| value.get("kind") == Some(&json!("session_end")))
             .expect("session_end JSONL row")
+    }
+
+    struct RefusalThenProgress {
+        step: AtomicUsize,
+    }
+
+    #[test]
+    fn checkpoint_retention_requires_settlement_even_after_a_denial() {
+        assert!(
+            !Drain {
+                approval_denied: true,
+                ..Default::default()
+            }
+            .settled_for_retention()
+        );
+        assert!(
+            Drain {
+                turn_failed: Some(RuntimeFailureClass::ProviderTransport),
+                approval_denied: true,
+                ..Default::default()
+            }
+            .settled_for_retention()
+        );
+        let unsafe_boundaries: [fn(&mut Drain); 9] = [
+            |d| d.commit_failed = true,
+            |d| d.recovery_required = true,
+            |d| d.turn_cancelled = true,
+            |d| d.interrupted = true,
+            |d| d.timed_out = true,
+            |d| d.events_dropped = true,
+            |d| d.closed_without_completion = true,
+            |d| d.actor_stopped = true,
+            |d| {
+                d.turn_completed = false;
+                d.turn_failed = None;
+            },
+        ];
+        for make_unsafe in unsafe_boundaries {
+            let mut drain = Drain {
+                turn_completed: true,
+                approval_denied: true,
+                ..Default::default()
+            };
+            assert!(drain.settled_for_retention());
+            make_unsafe(&mut drain);
+            assert!(!drain.settled_for_retention());
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl ModelTransport for RefusalThenProgress {
+        fn capabilities(&self) -> ModelCapabilities {
+            ModelCapabilities::default()
+        }
+
+        async fn complete(&self, _request: ModelRequest) -> AgentResult<ModelOutput> {
+            let step = self.step.fetch_add(1, Ordering::SeqCst);
+            let call = match step {
+                0 | 4 => Some((
+                    "fs.write",
+                    json!({"path":"denied.txt","content":"must remain denied"}),
+                )),
+                1 => Some((
+                    "fs.write",
+                    json!({"path":"allowed.txt","content":"EXACT_ALLOWED_WORK\n"}),
+                )),
+                2 => Some((
+                    "task.manage",
+                    json!({"base_anchor_revision":0,"current_interpretation":"LATEST_PROGRESS_AFTER_REFUSAL","next_action":"Review preserved work without widening authority"}),
+                )),
+                5 => Some(("fs.read", json!({"path":"allowed.txt"}))),
+                _ => None,
+            };
+            Ok(ModelOutput {
+                content: if call.is_none() {
+                    "Work retained for operator review.".into()
+                } else {
+                    String::new()
+                },
+                tool_calls: call
+                    .into_iter()
+                    .map(|(name, arguments)| ToolCall {
+                        id: format!("refusal-{step}"),
+                        name: name.into(),
+                        arguments,
+                    })
+                    .collect(),
+                usage: Default::default(),
+                response_state: None,
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn settled_refusal_retains_latest_task_and_restore_does_not_grant_or_replay() {
+        let temp = tempfile::tempdir().unwrap();
+        let grant = json!({"id":"only-allowed-file","risk":"WorkspaceWrite","target":{"workspace_path_prefix":"allowed.txt"},"constraint":{"max_content_bytes":1024},"expires_at_ms":u64::MAX}).to_string();
+        let grants = vec![grant];
+        let model = Arc::new(RefusalThenProgress {
+            step: AtomicUsize::new(0),
+        });
+        let composed = product_compose(temp.path(), &grants, model.clone(), Some(8))
+            .await
+            .unwrap();
+        let mut events = composed.subscribe();
+        composed.instance.start().await.unwrap();
+        let directory = temp.path().join("retained-checkpoints");
+        let (outcome, bytes) = run_headless_retained(
+            composed.handle().clone(), &mut events,
+            HeadlessAction::Prompt {text:"Try the constrained write, preserve allowed work and progress, then stop for review".into(),work:true},
+            Duration::from_secs(30),Vec::new(),composed.instance.checkpoint_plane(),CheckpointStore::new(directory.clone()),
+        ).await.unwrap();
+        composed.shutdown().await.unwrap();
+        let text = String::from_utf8(bytes).unwrap();
+        let end = session_end(&text);
+        assert_eq!(outcome.exit, EXIT_APPROVAL_DENIED);
+        assert!(outcome.approval_denied);
+        assert_eq!(end["event_drain_complete"], true);
+        assert_eq!(end["task_completed"], false);
+        assert_eq!(
+            end["checkpoint_saved"], true,
+            "settled denial lost latest task: {end}"
+        );
+        assert!(!temp.path().join("denied.txt").exists());
+        assert_eq!(
+            std::fs::read_to_string(temp.path().join("allowed.txt")).unwrap(),
+            "EXACT_ALLOWED_WORK\n"
+        );
+        let artifact = directory.join(end["checkpoint_artifact"].as_str().unwrap());
+        let checkpoint = crate::session::load_runtime_checkpoint(&artifact).unwrap();
+        assert_eq!(
+            serde_json::to_value(checkpoint.current_task_id).unwrap(),
+            end["task_id"]
+        );
+        assert!(
+            serde_json::to_string(&checkpoint)
+                .unwrap()
+                .contains("LATEST_PROGRESS_AFTER_REFUSAL")
+        );
+        assert!(checkpoint.tasks.completed.is_empty());
+
+        let resumed = product_compose(temp.path(), &grants, model.clone(), Some(8))
+            .await
+            .unwrap();
+        let mut events = resumed.subscribe();
+        resumed.instance.start().await.unwrap();
+        resumed.instance.restore(checkpoint).await.unwrap();
+        let (outcome, bytes) = run_headless_retained(
+            resumed.handle().clone(),
+            &mut events,
+            HeadlessAction::Continue,
+            Duration::from_secs(30),
+            Vec::new(),
+            resumed.instance.checkpoint_plane(),
+            CheckpointStore::new(directory),
+        )
+        .await
+        .unwrap();
+        resumed.shutdown().await.unwrap();
+        let text = String::from_utf8(bytes).unwrap();
+        let after = session_end(&text);
+        assert_eq!(outcome.exit, EXIT_APPROVAL_DENIED);
+        assert_eq!(after["task_id"], end["task_id"]);
+        assert_eq!(after["checkpoint_saved"], true);
+        assert_eq!(after["task_completed"], false);
+        let outputs: Vec<serde_json::Value> = text
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .filter(|row| row["event"]["type"] == "tool_finished")
+            .map(|row| row["event"]["output"].clone())
+            .collect();
+        assert_eq!(
+            outputs.len(),
+            2,
+            "restore must not replay earlier operations"
+        );
+        assert_eq!(outputs[0]["ok"], false);
+        assert_eq!(outputs[0]["metadata"]["executed"], false);
+        assert_eq!(outputs[1]["ok"], true);
+        assert!(
+            outputs[1]["model_content"]
+                .as_str()
+                .unwrap()
+                .contains("EXACT_ALLOWED_WORK")
+        );
+        assert!(!temp.path().join("denied.txt").exists());
+        assert_eq!(model.step.load(Ordering::SeqCst), 7);
     }
 
     #[test]
@@ -946,6 +1763,71 @@ mod tests {
             assert_eq!(end["status"], "failed");
             assert_eq!(end["stop"], expected_stop);
         }
+    }
+
+    #[tokio::test]
+    async fn required_process_schema_never_grants_execution() {
+        struct ProcessModel;
+        #[async_trait::async_trait]
+        impl ModelTransport for ProcessModel {
+            fn capabilities(&self) -> ModelCapabilities {
+                ModelCapabilities::default()
+            }
+            async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+                if request.tools.is_empty() {
+                    return Ok(ModelOutput {
+                        content: "process was not authorized".into(),
+                        tool_calls: Vec::new(),
+                        usage: Default::default(),
+                        response_state: None,
+                    });
+                }
+                assert!(request.tools.iter().any(|tool| tool.name == "process.run"));
+                Ok(ModelOutput {
+                    content: String::new(),
+                    tool_calls: vec![ToolCall {
+                        id: "ungranted-process".into(),
+                        name: "process.run".into(),
+                        arguments: json!({"argv": ["python3", "-c", "print('must not execute')"]}),
+                    }],
+                    usage: Default::default(),
+                    response_state: None,
+                })
+            }
+        }
+        let root = tempfile::tempdir().unwrap();
+        let composed = product_compose(root.path(), &[], Arc::new(ProcessModel), Some(3))
+            .await
+            .unwrap();
+        let mut events = composed.subscribe();
+        composed.instance.start().await.unwrap();
+        composed
+            .handle()
+            .set_focus("verify without any process grant".into())
+            .await
+            .unwrap();
+        attach_required_task_tools(composed.handle(), &["process.run".into()])
+            .await
+            .unwrap();
+        let (outcome, jsonl) = run_headless(
+            composed.handle().clone(),
+            &mut events,
+            HeadlessAction::Prompt {
+                text: "run verification".into(),
+                work: false,
+            },
+            Duration::from_secs(10),
+            Vec::new(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(outcome.exit, EXIT_APPROVAL_DENIED);
+        assert!(
+            String::from_utf8(jsonl)
+                .unwrap()
+                .contains("approval_denied")
+        );
+        composed.shutdown().await.unwrap();
     }
 
     #[tokio::test]
@@ -1261,6 +2143,7 @@ mod tests {
                             arguments: json!({"path": "service.txt"}),
                         }],
                         usage: Default::default(),
+                        response_state: None,
                     });
                 }
                 let read_the_file = request.messages.iter().any(|message| {
@@ -1279,12 +2162,14 @@ mod tests {
                             }),
                         }],
                         usage: Default::default(),
+                        response_state: None,
                     });
                 }
                 Ok(ModelOutput {
                     content: "[scripted] fix delivered".into(),
                     tool_calls: Vec::new(),
                     usage: Default::default(),
+                    response_state: None,
                 })
             }
         }
@@ -1370,6 +2255,7 @@ mod tests {
                         content: "[scripted] plan recorded".into(),
                         tool_calls: Vec::new(),
                         usage: Default::default(),
+                        response_state: None,
                     });
                 }
                 Ok(ModelOutput {
@@ -1387,6 +2273,7 @@ mod tests {
                         }),
                     }],
                     usage: Default::default(),
+                    response_state: None,
                 })
             }
         }
@@ -1460,6 +2347,7 @@ mod tests {
                         arguments: json!({"path": path, "content": content}),
                     }],
                     usage: Default::default(),
+                    response_state: None,
                 })
             }
         }
@@ -1505,9 +2393,28 @@ mod tests {
         .unwrap();
         assert_eq!(outcome.exit, EXIT_ROUND_BUDGET, "{outcome:?}");
         assert!(root.join("file_a.txt").exists(), "segment 1 must land");
+        let task_id = composed
+            .instance
+            .checkpoint()
+            .await
+            .unwrap()
+            .current_task_id
+            .unwrap();
+        let first_session: serde_json::Value = serde_json::from_slice(
+            jsonl
+                .split(|byte| *byte == b'\n')
+                .rfind(|line| !line.is_empty())
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            first_session["task_id"],
+            serde_json::to_value(task_id).unwrap()
+        );
+        assert_eq!(first_session["task_id_observed"], true);
 
         // /continue: the second segment writes the other file.
-        let (outcome, _jsonl) = run_headless(
+        let (outcome, jsonl) = run_headless(
             composed.handle().clone(),
             &mut events,
             HeadlessAction::Continue,
@@ -1516,6 +2423,22 @@ mod tests {
         )
         .await
         .unwrap();
+        let final_session: serde_json::Value = serde_json::from_slice(
+            jsonl
+                .split(|byte| *byte == b'\n')
+                .rfind(|line| !line.is_empty())
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            final_session["task_id_at_start"],
+            serde_json::to_value(task_id).unwrap()
+        );
+        assert_eq!(
+            final_session["task_id"],
+            serde_json::to_value(task_id).unwrap()
+        );
+        assert_eq!(final_session["task_completed"], false);
         composed.shutdown().await.unwrap();
 
         assert_eq!(
@@ -1579,6 +2502,7 @@ mod tests {
                     arguments: json!({"path": "", "limit": 8}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }
@@ -1641,12 +2565,14 @@ mod tests {
                         arguments: json!({"path": "", "limit": 8}),
                     }],
                     usage: Default::default(),
+                    response_state: None,
                 });
             }
             Ok(ModelOutput {
                 content: "[scripted] listed".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }
@@ -1960,5 +2886,510 @@ mod tests {
             bytes, b"{\"a\":1}\n{\"b\":2}\n",
             "each record gets exactly one terminator"
         );
+    }
+
+    #[tokio::test]
+    async fn headless_timeout_records_actual_cancellation_before_session_end() {
+        struct WaitingModel(Arc<std::sync::atomic::AtomicBool>);
+        #[async_trait::async_trait]
+        impl ModelTransport for WaitingModel {
+            fn capabilities(&self) -> ModelCapabilities {
+                ModelCapabilities::default()
+            }
+            async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+                request.cancel.cancelled().await;
+                self.0.store(true, Ordering::SeqCst);
+                Err(AgentError::Cancelled)
+            }
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let composed = product_compose(
+            temp.path(),
+            &[],
+            Arc::new(WaitingModel(cancelled.clone())),
+            Some(4),
+        )
+        .await
+        .unwrap();
+        let mut events = composed.subscribe();
+        composed.instance.start().await.unwrap();
+        composed
+            .handle()
+            .set_focus("keep the timed-out task open".into())
+            .await
+            .unwrap();
+        let task = composed
+            .handle()
+            .status_snapshot()
+            .await
+            .unwrap()
+            .focus_task_id;
+        let (outcome, bytes) = tokio::time::timeout(
+            Duration::from_secs(20),
+            run_headless(
+                composed.handle().clone(),
+                &mut events,
+                HeadlessAction::Prompt {
+                    text: "wait in the local model".into(),
+                    work: false,
+                },
+                Duration::from_secs(5),
+                Vec::new(),
+            ),
+        )
+        .await
+        .expect("headless timeout must also bound its control requests")
+        .unwrap();
+        let end = session_end(&String::from_utf8(bytes).unwrap());
+        composed.shutdown().await.unwrap();
+        assert_eq!(outcome.stop, "timeout");
+        // Cancelled acknowledges generation fencing and the journal barrier;
+        // it does not assert that an arbitrary model future has been joined.
+        tokio::time::timeout(Duration::from_secs(1), async {
+            while !cancelled.load(Ordering::SeqCst) {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the local model must observe its cancellation token");
+        assert_eq!(end["task_id"], serde_json::to_value(task).unwrap());
+        assert_eq!(end["task_completed"], false);
+        assert_eq!(end["checkpoint_saved"], false);
+        assert_eq!(end["cancellation_requested"], true);
+        assert_eq!(end["cancellation_ack"]["status"], "cancelled");
+        assert!(end["cancellation_error"].is_null());
+    }
+
+    #[tokio::test]
+    async fn stalled_control_reply_is_unknown_not_a_cancellation_acknowledgement() {
+        let error = bounded_control::<agent_contracts::TurnCancelAck>(
+            "cancel_turn",
+            Duration::from_millis(25),
+            std::future::pending(),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error, "timeout");
+        let failure = bounded_control::<agent_contracts::TurnCancelAck>(
+            "cancel_turn",
+            Duration::from_secs(1),
+            async {
+                Err(AgentError::RecoveryRequired(
+                    "rollback not confirmed".into(),
+                ))
+            },
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(failure, "recovery_required");
+    }
+
+    #[tokio::test]
+    async fn rejected_admission_keeps_a_typed_incomplete_receipt() {
+        let temp = tempfile::tempdir().unwrap();
+        let composed = product_compose(temp.path(), &[], Arc::new(MockModelTransport), Some(4))
+            .await
+            .unwrap();
+        let mut events = composed.subscribe();
+        composed.instance.start().await.unwrap();
+        let (outcome, bytes) = run_headless(
+            composed.handle().clone(),
+            &mut events,
+            HeadlessAction::Continue,
+            Duration::from_secs(5),
+            Vec::new(),
+        )
+        .await
+        .unwrap();
+        let end = session_end(&String::from_utf8(bytes).unwrap());
+        composed.shutdown().await.unwrap();
+        assert_eq!(outcome.exit, EXIT_ERROR);
+        assert_eq!(outcome.stop, "turn_admission_runtime_error");
+        assert_eq!(end["event_drain_complete"], false);
+        assert_eq!(end["task_completed"], false);
+        assert_eq!(end["task_id_observed"], true);
+        assert!(end["task_id"].is_null());
+        assert_eq!(end["cancellation_ack"]["status"], "no_active_turn");
+        assert_eq!(end["checkpoint_saved"], false);
+    }
+
+    /// The real Actor panics in its synchronous preparation lane while
+    /// RuntimeHandle still owns the event broadcaster. A stream-only drain
+    /// therefore never sees Closed. Gate the first real model operation until
+    /// headless has entered its event loop, avoiding an admission-only test.
+    async fn actor_panic_exits_headless_without_spending_wall_budget(
+        unknown_usage: bool,
+        retained: bool,
+    ) {
+        struct PanicAfterModel {
+            armed: std::sync::atomic::AtomicBool,
+            release: tokio::sync::Notify,
+            panicking: tokio::sync::Notify,
+            calls: AtomicUsize,
+            unknown_usage: bool,
+        }
+        #[async_trait::async_trait]
+        impl ModelTransport for PanicAfterModel {
+            fn capabilities(&self) -> ModelCapabilities {
+                if self.armed.load(Ordering::SeqCst) {
+                    self.panicking.notify_one();
+                    panic!("controlled synchronous model-capability projection panic on Actor");
+                }
+                ModelCapabilities::default()
+            }
+            async fn complete(&self, _: ModelRequest) -> AgentResult<ModelOutput> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                self.release.notified().await;
+                self.armed.store(true, Ordering::SeqCst);
+                Ok(ModelOutput {
+                    content: String::new(),
+                    tool_calls: vec![ToolCall {
+                        id: "read-before-panic".into(),
+                        name: "fs.list".into(),
+                        arguments: json!({"path":"."}),
+                    }],
+                    usage: ModelUsage {
+                        input_tokens: (!self.unknown_usage).then_some(17),
+                        output_tokens: (!self.unknown_usage).then_some(5),
+                        attempts: 1,
+                        ..Default::default()
+                    },
+                    response_state: None,
+                })
+            }
+        }
+        struct ObservingWriter {
+            bytes: Vec<u8>,
+            ready: Arc<tokio::sync::Notify>,
+        }
+        impl Write for ObservingWriter {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                self.bytes.extend_from_slice(bytes);
+                if bytes
+                    .windows(b"\"type\":\"model_started\"".len())
+                    .any(|part| part == b"\"type\":\"model_started\"")
+                {
+                    self.ready.notify_one();
+                }
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        let root = tempfile::tempdir().unwrap();
+        let model = Arc::new(PanicAfterModel {
+            armed: std::sync::atomic::AtomicBool::new(false),
+            release: tokio::sync::Notify::new(),
+            panicking: tokio::sync::Notify::new(),
+            calls: AtomicUsize::new(0),
+            unknown_usage,
+        });
+        let composed = product_compose(root.path(), &[], model.clone(), Some(4))
+            .await
+            .unwrap();
+        let mut events = composed.subscribe();
+        composed.instance.start().await.unwrap();
+        composed
+            .handle()
+            .set_focus("retain actor failure as failure".into())
+            .await
+            .unwrap();
+        let task_id = composed
+            .handle()
+            .status_snapshot()
+            .await
+            .unwrap()
+            .focus_task_id;
+        let keep_sender = composed.handle().clone();
+        let headless_handle = keep_sender.clone();
+        let ready = Arc::new(tokio::sync::Notify::new());
+        let writer = ObservingWriter {
+            bytes: Vec::new(),
+            ready: ready.clone(),
+        };
+        let plane = composed.instance.checkpoint_plane();
+        let checkpoint_dir = root.path().join("retained-checkpoints");
+        let store = CheckpointStore::new(checkpoint_dir.clone());
+        let mut run = tokio::spawn(async move {
+            let action = HeadlessAction::Prompt {
+                text: "inspect then finish".into(),
+                work: false,
+            };
+            if retained {
+                run_headless_retained(
+                    headless_handle,
+                    &mut events,
+                    action,
+                    Duration::from_secs(300),
+                    writer,
+                    plane,
+                    store,
+                )
+                .await
+            } else {
+                run_headless(
+                    headless_handle,
+                    &mut events,
+                    action,
+                    Duration::from_secs(300),
+                    writer,
+                )
+                .await
+            }
+        });
+        tokio::time::timeout(Duration::from_secs(10), ready.notified())
+            .await
+            .expect("headless must enter its real event drain");
+        model.release.notify_one();
+        tokio::time::timeout(Duration::from_secs(5), model.panicking.notified())
+            .await
+            .expect("Actor must reach the gated synchronous panic");
+        let result = tokio::time::timeout(Duration::from_secs(2), &mut run).await;
+        if result.is_err() {
+            run.abort();
+            let _ = run.await;
+            let _ = composed.shutdown().await;
+            panic!(
+                "headless still waits on wall budget after real Actor panic while event Sender survives"
+            );
+        }
+        let (outcome, writer) = result.unwrap().unwrap().unwrap();
+        let text = String::from_utf8(writer.bytes).unwrap();
+        let end = session_end(&text);
+        assert_eq!(outcome.exit, EXIT_ERROR);
+        assert_eq!(outcome.stop, "runtime_stopped");
+        assert_eq!(outcome.status, "failed");
+        assert_eq!(
+            end["task_id_at_start"],
+            serde_json::to_value(task_id).unwrap()
+        );
+        assert_eq!(end["task_completed"], false);
+        assert_eq!(end["task_state"], "unknown");
+        assert_eq!(end["task_id_observed"], false);
+        assert_eq!(end["task_snapshot_error"], "runtime_error");
+        assert_eq!(end["checkpoint_saved"], false);
+        assert!(
+            !checkpoint_dir.exists() || std::fs::read_dir(checkpoint_dir).unwrap().next().is_none()
+        );
+        assert_eq!(end["runtime_actor_closed"], true);
+        assert_eq!(end["event_drain_complete"], false);
+        assert!(end["cancellation_ack"].is_null());
+        assert_eq!(end["cancellation_error"], "runtime_error");
+        let rows: Vec<serde_json::Value> = text
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        if retained {
+            assert!(
+                rows.iter()
+                    .any(|row| row["event"]["type"] == "checkpoint_durable"),
+                "the earlier admission checkpoint is real but cannot stand in for a final capture"
+            );
+        }
+        let used: Vec<_> = rows
+            .iter()
+            .filter(|row| row["event"]["type"] == "model_used")
+            .collect();
+        assert_eq!(
+            used.len(),
+            1,
+            "already published usage survives actor failure exactly once"
+        );
+        if unknown_usage {
+            assert_eq!(used[0]["event"]["usage_identity"], "unknown");
+            assert!(used[0]["event"]["usage"]["input_tokens"].is_null());
+            assert!(used[0]["event"]["usage"]["output_tokens"].is_null());
+        } else {
+            assert_eq!(used[0]["event"]["usage"]["input_tokens"], 17);
+            assert_eq!(used[0]["event"]["usage"]["output_tokens"], 5);
+        }
+        assert_eq!(model.calls.load(Ordering::SeqCst), 1);
+        assert!(keep_sender.status_snapshot().await.is_err());
+        assert!(
+            composed
+                .shutdown()
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("actor task panicked")
+        );
+    }
+
+    #[tokio::test]
+    async fn headless_observes_real_actor_panic_even_while_event_sender_is_retained() {
+        actor_panic_exits_headless_without_spending_wall_budget(false, false).await;
+    }
+
+    #[tokio::test]
+    async fn headless_actor_panic_keeps_published_unknown_usage_without_claiming_cleanup() {
+        actor_panic_exits_headless_without_spending_wall_budget(true, false).await;
+    }
+
+    async fn queued_real_terminal_precedes_actor_stop(failed: bool) {
+        struct TerminalModel(bool);
+        #[async_trait::async_trait]
+        impl ModelTransport for TerminalModel {
+            fn capabilities(&self) -> ModelCapabilities {
+                ModelCapabilities::default()
+            }
+            async fn complete(&self, _: ModelRequest) -> AgentResult<ModelOutput> {
+                let usage = ModelUsage {
+                    input_tokens: Some(23),
+                    output_tokens: Some(7),
+                    attempts: 1,
+                    ..Default::default()
+                };
+                if self.0 {
+                    Err(AgentError::failed_with_usage(
+                        usage,
+                        AgentError::Transport {
+                            retryable: false,
+                            message: "controlled transport terminal".into(),
+                        },
+                    ))
+                } else {
+                    Ok(ModelOutput {
+                        content: "Ready for operator review.".into(),
+                        tool_calls: vec![],
+                        usage,
+                        response_state: None,
+                    })
+                }
+            }
+        }
+        let root = tempfile::tempdir().unwrap();
+        let composed = product_compose(root.path(), &[], Arc::new(TerminalModel(failed)), Some(4))
+            .await
+            .unwrap();
+        // One real subscription synchronizes completion, while the unread
+        // subscription recreates the actual queued-terminal / close race.
+        let mut barrier = composed.subscribe();
+        let mut events = composed.subscribe();
+        composed.instance.start().await.unwrap();
+        composed
+            .handle()
+            .user_message("finish this segment".into())
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                if matches!(
+                    barrier.recv().await.unwrap().event,
+                    RuntimeEvent::TurnCompleted | RuntimeEvent::TurnFailed { .. }
+                ) {
+                    break;
+                }
+            }
+        })
+        .await
+        .unwrap();
+        composed.handle().stop().await.unwrap();
+        tokio::time::timeout(Duration::from_secs(2), composed.handle().actor_closed())
+            .await
+            .unwrap();
+        let mut drain = Drain {
+            actor_stopped: true,
+            ..Default::default()
+        };
+        let mut sink = BoundedJsonlSink::spawn(Vec::new());
+        drain_buffered_after_actor_stop(&mut events, &mut drain, &mut sink).unwrap();
+        let outcome = drain.finish();
+        let (bytes, flushed) = sink.finish().unwrap();
+        flushed.unwrap();
+        assert_eq!(outcome.exit, if failed { EXIT_ERROR } else { EXIT_OK });
+        assert_eq!(
+            outcome.stop,
+            if failed {
+                "provider_transport"
+            } else {
+                "turn_completed"
+            }
+        );
+        assert!(
+            !outcome.task_completed,
+            "ordinary final never completes the durable task"
+        );
+        let text = String::from_utf8(bytes).unwrap();
+        let used: Vec<serde_json::Value> = text
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .filter(|row: &serde_json::Value| row["event"]["type"] == "model_used")
+            .collect();
+        assert_eq!(used.len(), 1);
+        assert_eq!(used[0]["event"]["usage"]["input_tokens"], 23);
+        assert_eq!(used[0]["event"]["usage"]["output_tokens"], 7);
+        // The explicit Stop above already closed the receiver; shutdown still
+        // owns module cleanup and joining, and cannot infer another Stop ACK.
+        let error = composed.shutdown().await.unwrap_err();
+        assert!(!error.to_string().contains("actor task panicked"));
+    }
+
+    #[tokio::test]
+    async fn headless_preserves_real_queued_turn_completed_when_actor_stops_normally() {
+        queued_real_terminal_precedes_actor_stop(false).await;
+    }
+
+    #[tokio::test]
+    async fn headless_preserves_real_queued_failure_and_usage_when_actor_stops_normally() {
+        queued_real_terminal_precedes_actor_stop(true).await;
+    }
+
+    #[tokio::test]
+    async fn headless_retained_actor_panic_does_not_report_the_admission_checkpoint_as_final() {
+        actor_panic_exits_headless_without_spending_wall_budget(false, true).await;
+    }
+
+    #[tokio::test]
+    async fn headless_retention_cannot_save_a_checkpoint_from_a_closed_real_actor() {
+        let root = tempfile::tempdir().unwrap();
+        let composed = product_compose(root.path(), &[], Arc::new(MockModelTransport), Some(4))
+            .await
+            .unwrap();
+        composed.instance.start().await.unwrap();
+        composed
+            .handle()
+            .set_focus("do not manufacture a final checkpoint".into())
+            .await
+            .unwrap();
+        let plane = composed.instance.checkpoint_plane();
+        composed.handle().stop().await.unwrap();
+        composed.handle().actor_closed().await;
+        let directory = root.path().join("retention-must-stay-empty");
+        let store = CheckpointStore::new(directory.clone());
+        let failure = retain_checkpoint(&plane, &store, Duration::from_secs(1))
+            .await
+            .unwrap_err();
+        assert!(
+            failure.to_string().contains("runtime actor stopped"),
+            "{failure}"
+        );
+        assert!(!directory.exists() || std::fs::read_dir(directory).unwrap().next().is_none());
+        let _ = composed.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn headless_actor_stop_with_lagged_tail_cannot_promote_turn_completed_to_success() {
+        let (sender, mut events) = broadcast::channel(1);
+        let run_id = agent_contracts::RunId::new();
+        sender
+            .send(envelope(run_id, 1, RuntimeEvent::RecoveryRequired))
+            .unwrap();
+        sender
+            .send(envelope(run_id, 2, RuntimeEvent::TurnCompleted))
+            .unwrap();
+        let mut outcome = Drain {
+            actor_stopped: true,
+            ..Default::default()
+        };
+        let mut sink = BoundedJsonlSink::spawn(Vec::new());
+        drain_buffered_after_actor_stop(&mut events, &mut outcome, &mut sink).unwrap();
+        assert_eq!(outcome.dropped_count, 1);
+        let result = outcome.finish();
+        assert_eq!(result.exit, EXIT_INCOMPLETE);
+        assert_eq!(result.stop, "events_dropped");
+        assert!(!result.task_completed);
+        sink.finish().unwrap().1.unwrap();
     }
 }

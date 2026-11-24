@@ -9,6 +9,7 @@ pub mod checkpoint;
 mod command;
 pub mod crash;
 mod directive;
+mod directive_history;
 mod execution;
 pub mod frame;
 pub mod status;
@@ -18,6 +19,8 @@ pub use execution::{
     ExecutionState, FrontierObservation, NegativeExecutionFact, UnresolvedFailureOverflow,
     VerificationSourceLease, VerificationState,
 };
+mod autonomous_budget_store;
+pub mod autonomy;
 pub mod host;
 mod instance;
 pub mod modules;
@@ -31,8 +34,13 @@ mod services;
 mod sink;
 mod surface;
 pub mod task;
+mod turn_result;
 mod verification;
 pub mod work;
+pub use autonomy::{
+    AutonomousExecutionPolicy, AutonomousRecoveryPhase, AutonomousRecoveryView,
+    DEFAULT_AUTONOMOUS_TRANSPORT_RECOVERIES, MAX_AUTONOMOUS_TRANSPORT_RECOVERIES,
+};
 
 pub use actor::spawn_runtime;
 pub use budget::{
@@ -49,6 +57,7 @@ pub use checkpoint::{
 };
 pub use command::RuntimeHandle;
 pub use directive::TaskDirective;
+pub use directive_history::{TaskDirectiveHistory, TaskUserDirections};
 pub use host::{
     APPROVAL_POLICY, ARTIFACT_STORE, CONTEXT_SERVICE, CapabilityId, EVENT_STORE, MODEL_PROVIDER,
     Module, ModuleHost, ServiceRegistry, TOOL_PROVIDER,
@@ -65,7 +74,7 @@ pub use platform::{
     OperationControlAuthorizer, OperationControlGrant, OperationControlRouter,
     OperationControlSessionRegistry, WorkControlAction, WorkControlAuthorization,
     WorkControlAuthorizationRequest, WorkControlAuthorizer, WorkControlGrant, WorkControlRouter,
-    WorkControlSessionRegistry,
+    WorkControlSessionRegistry, read_work_artifact_page,
 };
 pub use plugin::{
     HookRef, HookView, MAX_SKILL_BODY_BYTES, PLUGIN_TEST_OUTPUT_TAIL_CHARS, PLUGIN_TEST_TIMEOUT,
@@ -73,9 +82,9 @@ pub use plugin::{
 };
 pub use prompt::{
     PromptAssembler, SettlementProjectionPreflight, compare_settlement_projection,
-    focus_frame_tokens, settlement_projection_preflight,
+    focus_frame_tokens, focus_frame_tokens_with_input, settlement_projection_preflight,
 };
-pub use services::{AuthorityRecoveryServices, RuntimeServices};
+pub use services::{AuthorityRecoveryServices, ContextPressurePolicy, RuntimeServices};
 pub use task::{
     AcceptanceCoverage, AcceptanceCriterion, AnchorPatch, ContextRootClaim, RootClaimRole,
     RootClaimStrength, TaskAnchor, TaskCompletionPolicy, TaskInfo, TaskManager, TaskRecord,

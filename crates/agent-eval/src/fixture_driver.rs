@@ -1997,7 +1997,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let evidence = dir.path().join("evidence");
         let workspace = dir.path().join("workspace");
-        let pair = bundle::PairSink::claim(evidence, task.id().to_string(), 1, 1, false);
+        let pair = bundle::PairSink::claim(evidence, task.id().to_string(), 1, 1, false).unwrap();
 
         let run = run_tool_edit_live(&pack, task, &workspace, model, Some(&pair))
             .await
@@ -2366,7 +2366,8 @@ mod tests {
             1,
             1,
             false,
-        );
+        )
+        .unwrap();
         let runs = compare_engines_with_model(fixture, dir.path(), None, Some(&pair))
             .await
             .unwrap();

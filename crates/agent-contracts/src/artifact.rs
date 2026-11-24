@@ -30,7 +30,7 @@ pub const MAX_ARTIFACT_REFERENCE_BYTES: usize = 256;
 const DRAFT_SEGMENT: &str = "draft";
 
 /// SHA-256 of exact artifact bytes. This is not a JSON canonicalizer.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ContentDigest([u8; ARTIFACT_DIGEST_BYTES]);
 
 impl ContentDigest {

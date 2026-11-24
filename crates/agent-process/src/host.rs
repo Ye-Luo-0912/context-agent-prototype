@@ -254,6 +254,8 @@ pub fn apply_unix_rlimits(
             return Err(std::io::Error::last_os_error());
         }
     }
+    #[cfg(target_os = "linux")]
+    crate::confine_process_group()?;
     Ok(())
 }
 
@@ -354,7 +356,7 @@ fn attest_sandbox(
                 sandbox.integrity_write_roots.len()
             ));
         }
-        actual.process_count_quota = windows_job;
+        actual.process_count_quota = windows_job && sandbox.process_limit > 0;
         if actual.process_count_quota {
             evidence.process_count_quota = Some(
                 "job object (assigned before the child's first instruction) \
@@ -400,6 +402,8 @@ fn attest_sandbox(
 /// ([`DuplexTransport`], stdio backend [`StdioDuplexTransport`]) are
 /// separate from the protocol exchange.
 pub struct ProcessHost {
+    #[cfg(test)]
+    forced_cleanup_unconfirmed: AtomicBool,
     supervisor: ProcessSupervisor,
     config: ProcessHostConfig,
     transport: Mutex<StdioDuplexTransport>,
@@ -421,6 +425,36 @@ impl ProcessHost {
     /// deadline, so a missing or broken program fails at connect time, not
     /// on the first real call.
     pub async fn connect(config: ProcessHostConfig) -> AgentResult<Self> {
+        let mut owner = None;
+        Self::connect_retaining(config, &mut owner).await?;
+        Ok(owner.expect("successful handshake owns a host"))
+    }
+
+    /// Keep a failed startup's cleanup owner in the caller's slot. Replacing
+    /// adapters must use this entry and settle that owner before reconnecting.
+    pub async fn connect_retaining(
+        config: ProcessHostConfig,
+        owner: &mut Option<Self>,
+    ) -> AgentResult<()> {
+        if owner.is_some() {
+            return Err(AgentError::RecoveryRequired(
+                "process startup still has an owned cleanup".into(),
+            ));
+        }
+        *owner = Some(Self::spawn(config).await?);
+        let host = owner.as_mut().expect("spawn installed owner");
+        match host.handshake().await {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                host.poison_and_reap(format!("process handshake: {error}"))
+                    .await?;
+                owner.take();
+                Err(error)
+            }
+        }
+    }
+
+    async fn spawn(config: ProcessHostConfig) -> AgentResult<Self> {
         #[cfg(windows)]
         let (spawn_program, spawn_args) = if config.sandbox.integrity_write_roots.is_empty() {
             (config.program.clone(), config.args.clone())
@@ -512,7 +546,14 @@ impl ProcessHost {
             let apply_landlock = landlock_rules.is_some();
             #[cfg(not(target_os = "linux"))]
             let apply_landlock = false;
-            if cpu > 0 || nproc > 0 || memory > 0 || file > 0 || nofile > 0 || apply_landlock {
+            if cpu > 0
+                || nproc > 0
+                || memory > 0
+                || file > 0
+                || nofile > 0
+                || apply_landlock
+                || cfg!(target_os = "linux")
+            {
                 unsafe {
                     command.pre_exec(move || {
                         apply_unix_rlimits(cpu, nproc, memory, file, nofile)?;
@@ -532,7 +573,8 @@ impl ProcessHost {
         // child — a runaway subprocess must not survive its caller.
         #[cfg(unix)]
         command.process_group(0);
-        // Sandbox (Windows): create the Job-Object before spawning, then
+        // Windows lifetime ownership does not depend on optional quotas:
+        // create the Job-Object before spawning, then
         // spawn the child through the contained-spawn entry: CREATE_SUSPENDED,
         // the required job assignment while the child has not executed a
         // single instruction, and only then the confirmed resume. A
@@ -546,7 +588,7 @@ impl ProcessHost {
         // refusal states only that the configured inner containment was
         // not established, never that the tree would have escaped.
         #[cfg(windows)]
-        let created_job = job_object::create_job_object(&config.sandbox)?;
+        let created_job = Some(job_object::create_required_job_object(&config.sandbox)?);
         #[cfg(windows)]
         let mut child = {
             let required_job = created_job.as_ref().map(JobObject::raw_handle);
@@ -620,7 +662,9 @@ impl ProcessHost {
         }
 
         let max_frame_bytes = config.max_frame_bytes;
-        let mut host = Self {
+        let host = Self {
+            #[cfg(test)]
+            forced_cleanup_unconfirmed: AtomicBool::new(false),
             supervisor: ProcessSupervisor::new(
                 child,
                 pid,
@@ -641,52 +685,50 @@ impl ProcessHost {
             negotiated_features: ActiveFeatures::default(),
             attestation,
         };
+        Ok(host)
+    }
+
+    async fn handshake(&mut self) -> AgentResult<()> {
         let mut ping = json!({ "op": "ping", "host_epoch": 1u64 });
-        if !host.config.offered_features.is_empty() {
-            ping["features"] = json!(host.config.offered_features.as_slice());
+        if !self.config.offered_features.is_empty() {
+            ping["features"] = json!(self.config.offered_features.as_slice());
         }
         let response = match timeout(
-            host.config.startup_timeout,
-            host.exchange_response(
+            self.config.startup_timeout,
+            self.exchange_response(
                 ping,
                 None,
                 None,
-                Instant::now() + host.config.startup_timeout,
+                Instant::now() + self.config.startup_timeout,
             ),
         )
         .await
         {
             Ok(Ok(response)) => response,
             Ok(Err(error)) => {
-                host.poison_and_reap(format!("process handshake: {error}"))
-                    .await;
                 return Err(AgentError::Context(format!("process handshake: {error}")));
             }
             Err(_) => {
-                host.poison_and_reap("handshake ping timed out".into())
-                    .await;
                 return Err(AgentError::Context(format!(
                     "process '{}' did not respond to ping within {:?}",
-                    host.config.program, host.config.startup_timeout
+                    self.config.program, self.config.startup_timeout
                 )));
             }
         };
         let advertised = match ActiveFeatures::from_json_value(response.get("features")) {
             Ok(features) => features,
             Err(error) => {
-                host.poison_and_reap(format!("handshake features: {error}"))
-                    .await;
                 return Err(AgentError::Context(format!(
                     "process '{}' handshake features: {error}",
-                    host.config.program
+                    self.config.program
                 )));
             }
         };
-        host.negotiated_features = host.config.offered_features.intersect(&advertised);
+        self.negotiated_features = self.config.offered_features.intersect(&advertised);
         if let Some(peer) = response.get("epoch").and_then(Value::as_u64) {
-            host.peer_epoch.store(peer, Ordering::Relaxed);
+            self.peer_epoch.store(peer, Ordering::Relaxed);
         }
-        Ok(host)
+        Ok(())
     }
 
     /// Capabilities the OS actually applied to this child, with the
@@ -751,7 +793,7 @@ impl ProcessHost {
                     "request timed out after {:?}",
                     self.config.request_timeout
                 ))
-                .await;
+                .await?;
                 Err(AgentError::Context(format!(
                     "process '{}' request timed out after {:?}; connection poisoned",
                     self.config.program, self.config.request_timeout
@@ -785,7 +827,7 @@ impl ProcessHost {
                     "request timed out after {:?}",
                     self.config.request_timeout
                 ))
-                .await;
+                .await?;
                 Err(AgentError::Context(format!(
                     "process '{}' request timed out after {:?}; connection poisoned",
                     self.config.program, self.config.request_timeout
@@ -821,7 +863,7 @@ impl ProcessHost {
                     "request timed out after {:?}",
                     self.config.request_timeout
                 ))
-                .await;
+                .await?;
                 Err(AgentError::Context(format!(
                     "process '{}' request timed out after {:?}; connection poisoned",
                     self.config.program, self.config.request_timeout
@@ -883,7 +925,7 @@ impl ProcessHost {
     ) -> AgentResult<Value> {
         let result = self.exchange_once(op, broker, cancel, deadline).await;
         if self.poison_reason().is_some() {
-            self.supervisor.reap().await;
+            self.confirm_cleanup().await?;
         }
         result
     }
@@ -1326,11 +1368,27 @@ impl ProcessHost {
         ))
     }
 
-    /// Ask the child to exit gracefully, then reap it. The host is consumed,
-    /// so no further calls can ride a closing pipe.
-    pub async fn shutdown(self) {
+    /// Ask the child to exit gracefully, then confirm cleanup. The poisoned
+    /// host remains owned by the caller when cleanup cannot be confirmed.
+    pub async fn shutdown(&self) -> AgentResult<()> {
         let _ = self.call(json!({ "op": "shutdown" })).await;
-        self.supervisor.reap().await;
+        self.poison("process stopped by the host".into());
+        self.confirm_cleanup().await
+    }
+
+    async fn confirm_cleanup(&self) -> AgentResult<()> {
+        #[cfg(test)]
+        if self.forced_cleanup_unconfirmed.load(Ordering::Relaxed) {
+            return Err(AgentError::RecoveryRequired(
+                "injected unconfirmed process cleanup".into(),
+            ));
+        }
+        match self.supervisor.reap_outcome().await {
+            crate::ProcessCleanupOutcome::Unconfirmed { reason } => Err(
+                AgentError::RecoveryRequired(format!("process cleanup unconfirmed: {reason}")),
+            ),
+            _ => Ok(()),
+        }
     }
 
     fn transport_error(
@@ -1379,9 +1437,9 @@ impl ProcessHost {
         self.supervisor.kill_tree();
     }
 
-    async fn poison_and_reap(&self, reason: String) {
+    async fn poison_and_reap(&self, reason: String) -> AgentResult<()> {
         self.poison(reason);
-        self.supervisor.reap().await;
+        self.confirm_cleanup().await
     }
 
     fn record_poison(&self, reason: String) -> String {
@@ -1435,12 +1493,13 @@ fn map_contained_spawn_error(
 ///
 /// The child must have been spawned as a process-group leader on Unix
 /// (`process_group(0)`, so `kill(-pid)` reaches the whole tree); on Windows
-/// `taskkill /T` walks the tree from the pid. Shared by `ProcessHost`
+/// native enumeration enrolls verified descendants in a cleanup Job. Shared by `ProcessHost`
 /// (its child's whole tree) and the builtin `shell.exec` tool, so every
 /// process path kills the same way — a direct `child.kill()` alone would
 /// leave descendants running after cancellation.
 pub fn kill_process_tree(pid: u32) {
-    if pid == 0 {
+    // On POSIX, negating 1 selects kill(-1), a broadcast rather than a group.
+    if pid <= 1 {
         return;
     }
     #[cfg(unix)]
@@ -1474,13 +1533,15 @@ pub fn kill_process_tree(pid: u32) {
 #[cfg(windows)]
 mod job_object {
     use super::{AgentError, AgentResult, ProcessSandbox};
-    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, INVALID_HANDLE_VALUE,
+    };
     use windows_sys::Win32::System::JobObjects::{
         CreateJobObjectW, JOB_OBJECT_LIMIT_ACTIVE_PROCESS,
         JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
         JOB_OBJECT_LIMIT_PRIORITY_CLASS, JOB_OBJECT_LIMIT_PROCESS_MEMORY,
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
-        SetInformationJobObject, TerminateJobObject,
+        SetInformationJobObject,
     };
     use windows_sys::Win32::System::Threading::{
         NORMAL_PRIORITY_CLASS, OpenProcess, PROCESS_SET_QUOTA, PROCESS_TERMINATE,
@@ -1488,7 +1549,7 @@ mod job_object {
 
     /// RAII handle: the drop closes the handle, and `KILL_ON_JOB_CLOSE`
     /// turns that close into a whole-tree termination.
-    pub struct JobObject(HANDLE);
+    pub struct JobObject(HANDLE, crate::job_cleanup::CleanupTracker);
 
     // A Windows HANDLE is a kernel handle-table index: safe to move between
     // threads and share behind a lock (CloseHandle / TerminateJobObject are
@@ -1498,6 +1559,50 @@ mod job_object {
     unsafe impl Sync for JobObject {}
 
     impl JobObject {
+        /// A lifetime-only Job for native clients. Establish it before exec;
+        /// no priority/resource policy or breakaway permission is added here.
+        pub fn for_child_lifetime() -> AgentResult<Self> {
+            unsafe {
+                let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+                if job.is_null() || job == INVALID_HANDLE_VALUE {
+                    return Err(AgentError::Tool(format!(
+                        "create child lifetime job: {}",
+                        std::io::Error::last_os_error()
+                    )));
+                }
+                let owner = Self(job, Default::default());
+                let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+                info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                if SetInformationJobObject(
+                    job,
+                    JobObjectExtendedLimitInformation,
+                    std::ptr::from_ref(&info).cast(),
+                    std::mem::size_of_val(&info) as u32,
+                ) == 0
+                {
+                    return Err(AgentError::Tool(format!(
+                        "configure child lifetime job: {}",
+                        std::io::Error::last_os_error()
+                    )));
+                }
+                Ok(owner)
+            }
+        }
+
+        /// Shared suspended-create / Job-associate / confirmed-resume entry.
+        /// The caller keeps this Job for the entire returned child's lifetime.
+        pub fn spawn_tokio(
+            &self,
+            command: &mut tokio::process::Command,
+        ) -> AgentResult<tokio::process::Child> {
+            if self.1.requested() {
+                return Err(AgentError::InvalidRequest(
+                    "owned Job is already closing".into(),
+                ));
+            }
+            crate::contained_spawn::spawn_contained(command, Some(self.raw_handle()))
+                .map_err(|error| super::map_contained_spawn_error(error, "managed child"))
+        }
         /// The raw job handle, borrowed (the `JobObject` keeps ownership).
         /// The contained-spawn entry performs the required assignment
         /// through it before the child resumes.
@@ -1514,6 +1619,11 @@ mod job_object {
         /// contained-spawn entry) and fails closed on a refusal; this
         /// pid-based wrapper remains for direct job-quota tests.
         pub fn assign(&self, pid: u32) -> AgentResult<bool> {
+            if self.1.requested() {
+                return Err(AgentError::InvalidRequest(
+                    "owned Job is already closing".into(),
+                ));
+            }
             unsafe {
                 let process = OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, 0, pid);
                 if process.is_null() {
@@ -1527,9 +1637,84 @@ mod job_object {
             }
         }
 
-        /// Terminate every process in the job in one kernel call.
+        /// Capture bounded member evidence and request whole-Job termination.
+        /// This does not await exit; a complete receipt additionally requires
+        /// the pinned handles and accounting to agree.
         pub fn terminate(&self) -> bool {
-            unsafe { TerminateJobObject(self.0, 1) != 0 }
+            self.request_termination(
+                tokio::time::Instant::now() + crate::windows_tree::CLEANUP_BUDGET,
+            )
+            .is_ok()
+        }
+
+        /// Capture exact members and signal within the caller's deadline.
+        /// A failed observation is retained, even though the kill is attempted.
+        pub fn request_termination(&self, deadline: tokio::time::Instant) -> AgentResult<()> {
+            self.1
+                .request(self.0, deadline)
+                .map_err(AgentError::RecoveryRequired)
+        }
+
+        /// Terminate and observe the entire owned Job within the caller's
+        /// existing deadline. Keep this owner on error; root exit alone does
+        /// not establish that descendants have exited.
+        pub async fn terminate_and_confirm(
+            &self,
+            deadline: tokio::time::Instant,
+        ) -> AgentResult<()> {
+            self.request_termination(deadline)?;
+            loop {
+                if tokio::time::Instant::now() >= deadline {
+                    return Err(AgentError::RecoveryRequired(
+                        "owned Job exit was not confirmed before the cleanup deadline".into(),
+                    ));
+                }
+                if self
+                    .1
+                    .exited(self.0, deadline)
+                    .map_err(AgentError::RecoveryRequired)?
+                {
+                    return Ok(());
+                }
+                tokio::time::sleep_until(std::cmp::min(
+                    deadline,
+                    tokio::time::Instant::now() + std::time::Duration::from_millis(10),
+                ))
+                .await;
+            }
+        }
+
+        pub(crate) fn cleanup_confirmed(
+            &self,
+            deadline: std::time::Instant,
+        ) -> std::io::Result<bool> {
+            self.1
+                .exited(self.0, deadline.into())
+                .map_err(std::io::Error::other)
+        }
+
+        /// Kernel accounting for every member, including descendants whose
+        /// root has already exited. A query error is not an empty Job.
+        pub fn active_processes(&self) -> std::io::Result<u32> {
+            use windows_sys::Win32::System::JobObjects::{
+                JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JobObjectBasicAccountingInformation,
+                QueryInformationJobObject,
+            };
+            let mut info: JOBOBJECT_BASIC_ACCOUNTING_INFORMATION = unsafe { std::mem::zeroed() };
+            let ok = unsafe {
+                QueryInformationJobObject(
+                    self.0,
+                    JobObjectBasicAccountingInformation,
+                    std::ptr::from_mut(&mut info).cast(),
+                    std::mem::size_of_val(&info) as u32,
+                    std::ptr::null_mut(),
+                )
+            };
+            if ok == 0 {
+                Err(std::io::Error::last_os_error())
+            } else {
+                Ok(info.ActiveProcesses)
+            }
         }
     }
 
@@ -1541,19 +1726,38 @@ mod job_object {
         }
     }
 
-    /// Create a Job-Object from the sandbox's Windows quotas. Returns
-    /// `None` when no Windows quota was requested (the host then falls back
-    /// to `taskkill /T`). The caller assigns processes with
-    /// `JobObject::assign`.
+    /// Quota-only test helper. Production hosts always require lifetime
+    /// containment, including when no resource quota was requested.
+    #[cfg(test)]
     pub fn create_job_object(sandbox: &ProcessSandbox) -> AgentResult<Option<JobObject>> {
         if sandbox.process_limit == 0 && sandbox.job_max_memory_bytes == 0 {
             return Ok(None);
         }
+        create_required_job_object(sandbox).map(Some)
+    }
+
+    pub(crate) fn create_required_job_object(sandbox: &ProcessSandbox) -> AgentResult<JobObject> {
+        create_named_job_object(sandbox, None)
+    }
+
+    pub(crate) fn create_named_job_object(
+        sandbox: &ProcessSandbox,
+        name: Option<&[u16]>,
+    ) -> AgentResult<JobObject> {
         unsafe {
-            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            let job = CreateJobObjectW(
+                std::ptr::null(),
+                name.map_or(std::ptr::null(), |name| name.as_ptr()),
+            );
             if job == INVALID_HANDLE_VALUE || job.is_null() {
                 return Err(AgentError::Context(
                     "create job object for the sandbox failed".into(),
+                ));
+            }
+            if name.is_some() && GetLastError() == ERROR_ALREADY_EXISTS {
+                CloseHandle(job);
+                return Err(AgentError::RecoveryRequired(
+                    "verification Job identity already exists".into(),
                 ));
             }
             let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
@@ -1585,7 +1789,7 @@ mod job_object {
                     "set job object limits for the sandbox failed".into(),
                 ));
             }
-            Ok(Some(JobObject(job)))
+            Ok(JobObject(job, Default::default()))
         }
     }
 
@@ -1678,11 +1882,72 @@ pub fn probe_siblings(current_exe: &std::path::Path, name: &str) -> Option<std::
 }
 
 #[cfg(windows)]
-pub(crate) use job_object::JobObject;
+pub use job_object::JobObject;
+#[cfg(windows)]
+pub(crate) use job_object::{create_named_job_object, create_required_job_object};
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn unconfirmed_call_and_stop_keep_owner_and_refuse_replacement() {
+        let (program, args) = if cfg!(windows) {
+            ("ping", vec!["-n", "20", "127.0.0.1"])
+        } else {
+            ("sleep", vec!["20"])
+        };
+        let config = ProcessHostConfig {
+            program: program.into(),
+            args: args.into_iter().map(String::from).collect(),
+            env: vec![],
+            startup_timeout: Duration::from_millis(30),
+            request_timeout: Duration::from_millis(30),
+            max_frame_bytes: 1024,
+            max_call_bytes: 4096,
+            max_system_answer_bytes: 1024,
+            offered_features: Default::default(),
+            sandbox: Default::default(),
+        };
+        let mut owner = Some(ProcessHost::spawn(config.clone()).await.unwrap());
+        let host = owner.as_ref().unwrap();
+        let pid = host.supervisor.pid();
+        host.forced_cleanup_unconfirmed
+            .store(true, Ordering::Relaxed);
+        let call = host.call(json!({"op":"ping"})).await;
+        let stop = host.shutdown().await;
+        assert!(matches!(call, Err(AgentError::RecoveryRequired(_))));
+        assert!(matches!(stop, Err(AgentError::RecoveryRequired(_))));
+        assert_eq!(host.status().health, ConnectionHealth::Quarantined);
+        assert_eq!(host.supervisor.pid(), pid);
+        assert!(
+            ProcessHost::connect_retaining(config, &mut owner)
+                .await
+                .is_err()
+        );
+        let host = owner.as_ref().unwrap();
+        assert_eq!(host.supervisor.pid(), pid);
+        host.forced_cleanup_unconfirmed
+            .store(false, Ordering::Relaxed);
+        host.shutdown().await.unwrap();
+        assert_eq!(host.supervisor.pid(), 0);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn lifetime_job_does_not_attest_an_unconfigured_resource_quota() {
+        for memory in [0, 128 * 1024 * 1024] {
+            let sandbox = ProcessSandbox {
+                job_max_memory_bytes: memory,
+                ..ProcessSandbox::default()
+            };
+            let attestation = attest_sandbox(&sandbox, false, true);
+            attestation.validate().unwrap();
+            assert!(!attestation.capabilities.process_count_quota);
+            assert!(attestation.evidence.process_count_quota.is_none());
+            assert_eq!(attestation.capabilities.memory_quota, memory > 0);
+        }
+    }
 
     /// 证明串必须从真实配置值生成，且整体通过契约校验：布尔位与
     /// 证明一一对应，backend 标签有界。
@@ -2047,6 +2312,6 @@ mod tests {
             "the tail keeps the newest bytes, got: {:?}",
             tail.chars().rev().take(40).collect::<String>()
         );
-        host.shutdown().await;
+        host.shutdown().await.unwrap();
     }
 }

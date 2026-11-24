@@ -61,7 +61,7 @@ fn explicit_mode_maps_only_the_valid_boundary_and_preserves_all_roles_and_text()
     assert_eq!(cached["prompt_cache_options"], json!({"mode":"explicit"}));
     assert_eq!(
         cached["input"].as_array().unwrap().last().unwrap()["role"],
-        "system"
+        "user"
     );
     assert_eq!(
         cached["input"].as_array().unwrap().last().unwrap()["content"],
@@ -393,6 +393,13 @@ async fn actual_http_send_keeps_the_breakpoint_before_a_changed_state() {
 async fn serve_response_payloads(
     count: usize,
 ) -> (std::net::SocketAddr, tokio::task::JoinHandle<Vec<Value>>) {
+    serve_payloads(count, false).await
+}
+
+async fn serve_payloads(
+    count: usize,
+    chat: bool,
+) -> (std::net::SocketAddr, tokio::task::JoinHandle<Vec<Value>>) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -428,7 +435,11 @@ async fn serve_response_payloads(
             payloads.push(
                 serde_json::from_slice::<Value>(&bytes[header_end..header_end + length]).unwrap(),
             );
-            let body = "data: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"ok\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n";
+            let body = if chat {
+                "data: {\"choices\":[{\"delta\":{\"content\":\"ok\",\"tool_calls\":null},\"finish_reason\":\"stop\"}]}\n\ndata: {\"choices\":null,\"usage\":{\"prompt_tokens\":1024,\"completion_tokens\":1,\"prompt_tokens_details\":{\"cached_tokens\":896}}}\n\ndata: [DONE]\n\n"
+            } else {
+                "data: {\"type\":\"response.output_text.delta\",\"output_index\":0,\"delta\":\"ok\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"status\":\"completed\"}}\n\n"
+            };
             socket
                 .write_all(
                     format!(
@@ -443,6 +454,89 @@ async fn serve_response_payloads(
         payloads
     });
     (address, server)
+}
+
+#[tokio::test]
+async fn confirmed_chat_key_reaches_http_and_null_collections_preserve_known_cache_usage() {
+    use agent_contracts::{
+        CacheMechanism, CacheUsageReporting, ModelCacheCapabilities, ModelTransport,
+    };
+    for protocol in [OpenAiProtocol::Auto, OpenAiProtocol::Responses] {
+        assert!(
+            OpenAiProvider::new(config(protocol))
+                .with_prompt_cache_mode(OpenAiPromptCacheMode::ChatKeyed)
+                .is_err()
+        );
+    }
+    assert_eq!(
+        OpenAiPromptCacheMode::parse("chat_keyed").unwrap(),
+        OpenAiPromptCacheMode::ChatKeyed
+    );
+    let (address, server) = serve_payloads(4, true).await;
+    let mut config = config(OpenAiProtocol::ChatCompletions);
+    config.base_url = format!("http://{address}/v1");
+    let provider = OpenAiProvider::with_client(
+        config,
+        reqwest::Client::builder().no_proxy().build().unwrap(),
+    )
+    .with_prompt_cache_mode(OpenAiPromptCacheMode::ChatKeyed)
+    .unwrap();
+    // A routing key alone makes no claim about cache residency or reporting.
+    assert!(provider.cache_capabilities().is_none());
+    assert!(
+        OpenAiProvider::validate_cache_capabilities(
+            Some(ModelCacheCapabilities {
+                mechanism: CacheMechanism::ExplicitBreakpoints,
+                usage_reporting: CacheUsageReporting::ReadWrite,
+            }),
+            OpenAiPromptCacheMode::ChatKeyed
+        )
+        .is_err()
+    );
+    let mut first = request();
+    first.prompt_cache_key = Some("iso:tenant-a|task:42|lane:main".into());
+    first.cache_write_policy = Some(CacheWritePolicy::ExplicitOnly);
+    let mut next = first.clone();
+    next.messages.last_mut().unwrap().content = "next decision".into();
+    let mut other = first.clone();
+    other.prompt_cache_key = Some("iso:tenant-b|task:42|lane:main".into());
+    let mut keyless = first.clone();
+    keyless.prompt_cache_key = None;
+    for request in [first.clone(), next.clone(), other, keyless] {
+        let output = provider.complete(request).await.unwrap();
+        assert_eq!(output.content, "ok");
+        assert_eq!(output.usage.input_tokens, Some(1024));
+        assert_eq!(output.usage.cached_input_tokens, Some(896));
+        assert!(output.tool_calls.is_empty());
+    }
+    let mut sent = tokio::time::timeout(Duration::from_secs(5), server)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        sent[0]["prompt_cache_key"],
+        "iso:tenant-a|task:42|lane:main"
+    );
+    assert_eq!(sent[0]["prompt_cache_key"], sent[1]["prompt_cache_key"]);
+    assert_eq!(
+        sent[2]["prompt_cache_key"],
+        "iso:tenant-b|task:42|lane:main"
+    );
+    assert!(sent[3].get("prompt_cache_key").is_none());
+    for wire in &mut sent {
+        assert!(wire.get("prompt_cache_options").is_none());
+        assert!(!wire.to_string().contains("prompt_cache_breakpoint"));
+        wire.as_object_mut().unwrap().remove("prompt_cache_key");
+    }
+    let codec = ToolNameCodec::from_request(&first).unwrap();
+    assert_eq!(
+        sent[0],
+        build_chat_wire_request(&first, &provider.config, &codec)
+    );
+    assert_eq!(
+        sent[1],
+        build_chat_wire_request(&next, &provider.config, &codec)
+    );
 }
 
 fn explicit_provider(base_url: String) -> OpenAiProvider {

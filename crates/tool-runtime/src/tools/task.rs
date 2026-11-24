@@ -42,12 +42,17 @@ impl Tool for TaskCompleteTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "task.complete".into(),
-            description: "Close the entire active multi-turn task with a bounded summary. Do not use this merely to finish one turn or substep; an ordinary final response ends the turn without discarding task continuity. Runtime attaches current assistant-output and verification evidence itself.".into(),
+            description: "Propose durable Task closure. Runtime/Core rechecks policy and evidence; availability grants no permission. Ordinary final leaves Task open.".into(),
             input_schema: json!({
                 "type": "object",
                 "required": ["summary"],
                 "properties": {
-                    "summary": {"type": "string", "description": "Completion summary (bounded)"}
+                    "summary": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": MAX_COMPLETION_SUMMARY_CHARS,
+                        "description": "Nonblank summary."
+                    }
                 }
             }),
             risk: ToolRisk::ReadOnly,
@@ -152,6 +157,9 @@ mod tests {
     #[tokio::test]
     async fn packages_a_bounded_completion_proposal() {
         let tool = TaskCompleteTool::new();
+        let summary_schema = &tool.spec().input_schema["properties"]["summary"];
+        assert_eq!(summary_schema["minLength"], 1);
+        assert_eq!(summary_schema["maxLength"], MAX_COMPLETION_SUMMARY_CHARS);
         assert!(
             tool.spec().input_schema["properties"]
                 .get("artifacts")

@@ -1154,7 +1154,7 @@ async fn stored_search_rejects_an_oversized_replaced_blob_before_decoding() {
         item.id
     };
     std::fs::write(
-        dir.path().join(format!("{item_id}.json")),
+        crate::store::test_body_path(dir.path(), item_id),
         vec![b'x'; crate::store::MAX_CONTEXT_STORE_BLOB_BYTES + 1],
     )
     .unwrap();
@@ -1554,7 +1554,7 @@ async fn stored_raw_evidence_body_is_fetch_only_even_during_full_text_residuals(
     // If search ever reads the raw evidence blob, its corruption becomes a
     // hard error. The successful empty result therefore proves the raw body
     // was excluded from the residual read plan as well as final matching.
-    std::fs::write(dir.path().join(format!("{raw_id}.json")), b"corrupt").unwrap();
+    std::fs::write(crate::store::test_body_path(dir.path(), raw_id), b"corrupt").unwrap();
 
     let hidden = engine
         .search_external(ContextSearchQuery::new("fetch_only_raw_secret", 8))

@@ -45,6 +45,9 @@ fn main() {
         [_, cmd] if cmd == "jobprio" => jobprio_main(),
         [_, cmd] if cmd == "park" => park_main(),
         [_, cmd, dir] if cmd == "tree" => tree_main(dir),
+        [_, cmd, dir] if cmd == "tree-chain" => tree_chain_main(dir),
+        #[cfg(windows)]
+        [_, cmd, denied, address] if cmd == "verify-windows" => verify_windows(denied, address),
         [_, write_root, denied] => write_fence_main(write_root, denied),
         _ => {
             eprintln!(
@@ -52,6 +55,130 @@ fn main() {
             );
             std::process::exit(2);
         }
+    }
+}
+
+#[cfg(windows)]
+fn verify_windows(outside: &str, address: &str) {
+    use std::io::ErrorKind;
+    use std::net::TcpStream;
+    use std::time::Duration;
+
+    let scratch = std::path::PathBuf::from(std::env::var_os("AGENT_VERIFICATION_SCRATCH").unwrap());
+    let panic_path = scratch.join("failure.txt");
+    std::panic::set_hook(Box::new(move |error| {
+        let _ = std::fs::write(&panic_path, error.to_string());
+    }));
+    let denied =
+        |error: std::io::Error| assert_eq!(error.kind(), ErrorKind::PermissionDenied, "{error}");
+    assert_eq!(std::fs::read_to_string("permitted.txt").unwrap(), "allowed");
+    denied(std::fs::read(outside).unwrap_err());
+    denied(std::fs::write("permitted.txt", "refused").unwrap_err());
+    std::fs::write(scratch.join("proof.txt"), "isolated").unwrap();
+    if let Some(outside_low) = std::env::var_os("VERIFICATION_LOW_OUTSIDE") {
+        std::fs::write(
+            std::path::Path::new(&outside_low).join("blocked"),
+            "blocked",
+        )
+        .expect_err("quota verifier wrote to a separate writable Low-integrity directory");
+    }
+    use windows_sys::Win32::Networking::WinSock::{
+        WSACleanup, WSADATA, WSAEACCES, WSASYSCALLFAILURE, WSAStartup,
+    };
+    let mut data: WSADATA = unsafe { std::mem::zeroed() };
+    let started = unsafe { WSAStartup(0x0202, &mut data) };
+    if started == 0 {
+        denied(
+            TcpStream::connect_timeout(&address.parse().unwrap(), Duration::from_secs(2))
+                .unwrap_err(),
+        );
+        unsafe {
+            WSACleanup();
+        }
+    } else {
+        // LPAC may deny the Winsock provider registry before a socket exists.
+        assert!(
+            matches!(started, WSAEACCES | WSASYSCALLFAILURE),
+            "Winsock status {started}"
+        );
+    }
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+    child.arg("park");
+    match child.spawn() {
+        Err(error) => assert!(
+            error.kind() == ErrorKind::PermissionDenied || error.raw_os_error() == Some(1816),
+            "{error}"
+        ),
+        Ok(mut escaped) => {
+            let _ = escaped.kill();
+            let _ = escaped.wait();
+            panic!("single-process Job admitted another child");
+        }
+    }
+    verify_windows_job_limits();
+    eprintln!("Windows sandbox proof complete");
+    println!("RESULT:PASS");
+}
+
+#[cfg(windows)]
+fn verify_windows_job_limits() {
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::System::JobObjects::{
+        JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP, JOBOBJECT_CPU_RATE_CONTROL_INFORMATION,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectCpuRateControlInformation,
+        JobObjectExtendedLimitInformation, QueryInformationJobObject,
+    };
+    use windows_sys::Win32::System::Memory::{
+        MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc, VirtualFree,
+    };
+    use windows_sys::Win32::System::Threading::GetActiveProcessorCount;
+
+    let mut quotas: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
+    let mut cpu: JOBOBJECT_CPU_RATE_CONTROL_INFORMATION = unsafe { std::mem::zeroed() };
+    assert_ne!(
+        unsafe {
+            QueryInformationJobObject(
+                null_mut(),
+                JobObjectExtendedLimitInformation,
+                (&mut quotas as *mut JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+                std::mem::size_of_val(&quotas) as u32,
+                null_mut(),
+            )
+        },
+        0
+    );
+    assert_ne!(
+        unsafe {
+            QueryInformationJobObject(
+                null_mut(),
+                JobObjectCpuRateControlInformation,
+                (&mut cpu as *mut JOBOBJECT_CPU_RATE_CONTROL_INFORMATION).cast(),
+                std::mem::size_of_val(&cpu) as u32,
+                null_mut(),
+            )
+        },
+        0
+    );
+    assert_eq!(quotas.JobMemoryLimit, 256 * 1024 * 1024);
+    assert_eq!(quotas.BasicLimitInformation.ActiveProcessLimit, 1);
+    assert_ne!(cpu.ControlFlags & JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP, 0);
+    assert_eq!(
+        unsafe { cpu.Anonymous.CpuRate },
+        10_000 / unsafe { GetActiveProcessorCount(u16::MAX) }
+    );
+    let oversized = unsafe {
+        VirtualAlloc(
+            null(),
+            512 * 1024 * 1024,
+            MEM_COMMIT | MEM_RESERVE,
+            PAGE_READWRITE,
+        )
+    };
+    if !oversized.is_null() {
+        unsafe {
+            VirtualFree(oversized, 0, MEM_RELEASE);
+        }
+        panic!("256 MiB Job accepted an over-limit commitment");
     }
 }
 
@@ -83,6 +210,21 @@ fn tree_main(dir: &str) -> ! {
     let pids = format!("{}\n{}\n", std::process::id(), descendant.id());
     std::fs::write(std::path::Path::new(dir).join("tree.pids"), pids)
         .expect("write tree.pids into the given directory");
+    park_main()
+}
+
+fn tree_chain_main(dir: &str) -> ! {
+    let nested = std::path::Path::new(dir).join("nested");
+    std::fs::create_dir_all(&nested).unwrap();
+    #[allow(clippy::zombie_processes)]
+    let _child = std::process::Command::new(std::env::current_exe().unwrap())
+        .arg("tree")
+        .arg(nested)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
     park_main()
 }
 

@@ -73,7 +73,7 @@ pub struct ReplayConfig {
 impl Default for ReplayConfig {
     fn default() -> Self {
         Self {
-            system_prompt: agent_contracts::DEFAULT_CODING_AGENT_SYSTEM_PROMPT.to_string(),
+            system_prompt: agent_contracts::DEFAULT_AGENT_SYSTEM_PROMPT.to_string(),
             budget_tokens: 24_000,
             artifact_workspace: None,
         }
@@ -406,6 +406,7 @@ pub(crate) async fn run_engine_observing(
                     // acknowledgements existed: materialize used to reinforce
                     // its whole preview immediately.
                     let ack = ContextConsumptionAck {
+                        file_body_windows: Vec::new(),
                         turn_id: TurnId::new(),
                         operation_id: OperationId::new(),
                         model_round: snapshot_builds,
@@ -451,6 +452,7 @@ pub(crate) async fn run_engine_observing(
                     );
                 }
                 let local_ack = ContextConsumptionAck {
+                    file_body_windows: Vec::new(),
                     turn_id: ack.turn_id,
                     operation_id: ack.operation_id,
                     model_round: ack.model_round,
@@ -1177,6 +1179,7 @@ mod tests {
                 5,
                 RuntimeEvent::ContextConsumed {
                     ack: ContextConsumptionAck {
+                        file_body_windows: Vec::new(),
                         turn_id: TurnId::new(),
                         operation_id: OperationId::new(),
                         model_round: 0,
@@ -1254,6 +1257,7 @@ mod tests {
                 5,
                 RuntimeEvent::ContextConsumed {
                     ack: ContextConsumptionAck {
+                        file_body_windows: Vec::new(),
                         turn_id: TurnId::new(),
                         operation_id: OperationId::new(),
                         model_round: 1,

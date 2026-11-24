@@ -243,6 +243,7 @@ fn idle_checkpoint_payload() -> Vec<u8> {
     let checkpoint = RuntimeCheckpoint {
         version: RUNTIME_CHECKPOINT_VERSION,
         run_metadata: RunMetadata {
+            task_workspace_binding: None,
             run_id: RunId::new(),
             created_at_ms: 1,
             provider_profile_digest: String::new(),

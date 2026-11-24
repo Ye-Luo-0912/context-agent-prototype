@@ -66,6 +66,7 @@ impl ModelTransport for PagingModel {
                     arguments: json!({"pattern": "match_", "limit": 300}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }),
             (Some(cursor), 0) => Ok(ModelOutput {
                 content: String::new(),
@@ -75,11 +76,13 @@ impl ModelTransport for PagingModel {
                     arguments: json!({"pattern": "match_", "limit": 300, "cursor": cursor}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }),
             _ => Ok(ModelOutput {
                 content: "[scripted] paging done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             }),
         }
     }

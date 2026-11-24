@@ -45,12 +45,14 @@ impl ModelTransport for OneRoundToolThenFinishModel {
                     arguments: json!({"path": "README.md"}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "done reading".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }

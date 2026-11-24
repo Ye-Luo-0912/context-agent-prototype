@@ -108,6 +108,9 @@ pub fn terminate_matching_process_tree(
     pid: u32,
     identity_token: &str,
 ) -> Result<ProcessCleanupOutcome, String> {
+    if pid <= 1 {
+        return Err("system PID is not a managed child".into());
+    }
     #[cfg(windows)]
     {
         windows_terminate_matching_tree(pid, identity_token)
@@ -127,6 +130,9 @@ fn terminate_observed(
     mut inspect: impl FnMut(u32) -> Result<ProcessState, String>,
     signal: impl FnOnce(u32) -> Result<(), String>,
 ) -> Result<ProcessCleanupOutcome, String> {
+    if pid <= 1 {
+        return Err("system PID is not a managed child".into());
+    }
     match inspect(pid)? {
         ProcessState::Exited => return Ok(ProcessCleanupOutcome::AlreadyExited),
         ProcessState::Running(identity) => {
@@ -184,7 +190,7 @@ fn identity_token(pid: u32) -> Result<String, String> {
 }
 
 #[cfg(windows)]
-fn windows_process_handle(
+pub(super) fn windows_process_handle(
     pid: u32,
     access: u32,
 ) -> Result<std::os::windows::io::OwnedHandle, std::io::Error> {
@@ -199,7 +205,9 @@ fn windows_process_handle(
 }
 
 #[cfg(windows)]
-fn windows_token_from_handle(handle: &std::os::windows::io::OwnedHandle) -> Result<String, String> {
+pub(super) fn windows_token_from_handle(
+    handle: &std::os::windows::io::OwnedHandle,
+) -> Result<String, String> {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Foundation::FILETIME;
     use windows_sys::Win32::System::Threading::GetProcessTimes;
@@ -321,29 +329,15 @@ pub(crate) fn windows_kill_process_tree(pid: u32) {
 }
 
 #[cfg(windows)]
-fn windows_signal_tree(pid: u32, handle: &std::os::windows::io::OwnedHandle) -> Result<(), String> {
+pub(super) fn windows_signal_tree(
+    pid: u32,
+    handle: &std::os::windows::io::OwnedHandle,
+) -> Result<(), String> {
     use std::os::windows::io::AsRawHandle;
-    use std::os::windows::process::CommandExt;
-    use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, TerminateProcess};
+    use windows_sys::Win32::System::Threading::TerminateProcess;
 
-    let tree_result = (|| {
-        let directory = windows_system_directory()?;
-        let mut helper = std::process::Command::new(directory.join("taskkill.exe"))
-            .args(["/PID", &pid.to_string(), "/T", "/F"])
-            .current_dir(&directory)
-            .env_clear()
-            .env(
-                "SystemRoot",
-                directory.parent().ok_or("system directory has no parent")?,
-            )
-            .creation_flags(CREATE_NO_WINDOW)
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .spawn()
-            .map_err(|error| format!("start system tree helper: {error}"))?;
-        wait_for_tree_helper(&mut helper, std::time::Duration::from_secs(2))
-    })();
+    let tree_result =
+        crate::windows_tree::terminate(pid, handle, crate::windows_tree::CLEANUP_BUDGET);
     // Use the already-owned handle. An exited process can reject another
     // terminate call with ACCESS_DENIED, so check that same object's wait
     // state before classifying it as a failure.
@@ -357,46 +351,6 @@ fn windows_signal_tree(pid: u32, handle: &std::os::windows::io::OwnedHandle) -> 
         }
     }
     tree_result
-}
-
-#[cfg(windows)]
-fn windows_system_directory() -> Result<std::path::PathBuf, String> {
-    use std::os::windows::ffi::OsStringExt;
-    use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
-    let mut buffer = [0u16; 32768];
-    let len = unsafe { GetSystemDirectoryW(buffer.as_mut_ptr(), buffer.len() as u32) } as usize;
-    if len == 0 || len >= buffer.len() {
-        return Err(format!(
-            "resolve system directory: {}",
-            std::io::Error::last_os_error()
-        ));
-    }
-    Ok(std::ffi::OsString::from_wide(&buffer[..len]).into())
-}
-
-#[cfg(windows)]
-fn wait_for_tree_helper(
-    child: &mut std::process::Child,
-    budget: std::time::Duration,
-) -> Result<(), String> {
-    let deadline = std::time::Instant::now() + budget;
-    let reason = loop {
-        match child.try_wait() {
-            Ok(Some(status)) if status.success() => return Ok(()),
-            Ok(Some(status)) => return Err(format!("tree helper failed: {status}")),
-            Err(error) => break format!("observe tree helper: {error}"),
-            Ok(None) if std::time::Instant::now() >= deadline => {
-                break "tree helper timed out".into();
-            }
-            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(10)),
-        }
-    };
-    let _ = child.kill();
-    let reap_deadline = std::time::Instant::now() + std::time::Duration::from_millis(250);
-    while matches!(child.try_wait(), Ok(None)) && std::time::Instant::now() < reap_deadline {
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    Err(reason)
 }
 
 #[cfg(unix)]
@@ -420,7 +374,7 @@ fn linux_inspect_process(pid: u32) -> Result<ProcessState, String> {
     if pid > i32::MAX as u32 {
         return Err("invalid positive process id".into());
     }
-    let stat = match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+    let stat = match crate::linux_group::read_stat(pid) {
         Ok(stat) => stat,
         Err(error) => {
             // hidepid/proc permissions can hide a live PID. Missing proc data
@@ -431,11 +385,13 @@ fn linux_inspect_process(pid: u32) -> Result<ProcessState, String> {
             };
         }
     };
-    let state = stat
-        .rsplit_once(')')
-        .and_then(|(_, rest)| rest.split_whitespace().next())
+    let tail = crate::linux_group::stat_tail(&stat)
+        .map_err(|error| format!("process {pid} stat: {error}"))?;
+    let state = tail
+        .split(u8::is_ascii_whitespace)
+        .find(|field| !field.is_empty())
         .ok_or_else(|| format!("process {pid} stat is missing state"))?;
-    if matches!(state, "Z" | "X") {
+    if matches!(state, b"Z" | b"X" | b"x") {
         return Ok(ProcessState::Exited);
     }
     Ok(ProcessState::Running(ProcessIdentity {
@@ -445,16 +401,16 @@ fn linux_inspect_process(pid: u32) -> Result<ProcessState, String> {
 }
 
 #[cfg(target_os = "linux")]
-fn linux_token_from_stat(pid: u32, stat: &str) -> Result<String, String> {
+fn linux_token_from_stat(pid: u32, stat: &[u8]) -> Result<String, String> {
     let boot_id = std::fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .map_err(|error| format!("read boot id: {error}"))?;
-    let after_comm = stat
-        .rsplit_once(')')
-        .map(|(_, rest)| rest)
-        .ok_or_else(|| format!("process {pid} stat is missing comm"))?;
+    let after_comm = crate::linux_group::stat_tail(stat)
+        .map_err(|error| format!("process {pid} stat: {error}"))?;
     let starttime = after_comm
-        .split_whitespace()
+        .split(u8::is_ascii_whitespace)
+        .filter(|field| !field.is_empty())
         .nth(19)
+        .and_then(|field| std::str::from_utf8(field).ok())
         .ok_or_else(|| format!("process {pid} stat is missing starttime"))?;
     starttime
         .parse::<u64>()
@@ -470,7 +426,7 @@ fn linux_identity_token(pid: u32) -> Result<String, String> {
     if pid > i32::MAX as u32 {
         return Err("invalid positive process id".into());
     }
-    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat"))
+    let stat = crate::linux_group::read_stat(pid)
         .map_err(|error| format!("read process {pid} stat: {error}"))?;
     linux_token_from_stat(pid, &stat)
 }
@@ -493,21 +449,28 @@ pub fn process_group_members(pgid: u32) -> Result<Vec<u32>, String> {
         let Ok(pid) = name.parse::<u32>() else {
             continue;
         };
-        let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
+        let Ok(stat) = crate::linux_group::read_stat(pid) else {
             continue;
         };
-        let Some((_, fields)) = stat.rsplit_once(')') else {
+        let Ok(fields) = crate::linux_group::stat_tail(&stat) else {
             continue;
         };
-        let mut fields = fields.split_whitespace();
+        let mut fields = fields
+            .split(u8::is_ascii_whitespace)
+            .filter(|field| !field.is_empty());
         match fields.next() {
             // A zombie still occupies its group but can never observe its
             // pipe or signal anyone: not a live containment member.
-            Some("Z") | Some("X") | None => continue,
+            Some(b"Z") | Some(b"X") | Some(b"x") | None => continue,
             _ => {}
         }
         // After the state field: ppid, then pgrp.
-        if fields.nth(1).and_then(|pgrp| pgrp.parse::<u32>().ok()) == Some(pgid) {
+        if fields
+            .nth(1)
+            .and_then(|pgrp| std::str::from_utf8(pgrp).ok())
+            .and_then(|pgrp| pgrp.parse::<u32>().ok())
+            == Some(pgid)
+        {
             members.push(pid);
         }
     }
@@ -517,6 +480,67 @@ pub fn process_group_members(pgid: u32) -> Result<Vec<u32>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cleanup_rejects_system_ids_before_observation_or_signalling() {
+        for pid in [0, 1] {
+            assert!(
+                terminate_observed(
+                    pid,
+                    "identity",
+                    |_| panic!("system PID must not be inspected"),
+                    |_| panic!("system PID must not be signalled")
+                )
+                .is_err()
+            );
+            assert!(terminate_matching_process_tree(pid, "identity").is_err());
+            crate::kill_process_tree(pid); // guarded no-op; never translates 1 to a broadcast
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_identity_accepts_a_truncated_non_utf8_kernel_comm() {
+        let dir = tempfile::tempdir().unwrap();
+        let executable = dir.path().join("🦀🦀🦀🦀");
+        std::fs::copy("/bin/sleep", &executable).unwrap();
+        let mut command = std::process::Command::new(executable);
+        command.arg("30");
+        let mut child = crate::CommandChild::spawn(&mut command).unwrap();
+        let pid = child.id();
+        let raw = std::fs::read(format!("/proc/{pid}/stat")).unwrap();
+        assert!(
+            std::str::from_utf8(&raw).is_err(),
+            "fixture must exercise an invalid UTF-8 comm"
+        );
+        let identity = capture_process_identity(pid);
+        let running = inspect_process(pid);
+        assert_eq!(
+            child.terminate(std::time::Duration::from_secs(5)),
+            ProcessCleanupOutcome::ExitConfirmed
+        );
+        assert!(identity.is_ok(), "{identity:?}");
+        assert!(
+            matches!(running, Ok(ProcessState::Running(_))),
+            "{running:?}"
+        );
+    }
+
+    #[cfg(windows)]
+    fn windows_system_directory() -> Result<std::path::PathBuf, String> {
+        use std::os::windows::ffi::OsStringExt;
+        let mut buffer = [0u16; 32768];
+        let len = unsafe {
+            windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW(
+                buffer.as_mut_ptr(),
+                buffer.len() as u32,
+            )
+        } as usize;
+        if len == 0 || len >= buffer.len() {
+            return Err("cannot resolve system fixture directory".into());
+        }
+        Ok(std::ffi::OsString::from_wide(&buffer[..len]).into())
+    }
 
     fn running(token: &str) -> Result<ProcessState, String> {
         Ok(ProcessState::Running(ProcessIdentity {
@@ -635,16 +659,26 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn wedged_tree_helper_is_terminated_within_the_cleanup_budget() {
-        let mut helper = windows_sleeper();
-        let start = std::time::Instant::now();
-        let result = wait_for_tree_helper(&mut helper, std::time::Duration::from_millis(50));
+    fn exhausted_native_budget_cannot_signal_or_confirm_a_process() {
+        let mut child = windows_sleeper();
+        let pid = child.id();
+        let handle = windows_process_handle(
+            pid,
+            windows_sys::Win32::System::Threading::PROCESS_QUERY_LIMITED_INFORMATION
+                | windows_sys::Win32::System::Threading::PROCESS_SYNCHRONIZE,
+        )
+        .unwrap();
+        let started = std::time::Instant::now();
+        let wrong =
+            crate::windows_tree::terminate(pid + 1, &handle, std::time::Duration::from_secs(2));
+        assert!(wrong.unwrap_err().contains("does not match"));
+        let result = crate::windows_tree::terminate(pid, &handle, std::time::Duration::ZERO);
+        let alive = child.try_wait().unwrap().is_none();
+        child.kill().unwrap();
+        child.wait().unwrap();
         assert!(result.unwrap_err().contains("timed out"));
-        assert!(start.elapsed() < std::time::Duration::from_secs(2));
-        assert!(
-            helper.try_wait().unwrap().is_some(),
-            "owned helper must be reaped"
-        );
+        assert!(alive);
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
     }
 
     #[cfg(windows)]

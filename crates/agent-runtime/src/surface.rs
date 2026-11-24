@@ -55,6 +55,7 @@ pub(crate) struct RoundSurfacePlan {
     omitted_total: usize,
     mandatory: HashSet<String>,
     task_preferred: HashSet<String>,
+    pending_loads: HashSet<String>,
     legacy_generation: u64,
     source_revisions: ToolSurfaceSourceRevisions,
     /// Compiled once per round before the model input is assembled; the
@@ -68,6 +69,134 @@ pub(crate) struct RoundSurfacePlan {
     /// [`Self::force_budget_finalization`]. `None` marks an ordinary
     /// execution round whose MustSurface obligations stay enforced.
     text_only: Option<TextOnlyFinalizationReason>,
+    validation_definitions: BTreeMap<String, String>,
+}
+
+/// Exact registered references are part of the schema that is budgeted and
+/// compiled, rather than suggestions appended to tool-result prose. Null or
+/// omission still denotes an explicitly unlinked diagnostic invocation.
+pub(crate) fn bind_validation_references(
+    snapshot: &mut ToolSurfaceSnapshot,
+    checks: &[agent_contracts::ValidationCheckProposal],
+) {
+    snapshot.validation_definitions = checks
+        .iter()
+        .map(|check| {
+            (
+                check.id.clone(),
+                agent_contracts::validation_check_definition(check),
+            )
+        })
+        .collect();
+    if checks.is_empty() {
+        return;
+    }
+    // Reference membership has no ordering semantics. Use the same canonical
+    // keys as the definition fence so a plan reorder does not churn schemas.
+    let values: Vec<_> = snapshot
+        .validation_definitions
+        .keys()
+        .map(|id| serde_json::json!(id))
+        .chain(std::iter::once(serde_json::Value::Null))
+        .collect();
+    for spec in &mut snapshot.specs {
+        if matches!(
+            spec.name.as_str(),
+            "process.run" | "process.session" | "verify.run"
+        ) && let Some(field) = spec
+            .input_schema
+            .pointer_mut("/properties/validation_check_id")
+        {
+            field["enum"] = serde_json::json!(values);
+        }
+    }
+}
+
+/// A plan edit between model selection and dispatch may narrow references,
+/// never retag an invocation with the replacement definition. Core performs
+/// the normal typed schema refusal before approval and actual execution.
+pub(crate) fn narrow_validation_reference(
+    surface: &mut ToolSurfaceSnapshot,
+    call: &agent_contracts::ToolCall,
+    checks: &[agent_contracts::ValidationCheckProposal],
+) -> Option<ValidationReferenceRepair> {
+    if !matches!(
+        call.name.as_str(),
+        "process.run" | "process.session" | "verify.run"
+    ) {
+        return None;
+    }
+    let id = call.arguments["validation_check_id"].as_str()?;
+    if surface.validation_definitions.is_empty() && checks.is_empty() {
+        return None;
+    }
+    // Unknown ids are already excluded by the published enum. Retain that
+    // profile so Core's existing structural repair carries the registered ids.
+    if !surface.validation_definitions.is_empty()
+        && !surface.validation_definitions.contains_key(id)
+    {
+        return None;
+    }
+    let stable = checks
+        .iter()
+        .find(|check| check.id == id)
+        .is_some_and(|check| {
+            surface.validation_definitions.get(id)
+                == Some(&agent_contracts::validation_check_definition(check))
+        });
+    if stable {
+        return None;
+    }
+    if let Some(spec) = surface.specs.iter().find(|spec| spec.name == call.name) {
+        let mut schema = spec.input_schema.clone();
+        if let Some(field) = schema.pointer_mut("/properties/validation_check_id") {
+            field["enum"] = serde_json::json!([null]);
+            // The same supported nullable field compiled in the round plan;
+            // this replaces only its finite value set with a strict subset.
+            let profile = SchemaProfile::compile(&schema)
+                .expect("narrowing a compiled native enum is supported");
+            surface.schema_profiles.insert(call.name.clone(), profile);
+            return Some(ValidationReferenceRepair {
+                check_id: agent_contracts::bounded_text_chars(
+                    id,
+                    agent_contracts::MAX_VALIDATION_CHECK_ID_CHARS,
+                ),
+                currently_registered: checks.iter().any(|check| check.id == id),
+            });
+        }
+    }
+    None
+}
+
+/// Runtime knows why it narrowed this round's reference. Preserve Core's
+/// no-dispatch schema refusal and explain the temporal boundary before that
+/// refusal is journaled or projected to the model.
+pub(crate) struct ValidationReferenceRepair {
+    check_id: String,
+    currently_registered: bool,
+}
+
+impl ValidationReferenceRepair {
+    pub(crate) fn annotate(&self, output: &mut agent_contracts::ToolOutput) {
+        if output.ok
+            || output.metadata["executed"] != false
+            || output.metadata["schema"]["pointer"] != "/validation_check_id"
+        {
+            return;
+        }
+        let repair = serde_json::json!({
+            "check_id":self.check_id,
+            "reason":"definition_changed_since_model_request",
+            "currently_registered":self.currently_registered,
+            "action":"refresh_model_round",
+            "automatic_retry":false,
+        });
+        output.model_content = format!(
+            "validation_reference_repair: {repair}\nThe registered check changed after this model request (for example, an earlier task.manage in this batch). The null-only constraint applies to this stale call. On the next model round, use the current registered check definition and keep validation_check_id for a linked check. If the check was removed, resolve its intended scope through task.manage first. Normal Core validation and approval still apply.\n{}",
+            output.model_content
+        );
+        output.metadata["validation_reference_repair"] = repair;
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -80,12 +209,28 @@ pub(crate) struct SurfaceReportContext {
 }
 
 impl RoundSurfacePlan {
+    #[cfg(test)]
+    fn build(
+        candidates: ToolSurfaceSnapshot,
+        requirements: &[ToolSurfaceRequirement],
+        may_omit: impl Fn(&str) -> bool,
+    ) -> Self {
+        Self::build_for_decision(candidates, requirements, &[], false, may_omit)
+    }
+
     /// Build the initial 4096-token projection from the complete Loaded
     /// candidate set. Fail-closed dispatcher entries and Task MustSurface
     /// entries are mandatory; KeepReady stays catalog-ready but prompt-cold.
-    pub(crate) fn build(
+    /// Accepted loads awaiting their exact call have the first optional fit,
+    /// above ordinary task preferences. They neither become mandatory nor
+    /// grant permission; the actor owns consumption of these pending names.
+    /// Known-unavailable closure authority is excluded before any fit test;
+    /// every other dispatcher/Task MustSurface obligation remains enforced.
+    pub(crate) fn build_for_decision(
         candidates: ToolSurfaceSnapshot,
         requirements: &[ToolSurfaceRequirement],
+        pending_loads: &[String],
+        unavailable_closure: bool,
         may_omit: impl Fn(&str) -> bool,
     ) -> Self {
         let mut requested = BTreeMap::new();
@@ -106,6 +251,7 @@ impl RoundSurfacePlan {
         let mut origins = BTreeMap::new();
         let mut mandatory = HashSet::new();
         let mut task_preferred = HashSet::new();
+        let pending_loads: HashSet<_> = pending_loads.iter().cloned().collect();
         let mut omissions = candidates.omissions;
         let mut omitted_total = candidates.omitted_total.max(omissions.len());
         for omission in &mut omissions {
@@ -120,6 +266,8 @@ impl RoundSurfacePlan {
                 || requested_demand == Some(ToolSurfaceDemand::MustSurface)
             {
                 ToolSurfaceDemand::MustSurface
+            } else if pending_loads.contains(&spec.name) {
+                ToolSurfaceDemand::PreferSurface
             } else {
                 requested_demand.unwrap_or(ToolSurfaceDemand::PreferSurface)
             };
@@ -138,7 +286,26 @@ impl RoundSurfacePlan {
 
             let spec = spec.compact_for_model_surface();
 
-            if demand == ToolSurfaceDemand::KeepReady {
+            // A known-unavailable action must not consume the mandatory
+            // budget and evict legal optional work before being removed.
+            // Preserve its demand/provenance in the same bounded audit lane.
+            if unavailable_closure && spec.name == "task.complete" {
+                let approx_tokens = approx_layer_tokens(&spec);
+                if omissions.len() >= MAX_SNAPSHOT_OMISSIONS {
+                    omissions.pop();
+                }
+                push_omission(
+                    &mut omissions,
+                    &mut omitted_total,
+                    ToolSurfaceOmission {
+                        tool_name: spec.name,
+                        demand,
+                        origin,
+                        reason: ToolSurfaceOmissionReason::CompletionAuthorityUnavailable,
+                        approx_tokens,
+                    },
+                );
+            } else if demand == ToolSurfaceDemand::KeepReady {
                 let approx_tokens = approx_layer_tokens(&spec);
                 push_omission(
                     &mut omissions,
@@ -160,23 +327,28 @@ impl RoundSurfacePlan {
                 if explicitly_preferred {
                     task_preferred.insert(spec.name.clone());
                 }
-                optional_specs.push((explicitly_preferred, spec));
+                let priority = if pending_loads.contains(&spec.name) {
+                    2
+                } else {
+                    u8::from(explicitly_preferred)
+                };
+                optional_specs.push((priority, spec));
             }
         }
 
         mandatory_specs.sort_by(|a, b| a.name.cmp(&b.name));
-        optional_specs.sort_by(|(left_preferred, left), (right_preferred, right)| {
-            right_preferred
-                .cmp(left_preferred)
+        optional_specs.sort_by(|(left_priority, left), (right_priority, right)| {
+            right_priority
+                .cmp(left_priority)
                 .then_with(|| approx_layer_tokens(left).cmp(&approx_layer_tokens(right)))
                 .then_with(|| left.name.cmp(&right.name))
         });
 
         let mut specs = mandatory_specs;
         let mut saturated_group = None;
-        for (explicitly_preferred, spec) in optional_specs {
+        for (priority, spec) in optional_specs {
             let cost = approx_layer_tokens(&spec);
-            if saturated_group != Some(explicitly_preferred) {
+            if saturated_group != Some(priority) {
                 specs.push(spec);
                 if approx_layer_tokens(&specs) <= MAX_TOOL_SURFACE_TOKENS {
                     continue;
@@ -186,7 +358,7 @@ impl RoundSurfacePlan {
                 // priority group is at least as expensive. A lower-priority
                 // group still gets one fresh fit check because it may start
                 // with a smaller schema.
-                saturated_group = Some(explicitly_preferred);
+                saturated_group = Some(priority);
                 let spec = specs.pop().expect("the just-pushed schema exists");
                 let origin = origins
                     .get(&spec.name)
@@ -221,7 +393,15 @@ impl RoundSurfacePlan {
                 },
             );
         }
-        specs.sort_by(|a, b| a.name.cmp(&b.name));
+        // Keep the configured base ahead of on-demand tools. A temporary
+        // task requirement can change an optional tool's admission priority
+        // without moving it into the base's serialized prefix.
+        specs.sort_by(|a, b| {
+            let key = |spec: &ToolSpec| {
+                origins.get(&spec.name) != Some(&ToolSurfaceOrigin::DispatcherRequired)
+            };
+            (key(a), &a.name).cmp(&(key(b), &b.name))
+        });
 
         let mut source_revisions = candidates.source_revisions;
         if source_revisions.builtin_catalog_generation == 0
@@ -230,7 +410,7 @@ impl RoundSurfacePlan {
             source_revisions.builtin_catalog_generation = candidates.generation;
         }
 
-        Self {
+        let mut plan = Self {
             specs,
             demands,
             origins,
@@ -238,13 +418,23 @@ impl RoundSurfacePlan {
             omitted_total,
             mandatory,
             task_preferred,
+            pending_loads,
             legacy_generation: candidates.generation,
             source_revisions,
             schema_profiles: BTreeMap::new(),
             schema_rejected: Vec::new(),
             schema_compiled: false,
             text_only: None,
+            validation_definitions: candidates.validation_definitions,
+        };
+        if unavailable_closure {
+            plan.record_unavailable_closure(
+                requirements
+                    .iter()
+                    .find(|requirement| requirement.tool_name == "task.complete"),
+            );
         }
+        plan
     }
 
     pub(crate) fn specs(&self) -> &[ToolSpec] {
@@ -305,6 +495,47 @@ impl RoundSurfacePlan {
         );
     }
 
+    /// Record the closure exclusion, including when absent from the catalog.
+    /// The candidate was excluded before packing; this cannot free a budget
+    /// slot after optional candidates have already been discarded.
+    fn record_unavailable_closure(&mut self, requirement: Option<&ToolSurfaceRequirement>) {
+        let name = "task.complete";
+        debug_assert!(self.specs.iter().all(|spec| spec.name != name));
+        debug_assert!(!self.mandatory.contains(name));
+        self.pending_loads.remove(name);
+        if let Some(omission) = self.omissions.iter_mut().find(|row| row.tool_name == name) {
+            omission.reason = ToolSurfaceOmissionReason::CompletionAuthorityUnavailable;
+        } else {
+            if self.omissions.len() >= MAX_SNAPSHOT_OMISSIONS {
+                self.omissions.pop();
+            }
+            push_omission(
+                &mut self.omissions,
+                &mut self.omitted_total,
+                ToolSurfaceOmission {
+                    tool_name: name.into(),
+                    demand: self
+                        .demands
+                        .get(name)
+                        .copied()
+                        .or(requirement.map(|r| r.demand))
+                        .unwrap_or(ToolSurfaceDemand::PreferSurface),
+                    origin: self
+                        .origins
+                        .get(name)
+                        .copied()
+                        .unwrap_or(if requirement.is_some() {
+                            ToolSurfaceOrigin::TaskRequirement
+                        } else {
+                            ToolSurfaceOrigin::Unknown
+                        }),
+                    reason: ToolSurfaceOmissionReason::CompletionAuthorityUnavailable,
+                    approx_tokens: 0,
+                },
+            );
+        }
+    }
+
     /// Reserve this decision for the plain-text answer that closes the
     /// host-permitted round budget. No extra call, auto-acceptance or effect
     /// replay follows from the mode itself.
@@ -362,10 +593,11 @@ impl RoundSurfacePlan {
         }
         self.mandatory.clear();
         self.task_preferred.clear();
+        self.pending_loads.clear();
     }
 
     /// Index of the entry the provider-budget degradation removes:
-    /// non-mandatory, least-committed first (task-preferred tools last),
+    /// non-mandatory, catalog first, then task-preferred, then pending loads,
     /// then the largest schema, name as the tie-break. One selection shared
     /// by the omission and its peek, so the unified final-pack selector
     /// (T1/R1) weighs exactly the candidate this plan would drop.
@@ -375,8 +607,14 @@ impl RoundSurfacePlan {
             .enumerate()
             .filter(|(_, spec)| !self.mandatory.contains(&spec.name))
             .max_by(|(_, left), (_, right)| {
-                (!self.task_preferred.contains(&left.name))
-                    .cmp(&(!self.task_preferred.contains(&right.name)))
+                (
+                    !self.pending_loads.contains(&left.name),
+                    !self.task_preferred.contains(&left.name),
+                )
+                    .cmp(&(
+                        !self.pending_loads.contains(&right.name),
+                        !self.task_preferred.contains(&right.name),
+                    ))
                     .then_with(|| {
                         approx_layer_tokens(*left)
                             .cmp(&approx_layer_tokens(*right))
@@ -507,16 +745,17 @@ impl RoundSurfacePlan {
 
         let mut omitted = self.omissions.clone();
         omitted.sort_by(|a, b| {
-            let is_final = |reason| {
+            let is_control = |reason| {
                 matches!(
                     reason,
                     ToolSurfaceOmissionReason::CompletionFinalization
                         | ToolSurfaceOmissionReason::DecisionBudgetFinalization
                         | ToolSurfaceOmissionReason::AuthorityExhaustedFinalization
+                        | ToolSurfaceOmissionReason::CompletionAuthorityUnavailable
                 )
             };
-            let a_final = is_final(a.reason);
-            let b_final = is_final(b.reason);
+            let a_final = is_control(a.reason);
+            let b_final = is_control(b.reason);
             b_final
                 .cmp(&a_final)
                 .then_with(|| b.demand.rank().cmp(&a.demand.rank()))
@@ -618,6 +857,8 @@ impl RoundSurfacePlan {
             .retain(|name| schema_profiles.contains_key(name));
         self.task_preferred
             .retain(|name| schema_profiles.contains_key(name));
+        self.pending_loads
+            .retain(|name| schema_profiles.contains_key(name));
         self.schema_profiles = schema_profiles;
         self.schema_rejected = schema_rejected;
         self.schema_compiled = true;
@@ -649,6 +890,7 @@ impl RoundSurfacePlan {
             omitted_total: self.omitted_total,
             schema_profiles: self.schema_profiles,
             schema_rejected: self.schema_rejected,
+            validation_definitions: self.validation_definitions,
         }
     }
 }
@@ -713,7 +955,7 @@ mod tests {
 
     fn spec(name: &str, payload_chars: usize) -> ToolSpec {
         // Pad the schema payload, not the description: round-surface compact
-        // truncates descriptions and strips nested `description` keys.
+        // truncates narrative purpose but preserves schema parameter semantics.
         ToolSpec {
             name: name.into(),
             description: "tool".into(),
@@ -735,6 +977,448 @@ mod tests {
             demand,
             reason: String::new(),
         }
+    }
+
+    #[test]
+    fn loading_optional_tool_preserves_the_ordered_required_schema_prefix() {
+        let base = vec![spec("z.read", 8), spec("b.manage", 4)];
+        let may_omit = |name: &str| name == "a.optional";
+        let surface = |specs| ToolSurfaceSnapshot {
+            specs,
+            ..Default::default()
+        };
+        let before = RoundSurfacePlan::build(surface(base.clone()), &[], may_omit);
+        let mut candidates = base;
+        candidates.insert(0, spec("a.optional", 12));
+        let after = RoundSurfacePlan::build_for_decision(
+            surface(candidates),
+            &[],
+            &["a.optional".into()],
+            false,
+            may_omit,
+        );
+        assert_eq!(after.specs().len(), 3);
+        let canonical = |plan: &RoundSurfacePlan| {
+            plan.specs()
+                .iter()
+                .map(|spec| serde_json::to_vec(spec).unwrap())
+                .collect::<Vec<_>>()
+        };
+        assert!(canonical(&after).starts_with(&canonical(&before)));
+        assert_eq!(after.specs()[2].name, "a.optional");
+        let active = RoundSurfacePlan::build(
+            surface(after.specs().to_vec()),
+            &[requirement("a.optional", ToolSurfaceDemand::MustSurface)],
+            may_omit,
+        );
+        assert!(active.mandatory.contains("a.optional"));
+        assert_eq!(canonical(&active), canonical(&after));
+    }
+
+    #[tokio::test]
+    async fn unavailable_closure_releases_budget_before_real_tool_selection() {
+        use agent_contracts::ToolDispatcher;
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = agent_workspace::Workspace::open(dir.path()).await.unwrap();
+        let builtin = tool_runtime::BuiltinToolDispatcher::new(workspace).unwrap();
+        for name in [
+            "process.run",
+            "process.session",
+            "context.manage",
+            "task.manage",
+            "fs.mkdir",
+        ] {
+            builtin.load(name).unwrap();
+        }
+        let requirements = [
+            requirement("process.run", ToolSurfaceDemand::MustSurface),
+            requirement("process.session", ToolSurfaceDemand::MustSurface),
+            requirement("context.manage", ToolSurfaceDemand::PreferSurface),
+        ];
+        let plan = RoundSurfacePlan::build_for_decision(
+            builtin.snapshot(),
+            &requirements,
+            &[],
+            true,
+            |name| builtin.may_omit_from_round(name),
+        );
+        assert!(
+            plan.specs().iter().any(|spec| spec.name == "task.manage"),
+            "{:?}",
+            plan.omissions
+        );
+        assert!(approx_layer_tokens(&plan.specs()) <= MAX_TOOL_SURFACE_TOKENS);
+        assert!(!plan.specs().iter().any(|spec| spec.name == "task.complete"));
+        assert!(
+            plan.mandatory.contains("process.run") && plan.mandatory.contains("process.session")
+        );
+    }
+
+    #[tokio::test]
+    async fn maximal_check_references_are_budgeted_before_packing_and_definition_narrowing_is_immutable()
+     {
+        use agent_contracts::{ToolCall, ToolDispatcher, ValidationCheckProposal};
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = agent_workspace::Workspace::open(dir.path()).await.unwrap();
+        let builtin = tool_runtime::BuiltinToolDispatcher::new(workspace).unwrap();
+        for name in [
+            "process.run",
+            "process.session",
+            "context.manage",
+            "task.manage",
+            "fs.mkdir",
+        ] {
+            builtin.load(name).unwrap();
+        }
+        let checks = (0..agent_contracts::MAX_VALIDATION_CHECKS)
+            .map(|index| ValidationCheckProposal {
+                id: format!("{index:048}"),
+                requirement: "bounded registered check".into(),
+                ..Default::default()
+            })
+            .collect::<Vec<_>>();
+        let mut candidates = builtin.snapshot();
+        bind_validation_references(&mut candidates, &checks);
+        let requirements = [
+            requirement("process.run", ToolSurfaceDemand::MustSurface),
+            requirement("process.session", ToolSurfaceDemand::MustSurface),
+            requirement("context.manage", ToolSurfaceDemand::PreferSurface),
+            requirement("task.manage", ToolSurfaceDemand::PreferSurface),
+        ];
+        let plan =
+            RoundSurfacePlan::build_for_decision(candidates, &requirements, &[], true, |name| {
+                builtin.may_omit_from_round(name)
+            });
+        assert!(approx_layer_tokens(&plan.specs()) <= MAX_TOOL_SURFACE_TOKENS);
+        assert!(plan.specs().iter().any(|spec| spec.name == "task.manage"));
+        let original = plan.into_snapshot(1);
+        let call = ToolCall {
+            id: "named".into(),
+            name: "process.run".into(),
+            arguments: serde_json::json!({"argv":["fixture"],"validation_check_id":checks[0].id}),
+        };
+        assert!(
+            original.schema_profiles["process.run"]
+                .validate(&call.arguments)
+                .is_ok()
+        );
+        let mut changed = checks.clone();
+        changed[0].requirement = "changed definition".into();
+        let mut narrowed = original.clone();
+        assert!(narrow_validation_reference(&mut narrowed, &call, &changed).is_some());
+        assert!(
+            narrowed.schema_profiles["process.run"]
+                .validate(&call.arguments)
+                .is_err()
+        );
+        assert!(
+            original.schema_profiles["process.run"]
+                .validate(&call.arguments)
+                .is_ok()
+        );
+        let mut unknown = call.clone();
+        unknown.arguments["validation_check_id"] = serde_json::json!("wrong-check");
+        assert!(narrow_validation_reference(&mut original.clone(), &call, &checks).is_none());
+        assert!(narrow_validation_reference(&mut original.clone(), &unknown, &checks).is_none());
+        assert!(narrow_validation_reference(&mut original.clone(), &call, &[]).is_some());
+        let violation = original.schema_profiles["process.run"]
+            .validate(&unknown.arguments)
+            .unwrap_err();
+        assert_eq!(violation.pointer, "/validation_check_id");
+    }
+
+    #[test]
+    fn reordered_validation_checks_keep_identical_schema_and_reference_authority() {
+        let original = ToolSurfaceSnapshot {
+            specs: vec![ToolSpec {
+                name: "process.run".into(),
+                input_schema: serde_json::json!({"type":"object","properties":{"validation_check_id":{"type":["string","null"]}}}),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let checks = vec![
+            agent_contracts::ValidationCheckProposal {
+                id: "z-last".into(),
+                requirement: "last check".into(),
+                ..Default::default()
+            },
+            agent_contracts::ValidationCheckProposal {
+                id: "a-first".into(),
+                requirement: "first check".into(),
+                ..Default::default()
+            },
+        ];
+        let mut reordered = checks.clone();
+        reordered.reverse();
+        let mut left = original.clone();
+        let mut right = original;
+        bind_validation_references(&mut left, &checks);
+        bind_validation_references(&mut right, &reordered);
+        assert_eq!(
+            serde_json::to_value(&left.specs).unwrap(),
+            serde_json::to_value(&right.specs).unwrap()
+        );
+        assert_eq!(left.validation_definitions, right.validation_definitions);
+        let profile = SchemaProfile::compile(&left.specs[0].input_schema).unwrap();
+        for id in [
+            serde_json::json!("a-first"),
+            serde_json::json!("z-last"),
+            serde_json::Value::Null,
+        ] {
+            assert!(
+                profile
+                    .validate(&serde_json::json!({"validation_check_id":id}))
+                    .is_ok()
+            );
+        }
+        assert!(
+            profile
+                .validate(&serde_json::json!({"validation_check_id":"unregistered"}))
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn real_process_and_control_specs_fit_the_bounded_task_surface() {
+        use agent_contracts::ToolDispatcher;
+        use std::sync::Arc;
+        use tool_runtime::{BuiltinToolDispatcher, ToolLifecycleConfig, VerificationRecipes};
+
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = agent_workspace::Workspace::open(dir.path()).await.unwrap();
+        let builtin = Arc::new(BuiltinToolDispatcher::with_config_and_verification_recipes(
+            workspace,
+            ToolLifecycleConfig::default(),
+            VerificationRecipes::default(),
+        ));
+        for name in [
+            "process.run",
+            "process.session",
+            "context.manage",
+            "task.manage",
+        ] {
+            builtin.load(name).unwrap();
+        }
+        let dispatcher = crate::capability::CapabilityAwareDispatcher::new(
+            builtin,
+            Arc::new(crate::capability::CapabilityRegistry::new()),
+        );
+        let requirements = vec![
+            requirement("process.run", ToolSurfaceDemand::MustSurface),
+            requirement("process.session", ToolSurfaceDemand::MustSurface),
+            requirement("context.manage", ToolSurfaceDemand::PreferSurface),
+        ];
+        let plan = RoundSurfacePlan::build(dispatcher.snapshot(), &requirements, |name| {
+            dispatcher.may_omit_from_round(name)
+        });
+        let names: Vec<_> = plan.specs().iter().map(|spec| spec.name.as_str()).collect();
+        assert!(
+            names.contains(&"task.manage") && names.contains(&"context.manage"),
+            "selected={names:?}, selected_tokens={}, task_manage_cost={}, omitted={:?}",
+            approx_layer_tokens(&plan.specs()),
+            plan.omissions
+                .iter()
+                .find(|row| row.tool_name == "task.manage")
+                .map(|row| row.approx_tokens)
+                .unwrap_or_default(),
+            plan.omissions
+                .iter()
+                .map(|row| (&row.tool_name, row.reason))
+                .collect::<Vec<_>>()
+        );
+        assert!(names.contains(&"process.run") && names.contains(&"process.session"));
+        let selected_tokens = approx_layer_tokens(&plan.specs());
+        assert!(
+            selected_tokens + 64 <= MAX_TOOL_SURFACE_TOKENS,
+            "the full real tool set needs room for small schema changes: {selected_tokens}/{MAX_TOOL_SURFACE_TOKENS}"
+        );
+        assert!(
+            plan.omissions
+                .iter()
+                .all(|row| { row.tool_name != "task.manage" && row.tool_name != "context.manage" })
+        );
+        for tool in plan
+            .specs()
+            .iter()
+            .filter(|spec| matches!(spec.name.as_str(), "process.run" | "process.session"))
+        {
+            let root = tool.input_schema["description"].as_str().unwrap();
+            for required in [
+                "agent.validation.v1",
+                "positive_passed",
+                "negative_passed",
+                "reference",
+                "candidate",
+                "delivery",
+                "recheck_of",
+                "Host/Core/judge",
+                "grants",
+            ] {
+                assert!(
+                    root.contains(required),
+                    "{} root lost {required}",
+                    tool.name
+                );
+            }
+            assert_eq!(
+                tool.input_schema["properties"]["validation_scope"]["required"],
+                serde_json::json!(["phase", "target"])
+            );
+        }
+
+        // A larger context schema can still create pressure in a future
+        // cohort. An accepted explicit load must change the next bounded
+        // selection, while leaving Core admission and the 4096 cap intact.
+        let mut pressured = dispatcher.snapshot();
+        pressured
+            .specs
+            .iter_mut()
+            .find(|spec| spec.name == "context.manage")
+            .unwrap()
+            .input_schema["properties"]["pressure_fixture"] =
+            serde_json::json!({"type":"string","enum":["x".repeat(500)]});
+        let unpreferred = RoundSurfacePlan::build(pressured.clone(), &requirements, |name| {
+            dispatcher.may_omit_from_round(name)
+        });
+        assert!(
+            unpreferred
+                .specs()
+                .iter()
+                .any(|spec| spec.name == "context.manage")
+        );
+        assert!(
+            unpreferred
+                .omissions
+                .iter()
+                .any(|row| row.tool_name == "task.manage"
+                    && row.reason == ToolSurfaceOmissionReason::SchemaBudget)
+        );
+        let loaded = RoundSurfacePlan::build_for_decision(
+            pressured,
+            &requirements,
+            &["task.manage".into()],
+            false,
+            |name| dispatcher.may_omit_from_round(name),
+        );
+        assert!(loaded.specs().iter().any(|spec| spec.name == "task.manage"));
+        assert!(approx_layer_tokens(&loaded.specs()) <= MAX_TOOL_SURFACE_TOKENS);
+        assert!(
+            loaded.mandatory.contains("process.run")
+                && loaded.mandatory.contains("process.session")
+        );
+    }
+
+    #[test]
+    fn pending_load_can_replace_a_cheaper_task_preference_without_becoming_must() {
+        let candidates = ToolSurfaceSnapshot {
+            specs: vec![
+                spec("must", 8_000),
+                spec("task.cheaper", 3_600),
+                spec("loaded.larger", 7_000),
+            ],
+            ..Default::default()
+        };
+        let requirements = vec![requirement(
+            "task.cheaper",
+            ToolSurfaceDemand::PreferSurface,
+        )];
+        let unpreferred =
+            RoundSurfacePlan::build(candidates.clone(), &requirements, |name| name != "must");
+        assert!(unpreferred.specs().iter().any(|s| s.name == "task.cheaper"));
+        assert!(unpreferred.omissions.iter().any(|o| {
+            o.tool_name == "loaded.larger" && o.reason == ToolSurfaceOmissionReason::SchemaBudget
+        }));
+
+        let loaded = RoundSurfacePlan::build_for_decision(
+            candidates,
+            &requirements,
+            &["loaded.larger".into(), "missing.tool".into()],
+            false,
+            |name| name != "must",
+        );
+        assert_eq!(
+            loaded
+                .specs()
+                .iter()
+                .map(|s| s.name.as_str())
+                .collect::<Vec<_>>(),
+            ["must", "loaded.larger"]
+        );
+        assert!(approx_layer_tokens(&loaded.specs()) <= MAX_TOOL_SURFACE_TOKENS);
+        assert_eq!(loaded.mandatory, HashSet::from(["must".into()]));
+        assert_eq!(
+            loaded.demands["loaded.larger"],
+            ToolSurfaceDemand::PreferSurface
+        );
+        assert_eq!(
+            loaded.origins["loaded.larger"],
+            ToolSurfaceOrigin::CatalogLoadedOptional
+        );
+        assert!(!loaded.origins.contains_key("missing.tool"));
+    }
+
+    #[test]
+    fn oversized_pending_load_is_omitted_and_smaller_preferences_can_still_fit() {
+        let loaded = RoundSurfacePlan::build_for_decision(
+            ToolSurfaceSnapshot {
+                specs: vec![
+                    spec("must", 8_000),
+                    spec("loaded.oversized", 20_000),
+                    spec("task.smaller", 1_000),
+                ],
+                ..Default::default()
+            },
+            &[requirement(
+                "task.smaller",
+                ToolSurfaceDemand::PreferSurface,
+            )],
+            &["loaded.oversized".into()],
+            false,
+            |name| name != "must",
+        );
+        assert!(loaded.specs().iter().any(|s| s.name == "task.smaller"));
+        assert!(loaded.specs().iter().any(|s| s.name == "must"));
+        assert!(approx_layer_tokens(&loaded.specs()) <= MAX_TOOL_SURFACE_TOKENS);
+        assert!(loaded.omissions.iter().any(|o| {
+            o.tool_name == "loaded.oversized"
+                && o.demand == ToolSurfaceDemand::PreferSurface
+                && o.reason == ToolSurfaceOmissionReason::SchemaBudget
+        }));
+    }
+
+    #[test]
+    fn provider_degradation_preserves_pending_loads_after_other_preferences() {
+        let mut plan = RoundSurfacePlan::build_for_decision(
+            ToolSurfaceSnapshot {
+                specs: vec![
+                    spec("must", 1),
+                    spec("catalog", 10),
+                    spec("task.preferred", 10),
+                    spec("loaded.larger", 1_000),
+                ],
+                ..Default::default()
+            },
+            &[requirement(
+                "task.preferred",
+                ToolSurfaceDemand::PreferSurface,
+            )],
+            &["loaded.larger".into()],
+            false,
+            |name| name != "must",
+        );
+        for expected in ["catalog", "task.preferred", "loaded.larger"] {
+            assert_eq!(
+                plan.peek_provider_budget_omission_candidate().unwrap().0,
+                expected
+            );
+            assert_eq!(
+                plan.omit_largest_for_provider_budget().unwrap().name,
+                expected
+            );
+        }
+        assert!(plan.omit_largest_for_provider_budget().is_none());
+        assert_eq!(plan.specs()[0].name, "must");
     }
 
     #[test]
@@ -767,6 +1451,102 @@ mod tests {
             row.tool_name == "optional.large"
                 && row.reason == ToolSurfaceOmissionReason::SchemaBudget
         }));
+    }
+
+    #[test]
+    fn closure_exclusion_keeps_an_audit_slot_without_double_counting_a_full_sample() {
+        let omissions = (0..MAX_SNAPSHOT_OMISSIONS)
+            .map(|index| ToolSurfaceOmission {
+                tool_name: format!("old.{index}"),
+                demand: ToolSurfaceDemand::KeepReady,
+                origin: ToolSurfaceOrigin::CatalogLoadedOptional,
+                reason: ToolSurfaceOmissionReason::KeepReady,
+                approx_tokens: 1,
+            })
+            .collect();
+        let plan = RoundSurfacePlan::build_for_decision(
+            ToolSurfaceSnapshot {
+                specs: vec![spec("task.complete", 10), spec("business.run", 10)],
+                omissions,
+                omitted_total: MAX_SNAPSHOT_OMISSIONS,
+                ..Default::default()
+            },
+            &[],
+            &["task.complete".into()],
+            true,
+            |_| false,
+        );
+        assert_eq!(plan.omitted_total, MAX_SNAPSHOT_OMISSIONS + 1);
+        assert_eq!(plan.omissions.len(), MAX_SNAPSHOT_OMISSIONS);
+        assert_eq!(
+            plan.omissions
+                .iter()
+                .filter(|row| row.tool_name == "task.complete")
+                .count(),
+            1
+        );
+        assert!(!plan.pending_loads.contains("task.complete"));
+        assert!(plan.mandatory.contains("business.run"));
+        let closure = plan
+            .omissions
+            .iter()
+            .find(|row| row.tool_name == "task.complete")
+            .unwrap();
+        assert_eq!(
+            closure.reason,
+            ToolSurfaceOmissionReason::CompletionAuthorityUnavailable
+        );
+        assert!(closure.approx_tokens > 0);
+    }
+
+    #[test]
+    fn closure_authority_omission_preserves_business_must_and_remains_visible_when_unavailable() {
+        let requirements = vec![
+            requirement("task.complete", ToolSurfaceDemand::MustSurface),
+            requirement("business.run", ToolSurfaceDemand::MustSurface),
+        ];
+        let plan = RoundSurfacePlan::build_for_decision(
+            ToolSurfaceSnapshot {
+                specs: vec![spec("task.complete", 10), spec("business.run", 10)],
+                ..Default::default()
+            },
+            &requirements,
+            &[],
+            true,
+            |_| true,
+        );
+        assert_eq!(
+            plan.specs()
+                .iter()
+                .map(|s| s.name.as_str())
+                .collect::<Vec<_>>(),
+            ["business.run"]
+        );
+        assert!(
+            plan.mandatory.contains("business.run") && !plan.mandatory.contains("task.complete")
+        );
+        assert!(plan.text_only_finalization().is_none());
+        assert!(plan.omissions.iter().any(|o| o.tool_name == "task.complete"
+            && o.reason == ToolSurfaceOmissionReason::CompletionAuthorityUnavailable));
+        let absent = RoundSurfacePlan::build_for_decision(
+            ToolSurfaceSnapshot {
+                specs: vec![spec("business.run", 10)],
+                ..Default::default()
+            },
+            &requirements,
+            &[],
+            true,
+            |_| true,
+        );
+        assert!(
+            absent
+                .omissions
+                .iter()
+                .any(|o| o.tool_name == "task.complete"
+                    && o.demand == ToolSurfaceDemand::MustSurface
+                    && o.reason == ToolSurfaceOmissionReason::CompletionAuthorityUnavailable)
+        );
+        assert!(absent.mandatory.contains("business.run"));
     }
 
     #[test]

@@ -109,6 +109,7 @@ impl ModelTransport for ToolCallWithUsageModel {
                 retries: 0,
                 ..Default::default()
             },
+            response_state: None,
         })
     }
 }
@@ -134,6 +135,7 @@ impl ModelTransport for FinalAnswerWithUsageModel {
                 retries: 0,
                 ..Default::default()
             },
+            response_state: None,
         })
     }
 }

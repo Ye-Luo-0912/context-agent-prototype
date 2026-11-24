@@ -1165,6 +1165,13 @@ fn ambiguous(tx_ids: Vec<String>, mut reason: String) -> WorkspaceEffectRecovery
 }
 
 impl EffectReconciler for Workspace {
+    fn prepare_process_archives(
+        &self,
+        authority: Option<&agent_contracts::ProcessArchiveAuthority>,
+    ) -> AgentResult<()> {
+        self.process_journal.prepare_archives(authority)
+    }
+
     fn reconcile(&self, context: &OperationEffectContext) -> AgentResult<EffectReconciliation> {
         let result = self.reconcile_effect(context)?;
         let evidence = |ids: Vec<String>| {
@@ -1179,10 +1186,19 @@ impl EffectReconciler for Workspace {
             Some(text)
         };
         Ok(match result {
-            WorkspaceEffectRecovery::NotManaged => match self.process_journal.reconcile(context)? {
-                EffectReconciliation::NotManaged => self.remote_journal.reconcile(context)?,
-                other => other,
-            },
+            WorkspaceEffectRecovery::NotManaged => {
+                match self.reconcile_project_memory_write(context)? {
+                    EffectReconciliation::NotManaged => {
+                        match self.process_journal.reconcile(context)? {
+                            EffectReconciliation::NotManaged => {
+                                self.remote_journal.reconcile(context)?
+                            }
+                            other => other,
+                        }
+                    }
+                    other => other,
+                }
+            }
             WorkspaceEffectRecovery::NotApplied { tx_ids } => EffectReconciliation::NotApplied {
                 evidence: evidence(tx_ids),
             },
@@ -1209,7 +1225,8 @@ impl EffectReconciler for Workspace {
     }
 
     fn recover_orphans(&self) -> AgentResult<()> {
-        self.process_journal.recover_orphans()
+        self.process_journal.recover_orphans()?;
+        self.remote_journal.check_unconfirmed_dispatches()
     }
 }
 

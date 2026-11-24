@@ -736,6 +736,10 @@ impl ContextEngine for RollingSummaryEngine {
                     && let Some(record) = state.records.get_mut(partial.index)
                 {
                     record.content = partial.tail.clone();
+                    if let Some(window) = &mut record.file_window {
+                        window.complete = false;
+                        window.covers_file = false;
+                    }
                 }
                 state.summary = Some(Record {
                     id: job.summary_id,
@@ -748,6 +752,7 @@ impl ContextEngine for RollingSummaryEngine {
                         job.partial.is_some(),
                         job.merged_prior_summary,
                     )),
+                    file_window: None,
                 });
             }
             // 摘要已写回：撤防守卫，随后 job 丢弃不再归还记录。

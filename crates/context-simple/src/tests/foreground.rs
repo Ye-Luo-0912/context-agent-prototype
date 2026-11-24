@@ -22,6 +22,76 @@ fn fs_read(call_id: &str, path: &str) -> ToolOutput {
     }
 }
 
+#[tokio::test]
+async fn review_foreground_cannot_displace_pinned_or_duplicate_selected_bodies() {
+    let engine = SimpleContextEngine::new(SimpleContextConfig::default());
+    open_focus(&engine, "inspect a file").await;
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "read src/a.rs".into(),
+        })
+        .await
+        .unwrap();
+    let mut output = fs_read("review", "src/a.rs");
+    output.model_content = "a".repeat(4000);
+    output.metadata = serde_json::json!({"path":"src/a.rs","revision":"rev-1","start_line":1,"end_line":1,"covers_file":true});
+    engine
+        .ingest(ContextIngress::ToolObservation {
+            output,
+            scope_id: None,
+            facts: None,
+        })
+        .await
+        .unwrap();
+    engine
+        .ingest(ContextIngress::Pin {
+            content: "IMPORTANT_CONSTRAINT".into(),
+            kind: ContextKind::Note,
+        })
+        .await
+        .unwrap();
+    for budget_tokens in [32, 10_000] {
+        let preview = engine
+            .materialize(ContextQuery {
+                current_input: "inspect src/a.rs".into(),
+                budget_tokens,
+                hints: ContextHints {
+                    foreground_resources: vec![ResourceKey {
+                        path: "src/a.rs".into(),
+                        revision: Some("rev-1".into()),
+                    }],
+                    ..Default::default()
+                },
+            })
+            .await
+            .unwrap();
+        assert!(
+            preview
+                .items
+                .iter()
+                .any(|item| item.content.contains("IMPORTANT_CONSTRAINT"))
+        );
+        assert!(preview.required_misses.is_empty());
+        let tokens: usize = preview
+            .items
+            .iter()
+            .chain(preview.foreground.iter())
+            .map(|item| tokens::approx_tokens(&item.content))
+            .sum();
+        assert!(
+            tokens <= budget_tokens,
+            "optional foreground exceeded the complete preview budget: {tokens}>{budget_tokens}"
+        );
+        let body_count = preview
+            .items
+            .iter()
+            .chain(preview.foreground.iter())
+            .filter(|item| item.content == "a".repeat(4000))
+            .count();
+        assert!(body_count <= 1, "one file body was delivered twice");
+    }
+}
+
 fn visible_whole_file(path: &str, revision: &str) -> agent_contracts::FileBodyWindow {
     agent_contracts::FileBodyWindow {
         path: path.into(),
@@ -30,6 +100,307 @@ fn visible_whole_file(path: &str, revision: &str) -> agent_contracts::FileBodyWi
         end_line: None,
         covers_file: true,
         complete: true,
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum ForegroundBodyOwner {
+    Resident,
+    Warm,
+    Retry,
+    Stored,
+}
+
+async fn move_foreground_observations(
+    engine: &SimpleContextEngine,
+    dir: &std::path::Path,
+    owner: ForegroundBodyOwner,
+) {
+    if matches!(owner, ForegroundBodyOwner::Resident) {
+        return;
+    }
+    let mut state = engine.state.lock().await;
+    let mut resident = Vec::new();
+    for mut item in state.items.take_all() {
+        if item.file_path.as_deref() != Some("src/a.rs") {
+            resident.push(item);
+            continue;
+        }
+        item.residency = agent_contracts::ContextResidency::Warm;
+        match owner {
+            ForegroundBodyOwner::Warm => state.eviction_buffer.push(item),
+            ForegroundBodyOwner::Retry => state.pending_externalize_retry.push(item),
+            ForegroundBodyOwner::Stored => {
+                let context_ref = crate::store::externalize(dir, &item).unwrap();
+                state.external.push(crate::store::to_external_entry(
+                    &item,
+                    context_ref,
+                    0,
+                    0,
+                    None,
+                ));
+            }
+            ForegroundBodyOwner::Resident => unreachable!(),
+        }
+    }
+    state.items.replace_all(resident);
+}
+
+async fn foreground_error_history(
+    engine: &SimpleContextEngine,
+    include_success: bool,
+    error_has_revision: bool,
+) -> agent_contracts::ContextItemId {
+    open_focus(engine, "inspect src/a.rs").await;
+    if include_success {
+        engine
+            .ingest(ContextIngress::ToolObservation {
+                output: fs_read_window(
+                    "body",
+                    "src/a.rs",
+                    &"body actual data ".repeat(100),
+                    "rev-a",
+                    Some((1, 20)),
+                ),
+                scope_id: None,
+                facts: None,
+            })
+            .await
+            .unwrap();
+    }
+    let mut error = fs_read_window(
+        "failed",
+        "src/a.rs",
+        "TEMPORARY_READ_FAILURE",
+        "rev-a",
+        Some((1, 20)),
+    );
+    error.ok = false;
+    if !error_has_revision {
+        error.metadata.as_object_mut().unwrap().remove("revision");
+    }
+    engine
+        .ingest(ContextIngress::ToolObservation {
+            output: error,
+            scope_id: None,
+            facts: None,
+        })
+        .await
+        .unwrap();
+    engine
+        .state
+        .lock()
+        .await
+        .items
+        .iter()
+        .find(|item| item.kind == ContextKind::Error)
+        .unwrap()
+        .id
+}
+
+fn foreground_error_query() -> ContextQuery {
+    ContextQuery {
+        current_input: "inspect src/a.rs".into(),
+        budget_tokens: 100,
+        hints: ContextHints {
+            foreground_resources: vec![ResourceKey {
+                path: "src/a.rs".into(),
+                revision: Some("rev-a".into()),
+            }],
+            ..Default::default()
+        },
+    }
+}
+
+#[tokio::test]
+async fn newer_error_does_not_replace_a_successful_foreground_body_in_any_owner() {
+    for owner in [
+        ForegroundBodyOwner::Resident,
+        ForegroundBodyOwner::Warm,
+        ForegroundBodyOwner::Retry,
+        ForegroundBodyOwner::Stored,
+    ] {
+        for error_has_revision in [true, false] {
+            let dir = tempfile::tempdir().unwrap();
+            let engine = SimpleContextEngine::new(SimpleContextConfig {
+                context_store_dir: Some(dir.path().to_path_buf()),
+                ..Default::default()
+            });
+            let error_id = foreground_error_history(&engine, true, error_has_revision).await;
+            move_foreground_observations(&engine, dir.path(), owner).await;
+            let frame = engine.materialize(foreground_error_query()).await.unwrap();
+            assert_eq!(frame.foreground.len(), 1, "owner={owner:?}");
+            let body = &frame.foreground[0];
+            assert_eq!(body.kind, ContextKind::ToolObservation, "owner={owner:?}");
+            assert!(body.content.contains("body actual data"));
+            assert!(
+                body.partial_body,
+                "100 tokens cannot expose the complete stored body"
+            );
+            assert_eq!(
+                (body.file_start_line, body.file_end_line),
+                (Some(1), Some(20))
+            );
+            assert!(frame.optional_misses.is_empty());
+            acknowledge_all(&engine, &frame).await;
+            assert_ne!(
+                engine
+                    .fs_read_residency_for("src/a.rs", Some("rev-a"), Some((1, 20)))
+                    .await
+                    .unwrap(),
+                agent_contracts::FsRereadClass::PreviouslySelected,
+                "a clipped foreground preview must not claim full-range exposure"
+            );
+            let error = engine.fetch_external(error_id).await.unwrap().unwrap();
+            assert_eq!(error.kind, ContextKind::Error);
+            assert_eq!(error.content, "TEMPORARY_READ_FAILURE");
+            assert!(error.semantic.is_live());
+            if matches!(owner, ForegroundBodyOwner::Resident) {
+                let frame = engine
+                    .materialize(ContextQuery {
+                        hints: ContextHints::default(),
+                        ..foreground_error_query()
+                    })
+                    .await
+                    .unwrap();
+                assert!(
+                    frame
+                        .items
+                        .iter()
+                        .any(|item| item.item_id == error_id && item.kind == ContextKind::Error)
+                );
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn read_error_alone_is_a_foreground_miss_and_remains_retrievable() {
+    for owner in [
+        ForegroundBodyOwner::Resident,
+        ForegroundBodyOwner::Warm,
+        ForegroundBodyOwner::Retry,
+        ForegroundBodyOwner::Stored,
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = SimpleContextEngine::new(SimpleContextConfig {
+            context_store_dir: Some(dir.path().to_path_buf()),
+            ..Default::default()
+        });
+        let error_id = foreground_error_history(&engine, false, false).await;
+        move_foreground_observations(&engine, dir.path(), owner).await;
+        let frame = engine.materialize(foreground_error_query()).await.unwrap();
+        assert!(frame.foreground.is_empty(), "owner={owner:?}");
+        assert_eq!(frame.optional_misses.total(), 1);
+        assert_eq!(
+            frame.optional_misses.as_slice()[0].reason,
+            agent_contracts::ContextMaterializationMissReason::Missing
+        );
+        let error = engine.fetch_external(error_id).await.unwrap().unwrap();
+        assert_eq!(error.kind, ContextKind::Error);
+        assert_eq!(error.content, "TEMPORARY_READ_FAILURE");
+    }
+}
+
+#[tokio::test]
+async fn failed_read_cannot_pass_foreground_realization_from_memory_or_store() {
+    for stored in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = SimpleContextEngine::new(SimpleContextConfig {
+            context_store_dir: Some(dir.path().to_path_buf()),
+            ..Default::default()
+        });
+        let error_id = foreground_error_history(&engine, false, true).await;
+        let error = engine.fetch_external(error_id).await.unwrap().unwrap();
+        let identity = agent_contracts::ContextMaterializationIdentity::new(
+            "src/a.rs@rev-a",
+            None,
+            "foreground_resources",
+            0,
+        );
+        let source = if stored {
+            let context_ref = crate::store::externalize(dir.path(), &error).unwrap();
+            let owner = crate::store::to_external_entry(&error, context_ref, 0, 0, None);
+            crate::materializer::ForegroundPlanItem::Store {
+                item_id: error_id,
+                checksum: None,
+                identity,
+                owner: Box::new(owner),
+            }
+        } else {
+            crate::materializer::ForegroundPlanItem::Ready {
+                item: Box::new(error),
+                identity,
+            }
+        };
+        let plan = crate::materializer::ForegroundPlan {
+            items: vec![source],
+            misses: Default::default(),
+        };
+        let (bodies, misses) = crate::materializer::realize_foreground(plan, dir.path(), 100).await;
+        assert!(bodies.is_empty());
+        assert_eq!(misses.total(), 1);
+        assert_eq!(
+            misses.as_slice()[0].reason,
+            agent_contracts::ContextMaterializationMissReason::PolicyExcluded
+        );
+    }
+}
+
+#[tokio::test]
+async fn legacy_unsourced_replay_body_keeps_its_foreground_contract() {
+    for owner in [ForegroundBodyOwner::Resident, ForegroundBodyOwner::Stored] {
+        for (kind, source, serves_body) in [
+            (ContextKind::Note, None, true),
+            (ContextKind::Note, Some("note:derived"), false),
+            (ContextKind::Note, Some("tool:fs.read"), false),
+            (ContextKind::Error, None, false),
+            (ContextKind::Error, Some("tool:fs.read"), false),
+            (ContextKind::ToolObservation, Some("tool:fs.read"), true),
+            (ContextKind::FileObservation, None, true),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let engine = SimpleContextEngine::new(SimpleContextConfig {
+                context_store_dir: Some(dir.path().to_path_buf()),
+                ..Default::default()
+            });
+            {
+                let mut state = engine.state.lock().await;
+                let mut item = crate::item::make_item(
+                    &state,
+                    &engine.config,
+                    format!("src/a.rs\n{}", "legacy file body ".repeat(100)),
+                    kind,
+                    ContextScope::Session,
+                    ContextRetention::Working,
+                    0.9,
+                    source.map(str::to_owned),
+                );
+                item.file_path = Some("src/a.rs".into());
+                item.file_revision = Some("rev-a".into());
+                item.file_start_line = Some(1);
+                item.file_end_line = Some(20);
+                state.items.push(item);
+            }
+            move_foreground_observations(&engine, dir.path(), owner).await;
+            let frame = engine.materialize(foreground_error_query()).await.unwrap();
+            assert_eq!(
+                !frame.foreground.is_empty(),
+                serves_body,
+                "owner={owner:?} kind={kind:?} source={source:?}"
+            );
+            if serves_body {
+                assert!(frame.foreground[0].content.contains("legacy file body"));
+                assert!(frame.foreground[0].partial_body);
+                assert!(frame.optional_misses.is_empty());
+            } else {
+                assert_eq!(frame.optional_misses.total(), 1);
+                assert_eq!(
+                    frame.optional_misses.as_slice()[0].reason,
+                    agent_contracts::ContextMaterializationMissReason::Missing
+                );
+            }
+        }
     }
 }
 
@@ -505,6 +876,7 @@ async fn concurrent_restore_waits_for_stored_materialization_and_clears_its_prev
         );
     }
     let stale_ack = ContextConsumptionAck {
+        file_body_windows: Vec::new(),
         turn_id: TurnId::new(),
         operation_id: OperationId::new(),
         model_round: 1,
@@ -538,6 +910,7 @@ async fn restore_never_reuses_a_materialization_id_for_a_delayed_ack() {
     );
 
     let stale_ack = ContextConsumptionAck {
+        file_body_windows: Vec::new(),
         turn_id: TurnId::new(),
         operation_id: OperationId::new(),
         model_round: 1,

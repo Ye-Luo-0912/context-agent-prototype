@@ -198,19 +198,9 @@ where
     /// call on a stream variant (no child): a no-op reported as
     /// [`ProcessCleanupOutcome::ExitConfirmed`].
     ///
-    /// R5: the settlement fact is NOT dropped. The outcome is returned so
-    /// exchange callers can surface it in their typed error; teardown-only
-    /// paths acknowledge it with an explicit `let _ =` because they have no
-    /// error channel left — the uncertainty is recorded HERE, on stderr,
-    /// the same diagnostic channel the spawn path already uses for degraded
-    /// sandboxing. Rationale: every exchange already returns an error, so
-    /// propagation is free there; the teardown paths are discarding the
-    /// client either way, and recording beats pretending the tree's death
-    /// was observed. The helper keeps the domain outcome instead of
-    /// collapsing to a `Result<()>` that callers would `.ok()` away.
-    /// Dropping the supervisor afterwards stays safe even when unconfirmed:
-    /// [`ProcessSupervisor::reap`] leaves the pid armed exactly so the
-    /// supervisor's Drop keeps the kill responsibility.
+    /// An unconfirmed outcome retains the supervisor for another observed
+    /// wait. Stop and replacement must propagate that uncertainty; logging
+    /// or issuing another kill does not establish that the process exited.
     #[must_use = "an unconfirmed cleanup must surface in the caller's error or be recorded — never dropped silently"]
     async fn reap(&mut self) -> ProcessCleanupOutcome {
         #[cfg(test)]
@@ -220,7 +210,6 @@ where
             // process (the production path computes the fact from observed
             // waits only).
             if let Some(forced) = self.forced_reap_outcome.clone() {
-                self.supervisor = None;
                 return forced;
             }
         }
@@ -230,8 +219,9 @@ where
         };
         if let ProcessCleanupOutcome::Unconfirmed { reason } = &outcome {
             eprintln!("mcp: {reason}");
+        } else {
+            self.supervisor = None;
         }
-        self.supervisor = None;
         outcome
     }
 
@@ -869,54 +859,50 @@ impl McpClient<tokio::process::ChildStdout, tokio::process::ChildStdin> {
             }
             command.process_group(0);
         }
+        #[cfg(windows)]
+        let job = agent_process::ProcessJob::for_child_lifetime()?;
+        #[cfg(windows)]
+        let mut child = job.spawn_tokio(&mut command)?;
+        #[cfg(not(windows))]
         let mut child = command
             .spawn()
             .map_err(|e| AgentError::Tool(format!("spawn MCP server '{}': {e}", decl.program)))?;
-        // On Unix the inherited-fd sweep closes tokio's exec-error pipe, so
-        // a missing executable surfaces as an immediate child exit instead
-        // of a spawn error. Normalize that state before the handshake so
-        // the caller sees the same clean start error on every platform.
-        if let Some(status) = child
-            .try_wait()
-            .map_err(|e| AgentError::Tool(format!("wait for MCP server '{}': {e}", decl.program)))?
-        {
-            let _ = child.wait().await;
-            return Err(AgentError::Tool(format!(
-                "spawn MCP server '{}' exited before the handshake (status: {status})",
-                decl.program
-            )));
-        }
         let Some(pid) = child.id() else {
             let _ = child.start_kill();
             let _ = child.wait().await;
             return Err(AgentError::Tool("MCP server pid not available".into()));
         };
-        let stdin = match child.stdin.take() {
-            Some(stdin) => stdin,
-            None => {
-                let settlement = ProcessSupervisor::from_child(child, pid)
-                    .terminate_outcome()
-                    .await;
-                return Err(with_settlement_fact(
-                    AgentError::Tool("MCP server stdin not available".into()),
-                    &settlement,
-                ));
-            }
-        };
-        let stdout = match child.stdout.take() {
-            Some(stdout) => stdout,
-            None => {
-                let settlement = ProcessSupervisor::from_child(child, pid)
-                    .terminate_outcome()
-                    .await;
-                return Err(with_settlement_fact(
-                    AgentError::Tool("MCP server stdout not available".into()),
-                    &settlement,
-                ));
-            }
+        let stdin = child.stdin.take();
+        let stdout = child.stdout.take();
+        let supervisor = ProcessSupervisor::new(
+            child,
+            pid,
+            #[cfg(windows)]
+            Some(job),
+            std::sync::Arc::new(tokio::sync::Mutex::new(std::collections::VecDeque::new())),
+        );
+        // Capture the exact process/Job ownership before try_wait can reap
+        // a short-lived root. Unix exec failures can surface as early exit
+        // after the inherited-fd sweep closes tokio's exec-error pipe.
+        if supervisor.try_exited().await {
+            let settlement = supervisor.terminate_outcome().await;
+            return Err(with_settlement_fact(
+                AgentError::Tool(format!(
+                    "spawn MCP server '{}' exited before the handshake",
+                    decl.program
+                )),
+                &settlement,
+            ));
+        }
+        let (Some(stdin), Some(stdout)) = (stdin, stdout) else {
+            let settlement = supervisor.terminate_outcome().await;
+            return Err(with_settlement_fact(
+                AgentError::Tool("MCP server stdio not available".into()),
+                &settlement,
+            ));
         };
         let mut client = Self::new(stdout, stdin, request_timeout, max_frame_bytes);
-        client.supervisor = Some(ProcessSupervisor::from_child(child, pid));
+        client.supervisor = Some(supervisor);
         if let Err(error) = client.initialize_with_cancel(cancel).await {
             // A cancellation owns the settlement: the request path already
             // poisoned and reaped the tree, so surface Cancelled instead of
@@ -1042,7 +1028,11 @@ impl McpCapabilityAdapter {
         // Discovery establishes the static manifest only. The declared
         // lifecycle is Lazy, so no server stays resident until first invoke.
         client.poison("tool discovery completed".into());
-        let _ = client.reap().await;
+        if let ProcessCleanupOutcome::Unconfirmed { reason } = client.reap().await {
+            return Err(AgentError::RecoveryRequired(format!(
+                "MCP discovery cleanup unconfirmed: {reason}"
+            )));
+        }
         let tool_specs: Vec<ToolSpec> = tools
             .into_iter()
             .map(|tool| ToolSpec {
@@ -1121,19 +1111,23 @@ impl Capability for McpCapabilityAdapter {
             | HostLifecycle::Quarantined { .. } => true,
         };
         if needs_connect {
+            // A poisoned client still owns its process until exit is
+            // observed. Never start a replacement beside an unknown child.
+            if let HostLifecycle::Serving(stale) = &mut *guard
+                && let ProcessCleanupOutcome::Unconfirmed { reason } = stale.reap().await
+            {
+                return Err(AgentError::RecoveryRequired(format!(
+                    "MCP server cleanup unconfirmed: {reason}"
+                )));
+            }
             if guard.connect_kind() == agent_process::ConnectKind::Restart {
                 self.restart.try_acquire()?;
-                if let HostLifecycle::Serving(mut stale) = std::mem::replace(
+                let _settled = std::mem::replace(
                     &mut *guard,
                     HostLifecycle::Quarantined {
                         reason: "restarting".into(),
                     },
-                ) {
-                    // Teardown of a stale client mid-restart has no error
-                    // channel; reap records an unconfirmed cleanup itself
-                    // (R5).
-                    let _ = stale.reap().await;
-                }
+                );
             }
             match McpClient::connect_stdio_with_cancel(
                 &self.decl,
@@ -1177,16 +1171,15 @@ impl Capability for McpCapabilityAdapter {
     /// never leaves the server process behind.
     async fn stop(&self) -> AgentResult<()> {
         let mut guard = self.client.lock().await;
-        if let HostLifecycle::Serving(mut client) =
-            std::mem::replace(&mut *guard, HostLifecycle::Stopped)
-        {
+        if let HostLifecycle::Serving(client) = &mut *guard {
             client.poison("capability stopped by the runtime".into());
-            // Teardown-only path: stop reports the capability stopped either
-            // way and has no error channel left; an unconfirmed cleanup is
-            // recorded by reap (R5), and the armed supervisor drop keeps the
-            // kill responsibility.
-            let _ = client.reap().await;
+            if let ProcessCleanupOutcome::Unconfirmed { reason } = client.reap().await {
+                return Err(AgentError::RecoveryRequired(format!(
+                    "MCP stop cleanup unconfirmed: {reason}"
+                )));
+            }
         }
+        *guard = HostLifecycle::Stopped;
         Ok(())
     }
 
@@ -2079,6 +2072,72 @@ mod tests {
             !output.ok,
             "a server isError must reach the model as ok:false"
         );
+    }
+
+    #[tokio::test]
+    async fn stop_retains_unconfirmed_cleanup_and_blocks_replacement() {
+        let adapter = McpCapabilityAdapter::connect(
+            mock_decl(),
+            ToolRisk::ReadOnly,
+            Duration::from_secs(10),
+            1024 * 1024,
+        )
+        .await
+        .unwrap();
+        let ctx = || CapabilityInvocationContext {
+            granted_permissions: Vec::new(),
+            workspace: None,
+            artifacts: None,
+            approved_intent: None,
+            cancel: agent_contracts::CancellationToken::new(),
+        };
+        let call = || ToolCall {
+            id: "cleanup-test".into(),
+            name: "mock.echo".into(),
+            arguments: json!({"text":"once"}),
+        };
+        adapter.invoke(call(), ctx()).await.unwrap();
+        {
+            let mut guard = adapter.client.lock().await;
+            guard.serving_mut().unwrap().forced_reap_outcome =
+                Some(ProcessCleanupOutcome::Unconfirmed {
+                    reason: "injected slow cleanup".into(),
+                });
+        }
+        assert!(matches!(
+            adapter.stop().await,
+            Err(AgentError::RecoveryRequired(_))
+        ));
+        assert!(!adapter.is_live().await);
+        assert!(
+            adapter
+                .client
+                .lock()
+                .await
+                .serving()
+                .is_some_and(|client| { client.is_poisoned() && client.supervisor.is_some() })
+        );
+        assert!(matches!(
+            adapter.invoke(call(), ctx()).await,
+            Err(AgentError::RecoveryRequired(_))
+        ));
+        assert_eq!(
+            adapter.restart.restarts_used(),
+            0,
+            "unknown cleanup cannot authorize replacement"
+        );
+        adapter
+            .client
+            .lock()
+            .await
+            .serving_mut()
+            .unwrap()
+            .forced_reap_outcome = None;
+        adapter.stop().await.unwrap();
+        assert!(matches!(
+            &*adapter.client.lock().await,
+            HostLifecycle::Stopped
+        ));
     }
 
     #[tokio::test]

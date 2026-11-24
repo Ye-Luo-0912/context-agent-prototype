@@ -67,6 +67,7 @@ impl ModelTransport for ParkedOutcome {
                 content: "late but real".into(),
                 tool_calls: Vec::new(),
                 usage,
+                response_state: None,
             }),
             Mode::Failure => Err(AgentError::failed_with_usage(
                 usage,

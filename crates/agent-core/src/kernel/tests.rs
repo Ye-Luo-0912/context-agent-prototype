@@ -17,6 +17,32 @@ fn call(name: &str) -> ToolCall {
     }
 }
 
+#[test]
+fn maximal_registered_reference_refusal_keeps_a_bounded_native_field_repair() {
+    let ids = (0..agent_contracts::MAX_VALIDATION_CHECKS)
+        .map(|index| serde_json::json!(format!("{index:048}")))
+        .chain(std::iter::once(serde_json::Value::Null))
+        .collect::<Vec<_>>();
+    let schema = serde_json::json!({"type":"object","properties":{"validation_check_id":{"type":["string","null"],"enum":ids}}});
+    let profile = agent_contracts::SchemaProfile::compile(&schema).unwrap();
+    let mut invocation = call("process.run");
+    invocation.arguments = serde_json::json!({"validation_check_id":"unknown"});
+    let violation = profile.validate(&invocation.arguments).unwrap_err();
+    let output = schema_mismatch_output(
+        &invocation,
+        Some(profile.repair_shape(&violation.pointer)),
+        violation,
+        false,
+    );
+    let facts = output.native_execution_facts().unwrap();
+    let repair = facts
+        .argument_schema_repair()
+        .expect("large exact enums still need a durable correction lane");
+    assert!(repair.is_bounded());
+    assert_eq!(repair.pointer, "/validation_check_id");
+    assert_eq!(output.metadata["executed"], false);
+}
+
 fn operation_identity(
     kernel: &CoreAuthority,
     call: &ToolCall,
@@ -143,6 +169,83 @@ impl ToolDispatcher for EchoDispatcher {
 struct AllowAllApproval;
 
 #[tokio::test]
+async fn dispatched_fact_channel_requires_the_exact_accepted_call_and_tool() {
+    struct FactDispatcher {
+        output: ToolOutput,
+        fact_reads: Arc<std::sync::atomic::AtomicUsize>,
+    }
+    #[async_trait::async_trait]
+    impl ToolDispatcher for FactDispatcher {
+        fn specs(&self) -> Vec<ToolSpec> {
+            surface_with("big.tool").specs
+        }
+        fn execution_facts(&self, _: &ToolOutput) -> agent_contracts::ToolExecutionFacts {
+            self.fact_reads
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            agent_contracts::ToolExecutionFacts::empty().with_observation_window(100, 150)
+        }
+        async fn execute(&self, _: ToolExecutionRequest) -> AgentResult<ToolOutcome> {
+            Ok(ToolOutcome::Value(self.output.clone()))
+        }
+    }
+    for (id, name, trusted) in [
+        ("call-1", "big.tool", true),
+        ("foreign-call", "big.tool", false),
+        ("call-1", "process.run", false),
+    ] {
+        let fact_reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let output = ToolOutput {
+            call_id: id.into(),
+            tool_name: name.into(),
+            ok: true,
+            summary: "fixture result".into(),
+            model_content: "fixture body".into(),
+            artifact_ref: None,
+            metadata: serde_json::json!({}),
+        }
+        .with_native_execution_facts(
+            agent_contracts::ToolExecutionFacts::empty().with_observation_window(1, 2),
+        );
+        let kernel = CoreAuthority::new(
+            CoreAuthorityConfig::default(),
+            Arc::new(RecordingEngine::default()),
+            Arc::new(FactDispatcher {
+                output,
+                fact_reads: fact_reads.clone(),
+            }),
+            Arc::new(AllowAllApproval),
+            None,
+            None,
+        );
+        let call = call("big.tool");
+        let generation = kernel.current_authority_epoch();
+        let execution = kernel
+            .execute_tool(
+                operation_identity(&kernel, &call, generation),
+                call,
+                CancellationToken::new(),
+                &surface_with("big.tool"),
+                generation,
+            )
+            .await;
+        let ToolOutcome::Value(output) = execution.outcome else {
+            panic!("value result")
+        };
+        assert!(output.ok, "{}", output.model_content);
+        assert_eq!(
+            fact_reads.load(std::sync::atomic::Ordering::SeqCst),
+            usize::from(trusted)
+        );
+        assert_eq!(
+            output
+                .native_execution_facts()
+                .and_then(|facts| facts.observation_window_ms()),
+            trusted.then_some((100, 150))
+        );
+    }
+}
+
+#[tokio::test]
 async fn actual_approval_refusal_stamps_a_typed_no_dispatch_result() {
     struct Deny;
     #[async_trait::async_trait]
@@ -190,6 +293,14 @@ async fn actual_approval_refusal_stamps_a_typed_no_dispatch_result() {
         Some(agent_contracts::ToolFailureClass::ApprovalDenied)
     );
     assert_eq!(output.metadata["executed"], false);
+    let facts = output.native_execution_facts().unwrap();
+    assert_eq!(
+        facts.approval_refusal().unwrap().kind,
+        agent_contracts::ApprovalRefusalKind::PolicyDenied
+    );
+    assert!(facts.approval_refusal().unwrap().write_target.is_none());
+    assert!(facts.resource_touches().is_empty());
+    assert_eq!(facts.may_mutate_workspace(), Some(false));
 }
 
 #[async_trait::async_trait]
@@ -353,6 +464,245 @@ fn test_kernel(
         None,
         None,
     ))
+}
+
+#[tokio::test]
+async fn empty_incomplete_search_keeps_its_unknown_region_and_continuation() {
+    let engine = Arc::new(RecordingEngine {
+        search_coverage: std::sync::Mutex::new(Some(ContextSearchCoverage {
+            complete: false,
+            unread_pages: 40,
+            stop: ContextSearchCoverageStop::HotCap,
+            continuation: Some("unread-window".into()),
+        })),
+        ..Default::default()
+    });
+    let kernel = test_kernel(
+        engine.clone(),
+        Arc::new(BigOutputDispatcher {
+            output: placeholder_output(),
+        }),
+        None,
+    );
+    let query = |continuation| EngineQuery::SearchExternal {
+        query: "still-unread".into(),
+        kind: None,
+        scope: None,
+        task_id: None,
+        label: None,
+        limit: 20,
+        continuation,
+    };
+    let output = kernel
+        .resolve_engine_query(placeholder_output(), query(None))
+        .await;
+    assert!(output.ok);
+    assert_eq!(output.metadata["coverage"]["complete"], false);
+    assert_eq!(output.metadata["coverage"]["unread_pages"], 40);
+    assert!(
+        output.model_content.contains("INCOMPLETE")
+            && output.model_content.contains("unread-window"),
+        "{}",
+        output.model_content
+    );
+    assert!(
+        !output.model_content.contains("no catalog items match"),
+        "unknown pages must not become proven absence"
+    );
+    *engine.search_hits.lock().unwrap() = vec![external_entry(None)];
+    let continued = kernel
+        .resolve_engine_query(placeholder_output(), query(Some("unread-window".into())))
+        .await;
+    assert_eq!(
+        continued.metadata["descriptors"].as_array().unwrap().len(),
+        1
+    );
+    assert_eq!(*engine.continued_tokens.lock().unwrap(), ["unread-window"]);
+}
+
+#[derive(Default)]
+struct FailedContextRestore {
+    rollback_fails: bool,
+    writes: std::sync::atomic::AtomicUsize,
+    unavailable_miss: bool,
+}
+#[async_trait::async_trait]
+impl ContextEngine for FailedContextRestore {
+    async fn fetch_external(&self, _: ContextItemId) -> AgentResult<Option<ContextItem>> {
+        if self.unavailable_miss {
+            return Ok(None);
+        }
+        Err(AgentError::RecoveryRequired(
+            "context read state is unprovable".into(),
+        ))
+    }
+    async fn ingest(&self, _: ContextIngress) -> AgentResult<()> {
+        unimplemented!()
+    }
+    async fn maintain(
+        &self,
+        _: ContextMaintenanceTrigger,
+    ) -> AgentResult<ContextMaintenanceReport> {
+        unimplemented!()
+    }
+    async fn materialize(&self, _: ContextQuery) -> AgentResult<MaterializedContext> {
+        unimplemented!()
+    }
+    async fn open_scope(&self, _: ScopeKind, _: Option<ScopeId>) -> AgentResult<ScopeId> {
+        unimplemented!()
+    }
+    async fn close_scope(&self, _: ScopeId) -> AgentResult<Vec<ContextStateTransition>> {
+        unimplemented!()
+    }
+    async fn diagnostics(&self) -> AgentResult<ContextDiagnostics> {
+        Ok(ContextDiagnostics::default())
+    }
+    async fn inspect(&self, _: usize) -> AgentResult<Vec<ContextItemSummary>> {
+        if self.unavailable_miss {
+            return Err(AgentError::Context("catalog region unread".into()));
+        }
+        Ok(vec![])
+    }
+    async fn checkpoint(&self) -> AgentResult<serde_json::Value> {
+        Ok(serde_json::json!({"snapshot":true}))
+    }
+    async fn restore(&self, data: serde_json::Value) -> AgentResult<()> {
+        self.writes
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if data["snapshot"] == true && !self.rollback_fails {
+            return Ok(());
+        }
+        Err(AgentError::Context(
+            "injected partial context restore".into(),
+        ))
+    }
+}
+
+#[tokio::test]
+async fn failed_context_rollback_fences_core_admission_itself() {
+    let engine = Arc::new(FailedContextRestore {
+        rollback_fails: true,
+        ..Default::default()
+    });
+    let kernel = test_kernel(
+        engine.clone(),
+        Arc::new(BigOutputDispatcher {
+            output: placeholder_output(),
+        }),
+        None,
+    );
+    assert!(matches!(
+        kernel
+            .restore(serde_json::json!({"candidate":true}), None)
+            .await,
+        Err(AgentError::RecoveryRequired(_))
+    ));
+    assert_eq!(engine.writes.load(std::sync::atomic::Ordering::SeqCst), 2);
+    assert!(matches!(
+        kernel.recovery_status(),
+        AuthorityRecoveryStatus::RecoveryRequired { .. }
+    ));
+    let invocation = call("readonly");
+    let epoch = kernel.current_authority_epoch();
+    assert!(matches!(
+        kernel.admit_tool_operation(
+            operation_identity(&kernel, &invocation, epoch),
+            &invocation,
+            epoch
+        ),
+        Err(AgentError::RecoveryRequired(_))
+    ));
+}
+
+#[tokio::test]
+async fn successful_context_rollback_preserves_recoverable_error_semantics() {
+    let kernel = test_kernel(
+        Arc::new(FailedContextRestore {
+            rollback_fails: false,
+            ..Default::default()
+        }),
+        Arc::new(BigOutputDispatcher {
+            output: placeholder_output(),
+        }),
+        None,
+    );
+    assert!(matches!(
+        kernel
+            .restore(serde_json::json!({"candidate":true}), None)
+            .await,
+        Err(AgentError::Context(_))
+    ));
+    assert!(kernel.ensure_mutation_allowed().is_ok());
+}
+
+#[tokio::test]
+async fn context_read_recovery_is_not_downgraded_to_an_ordinary_discovery_miss() {
+    let kernel = test_kernel(
+        Arc::new(FailedContextRestore {
+            rollback_fails: false,
+            ..Default::default()
+        }),
+        Arc::new(BigOutputDispatcher {
+            output: placeholder_output(),
+        }),
+        None,
+    );
+    let output = kernel
+        .resolve_engine_query(
+            placeholder_output(),
+            EngineQuery::FetchExternal {
+                item_id: ContextItemId::new(),
+            },
+        )
+        .await;
+    assert!(!output.ok);
+    assert!(matches!(
+        kernel.recovery_status(),
+        AuthorityRecoveryStatus::RecoveryRequired { .. }
+    ));
+    assert!(kernel.ensure_mutation_allowed().is_err());
+}
+
+#[tokio::test]
+async fn a_failed_fallback_catalog_read_is_unknown_in_the_model_visible_result() {
+    let kernel = test_kernel(
+        Arc::new(FailedContextRestore {
+            unavailable_miss: true,
+            ..Default::default()
+        }),
+        Arc::new(BigOutputDispatcher {
+            output: placeholder_output(),
+        }),
+        None,
+    );
+    for query in [
+        EngineQuery::InspectExternal {
+            item_id: ContextItemId::new(),
+        },
+        EngineQuery::FetchExternal {
+            item_id: ContextItemId::new(),
+        },
+    ] {
+        let output = kernel
+            .resolve_engine_query(placeholder_output(), query)
+            .await;
+        assert!(
+            !output.ok,
+            "a failed catalog inspection cannot certify absence"
+        );
+        assert_eq!(output.metadata["miss"], "provider_unavailable");
+        assert!(
+            output.model_content.contains("unknown"),
+            "{}",
+            output.model_content
+        );
+        assert!(!output.model_content.contains("no catalog item"));
+        assert!(!output.model_content.contains("no stored item"));
+    }
+    assert!(
+        kernel.ensure_mutation_allowed().is_ok(),
+        "a transient read error is still retryable"
+    );
 }
 
 /// 构造一个带指定来源权威（source）的外部化条目，用于检索输出渲染测试。
@@ -1341,6 +1691,9 @@ async fn fetch_renders_the_source_authority() {
         output.model_content
     );
     assert!(output.model_content.contains("stored body"));
+    assert!(output.model_content.contains("currency=not_revalidated"));
+    assert!(output.model_content.contains("created_context_turn="));
+    assert!(output.model_content.contains("Fetching does not refresh"));
 }
 
 #[tokio::test]
@@ -2077,6 +2430,15 @@ async fn schema_mismatch_refuses_before_approval_or_dispatch() {
     };
     assert!(!output.ok, "{}", output.model_content);
     assert_eq!(output.metadata["schema"]["pointer"], "");
+    assert_eq!(
+        output.metadata["schema"]["repair_shape"]["required_fields"],
+        serde_json::json!(["path"])
+    );
+    assert!(
+        output.model_content.contains("required_fields") && output.model_content.contains("path"),
+        "the same immutable schema must provide a bounded actionable repair shape: {}",
+        output.model_content
+    );
     assert!(
         output.metadata["schema"]["expected"]
             .as_str()
@@ -2087,6 +2449,125 @@ async fn schema_mismatch_refuses_before_approval_or_dispatch() {
     assert!(execution.lease.is_none());
     assert!(execution.effect_id.is_none());
     assert_eq!(approvals.load(std::sync::atomic::Ordering::SeqCst), 0);
+}
+
+#[test]
+fn nested_schema_repair_shape_explains_the_whole_required_object() {
+    let schema = serde_json::json!({
+        "type":"object", "properties":{"files":{"type":"array","items":{
+            "type":"object","required":["path","hunks"],"properties":{
+                "path":{"type":"string"},"hunks":{"type":"array","items":{
+                    "type":"object","required":["op","old","new"],"properties":{
+                        "op":{"type":"string","enum":["replace","insert_before","insert_after"]},
+                        "old":{"type":"string"},"new":{"type":"string"}
+                    }
+                }}
+            }
+        }}}
+    });
+    let profile = agent_contracts::SchemaProfile::compile(&schema).unwrap();
+    let shape = profile.repair_shape("/files/0/hunks/0");
+    assert_eq!(
+        shape["required_fields"],
+        serde_json::json!(["new", "old", "op"])
+    );
+    assert!(
+        shape["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|field| field["name"] == "op"
+                && field["enum"]
+                    == serde_json::json!(["replace", "insert_before", "insert_after"]))
+    );
+    assert_eq!(
+        profile.repair_shape("/files/0")["required_fields"],
+        serde_json::json!(["hunks", "path"])
+    );
+}
+
+#[test]
+fn schema_repair_shape_bounds_output_and_omits_free_form_annotations() {
+    let properties: serde_json::Map<String, serde_json::Value> = (0..100)
+        .map(|index| {
+            (
+                format!("field-{index:03}-{}", "x".repeat(45)),
+                serde_json::json!({
+                    "type":"string","description":"synthetic-private-description",
+                    "enum":["one", "two", "x".repeat(200)]
+                }),
+            )
+        })
+        .collect();
+    let schema = serde_json::json!({"type":"object","properties":properties});
+    let shape = agent_contracts::SchemaProfile::compile(&schema)
+        .unwrap()
+        .repair_shape("");
+    assert!(shape.to_string().len() <= 2048);
+    assert!(!shape.to_string().contains("synthetic-private-description"));
+    assert!(!shape.to_string().contains(&"x".repeat(200)));
+}
+
+#[tokio::test]
+async fn scalar_schema_refusal_exposes_constraints_without_authorizing_a_repair() {
+    let approvals = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let kernel = Arc::new(CoreAuthority::new(
+        CoreAuthorityConfig::default(),
+        Arc::new(RecordingEngine::default()),
+        Arc::new(PanicDispatcher),
+        Arc::new(CountingApproval(approvals.clone())),
+        None,
+        None,
+    ));
+    let schema = serde_json::json!({
+        "type":"object", "required":["op","limit"],
+        "properties":{
+            "op":{"type":"string","enum":["search","inspect","load"]},
+            "limit":{"type":"integer","minimum":1,"maximum":8}
+        }
+    });
+    let mut surface = typed_surface();
+    surface.specs[0].input_schema = schema.clone();
+    surface.schema_profiles.insert(
+        "typed.tool".into(),
+        agent_contracts::SchemaProfile::compile(&schema).unwrap(),
+    );
+    for (arguments, pointer) in [
+        (serde_json::json!({"op":"fetch","limit":1}), "/op"),
+        (serde_json::json!({"op":"inspect","limit":99}), "/limit"),
+    ] {
+        let mut tool_call = call("typed.tool");
+        tool_call.arguments = arguments;
+        let generation = kernel.current_authority_epoch();
+        let execution = kernel
+            .execute_tool(
+                operation_identity(&kernel, &tool_call, generation),
+                tool_call,
+                CancellationToken::new(),
+                &surface,
+                generation,
+            )
+            .await;
+        let ToolOutcome::Value(output) = execution.outcome else {
+            panic!("schema refusal must stay a plain no-dispatch result")
+        };
+        assert_eq!(output.metadata["schema"]["pointer"], pointer);
+        let shape = &output.metadata["schema"]["repair_shape"];
+        if pointer == "/op" {
+            assert_eq!(
+                shape["enum"],
+                serde_json::json!(["search", "inspect", "load"])
+            );
+            assert_eq!(shape["enum_values_omitted"], 0);
+        } else {
+            assert_eq!(shape["minimum"], 1);
+            assert_eq!(shape["maximum"], 8);
+        }
+        assert!(shape.to_string().len() <= 2048);
+        assert!(execution.lease.is_none());
+        assert!(execution.effect_id.is_none());
+        assert_eq!(approvals.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
 }
 
 #[tokio::test]

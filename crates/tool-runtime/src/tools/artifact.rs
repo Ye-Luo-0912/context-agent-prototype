@@ -355,7 +355,7 @@ impl Tool for ArtifactReadTool {
                 "type": "object",
                 "required": ["reference"],
                 "properties": {
-                    "reference": {"type": "string", "description": "artifact:// reference from a previous tool result"},
+                    "reference": {"type": "string", "pattern":"^(artifact|context)://.+$", "description": "Prior artifact:// ref; context:// repair."},
                     "start_line": {"type": "integer", "minimum": 1},
                     "end_line": {"type": "integer", "minimum": 1, "description": "defaults to a bounded page starting at start_line"},
                     "line_byte_offset": {"type": "integer", "minimum": 0, "description": "raw byte offset inside start_line where the window begins (for lines longer than one page)"}
@@ -380,6 +380,23 @@ impl Tool for ArtifactReadTool {
     ) -> AgentResult<ToolOutcome> {
         let args: ArtifactReadArgs = serde_json::from_value(arguments)
             .map_err(|e| AgentError::InvalidRequest(format!("artifact.read args: {e}")))?;
+        if args.reference.starts_with("context://") {
+            let next = args
+                .reference
+                .parse::<agent_contracts::ContextItemId>()
+                .ok()
+                .map(|id| json!({"op":"fetch", "item_id":id.to_string()}));
+            let repair = json!({"kind":"reference_namespace","suggestion_only":true,
+                "expected_prefix":"artifact://","next_tool":"context.manage",
+                "next_arguments_omitted":next.is_none(),"next_arguments":next});
+            let metadata = json!({"artifact_read_performed":false,"engine_query_issued":false,
+                "argument_value_repair":repair});
+            return Ok(ToolOutcome::Value(agent_contracts::tool_failure_output(call_id, "artifact.read",
+                agent_contracts::ToolFailureClass::InvalidRequest,
+                "artifact.read requires an artifact:// reference",
+                format!("context:// identifies a Context item. Use an explicit context.manage fetch (load it via capability.manage if needed). No artifact or Context item was read; normal Core checks still apply.\n{metadata}"), metadata)
+                .with_native_execution_facts(super::builtin_bound(false))));
+        }
         // F1: the parser and the continuation-footer generator share one
         // typed semantics — an absent end_line is a page anchored at
         // start_line (checked arithmetic: an unrepresentable window is
@@ -666,6 +683,63 @@ mod tests {
             | ToolOutcome::RuntimeDirective { .. }
             | ToolOutcome::EngineQuery { .. } => panic!("artifact.read must return a plain value"),
         }
+    }
+
+    #[tokio::test]
+    async fn reference_schema_rejects_bare_ids_and_preserves_namespace_repair() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = ArtifactReadTool::new(Workspace::open(dir.path()).await.unwrap());
+        let profile = agent_contracts::SchemaProfile::compile(&tool.spec().input_schema).unwrap();
+        for reference in ["none", "", "file.txt", "artifact://", "context://"] {
+            assert!(
+                profile.validate(&json!({"reference":reference})).is_err(),
+                "{reference}"
+            );
+        }
+        for reference in [
+            "artifact://run/draft/log.txt",
+            "artifact://sha256/deadbeef",
+            "context://run/item",
+        ] {
+            assert!(
+                profile.validate(&json!({"reference":reference})).is_ok(),
+                "{reference}"
+            );
+        }
+        // A prefix is shape, never authority: the typed locator still refuses
+        // malformed artifact identities after schema admission.
+        assert!(
+            "artifact://sha256/deadbeef"
+                .parse::<agent_contracts::ArtifactLocator>()
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn context_reference_is_refused_without_reading_or_dispatching() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = ArtifactReadTool::new(Workspace::open(dir.path()).await.unwrap());
+        let id = agent_contracts::ContextItemId::new();
+        let output = value(
+            tool.execute(
+                RunId::new(),
+                "wrong-namespace",
+                json!({"reference":format!("context://run/{id}")}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert!(!output.ok);
+        assert_eq!(output.metadata["artifact_read_performed"], false);
+        assert_eq!(output.metadata["engine_query_issued"], false);
+        assert_eq!(
+            output.metadata["argument_value_repair"]["next_arguments"],
+            json!({"op":"fetch","item_id":id.to_string()})
+        );
+        assert!(output.artifact_ref.is_none());
+        assert!(!output.is_verification());
     }
 
     async fn tool_with_artifact() -> (ArtifactReadTool, tempfile::TempDir, RunId, String) {

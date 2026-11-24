@@ -42,6 +42,7 @@ impl ModelTransport for RepeatedReadsModel {
                 content: "source inspection done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             });
         }
         Ok(ModelOutput {
@@ -52,6 +53,7 @@ impl ModelTransport for RepeatedReadsModel {
                 arguments: json!({"path": format!("api/module-{round}.py")}),
             }],
             usage: Default::default(),
+            response_state: None,
         })
     }
 }

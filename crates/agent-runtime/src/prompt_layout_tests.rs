@@ -54,6 +54,48 @@ fn catalog(state: ToolLifecycle) -> Vec<ToolCatalogEntry> {
     }]
 }
 
+#[test]
+fn data_layout_keeps_dynamic_observations_out_of_fixed_policy_with_the_same_protocol() {
+    let frame = turn(3);
+    let focus = FocusState::for_task(TaskId::new(), "work on the current task");
+    let build = |layout, world| {
+        assembler(layout).assemble(
+            Some(&focus),
+            None,
+            Some(&TaskProgressView {
+                workspace_revision: world,
+                ..Default::default()
+            }),
+            &MaterializedContext::default(),
+            &frame,
+            Vec::new(),
+        )
+    };
+    let before = build(PromptLayout::ProtocolBeforeContext, 1).into_messages();
+    let input = build(PromptLayout::ProtocolBeforeContextData, 1);
+    let data = input.into_messages();
+    let next = build(PromptLayout::ProtocolBeforeContextData, 2).into_messages();
+    assert_eq!(before.last().unwrap().role, ModelRole::User);
+    assert_eq!(data.last().unwrap().role, ModelRole::User);
+    assert_eq!(data.last().unwrap().name.as_deref(), Some("runtime_state"));
+    assert_eq!(data.last().unwrap().content, before.last().unwrap().content);
+    assert_eq!(data.len(), next.len());
+    assert_eq!(
+        value(&data[..data.len() - 1]),
+        value(&next[..next.len() - 1])
+    );
+    let mut normalized = data.clone();
+    normalized.last_mut().unwrap().name = None;
+    assert_eq!(value(&normalized), value(&before));
+    let request = input.into_request(json!({}), Default::default());
+    assert!(request.metadata["protocol_reuse_boundary"].is_object());
+    assert!(
+        data.iter()
+            .filter(|m| m.role == ModelRole::System)
+            .all(|m| !m.content.contains("TASK PROGRESS"))
+    );
+}
+
 fn turn(groups: usize) -> TurnFrame {
     let mut turn = TurnFrame::new(format!(
         "{}\n最后约束：保留焦点与取消语义。",
@@ -182,7 +224,7 @@ fn layouts_preserve_focus_selected_order_content_roles_and_checkpoint() {
     );
     let messages = current.into_messages();
     let last = messages.last().unwrap();
-    assert_eq!(last.role, ModelRole::System);
+    assert_eq!(last.role, ModelRole::User);
     assert_eq!(Some(&last.content), current.focus_frame.as_ref());
     assert!(last.content.contains("只修改 worker"));
     assert!(last.content.contains("Phase: verify"));
@@ -237,7 +279,7 @@ fn progress_changes_only_the_last_message_when_evidence_is_unchanged() {
 }
 
 #[test]
-fn catalog_state_moves_after_history_without_freezing_or_expanding_tools() {
+fn unsurfaced_catalog_state_does_not_change_the_model_input() {
     let assembler = assembler(PromptLayout::CurrentStateLast);
     let history = MaterializedContext::default();
     let turn = turn(1);
@@ -264,13 +306,223 @@ fn catalog_state_moves_after_history_without_freezing_or_expanding_tools() {
     assert_eq!(value(&a.tool_schemas), value(&b.tool_schemas));
     let a = a.into_messages();
     let b = b.into_messages();
-    assert_eq!(value(&a[..a.len() - 1]), value(&b[..b.len() - 1]));
+    assert_eq!(value(&a), value(&b));
     assert!(
-        a.last()
-            .unwrap()
-            .content
-            .contains("available\tother.inspect")
+        a.iter()
+            .all(|message| !message.content.contains("other.inspect"))
     );
-    assert!(b.last().unwrap().content.contains("warm\tother.inspect"));
-    assert_eq!(a.last().unwrap().role, ModelRole::System);
+}
+
+#[test]
+fn retained_user_sources_preserve_role_append_boundaries_and_focus_fallback() {
+    use agent_contracts::{RuntimeInputId, UserDirectiveHistoryView, UserDirectiveView};
+    let mut anchor = TaskAnchorView {
+        user_directives: Some(Box::new(UserDirectiveHistoryView {
+            task_id: TaskId::new(),
+            complete: true,
+            explicitly_edited: false,
+            prior: vec![UserDirectiveView {
+                input_id: RuntimeInputId::new(),
+                content: "Never change the public API.".into(),
+            }],
+        })),
+        ..Default::default()
+    };
+    assert!(
+        anchor.is_empty(),
+        "the separate user prefix must not suppress focus fallback"
+    );
+    let focus = FocusState::for_task(
+        anchor.user_directives.as_ref().unwrap().task_id,
+        "keep the focus goal",
+    );
+    let turn = turn(1);
+    let assembler = assembler(PromptLayout::CurrentStateLast);
+    let before = assembler.assemble(
+        Some(&focus),
+        Some(&anchor),
+        None,
+        &MaterializedContext::default(),
+        &turn,
+        tools(),
+    );
+    assert!(
+        before
+            .into_messages()
+            .iter()
+            .any(|m| m.content.contains("keep the focus goal"))
+    );
+    let old_messages = before.system_policy.clone();
+    assert!(
+        old_messages.iter().any(
+            |m| m.role == ModelRole::User && m.content.contains("Never change the public API.")
+        )
+    );
+    assert!(
+        !before
+            .into_messages()
+            .iter()
+            .any(|m| m.role == ModelRole::System
+                && m.content.contains("Never change the public API."))
+    );
+    anchor
+        .user_directives
+        .as_mut()
+        .unwrap()
+        .prior
+        .push(UserDirectiveView {
+            input_id: RuntimeInputId::new(),
+            content: "Keep all existing tests.".into(),
+        });
+    let after = assembler.assemble(
+        Some(&focus),
+        Some(&anchor),
+        Some(&TaskProgressView {
+            checked_files: vec!["new.txt@r2".into()],
+            ..Default::default()
+        }),
+        &MaterializedContext::default(),
+        &turn,
+        tools(),
+    );
+    assert_eq!(
+        value(&after.system_policy[..old_messages.len()]),
+        value(&old_messages)
+    );
+    let hint = anchor.context_hint();
+    assert!(hint.user_directives.unwrap().prior.is_empty());
+    assert_eq!(anchor.user_directives.as_ref().unwrap().prior.len(), 2);
+    anchor.user_directives.as_mut().unwrap().prior.remove(0);
+    anchor.user_directives.as_mut().unwrap().explicitly_edited = true;
+    anchor.user_directives.as_mut().unwrap().complete = false;
+    let edited = render_user_directives(Some(&anchor));
+    assert!(
+        edited[0]
+            .content
+            .contains("does not retire unknown legacy requirements")
+    );
+    assert!(
+        !edited
+            .iter()
+            .any(|m| m.content.contains("Never change the public API."))
+    );
+    assert_ne!(value(&edited), value(&old_messages[2..]));
+
+    for layout in [
+        PromptLayout::CurrentStateLast,
+        PromptLayout::ProtocolBeforeContext,
+    ] {
+        let input = PromptAssembler::new("policy").with_layout(layout).assemble(
+            Some(&focus),
+            Some(&anchor),
+            None,
+            &MaterializedContext::default(),
+            &turn,
+            tools(),
+        );
+        let mut request = input.into_request(json!({}), agent_contracts::CancellationToken::new());
+        if layout == PromptLayout::ProtocolBeforeContext {
+            assert!(request.protocol_reuse_boundary().is_some());
+        } else {
+            assert!(request.prompt_reuse_boundary().is_some());
+        }
+        request.messages[3].content.push_str(" altered source");
+        assert!(request.protocol_reuse_boundary().is_none());
+        assert!(request.prompt_reuse_boundary().is_none());
+    }
+}
+
+#[test]
+fn focus_shares_only_the_exact_current_user_body_and_prices_the_actual_projection() {
+    let body = format!(
+        "  {}\n追加约束：API 与测试文件必须保留。\n ",
+        "careful release audit; ".repeat(250)
+    );
+    for layout in [
+        PromptLayout::Legacy,
+        PromptLayout::CurrentStateLast,
+        PromptLayout::ProtocolBeforeContext,
+    ] {
+        let mut focus = FocusState::for_task(TaskId::new(), "neutral persistent objective");
+        focus.current_query = body.clone();
+        focus.active_entities = vec!["api".into(), "tests".into()];
+        let turn = TurnFrame::new(body.clone());
+        let a = assembler(layout);
+        let input = a.assemble(
+            Some(&focus),
+            None,
+            None,
+            &MaterializedContext::default(),
+            &turn,
+            vec![],
+        );
+        let frame = input.focus_frame.as_ref().unwrap();
+        assert!(frame.starts_with("CURRENT FOCUS\n"));
+        assert!(frame.contains("Phase:") && frame.contains("api, tests"));
+        assert!(
+            input
+                .system_policy
+                .iter()
+                .any(|message| message.role == ModelRole::User
+                    && message.content.contains("neutral persistent objective"))
+        );
+        assert!(!frame.contains(&body));
+        let messages = input.into_messages();
+        assert_eq!(
+            messages
+                .iter()
+                .map(|m| m.content.matches(&body).count())
+                .sum::<usize>(),
+            1
+        );
+        assert!(
+            messages
+                .iter()
+                .any(|m| m.role == ModelRole::User && m.content == body)
+        );
+        let cost = focus_frame_tokens_with_input(Some(&focus), None, None, &body);
+        assert_eq!(
+            cost,
+            agent_contracts::tokens::approx_tokens(frame)
+                + task_origin_tokens(Some(&focus), None, Some(&body))
+        );
+        assert!(focus_frame_tokens(Some(&focus), None, None) > cost + 1000);
+        let layers = prompt_layer_costs_with_catalog(
+            &a,
+            Some(&focus),
+            None,
+            None,
+            &MaterializedContext::default(),
+            &turn,
+            &[],
+            &[],
+            &[],
+        );
+        assert_eq!(
+            layers.current_focus_tokens + layers.task_anchor_tokens,
+            cost as u64
+        );
+        for different in [
+            "independent focus query".to_owned(),
+            body.trim().to_owned(),
+            format!("{body} "),
+        ] {
+            focus.current_query = different.clone();
+            let input = a.assemble(
+                Some(&focus),
+                None,
+                None,
+                &MaterializedContext::default(),
+                &turn,
+                vec![],
+            );
+            let frame = input.focus_frame.as_ref().unwrap();
+            assert!(frame.contains("CURRENT DIRECTIVE") && frame.contains(&different));
+            assert_eq!(
+                focus_frame_tokens_with_input(Some(&focus), None, None, &body),
+                agent_contracts::tokens::approx_tokens(frame)
+                    + task_origin_tokens(Some(&focus), None, Some(&body))
+            );
+        }
+    }
 }

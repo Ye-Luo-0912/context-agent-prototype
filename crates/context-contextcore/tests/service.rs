@@ -120,6 +120,7 @@ async fn full_contract_round_trip_across_the_process_boundary() {
     );
     engine
         .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 0,
@@ -174,7 +175,100 @@ async fn full_contract_round_trip_across_the_process_boundary() {
     adapter2.restore(checkpoint).await.unwrap();
     let after = adapter2.diagnostics().await.unwrap();
     assert_eq!(after.total_items, 2);
-    adapter2.shutdown().await;
+    adapter2.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn trimmed_evidence_can_be_recovered_after_a_service_restart() -> AgentResult<()> {
+    use agent_contracts::{ContextSearchQuery, FocusState, TaskId};
+
+    let store = IsolatedStore::new("trimmed-evidence");
+    let config = ContextServiceConfig {
+        program: Some(service_program()),
+        engine: ServiceEngine::Dynamic,
+        store_dir: Some(store.path().to_owned()),
+        ..Default::default()
+    };
+    let warm = ContextServiceAdapter::connect(&config).await?;
+    let task = TaskId::new();
+    warm.ingest(ContextIngress::FocusChanged {
+        focus: FocusState::for_task(task, "Review daily report timings."),
+    })
+    .await?;
+    warm.ingest(ContextIngress::UserMessage {
+        content: "Review the measurement and the later inventory receipts.".into(),
+    })
+    .await?;
+    warm.maintain(ContextMaintenanceTrigger::UserInput).await?;
+
+    let marker = format!("OBS-{}", ContextItemId::new());
+    let record = format!(
+        "{marker}. Worker already warm for 45 minutes. Export active: catalog gate waited \
+         10136 ms. Export paused: under 100 ms."
+    );
+    let mut reads = vec![("timing/shift-log.txt".to_owned(), record.clone())];
+    reads.extend((0..20).map(|bin| {
+        (
+            format!("receipts/bin-{bin:02}.txt"),
+            format!("Count for bin {bin} agreed with the signed inventory receipt after recount."),
+        )
+    }));
+    for (index, (path, body)) in reads.into_iter().enumerate() {
+        let revision = format!("rev-{index}");
+        warm.ingest(ContextIngress::ToolObservation {
+            output: ToolOutput {
+                call_id: format!("read-{index}"),
+                tool_name: "fs.read".into(),
+                ok: true,
+                summary: format!("Read {path}"),
+                model_content: body,
+                artifact_ref: None,
+                metadata: json!({
+                    "path": path, "revision": revision,
+                    "start_line": 1, "end_line": 1, "covers_file": true,
+                }),
+            },
+            scope_id: None,
+            facts: None,
+        })
+        .await?;
+        warm.maintain(ContextMaintenanceTrigger::AfterTool).await?;
+    }
+    warm.maintain(ContextMaintenanceTrigger::Checkpoint).await?;
+    let checkpoint = warm.checkpoint().await?;
+    warm.shutdown().await?;
+
+    let cold = ContextServiceAdapter::connect(&config).await?;
+    cold.restore(checkpoint).await?;
+    assert_eq!(cold.diagnostics().await?.focus_task_id, Some(task));
+    let frame = cold
+        .materialize(ContextQuery {
+            current_input: "The first report took eleven seconds and the second one second. \
+                            Is worker warm-up sufficient to explain this?"
+                .into(),
+            budget_tokens: 128,
+            hints: ContextHints::default(),
+        })
+        .await?;
+    assert!(!frame.items.is_empty());
+    let markers = [marker.as_str(), "45 minutes", "catalog gate", "10136"];
+    let first_frame = serde_json::to_string(&frame).unwrap();
+    assert!(markers.iter().all(|term| !first_frame.contains(term)));
+
+    let mut query = ContextSearchQuery::new("timing", 8);
+    query.task_id = Some(task);
+    let hits = cold.search_external(query).await?;
+    let hit = hits
+        .iter()
+        .find(|entry| entry.file_path.as_deref() == Some("timing/shift-log.txt"))
+        .expect("the timing record can be discovered by topic");
+    let descriptors = serde_json::to_string(&hits).unwrap();
+    assert!(markers.iter().all(|term| !descriptors.contains(term)));
+    let fetched = cold.fetch_external(hit.item_id).await?.unwrap();
+    assert!(fetched.content.contains(&record));
+    assert!(cold.fetch_external(ContextItemId::new()).await?.is_none());
+    cold.shutdown().await?;
+    Ok(())
 }
 
 #[tokio::test]
@@ -231,6 +325,7 @@ impl ModelTransport for PlainModel {
             content: "hello from the other side".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -518,7 +613,7 @@ async fn adapter_frame_cap_is_enforced_by_the_service_on_responses() {
         error.to_string().contains("response exceeded frame bound"),
         "the bounded replacement must surface through the adapter: {error}"
     );
-    adapter.shutdown().await;
+    adapter.shutdown().await.unwrap();
 }
 
 /// Drive every `ContextEngine` contract method through a fixed script and
@@ -557,6 +652,7 @@ async fn contract_snapshot(engine: &dyn ContextEngine) -> serde_json::Value {
         .unwrap();
     engine
         .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 0,
@@ -922,7 +1018,7 @@ async fn full_contract_parity_across_the_process_boundary() {
 
     let service_snapshot = contract_snapshot(&service).await;
     let local_snapshot = contract_snapshot(&local).await;
-    service.shutdown().await;
+    service.shutdown().await.unwrap();
     assert_eq!(
         service_snapshot,
         local_snapshot,
@@ -1034,10 +1130,10 @@ async fn externalize_some(engine: &dyn ContextEngine, store_dir: &Path) -> usize
 /// only thing the reconcile can rely on.
 async fn clone_blob_with_id(
     store_dir: &Path,
-    source_id: agent_contracts::ContextItemId,
+    source_path: &Path,
     fresh_id: agent_contracts::ContextItemId,
 ) {
-    let source = std::fs::read(store_dir.join(format!("{source_id}.json"))).unwrap();
+    let source = std::fs::read(source_path).unwrap();
     let mut value: serde_json::Value = serde_json::from_slice(&source).unwrap();
     value["id"] = serde_json::to_value(fresh_id).unwrap();
     std::fs::write(
@@ -1101,21 +1197,12 @@ async fn reconcile_store_parity_between_in_process_and_service_boundary() {
             .map(|entry| entry.path())
             .collect();
         assert!(blobs.len() >= externalized);
-        let source_name = blobs[0]
-            .file_name()
-            .unwrap()
-            .to_str()
-            .unwrap()
-            .trim_end_matches(".json")
-            .to_owned();
-        let source_id: agent_contracts::ContextItemId = source_name.parse().unwrap();
-
         let orphan_id = agent_contracts::ContextItemId::new();
-        clone_blob_with_id(store_dir, source_id, orphan_id).await;
+        clone_blob_with_id(store_dir, &blobs[0], orphan_id).await;
 
         let residents = engine.inspect(100).await.unwrap();
         let resident_id = residents[0].id;
-        clone_blob_with_id(store_dir, source_id, resident_id).await;
+        clone_blob_with_id(store_dir, &blobs[0], resident_id).await;
 
         let garbage_id = agent_contracts::ContextItemId::new();
         std::fs::write(
@@ -1151,7 +1238,7 @@ async fn reconcile_store_parity_between_in_process_and_service_boundary() {
         strip_random_uuids(&mut report);
         reports.push(report);
     }
-    service.shutdown().await;
+    service.shutdown().await.unwrap();
     assert_eq!(
         reports[0], reports[1],
         "Store reconcile must behave identically across the process boundary"
@@ -1602,7 +1689,7 @@ async fn a_service_restart_over_one_store_keeps_the_sharded_checkpoints_cards() 
         .expect("the retained checkpoint's body is retrievable");
     assert!(body.content.contains("Ledger.rs"), "{body:?}");
 
-    service.shutdown().await;
+    service.shutdown().await.unwrap();
 }
 
 // ---------------------------------------------------------------------------
@@ -1748,12 +1835,12 @@ async fn a_fresh_boundary_never_self_certifies_complete_coverage() {
         agent_contracts::ContextSearchCoverageStop::Unknown,
         "the explicit no-facts state is Unknown, not a silent complete: {coverage:?}"
     );
-    service.shutdown().await;
+    service.shutdown().await.unwrap();
 }
 
 /// V3 counterexample set: the same cold/hot fixture driven in lockstep
 /// through the in-process engine and the service process. The atomic report
-/// must agree on non-empty incomplete, empty incomplete (fail-closed Err),
+/// must agree on non-empty incomplete, empty incomplete (typed unknown),
 /// the continuation walk to the last page, and a stale token — with hits
 /// and coverage belonging to the SAME pass on both sides.
 #[tokio::test]
@@ -1818,26 +1905,41 @@ async fn search_report_parity_across_the_service_boundary() {
         token = local_next.coverage.continuation.clone().unwrap();
     }
 
-    // --- empty incomplete: zero hits over an unread region fail closed --
+    // --- empty incomplete: the atomic report carries the unknown region --
     let absent = || agent_contracts::ContextSearchQuery::new("w2-absent-needle", 20);
     let service_zero = service
         .search_external_report(absent(), None)
         .await
-        .expect_err("an empty result over an unread region must fail closed");
+        .expect("the atomic report preserves the unknown region and continuation");
     let local_zero = local
         .search_external_report(absent(), None)
         .await
-        .expect_err("the in-process twin fails closed the same way");
-    let (service_zero, local_zero) = (service_zero.to_string(), local_zero.to_string());
-    for message in [&service_zero, &local_zero] {
+        .expect("the in-process twin returns the same typed facts");
+    assert!(service_zero.hits.is_empty() && local_zero.hits.is_empty());
+    assert_eq!(w2_report_facts(&service_zero), w2_report_facts(&local_zero));
+    for report in [&service_zero, &local_zero] {
         assert!(
-            message.contains("coverage incomplete"),
-            "both sides name the state: {message}"
+            !report.coverage.complete,
+            "unread pages cannot prove absence"
         );
+        assert!(report.coverage.unread_pages > 0);
         assert!(
-            message.contains("pending spill page"),
-            "both sides name the typed remainder: {message}"
+            report.coverage.continuation.is_some(),
+            "the remaining region must stay reachable"
         );
+    }
+    // The legacy Vec API cannot express coverage. It must keep refusing
+    // an empty result over that same unread region across the boundary.
+    let service_legacy = service
+        .search_external(absent())
+        .await
+        .expect_err("legacy empty result must fail closed");
+    let local_legacy = local
+        .search_external(absent())
+        .await
+        .expect_err("legacy local result must fail closed");
+    for error in [service_legacy, local_legacy] {
+        assert!(error.to_string().contains("coverage incomplete"), "{error}");
     }
 
     // --- a stale token degrades to a fresh walk, never an error ---------
@@ -1858,7 +1960,7 @@ async fn search_report_parity_across_the_service_boundary() {
         Some(stale_token.as_str()),
         "the replayed identity is never re-matched"
     );
-    service.shutdown().await;
+    service.shutdown().await.unwrap();
 }
 
 /// The in-process twin of the stale token used above: the first pass's
@@ -1918,5 +2020,5 @@ async fn legacy_search_channel_no_longer_fabricates_complete_coverage() {
         service_coverage.continuation.is_some(),
         "the continuation cursor crosses the boundary: {service_coverage:?}"
     );
-    service.shutdown().await;
+    service.shutdown().await.unwrap();
 }

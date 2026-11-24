@@ -19,6 +19,304 @@ use agent_runtime::{
 
 use crate::harness::*;
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn receipt_queries_and_status_remain_live_during_selector_sync() {
+    use agent_contracts::{AgentError, AgentResult, RuntimeInputId};
+    use agent_core::{CoreAuthorityConfig, PolicyApprovalGate};
+    use agent_platform_protocol::{InputDelivery, WorkInputAction, WorkInputRequest};
+    use agent_runtime::{AuthorityRecoveryServices, ModuleHost, RuntimeInstance, RuntimeServices};
+    use std::{
+        path::Path,
+        sync::{Mutex, mpsc},
+        time::{Duration, Instant},
+    };
+    use tokio::sync::oneshot;
+
+    struct Gate {
+        entered: oneshot::Sender<()>,
+        release: mpsc::Receiver<()>,
+    }
+    static GATE: Mutex<Option<Gate>> = Mutex::new(None);
+
+    fn publish(temp: &Path, destination: &Path) -> AgentResult<()> {
+        if destination
+            .file_name()
+            .is_some_and(|name| name == "input-receipts-v2.json")
+        {
+            let gate = GATE.lock().unwrap().take();
+            if let Some(gate) = gate {
+                let _ = gate.entered.send(());
+                gate.release
+                    .recv_timeout(Duration::from_secs(10))
+                    .map_err(|e| AgentError::Storage(format!("test publisher gate: {e}")))?;
+            }
+        }
+        agent_storage::publish_synced_file(temp, destination)
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = Arc::new(agent_workspace::Workspace::open(dir.path()).await.unwrap());
+    let journal = Arc::new(
+        agent_storage::FileOperationJournal::open(workspace.state_dir().join("operations.jsonl"))
+            .unwrap()
+            .0,
+    );
+    let mut services = RuntimeServices::try_new(
+        CoreAuthorityConfig::default(),
+        Arc::new(TestContextEngine),
+        Arc::new(SilentModel),
+        Arc::new(TestToolDispatcher),
+        Arc::new(PolicyApprovalGate::read_only()),
+        None,
+        AuthorityRecoveryServices::new(journal, None),
+    )
+    .unwrap()
+    .with_artifact_workspace(workspace);
+    services.set_state_file_publisher(publish);
+    let mut host = ModuleHost::new();
+    host.start().await.unwrap();
+    let instance = RuntimeInstance::spawn(host, services);
+    instance.start().await.unwrap();
+    let handle = instance.handle();
+    handle.enable_durable_turn_admission().await.unwrap();
+    handle
+        .set_focus("Observe confirmed receipts during a slow disk write".into())
+        .await
+        .unwrap();
+    let task_id = handle
+        .status_snapshot()
+        .await
+        .unwrap()
+        .focus_task_id
+        .unwrap();
+    let pause = handle
+        .work_input(WorkInputRequest {
+            task_id,
+            input_id: RuntimeInputId::new(),
+            action: WorkInputAction::Pause,
+        })
+        .await
+        .unwrap();
+    assert_eq!(pause.state, InputDelivery::Paused);
+    assert!(pause.durable);
+
+    let (seen, entered) = oneshot::channel();
+    let (release, waiting) = mpsc::channel();
+    *GATE.lock().unwrap() = Some(Gate {
+        entered: seen,
+        release: waiting,
+    });
+    let input_id = RuntimeInputId::new();
+    let sender = handle.clone();
+    let delivery = tokio::spawn(async move {
+        sender
+            .work_input(WorkInputRequest {
+                task_id,
+                input_id,
+                action: WorkInputAction::Deliver {
+                    instruction: "Acknowledge this only after publication".into(),
+                    interrupt: false,
+                    expected_revision: None,
+                    expected_turn: None,
+                },
+            })
+            .await
+    });
+    tokio::time::timeout(Duration::from_secs(4), entered)
+        .await
+        .unwrap()
+        .unwrap();
+    let query = || {
+        handle.work_input(WorkInputRequest {
+            task_id,
+            input_id,
+            action: WorkInputAction::Query,
+        })
+    };
+    let started = Instant::now();
+    let reads = tokio::time::timeout(Duration::from_secs(2), async {
+        tokio::join!(
+            handle.status_snapshot(),
+            query(),
+            handle.input_receipts(task_id)
+        )
+    })
+    .await;
+    let elapsed = started.elapsed();
+    let acknowledged_while_held = delivery.is_finished();
+    release.send(()).unwrap();
+    let (status, receipt, listing) = reads.expect("receipt sync blocked reads");
+    assert!(!acknowledged_while_held);
+    assert_eq!(status.unwrap().focus_task_id, Some(task_id));
+    assert_eq!(receipt.unwrap().state, InputDelivery::Unknown);
+    assert_eq!(listing.unwrap().total, 1);
+    let delivered = delivery.await.unwrap().unwrap();
+    assert!(delivered.durable);
+    assert_eq!(delivered.state, InputDelivery::Queued);
+    assert_eq!(query().await.unwrap().sequence, delivered.sequence);
+    eprintln!(
+        "three reads while selector publisher was held: {:.2} ms",
+        elapsed.as_secs_f64() * 1000.0
+    );
+    instance.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn stale_queued_revision_does_not_cancel_the_accepted_correction() {
+    use agent_contracts::{
+        AgentResult, ModelCapabilities, ModelOutput, ModelRequest, ModelTransport, RuntimeInputId,
+    };
+    use agent_platform_protocol::{InputDelivery, WorkInputAction, WorkInputRequest};
+    use std::time::Duration;
+    use tokio::sync::{Mutex, Notify};
+
+    #[derive(Default)]
+    struct HeldModel {
+        entered: Notify,
+        release: Notify,
+        requests: Mutex<Vec<ModelRequest>>,
+    }
+
+    #[async_trait::async_trait]
+    impl ModelTransport for HeldModel {
+        fn capabilities(&self) -> ModelCapabilities {
+            ModelCapabilities::default()
+        }
+
+        async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+            let first = {
+                let mut requests = self.requests.lock().await;
+                requests.push(request);
+                requests.len() == 1
+            };
+            if first {
+                self.entered.notify_one();
+                self.release.notified().await;
+            }
+            Ok(ModelOutput {
+                content: "observed current directions".into(),
+                tool_calls: vec![],
+                usage: Default::default(),
+                response_state: None,
+            })
+        }
+    }
+
+    let model = Arc::new(HeldModel::default());
+    let (handle, _task) = start(model.clone()).await;
+    let mut events = handle.subscribe();
+    let initial = handle
+        .start_work(
+            "Keep the original constraint".into(),
+            "revision-race".into(),
+        )
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(3), model.entered.notified())
+        .await
+        .unwrap();
+    let first = RuntimeInputId::new();
+    let stale = RuntimeInputId::new();
+    for (input_id, instruction) in [(first, "Use the new path"), (stale, "Use the stale path")] {
+        let receipt = handle
+            .work_input(WorkInputRequest {
+                task_id: initial.task_id,
+                input_id,
+                action: WorkInputAction::Deliver {
+                    instruction: instruction.into(),
+                    interrupt: false,
+                    expected_revision: Some(1),
+                    expected_turn: None,
+                },
+            })
+            .await
+            .unwrap();
+        assert_eq!(receipt.state, InputDelivery::Queued);
+    }
+    model.release.notify_one();
+    wait_for_turn_completed(&mut events).await;
+
+    let receipts = handle
+        .input_receipts(initial.task_id)
+        .await
+        .unwrap()
+        .receipts;
+    let applied = receipts.iter().find(|r| r.input_id == first).unwrap();
+    assert_eq!(applied.state, InputDelivery::Applied);
+    assert_eq!(applied.directive_revision, Some(2));
+    assert!(applied.prepared_operation.is_some());
+    assert_eq!(
+        receipts.iter().find(|r| r.input_id == stale).unwrap().state,
+        InputDelivery::Rejected
+    );
+    let requests = model.requests.lock().await;
+    assert_eq!(requests.len(), 2);
+    let messages = &requests[1].messages;
+    assert!(
+        messages
+            .iter()
+            .any(|m| m.content.contains("Use the new path"))
+    );
+    assert!(
+        !messages
+            .iter()
+            .any(|m| m.content.contains("Use the stale path"))
+    );
+}
+
+#[tokio::test]
+async fn resuming_a_pause_without_a_directive_leaves_the_task_usable() {
+    use agent_contracts::RuntimeInputId;
+    use agent_platform_protocol::{InputDelivery, WorkInputAction, WorkInputRequest};
+
+    let (handle, _task) = start(Arc::new(SilentModel)).await;
+    handle
+        .set_focus("New task without dialogue".into())
+        .await
+        .unwrap();
+    let task = handle
+        .status_snapshot()
+        .await
+        .unwrap()
+        .focus_task_id
+        .unwrap();
+    let input_id = RuntimeInputId::new();
+    for (action, state) in [
+        (WorkInputAction::Pause, InputDelivery::Paused),
+        (WorkInputAction::Resume, InputDelivery::Resumed),
+    ] {
+        let receipt = handle
+            .work_input(WorkInputRequest {
+                task_id: task,
+                input_id,
+                action,
+            })
+            .await
+            .unwrap();
+        assert_eq!(receipt.state, state);
+    }
+    assert_eq!(
+        handle
+            .status_snapshot()
+            .await
+            .unwrap()
+            .continue_readiness
+            .reason,
+        ContinueReason::NoRetainedDirective
+    );
+
+    let mut events = handle.subscribe();
+    handle
+        .user_message("Begin this task.".into())
+        .await
+        .unwrap();
+    wait_for_turn_completed(&mut events).await;
+    assert_eq!(
+        handle.status_snapshot().await.unwrap().focus_task_id,
+        Some(task)
+    );
+}
+
 /// Steering is not submission: with nothing active there is no task to correct,
 /// and the runtime says so rather than creating one.
 #[tokio::test]
@@ -269,6 +567,9 @@ async fn cancel_only_stops_the_turn_the_caller_named() {
         CancelOutcome::Acknowledged(ack) => {
             panic!("a stale turn expectation must not cancel anything, got {ack:?}")
         }
+        CancelOutcome::CommitInProgress { .. } => {
+            panic!("stale identity should be checked before the commit boundary")
+        }
     }
 
     // The turn the mismatch reported is the one a precise cancel can stop.
@@ -284,6 +585,7 @@ async fn cancel_only_stops_the_turn_the_caller_named() {
         CancelOutcome::ExpectedIdentityMismatch { .. } => {
             panic!("the live task expectation must match")
         }
+        CancelOutcome::CommitInProgress { .. } => panic!("the model is still running"),
     };
     assert!(
         matches!(live_turn, agent_contracts::TurnCancelAck::Cancelled { .. }),

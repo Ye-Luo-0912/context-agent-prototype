@@ -6,8 +6,8 @@
 //! in `SimpleContextConfig`.
 
 use agent_contracts::{
-    ContextEngine, ContextIngress, ContextKind, ContextMaintenanceTrigger, ContextQuery,
-    FocusState, TaskId, ToolOutput,
+    ContextConsumptionAck, ContextEngine, ContextIngress, ContextKind, ContextMaintenanceTrigger,
+    ContextQuery, FocusState, MaterializedContext, OperationId, TaskId, ToolOutput, TurnId,
 };
 use context_simple::{SimpleContextConfig, SimpleContextEngine};
 use serde_json::json;
@@ -85,6 +85,7 @@ pub fn render_hygiene(reports: &[HygieneArmReport]) -> String {
         "Read: secret_in_prompt = old fs.read body auto-returned (P3).\n\
          gc_reread = warm+stored fs.read (P4 / GC-caused extra reads).\n",
     );
+    out.push_str("Reread exposure uses scripted complete one-line windows and acknowledged final materializations; older preview-only counts are not directly comparable.\n");
     out
 }
 
@@ -217,13 +218,14 @@ async fn run_reread_scenario(config: SimpleContextConfig) -> anyhow::Result<Rere
     ingest_fs_read(&engine, "1", "src/a.rs", "fn alpha() {}").await?;
     ingest_fs_read(&engine, "2", "src/b.rs", "fn bravo() {}").await?;
     ingest_fs_read(&engine, "3", "src/c.rs", "fn charlie() {}").await?;
-    engine
+    let first_frame = engine
         .materialize(ContextQuery {
             current_input: "inspect the three modules".into(),
             budget_tokens: 8_000,
             hints: Default::default(),
         })
         .await?;
+    acknowledge_scripted_frame(&engine, &first_frame, 1).await?;
     // Expire tool-hot (default TTL 2 user turns) so GC cannot immediately
     // resurrect evicted file bodies via the paths those reads just stamped.
     engine
@@ -258,6 +260,7 @@ async fn run_reread_scenario(config: SimpleContextConfig) -> anyhow::Result<Rere
             )
         })
         .count() as u64;
+    acknowledge_scripted_frame(&engine, &snapshot, 2).await?;
 
     ingest_fs_read(&engine, "4", "src/a.rs", "fn alpha() {}").await?;
     let diagnostics = engine.diagnostics().await?;
@@ -287,9 +290,32 @@ async fn ingest_fs_read(
                 summary: format!("read of {path}"),
                 model_content: format!("     1 | {body}"),
                 artifact_ref: None,
-                metadata: json!({ "path": path, "revision": "hygiene-rev" }),
+                metadata: json!({ "path": path, "revision": "hygiene-rev", "start_line": 1, "end_line": 1, "line_count": 1, "covers_file": true }),
             },
             scope_id: None,
+        })
+        .await?;
+    Ok(())
+}
+
+/// This is an engine-only script, not a provider acceptance claim. Every
+/// arm presents exactly the returned final frame and acknowledges those
+/// complete bodies before measuring the next reread.
+async fn acknowledge_scripted_frame(
+    engine: &SimpleContextEngine,
+    frame: &MaterializedContext,
+    model_round: usize,
+) -> anyhow::Result<()> {
+    engine
+        .acknowledge_consumption(ContextConsumptionAck {
+            turn_id: TurnId::new(),
+            operation_id: OperationId::new(),
+            model_round,
+            materialization_id: frame.materialization_id,
+            item_ids: frame.items.iter().map(|item| item.item_id).collect(),
+            external_item_ids: frame.external.iter().map(|entry| entry.item_id).collect(),
+            foreground_item_ids: frame.foreground.iter().map(|item| item.item_id).collect(),
+            file_body_windows: Vec::new(),
         })
         .await?;
     Ok(())
@@ -356,6 +382,43 @@ mod tests {
             one_body.gc_caused_rereads() >= 1,
             "P4 should turn the extra read into warm/stored: {one_body:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn scripted_read_preview_without_ack_does_not_count_as_consumed_body() {
+        let engine = SimpleContextEngine::new(SimpleContextConfig::default());
+        engine
+            .ingest(ContextIngress::FocusChanged {
+                focus: FocusState::for_task(TaskId::new(), "inspect alpha"),
+            })
+            .await
+            .unwrap();
+        ingest_fs_read(&engine, "preview-first", "src/a.rs", "fn alpha() {}")
+            .await
+            .unwrap();
+        let preview = engine
+            .materialize(ContextQuery {
+                current_input: "inspect alpha".into(),
+                budget_tokens: 8_000,
+                hints: Default::default(),
+            })
+            .await
+            .unwrap();
+        assert!(
+            preview
+                .items
+                .iter()
+                .any(|item| item.file_path.as_deref() == Some("src/a.rs"))
+        );
+        ingest_fs_read(&engine, "before-ack", "src/a.rs", "fn alpha() {}")
+            .await
+            .unwrap();
+        let diagnostics = engine.diagnostics().await.unwrap();
+        assert_eq!(
+            diagnostics.reread_previously_selected, 0,
+            "the ablation must not silently regain preview-as-consumption semantics"
+        );
+        assert_eq!(diagnostics.reread_resident_unselected, 1);
     }
 
     #[test]

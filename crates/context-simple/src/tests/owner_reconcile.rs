@@ -167,7 +167,7 @@ async fn reconcile_does_not_reclaim_a_pending_cold_owners_blob() {
     };
     for (id, _) in &pending_rows {
         assert!(
-            dir.path().join(format!("{id}.json")).exists(),
+            crate::store::test_body_path(dir.path(), id).exists(),
             "the pending owner's blob is on disk"
         );
     }
@@ -283,7 +283,7 @@ async fn a_true_orphan_is_adopted_through_the_residency_settlement() {
              adoption went through the existing residency path"
         );
         assert!(
-            dir.path().join(format!("{hot_before}.json")).exists(),
+            crate::store::test_body_path(dir.path(), hot_before).exists(),
             "the demoted owner's blob stays on disk"
         );
     }

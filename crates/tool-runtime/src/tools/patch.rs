@@ -132,9 +132,8 @@ enum HunkOp {
 
 #[derive(Deserialize, Clone)]
 struct Hunk {
-    /// Parser compatibility defaults legacy `old`/`new` calls to replace.
-    /// The model-visible schema requires an explicit operation so additions
-    /// do not have to masquerade as destructive replacements.
+    /// A plain `old`/`new` hunk is a replacement. Insertions use an
+    /// explicit operation to preserve the anchor.
     #[serde(default)]
     op: HunkOp,
     old: String,
@@ -275,10 +274,10 @@ impl Tool for EditPatchTool {
                                     "maxItems": 64,
                                     "items": {
                                         "type": "object",
-                                        "required": ["op", "old", "new"],
+                                        "required": ["old", "new"],
                                         "additionalProperties": false,
                                         "properties": {
-                                            "op": {"type": "string", "enum": ["replace", "insert_before", "insert_after"], "description": "replace removes the anchor; insert_before/insert_after preserve it. Use insert operations for additions."},
+                                            "op": {"type": "string", "enum": ["replace", "insert_before", "insert_after"], "description": "Defaults to replace; use insert_before/insert_after to preserve the anchor."},
                                             "old": {"type": "string", "minLength": 1, "description": "Unique exact anchor; include enough unchanged context to disambiguate repeated text (only LF/CRLF encoding is token-equivalent)"},
                                             "new": {"type": "string", "description": "Replacement or inserted text; include every intended separator/newline explicitly"}
                                         }
@@ -390,7 +389,7 @@ impl Tool for EditPatchTool {
                     current,
                     &original,
                     file.hunks.first().map(|h| h.old.as_str()).unwrap_or(""),
-                    "stale_revision: file changed since fs.read; re-read and retry. Matching stays exact.",
+                    "stale_revision: file changed; use current returned evidence or read missing context before retrying. Matching stays exact.",
                     0,
                 )));
             }
@@ -487,12 +486,15 @@ impl Tool for EditPatchTool {
         let mut file_touches: Vec<(String, Option<String>)> = Vec::new();
         let mut echo_blocks: Vec<String> = Vec::new();
         let mut revisions_in_files_order: Vec<String> = Vec::with_capacity(resolved.len());
+        let mut shapes_in_files_order = Vec::with_capacity(resolved.len());
         let mut changed_any = false;
         let mut total_hunks_applied = 0usize;
         for (file_index, patch) in resolved.iter().enumerate() {
             let changed = patch.updated != patch.original;
             let revision = content_digest(patch.updated.as_bytes());
+            let shape = super::TextShape::new(&patch.updated);
             revisions_in_files_order.push(revision.clone());
+            shapes_in_files_order.push(shape);
             file_touches.push((patch.relative.clone(), Some(revision.clone())));
             file_reports.push(json!({
                 "path": patch.relative,
@@ -507,6 +509,9 @@ impl Tool for EditPatchTool {
                 // retained explicitly for diagnostics.
                 "line_ending_before": patch.line_ending_before.as_str(),
                 "line_ending": patch.line_ending_after.as_str(),
+                "eof": shape.eof,
+                "trailing_newlines": shape.trailing_newlines,
+                "line_count": shape.line_count,
                 "line_endings_normalized": patch.line_endings_normalized,
             }));
             if changed {
@@ -519,29 +524,67 @@ impl Tool for EditPatchTool {
                 echo_blocks.push(format!(
                     "--- file[{file_index}] path={}\n{}",
                     model_json_string(&patch.relative),
-                    edit_echo(&patch.original, &patch.updated, EDIT_ECHO_MAX_CHARS).trim_end()
+                    edit_echo(&patch.original, &patch.updated, EDIT_ECHO_MAX_CHARS)
+                        .trim_end_matches('\n')
                 ));
             }
         }
 
+        // Exact revision and EOF structure survive even when a many-file
+        // preview omits the middle. The index maps to the submitted files[].
+        let revision_manifest = revisions_in_files_order
+            .iter()
+            .enumerate()
+            .map(|(index, revision)| format!("{index}:{revision}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let shape_manifest = shapes_in_files_order
+            .iter()
+            .enumerate()
+            .map(|(index, shape)| format!("{index}:{}", shape.compact()))
+            .collect::<Vec<_>>()
+            .join(",");
+        let manifests = format!(
+            "revisions_in_files_order={revision_manifest}\ntext_shape_in_files_order(bytes,lines,eof,trailing_newlines)={shape_manifest}\n"
+        );
         if !changed_any {
             let mut output = ToolOutput {
                 call_id: call_id.into(),
                 tool_name: "edit.patch".into(),
                 ok: true,
                 summary: "no-op: hunks produced no change".into(),
-                model_content: "no change: all hunks matched already-applied content".into(),
+                model_content: patch_content_observation(
+                    "no change: all hunks matched already-applied content",
+                    &resolved,
+                    &manifests,
+                    &echo_blocks,
+                ),
                 artifact_ref: None,
                 metadata: json!({"changed": false, "files": file_reports}),
             };
             output.set_native_execution_facts(
                 ToolExecutionFacts::from_resource_touches(file_touches)
                     .with_verification(false)
-                    .with_mutation_bound(true),
+                    .with_mutation_bound(true)
+                    .with_observed_file_bodies(patch_body_candidates(
+                        &resolved,
+                        &output.model_content,
+                    )),
             );
             return Ok(ToolOutcome::Value(output));
         }
 
+        let model_content = patch_content_observation(
+            &format!(
+                "patch applied and committed: {} file(s), {} hunk(s)",
+                echo_blocks.len(),
+                total_hunks_applied
+            ),
+            &resolved,
+            &manifests,
+            &echo_blocks,
+        );
+        let body_candidates = patch_body_candidates(&resolved, &model_content);
         for patch in resolved
             .into_iter()
             .filter(|patch| patch.updated != patch.original)
@@ -581,21 +624,6 @@ impl Tool for EditPatchTool {
             effects.push(Box::new(prepared));
         }
 
-        let echo = bound_chars_with_marker(
-            &echo_blocks.join("\n"),
-            EDIT_ECHO_MAX_CHARS,
-            "\n… (middle edit echoes omitted at global cap; use fs.read for full bodies)\n",
-        );
-        // Keep every new revision outside the optional echo budget. The list
-        // is in the same order as the submitted `files[]`; with at most 16
-        // SHA-256 values it is bounded to roughly 1.1 KiB and cannot lose a
-        // later file merely because earlier changed-region previews are long.
-        let revision_manifest = revisions_in_files_order
-            .iter()
-            .enumerate()
-            .map(|(index, revision)| format!("{index}:{revision}"))
-            .collect::<Vec<_>>()
-            .join(",");
         let mut output = ToolOutput {
             call_id: call_id.into(),
             tool_name: "edit.patch".into(),
@@ -605,20 +633,15 @@ impl Tool for EditPatchTool {
                 total_hunks_applied,
                 effects.len()
             ),
-            model_content: format!(
-                "patch applied and committed; this echo is final, no re-read needed: {} file(s), {} hunk(s)\nrevisions_in_files_order={}\n{}",
-                effects.len(),
-                total_hunks_applied,
-                revision_manifest,
-                echo
-            ),
+            model_content,
             artifact_ref: None,
             metadata: json!({"changed": true, "files": file_reports}),
         };
         output.set_native_execution_facts(
             ToolExecutionFacts::from_resource_touches(file_touches)
                 .with_verification(false)
-                .with_mutation_bound(true),
+                .with_mutation_bound(true)
+                .with_prepared_file_bodies(body_candidates),
         );
         // The composite effect commits changed files in order. A
         // failure cleans the unattempted preparations; already-applied
@@ -628,6 +651,68 @@ impl Tool for EditPatchTool {
             effect: Box::new(effects),
         })
     }
+}
+
+/// A complete snapshot is an all-or-nothing claim over the submitted files.
+/// It is never fed through the global prefix/suffix clipper. When it cannot
+/// fit, retain the existing explicitly partial previews and exact manifests.
+fn patch_content_observation(
+    heading: &str,
+    resolved: &[ResolvedPatch],
+    manifests: &str,
+    echo_blocks: &[String],
+) -> String {
+    let prefix = |coverage| format!("{heading}; content_coverage={coverage}\n{manifests}");
+    let budget = |prefix: &str| {
+        EDIT_ECHO_MAX_CHARS.min((2 * EDIT_ECHO_MAX_CHARS).saturating_sub(prefix.chars().count()))
+    };
+    let complete_prefix = prefix("complete_utf8");
+    let snapshots = resolved
+        .iter()
+        .enumerate()
+        .map(|(index, patch)| {
+            let snapshot = super::full_text_snapshot(&patch.updated, EDIT_ECHO_MAX_CHARS)?;
+            Some(format!(
+                "--- file[{index}] path={}\n{snapshot}",
+                model_json_string(&patch.relative)
+            ))
+        })
+        .collect::<Option<Vec<_>>>()
+        .map(|rows| rows.join("\n"));
+    if let Some(snapshots) =
+        snapshots.filter(|body| body.chars().count() <= budget(&complete_prefix))
+    {
+        return format!("{complete_prefix}{snapshots}");
+    }
+    let partial_prefix = prefix("partial_preview");
+    let echo = bound_chars_with_marker(
+        &echo_blocks.join("\n"),
+        budget(&partial_prefix),
+        "\n… (middle edit echoes omitted at global cap; use fs.read for missing content)\n",
+    );
+    format!("{partial_prefix}{echo}")
+}
+
+fn patch_body_candidates(
+    resolved: &[ResolvedPatch],
+    content: &str,
+) -> Vec<agent_contracts::RenderedFileBody> {
+    resolved
+        .iter()
+        .enumerate()
+        .filter_map(|(index, patch)| {
+            super::rendered_file_body(
+                &patch.relative,
+                &content_digest(patch.updated.as_bytes()),
+                &patch.updated,
+                content,
+                &format!(
+                    "--- file[{index}] path={}\n",
+                    model_json_string(&patch.relative)
+                ),
+            )
+        })
+        .collect()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -642,18 +727,35 @@ fn patch_refusal(
     match_count: usize,
 ) -> ToolOutput {
     let candidates = candidate_regions(original, needle);
-    let quoted_path = model_json_string(path);
-    let candidate_text = if candidates.is_empty() {
-        "no candidate".to_string()
+    let newline_diagnosis = if class == ToolFailureClass::NoExactMatch
+        && let Some(shorter) = needle.strip_suffix('\n').filter(|value| !value.is_empty())
+        && original.matches(shorter).count() == 1
+    {
+        format!(
+            "\nexact_anchor_diagnostic: removing one terminal LF from old would match once; old_trailing_lf={} file_trailing_lf={}. Correct the small hunk using current evidence; read only missing context. Matching stays exact.",
+            needle.len() - needle.trim_end_matches('\n').len(),
+            original.len() - original.trim_end_matches('\n').len()
+        )
     } else {
-        candidates.join("\n---\n")
+        String::new()
     };
+    let quoted_path = model_json_string(path);
+    let candidate_text =
+        if let Some(snapshot) = super::full_text_snapshot(original, EDIT_ECHO_MAX_CHARS) {
+            format!("content_coverage=complete_utf8\n{snapshot}")
+        } else if candidates.is_empty() {
+            "no candidate".to_string()
+        } else {
+            candidates.join("\n---\n")
+        };
     let mut output = tool_failure_output(
         call_id,
         "edit.patch",
         class,
         format!("edit.patch refused: {}", class.as_str()),
-        format!("{message}\npath={quoted_path}\nrevision={revision}\n{candidate_text}"),
+        format!(
+            "{message}{newline_diagnosis}\npath={quoted_path}\nrevision={revision}\n{candidate_text}"
+        ),
         json!({
             "path": path,
             "revision": revision,
@@ -675,6 +777,86 @@ mod tests {
     use super::*;
     use agent_contracts::{CancellationToken, EffectReceipt, ToolExecutionRequest};
     use serde_json::json;
+
+    #[tokio::test]
+    async fn small_success_receipt_exposes_reusable_exact_utf8_without_task_pass() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("small.txt");
+        tfs::write(&path, b"head\nvalue").await.unwrap();
+        let tool = EditPatchTool::new(Workspace::open(dir.path()).await.unwrap());
+        let expected = "head\nready  \n";
+        let ToolOutcome::PreparedEffect { output, effect } = tool
+            .execute(
+                RunId::new(),
+                "exact-small",
+                json!({"files":[{"path":"small.txt","base_revision":content_digest(b"head\nvalue"),
+                "hunks":[{"old":"head\nvalue","new":expected}]}]}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap()
+        else {
+            panic!("must stage the requested edit")
+        };
+        let literal = output
+            .model_content
+            .lines()
+            .find_map(|line| line.strip_prefix("full_text_utf8="))
+            .expect("complete small content must be distinguishable from a partial preview");
+        assert_eq!(serde_json::from_str::<String>(literal).unwrap(), expected);
+        assert!(
+            output
+                .model_content
+                .contains("content_coverage=complete_utf8")
+        );
+        assert_eq!(
+            output.native_execution_facts().unwrap().is_verification(),
+            Some(false)
+        );
+        assert!(output.model_content.chars().count() <= 2 * EDIT_ECHO_MAX_CHARS);
+        assert_eq!(tfs::read(&path).await.unwrap(), b"head\nvalue");
+        assert!(matches!(
+            effect.commit().await,
+            EffectReceipt::Applied { .. }
+        ));
+        assert_eq!(tfs::read(&path).await.unwrap(), expected.as_bytes());
+    }
+
+    #[tokio::test]
+    async fn terminal_newline_diagnostic_keeps_exact_refusal_and_original_bytes() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("f.txt"), "value = old\n").unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = EditPatchTool::new(workspace);
+        let ToolOutcome::Value(output) = tool
+            .execute(
+                RunId::new(),
+                "local-eof",
+                json!({"path":"f.txt","hunks":[{"old":"value = old\n\n","new":"value = new\n"}]}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap()
+        else {
+            panic!("must refuse without preparing a mutation")
+        };
+        assert_eq!(output.failure_class(), Some(ToolFailureClass::NoExactMatch));
+        assert!(
+            output
+                .model_content
+                .contains("old_trailing_lf=2 file_trailing_lf=1")
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("f.txt")).unwrap(),
+            "value = old\n"
+        );
+        assert!(matches!(
+            output.mutation_footprint(),
+            agent_contracts::MutationFootprint::None
+        ));
+    }
 
     /// Applied, no-op and refused patch outcomes must stamp native facts
     /// identical to the legacy key derivation; the applied case covers a
@@ -830,11 +1012,19 @@ mod tests {
         assert_eq!(file["path"]["maxLength"], 512);
         assert_eq!(file["base_revision"]["pattern"], "^[0-9a-f]{64}$");
         let hunk = &file["hunks"]["items"];
-        assert_eq!(hunk["required"], json!(["op", "old", "new"]));
+        assert_eq!(hunk["required"], json!(["old", "new"]));
         assert_eq!(
             hunk["properties"]["op"]["enum"],
             json!(["replace", "insert_before", "insert_after"])
         );
+        let profile = agent_contracts::SchemaProfile::compile(&schema).unwrap();
+        profile
+            .validate(&json!({"files": [{
+                "path": "f.txt",
+                "base_revision": "0".repeat(64),
+                "hunks": [{"old": "before", "new": "after"}],
+            }]}))
+            .unwrap();
         assert_eq!(hunk["properties"]["old"]["minLength"], 1);
         assert!(
             hunk["properties"].get("occurrence").is_none(),
@@ -1701,12 +1891,16 @@ mod tests {
         let ToolOutcome::PreparedEffect { output, effect } = outcome else {
             panic!("both files should stage");
         };
-        let mut sections = output.model_content.splitn(3, '\n');
+        let mut sections = output.model_content.splitn(4, '\n');
         let _summary = sections.next().unwrap();
         let revisions = sections.next().unwrap();
+        let shapes = sections.next().unwrap();
         let echo = sections.next().unwrap();
         assert!(revisions.starts_with("revisions_in_files_order=0:"));
         assert!(revisions.contains(",1:"));
+        assert!(
+            shapes.starts_with("text_shape_in_files_order(bytes,lines,eof,trailing_newlines)=")
+        );
         assert!(
             echo.chars().count() <= EDIT_ECHO_MAX_CHARS,
             "all file echoes share one hard cap: {}",
@@ -1725,6 +1919,68 @@ mod tests {
             "global truncation must identify the omitted middle: {echo}"
         );
         effect.rollback("test cleanup").await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn exact_patch_reports_extra_newline_and_preserves_real_trailing_spaces() {
+        for (replacement, expected, shape) in [
+            ("after\n", b"after\n\n".as_slice(), "0:7/2/lf/2"),
+            ("after  ", b"after  \n".as_slice(), "0:8/1/lf/1"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("a.txt");
+            tfs::write(&path, b"before\n").await.unwrap();
+            let tool = EditPatchTool::new(Workspace::open(dir.path()).await.unwrap());
+            let outcome = tool
+                .execute(
+                    RunId::new(),
+                    "patch",
+                    json!({"files":[{"path":"a.txt","base_revision":content_digest(b"before\n"),
+                "hunks":[{"op":"replace","old":"before","new":replacement}]}]}),
+                    None,
+                    CancellationToken::new(),
+                )
+                .await
+                .unwrap();
+            let ToolOutcome::PreparedEffect { output, effect } = outcome else {
+                panic!("patch stages before Core commit")
+            };
+            assert_eq!(tfs::read(&path).await.unwrap(), b"before\n");
+            assert!(
+                output.model_content.contains(shape),
+                "{}",
+                output.model_content
+            );
+            assert!(!output.model_content.contains("no re-read needed"));
+            assert!(
+                output
+                    .model_content
+                    .contains("content_coverage=complete_utf8")
+            );
+            let literal = output
+                .model_content
+                .lines()
+                .find_map(|line| line.strip_prefix("full_text_utf8="))
+                .unwrap();
+            assert_eq!(
+                serde_json::from_str::<String>(literal).unwrap().as_bytes(),
+                expected
+            );
+            assert_eq!(
+                output.native_execution_facts().unwrap().is_verification(),
+                Some(false)
+            );
+            assert!(matches!(
+                effect.commit().await,
+                agent_contracts::EffectReceipt::Applied { .. }
+            ));
+            assert_eq!(tfs::read(&path).await.unwrap(), expected);
+            assert_eq!(
+                output.metadata["files"][0]["revision"],
+                content_digest(expected)
+            );
+            assert_eq!(output.metadata["files"][0]["eof"], "lf");
+        }
     }
 
     #[tokio::test]
@@ -1766,6 +2022,14 @@ mod tests {
             assert!(
                 manifest.contains(&format!("{index}:{revision}")),
                 "revision {index} must survive regardless of echo truncation"
+            );
+        }
+        let shapes = output.model_content.lines().nth(2).unwrap();
+        for index in 0..MAX_FILES {
+            let bytes = format!("new-{index}\n").len();
+            assert!(
+                shapes.contains(&format!("{index}:{bytes}/1/lf/1")),
+                "{shapes}"
             );
         }
         assert!(

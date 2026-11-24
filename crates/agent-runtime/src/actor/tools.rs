@@ -1,5 +1,36 @@
 use super::*;
 
+fn latest_matching_tool_call<'a>(
+    frame: &'a TurnFrame,
+    output: &ToolOutput,
+) -> Option<&'a ToolCall> {
+    frame.steps.iter().rev().find_map(|step| match step {
+        TurnFrameStep::AssistantToolCalls { calls, .. } => calls
+            .iter()
+            .find(|call| call.id == output.call_id && call.name == output.tool_name),
+        _ => None,
+    })
+}
+
+/// Runtime controls require the exact admitted tool result. Producer
+/// labels and context-control permission cannot stand in for that identity.
+pub(super) fn require_admitted_tool_result(
+    expected_tool: &str,
+    output: &ToolOutput,
+    identity: Option<&ToolOperationIdentity>,
+) -> AgentResult<()> {
+    if identity.is_some_and(|identity| {
+        identity.tool_name == expected_tool
+            && output.tool_name == identity.tool_name
+            && output.call_id == identity.call_id
+    }) {
+        return Ok(());
+    }
+    Err(AgentError::InvalidRequest(format!(
+        "{expected_tool} result does not match its admitted call"
+    )))
+}
+
 const MAX_SETTLEMENT_DETAIL_CHARS: usize = 1_200;
 
 /// R2: the usage a completion's outcome can honestly report, whatever its
@@ -127,6 +158,18 @@ fn execution_cleanup_recovery_output(output: ToolOutput, error: &str) -> ToolOut
     )
 }
 
+type CommitResult = (Box<OperationCompletion>, EffectCommitDisposition);
+pub(super) type CommitWorker = JoinHandle<CommitResult>;
+
+pub(super) async fn wait_commit(
+    pending: &mut Option<CommitWorker>,
+) -> Result<CommitResult, tokio::task::JoinError> {
+    match pending {
+        Some(handle) => handle.await,
+        None => std::future::pending().await,
+    }
+}
+
 impl RuntimeActor {
     /// Combine trusted dispatcher attribution with task-owned authority at
     /// the last pre-dispatch safe point. Exact textual path mentions are
@@ -172,9 +215,72 @@ impl RuntimeActor {
         }
         rooted_targets.sort();
         rooted_targets.dedup();
+        let validation = matches!(
+            call.name.as_str(),
+            "process.run" | "process.session" | "verify.run"
+        )
+        .then(|| {
+            let id = call.arguments["validation_check_id"].as_str();
+            let check = active_task
+                .and_then(|task| {
+                    task.anchor
+                        .validation_checks
+                        .iter()
+                        .find(|check| Some(check.id.as_str()) == id)
+                })
+                .filter(|check| {
+                    self.state
+                        .turn
+                        .as_ref()
+                        .and_then(|turn| turn.tool_surface.as_ref())
+                        .and_then(|surface| surface.validation_definitions.get(&check.id))
+                        == Some(&agent_contracts::validation_check_definition(check))
+                })
+                .cloned()
+                .or_else(|| {
+                    // Lifecycle calls inherit the exact native start's check,
+                    // including a superseded definition as historical evidence.
+                    // Capture its target before observing this poll's effects.
+                    if call.name != "process.session"
+                        || !matches!(call.arguments["action"].as_str(), Some("poll" | "stop"))
+                    {
+                        return None;
+                    }
+                    let id = call.arguments["session_id"]
+                        .as_str()?
+                        .parse::<agent_contracts::ContextItemId>()
+                        .ok()?;
+                    execution?
+                        .runtime_instances
+                        .iter()
+                        .find(|instance| {
+                            instance.session_id == id
+                                && instance.invocation.identity.task_id == self.state.task_id
+                        })
+                        .and_then(|instance| instance.check.clone())
+                });
+            let sources = execution
+                .map(|execution| match &check {
+                    Some(check) => execution.validation_source_versions(&check.source_paths),
+                    None => execution.sampled_launch_sources(),
+                })
+                .unwrap_or_default();
+            let runtime_target = check.as_ref().and_then(|check| {
+                execution.and_then(|execution| {
+                    execution.runtime_basis(check, self.state.task_id, self.core.run_id())
+                })
+            });
+            crate::execution::ValidationDispatchContext {
+                requested: id.is_some(),
+                check,
+                sources,
+                runtime_target,
+            }
+        });
         RuntimeExecutionAttribution {
             host,
             rooted_targets,
+            validation,
         }
     }
 
@@ -223,6 +329,10 @@ impl RuntimeActor {
         call: ToolCall,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        if self.services.validate_task_workspace().is_err() {
+            self.state.recovery_required = true;
+            let _ = self.core.emit_event(RuntimeEvent::RecoveryRequired).await;
+        }
         // An earlier effect in this turn may have landed without a durable
         // record or returned an unknown state. Keep the model informed by
         // completing the current turn, but never dispatch another tool while
@@ -282,41 +392,8 @@ impl RuntimeActor {
         let mut call = call;
         let attribution = 'preflight: loop {
             let attribution = self.runtime_execution_attribution(&call);
-            if let Some(query) = discovery_search_from_call(&call.name, &call.arguments)
-                && let Err(exhausted) = self.state.discovery_budget.admit(&query)
-            {
-                let output = discovery_budget_refusal(&call, exhausted);
-                let _ = self
-                    .core
-                    .emit_event(RuntimeEvent::ToolFinished {
-                        output: output.clone(),
-                        facts: output
-                            .native_execution_facts()
-                            .map(agent_contracts::ExecutionFactsEnvelope::new),
-                    })
-                    .await;
-                self.record_action_result(
-                    &output,
-                    ToolResultDisposition::TransientNoPersist,
-                    ActionDispatch::Refused,
-                    None,
-                );
-                self.observe_completion_repair_action(&output);
-                if let Some(turn) = self.state.turn.as_mut() {
-                    let facts = self.services.tools().execution_facts(&output);
-                    turn.turn_frame.push_tool_result_with(
-                        output,
-                        None,
-                        ToolResultDisposition::TransientNoPersist,
-                        facts,
-                    );
-                    if let Some(next) = turn.pending_tools.pop_front() {
-                        call = next;
-                        continue 'preflight;
-                    }
-                }
-                self.spawn_next_model_or_end(op_tx).await;
-                return;
+            if discovery_search_from_call(&call.name, &call.arguments).is_some() {
+                self.state.discovery_budget.record_attempt();
             }
             // A trusted speculative path miss may suppress only an
             // equivalent read/search and only after the workspace confirms
@@ -387,6 +464,15 @@ impl RuntimeActor {
                 .and_then(|task_id| self.state.tasks.get(task_id))
                 .map(|task| task.anchor.verification_revision);
             let verified_pass = current_anchor_revision.and_then(|anchor_revision| {
+                if let Some(context) = attribution.validation.as_ref()
+                    && self.state.turn.as_ref().is_none_or(|turn| {
+                        !turn
+                            .execution
+                            .validation_reuse_is_current(context, &verification_argument_digest)
+                    })
+                {
+                    return None;
+                }
                 let tools = self.services.tools();
                 self.state.turn.as_ref().and_then(|turn| {
                     if let Some(pass) = turn.execution.current_exact_verification_pass(
@@ -517,11 +603,20 @@ impl RuntimeActor {
         };
         let turn_id = turn.turn_id;
         let surface = turn.tool_surface.clone();
-        let Some(surface) = surface else {
+        let Some(mut surface) = surface else {
             // No round has run yet; nothing legitimately queues a tool call
             // before the first model round.
             return;
         };
+        let validation_reference_repair = crate::surface::narrow_validation_reference(
+            &mut surface,
+            &call,
+            self.state
+                .task_id
+                .and_then(|id| self.state.tasks.get(id))
+                .map(|task| task.anchor.validation_checks.as_slice())
+                .unwrap_or_default(),
+        );
 
         // The tool scope opens when the tool starts — it is an execution
         // frame, not a batch artifact of turn-end persistence.
@@ -646,20 +741,55 @@ impl RuntimeActor {
             .exact_verification_identity()
             .is_some()
             .then(|| call.clone());
+        let deadline = self.active_execution_deadline();
+        let note_listing = self.capture_task_note_listing(&call);
+        let memory_directive_revision = self
+            .state
+            .turn
+            .as_ref()
+            .map(|turn| turn.execution.directive_revision);
+        let memory_preparer = self.project_memory_preparer(&call);
+        let project_workspace = (call.name == agent_contracts::PROJECT_MEMORY_TOOL)
+            .then(|| self.services.project_memory_workspace().cloned())
+            .flatten();
         tokio::spawn(async move {
-            let execution = core
-                .execute_published_tool(permit, call, cancel, &surface)
-                .await;
+            let execution = async {
+                if let Some(prepare) = memory_preparer {
+                    core.execute_published_project_memory_write(
+                        permit,
+                        call,
+                        cancel.clone(),
+                        &surface,
+                        prepare,
+                    )
+                    .await
+                } else {
+                    core.execute_published_tool(permit, call, cancel.clone(), &surface)
+                        .await
+                }
+            };
+            tokio::pin!(execution);
+            let execution = tokio::select! {
+                biased;
+                _ = autonomy::wait_execution_deadline(deadline) => {
+                    cancel.cancel();
+                    execution.await
+                }
+                result = &mut execution => result,
+            };
             let agent_core::CoreToolExecution {
                 outcome,
                 lease,
                 effect_id,
                 argument_digest,
                 value_completion_pending,
-                recovery_required,
+                mut recovery_required,
             } = execution;
             let (operation, effect, directive, disposition) = match outcome {
-                ToolOutcome::Value(output) => {
+                ToolOutcome::Value(mut output) => {
+                    if let Some(repair) = validation_reference_repair {
+                        repair.annotate(&mut output);
+                    }
                     let disposition = tool_value_disposition(&output);
                     (
                         OperationResult {
@@ -690,7 +820,10 @@ impl RuntimeActor {
                     None,
                     ToolResultDisposition::PersistObservation,
                 ),
-                ToolOutcome::RuntimeDirective { output, directive } => {
+                ToolOutcome::RuntimeDirective {
+                    mut output,
+                    directive,
+                } => {
                     // Most directives are decision records and persist as
                     // observations. `admit` re-enters the *same* item id, so
                     // persisting the result would duplicate it under a new
@@ -706,6 +839,38 @@ impl RuntimeActor {
                         }) => ToolResultDisposition::TransientNoPersist,
                         _ => ToolResultDisposition::PersistObservation,
                     };
+                    let directive = match directive {
+                        RuntimeDirective::TaskNotes(agent_contracts::TaskNoteRequest::List {
+                            id,
+                        }) if recovery_required.is_none() => {
+                            task_notes::resolve_task_note_listing(
+                                note_listing,
+                                &mut output,
+                                &completion_identity,
+                                id.as_deref(),
+                                &cancel,
+                                deadline,
+                            )
+                            .await;
+                            None
+                        }
+                        RuntimeDirective::ProjectMemory(
+                            agent_contracts::ProjectMemoryRequest::Search(query),
+                        ) if recovery_required.is_none() => {
+                            project_memory::resolve_search(
+                                project_workspace.as_ref(),
+                                &mut output,
+                                &completion_identity,
+                                query,
+                                memory_directive_revision,
+                                &cancel,
+                                deadline,
+                            )
+                            .await;
+                            None
+                        }
+                        other => Some(other),
+                    };
                     (
                         OperationResult {
                             run_id,
@@ -717,7 +882,7 @@ impl RuntimeActor {
                             outcome: OperationOutcome::ToolOutput(output),
                         },
                         None,
-                        Some(directive),
+                        directive,
                         disposition,
                     )
                 }
@@ -745,6 +910,11 @@ impl RuntimeActor {
                     )
                 }
             };
+            if let AuthorityRecoveryStatus::RecoveryRequired { .. } = core.recovery_status() {
+                recovery_required.get_or_insert_with(|| {
+                    "Core recovery fence was raised while resolving the tool result".into()
+                });
+            }
             let _ = op_tx
                 .send(OperationCompletion {
                     operation,
@@ -765,6 +935,7 @@ impl RuntimeActor {
                     maintenance: None,
                     materialization: None,
                     gc: None,
+                    task_note_write: None,
                 })
                 .await;
         });
@@ -858,19 +1029,124 @@ impl RuntimeActor {
         op_tx: &'a mpsc::Sender<OperationCompletion>,
         proof_tx: &'a mpsc::Sender<turn::DeferredProofRefresh>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
-        Box::pin(self.on_operation_completed_inner(completion, op_tx, proof_tx))
+        if completion.task_note_write.is_none() {
+            return Box::pin(
+                self.on_operation_completed_inner(completion, None, None, op_tx, proof_tx),
+            );
+        }
+        let completion = Box::new(completion);
+        Box::pin(async move {
+            if let Some((completion, interrupt)) = self.finish_task_note_write(completion).await {
+                Box::pin(self.on_operation_completed_inner(
+                    *completion,
+                    interrupt,
+                    None,
+                    op_tx,
+                    proof_tx,
+                ))
+                .await;
+            }
+        })
+    }
+
+    pub(super) fn on_task_note_checkpoint<'a>(
+        &'a mut self,
+        progress: super::safepoint::CheckpointProgress,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+        proof_tx: &'a mpsc::Sender<turn::DeferredProofRefresh>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+        Box::pin(async move {
+            let result = self.land_checkpoint_progress(progress).await;
+            if let Some((completion, interrupt)) = self.continue_task_note_checkpoint(result).await
+            {
+                Box::pin(self.on_operation_completed_inner(
+                    *completion,
+                    interrupt,
+                    None,
+                    op_tx,
+                    proof_tx,
+                ))
+                .await;
+            }
+        })
+    }
+
+    pub(super) fn finish_effect_commit<'a>(
+        &'a mut self,
+        result: Result<CommitResult, tokio::task::JoinError>,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+        proof_tx: &'a mpsc::Sender<turn::DeferredProofRefresh>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+        Box::pin(self.land_effect_commit(result, op_tx, proof_tx))
+    }
+
+    async fn land_effect_commit(
+        &mut self,
+        result: Result<CommitResult, tokio::task::JoinError>,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+        proof_tx: &mpsc::Sender<turn::DeferredProofRefresh>,
+    ) {
+        self.state.effect_commit.take();
+        match result {
+            Ok((completion, disposition)) => {
+                Box::pin(self.on_operation_completed_inner(
+                    *completion,
+                    None,
+                    Some(disposition),
+                    op_tx,
+                    proof_tx,
+                ))
+                .await;
+            }
+            Err(error) => {
+                let _ = self.flush_deferred_input_events().await;
+                self.require_effect_recovery(format!(
+                    "effect commit worker lost its receipt: {error}"
+                ))
+                .await;
+                self.settle_aborted_turn().await;
+            }
+        }
     }
 
     async fn on_operation_completed_inner(
         &mut self,
-        completion: OperationCompletion,
+        mut completion: OperationCompletion,
+        note_interrupt: Option<TurnCancellationReason>,
+        settled_effect: Option<EffectCommitDisposition>,
         op_tx: &mpsc::Sender<OperationCompletion>,
         proof_tx: &mpsc::Sender<turn::DeferredProofRefresh>,
     ) {
+        if self.state.effect_commit.is_none() && self.state.pending_task_note.is_none() {
+            let _ = self.flush_deferred_input_events().await;
+        }
+        if matches!(completion.directive, Some(RuntimeDirective::TaskNotes(_)))
+            && completion.effect.is_none()
+            && completion.recovery_required.is_none()
+            && !self.state.recovery_required
+            && !self.is_stale(&completion)
+        {
+            let Some(completed) = self.park_task_note_write(completion, op_tx) else {
+                return;
+            };
+            completion = completed;
+        }
         let execution_recovery = completion.recovery_required.clone();
         if let Some(reason) = execution_recovery.clone() {
+            let boundary = match completion.kind {
+                OpKind::Model => "provider attempt accounting",
+                OpKind::Tool
+                    if completion
+                        .tool_identity
+                        .as_ref()
+                        .is_some_and(|tool| tool.tool_name == "task.notes") =>
+                {
+                    "task note settlement"
+                }
+                _ => "prepared-effect cleanup",
+            };
             self.require_effect_recovery(format!(
-                "tool operation {} could not settle prepared-effect cleanup: {reason}",
+                "operation {} could not settle {boundary}: {reason}",
                 completion.operation.operation_id
             ))
             .await;
@@ -880,6 +1156,17 @@ impl RuntimeActor {
                     message: crate::output::bound_error_message(reason),
                 })
                 .await;
+        }
+        if let Some(reason) = note_interrupt {
+            if let Some(operation) = self.state.turn.as_mut().and_then(|turn| turn.op.as_mut()) {
+                // The worker has already taken the exact value terminal
+                // through Core. Cancel the turn without re-cancelling it.
+                operation.tool_identity = None;
+            }
+            if let Err(error) = self.cancel_turn(reason, None).await {
+                self.require_effect_recovery(format!("task note interruption failed: {error}"))
+                    .await;
+            }
         }
         // EXEC-7 (R2-08): boundary completions fence against the parked
         // `gc_work` slot, not the turn — idle boundary work has no turn,
@@ -905,36 +1192,36 @@ impl RuntimeActor {
             // add a second row.
             if completion.kind == OpKind::Model
                 && let Some(usage) = outcome_reported_usage(&completion.operation.outcome)
-                    .filter(|usage| usage.has_any_reported())
+                    .filter(|usage| usage.has_any_reported() || usage.attempt_accounting.is_some())
             {
                 let operation_id = completion.operation.operation_id;
-                if !self.usage_settled(operation_id) {
-                    let _ = self
-                        .core
-                        .emit_event(RuntimeEvent::ModelUsed {
-                            input_tokens: usage.input_tokens.unwrap_or(0),
-                            output_tokens: usage.output_tokens.unwrap_or(0),
-                            cached_input_tokens: usage.cached_input_tokens.unwrap_or(0),
-                            attempts: usage.attempts.max(1),
-                            retries: usage.retries,
-                            usage_identity: usage.usage_identity(),
-                            role: agent_contracts::ModelCallRole::Main,
-                            usage: Some(usage.clone()),
-                        })
-                        .await;
-                    // Booked AND settled: the account now holds a real value
-                    // for this operation and no further evidence may be
-                    // layered on top of it.
-                    self.mark_usage_accounted(operation_id);
-                    self.mark_usage_settled(operation_id);
+                if let Err(error) = self
+                    .record_model_usage(
+                        operation_id,
+                        agent_contracts::ModelCallRole::Main,
+                        usage,
+                        true,
+                    )
+                    .await
+                {
+                    self.require_effect_recovery(format!(
+                        "late operation {operation_id} usage audit failed: {error}"
+                    ))
+                    .await;
                 }
             }
             if completion.kind == OpKind::Maintenance
-                && !self.usage_already_accounted(completion.operation.operation_id)
+                && !self.usage_settled(completion.operation.operation_id)
+                && !self
+                    .state
+                    .usage_audit_failures
+                    .contains(&completion.operation.operation_id)
+                && !self.state.usage_audit_overflow
                 && let Some(Ok(report)) = completion.maintenance.as_ref()
             {
+                let mut audit_failure = None;
                 for compaction in &report.compactions {
-                    let _ = self
+                    if let Err(error) = self
                         .core
                         .emit_event(RuntimeEvent::ContextCompacted {
                             reason: compaction.reason,
@@ -948,12 +1235,27 @@ impl RuntimeActor {
                             attempts: compaction.attempts,
                             retries: compaction.retries,
                         })
-                        .await;
+                        .await
+                    {
+                        audit_failure = Some(error);
+                        break;
+                    }
                 }
-                self.mark_usage_accounted(completion.operation.operation_id);
-                // A maintenance completion reports its compaction rows in
-                // one report; nothing can be added later.
-                self.mark_usage_settled(completion.operation.operation_id);
+                if let Some(error) = audit_failure {
+                    // A prefix may have been accepted. Fence and retain the
+                    // unresolved operation; never replay the report as new rows.
+                    self.note_usage_audit_failure(completion.operation.operation_id);
+                    self.require_effect_recovery(format!(
+                        "stale maintenance usage audit failed for {}: {error}",
+                        completion.operation.operation_id
+                    ))
+                    .await;
+                } else {
+                    self.mark_usage_accounted(completion.operation.operation_id);
+                    // A maintenance completion reports its compaction rows in
+                    // one report; nothing can be added later.
+                    self.mark_usage_settled(completion.operation.operation_id);
+                }
             }
             // A stale materialization's parked round plan goes with it: the
             // preview is non-consuming, so dropping it is the whole rollback.
@@ -971,6 +1273,7 @@ impl RuntimeActor {
                         OpKind::Tool => "tool",
                         OpKind::Maintenance => "maintenance",
                         OpKind::Materialize => "materialize",
+                        OpKind::Revalidate => "resource_revalidation",
                         OpKind::Gc => "boundary",
                     },
                     completion.operation.turn_id,
@@ -1008,6 +1311,7 @@ impl RuntimeActor {
                 } else if self.state.pending_tool_cleanup == Some(completion.operation.operation_id)
                 {
                     self.state.pending_tool_cleanup = None;
+                    self.state.tool_cleanup_deadline = None;
                 }
             } else {
                 if completion.value_completion_pending
@@ -1020,6 +1324,7 @@ impl RuntimeActor {
                 }
                 if self.state.pending_tool_cleanup == Some(completion.operation.operation_id) {
                     self.state.pending_tool_cleanup = None;
+                    self.state.tool_cleanup_deadline = None;
                 }
             }
             let message = format!(
@@ -1029,6 +1334,7 @@ impl RuntimeActor {
                     OpKind::Tool => "tool",
                     OpKind::Maintenance => "maintenance",
                     OpKind::Materialize => "materialize",
+                    OpKind::Revalidate => "resource_revalidation",
                     OpKind::Gc => "boundary",
                 },
                 completion.operation.turn_id,
@@ -1037,9 +1343,67 @@ impl RuntimeActor {
             if let Err(error) = self.core.emit_warning(message).await {
                 tracing::warn!(%error, "failed to emit stale-result warning");
             }
+            if self.state.turn.is_none() && self.steering_pending() {
+                self.drain_queued_user_input(op_tx).await;
+            }
             return;
         }
 
+        if let Some(effect) = completion.effect.take() {
+            let request = EffectCommitRequest {
+                run_id: completion.operation.run_id,
+                turn_id: completion.operation.turn_id,
+                operation_id: completion.operation.operation_id,
+                effect_id: completion.effect_id.expect("prepared effect identity"),
+                argument_digest: completion.argument_digest.expect("admitted arguments"),
+                generation: completion.operation.generation,
+                lease: completion.lease.take(),
+                effect,
+            };
+            let superseded = self.steering_ready()
+                || self
+                    .state
+                    .tasks
+                    .active()
+                    .is_some_and(|t| self.state.inbox.paused(t));
+            let core = self.core.clone();
+            let completion = Box::new(completion);
+            self.state.effect_commit = Some(tokio::spawn(async move {
+                let result = if superseded {
+                    let reason = "superseded by a task input before effect commit";
+                    let rollback = core
+                        .rollback_effect(EffectRollbackRequest {
+                            run_id: request.run_id,
+                            turn_id: request.turn_id,
+                            operation_id: request.operation_id,
+                            effect_id: Some(request.effect_id),
+                            argument_digest: request.argument_digest,
+                            generation: request.generation,
+                            lease: request.lease,
+                            effect: request.effect,
+                            reason: reason.into(),
+                        })
+                        .await;
+                    let receipt = EffectReceipt::NotApplied {
+                        error: reason.into(),
+                    };
+                    match rollback {
+                        Ok(_) => EffectCommitDisposition::Receipt {
+                            receipt,
+                            ack_debt: None,
+                        },
+                        Err(error) => EffectCommitDisposition::AuthorityRecordFailed {
+                            receipt,
+                            error: error.to_string(),
+                        },
+                    }
+                } else {
+                    core.commit_effect(request).await
+                };
+                (completion, result)
+            }));
+            return;
+        }
         let op_scope_id = completion.operation.scope_id;
         let context_ack = completion.context_ack;
         if let Some(turn) = self.state.turn.as_mut() {
@@ -1053,6 +1417,10 @@ impl RuntimeActor {
                 .maintenance
                 .expect("a maintenance completion carries its engine report");
             self.continue_after_maintenance(report, op_tx).await;
+            return;
+        }
+        if completion.kind == OpKind::Revalidate {
+            self.continue_after_resource_revalidation(op_tx).await;
             return;
         }
         if completion.kind == OpKind::Materialize {
@@ -1079,6 +1447,7 @@ impl RuntimeActor {
                 content,
                 tool_calls,
                 usage,
+                response_state,
             } => {
                 let persistable_delta = self
                     .state
@@ -1088,7 +1457,10 @@ impl RuntimeActor {
                 let structurally_empty =
                     agent_contracts::completion_validity(&content, &tool_calls, &usage)
                         == ModelCompletionValidity::StructurallyEmpty
-                        && !persistable_delta;
+                        && !persistable_delta
+                        && !response_state
+                            .as_ref()
+                            .is_some_and(|state| state.needs_continuation(&content));
                 // QB (review Q2): the round's known cost settles BEFORE the
                 // business-acceptance branch. A consumption-ACK failure (any
                 // internal/consistency fault) still refuses the tool dispatch
@@ -1114,6 +1486,9 @@ impl RuntimeActor {
                         .await;
                     self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
                         .await;
+                    return;
+                }
+                if self.yield_to_steering(tool_calls.len(), op_tx).await {
                     return;
                 }
                 if structurally_empty {
@@ -1143,6 +1518,10 @@ impl RuntimeActor {
                     self.drain_queued_user_input(op_tx).await;
                     return;
                 }
+                if let Some(turn) = self.state.turn.as_mut() {
+                    turn.execution.settle_output_limit_recovery();
+                }
+                self.sync_model_output_recovery();
                 let completion_finalization = {
                     let readiness =
                         self.completion_readiness(CompletionIntent::ModelProposal, None);
@@ -1150,7 +1529,7 @@ impl RuntimeActor {
                         .turn
                         .as_ref()
                         .and_then(|turn| turn.execution.completion_repair.as_ref())
-                        .is_some_and(|record| record.terminal_applies(&readiness))
+                        .is_some_and(|record| record.finalizes_turn(&readiness))
                 };
                 if completion_finalization && !tool_calls.is_empty() {
                     // A terminal repair decision is an actual text-only
@@ -1216,14 +1595,42 @@ impl RuntimeActor {
                     self.drain_queued_user_input(op_tx).await;
                     return;
                 }
-                if tool_calls.is_empty() {
+                let commentary_continuation = tool_calls.is_empty()
+                    && response_state
+                        .as_ref()
+                        .is_some_and(|state| state.needs_continuation(&content))
+                    && self
+                        .state
+                        .turn
+                        .as_ref()
+                        .is_some_and(|turn| turn.model_round < self.decision_round_limit());
+                if commentary_continuation {
+                    if let Some(turn) = self.state.turn.as_mut() {
+                        turn.turn_frame
+                            .push_model_response(content, tool_calls, response_state);
+                    }
+                    self.advance_turn(op_tx).await;
+                    self.drain_queued_user_input(op_tx).await;
+                } else if tool_calls.is_empty() {
+                    if self.autonomous_enabled()
+                        && self
+                            .review_autonomous_final(&content, response_state.as_ref(), op_tx)
+                            .await
+                    {
+                        self.drain_queued_user_input(op_tx).await;
+                        return;
+                    }
                     self.finalize_turn(content, op_tx).await;
                     self.drain_queued_user_input(op_tx).await;
                 } else {
                     if let Some(turn) = self.state.turn.as_mut() {
                         turn.action_batch =
                             Some(TurnActionBatch::new(turn.model_round, tool_calls.len()));
-                        turn.turn_frame.push_tool_calls(tool_calls.clone());
+                        turn.turn_frame.push_model_response(
+                            content,
+                            tool_calls.clone(),
+                            response_state,
+                        );
                         turn.pending_tools.extend(tool_calls);
                     }
                     self.advance_turn(op_tx).await;
@@ -1244,25 +1651,8 @@ impl RuntimeActor {
                 // validates the run identity and Core-issued lease itself
                 // before committing; Runtime cannot bypass that check by
                 // obtaining an EffectAuthority object.
-                let output = match completion.effect {
-                    Some(effect) => match self
-                        .core
-                        .commit_effect(EffectCommitRequest {
-                            run_id: completion.operation.run_id,
-                            turn_id: completion.operation.turn_id,
-                            operation_id: completion.operation.operation_id,
-                            effect_id: completion
-                                .effect_id
-                                .expect("prepared effects receive a Core effect id"),
-                            argument_digest: completion
-                                .argument_digest
-                                .expect("tool operations carry an argument digest"),
-                            generation: completion.operation.generation,
-                            lease: completion.lease,
-                            effect,
-                        })
-                        .await
-                    {
+                let output = match settled_effect {
+                    Some(result) => match result {
                         EffectCommitDisposition::Receipt {
                             receipt,
                             ack_debt: Some(debt),
@@ -1323,6 +1713,11 @@ impl RuntimeActor {
                             self.accrue_checkpoint_debt(
                                 crate::checkpoint::CheckpointDebtReason::DurableWorkspaceMutation,
                             );
+                            let mut output = output;
+                            if let Some(mut facts) = output.native_execution_facts() {
+                                facts.confirm_file_bodies_committed();
+                                output.set_native_execution_facts(facts);
+                            }
                             output
                         }
                         EffectCommitDisposition::Receipt {
@@ -1457,6 +1852,13 @@ impl RuntimeActor {
                 // frame, context engine or event stream unbounded. Normal
                 // tools spill before this point; this guard makes a
                 // producer contract violation safe and visible.
+                let mut output = output;
+                if let Some(turn) = &self.state.turn
+                    && let Some(call) = latest_matching_tool_call(&turn.turn_frame, &output)
+                    && let Some(hint) = turn.execution.patch_argument_example(&output, call)
+                {
+                    output.model_content.push_str(&hint);
+                }
                 let mut output = bound_tool_output(output);
                 let settled_attribution = self.settled_execution_attribution(
                     completion.attribution.as_ref(),
@@ -1488,17 +1890,55 @@ impl RuntimeActor {
                 // request takes effect before the next model round. A task
                 // progress proposal additionally writes its CAS outcome back
                 // into the model-visible result.
+                let mut answer_submitted = false;
+                let mut final_audit_failed = false;
                 if let Some(directive) = completion.directive {
-                    match directive {
-                        RuntimeDirective::UpdateTaskProgress(proposal) => {
-                            self.apply_task_progress_proposal(&mut output, proposal)
-                                .await;
+                    if self.state.recovery_required {
+                        output = execution_cleanup_recovery_output(
+                            output,
+                            "runtime directive was not applied while recovery is required",
+                        );
+                    } else {
+                        match directive {
+                            RuntimeDirective::TaskNotes(_) => {
+                                task_notes::refuse_note_request(
+                                    &mut output,
+                                    AgentError::InvalidRequest(
+                                        "task note operation did not use its admitted route".into(),
+                                    ),
+                                );
+                            }
+                            RuntimeDirective::ProjectMemory(_) => project_memory::refuse(
+                                &mut output,
+                                AgentError::InvalidRequest(
+                                    "project memory operation did not use its authorized route"
+                                        .into(),
+                                ),
+                            ),
+                            RuntimeDirective::UpdateTaskProgress(proposal) => {
+                                self.apply_task_progress_proposal(&mut output, proposal, false)
+                                    .await;
+                            }
+                            RuntimeDirective::ReportExecutionDisposition {
+                                base_anchor_revision,
+                                report,
+                            } => {
+                                answer_submitted = self
+                                    .apply_execution_disposition(
+                                        &mut output,
+                                        base_anchor_revision,
+                                        *report,
+                                        completion.tool_identity.as_ref(),
+                                    )
+                                    .await;
+                                final_audit_failed = self.state.recovery_required;
+                            }
+                            RuntimeDirective::CompleteTask(proposal) => {
+                                self.apply_completion_proposal(&mut output, proposal, proof_tx)
+                                    .await;
+                            }
+                            other => self.execute_directive(other).await,
                         }
-                        RuntimeDirective::CompleteTask(proposal) => {
-                            self.apply_completion_proposal(&mut output, proposal, proof_tx)
-                                .await;
-                        }
-                        other => self.execute_directive(other).await,
                     }
                 }
                 let disposition = settled_tool_disposition(&output, completion.disposition);
@@ -1595,6 +2035,12 @@ impl RuntimeActor {
                 if let Some(turn) = self.state.turn.as_mut() {
                     turn.record_protocol_body(&output);
                 }
+                if disposition == ToolResultDisposition::PersistObservation
+                    && output.tool_name == "fs.read"
+                    && output.ok
+                {
+                    self.retain_read_window(&output, &facts).await;
+                }
                 // A typed `parent_path_not_found` with an exact next
                 // directory proves the recovery contract requires topology
                 // mutation. Surface the host-owned `fs.mkdir` for exactly
@@ -1612,11 +2058,43 @@ impl RuntimeActor {
                 let facts = output
                     .native_execution_facts()
                     .map(agent_contracts::ExecutionFactsEnvelope::new);
-                let _ = self
+                let finished = self
                     .core
                     .emit_event(RuntimeEvent::ToolFinished { output, facts })
                     .await;
+                if let Err(error) = finished
+                    && answer_submitted
+                {
+                    self.require_effect_recovery(format!(
+                        "final answer tool receipt could not be recorded: {error}"
+                    ))
+                    .await;
+                    final_audit_failed = true;
+                }
+                if final_audit_failed {
+                    if let Err(error) = self.close_tool_frames().await {
+                        let _ = self
+                            .core
+                            .emit_warning(crate::output::bound_error_message(error.to_string()))
+                            .await;
+                    }
+                    self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
+                        .await;
+                    return;
+                }
                 self.report_frontier(frontier).await;
+                if let Some(reason) = self.state.commit_interrupt.take() {
+                    self.retain_steered_prefix();
+                    self.safe_point_resume_commit().await;
+                    if let Err(error) = self.cancel_turn(reason, None).await {
+                        self.require_effect_recovery(error.to_string()).await;
+                    }
+                    self.drain_queued_user_input(op_tx).await;
+                    return;
+                }
+                if self.yield_to_steering(0, op_tx).await {
+                    return;
+                }
                 // LONG-TASK SAFE POINT: the batch is terminally settled and
                 // nothing is in flight; accrued debt now installs the
                 // bounded resume and schedules one atomic write before the
@@ -1653,14 +2131,18 @@ impl RuntimeActor {
                 usage,
                 ..
             } => {
-                let _ = self
-                    .core
-                    .emit_event(RuntimeEvent::Failure {
-                        class,
-                        retryable,
-                        message: message.clone(),
-                    })
-                    .await;
+                let output_limit = completion.kind == OpKind::Model
+                    && class == RuntimeFailureClass::ModelOutputLimit;
+                if !output_limit {
+                    let _ = self
+                        .core
+                        .emit_event(RuntimeEvent::Failure {
+                            class,
+                            retryable,
+                            message: message.clone(),
+                        })
+                        .await;
+                }
                 // COST-1 (E05.1)/COST-7 (R3-12): a failed MODEL round is
                 // still a real cost. When the typed failure carries usage
                 // the provider already reported, the account keeps the REAL
@@ -1668,37 +2150,90 @@ impl RuntimeActor {
                 // no usable evidence carries the explicit unknown row. A
                 // usage-less failure is never read as a zero.
                 if completion.kind == OpKind::Model {
-                    match usage {
-                        Some(usage) if usage.has_any_reported() => {
-                            let _ = self
-                                .core
-                                .emit_event(RuntimeEvent::ModelUsed {
-                                    input_tokens: usage.input_tokens.unwrap_or(0),
-                                    output_tokens: usage.output_tokens.unwrap_or(0),
-                                    cached_input_tokens: usage.cached_input_tokens.unwrap_or(0),
-                                    attempts: usage.attempts.max(1),
-                                    retries: usage.retries,
-                                    usage_identity: usage.usage_identity(),
-                                    role: agent_contracts::ModelCallRole::Main,
-                                    usage: Some(usage.clone()),
-                                })
-                                .await;
-                            self.mark_usage_accounted(completion.operation.operation_id);
-                            // Real counters are booked: nothing more may be
-                            // added for this operation.
-                            self.mark_usage_settled(completion.operation.operation_id);
-                        }
-                        _ => {
-                            RuntimeActor::emit_unknown_model_usage_row(
-                                &self.core,
-                                agent_contracts::ModelCallRole::Main,
-                            )
+                    let usage = usage
+                        .filter(|usage| {
+                            usage.has_any_reported() || usage.attempt_accounting.is_some()
+                        })
+                        .unwrap_or_default();
+                    let settled = usage.has_any_reported() || usage.attempt_accounting.is_some();
+                    if let Err(error) = self
+                        .record_model_usage(
+                            completion.operation.operation_id,
+                            agent_contracts::ModelCallRole::Main,
+                            &usage,
+                            settled,
+                        )
+                        .await
+                    {
+                        self.fail_round_preparation("model_usage_settled_event", error)
                             .await;
-                            // Unknown placeholder only: it stays improvable by
-                            // exactly one late result carrying real counters.
-                            self.mark_usage_accounted(completion.operation.operation_id);
+                        return;
+                    }
+                }
+                let retry_transport = if completion.kind == OpKind::Model
+                    && class.is_provider_transport()
+                    && retryable
+                {
+                    match self.reserve_autonomous_transport_recovery().await {
+                        Ok(reserved) => reserved,
+                        Err(error) => {
+                            self.fail_round_preparation("autonomous_transport_budget", error)
+                                .await;
+                            return;
                         }
                     }
+                } else {
+                    false
+                };
+                if retry_transport {
+                    if let Err(error)=self.core.emit_event(RuntimeEvent::Warning {
+                        message:"Runtime reserved a bounded fresh decision after a rejected model transport response. The same Task and original directive continue; prior unknown usage remains charged and rejected partial tool calls are not dispatched.".into(),
+                    }).await {
+                        self.fail_round_preparation("model_transport_recovery",error).await;
+                    } else {
+                        self.advance_turn(op_tx).await;
+                    }
+                    self.drain_queued_user_input(op_tx).await;
+                    return;
+                }
+                if output_limit {
+                    let limit = self.decision_round_limit();
+                    let allowed =
+                        !self.state.recovery_required && self.state.pending_tool_cleanup.is_none();
+                    let recovered = allowed
+                        && self.state.turn.as_mut().is_some_and(|turn| {
+                            turn.model_round < limit
+                                && turn.pending_tools.is_empty()
+                                && turn
+                                    .execution
+                                    .autonomous_budget
+                                    .as_ref()
+                                    .is_none_or(|budget| now_ms() < budget.deadline_ms)
+                                && turn.execution.reserve_output_limit_recovery()
+                        });
+                    if recovered {
+                        self.sync_model_output_recovery();
+                        // The failed response was not accepted as a decision;
+                        // its tool deltas never enter the dispatch queue. Make
+                        // a fresh, budgeted model decision with host feedback.
+                        if let Err(error) = self.core.emit_event(RuntimeEvent::Warning {
+                            message:"Model output allowance exhausted; Runtime continues with bounded smaller-output guidance in the same task. Prior usage and unknown reservations remain charged.".into(),
+                        }).await {
+                            self.fail_round_preparation("model_output_limit_recovery",error).await;
+                        } else {
+                            self.advance_turn(op_tx).await;
+                        }
+                        self.drain_queued_user_input(op_tx).await;
+                        return;
+                    }
+                    let _ = self
+                        .core
+                        .emit_event(RuntimeEvent::Failure {
+                            class,
+                            retryable,
+                            message,
+                        })
+                        .await;
                 }
                 // Provider failure, not runtime corruption: settle the
                 // applied input and drop the turn without fencing. Model
@@ -1719,25 +2254,22 @@ impl RuntimeActor {
                 // unknown row. `cancel_turn` respects the usage fence, so
                 // no second row appears for the same operation.
                 if completion.kind == OpKind::Model
-                    && let Some(usage) = known_usage.filter(|usage| usage.has_any_reported())
+                    && let Some(usage) = known_usage.filter(|usage| {
+                        usage.has_any_reported() || usage.attempt_accounting.is_some()
+                    })
+                    && let Err(error) = self
+                        .record_model_usage(
+                            completion.operation.operation_id,
+                            agent_contracts::ModelCallRole::Main,
+                            &usage,
+                            true,
+                        )
+                        .await
                 {
-                    let _ = self
-                        .core
-                        .emit_event(RuntimeEvent::ModelUsed {
-                            input_tokens: usage.input_tokens.unwrap_or(0),
-                            output_tokens: usage.output_tokens.unwrap_or(0),
-                            cached_input_tokens: usage.cached_input_tokens.unwrap_or(0),
-                            attempts: usage.attempts.max(1),
-                            retries: usage.retries,
-                            usage_identity: usage.usage_identity(),
-                            role: agent_contracts::ModelCallRole::Main,
-                            usage: Some(usage.clone()),
-                        })
-                        .await;
-                    self.mark_usage_accounted(completion.operation.operation_id);
-                    // The cancellation's known counters are in the account:
-                    // no late duplicate may add them again.
-                    self.mark_usage_settled(completion.operation.operation_id);
+                    self.require_effect_recovery(format!(
+                        "cancelled reported usage audit failed: {error}"
+                    ))
+                    .await;
                 }
                 if let Err(error) = self
                     .cancel_turn(
@@ -1769,7 +2301,17 @@ impl RuntimeActor {
     /// Classify this `fs.read` against engine residency + resource facts
     /// and stamp the E2E motive onto the output before it is journaled.
     async fn stamp_fs_read_motive(&self, output: &mut ToolOutput) {
-        if output.tool_name != "fs.read" {
+        if output.tool_name != "fs.read" || !output.ok {
+            return;
+        }
+        let Some(raw_path) = output
+            .metadata
+            .get("path")
+            .and_then(serde_json::Value::as_str)
+        else {
+            return;
+        };
+        if !agent_contracts::resource_path_has_exact_identity(raw_path) {
             return;
         }
         let Some(touch) = output.resource_touches().into_iter().next() else {
@@ -1780,15 +2322,31 @@ impl RuntimeActor {
         }
         let residency = self
             .services
-            .context_fs_read_residency(&touch.path)
+            .context_fs_read_residency_for(
+                raw_path,
+                touch.revision.as_deref(),
+                output.file_line_range(),
+            )
             .await
             .unwrap_or(FsRereadClass::FirstRead);
         let prior = self.projected_resource_fact(&touch.path);
-        let motive = crate::execution::classify_fs_read_motive(
-            residency,
-            prior.as_ref(),
-            touch.revision.as_deref(),
-        );
+        let prior_protocol_exposure = self.state.turn.as_ref().is_some_and(|turn| {
+            crate::execution::prior_protocol_exposure_covers(&turn.turn_frame, output)
+        });
+        let motive = if prior_protocol_exposure {
+            crate::execution::classify_fs_read_motive_with_protocol_exposure(
+                residency,
+                prior.as_ref(),
+                touch.revision.as_deref(),
+                true,
+            )
+        } else {
+            crate::execution::classify_fs_read_motive(
+                residency,
+                prior.as_ref(),
+                touch.revision.as_deref(),
+            )
+        };
         crate::execution::stamp_fs_read_motive(output, motive);
     }
 
@@ -1823,7 +2381,37 @@ impl RuntimeActor {
             .get(task_id)
             .map(|task| task.anchor.revision)
             .unwrap_or(0);
+        let context = attribution.and_then(|attribution| attribution.validation.as_ref());
+        let pinned_instance = (output.tool_name == "process.session")
+            .then(|| {
+                let id = facts.process_session_id()?;
+                self.state
+                    .turn
+                    .as_ref()?
+                    .execution
+                    .runtime_instances
+                    .iter()
+                    .find(|instance| {
+                        instance.session_id == *id
+                            && Some(&instance.invocation) == facts.invocation()
+                    })
+                    .and_then(|instance| instance.check.clone())
+            })
+            .flatten();
+        let check = context
+            .and_then(|context| context.check.clone())
+            .filter(|check| facts.validation_check_id() == Some(check.id.as_str()))
+            .or(pinned_instance);
+        let active_check = check.as_ref().is_some_and(|check| {
+            task.anchor.validation_checks.iter().any(|active| {
+                agent_contracts::validation_check_definition(active)
+                    == agent_contracts::validation_check_definition(check)
+            })
+        });
         let turn = self.state.turn.as_mut()?;
+        let check_sources = context
+            .map(|context| context.sources.clone())
+            .unwrap_or_default();
         let turn_number = turn.model_round as u64;
         let observation = match attribution {
             Some(attribution) => turn.execution.observe_tool_attributed(
@@ -1844,6 +2432,18 @@ impl RuntimeActor {
                 facts,
             ),
         };
+        if let Some(check) = check {
+            turn.execution.associate_validation_check_pinned(
+                &check,
+                output,
+                check_sources,
+                context.and_then(|context| context.runtime_target.clone()),
+            );
+            if active_check {
+                turn.execution
+                    .select_repair_check(&check, output, argument_digest);
+            }
+        }
         Some(observation)
     }
 
@@ -1910,6 +2510,14 @@ impl RuntimeActor {
         dispatch: ActionDispatch,
         trusted_verification: Option<bool>,
     ) {
+        // Pure control/schema refusals may be transient protocol results,
+        // so their correction advice has a separate bounded actor lane.
+        // It never joins the business failure/acceptance ledger.
+        if let Some(turn) = self.state.turn.as_mut() {
+            turn.execution.observe_progress_role_diagnostic(output);
+            let call = latest_matching_tool_call(&turn.turn_frame, output);
+            turn.execution.observe_argument_repair(output, call);
+        }
         let facts = self.services.tools().execution_facts(output);
         if let Some(batch) = self
             .state
@@ -2095,18 +2703,17 @@ impl RuntimeActor {
             };
             if execution.anchor_revision != task.anchor.revision
                 || execution.verification.spec_revision != task.anchor.verification_revision
-                || execution.validity() != crate::execution::VerificationState::Current
             {
                 continue;
             }
             let Some(fact) = execution.verifications.iter().rev().find(|fact| {
-                fact.ok
-                    && fact.anchor_revision == pass.anchor_revision
+                fact.anchor_revision == pass.anchor_revision
                     && fact.directive_revision == pass.directive_revision
                     && fact.workspace_revision == pass.workspace_revision
                     && fact.source_tool_name == pass.tool_name
                     && fact.argument_digest == pass.argument_digest
                     && fact.verification_identity == pass.verification_identity
+                    && execution.is_current_exact_evidence(fact)
             }) else {
                 continue;
             };
@@ -2401,7 +3008,8 @@ fn duplicate_no_progress_output(
             "original_failure_class": original_failure.as_str(),
             "executed": false,
         }),
-    }
+    }.with_native_execution_facts(agent_contracts::ToolExecutionFacts::empty()
+        .with_mutation_bound(false).with_verification(false))
 }
 
 /// Truthful no-dispatch projection for a revision-bound negative fact. The

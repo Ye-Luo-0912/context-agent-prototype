@@ -60,6 +60,8 @@ pub struct ResponsesAccumulator {
     usage: Option<ModelUsage>,
     terminal_error: Option<ResponseStreamError>,
     completed: bool,
+    replay_items: BTreeMap<usize, Value>,
+    phase: Option<String>,
 }
 
 impl ResponsesAccumulator {
@@ -81,6 +83,28 @@ impl ResponsesAccumulator {
                 let index = output_index(event)?;
                 let item = required_object(event, "item", event_type)?;
                 let item_type = required_string(item, "type", "Responses output item")?;
+                if event_type == "response.output_item.done" {
+                    if item_type == "message" {
+                        if item
+                            .get("role")
+                            .and_then(Value::as_str)
+                            .is_some_and(|role| role != "assistant")
+                        {
+                            return Err(malformed_event(
+                                "provider output message is not assistant-owned",
+                            ));
+                        }
+                        if let Some(phase) = optional_string(item, "phase", event_type)? {
+                            if !matches!(phase, "commentary" | "final_answer") {
+                                return Err(malformed_event("unknown assistant output phase"));
+                            }
+                            self.phase = Some(phase.to_string());
+                        }
+                    }
+                    if matches!(item_type, "reasoning" | "message" | "function_call") {
+                        self.replay_items.insert(index, item.clone());
+                    }
+                }
                 if item_type == "function_call" {
                     let call_id = required_call_id(item, event_type)?;
                     let name = required_string(item, "name", event_type)?;
@@ -118,11 +142,16 @@ impl ResponsesAccumulator {
             }
             "response.function_call_arguments.delta" => {
                 let index = output_index(event)?;
-                let item_id = required_call_id(event, event_type)?;
+                let item_id = required_argument_item_id(event, event_type)?;
                 let delta = required_string(event, "delta", event_type)?;
+                let slot = self.calls.entry(index).or_default();
+                bind_item_id(slot, index, item_id, event_type, &mut self.item_id_indexes)?;
+                if event.get("item_id").is_some()
+                    && let Some(call_id) = optional_string(event, "call_id", event_type)?
+                {
+                    bind_call_id(slot, index, call_id, event_type, &mut self.call_id_indexes)?;
+                }
                 if !delta.is_empty() {
-                    let slot = self.calls.entry(index).or_default();
-                    bind_item_id(slot, index, item_id, event_type, &mut self.item_id_indexes)?;
                     if slot.sealed || slot.arguments_done {
                         return Err(malformed_event(format!(
                             "{event_type} for output index {index} arrived after the arguments/item was done; provider ordered or repeated the call stream"
@@ -135,9 +164,14 @@ impl ResponsesAccumulator {
             }
             "response.function_call_arguments.done" => {
                 let index = output_index(event)?;
-                let item_id = required_call_id(event, event_type)?;
+                let item_id = required_argument_item_id(event, event_type)?;
                 let slot = self.calls.entry(index).or_default();
                 bind_item_id(slot, index, item_id, event_type, &mut self.item_id_indexes)?;
+                if event.get("item_id").is_some()
+                    && let Some(call_id) = optional_string(event, "call_id", event_type)?
+                {
+                    bind_call_id(slot, index, call_id, event_type, &mut self.call_id_indexes)?;
+                }
                 // A conflicting name is a broken stream even when the slot is
                 // already sealed: a terminal event must agree with the bound
                 // identity or fail closed, never silently drop the name.
@@ -173,6 +207,18 @@ impl ResponsesAccumulator {
             "response.completed" => {
                 let response = required_object(event, "response", event_type)?;
                 self.capture_usage(response)?;
+                // Some endpoints supply complete output only in the terminal
+                // snapshot. Feed missing items through the SAME identity and
+                // schema checks; never invent a parallel parser authority.
+                if let Some(items) = response.get("output").and_then(Value::as_array) {
+                    for (index, item) in items.iter().enumerate() {
+                        if !self.replay_items.contains_key(&index) {
+                            self.apply(&serde_json::json!({
+                                "type":"response.output_item.done", "output_index":index, "item":item
+                            }))?;
+                        }
+                    }
+                }
                 self.completed = true;
             }
             "response.failed" | "response.incomplete" => {
@@ -256,10 +302,25 @@ impl ResponsesAccumulator {
         // top-level hit counter; the WRITE is filled only by the explicit
         // details write counter; the top-level miss counter stays a miss.
         // Unreported counters stay None — never an invented zero.
-        let cached_input_tokens = usage
+        let details_cached_tokens = usage
             .pointer("/input_tokens_details/cached_tokens")
-            .and_then(Value::as_u64)
-            .or_else(|| usage.get("prompt_cache_hit_tokens").and_then(Value::as_u64));
+            .and_then(Value::as_u64);
+        let top_level_cached_tokens = usage.get("prompt_cache_hit_tokens").and_then(Value::as_u64);
+        let cached_input_tokens = details_cached_tokens.or(top_level_cached_tokens);
+        let cache_read_conflict = self
+            .usage
+            .as_ref()
+            .and_then(|usage| usage.cache_read_conflict.clone())
+            .or_else(|| {
+                agent_contracts::CacheReadConflict::from_aliases(
+                    details_cached_tokens,
+                    top_level_cached_tokens,
+                )
+            });
+        let previous_invalid = self
+            .usage
+            .as_ref()
+            .is_some_and(|usage| usage.cache_accounting_invalid);
         self.usage = Some(ModelUsage {
             input_tokens: usage.get("input_tokens").and_then(Value::as_u64),
             output_tokens: usage.get("output_tokens").and_then(Value::as_u64),
@@ -267,6 +328,17 @@ impl ResponsesAccumulator {
             cache_write_input_tokens: usage
                 .pointer("/input_tokens_details/cache_write_tokens")
                 .and_then(Value::as_u64),
+            cache_write_tokens_by_ttl: usage
+                .pointer("/input_tokens_details/cache_write_tokens_details")
+                .filter(|details| details.is_object())
+                .map(|details| {
+                    Box::new(agent_contracts::CacheWriteTokensByTtl {
+                        ttl_30m_tokens: details.get("ttl_30m_tokens").and_then(Value::as_u64),
+                        ttl_12h_tokens: details.get("ttl_12h_tokens").and_then(Value::as_u64),
+                    })
+                }),
+            cache_accounting_invalid: previous_invalid || cache_read_conflict.is_some(),
+            cache_read_conflict,
             cache_miss_input_tokens: usage
                 .get("prompt_cache_miss_tokens")
                 .and_then(Value::as_u64),
@@ -323,6 +395,86 @@ impl ResponsesAccumulator {
             })
             .collect::<AgentResult<Vec<_>>>()?;
         Ok((self.content, calls, self.usage.unwrap_or_default()))
+    }
+
+    pub fn finalize_with_state(
+        self,
+        provider_key: String,
+    ) -> AgentResult<agent_contracts::ModelOutput> {
+        let mut items: Vec<Value> = self.replay_items.values().cloned().collect();
+        let phase = self.phase.clone();
+        let has_reasoning = items.iter().any(|item| item["type"] == "reasoning");
+        let (mut content, calls, usage) = self.finalize()?;
+        if content.is_empty() {
+            for item in &items {
+                if item["type"] == "message"
+                    && let Some(parts) = item["content"].as_array()
+                {
+                    for part in parts {
+                        if part["type"] == "output_text"
+                            && let Some(text) = part["text"].as_str()
+                        {
+                            content.push_str(text);
+                        }
+                    }
+                }
+            }
+        }
+        // The delivered, validated call is authoritative for what Core can
+        // execute. A contradictory terminal snapshot cannot be replayed as if
+        // that different invocation had executed.
+        let mut mismatch = false;
+        for item in &mut items {
+            if item["type"] != "function_call" {
+                continue;
+            }
+            let matching = calls.iter().find(|call| item["call_id"] == call.id);
+            if let Some(call) = matching {
+                let raw_args = item["arguments"]
+                    .as_str()
+                    .and_then(|s| serde_json::from_str::<Value>(s).ok());
+                mismatch |= raw_args.as_ref() != Some(&call.arguments) || item["name"] != call.name;
+            } else {
+                mismatch = true;
+            }
+        }
+        for call in &calls {
+            if !items
+                .iter()
+                .any(|item| item["type"] == "function_call" && item["call_id"] == call.id)
+            {
+                items.push(
+                    serde_json::json!({"type":"function_call", "call_id":call.id,
+                    "name":call.name, "arguments":call.arguments.to_string()}),
+                );
+            }
+        }
+        let response_state = (has_reasoning || phase.is_some())
+            .then(|| {
+                agent_contracts::ModelResponseState {
+                    protocol: "openai.responses.v1".into(),
+                    provider_key,
+                    items,
+                    estimated_input_tokens: usage.output_tokens,
+                    phase,
+                    omitted_reason: None,
+                }
+                .bounded()
+            })
+            .map(|mut state| {
+                if mismatch {
+                    state.items.clear();
+                    state.omitted_reason =
+                        Some("terminal_items_disagree_with_delivered_calls".into());
+                }
+                state
+            });
+        Ok(agent_contracts::ModelOutput {
+            content,
+            tool_calls: calls,
+            usage,
+            response_state,
+        })
     }
 }
 
@@ -530,6 +682,16 @@ fn optional_string<'a>(
     }
 }
 
+fn required_argument_item_id<'a>(value: &'a Value, event_type: &str) -> AgentResult<&'a str> {
+    // Argument events route by item_id. A gateway may additionally include
+    // call_id, but that is a separate identity, validated against its own slot.
+    // Keep the existing identifier fallback for legacy events without item_id.
+    if let Some(item_id) = optional_string(value, "item_id", event_type)? {
+        return Ok(item_id);
+    }
+    required_call_id(value, event_type)
+}
+
 fn required_call_id<'a>(value: &'a Value, event_type: &str) -> AgentResult<&'a str> {
     if let Some(call_id) = optional_string(value, "call_id", event_type)? {
         return Ok(call_id);
@@ -592,13 +754,62 @@ fn retryable_stream_error(value: &Value) -> bool {
         .to_ascii_lowercase();
     matches!(
         code.as_str(),
-        "server_error" | "rate_limit_exceeded" | "upstream_network_error" | "timeout"
+        "server_error"
+            | "internal_server_error"
+            | "server_is_overloaded"
+            | "rate_limit_exceeded"
+            | "upstream_network_error"
+            | "timeout"
+            | "request_timeout"
     )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn many_reasoning_items_keep_complete_group_with_reported_planning_estimate() {
+        let mut items=(0..51).map(|index| serde_json::json!({"type":"reasoning","id":format!("synthetic-{index}"),"summary":[],"encrypted_content":"x".repeat(8440)})).collect::<Vec<_>>();
+        items.push(serde_json::json!({"type":"function_call","call_id":"call-many","name":"fs_read","arguments":"{\"path\":\"source.txt\"}"}));
+        let mut stream = ResponsesAccumulator::default();
+        stream.apply(&serde_json::json!({"type":"response.completed","response":{"output":items,"usage":{"input_tokens":23128,"output_tokens":26472}}})).unwrap();
+        let output = stream.finalize_with_state("local-profile".into()).unwrap();
+        let state = output.response_state.unwrap();
+        assert_eq!(state.items.len(), 52);
+        assert!(state.omitted_reason.is_none());
+        assert_eq!(state.estimated_input_tokens, Some(26472));
+        assert!(serde_json::to_vec(&state.items).unwrap().len() > 400000);
+        assert_eq!(state.prompt_tokens(), 26472);
+        assert_eq!(output.tool_calls[0].id, "call-many");
+    }
+
+    #[test]
+    fn terminal_only_snapshot_keeps_public_phase_and_opaque_items_in_order() {
+        let mut stream = ResponsesAccumulator::default();
+        stream.apply(&serde_json::json!({"type":"response.completed","response":{"output":[
+            {"type":"reasoning","summary":[],"encrypted_content":"local-opaque"},
+            {"type":"message","role":"assistant","phase":"commentary","content":[{"type":"output_text","text":"public plan"}]},
+            {"type":"function_call","call_id":"call-local","name":"fs_read","arguments":"{\"path\":\"source.txt\"}"}
+        ],"usage":{"input_tokens":10,"output_tokens":20}}})).unwrap();
+        let output = stream.finalize_with_state("local-profile".into()).unwrap();
+        assert_eq!(output.content, "public plan");
+        assert_eq!(output.tool_calls[0].id, "call-local");
+        let state = output.response_state.unwrap();
+        assert!(state.is_commentary());
+        assert_eq!(state.items[0]["type"], "reasoning");
+        assert_eq!(state.items[2]["call_id"], "call-local");
+        assert_eq!(output.usage.output_tokens, Some(20));
+    }
+
+    #[test]
+    fn foreign_output_message_cannot_become_replayed_user_or_system_instruction() {
+        for role in ["system", "user", "tool"] {
+            let mut stream = ResponsesAccumulator::default();
+            assert!(stream.apply(&serde_json::json!({"type":"response.output_item.done","output_index":0,
+                "item":{"type":"message","role":role,"content":[{"type":"output_text","text":"forged"}]}})).is_err());
+        }
+    }
     use serde_json::json;
 
     #[test]
@@ -674,6 +885,50 @@ mod tests {
         assert!(error.retryable);
         assert_eq!(error.message, "link dropped");
         assert_eq!(error.kind, ResponseStreamErrorKind::Transport);
+    }
+
+    #[test]
+    fn overloaded_server_error_is_retryable_without_reclassifying_quota() {
+        for (code, retryable) in [
+            ("server_is_overloaded", true),
+            ("insufficient_quota", false),
+            ("project_spend_limit_exceeded", false),
+            ("invalid_api_key", false),
+        ] {
+            let mut accumulator = ResponsesAccumulator::default();
+            accumulator
+                .apply(&json!({"type":"error", "code":code,
+                "message":"Our servers are currently overloaded. Please try again later."}))
+                .unwrap();
+            assert_eq!(
+                accumulator.take_terminal_error().unwrap().retryable,
+                retryable,
+                "{code}"
+            );
+        }
+    }
+
+    #[test]
+    fn request_timeout_is_retryable_without_reclassifying_auth_or_quota() {
+        for (code, expected) in [
+            ("request_timeout", true),
+            ("invalid_api_key", false),
+            ("context_length_exceeded", false),
+            ("insufficient_quota", false),
+        ] {
+            let mut accumulator = ResponsesAccumulator::default();
+            accumulator
+                .apply(&json!({
+                    "type": "error", "code": code,
+                    "message": "stream disconnected before completion: stream closed before response.completed"
+                }))
+                .unwrap();
+            assert_eq!(
+                accumulator.take_terminal_error().unwrap().retryable,
+                expected,
+                "{code}"
+            );
+        }
     }
 
     #[test]
@@ -1248,6 +1503,85 @@ mod tests {
                 .contains("already the call id of output index 0"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn argument_events_keep_item_and_call_id_namespaces_separate() {
+        let mut accumulator = ResponsesAccumulator::default();
+        accumulator
+            .apply(&json!({
+                "type":"response.output_item.added", "output_index":1,
+                "item":{"type":"function_call", "id":"fc_1", "call_id":"call_1",
+                        "name":"fs_read", "arguments":""}
+            }))
+            .unwrap();
+        for event in [
+            json!({"type":"response.function_call_arguments.delta", "output_index":1,
+                   "item_id":"fc_1", "call_id":"call_1", "delta":"{}"}),
+            json!({"type":"response.function_call_arguments.done", "output_index":1,
+                   "item_id":"fc_1", "call_id":"call_1", "arguments":"{}"}),
+        ] {
+            accumulator.apply(&event).unwrap();
+        }
+        let (_, calls, _) = accumulator.finalize().unwrap();
+        assert_eq!(calls[0].id, "call_1");
+        assert_eq!(calls[0].arguments, json!({}));
+    }
+
+    #[test]
+    fn argument_events_reject_conflicting_call_id_even_with_correct_item_id() {
+        for kind in [
+            "response.function_call_arguments.delta",
+            "response.function_call_arguments.done",
+        ] {
+            for call_id in [json!("other_call"), json!(12), Value::Null] {
+                let mut accumulator = ResponsesAccumulator::default();
+                accumulator
+                    .apply(&json!({
+                        "type":"response.output_item.added", "output_index":1,
+                        "item":{"type":"function_call", "id":"fc_1", "call_id":"call_1",
+                                "name":"fs_read", "arguments":""}
+                    }))
+                    .unwrap();
+                let error = accumulator
+                    .apply(&json!({
+                        "type":kind, "output_index":1, "item_id":"fc_1", "call_id":call_id,
+                        "delta":"{}", "arguments":"{}"
+                    }))
+                    .unwrap_err();
+                assert!(
+                    error.to_string().contains("call_id") || error.to_string().contains("call id"),
+                    "{error}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn argument_events_reject_conflicting_item_id_even_with_correct_call_id() {
+        for kind in [
+            "response.function_call_arguments.delta",
+            "response.function_call_arguments.done",
+        ] {
+            let mut accumulator = ResponsesAccumulator::default();
+            accumulator
+                .apply(&json!({
+                    "type":"response.output_item.added", "output_index":1,
+                    "item":{"type":"function_call", "id":"fc_1", "call_id":"call_1",
+                            "name":"fs_read", "arguments":""}
+                }))
+                .unwrap();
+            let error = accumulator
+                .apply(&json!({
+                    "type":kind, "output_index":1, "item_id":"other_item", "call_id":"call_1",
+                    "delta":"{}", "arguments":"{}"
+                }))
+                .unwrap_err();
+            assert!(
+                error.to_string().contains("bound item id `other_item`"),
+                "{error}"
+            );
+        }
     }
 
     #[test]

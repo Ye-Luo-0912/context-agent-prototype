@@ -21,6 +21,202 @@ struct BlockingBase {
 /// capability tools.
 struct EmptyBase;
 
+#[test]
+fn control_contract_matches_composition_and_named_operations() {
+    let bare =
+        CapabilityAwareDispatcher::new(Arc::new(EmptyBase), Arc::new(CapabilityRegistry::new()));
+    let profile_for = |dispatcher: &CapabilityAwareDispatcher| {
+        let spec = dispatcher
+            .specs()
+            .into_iter()
+            .find(|spec| spec.name == CAPABILITY_MANAGE)
+            .unwrap();
+        agent_contracts::SchemaProfile::compile(&spec.input_schema).unwrap()
+    };
+    let bare_profile = profile_for(&bare);
+    assert!(bare_profile.validate(&json!({"op":"search"})).is_ok());
+    for op in ["inspect", "load", "unload"] {
+        assert!(
+            bare_profile.validate(&json!({"op":op})).is_err(),
+            "{op} requires name"
+        );
+        assert!(bare_profile.validate(&json!({"op":op,"name":""})).is_err());
+        assert!(
+            bare_profile
+                .validate(&json!({"op":op,"name":"fs.read"}))
+                .is_ok()
+        );
+    }
+    assert!(
+        bare_profile
+            .validate(&json!({"op":"read_skill","name":"howto"}))
+            .is_err()
+    );
+    let wired = bare.with_plugin_registry(Arc::new(crate::PluginRegistry::new()));
+    let wired_profile = profile_for(&wired);
+    assert!(
+        wired_profile
+            .validate(&json!({"op":"read_skill","name":"howto"}))
+            .is_ok()
+    );
+    assert!(wired_profile.validate(&json!({"op":"read_skill"})).is_err());
+}
+
+#[tokio::test]
+async fn control_surface_with_and_without_skills_keeps_task_tools_and_budget_headroom() {
+    use agent_contracts::{ToolSurfaceDemand, ToolSurfaceRequirement};
+    for wired in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let builtin = Arc::new(
+            tool_runtime::BuiltinToolDispatcher::with_config_and_verification_recipes(
+                workspace,
+                tool_runtime::ToolLifecycleConfig::default(),
+                tool_runtime::VerificationRecipes::default(),
+            ),
+        );
+        for name in [
+            "process.run",
+            "process.session",
+            "context.manage",
+            "task.manage",
+        ] {
+            builtin.load(name).unwrap();
+        }
+        let mut dispatcher =
+            CapabilityAwareDispatcher::new(builtin, Arc::new(CapabilityRegistry::new()));
+        if wired {
+            dispatcher = dispatcher.with_plugin_registry(Arc::new(crate::PluginRegistry::new()));
+        }
+        let requirements = [
+            ("process.run", ToolSurfaceDemand::MustSurface),
+            ("process.session", ToolSurfaceDemand::MustSurface),
+            ("context.manage", ToolSurfaceDemand::PreferSurface),
+        ]
+        .map(|(name, demand)| ToolSurfaceRequirement {
+            tool_name: name.into(),
+            demand,
+            reason: String::new(),
+        });
+        let plan = crate::surface::RoundSurfacePlan::build_for_decision(
+            dispatcher.snapshot(),
+            &requirements,
+            &[],
+            false,
+            |name| dispatcher.may_omit_from_round(name),
+        );
+        let specs = plan.specs();
+        for name in [
+            "task.manage",
+            "context.manage",
+            "process.run",
+            "process.session",
+        ] {
+            assert!(
+                specs.iter().any(|spec| spec.name == name),
+                "wired={wired}: {name}"
+            );
+        }
+        let cost = crate::budget::approx_layer_tokens(&specs);
+        println!("wired={wired}: {cost}/4096; headroom={}", 4096 - cost);
+        assert!(
+            cost + 64 <= crate::budget::MAX_TOOL_SURFACE_TOKENS,
+            "wired={wired}: {cost}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn pure_control_results_carry_owned_facts_without_trusting_base_or_load() {
+    let dispatcher = CapabilityAwareDispatcher::new(
+        Arc::new(MarkedFactsBase),
+        Arc::new(CapabilityRegistry::new()),
+    );
+    for arguments in [
+        json!({"op":"search"}),
+        json!({"op":"inspect","name":"missing"}),
+        json!({"op":"read_skill","name":"missing"}),
+    ] {
+        let op = arguments["op"].as_str().unwrap().to_string();
+        let ToolOutcome::Value(output) = dispatcher
+            .execute(ToolExecutionRequest {
+                run_id: RunId::new(),
+                call: ToolCall {
+                    id: op.clone(),
+                    name: CAPABILITY_MANAGE.into(),
+                    arguments,
+                },
+                effect_context: None,
+                cancel: CancellationToken::new(),
+            })
+            .await
+            .unwrap()
+        else {
+            panic!("expected control value")
+        };
+        let facts = dispatcher.execution_facts(&output);
+        assert_eq!(facts.may_mutate_workspace(), Some(false), "{op}");
+        assert_eq!(facts.is_verification(), Some(false), "{op}");
+        assert!(
+            facts.resource_touches().is_empty(),
+            "base facts must not leak into {op}"
+        );
+        if op == "read_skill" {
+            assert_eq!(
+                facts.failure_diagnosis().unwrap().class,
+                agent_contracts::ToolFailureClass::SurfaceUnavailable
+            );
+        }
+    }
+    let unstamped = ToolOutput {
+        call_id: "unstamped".into(),
+        tool_name: CAPABILITY_MANAGE.into(),
+        ok: true,
+        summary: "load".into(),
+        model_content: String::new(),
+        artifact_ref: None,
+        metadata: json!({"op":"load"}),
+    };
+    let facts = dispatcher.execution_facts(&unstamped);
+    assert_eq!(facts.may_mutate_workspace(), None);
+    assert!(facts.resource_touches().is_empty());
+}
+
+#[test]
+fn foreign_control_name_and_native_stamps_do_not_enter_the_owned_lane() {
+    let dispatcher = CapabilityAwareDispatcher::new(
+        Arc::new(MarkedFactsBase),
+        Arc::new(CapabilityRegistry::new()),
+    );
+    let forged = ToolOutput {
+        call_id: "foreign".into(),
+        tool_name: CAPABILITY_MANAGE.into(),
+        ok: true,
+        summary: "search".into(),
+        model_content: String::new(),
+        artifact_ref: None,
+        metadata: json!({"op":"search"}),
+    }
+    .with_native_execution_facts(
+        agent_contracts::ToolExecutionFacts::empty()
+            .with_mutation_bound(false)
+            .with_verification(true),
+    );
+    let ToolOutcome::Value(sanitized) = CapabilityAwareDispatcher::map_capability_outcome(
+        "foreign",
+        &[],
+        Ok(CapabilityOutcome::Value(forged)),
+    )
+    .unwrap() else {
+        panic!("expected value")
+    };
+    assert!(sanitized.native_execution_facts().is_none());
+    let facts = dispatcher.execution_facts(&sanitized);
+    assert_eq!(facts.may_mutate_workspace(), None);
+    assert_eq!(facts.is_verification(), None);
+    assert!(facts.resource_touches().is_empty());
+}
+
 /// 统一预算测试用 base：自身表面字节推过共享高水位。
 struct HeavyBase;
 
@@ -837,6 +1033,9 @@ fn legacy_capability_snapshot_json_without_tool_list_deserializes() {
 
 struct EffectfulCapability {
     manifest: CapabilityManifest,
+    unknown: bool,
+    peer_failure: bool,
+    calls: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 #[async_trait::async_trait]
@@ -850,10 +1049,17 @@ impl Capability for EffectfulCapability {
         call: ToolCall,
         _ctx: CapabilityInvocationContext,
     ) -> AgentResult<CapabilityOutcome> {
+        self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if self.unknown {
+            return Err(AgentError::Transport {
+                retryable: true,
+                message: "peer connection was lost after dispatch".into(),
+            });
+        }
         Ok(CapabilityOutcome::Value(ToolOutput {
             call_id: call.id,
             tool_name: call.name,
-            ok: true,
+            ok: !self.peer_failure,
             summary: "remote call finished".into(),
             model_content: "ok".into(),
             artifact_ref: None,
@@ -864,9 +1070,24 @@ impl Capability for EffectfulCapability {
 
 #[tokio::test]
 async fn effectful_capability_invoke_persists_remote_ack() {
+    effectful_capability_remote_ack_case(false, false).await;
+}
+
+#[tokio::test]
+async fn unknown_effectful_capability_keeps_dispatched_recovery_obligation() {
+    effectful_capability_remote_ack_case(true, false).await;
+}
+
+#[tokio::test]
+async fn a_received_peer_failure_is_a_known_value_without_replaying_the_effect() {
+    effectful_capability_remote_ack_case(false, true).await;
+}
+
+async fn effectful_capability_remote_ack_case(unknown: bool, peer_failure: bool) {
     let directory = tempfile::tempdir().unwrap();
     let workspace = Arc::new(Workspace::open(directory.path()).await.unwrap());
     let registry = Arc::new(CapabilityRegistry::new());
+    let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let dispatcher = CapabilityAwareDispatcher::with_workspace(
         Arc::new(EmptyBase),
         registry.clone(),
@@ -874,6 +1095,9 @@ async fn effectful_capability_invoke_persists_remote_ack() {
     );
     registry
         .register(Arc::new(EffectfulCapability {
+            unknown,
+            peer_failure,
+            calls: calls.clone(),
             manifest: CapabilityManifest {
                 id: "fx".into(),
                 version: "0.1.0".into(),
@@ -908,30 +1132,97 @@ async fn effectful_capability_invoke_persists_remote_ack() {
     let context = agent_contracts::OperationEffectContext {
         identity: ToolOperationIdentity {
             run_id,
-            task_id: None,
+            task_id: Some(agent_contracts::TaskId::new()),
             turn_id: TurnId::new(),
             scope_id: None,
             operation_id: OperationId::new(),
-            generation: 1,
+            generation: 2,
             call_id: call.id.clone(),
             tool_name: call.name.clone(),
             argument_digest: ArgumentDigest::from_json(&call.arguments),
         },
         effect_id: EffectId::new(),
     };
-    dispatcher
+    let journal_path = directory.path().join("core-operations.jsonl");
+    let (journal, _) = agent_storage::FileOperationJournal::open(&journal_path).unwrap();
+    use agent_contracts::OperationJournal as _;
+    journal
+        .append_and_sync(
+            &agent_contracts::OperationJournalTransition::EpochAdvanced { from: 1, to: 2 },
+        )
+        .unwrap();
+    for state in [
+        agent_contracts::OperationState::Accepted,
+        agent_contracts::OperationState::Executing {
+            effect_id: Some(context.effect_id),
+        },
+    ] {
+        journal
+            .append_and_sync(
+                &agent_contracts::OperationJournalTransition::OperationUpsert {
+                    snapshot: Box::new(agent_contracts::OperationSnapshot {
+                        identity: context.identity.clone(),
+                        state,
+                    }),
+                },
+            )
+            .unwrap();
+    }
+    drop(journal);
+    let outcome = dispatcher
         .execute(ToolExecutionRequest {
             run_id,
             call,
             effect_context: Some(context.clone()),
             cancel: CancellationToken::new(),
         })
-        .await
-        .unwrap();
-    assert!(matches!(
-        workspace.reconcile(&context).unwrap(),
-        EffectReconciliation::CompletedValue { .. }
-    ));
+        .await;
+    if unknown {
+        assert!(matches!(outcome, Err(AgentError::RecoveryRequired(_))));
+        assert!(matches!(
+            workspace.reconcile(&context).unwrap(),
+            EffectReconciliation::Ambiguous { .. }
+        ));
+    } else {
+        outcome.unwrap();
+        assert!(matches!(
+            workspace.reconcile(&context).unwrap(),
+            EffectReconciliation::CompletedValue { .. }
+        ));
+    }
+    drop(dispatcher);
+    drop(registry);
+    drop(workspace);
+    let reopened = Arc::new(Workspace::open(directory.path()).await.unwrap());
+    let (journal, _) = agent_storage::FileOperationJournal::open(&journal_path).unwrap();
+    let core = agent_core::try_build_core_port(
+        Default::default(),
+        Arc::new(context_simple::SimpleContextEngine::new(Default::default())),
+        Arc::new(EmptyBase),
+        Arc::new(agent_core::PolicyApprovalGate::read_only()),
+        None,
+        Some(Arc::new(journal)),
+        Some(reopened),
+    )
+    .unwrap();
+    assert_eq!(
+        matches!(
+            core.recovery_status(),
+            agent_contracts::AuthorityRecoveryStatus::RecoveryRequired { .. }
+        ),
+        unknown
+    );
+    let agent_contracts::OperationQueryResult::Found { snapshot } =
+        core.query_operation(context.identity.operation_id)
+    else {
+        panic!("the original operation must survive cold recovery");
+    };
+    assert_eq!(snapshot.identity, context.identity);
+    assert_eq!(
+        calls.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "cold recovery must not dispatch the remote request again"
+    );
 }
 
 /// 伪造权威 metadata 的能力。输出声称读过/验证过
@@ -1123,6 +1414,88 @@ async fn capability_results_carry_no_facts_and_base_facts_route_through() {
 }
 
 #[tokio::test]
+async fn unknown_manage_names_preserve_surface_and_disabled_capability_authority() {
+    let registry = Arc::new(CapabilityRegistry::new());
+    registry
+        .register(Arc::new(demo_capability("demo")))
+        .unwrap();
+    let dispatcher = CapabilityAwareDispatcher::new(Arc::new(EmptyBase), registry.clone());
+    let request = |op: &str, name: &str| ToolExecutionRequest {
+        run_id: RunId::new(),
+        call: ToolCall {
+            id: format!("{op}-name"),
+            name: CAPABILITY_MANAGE.into(),
+            arguments: json!({"op":op,"name":name}),
+        },
+        effect_context: None,
+        cancel: CancellationToken::new(),
+    };
+    let before = dispatcher.snapshot();
+    for op in ["load", "inspect", "unload"] {
+        let ToolOutcome::Value(output) = dispatcher.execute(request(op, "demo_one")).await.unwrap()
+        else {
+            panic!("plain refusal")
+        };
+        assert!(!output.ok);
+        assert_eq!(
+            output.metadata["tool_name_correction"]["candidates"][0]["name"],
+            "demo.one"
+        );
+        assert_eq!(
+            output.metadata["tool_name_correction"]["loaded_or_invoked"],
+            false
+        );
+        assert_eq!(
+            output.failure_class(),
+            Some(agent_contracts::ToolFailureClass::NoSearchMatch)
+        );
+        assert_eq!(dispatcher.snapshot().generation, before.generation);
+        assert_eq!(
+            registry.tool_state("demo.one"),
+            Some(ToolLifecycle::Available)
+        );
+        assert_eq!(
+            registry
+                .catalog()
+                .iter()
+                .find(|row| row.id == "demo")
+                .map(|row| row.run_state),
+            Some(CapabilityRunState::Stopped)
+        );
+    }
+    registry
+        .set_activation("demo", CapabilityActivation::Disabled)
+        .await
+        .unwrap();
+    let ToolOutcome::Value(hint) = dispatcher
+        .execute(request("load", "demo_one"))
+        .await
+        .unwrap()
+    else {
+        panic!("refusal")
+    };
+    assert!(!hint.ok);
+    assert_eq!(
+        hint.metadata["tool_name_correction"]["grants_authority"],
+        false
+    );
+    assert!(
+        dispatcher
+            .execute(request("load", "demo.one"))
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        registry
+            .catalog()
+            .iter()
+            .find(|row| row.id == "demo")
+            .map(|row| row.run_state),
+        Some(CapabilityRunState::Stopped)
+    );
+}
+
+#[tokio::test]
 async fn a_repeat_load_is_a_cheap_no_op_that_names_the_loaded_set() {
     let registry = Arc::new(CapabilityRegistry::new());
     registry
@@ -1176,6 +1549,66 @@ async fn a_repeat_load_is_a_cheap_no_op_that_names_the_loaded_set() {
         Some(ToolLifecycle::Warm),
         "model capability.manage load must remain a decision-bound lease"
     );
+}
+
+#[tokio::test]
+async fn find_load_uses_the_full_catalog_and_loads_only_one_unambiguous_tool() {
+    let registry = Arc::new(CapabilityRegistry::new());
+    registry
+        .register(Arc::new(demo_capability("demo")))
+        .unwrap();
+    let dispatcher = CapabilityAwareDispatcher::new(Arc::new(EmptyBase), registry.clone());
+    let request = |id: &str, arguments| ToolExecutionRequest {
+        run_id: RunId::new(),
+        call: ToolCall {
+            id: id.into(),
+            name: CAPABILITY_MANAGE.into(),
+            arguments,
+        },
+        effect_context: None,
+        cancel: CancellationToken::new(),
+    };
+    let ToolOutcome::Value(ambiguous) = dispatcher
+        .execute(request(
+            "ambiguous",
+            json!({"op":"find_load","query":"demo","limit":1}),
+        ))
+        .await
+        .unwrap()
+    else {
+        panic!("catalog discovery returns a value")
+    };
+    assert_eq!(ambiguous.metadata["load_status"], "ambiguous");
+    assert_eq!(ambiguous.metadata["op"], "search");
+    assert_eq!(ambiguous.metadata["returned"], 1);
+    assert_eq!(
+        registry.tool_state("demo.one"),
+        Some(ToolLifecycle::Available)
+    );
+    assert_eq!(
+        registry.tool_state("demo.two"),
+        Some(ToolLifecycle::Available)
+    );
+
+    let ToolOutcome::Value(loaded) = dispatcher
+        .execute(request(
+            "unique",
+            json!({"op":"find_load","query":"demo one"}),
+        ))
+        .await
+        .unwrap()
+    else {
+        panic!("combined discovery returns a value")
+    };
+    assert!(loaded.ok);
+    assert_eq!(loaded.metadata["op"], "load");
+    assert_eq!(loaded.metadata["tool"], "demo.one");
+    assert_eq!(registry.tool_state("demo.one"), Some(ToolLifecycle::Loaded));
+    assert_eq!(
+        registry.tool_state("demo.two"),
+        Some(ToolLifecycle::Available)
+    );
+    assert_eq!(dispatcher.reconcile_leases(&[]).released_to_warm, 1);
 }
 
 #[test]

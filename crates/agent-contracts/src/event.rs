@@ -15,6 +15,20 @@ use crate::{
 /// Oversized pins are rejected before the engine or the journal sees them.
 pub const MAX_PINNED_CONTENT_CHARS: usize = 2_000;
 
+/// Bounded accounting of duplicate-read advice at the final model boundary.
+/// Counts contain no prompt, file body, argv or environment values.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ReadExposureFeedbackStats {
+    pub candidate_reads: u64,
+    pub rendered_rows: u64,
+    pub rendered_reads: u64,
+    pub revalidated_after_unknown: u64,
+    pub withheld_unrevalidated: u64,
+    pub withheld_changed: u64,
+    pub packing_omitted: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RuntimeEventEnvelope {
     pub run_id: RunId,
@@ -56,6 +70,14 @@ pub enum RuntimeCommitKind {
     RunStart,
     Turn,
     TaskCompletion,
+}
+
+/// Attribution of a successfully committed turn. Optional on legacy barriers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TurnCommitIdentity {
+    pub task_id: TaskId,
+    pub turn_id: TurnId,
 }
 
 /// Authority split of one task-anchor patch. Autonomous patches touch only
@@ -158,6 +180,11 @@ pub enum CompletionOpportunityDisposition {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum RuntimeEvent {
     RunStarted,
+    TaskNoteRecorded {
+        task_id: TaskId,
+        note_id: String,
+        revision: u64,
+    },
     /// 用户输入入账。`input.lifecycle` 区分 Applied（已 ingest）与
     /// Rejected（忙/非法，未 ingest）。事件名保留兼容；不是“一律成功”。
     UserMessageAccepted {
@@ -189,6 +216,61 @@ pub enum RuntimeEvent {
         /// overhead). Default preserves old wire/checkpoint rows.
         #[serde(default)]
         materialize_ms: u64,
+    },
+    /// A plain final was retained as assistant history and the same live
+    /// turn is taking another bounded decision. No new user input is minted.
+    AutonomousExecutionReviewed {
+        task_id: TaskId,
+        turn_id: TurnId,
+        review: u8,
+        review_limit: u8,
+        decisions_used: usize,
+    },
+    /// An explicit, current Continue claim retained a final as history and
+    /// continued this live turn. It consumes no unclassified-final repair
+    /// allowance and never refills the decision/time budget.
+    AutonomousExecutionContinued {
+        task_id: TaskId,
+        turn_id: TurnId,
+        decisions_used: usize,
+        decision_limit: usize,
+    },
+    /// A run/turn stop, separate from durable TaskCompleted and Core recovery.
+    AutonomousExecutionStopped {
+        task_id: TaskId,
+        turn_id: TurnId,
+        reason: crate::AutonomousStopReason,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model_report: Option<Box<crate::ExecutionDispositionReport>>,
+        decisions_used: usize,
+        decision_limit: usize,
+        reviews_used: u8,
+    },
+    /// Durable observed usage for one exact autonomous dispatch. This marks
+    /// accounting only. A recovered actor never reapplies the model output.
+    AutonomousDispatchAccounted {
+        task_id: TaskId,
+        turn_id: TurnId,
+        operation_id: OperationId,
+        decision: usize,
+    },
+    /// An operator allowed restoring a decision-bounded checkpoint with
+    /// earlier usage unknown. This records authorization, not settlement.
+    AutonomousUsageGapResumeAuthorized {
+        task_id: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        last_accounted_operation_id: Option<OperationId>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        last_failed_operation_id: Option<OperationId>,
+        checkpoint_sequence: u64,
+        decisions_used: usize,
+        deadline_ms: u64,
+    },
+    /// Durable accounting evidence at the physical provider boundary.
+    /// Consumers book token totals from ModelUsed to avoid double counting.
+    ModelAttempt {
+        attempt: crate::ModelAttempt,
+        state: crate::ModelAttemptState,
     },
     /// Bounded final-frame degradation report. Required misses participate
     /// in completion readiness; optional misses are observability only. The
@@ -400,6 +482,8 @@ pub enum RuntimeEvent {
         oversize: u64,
         #[serde(default)]
         restored_body_tokens: u64,
+        #[serde(default)]
+        read_feedback: ReadExposureFeedbackStats,
     },
     /// 义务账本生命周期事件（typed、有界，不含任何工具
     /// 正文）。kind ∈ opened / attempted / precondition_changed /
@@ -553,6 +637,13 @@ pub enum RuntimeEvent {
         #[serde(default)]
         patch_kind: AnchorPatchKind,
     },
+    /// An explicit operator retirement, approved by Core. Original bodies
+    /// remain in their sealed input artifacts; no text is copied into this row.
+    TaskUserDirectionsChanged {
+        task_id: TaskId,
+        directive_revision: u64,
+        retired_input_ids: Vec<crate::RuntimeInputId>,
+    },
     /// A `task.manage` progress proposal settled. On success this follows
     /// the matching `TaskAnchorChanged`; on refusal the task state is
     /// unchanged and `reason` names the refusal class (for example a stale
@@ -651,6 +742,8 @@ pub enum RuntimeEvent {
         kind: RuntimeCommitKind,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         checkpoint_sequence: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        turn: Option<TurnCommitIdentity>,
     },
     /// The turn fully committed its model result and every mandatory context
     /// write. It is lifecycle audit inside the same durable batch as the
@@ -787,6 +880,11 @@ pub enum RuntimeEvent {
     RestoreEvidenceDegraded {
         /// The predecessor runs that could not be admitted (bounded).
         unadmitted_runs: Vec<String>,
+        /// Unique typed references that could not enter the bounded
+        /// admission candidate set. Their names are intentionally omitted.
+        /// None means a legacy producer did not report this coverage.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        omitted_runs: Option<usize>,
     },
     ShadowDecision {
         call_name: String,
@@ -867,12 +965,43 @@ pub fn context_maintenance_events(
     events
 }
 
+/// A complete projection of the events needed for a task completion
+/// lookup in one partition. Ancestors are distinct and newest first.
+#[derive(Debug)]
+pub struct IndexedRunHistory {
+    pub completion: Option<RuntimeEventEnvelope>,
+    pub predecessors: Vec<RunId>,
+}
+
 #[async_trait]
 pub trait EventJournal: Send + Sync {
     async fn append(&self, envelope: &RuntimeEventEnvelope) -> AgentResult<()>;
 
     async fn flush(&self) -> AgentResult<()> {
         Ok(())
+    }
+
+    /// An optional point lookup for a completion in this exact partition.
+    /// Backends verify the indexed event against the underlying journal.
+    /// An absent result says nothing about whether the task was completed.
+    async fn indexed_task_completion(
+        &self,
+        _run_id: RunId,
+        _task_id: TaskId,
+    ) -> AgentResult<Option<RuntimeEventEnvelope>> {
+        Ok(None)
+    }
+
+    /// Verify a compact projection against the source partition. `None`
+    /// means incomplete coverage, including a missing source or index.
+    /// A returned projection may omit unrelated events and must include
+    /// the newest completion of this task and every restore edge.
+    async fn indexed_run_history(
+        &self,
+        _run_id: RunId,
+        _task_id: TaskId,
+    ) -> AgentResult<Option<IndexedRunHistory>> {
+        Ok(None)
     }
 
     /// EXEC-8 (R2-09): read at most `max` envelopes from the tail of one
@@ -888,5 +1017,47 @@ pub trait EventJournal: Send + Sync {
         _max: usize,
     ) -> AgentResult<Option<(Vec<RuntimeEventEnvelope>, bool)>> {
         Ok(None)
+    }
+}
+
+#[cfg(test)]
+mod restoration_coverage_tests {
+    use super::*;
+
+    #[test]
+    fn omitted_run_coverage_distinguishes_legacy_unknown_from_known_zero() {
+        for (json, expected) in [
+            (
+                serde_json::json!({"type":"restore_evidence_degraded","unadmitted_runs":[]}),
+                None,
+            ),
+            (
+                serde_json::json!({"type":"restore_evidence_degraded","unadmitted_runs":[],"omitted_runs":null}),
+                None,
+            ),
+            (
+                serde_json::json!({"type":"restore_evidence_degraded","unadmitted_runs":[],"omitted_runs":0}),
+                Some(0),
+            ),
+            (
+                serde_json::json!({"type":"restore_evidence_degraded","unadmitted_runs":[],"omitted_runs":6}),
+                Some(6),
+            ),
+        ] {
+            let event: RuntimeEvent = serde_json::from_value(json).unwrap();
+            let RuntimeEvent::RestoreEvidenceDegraded { omitted_runs, .. } = &event else {
+                panic!("wrong event")
+            };
+            assert_eq!(*omitted_runs, expected);
+            let encoded = serde_json::to_value(event).unwrap();
+            assert_eq!(
+                encoded
+                    .get("omitted_runs")
+                    .and_then(serde_json::Value::as_u64),
+                expected.map(|n| n as u64)
+            );
+            assert_eq!(encoded.get("omitted_runs").is_some(), expected.is_some());
+        }
+        assert!(serde_json::from_value::<RuntimeEvent>(serde_json::json!({"type":"restore_evidence_degraded","unadmitted_runs":[],"omitted_runs":-1})).is_err());
     }
 }

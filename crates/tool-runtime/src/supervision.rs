@@ -35,6 +35,99 @@ use agent_process::{
 };
 use serde_json::json;
 
+#[cfg(all(
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+pub(crate) mod verification;
+
+/// Reconcile resource reservations for the supplied workspace state. This
+/// also serves offline acceptance, whose process lives in a temporary tree.
+pub fn reconcile_verification_resources(state_dir: &Path) -> LedgerResult<usize> {
+    reconcile_verification_state(state_dir, false)
+}
+
+/// Recover offline delivery staging under the exclusive named session lock.
+pub fn reconcile_delivery_resources(state_dir: &Path) -> LedgerResult<usize> {
+    reconcile_verification_state(state_dir, true)
+}
+
+fn reconcile_verification_state(state_dir: &Path, include_candidate: bool) -> LedgerResult<usize> {
+    #[cfg(all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ))]
+    {
+        let directory = verification::directory_path(state_dir);
+        match std::fs::symlink_metadata(directory) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+            _ => {}
+        }
+        let _lock = lock_ledger(state_dir)?;
+        verification::reconcile(
+            state_dir,
+            std::time::Instant::now() + std::time::Duration::from_secs(5),
+            include_candidate,
+        )
+        .map_err(|source| LedgerError::Io {
+            action: "reconcile verification resources",
+            source,
+        })
+    }
+    #[cfg(windows)]
+    {
+        crate::verification_sandbox::windows::reconcile(
+            state_dir,
+            std::time::Instant::now() + std::time::Duration::from_secs(5),
+            include_candidate,
+        )
+        .map_err(|source| LedgerError::Io {
+            action: "reconcile Windows verification resources",
+            source,
+        })
+    }
+    #[cfg(not(any(
+        windows,
+        all(
+            target_os = "linux",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        )
+    )))]
+    {
+        let _ = (state_dir, include_candidate);
+        Ok(0)
+    }
+}
+
+/// Allocate the durable candidate slot while holding the named session lock.
+pub fn create_delivery_candidate(state_dir: &Path) -> std::io::Result<PathBuf> {
+    #[cfg(all(
+        target_os = "linux",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ))]
+    {
+        verification::create_delivery_candidate(state_dir)
+    }
+    #[cfg(windows)]
+    {
+        crate::verification_sandbox::windows::create_delivery_candidate(state_dir)
+    }
+    #[cfg(not(any(
+        windows,
+        all(
+            target_os = "linux",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        )
+    )))]
+    {
+        let _ = state_dir;
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "persistent verification candidates require Linux",
+        ))
+    }
+}
+
 /// Upper bound on ledger rows. A row is one supervised child; rows of dead
 /// children self-heal, so only a pathological session could approach this.
 const MAX_LEDGER_ROWS: usize = 256;
@@ -475,6 +568,10 @@ fn kill_and_confirm(pid: u32, identity: &str) -> Result<ProcessCleanupOutcome, S
 /// outcome stay in the ledger and surface through
 /// [`ReconcileOutcome::unverified`] / [`ReconcileOutcome::unconfirmed`].
 pub fn reconcile_children(state_dir: &Path) -> LedgerResult<ReconcileOutcome> {
+    let reclaimed = reconcile_verification_resources(state_dir)?;
+    if reclaimed > 0 {
+        eprintln!("recovered {reclaimed} verification resource reservation(s)");
+    }
     let _lock = lock_ledger(state_dir)?;
     let Some(rows) = read_rows(state_dir)? else {
         return Ok(ReconcileOutcome::default());
@@ -516,7 +613,9 @@ pub fn reconcile_children(state_dir: &Path) -> LedgerResult<ReconcileOutcome> {
                         ProcessCleanupOutcome::AlreadyExited
                         | ProcessCleanupOutcome::IdentityMismatch,
                     ) => outcome.cleared_stale.push(row.pid),
-                    Ok(ProcessCleanupOutcome::Unconfirmed { .. }) => {
+                    Ok(ProcessCleanupOutcome::Unconfirmed { reason: _reason }) => {
+                        #[cfg(test)]
+                        eprintln!("cleanup of {} remained unconfirmed: {_reason}", row.pid);
                         // Signals were sent but the exit could not be
                         // confirmed; the row stays so the next startup tries
                         // again instead of reporting a cleanup that did not
@@ -745,13 +844,20 @@ mod tests {
 
     #[test]
     fn reconcile_kills_a_recorded_leftover_and_clears_the_ledger() {
+        let started = std::time::Instant::now();
         let (_dir, state_dir) = state_dir();
         let (_child, pid) = spawn_sleeper();
         let token = capture_process_identity(pid).unwrap().identity_token;
 
         record_child(&state_dir, pid, &token, "verify.run").unwrap();
         let outcome = reconcile_children(&state_dir).unwrap();
-        assert_eq!(outcome.killed, vec![pid], "the leftover must be killed");
+        assert_eq!(
+            outcome.killed,
+            vec![pid],
+            "the leftover must be killed; outcome={outcome:?}; elapsed={:?}; current={:?}",
+            started.elapsed(),
+            inspect_process(pid)
+        );
         assert!(outcome.is_clean());
 
         // The ledger is cleared after acknowledgement: a second reconcile

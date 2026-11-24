@@ -22,21 +22,47 @@ impl ModelTransport for MockModelTransport {
     }
 
     async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
-        let current = request
-            .messages
-            .iter()
-            .rev()
-            .find(|message| message.role == ModelRole::User)
+        let (turn, current) = match &request.turn_message_range {
+            Some(range) => {
+                let turn = request.messages.get(range.clone()).unwrap_or(&[]);
+                (
+                    turn,
+                    turn.first()
+                        .filter(|message| message.role == ModelRole::User),
+                )
+            }
+            None => {
+                // Hand-built requests predate the packed turn provenance.
+                let messages = request.messages.as_slice();
+                let current = messages.iter().rev().find(|message| {
+                    message.role == ModelRole::User
+                        && !matches!(
+                            message.name.as_deref(),
+                            Some(
+                                agent_contracts::TOOL_CATALOG_MESSAGE_NAME
+                                    | agent_contracts::RUNTIME_STATE_MESSAGE_NAME
+                            )
+                        )
+                });
+                (messages, current)
+            }
+        };
+        let current = current
             .map(|message| message.content.as_str())
             .unwrap_or("");
-        // A tool result is present when the runtime turn frame carried one
-        // (role == Tool), regardless of how the context engine rendered it.
-        let has_tool_result = request
-            .messages
-            .iter()
-            .any(|message| message.role == ModelRole::Tool);
+        let answered = |id: &str| {
+            turn.iter().any(|message| {
+                message.role == ModelRole::Tool && message.tool_call_id.as_deref() == Some(id)
+            })
+        };
+        // This transport is local and performs no supplier request.
+        let usage = agent_contracts::ModelUsage {
+            input_tokens: Some(0),
+            output_tokens: Some(0),
+            ..Default::default()
+        };
 
-        if current.trim().eq_ignore_ascii_case("demo: list files") && !has_tool_result {
+        if current.trim().eq_ignore_ascii_case("demo: list files") && !answered("mock-list-1") {
             return Ok(ModelOutput {
                 content: String::new(),
                 tool_calls: vec![ToolCall {
@@ -44,7 +70,8 @@ impl ModelTransport for MockModelTransport {
                     name: "fs.list".into(),
                     arguments: json!({"path": "", "limit": 80}),
                 }],
-                usage: Default::default(),
+                usage,
+                response_state: None,
             });
         }
 
@@ -53,7 +80,7 @@ impl ModelTransport for MockModelTransport {
         // turn frame. Together with "demo: list files" this exercises the
         // read -> mutate path end to end without a model vendor.
         if current.trim().eq_ignore_ascii_case("demo: write hello") {
-            if !has_tool_result {
+            if !answered("mock-write-1") {
                 return Ok(ModelOutput {
                     content: String::new(),
                     tool_calls: vec![ToolCall {
@@ -64,13 +91,15 @@ impl ModelTransport for MockModelTransport {
                             "content": "hello from the demo agent",
                         }),
                     }],
-                    usage: Default::default(),
+                    usage,
+                    response_state: None,
                 });
             }
             return Ok(ModelOutput {
-                content: "[mock model] wrote hello.txt — demo write complete.".into(),
+                content: "[mock model] The hello.txt write attempt returned a tool result.".into(),
                 tool_calls: Vec::new(),
-                usage: Default::default(),
+                usage,
+                response_state: None,
             });
         }
 
@@ -84,7 +113,8 @@ impl ModelTransport for MockModelTransport {
                 "[mock model] current focus request: {current}\n\nworking-context blocks supplied: {context_blocks}.\nReplace MockModelTransport with a real provider adapter to evaluate model quality."
             ),
             tool_calls: Vec::new(),
-            usage: Default::default(),
+            usage,
+            response_state: None,
         })
     }
 }
@@ -92,7 +122,7 @@ impl ModelTransport for MockModelTransport {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agent_contracts::ModelMessage;
+    use agent_contracts::{ModelInput, ModelMessage, PromptLayout, TurnCheckpoint, TurnFrame};
 
     fn request(user: &str, with_tool_result: bool) -> ModelRequest {
         let mut messages = vec![ModelMessage {
@@ -101,6 +131,7 @@ mod tests {
             name: None,
             tool_calls: Vec::new(),
             tool_call_id: None,
+            response_state: None,
         }];
         if with_tool_result {
             messages.push(ModelMessage {
@@ -109,6 +140,7 @@ mod tests {
                 name: None,
                 tool_calls: Vec::new(),
                 tool_call_id: Some("mock-write-1".into()),
+                response_state: None,
             });
         }
         ModelRequest {
@@ -148,5 +180,62 @@ mod tests {
             .unwrap();
         assert_eq!(output.tool_calls.len(), 1);
         assert_eq!(output.tool_calls[0].name, "fs.list");
+    }
+
+    #[tokio::test]
+    async fn demo_ignores_named_runtime_data_when_selecting_the_user_request() {
+        let mut request = request("demo: list files", false);
+        for (name, body) in [
+            (
+                agent_contracts::TOOL_CATALOG_MESSAGE_NAME,
+                "tool_catalog/v1\navailable\tfs.read",
+            ),
+            (
+                agent_contracts::RUNTIME_STATE_MESSAGE_NAME,
+                "WORKING SET STATE",
+            ),
+        ] {
+            let mut data = ModelMessage::user(body);
+            data.name = Some(name.into());
+            request.messages.push(data);
+        }
+        let output = MockModelTransport.complete(request).await.unwrap();
+        assert_eq!(output.tool_calls.len(), 1);
+        assert_eq!(output.tool_calls[0].name, "fs.list");
+    }
+
+    #[tokio::test]
+    async fn packed_demo_uses_only_the_current_turn_across_prompt_layouts() {
+        for layout in [
+            PromptLayout::Legacy,
+            PromptLayout::CurrentStateLast,
+            PromptLayout::ProtocolBeforeContext,
+            PromptLayout::ProtocolBeforeContextData,
+        ] {
+            let request = ModelInput {
+                layout,
+                turn_frame: TurnFrame::new("demo: write hello"),
+                turn_checkpoint: Some(TurnCheckpoint {
+                    compacted_exchanges: 1,
+                    receipts: Vec::new(),
+                }),
+                current_state_frame: vec![ModelMessage::user("MODEL OUTPUT BUDGET")],
+                context_frame: vec![
+                    ModelMessage::user("demo: list files"),
+                    ModelMessage::tool_result("mock-write-1", "fs.write", "old result"),
+                ],
+                ..Default::default()
+            }
+            .into_request(json!({}), Default::default());
+            assert!(
+                serde_json::to_value(&request)
+                    .unwrap()
+                    .get("turn_message_range")
+                    .is_none()
+            );
+            let output = MockModelTransport.complete(request).await.unwrap();
+            assert_eq!(output.tool_calls.len(), 1, "{layout:?}");
+            assert_eq!(output.tool_calls[0].name, "fs.write", "{layout:?}");
+        }
     }
 }

@@ -24,6 +24,8 @@ use crate::item::{approx_tokens, short_id};
 use crate::policy::score_item_with_breakdown;
 use crate::store;
 
+mod dependency_packing;
+
 /// Per-snapshot cap on items pulled in by dependency expansion.
 const MAX_EXPANSION_ITEMS: usize = 8;
 /// Token reserve carved from the primary budget only when some candidate
@@ -80,6 +82,7 @@ pub(crate) fn materialize(
     state: &mut State,
     config: &SimpleContextConfig,
     query: &ContextQuery,
+    foreground: &[MaterializedItem],
 ) -> MaterializedContext {
     // Event sequence orders the preview (created_tick comparisons); recency
     // scoring reads the user-turn clock, so a preview never ages items.
@@ -168,23 +171,25 @@ pub(crate) fn materialize(
             }
         }
     }
-    // TaskAnchor 投影的 PromptRequired 声明：任务权威要求这些条目进
-    // 模型帧，即使它们不在 active scopes 或热实体集里。与 GC 根共用
-    // 同一匹配解析（anchor_claim_matches_item），terminal 语义仍由
-    // 下面的 live 过滤挡住，声明不复活死条目。
-    let prompt_required_ids: HashSet<ContextItemId> = query
+    // Include PromptRequired residents even outside the active scopes. A
+    // reference can match both an item ID and other items' exact entities.
+    // The live-state check below still applies to every candidate.
+    let mut prompt_required_ids = HashSet::new();
+    let indexes = state.items.indexes();
+    for claim in query
         .hints
         .anchor_roots
         .iter()
         .filter(|claim| claim.strength.requires_prompt())
-        .flat_map(|claim| {
-            state
-                .items
-                .iter()
-                .filter(|item| crate::engine::anchor_claim_matches_item(claim, item))
-                .map(|item| item.id)
-        })
-        .collect();
+    {
+        if let Ok(id) = ContextItemId::parse_ref(&claim.item_ref)
+            && let Some(index) = indexes.get(id)
+            && crate::engine::anchor_claim_matches_item(claim, &state.items[index])
+        {
+            prompt_required_ids.insert(id);
+        }
+        prompt_required_ids.extend(indexes.ids_for_entity(&claim.item_ref).iter().copied());
+    }
     if !prompt_required_ids.is_empty() {
         let mut seen: HashSet<ContextItemId> = candidate_ids.iter().copied().collect();
         for id in &prompt_required_ids {
@@ -193,18 +198,98 @@ pub(crate) fn materialize(
             }
         }
     }
+    // Foreground bodies have already spent their share of this request's
+    // budget. Packing the exact same optional owner again, then removing
+    // it after selection, would strand that second charge and hide other
+    // fitting evidence. Keep required/pinned and partial representations
+    // on their existing paths; only this exact complete copy is satisfied.
+    let foreground_satisfied: HashSet<ContextItemId> = foreground
+        .iter()
+        .filter(|body| !body.partial_body)
+        .filter_map(|body| {
+            let index = state.items.indexes().get(body.item_id)?;
+            let item = &state.items[index];
+            (item.retention != ContextRetention::Pinned
+                && !prompt_required_ids.contains(&item.id)
+                // Its existing primary selection also seeds direct body
+                // dependencies. Foreground exposure alone must not remove
+                // that role; keep the prior packing path for such owners.
+                && !item
+                    .dependencies
+                    .iter()
+                    .any(|edge| edge.kind.requires_prompt_body())
+                && item.content == body.content
+                && item.kind == body.kind
+                && item.scope == body.scope
+                && item.retention == body.retention
+                && item.attention == body.attention
+                && item.source == body.source
+                && item.semantic == body.semantic
+                && item.file_path == body.file_path
+                && item.file_revision == body.file_revision
+                && item.file_start_line == body.file_start_line
+                && item.file_end_line == body.file_end_line)
+                .then_some(item.id)
+        })
+        .collect();
     let mut candidates: Vec<(usize, ScoreBreakdown, usize)> = Vec::new();
+    let mut deferred_reads = Vec::new();
+    let recent_reads = latest_file_bodies.iter().filter_map(|id| {
+        state
+            .items
+            .indexes()
+            .get(*id)
+            .map(|index| &state.items[index])
+    });
+    let (prior_directive, group_paths) = if recent_reads
+        .clone()
+        .any(|item| item.created_turn > 0 && item.created_turn < turn)
+    {
+        (
+            previous_read_directive(state, query, turn),
+            agent_contracts::mentioned_file_group_paths(
+                &query.current_input,
+                recent_reads.filter_map(observation_file_path),
+            ),
+        )
+    } else {
+        (None, HashSet::new())
+    };
     for id in candidate_ids {
         let Some(index) = state.items.indexes().get(id) else {
             continue;
         };
         let item = &state.items[index];
-        if !item.semantic.is_live()
+        if foreground_satisfied.contains(&item.id)
+            || !item.semantic.is_live()
             || (item.kind == agent_contracts::ContextKind::UserMessage
                 && turn > 0
                 && item.created_turn == turn)
+            || (item.kind == agent_contracts::ContextKind::UserMessage
+                && item.retention != agent_contracts::ContextRetention::Pinned
+                && !prompt_required_ids.contains(&item.id)
+                && query
+                    .hints
+                    .task
+                    .as_ref()
+                    .and_then(|task| task.user_directives.as_ref())
+                    .is_some_and(|history| {
+                        history.complete && item.task_id == Some(history.task_id)
+                    }))
             || is_excluded(item)
         {
+            continue;
+        }
+        // The recent-file cache keeps a bounded number of bodies reachable
+        // across turns. Recency alone is not demand to resend one. Required
+        // items and model-admitted or otherwise protected evidence keep
+        // their existing packing paths. A selected seed can still pull a
+        // deferred target through a Continuation edge below.
+        if latest_file_bodies.contains(&id)
+            && !prompt_required_ids.contains(&id)
+            && defer_prior_read(item, query, turn, prior_directive, &group_paths)
+        {
+            deferred_reads.push(index);
             continue;
         }
         let breakdown =
@@ -229,233 +314,19 @@ pub(crate) fn materialize(
     };
     candidates.sort_by(by_score);
 
-    // Historical working set only: CURRENT FOCUS / TaskAnchor are runtime-
-    // owned and charged at assemble time. The current user message is skipped
-    // by turn stamp above, not by body equality.
-    let total_budget = query.budget_tokens;
-    let expansion_reserve = if config.dependency_expansion
-        && candidates.iter().any(|(index, _, _)| {
-            state.items[*index]
-                .dependencies
-                .iter()
-                .any(|edge| edge.kind.requires_prompt_body())
-        }) {
-        EXPANSION_RESERVE_TOKENS.min(total_budget)
-    } else {
-        0
-    };
-    let mut remaining = total_budget - expansion_reserve;
-    let mut selected_indices = Vec::new();
-    let mut selections = Vec::new();
-
-    // Pinned items go first — priority, not exemption: every item, pinned or
-    // not, must fit the remaining budget, so the frame is a hard bound.
-    for (index, breakdown, tokens) in &candidates {
-        let item = &state.items[*index];
-        if item.retention != ContextRetention::Pinned {
-            continue;
-        }
-        if let Some(max) = query.hints.max_selected_items
-            && selections.len() >= max
-        {
-            break;
-        }
-        if archived_below_cutoff(item, breakdown, config, &latest_file_bodies) {
-            continue;
-        }
-        if *tokens > remaining {
-            continue;
-        }
-        remaining -= *tokens;
-        selected_indices.push(*index);
-        selections.push(selection_record(
-            state,
-            item,
-            breakdown.total,
-            *tokens,
-            selection_reason(
-                item,
-                breakdown,
-                latest_file_bodies.contains(&item.id),
-                &query.hints,
-            ),
-            breakdown.clone(),
-        ));
-    }
-
-    // Anchor prompt-required 声明：优先级在 pinned 之后、打分候选之前。
-    // 预算仍是硬约束（放不下的条目跳过，帧不豁免），但不再被 Archived
-    // 阈值挡在门外——任务权威要求它进帧，reason 可解释。
-    for (index, breakdown, tokens) in &candidates {
-        let item = &state.items[*index];
-        if !prompt_required_ids.contains(&item.id) || selected_indices.contains(index) {
-            continue;
-        }
-        if let Some(max) = query.hints.max_selected_items
-            && selections.len() >= max
-        {
-            break;
-        }
-        if *tokens > remaining {
-            continue;
-        }
-        remaining -= *tokens;
-        selected_indices.push(*index);
-        selections.push(selection_record(
-            state,
-            item,
-            breakdown.total,
-            *tokens,
-            "anchor root requires it in the prompt".to_string(),
-            breakdown.clone(),
-        ));
-    }
-
-    // Then the scored candidates fill the rest of the frame. An item the
-    // prompt-required pass already selected (a non-Pinned anchor claim) must
-    // not be picked — and budget-charged — a second time here.
-    for (index, breakdown, tokens) in candidates {
-        let item = &state.items[index];
-        if item.retention == ContextRetention::Pinned || selected_indices.contains(&index) {
-            continue;
-        }
-        if let Some(max) = query.hints.max_selected_items
-            && selections.len() >= max
-        {
-            break;
-        }
-        if archived_below_cutoff(item, &breakdown, config, &latest_file_bodies) {
-            continue;
-        }
-        if tokens > remaining {
-            continue;
-        }
-
-        remaining = remaining.saturating_sub(tokens);
-        selected_indices.push(index);
-        selections.push(selection_record(
-            state,
-            item,
-            breakdown.total,
-            tokens,
-            selection_reason(
-                item,
-                &breakdown,
-                latest_file_bodies.contains(&item.id),
-                &query.hints,
-            ),
-            breakdown,
-        ));
-    }
-
-    // Explicit dependency expansion — pull in Continuation targets of
-    // selected items (skip Dropped and excluded items; Archived only when
-    // they still clear the active threshold). Affinity and provenance
-    // edges do not copy bodies into the prompt.
-    let mut selected_ids: Vec<ContextItemId> = selections
-        .iter()
-        .map(|selection| selection.item_id)
-        .collect();
-    if config.dependency_expansion
-        && selected_indices.iter().any(|&index| {
-            state.items[index]
-                .dependencies
-                .iter()
-                .any(|edge| edge.kind.requires_prompt_body())
-        })
-    {
-        // Leftover primary budget plus the Continuation reserve carved above.
-        let mut expansion_budget = remaining + expansion_reserve;
-        // Bounded top-K: the expansion window is at most MAX_EXPANSION_ITEMS
-        // distinct items, so a max-heap pops exactly the best candidates
-        // (score descending, slot as the tie-break) instead of sorting the
-        // whole expanded set.
-        let mut expanded: std::collections::BinaryHeap<ExpandedCandidate> =
-            std::collections::BinaryHeap::with_capacity(
-                selected_indices.len().saturating_mul(MAX_DEPENDENCY_EDGES),
-            );
-        for &index in &selected_indices {
-            let item = &state.items[index];
-            let dependencies = item.dependencies.clone();
-            for edge in dependencies {
-                // Affinity and provenance are not prompt citations. A
-                // SharesEntities overlap or a DerivedFrom card must not
-                // pull the target's body back into the working set.
-                if !edge.kind.requires_prompt_body() {
-                    continue;
-                }
-                let dep_id = edge.target;
-                if selected_ids.contains(&dep_id) {
-                    continue;
-                }
-                let Some(dep_index) = state.items.indexes().get(dep_id) else {
-                    continue;
-                };
-                let dep = &state.items[dep_index];
-                if dep.semantic.is_dead() || is_excluded(dep) {
-                    continue;
-                }
-                let breakdown = score_item_with_breakdown(
-                    dep,
-                    engine_focus.as_ref(),
-                    &state.hot_entities,
-                    turn,
-                );
-                if archived_below_cutoff(dep, &breakdown, config, &latest_file_bodies) {
-                    continue;
-                }
-                let tokens = packed_item_tokens(dep, &query.hints);
-                expanded.push(ExpandedCandidate {
-                    index: dep_index,
-                    score: breakdown.total,
-                    tokens,
-                    depends_on: item.id,
-                    breakdown,
-                });
-            }
-        }
-        let mut seen: Vec<usize> = Vec::new();
-        let mut added = 0usize;
-        while let Some(candidate) = expanded.pop() {
-            if added >= MAX_EXPANSION_ITEMS {
-                break;
-            }
-            if query
-                .hints
-                .max_selected_items
-                .is_some_and(|max| selections.len() >= max)
-            {
-                break;
-            }
-            let dep_index = candidate.index;
-            if seen.contains(&dep_index) {
-                continue;
-            }
-            seen.push(dep_index);
-            let item = &state.items[dep_index];
-            // The expansion slice is a hard bound for every item — pinned
-            // dependencies included. Priority is a selection-order concern,
-            // not a budget exemption.
-            if candidate.tokens > expansion_budget {
-                continue;
-            }
-            expansion_budget = expansion_budget.saturating_sub(candidate.tokens);
-            selected_ids.push(item.id);
-            selected_indices.push(dep_index);
-            selections.push(selection_record(
-                state,
-                item,
-                candidate.score,
-                candidate.tokens,
-                format!(
-                    "included as dependency of item {}",
-                    short_id(&candidate.depends_on)
-                ),
-                candidate.breakdown,
-            ));
-            added += 1;
-        }
-    }
+    // Keep primary priority and bounded direct dependencies on one budget.
+    // Unused dependency reserve is returned to the primary candidate pass.
+    let (mut selected_indices, selections) = dependency_packing::select(
+        state,
+        config,
+        query,
+        &candidates,
+        engine_focus.as_ref(),
+        turn,
+        &latest_file_bodies,
+        &prompt_required_ids,
+        &foreground_satisfied,
+    );
 
     selected_indices.sort_by_key(|index| state.items[*index].created_tick);
     state.selected_body_paths.clear();
@@ -514,7 +385,10 @@ pub(crate) fn materialize(
     // Historical working-set tokens only. Focus/TaskAnchor rendering is
     // the runtime assembler's share and is charged after this snapshot.
     let checked_files = merged_checked_files(state, query);
-    let external = external_view(state, &state.hot_entities, &checked_files);
+    deferred_reads.retain(|index| !selected_indices.contains(index));
+    deferred_reads
+        .sort_unstable_by_key(|index| std::cmp::Reverse(state.items[*index].created_tick));
+    let external = external_view(state, &state.hot_entities, &checked_files, &deferred_reads);
     for entry in external.iter() {
         if let Some(path) = entry.file_path.as_deref() {
             let path = normalize_resource_path(path);
@@ -529,9 +403,9 @@ pub(crate) fn materialize(
             state.external_descriptor_paths.insert(path);
         }
     }
-    let approx_tokens_total = items
+    let approx_tokens_total = selections
         .iter()
-        .map(|item| approx_tokens(&item.content))
+        .map(|selection| selection.approx_tokens)
         .sum::<usize>()
         + external.iter().map(external_ref_tokens).sum::<usize>();
 
@@ -563,6 +437,70 @@ pub(crate) fn materialize(
     }
 }
 
+/// Use Runtime's retained directions when available, including an explicitly
+/// empty history. Standalone engines can use the adjacent live user turn.
+fn previous_read_directive<'a>(
+    state: &'a State,
+    query: &'a ContextQuery,
+    turn: u64,
+) -> Option<&'a str> {
+    let task_id = state.focus.as_ref()?.task_id;
+    if let Some(history) = query
+        .hints
+        .task
+        .as_ref()
+        .and_then(|task| task.user_directives.as_ref())
+    {
+        return history
+            .prior
+            .last()
+            .filter(|_| history.task_id == task_id)
+            .map(|prior| prior.content.as_str());
+    }
+    state
+        .items
+        .iter()
+        .rev()
+        .find(|item| {
+            item.kind == agent_contracts::ContextKind::UserMessage
+                && item.task_id == Some(task_id)
+                && item.created_turn.checked_add(1) == Some(turn)
+                && item.semantic.is_live()
+        })
+        .map(|item| item.content.as_str())
+}
+
+fn defer_prior_read(
+    item: &ContextItem,
+    query: &ContextQuery,
+    turn: u64,
+    prior_directive: Option<&str>,
+    group_paths: &HashSet<&str>,
+) -> bool {
+    item.created_turn > 0
+        && item.created_turn < turn
+        && item.scope == agent_contracts::ContextScope::Turn
+        && !item.keep_alive
+        && !item.lease_until_turn.is_some_and(|until| until >= turn)
+        && !crate::scope::retention_or_tag_promotable(item.retention, &item.tags)
+        && !item
+            .dependencies
+            .iter()
+            .any(|edge| edge.kind.requires_prompt_body())
+        && item.file_path.as_deref().is_some_and(|path| {
+            !agent_contracts::path_exactly_in_directive(&query.current_input, path)
+                && !group_paths.contains(path)
+                && !(item.created_turn.checked_add(1) == Some(turn)
+                    && prior_directive
+                        .is_some_and(|text| agent_contracts::path_exactly_in_directive(text, path)))
+                && !query
+                    .hints
+                    .foreground_resources
+                    .iter()
+                    .any(|key| key.path == path)
+        })
+}
+
 /// Cap on external refs surfaced in one materialized context. The bound is
 /// enforced by the [`ContextMapView`] type; this is the selection side that
 /// keeps the producer within it.
@@ -589,6 +527,7 @@ fn external_view(
     state: &State,
     hot_entities: &[String],
     checked_files: &[String],
+    deferred_reads: &[usize],
 ) -> ContextMapView {
     let mut seen: HashSet<ContextItemId> = HashSet::new();
     let mut ranked: Vec<agent_contracts::ExternalizedContext> = Vec::new();
@@ -608,7 +547,7 @@ fn external_view(
         }
         push_store_entity_hits(state, &path, &mut seen, &mut ranked);
     }
-    for item in &state.eviction_buffer {
+    for item in state.eviction_buffer.iter().rev() {
         if ranked.len() >= MAX_EXTERNAL_REFS {
             break;
         }
@@ -629,16 +568,13 @@ fn external_view(
     }
     let total = state.external.len();
     let tail_start = total.saturating_sub(MAX_EXTERNAL_REFS);
-    for entry in &state.external[tail_start..] {
+    for entry in state.external[tail_start..].iter().rev() {
         if ranked.len() >= MAX_EXTERNAL_REFS {
             break;
         }
         if seen.insert(entry.item_id) && crate::store::externally_retrievable(entry) {
             ranked.push(crate::store::prompt_evidence_descriptor(entry.clone()));
         }
-    }
-    if ranked.is_empty() {
-        return ContextMapView::default();
     }
     ranked.sort_by(|a, b| {
         external_view_key(b, hot_entities, checked_files)
@@ -647,13 +583,23 @@ fn external_view(
     });
     let mut ref_tokens = 0usize;
     let mut capped = Vec::with_capacity(ranked.len());
-    for entry in ranked {
+    // Keep useful archive locators ahead of a scan of one-use reads. These
+    // resident cards use the same bounded retrieval surface and count as
+    // references on acknowledgement, never as bodies the model has seen.
+    let deferred = deferred_reads.iter().filter_map(|index| {
+        let id = state.items[*index].id;
+        seen.insert(id)
+            .then(|| store::project_search_hit(state, id))
+            .flatten()
+    });
+    for entry in ranked.into_iter().chain(deferred) {
         if capped.len() >= MAX_EXTERNAL_REFS {
             break;
         }
         let tokens = external_ref_tokens(&entry);
         if ref_tokens.saturating_add(tokens) > EXTERNAL_REF_TOKENS {
-            break;
+            // An oversized optional ref cannot hide later refs that fit.
+            continue;
         }
         ref_tokens += tokens;
         capped.push(entry);
@@ -698,10 +644,10 @@ fn push_store_entity_hits(
     seen: &mut HashSet<ContextItemId>,
     ranked: &mut Vec<agent_contracts::ExternalizedContext>,
 ) {
-    // The 32-row view cap is applied during collection: a hot entity with a
-    // huge bucket must not clone and stage every descriptor before the limit
-    // cuts in.
-    for id in state.external.ids_for_entity(entity) {
+    // Preserve the bounded candidate window, but start with the newest
+    // externalized owners. Old rows must not fill it before new evidence
+    // even becomes eligible for the bounded ranking pass.
+    for id in state.external.ids_for_entity(entity).iter().rev() {
         if ranked.len() >= MAX_EXTERNAL_REFS {
             return;
         }
@@ -830,6 +776,10 @@ fn selection_reason(
     };
     if price_as_file_body_descriptor(item, hints) {
         reason.push_str("; body omitted, exact body already visible");
+    } else if projected_receipt_tokens(item, hints).is_some() {
+        reason.push_str("; priced as exact request-local receipt projection; original preserved");
+    } else if projected_user_text_tokens(item, hints).is_some() {
+        reason.push_str("; priced as exact request-local User text projection; original preserved");
     }
     reason
 }
@@ -845,6 +795,9 @@ fn price_as_file_body_descriptor(item: &ContextItem, hints: &ContextHints) -> bo
     if item.kind == agent_contracts::ContextKind::Error
         || hints.visible_body_windows.is_empty()
         || !is_file_body_observation(item)
+        || item
+            .content
+            .contains(crate::item::INEXACT_FILE_IDENTITY_MARK)
     {
         return false;
     }
@@ -878,8 +831,44 @@ fn packed_item_tokens(item: &ContextItem, hints: &ContextHints) -> usize {
         approx_tokens(&file_body_descriptor_content(item))
             .saturating_add(FILE_BODY_DESCRIPTOR_FRAME_TOKENS)
     } else {
-        approx_tokens(&item.content)
+        projected_receipt_tokens(item, hints)
+            .or_else(|| projected_user_text_tokens(item, hints))
+            .unwrap_or_else(|| approx_tokens(&item.content))
     }
+}
+
+/// Same-request User text sharing changes selection cost only. These guards
+/// match the renderer's full, non-file UserMessage eligibility; the original
+/// content and event identity still flow through materialization unchanged.
+fn projected_user_text_tokens(item: &ContextItem, hints: &ContextHints) -> Option<usize> {
+    if hints.user_text_projection_costs.is_empty()
+        || item.kind != agent_contracts::ContextKind::UserMessage
+        || crate::item::content_was_clipped(&item.content)
+        || item.file_path.is_some()
+        || item.file_revision.is_some()
+        || item.file_start_line.is_some()
+        || item.file_end_line.is_some()
+    {
+        return None;
+    }
+    agent_contracts::projected_user_text_tokens(&hints.user_text_projection_costs, &item.content)
+}
+
+/// The runtime's request-local cost hint never edits stored evidence. Only
+/// an exact, complete successful observation receives its projected price;
+/// Runtime independently rebuilds the projection for the final request.
+fn projected_receipt_tokens(item: &ContextItem, hints: &ContextHints) -> Option<usize> {
+    if hints.receipt_projection_costs.is_empty()
+        || item.kind != agent_contracts::ContextKind::ToolObservation
+        || crate::item::content_was_clipped(&item.content)
+    {
+        return None;
+    }
+    agent_contracts::projected_receipt_tokens(
+        &hints.receipt_projection_costs,
+        item.source.as_deref(),
+        &item.content,
+    )
 }
 
 /// One current-directive file body to project. Memory sources are cloned
@@ -938,12 +927,12 @@ pub(crate) fn plan_foreground(
             ));
             break;
         }
-        if selected_includes_file_body(selected, &path) {
-            continue;
-        }
         let revision = key.revision.as_deref();
         let identity = resource_identity(key);
         if let Some(item) = best_live_file_body(state.items.iter(), &path, revision) {
+            if selected_includes_file_body(selected, &path, item.id) {
+                continue;
+            }
             plan.push(ForegroundPlanItem::Ready {
                 item: Box::new(item.clone()),
                 identity,
@@ -951,6 +940,9 @@ pub(crate) fn plan_foreground(
             continue;
         }
         if let Some(item) = best_live_file_body(state.eviction_buffer.iter(), &path, revision) {
+            if selected_includes_file_body(selected, &path, item.id) {
+                continue;
+            }
             plan.push(ForegroundPlanItem::Ready {
                 item: Box::new(item.clone()),
                 identity,
@@ -964,6 +956,9 @@ pub(crate) fn plan_foreground(
         if let Some(item) =
             best_live_file_body(state.pending_externalize_retry.iter(), &path, revision)
         {
+            if selected_includes_file_body(selected, &path, item.id) {
+                continue;
+            }
             plan.push(ForegroundPlanItem::Ready {
                 item: Box::new(item.clone()),
                 identity,
@@ -971,6 +966,9 @@ pub(crate) fn plan_foreground(
             continue;
         }
         if let Some(entry) = best_stored_file_body(state, &path, revision) {
+            if selected_includes_file_body(selected, &path, entry.item_id) {
+                continue;
+            }
             plan.push(ForegroundPlanItem::Store {
                 item_id: entry.item_id,
                 checksum: entry.blob_checksum.clone(),
@@ -982,7 +980,7 @@ pub(crate) fn plan_foreground(
             .iter()
             .filter(|(_, entry)| {
                 store::externally_retrievable(entry)
-                    && is_file_body_entry(entry)
+                    && is_foreground_file_entry(entry)
                     && observation_file_path_entry(entry)
                         .map(normalize_resource_path)
                         .as_deref()
@@ -992,6 +990,9 @@ pub(crate) fn plan_foreground(
             .max_by_key(|(_, entry)| (entry.created_tick, entry.last_access_tick))
             .map(|(_, entry)| &**entry)
         {
+            if selected_includes_file_body(selected, &path, entry.item_id) {
+                continue;
+            }
             // B1: the bounded scan read and installed this path's card
             // earlier in the same operation, and a later install demoted it
             // back to pending. The capture is the version the row
@@ -1025,12 +1026,15 @@ pub(crate) fn plan_foreground(
 pub(crate) async fn realize_foreground(
     plan: ForegroundPlan,
     dir: &Path,
+    budget_tokens: usize,
 ) -> (Vec<MaterializedItem>, ContextMaterializationMisses) {
+    let budget_tokens = budget_tokens.min(MAX_FOREGROUND_TOKENS);
     let mut out = Vec::new();
     let mut used = 0usize;
     let mut misses = plan.misses;
-    for source in plan.items {
-        if out.len() >= MAX_FOREGROUND_RESOURCES || used >= MAX_FOREGROUND_TOKENS {
+    let planned = plan.items.len();
+    for (index, source) in plan.items.into_iter().enumerate() {
+        if out.len() >= MAX_FOREGROUND_RESOURCES || used >= budget_tokens {
             let identity = match source {
                 ForegroundPlanItem::Ready { identity, .. }
                 | ForegroundPlanItem::Store { identity, .. } => identity,
@@ -1059,14 +1063,17 @@ pub(crate) async fn realize_foreground(
                 }
             },
         };
-        if !item.semantic.is_live() || !is_file_body_observation(&item) {
+        if !item.semantic.is_live() || !is_foreground_file_body(&item) {
             misses.push(context_miss(
                 identity,
                 ContextMaterializationMissReason::PolicyExcluded,
             ));
             continue;
         }
-        let remaining = MAX_FOREGROUND_TOKENS.saturating_sub(used);
+        // A pair gets bounded shares jointly: the first large file cannot
+        // consume the entire foreground budget and hide its consumer/schema.
+        // Clipping remains explicit partial coverage, never a full-file proof.
+        let remaining = budget_tokens.saturating_sub(used) / planned.saturating_sub(index).max(1);
         let (content, clipped) = clip_to_token_budget(&item.content, remaining);
         if content.is_empty() {
             misses.push(context_miss(
@@ -1129,8 +1136,15 @@ fn store_miss_reason(failure: store::StoreReadFailure) -> ContextMaterialization
     }
 }
 
-fn selected_includes_file_body(selected: &[MaterializedItem], path: &str) -> bool {
+fn selected_includes_file_body(
+    selected: &[MaterializedItem],
+    path: &str,
+    item_id: ContextItemId,
+) -> bool {
     selected.iter().any(|item| {
+        if item.item_id != item_id || item.partial_body {
+            return false;
+        }
         let Some(item_path) = item
             .file_path
             .as_deref()
@@ -1194,13 +1208,39 @@ fn revision_ok(item_revision: Option<&str>, wanted: Option<&str>) -> bool {
     }
 }
 
+fn foreground_kind_can_carry_body(
+    kind: agent_contracts::ContextKind,
+    source: Option<&str>,
+) -> bool {
+    match kind {
+        agent_contracts::ContextKind::ToolObservation
+        | agent_contracts::ContextKind::FileObservation => true,
+        // Older replay records used an unsourced Note with a path header
+        // for a file body. Keep that contract; sourced notes and all Error
+        // records remain in ordinary selection rather than foreground.
+        agent_contracts::ContextKind::Note => source.is_none(),
+        _ => false,
+    }
+}
+
+fn is_foreground_file_body(item: &ContextItem) -> bool {
+    foreground_kind_can_carry_body(item.kind, item.source.as_deref())
+        && is_file_body_observation(item)
+}
+
+fn is_foreground_file_entry(entry: &agent_contracts::ExternalizedContext) -> bool {
+    // Owner metadata chooses a candidate; the checked blob must also pass
+    // the concrete item gate in realize_foreground before it is rendered.
+    foreground_kind_can_carry_body(entry.kind, entry.source.as_deref()) && is_file_body_entry(entry)
+}
+
 fn best_live_file_body<'a>(
     items: impl Iterator<Item = &'a ContextItem>,
     path: &str,
     revision: Option<&str>,
 ) -> Option<&'a ContextItem> {
     items
-        .filter(|item| item.semantic.is_live() && is_file_body_observation(item))
+        .filter(|item| item.semantic.is_live() && is_foreground_file_body(item))
         .filter(|item| {
             observation_file_path(item)
                 .map(normalize_resource_path)
@@ -1219,7 +1259,7 @@ fn best_stored_file_body<'a>(
     state
         .external
         .iter()
-        .filter(|entry| store::externally_retrievable(entry) && is_file_body_entry(entry))
+        .filter(|entry| store::externally_retrievable(entry) && is_foreground_file_entry(entry))
         .filter(|entry| {
             observation_file_path_entry(entry)
                 .map(normalize_resource_path)
@@ -1817,14 +1857,14 @@ pub(crate) async fn realize_required(
 pub(crate) fn apply_required(
     materialized: &mut MaterializedContext,
     query: &ContextQuery,
-    bodies: Vec<RequiredBody>,
+    bodies: &[RequiredBody],
     mut misses: ContextMaterializationMisses,
 ) {
     for required in bodies {
         let item_id = required.item.id;
         if materialized.required_item_ids.len() >= CONTEXT_CONSUMPTION_ACK_ITEM_CAP {
             misses.push(context_miss(
-                required.identity,
+                required.identity.clone(),
                 ContextMaterializationMissReason::BudgetExcluded,
             ));
             continue;
@@ -1861,7 +1901,7 @@ pub(crate) fn apply_required(
             plan_required_evictions(materialized, tokens, query.budget_tokens, max_items)
         else {
             misses.push(context_miss(
-                required.identity,
+                required.identity.clone(),
                 ContextMaterializationMissReason::BudgetExcluded,
             ));
             continue;
@@ -1905,7 +1945,7 @@ pub(crate) fn apply_required(
         remove_external_descriptor(materialized, item_id);
     }
 
-    materialized.approx_tokens = selected_item_tokens(materialized)
+    materialized.approx_tokens = packed_selected_tokens(materialized)
         + materialized
             .external
             .iter()
@@ -1916,18 +1956,60 @@ pub(crate) fn apply_required(
 
 fn packed_selected_tokens(materialized: &MaterializedContext) -> usize {
     materialized
-        .selected
+        .items
         .iter()
-        .map(|selection| selection.approx_tokens)
+        .map(|item| {
+            materialized
+                .selected
+                .iter()
+                .find(|selection| selection.item_id == item.item_id)
+                .map_or_else(
+                    || approx_tokens(&item.content),
+                    |selection| selection.approx_tokens,
+                )
+        })
         .sum()
 }
 
-fn selected_item_tokens(materialized: &MaterializedContext) -> usize {
-    materialized
+pub(crate) fn required_preview_budget(preview: &MaterializedContext, total: usize) -> usize {
+    total.saturating_sub(packed_selected_tokens(preview))
+}
+
+pub(crate) fn remove_duplicate_foreground(materialized: &mut MaterializedContext) {
+    // Prefer the transient representation for an optional duplicate, so a
+    // foreground preview never starts reinforcing a Warm/Stored body.
+    let optional_duplicates: Vec<_> = materialized
         .items
         .iter()
-        .map(|item| approx_tokens(&item.content))
-        .sum()
+        .filter(|selected| {
+            selected.retention != ContextRetention::Pinned
+                && !materialized.required_item_ids.contains(&selected.item_id)
+                && materialized.foreground.iter().any(|foreground| {
+                    foreground.item_id == selected.item_id && foreground.content == selected.content
+                })
+        })
+        .map(|item| item.item_id)
+        .collect();
+    for id in optional_duplicates {
+        drop_optional_item(materialized, id);
+    }
+    materialized.foreground.retain(|foreground| {
+        !materialized
+            .items
+            .iter()
+            .any(|selected| selected.item_id == foreground.item_id && !selected.partial_body)
+    });
+    materialized.approx_tokens = packed_selected_tokens(materialized)
+        + materialized
+            .foreground
+            .iter()
+            .map(|item| approx_tokens(&item.content))
+            .sum::<usize>()
+        + materialized
+            .external
+            .iter()
+            .map(external_ref_tokens)
+            .sum::<usize>();
 }
 
 /// Plan displacement without mutating the current frame. Required bodies are

@@ -16,14 +16,13 @@ use std::{
 };
 
 use agent_contracts::{
-    AgentError, AgentResult, ArtifactHandle, CAPABILITY_MANAGE, CAPABILITY_SEARCH_DEFAULT_LIMIT,
-    CAPABILITY_SEARCH_MAX_LIMIT, CancellationToken, Capability, CapabilityActivation,
-    CapabilityInvocationContext, CapabilityLifecycle, CapabilityManifest, CapabilityOutcome,
-    CapabilityStatus, CapabilityTransport, Effect, HostToolPolicies, RUNTIME_CONTEXT_CONTROL,
-    ResourceDescriptor, ToolCatalogEntry, ToolDispatcher, ToolExecutionRequest,
-    ToolLeaseReconcileReport, ToolLifecycle, ToolOutcome, ToolOutput, ToolSemanticRole, ToolSpec,
-    ToolSurfaceSnapshot, WORKSPACE_READ, WORKSPACE_WRITE, WorkspaceHandle, compact_tool_purpose,
-    sanitize_untrusted_producer_output, search_tool_catalog_filtered, unbound_effect_intent,
+    AgentError, AgentResult, ArtifactHandle, CAPABILITY_MANAGE, CancellationToken, Capability,
+    CapabilityActivation, CapabilityInvocationContext, CapabilityLifecycle, CapabilityManifest,
+    CapabilityOutcome, CapabilityStatus, CapabilityTransport, Effect, HostToolPolicies,
+    RUNTIME_CONTEXT_CONTROL, ToolCatalogEntry, ToolCatalogSearchPage, ToolDispatcher,
+    ToolExecutionRequest, ToolLeaseReconcileReport, ToolLifecycle, ToolOutcome, ToolOutput,
+    ToolSemanticRole, ToolSpec, ToolSurfaceSnapshot, WORKSPACE_READ, WORKSPACE_WRITE,
+    WorkspaceHandle, sanitize_untrusted_producer_output, unbound_effect_intent,
 };
 use agent_core::{CapabilityAdmission, CapabilityState, CapabilityStateAuthority};
 use agent_workspace::{ArtifactStoreHandle, ConfinedWorkspaceHandle, RemoteEffectAck, Workspace};
@@ -1501,33 +1500,44 @@ impl CapabilityAwareDispatcher {
         self
     }
 
-    /// The unified control tool schemas (always visible).
-    fn control_specs() -> Vec<ToolSpec> {
-        vec![
-                ToolSpec {
-                    name: CAPABILITY_MANAGE.into(),
-                    description: "Catalog ops: search, inspect, load, unload, read_skill. Search by query and/or role=mutate|verify|read_resource|search|inspect_diff|escape_hatch. Load by exact name from the TOOL CATALOG index. read_skill fetches an ACTIVE skill's bounded body on demand (never preloaded).".into(),
-                    input_schema: json!({
-                        "type": "object",
-                        "required": ["op"],
-                        "properties": {
-                            "op": {"type": "string", "enum": ["search", "inspect", "load", "unload", "read_skill"]},
-                        "name": {"type": "string", "description": "Exact tool name for inspect/load/unload"},
-                        "query": {"type": "string", "description": "search: token match over name/description/owner/state/risk"},
-                        "role": {
-                            "type": "string",
-                            "enum": ["read_resource", "search", "inspect_diff", "verify", "mutate", "escape_hatch"],
-                            "description": "search: filter by semantic role instead of guessing keywords"
-                        },
-                        "limit": {"type": "integer", "minimum": 1, "maximum": 50},
-                        "cursor": {"type": "string"}
-                    }
-                }),
-                risk: agent_contracts::ToolRisk::ReadOnly,
-                output_budget: None,
-                roles: vec![ToolSemanticRole::Search],
-            },
-        ]
+    /// The control tool is always visible; skill reads require a wired provider.
+    /// Package activation is checked at read time and does not rewrite schemas.
+    fn control_specs(&self) -> Vec<ToolSpec> {
+        let mut ops = vec!["search", "find_load", "inspect", "load", "unload"];
+        let mut named_ops = vec!["inspect", "load", "unload"];
+        if self.plugins.is_some() {
+            ops.push("read_skill");
+            named_ops.push("read_skill");
+        }
+        let name_description = if self.plugins.is_some() {
+            "Tool name; read_skill: ACTIVE plugin skill id."
+        } else {
+            "Exact tool name."
+        };
+        vec![ToolSpec {
+            name: CAPABILITY_MANAGE.into(),
+            description: "Find tools. find_load loads a unique match.".into(),
+            input_schema: json!({
+                    "type": "object",
+                    "required": ["op"],
+                    "allOf": [{"if":{"properties":{"op":{"enum":named_ops}},"required":["op"]},
+                        "then":{"required":["name"]}}],
+                    "properties": {
+                        "op": {"type": "string", "enum": ops},
+                    "name": {"type": "string", "minLength":1, "description":name_description},
+                    "query": {"type": "string"},
+                    "role": {
+                        "type": "string",
+                        "enum": ["read_resource", "search", "inspect_diff", "verify", "mutate", "escape_hatch"]
+                    },
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+                    "cursor": {"type": "string"}
+                }
+            }),
+            risk: agent_contracts::ToolRisk::ReadOnly,
+            output_budget: None,
+            roles: vec![ToolSemanticRole::Search],
+        }]
     }
 
     /// The unified catalog: builtin rows plus capability rows, sorted by name.
@@ -1541,6 +1551,17 @@ impl CapabilityAwareDispatcher {
 
 #[async_trait]
 impl ToolDispatcher for CapabilityAwareDispatcher {
+    async fn shutdown(&self) -> AgentResult<()> {
+        self.base.shutdown().await
+    }
+
+    fn workspace_scope_identity(&self) -> Option<String> {
+        let declared = self.workspace.as_ref()?.task_binding()?.fingerprint();
+        self.base
+            .workspace_scope_identity()
+            .filter(|actual| *actual == declared)
+    }
+
     fn specs(&self) -> Vec<ToolSpec> {
         // Keep the compatibility read just as coherent as the round path;
         // `snapshot` no longer delegates back to `specs`, so this cannot
@@ -1576,7 +1597,7 @@ impl ToolDispatcher for CapabilityAwareDispatcher {
             .filter(|spec| spec.name != CAPABILITY_MANAGE)
             .collect();
         specs.extend(capability_specs);
-        specs.extend(Self::control_specs());
+        specs.extend(self.control_specs());
         specs.sort_by(|a, b| a.name.cmp(&b.name));
         ToolSurfaceSnapshot {
             specs,
@@ -1676,11 +1697,15 @@ impl ToolDispatcher for CapabilityAwareDispatcher {
         }
     }
 
-    /// Capability-originated results are untrusted producer output: their
-    /// authority keys were stripped before Core read them, so they contribute
-    /// no typed facts. Everything else routes to the trusted base host.
+    /// This layer owns the reserved control handler and its native stamps.
+    /// Foreign capability stamps are stripped before reaching this lane;
+    /// unstamped control results stay unknown, including delegated lifecycle ops.
     fn execution_facts(&self, output: &ToolOutput) -> agent_contracts::ToolExecutionFacts {
-        if self.capabilities.owner_of(&output.tool_name).is_some() {
+        if output.tool_name == CAPABILITY_MANAGE {
+            output
+                .native_execution_facts()
+                .unwrap_or_else(agent_contracts::ToolExecutionFacts::empty)
+        } else if self.capabilities.owner_of(&output.tool_name).is_some() {
             agent_contracts::ToolExecutionFacts::empty()
         } else {
             self.base.execution_facts(output)
@@ -1691,6 +1716,13 @@ impl ToolDispatcher for CapabilityAwareDispatcher {
     /// delegates to the wrapped builtin dispatcher, which fails closed.
     fn verification_equivalent(&self, left: (&str, &str), right: (&str, &str)) -> bool {
         self.base.verification_equivalent(left, right)
+    }
+
+    fn process_sessions(
+        &self,
+        task_id: agent_contracts::TaskId,
+    ) -> Option<agent_contracts::ProcessSessionInventory> {
+        self.base.process_sessions(task_id)
     }
 
     fn verification_coverage_declarations(
@@ -1876,15 +1908,32 @@ impl CapabilityAwareDispatcher {
         };
         workspace
             .record_remote_reserved(context, Some(&context.identity.operation_id.to_string()))?;
+        if ctx.cancel.is_cancelled() {
+            return Err(AgentError::Cancelled);
+        }
         workspace.record_remote_dispatched(context.effect_id)?;
         let outcome = capability.invoke(request.call, ctx).await;
-        let ack = match &outcome {
-            Ok(CapabilityOutcome::EffectRequest { .. }) => RemoteEffectAck::Staged,
-            Ok(_) => RemoteEffectAck::Completed,
-            Err(_) => RemoteEffectAck::Failed,
-        };
-        workspace.record_remote_acked(context.effect_id, ack)?;
-        outcome
+        // A local error cannot establish whether the peer received/applied
+        // the request. Leave dispatched without ACK so cold recovery keeps
+        // the original effect fenced. Peer failures are ordinary Value
+        // outcomes with ok=false and therefore do carry a received result.
+        if let Ok(value) = &outcome {
+            let ack = if matches!(value, CapabilityOutcome::EffectRequest { .. }) {
+                RemoteEffectAck::Staged
+            } else {
+                RemoteEffectAck::Completed
+            };
+            workspace.record_remote_acked(context.effect_id, ack)?;
+        }
+        match outcome {
+            Ok(value) => Ok(value),
+            Err(error) => Err(AgentError::RecoveryRequired(
+                crate::output::bound_error_message(format!(
+                    "remote effect {} was dispatched without a confirmed peer result: {error}",
+                    context.effect_id,
+                )),
+            )),
+        }
     }
 
     fn map_capability_outcome(
@@ -2010,35 +2059,6 @@ struct ManageArgs {
     cursor: Option<String>,
 }
 
-#[derive(serde::Deserialize)]
-struct SearchArgs {
-    #[serde(default)]
-    query: Option<String>,
-    #[serde(default)]
-    role: Option<String>,
-    /// Max rows in the model-facing page (default 20, capped at 50).
-    #[serde(default)]
-    limit: Option<usize>,
-    /// Opaque cursor for paging: the last tool name of the previous page.
-    #[serde(default)]
-    cursor: Option<String>,
-}
-
-/// One model-facing catalog row: `state\tname\tpurpose`. The purpose
-/// line lets one search answer "what does this tool do" — the model
-/// chains straight to load/invoke instead of an extra `inspect` round
-/// per candidate. Owner stays in the metadata descriptors and the
-/// inspect card; the name keeps its position (second tab field) for
-/// cursor paging.
-fn catalog_row_line(entry: &ToolCatalogEntry) -> String {
-    format!(
-        "{}\t{}\t{}",
-        entry.state.as_str(),
-        entry.name,
-        compact_tool_purpose(&entry.description)
-    )
-}
-
 impl CapabilityAwareDispatcher {
     /// One bounded line naming the tools already on the model surface.
     /// Tool observations leave the frame when their scope closes, so the
@@ -2064,83 +2084,54 @@ impl CapabilityAwareDispatcher {
     async fn run_search(
         &self,
         request: ToolExecutionRequest,
-        args: SearchArgs,
+        args: ManageArgs,
     ) -> AgentResult<ToolOutput> {
-        let page_size = args
-            .limit
-            .unwrap_or(CAPABILITY_SEARCH_DEFAULT_LIMIT)
-            .clamp(1, CAPABILITY_SEARCH_MAX_LIMIT);
         let role = ToolSemanticRole::parse_search_arg(args.role.as_deref())
             .map_err(AgentError::InvalidRequest)?;
-        // 描述符索引检索：name/description/owner/state/risk，可按
-        // ToolSemanticRole 过滤，避免模型猜关键词。
-        let mut entries = search_tool_catalog_filtered(
+        let find_load = args.op == "find_load";
+        if find_load {
+            ToolCatalogSearchPage::validate_find_load(
+                args.query.as_deref(),
+                args.cursor.as_deref(),
+            )?;
+        }
+        let page = match ToolCatalogSearchPage::new(
             &self.unified_catalog(),
             args.query.as_deref(),
             role,
-            usize::MAX,
-        );
-        let active = entries
-            .iter()
-            .filter(|entry| entry.state.in_surface())
-            .count();
-        let total = entries.len();
-        // A catalog that does not fit the page spills its full listing to
-        // an artifact — the model only ever sees the bounded page, so a
-        // 1000-capability catalog cannot itself become context pollution.
-        let artifact_ref = if total > page_size {
-            match &self.workspace {
-                Some(workspace) => {
-                    let all: String = entries
-                        .iter()
-                        .map(catalog_row_line)
-                        .collect::<Vec<_>>()
-                        .join("\n");
-                    Some(
-                        workspace
-                            .write_artifact(
-                                request.run_id,
-                                "capability-search",
-                                "txt",
-                                all.as_bytes(),
-                            )
-                            .await?,
+            args.limit,
+            args.cursor.as_deref(),
+        ) {
+            Ok(page) => page,
+            Err(error) => return Ok(error.into_output(request.call.id)),
+        };
+        if find_load
+            && let Some(name) = page.find_load_target(args.query.as_deref().unwrap_or_default())
+        {
+            let mut output = self.run_load(request, name).await?;
+            output.metadata["requested_op"] = json!("find_load");
+            return Ok(output);
+        }
+        let artifact_ref = if let Some(workspace) = &self.workspace
+            && let Some(listing) = page.listing_to_spill()
+        {
+            Some(
+                workspace
+                    .write_artifact(
+                        request.run_id,
+                        "capability-search",
+                        "txt",
+                        listing.as_bytes(),
                     )
-                }
-                None => None,
-            }
+                    .await?,
+            )
         } else {
             None
         };
-        if let Some(cursor) = args.cursor.as_deref() {
-            entries.retain(|entry| entry.name.as_str() > cursor);
-        }
-        let remaining = entries.len();
-        let page: Vec<_> = entries.into_iter().take(page_size).collect();
-        let has_more = remaining > page.len();
-        let lines: Vec<String> = page.iter().map(catalog_row_line).collect();
-        let mut model_content = if lines.is_empty() {
-            "no tools match".to_string()
+        Ok(if find_load {
+            page.into_find_load_miss(request.call.id, artifact_ref)
         } else {
-            lines.join("\n")
-        };
-        model_content.push_str(&self.loaded_surface_trailer());
-        Ok(ToolOutput {
-            call_id: request.call.id,
-            tool_name: CAPABILITY_MANAGE.into(),
-            ok: true,
-            summary: format!("{} tools matched ({} on the model surface)", total, active),
-            model_content,
-            artifact_ref,
-            metadata: json!({
-                "op": "search",
-                "kind": "tool",
-                "total": total,
-                "active": active,
-                "returned": page.len(),
-                "has_more": has_more,
-                "descriptors": page.iter().map(|entry| ResourceDescriptor::from_tool(entry, None)).collect::<Vec<_>>(),
-            }),
+            page.into_output(request.call.id, artifact_ref)
         })
     }
 
@@ -2152,15 +2143,14 @@ impl CapabilityAwareDispatcher {
         let Some(spec) = self.inspect_tool(&name) else {
             let mut metadata = agent_contracts::DiscoveryMiss::NotFound.to_metadata();
             metadata["op"] = json!("inspect");
-            return Ok(ToolOutput {
-                call_id: request.call.id,
-                tool_name: CAPABILITY_MANAGE.into(),
-                ok: false,
-                summary: format!("unknown tool: {name}"),
-                model_content: format!("unknown tool: {name}"),
-                artifact_ref: None,
+            return Ok(agent_contracts::tool_failure_output(
+                request.call.id,
+                CAPABILITY_MANAGE,
+                agent_contracts::ToolFailureClass::NoSearchMatch,
+                format!("unknown tool: {name}"),
+                format!("unknown tool: {name}"),
                 metadata,
-            });
+            ));
         };
         let state = self
             .capabilities
@@ -2232,12 +2222,16 @@ impl CapabilityAwareDispatcher {
         let (summary, model_content) = if already {
             (
                 format!("already loaded: {name}"),
-                format!("already loaded: {name} — no change{trailer}"),
+                format!(
+                    "already loaded: {name} — catalog ready; check the next bounded TOOL SURFACE report for callability{trailer}"
+                ),
             )
         } else {
             (
                 format!("tool loaded: {name}"),
-                format!("tool loaded: {name} — its schema is now offered to the model{trailer}"),
+                format!(
+                    "tool loaded: {name} — catalog ready; check the next bounded TOOL SURFACE report for callability{trailer}"
+                ),
             )
         };
         Ok(ToolOutput {
@@ -2263,19 +2257,29 @@ impl CapabilityAwareDispatcher {
         request: ToolExecutionRequest,
         name: String,
     ) -> AgentResult<ToolOutput> {
-        let refused = |summary: String| ToolOutput {
-            call_id: request.call.id.clone(),
-            tool_name: CAPABILITY_MANAGE.into(),
-            ok: false,
-            summary: summary.clone(),
-            model_content: summary,
-            artifact_ref: None,
-            metadata: json!({"op": "read_skill"}),
-        };
+        let refused =
+            |class, summary: String, hint: &str, miss: Option<agent_contracts::DiscoveryMiss>| {
+                let mut metadata = miss.map_or_else(|| json!({}), |miss| miss.to_metadata());
+                metadata["op"] = json!("read_skill");
+                metadata["recovery_hint"] = json!(hint);
+                agent_contracts::tool_failure_output(
+                    request.call.id.clone(),
+                    CAPABILITY_MANAGE,
+                    class,
+                    summary.clone(),
+                    summary,
+                    metadata,
+                )
+            };
         let Some(plugins) = self.plugins.as_ref() else {
             return Ok(refused(
+                agent_contracts::ToolFailureClass::SurfaceUnavailable,
                 "no plugin catalog is configured in this composition; skill bodies are unavailable"
                     .into(),
+                "This composition has no skill provider. Use available tool schemas; changing read_skill arguments cannot configure a provider.",
+                Some(agent_contracts::DiscoveryMiss::ProviderUnavailable {
+                    reason: "no plugin catalog configured".into(),
+                }),
             ));
         };
         // Resolve the skill id across packages: a unique match reads; an
@@ -2289,7 +2293,12 @@ impl CapabilityAwareDispatcher {
             }
         }
         match matches.as_slice() {
-            [] => Ok(refused(format!("unknown skill: {name}"))),
+            [] => Ok(refused(
+                agent_contracts::ToolFailureClass::NoSearchMatch,
+                format!("unknown skill: {name}"),
+                "Choose a declared skill id from the installed plugin catalog. A tool name is not a skill id.",
+                Some(agent_contracts::DiscoveryMiss::NotFound),
+            )),
             [(_, _)] => match plugins.skill_read(&matches[0].0, &name) {
                 Ok(body) => {
                     let body_bytes = body.body.len();
@@ -2314,12 +2323,29 @@ impl CapabilityAwareDispatcher {
                         }),
                     })
                 }
-                Err(error) => Ok(refused(error.to_string())),
+                Err(error) => {
+                    let class = if matches!(error, AgentError::InvalidRequest(_)) {
+                        agent_contracts::ToolFailureClass::SurfaceUnavailable
+                    } else {
+                        agent_contracts::ToolFailureClass::Io
+                    };
+                    Ok(refused(
+                        class,
+                        error.to_string(),
+                        "The skill body was not delivered. Inspect the reported package state or body failure; changing argument shape does not enable a skill or grant permissions.",
+                        None,
+                    ))
+                }
             },
-            _ => Ok(refused(format!(
-                "ambiguous skill id '{name}': declared by {} packages",
-                matches.len()
-            ))),
+            _ => Ok(refused(
+                agent_contracts::ToolFailureClass::InvalidRequest,
+                format!(
+                    "ambiguous skill id '{name}': declared by {} packages",
+                    matches.len()
+                ),
+                "Choose a unique skill id; this ambiguous id cannot select a package.",
+                None,
+            )),
         }
     }
 
@@ -2340,20 +2366,71 @@ impl CapabilityAwareDispatcher {
         })
     }
 
-    /// Dispatch `capability.manage` ops: search / inspect / load / unload.
+    /// Mint facts only for our pure control paths, never for a delegated
+    /// load/unload implementation whose workspace effects are unspecified.
     async fn run_manage(&self, request: ToolExecutionRequest) -> AgentResult<ToolOutput> {
         let args: ManageArgs = serde_json::from_value(request.call.arguments.clone())
             .map_err(|e| AgentError::InvalidRequest(format!("capability.manage args: {e}")))?;
-        match args.op.as_str() {
-            "search" => {
-                let search = SearchArgs {
-                    query: args.query,
-                    role: args.role,
-                    limit: args.limit,
-                    cursor: args.cursor,
-                };
-                self.run_search(request, search).await
+        if matches!(args.op.as_str(), "inspect" | "load" | "unload")
+            && let Some(name) = args.name.as_deref()
+            && self.inspect_tool(name).is_none()
+        {
+            let catalog = self.unified_catalog();
+            if !catalog.iter().any(|entry| entry.name == name) {
+                let output = agent_contracts::unknown_tool_name_output(
+                    request.call.id,
+                    &args.op,
+                    name,
+                    &catalog,
+                );
+                let facts=agent_contracts::ToolExecutionFacts::empty().with_mutation_bound(false)
+                    .with_verification(false).with_failure(agent_contracts::RuntimeDiagnosis{
+                        class:agent_contracts::ToolFailureClass::NoSearchMatch,
+                        hint:"Choose an exact catalog name or search the current catalog; the refused operation performed no load or invocation.".into(),
+                    });
+                return Ok(output.with_native_execution_facts(facts));
             }
+        }
+        let pure = matches!(args.op.as_str(), "search" | "inspect" | "read_skill");
+        let call_id = request.call.id.clone();
+        let result = self.run_manage_op(request, args).await;
+        if !pure {
+            return result;
+        }
+        let mut output = result.unwrap_or_else(|error| {
+            let class = if matches!(error, AgentError::InvalidRequest(_)) {
+                agent_contracts::ToolFailureClass::InvalidRequest
+            } else {
+                agent_contracts::ToolFailureClass::Io
+            };
+            agent_contracts::tool_failure_output(
+                call_id,
+                CAPABILITY_MANAGE,
+                class,
+                error.to_string(),
+                error.to_string(),
+                json!({}),
+            )
+        });
+        let mut facts = agent_contracts::ToolExecutionFacts::empty()
+            .with_mutation_bound(false)
+            .with_verification(false);
+        if !output.ok
+            && let Some(diagnosis) = agent_contracts::take_runtime_diagnosis(&mut output.clone())
+        {
+            facts = facts.with_failure(diagnosis);
+        }
+        output.set_native_execution_facts(facts);
+        Ok(output)
+    }
+
+    async fn run_manage_op(
+        &self,
+        request: ToolExecutionRequest,
+        args: ManageArgs,
+    ) -> AgentResult<ToolOutput> {
+        match args.op.as_str() {
+            "search" | "find_load" => self.run_search(request, args).await,
             "inspect" => {
                 let name = args.name.ok_or_else(|| {
                     AgentError::InvalidRequest("capability.manage inspect: missing 'name'".into())
@@ -2381,7 +2458,7 @@ impl CapabilityAwareDispatcher {
                 self.run_read_skill(request, name)
             }
             other => Err(AgentError::InvalidRequest(format!(
-                "capability.manage: unknown op '{other}' (expected search/inspect/load/unload)"
+                "capability.manage: unknown op '{other}'"
             ))),
         }
     }

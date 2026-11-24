@@ -1,41 +1,53 @@
+mod append;
 mod artifact;
 mod code;
 mod context;
 mod edit;
 mod fs;
 mod git;
+mod json_edit;
 mod page;
 mod patch;
 mod process;
+mod project_memory;
 mod search;
 mod session;
 mod shell;
 mod stream;
 mod task;
 mod task_manage;
+mod task_notes;
+mod validation_report;
 mod verify;
 mod view;
 
+pub(crate) use append::AppendTool;
 pub(crate) use artifact::ArtifactReadTool;
+pub(crate) use code::semantic;
 pub(crate) use code::{CodeDiagnosticsTool, CodeSymbolsTool};
 pub(crate) use context::ContextManageTool;
 pub(crate) use edit::EditReplaceTool;
 pub(crate) use fs::{FsListTool, FsMkdirTool, FsReadTool, FsWriteTool};
 pub(crate) use git::{GitDiffTool, GitStatusTool};
+pub(crate) use json_edit::JsonEditTool;
 pub(crate) use patch::EditPatchTool;
 pub(crate) use process::{
-    ProcessArgs, ProcessInvocation, ProcessRunTool,
-    outcome_equivalence_material as process_outcome_equivalence_material,
+    ProcessInvocation, ProcessRunTool,
+    outcome_equivalence_material as process_outcome_equivalence_material, resolve_program,
     verification_executable_identity,
 };
+pub(crate) use project_memory::ProjectMemoryTool;
 pub(crate) use search::SearchGrepTool;
-pub(crate) use session::{ProcessSessionTool, SessionRegistry, SessionSlot, drain_sessions};
+pub(crate) use session::{
+    ProcessSessionTool, SessionRegistry, SessionSlot, drain_sessions, session_inventory,
+};
 pub use shell::{ShellDialect, ShellKind};
 pub(crate) use shell::{
     ShellExecTool, outcome_equivalence_material as shell_outcome_equivalence_material,
 };
 pub(crate) use task::TaskCompleteTool;
 pub(crate) use task_manage::TaskManageTool;
+pub(crate) use task_notes::TaskNotesTool;
 pub(crate) use verify::VerificationRunTool;
 pub(crate) use view::{
     hidden_path_output, is_hidden_name, is_not_found_error, missing_parent_output,
@@ -76,8 +88,15 @@ pub(super) fn assert_native_facts_match_derivation(output: &agent_contracts::Too
         .native_execution_facts()
         .expect("handler must stamp native facts");
     let derived = crate::BuiltinToolDispatcher::translate_stamped_execution_facts(output);
+    // Body spans have no legacy metadata equivalent. Their phase, bounds,
+    // digest and final-byte checks are covered by the native contract tests.
+    let mut legacy_native = serde_json::to_value(&native).unwrap();
+    legacy_native
+        .as_object_mut()
+        .unwrap()
+        .remove("rendered_file_bodies");
     assert_eq!(
-        serde_json::to_value(&native).unwrap(),
+        legacy_native,
         serde_json::to_value(&derived).unwrap(),
         "native facts diverge from derivation for {}",
         output.tool_name
@@ -313,6 +332,69 @@ impl LineEnding {
             Self::CrLf => "crlf",
             Self::Mixed => "mixed",
         }
+    }
+}
+
+/// Exact byte-shape observations for one UTF-8 revision. These describe the
+/// content, not whether an edit satisfied the user's requirement.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct TextShape {
+    pub(crate) bytes: usize,
+    /// Unicode scalar values in the entire raw UTF-8 revision, including EOLs.
+    pub(crate) chars: usize,
+    pub(crate) line_count: usize,
+    pub(crate) eof: &'static str,
+    pub(crate) trailing_newlines: usize,
+}
+
+impl TextShape {
+    pub(crate) fn new(text: &str) -> Self {
+        let bytes = text.as_bytes();
+        let eof = if bytes.ends_with(b"\r\n") {
+            "crlf"
+        } else if bytes.ends_with(b"\n") {
+            "lf"
+        } else if bytes.ends_with(b"\r") {
+            "cr"
+        } else {
+            "none"
+        };
+        let mut end = bytes.len();
+        let mut trailing_newlines = 0;
+        while end > 0 {
+            match bytes[end - 1] {
+                b'\n' => {
+                    end -= 1;
+                    if end > 0 && bytes[end - 1] == b'\r' {
+                        end -= 1;
+                    }
+                }
+                b'\r' => end -= 1,
+                _ => break,
+            }
+            trailing_newlines += 1;
+        }
+        Self {
+            bytes: bytes.len(),
+            chars: text.chars().count(),
+            line_count: text.lines().count(),
+            eof,
+            trailing_newlines,
+        }
+    }
+
+    pub(crate) fn render(self) -> String {
+        format!(
+            "text_bytes={} eof={} trailing_newlines={} file_text_chars={}",
+            self.bytes, self.eof, self.trailing_newlines, self.chars
+        )
+    }
+
+    pub(crate) fn compact(self) -> String {
+        format!(
+            "{}/{}/{}/{}",
+            self.bytes, self.line_count, self.eof, self.trailing_newlines
+        )
     }
 }
 
@@ -795,6 +877,64 @@ const EDIT_ECHO_CONTEXT_LINES: usize = 3;
 /// dump. `fs.read` stays the full-body path.
 pub(crate) const EDIT_ECHO_MAX_CHARS: usize = 1200;
 
+/// Exact UTF-8 at the receipt's revision, encoded as one JSON string so EOF,
+/// CRLF, quotes and trailing spaces remain unambiguous. Never truncate a
+/// literal that claims completeness. This is content evidence, not a test
+/// result, a freshness lease or permission to skip an explicit recheck.
+pub(crate) fn full_text_snapshot(text: &str, max_chars: usize) -> Option<String> {
+    // Avoid allocating an encoded copy of a large file just to discard it.
+    if text.len() > max_chars {
+        return None;
+    }
+    let snapshot = format!("full_text_utf8={}", model_json_string(text));
+    (snapshot.chars().count() <= max_chars).then_some(snapshot)
+}
+
+/// Describe the literal rendered from these trusted file bytes. The caller
+/// owns both the bytes and the formatter; consumers never search arbitrary
+/// tool text to infer an observation. Multi-file blocks supply their header.
+pub(crate) fn rendered_file_body(
+    path: &str,
+    revision: &str,
+    text: &str,
+    content: &str,
+    block_header: &str,
+) -> Option<agent_contracts::RenderedFileBody> {
+    let snapshot = full_text_snapshot(text, EDIT_ECHO_MAX_CHARS)?;
+    let needle = format!("{block_header}{snapshot}");
+    let mut matches = content.match_indices(&needle);
+    let (start, _) = matches.next()?;
+    if matches.next().is_some() {
+        return None;
+    }
+    let json_start = start + block_header.len() + agent_contracts::FILE_BODY_LITERAL_PREFIX.len();
+    let body = agent_contracts::RenderedFileBody {
+        path: path.into(),
+        revision: revision.into(),
+        json_start: json_start.try_into().ok()?,
+        json_end: (start + needle.len()).try_into().ok()?,
+    };
+    body.literal(content)?;
+    Some(body)
+}
+
+pub(crate) fn edit_content_observation(original: &str, updated: &str, max_chars: usize) -> String {
+    const COMPLETE: &str = "content_coverage=complete_utf8\n";
+    const PARTIAL: &str = "content_coverage=partial_preview\n";
+    if let Some(snapshot) = full_text_snapshot(updated, max_chars.saturating_sub(COMPLETE.len()))
+        && COMPLETE.len() + snapshot.chars().count() <= max_chars
+    {
+        return format!("{COMPLETE}{snapshot}");
+    }
+    if max_chars < PARTIAL.len() {
+        return String::new();
+    }
+    format!(
+        "{PARTIAL}{}",
+        edit_echo(original, updated, max_chars - PARTIAL.len()).trim_end_matches('\n')
+    )
+}
+
 /// Keep a model-facing fragment inside a hard character budget, including
 /// the truncation marker itself. Preserve both ends: edit receipts commonly
 /// span several distant hunks, and a prefix-only bound can hide the final
@@ -846,11 +986,9 @@ fn changed_span(original: &str, updated: &str) -> (usize, usize) {
 
 /// Bounded after-edit echo: a line-numbered window of the *updated*
 /// content covering everything the edit changed (plus context), rendered
-/// like the refusal candidate windows. A successful edit currently tells
-/// the model nothing about the new text, which forces a confirm
-/// `fs.read` before the next chained edit; the echo removes that round
-/// while staying transient — it is superseded by the next same-path echo
-/// and compacted with the exchange, never a residency commitment.
+/// like the refusal candidate windows. Long lines and the total window may
+/// be partial and are explicitly marked. The preview can support a chained
+/// edit, but is not whole-file coverage or task verification.
 pub(crate) fn edit_echo(original: &str, updated: &str, max_chars: usize) -> String {
     let (span_start, span_end) = changed_span(original, updated);
     if updated.lines().next().is_none() {
@@ -889,7 +1027,7 @@ pub(crate) fn edit_echo(original: &str, updated: &str, max_chars: usize) -> Stri
     let mut truncated = false;
     for (index, line) in updated.lines().enumerate().skip(window_start).take(take) {
         let number = index + 1;
-        let clipped: String = line.chars().take(120).collect();
+        let clipped = bound_chars_with_marker(line, 120, " … [line middle omitted] … ");
         let rendered = format!("{number:>6} | {clipped}\n");
         let rendered_chars = rendered.chars().count();
         if !truncated && full_chars.saturating_add(rendered_chars) <= max_chars {
@@ -933,10 +1071,10 @@ pub(crate) fn edit_echo(original: &str, updated: &str, max_chars: usize) -> Stri
 pub(crate) fn classify_process_outcome(
     outcome: &str,
     exit_ok: bool,
-    output_tail: &str,
-    command: Option<&str>,
-    dialect: Option<&ShellDialect>,
-    markers: &[String],
+    _output_tail: &str,
+    _command: Option<&str>,
+    _dialect: Option<&ShellDialect>,
+    _markers: &[String],
 ) -> Option<agent_contracts::ToolFailureClass> {
     use agent_contracts::ToolFailureClass;
     if outcome == "cancelled" {
@@ -948,23 +1086,10 @@ pub(crate) fn classify_process_outcome(
     if exit_ok {
         return None;
     }
-    let tail = output_tail.to_ascii_lowercase();
-    if looks_unavailable(&tail) {
-        if dialect.is_some_and(|d| d.kind.wrong_dialect_likely(command.unwrap_or(""), &tail)) {
-            return Some(ToolFailureClass::ShellDialectMismatch);
-        }
-        return Some(ToolFailureClass::CommandUnavailable);
-    }
-    if let Some(command) = command
-        && let Some(marker) = required_project_marker(command)
-        && !marker_present(markers, marker)
-        && marker_missing_evidence(marker, &tail)
-    {
-        return Some(ToolFailureClass::MissingProjectMarker);
-    }
-    if dialect.is_some_and(|d| d.kind.wrong_dialect_likely(command.unwrap_or(""), &tail)) {
-        return Some(ToolFailureClass::ShellDialectMismatch);
-    }
+    // This seam is reached only AFTER a child was spawned. Arbitrary output
+    // (HTTP "Not Found", nested commands, script syntax errors) cannot prove
+    // no execution or no partial effects. Real pre-spawn refusals are minted
+    // by the resolver/host policy before this seam, independently of stderr.
     Some(ToolFailureClass::ProcessExit)
 }
 
@@ -998,34 +1123,6 @@ fn normalize_exe(token: &str) -> Option<String> {
         .trim_end_matches(".bat")
         .to_ascii_lowercase();
     if token.is_empty() { None } else { Some(token) }
-}
-
-fn marker_missing_evidence(marker: &str, tail: &str) -> bool {
-    let needle = marker.to_ascii_lowercase();
-    tail.contains(&needle)
-        && (tail.contains("could not find")
-            || tail.contains("no such file")
-            || tail.contains("cannot find")
-            || tail.contains("not found")
-            || tail.contains("enoent"))
-}
-
-fn marker_present(markers: &[String], needed: &str) -> bool {
-    if markers.iter().any(|marker| marker == needed) {
-        return true;
-    }
-    needed == "pyproject.toml"
-        && markers
-            .iter()
-            .any(|marker| marker == "requirements.txt" || marker == "setup.py")
-}
-
-fn looks_unavailable(tail: &str) -> bool {
-    tail.contains("is not recognized")
-        || tail.contains("commandnotfoundexception")
-        || tail.contains("not found")
-        || tail.contains("no such file or directory")
-        || tail.contains("is not recognized as a name of a cmdlet")
 }
 
 /// Upper bound for reading a spilled snapshot back during cursor paging.
@@ -1212,12 +1309,36 @@ pub(crate) fn require_covered_process_spawn(
     }
 }
 
-pub(crate) fn persist_process_exit(
+pub(crate) async fn persist_process_exit(
     workspace: &Workspace,
+    context: &OperationEffectContext,
     pid: u32,
     exit_code: Option<i32>,
 ) -> AgentResult<()> {
-    workspace.record_process_exit(pid, exit_code)
+    if workspace.process_exit_is_recorded(context, pid, exit_code)? {
+        return Ok(());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            match agent_process::process_group_is_empty_until(pid, deadline.into_std()) {
+                Ok(true) => break,
+                Err(error) => {
+                    return Err(AgentError::RecoveryRequired(format!(
+                        "process group {pid} cleanup could not be observed: {error}"
+                    )));
+                }
+                Ok(false) if tokio::time::Instant::now() >= deadline => {
+                    return Err(AgentError::RecoveryRequired(format!(
+                        "process group {pid} still has live descendants; no exit acknowledgement was recorded"
+                    )));
+                }
+                Ok(false) => tokio::time::sleep(std::time::Duration::from_millis(10)).await,
+            }
+        }
+    }
+    workspace.record_process_exit(context, pid, exit_code)
 }
 
 pub(crate) fn abandon_spawned_process(child: &mut tokio::process::Child) {
@@ -1341,7 +1462,7 @@ pub(crate) mod test_procs {
         }
     }
 
-    pub(crate) fn wait_for_all_dead(pids: &[u32], what: &str) {
+    pub(crate) async fn wait_for_all_dead(pids: &[u32], what: &str) {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
         loop {
             let alive: Vec<u32> = pids.iter().copied().filter(|pid| pid_alive(*pid)).collect();
@@ -1352,7 +1473,10 @@ pub(crate) mod test_procs {
                 std::time::Instant::now() < deadline,
                 "{what} still alive after the wait window: {alive:?}"
             );
-            std::thread::sleep(std::time::Duration::from_millis(50));
+            // Tokio owns SIGCHLD/reaping for dropped async children. Blocking
+            // its only executor thread turns a killed child into an apparent
+            // cleanup failure. Still require actual /proc disappearance.
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
     }
 }
@@ -1398,7 +1522,7 @@ mod classify_tests {
     }
 
     #[test]
-    fn cargo_test_missing_marker_requires_subcommand_evidence_and_absence() {
+    fn started_cargo_failure_cannot_prove_a_no_execution_refusal() {
         assert_eq!(required_project_marker("cargo test"), Some("Cargo.toml"));
         assert_eq!(
             classify_process_outcome(
@@ -1409,7 +1533,7 @@ mod classify_tests {
                 None,
                 &[],
             ),
-            Some(ToolFailureClass::MissingProjectMarker)
+            Some(ToolFailureClass::ProcessExit)
         );
         assert_eq!(
             classify_process_outcome(
@@ -1436,7 +1560,7 @@ mod classify_tests {
     }
 
     #[test]
-    fn unavailable_binary_is_not_missing_project_marker() {
+    fn nested_or_application_not_found_output_is_still_a_started_process_failure() {
         assert_eq!(
             classify_process_outcome(
                 "exited",
@@ -1446,7 +1570,7 @@ mod classify_tests {
                 None,
                 &[],
             ),
-            Some(ToolFailureClass::CommandUnavailable)
+            Some(ToolFailureClass::ProcessExit)
         );
     }
 }
@@ -1479,6 +1603,42 @@ mod persist_tests {
             command.stderr(Stdio::null());
             command
         }
+    }
+
+    #[tokio::test]
+    async fn old_exit_receipt_does_not_inspect_or_close_a_reused_live_group() {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let mut child = sleeper().spawn().unwrap();
+        let pid = child.id().unwrap();
+        let old = test_process_effect_context(
+            RunId::new(),
+            "old",
+            "process.session",
+            &serde_json::json!({}),
+        );
+        let current = test_process_effect_context(
+            RunId::new(),
+            "current",
+            "process.session",
+            &serde_json::json!({}),
+        );
+        workspace.record_process_spawn(&old, pid).unwrap();
+        workspace.record_process_exit(&old, pid, Some(0)).unwrap();
+        workspace.record_process_spawn(&current, pid).unwrap();
+        let result = tokio::time::timeout(
+            Duration::from_millis(250),
+            persist_process_exit(&workspace, &old, pid, Some(0)),
+        )
+        .await;
+        let current_has_no_exit = !workspace
+            .process_exit_is_recorded(&current, pid, Some(0))
+            .unwrap();
+        let alive = child.try_wait().unwrap().is_none();
+        child.kill().await.unwrap();
+        child.wait().await.unwrap();
+        result.unwrap().unwrap();
+        assert!(alive && current_has_no_exit);
     }
 
     #[tokio::test]
@@ -1628,6 +1788,80 @@ mod echo_tests {
         // Context is bounded: lines 1 and 9 stay out of the one-line edit.
         assert!(!echo.contains("     1 | l1"), "{echo}");
         assert!(!echo.contains("     9 | l9"), "{echo}");
+    }
+
+    #[test]
+    fn long_line_echo_discloses_omission_and_keeps_the_changed_suffix() {
+        let original = format!("{}OLD\n", "p".repeat(300));
+        let updated = original.replace("OLD", "NEW");
+        let echo = edit_echo(&original, &updated, EDIT_ECHO_MAX_CHARS);
+        assert!(echo.contains("NEW"), "the changed suffix vanished: {echo}");
+        assert!(
+            echo.contains("line middle omitted"),
+            "partial line looked complete: {echo}"
+        );
+        assert!(echo.chars().count() <= EDIT_ECHO_MAX_CHARS);
+    }
+
+    #[test]
+    fn text_shape_distinguishes_utf8_eof_and_physical_newline_tokens() {
+        for (text, bytes, chars, lines, eof, trailing) in [
+            ("", 0, 0, 0, "none", 0),
+            ("界", 3, 1, 1, "none", 0),
+            ("界\n", 4, 2, 1, "lf", 1),
+            ("e\u{301}🦀\r\n", 9, 5, 1, "crlf", 1),
+            ("a\r\n\r\n", 5, 5, 2, "crlf", 2),
+            ("a\r\n\n", 4, 4, 2, "lf", 2),
+            ("a\n\r", 3, 3, 2, "cr", 2),
+            ("first\nlast", 10, 10, 2, "none", 0),
+            ("first\nlast\n", 11, 11, 2, "lf", 1),
+            ("after  \n", 8, 8, 1, "lf", 1),
+            ("after\n  ", 8, 8, 2, "none", 0),
+        ] {
+            assert_eq!(
+                TextShape::new(text),
+                TextShape {
+                    bytes,
+                    chars,
+                    line_count: lines,
+                    eof,
+                    trailing_newlines: trailing
+                },
+                "{text:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn complete_text_observations_roundtrip_bytes_and_never_clip_their_literal() {
+        for text in [
+            "",
+            "first\nlast",
+            "last  \r\n",
+            "mixed\r\nlf\n",
+            "quote\"\\\t\0\n",
+            "中🦀\n\n",
+        ] {
+            let observation = edit_content_observation("before", text, EDIT_ECHO_MAX_CHARS);
+            assert!(observation.starts_with("content_coverage=complete_utf8\n"));
+            let literal = observation
+                .lines()
+                .find_map(|line| line.strip_prefix("full_text_utf8="))
+                .unwrap();
+            let decoded: String = serde_json::from_str(literal).unwrap();
+            assert_eq!(decoded.as_bytes(), text.as_bytes());
+            assert!(full_text_snapshot(text, "full_text_utf8=".len()).is_none());
+        }
+        // Control characters can expand by six characters in JSON. The
+        // actual encoded size, not the source size, governs completeness.
+        assert!(full_text_snapshot(&"\0".repeat(300), EDIT_ECHO_MAX_CHARS).is_none());
+        let original = format!("{}OLD\n", "p".repeat(3000));
+        let updated = original.replace("OLD", "NEW");
+        let observation = edit_content_observation(&original, &updated, EDIT_ECHO_MAX_CHARS);
+        assert!(observation.starts_with("content_coverage=partial_preview\n"));
+        assert!(observation.contains("NEW") && observation.contains("line middle omitted"));
+        assert!(!observation.contains("full_text_utf8="));
+        assert!(observation.chars().count() <= EDIT_ECHO_MAX_CHARS);
     }
 
     #[test]

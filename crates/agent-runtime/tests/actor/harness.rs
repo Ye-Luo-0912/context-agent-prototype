@@ -132,6 +132,7 @@ impl ModelTransport for StreamingModel {
             content: "Hello world".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -253,6 +254,7 @@ impl ModelTransport for BudgetModel {
             content: "ok".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -464,6 +466,7 @@ impl ModelTransport for DuplicateExactVerifyModel {
                 Vec::new()
             },
             usage: ModelUsage::default(),
+            response_state: None,
         })
     }
 }
@@ -498,6 +501,7 @@ impl ModelTransport for DuplicateMissingReadModel {
                 Vec::new()
             },
             usage: ModelUsage::default(),
+            response_state: None,
         })
     }
 }
@@ -637,6 +641,7 @@ impl ModelTransport for StructurallyEmptyModel {
             content: String::new(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -663,6 +668,7 @@ impl ModelTransport for SilentModel {
                 retries: 0,
                 ..Default::default()
             },
+            response_state: None,
         })
     }
 }
@@ -929,6 +935,7 @@ impl ModelTransport for RecordingModel {
             content: "ok".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -1083,6 +1090,7 @@ impl ModelTransport for VariableWindowModel {
             content: "ok".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -1467,6 +1475,7 @@ impl ModelTransport for OversizedToolBatchModel {
                 })
                 .collect(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -1527,6 +1536,7 @@ impl ModelTransport for LeaseFlowModel {
             content: if step == 2 { "done" } else { "" }.into(),
             tool_calls,
             usage: ModelUsage::default(),
+            response_state: None,
         })
     }
 }
@@ -1609,6 +1619,7 @@ impl ModelTransport for CohortLeaseModel {
             content: if step == 4 { "done" } else { "" }.into(),
             tool_calls,
             usage: ModelUsage::default(),
+            response_state: None,
         })
     }
 }
@@ -1721,6 +1732,7 @@ impl ModelTransport for TinyWindowModel {
             content: "ok".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -1777,20 +1789,29 @@ pub(crate) fn kernel_with_journal(journal: Arc<dyn EventJournal>) -> Arc<Runtime
     ))
 }
 
-/// EXEC-1: a context engine whose `materialize` parks on a notify gate, so
-/// actor tests hold the round's materialization wait deterministically (no
-/// sleep-guessed timing). Everything except `materialize` behaves exactly
-/// like [`TestContextEngine`]; the released wait returns either the normal
-/// empty preview or a storage failure, whichever the test installed.
+/// A context engine that gates materialization by default, or one chosen
+/// maintenance phase. The rest behaves like [`TestContextEngine`].
 #[derive(Default)]
 pub(crate) struct GatedContextEngine {
-    /// Signalled once `materialize` is parked at its wait.
     pub(crate) entered: tokio::sync::Notify,
-    /// Releases one parked `materialize`.
     pub(crate) release: tokio::sync::Notify,
+    pub(crate) maintenance_trigger: Option<ContextMaintenanceTrigger>,
     /// What the released wait returns. `StorageFailure` models a blocked
     /// store read that eventually errors.
     pub(crate) outcome: std::sync::Mutex<GateOutcome>,
+}
+
+impl GatedContextEngine {
+    async fn wait_at_gate(&self) -> AgentResult<()> {
+        self.entered.notify_one();
+        self.release.notified().await;
+        match *self.outcome.lock().unwrap() {
+            GateOutcome::Preview => Ok(()),
+            GateOutcome::StorageFailure => Err(agent_contracts::AgentError::Storage(
+                "gated engine storage read failed".into(),
+            )),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -1809,18 +1830,16 @@ impl ContextEngine for GatedContextEngine {
         &self,
         trigger: ContextMaintenanceTrigger,
     ) -> AgentResult<ContextMaintenanceReport> {
+        if self.maintenance_trigger == Some(trigger) {
+            self.wait_at_gate().await?;
+        }
         TestContextEngine.maintain(trigger).await
     }
     async fn materialize(&self, query: ContextQuery) -> AgentResult<MaterializedContext> {
-        self.entered.notify_one();
-        self.release.notified().await;
-        let outcome = *self.outcome.lock().unwrap();
-        match outcome {
-            GateOutcome::Preview => TestContextEngine.materialize(query).await,
-            GateOutcome::StorageFailure => Err(agent_contracts::AgentError::Storage(
-                "gated engine storage read failed".into(),
-            )),
+        if self.maintenance_trigger.is_none() {
+            self.wait_at_gate().await?;
         }
+        TestContextEngine.materialize(query).await
     }
     async fn open_scope(&self, kind: ScopeKind, parent: Option<ScopeId>) -> AgentResult<ScopeId> {
         TestContextEngine.open_scope(kind, parent).await

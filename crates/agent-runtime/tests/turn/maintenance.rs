@@ -29,8 +29,16 @@ struct GatedMaintenanceEngine {
     enabled: AtomicBool,
     fail_restore: AtomicBool,
     bodies: Mutex<Vec<String>>,
+    focus: Mutex<Option<agent_contracts::FocusState>>,
     restores: AtomicUsize,
     gc_calls: AtomicUsize,
+    projection_gate: AtomicBool,
+    projection_fail: AtomicBool,
+    gc_gate: AtomicBool,
+    gc_recovery: AtomicBool,
+    storage_gc_calls: AtomicUsize,
+    restore_gate: AtomicBool,
+    panic_restore: AtomicBool,
 }
 
 impl GatedMaintenanceEngine {
@@ -43,8 +51,16 @@ impl GatedMaintenanceEngine {
             enabled: AtomicBool::new(true),
             fail_restore: AtomicBool::new(false),
             bodies: Mutex::new(Vec::new()),
+            focus: Mutex::new(None),
             restores: AtomicUsize::new(0),
             gc_calls: AtomicUsize::new(0),
+            projection_gate: AtomicBool::new(false),
+            projection_fail: AtomicBool::new(false),
+            gc_gate: AtomicBool::new(false),
+            gc_recovery: AtomicBool::new(false),
+            storage_gc_calls: AtomicUsize::new(0),
+            restore_gate: AtomicBool::new(false),
+            panic_restore: AtomicBool::new(false),
         }
     }
 
@@ -70,11 +86,48 @@ impl Drop for AbortGuard {
 #[async_trait::async_trait]
 impl ContextEngine for GatedMaintenanceEngine {
     async fn ingest(&self, ingress: ContextIngress) -> AgentResult<()> {
+        if matches!(
+            &ingress,
+            ContextIngress::ContextDirective {
+                action: agent_contracts::ContextAction::CheckedFiles { .. }
+            }
+        ) {
+            if self.projection_fail.load(Ordering::SeqCst) {
+                self.bodies
+                    .lock()
+                    .unwrap()
+                    .push("projection:mutated".into());
+                return Err(AgentError::Context(
+                    "injected GC root projection failure".into(),
+                ));
+            }
+            if self.projection_gate.swap(false, Ordering::SeqCst) {
+                self.bodies
+                    .lock()
+                    .unwrap()
+                    .push("projection:mutated".into());
+                let mut guard = AbortGuard {
+                    aborted: self.aborted.clone(),
+                    completed: false,
+                };
+                self.entered.notify_one();
+                self.release.notified().await;
+                guard.completed = true;
+            }
+        }
         let body = match ingress {
             ContextIngress::UserMessage { content } => Some(format!("user:{content}")),
             ContextIngress::AssistantMessage { content } => Some(format!("assistant:{content}")),
             ContextIngress::ToolObservation { output, .. } => {
                 Some(format!("tool:{}", output.call_id))
+            }
+            ContextIngress::FocusChanged { focus } => {
+                *self.focus.lock().unwrap() = Some(focus);
+                None
+            }
+            ContextIngress::FocusCleared => {
+                *self.focus.lock().unwrap() = None;
+                None
             }
             _ => None,
         };
@@ -121,25 +174,62 @@ impl ContextEngine for GatedMaintenanceEngine {
         Ok(Vec::new())
     }
     async fn diagnostics(&self) -> AgentResult<ContextDiagnostics> {
-        Ok(ContextDiagnostics::default())
+        Ok(ContextDiagnostics {
+            focus_task_id: self
+                .focus
+                .lock()
+                .unwrap()
+                .as_ref()
+                .map(|focus| focus.task_id),
+            ..Default::default()
+        })
     }
     async fn inspect(&self, _limit: usize) -> AgentResult<Vec<ContextItemSummary>> {
         Ok(Vec::new())
     }
     async fn checkpoint(&self) -> AgentResult<serde_json::Value> {
-        Ok(serde_json::json!(*self.bodies.lock().unwrap()))
+        Ok(serde_json::json!({
+            "bodies":*self.bodies.lock().unwrap(),
+            "focus":*self.focus.lock().unwrap(),
+        }))
     }
     async fn restore(&self, data: serde_json::Value) -> AgentResult<()> {
         self.restores.fetch_add(1, Ordering::SeqCst);
+        assert!(
+            !self.panic_restore.load(Ordering::SeqCst),
+            "injected restore panic"
+        );
+        if self.restore_gate.swap(false, Ordering::SeqCst) {
+            self.entered.notify_one();
+            self.release.notified().await;
+        }
         if self.fail_restore.load(Ordering::SeqCst) {
             return Err(AgentError::Context("injected rollback failure".into()));
         }
-        *self.bodies.lock().unwrap() = serde_json::from_value(data).unwrap();
+        *self.bodies.lock().unwrap() = serde_json::from_value(data["bodies"].clone()).unwrap();
+        *self.focus.lock().unwrap() = serde_json::from_value(data["focus"].clone()).unwrap();
         Ok(())
     }
     async fn gc(&self) -> AgentResult<ContextGcReport> {
         self.gc_calls.fetch_add(1, Ordering::SeqCst);
+        if self.gc_recovery.load(Ordering::SeqCst) {
+            return Err(AgentError::RecoveryRequired(
+                "injected unknown GC state".into(),
+            ));
+        }
+        if self.gc_gate.swap(false, Ordering::SeqCst) {
+            self.entered.notify_one();
+            self.release.notified().await;
+        }
         Ok(ContextGcReport::default())
+    }
+    async fn storage_gc_protecting(
+        &self,
+        _: &[agent_contracts::ContextItemId],
+        _: bool,
+    ) -> AgentResult<agent_contracts::StorageGcReport> {
+        self.storage_gc_calls.fetch_add(1, Ordering::SeqCst);
+        Ok(agent_contracts::StorageGcReport::default())
     }
 }
 
@@ -147,19 +237,29 @@ impl ContextEngine for GatedMaintenanceEngine {
 #[derive(Debug, Default)]
 struct RecordingModel {
     calls: AtomicUsize,
+    requests: Mutex<Vec<ModelRequest>>,
+    budget_feedback: Mutex<Option<agent_contracts::CumulativeBudgetFeedback>>,
 }
 
 #[async_trait::async_trait]
 impl ModelTransport for RecordingModel {
-    fn capabilities(&self) -> ModelCapabilities {
-        ModelCapabilities::default()
+    fn cumulative_budget_feedback(&self) -> Option<agent_contracts::CumulativeBudgetFeedback> {
+        self.budget_feedback.lock().unwrap().clone()
     }
-    async fn complete(&self, _request: ModelRequest) -> AgentResult<ModelOutput> {
+    fn capabilities(&self) -> ModelCapabilities {
+        ModelCapabilities {
+            tool_calls: true,
+            ..Default::default()
+        }
+    }
+    async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+        self.requests.lock().unwrap().push(request);
         self.calls.fetch_add(1, Ordering::SeqCst);
         Ok(ModelOutput {
             content: "should never happen".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -257,6 +357,454 @@ async fn input_runtime(
     handle
 }
 
+#[tokio::test]
+async fn gc_projection_does_not_block_cancel_and_is_rolled_back_before_ack() {
+    let engine = Arc::new(GatedMaintenanceEngine::new(
+        ContextMaintenanceTrigger::BeforeModel,
+    ));
+    engine.enabled.store(false, Ordering::SeqCst);
+    engine.projection_gate.store(true, Ordering::SeqCst);
+    let model = Arc::new(RecordingModel::default());
+    let handle = input_runtime(engine.clone(), model.clone()).await;
+    let before = handle.list_tasks().await.unwrap();
+    handle
+        .user_message("preserve the active task through GC projection cancellation".into())
+        .await
+        .unwrap();
+    engine.wait_entered().await;
+    let ack = tokio::time::timeout(Duration::from_millis(500), handle.cancel_turn()).await;
+    let responsive = ack.is_ok();
+    if !responsive {
+        engine.release.notify_waiters();
+    }
+    // Cleanup also on the old red path; never leave the actor parked.
+    let _ = handle.stop().await;
+    assert!(responsive, "GC projection held the actor command lane");
+    assert!(
+        engine.aborted.load(Ordering::SeqCst),
+        "cancel must join the projection future"
+    );
+    assert!(
+        !engine
+            .bodies
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|body| body == "projection:mutated"),
+        "cancel must restore the projection checkpoint"
+    );
+    assert_eq!(engine.gc_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(model.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(before.len(), 1);
+}
+
+#[tokio::test]
+async fn failed_gc_projection_prevents_gc_and_a_successful_turn_commit() {
+    let engine = Arc::new(GatedMaintenanceEngine::new(
+        ContextMaintenanceTrigger::BeforeModel,
+    ));
+    engine.enabled.store(false, Ordering::SeqCst);
+    engine.projection_fail.store(true, Ordering::SeqCst);
+    let handle = input_runtime(engine.clone(), Arc::new(RecordingModel::default())).await;
+    let mut events = handle.subscribe();
+    handle
+        .user_message("fail safely before collecting required evidence".into())
+        .await
+        .unwrap();
+    let completed = tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            match events.recv().await.unwrap().event {
+                RuntimeEvent::TurnCompleted => break true,
+                RuntimeEvent::TurnCommitFailed { .. } | RuntimeEvent::TurnFailed { .. } => {
+                    break false;
+                }
+                _ => {}
+            }
+        }
+    })
+    .await
+    .unwrap();
+    let _ = handle.stop().await;
+    assert!(
+        !completed,
+        "a failed projection cannot certify a complete turn"
+    );
+    assert_eq!(
+        engine.gc_calls.load(Ordering::SeqCst),
+        0,
+        "GC must not run using stale roots"
+    );
+    assert!(
+        !engine
+            .bodies
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|body| body == "projection:mutated")
+    );
+}
+
+#[tokio::test]
+async fn failed_gc_projection_rollback_fences_without_an_automatic_restore_retry() {
+    let engine = Arc::new(GatedMaintenanceEngine::new(
+        ContextMaintenanceTrigger::BeforeModel,
+    ));
+    engine.enabled.store(false, Ordering::SeqCst);
+    engine.projection_gate.store(true, Ordering::SeqCst);
+    let model = Arc::new(RecordingModel::default());
+    let handle = input_runtime(engine.clone(), model.clone()).await;
+    handle
+        .user_message("retain the unknown projection owner".into())
+        .await
+        .unwrap();
+    engine.wait_entered().await;
+    engine.fail_restore.store(true, Ordering::SeqCst);
+    let outcome = tokio::time::timeout(Duration::from_secs(2), handle.cancel_turn())
+        .await
+        .unwrap();
+    assert!(matches!(outcome, Err(AgentError::RecoveryRequired(_))));
+    let restores = engine.restores.load(Ordering::SeqCst);
+    assert!(restores > 0);
+    assert!(matches!(
+        handle.cancel_turn().await,
+        Err(AgentError::RecoveryRequired(_))
+    ));
+    assert!(
+        handle
+            .user_message("must not start another model".into())
+            .await
+            .is_err()
+    );
+    let _ = handle.stop().await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(
+        engine.restores.load(Ordering::SeqCst),
+        restores,
+        "an uncertain restore cannot be retried automatically"
+    );
+    assert_eq!(model.calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn shutdown_reports_unknown_rollback_after_the_gc_worker_has_stopped() {
+    let engine = Arc::new(GatedMaintenanceEngine::new(
+        ContextMaintenanceTrigger::BeforeModel,
+    ));
+    engine.enabled.store(false, Ordering::SeqCst);
+    engine.projection_gate.store(true, Ordering::SeqCst);
+    let services = RuntimeServices::new(
+        CoreAuthorityConfig::default(),
+        engine.clone(),
+        Arc::new(RecordingModel::default()),
+        Arc::new(super::harness::TestToolDispatcher),
+        Arc::new(PolicyApprovalGate::read_only()),
+        None,
+    );
+    let mut modules = agent_runtime::ModuleHost::new();
+    modules.start().await.unwrap();
+    let runtime = agent_runtime::RuntimeInstance::spawn(modules, services);
+    runtime.start().await.unwrap();
+    let handle = runtime.handle();
+    handle.set_focus("unknown rollback".into()).await.unwrap();
+    handle
+        .user_message("stop after the worker joins".into())
+        .await
+        .unwrap();
+    engine.wait_entered().await;
+    engine.fail_restore.store(true, Ordering::SeqCst);
+    assert!(matches!(
+        handle.cancel_turn().await,
+        Err(AgentError::RecoveryRequired(_))
+    ));
+    let restores = engine.restores.load(Ordering::SeqCst);
+    let result = tokio::time::timeout(Duration::from_secs(2), runtime.shutdown()).await;
+    assert!(
+        matches!(result, Ok(Err(_))),
+        "shutdown lost its bounded failure: {result:?}"
+    );
+    assert_eq!(engine.restores.load(Ordering::SeqCst), restores);
+}
+
+#[tokio::test]
+async fn interrupted_worker_rollback_is_not_replayed_by_cancel_or_stop() {
+    let engine = Arc::new(GatedMaintenanceEngine::new(
+        ContextMaintenanceTrigger::BeforeModel,
+    ));
+    engine.enabled.store(false, Ordering::SeqCst);
+    engine.projection_fail.store(true, Ordering::SeqCst);
+    engine.restore_gate.store(true, Ordering::SeqCst);
+    let handle = input_runtime(engine.clone(), Arc::new(RecordingModel::default())).await;
+    handle
+        .user_message("cancel while rollback is in flight".into())
+        .await
+        .unwrap();
+    engine.wait_entered().await;
+    let result = tokio::time::timeout(Duration::from_secs(2), handle.cancel_turn())
+        .await
+        .unwrap();
+    assert!(matches!(result, Err(AgentError::RecoveryRequired(_))));
+    assert_eq!(engine.restores.load(Ordering::SeqCst), 1);
+    assert!(matches!(
+        handle.cancel_turn().await,
+        Err(AgentError::RecoveryRequired(_))
+    ));
+    let _ = handle.stop().await;
+    assert_eq!(engine.restores.load(Ordering::SeqCst), 1);
+    assert_eq!(engine.gc_calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn gc_rollback_panic_keeps_inspection_live_and_does_not_retry_restore() {
+    let engine = Arc::new(GatedMaintenanceEngine::new(
+        ContextMaintenanceTrigger::BeforeModel,
+    ));
+    engine.enabled.store(false, Ordering::SeqCst);
+    engine.projection_gate.store(true, Ordering::SeqCst);
+    let handle = input_runtime(engine.clone(), Arc::new(RecordingModel::default())).await;
+    handle
+        .user_message("cancel before a panicking rollback".into())
+        .await
+        .unwrap();
+    engine.wait_entered().await;
+    engine.panic_restore.store(true, Ordering::SeqCst);
+    let result = tokio::time::timeout(Duration::from_secs(2), handle.cancel_turn())
+        .await
+        .unwrap();
+    assert!(matches!(result, Err(AgentError::RecoveryRequired(_))));
+    tokio::time::timeout(Duration::from_millis(500), handle.status_snapshot())
+        .await
+        .expect("a rollback panic must not kill the actor")
+        .unwrap();
+    assert!(
+        handle
+            .user_message("no mutation after the panic".into())
+            .await
+            .is_err()
+    );
+    let _ = handle.stop().await;
+    assert_eq!(engine.restores.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn cancel_discards_a_turn_gc_waiting_behind_an_older_idle_owner() {
+    let engine = Arc::new(GatedMaintenanceEngine::new(
+        ContextMaintenanceTrigger::BeforeModel,
+    ));
+    engine.enabled.store(false, Ordering::SeqCst);
+    let model = Arc::new(RecordingModel::default());
+    let handle = input_runtime(engine.clone(), model.clone()).await;
+    let mut events = handle.subscribe();
+    handle.user_message("first task".into()).await.unwrap();
+    completed(&mut events).await;
+    engine.gc_gate.store(true, Ordering::SeqCst);
+    handle
+        .complete_current_task("close the first task".into())
+        .await
+        .unwrap();
+    engine.wait_entered().await;
+    handle
+        .user_message("retain this next directive".into())
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(2), async {
+        loop {
+            if matches!(
+                events.recv().await.unwrap().event,
+                RuntimeEvent::ContextMaintained {
+                    trigger: ContextMaintenanceTrigger::AfterModel,
+                    ..
+                }
+            ) {
+                break;
+            }
+        }
+    })
+    .await
+    .expect("the next turn must reach its deferred GC");
+    let task = handle.status_snapshot().await.unwrap().focus_task_id;
+    assert_eq!(engine.gc_calls.load(Ordering::SeqCst), 2);
+    let cancelled = tokio::time::timeout(Duration::from_secs(2), handle.cancel_turn())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(matches!(
+        cancelled,
+        agent_contracts::TurnCancelAck::Cancelled { .. }
+    ));
+    engine.release.notify_one();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(
+        engine.gc_calls.load(Ordering::SeqCst),
+        2,
+        "cancelled queued GC must never dispatch"
+    );
+    handle.continue_active_task().await.unwrap();
+    completed(&mut events).await;
+    assert_eq!(handle.status_snapshot().await.unwrap().focus_task_id, task);
+    assert_eq!(model.calls.load(Ordering::SeqCst), 3);
+    assert_eq!(
+        engine
+            .bodies
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|body| body.as_str() == "user:retain this next directive")
+            .count(),
+        1
+    );
+    handle.stop().await.unwrap();
+}
+
+#[tokio::test]
+async fn concurrent_captures_wait_behind_maintenance_without_blocking_the_actor() {
+    let engine = Arc::new(GatedMaintenanceEngine::new(
+        ContextMaintenanceTrigger::Checkpoint,
+    ));
+    let services = RuntimeServices::new(
+        CoreAuthorityConfig::default(),
+        engine.clone(),
+        Arc::new(RecordingModel::default()),
+        Arc::new(super::harness::TestToolDispatcher),
+        Arc::new(PolicyApprovalGate::read_only()),
+        None,
+    );
+    let mut modules = agent_runtime::ModuleHost::new();
+    modules.start().await.unwrap();
+    let runtime = Arc::new(agent_runtime::RuntimeInstance::spawn(modules, services));
+    runtime.start().await.unwrap();
+    let handle = runtime.handle().clone();
+    handle
+        .set_focus("concurrent checkpoint captures".into())
+        .await
+        .unwrap();
+    let first_runtime = runtime.clone();
+    let first_capture = tokio::spawn(async move { first_runtime.checkpoint().await });
+    engine.wait_entered().await;
+    let capture_handle = runtime.clone();
+    let capture = tokio::spawn(async move { capture_handle.checkpoint().await });
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    let responsive = tokio::time::timeout(Duration::from_millis(500), handle.status_snapshot())
+        .await
+        .is_ok();
+    engine.enabled.store(false, Ordering::SeqCst);
+    engine.release.notify_waiters();
+    let checkpoint = tokio::time::timeout(Duration::from_secs(3), capture)
+        .await
+        .unwrap()
+        .unwrap();
+    let first = tokio::time::timeout(Duration::from_secs(3), first_capture)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(first.is_ok(), "{first:?}");
+    let runtime = Arc::try_unwrap(runtime)
+        .ok()
+        .expect("capture task must release its runtime owner");
+    let _ = runtime.shutdown().await;
+    assert!(
+        responsive,
+        "concurrent checkpoint maintenance blocked the actor command lane"
+    );
+    assert!(checkpoint.is_ok(), "{checkpoint:?}");
+}
+
+#[tokio::test]
+async fn completion_gc_projection_serializes_new_context_mutation_until_it_settles() {
+    let engine = Arc::new(GatedMaintenanceEngine::new(
+        ContextMaintenanceTrigger::BeforeModel,
+    ));
+    engine.enabled.store(false, Ordering::SeqCst);
+    let model = Arc::new(RecordingModel::default());
+    let handle = input_runtime(engine.clone(), model).await;
+    let mut events = handle.subscribe();
+    handle
+        .user_message("finish this task".into())
+        .await
+        .unwrap();
+    completed(&mut events).await;
+    engine.projection_gate.store(true, Ordering::SeqCst);
+    let closing_handle = handle.clone();
+    let closing = tokio::spawn(async move {
+        closing_handle
+            .complete_current_task("operator closure".into())
+            .await
+    });
+    engine.wait_entered().await;
+    let before = engine
+        .focus
+        .lock()
+        .unwrap()
+        .as_ref()
+        .map(|focus| focus.task_id);
+    let mutation = tokio::time::timeout(
+        Duration::from_millis(500),
+        handle.set_focus("cannot interleave with a rollback basis".into()),
+    )
+    .await
+    .expect("the actor must stay responsive during a root projection");
+    assert!(
+        mutation.is_err(),
+        "context mutation crossed the GC transaction"
+    );
+    assert_eq!(
+        engine
+            .focus
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|focus| focus.task_id),
+        before
+    );
+    assert!(
+        !closing.is_finished(),
+        "completion receipt must retain its boundary sequencing"
+    );
+    engine.release.notify_one();
+    tokio::time::timeout(Duration::from_secs(2), closing)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    handle.set_focus("the next task".into()).await.unwrap();
+    handle.stop().await.unwrap();
+}
+
+#[tokio::test]
+async fn completion_storage_gc_cannot_follow_a_recovery_required_pass() {
+    let engine = Arc::new(GatedMaintenanceEngine::new(
+        ContextMaintenanceTrigger::BeforeModel,
+    ));
+    engine.enabled.store(false, Ordering::SeqCst);
+    let handle = input_runtime(engine.clone(), Arc::new(RecordingModel::default())).await;
+    let mut events = handle.subscribe();
+    handle
+        .user_message("finish before the unknown pass".into())
+        .await
+        .unwrap();
+    completed(&mut events).await;
+    engine.gc_recovery.store(true, Ordering::SeqCst);
+    handle
+        .complete_current_task("operator closure".into())
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while !matches!(
+            events.recv().await.unwrap().event,
+            RuntimeEvent::RecoveryRequired
+        ) {}
+    })
+    .await
+    .expect("unknown GC state must be fenced");
+    assert_eq!(engine.storage_gc_calls.load(Ordering::SeqCst), 0);
+    assert!(
+        handle
+            .set_focus("cannot resume normally".into())
+            .await
+            .is_err()
+    );
+    let _ = handle.stop().await;
+}
+
 async fn completed(
     events: &mut tokio::sync::broadcast::Receiver<agent_contracts::RuntimeEventEnvelope>,
 ) {
@@ -326,6 +874,7 @@ async fn user_input_cancel_rollback_failure_is_recovery_required() {
     engine.fail_restore.store(true, Ordering::SeqCst);
     let model = Arc::new(RecordingModel::default());
     let handle = input_runtime(engine.clone(), model.clone()).await;
+    let mut events = handle.subscribe();
     let waiting = tokio::spawn({
         let handle = handle.clone();
         async move { handle.user_message("unrestorable body".into()).await }
@@ -346,7 +895,419 @@ async fn user_input_cancel_rollback_failure_is_recovery_required() {
         Err(AgentError::RecoveryRequired(_))
     ));
     assert_eq!(model.calls.load(Ordering::SeqCst), 0);
+    let mut observed = Vec::new();
+    while let Ok(envelope) = events.try_recv() {
+        observed.push(envelope.event);
+    }
+    let unknown = observed
+        .iter()
+        .enumerate()
+        .filter_map(|(index, event)| match event {
+            RuntimeEvent::ModelUsed {
+                role: agent_contracts::ModelCallRole::Maintenance,
+                usage_identity: agent_contracts::UsageIdentity::Unknown,
+                ..
+            } => Some(index),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        unknown.len(),
+        1,
+        "interrupted maintenance must retain unknown usage"
+    );
+    let recovery = observed
+        .iter()
+        .position(|event| matches!(event, RuntimeEvent::RecoveryRequired))
+        .unwrap();
+    assert!(unknown[0] < recovery);
     handle.stop().await.unwrap();
+}
+
+struct RejectUsageJournal;
+#[async_trait::async_trait]
+impl agent_contracts::EventJournal for RejectUsageJournal {
+    async fn append(&self, event: &agent_contracts::RuntimeEventEnvelope) -> AgentResult<()> {
+        if matches!(event.event, RuntimeEvent::ModelUsed { .. }) {
+            return Err(AgentError::Storage(
+                "fixture maintenance usage audit failure".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn cancelled_maintenance_joins_and_rolls_back_when_usage_audit_fails() {
+    let engine = Arc::new(GatedMaintenanceEngine::new(
+        ContextMaintenanceTrigger::UserInput,
+    ));
+    let model = Arc::new(RecordingModel::default());
+    let (handle, _task) = spawn_runtime(Arc::new(RuntimeServices::new(
+        CoreAuthorityConfig::default(),
+        engine.clone(),
+        model.clone(),
+        Arc::new(super::harness::TestToolDispatcher),
+        Arc::new(PolicyApprovalGate::read_only()),
+        Some(Arc::new(RejectUsageJournal)),
+    )));
+    handle.start().await.unwrap();
+    handle
+        .set_focus("audit failure cleanup".into())
+        .await
+        .unwrap();
+    let waiting = tokio::spawn({
+        let handle = handle.clone();
+        async move { handle.user_message("cancelled body".into()).await }
+    });
+    engine.wait_entered().await;
+    handle
+        .user_message("queued correction".into())
+        .await
+        .unwrap();
+    let cancelled = handle.cancel_turn().await;
+    let input_result = waiting.await.unwrap();
+    assert!(matches!(cancelled, Err(AgentError::RecoveryRequired(_))));
+    assert!(matches!(input_result, Err(AgentError::Cancelled)));
+    assert!(engine.aborted.load(Ordering::SeqCst));
+    assert_eq!(engine.restores.load(Ordering::SeqCst), 1);
+    assert!(engine.bodies.lock().unwrap().is_empty());
+    assert_eq!(model.calls.load(Ordering::SeqCst), 0);
+    assert!(matches!(
+        handle.user_message("must stay fenced".into()).await,
+        Err(AgentError::RecoveryRequired(_))
+    ));
+    handle.stop().await.unwrap();
+}
+
+fn live_budget_feedback() -> agent_contracts::CumulativeBudgetFeedback {
+    serde_json::from_value(serde_json::json!({"state":"current","snapshot":{
+        "schema":agent_contracts::CUMULATIVE_BUDGET_SCHEMA,"scope":"b".repeat(32),"sequence":4,
+        "request_limit":20,"requests_used":3,"input_limit":1000,"output_limit":2000,
+        "input_committed":400,"output_committed":50,"input_reserved":300,"output_reserved":100,
+        "unknown_input_reserved":300,"unknown_output_reserved":100,"unknown_requests":1,
+        "observed_input_reservation_peak":300,"observed_output_reservation_peak":100,"admission_closed":false
+    }})).unwrap()
+}
+
+async fn autonomous_input_runtime(
+    engine: Arc<GatedMaintenanceEngine>,
+    model: Arc<RecordingModel>,
+) -> (agent_runtime::RuntimeInstance, tempfile::TempDir) {
+    let directory = tempfile::tempdir().unwrap();
+    let workspace = Arc::new(
+        agent_workspace::Workspace::open(directory.path())
+            .await
+            .unwrap(),
+    );
+    let services = RuntimeServices::try_new(
+        CoreAuthorityConfig {
+            max_tool_rounds: 5,
+            ..Default::default()
+        },
+        engine,
+        model,
+        Arc::new(tool_runtime::BuiltinToolDispatcher::new((*workspace).clone()).unwrap()),
+        Arc::new(PolicyApprovalGate::read_only()),
+        None,
+        agent_runtime::AuthorityRecoveryServices::new(
+            Arc::new(
+                agent_storage::FileOperationJournal::open(
+                    directory.path().join("operations.jsonl"),
+                )
+                .unwrap()
+                .0,
+            ),
+            None,
+        ),
+    )
+    .unwrap()
+    .with_artifact_workspace(workspace);
+    let mut modules = agent_runtime::ModuleHost::new();
+    modules.start().await.unwrap();
+    let runtime = agent_runtime::RuntimeInstance::spawn(modules, services);
+    runtime.start().await.unwrap();
+    runtime
+        .handle()
+        .enable_autonomous_execution(agent_runtime::AutonomousExecutionPolicy {
+            max_final_reviews: 2,
+            max_duration_ms: 60_000,
+        })
+        .await
+        .unwrap();
+    runtime
+        .handle()
+        .set_focus("bounded correction".into())
+        .await
+        .unwrap();
+    (runtime, directory)
+}
+
+async fn completed_events(
+    events: &mut tokio::sync::broadcast::Receiver<agent_contracts::RuntimeEventEnvelope>,
+) -> Vec<RuntimeEvent> {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let mut rows = Vec::new();
+        loop {
+            let event = events.recv().await.unwrap().event;
+            if matches!(
+                event,
+                RuntimeEvent::TurnFailed { .. } | RuntimeEvent::RecoveryRequired
+            ) {
+                panic!("corrected turn failed: {event:?}; preceding events: {rows:#?}");
+            }
+            let completed = matches!(event, RuntimeEvent::TurnCompleted);
+            rows.push(event);
+            if completed {
+                return rows;
+            }
+        }
+    })
+    .await
+    .expect("bounded corrected turn")
+}
+
+#[tokio::test]
+async fn autonomous_maintenance_cancel_preserves_correction_budget_and_recovery_fence() {
+    for rollback_fails in [false, true] {
+        let engine = Arc::new(GatedMaintenanceEngine::new(
+            ContextMaintenanceTrigger::BeforeModel,
+        ));
+        let model = Arc::new(RecordingModel::default());
+        *model.budget_feedback.lock().unwrap() = Some(live_budget_feedback());
+        let (runtime, _directory) = autonomous_input_runtime(engine.clone(), model.clone()).await;
+        let original = runtime.checkpoint().await.unwrap();
+        let task_id = original.tasks.tasks[0].id;
+        let deadline = original.tasks.tasks[0]
+            .resume
+            .autonomous_budget
+            .as_ref()
+            .unwrap()
+            .deadline_ms;
+        let handle = runtime.handle();
+        let mut events = handle.subscribe();
+        handle
+            .user_message("original directive".into())
+            .await
+            .unwrap();
+        engine.wait_entered().await;
+        let correction = handle
+            .steer_active_task("CORRECTED bounded directive".into(), Some(task_id))
+            .await
+            .unwrap();
+        assert_eq!(
+            correction,
+            agent_runtime::SteeringOutcome::Accepted {
+                disposition: agent_runtime::SteeringDisposition::Queued,
+                task_id,
+            }
+        );
+        // The trusted source advances independently of Context rollback.
+        let mut exhausted = live_budget_feedback();
+        let snapshot = exhausted.snapshot.as_mut().unwrap();
+        snapshot.sequence += 1;
+        snapshot.input_committed = 700;
+        *model.budget_feedback.lock().unwrap() = Some(exhausted.clone());
+        engine.enabled.store(false, Ordering::SeqCst);
+        engine.fail_restore.store(rollback_fails, Ordering::SeqCst);
+        let cancelled = tokio::time::timeout(Duration::from_secs(3), handle.cancel_turn())
+            .await
+            .unwrap();
+        assert!(engine.aborted.load(Ordering::SeqCst));
+        assert_eq!(model.calls.load(Ordering::SeqCst), 0);
+        if rollback_fails {
+            assert!(matches!(cancelled, Err(AgentError::RecoveryRequired(_))));
+            assert!(matches!(
+                handle.user_message("must remain fenced".into()).await,
+                Err(AgentError::RecoveryRequired(_))
+            ));
+            assert!(
+                !engine
+                    .bodies
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|body| body.contains("CORRECTED"))
+            );
+            let mut observed = Vec::new();
+            while let Ok(envelope) = events.try_recv() {
+                observed.push(envelope.event);
+            }
+            assert_eq!(
+                observed
+                    .iter()
+                    .filter(|event| matches!(
+                        event,
+                        RuntimeEvent::ModelUsed {
+                            role: agent_contracts::ModelCallRole::Maintenance,
+                            usage_identity: agent_contracts::UsageIdentity::Unknown,
+                            ..
+                        }
+                    ))
+                    .count(),
+                1
+            );
+            assert!(
+                !observed
+                    .iter()
+                    .any(|event| matches!(event, RuntimeEvent::TurnCompleted))
+            );
+        } else {
+            assert!(matches!(
+                cancelled.unwrap(),
+                agent_contracts::TurnCancelAck::Cancelled { .. }
+            ));
+            let observed = completed_events(&mut events).await;
+            assert!(observed.iter().any(|event| matches!(
+                event,
+                RuntimeEvent::AutonomousExecutionStopped {
+                    reason: agent_contracts::AutonomousStopReason::CumulativeBudget,
+                    ..
+                }
+            )));
+            assert_eq!(
+                engine
+                    .bodies
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .filter(|body| body.as_str() == "user:CORRECTED bounded directive")
+                    .count(),
+                1
+            );
+            let checkpoint = runtime.checkpoint().await.unwrap();
+            assert_eq!(checkpoint.tasks.tasks.len(), 1);
+            assert_eq!(checkpoint.tasks.tasks[0].id, task_id);
+            assert_eq!(
+                checkpoint.tasks.tasks[0].turn_intent,
+                "CORRECTED bounded directive"
+            );
+            let budget = checkpoint.tasks.tasks[0]
+                .resume
+                .autonomous_budget
+                .as_ref()
+                .unwrap();
+            assert_eq!(budget.decisions_used, 1);
+            assert_eq!(budget.deadline_ms, deadline);
+            runtime.restore(original).await.unwrap();
+            handle
+                .user_message("after old checkpoint restore".into())
+                .await
+                .unwrap();
+            completed_events(&mut events).await;
+            let checkpoint = runtime.checkpoint().await.unwrap();
+            let budget = checkpoint.tasks.tasks[0]
+                .resume
+                .autonomous_budget
+                .as_ref()
+                .unwrap();
+            assert_eq!(budget.decisions_used, 1);
+            assert_eq!(budget.deadline_ms, deadline);
+            assert_eq!(model.calls.load(Ordering::SeqCst), 0);
+        }
+        assert_eq!(model.cumulative_budget_feedback(), Some(exhausted));
+        runtime.shutdown().await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn autonomous_correction_continues_after_cancel_and_restore_without_budget_refund() {
+    for unavailable in [false, true] {
+        let engine = Arc::new(GatedMaintenanceEngine::new(
+            ContextMaintenanceTrigger::BeforeModel,
+        ));
+        let model = Arc::new(RecordingModel::default());
+        *model.budget_feedback.lock().unwrap() = Some(live_budget_feedback());
+        let (runtime, _directory) = autonomous_input_runtime(engine.clone(), model.clone()).await;
+        let original = runtime.checkpoint().await.unwrap();
+        let task_id = original.tasks.tasks[0].id;
+        let deadline = original.tasks.tasks[0]
+            .resume
+            .autonomous_budget
+            .as_ref()
+            .unwrap()
+            .deadline_ms;
+        let handle = runtime.handle();
+        let mut events = handle.subscribe();
+        handle
+            .user_message("original directive".into())
+            .await
+            .unwrap();
+        engine.wait_entered().await;
+        handle
+            .steer_active_task("CORRECTED retained directive".into(), Some(task_id))
+            .await
+            .unwrap();
+        let mut latest = live_budget_feedback();
+        latest.snapshot.as_mut().unwrap().sequence += 1;
+        latest.snapshot.as_mut().unwrap().input_committed = 550;
+        if unavailable {
+            latest.state = agent_contracts::CumulativeBudgetState::Unavailable;
+        }
+        *model.budget_feedback.lock().unwrap() = Some(latest.clone());
+        engine.enabled.store(false, Ordering::SeqCst);
+        handle.cancel_turn().await.unwrap();
+        completed_events(&mut events).await;
+        {
+            let requests = model.requests.lock().unwrap();
+            assert_eq!(requests.len(), 3);
+            let data = requests[0]
+                .messages
+                .iter()
+                .find(|message| message.content.contains("AUTONOMOUS RUN"))
+                .expect("the request must carry current autonomous state");
+            assert_eq!(data.role, agent_contracts::ModelRole::User);
+            assert!(data.content.contains(if unavailable {
+                "input_remaining=unknown"
+            } else {
+                "input_remaining=150"
+            }));
+            assert!(data.content.contains("unknown_input_retained=300"));
+            assert!(
+                requests[0]
+                    .messages
+                    .iter()
+                    .any(|message| message.content.contains("CORRECTED retained directive"))
+            );
+        }
+        let checkpoint = runtime.checkpoint().await.unwrap();
+        assert_eq!(checkpoint.tasks.tasks[0].id, task_id);
+        assert!(checkpoint.tasks.completed.is_empty());
+        assert_eq!(
+            checkpoint.tasks.tasks[0]
+                .resume
+                .autonomous_budget
+                .as_ref()
+                .unwrap()
+                .decisions_used,
+            4
+        );
+        runtime.restore(original).await.unwrap();
+        handle
+            .user_message("after old checkpoint restore".into())
+            .await
+            .unwrap();
+        let observed = completed_events(&mut events).await;
+        assert!(observed.iter().any(|event| matches!(
+            event,
+            RuntimeEvent::AutonomousExecutionStopped {
+                reason: agent_contracts::AutonomousStopReason::DecisionBudget,
+                ..
+            }
+        )));
+        let checkpoint = runtime.checkpoint().await.unwrap();
+        let budget = checkpoint.tasks.tasks[0]
+            .resume
+            .autonomous_budget
+            .as_ref()
+            .unwrap();
+        assert_eq!(budget.decisions_used, 5);
+        assert_eq!(budget.reviews_used, 2);
+        assert_eq!(budget.deadline_ms, deadline);
+        assert_eq!(model.calls.load(Ordering::SeqCst), 4);
+        assert_eq!(model.cumulative_budget_feedback(), Some(latest));
+        runtime.shutdown().await.unwrap();
+    }
 }
 
 #[tokio::test]

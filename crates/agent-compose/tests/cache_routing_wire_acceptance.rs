@@ -1,9 +1,11 @@
 //! C1/C2 KV wiring — wire acceptance over the REAL production chain, not a
-//! hand-filled DTO: `build_context_engine` / `compose` assemble the runtime,
+//! hand-filled DTO: `build_context_engine` and the shared composition assemble the runtime,
 //! the actor stamps the routing key at its single production call site, and
 //! the real OpenAI Responses transport emits HTTP against a local capture
 //! server. Nothing in this file writes `prompt_cache_key`,
 //! `prompt_cache_options` or `prompt_cache_breakpoint` itself.
+//! These fixtures explicitly exercise CurrentStateLast's declared evidence
+//! split. The protocol-first adaptive path lives in adaptive_cache_flow.
 //!
 //! Covered here beyond `cache_wire_flow.rs`:
 //! - the key's exact composed identity: the R6 encoding is a versioned,
@@ -17,11 +19,10 @@
 //!   (`compaction|maintenance`, its own ExplicitOnly ZERO-breakpoint
 //!   no-write shape and the compaction output cap on the wire);
 //! - multi-breakpoint mapping: B0 stable policy / B1 declared epoch evidence
-//!   are per-item sibling fields whose contents really separate the stable
+//!   are content-block fields whose contents separate the stable
 //!   prefix from the volatile tail (the current turn text sits after B1);
-//! - an empty stable set declares ONLY B0 in the DECLARED sibling form —
-//!   never the legacy whole-frame `None` shape whose breakpoint rides inside
-//!   a rewritten content array;
+//! - an empty stable set can declare the policy and historical creation
+//!   purpose, without marking the current directive;
 //! - an endpoint that never confirmed the capability (ProviderDefault)
 //!   strips every cache field from the wire even though the runtime stamped
 //!   the request.
@@ -31,11 +32,12 @@ use std::sync::{Arc, Mutex, Once};
 use std::time::Duration;
 
 use agent_compose::{
-    ComposeConfig, ContextPolicy, MaintenanceBudget, build_context_engine, compose,
+    ComposeConfig, ContextPolicy, MaintenanceBudget, build_context_engine,
+    compose_with_prompt_layout,
 };
 use agent_contracts::{
     COMPACTION_OUTPUT_CHARS, ContextIngress, ContextMaintenanceTrigger, PromptCacheRouting,
-    RuntimeEvent, RuntimeEventEnvelope, TaskId,
+    PromptLayout, RuntimeEvent, RuntimeEventEnvelope, TaskId,
 };
 use agent_core::PolicyApprovalGate;
 use agent_workspace::Workspace;
@@ -160,12 +162,9 @@ fn wire_provider(
         sampling: provider_openai::SamplingPolicy::ProviderDefault,
     };
     let client = reqwest::Client::builder().no_proxy().build().unwrap();
-    let provider = match cache_mode {
-        OpenAiPromptCacheMode::ResponsesExplicit => OpenAiProvider::with_client(config, client)
-            .with_prompt_cache_mode(cache_mode)
-            .expect("responses protocol supports the explicit cache mode"),
-        OpenAiPromptCacheMode::ProviderDefault => OpenAiProvider::with_client(config, client),
-    };
+    let provider = OpenAiProvider::with_client(config, client)
+        .with_prompt_cache_mode(cache_mode)
+        .expect("fixture requires a Responses-compatible cache mode");
     Arc::new(provider)
 }
 
@@ -387,7 +386,9 @@ async fn routing_keys_route_by_task_and_lane_on_the_wire() {
         mcp_servers: Vec::new(),
         plugins: None,
     };
-    let composed = compose(config).await.unwrap();
+    let composed = compose_with_prompt_layout(config, PromptLayout::CurrentStateLast)
+        .await
+        .unwrap();
     composed.instance.start().await.unwrap();
     let handle = composed.handle().clone();
     let mut events = composed.subscribe();
@@ -432,8 +433,9 @@ async fn routing_keys_route_by_task_and_lane_on_the_wire() {
 
     // Classify the lanes by content: the compactor's system prompt is a
     // production constant; main-lane requests carry the tool surface.
-    let is_compactor =
-        |body: &Value| item_text(&body["input"].as_array().unwrap()[0]).contains("compress folded");
+    let is_compactor = |body: &Value| {
+        item_text(&body["input"].as_array().unwrap()[0]).contains("You compress task history")
+    };
     let main_rounds: Vec<usize> = (0..parsed.len())
         .filter(|round| !is_compactor(&parsed[*round]))
         .collect();
@@ -646,7 +648,7 @@ async fn routing_keys_route_by_task_and_lane_on_the_wire() {
 }
 
 #[tokio::test]
-async fn empty_stable_set_first_request_declares_only_b0_in_the_declared_shape() {
+async fn empty_evidence_first_request_caches_only_policy_and_historical_creation_purpose() {
     allow_loopback_direct();
     let bodies = Arc::new(Mutex::new(Vec::new()));
     let port = spawn_capture_server(Arc::clone(&bodies)).await;
@@ -706,7 +708,9 @@ async fn empty_stable_set_first_request_declares_only_b0_in_the_declared_shape()
         mcp_servers: Vec::new(),
         plugins: None,
     };
-    let composed = compose(config).await.unwrap();
+    let composed = compose_with_prompt_layout(config, PromptLayout::CurrentStateLast)
+        .await
+        .unwrap();
     composed.instance.start().await.unwrap();
     let handle = composed.handle().clone();
     let mut events = composed.subscribe();
@@ -744,17 +748,26 @@ async fn empty_stable_set_first_request_declares_only_b0_in_the_declared_shape()
         "explicit mode with the declared boundary — never a silent provider-default payload"
     );
 
-    // An EMPTY stable set declares only B0, in the DECLARED sibling form.
+    // The evidence set is empty. The independent creation purpose is a
+    // stable User message following B0, with its own declared endpoint.
     // The legacy `None` compatibility shape would instead rewrite the
     // boundary message's content into an array and hide the breakpoint
     // inside it (claiming the whole frame reusable) — a different wire.
     let positions = breakpoint_positions(&body);
     assert_eq!(
         positions,
-        vec![(1, BreakpointForm::ContentPart)],
-        "an empty stable set declares exactly B0 in the content-block form: {positions:?}"
+        vec![
+            (1, BreakpointForm::ContentPart),
+            (2, BreakpointForm::ContentPart)
+        ],
+        "only policy and the original User purpose are cacheable: {positions:?}"
     );
     let input = body["input"].as_array().unwrap();
+    assert_eq!(input[2]["role"], "user");
+    assert!(
+        item_text(&input[2]).starts_with("TASK CREATION PURPOSE")
+            && item_text(&input[2]).contains("empty-set first request")
+    );
     // S2b: the declared breakpoint rewrites string content into the
     // official content-block form — an `input_text` block carrying the
     // breakpoint.
@@ -772,10 +785,10 @@ async fn empty_stable_set_first_request_declares_only_b0_in_the_declared_shape()
     );
     assert!(input.len() > 2, "a volatile tail exists beyond B0");
     let mut turn_text_after_b0 = false;
-    for item in input.iter().skip(2) {
+    for item in input.iter().skip(3) {
         assert!(
             item_breakpoint_form(item).is_none(),
-            "nothing beyond the stable policy may be declared cacheable"
+            "nothing beyond the stable creation purpose may be declared cacheable"
         );
         if item_text(item).contains("empty stable set") {
             turn_text_after_b0 = true;
@@ -844,7 +857,9 @@ async fn unconfirmed_endpoint_strips_every_cache_field_from_the_wire() {
         mcp_servers: Vec::new(),
         plugins: None,
     };
-    let composed = compose(config).await.unwrap();
+    let composed = compose_with_prompt_layout(config, PromptLayout::CurrentStateLast)
+        .await
+        .unwrap();
     composed.instance.start().await.unwrap();
     let handle = composed.handle().clone();
     let mut events = composed.subscribe();

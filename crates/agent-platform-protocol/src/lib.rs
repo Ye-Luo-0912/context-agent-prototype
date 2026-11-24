@@ -18,6 +18,8 @@ mod contract;
 mod digest;
 mod error;
 mod ids;
+mod input_control;
+pub use input_control::*;
 mod json;
 mod operation;
 mod validation;

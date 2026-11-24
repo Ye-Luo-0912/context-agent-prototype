@@ -11,8 +11,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_compose::{
-    ComposeConfig, ContextPolicy, HostToolPolicyRegistry, ModelSelection, build_context_engine,
-    compose, maintenance_budget_from_env, try_maintenance_transport_from_env, try_model_from_env,
+    ComposeConfig, ContextPolicy, HostToolPolicyRegistry, ModelSelection, SystemPolicy,
+    build_context_engine, compose_with_system_policy, maintenance_budget_from_env,
+    try_maintenance_transport_from_env, try_model_from_env,
 };
 use agent_core::{ApprovalBroker, InteractiveApprovalGate, PolicyApprovalGate, TaskApprovalGate};
 use agent_host::{
@@ -23,7 +24,7 @@ use agent_runtime::WorkControlSessionRegistry;
 use agent_storage::FileEventJournal;
 use agent_workspace::{Workspace, WorkspaceOutputBroker};
 use anyhow::Context as _;
-use tool_runtime::{BuiltinToolDispatcher, VerificationRecipes};
+use tool_runtime::{BuiltinToolDispatcher, CargoIntegrationTarget, VerificationRecipes};
 
 struct Args {
     workdir: Option<std::path::PathBuf>,
@@ -35,7 +36,15 @@ struct Args {
     /// the runtime's own store — never a file-name guess; a refused store
     /// fails startup closed).
     restore_latest: bool,
+    session: Option<String>,
+    isolated: bool,
+    sessions_root: Option<std::path::PathBuf>,
+    list_sessions: bool,
+    search_sessions: Option<String>,
+    sessions_after: Option<String>,
+    cargo_test_targets: Vec<CargoIntegrationTarget>,
     context_policy: Option<String>,
+    system_policy_file: Option<std::path::PathBuf>,
     /// F5: the finite per-turn MODEL-round budget for this host's runs. Parsed
     /// through the shared strict validator; unset inherits the kernel default,
     /// and the effective value is reported on every snapshot either way.
@@ -56,7 +65,15 @@ fn parse_args() -> anyhow::Result<Args> {
         socket: None,
         read_only: false,
         restore_latest: false,
+        session: None,
+        isolated: false,
+        sessions_root: None,
+        list_sessions: false,
+        search_sessions: None,
+        sessions_after: None,
+        cargo_test_targets: Vec::new(),
         context_policy: None,
+        system_policy_file: None,
         max_rounds: None,
         mcp_config: None,
         plugins_root: None,
@@ -71,8 +88,45 @@ fn parse_args() -> anyhow::Result<Args> {
             "--socket" => args.socket = Some(iter.next().context("--socket needs a path")?.into()),
             "--read-only" => args.read_only = true,
             "--restore-latest" => args.restore_latest = true,
+            "--session" if args.session.is_none() => {
+                args.session = Some(iter.next().context("--session needs a name")?)
+            }
+            "--isolated" if !args.isolated => args.isolated = true,
+            "--sessions-root" if args.sessions_root.is_none() => {
+                args.sessions_root =
+                    Some(iter.next().context("--sessions-root needs a path")?.into());
+            }
+            "--list-sessions" if !args.list_sessions => args.list_sessions = true,
+            "--search-sessions" if args.search_sessions.is_none() => {
+                args.search_sessions =
+                    Some(iter.next().context("--search-sessions needs a query")?);
+            }
+            "--sessions-after" if args.sessions_after.is_none() => {
+                args.sessions_after = Some(iter.next().context("--sessions-after needs a cursor")?);
+            }
+            "--cargo-test" => {
+                let target = iter.next().context("--cargo-test needs PACKAGE:TARGET")?;
+                let (package, target) = target
+                    .split_once(':')
+                    .context("--cargo-test needs PACKAGE:TARGET")?;
+                if args.cargo_test_targets.len() == tool_runtime::MAX_VERIFICATION_RECIPES {
+                    anyhow::bail!("too many Cargo integration targets");
+                }
+                args.cargo_test_targets.push(CargoIntegrationTarget {
+                    base_recipe: "rust.workspace".into(),
+                    package: package.into(),
+                    target: target.into(),
+                });
+            }
             "--context-policy" => {
                 args.context_policy = Some(iter.next().context("--context-policy needs a value")?)
+            }
+            "--system-policy-file" if args.system_policy_file.is_none() => {
+                args.system_policy_file = Some(
+                    iter.next()
+                        .context("--system-policy-file needs a path")?
+                        .into(),
+                );
             }
             // F5: the same strict rule the TUI applies, so the two entry
             // points cannot disagree about what a legal budget is. An invalid
@@ -91,13 +145,34 @@ fn parse_args() -> anyhow::Result<Args> {
             "--plugins-root" => {
                 args.plugins_root = Some(iter.next().context("--plugins-root needs a path")?.into())
             }
-            other => anyhow::bail!(
-                "unknown argument {other:?}; see --help in the TUI for the full CLI story"
-            ),
+            other => anyhow::bail!("unknown argument {other:?}; use agent-host --help"),
         }
     }
     if args.pipe.is_some() && args.socket.is_some() {
         anyhow::bail!("choose one endpoint: --pipe (Windows) or --socket (Unix)");
+    }
+    let discovery = args.list_sessions || args.search_sessions.is_some();
+    if discovery && !args.cargo_test_targets.is_empty() {
+        anyhow::bail!("--cargo-test is a runtime option");
+    }
+    if discovery
+        && (args.session.is_some()
+            || args.restore_latest
+            || args.pipe.is_some()
+            || args.socket.is_some())
+    {
+        anyhow::bail!("session discovery cannot be combined with opening a Runtime");
+    }
+    if args.list_sessions && args.search_sessions.is_some()
+        || args.sessions_after.is_some() && args.search_sessions.is_none()
+    {
+        anyhow::bail!("choose --list-sessions or --search-sessions [--sessions-after CURSOR]");
+    }
+    if args.sessions_root.is_some() && args.session.is_none() && !discovery {
+        anyhow::bail!("--sessions-root requires a session name or discovery command");
+    }
+    if args.isolated && args.session.is_none() {
+        anyhow::bail!("--isolated requires --session");
     }
     Ok(args)
 }
@@ -108,6 +183,35 @@ fn resolve_endpoint(args: &Args, workspace_root: &std::path::Path) -> LocalEndpo
         (None, Some(path)) => LocalEndpoint::UnixSocket(path.clone()),
         (None, None) => default_endpoint(workspace_root),
     }
+}
+
+fn named_session_home(args: &Args) -> anyhow::Result<std::path::PathBuf> {
+    if let Some(home) = &args.sessions_root {
+        return Ok(home.clone());
+    }
+    #[cfg(windows)]
+    let home = std::env::var_os("LOCALAPPDATA");
+    #[cfg(unix)]
+    let home = std::env::var_os("HOME");
+    Ok(std::path::PathBuf::from(
+        home.context("set --sessions-root to an absolute operator-owned directory")?,
+    )
+    .join(".focus-agent-sessions"))
+}
+
+fn named_session_endpoint(
+    args: &Args,
+    session: &agent_compose::sessions::NamedSession,
+) -> LocalEndpoint {
+    #[cfg(windows)]
+    if args.pipe.is_none() && args.socket.is_none() {
+        let key = agent_contracts::ContentDigest::sha256_bytes(
+            session.state_dir().as_os_str().as_encoded_bytes(),
+        )
+        .to_string();
+        return LocalEndpoint::NamedPipe(format!("focus-agent.session-{}", &key[..24]));
+    }
+    resolve_endpoint(args, session.state_dir())
 }
 
 #[cfg(windows)]
@@ -139,30 +243,70 @@ async fn main() -> anyhow::Result<()> {
 }
 
 async fn real_main() -> anyhow::Result<()> {
+    if std::env::args().skip(1).eq(["--help"]) {
+        println!(
+            "Usage: agent-host [--workdir PATH] [--pipe NAME | --socket PATH]\n\
+             Session: --session NAME [--isolated] [--sessions-root PATH]\n\
+             Discovery: --list-sessions | --search-sessions QUERY [--sessions-after CURSOR]\n\
+             Verification: --cargo-test PACKAGE:TARGET (repeatable)\n\
+             Runtime: --read-only --restore-latest --context-policy append|rolling|dynamic|service --system-policy-file PATH\n\
+             Limits and capabilities: --max-rounds COUNT --mcp-config PATH --plugins-root PATH"
+        );
+        return Ok(());
+    }
     let args = parse_args()?;
     let root = args
         .workdir
         .clone()
         .unwrap_or(std::env::current_dir().context("current directory")?);
+    if args.list_sessions {
+        let sessions =
+            agent_compose::sessions::NamedSession::list(&root, &named_session_home(&args)?).await?;
+        println!(
+            "{}",
+            serde_json::json!({"workspace": root, "sessions": sessions})
+        );
+        return Ok(());
+    }
+    if let Some(query) = &args.search_sessions {
+        let page = agent_compose::sessions::NamedSession::search(
+            &root,
+            &named_session_home(&args)?,
+            query,
+            args.sessions_after.as_deref(),
+        )
+        .await?;
+        println!("{}", serde_json::json!({"workspace":root,"search":page}));
+        return Ok(());
+    }
     let policy = match &args.context_policy {
         Some(raw) => ContextPolicy::from_str_checked(raw)?,
         None => ContextPolicy::Rolling,
     };
+    let named_location = args
+        .session
+        .as_deref()
+        .map(|name| named_session_home(&args).map(|home| (name, home)))
+        .transpose()?;
+    let mut agent_roots = vec![root.as_path()];
+    agent_roots.extend(named_location.iter().map(|(_, home)| home.as_path()));
+    let system_policy = SystemPolicy::load(args.system_policy_file.as_deref(), &agent_roots)?;
+    eprintln!("host: system_policy_sha256={}", system_policy.digest());
 
-    let (model, provider_profile_digest, prompt_cache_mode, cache_endpoint) =
-        match try_model_from_env()? {
-            ModelSelection::Mock(mock) => {
-                eprintln!("host: demo mode (AGENT_DEMO=1) selected the mock transport");
-                (mock, None, None, None)
-            }
-            ModelSelection::Provider(provider, profile) => {
-                eprintln!("host: {}", profile.banner());
-                let digest = profile.digest();
-                let cache_mode = profile.prompt_cache_mode.as_str().to_owned();
-                let endpoint = profile.base_url.clone();
-                (provider, Some(digest), Some(cache_mode), Some(endpoint))
-            }
-        };
+    let (model, provider_profile) = match try_model_from_env()? {
+        ModelSelection::Mock(mock) => {
+            eprintln!("host: demo mode (AGENT_DEMO=1) selected the mock transport");
+            (mock, None)
+        }
+        ModelSelection::Provider(provider, profile) => {
+            eprintln!("host: {}", profile.banner());
+            (provider, Some(profile))
+        }
+    };
+    let provider_profile_digest = provider_profile.as_ref().map(|profile| profile.digest());
+    let prompt_cache_mode = provider_profile
+        .as_ref()
+        .map(|profile| profile.prompt_cache_mode.as_str().to_owned());
 
     // COST-4 (D02): an optional independent maintenance transport (its own
     // time bound) owns compaction calls; absent, the main model serves.
@@ -172,17 +316,44 @@ async fn real_main() -> anyhow::Result<()> {
         eprintln!("host: maintenance transport active (MAINTENANCE_TIMEOUT_SECS)");
     }
 
-    let workspace = Workspace::open(&root).await?;
-    let single = SingleInstance::acquire(workspace.state_dir())?;
-    eprintln!("host: workspace {}", root.display());
-    // N04: the composition root's stable cache-routing namespace — the
-    // host workspace + configured endpoint identify the isolation domain;
-    // the per-task/lane suffix is derived at the request build point.
-    let cache_routing = cache_endpoint.map(|endpoint| agent_contracts::PromptCacheRouting {
-        isolation: "host".to_string(),
-        workspace: workspace.root().display().to_string(),
-        endpoint,
-    });
+    let named = match named_location {
+        Some((name, home)) => {
+            Some(agent_compose::sessions::NamedSession::open(&root, &home, name).await?)
+        }
+        None => None,
+    };
+    let _named_lock = named
+        .as_ref()
+        .map(|session| session.acquire())
+        .transpose()?;
+    let plan = match &named {
+        Some(session) => Some(session.plan(args.isolated).await?),
+        None => None,
+    };
+    if plan
+        .as_ref()
+        .is_some_and(|plan| plan.has_autonomous_budget())
+    {
+        anyhow::bail!(
+            "the session carries an autonomous budget; resume with agent-session and its operator settings"
+        );
+    }
+    let workspace = match &plan {
+        Some(plan) => plan.open_workspace().await?,
+        None => Workspace::open(&root).await?,
+    };
+    let resume = plan.and_then(|plan| plan.checkpoint);
+    let single = named
+        .is_none()
+        .then(|| SingleInstance::acquire(workspace.state_dir()))
+        .transpose()?;
+    eprintln!("host: workspace {}", workspace.root().display());
+    let cache_routing = agent_compose::runtime_cache_routing(
+        "host",
+        named.is_some(),
+        &workspace,
+        provider_profile.as_ref(),
+    )?;
     let maintenance_cache_key = cache_routing
         .as_ref()
         .map(|routing| routing.key_for("compaction", "maintenance"));
@@ -199,7 +370,11 @@ async fn real_main() -> anyhow::Result<()> {
         maintenance_cache_key,
     )
     .await?;
-    let verification_recipes = Arc::new(VerificationRecipes::discover(&workspace)?);
+    let verification_recipes = Arc::new(
+        VerificationRecipes::discover(&workspace)?
+            .with_cargo_integration_targets(&args.cargo_test_targets)
+            .map_err(anyhow::Error::msg)?,
+    );
     let host_policies = Arc::new(
         HostToolPolicyRegistry::with_builtins_and_verification(&verification_recipes)
             .map_err(anyhow::Error::msg)?,
@@ -229,14 +404,14 @@ async fn real_main() -> anyhow::Result<()> {
         )
     };
 
-    let base_tools = Arc::new(
+    let base_tools = Arc::new(agent_compose::native_services::install_from_env(
         BuiltinToolDispatcher::with_config_recipes_and_host_death_watchdog(
             workspace.clone(),
             Default::default(),
             (*verification_recipes).clone(),
             true,
         ),
-    );
+    )?);
     let artifact_store = Arc::new(workspace.clone());
     let output_broker = Arc::new(WorkspaceOutputBroker::new(workspace.clone().into()));
 
@@ -314,13 +489,23 @@ async fn real_main() -> anyhow::Result<()> {
     config.verification_recipes = Some(verification_recipes);
     config.mcp_servers = mcp_servers;
     config.plugins = plugins;
-    let composed = compose(config).await?;
+    let composed = compose_with_system_policy(config, system_policy).await?;
 
     // Subscribe before start, exactly like every other composition root.
     let _run_events = composed.subscribe();
     composed.instance.start().await?;
 
-    if args.restore_latest {
+    if let Some(session) = &named {
+        let resumed = resume.is_some();
+        session.boot(&composed.instance, &workspace, resume).await?;
+        let mode = if workspace.task_binding().is_some() {
+            "isolated workspace"
+        } else {
+            "shared workspace"
+        };
+        let startup = if resumed { "restored" } else { "initialized" };
+        eprintln!("host: named session {} ({mode}, {startup})", session.name());
+    } else if args.restore_latest {
         // The same resolution the TUI's `--restore=latest` performs: the
         // newest store artifact that fully verifies (envelope checksum,
         // bounds, version/compat), skipping invalid candidates visibly and
@@ -388,7 +573,10 @@ async fn real_main() -> anyhow::Result<()> {
         run_config: Some(run_config),
     };
     let stop = Arc::new(AtomicBool::new(false));
-    let endpoint = resolve_endpoint(&args, &root);
+    let endpoint = named.as_ref().map_or_else(
+        || resolve_endpoint(&args, &root),
+        |session| named_session_endpoint(&args, session),
+    );
     let server = HostServer {
         endpoint: endpoint.clone(),
         read_only: args.read_only,

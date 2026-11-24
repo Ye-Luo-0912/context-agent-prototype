@@ -44,6 +44,7 @@ impl ModelTransport for ScriptedToolModel {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             });
         };
         Ok(ModelOutput {
@@ -54,6 +55,7 @@ impl ModelTransport for ScriptedToolModel {
                 arguments: json!({"path": "a/b/file.txt"}),
             }],
             usage: Default::default(),
+            response_state: None,
         })
     }
 }

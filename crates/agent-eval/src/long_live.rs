@@ -153,6 +153,7 @@ pub enum CellFailureClass {
     Model,
     InputBudget,
     RoundBudget,
+    RunBudget,
     Runtime,
 }
 
@@ -166,6 +167,7 @@ impl CellFailureClass {
             Self::Model => "model",
             Self::InputBudget => "input_budget",
             Self::RoundBudget => "round_budget",
+            Self::RunBudget => "run_budget",
             Self::Runtime => "runtime",
         }
     }
@@ -181,11 +183,18 @@ impl CellFailureClass {
 impl From<RuntimeFailureClass> for CellFailureClass {
     fn from(value: RuntimeFailureClass) -> Self {
         match value {
-            RuntimeFailureClass::ProviderTransport => Self::ProviderTransport,
+            RuntimeFailureClass::ProviderTransport
+            | RuntimeFailureClass::ProviderTimeout
+            | RuntimeFailureClass::ProviderIncompleteStream => Self::ProviderTransport,
             RuntimeFailureClass::ModelOutputLimit => Self::ModelOutputLimit,
             RuntimeFailureClass::Model => Self::Model,
             RuntimeFailureClass::InputBudget => Self::InputBudget,
             RuntimeFailureClass::RoundBudget => Self::RoundBudget,
+            RuntimeFailureClass::RunInputBudget
+            | RuntimeFailureClass::RunOutputBudget
+            | RuntimeFailureClass::RunRequestBudget
+            | RuntimeFailureClass::RunCostBudget
+            | RuntimeFailureClass::RunBudget => Self::RunBudget,
             RuntimeFailureClass::Runtime => Self::Runtime,
         }
     }
@@ -2305,7 +2314,7 @@ pub async fn run_pack_cell_retrying(
             repeat,
             repeats,
             true,
-        );
+        )?;
         let mut outcome = run_pack_cell(
             pack,
             mode,
@@ -2562,124 +2571,43 @@ async fn run_cargo_test(root: &Path, args: &[&str]) -> HiddenCommandResult {
 /// evidence hash. Cargo runs additionally pin the target directory and
 /// quiet the terminal color, exactly like the file-suite runner.
 async fn run_tree_bounded(root: &Path, argv: &[String], timeout: Duration) -> HiddenCommandResult {
-    use std::process::Stdio;
-
-    let mut record = HiddenCommandResult {
-        argv: argv.to_vec(),
-        expect_exit: 0,
-        exit: None,
-        timed_out: false,
-        stdout: String::new(),
-        stderr: String::new(),
-        stdout_truncated: false,
-        stderr_truncated: false,
-        setup_failure: None,
-        passed: false,
-    };
-    if argv.is_empty() {
-        record.stderr = "command argv is empty".to_string();
-        return record;
-    }
-    let mut command = tokio::process::Command::new(&argv[0]);
-    command
-        .args(&argv[1..])
-        .current_dir(root)
-        .env("CARGO_TERM_COLOR", "never")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    if argv.iter().any(|arg| arg == "cargo") {
-        command.env("CARGO_TARGET_DIR", root.join("target"));
-    }
-    #[cfg(unix)]
+    let owned_root = root.to_path_buf();
+    let owned_argv = argv.to_vec();
+    let mut record = match tokio::task::spawn_blocking(move || {
+        crate::suite::run_native_command(&owned_root, &owned_argv, timeout, COMMAND_CAPTURE_CAP)
+    })
+    .await
     {
-        // tokio::process::Command's own unix extension spawns the child as
-        // its own process-group leader, so `kill_process_tree` can signal
-        // the whole tree on timeout instead of leaving descendants running.
-        command.process_group(0);
-    }
-    let mut child = match command.spawn() {
-        Ok(child) => child,
-        Err(e) => {
-            record.stderr = format!("failed to spawn {}: {e}", argv[0]);
-            return record;
-        }
+        Ok(record) => record,
+        Err(error) => HiddenCommandResult {
+            argv: argv.to_vec(),
+            expect_exit: 0,
+            exit: None,
+            timed_out: false,
+            stdout: String::new(),
+            stderr: format!("native command worker did not settle: {error}"),
+            stdout_truncated: false,
+            stderr_truncated: false,
+            setup_failure: None,
+            passed: false,
+        },
     };
-    let pid = child.id();
-    let stdout_task = child.stdout.take().map(|mut pipe| {
-        tokio::spawn(async move {
-            use tokio::io::AsyncReadExt;
-            let mut buffer = Vec::new();
-            let _ = pipe.read_to_end(&mut buffer).await;
-            buffer
-        })
-    });
-    let stderr_task = child.stderr.take().map(|mut pipe| {
-        tokio::spawn(async move {
-            use tokio::io::AsyncReadExt;
-            let mut buffer = Vec::new();
-            let _ = pipe.read_to_end(&mut buffer).await;
-            buffer
-        })
-    });
-    match tokio::time::timeout(timeout, child.wait()).await {
-        Err(_) => {
-            record.timed_out = true;
-            record.stderr = format!("command did not finish within {timeout:?}");
-            if let Some(pid) = pid {
-                let _ = tokio::task::spawn_blocking(move || {
-                    agent_process::kill_process_tree(pid);
-                })
-                .await;
-            }
-            // Reap the direct child so the tree cannot linger as a zombie
-            // or keep running; the wait below must not hang the cell even
-            // if the tree kill failed.
-            let _ = tokio::time::timeout(Duration::from_secs(5), child.wait()).await;
-        }
-        Ok(Err(e)) => {
-            record.stderr = format!("failed to wait for {}: {e}", argv[0]);
-        }
-        Ok(Ok(status)) => {
-            record.exit = status.code();
-            let stdout = match stdout_task {
-                Some(task) => task.await.unwrap_or_default(),
-                None => Vec::new(),
-            };
-            let stderr = match stderr_task {
-                Some(task) => task.await.unwrap_or_default(),
-                None => Vec::new(),
-            };
-            let stdout = String::from_utf8_lossy(&stdout);
-            let stderr = String::from_utf8_lossy(&stderr);
-            record.stdout_truncated = stdout.len() > COMMAND_CAPTURE_CAP;
-            record.stderr_truncated = stderr.len() > COMMAND_CAPTURE_CAP;
-            record.stdout = tail_capture(&stdout);
-            record.stderr = tail_capture(&stderr);
-            let combined = format!("{}\n{stdout}\n{stderr}", record.stdout);
-            let (passed_tests, failed_tests) = parse_test_totals(&combined);
-            record.passed = status.success() && failed_tests == 0 && passed_tests >= 1;
-            if status.success() && passed_tests == 0 {
-                record
-                    .stderr
-                    .push_str("\noracle: cargo test succeeded but executed zero tests");
-            }
+    if record.timed_out {
+        record
+            .stderr
+            .push_str(&format!("\ncommand did not finish within {timeout:?}"));
+    }
+    if record.passed {
+        let (passed_tests, failed_tests) =
+            parse_test_totals(&format!("{}\n{}", record.stdout, record.stderr));
+        record.passed = failed_tests == 0 && passed_tests >= 1;
+        if passed_tests == 0 {
+            record
+                .stderr
+                .push_str("\noracle: cargo test succeeded but executed zero tests");
         }
     }
     record
-}
-
-fn tail_capture(text: &str) -> String {
-    if text.len() <= COMMAND_CAPTURE_CAP {
-        text.to_string()
-    } else {
-        let cut = text.len() - COMMAND_CAPTURE_CAP;
-        let boundary = text[cut..]
-            .find('\n')
-            .map(|offset| cut + offset + 1)
-            .unwrap_or(cut);
-        format!("…{}", &text[boundary..])
-    }
 }
 
 /// Sum the `N passed` / `N failed` counters of every `test result:` line
@@ -3685,10 +3613,8 @@ mod tests {
     }
 
     /// A timed-out bounded run kills the whole tree and reports the
-    /// timeout without hanging the cell. Unix asserts the descendant is
-    /// actually dead; Windows asserts the bounded return plus the timeout
-    /// flag (the tree kill itself is agent-process' `kill_process_tree`,
-    /// covered by its own tests).
+    /// timeout without hanging the cell. Both platforms verify that the
+    /// descendant has exited after the owned containment is settled.
     #[tokio::test]
     async fn run_tree_bounded_timeout_kills_the_process_tree() {
         let dir = tempfile::tempdir().unwrap();
@@ -3771,6 +3697,41 @@ mod tests {
             let out = String::from_utf8_lossy(&probe.stdout);
             assert!(out.trim().is_empty(), "descendant {pid} still alive: {out}");
         }
+    }
+
+    #[tokio::test]
+    async fn run_tree_bounded_parent_exit_settles_pipe_holding_descendants() {
+        let dir = tempfile::tempdir().unwrap();
+        let argv = crate::harvest::python_interpreter()
+            .unwrap()
+            .command_argv([
+                "-c".to_string(),
+                "import subprocess,sys;subprocess.Popen([sys.executable,'-c',\"import time;time.sleep(30);print('LATE_CHILD')\"]);print('test result: ok. 1 passed; 0 failed;',flush=True)".to_string(),
+            ]);
+        let started = Instant::now();
+        let record = run_tree_bounded(dir.path(), &argv, Duration::from_secs(5)).await;
+        assert!(record.passed, "{record:?}");
+        assert!(!record.timed_out && !record.stdout.contains("LATE_CHILD"));
+        assert!(started.elapsed() < Duration::from_secs(3), "{record:?}");
+    }
+
+    #[tokio::test]
+    async fn run_tree_bounded_retains_bounded_utf8_tail_and_test_totals() {
+        let dir = tempfile::tempdir().unwrap();
+        let argv = crate::harvest::python_interpreter()
+            .unwrap()
+            .command_argv([
+                "-c".to_string(),
+                "import sys;sys.stdout.buffer.write(('界'*20000+'\\ntest result: ok. 1 passed; 0 failed;\\n').encode('utf-8'))".to_string(),
+            ]);
+        let record = run_tree_bounded(dir.path(), &argv, Duration::from_secs(5)).await;
+        assert!(record.passed && record.stdout_truncated, "{record:?}");
+        assert!(
+            record
+                .stdout
+                .contains("test result: ok. 1 passed; 0 failed;")
+        );
+        assert!(record.stdout.len() <= COMMAND_CAPTURE_CAP);
     }
 
     /// The harness-owned oracle must accept the reference solution and

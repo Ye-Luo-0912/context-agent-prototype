@@ -81,6 +81,9 @@ impl Module for ToolModule {
     fn register(&self, registry: &mut ServiceRegistry) -> AgentResult<()> {
         registry.register(TOOL_PROVIDER, self.name(), self.tools.clone())
     }
+    async fn stop(&self) -> AgentResult<()> {
+        self.tools.shutdown().await
+    }
 }
 
 pub struct ApprovalModule {

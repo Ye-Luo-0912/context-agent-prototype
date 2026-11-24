@@ -2,6 +2,16 @@ use std::fmt;
 
 use thiserror::Error;
 
+/// Which cumulative limit stopped a model request at a trusted admission relay.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModelAdmissionLimit {
+    Input,
+    Output,
+    Requests,
+    Cost,
+    Budget,
+}
+
 /// Stable categories for model-provider wire damage. These are distinct from
 /// provider-declared model outcomes and retryable connection failures.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +88,12 @@ impl fmt::Display for RetryAfterMillis {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModelTransportProblem {
+    Timeout,
+    IncompleteStream,
+}
+
 #[derive(Debug, Error)]
 pub enum AgentError {
     #[error("invalid request: {0}")]
@@ -99,7 +115,7 @@ pub enum AgentError {
     EmptyCompactionSummary {
         /// The provider's usage report for the (billed) call, when it sent
         /// one. Absent counters stay `None` — never an invented zero.
-        usage: crate::model::ModelUsage,
+        usage: Box<crate::model::ModelUsage>,
     },
 
     /// COST-7 (R3-12): a provider call FAILED after the provider had
@@ -112,7 +128,7 @@ pub enum AgentError {
     FailedWithUsage {
         /// The provider's own report for the failed attempt, verbatim:
         /// absent counters stay `None`, never an invented zero.
-        usage: crate::model::ModelUsage,
+        usage: Box<crate::model::ModelUsage>,
         /// The original failure, preserved so classification (retryable,
         /// output limit, transport) keeps its meaning.
         source: Box<AgentError>,
@@ -135,6 +151,11 @@ pub enum AgentError {
     #[error("model output limit reached: {reason}")]
     ModelOutputLimit { reason: String },
 
+    /// The relay refused this request before forwarding it. Earlier
+    /// attempts retain their independently observed usage.
+    #[error("local model admission refused ({limit:?})")]
+    ModelAdmissionRefused { limit: ModelAdmissionLimit },
+
     /// A process-local safety bound was reached while handling otherwise
     /// unclassified data. This is non-retryable by default: retrying the same
     /// request against the same local limit cannot make more capacity appear.
@@ -147,6 +168,13 @@ pub enum AgentError {
 
     #[error("transport error (retryable={retryable}): {message}")]
     Transport { retryable: bool, message: String },
+
+    #[error("model transport {problem:?} (retryable={retryable}): {message}")]
+    ModelTransport {
+        problem: ModelTransportProblem,
+        retryable: bool,
+        message: String,
+    },
 
     /// A retryable transport failure with a provider-requested minimum wait.
     /// The delay is bounded by construction and retry policy may impose a
@@ -197,7 +225,7 @@ impl AgentError {
     pub fn failed_with_usage(usage: crate::model::ModelUsage, source: AgentError) -> AgentError {
         if usage.has_any_reported() {
             AgentError::FailedWithUsage {
-                usage,
+                usage: Box::new(usage),
                 source: Box::new(source),
             }
         } else {

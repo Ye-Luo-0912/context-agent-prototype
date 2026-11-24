@@ -468,6 +468,8 @@ pub(crate) mod tests {
 
     pub(crate) fn anchor() -> TaskAnchorView {
         TaskAnchorView {
+            user_directives: None,
+            validation_checks: Vec::new(),
             revision: 7,
             original_goal: "repair the retry table".into(),
             current_interpretation: String::new(),
@@ -476,6 +478,7 @@ pub(crate) mod tests {
             plan_progress: vec!["read the runner".into()],
             open_loops: vec!["prove the delay cap".into()],
             next_action: "run the retry verifier".into(),
+            continuation: None,
         }
     }
 

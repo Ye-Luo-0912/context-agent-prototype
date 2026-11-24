@@ -60,8 +60,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use agent_compose::{ComposeConfig, MaintenanceBudget, compose};
-use agent_contracts::{ModelCallRole, PromptCacheRouting, RuntimeEvent, UsageIdentity};
+use agent_compose::{ComposeConfig, MaintenanceBudget, compose, compose_with_prompt_layout};
+use agent_contracts::{
+    ModelCallRole, PromptCacheRouting, PromptLayout, RuntimeEvent, UsageIdentity,
+};
 use agent_core::PolicyApprovalGate;
 use agent_workspace::Workspace;
 use provider_openai::{
@@ -148,30 +150,82 @@ struct ServerState {
     unexpected_rounds: AtomicUsize,
 }
 
-/// The tool's returned continuation clause for the big-log walk, parsed
-/// from a delivered fs.read body (`[coverage] ...; continue with fs.read
-/// path=logs/big.log start_line=N end_line=M`). `None` = the tool offered
-/// no continuation (true EOF for a full walk, or a contract break the
-/// caller must classify).
-fn walk_continuation_clause(body_text: &str) -> Option<(u64, u64)> {
-    const CLAUSE_HEAD: &str = "continue with fs.read path=logs/big.log start_line=";
-    const END_MARK: &str = " end_line=";
-    let at = body_text.find(CLAUSE_HEAD)? + CLAUSE_HEAD.len();
-    let rest = &body_text[at..];
-    let start: u64 = rest
-        .chars()
-        .take_while(char::is_ascii_digit)
-        .collect::<String>()
-        .parse()
+/// Consume the actual model-visible JSON continuation, retaining the exact
+/// arguments rather than reconstructing a path or guessing a line window.
+/// No/invalid continuation remains undecidable and fails the walk contract.
+fn walk_continuation_arguments(body_text: &str) -> Option<Value> {
+    let footer = body_text.lines().last()?.strip_prefix("[coverage] ")?;
+    let at = footer.find("continuation=")? + "continuation=".len();
+    let continuation = serde_json::Deserializer::from_str(&footer[at..])
+        .into_iter::<Value>()
+        .next()?
         .ok()?;
-    let end_at = rest.find(END_MARK)? + END_MARK.len();
-    let end: u64 = rest[end_at..]
-        .chars()
-        .take_while(char::is_ascii_digit)
-        .collect::<String>()
-        .parse()
-        .ok()?;
-    Some((start, end))
+    if continuation["suggestion_only"] != true || continuation["next_arguments_omitted"] != false {
+        return None;
+    }
+    let arguments = continuation["next_arguments"].as_object()?;
+    if arguments.get("path")?.as_str()? != BIG_LOG_PATH {
+        return None;
+    }
+    let start = arguments.get("start_line")?.as_u64()?;
+    let end = arguments.get("end_line")?.as_u64()?;
+    (start >= 1 && end >= start).then(|| Value::Object(arguments.clone()))
+}
+
+/// Regression for the test consumer: use a real tool page, not a manually
+/// copied format string that could drift with the producer.
+#[tokio::test]
+async fn sequence_consumer_accepts_the_real_tool_continuation() {
+    use agent_contracts::{
+        CancellationToken, RunId, ToolCall, ToolDispatcher, ToolExecutionRequest, ToolOutcome,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    seed_big_log(dir.path());
+    let workspace = Workspace::open(dir.path()).await.unwrap();
+    let tools = tool_runtime::BuiltinToolDispatcher::new(workspace).unwrap();
+    let outcome = tools
+        .execute(ToolExecutionRequest {
+            run_id: RunId::new(),
+            call: ToolCall {
+                id: "consumer-page".into(),
+                name: "fs.read".into(),
+                arguments: json!({"path": BIG_LOG_PATH, "start_line":1, "end_line":200}),
+            },
+            effect_context: None,
+            cancel: CancellationToken::new(),
+        })
+        .await
+        .unwrap();
+    let ToolOutcome::Value(output) = outcome else {
+        panic!("read is a value");
+    };
+    assert!(output.ok);
+    let arguments = walk_continuation_arguments(&output.model_content)
+        .expect("the consumer must parse the real tool page");
+    assert_eq!(arguments, output.metadata["next_arguments"]);
+    let state = ServerState {
+        bodies: Mutex::new(Vec::new()),
+        pre_scripts: Mutex::new(VecDeque::new()),
+        post_scripts: Mutex::new(VecDeque::new()),
+        walk: Mutex::new(WalkDrive::default()),
+        served: Mutex::new(Vec::new()),
+        unexpected_rounds: AtomicUsize::new(0),
+    };
+    let next = next_walk_script(
+        &state,
+        &json!({"input": [{"type":"function_call_output","output":output.model_content}]}),
+    )
+    .unwrap();
+    let Script::Call {
+        arguments: issued, ..
+    } = next
+    else {
+        panic!("non-EOF page must continue");
+    };
+    assert_eq!(
+        issued, arguments,
+        "the scripted decision follows real returned JSON verbatim"
+    );
 }
 
 /// The next decision for a captured request once the fixed pre-segment is
@@ -199,19 +253,15 @@ fn next_walk_script(state: &ServerState, wire: &Value) -> Option<Script> {
         }
         // More remains: the page MUST carry its continuation clause; the
         // next decision is that clause verbatim.
-        Some((_, _, text)) => match walk_continuation_clause(text) {
-            Some((start, end)) => {
+        Some((_, _, text)) => match walk_continuation_arguments(text) {
+            Some(arguments) => {
                 let token = drive.next_token;
                 drive.next_token += 1;
                 drive.continuations_served += 1;
                 Some(Script::Call {
                     call_id: format!("biglog-cont-{}", drive.continuations_served),
                     name: "fs.read",
-                    arguments: json!({
-                        "path": BIG_LOG_PATH,
-                        "start_line": start,
-                        "end_line": end,
-                    }),
+                    arguments,
                     input_tokens: token,
                 })
             }
@@ -438,7 +488,8 @@ async fn production_compose(
         mcp_servers: Vec::new(),
         plugins: None,
     };
-    compose(config).await
+    // This fixture checks the declared evidence breakpoints for this layout.
+    compose_with_prompt_layout(config, PromptLayout::CurrentStateLast).await
 }
 
 fn responses_provider(base_url: String) -> Arc<dyn agent_contracts::ModelTransport> {
@@ -684,6 +735,38 @@ fn assert_sentinels(haystack: &str, present: &[&str], round: usize) {
             "round {round}: required body sentinel {sentinel} must really be on the wire"
         );
     }
+}
+
+fn assert_write_receipt_path(wire: &Value, call_id: &str, path: &str) {
+    let results: Vec<_> = wire["input"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item["type"] == "function_call_output" && item["call_id"] == call_id)
+        .collect();
+    assert_eq!(results.len(), 1, "one actual result for {call_id}");
+    let text = results[0]["output"]
+        .as_str()
+        .map(str::to_owned)
+        .unwrap_or_else(|| {
+            results[0]["output"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|block| block["text"].as_str())
+                .collect::<Vec<_>>()
+                .join("")
+        });
+    // Native receipts quote paths as JSON strings. Check the paired result,
+    // not an unescaped substring of the entire serialized request.
+    assert!(
+        text.contains(&format!(
+            "file updated: {}",
+            serde_json::to_string(path).unwrap()
+        )),
+        "{text}"
+    );
+    assert!(text.contains("revision="), "{text}");
 }
 
 // ---------------------------------------------------------------------------
@@ -1386,21 +1469,42 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
         );
     }
     let b0_index = breakpoints[0][0];
+    // Retained original user sources can sit between the static policy and
+    // evidence. Bind B1 to the observed evidence message, not a fixed slot.
+    let evidence_position = |round: usize| {
+        let indices: Vec<_> = wire_input_items(&wires[round])
+            .iter()
+            .enumerate()
+            .filter(|(_, item)| item_text(item).starts_with("SELECTED WORKING CONTEXT"))
+            .map(|(index, _)| index)
+            .collect();
+        assert_eq!(
+            indices.len(),
+            1,
+            "round {} must have one complete declared evidence item",
+            round + 1
+        );
+        indices[0]
+    };
+
     let body_of = |round: usize| wires[round]["input"].to_string();
 
-    // R1: the trajectory baseline carries the directive and nothing else.
+    // R1 has no selected evidence. Its independent User task purpose is
+    // stable after the system policy and remains a legal cached endpoint.
     assert_sentinels(&body_of(0), &["T1 report the alpha row"], 1);
     assert!(
-        breakpoints[0].len() == 1,
-        "R1 runs before any evidence exists — an empty selection declares only B0"
+        breakpoints[0] == vec![b0_index, b0_index + 1],
+        "R1 caches the policy plus the independent creation purpose"
     );
+    assert_eq!(wires[0]["input"][b0_index + 1]["role"], "user");
+    assert!(item_text(&wires[0]["input"][b0_index + 1]).starts_with("TASK CREATION PURPOSE"));
 
     // R1 -> R2: the turn grew by the alpha read exchange; the alpha body
     // (the read RESULT) is really on the wire — the read is proven by its
     // body, not by the fact that a call was emitted.
     assert_sentinels(&body_of(1), &["ALPHA-REV1-SENTINEL"], 2);
-    assert_eq!(breakpoints[1], vec![b0_index, b0_index + 1]);
-    let r2_evidence = item_text(&wires[1]["input"][b0_index + 1]);
+    assert_eq!(breakpoints[1], vec![b0_index, evidence_position(1)]);
+    let r2_evidence = item_text(&wires[1]["input"][evidence_position(1)]);
     assert!(
         r2_evidence.starts_with("SELECTED WORKING CONTEXT")
             && r2_evidence.contains("ToolObservation")
@@ -1415,7 +1519,7 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
 
     // R2 -> R3: the write exchange joined the turn; the write RESULT names
     // the artifact (the write itself is proven by disk, not by wire text).
-    assert_sentinels(&body_of(2), &["file updated: evidence.txt"], 3);
+    assert_write_receipt_path(&wires[2], "r2-write-evidence", "evidence.txt");
 
     // R3 -> R4: turn 2 begins; the declared evidence region must retain the
     // settled read that already entered Context incrementally during turn 1.
@@ -1426,10 +1530,10 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
     );
     assert_eq!(
         breakpoints[3],
-        vec![b0_index, b0_index + 1],
-        "R4: B1 is declared right after B0 once evidence exists"
+        vec![b0_index, evidence_position(3)],
+        "R4: B1 follows the retained user sources and names the complete evidence item"
     );
-    let r4_evidence = item_text(&wires[3]["input"][b0_index + 1]);
+    let r4_evidence = item_text(&wires[3]["input"][evidence_position(3)]);
     assert!(
         r4_evidence.starts_with("SELECTED WORKING CONTEXT")
             && r4_evidence.contains("ALPHA-REV1-SENTINEL"),
@@ -1457,7 +1561,7 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
     );
 
     // R7 -> R8: the rewrite exchange joined the turn.
-    assert_sentinels(&body_of(7), &["file updated: notes/alpha.txt"], 8);
+    assert_write_receipt_path(&wires[7], "r7-write-alpha", "notes/alpha.txt");
 
     // R8 -> R9: the re-read exchange joined — the NEW version body is on
     // the wire; the superseded rev1 body must not ride THIS turn's fresh
@@ -1472,7 +1576,7 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
         diff > b0_index,
         "R9->R10: the first difference must sit after the stable policy (got index {diff})"
     );
-    let r10_evidence = item_text(&wires[9]["input"][b0_index + 1]);
+    let r10_evidence = item_text(&wires[9]["input"][evidence_position(9)]);
     assert!(
         r10_evidence.contains(ALPHA_REV2.trim()),
         "R10: the declared evidence must carry the rewritten (rev2) file body: {r10_evidence}"
@@ -1502,10 +1606,10 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
     );
     assert_eq!(
         breakpoints[12],
-        vec![b0_index, b0_index + 1],
+        vec![b0_index, evidence_position(12)],
         "R13: the declared evidence region itself survives the restore"
     );
-    let r13_evidence = item_text(&wires[12]["input"][b0_index + 1]);
+    let r13_evidence = item_text(&wires[12]["input"][evidence_position(12)]);
     assert!(
         r13_evidence.starts_with("SELECTED WORKING CONTEXT"),
         "R13: the restored evidence item is the declared SELECTED WORKING CONTEXT block: {r13_evidence}"
@@ -1559,7 +1663,7 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
             .expect("every round declares at least B0");
         let divergence = first_prefix_divergence(&wires[previous], &wires[current], common_end);
         let current_is_turn_start = turn_starts.contains(&(current + 1));
-        let evidence_index = b0_index + 1;
+        let evidence_index = evidence_position(current);
         let settled_observation = match &served[previous] {
             Script::Call { call_id, .. } => wire_input_items(&wires[current]).iter().any(|item| {
                 item["type"].as_str() == Some("function_call_output")
@@ -1763,7 +1867,7 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
     // first difference landed per step (recorded facts, not claims).
     for (round, wire) in wires.iter().enumerate() {
         let b1_snippet = if breakpoints[round].len() > 1 {
-            let text = item_text(&wire["input"][b0_index + 1]);
+            let text = item_text(&wire["input"][*breakpoints[round].last().unwrap()]);
             text.chars().take(90).collect::<String>()
         } else {
             String::new()
@@ -1821,19 +1925,18 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
     );
     for pair in walk_pages.windows(2) {
         let (round, start, end) = pair[1];
-        let clause =
-            format!("continue with fs.read path={BIG_LOG_PATH} start_line={start} end_line={end}");
+        let arguments = json!({"path": BIG_LOG_PATH, "start_line": start, "end_line": end});
         let clause_round = wires
             .iter()
             .position(|wire| {
-                delivered_big_log_pages(wire)
-                    .iter()
-                    .any(|(_, _, text)| text.contains(&clause))
+                delivered_big_log_pages(wire).iter().any(|(_, _, text)| {
+                    walk_continuation_arguments(text).as_ref() == Some(&arguments)
+                })
             })
             .unwrap_or_else(|| {
                 panic!(
                     "round {round}: the walk page lines {start}-{end} must EQUAL a previously \
-                     returned continuation clause ({clause:?}) — the model must follow the \
+                     returned continuation arguments ({arguments:?}) — the model must follow the \
                      tool's own continuation, not invent windows"
                 )
             });
@@ -3058,7 +3161,7 @@ async fn maintenance_lane_compaction_settles_on_its_own_lane() {
             );
             let first = item_text(&wire["input"][0]);
             assert!(
-                first.contains("You compress folded coding-agent history"),
+                first.contains("You compress task history"),
                 "the maintenance request carries the compaction system prompt, got: {first:?}"
             );
             assert_eq!(

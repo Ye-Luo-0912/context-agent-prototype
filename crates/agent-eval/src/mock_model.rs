@@ -72,6 +72,7 @@ impl ModelTransport for ScriptedModel {
                     output_tokens: Some(tokens::approx_tokens(&call.arguments.to_string()) as u64),
                     ..Default::default()
                 },
+                response_state: None,
             })
         } else {
             Ok(done_output(&self.done, input_tokens))
@@ -116,6 +117,7 @@ fn done_output(done: &str, input_tokens: u64) -> ModelOutput {
             output_tokens: Some(tokens::approx_tokens(done) as u64),
             ..Default::default()
         },
+        response_state: None,
     }
 }
 

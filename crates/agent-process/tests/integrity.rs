@@ -92,7 +92,7 @@ async fn process_host_handshake_works_under_integrity() {
         .await
         .unwrap();
     assert_eq!(value, serde_json::json!("pong"));
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 fn spawn_wrapped(args: &[&std::ffi::OsStr]) -> std::process::Output {

@@ -4,9 +4,13 @@
 
 use std::sync::Arc;
 
-use agent_contracts::{ApprovalDecision, ToolCall, ToolRisk, ToolSpec};
+use agent_contracts::{
+    ApprovalDecision, ContextMaintenanceTrigger, RuntimeEvent, ToolCall, ToolRisk, ToolSpec,
+};
 use agent_contracts::{ApprovalGate, CancellationToken};
-use agent_core::{ApprovalBroker, InteractiveApprovalGate};
+use agent_core::{
+    ApprovalBroker, CoreAuthorityConfig, InteractiveApprovalGate, PolicyApprovalGate,
+};
 use agent_platform_protocol::{
     ApprovalRespondOutcome, ApprovalRespondRequest, Causality, EnvelopeKind, MessageId,
     NegotiatedContractProfile, PlatformEnvelope, PlatformResponse, ProtocolIdentity,
@@ -17,6 +21,7 @@ use agent_runtime::{
     WorkControlAction, WorkControlAuthorization, WorkControlAuthorizationRequest,
     WorkControlAuthorizer, WorkControlGrant, WorkControlRouter, WorkControlSessionRegistry,
 };
+use std::time::Duration;
 
 use crate::harness::*;
 
@@ -90,6 +95,127 @@ async fn router_with(
         WorkControlRouter::new(profile(), handle, broker, gate, authorizer, workspace).unwrap(),
         dir,
     )
+}
+
+#[tokio::test]
+async fn late_cancel_does_not_interrupt_commit_or_hide_a_real_failure() {
+    for outcome in [GateOutcome::Preview, GateOutcome::StorageFailure] {
+        let engine = Arc::new(GatedContextEngine {
+            maintenance_trigger: Some(ContextMaintenanceTrigger::AfterModel),
+            outcome: std::sync::Mutex::new(outcome),
+            ..Default::default()
+        });
+        let journal = Arc::new(BarrierJournal::default());
+        let (handle, _) =
+            agent_runtime::spawn_runtime(Arc::new(agent_runtime::RuntimeServices::new(
+                CoreAuthorityConfig::default(),
+                engine.clone(),
+                Arc::new(SilentModel),
+                Arc::new(TestToolDispatcher),
+                Arc::new(PolicyApprovalGate::read_only()),
+                Some(journal.clone()),
+            )));
+        handle.start().await.unwrap();
+        let broker = ApprovalBroker::new();
+        let gate = Arc::new(InteractiveApprovalGate::new(Arc::clone(&broker)));
+        let (router, _dir) = router_with(handle.clone(), Arc::new(AllowAll), broker, gate).await;
+        let mut events = handle.subscribe();
+        let submitted = router
+            .submit(run_scoped_envelope(
+                Route::work_submit(),
+                WorkSubmitRequest {
+                    goal: "a final response already accepted by Runtime".into(),
+                    client_request_id: "final-commit".into(),
+                },
+            ))
+            .await
+            .unwrap();
+        let PlatformResponse::Success { value } = submitted.payload else {
+            panic!("submit failed: {submitted:?}");
+        };
+        tokio::time::timeout(Duration::from_secs(3), engine.entered.notified())
+            .await
+            .unwrap();
+        let cancel = tokio::time::timeout(
+            Duration::from_secs(2),
+            router.cancel(run_scoped_envelope(
+                Route::work_cancel(),
+                agent_platform_protocol::WorkCancelRequest {
+                    expected_task_id: Some(value.task_id),
+                    expected_turn_id: None,
+                },
+            )),
+        )
+        .await
+        .expect("cancel must reply before the gate opens")
+        .unwrap();
+        let PlatformResponse::Error { error } = cancel.payload else {
+            panic!("late cancel manufactured an acknowledgement: {cancel:?}");
+        };
+        assert_eq!(error.code, "work.turn_commit_in_progress");
+        assert_eq!(error.retry, RetryDisposition::Never);
+        assert_eq!(
+            error.effect_state,
+            agent_platform_protocol::EffectStateDisposition::NotApplied
+        );
+        engine.release.notify_one();
+
+        let terminal = tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                let event = events.recv().await.unwrap().event;
+                if matches!(
+                    event,
+                    RuntimeEvent::TurnCompleted
+                        | RuntimeEvent::TurnCancelled { .. }
+                        | RuntimeEvent::RecoveryRequired
+                ) {
+                    break event;
+                }
+            }
+        })
+        .await
+        .expect("the original commit must settle");
+        if outcome == GateOutcome::Preview {
+            assert!(matches!(terminal, RuntimeEvent::TurnCompleted));
+            let after = router
+                .cancel(run_scoped_envelope(
+                    Route::work_cancel(),
+                    agent_platform_protocol::WorkCancelRequest::default(),
+                ))
+                .await
+                .unwrap();
+            assert!(matches!(
+                after.payload, PlatformResponse::Success { value }
+                    if value.ack == agent_contracts::TurnCancelAck::NoActiveTurn
+            ));
+        } else {
+            assert!(matches!(terminal, RuntimeEvent::RecoveryRequired));
+            assert!(
+                journal
+                    .appended
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|event| event.contains("after_model_maintain"))
+            );
+        }
+        {
+            let events = journal.appended.lock().unwrap();
+            assert!(
+                !events
+                    .iter()
+                    .any(|event| event.starts_with("TurnCancelled"))
+            );
+            assert_eq!(
+                events
+                    .iter()
+                    .filter(|event| event.starts_with("ModelUsed"))
+                    .count(),
+                1
+            );
+        }
+        handle.stop().await.unwrap();
+    }
 }
 
 #[tokio::test]

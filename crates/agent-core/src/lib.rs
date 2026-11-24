@@ -38,6 +38,7 @@ pub use plugin_state::PluginStateAuthority;
 pub use port::{
     AdmittedToolPermit, CorePort, CoreToolExecution, EffectAck, EffectBroker,
     EffectCommitDisposition, EffectCommitRejection, EffectCommitRequest, EffectReservation,
-    EffectRollbackRequest, LocalEffectBroker, OperationCancelDisposition, PublishedToolPermit,
-    ReservedEffect, ToolOperationAdmission, build_core_port, try_build_core_port,
+    EffectRollbackRequest, LocalEffectBroker, OperationCancelDisposition, ProjectMemoryPreparer,
+    PublishedToolPermit, ReservedEffect, ToolOperationAdmission, build_core_port,
+    try_build_core_port,
 };

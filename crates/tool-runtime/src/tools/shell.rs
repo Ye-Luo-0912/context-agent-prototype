@@ -63,33 +63,6 @@ impl ShellKind {
             Self::PosixSh => "POSIX sh".into(),
         }
     }
-
-    pub(crate) fn wrong_dialect_likely(self, command: &str, tail: &str) -> bool {
-        match self {
-            Self::PosixSh => {
-                let cmd = command.to_ascii_lowercase();
-                (cmd.contains("%cd%") || cmd.contains("dir /") || cmd.contains("& echo"))
-                    && (tail.contains("syntax error") || tail.contains("unexpected"))
-            }
-            Self::Cmd | Self::WindowsPowerShell51 | Self::PowerShell7 => {
-                looks_posix_command(command)
-                    && (tail.contains("syntax error")
-                        || tail.contains("unexpected token")
-                        || tail.contains("parsererror")
-                        || tail.contains("was unexpected")
-                        || tail.contains("is not recognized"))
-            }
-        }
-    }
-}
-
-fn looks_posix_command(command: &str) -> bool {
-    command.contains("$(")
-        || command.contains("&&") && command.contains("export ")
-        || command.contains(" /usr/")
-        || command.starts_with("ls ")
-        || command.contains("ls -")
-        || command.contains("#!/")
 }
 
 impl ShellDialect {
@@ -305,7 +278,7 @@ impl Tool for ShellExecTool {
         // direct shell — a `&` background job must not survive its caller
         // and keep mutating after the operation was cancelled.
         #[cfg(unix)]
-        command.process_group(0);
+        agent_process::configure_process_group(command.as_std_mut());
 
         let mut child = command
             .spawn()
@@ -430,14 +403,25 @@ impl Tool for ShellExecTool {
                     .map_err(|e| AgentError::Tool(format!("wait: {e}")))?,
             );
         }
-        // The shell is reaped here; background descendants that kept
-        // pipes open past the grace window are intentional completions.
-        tree_guard.disarm();
+        if outcome != "completed" {
+            pipes_drained = outputs_closed
+                || super::stream::drain_reaped_process_output(
+                    &mut line_rx,
+                    &mut capture,
+                    &mut artifact,
+                )
+                .await?;
+        }
+        // Reaping the shell does not acknowledge descendant cleanup. Keep
+        // its guard armed until the process-effect terminal barrier passes.
         super::persist_process_exit(
             &self.workspace,
+            effect_context.as_ref().expect("spawn identity persisted"),
             pid,
             exited.as_ref().and_then(|status| status.code()),
-        )?;
+        )
+        .await?;
+        tree_guard.disarm();
         let artifact_ref = self.workspace.seal_buffered_artifact(artifact).await?;
 
         let model_content = capture.model_tail();
@@ -455,15 +439,12 @@ impl Tool for ShellExecTool {
                 outcome.into()
             }
         });
-        let artifact_note = if artifact_truncated {
-            format!(
-                "Artifact capture truncated at {MAX_ARTIFACT_BYTES} bytes; remaining output was drained but not stored. Captured prefix: {artifact_ref}"
-            )
-        } else {
-            format!("Full output: {artifact_ref}")
-        };
+        let artifact_note =
+            super::stream::process_artifact_note(&artifact_ref, artifact_truncated, pipes_drained);
         let truncation_summary = if artifact_truncated {
             ", artifact truncated"
+        } else if !pipes_drained {
+            ", output capture incomplete"
         } else {
             ""
         };
@@ -552,6 +533,57 @@ mod tests {
 
     fn ctx(run_id: RunId, arguments: &Value) -> agent_contracts::OperationEffectContext {
         crate::tools::test_process_effect_context(run_id, "c", "shell.exec", arguments)
+    }
+
+    #[tokio::test]
+    async fn timeout_retains_unterminated_output_written_before_kill() {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = ShellExecTool::with_dialect(workspace, test_dialect());
+        #[cfg(windows)]
+        let command =
+            "<NUL set /p =TAIL-BEFORE-TIMEOUT& echo started>started.txt& ping -n 30 127.0.0.1 >NUL";
+        #[cfg(not(windows))]
+        let command = "printf TAIL-BEFORE-TIMEOUT; printf started > started.txt; sleep 30";
+        let arguments = json!({"command":command,"timeout_ms":2000});
+        let run_id = RunId::new();
+        let context = ctx(run_id, &arguments);
+        let output = value(
+            tokio::time::timeout(
+                Duration::from_secs(15),
+                tool.execute(
+                    run_id,
+                    "c",
+                    arguments,
+                    Some(context),
+                    CancellationToken::new(),
+                ),
+            )
+            .await
+            .expect("timeout cleanup must be bounded")
+            .unwrap(),
+        );
+        assert!(
+            dir.path().join("started.txt").exists(),
+            "the child reached its write before timeout"
+        );
+        assert_eq!(
+            output.failure_class(),
+            Some(agent_contracts::ToolFailureClass::Timeout)
+        );
+        assert!(
+            output.model_content.contains("TAIL-BEFORE-TIMEOUT"),
+            "unterminated evidence was lost: {output:?}"
+        );
+        assert_eq!(output.metadata["pipes_drained"], true);
+        assert_eq!(
+            output.metadata["artifact_bytes"],
+            "TAIL-BEFORE-TIMEOUT".len()
+        );
+        assert!(
+            !output.ok,
+            "capturing output does not turn timeout into success"
+        );
     }
 
     fn long_command() -> String {
@@ -821,7 +853,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn cargo_without_manifest_is_missing_marker() {
+    async fn spawned_cargo_without_manifest_is_process_exit_not_no_effect() {
         let dir = tempfile::tempdir().unwrap();
         let workspace = Workspace::open(dir.path()).await.unwrap();
         let tool = ShellExecTool::with_dialect(workspace, test_dialect());
@@ -840,11 +872,9 @@ mod tests {
             .unwrap(),
         );
         assert!(!output.ok);
-        assert_eq!(
-            output.failure_class(),
-            Some(ToolFailureClass::MissingProjectMarker)
-        );
-        assert_eq!(output.metadata["missing_marker"], "Cargo.toml");
+        assert_eq!(output.failure_class(), Some(ToolFailureClass::ProcessExit));
+        assert_ne!(output.metadata["nothing_executed"], true);
+        assert!(!output.failure_class().unwrap().proves_no_effect());
     }
 
     #[tokio::test]
@@ -915,9 +945,11 @@ mod tests {
         let marker = dir.path().join("landed.txt");
 
         #[cfg(windows)]
-        let command = "echo landed> landed.txt & ping -n 20 127.0.0.1".to_string();
+        let command =
+            "<NUL set /p =TAIL-BEFORE-CANCEL& echo landed> landed.txt & ping -n 20 127.0.0.1 >NUL"
+                .to_string();
         #[cfg(not(windows))]
-        let command = "echo landed > landed.txt; sleep 30".to_string();
+        let command = "printf TAIL-BEFORE-CANCEL; echo landed > landed.txt; sleep 30".to_string();
 
         let cancel = CancellationToken::new();
         let cancel_for_task = cancel.clone();
@@ -966,6 +998,8 @@ mod tests {
             | EffectReconciliation::Ambiguous { .. }
             | EffectReconciliation::Applied { .. } => {}
         }
+        assert!(output.model_content.contains("TAIL-BEFORE-CANCEL"));
+        assert_eq!(output.metadata["pipes_drained"], true);
     }
 
     /// Regression for the output-EOF wait bypass: a shell that closes

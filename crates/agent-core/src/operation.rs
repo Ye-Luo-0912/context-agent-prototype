@@ -84,7 +84,7 @@ impl OperationRegistry {
         let unresolved = recovery
             .operations
             .iter()
-            .filter(|snapshot| !matches!(snapshot.state, OperationState::Terminal { .. }))
+            .filter(|snapshot| !evictable_terminal(&snapshot.state))
             .count();
         if unresolved > capacity {
             return Err(AgentError::RecoveryRequired(format!(
@@ -95,7 +95,7 @@ impl OperationRegistry {
             snapshot.validate().map_err(AgentError::InvalidRequest)?;
             let operation_id = snapshot.identity.operation_id;
             state.seen.insert(operation_id);
-            if matches!(snapshot.state, OperationState::Terminal { .. }) {
+            if evictable_terminal(&snapshot.state) {
                 state.terminal_order.push_back(operation_id);
             }
             state.records.insert(operation_id, snapshot);
@@ -754,6 +754,19 @@ impl OperationRegistry {
                     record.state
                 )));
             }
+            // A synchronous process can finish with a value while retaining
+            // the exact reservation for archival proof. CompletedValue
+            // still carries no assertion of an applied workspace mutation.
+            let effect_id = match (&terminal, &record.state) {
+                (OperationTerminal::CompletedValue, OperationState::Executing { effect_id })
+                    if agent_contracts::is_non_transactional_process_tool(
+                        &record.identity.tool_name,
+                    ) =>
+                {
+                    *effect_id
+                }
+                _ => effect_id,
+            };
             OperationSnapshot {
                 identity: record.identity.clone(),
                 state: OperationState::Terminal {
@@ -858,7 +871,7 @@ fn evict_terminal_until_fit(state: &mut RegistryState, capacity: usize) {
         if state
             .records
             .get(&operation_id)
-            .is_some_and(|snapshot| matches!(snapshot.state, OperationState::Terminal { .. }))
+            .is_some_and(|snapshot| evictable_terminal(&snapshot.state))
         {
             state.records.remove(&operation_id);
             state.leases.remove(&operation_id);
@@ -872,8 +885,24 @@ fn has_capacity_or_evictable_terminal(state: &RegistryState, capacity: usize) ->
             state
                 .records
                 .get(operation_id)
-                .is_some_and(|snapshot| matches!(snapshot.state, OperationState::Terminal { .. }))
+                .is_some_and(|snapshot| evictable_terminal(&snapshot.state))
         })
+}
+
+fn evictable_terminal(state: &OperationState) -> bool {
+    match state {
+        OperationState::Terminal {
+            terminal:
+                OperationTerminal::OutcomeUnknown { .. }
+                | OperationTerminal::Applied {
+                    durability: EffectDurability::DurabilityFailed(_),
+                    ..
+                },
+            ..
+        } => false,
+        OperationState::Terminal { .. } => true,
+        _ => false,
+    }
 }
 
 fn seen_filter_indexes(operation_id: OperationId) -> [usize; 4] {
@@ -1048,6 +1077,68 @@ mod tests {
                     terminal: OperationTerminal::CompletedValue,
                 }
         ));
+    }
+
+    #[test]
+    fn process_value_terminal_keeps_exact_effect_identity_in_the_wal() {
+        let journal = Arc::new(RecordingJournal::default());
+        let registry = OperationRegistry::recover(
+            2,
+            Some(journal.clone()),
+            OperationJournalRecovery::default(),
+        )
+        .unwrap();
+        let operation = OperationId::new();
+        let mut call = identity(operation, 1);
+        call.tool_name = "process.run".into();
+        let effect_id = EffectId::new();
+        registry.accept(call.clone()).unwrap();
+        registry.mark_executing(operation, Some(effect_id)).unwrap();
+        registry
+            .finish_value(operation, call.argument_digest, 1)
+            .unwrap();
+        assert!(matches!(journal.transitions.lock().unwrap().last(),
+            Some(OperationJournalTransition::OperationUpsert { snapshot })
+                if snapshot.identity == call && snapshot.state == OperationState::Terminal {
+                    effect_id: Some(effect_id), terminal: OperationTerminal::CompletedValue,
+                }
+        ));
+    }
+
+    #[test]
+    fn hot_table_eviction_cannot_hide_older_durable_uncertainty() {
+        let uncertain = OperationId::new();
+        let mut operations = vec![OperationSnapshot {
+            identity: identity(uncertain, 1),
+            state: OperationState::Terminal {
+                effect_id: Some(EffectId::new()),
+                terminal: OperationTerminal::OutcomeUnknown {
+                    error: "wait receipt missing".into(),
+                },
+            },
+        }];
+        for _ in 0..8 {
+            operations.push(OperationSnapshot {
+                identity: identity(OperationId::new(), 1),
+                state: OperationState::Terminal {
+                    effect_id: None,
+                    terminal: OperationTerminal::CompletedValue,
+                },
+            });
+        }
+        let registry = OperationRegistry::recover(
+            2,
+            None,
+            OperationJournalRecovery {
+                operations,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            matches!(registry.query(uncertain), OperationQueryResult::Found { snapshot }
+            if matches!(snapshot.state, OperationState::Terminal { terminal: OperationTerminal::OutcomeUnknown { .. }, .. }))
+        );
     }
 
     #[test]

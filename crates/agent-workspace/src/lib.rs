@@ -20,9 +20,13 @@ use uuid::Uuid;
 
 mod broker;
 mod confined;
+#[path = "project_memory/file_revision.rs"]
+pub mod file_revision;
 mod handles;
+mod isolation;
 mod journal;
 mod process_journal;
+mod project_memory;
 mod remote_journal;
 mod runtime_facts;
 mod storage_faults;
@@ -34,7 +38,14 @@ pub use broker::{
 };
 pub use confined::{ConfinedDir, ConfinedFile};
 pub use handles::{ArtifactStoreHandle, ConfinedWorkspaceHandle};
+pub use isolation::{
+    TaskDeliveryCandidate, TaskDeliveryVerification, TaskRuntimeLease, TaskWorkspaceBinding,
+    TaskWorkspaceLimits, TaskWorkspaceScope,
+};
 pub use journal::WorkspaceEffectRecovery;
+pub use project_memory::{
+    ProjectMemoryCandidate, ProjectMemoryCandidates, valid_project_session_name,
+};
 pub use remote_journal::RemoteEffectAck;
 pub use runtime_facts::capture_host_runtime_facts;
 pub use storage_faults::StorageFaultPlan;
@@ -270,7 +281,11 @@ async fn verify_sealed_digest(
     let display = confined.display().to_path_buf();
     let mut file = confined.into_tokio();
     let mut hasher = Sha256::new();
-    let mut buf = [0u8; 64 * 1024];
+    // This buffer crosses read().await. Keeping it inline inflates every
+    // artifact-open/completion future and can overflow default worker stacks
+    // while those states are polled. The read bound and pinned handle stay the
+    // same; allocate only when a sealed artifact is actually verified.
+    let mut buf = vec![0u8; 64 * 1024].into_boxed_slice();
     loop {
         let n = file
             .read(&mut buf)
@@ -330,24 +345,37 @@ fn open_or_create_child_dir(
             ));
         }
     }
-    parent.open_child_dir(name).map_err(|error| {
+    let child = parent.open_child_dir(name).map_err(|error| {
         confined_io_error(
             &format!("open {label} dir"),
             &parent.display().join(name),
             error,
         )
-    })
+    })?;
+    parent.sync_all().map_err(|error| {
+        confined_io_error("sync created runtime directory", parent.display(), error)
+    })?;
+    Ok(child)
 }
 
-/// `fs::canonicalize` returns verbatim (`\\?\`) prefixed paths on Windows;
-/// strip the marker so resolved paths stay display-friendly for tools while
-/// remaining absolute and link-resolved.
+/// Convert canonical Windows drive and UNC roots to ordinary absolute
+/// spellings. Other verbatim namespaces keep their required prefixes.
 fn normalize_canonical(path: PathBuf) -> PathBuf {
     #[cfg(windows)]
     {
-        let text = path.to_string_lossy();
-        let stripped = text.strip_prefix(r"\\?\").unwrap_or(&text);
-        PathBuf::from(stripped)
+        use std::os::windows::ffi::{OsStrExt, OsStringExt};
+        use std::path::Prefix;
+
+        let Some(Component::Prefix(prefix)) = path.components().next() else {
+            return path;
+        };
+        let (skip, mut normalized) = match prefix.kind() {
+            Prefix::VerbatimDisk(_) => (4, Vec::new()),
+            Prefix::VerbatimUNC(_, _) => (8, vec![u16::from(b'\\'); 2]),
+            _ => return path,
+        };
+        normalized.extend(path.as_os_str().encode_wide().skip(skip));
+        PathBuf::from(std::ffi::OsString::from_wide(&normalized))
     }
     #[cfg(not(windows))]
     {
@@ -414,6 +442,9 @@ fn mutation_lock_key(relative: &str) -> String {
 pub struct Workspace {
     root: PathBuf,
     state_dir: PathBuf,
+    /// Trusted host allocation; task truth still belongs to RuntimeActor.
+    task_binding: Option<Arc<TaskWorkspaceBinding>>,
+    project_memory: Option<Arc<project_memory::ProjectMemoryScope>>,
     /// Pinned handle for the trusted runtime state tree.  The default state
     /// directory is a child of `root`; benchmark integrations may place it
     /// outside the task tree so artifact collection cannot capture journals,
@@ -472,6 +503,41 @@ impl MutationSnapshot {
 }
 
 impl Workspace {
+    /// Read sealed user dialogue for a host's offline session search. The
+    /// caller supplies its verified session state root, not a workspace path
+    /// or a path derived from the artifact reference.
+    pub fn read_session_input(state_root: &Path, reference: &str) -> AgentResult<String> {
+        use std::{ffi::OsStr, io::Read as _};
+
+        let locator = ArtifactLocator::parse_sealed(reference)
+            .map_err(|_| AgentError::InvalidRequest("invalid session input reference".into()))?;
+        let expected = locator
+            .digest()
+            .filter(|_| locator.owner() == "user-input")
+            .ok_or_else(|| AgentError::InvalidRequest("not a session input reference".into()))?;
+        let bytes = (|| -> io::Result<Vec<u8>> {
+            let dir = ConfinedDir::open_root(state_root)?
+                .open_child_dir(OsStr::new("artifacts"))?
+                .open_child_dir(OsStr::new(&locator.run_id().to_string()))?
+                .open_child_dir(OsStr::new("user-input"))?;
+            let file = dir.open_existing(OsStr::new(&expected.to_string()))?;
+            let mut bytes = Vec::new();
+            file.take(agent_contracts::USER_INPUT_MAX_BYTES as u64 + 1)
+                .read_to_end(&mut bytes)?;
+            Ok(bytes)
+        })()
+        .map_err(|error| AgentError::Io(format!("read session input: {error}")))?;
+        if bytes.len() > agent_contracts::USER_INPUT_MAX_BYTES
+            || ContentDigest::sha256_bytes(&bytes) != expected
+        {
+            return Err(AgentError::Storage(
+                "invalid session input length or digest".into(),
+            ));
+        }
+        String::from_utf8(bytes)
+            .map_err(|_| AgentError::Storage("invalid session input UTF-8".into()))
+    }
+
     pub async fn open(root: impl AsRef<Path>) -> AgentResult<Self> {
         Self::open_impl(root.as_ref(), None).await
     }
@@ -596,6 +662,8 @@ impl Workspace {
         Ok(Self {
             root,
             state_dir,
+            task_binding: None,
+            project_memory: None,
             state_handle: Arc::new(state_handle),
             effect_journal,
             process_journal,
@@ -612,6 +680,10 @@ impl Workspace {
 
     pub fn state_dir(&self) -> &Path {
         &self.state_dir
+    }
+
+    pub fn task_binding(&self) -> Option<&TaskWorkspaceBinding> {
+        self.task_binding.as_deref()
     }
 
     /// Arm a portable storage-full fault plan on this instance. Only
@@ -784,9 +856,26 @@ impl Workspace {
         self.process_journal.record_spawned(context, pid)
     }
 
-    /// 记下 wait 到的退出。没有对应 spawn 时是空操作，便于测试直调工具。
-    pub fn record_process_exit(&self, pid: u32, exit_code: Option<i32>) -> AgentResult<()> {
-        self.process_journal.record_exited(pid, exit_code)
+    /// Bind a wait receipt to the original Core operation/effect and captured
+    /// process lifetime. A repeated receipt cannot close another use of its PID.
+    pub fn record_process_exit(
+        &self,
+        context: &OperationEffectContext,
+        pid: u32,
+        exit_code: Option<i32>,
+    ) -> AgentResult<()> {
+        self.process_journal.record_exited(context, pid, exit_code)
+    }
+
+    /// Read-only idempotency check before inspecting a numeric process group.
+    /// An old confirmed lifetime never observes a newer use of the same PID.
+    pub fn process_exit_is_recorded(
+        &self,
+        context: &OperationEffectContext,
+        pid: u32,
+        exit_code: Option<i32>,
+    ) -> AgentResult<bool> {
+        self.process_journal.exit_recorded(context, pid, exit_code)
     }
 
     /// 发送前先落下远程预约。带幂等键时，未应答的同一键不得再发。
@@ -1101,7 +1190,12 @@ impl Workspace {
         &self,
         relative: impl AsRef<Path>,
     ) -> AgentResult<ConfinedFile> {
-        let relative = relative.as_ref();
+        self.confined_open_read_sync(relative.as_ref())
+    }
+
+    /// Synchronous form for callers that already own a blocking I/O worker.
+    /// Uses the same directory-handle descent as the async entry point.
+    pub fn confined_open_read_sync(&self, relative: &Path) -> AgentResult<ConfinedFile> {
         if relative.as_os_str().is_empty() {
             return Err(AgentError::InvalidRequest(
                 "cannot open the workspace root as a file".into(),
@@ -1544,6 +1638,19 @@ impl Workspace {
             .flush()
             .await
             .map_err(|e| AgentError::Io(format!("flush artifact: {e}")))?;
+        #[cfg(any(test, feature = "test-faults"))]
+        if storage_faults::active_plan(&self.storage_faults)
+            .is_some_and(|p| p.refuse_artifact_file_sync)
+        {
+            return Err(AgentError::Storage(
+                StorageFaultPlan::storage_full("artifact file sync").to_string(),
+            ));
+        }
+        draft
+            .file
+            .sync_all()
+            .await
+            .map_err(|e| AgentError::Storage(format!("sync artifact bytes: {e}")))?;
         let hasher = std::mem::replace(&mut draft.hasher, Sha256::new());
         let digest = ContentDigest::from_bytes(hasher.finalize().into());
         let locator = ArtifactLocator::sealed(draft.run_id, draft.owner.clone(), digest)?;
@@ -1559,6 +1666,22 @@ impl Workspace {
             .map_err(|e| {
                 confined_io_error("seal artifact", &owner_dir.display().join(&digest_name), e)
             })?;
+        // Flush file metadata after rename as well (including on Windows),
+        // then the owning directory on platforms with directory fsync.
+        std_file
+            .sync_all()
+            .map_err(|e| AgentError::Storage(format!("sync sealed artifact: {e}")))?;
+        #[cfg(any(test, feature = "test-faults"))]
+        if storage_faults::active_plan(&self.storage_faults)
+            .is_some_and(|p| p.refuse_artifact_directory_sync)
+        {
+            return Err(AgentError::Storage(
+                StorageFaultPlan::storage_full("artifact directory sync").to_string(),
+            ));
+        }
+        owner_dir
+            .sync_all()
+            .map_err(|e| AgentError::Storage(format!("sync sealed artifact directory: {e}")))?;
         Ok(locator.to_string())
     }
 
@@ -2358,6 +2481,8 @@ impl MutationTransaction {
             cleanup_failures_remaining: 0,
             #[cfg(test)]
             post_replace_corruption: None,
+            #[cfg(all(test, unix))]
+            post_replace_same_bytes_substitution: false,
         })
     }
 
@@ -2423,6 +2548,8 @@ pub struct PreparedMutation {
     cleanup_failures_remaining: usize,
     #[cfg(test)]
     post_replace_corruption: Option<Vec<u8>>,
+    #[cfg(all(test, unix))]
+    post_replace_same_bytes_substitution: bool,
 }
 
 impl PreparedMutation {
@@ -2446,9 +2573,8 @@ impl PreparedMutation {
     /// `MutationCommitted` record could not be appended — the caller must
     /// treat that as a degraded state, never as "nothing happened".
     ///
-    /// The replace is relative to the pinned parent handle (`renameat` /
-    /// `SetFileInformationByHandle` with `FILE_RENAME_INFO`), so a link
-    /// swap cannot redirect it outside the workspace.
+    /// The pinned handles bind the staged file and destination directory
+    /// through the atomic replacement.
     pub async fn commit(mut self) -> EffectReceipt {
         let Some(temp_name) = self.temp_name.clone() else {
             return EffectReceipt::Unknown {
@@ -2499,6 +2625,17 @@ impl PreparedMutation {
             .temp_file
             .as_ref()
             .expect("prepare created the staged file");
+        let staged_metadata = match from.metadata() {
+            Ok(metadata) => metadata,
+            Err(error) => {
+                return self
+                    .settle_not_applied(
+                        &temp_name,
+                        format!("staged identity could not be captured: {error}"),
+                    )
+                    .await;
+            }
+        };
         if let Err(e) = self
             .parent
             .replace_file(from, &temp_name, &self.target_name)
@@ -2546,7 +2683,23 @@ impl PreparedMutation {
                 .and_then(|()| from.sync_all());
         }
 
-        match self.committed_target_matches_staged() {
+        // WSL/Windows-backed Unix mounts can hide the renamed target while
+        // the old staging descriptor remains open. Cache its object identity
+        // before rename, release that descriptor, then verify a freshly opened
+        // target through the same pinned parent. This does not relax binding:
+        // device/inode, entry identity, length and SHA-256 must all agree.
+        #[cfg(unix)]
+        self.temp_file.take();
+
+        #[cfg(all(test, unix))]
+        if self.post_replace_same_bytes_substitution {
+            let replacement = self.target.with_extension("same-bytes-substitute");
+            let bytes = std::fs::read(&self.target).expect("test target exists");
+            std::fs::write(&replacement, bytes).expect("test replacement writes");
+            std::fs::rename(replacement, &self.target).expect("test replacement swaps");
+        }
+
+        match self.committed_target_matches_staged(&staged_metadata) {
             Ok(true) => {}
             Ok(false) => {
                 return EffectReceipt::Unknown {
@@ -2601,7 +2754,7 @@ impl PreparedMutation {
                 evidence: Some(self.tx_id.clone()),
             };
         }
-        match self.committed_target_matches_staged() {
+        match self.committed_target_matches_staged(&staged_metadata) {
             Ok(true) => {}
             Ok(false) => {
                 return EffectReceipt::Applied {
@@ -2663,7 +2816,23 @@ impl PreparedMutation {
         Ok(bytes == self.staged_bytes && revision == self.staged_revision)
     }
 
-    fn committed_target_matches_staged(&mut self) -> io::Result<bool> {
+    fn committed_target_matches_staged(
+        &mut self,
+        _staged_metadata: &std::fs::Metadata,
+    ) -> io::Result<bool> {
+        #[cfg(unix)]
+        let mut committed = {
+            use std::os::unix::fs::MetadataExt;
+            let file = self.parent.open_existing(&self.target_name)?;
+            let opened = file.metadata()?;
+            if opened.dev() != _staged_metadata.dev() || opened.ino() != _staged_metadata.ino() {
+                return Ok(false);
+            }
+            file
+        };
+        #[cfg(unix)]
+        let file = &mut committed;
+        #[cfg(not(unix))]
         let file = self.temp_file.as_mut().ok_or_else(|| {
             io::Error::new(io::ErrorKind::NotFound, "committed file handle is missing")
         })?;
@@ -2875,6 +3044,31 @@ mod tests {
     use super::*;
     use agent_contracts::{ArgumentDigest, EffectId, OperationId, ToolOperationIdentity, TurnId};
     use std::path::Path;
+
+    #[cfg(windows)]
+    #[test]
+    fn canonical_windows_paths_keep_absolute_root_and_original_code_units() {
+        use std::os::windows::ffi::{OsStrExt, OsStringExt};
+
+        let mut source: Vec<_> = r"\\?\UNC\server\share\project\".encode_utf16().collect();
+        source.push(0xd800);
+        let normalized = normalize_canonical(PathBuf::from(std::ffi::OsString::from_wide(&source)));
+        let expected: Vec<_> = r"\\server\share\project\"
+            .encode_utf16()
+            .chain([0xd800])
+            .collect();
+        assert!(normalized.is_absolute());
+        assert_eq!(
+            normalized.as_os_str().encode_wide().collect::<Vec<_>>(),
+            expected
+        );
+        assert_eq!(
+            normalize_canonical(PathBuf::from(r"\\?\D:\project")),
+            PathBuf::from(r"D:\project")
+        );
+        let volume = PathBuf::from(r"\\?\Volume{00000000-0000-0000-0000-000000000000}\project");
+        assert_eq!(normalize_canonical(volume.clone()), volume);
+    }
 
     #[tokio::test]
     async fn external_state_dir_keeps_runtime_artifacts_out_of_task_root() {
@@ -3809,6 +4003,29 @@ mod tests {
         assert_eq!(fs::read_to_string(&target).await.unwrap(), "wrong bytes");
     }
 
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn post_replace_reopen_rejects_a_different_inode_even_with_identical_bytes() {
+        let directory = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(directory.path()).await.unwrap();
+        let target = directory.path().join("value.txt");
+        fs::write(&target, b"before").await.unwrap();
+        let mut prepared = workspace
+            .begin_mutation("fs.write", "write", "value.txt")
+            .await
+            .unwrap()
+            .prepare(b"approved bytes")
+            .await
+            .unwrap();
+        prepared.post_replace_same_bytes_substitution = true;
+        let receipt = prepared.commit().await;
+        assert!(
+            matches!(receipt, EffectReceipt::Unknown { .. }),
+            "fresh-open verification must retain staged object binding: {receipt:?}"
+        );
+        assert_eq!(fs::read(&target).await.unwrap(), b"approved bytes");
+    }
+
     #[tokio::test]
     async fn rollback_journal_uncertainty_returns_unknown() {
         let dir = tempfile::tempdir().unwrap();
@@ -4440,6 +4657,26 @@ mod tests {
         );
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn same_directory_rename_requires_the_staged_identity() {
+        let first = tempfile::tempdir().unwrap();
+        let second = tempfile::tempdir().unwrap();
+        let first_dir = ConfinedDir::open_root(first.path()).unwrap();
+        let second_dir = ConfinedDir::open_root(second.path()).unwrap();
+        let name = std::ffi::OsStr::new("staged.tmp");
+        let staged = first_dir.create_new_file(name).unwrap();
+        let other = second_dir.create_new_file(name).unwrap();
+        first_dir.verify_staged_sibling(name, &staged).unwrap();
+        assert_eq!(
+            first_dir
+                .verify_staged_sibling(name, &other)
+                .unwrap_err()
+                .kind(),
+            std::io::ErrorKind::PermissionDenied
+        );
+    }
+
     #[tokio::test]
     async fn concurrent_dir_swap_never_reads_outside() {
         let dir = tempfile::tempdir().unwrap();
@@ -4609,6 +4846,44 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn sealed_artifact_verification_keeps_future_small_and_rewinds_large_content() {
+        use std::io::Read;
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let run_id = RunId::new();
+        let body: Vec<u8> = (0..(3 * 64 * 1024 + 17))
+            .map(|index| (index % 251) as u8)
+            .collect();
+        let reference = workspace
+            .write_artifact(run_id, "stack-regression", "bin", &body)
+            .await
+            .unwrap();
+        let future = workspace.open_artifact_for_run(&reference, run_id);
+        // This future is nested in completion, restore and command handlers.
+        // A 64KiB inline buffer multiplied their polling stack until default
+        // workers aborted; allow ordinary layout growth, not a full I/O buffer.
+        assert!(std::mem::size_of_val(&future) < 16 * 1024);
+        let (_, file) = future.await.unwrap();
+        let mut read = Vec::new();
+        file.into_std().read_to_end(&mut read).unwrap();
+        assert_eq!(
+            read, body,
+            "the validated pinned handle must rewind to byte zero"
+        );
+        let relative = workspace
+            .artifact_relative_path_for_run(&reference, run_id)
+            .unwrap();
+        let mut changed = body;
+        *changed.last_mut().unwrap() ^= 1;
+        tokio::fs::write(workspace.root().join(relative), changed)
+            .await
+            .unwrap();
+        assert!(
+            matches!(workspace.open_artifact_for_run(&reference,run_id).await,Err(AgentError::InvalidRequest(message)) if message.contains("digest mismatch"))
+        );
+    }
+
+    #[tokio::test]
     async fn sealed_artifact_open_rejects_a_tampered_body() {
         let dir = tempfile::tempdir().unwrap();
         let workspace = Workspace::open(dir.path()).await.unwrap();
@@ -4673,6 +4948,49 @@ mod tests {
     // -----------------------------------------------------------------------
     // B3: change-journal reads.
     // -----------------------------------------------------------------------
+
+    #[tokio::test]
+    async fn review_artifact_sync_failures_do_not_acknowledge_a_sealed_locator() {
+        for directory_failure in [false, true] {
+            let temp = tempfile::tempdir().unwrap();
+            let workspace = Workspace::open(temp.path()).await.unwrap();
+            *workspace.storage_faults.lock().unwrap() = Some(StorageFaultPlan {
+                refuse_artifact_file_sync: !directory_failure,
+                refuse_artifact_directory_sync: directory_failure,
+                ..Default::default()
+            });
+            let run = RunId::new();
+            let result = workspace
+                .write_artifact(run, "review", "txt", b"critical evidence")
+                .await;
+            assert!(
+                matches!(result, Err(AgentError::Storage(message)) if message.contains("artifact") && message.contains("sync"))
+            );
+            let names = std::fs::read_dir(
+                workspace
+                    .state_dir()
+                    .join("artifacts")
+                    .join(run.to_string())
+                    .join("review"),
+            )
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+            if !directory_failure {
+                assert!(names.iter().all(|name| name.starts_with(".tmp-")));
+            }
+            *workspace.storage_faults.lock().unwrap() = None;
+            let sealed = workspace
+                .write_artifact(run, "review", "txt", b"critical evidence")
+                .await
+                .unwrap();
+            let (_, opened) = workspace.open_artifact_for_run(&sealed, run).await.unwrap();
+            assert_eq!(
+                std::fs::read(opened.display()).unwrap(),
+                b"critical evidence"
+            );
+        }
+    }
 
     /// Seed `n` journal records with deterministic tx ids ("tx-0", ...).
     async fn seed_changes(workspace: &Workspace, n: usize) {

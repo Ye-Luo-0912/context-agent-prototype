@@ -36,6 +36,13 @@ pub struct HostExecRecipe {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum HostEffectBinding {
     ReadOnly,
+    ProjectMemory {
+        project: Option<crate::ContentDigest>,
+    },
+    ExternalRequest {
+        target_arg: String,
+        per_call: bool,
+    },
     WorkspaceWrite {
         path_arg: String,
         content_args: Vec<String>,
@@ -89,14 +96,7 @@ pub trait HostToolPolicies: Send + Sync {
             // A plugin ToolSpec with ProcessExecution / WorkspaceWrite and
             // lucky argument names does not become an intent: empty bounds
             // never match a grant.
-            None => match spec.risk {
-                ToolRisk::ReadOnly => EffectIntent::ReadOnly,
-                ToolRisk::WorkspaceWrite => EffectIntent::WorkspaceWrite {
-                    path: String::new(),
-                    content_bytes: 0,
-                },
-                ToolRisk::ProcessExecution => exec_argv_intent(&[]),
-            },
+            None => unbound_effect_intent(spec),
         }
     }
 }
@@ -172,6 +172,29 @@ impl HostToolPolicy {
     pub fn intent_from(&self, arguments: &Value) -> EffectIntent {
         match &self.binding {
             HostEffectBinding::ReadOnly => EffectIntent::ReadOnly,
+            HostEffectBinding::ProjectMemory { project } => {
+                match crate::ProjectMemoryRequest::from_tool_arguments(arguments) {
+                    Ok(crate::ProjectMemoryRequest::Search(_)) => EffectIntent::ReadOnly,
+                    Ok(request)
+                        if let Some(target) =
+                            project.and_then(|project| request.write_target(project)) =>
+                    {
+                        EffectIntent::ProjectMemory(target)
+                    }
+                    _ => EffectIntent::WorkspaceWrite {
+                        path: String::new(),
+                        content_bytes: 0,
+                    },
+                }
+            }
+            HostEffectBinding::ExternalRequest {
+                target_arg,
+                per_call,
+            } => EffectIntent::ExternalRequest {
+                tool: self.tool_name.clone(),
+                target: string_arg(arguments, target_arg),
+                per_call: *per_call,
+            },
             HostEffectBinding::WorkspaceWrite {
                 path_arg,
                 content_args,
@@ -221,6 +244,11 @@ pub fn unbound_effect_intent(spec: &ToolSpec) -> EffectIntent {
             content_bytes: 0,
         },
         ToolRisk::ProcessExecution => exec_argv_intent(&[]),
+        ToolRisk::ExternalRequest => EffectIntent::ExternalRequest {
+            tool: String::new(),
+            target: String::new(),
+            per_call: true,
+        },
     }
 }
 

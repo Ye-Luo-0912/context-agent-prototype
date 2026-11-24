@@ -16,6 +16,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
+mod model_request_log;
+pub use model_request_log::{DebugModelRequestTransport, with_debug_model_request_log};
+
 use agent_contracts::{
     AgentResult, ApprovalGate, BoundedCompactor, ContextEngine, ModelTransport,
     RuntimeEventEnvelope, ToolDispatcher,
@@ -33,14 +36,20 @@ use context_contextcore::{ContextServiceConfig, ServiceEngine, connect_engine};
 use context_simple::{SimpleContextConfig, SimpleContextEngine};
 use provider_openai::{
     ChatThinkingMode, JsonlRetryObserver, OpenAiConfig, OpenAiPromptCacheMode, OpenAiProtocol,
-    OpenAiProvider, ResponsesReasoningEffort, RetryingTransport,
+    OpenAiProvider, OpenAiServiceTier, ResponsesReasoningEffort, RetryingTransport,
 };
 use tokio::sync::broadcast;
 
+mod cache_routing;
+pub use cache_routing::runtime_cache_routing;
 mod compactor;
 mod host_policies;
 mod mock_model;
+pub mod native_services;
 mod proof_verifier;
+pub mod sessions;
+mod system_policy;
+pub use system_policy::SystemPolicy;
 
 pub use host_policies::HostToolPolicyRegistry;
 pub use proof_verifier::HostProofVerifier;
@@ -106,16 +115,16 @@ impl ContextPolicy {
 /// `MaintenanceBudget` 在不同 policy 下生效的维度不同——
 /// - `rolling`：预算完整生效。`max_calls_per_maintain` /
 ///   `max_tokens_per_maintain` / `compact_failure_backoff_maintains`
-///   逐项进入 `RollingConfig`，成为该引擎逐 pass 的硬上限。
-/// - `dynamic`：只有「是否挂压缩器」（`allows_calls`）生效；逐 pass 的
-///   call/token/backoff 上限**未接入** `SimpleContextConfig`（context-simple
-///   没有对应字段）。这是「未支持/未接入」，不是「默认关闭」——运行时
-///   报告里的正数预算对 dynamic 的逐 pass 维护不构成约束。
+///   逐项进入 `RollingConfig`，约束每个 pass 的后续调用准入。
+/// - `dynamic`：三项都进入 `SimpleContextConfig`。上次维护报告之后的
+///   ingest 摘要调用共用一个窗口；本次维护报告结束窗口。有限 token
+///   预算下，未知或带重试的用量下界也阻止后续准入。单次调用可超出
+///   token 门槛；这些不是供应商计费硬上限或整任务总预算。
 /// - `append` / `service`：不挂任何压缩器（service 的压缩在子进程内），
 ///   预算不约束任何调用。
 ///
-/// 因此读取 effective config 时，正数维护预算只在 `context_policy=rolling`
-/// 下表示「逐 pass 已生效」；其他 policy 下它只表示压缩器的挂载决策。
+/// 同源失败退避按匹配的摘要机会推进，改变任务/源正文会清除退避。
+/// Dynamic 的原地恢复不能补回已消耗额度；冷启动仍建立新的维护窗口。
 pub async fn build_context_engine(
     policy: ContextPolicy,
     state_dir: &Path,
@@ -156,6 +165,9 @@ pub async fn build_context_engine(
         ContextPolicy::Dynamic => {
             let engine = SimpleContextEngine::new(SimpleContextConfig {
                 context_store_dir: Some(state_dir.join("context-store")),
+                max_compactor_calls_per_maintain: budget.max_calls_per_maintain,
+                max_compactor_tokens_per_maintain: budget.max_tokens_per_maintain,
+                compact_failure_backoff_maintains: budget.compact_failure_backoff_maintains,
                 ..SimpleContextConfig::default()
             });
             Ok(Arc::new(match compactor {
@@ -183,6 +195,8 @@ pub async fn build_context_engine(
 ///   DeepSeek (`https://api.deepseek.com/v1`), Qwen, Moonshot, GLM, ...
 /// - `OPENAI_MODEL` (default `gpt-4o-mini`)
 /// - `OPENAI_API_PROTOCOL` (`auto` by default; also `responses` or `chat`)
+/// - `OPENAI_SERVICE_TIER` (absent / `provider_default` omits the wire field;
+///   `fast` or `priority` explicitly requests Fast mode on supported endpoints)
 /// - `OPENAI_CONTEXT_WINDOW` (default 128000 declared send window)
 ///
 /// The model a composition root selected from the process environment.
@@ -217,10 +231,23 @@ pub struct ProviderProfile {
     pub protocol: &'static str,
     pub context_window: usize,
     pub max_output_tokens: usize,
+    /// Explicit allowance for the approximate pack counter and compatible
+    /// gateway framing. Zero preserves the historical serving identity.
+    pub input_budget_margin_percent: usize,
+    pub retry_requires_reported_usage: bool,
+    /// Explicit trusted-relay retry handshake. False keeps the ordinary
+    /// provider classifier and historical/default serving identity.
+    pub require_relay_retry_authorization: bool,
+    pub trust_relay_stop_reasons: bool,
+    pub cumulative_budget_feedback: bool,
+    pub cache_capabilities: Option<agent_contracts::ModelCacheCapabilities>,
     pub sampling: provider_openai::SamplingPolicy,
     pub prompt_cache_mode: OpenAiPromptCacheMode,
+    pub adaptive_cache: Option<provider_openai::OpenAiAdaptiveCacheConfig>,
     pub responses_reasoning_effort: ResponsesReasoningEffort,
     pub chat_thinking: ChatThinkingMode,
+    pub gateway_session: provider_openai::GatewaySession,
+    pub service_tier: OpenAiServiceTier,
 }
 
 impl ProviderProfile {
@@ -249,12 +276,40 @@ impl ProviderProfile {
         if self.prompt_cache_mode != OpenAiPromptCacheMode::ProviderDefault {
             identity["prompt_cache_mode"] = serde_json::json!(self.prompt_cache_mode.as_str());
         }
+        if let Some(config) = &self.adaptive_cache {
+            identity["adaptive_cache"] = serde_json::json!(config);
+        }
         if self.responses_reasoning_effort != ResponsesReasoningEffort::ProviderDefault {
             identity["responses_reasoning_effort"] =
                 serde_json::json!(self.responses_reasoning_effort.as_str());
         }
         if self.chat_thinking != ChatThinkingMode::ProviderDefault {
             identity["chat_thinking"] = serde_json::json!(self.chat_thinking.as_str());
+        }
+        if self.gateway_session != provider_openai::GatewaySession::Disabled {
+            identity["gateway_session"] = serde_json::json!(self.gateway_session.as_str());
+        }
+        if self.service_tier != OpenAiServiceTier::ProviderDefault {
+            identity["service_tier"] = serde_json::json!(self.service_tier.as_str());
+        }
+        if self.input_budget_margin_percent > 0 {
+            identity["input_budget_margin_percent"] =
+                serde_json::json!(self.input_budget_margin_percent);
+        }
+        if self.retry_requires_reported_usage {
+            identity["retry_requires_reported_usage"] = serde_json::json!(true);
+        }
+        if self.require_relay_retry_authorization {
+            identity["require_relay_retry_authorization"] = serde_json::json!(true);
+        }
+        if self.trust_relay_stop_reasons {
+            identity["trust_relay_stop_reasons"] = serde_json::json!(true);
+        }
+        if self.cumulative_budget_feedback {
+            identity["cumulative_budget_feedback"] = serde_json::json!(true);
+        }
+        if let Some(profile) = self.cache_capabilities {
+            identity["cache_capabilities"] = serde_json::json!(profile);
         }
         let digest = Sha256::digest(identity.to_string().as_bytes());
         let mut hex = String::with_capacity(digest.len() * 2);
@@ -267,7 +322,7 @@ impl ProviderProfile {
     /// One-line serving identity for a startup banner.
     pub fn banner(&self) -> String {
         let digest = self.digest();
-        format!(
+        let mut banner = format!(
             "provider profile: {} @ {} protocol={} context_window={} max_output_tokens={} sampling={} prompt_cache={} responses_reasoning={} chat_thinking={} digest={}",
             self.model,
             self.base_url,
@@ -279,8 +334,76 @@ impl ProviderProfile {
             self.responses_reasoning_effort.as_str(),
             self.chat_thinking.as_str(),
             &digest[..16],
-        )
+        );
+        if self.input_budget_margin_percent > 0 {
+            let window = budgeted_context_window(
+                self.context_window,
+                self.max_output_tokens,
+                self.input_budget_margin_percent,
+            )
+            .map(|value| value.to_string())
+            .unwrap_or_else(|_| "invalid".into());
+            banner.push_str(&format!(
+                " input_budget_margin_percent={} send_budget_window={window}",
+                self.input_budget_margin_percent
+            ));
+        }
+        if self.service_tier != OpenAiServiceTier::ProviderDefault {
+            banner.push_str(&format!(" service_tier={}", self.service_tier.as_str()));
+        }
+        if self.gateway_session != provider_openai::GatewaySession::Disabled {
+            banner.push_str(&format!(
+                " gateway_session={}",
+                self.gateway_session.as_str()
+            ));
+        }
+        if self.retry_requires_reported_usage {
+            banner.push_str(" retry_requires_reported_usage=true");
+        }
+        if self.require_relay_retry_authorization {
+            banner.push_str(" require_relay_retry_authorization=true");
+        }
+        if self.trust_relay_stop_reasons {
+            banner.push_str(" trust_relay_stop_reasons=true");
+        }
+        if self.cumulative_budget_feedback {
+            banner.push_str(" cumulative_budget_feedback=true");
+        }
+        if let Some(profile) = self.cache_capabilities {
+            banner.push_str(&format!(
+                " cache_capabilities={}",
+                serde_json::to_string(&profile).expect("bounded capability declaration")
+            ));
+        }
+        banner
     }
+}
+
+fn budgeted_context_window(
+    window: usize,
+    output_reserve: usize,
+    margin_percent: usize,
+) -> anyhow::Result<usize> {
+    anyhow::ensure!(
+        margin_percent <= 50,
+        "OPENAI_INPUT_BUDGET_MARGIN_PERCENT must be within 0..=50"
+    );
+    anyhow::ensure!(
+        output_reserve <= u32::MAX as usize,
+        "OPENAI_MAX_OUTPUT_TOKENS exceeds the request protocol's u32 range"
+    );
+    let input = window
+        .checked_sub(output_reserve)
+        .filter(|value| *value > 0)
+        .ok_or_else(|| anyhow::anyhow!("context window must exceed the output reserve"))?;
+    let keep = 100 - margin_percent;
+    // Equivalent to floor(input * keep / 100), without multiplication overflow.
+    let usable_input = (input / 100) * keep + (input % 100) * keep / 100;
+    anyhow::ensure!(
+        usable_input > 0,
+        "input safety margin leaves no usable input budget"
+    );
+    Ok(output_reserve + usable_input)
 }
 
 fn protocol_name(protocol: OpenAiProtocol) -> &'static str {
@@ -319,7 +442,7 @@ pub fn try_model_from_env() -> anyhow::Result<ModelSelection> {
 /// COST-8: the product-facing MAINTENANCE budget — how much one execution
 /// segment may spend on compaction and how it recovers from a failing
 /// source. The budget lives in the composition root (env at the host/TUI/
-/// CLI entries), flows into the engine's rolling config, and its effective
+/// CLI entries), flows into rolling/dynamic configs, and its effective
 /// values are printed in the startup banner so a run's spending limits are
 /// checkable, not folklore.
 ///
@@ -332,12 +455,10 @@ pub fn try_model_from_env() -> anyhow::Result<ModelSelection> {
 /// request for that many fold-eligible passes; changed folded content
 /// invalidates the deferral immediately.
 ///
-/// Applicability is engine-specific and stated where the budget is applied
-/// (see [`build_context_engine`]): only the rolling engine currently
-/// enforces the per-pass count/token/backoff caps; for dynamic the budget
-/// decides only whether a compactor is attached at all; append/service
-/// attach no compactor. A positive number here is therefore NOT evidence
-/// that every engine bounds its maintenance passes.
+/// Applicability is engine-specific (see [`build_context_engine`]). Dynamic
+/// includes episode calls in ingest since the previous report; a successful
+/// maintain closes that window. Both engines may overshoot the token threshold
+/// on one running call. Append/service attach no compactor here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MaintenanceBudget {
     /// Compactor calls one maintain pass may make. `0` = never send.
@@ -376,7 +497,7 @@ impl MaintenanceBudget {
             self.max_tokens_per_maintain.to_string()
         };
         format!(
-            "maintenance budget: <= {} compactor call(s) and <= {tokens} token(s) per maintain pass; failed folds back off {} pass(es)",
+            "maintenance admission: <= {} compactor call(s) per window; stop new calls at {tokens} observed/estimated token(s); failed sources back off {} matching opportunities",
             self.max_calls_per_maintain, self.compact_failure_backoff_maintains
         )
     }
@@ -522,6 +643,16 @@ fn parse_buffered_retry_flag(raw: &str) -> Result<bool, String> {
     }
 }
 
+fn parse_transport_attempt_limit(raw: &str) -> Result<u32, String> {
+    let attempts = raw
+        .parse::<u32>()
+        .map_err(|_| "must be an integer from 1 to 10000".to_string())?;
+    if !(1..=10000).contains(&attempts) {
+        return Err("must be an integer from 1 to 10000".into());
+    }
+    Ok(attempts)
+}
+
 /// Build the retrying provider transport plus its checked identity for an
 /// already-checked key. Invalid configuration fails here, before any
 /// workspace or runtime state exists.
@@ -534,9 +665,9 @@ fn provider_from_env(
 fn parse_main_request_timeout(raw: &str) -> Result<std::time::Duration, String> {
     let seconds = raw
         .parse::<u64>()
-        .map_err(|_| "must be an integer from 30 to 660 seconds".to_string())?;
-    if !(30..=660).contains(&seconds) {
-        return Err("must be an integer from 30 to 660 seconds".into());
+        .map_err(|_| "must be an integer from 30 to 1860 seconds".to_string())?;
+    if !(30..=1860).contains(&seconds) {
+        return Err("must be an integer from 30 to 1860 seconds".into());
     }
     Ok(std::time::Duration::from_secs(seconds))
 }
@@ -556,11 +687,22 @@ fn provider_from_env_with_timeout(
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| "gpt-4o-mini".to_string());
     let protocol = env_checked("OPENAI_API_PROTOCOL", OpenAiProtocol::parse)?.unwrap_or_default();
+    let service_tier =
+        env_checked("OPENAI_SERVICE_TIER", OpenAiServiceTier::parse)?.unwrap_or_default();
     let prompt_cache_mode =
         env_checked("OPENAI_PROMPT_CACHE_MODE", OpenAiPromptCacheMode::parse)?.unwrap_or_default();
     prompt_cache_mode
         .validate_protocol(protocol)
         .map_err(anyhow::Error::msg)?;
+    let adaptive_cache = env_checked("OPENAI_ADAPTIVE_CACHE_CONFIG", |raw| {
+        if raw.len() > 4096 {
+            return Err("configuration exceeds 4096 bytes".to_string());
+        }
+        let config: provider_openai::OpenAiAdaptiveCacheConfig = serde_json::from_str(raw)
+            .map_err(|_| "must be a valid adaptive cache configuration JSON object".to_string())?;
+        config.policy.validate()?;
+        Ok(config)
+    })?;
     let responses_reasoning_effort = env_checked(
         "OPENAI_RESPONSES_REASONING_EFFORT",
         ResponsesReasoningEffort::parse,
@@ -571,6 +713,11 @@ fn provider_from_env_with_timeout(
         .map_err(anyhow::Error::msg)?;
     let chat_thinking =
         env_checked("OPENAI_CHAT_THINKING", ChatThinkingMode::parse)?.unwrap_or_default();
+    let gateway_session = env_checked(
+        "OPENAI_GATEWAY_SESSION",
+        provider_openai::GatewaySession::parse,
+    )?
+    .unwrap_or_default();
     chat_thinking
         .validate_protocol(protocol)
         .map_err(anyhow::Error::msg)?;
@@ -580,6 +727,33 @@ fn provider_from_env_with_timeout(
         1024,
     )?;
     let max_output_tokens = env_usize("OPENAI_MAX_OUTPUT_TOKENS", 4096, 1)?;
+    let input_budget_margin_percent = env_usize("OPENAI_INPUT_BUDGET_MARGIN_PERCENT", 0, 0)?;
+    let retry_requires_reported_usage =
+        env_checked("OPENAI_RETRY_REQUIRE_USAGE", parse_buffered_retry_flag)?.unwrap_or(false);
+    let require_relay_retry_authorization = env_checked(
+        "OPENAI_REQUIRE_RELAY_RETRY_AUTHORIZATION",
+        parse_buffered_retry_flag,
+    )?
+    .unwrap_or(false);
+    let trust_relay_stop_reasons =
+        env_checked("OPENAI_TRUST_RELAY_STOP_REASONS", parse_buffered_retry_flag)?.unwrap_or(false);
+    let cumulative_budget_feedback = env_checked(
+        "OPENAI_CUMULATIVE_BUDGET_FEEDBACK",
+        parse_buffered_retry_flag,
+    )?
+    .unwrap_or(false);
+    let cache_capabilities = env_checked("AGENT_MODEL_CACHE_PROFILE", |raw| {
+        if raw.len() > 512 {
+            return Err("cache profile exceeds 512 bytes".into());
+        }
+        serde_json::from_str::<agent_contracts::ModelCacheCapabilities>(raw)
+            .map_err(|_| "cache profile must declare a valid mechanism and usage_reporting".into())
+    })?;
+    let send_budget_window = budgeted_context_window(
+        context_window,
+        max_output_tokens,
+        input_budget_margin_percent,
+    )?;
     let sampling = env_checked("OPENAI_TEMPERATURE", |raw| {
         let temperature: f32 = raw
             .parse()
@@ -598,10 +772,19 @@ fn provider_from_env_with_timeout(
         protocol: protocol_name(protocol),
         context_window,
         max_output_tokens,
+        input_budget_margin_percent,
+        retry_requires_reported_usage,
+        require_relay_retry_authorization,
+        trust_relay_stop_reasons,
+        cumulative_budget_feedback,
+        cache_capabilities,
         sampling,
         prompt_cache_mode,
+        adaptive_cache: adaptive_cache.clone(),
         responses_reasoning_effort,
         chat_thinking,
+        gateway_session,
+        service_tier,
     };
     let request_timeout = match timeout_override {
         Some(timeout) => timeout,
@@ -618,7 +801,7 @@ fn provider_from_env_with_timeout(
         send_stream_options: true,
         send_max_tokens: true,
         max_stream_bytes: provider_openai::DEFAULT_MAX_STREAM_BYTES,
-        context_window: Some(context_window),
+        context_window: Some(send_budget_window),
         sampling: profile.sampling,
     })
     .with_prompt_cache_mode(prompt_cache_mode)
@@ -626,19 +809,57 @@ fn provider_from_env_with_timeout(
     .with_responses_reasoning_effort(responses_reasoning_effort)
     .map_err(anyhow::Error::msg)?
     .with_chat_thinking(chat_thinking)
+    .map_err(anyhow::Error::msg)?
+    .with_gateway_session(gateway_session)
+    .with_service_tier(service_tier)
+    .with_relay_retry_authorization(require_relay_retry_authorization)
+    .with_trusted_relay_stop_reasons(trust_relay_stop_reasons)
+    .map_err(|error| anyhow::anyhow!("OPENAI_TRUST_RELAY_STOP_REASONS: {error}"))?
+    .with_cumulative_budget_feedback(cumulative_budget_feedback)
+    .map_err(anyhow::Error::msg)?
+    .with_cache_capabilities(cache_capabilities)
     .map_err(anyhow::Error::msg)?;
+    let provider = match adaptive_cache {
+        Some(cache) => provider
+            .with_adaptive_prompt_cache(cache)
+            .map_err(anyhow::Error::msg)?,
+        None => provider,
+    };
+    let directory = std::env::var_os("AGENT_DEBUG_MODEL_REQUEST_DIR")
+        .filter(|value| !value.is_empty())
+        .map(std::path::PathBuf::from);
+    let provider = model_request_log::SharedModelTransport(with_debug_model_request_log(
+        Arc::new(provider),
+        directory,
+    ));
     // A headless evaluation can buffer the complete response until it is
     // valid. That leaves no externally visible stream to replay after a
     // malformed tool call; interactive runs keep live deltas by default.
     let buffer_for_retry =
         env_checked("OPENAI_BUFFER_STREAM_FOR_RETRY", parse_buffered_retry_flag)?.unwrap_or(false);
+    // The autonomous host derives this from its durable total-request budget;
+    // interactive/default callers retain their historical three attempts.
+    let retry_attempt_limit =
+        env_checked("OPENAI_RETRY_ATTEMPT_LIMIT", parse_transport_attempt_limit)?.unwrap_or(3);
     let retry = if buffer_for_retry {
-        RetryingTransport::new_buffering(provider, 3, std::time::Duration::from_millis(500))
+        RetryingTransport::new_buffering(
+            provider,
+            retry_attempt_limit,
+            std::time::Duration::from_millis(500),
+        )
     } else {
-        RetryingTransport::new(provider, 3, std::time::Duration::from_millis(500))
+        RetryingTransport::new(
+            provider,
+            retry_attempt_limit,
+            std::time::Duration::from_millis(500),
+        )
     };
     let transport = Arc::new(
         retry
+            .with_require_reported_usage_for_retry(retry_requires_reported_usage)
+            .with_require_reported_usage_for_format_retry(
+                retry_requires_reported_usage || require_relay_retry_authorization,
+            )
             // Same retry-observability contract as the evaluation harness: set
             // `OPENAI_RETRY_METRICS_FILE` to persist typed incident/stage
             // records; without it the stderr retry line stays the only channel.
@@ -661,10 +882,9 @@ pub struct ComposeConfig {
     /// present, every main-lane model request carries the derived per-task
     /// routing key; `None` keeps requests keyless.
     pub cache_routing: Option<agent_contracts::PromptCacheRouting>,
-    /// Opt-in: run the completion-time host proof refresh outside the
-    /// actor loop and resume the parked completion when it finishes.
-    /// `false` (default) keeps the historical inline refresh with its
-    /// same-round authoritative gate result.
+    /// Legacy flag, accepted for source compatibility. Host proof refresh
+    /// always runs outside the actor; false no longer requests an inline
+    /// verifier that would block status and cancellation.
     pub defer_proof_refresh: bool,
     /// Opt-in: compile the shadow Context Frame manifest each round and
     /// emit it as `ContextFrameShadow` diagnostics. Never changes model
@@ -839,8 +1059,34 @@ impl ComposedRuntime {
 /// and spawn the runtime actor over them. Stateless: a pure function of
 /// `config`; the actor is spawned but not started, so the caller can
 /// subscribe to events before `start`.
+/// Resolve the prompt layout from the explicit host setting.
+///
+/// The default is cache-first: the retained protocol (system policy, goal,
+/// turn history) is an append-only prefix, while Context observations change
+/// on nearly every round. Placing them after the protocol keeps the reusable
+/// prefix growing instead of pinned below the provider's cache threshold.
+/// Measured on one workspace and task: 0% cached input under
+/// `CurrentStateLast` vs 54.9% under `ProtocolBeforeContext`.
+pub fn prompt_layout_from_env() -> anyhow::Result<agent_contracts::PromptLayout> {
+    Ok(env_checked("AGENT_PROMPT_LAYOUT", |value| match value {
+        "legacy" => Ok(agent_contracts::PromptLayout::Legacy),
+        "current_state_last" => Ok(agent_contracts::PromptLayout::CurrentStateLast),
+        "protocol_before_context" => Ok(agent_contracts::PromptLayout::ProtocolBeforeContext),
+        "protocol_before_context_data" => Ok(agent_contracts::PromptLayout::ProtocolBeforeContextData),
+        _ => Err("must be legacy, current_state_last, protocol_before_context, or protocol_before_context_data".to_string()),
+    })?
+    .unwrap_or(agent_contracts::PromptLayout::ProtocolBeforeContext))
+}
+
 pub async fn compose(config: ComposeConfig) -> anyhow::Result<ComposedRuntime> {
-    compose_with_prompt_layout(config, agent_contracts::PromptLayout::CurrentStateLast).await
+    compose_with_system_policy(config, SystemPolicy::default()).await
+}
+
+pub async fn compose_with_system_policy(
+    config: ComposeConfig,
+    system_policy: SystemPolicy,
+) -> anyhow::Result<ComposedRuntime> {
+    compose_runtime(config, prompt_layout_from_env()?, system_policy).await
 }
 
 /// Use an explicit message layout, including the historical layout for
@@ -849,6 +1095,14 @@ pub async fn compose(config: ComposeConfig) -> anyhow::Result<ComposedRuntime> {
 pub async fn compose_with_prompt_layout(
     config: ComposeConfig,
     prompt_layout: agent_contracts::PromptLayout,
+) -> anyhow::Result<ComposedRuntime> {
+    compose_runtime(config, prompt_layout, SystemPolicy::default()).await
+}
+
+async fn compose_runtime(
+    config: ComposeConfig,
+    prompt_layout: agent_contracts::PromptLayout,
+    system_policy: SystemPolicy,
 ) -> anyhow::Result<ComposedRuntime> {
     let ComposeConfig {
         provider_profile_digest: provider_profile_digest_in,
@@ -881,9 +1135,29 @@ pub async fn compose_with_prompt_layout(
 
     // 授权映射是组合根的决定：内置表加运维准入的插件绑定，内核与
     // 分发器共用一份。
-    let host_policies =
-        host_policies.unwrap_or_else(|| Arc::new(HostToolPolicyRegistry::with_builtins()));
+    let host_policies = host_policies.unwrap_or_else(|| {
+        Arc::new(HostToolPolicyRegistry::with_builtins().bind_project_memory(&workspace))
+    });
 
+    // Claim BEFORE reconciliation: a second host must not kill the first
+    // live host's managed children just because it sees the same ledger.
+    if let Some(binding) = workspace.task_binding()
+        && (base_tools.workspace_scope_identity().as_deref()
+            != Some(binding.fingerprint().as_str())
+            || output_broker.as_ref().is_some_and(|broker| {
+                broker.workspace_scope_identity().as_deref() != Some(binding.fingerprint().as_str())
+            })
+            || artifact_store.as_ref().is_some_and(|store| {
+                store
+                    .task_binding()
+                    .is_none_or(|actual| actual.fingerprint() != binding.fingerprint())
+            }))
+    {
+        return Err(anyhow::anyhow!(
+            "isolated runtime tools and artifact store must use the allocated task workspace"
+        ));
+    }
+    let task_runtime_lease = workspace.claim_task_runtime()?;
     let mut host = ModuleHost::new();
     // PROCESS-01 / M17-B1: before anything starts, reconcile the host-child
     // supervision ledger — a crashed prior run may have left a verifier or
@@ -1006,6 +1280,7 @@ pub async fn compose_with_prompt_layout(
         .0,
     );
     let mut authority = CoreAuthorityConfig {
+        system_prompt: system_policy.into_prompt(),
         output_broker,
         host_policies: Some(host_policies),
         ..CoreAuthorityConfig::default()
@@ -1027,6 +1302,11 @@ pub async fn compose_with_prompt_layout(
         authority,
         AuthorityRecoveryServices::new(operation_journal, Some(Arc::new(workspace.clone()))),
     )?;
+    services =
+        services.with_claimed_task_workspace(Arc::new(workspace.clone()), task_runtime_lease)?;
+    services.set_state_file_publisher(agent_storage::publish_synced_file);
+    services =
+        services.with_context_pressure_policy(agent_runtime::ContextPressurePolicy::default())?;
     services = services.with_project_task_progress(project_task_progress);
     services = services.with_prompt_layout(prompt_layout);
     services = services.with_project_settlement(project_settlement);
@@ -1124,6 +1404,15 @@ mod tests {
     }
 
     #[test]
+    fn transport_attempt_limit_accepts_the_run_budget_without_a_three_attempt_cap() {
+        assert_eq!(parse_transport_attempt_limit("460"), Ok(460));
+        assert_eq!(parse_transport_attempt_limit("1"), Ok(1));
+        for invalid in ["0", "10001", "-1", "true", "3.5"] {
+            assert!(parse_transport_attempt_limit(invalid).is_err());
+        }
+    }
+
+    #[test]
     fn main_request_timeout_has_a_finite_validated_override() {
         assert_eq!(
             parse_main_request_timeout("600"),
@@ -1133,7 +1422,11 @@ mod tests {
             parse_main_request_timeout("660"),
             Ok(std::time::Duration::from_secs(660))
         );
-        for invalid in ["0", "29", "661", "unbounded"] {
+        assert_eq!(
+            parse_main_request_timeout("1860"),
+            Ok(std::time::Duration::from_secs(1860))
+        );
+        for invalid in ["0", "29", "1861", "unbounded"] {
             assert!(parse_main_request_timeout(invalid).is_err());
         }
     }
@@ -1507,6 +1800,7 @@ mod tests {
                     content: "main model should never compress".into(),
                     tool_calls: Vec::new(),
                     usage: agent_contracts::ModelUsage::default(),
+                    response_state: None,
                 })
             }
         }
@@ -1594,7 +1888,7 @@ mod maintenance_budget_tests {
         };
         assert_eq!(
             budget.describe(),
-            "maintenance budget: <= 1 compactor call(s) and <= 100 token(s) per maintain pass; failed folds back off 2 pass(es)"
+            "maintenance admission: <= 1 compactor call(s) per window; stop new calls at 100 observed/estimated token(s); failed sources back off 2 matching opportunities"
         );
 
         let zero = MaintenanceBudget {
@@ -1675,6 +1969,60 @@ mod maintenance_budget_tests {
 mod model_selection_tests {
     use super::*;
 
+    #[test]
+    fn adaptive_cache_environment_is_explicit_strict_and_profile_bound() {
+        let _env = ENV_LOCK.lock().unwrap();
+        let _guard = EnvGuard::new(&[
+            "OPENAI_API_KEY",
+            "AGENT_DEMO",
+            "OPENAI_API_PROTOCOL",
+            "OPENAI_PROMPT_CACHE_MODE",
+            "OPENAI_ADAPTIVE_CACHE_CONFIG",
+            "OPENAI_CONTEXT_WINDOW",
+            "OPENAI_MAX_OUTPUT_TOKENS",
+            "OPENAI_RESPONSES_REASONING_EFFORT",
+            "OPENAI_CHAT_THINKING",
+        ]);
+        let config = serde_json::json!({"routing_key_confirmed":false,"policy":{
+            "read_rate_ppm":50000,"write_rate_ppm":1250000,"hit_probability_lower_ppm":500000,
+            "input_ceiling_tokens":20000,"task_premium_budget_microunits":1000000000000_u64,
+            "min_prefix_bytes":1024,"max_prefix_bytes":1000000}});
+        unsafe {
+            std::env::set_var("OPENAI_API_KEY", "fixture-key");
+            std::env::set_var("OPENAI_API_PROTOCOL", "responses");
+            std::env::set_var("OPENAI_CONTEXT_WINDOW", "20000");
+            std::env::set_var("OPENAI_MAX_OUTPUT_TOKENS", "512");
+            std::env::set_var("OPENAI_ADAPTIVE_CACHE_CONFIG", config.to_string());
+        }
+        assert!(
+            try_model_from_env()
+                .unwrap_err()
+                .to_string()
+                .contains("confirmed responses_explicit")
+        );
+        unsafe {
+            std::env::set_var("OPENAI_PROMPT_CACHE_MODE", "responses_explicit");
+        }
+        let ModelSelection::Provider(_, profile) = try_model_from_env().unwrap() else {
+            panic!("provider expected");
+        };
+        assert!(profile.adaptive_cache.is_some());
+        let mut legacy = profile.clone();
+        legacy.adaptive_cache = None;
+        assert_ne!(profile.digest(), legacy.digest());
+        let mut bad = config;
+        bad["invented_field"] = serde_json::json!(true);
+        unsafe {
+            std::env::set_var("OPENAI_ADAPTIVE_CACHE_CONFIG", bad.to_string());
+        }
+        assert!(
+            try_model_from_env()
+                .unwrap_err()
+                .to_string()
+                .contains("OPENAI_ADAPTIVE_CACHE_CONFIG")
+        );
+    }
+
     /// Env mutations are process-global; serialize every selection test.
     static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
@@ -1705,6 +2053,78 @@ mod model_selection_tests {
                     None => unsafe { std::env::remove_var(key) },
                 }
             }
+        }
+    }
+
+    #[test]
+    fn cache_first_layout_is_the_default_when_the_host_sets_nothing() {
+        let _lock = ENV_LOCK.lock().unwrap();
+        let _guard = EnvGuard::new(&["AGENT_PROMPT_LAYOUT"]);
+        assert_eq!(
+            prompt_layout_from_env().unwrap(),
+            agent_contracts::PromptLayout::ProtocolBeforeContext,
+            "an unset layout must keep the append-only protocol prefix reusable"
+        );
+    }
+
+    #[test]
+    fn every_layout_name_maps_to_its_layout_and_unknown_names_fail_closed() {
+        let _lock = ENV_LOCK.lock().unwrap();
+        let _guard = EnvGuard::new(&["AGENT_PROMPT_LAYOUT"]);
+        for (name, expected) in [
+            ("legacy", agent_contracts::PromptLayout::Legacy),
+            (
+                "current_state_last",
+                agent_contracts::PromptLayout::CurrentStateLast,
+            ),
+            (
+                "protocol_before_context",
+                agent_contracts::PromptLayout::ProtocolBeforeContext,
+            ),
+            (
+                "protocol_before_context_data",
+                agent_contracts::PromptLayout::ProtocolBeforeContextData,
+            ),
+        ] {
+            // Test-only, serialized under ENV_LOCK.
+            unsafe { std::env::set_var("AGENT_PROMPT_LAYOUT", name) };
+            assert_eq!(prompt_layout_from_env().unwrap(), expected, "{name}");
+        }
+        unsafe { std::env::set_var("AGENT_PROMPT_LAYOUT", "cache_first_typo") };
+        assert!(
+            prompt_layout_from_env().is_err(),
+            "an unknown layout must fail closed"
+        );
+    }
+
+    #[test]
+    fn relay_retry_authorization_is_checked_as_an_explicit_host_setting() {
+        let _env = ENV_LOCK.lock().unwrap();
+        let _guard = EnvGuard::new(&[
+            "OPENAI_API_KEY",
+            "AGENT_DEMO",
+            "OPENAI_API_PROTOCOL",
+            "OPENAI_PROMPT_CACHE_MODE",
+            "OPENAI_RESPONSES_REASONING_EFFORT",
+            "OPENAI_CHAT_THINKING",
+            "OPENAI_REQUIRE_RELAY_RETRY_AUTHORIZATION",
+        ]);
+        unsafe {
+            std::env::set_var("OPENAI_API_KEY", "local-fixture-only");
+            std::env::set_var("OPENAI_API_PROTOCOL", "responses");
+            std::env::set_var("OPENAI_REQUIRE_RELAY_RETRY_AUTHORIZATION", "yes");
+        }
+        let error = try_model_from_env().unwrap_err().to_string();
+        assert!(
+            error.contains("OPENAI_REQUIRE_RELAY_RETRY_AUTHORIZATION"),
+            "{error}"
+        );
+        for value in ["0", "1"] {
+            unsafe { std::env::set_var("OPENAI_REQUIRE_RELAY_RETRY_AUTHORIZATION", value) };
+            let ModelSelection::Provider(_, profile) = try_model_from_env().unwrap() else {
+                panic!("provider expected");
+            };
+            assert_eq!(profile.require_relay_retry_authorization, value == "1");
         }
     }
 
@@ -1977,16 +2397,67 @@ mod model_selection_tests {
             protocol: "responses",
             context_window: 128_000,
             max_output_tokens: 4096,
+            input_budget_margin_percent: 0,
+            retry_requires_reported_usage: false,
+            require_relay_retry_authorization: false,
+            trust_relay_stop_reasons: false,
+            cumulative_budget_feedback: false,
+            cache_capabilities: None,
             sampling: provider_openai::SamplingPolicy::ProviderDefault,
             prompt_cache_mode: OpenAiPromptCacheMode::ProviderDefault,
+            adaptive_cache: None,
             responses_reasoning_effort: ResponsesReasoningEffort::ProviderDefault,
             chat_thinking: ChatThinkingMode::ProviderDefault,
+            gateway_session: provider_openai::GatewaySession::Disabled,
+            service_tier: OpenAiServiceTier::ProviderDefault,
         };
         let pinned = ProviderProfile {
             sampling: provider_openai::SamplingPolicy::Temperature(0.0),
             ..base.clone()
         };
+        let fast = ProviderProfile {
+            service_tier: OpenAiServiceTier::Priority,
+            ..base.clone()
+        };
+        assert_ne!(base.digest(), fast.digest());
+        assert!(!base.banner().contains("service_tier="));
+        assert!(fast.banner().contains("service_tier=priority"));
         assert_ne!(base.digest(), pinned.digest());
+        let feedback = ProviderProfile {
+            cumulative_budget_feedback: true,
+            ..base.clone()
+        };
+        assert_ne!(base.digest(), feedback.digest());
+        let cache = ProviderProfile {
+            cache_capabilities: Some(agent_contracts::ModelCacheCapabilities {
+                mechanism: agent_contracts::CacheMechanism::AutomaticPrefix,
+                usage_reporting: agent_contracts::CacheUsageReporting::Read,
+            }),
+            ..base.clone()
+        };
+        assert_ne!(base.digest(), cache.digest());
+        assert!(cache.banner().contains("automatic_prefix"));
+        assert!(
+            feedback
+                .banner()
+                .contains("cumulative_budget_feedback=true")
+        );
+        let guarded = ProviderProfile {
+            input_budget_margin_percent: 20,
+            ..base.clone()
+        };
+        assert_ne!(base.digest(), guarded.digest());
+        assert!(guarded.banner().contains("input_budget_margin_percent=20"));
+        let relay = ProviderProfile {
+            require_relay_retry_authorization: true,
+            ..base.clone()
+        };
+        assert_ne!(base.digest(), relay.digest());
+        assert!(
+            relay
+                .banner()
+                .contains("require_relay_retry_authorization=true")
+        );
         assert_eq!(base.digest(), base.clone().digest());
         // The digest never carries the key material because the profile
         // struct has no key field.
@@ -2029,6 +2500,92 @@ mod model_selection_tests {
         };
         assert_ne!(chat_default.digest(), chat_disabled.digest());
         assert!(chat_disabled.banner().contains("chat_thinking=disabled"));
+        let session = ProviderProfile {
+            gateway_session: provider_openai::GatewaySession::Magpie,
+            ..chat_default.clone()
+        };
+        assert_ne!(chat_default.digest(), session.digest());
+        assert!(session.banner().contains("gateway_session=magpie"));
+        assert!(!chat_default.banner().contains("gateway_session="));
+    }
+
+    #[test]
+    fn explicit_service_tier_is_read_by_the_production_composition_root() {
+        let _env = ENV_LOCK.lock().unwrap();
+        let _guard = EnvGuard::new(&["OPENAI_API_KEY", "OPENAI_SERVICE_TIER", "AGENT_DEMO"]);
+        unsafe { std::env::set_var("OPENAI_API_KEY", "local-fixture-only") };
+        for (raw, expected) in [
+            ("provider_default", OpenAiServiceTier::ProviderDefault),
+            ("fast", OpenAiServiceTier::Fast),
+            ("priority", OpenAiServiceTier::Priority),
+        ] {
+            unsafe { std::env::set_var("OPENAI_SERVICE_TIER", raw) };
+            let ModelSelection::Provider(_, profile) = try_model_from_env().unwrap() else {
+                panic!("must select provider")
+            };
+            assert_eq!(profile.service_tier, expected);
+        }
+        unsafe { std::env::set_var("OPENAI_SERVICE_TIER", "1.5") };
+        assert!(
+            try_model_from_env()
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("OPENAI_SERVICE_TIER")
+        );
+    }
+
+    #[test]
+    fn output_budget_validation_is_independent_of_input_margin() {
+        for (window, output, margin) in [(1024, 1024, 0), (1024, 2048, 0), (1024, 1023, 50)] {
+            assert!(budgeted_context_window(window, output, margin).is_err());
+        }
+        if usize::BITS > 32 {
+            assert!(
+                budgeted_context_window(usize::MAX, (u64::from(u32::MAX) + 1) as usize, 0).is_err()
+            );
+        }
+    }
+
+    #[test]
+    fn input_budget_margin_preserves_output_room_and_rejects_invalid_policy() {
+        assert_eq!(budgeted_context_window(65536, 16384, 0).unwrap(), 65536);
+        assert_eq!(budgeted_context_window(65536, 16384, 20).unwrap(), 55705);
+        assert_eq!(
+            budgeted_context_window(65536, 16384, 20).unwrap() - 16384,
+            39321
+        );
+        assert!(budgeted_context_window(65536, 16384, 51).is_err());
+        assert!(budgeted_context_window(1024, 1024, 20).is_err());
+        assert!(budgeted_context_window(usize::MAX, 1, 20).unwrap() < usize::MAX);
+    }
+
+    #[test]
+    fn configured_input_margin_reaches_transport_capabilities_and_identity() {
+        let _env = ENV_LOCK.lock().unwrap();
+        let _guard = EnvGuard::new(&[
+            "AGENT_DEMO",
+            "OPENAI_API_KEY",
+            "OPENAI_CONTEXT_WINDOW",
+            "OPENAI_MAX_OUTPUT_TOKENS",
+            "OPENAI_INPUT_BUDGET_MARGIN_PERCENT",
+        ]);
+        unsafe {
+            std::env::remove_var("AGENT_DEMO");
+            std::env::set_var("OPENAI_API_KEY", "local-test-only");
+            std::env::set_var("OPENAI_CONTEXT_WINDOW", "65536");
+            std::env::set_var("OPENAI_MAX_OUTPUT_TOKENS", "16384");
+            std::env::set_var("OPENAI_INPUT_BUDGET_MARGIN_PERCENT", "30");
+        }
+        let ModelSelection::Provider(transport, profile) = try_model_from_env().unwrap() else {
+            panic!("configured provider expected")
+        };
+        assert_eq!(profile.context_window, 65536);
+        assert_eq!(profile.input_budget_margin_percent, 30);
+        assert_eq!(transport.capabilities().context_window, Some(50790));
+        assert!(profile.banner().contains("send_budget_window=50790"));
+        unsafe { std::env::set_var("OPENAI_INPUT_BUDGET_MARGIN_PERCENT", "51") };
+        assert!(try_model_from_env().is_err());
     }
 
     #[test]
@@ -2069,5 +2626,24 @@ mod model_selection_tests {
             profile.prompt_cache_mode,
             OpenAiPromptCacheMode::ResponsesExplicit
         );
+        unsafe { std::env::set_var("OPENAI_PROMPT_CACHE_MODE", "chat_keyed") };
+        for protocol in ["auto", "responses"] {
+            unsafe { std::env::set_var("OPENAI_API_PROTOCOL", protocol) };
+            assert!(
+                try_model_from_env()
+                    .unwrap_err()
+                    .to_string()
+                    .contains("requires OPENAI_API_PROTOCOL=chat")
+            );
+        }
+        unsafe { std::env::set_var("OPENAI_API_PROTOCOL", "chat") };
+        let ModelSelection::Provider(_, keyed) = try_model_from_env().unwrap() else {
+            panic!("provider expected");
+        };
+        assert_eq!(keyed.prompt_cache_mode, OpenAiPromptCacheMode::ChatKeyed);
+        assert!(keyed.banner().contains("chat_keyed"));
+        let mut ordinary = keyed.clone();
+        ordinary.prompt_cache_mode = OpenAiPromptCacheMode::ProviderDefault;
+        assert_ne!(ordinary.digest(), keyed.digest());
     }
 }

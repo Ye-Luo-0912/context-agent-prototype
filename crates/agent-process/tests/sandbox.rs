@@ -84,7 +84,7 @@ async fn unlisted_parent_env_is_scrubbed_from_the_child() {
         "",
         "an unlisted parent variable must not cross the sandbox"
     );
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -105,7 +105,7 @@ async fn whitelisted_parent_env_survives_the_scrub() {
         "parent-secret-value",
         "a whitelisted variable is inherited from the parent"
     );
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -139,7 +139,7 @@ async fn explicit_env_grants_land_after_the_whitelist() {
         "explicit-grant",
         "an explicit env grant lands even when the variable is not whitelisted"
     );
-    granted.shutdown().await;
+    granted.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -174,7 +174,7 @@ async fn sandbox_cwd_is_created_and_isolates_the_child() {
         parent_cwd.to_string_lossy(),
         "the child must never run in the parent's cwd"
     );
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 /// The V2 evaluation-loop link: a generated capability's self-check runs
@@ -227,7 +227,7 @@ async fn sandboxed_self_check_artifacts_stay_contained() {
         "the self-check artifact must not escape the sandbox: {parent_entries:?}"
     );
 
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 /// A child that answers a request with a system frame instead of the
@@ -257,5 +257,5 @@ async fn system_frames_without_a_broker_poison_and_kill_the_connection() {
         poisoned.to_string().contains("poisoned"),
         "the failure must name the poisoned connection: {poisoned}"
     );
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }

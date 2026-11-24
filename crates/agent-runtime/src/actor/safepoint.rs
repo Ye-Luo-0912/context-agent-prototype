@@ -93,7 +93,87 @@ impl InFlightCheckpoint {
     }
 }
 
+pub(super) enum CheckpointProgress {
+    Prepared(Box<Result<AgentResult<ContextMaintenanceReport>, tokio::task::JoinError>>),
+    Written(Result<AgentResult<(u64, StoredCheckpoint)>, tokio::task::JoinError>),
+}
+
+/// Wait by reference so an intervening command leaves the same work owned by
+/// the actor. Checkpoint completions are applied only after this wait returns.
+pub(super) async fn wait_checkpoint_progress(
+    prepare: &mut Option<PendingCheckpointPrepare>,
+    write: &mut Option<InFlightCheckpoint>,
+) -> CheckpointProgress {
+    if let Some(prepare) = prepare {
+        CheckpointProgress::Prepared(Box::new((&mut prepare.handle).await))
+    } else if let Some(write) = write {
+        CheckpointProgress::Written((&mut write.handle).await)
+    } else {
+        std::future::pending().await
+    }
+}
+
 impl RuntimeActor {
+    /// Settle an idle operator source edit through the ordinary checkpoint
+    /// owner. No-store runtimes retain their existing in-memory semantics;
+    /// they neither accrue this debt nor claim a durable acknowledgement.
+    pub(super) async fn finish_user_direction_edit_checkpoint(
+        &mut self,
+        edit: super::maintenance::PendingUserDirectionEdit,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+    ) {
+        if self.checkpoint_store().is_none() {
+            let _ = edit.reply.send(Ok(edit.revision));
+            return;
+        }
+        if let Some(pending) = self.state.gc_work.as_mut() {
+            // The boundary lane has one owner. Keep its operation and place
+            // this management reply on its existing completion continuation.
+            debug_assert!(pending.user_direction_edit.is_none());
+            pending.user_direction_edit = Some(edit);
+            return;
+        }
+        if self.state.checkpoint_prepare.is_some() {
+            self.relay_checkpoint_prepare(
+                super::maintenance::GcContinuation::UserDirectionEditCheckpoint(edit),
+                op_tx,
+            )
+            .await;
+            return;
+        }
+        if let Err(error) = self.await_pending_checkpoint().await {
+            let _ = edit.reply.send(Err(error));
+            return;
+        }
+        if self.state.checkpoint_write_failed {
+            let _ = edit.reply.send(Err(AgentError::RecoveryRequired(
+                "user direction checkpoint failed; continuation remains fenced until a retry succeeds"
+                    .into(),
+            )));
+            return;
+        }
+        if !self.state.checkpoint_debt.is_empty() {
+            self.safe_point_resume_commit().await;
+            if self.state.checkpoint_prepare.is_some() {
+                self.relay_checkpoint_prepare(
+                    super::maintenance::GcContinuation::UserDirectionEditCheckpoint(edit),
+                    op_tx,
+                )
+                .await;
+                return;
+            }
+            if let Err(error) = self.await_pending_checkpoint().await {
+                let _ = edit.reply.send(Err(error));
+                return;
+            }
+        }
+        let result = self
+            .continuation_durability_gate()
+            .await
+            .map(|_| edit.revision);
+        let _ = edit.reply.send(result);
+    }
+
     /// The active task's anchor revision, or zero when no task is active.
     /// Observability only: durability ordering follows the snapshot
     /// sequence, never this value.
@@ -140,6 +220,7 @@ impl RuntimeActor {
         &self,
         terminal_override: Option<(crate::checkpoint::TaskManagerSnapshot, u64)>,
     ) -> AgentResult<RuntimeCheckpoint> {
+        self.services.validate_task_workspace()?;
         // EXEC-7 (R2-08): the Checkpoint-trigger maintenance no longer runs
         // inside the assembly — it is the spawned prepare task, landed (and
         // its report applied) before any caller assembles. A fenced Core
@@ -162,7 +243,8 @@ impl RuntimeActor {
                 let capability_generation = registry
                     .map(|registry| registry.generation())
                     .unwrap_or_default();
-                let (tasks_snapshot, current_task_id, focus_revision) = match &terminal_override {
+                let (mut tasks_snapshot, current_task_id, focus_revision) = match &terminal_override
+                {
                     Some((tasks, focus_revision)) => (tasks.clone(), None, *focus_revision),
                     None => (
                         crate::checkpoint::TaskManagerSnapshot::from_manager(&self.state.tasks),
@@ -170,9 +252,24 @@ impl RuntimeActor {
                         self.state.focus_revision,
                     ),
                 };
+                // Cancellation may discard the turn before its resume copy
+                // reaches TaskManager. The live Actor still owns every
+                // decision/review debit and the original deadline, including
+                // after restoring an older checkpoint. Export that current
+                // observation without granting the snapshot admission power.
+                for task in &mut tasks_snapshot.tasks {
+                    if let Some(budget) = self.state.autonomous_budgets.get(&task.id) {
+                        task.resume.autonomous_budget = Some(Box::new(budget.clone()));
+                    }
+                }
                 return Ok(RuntimeCheckpoint {
                     version: crate::checkpoint::RUNTIME_CHECKPOINT_VERSION,
                     run_metadata: crate::checkpoint::RunMetadata {
+                        task_workspace_binding: self
+                            .services
+                            .task_workspace_binding()
+                            .cloned()
+                            .map(Box::new),
                         run_id: self.core.run_id(),
                         created_at_ms: now_ms(),
                         provider_profile_digest: self
@@ -221,6 +318,10 @@ impl RuntimeActor {
             .map(|workspace| CheckpointStore::new(workspace.state_dir().join("checkpoints")))
     }
 
+    pub(super) fn checkpoint_work_pending(&self) -> bool {
+        self.state.checkpoint_prepare.is_some() || self.state.checkpoint_write.is_some()
+    }
+
     pub(super) fn checkpoint_store_missing_error() -> AgentError {
         AgentError::InvalidRequest("no checkpoint store configured".into())
     }
@@ -234,47 +335,70 @@ impl RuntimeActor {
     /// failure restores the frozen set to the live debt and surfaces an
     /// error so barrier callers fail closed.
     async fn take_settled_checkpoint_write(&mut self) -> AgentResult<()> {
-        // EXEC-7: a finished prepare lands first so the write starts even
-        // without an explicit barrier caller.
         if self
             .state
             .checkpoint_prepare
             .as_ref()
             .is_some_and(|prepare| prepare.handle.is_finished())
-            && let Some(prepare) = self.state.checkpoint_prepare.take()
         {
-            let report = match prepare.handle.await {
-                Ok(report) => report,
-                Err(join_error) => {
-                    self.restore_checkpoint_debt(&prepare.captured_debt);
-                    let error = AgentError::InvalidRequest(format!(
-                        "checkpoint prepare task failed: {join_error}"
-                    ));
-                    self.emit_checkpoint_write_failed(error.to_string()).await;
-                    return Err(error);
-                }
-            };
-            self.land_safepoint_write(
-                prepare.sequence,
-                prepare.anchor_revision,
-                prepare.captured_debt,
-                Some(report),
-            )
-            .await;
+            self.settle_checkpoint_progress().await?;
         }
-        let finished = matches!(
-            self.state.checkpoint_write.as_ref(),
-            Some(in_flight) if in_flight.is_finished()
-        );
-        if !finished {
-            return Ok(());
-        }
-        let in_flight = self
+        if self
             .state
             .checkpoint_write
-            .take()
-            .expect("a finished handle is present");
-        match in_flight.handle.await {
+            .as_ref()
+            .is_some_and(InFlightCheckpoint::is_finished)
+        {
+            self.settle_checkpoint_progress().await?;
+        }
+        Ok(())
+    }
+
+    async fn settle_checkpoint_progress(&mut self) -> AgentResult<()> {
+        let progress = wait_checkpoint_progress(
+            &mut self.state.checkpoint_prepare,
+            &mut self.state.checkpoint_write,
+        )
+        .await;
+        self.land_checkpoint_progress(progress).await
+    }
+
+    pub(super) async fn land_checkpoint_progress(
+        &mut self,
+        progress: CheckpointProgress,
+    ) -> AgentResult<()> {
+        let written = match progress {
+            CheckpointProgress::Prepared(report) => {
+                let prepare = self
+                    .state
+                    .checkpoint_prepare
+                    .take()
+                    .expect("joined prepare");
+                match *report {
+                    Ok(report) => {
+                        self.land_safepoint_write(
+                            prepare.sequence,
+                            prepare.anchor_revision,
+                            prepare.captured_debt,
+                            Some(report),
+                        )
+                        .await;
+                        return Ok(());
+                    }
+                    Err(error) => {
+                        self.restore_checkpoint_debt(&prepare.captured_debt);
+                        let error = AgentError::InvalidRequest(format!(
+                            "checkpoint prepare task failed: {error}"
+                        ));
+                        self.emit_checkpoint_write_failed(error.to_string()).await;
+                        return Err(error);
+                    }
+                }
+            }
+            CheckpointProgress::Written(written) => written,
+        };
+        let in_flight = self.state.checkpoint_write.take().expect("joined write");
+        match written {
             Ok(Ok((sequence, stored))) => {
                 self.state.checkpoint_write_failed = false;
                 self.state.durable_sequence =
@@ -497,20 +621,7 @@ impl RuntimeActor {
         }
         let capture = self.capture_checkpoint().await;
         let snapshot = match capture {
-            Ok(snapshot) => {
-                // The checkpoint is untrusted input the moment it exists:
-                // validate before persisting so an internally inconsistent
-                // plane can never become a durable acknowledgement.
-                if let Err(error) = snapshot.validate() {
-                    self.restore_checkpoint_debt(&captured_debt);
-                    self.emit_checkpoint_write_failed(format!(
-                        "assembled checkpoint failed validation: {error}"
-                    ))
-                    .await;
-                    return;
-                }
-                snapshot
-            }
+            Ok(snapshot) => snapshot,
             Err(error) => {
                 self.restore_checkpoint_debt(&captured_debt);
                 self.emit_checkpoint_write_failed(error.to_string()).await;
@@ -518,17 +629,6 @@ impl RuntimeActor {
             }
         };
         let capability_generation = snapshot.capability_generation;
-        let bytes = match serde_json::to_vec(&snapshot) {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                self.restore_checkpoint_debt(&captured_debt);
-                self.emit_checkpoint_write_failed(format!(
-                    "checkpoint serialization failed: {error}"
-                ))
-                .await;
-                return;
-            }
-        };
         let Some(store) = self.checkpoint_store() else {
             self.restore_checkpoint_debt(&captured_debt);
             self.state.checkpoint_write_failed = true;
@@ -543,7 +643,7 @@ impl RuntimeActor {
         self.state.checkpoint_write = Some(InFlightCheckpoint {
             handle: tokio::spawn(async move {
                 store
-                    .write_atomic(&bytes)
+                    .write_runtime_checkpoint(&snapshot)
                     .await
                     .map(|stored| (sequence, stored))
             }),
@@ -658,6 +758,7 @@ impl RuntimeActor {
                     context_ack: None,
                     maintenance: None,
                     materialization: None,
+                    task_note_write: None,
                     gc: Some(super::maintenance::GcOutcome::SafepointPrepareSettled(
                         report,
                     )),
@@ -690,74 +791,10 @@ impl RuntimeActor {
     /// reason retained and an error return, so callers refuse to claim
     /// resumability.
     pub(super) async fn await_pending_checkpoint(&mut self) -> AgentResult<()> {
-        // EXEC-7: a parked safe-point prepare lands here first — the barrier
-        // semantics are unchanged (this returns only once the write is in
-        // flight and drained, or the failure restored its debt), but the
-        // wait happens on the prepare's own handle, not on the actor loop.
-        if let Some(prepare) = self.state.checkpoint_prepare.take() {
-            let report = match prepare.handle.await {
-                Ok(report) => report,
-                Err(join_error) => {
-                    self.restore_checkpoint_debt(&prepare.captured_debt);
-                    let error = AgentError::InvalidRequest(format!(
-                        "checkpoint prepare task failed: {join_error}"
-                    ));
-                    self.emit_checkpoint_write_failed(error.to_string()).await;
-                    return Err(error);
-                }
-            };
-            self.land_safepoint_write(
-                prepare.sequence,
-                prepare.anchor_revision,
-                prepare.captured_debt,
-                Some(report),
-            )
-            .await;
+        while self.checkpoint_work_pending() {
+            self.settle_checkpoint_progress().await?;
         }
-        if self.state.checkpoint_write.is_none() {
-            return Ok(());
-        }
-        let in_flight = self
-            .state
-            .checkpoint_write
-            .take()
-            .expect("the in-flight write is present");
-        match in_flight.handle.await {
-            Ok(Ok((sequence, stored))) => {
-                self.state.checkpoint_write_failed = false;
-                self.state.durable_sequence =
-                    Some(self.state.durable_sequence.unwrap_or(0).max(sequence));
-                // Typed retirement: the frozen set left the live debt at
-                // freeze time; debt accrued after that freeze stays.
-                let anchor_revision = in_flight.anchor_revision;
-                let capability_generation = in_flight.capability_generation;
-                let _ = self
-                    .core
-                    .emit_event(RuntimeEvent::CheckpointDurable {
-                        bytes: stored.bytes,
-                        artifact: stored.artifact,
-                        revision: anchor_revision,
-                        checksum: stored.checksum,
-                        sequence,
-                        capability_generation,
-                    })
-                    .await;
-                Ok(())
-            }
-            Ok(Err(error)) => {
-                self.restore_checkpoint_debt(&in_flight.captured_debt);
-                self.emit_checkpoint_write_failed(error.to_string()).await;
-                Err(error)
-            }
-            Err(join_error) => {
-                self.restore_checkpoint_debt(&in_flight.captured_debt);
-                let error = AgentError::InvalidRequest(format!(
-                    "checkpoint write task failed: {join_error}"
-                ));
-                self.emit_checkpoint_write_failed(error.to_string()).await;
-                Err(error)
-            }
-        }
+        Ok(())
     }
 
     /// Continuation across a segment is allowed only when durability is

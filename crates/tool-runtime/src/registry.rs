@@ -15,10 +15,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
 use agent_contracts::{
-    AgentError, AgentResult, ResourceDescriptor, ToolCatalogEntry, ToolDispatcher,
-    ToolExecutionAttribution, ToolExecutionPurpose, ToolExecutionRequest, ToolLeaseReconcileReport,
-    ToolOutcome, ToolOutput, ToolRisk, ToolSemanticRole, ToolSpec, ToolSurfaceSnapshot,
-    VerificationReuse, reject_staged_effect_for_process_tool, search_tool_catalog_filtered,
+    AgentError, AgentResult, PROJECT_MEMORY_TOOL, ToolCatalogEntry, ToolCatalogSearchPage,
+    ToolDispatcher, ToolExecutionAttribution, ToolExecutionPurpose, ToolExecutionRequest,
+    ToolLeaseReconcileReport, ToolOutcome, ToolOutput, ToolRisk, ToolSemanticRole, ToolSpec,
+    ToolSurfaceSnapshot, VerificationReuse, reject_staged_effect_for_process_tool,
 };
 use agent_process::kill_process_tree;
 use agent_workspace::Workspace;
@@ -27,11 +27,12 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 
 use crate::tools::{
-    ArtifactReadTool, CodeDiagnosticsTool, CodeSymbolsTool, ContextManageTool, EditPatchTool,
-    EditReplaceTool, FsListTool, FsMkdirTool, FsReadTool, FsWriteTool, GitDiffTool, GitStatusTool,
-    ProcessRunTool, ProcessSessionTool, SearchGrepTool, SessionRegistry, SessionSlot,
-    ShellExecTool, TaskCompleteTool, TaskManageTool, Tool, VerificationRunTool,
-    process_outcome_equivalence_material, shell_outcome_equivalence_material,
+    AppendTool, ArtifactReadTool, CodeDiagnosticsTool, CodeSymbolsTool, ContextManageTool,
+    EditPatchTool, EditReplaceTool, FsListTool, FsMkdirTool, FsReadTool, FsWriteTool, GitDiffTool,
+    GitStatusTool, JsonEditTool, ProcessRunTool, ProcessSessionTool, ProjectMemoryTool,
+    SearchGrepTool, SessionRegistry, SessionSlot, ShellExecTool, TaskCompleteTool, TaskManageTool,
+    TaskNotesTool, Tool, VerificationRunTool, process_outcome_equivalence_material,
+    shell_outcome_equivalence_material,
 };
 use crate::{VERIFY_RUN_TOOL_NAME, VerificationDiscoveryError, VerificationRecipes};
 
@@ -152,7 +153,7 @@ impl Drop for BuiltinToolDispatcher {
         // callers with an await budget (tests, hosts) use.
         if let Ok(sessions) = self.sessions.try_lock() {
             for slot in sessions.values() {
-                if let SessionSlot::Running(live) = slot {
+                if let SessionSlot::Running { live, .. } = slot {
                     // A1 (N08): the session state is behind its own async
                     // lock; Drop cannot await, so only an uncontended lock
                     // (poll not in flight) can read the pid. The child
@@ -167,6 +168,60 @@ impl Drop for BuiltinToolDispatcher {
 }
 
 impl BuiltinToolDispatcher {
+    /// Opt in to read-only navigation over one operator-selected SCIP index.
+    pub fn with_semantic_index(mut self, path: std::path::PathBuf) -> AgentResult<Self> {
+        use crate::tools::semantic::CodeNavigateTool;
+        self.register_configured_tool(Arc::new(CodeNavigateTool::new(
+            self.workspace.clone(),
+            path,
+        )?));
+        Ok(self)
+    }
+
+    /// Register the configured native tools before publishing the dispatcher.
+    /// Discovery is separate from authority, as for every other catalog tool.
+    pub fn with_native_provider(
+        mut self,
+        provider: Arc<dyn crate::native_tools::NativeToolProvider>,
+    ) -> Self {
+        use crate::native_tools::{NativeTool, NativeToolKind};
+        for kind in NativeToolKind::ALL {
+            if !provider.supports(kind) {
+                continue;
+            }
+            self.register_configured_tool(Arc::new(NativeTool::new(
+                kind,
+                self.workspace.clone(),
+                provider.clone(),
+            )));
+        }
+        self
+    }
+
+    fn register_configured_tool(&mut self, tool: Arc<dyn Tool>) {
+        let spec = tool.spec();
+        let state = if self.stays_loaded(&spec.name) {
+            ToolLifecycle::Loaded
+        } else {
+            ToolLifecycle::Available
+        };
+        let schema_bytes = serde_json::to_string(&spec).map_or(0, |schema| schema.len());
+        self.catalog
+            .get_mut()
+            .expect("tool catalog poisoned before sharing")
+            .insert(
+                spec.name,
+                ToolEntry {
+                    schema_bytes,
+                    tool,
+                    state,
+                    last_used_tick: 0,
+                    persistent_load: false,
+                },
+            );
+        self.generation.fetch_add(1, Ordering::Relaxed);
+    }
+
     fn stays_loaded(&self, name: &str) -> bool {
         name == VERIFY_RUN_TOOL_NAME || self.config.always_loaded.iter().any(|core| core == name)
     }
@@ -252,6 +307,8 @@ impl BuiltinToolDispatcher {
             Arc::new(SearchGrepTool::new(workspace.clone())),
             Arc::new(EditReplaceTool::new(workspace.clone())),
             Arc::new(EditPatchTool::new(workspace.clone())),
+            Arc::new(JsonEditTool::new(workspace.clone())),
+            Arc::new(AppendTool::new(workspace.clone())),
             Arc::new(GitStatusTool::new(workspace.clone())),
             Arc::new(GitDiffTool::new(workspace.clone())),
             Arc::new(ShellExecTool::with_dialect(
@@ -262,7 +319,10 @@ impl BuiltinToolDispatcher {
                 ProcessRunTool::new(workspace.clone())
                     .with_host_death_watchdog(host_death_watchdog),
             ),
-            Arc::new(ProcessSessionTool::new(workspace.clone(), sessions.clone())),
+            Arc::new(
+                ProcessSessionTool::new(workspace.clone(), sessions.clone())
+                    .with_host_death_watchdog(host_death_watchdog),
+            ),
             // Local symbol/diagnostic navigation: catalog-optional
             // first-party tools loaded on demand when a task needs precise
             // navigation (pure local scans, no embeddings/vector storage).
@@ -274,7 +334,11 @@ impl BuiltinToolDispatcher {
             // long-task runs; ordinary turns discover it through the
             // catalog instead of paying its schema every round.
             Arc::new(TaskManageTool::new()),
+            Arc::new(TaskNotesTool),
         ];
+        if workspace.has_project_memory() {
+            tools.push(Arc::new(ProjectMemoryTool));
+        }
         if let Some(tool) = VerificationRunTool::new(
             workspace.clone(),
             verification_recipes.clone(),
@@ -560,31 +624,29 @@ impl BuiltinToolDispatcher {
     }
 
     fn meta_specs() -> Vec<ToolSpec> {
-        vec![
-            ToolSpec {
-                name: CAPABILITY_MANAGE.into(),
-                description: "Tool-catalog ops: search, inspect, load, unload. Search by query and/or role=mutate|verify|read_resource|search|inspect_diff|escape_hatch. Load only an exact tool name from the TOOL CATALOG index; a verify.run recipe_id is an argument value, not a loadable tool.".into(),
-                input_schema: json!({
-                    "type": "object",
-                    "required": ["op"],
-                    "properties": {
-                        "op": {"type": "string", "enum": ["search", "inspect", "load", "unload"]},
-                        "name": {"type": "string", "description": "Exact tool name for inspect/load/unload; never a verify.run recipe_id"},
-                        "query": {"type": "string", "description": "search: token match over name/description/owner/state/risk"},
-                        "role": {
-                            "type": "string",
-                            "enum": ["read_resource", "search", "inspect_diff", "verify", "mutate", "escape_hatch"],
-                            "description": "search: filter by semantic role instead of guessing keywords"
-                        },
-                        "limit": {"type": "integer", "minimum": 1, "maximum": 50},
-                        "cursor": {"type": "string"}
-                    }
-                }),
-                risk: ToolRisk::ReadOnly,
-                output_budget: None,
-                roles: vec![ToolSemanticRole::Search],
-            },
-        ]
+        vec![ToolSpec {
+            name: CAPABILITY_MANAGE.into(),
+            description: "Find tools. find_load loads a unique match.".into(),
+            input_schema: json!({
+                "type": "object",
+                "required": ["op"],
+                "properties": {
+                    "op": {"type": "string", "enum": ["search", "find_load", "inspect", "load", "unload"]},
+                    "name": {"type": "string", "description": "Exact tool name for inspect/load/unload; never a verify.run recipe_id"},
+                    "query": {"type": "string"},
+                    "role": {
+                        "type": "string",
+                        "enum": ["read_resource", "search", "inspect_diff", "verify", "mutate", "escape_hatch"],
+                        "description": "search: filter by semantic role instead of guessing keywords"
+                    },
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+                    "cursor": {"type": "string", "description": "Search next_cursor; reuse query and role."}
+                }
+            }),
+            risk: ToolRisk::ReadOnly,
+            output_budget: None,
+            roles: vec![ToolSemanticRole::Search],
+        }]
     }
 
     fn surface_specs(catalog: &HashMap<String, ToolEntry>) -> Vec<ToolSpec> {
@@ -614,22 +676,18 @@ struct ManageArgs {
     cursor: Option<String>,
 }
 
-#[derive(Deserialize)]
-struct SearchArgs {
-    #[serde(default)]
-    query: Option<String>,
-    #[serde(default)]
-    role: Option<String>,
-    /// Max rows in the model-facing page (default 20, capped at 50).
-    #[serde(default)]
-    limit: Option<usize>,
-    /// Opaque cursor for paging: the last tool name of the previous page.
-    #[serde(default)]
-    cursor: Option<String>,
-}
-
 #[async_trait::async_trait]
 impl ToolDispatcher for BuiltinToolDispatcher {
+    async fn shutdown(&self) -> AgentResult<()> {
+        self.shutdown_sessions().await
+    }
+
+    fn workspace_scope_identity(&self) -> Option<String> {
+        self.workspace
+            .task_binding()
+            .map(|binding| binding.fingerprint())
+    }
+
     fn specs(&self) -> Vec<ToolSpec> {
         // Pure read: lifecycle aging happens only at the explicit runtime
         // safe point (`gc()`), never here, so one model round sees a stable
@@ -721,6 +779,13 @@ impl ToolDispatcher for BuiltinToolDispatcher {
         Self::translate_stamped_execution_facts(output)
     }
 
+    fn process_sessions(
+        &self,
+        task_id: agent_contracts::TaskId,
+    ) -> Option<agent_contracts::ProcessSessionInventory> {
+        Some(crate::tools::session_inventory(&self.sessions, task_id))
+    }
+
     fn verification_equivalent(&self, left: (&str, &str), right: (&str, &str)) -> bool {
         self.verification_recipes.same_declared_class(left, right)
     }
@@ -743,7 +808,26 @@ impl ToolDispatcher for BuiltinToolDispatcher {
                     let entry = catalog.get_mut(&name).ok_or_else(|| {
                         AgentError::Tool(format!("unknown tool: {name} (see capability.search)"))
                     })?;
-                    let effectful = entry.tool.spec().risk != ToolRisk::ReadOnly;
+                    let effectful = if name == PROJECT_MEMORY_TOOL {
+                        // The catalog spec describes the highest-risk
+                        // operation. Core handles writes through the
+                        // task-owned preparation lane; this route serves
+                        // only the validated query.
+                        if !matches!(
+                            agent_contracts::ProjectMemoryRequest::from_tool_arguments(
+                                &request.call.arguments
+                            )?,
+                            agent_contracts::ProjectMemoryRequest::Search(_)
+                        ) {
+                            return Err(AgentError::InvalidRequest(
+                                "project memory writes require an admitted task note operation"
+                                    .into(),
+                            ));
+                        }
+                        false
+                    } else {
+                        entry.tool.spec().risk != ToolRisk::ReadOnly
+                    };
                     if effectful != request.effect_context.is_some() {
                         return Err(AgentError::InvalidRequest(format!(
                             "tool '{name}' {} a Core-issued effect context",
@@ -883,12 +967,16 @@ impl BuiltinToolDispatcher {
         }
         let purpose = match call.name.as_str() {
             "fs.read" => ToolExecutionPurpose::Observe,
-            "fs.list" | "search.grep" | "code.symbols" | "code.diagnostics" => {
-                ToolExecutionPurpose::Search
-            }
-            "fs.write" | "fs.mkdir" | "edit.replace" | "edit.patch" => ToolExecutionPurpose::Mutate,
+            "fs.list"
+            | "search.grep"
+            | "code.symbols"
+            | "code.diagnostics"
+            | crate::tools::semantic::SEMANTIC_TOOL_NAME => ToolExecutionPurpose::Search,
+            "fs.write" | "fs.mkdir" | "edit.replace" | "edit.patch" | "edit.json"
+            | "edit.append" => ToolExecutionPurpose::Mutate,
             "shell.exec" | "process.run" | "process.session" => ToolExecutionPurpose::Opaque,
-            CAPABILITY_MANAGE | "context.manage" | "task.complete" => ToolExecutionPurpose::Control,
+            CAPABILITY_MANAGE | "context.manage" | "task.complete" | "task.notes"
+            | PROJECT_MEMORY_TOOL => ToolExecutionPurpose::Control,
             "git.status" | "git.diff" | "artifact.read" => ToolExecutionPurpose::Observe,
             _ => ToolExecutionPurpose::Unattributed,
         };
@@ -901,9 +989,12 @@ impl BuiltinToolDispatcher {
                 | "fs.write"
                 | "fs.mkdir"
                 | "edit.replace"
+                | "edit.json"
+                | "edit.append"
                 | "git.diff"
                 | "code.symbols"
                 | "code.diagnostics"
+                | crate::tools::semantic::SEMANTIC_TOOL_NAME
         ) && let Some(path) = call.arguments.get("path").and_then(|value| value.as_str())
         {
             targets.push(path.to_string());
@@ -940,91 +1031,62 @@ impl BuiltinToolDispatcher {
     async fn run_search(
         &self,
         request: ToolExecutionRequest,
-        args: SearchArgs,
+        args: ManageArgs,
     ) -> AgentResult<ToolOutput> {
-        let page_size = args
-            .limit
-            .unwrap_or(agent_contracts::CAPABILITY_SEARCH_DEFAULT_LIMIT)
-            .clamp(1, agent_contracts::CAPABILITY_SEARCH_MAX_LIMIT);
         let role = ToolSemanticRole::parse_search_arg(args.role.as_deref())
             .map_err(AgentError::InvalidRequest)?;
-        // Token-OR catalog search over name/description/owner/state/risk,
-        // optionally filtered by ToolSemanticRole so the model can ask
-        // for mutate/verify instead of guessing keywords.
-        let mut entries =
-            search_tool_catalog_filtered(&self.catalog(), args.query.as_deref(), role, usize::MAX);
-        let active = entries
-            .iter()
-            .filter(|entry| entry.state.in_surface())
-            .count();
-        let total = entries.len();
-        // A catalog that does not fit the page spills its full listing to
-        // an artifact — the model only ever sees the bounded page, so a
-        // large tool catalog cannot itself become context pollution.
-        let artifact_ref = if total > page_size {
-            let all: String = entries
-                .iter()
-                .map(|entry| {
-                    format!(
-                        "{}\t{}\t{}",
-                        entry.state.as_str(),
-                        entry.name,
-                        agent_contracts::compact_tool_purpose(&entry.description)
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join("\n");
+        let find_load = args.op == "find_load";
+        if find_load {
+            ToolCatalogSearchPage::validate_find_load(
+                args.query.as_deref(),
+                args.cursor.as_deref(),
+            )?;
+        }
+        let page = match ToolCatalogSearchPage::new(
+            &self.catalog(),
+            args.query.as_deref(),
+            role,
+            args.limit,
+            args.cursor.as_deref(),
+        ) {
+            Ok(page) => page,
+            Err(error) => {
+                let output = error.into_output(request.call.id);
+                let facts =
+                    Self::manage_bound(false).with_failure(agent_contracts::RuntimeDiagnosis {
+                        class: agent_contracts::ToolFailureClass::InvalidRequest,
+                        hint: output.summary.clone(),
+                    });
+                return Ok(output.with_native_execution_facts(facts));
+            }
+        };
+        if find_load
+            && let Some(name) = page.find_load_target(args.query.as_deref().unwrap_or_default())
+        {
+            let mut output = self.run_load(request, name).await?;
+            output.metadata["requested_op"] = json!("find_load");
+            return Ok(output);
+        }
+        let artifact_ref = if let Some(listing) = page.listing_to_spill() {
             Some(
                 self.workspace
-                    .write_artifact(request.run_id, "capability-search", "txt", all.as_bytes())
+                    .write_artifact(
+                        request.run_id,
+                        "capability-search",
+                        "txt",
+                        listing.as_bytes(),
+                    )
                     .await?,
             )
         } else {
             None
         };
-        if let Some(cursor) = args.cursor.as_deref() {
-            entries.retain(|entry| entry.name.as_str() > cursor);
-        }
-        let remaining = entries.len();
-        let page: Vec<_> = entries.into_iter().take(page_size).collect();
-        let has_more = remaining > page.len();
-        // `state\tname\tpurpose` — the purpose line lets one search answer
-        // "what does this tool do", collapsing the browse-then-inspect
-        // round trip. The name keeps its position (second tab field) for
-        // cursor paging.
-        let lines: Vec<String> = page
-            .iter()
-            .map(|entry| {
-                format!(
-                    "{}\t{}\t{}",
-                    entry.state.as_str(),
-                    entry.name,
-                    agent_contracts::compact_tool_purpose(&entry.description)
-                )
-            })
-            .collect();
-        Ok(ToolOutput {
-            call_id: request.call.id,
-            tool_name: CAPABILITY_MANAGE.into(),
-            ok: true,
-            summary: format!("{} tools matched ({} in the active set)", total, active),
-            model_content: if lines.is_empty() {
-                "no tools match".to_string()
-            } else {
-                lines.join("\n")
-            },
-            artifact_ref,
-            metadata: json!({
-                "op": "search",
-                "kind": "tool",
-                "total": total,
-                "active": active,
-                "returned": page.len(),
-                "has_more": has_more,
-                "descriptors": page.iter().map(|entry| ResourceDescriptor::from_tool(entry, None)).collect::<Vec<_>>(),
-            }),
-        }
-        .with_native_execution_facts(Self::manage_bound(false)))
+        let output = if find_load {
+            page.into_find_load_miss(request.call.id, artifact_ref)
+        } else {
+            page.into_output(request.call.id, artifact_ref)
+        };
+        Ok(output.with_native_execution_facts(Self::manage_bound(false)))
     }
 
     async fn run_load(
@@ -1103,20 +1165,32 @@ impl BuiltinToolDispatcher {
         .with_native_execution_facts(Self::manage_bound(false)))
     }
 
-    /// Dispatch `capability.manage` ops: search / inspect / load / unload.
+    /// Dispatch the builtin capability catalog controls.
     async fn run_manage(&self, request: ToolExecutionRequest) -> AgentResult<ToolOutput> {
         let args: ManageArgs = serde_json::from_value(request.call.arguments.clone())
             .map_err(|e| AgentError::InvalidRequest(format!("capability.manage args: {e}")))?;
+        let unknown = args.name.as_deref().is_some_and(|name| {
+            !self
+                .catalog
+                .read()
+                .expect("tool catalog poisoned")
+                .contains_key(name)
+        });
+        if matches!(args.op.as_str(), "inspect" | "load" | "unload")
+            && let Some(name) = args.name.as_deref()
+            && unknown
+        {
+            let catalog = self.catalog();
+            return Ok(agent_contracts::unknown_tool_name_output(
+                request.call.id,
+                &args.op,
+                name,
+                &catalog,
+            )
+            .with_native_execution_facts(Self::manage_bound(false)));
+        }
         match args.op.as_str() {
-            "search" => {
-                let search = SearchArgs {
-                    query: args.query,
-                    role: args.role,
-                    limit: args.limit,
-                    cursor: args.cursor,
-                };
-                self.run_search(request, search).await
-            }
+            "search" | "find_load" => self.run_search(request, args).await,
             "inspect" => {
                 let name = args.name.ok_or_else(|| {
                     AgentError::InvalidRequest("capability.manage inspect: missing 'name'".into())
@@ -1136,7 +1210,7 @@ impl BuiltinToolDispatcher {
                 self.run_unload(request, name).await
             }
             other => Err(AgentError::InvalidRequest(format!(
-                "capability.manage: unknown op '{other}' (expected search/inspect/load/unload)"
+                "capability.manage: unknown op '{other}' (expected search/find_load/inspect/load/unload)"
             ))),
         }
     }
@@ -1199,6 +1273,75 @@ mod tests {
             inner: BuiltinToolDispatcher::new(workspace).unwrap(),
             _dir: dir,
         }
+    }
+
+    #[tokio::test]
+    async fn unknown_manage_names_offer_registered_spelling_without_loading_or_invoking() {
+        let dispatcher = dispatcher().await;
+        let before = dispatcher.snapshot();
+        for op in ["load", "inspect", "unload"] {
+            let output = value(
+                dispatcher
+                    .execute(request(
+                        CAPABILITY_MANAGE,
+                        json!({"op":op,"name":"edit_replace"}),
+                    ))
+                    .await
+                    .unwrap(),
+            );
+            assert!(!output.ok);
+            assert_eq!(
+                output.metadata["tool_name_correction"]["candidates"][0]["name"],
+                "edit.replace"
+            );
+            assert_eq!(
+                output.metadata["tool_name_correction"]["loaded_or_invoked"],
+                false
+            );
+            assert_eq!(dispatcher.snapshot().generation, before.generation);
+            assert_eq!(
+                surface(&dispatcher),
+                before
+                    .specs
+                    .iter()
+                    .map(|s| s.name.clone())
+                    .collect::<Vec<_>>()
+            );
+            assert_eq!(
+                output
+                    .native_execution_facts()
+                    .unwrap()
+                    .may_mutate_workspace(),
+                Some(false)
+            );
+        }
+        let no_match = value(
+            dispatcher
+                .execute(request(
+                    CAPABILITY_MANAGE,
+                    json!({"op":"load","name":"rollup.final"}),
+                ))
+                .await
+                .unwrap(),
+        );
+        assert!(
+            no_match.metadata["tool_name_correction"]["candidates"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+        let corrected = value(
+            dispatcher
+                .execute(request(
+                    CAPABILITY_MANAGE,
+                    json!({"op":"load","name":"edit.replace"}),
+                ))
+                .await
+                .unwrap(),
+        );
+        assert!(corrected.ok);
+        assert!(surface(&dispatcher).contains(&"edit.replace".into()));
+        assert_eq!(dispatcher.reconcile_leases(&[]).released_to_warm, 1);
     }
 
     #[tokio::test]
@@ -2063,14 +2206,23 @@ mod tests {
             .await
             .unwrap_err();
         assert!(error.to_string().contains("invalid 'kind'"), "{error}");
-        let error = dispatcher
+        let refused = dispatcher
             .execute(request(
                 "context.manage",
                 json!({"op": "fetch", "item_id": "", "kind": "Constraint"}),
             ))
             .await
-            .unwrap_err();
-        assert!(error.to_string().contains("missing 'item_id'"), "{error}");
+            .unwrap();
+        let ToolOutcome::Value(refused) = refused else {
+            panic!("invalid id must not issue a query")
+        };
+        assert!(!refused.ok);
+        assert_eq!(
+            refused.failure_class(),
+            Some(agent_contracts::ToolFailureClass::InvalidRequest)
+        );
+        assert_eq!(refused.metadata["engine_query_issued"], false);
+        assert!(refused.model_content.contains("missing 'item_id'"));
         let error = dispatcher
             .execute(request("context.manage", json!({"op": "gc_hint"})))
             .await
@@ -2581,9 +2733,12 @@ mod tests {
     #[tokio::test]
     async fn capability_search_pages_and_spills_large_catalogs() {
         let dispatcher = dispatcher().await;
-        // A small catalog fits the default page: no artifact, rows in line.
+        // A small matching set fits the default page even as the catalog grows.
         let small = dispatcher
-            .execute(request(CAPABILITY_MANAGE, json!({"op": "search"})))
+            .execute(request(
+                CAPABILITY_MANAGE,
+                json!({"op": "search", "query": "fs.read"}),
+            ))
             .await
             .unwrap();
         let small = value(small);
@@ -2607,7 +2762,12 @@ mod tests {
             "a catalog larger than the page must spill to an artifact"
         );
         assert!(
-            paged.model_content.lines().count() <= 2,
+            paged
+                .model_content
+                .lines()
+                .filter(|line| line.contains('\t'))
+                .count()
+                <= 2,
             "the model must only see the bounded page, got: {}",
             paged.model_content
         );
@@ -2618,13 +2778,15 @@ mod tests {
 
         // The cursor pages past the first two rows: the second page must
         // start where the first ended and must not repeat it.
-        let cursor = paged
-            .model_content
-            .lines()
-            .last()
-            .map(|line| line.split('\t').nth(1).unwrap_or("").to_string())
-            .unwrap_or_default();
-        assert!(!cursor.is_empty(), "a cursor must be extractable");
+        let last = paged.metadata["descriptors"][1]["ref"]["id"]
+            .as_str()
+            .unwrap();
+        let cursor = paged.metadata["next_cursor"].as_str().unwrap();
+        assert!(
+            paged
+                .model_content
+                .contains(&format!("next_cursor={cursor}"))
+        );
         let next = dispatcher
             .execute(request(
                 CAPABILITY_MANAGE,
@@ -2635,9 +2797,17 @@ mod tests {
         let next = value(next);
         assert!(next.ok);
         assert!(
-            !next.model_content.contains(&cursor),
+            next.metadata["descriptors"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|row| row["ref"]["id"] != last),
             "the first page must not repeat; got: {}",
             next.model_content
+        );
+        assert!(
+            next.artifact_ref.is_none(),
+            "only the first page seals a listing"
         );
     }
 
@@ -2873,7 +3043,8 @@ mod tests {
         if let Some(heir_pid) = heir_pid {
             tracked.push(heir_pid);
         }
-        crate::tools::test_procs::wait_for_all_dead(&tracked, "the dropped dispatcher's sessions");
+        crate::tools::test_procs::wait_for_all_dead(&tracked, "the dropped dispatcher's sessions")
+            .await;
     }
 
     #[tokio::test]

@@ -71,12 +71,13 @@ pub struct RunMetrics {
     /// Provider-reported prefix-cached input tokens (`ModelUsed`); 0 when
     /// the provider did not report cache details.
     pub model_cached_input_tokens: u64,
-    /// Transport attempts that produced a `ModelUsed` (successful round).
+    /// Attempts declared by logical usage summaries, including legacy estimates.
     pub model_attempts: u64,
-    /// Retries inside those successful rounds (`attempts - 1` per event).
+    /// Retries declared by logical usage summaries.
     pub model_retries: u64,
-    /// True when any successful round retried. Recorded tokens omit failed
-    /// attempts that reported no usage, so they are a lower bound.
+    /// Physical request admissions recorded even if the host died before finishing a round.
+    pub provider_attempt_admissions: u64,
+    /// True if a charge may be missing from the logical token summaries.
     pub provider_tokens_lower_bound: bool,
     /// Cumulative tool-schema tokens of every round surface
     /// (`ToolSurfacePlanned.selected_schema_tokens`).
@@ -199,6 +200,7 @@ pub struct RunMetrics {
     pub protocol_cache_oversize: u64,
     /// 实际回注进模型输入的正文近似 token 总量。
     pub restored_body_tokens: u64,
+    pub read_feedback: agent_contracts::ReadExposureFeedbackStats,
     /// Unknown footprint 挂起（休眠保留）的条目数。
     pub protocol_cache_suspended: u64,
     /// 义务账本生命周期计数（事件流求和）。
@@ -436,6 +438,7 @@ pub struct RunMetrics {
 /// Aggregate one run's envelopes. The caller filters to a single run.
 pub fn aggregate_metrics(events: &[RuntimeEventEnvelope]) -> RunMetrics {
     let mut metrics = RunMetrics::default();
+    let mut summarized_attempts = 0_u64;
     let mut read_paths: HashSet<String> = HashSet::new();
     let mut materialize_ms_samples: Vec<u64> = Vec::new();
     let mut search_ms_samples: Vec<u64> = Vec::new();
@@ -833,6 +836,7 @@ pub fn aggregate_metrics(events: &[RuntimeEventEnvelope]) -> RunMetrics {
                 suspended,
                 oversize,
                 restored_body_tokens,
+                read_feedback,
             } => {
                 // 缓存命中率可从事件流独立验证——每条
                 // 事件是一次组装的增量，全部求和即整轮总量。
@@ -843,6 +847,15 @@ pub fn aggregate_metrics(events: &[RuntimeEventEnvelope]) -> RunMetrics {
                 metrics.protocol_cache_suspended += *suspended;
                 metrics.protocol_cache_oversize += *oversize;
                 metrics.restored_body_tokens += *restored_body_tokens;
+                metrics.read_feedback.candidate_reads += read_feedback.candidate_reads;
+                metrics.read_feedback.rendered_rows += read_feedback.rendered_rows;
+                metrics.read_feedback.rendered_reads += read_feedback.rendered_reads;
+                metrics.read_feedback.revalidated_after_unknown +=
+                    read_feedback.revalidated_after_unknown;
+                metrics.read_feedback.withheld_unrevalidated +=
+                    read_feedback.withheld_unrevalidated;
+                metrics.read_feedback.withheld_changed += read_feedback.withheld_changed;
+                metrics.read_feedback.packing_omitted |= read_feedback.packing_omitted;
             }
             RuntimeEvent::ExecutionObligation {
                 kind,
@@ -1089,6 +1102,12 @@ pub fn aggregate_metrics(events: &[RuntimeEventEnvelope]) -> RunMetrics {
                     .turn_checkpoint_receipts
                     .saturating_add(turn_checkpoint.receipt_count);
             }
+            RuntimeEvent::ModelAttempt {
+                state: agent_contracts::ModelAttemptState::Admitted,
+                ..
+            } => {
+                metrics.provider_attempt_admissions += 1;
+            }
             RuntimeEvent::ModelUsed {
                 input_tokens,
                 output_tokens,
@@ -1097,16 +1116,19 @@ pub fn aggregate_metrics(events: &[RuntimeEventEnvelope]) -> RunMetrics {
                 retries,
                 usage_identity,
                 role,
+                usage,
                 ..
             } => {
-                // CORE-4: unknown rows (cancelled in-flight rounds, legacy
-                // records) are not observed consumption — they must not be
-                // summed as real zeros. COST-7: the maintenance lane keeps
-                // its own counters so a main-round bill and a compactor
-                // bill stay separable; both lanes feed the completeness
-                // flag the same way.
+                // Tracked summaries include the known portion of an
+                // incomplete bill. Untracked unknowns, including legacy
+                // cancellation placeholders, carry no observed sum.
                 let maintenance = *role == agent_contracts::ModelCallRole::Maintenance;
-                if *usage_identity == agent_contracts::UsageIdentity::Observed {
+                let attempt_trace = usage
+                    .as_ref()
+                    .and_then(|usage| usage.attempt_accounting.as_ref());
+                if *usage_identity == agent_contracts::UsageIdentity::Observed
+                    || attempt_trace.is_some()
+                {
                     if maintenance {
                         metrics.maintenance_used_rows += 1;
                         metrics.maintenance_observed_input_tokens += input_tokens;
@@ -1116,15 +1138,19 @@ pub fn aggregate_metrics(events: &[RuntimeEventEnvelope]) -> RunMetrics {
                         metrics.model_output_tokens += output_tokens;
                         metrics.model_cached_input_tokens += cached_input_tokens;
                     }
-                } else {
+                }
+                if *usage_identity != agent_contracts::UsageIdentity::Observed
+                    || (*retries > 0 && attempt_trace.is_none())
+                {
                     metrics.provider_tokens_lower_bound = true;
                 }
-                let attempts = (*attempts).max(1) as u64;
+                let attempts =
+                    u64::from(attempt_trace.map_or((*attempts).max(1), |trace| trace.admitted));
                 metrics.model_attempts = metrics.model_attempts.saturating_add(attempts);
-                metrics.model_retries = metrics.model_retries.saturating_add(*retries as u64);
-                if *retries > 0 {
-                    metrics.provider_tokens_lower_bound = true;
+                if attempt_trace.is_some() {
+                    summarized_attempts = summarized_attempts.saturating_add(attempts);
                 }
+                metrics.model_retries = metrics.model_retries.saturating_add(*retries as u64);
             }
             RuntimeEvent::ContextPrepared {
                 diagnostics,
@@ -1246,6 +1272,10 @@ pub fn aggregate_metrics(events: &[RuntimeEventEnvelope]) -> RunMetrics {
         .or_else(|| buckets.last())
         .copied()
         .unwrap_or(0);
+    // A killed host can leave admissions without a logical usage summary.
+    // Count those attempts and mark the aggregate tokens as a lower bound.
+    metrics.provider_tokens_lower_bound |=
+        metrics.provider_attempt_admissions > summarized_attempts;
     metrics
 }
 
@@ -1746,7 +1776,7 @@ fn selection_reason_class(reason: &str) -> &'static str {
 /// Human-readable metric block for one run.
 pub fn render_metrics(metrics: &RunMetrics) -> String {
     format!(
-        "cost: model_in={} model_out={} cached_in={} attempts={} retries={} tokens_lower_bound={} schema_tokens={} rounds={} turns={} lifecycle_transitions={}\n\
+        "cost: model_in={} model_out={} cached_in={} attempts={} retries={} provider_attempt_admissions={} tokens_lower_bound={} schema_tokens={} rounds={} turns={} lifecycle_transitions={}\n\
          gc: evictions={} reactivations={} externalizations={}\n\
          materialize: rounds={} selected_items={} selected_tokens={} active_tokens={}\n\
          materialize_latency: p50={}ms p95={}ms\n\
@@ -1783,6 +1813,7 @@ pub fn render_metrics(metrics: &RunMetrics) -> String {
         metrics.model_cached_input_tokens,
         metrics.model_attempts,
         metrics.model_retries,
+        metrics.provider_attempt_admissions,
         metrics.provider_tokens_lower_bound,
         metrics.schema_tokens_total,
         metrics.rounds,
@@ -1966,6 +1997,28 @@ pub fn render_metrics(metrics: &RunMetrics) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn read_feedback_accounting_accepts_legacy_events_and_aggregates_new_counts() {
+        let legacy: RuntimeEvent = serde_json::from_value(serde_json::json!({
+            "type":"protocol_body_cache_stats","eligible":1,"hit":0,"miss":1
+        }))
+        .unwrap();
+        let current: RuntimeEvent = serde_json::from_value(serde_json::json!({
+            "type":"protocol_body_cache_stats","eligible":2,"hit":1,"miss":1,
+            "read_feedback":{"candidate_reads":4,"rendered_rows":1,"rendered_reads":2,
+                "revalidated_after_unknown":2,"withheld_unrevalidated":2,"packing_omitted":false}
+        }))
+        .unwrap();
+        let run = agent_contracts::RunId::new();
+        let events = [envelope(run, 1, legacy), envelope(run, 2, current)];
+        let metrics = aggregate_metrics(&events);
+        assert_eq!(metrics.protocol_cache_eligible, 3);
+        assert_eq!(metrics.read_feedback.candidate_reads, 4);
+        assert_eq!(metrics.read_feedback.rendered_reads, 2);
+        assert_eq!(metrics.read_feedback.revalidated_after_unknown, 2);
+        assert_eq!(metrics.read_feedback.withheld_unrevalidated, 2);
+    }
     use agent_contracts::{
         AttentionState, CompactionReason, ContextDiagnostics, ContextGcReport, ContextItemId,
         ContextKind, ContextMaintenanceReport, ContextMaintenanceTrigger, ContextScope,
@@ -3234,6 +3287,84 @@ mod tests {
         assert_eq!(metrics.compaction_input_tokens, 0);
     }
 
+    #[test]
+    fn provider_attempt_rows_keep_partial_totals_without_double_counting() {
+        use agent_contracts::{
+            ModelAttempt, ModelAttemptAccounting, ModelAttemptProtocol, ModelAttemptState,
+            ModelCallRole, ModelUsage, OperationId, TurnId,
+        };
+        let run = RunId::new();
+        let attempt = ModelAttempt {
+            operation_id: OperationId::new(),
+            task_id: None,
+            turn_id: TurnId::new(),
+            generation: 1,
+            number: 1,
+            protocol: ModelAttemptProtocol::ChatCompletions,
+        };
+        let reported = ModelUsage {
+            input_tokens: Some(80),
+            output_tokens: None,
+            cached_input_tokens: Some(24),
+            ..Default::default()
+        };
+        let interrupted = [
+            envelope(
+                run,
+                1,
+                RuntimeEvent::ModelAttempt {
+                    attempt: attempt.clone(),
+                    state: ModelAttemptState::Admitted,
+                },
+            ),
+            envelope(
+                run,
+                2,
+                RuntimeEvent::ModelAttempt {
+                    attempt: attempt.clone(),
+                    state: ModelAttemptState::Settled {
+                        usage: Some(Box::new(reported.clone())),
+                    },
+                },
+            ),
+        ];
+        let partial = aggregate_metrics(&interrupted);
+        assert!(partial.provider_tokens_lower_bound);
+        assert_eq!(partial.provider_attempt_admissions, 1);
+        let usage = ModelUsage {
+            attempts: 1,
+            attempt_accounting: Some(Box::new(ModelAttemptAccounting {
+                operation_id: attempt.operation_id,
+                admitted: 1,
+                settled: 1,
+                fully_reported: 0,
+                audit_incomplete: false,
+            })),
+            ..reported
+        };
+        let summary = envelope(
+            run,
+            3,
+            RuntimeEvent::ModelUsed {
+                input_tokens: 80,
+                output_tokens: 0,
+                cached_input_tokens: 24,
+                attempts: 1,
+                retries: 0,
+                usage_identity: usage.usage_identity(),
+                role: ModelCallRole::Main,
+                usage: Some(usage),
+            },
+        );
+        let events = interrupted.into_iter().chain([summary]).collect::<Vec<_>>();
+        let metrics = aggregate_metrics(&events);
+        assert_eq!(metrics.model_attempts, 1);
+        assert_eq!(metrics.provider_attempt_admissions, 1);
+        assert_eq!(metrics.model_input_tokens, 80);
+        assert_eq!(metrics.model_cached_input_tokens, 24);
+        assert!(metrics.provider_tokens_lower_bound);
+    }
+
     /// COST-7 (R2-11): the maintenance lane's observed rows keep their own
     /// counters instead of blurring into the main-round bill.
     #[test]
@@ -3794,6 +3925,7 @@ mod tests {
                 RuntimeEvent::RuntimeCommitBarrier {
                     kind: RuntimeCommitKind::Turn,
                     checkpoint_sequence: None,
+                    turn: None,
                 },
             ),
             envelope(
@@ -3813,6 +3945,7 @@ mod tests {
                 RuntimeEvent::RuntimeCommitBarrier {
                     kind: RuntimeCommitKind::TaskCompletion,
                     checkpoint_sequence: Some(7),
+                    turn: None,
                 },
             ),
         ];
@@ -3839,6 +3972,7 @@ mod tests {
                 RuntimeEvent::RuntimeCommitBarrier {
                     kind: RuntimeCommitKind::Turn,
                     checkpoint_sequence: None,
+                    turn: None,
                 },
             ),
             envelope(
@@ -3847,6 +3981,7 @@ mod tests {
                 RuntimeEvent::RuntimeCommitBarrier {
                     kind: RuntimeCommitKind::TaskCompletion,
                     checkpoint_sequence: Some(8),
+                    turn: None,
                 },
             ),
         ]);
@@ -3872,6 +4007,7 @@ mod tests {
                 RuntimeEvent::RuntimeCommitBarrier {
                     kind: RuntimeCommitKind::Turn,
                     checkpoint_sequence: None,
+                    turn: None,
                 },
             ),
             envelope(run, 4, planned_surface(turn_id, 1)),

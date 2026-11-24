@@ -59,6 +59,7 @@ impl ModelTransport for RouteFlowModel {
                 content: content.into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         };
         match self.take_step() {
@@ -79,6 +80,7 @@ impl ModelTransport for RouteFlowModel {
                     }),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }),
             // Another tool call keeps the turn alive: round 3 would be
             // requested and is refused by the explicit budget.
@@ -93,6 +95,7 @@ impl ModelTransport for RouteFlowModel {
                     }),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }),
             2 => Ok(ModelOutput {
                 content: String::new(),
@@ -105,6 +108,7 @@ impl ModelTransport for RouteFlowModel {
                     }),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }),
             3 => plain("[scripted] segment 2 ends without completion"),
             _ => plain("[scripted] idle"),

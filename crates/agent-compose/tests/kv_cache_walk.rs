@@ -26,6 +26,8 @@ mod automatic;
 mod boundary;
 #[path = "kv_cache_walk/capability.rs"]
 mod capability;
+#[path = "kv_cache_walk/effectiveness.rs"]
+mod effectiveness;
 
 fn serial(index: usize) -> String {
     format!(
@@ -385,6 +387,7 @@ fn wire_difference_does_not_label_a_whole_body_hash_as_token_cache_evidence() {
         input_items_complete: true,
         tools_sha256: "tools".into(),
         settings_sha256: "settings".into(),
+        requested_service_tier: None,
     };
     assert_eq!(
         wire_difference(Some(&fixture), &fixture)["body_lcp_lower_bound_bytes"],

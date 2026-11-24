@@ -17,12 +17,15 @@ use agent_workspace::Workspace;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::{PYTHON_EXECUTABLE_ENV, PythonInterpreterError, resolve_python_interpreter};
+use crate::{
+    PYTHON_EXECUTABLE_ENV, PythonInterpreterError, VerificationResources, VerificationSandbox,
+    resolve_python_interpreter,
+};
 
 pub const VERIFY_RUN_TOOL_NAME: &str = "verify.run";
 pub const MAX_VERIFICATION_RECIPES: usize = 16;
 const MAX_RECIPE_ID_BYTES: usize = 96;
-const MAX_RECIPE_DESCRIPTION_BYTES: usize = 240;
+const MAX_RECIPE_DESCRIPTION_BYTES: usize = agent_contracts::MAX_VERIFICATION_RECIPE_PURPOSE_BYTES;
 const MAX_PACKAGE_JSON_BYTES: u64 = 256 * 1024;
 const MAX_DISCOVERY_DIR_ENTRIES: usize = 256;
 const MAX_IDENTITY_ENV_VARS: usize = 512;
@@ -30,6 +33,138 @@ const MAX_IDENTITY_ENV_BYTES: usize = 256 * 1024;
 const MAX_EXACT_INPUTS: usize = 32;
 const MAX_EXACT_INPUT_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_WORKSPACE_SNAPSHOT_ENTRIES: usize = 4096;
+
+/// Select one integration target under an operator-installed Cargo test recipe.
+/// The target can be created later in the task. Cargo resolves the target at
+/// invocation, using the same workspace, toolchain and containment as its base.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CargoIntegrationTarget {
+    pub base_recipe: String,
+    pub package: String,
+    pub target: String,
+}
+
+fn cargo_executable(program: &str) -> bool {
+    Path::new(program)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| {
+            name.eq_ignore_ascii_case("cargo") || name.eq_ignore_ascii_case("cargo.exe")
+        })
+}
+
+fn cargo_selector(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && !name.starts_with('-')
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+}
+
+impl CargoIntegrationTarget {
+    fn recipe(&self, base: &VerificationRecipe) -> Result<VerificationRecipe, String> {
+        if !cargo_selector(&self.package) || !cargo_selector(&self.target) {
+            return Err("Cargo integration package and target must be exact Cargo names".into());
+        }
+        let [cargo, subcommand, flags @ ..] = base.argv.as_slice() else {
+            return Err("Cargo integration base must run cargo test".into());
+        };
+        if !cargo_executable(cargo) || subcommand != "test" {
+            return Err("Cargo integration base must run cargo test".into());
+        }
+
+        let mut argv = vec![cargo.clone(), subcommand.clone()];
+        let mut flags = flags.iter();
+        while let Some(flag) = flags.next() {
+            match flag.as_str() {
+                "--workspace" | "--lib" | "--tests" => {}
+                "--locked"
+                | "--offline"
+                | "--frozen"
+                | "--release"
+                | "--no-default-features"
+                | "--all-features"
+                | "--quiet" => argv.push(flag.clone()),
+                "-j" | "--jobs" => {
+                    let jobs = flags
+                        .next()
+                        .filter(|jobs| jobs.parse::<u16>().is_ok_and(|n| n > 0))
+                        .ok_or("Cargo integration base requires a positive job count")?;
+                    argv.extend([flag.clone(), jobs.clone()]);
+                }
+                _ => {
+                    return Err(format!(
+                        "unsupported Cargo integration base argument {flag:?}"
+                    ));
+                }
+            }
+        }
+        argv.extend([
+            "-p".into(),
+            self.package.clone(),
+            "--test".into(),
+            self.target.clone(),
+        ]);
+        let mut recipe = base.clone();
+        recipe.id = format!("rust.integration.{}:{}", self.package, self.target);
+        recipe.description = format!(
+            "Run Cargo integration test {}::{}",
+            self.package, self.target
+        );
+        recipe.revision = "cargo-integration-v1".into();
+        recipe.argv = argv;
+        // A narrowed input scope cannot inherit the base's proof declaration.
+        recipe.reuse = VerificationReuse::TaskScoped;
+        recipe.exact_inputs.clear();
+        recipe.coverage_domain = None;
+        recipe.exact_workspace_snapshot = false;
+        recipe.validate()?;
+        Ok(recipe)
+    }
+}
+
+/// Coverage selected by the command, independent of its eventual result.
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum RecipeCoverage<'a> {
+    Compile,
+    UnitTests,
+    IntegrationTest {
+        package: Option<&'a str>,
+        target: &'a str,
+    },
+    TestSuite,
+    DeclaredCommand,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VerificationPrerequisites {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub workspace_fixtures: Vec<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub nested_process_groups: bool,
+}
+
+impl VerificationPrerequisites {
+    fn is_empty(&self) -> bool {
+        self.workspace_fixtures.is_empty() && !self.nested_process_groups
+    }
+}
+
+impl RecipeCoverage<'_> {
+    pub(crate) fn label(&self) -> &'static str {
+        match self {
+            Self::Compile => "compile",
+            Self::UnitTests => "library unit tests",
+            Self::IntegrationTest { .. } => "integration target",
+            Self::TestSuite => "test suite",
+            Self::DeclaredCommand => "declared command",
+        }
+    }
+}
 
 /// One immutable process verification recipe. Construction validates the
 /// same process bounds used by `process.run`; callers cannot smuggle an
@@ -68,10 +203,87 @@ pub struct VerificationRecipe {
     pub cwd: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub env: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "VerificationSandbox::is_default")]
+    pub sandbox: VerificationSandbox,
+    /// Additional host-declared inputs for the read-confined profile.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sandbox_read_roots: Vec<PathBuf>,
+    /// Optional kernel limits for this verification invocation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resources: Option<VerificationResources>,
     pub timeout_ms: u64,
+    #[serde(default, skip_serializing_if = "VerificationPrerequisites::is_empty")]
+    pub prerequisites: VerificationPrerequisites,
 }
 
 impl VerificationRecipe {
+    pub(crate) fn check_fixtures(&self, workspace: &Workspace) -> agent_contracts::AgentResult<()> {
+        for path in &self.prerequisites.workspace_fixtures {
+            let ready = workspace
+                .confined_open_read_sync(Path::new(path))
+                .is_ok_and(|file| file.metadata().is_ok_and(|meta| meta.is_file()));
+            if !ready {
+                return Err(agent_contracts::AgentError::InvalidRequest(format!(
+                    "verification recipe {:?} requires workspace fixture {:?}",
+                    self.id, path
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn coverage(&self) -> RecipeCoverage<'_> {
+        let [program, command, args @ ..] = self.argv.as_slice() else {
+            return RecipeCoverage::DeclaredCommand;
+        };
+        if !cargo_executable(program) {
+            return RecipeCoverage::DeclaredCommand;
+        }
+        if command == "check" {
+            return RecipeCoverage::Compile;
+        }
+        if command != "test" {
+            return RecipeCoverage::DeclaredCommand;
+        }
+        let args = &args[..args
+            .iter()
+            .position(|arg| arg == "--")
+            .unwrap_or(args.len())];
+        if args.iter().any(|arg| arg == "--no-run") {
+            return RecipeCoverage::Compile;
+        }
+        let selector = |key| {
+            args.windows(2)
+                .find(|pair| pair[0] == key)
+                .map(|pair| pair[1].as_str())
+        };
+        if let Some(target) = selector("--test") {
+            return RecipeCoverage::IntegrationTest {
+                package: selector("-p").or_else(|| selector("--package")),
+                target,
+            };
+        }
+        if args.iter().any(|arg| arg == "--lib")
+            && !args.iter().any(|arg| {
+                matches!(
+                    arg.as_str(),
+                    "--tests"
+                        | "--all-targets"
+                        | "--bins"
+                        | "--examples"
+                        | "--benches"
+                        | "--doc"
+                        | "--bin"
+                        | "--example"
+                        | "--bench"
+                )
+            })
+        {
+            return RecipeCoverage::UnitTests;
+        }
+        RecipeCoverage::TestSuite
+    }
+
     pub fn new(
         id: impl Into<String>,
         description: impl Into<String>,
@@ -90,7 +302,11 @@ impl VerificationRecipe {
             argv,
             cwd: None,
             env: BTreeMap::new(),
+            sandbox: VerificationSandbox::default(),
+            sandbox_read_roots: Vec::new(),
+            resources: None,
             timeout_ms: 120_000,
+            prerequisites: VerificationPrerequisites::default(),
         };
         recipe.validate()?;
         Ok(recipe)
@@ -135,6 +351,45 @@ impl VerificationRecipe {
     }
 
     pub fn validate(&self) -> Result<(), String> {
+        self.sandbox.validate_platform()?;
+        if self.prerequisites.nested_process_groups
+            && matches!(
+                self.sandbox,
+                VerificationSandbox::LinuxOffline | VerificationSandbox::LinuxOfflineReadConfined
+            )
+        {
+            return Err(format!(
+                "verification recipe {:?} requires nested process groups unavailable in its Linux offline profile",
+                self.id
+            ));
+        }
+        if self.prerequisites.workspace_fixtures.len() > 16
+            || self.prerequisites.workspace_fixtures.iter().any(|name| {
+                name.is_empty()
+                    || name.len() > 512
+                    || Path::new(name)
+                        .components()
+                        .any(|component| !matches!(component, std::path::Component::Normal(_)))
+            })
+        {
+            return Err(
+                "verification fixtures must be bounded workspace-relative file paths".into(),
+            );
+        }
+        if self.reuse == VerificationReuse::ExactCurrentWorld
+            && !self.exact_workspace_snapshot
+            && self
+                .prerequisites
+                .workspace_fixtures
+                .iter()
+                .any(|path| !self.exact_inputs.contains(path))
+        {
+            return Err("verification fixtures must be part of the exact input identity".into());
+        }
+        self.sandbox.validate_read_roots(&self.sandbox_read_roots)?;
+        if let Some(resources) = self.resources {
+            resources.validate(self.sandbox)?;
+        }
         if self.id.trim().is_empty() || self.id.len() > MAX_RECIPE_ID_BYTES {
             return Err(format!(
                 "verification recipe id must contain 1..={MAX_RECIPE_ID_BYTES} bytes"
@@ -283,6 +538,49 @@ pub struct VerificationCoverageDomain {
 }
 
 impl VerificationRecipes {
+    pub fn with_cargo_integration_targets(
+        self,
+        targets: &[CargoIntegrationTarget],
+    ) -> Result<Self, String> {
+        if targets.is_empty() {
+            return Ok(self);
+        }
+        if targets.len() + self.recipes.len() > MAX_VERIFICATION_RECIPES {
+            return Err(format!(
+                "at most {MAX_VERIFICATION_RECIPES} verification recipes may be registered"
+            ));
+        }
+        let mut added = Vec::with_capacity(targets.len());
+        for target in targets {
+            let base = self.get(&target.base_recipe).ok_or_else(|| {
+                format!(
+                    "unknown Cargo integration base recipe {:?}",
+                    target.base_recipe
+                )
+            })?;
+            added.push(target.recipe(base)?);
+        }
+        Self::new(self.recipes.into_iter().chain(added).collect())?.with_domains(self.domains)
+    }
+
+    pub fn inventory(&self) -> serde_json::Value {
+        serde_json::Value::Array(
+            self.recipes
+                .iter()
+                .map(|recipe| {
+                    serde_json::json!({
+                        "recipe_id": recipe.id,
+                        "revision": recipe.revision,
+                        "coverage": recipe.coverage(),
+                        "sandbox": recipe.sandbox,
+                        "source_read_only": recipe.source_read_only,
+                        "prerequisites": recipe.prerequisites,
+                    })
+                })
+                .collect(),
+        )
+    }
+
     pub fn new(mut recipes: Vec<VerificationRecipe>) -> Result<Self, String> {
         if recipes.len() > MAX_VERIFICATION_RECIPES {
             return Err(format!(
@@ -514,7 +812,7 @@ impl VerificationRecipes {
                 ["go", "test", "./..."],
             );
         }
-        if root.join("package.json").is_file() && package_has_test_script(root) {
+        if let Some(scripts) = package_test_scripts(root) {
             let (id, description, argv): (&str, &str, Vec<String>) =
                 if root.join("pnpm-lock.yaml").is_file() {
                     (
@@ -535,7 +833,25 @@ impl VerificationRecipes {
                         vec!["npm".into(), "test".into()],
                     )
                 };
-            if let Ok(recipe) = VerificationRecipe::new(id, description, "node-test-v1", argv) {
+            #[cfg(windows)]
+            let (description, revision, argv) = if id == "node.test.npm" {
+                match native_node_test_argv(root, &scripts) {
+                    Some(argv) => (
+                        "Run the package's declared Node tests directly",
+                        "node-test-windows-native-v1",
+                        argv,
+                    ),
+                    None => (description, "node-test-v1", argv),
+                }
+            } else {
+                (description, "node-test-v1", argv)
+            };
+            #[cfg(not(windows))]
+            let revision = {
+                let _ = scripts;
+                "node-test-v1"
+            };
+            if let Ok(recipe) = VerificationRecipe::new(id, description, revision, argv) {
                 recipes.push(recipe);
             }
         }
@@ -624,7 +940,7 @@ impl VerificationRecipes {
             "platform": runtime_facts.platform,
             "architecture": runtime_facts.architecture,
             "executable": executable_identity,
-            "inherited_environment": inherited_environment_digest()?,
+            "inherited_environment": verification_environment_digest(recipe)?,
             "exact_inputs": exact_input_digest(workspace_root, &recipe.exact_inputs)?,
             "workspace_inputs": workspace_inputs,
             "coverage_domain_declaration_revision": domain_declaration.map(|row| row.declaration_revision),
@@ -651,12 +967,12 @@ impl VerificationRecipes {
             .coverage_domain
             .as_deref()
             .and_then(|domain| self.coverage_declaration(domain));
-        let value = serde_json::json!({
+        let mut value = serde_json::json!({
             "schema": "verification-class-identity/v2",
             "platform": runtime_facts.platform,
             "architecture": runtime_facts.architecture,
             "executable": executable_identity,
-            "inherited_environment": inherited_environment_digest()?,
+            "inherited_environment": verification_environment_digest(recipe)?,
             "exact_inputs": exact_input_digest(workspace_root, &recipe.exact_inputs)?,
             "workspace_inputs": if recipe.exact_workspace_snapshot {
                 Some(workspace_input_digest(workspace_root)?)
@@ -666,6 +982,13 @@ impl VerificationRecipes {
             "coverage_domain_declaration_revision": domain_declaration.map(|row| row.declaration_revision),
             "coverage_domain_source_digest": domain_declaration.map(|row| row.source_digest.as_str()),
         });
+        if !recipe.sandbox.is_default() {
+            value["sandbox"] = serde_json::json!(recipe.sandbox);
+            value["recipe_environment"] = serde_json::json!(recipe.env);
+        }
+        if let Some(resources) = recipe.resources {
+            value["resources"] = serde_json::json!(resources);
+        }
         agent_contracts::jcs_serialize(&value).ok()
     }
 }
@@ -899,6 +1222,32 @@ fn inherited_environment_digest() -> Option<String> {
     Some(format!("sha256-{:x}", hasher.finalize()))
 }
 
+fn verification_environment_digest(recipe: &VerificationRecipe) -> Option<String> {
+    match recipe.sandbox {
+        VerificationSandbox::Host => inherited_environment_digest(),
+        // Explicit overrides remain in the recipe digest. The scratch path
+        // is fresh per invocation and does not name a project input.
+        VerificationSandbox::LinuxOffline => Some("linux_offline_env_v1".into()),
+        VerificationSandbox::LinuxOfflineReadConfined
+        | VerificationSandbox::WindowsOfflineReadConfined => {
+            let mut hasher = Sha256::new();
+            let profile = if recipe.sandbox == VerificationSandbox::LinuxOfflineReadConfined {
+                "linux_offline_read_confined_v1"
+            } else {
+                "windows_offline_read_confined_v1"
+            };
+            hasher.update(profile);
+            for root in &recipe.sandbox_read_roots {
+                let path = root.canonicalize().ok()?;
+                let bytes = path.as_os_str().as_encoded_bytes();
+                hasher.update((bytes.len() as u64).to_le_bytes());
+                hasher.update(bytes);
+            }
+            Some(format!("sha256-{:x}", hasher.finalize()))
+        }
+    }
+}
+
 fn push_recipe<const N: usize>(
     recipes: &mut Vec<VerificationRecipe>,
     id: &str,
@@ -916,28 +1265,102 @@ fn push_recipe<const N: usize>(
     }
 }
 
-fn package_has_test_script(root: &Path) -> bool {
-    let path = root.join("package.json");
-    if std::fs::metadata(&path)
-        .map(|metadata| metadata.len() > MAX_PACKAGE_JSON_BYTES)
-        .unwrap_or(true)
-    {
-        return false;
+fn package_test_scripts(root: &Path) -> Option<serde_json::Map<String, serde_json::Value>> {
+    let file = std::fs::File::open(root.join("package.json")).ok()?;
+    let mut bytes = Vec::new();
+    file.take(MAX_PACKAGE_JSON_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() as u64 > MAX_PACKAGE_JSON_BYTES {
+        return None;
     }
-    std::fs::read_to_string(path)
-        .ok()
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-        .and_then(|value| {
-            value
-                .get("scripts")?
-                .get("test")?
-                .as_str()
-                .map(str::to_owned)
+    let mut value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    let scripts = value.get_mut("scripts")?.take();
+    let script = scripts.get("test")?.as_str()?.trim();
+    (!script.is_empty() && !script.contains("no test specified")).then(|| {
+        scripts
+            .as_object()
+            .expect("test is a member of scripts")
+            .clone()
+    })
+}
+
+/// A literal declaration of Node's own test runner can execute without a
+/// package-manager shell. Keep scripts with hooks, options or shell syntax
+/// on their original package-manager recipe.
+#[cfg(any(windows, test))]
+fn literal_node_test_paths(
+    scripts: &serde_json::Map<String, serde_json::Value>,
+) -> Option<Vec<String>> {
+    if scripts.contains_key("pretest") || scripts.contains_key("posttest") {
+        return None;
+    }
+    let mut argv = scripts.get("test")?.as_str()?.split_ascii_whitespace();
+    if argv.next()? != "node" || argv.next()? != "--test" {
+        return None;
+    }
+    let paths: Vec<_> = argv.collect();
+    if paths.is_empty()
+        || paths.iter().any(|path| {
+            path.starts_with('-')
+                || !path
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"/_.-".contains(&byte))
+                || path
+                    .split('/')
+                    .any(|part| part.is_empty() || matches!(part, "." | ".."))
+                || !matches!(
+                    Path::new(path).extension().and_then(|ext| ext.to_str()),
+                    Some("js" | "cjs" | "mjs")
+                )
         })
-        .is_some_and(|script| {
-            let script = script.trim();
-            !script.is_empty() && !script.contains("no test specified")
-        })
+    {
+        return None;
+    }
+    Some(paths.into_iter().map(str::to_owned).collect())
+}
+
+#[cfg(test)]
+#[test]
+fn native_node_test_preserves_package_manager_lifecycle_and_arguments() {
+    for script in [
+        serde_json::json!({"test":"node --test tests/a.cjs", "posttest":"node cleanup.js"}),
+        serde_json::json!({"test":"node --test tests/a.cjs && node extra.js"}),
+        serde_json::json!({"test":"node --test ../tests/a.cjs"}),
+        serde_json::json!({"test":"node --test --test-reporter=dot tests/a.cjs"}),
+    ] {
+        assert!(literal_node_test_paths(script.as_object().unwrap()).is_none());
+    }
+    let scripts =
+        serde_json::json!({"test":"node --test tests/public.test.cjs tests/extra.test.mjs"});
+    assert_eq!(
+        literal_node_test_paths(scripts.as_object().unwrap()).unwrap(),
+        ["tests/public.test.cjs", "tests/extra.test.mjs"]
+    );
+}
+
+#[cfg(windows)]
+fn native_node_test_argv(
+    root: &Path,
+    scripts: &serde_json::Map<String, serde_json::Value>,
+) -> Option<Vec<String>> {
+    let paths = literal_node_test_paths(scripts)?;
+    let root = root.canonicalize().ok()?;
+    let search = std::env::var_os("PATH")?;
+    let node = std::env::split_paths(&search)
+        .filter(|dir| dir.is_absolute())
+        .filter_map(|dir| dir.join("node.exe").canonicalize().ok())
+        .find(|path| {
+            path.is_file()
+                && !path.ancestors().any(|dir| {
+                    dir.as_os_str()
+                        .to_string_lossy()
+                        .eq_ignore_ascii_case(&root.as_os_str().to_string_lossy())
+                })
+        })?;
+    let mut argv = vec![node.to_str()?.to_owned(), "--test".into()];
+    argv.extend(paths);
+    Some(argv)
 }
 
 fn discover_standalone_rust(root: &Path, recipes: &mut Vec<VerificationRecipe>) {
@@ -1003,6 +1426,123 @@ fn discover_standalone_rust(root: &Path, recipes: &mut Vec<VerificationRecipe>) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cargo_integration_choices_keep_the_base_execution_profile() {
+        let mut base = VerificationRecipe::new(
+            "cargo.unit",
+            "Cargo unit suite",
+            "v1",
+            [
+                "cargo",
+                "test",
+                "--workspace",
+                "--lib",
+                "--locked",
+                "--offline",
+                "-j",
+                "3",
+            ]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+        )
+        .unwrap();
+        base.source_read_only = true;
+        base.env
+            .insert("CARGO_PROFILE_TEST_DEBUG".into(), "0".into());
+        base.prerequisites
+            .workspace_fixtures
+            .push("fixtures/input.txt".into());
+        let target = CargoIntegrationTarget {
+            base_recipe: base.id.clone(),
+            package: "example-package".into(),
+            target: "boundary_cases".into(),
+        };
+        let table = VerificationRecipes::new(vec![base.clone()])
+            .unwrap()
+            .with_cargo_integration_targets(std::slice::from_ref(&target))
+            .unwrap();
+        assert!(matches!(
+            table.get("cargo.unit").unwrap().coverage(),
+            RecipeCoverage::UnitTests
+        ));
+        let result = table
+            .get("rust.integration.example-package:boundary_cases")
+            .unwrap();
+        assert_eq!(
+            result.argv,
+            [
+                "cargo",
+                "test",
+                "--locked",
+                "--offline",
+                "-j",
+                "3",
+                "-p",
+                "example-package",
+                "--test",
+                "boundary_cases"
+            ]
+        );
+        assert_eq!(result.env, base.env);
+        assert_eq!(result.timeout_ms, base.timeout_ms);
+        assert_eq!(result.prerequisites, base.prerequisites);
+        assert_eq!(result.reuse, VerificationReuse::TaskScoped);
+        assert_eq!(
+            serde_json::to_value(result.coverage()).unwrap(),
+            serde_json::json!({
+                "kind":"integration_test", "package":"example-package", "target":"boundary_cases"
+            })
+        );
+        assert!(
+            target
+                .recipe(&VerificationRecipe {
+                    argv: vec![
+                        "cargo".into(),
+                        "test".into(),
+                        "--manifest-path".into(),
+                        "other.toml".into()
+                    ],
+                    ..base.clone()
+                })
+                .is_err()
+        );
+        assert!(
+            CargoIntegrationTarget {
+                target: "--workspace".into(),
+                ..target
+            }
+            .recipe(&base)
+            .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn declared_fixture_is_checked_through_workspace_confinement() {
+        let temp = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(temp.path()).await.unwrap();
+        let mut recipe = VerificationRecipe::new(
+            "fixture.test",
+            "Probe a fixture",
+            "v1",
+            vec!["fixture-program".into()],
+        )
+        .unwrap();
+        recipe.prerequisites.workspace_fixtures = vec!["retained.txt".into()];
+        recipe.validate().unwrap();
+        assert!(
+            recipe
+                .check_fixtures(&workspace)
+                .unwrap_err()
+                .to_string()
+                .contains("retained.txt")
+        );
+        std::fs::write(workspace.root().join("retained.txt"), "test data").unwrap();
+        recipe.check_fixtures(&workspace).unwrap();
+        recipe.prerequisites.workspace_fixtures = vec!["../other.txt".into()];
+        assert!(recipe.validate().is_err());
+    }
 
     fn exact_recipe(id: &str, revision: &str) -> VerificationRecipe {
         VerificationRecipe::new(id, "desc", revision, vec!["cargo".into(), "test".into()])

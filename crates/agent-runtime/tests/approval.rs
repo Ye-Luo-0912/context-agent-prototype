@@ -155,6 +155,7 @@ impl ModelTransport for OneToolCallModel {
                 Vec::new()
             },
             usage: Default::default(),
+            response_state: None,
         })
     }
 }

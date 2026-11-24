@@ -251,6 +251,12 @@ fn validate_manifest_authority(
                 }
             }
             ToolRisk::ReadOnly => {}
+            ToolRisk::ExternalRequest => {
+                return Err(AgentError::InvalidRequest(
+                    "native outbound tool authority cannot be declared by a capability manifest"
+                        .into(),
+                ));
+            }
         }
     }
     // A process capability may declare `workspace:write` — but only because

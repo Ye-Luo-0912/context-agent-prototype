@@ -14,12 +14,16 @@
 
 use agent_contracts::{
     ApprovalDecision, ContextItemSummary, MAX_COMPLETION_ARTIFACTS, MAX_COMPLETION_REF_CHARS,
-    MAX_COMPLETION_SUMMARY_CHARS, RunId, TaskAnchorView, TaskId, TurnCancelAck,
+    MAX_COMPLETION_SUMMARY_CHARS, RunId, RuntimeFailureClass, TaskAnchorView, TaskId,
+    TurnCancelAck, TurnCancellationReason, TurnId,
 };
 
 /// EXEC-8: a final-output digest is a hex string over SHA-256 — 128 chars is
 /// a generous opaque bound.
 pub const MAX_COMPLETION_DIGEST_CHARS: usize = 128;
+/// Opt-in for additive coverage counters; legacy strict clients keep the
+/// original response shape when their negotiated feature set lacks this.
+pub const FEATURE_RESTORE_EVIDENCE_COVERAGE: &str = "work.restore-evidence-coverage.v1";
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -877,6 +881,9 @@ pub struct WorkRestoreResponse {
     /// admit. Restore succeeded; some earlier evidence may be unreadable.
     #[serde(default)]
     pub evidence_degraded: Vec<String>,
+    /// Omitted unique sealed runs, or unknown when this report is unavailable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence_omitted_runs: Option<usize>,
 }
 
 impl WorkRestoreResponse {
@@ -976,6 +983,7 @@ pub enum ApprovalRisk {
     ReadOnly,
     WorkspaceWrite,
     ProcessExecution,
+    ExternalRequest,
 }
 
 impl ApprovalRisk {
@@ -984,6 +992,7 @@ impl ApprovalRisk {
             Self::ReadOnly => "read_only",
             Self::WorkspaceWrite => "workspace_write",
             Self::ProcessExecution => "process_execution",
+            Self::ExternalRequest => "external_request",
         }
     }
 }
@@ -1036,10 +1045,15 @@ pub struct WorkSnapshotResponse {
     pub resync_required: bool,
     /// EXEC-6 (R2-02): the predecessor runs whose sealed references the last
     /// restore could not admit into this run's lineage. A re-obtainable,
-    /// bounded fact (not a fire-once event): an empty list means nothing is
-    /// degraded. Absent on older servers — decodes as empty.
+    /// bounded named sample (not a fire-once event). An empty sample alone
+    /// does not establish coverage; inspect the optional omitted-run count.
+    /// Absent on older servers — decodes as empty.
     #[serde(default)]
     pub restore_evidence_degraded: Vec<String>,
+    /// Typed predecessor runs beyond the bounded restore candidate set.
+    /// None means an older server does not report this coverage fact.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restore_evidence_omitted_runs: Option<usize>,
     /// F5: the run configuration actually in effect, so a headless client can
     /// answer "what is this host configured to do?" without a GUI and without
     /// re-deriving the host's own CLI. Absent on older servers.
@@ -1054,6 +1068,36 @@ pub struct WorkSnapshotResponse {
     /// now, with the typed reason when it cannot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub continue_readiness: Option<WorkContinueReadiness>,
+    /// Requested by the snapshot_with_turn_result route. Absence preserves
+    /// the original snapshot wire shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_turn_result: Option<WorkTurnResult>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case", deny_unknown_fields)]
+pub enum WorkTurnResult {
+    Unknown,
+    Known {
+        task_id: TaskId,
+        run_id: RunId,
+        turn_id: TurnId,
+        sequence: u64,
+        outcome: WorkTurnOutcome,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum WorkTurnOutcome {
+    Completed,
+    Failed {
+        class: RuntimeFailureClass,
+        retryable: bool,
+    },
+    Cancelled {
+        reason: TurnCancellationReason,
+    },
 }
 
 /// F5: the validated run configuration a long-flow client needs to see. Every
@@ -1969,18 +2013,18 @@ impl WorkArtifactResponse {
                 ));
             }
         };
-        let end = self.offset + decoded_len as u64;
-        if self.offset > self.size_bytes || end > self.size_bytes {
+        let decoded_len = decoded_len as u64;
+        if self.offset > self.size_bytes || decoded_len > self.size_bytes - self.offset {
             return Err(ValidationError::new(
                 "work.artifact.size_bytes",
                 format!(
-                    "window [{offset},{end}) does not fit the artifact of {size} bytes",
+                    "window of {decoded_len} bytes at offset {offset} does not fit the artifact of {size} bytes",
                     offset = self.offset,
-                    end = end,
                     size = self.size_bytes
                 ),
             ));
         }
+        let end = self.offset + decoded_len;
         if self.truncated != self.next_offset.is_some() {
             return Err(ValidationError::new(
                 "work.artifact.next_offset",
@@ -2248,6 +2292,92 @@ pub fn validate_work_cancel_response(
     validate_run_scoped_response(profile, request, response, |payload| payload.validate())
 }
 
+pub fn validate_task_inputs_request(
+    profile: &NegotiatedContractProfile,
+    request: &PlatformEnvelope<crate::TaskInputsRequest>,
+) -> ValidationResult<()> {
+    validate_run_scoped_request(
+        profile,
+        request,
+        |route| route.namespace == "work" && route.operation == "inputs",
+        |input| validate_optional_task_id("work.inputs.task_id", Some(input.task_id)),
+    )
+}
+
+pub fn validate_task_inputs_response(
+    profile: &NegotiatedContractProfile,
+    request: &PlatformEnvelope<crate::TaskInputsRequest>,
+    response: &PlatformEnvelope<PlatformResponse<crate::TaskInputsResponse>>,
+) -> ValidationResult<()> {
+    validate_task_inputs_request(profile, request)?;
+    validate_run_scoped_response(profile, request, response, |_| Ok(()))?;
+    if let PlatformResponse::Success { value } = &response.payload
+        && (value.task_id != request.payload.task_id
+            || value.receipts.len() > 32
+            || value.total < value.receipts.len()
+            || value
+                .receipts
+                .iter()
+                .any(|r| r.task_id != value.task_id || r.validate().is_err()))
+    {
+        return Err(ValidationError::new(
+            "work.inputs",
+            "invalid receipt coverage",
+        ));
+    }
+    Ok(())
+}
+
+pub fn validate_work_input_request(
+    profile: &NegotiatedContractProfile,
+    request: &PlatformEnvelope<crate::WorkInputRequest>,
+) -> ValidationResult<()> {
+    validate_run_scoped_request(
+        profile,
+        request,
+        |route| route.namespace == "work" && route.operation == "input",
+        |input| {
+            if input.task_id.0.is_nil() || input.input_id.0.is_nil() {
+                return Err(ValidationError::new(
+                    "work.input",
+                    "task and input identities are required",
+                ));
+            }
+            if let crate::WorkInputAction::Deliver { instruction, .. } = &input.action {
+                validate_text(
+                    "work.input.instruction",
+                    instruction,
+                    MAX_STEER_INSTRUCTION_CHARS,
+                )?;
+            }
+            Ok(())
+        },
+    )
+}
+
+pub fn validate_work_input_response(
+    profile: &NegotiatedContractProfile,
+    request: &PlatformEnvelope<crate::WorkInputRequest>,
+    response: &PlatformEnvelope<PlatformResponse<crate::WorkInputReceipt>>,
+) -> ValidationResult<()> {
+    validate_work_input_request(profile, request)?;
+    validate_run_scoped_response(
+        profile,
+        request,
+        response,
+        crate::WorkInputReceipt::validate,
+    )?;
+    if let PlatformResponse::Success { value } = &response.payload
+        && (value.task_id != request.payload.task_id || value.input_id != request.payload.input_id)
+    {
+        return Err(ValidationError::new(
+            "work.input",
+            "receipt identifies a different input",
+        ));
+    }
+    Ok(())
+}
+
 pub fn validate_work_steer_request(
     profile: &NegotiatedContractProfile,
     request: &PlatformEnvelope<WorkSteerRequest>,
@@ -2385,9 +2515,15 @@ pub fn validate_work_snapshot_request(
     profile: &NegotiatedContractProfile,
     request: &PlatformEnvelope<WorkSnapshotRequest>,
 ) -> ValidationResult<()> {
-    validate_run_scoped_request(profile, request, Route::is_work_snapshot, |payload| {
-        payload.validate()
-    })
+    validate_run_scoped_request(
+        profile,
+        request,
+        |route| {
+            route.is_work_snapshot()
+                || (route.namespace == "work" && route.operation == "snapshot_with_turn_result")
+        },
+        |payload| payload.validate(),
+    )
 }
 
 pub fn validate_work_snapshot_response(
@@ -2396,7 +2532,35 @@ pub fn validate_work_snapshot_response(
     response: &PlatformEnvelope<PlatformResponse<WorkSnapshotResponse>>,
 ) -> ValidationResult<()> {
     validate_work_snapshot_request(profile, request)?;
-    validate_run_scoped_response(profile, request, response, |payload| payload.validate())
+    validate_run_scoped_response(profile, request, response, WorkSnapshotResponse::validate)?;
+    if let PlatformResponse::Success { value: payload } = &response.payload {
+        let requested = request.route.operation == "snapshot_with_turn_result";
+        if requested != payload.last_turn_result.is_some() {
+            return Err(ValidationError::new(
+                "work.snapshot.last_turn_result",
+                "does not match snapshot route",
+            ));
+        }
+        if let Some(WorkTurnResult::Known {
+            task_id,
+            run_id,
+            turn_id,
+            sequence,
+            ..
+        }) = payload.last_turn_result
+            && (payload.focus.as_ref().map(|focus| focus.task_id) != Some(task_id)
+                || run_id.0.is_nil()
+                || turn_id.0.is_nil()
+                || sequence == 0
+                || (run_id == payload.run_id && sequence > payload.watermark))
+        {
+            return Err(ValidationError::new(
+                "work.snapshot.last_turn_result",
+                "inconsistent turn identity",
+            ));
+        }
+    }
+    Ok(())
 }
 
 pub fn validate_work_subscribe_request(
@@ -2774,9 +2938,11 @@ mod tests {
             }],
             resync_required: false,
             restore_evidence_degraded: Vec::new(),
+            restore_evidence_omitted_runs: None,
             effective_config: None,
             store_backpressure: None,
             continue_readiness: None,
+            last_turn_result: None,
         };
         let success = response(&request, snapshot.clone());
         validate_work_snapshot_response(&profile(), &request, &success).unwrap();
@@ -2825,9 +2991,11 @@ mod tests {
             pending_approvals: vec![],
             resync_required: false,
             restore_evidence_degraded: Vec::new(),
+            restore_evidence_omitted_runs: None,
             effective_config: None,
             store_backpressure: None,
             continue_readiness: None,
+            last_turn_result: None,
         };
         validate_work_snapshot_response(
             &profile(),
@@ -2870,9 +3038,11 @@ mod tests {
             pending_approvals: vec![],
             resync_required: false,
             restore_evidence_degraded: Vec::new(),
+            restore_evidence_omitted_runs: None,
             effective_config: None,
             store_backpressure: None,
             continue_readiness: None,
+            last_turn_result: None,
         };
         assert!(long.validate().is_err());
         long.workspace_root = "/".repeat(MAX_SNAPSHOT_WORKSPACE_ROOT_BYTES);
@@ -2906,9 +3076,11 @@ mod tests {
             ))],
             resync_required: false,
             restore_evidence_degraded: Vec::new(),
+            restore_evidence_omitted_runs: None,
             effective_config: None,
             store_backpressure: None,
             continue_readiness: None,
+            last_turn_result: None,
         };
         assert!(snapshot.validate().is_err());
 
@@ -3332,6 +3504,7 @@ mod tests {
                 checkpoint_version: 4,
                 restored_run_id: run_id(),
                 evidence_degraded: Vec::new(),
+                evidence_omitted_runs: None,
             },
         );
         assert_eq!(
@@ -3386,6 +3559,8 @@ mod tests {
 
     fn anchor() -> TaskAnchorView {
         TaskAnchorView {
+            user_directives: None,
+            validation_checks: Vec::new(),
             revision: 1,
             original_goal: "migrate".into(),
             current_interpretation: "interpreted".into(),
@@ -3394,6 +3569,7 @@ mod tests {
             plan_progress: vec!["step 1".into()],
             open_loops: vec!["verify".into()],
             next_action: "continue".into(),
+            continuation: None,
         }
     }
 
@@ -3741,6 +3917,16 @@ mod tests {
             },
         );
         assert!(validate_work_artifact_response(&profile(), &request, &lies).is_err());
+
+        let wrapped = WorkArtifactResponse {
+            reference: "artifact://r".into(),
+            size_bytes: u64::MAX,
+            offset: u64::MAX,
+            truncated: true,
+            next_offset: Some(4),
+            content_base64: "aGVsbG8=".into(),
+        };
+        assert!(wrapped.validate().is_err());
     }
 
     #[test]

@@ -3,6 +3,20 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Advisory identity of progress fields for correcting a wrong tool route.
+/// Excludes the replaceable CAS base, includes exact field values. This is
+/// not an effect identity, verification receipt or completion authority.
+pub fn task_progress_argument_identity(arguments: &serde_json::Value) -> String {
+    crate::ArgumentDigest::from_json(&serde_json::json!({
+        "current_interpretation":arguments.get("current_interpretation"),
+        "plan_progress":arguments.get("plan_progress"),
+        "open_loops":arguments.get("open_loops"),
+        "next_action":arguments.get("next_action"),
+        "validation_checks":arguments.get("validation_checks"),
+    }))
+    .to_string()
+}
+
 use crate::{
     AgentResult, ApprovalGate, ContextEngine, EventJournal, ModelTransport, ModelUsage,
     OperationId, RunId, ScopeId, TaskId, ToolCall, ToolDispatcher, ToolOutput, TurnId,
@@ -18,6 +32,8 @@ pub enum TurnCancellationReason {
     Requested,
     /// The active model/tool operation itself reported cancellation.
     OperationCancelled,
+    /// The task's original autonomous execution deadline elapsed.
+    Deadline,
     /// Ordered runtime shutdown cancelled the still-active turn.
     Shutdown,
 }
@@ -46,11 +62,27 @@ pub enum TurnCancelAck {
 #[serde(rename_all = "snake_case")]
 pub enum RuntimeFailureClass {
     ProviderTransport,
+    ProviderTimeout,
+    ProviderIncompleteStream,
     ModelOutputLimit,
     Model,
     InputBudget,
     RoundBudget,
+    RunInputBudget,
+    RunOutputBudget,
+    RunRequestBudget,
+    RunCostBudget,
+    RunBudget,
     Runtime,
+}
+
+impl RuntimeFailureClass {
+    pub fn is_provider_transport(self) -> bool {
+        matches!(
+            self,
+            Self::ProviderTransport | Self::ProviderTimeout | Self::ProviderIncompleteStream
+        )
+    }
 }
 
 /// What a long-running operation produced. The actor compares the identity
@@ -66,6 +98,8 @@ pub enum OperationOutcome {
         /// `RuntimeEvent::ModelUsed` at commit time without re-parsing the
         /// output.
         usage: ModelUsage,
+        #[serde(skip)]
+        response_state: Option<crate::ModelResponseState>,
     },
     /// A tool execution produced its bounded output.
     ToolOutput(ToolOutput),

@@ -32,7 +32,6 @@
 //! The final send guard still prices the full turn frame: send-only headroom
 //! prevents a duplicate pack charge, never an increase to the Context cap.
 
-use agent_contracts::tokens::approx_tokens;
 use agent_contracts::{
     CAPABILITY_INSPECT, CAPABILITY_LOAD, CAPABILITY_MANAGE, CAPABILITY_SEARCH, CAPABILITY_UNLOAD,
     CONTEXT_MANAGE, TURN_FRAME_KEEP_EXCHANGES, ToolSpec, TurnFrame, TurnFrameStep,
@@ -189,8 +188,48 @@ impl ModelBudget {
 /// schemas): the JSON wire form is what the provider actually ingests, so it
 /// is the honest measure of that layer's cost.
 pub fn approx_layer_tokens(layer: &impl Serialize) -> usize {
-    let bytes = serde_json::to_vec(layer).unwrap_or_default();
-    approx_tokens(&String::from_utf8_lossy(&bytes))
+    agent_contracts::tokens::approx_json_tokens(layer).unwrap_or(usize::MAX)
+}
+
+/// Public text and schemas keep the common byte estimator. A completed
+/// provider's ciphertext carrier uses its reported output-token planning
+/// estimate with a public-framing floor; unknown carriers price full bytes.
+/// Ledger admission still reserves request bytes and settles actual usage.
+pub fn model_message_tokens(messages: &[agent_contracts::ModelMessage]) -> usize {
+    agent_contracts::model_messages_prompt_tokens(messages)
+}
+
+#[cfg(test)]
+mod continuation_budget_tests {
+    use super::*;
+    #[test]
+    fn ciphertext_planning_does_not_discount_public_arguments_and_unknown_prices_bytes() {
+        let mut state = agent_contracts::ModelResponseState {
+            protocol: "openai.responses.v1".into(),
+            provider_key: "fixture".into(),
+            items: vec![
+                serde_json::json!({"type":"reasoning","encrypted_content":"x".repeat(405764),"summary":[]}),
+            ],
+            estimated_input_tokens: Some(26472),
+            phase: None,
+            omitted_reason: None,
+        };
+        let mut message = agent_contracts::ModelMessage::assistant("public");
+        message.response_state = Some(state.clone());
+        assert!(model_message_tokens(&[message.clone()]) < 30000);
+        state.items.push(serde_json::json!({"type":"function_call","call_id":"call","name":"fixture","arguments":"y".repeat(120000)}));
+        state.estimated_input_tokens = Some(1);
+        assert!(state.prompt_tokens() > 30000);
+        message
+            .response_state
+            .as_mut()
+            .unwrap()
+            .estimated_input_tokens = None;
+        assert_eq!(
+            model_message_tokens(&[message.clone()]),
+            approx_layer_tokens(&[message])
+        );
+    }
 }
 
 /// Keep complete protocol exchanges while the provider's send window has
@@ -206,12 +245,24 @@ pub fn retained_turn_exchanges(frame: &TurnFrame, send_only_headroom: usize) -> 
         .iter()
         .filter(|step| matches!(step, TurnFrameStep::AssistantToolCalls { .. }))
         .count();
-    let baseline = approx_layer_tokens(&frame.checkpointed_messages(floor));
+    let baseline = model_message_tokens(&frame.checkpointed_messages(floor));
     let limit = baseline.saturating_add(send_only_headroom);
     let mut keep = floor;
+    let mut index = None;
+    let mut attempted_index = false;
     while keep < total {
+        // Small windows stay cheap. Build once only after several candidates
+        // fit, and never assume costs are monotone for binary search.
+        if !attempted_index && keep >= floor + 8 && total.saturating_sub(keep) >= 8 {
+            attempted_index = true;
+            index = agent_contracts::TurnFrameBudgetIndex::new(frame);
+        }
         let candidate = keep + 1;
-        if approx_layer_tokens(&frame.checkpointed_messages(candidate)) > limit {
+        let cost = index
+            .as_ref()
+            .and_then(|index| index.token_cost(candidate))
+            .unwrap_or_else(|| model_message_tokens(&frame.checkpointed_messages(candidate)));
+        if cost > limit {
             break;
         }
         keep = candidate;
@@ -219,10 +270,311 @@ pub fn retained_turn_exchanges(frame: &TurnFrame, send_only_headroom: usize) -> 
     keep
 }
 
+/// Reserve optional exchange slots for append-only growth in the protocol-first
+/// layout. Small windows retain the four-exchange segment; larger windows use
+/// about one quarter of their optional capacity, capped at sixteen exchanges.
+/// This uses only the already affordable send headroom:
+/// the latest six exchanges, Context allocation and final send guard retain
+/// their existing rules. Other layouts and opaque continuation keep the greedy
+/// projection. No mutable cache state or provider-specific capability is needed.
+pub fn retained_turn_exchanges_for_layout(
+    frame: &TurnFrame,
+    send_only_headroom: usize,
+    layout: agent_contracts::PromptLayout,
+) -> usize {
+    let affordable = retained_turn_exchanges(frame, send_only_headroom);
+    let keep = segmented_turn_exchanges_with_cap(frame, affordable, layout);
+    if keep == affordable {
+        return keep;
+    }
+    // Receipt notes and exact-read projections need not have monotone costs.
+    // Price the actual candidate instead of assuming fewer groups cost less.
+    let limit = model_message_tokens(&frame.checkpointed_messages(TURN_FRAME_KEEP_EXCHANGES))
+        .saturating_add(send_only_headroom);
+    if model_message_tokens(&frame.checkpointed_messages(keep)) <= limit {
+        keep
+    } else {
+        affordable
+    }
+}
+
+/// Align an already established retention cap. This proposes a projection,
+/// not a budget decision: callers must price it in their actual envelope.
+/// The fixed-request guard can tighten the initial headroom cap, so it must
+/// retain segmentation at that later boundary as well.
+pub(crate) fn segmented_turn_exchanges_with_cap(
+    frame: &TurnFrame,
+    affordable: usize,
+    layout: agent_contracts::PromptLayout,
+) -> usize {
+    let floor = TURN_FRAME_KEEP_EXCHANGES;
+    if !layout.protocol_first()
+        || affordable <= floor
+        || frame.steps.iter().any(|step| matches!(step,
+            TurnFrameStep::AssistantToolCalls { response_state:Some(state), .. } if !state.items.is_empty()))
+    {
+        return affordable;
+    }
+    let total = frame
+        .steps
+        .iter()
+        .filter(|step| matches!(step, TurnFrameStep::AssistantToolCalls { .. }))
+        .count();
+    if affordable >= total {
+        return affordable;
+    }
+    let optional_capacity = affordable - floor + 1;
+    let segment = optional_capacity
+        .div_ceil(4)
+        .clamp(4, 16)
+        .min(optional_capacity);
+    let omitted = total - affordable;
+    let extra = (segment - omitted % segment) % segment;
+    total
+        .saturating_sub(omitted.saturating_add(extra))
+        .max(floor)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use agent_contracts::ModelMessage;
+
+    #[test]
+    fn serialization_failure_is_not_free_input_capacity() {
+        struct Broken;
+        impl serde::Serialize for Broken {
+            fn serialize<S: serde::Serializer>(&self, _serializer: S) -> Result<S::Ok, S::Error> {
+                Err(serde::ser::Error::custom(
+                    "injected budget serialization failure",
+                ))
+            }
+        }
+        let cost = approx_layer_tokens(&Broken);
+        assert_eq!(cost, usize::MAX);
+        assert_eq!(
+            ModelBudget::compute(8192, 512, 0, 0, 0, cost).context_frame_budget,
+            0
+        );
+    }
+
+    fn linear_retention(frame: &TurnFrame, headroom: usize) -> usize {
+        if headroom == 0 {
+            return TURN_FRAME_KEEP_EXCHANGES;
+        }
+        let total = frame
+            .steps
+            .iter()
+            .filter(|step| matches!(step, TurnFrameStep::AssistantToolCalls { .. }))
+            .count();
+        let limit = model_message_tokens(&frame.checkpointed_messages(TURN_FRAME_KEEP_EXCHANGES))
+            .saturating_add(headroom);
+        let mut keep = TURN_FRAME_KEEP_EXCHANGES;
+        while keep < total {
+            if model_message_tokens(&frame.checkpointed_messages(keep + 1)) > limit {
+                break;
+            }
+            keep += 1;
+        }
+        keep
+    }
+
+    #[test]
+    fn indexed_selection_matches_linear_first_failure_for_long_histories() {
+        for variable in [false, true] {
+            for groups in [24, 48, 96] {
+                let frame = history(groups, variable);
+                for headroom in [100, 1200, 8192, 100000] {
+                    assert_eq!(
+                        retained_turn_exchanges(&frame, headroom),
+                        linear_retention(&frame, headroom)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn indexed_selection_does_not_binary_search_past_a_nonmonotone_receipt_boundary() {
+        let mut frame = TurnFrame::new("work");
+        for _ in 0..22 {
+            frame.push_model_response(String::new(), Vec::new(), None);
+        }
+        let baseline = model_message_tokens(&frame.checkpointed_messages(6));
+        let limit = model_message_tokens(&frame.checkpointed_messages(14));
+        assert!(model_message_tokens(&frame.checkpointed_messages(15)) > limit);
+        assert!(model_message_tokens(&frame.checkpointed_messages(22)) <= limit);
+        assert_eq!(retained_turn_exchanges(&frame, limit - baseline), 14);
+        assert_eq!(
+            retained_turn_exchanges(&frame, limit - baseline),
+            linear_retention(&frame, limit - baseline)
+        );
+    }
+
+    fn history(groups: usize, variable: bool) -> TurnFrame {
+        let mut frame = TurnFrame::new("preserve latest observations and current instructions");
+        for index in 0..groups {
+            let id = format!("read-{index:03}");
+            frame.push_tool_calls(vec![agent_contracts::ToolCall {
+                id: id.clone(),
+                name: "fixture.read".into(),
+                arguments: serde_json::json!({"index":index}),
+            }]);
+            frame.push_tool_result(
+                agent_contracts::ToolOutput {
+                    call_id: id,
+                    tool_name: "fixture.read".into(),
+                    ok: true,
+                    summary: "read".into(),
+                    model_content: format!(
+                        "value-{index:03}: {}",
+                        "evidence ".repeat(if variable { 40 + index % 5 * 60 } else { 140 })
+                    ),
+                    artifact_ref: None,
+                    metadata: serde_json::json!({}),
+                },
+                None,
+                agent_contracts::ToolExecutionFacts::empty(),
+            );
+        }
+        frame
+    }
+
+    #[test]
+    fn segmented_history_preserves_complete_recent_groups_and_original_headroom() {
+        use agent_contracts::PromptLayout;
+        for variable in [false, true] {
+            for groups in 0..40 {
+                let frame = history(groups, variable);
+                let original = serde_json::to_vec(&frame).unwrap();
+                for headroom in [0, 100, 500, 1200, 2500, 8192] {
+                    let greedy = retained_turn_exchanges(&frame, headroom);
+                    let keep = retained_turn_exchanges_for_layout(
+                        &frame,
+                        headroom,
+                        PromptLayout::ProtocolBeforeContext,
+                    );
+                    assert!((TURN_FRAME_KEEP_EXCHANGES..=greedy).contains(&keep));
+                    let baseline = model_message_tokens(
+                        &frame.checkpointed_messages(TURN_FRAME_KEEP_EXCHANGES),
+                    );
+                    assert!(
+                        model_message_tokens(&frame.checkpointed_messages(keep))
+                            <= baseline + headroom
+                    );
+                    let (tail, checkpoint) = frame.checkpoint(keep);
+                    assert_eq!(checkpoint.compacted_exchanges, groups.saturating_sub(keep));
+                    assert_eq!(tail.steps.len(), groups.min(keep) * 2);
+                    for group in groups.saturating_sub(6)..groups {
+                        assert!(
+                            tail.messages()
+                                .iter()
+                                .any(|message| message.tool_call_id.as_deref()
+                                    == Some(format!("read-{group:03}").as_str()))
+                        );
+                    }
+                    assert_eq!(serde_json::to_vec(&frame).unwrap(), original);
+                    for layout in [PromptLayout::Legacy, PromptLayout::CurrentStateLast] {
+                        assert_eq!(
+                            retained_turn_exchanges_for_layout(&frame, headroom, layout),
+                            greedy
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn segmented_history_reduces_boundary_changes_when_capacity_is_saturated() {
+        use agent_contracts::PromptLayout;
+        let mut boundaries = [Vec::new(), Vec::new()];
+        let mut costs = [0usize; 2];
+        for groups in 9..=24 {
+            let frame = history(groups, false);
+            for (arm, keep) in [
+                retained_turn_exchanges(&frame, 1200),
+                retained_turn_exchanges_for_layout(
+                    &frame,
+                    1200,
+                    PromptLayout::ProtocolBeforeContext,
+                ),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                boundaries[arm].push(groups.saturating_sub(keep));
+                costs[arm] += model_message_tokens(&frame.checkpointed_messages(keep));
+            }
+        }
+        let changes =
+            |values: &[usize]| values.windows(2).filter(|pair| pair[0] != pair[1]).count();
+        assert!(
+            changes(&boundaries[1]) < changes(&boundaries[0]),
+            "{boundaries:?}"
+        );
+        assert!(costs[1] < costs[0], "{costs:?}");
+    }
+
+    #[test]
+    fn long_history_amortizes_prefix_rotation_without_borrowing_context_capacity() {
+        use agent_contracts::PromptLayout;
+        let mut first_calls = Vec::new();
+        for groups in 80..144 {
+            let frame = history(groups, false);
+            let keep = retained_turn_exchanges_for_layout(
+                &frame,
+                16_000,
+                PromptLayout::ProtocolBeforeContext,
+            );
+            let wire = frame.checkpointed_messages(keep);
+            let first = wire
+                .iter()
+                .find_map(|message| message.tool_calls.first())
+                .unwrap();
+            first_calls.push(first.id.clone());
+            let floor = frame.checkpointed_messages(TURN_FRAME_KEEP_EXCHANGES);
+            assert!(model_message_tokens(&wire) <= model_message_tokens(&floor) + 16_000);
+            for group in groups - TURN_FRAME_KEEP_EXCHANGES..groups {
+                assert!(wire.iter().any(|message| message.tool_call_id.as_deref()
+                    == Some(format!("read-{group:03}").as_str())));
+            }
+        }
+        let rotations = first_calls
+            .windows(2)
+            .filter(|pair| pair[0] != pair[1])
+            .count();
+        eprintln!(
+            "long_history rounds=64 prefix_rotations={rotations} latest_groups=6 headroom=16000"
+        );
+        assert!(
+            rotations <= 11,
+            "a 64-round saturated history should rotate its reusable protocol prefix at most 11 times; actual={rotations}"
+        );
+    }
+
+    #[test]
+    fn segmented_history_keeps_opaque_continuation_on_existing_projection() {
+        let mut frame = history(18, false);
+        if let TurnFrameStep::AssistantToolCalls { response_state, .. } = &mut frame.steps[32] {
+            *response_state = Some(agent_contracts::ModelResponseState {
+                protocol: "opaque-fixture".into(),
+                provider_key: "scope".into(),
+                items: vec![serde_json::json!({"encrypted":"opaque"})],
+                estimated_input_tokens: None,
+                phase: None,
+                omitted_reason: None,
+            });
+        }
+        assert_eq!(
+            retained_turn_exchanges_for_layout(
+                &frame,
+                1200,
+                agent_contracts::PromptLayout::ProtocolBeforeContext
+            ),
+            retained_turn_exchanges(&frame, 1200)
+        );
+    }
 
     #[test]
     fn spare_send_window_keeps_more_complete_exchanges_without_spending_context_budget() {

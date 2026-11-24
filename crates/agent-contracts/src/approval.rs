@@ -54,6 +54,12 @@ pub struct GrantTarget {
     /// a language; there is no command-prefix standing grant.
     #[serde(default)]
     pub shell_command_digest: Option<String>,
+    /// Exact name of a host-bound outbound tool that permits standing grants.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_tool: Option<String>,
+    /// Project catalog selected by the host when it opens a named session.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_memory: Option<crate::ContentDigest>,
 }
 
 /// Bounded resource envelope of a standing grant. A `None` limit means the
@@ -62,7 +68,7 @@ pub struct GrantTarget {
 pub struct GrantConstraint {
     /// Byte cap on the content of a workspace write covered by the grant.
     pub max_content_bytes: Option<u64>,
-    /// Run cap on process executions covered by the grant (consumed once
+    /// Run cap on process executions or outbound calls (consumed once
     /// per matched call).
     pub max_runs: Option<u32>,
 }

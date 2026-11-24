@@ -15,6 +15,7 @@ use agent_contracts::{
     AgentError, AgentResult, CancellationToken, ContextItemId, RunId, ToolOutcome, ToolOutput,
     ToolRisk, ToolSemanticRole, ToolSpec,
 };
+#[cfg(not(windows))]
 use agent_process::kill_process_tree;
 use agent_workspace::{ArtifactDraft, Workspace};
 use async_trait::async_trait;
@@ -39,7 +40,8 @@ const MAX_ARGV: usize = 64;
 const MAX_ARG_CHARS: usize = 16_384;
 const MAX_ENV_KEYS: usize = 64;
 const MAX_ENV_VALUE_CHARS: usize = 16_384;
-const MAX_SESSIONS: usize = 16;
+const MAX_SESSIONS: usize = agent_contracts::MAX_PROCESS_SESSION_OBSERVATIONS;
+const MAX_POLL_WAIT_MS: u64 = 120_000;
 
 /// Bounded wait for a child's remaining buffered output after it exits:
 /// process exit and pipe EOF are two different events, and a poll must not
@@ -122,11 +124,26 @@ pub(crate) struct DrainOutcome {
 /// the channel; `poll` drains them into the bounded tail and the artifact.
 pub(crate) struct ProcessSession {
     child: tokio::process::Child,
+    effect_context: agent_contracts::OperationEffectContext,
+    #[cfg(unix)]
+    host_death_watchdog: Option<agent_process::watchdog::HostDeathWatchdog>,
+    #[cfg(target_os = "linux")]
+    tree_settled: bool,
     /// A1 (N07): remembered once observed — a terminal state is a fact.
     termination: Option<ProcessTermination>,
     #[cfg(windows)]
-    host_death_job: Option<super::process::host_death_job::HostDeathJob>,
+    host_death_job: Option<agent_process::ProcessJob>,
     pub(crate) pid: u32,
+    /// Immutable start provenance. Caller labels are intent, never proof.
+    origin: Value,
+    launch_context: agent_contracts::ExecutionLaunchContext,
+    invocation: agent_contracts::NativeInvocation,
+    observation: agent_contracts::ProcessSessionObservation,
+    launch_identity: String,
+    started_at: tokio::time::Instant,
+    last_output_observed_at: Option<tokio::time::Instant>,
+    consecutive_quiet_polls: u64,
+    stop_output_pending: bool,
     rx: mpsc::Receiver<StreamChunk>,
     capture: StreamCapture,
     artifact_ref: String,
@@ -193,20 +210,26 @@ impl ProcessSession {
                 Err(mpsc::error::TryRecvError::Disconnected) => break,
             }
         }
-        if self.termination.is_none() {
-            let status = self
-                .child
-                .try_wait()
+        let mut observed_termination = self.termination;
+        if observed_termination.is_none() {
+            let status = observe_session_child(&mut self.child)
                 .map_err(|error| AgentError::Io(format!("inspect session child: {error}")))?;
-            self.termination = status.as_ref().and_then(ProcessTermination::from_status);
+            observed_termination = status.as_ref().and_then(ProcessTermination::from_status);
         }
-        if let Some(termination) = self.termination {
+        if let Some(termination) = observed_termination {
+            let deadline = tokio::time::Instant::now() + EXIT_DRAIN_TIMEOUT;
+            #[cfg(windows)]
+            if self.termination.is_none() {
+                confirm_session_job(self.host_death_job.as_ref(), deadline).await?;
+            }
+            self.termination = Some(termination);
+            #[cfg(unix)]
+            drop(self.host_death_watchdog.take());
             // The child genuinely exited. Drain the remaining buffered
             // output under ONE absolute deadline (never re-armed per chunk)
             // so "exited" carries a complete model-facing tail; a wedged or
             // still-writing reader degrades to `output_pending` rather than
             // an incomplete tail.
-            let deadline = tokio::time::Instant::now() + EXIT_DRAIN_TIMEOUT;
             loop {
                 if cancel.is_cancelled()
                     || chunks >= POLL_MAX_CHUNKS
@@ -266,17 +289,192 @@ impl ProcessSession {
 /// starts exceed [`MAX_SESSIONS`]. Every exit path of `start` removes
 /// its own reservation.
 pub(crate) enum SessionSlot {
-    Pending,
+    Pending {
+        task_id: Option<agent_contracts::TaskId>,
+        launch_identity: String,
+    },
     /// A1 (N08): the session state sits behind its OWN lock, so a poll's
     /// bounded drain (artifact I/O included) holds only this session's
     /// lock — the registry table stays free for concurrent stop/drain of
     /// other sessions.
-    Running(Arc<tokio::sync::Mutex<ProcessSession>>),
+    Running {
+        task_id: Option<agent_contracts::TaskId>,
+        launch_identity: String,
+        live: Arc<tokio::sync::Mutex<ProcessSession>>,
+    },
 }
 
 /// The per-dispatcher session registry, shared by every
 /// `process.session` tool instance.
 pub(crate) type SessionRegistry = Arc<tokio::sync::Mutex<HashMap<String, SessionSlot>>>;
+
+fn observation_time_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
+        .min(u128::from(u64::MAX)) as u64
+}
+
+fn session_launch_identity(
+    cwd: &std::path::Path,
+    executable: &std::path::Path,
+    args: &SessionArgs,
+) -> String {
+    use sha2::{Digest, Sha256};
+    // Labels, wait policy and allow_parallel are not launch semantics.
+    // Inherited environment changes must not be mistaken for equivalent work.
+    // Only the digest remains in memory; environment values are never exposed.
+    let mut inherited = if args.inherit_env {
+        std::env::vars_os().collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
+    inherited.sort();
+    let value = json!({"cwd":cwd,"executable":executable,"argv":&args.argv[1..],"env":args.env,
+        "inherit_env":args.inherit_env,"env_remove":args.env_remove,"validation_check_id":args.validation_check_id});
+    let mut hash = Sha256::new();
+    hash.update(value.to_string());
+    hash.update(format!("{inherited:?}"));
+    format!("{:x}", hash.finalize())
+}
+
+fn session_outcome_key(launch_identity: &str, scope: &Value) -> agent_contracts::ContentDigest {
+    // A predecessor reference associates evidence; it does not change the
+    // operation's phase/target. Keep the complete declaration on the native
+    // origin/facts, while an otherwise identical recheck retains outcome
+    // equivalence. Removing only this optional field preserves v1 material
+    // byte-for-byte for historical scopes that did not declare a recheck.
+    let mut scope = scope.clone();
+    if let Some(fields) = scope.as_object_mut() {
+        fields.remove("recheck_of");
+    }
+    let material = agent_contracts::jcs_serialize(&json!({
+        "schema": "session-outcome/v1", "launch_identity": launch_identity,
+        "validation_scope": scope,
+    }))
+    .expect("native session scope serializes");
+    agent_contracts::ContentDigest::sha256_bytes(material.as_bytes())
+}
+
+fn duplicate_session_output(call_id: &str, session_id: &str, condition: &str) -> ToolOutcome {
+    ToolOutcome::Value(agent_contracts::tool_failure_output(
+        call_id, "process.session", agent_contracts::ToolFailureClass::DuplicateNoProgress,
+        "equivalent managed session already exists; no new process started",
+        format!("Equivalent launch already has session {session_id} ({condition}). No new process was started. Poll the original session and inspect its side effects before another start. If concurrent equivalent work is intentional, explicitly set allow_parallel=true; Core must still authorize that call. A stopped or silent session is not rollback or successful completion."),
+        json!({"executed":false,"action":"start","duplicate_session_refused":true,"existing_session_id":session_id,"condition":condition,"retry_condition":"inspect_existing_session_or_explicit_intended_parallelism"}),
+    ).with_native_execution_facts(super::builtin_bound(false)))
+}
+
+/// Admission failed under the registry lock, before a slot or child exists.
+/// Observations are task-scoped and nonblocking; they do not authorize cleanup.
+fn capacity_refusal_output(
+    call_id: &str,
+    slots: &HashMap<String, SessionSlot>,
+    task_id: Option<agent_contracts::TaskId>,
+) -> ToolOutcome {
+    let mut inventory = agent_contracts::ProcessSessionInventory::default();
+    if let Some(owner) = task_id {
+        for slot in slots.values() {
+            match slot {
+                SessionSlot::Pending { task_id: task, .. } if *task == Some(owner) => {
+                    inventory.incomplete = true
+                }
+                SessionSlot::Running {
+                    task_id: task,
+                    live,
+                    ..
+                } if *task == Some(owner) => {
+                    if let Ok(session) = live.try_lock() {
+                        inventory.sessions.push(session.observation.clone());
+                    } else {
+                        inventory.incomplete = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+    } else {
+        inventory.incomplete = true;
+    }
+    inventory
+        .sessions
+        .sort_by(|a, b| a.session_id.cmp(&b.session_id));
+    if inventory.sessions.len() > MAX_SESSIONS {
+        inventory.sessions.truncate(MAX_SESSIONS);
+        inventory.incomplete = true;
+    }
+    let summaries: Vec<_> = inventory
+        .sessions
+        .iter()
+        .map(|row| {
+            json!({
+                "session_id":row.session_id,"status":row.status,"output_pending":row.output_pending,
+                "observed_at_ms":row.observed_at_ms,
+            })
+        })
+        .collect();
+    let metadata = json!({
+        "executed":false,"action":"start","capacity_refused":true,
+        "capacity_limit":MAX_SESSIONS,"occupied_slots":slots.len(),
+        "session_inventory":inventory,"observations_may_be_stale":true,
+        "recovery_hint":"Inspect owned sessions and release a slot with an authorized stop when appropriate; repeating start cannot free capacity.",
+    });
+    let content = format!(
+        "No new process was started: process.session retains at most {MAX_SESSIONS} session handles, including exited sessions until stop releases them. Use these task-owned observations to choose existing poll/stop calls. A prior exited observation is not descendant cleanup or permission to stop. An incomplete inventory is not empty. Retry start only after a slot is released.\nsession_capacity={}",
+        json!({"sessions":summaries,"incomplete":metadata["session_inventory"]["incomplete"],"occupied_slots":slots.len()})
+    );
+    ToolOutcome::Value(agent_contracts::tool_failure_output(
+        call_id,"process.session",agent_contracts::ToolFailureClass::InvalidRequest,
+        format!("process.session session capacity reached ({MAX_SESSIONS} retained handles); no process started"),
+        content,metadata,
+    ).with_native_execution_facts(super::builtin_bound(false)))
+}
+
+pub(crate) fn session_inventory(
+    registry: &SessionRegistry,
+    task_id: agent_contracts::TaskId,
+) -> agent_contracts::ProcessSessionInventory {
+    let mut view = agent_contracts::ProcessSessionInventory::default();
+    let Ok(slots) = registry.try_lock() else {
+        view.incomplete = true;
+        return view;
+    };
+    for slot in slots.values() {
+        match slot {
+            SessionSlot::Pending { task_id: owner, .. } if *owner == Some(task_id) => {
+                view.incomplete = true
+            }
+            SessionSlot::Running {
+                task_id: owner,
+                live,
+                ..
+            } if *owner == Some(task_id) => {
+                if let Ok(session) = live.try_lock() {
+                    let mut observation = session.observation.clone();
+                    observation.elapsed_ms = session
+                        .started_at
+                        .elapsed()
+                        .as_millis()
+                        .min(u128::from(u64::MAX))
+                        as u64;
+                    view.sessions.push(observation);
+                } else {
+                    view.incomplete = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    view.sessions.sort_by_key(|row| {
+        (
+            row.status == agent_contracts::ProcessSessionStatus::Exited,
+            std::cmp::Reverse(row.observed_at_ms),
+            row.session_id.clone(),
+        )
+    });
+    view
+}
 
 /// Owns a just-spawned child until a `start` settles: every post-spawn
 /// exit (persistence, artifact or cancellation failure) funnels through
@@ -286,8 +484,10 @@ pub(crate) type SessionRegistry = Arc<tokio::sync::Mutex<HashMap<String, Session
 struct SpawnedChildGuard {
     child: Option<tokio::process::Child>,
     pid: u32,
+    #[cfg(unix)]
+    host_death_watchdog: Option<agent_process::watchdog::HostDeathWatchdog>,
     #[cfg(windows)]
-    host_death_job: Option<super::process::host_death_job::HostDeathJob>,
+    host_death_job: Option<agent_process::ProcessJob>,
 }
 
 impl SpawnedChildGuard {
@@ -300,14 +500,21 @@ impl SpawnedChildGuard {
     /// Kill the whole tree and reap the direct child within a bounded
     /// wait, so a failed start cannot leave a child or descendant behind.
     async fn abandon(mut self) -> AgentResult<()> {
-        // Closing the owned job catches children created while the tree
-        // helper would be enumerating. Do this before reaping the leader.
+        #[cfg(unix)]
+        drop(self.host_death_watchdog.take());
         #[cfg(windows)]
-        drop(self.host_death_job.take());
-        kill_process_tree(self.pid);
         if let Some(child) = self.child.as_mut() {
-            let _ = child.start_kill();
-            reap_session_child(child).await?;
+            reap_windows_session_tree(child, self.pid, self.host_death_job.as_ref()).await?;
+        }
+        #[cfg(not(windows))]
+        {
+            kill_session_fallback(self.pid);
+            if let Some(child) = self.child.as_mut() {
+                let _ = child.start_kill();
+                reap_session_child(child, None).await?;
+                #[cfg(target_os = "linux")]
+                finalize_session_root(child)?;
+            }
         }
         Ok(())
     }
@@ -322,6 +529,7 @@ impl SpawnedChildGuard {
 pub struct ProcessSessionTool {
     workspace: Workspace,
     sessions: SessionRegistry,
+    host_death_watchdog: bool,
 }
 
 impl ProcessSessionTool {
@@ -329,12 +537,22 @@ impl ProcessSessionTool {
         Self {
             workspace,
             sessions,
+            host_death_watchdog: false,
         }
+    }
+
+    pub fn with_host_death_watchdog(mut self, enabled: bool) -> Self {
+        self.host_death_watchdog = enabled;
+        self
     }
 }
 
 #[derive(Deserialize)]
 struct SessionArgs {
+    #[serde(default)]
+    validation_check_id: Option<String>,
+    #[serde(default)]
+    validation_scope: Option<agent_contracts::ValidationScope>,
     action: String,
     #[serde(default)]
     argv: Vec<String>,
@@ -342,8 +560,18 @@ struct SessionArgs {
     cwd: Option<String>,
     #[serde(default)]
     env: HashMap<String, String>,
+    #[serde(default = "crate::child_env::inherit_environment")]
+    inherit_env: bool,
+    #[serde(default)]
+    env_remove: Vec<String>,
     #[serde(default)]
     session_id: Option<String>,
+    #[serde(default)]
+    wait_ms: u64,
+    #[serde(default)]
+    label: Option<String>,
+    #[serde(default)]
+    allow_parallel: bool,
 }
 
 #[async_trait]
@@ -351,16 +579,24 @@ impl Tool for ProcessSessionTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "process.session".into(),
-            description: "Manage a long-running process session: start (argv, no shell) returns a session id; poll reports status and drains output into a bounded tail/artifact prefix; stop kills the whole process tree and reaps the session.".into(),
+            description: "Manage process tree by session_id. Linux: no setsid/setpgid.".into(),
             input_schema: json!({
                 "type": "object",
                 "required": ["action"],
+                "description": format!("start: argv, omit session_id/wait_ms. poll/stop: start's session_id, never start_operation_id. Quiet running is not failure; exit0 is not coverage. {}", super::validation_report::REPORT_GUIDANCE),
                 "properties": {
                     "action": {"type": "string", "enum": ["start", "poll", "stop"]},
-                    "argv": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "string"}, "description": "start: program and arguments, passed verbatim"},
-                    "cwd": {"type": "string", "description": "start: workspace-relative working directory"},
-                    "env": {"type": "object", "description": "start: explicit environment overrides"},
-                    "session_id": {"type": "string", "description": "poll/stop: the session id returned by start"}
+                    "validation_check_id":{"type":["string","null"],"minLength":1,"maxLength":agent_contracts::MAX_VALIDATION_CHECK_ID_CHARS,"pattern":"^[A-Za-z0-9_-]+$","description":"start: actual check only, omit for setup/work; poll/stop inherit"},
+                    "validation_scope":super::validation_report::scope_schema(),
+                    "inherit_env": {"type":"boolean","description":"start only; true by default, false uses explicit env"},
+                    "env_remove": {"type":"array","maxItems":64,"items":{"type":"string","minLength":1,"maxLength":128,"pattern":"^[A-Za-z_][A-Za-z0-9_]*$"},"description":"start only; remove inherited names; credentials stripped"},
+                    "argv": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "string", "maxLength": MAX_ARG_CHARS}, "description": "start only: direct argv; use a script for multiline code"},
+                    "cwd": {"type": ["string", "null"], "description": "start only: workspace-relative; null/omitted uses root"},
+                    "label": {"type": ["string", "null"], "maxLength": 96, "description": "start: intent, not proof; omit secrets"},
+                    "allow_parallel": {"type": "boolean", "description": "start only; default false; Core gates peers"},
+                    "env": {"type": "object", "description": "start only: explicit overrides"},
+                    "session_id": {"type": ["string", "null"], "description": "poll/stop exact id from start; omit/null on start"},
+                    "wait_ms": {"type": "integer", "minimum": 0, "maximum": MAX_POLL_WAIT_MS, "description": "poll only: bounded wait for output/exit; omit for immediate observation"}
                 }
             }),
             risk: ToolRisk::ProcessExecution,
@@ -377,9 +613,48 @@ impl Tool for ProcessSessionTool {
         effect_context: Option<agent_contracts::OperationEffectContext>,
         cancel: CancellationToken,
     ) -> AgentResult<ToolOutcome> {
+        let observation_started_ms = super::verify::observed_ms();
         let args: SessionArgs = serde_json::from_value(arguments.clone())
             .map_err(|e| AgentError::InvalidRequest(format!("process.session args: {e}")))?;
-        match args.action.as_str() {
+        if args.allow_parallel && args.action != "start" {
+            return Err(AgentError::InvalidRequest(
+                "allow_parallel is start-only".into(),
+            ));
+        }
+        if args
+            .validation_check_id
+            .as_deref()
+            .is_some_and(|id| !agent_contracts::valid_validation_check_id(id))
+        {
+            return Err(AgentError::InvalidRequest(
+                "invalid validation_check_id".into(),
+            ));
+        }
+        if args
+            .validation_scope
+            .as_ref()
+            .is_some_and(|scope| !scope.is_bounded())
+        {
+            return Err(AgentError::InvalidRequest(
+                "invalid validation_scope".into(),
+            ));
+        }
+        if args.action != "start"
+            && (!args.inherit_env
+                || !args.env_remove.is_empty()
+                || args.validation_check_id.is_some()
+                || args.validation_scope.is_some())
+        {
+            return Err(AgentError::InvalidRequest(
+                "inherit_env, env_remove, validation_check_id and validation_scope configure start only; poll/stop use the original handle".into(),
+            ));
+        }
+        if args.wait_ms > MAX_POLL_WAIT_MS || (args.action != "poll" && args.wait_ms != 0) {
+            return Err(AgentError::InvalidRequest(format!(
+                "wait_ms is poll-only and must be within 0..={MAX_POLL_WAIT_MS}"
+            )));
+        }
+        let result = match args.action.as_str() {
             "start" => {
                 self.start(run_id, call_id, &arguments, args, effect_context, cancel)
                     .await
@@ -389,7 +664,19 @@ impl Tool for ProcessSessionTool {
             other => Err(AgentError::InvalidRequest(format!(
                 "process.session: unknown action '{other}'"
             ))),
-        }
+        }?;
+        // The invocation interval is measured here, not stamped by labels
+        // or model output. Start configuration remains immutable on poll/stop.
+        Ok(match result {
+            ToolOutcome::Value(output) => {
+                let facts = output
+                    .native_execution_facts()
+                    .unwrap_or_else(|| super::builtin_bound(true))
+                    .with_observation_window(observation_started_ms, super::verify::observed_ms());
+                ToolOutcome::Value(output.with_native_execution_facts(facts))
+            }
+            other => other,
+        })
     }
 }
 
@@ -403,6 +690,15 @@ impl ProcessSessionTool {
         effect_context: Option<agent_contracts::OperationEffectContext>,
         cancel: CancellationToken,
     ) -> AgentResult<ToolOutcome> {
+        if args
+            .label
+            .as_ref()
+            .is_some_and(|label| label.chars().count() > 96)
+        {
+            return Err(AgentError::InvalidRequest(
+                "session label is limited to 96 characters".into(),
+            ));
+        }
         if args.argv.is_empty() {
             return Err(AgentError::InvalidRequest(
                 "process.session start requires a non-empty argv".into(),
@@ -422,6 +718,7 @@ impl ProcessSessionTool {
                 "process.session argv arguments are limited to {MAX_ARG_CHARS} chars"
             )));
         }
+        crate::child_env::validate_removed_environment(&args.env_remove)?;
         if args.env.len() > MAX_ENV_KEYS {
             return Err(AgentError::InvalidRequest(format!(
                 "process.session env is limited to {MAX_ENV_KEYS} keys"
@@ -552,14 +849,105 @@ impl ProcessSessionTool {
         // cleanup — releases the reservation, so a failed start never leaks a
         // Pending slot that would permanently consume capacity (R11).
         let session_id = ContextItemId::new().to_string();
+        let identity = &effect_context
+            .as_ref()
+            .expect("start identity validated")
+            .identity;
+        let launch_identity = session_launch_identity(&cwd, resolution.executable(), &args);
+        let outcome_key = session_outcome_key(&launch_identity, &json!(args.validation_scope));
         {
             let mut sessions = self.sessions.lock().await;
+            // A full registry cannot admit this launch. Refuse before the
+            // duplicate scan can observe/persist an old child's new exit;
+            // this keeps the no-effect receipt about a pure admission check.
             if sessions.len() >= MAX_SESSIONS {
-                return Err(AgentError::InvalidRequest(format!(
-                    "process.session is limited to {MAX_SESSIONS} concurrent sessions"
-                )));
+                return Ok(capacity_refusal_output(
+                    call_id,
+                    &sessions,
+                    identity.task_id,
+                ));
             }
-            sessions.insert(session_id.clone(), SessionSlot::Pending);
+            if !args.allow_parallel && identity.task_id.is_some() {
+                for (existing_id, slot) in sessions.iter() {
+                    match slot {
+                        SessionSlot::Pending {
+                            task_id,
+                            launch_identity: existing,
+                        } if *task_id == identity.task_id && *existing == launch_identity => {
+                            return Ok(duplicate_session_output(
+                                call_id,
+                                existing_id,
+                                "start_pending",
+                            ));
+                        }
+                        SessionSlot::Running {
+                            task_id,
+                            launch_identity: existing,
+                            live,
+                        } if *task_id == identity.task_id && *existing == launch_identity => {
+                            // Never wait on a drain while holding the table lock.
+                            // Incomplete knowledge cannot authorize another launch.
+                            let Ok(mut session) = live.try_lock() else {
+                                return Ok(duplicate_session_output(
+                                    call_id,
+                                    existing_id,
+                                    "observation_busy_unknown",
+                                ));
+                            };
+                            if session.observation.task_id != identity.task_id
+                                || session.launch_identity != launch_identity
+                                || session.termination.is_some()
+                            {
+                                continue;
+                            }
+                            if let Some(status) = observe_session_child(&mut session.child)
+                                .map_err(|e| {
+                                    AgentError::Io(format!("check existing session: {e}"))
+                                })?
+                            {
+                                #[cfg(windows)]
+                                confirm_session_job(
+                                    session.host_death_job.as_ref(),
+                                    tokio::time::Instant::now() + EXIT_DRAIN_TIMEOUT,
+                                )
+                                .await?;
+                                #[cfg(unix)]
+                                drop(session.host_death_watchdog.take());
+                                super::persist_process_exit(
+                                    &self.workspace,
+                                    &session.effect_context,
+                                    session.pid,
+                                    status.code(),
+                                )
+                                .await?;
+                                session.termination = ProcessTermination::from_status(&status);
+                                session.observation.status =
+                                    agent_contracts::ProcessSessionStatus::Exited;
+                                session.observation.observed_at_ms = observation_time_ms();
+                                session.observation.exit_code = status.code();
+                                session.observation.output_pending = true;
+                            } else {
+                                session.observation.status =
+                                    agent_contracts::ProcessSessionStatus::Running;
+                                session.observation.observed_at_ms = observation_time_ms();
+                                return Ok(duplicate_session_output(
+                                    call_id,
+                                    existing_id,
+                                    "running_observed",
+                                ));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            sessions.insert(
+                session_id.clone(),
+                SessionSlot::Pending {
+                    task_id: identity.task_id,
+                    launch_identity: launch_identity.clone(),
+                },
+            );
         }
         if cancel.is_cancelled() {
             self.sessions.lock().await.remove(&session_id);
@@ -573,21 +961,35 @@ impl ProcessSessionTool {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        for (key, value) in &args.env {
-            command.env(key, value);
-        }
-        crate::child_env::remove_provider_credentials(command.as_std_mut());
+        crate::child_env::configure_environment(
+            command.as_std_mut(),
+            args.inherit_env,
+            &args.env_remove,
+            &args.env,
+        );
         #[cfg(unix)]
-        command.process_group(0);
+        agent_process::configure_process_group(command.as_std_mut());
 
         #[cfg(windows)]
-        let host_death_job = super::process::host_death_job::HostDeathJob::create();
+        let host_death_job = match agent_process::ProcessJob::for_child_lifetime() {
+            Ok(job) => job,
+            Err(error) => {
+                self.sessions.lock().await.remove(&session_id);
+                return Err(error);
+            }
+        };
+        #[cfg(windows)]
+        let spawned = host_death_job.spawn_tokio(&mut command);
+        #[cfg(not(windows))]
+        let spawned = command
+            .spawn()
+            .map_err(|error| AgentError::Tool(format!("spawn {}: {error}", args.argv[0])));
 
-        let mut child = match command.spawn() {
+        let mut child = match spawned {
             Ok(child) => child,
             Err(error) => {
                 self.sessions.lock().await.remove(&session_id);
-                return Err(AgentError::Tool(format!("spawn {}: {error}", args.argv[0])));
+                return Err(error);
             }
         };
         let pid = match child.id() {
@@ -600,14 +1002,34 @@ impl ProcessSessionTool {
         let stdout = child.stdout.take();
         let stderr = child.stderr.take();
         #[cfg(windows)]
-        let host_death_job = host_death_job.filter(|job| job.assign(pid));
+        let host_death_job = Some(host_death_job);
         #[allow(unused_mut)]
         let mut guard = SpawnedChildGuard {
             child: Some(child),
             pid,
+            #[cfg(unix)]
+            host_death_watchdog: None,
             #[cfg(windows)]
             host_death_job,
         };
+        #[cfg(unix)]
+        if self.host_death_watchdog {
+            match agent_process::watchdog::HostDeathWatchdog::arm(pid) {
+                Ok(Some(watchdog)) => guard.host_death_watchdog = Some(watchdog),
+                result => {
+                    let error = match result {
+                        Err(error) => error.to_string(),
+                        _ => "watchdog executable unavailable".into(),
+                    };
+                    let cleanup = guard.abandon().await;
+                    self.sessions.lock().await.remove(&session_id);
+                    cleanup?;
+                    return Err(AgentError::Tool(format!(
+                        "session host-death containment unavailable: {error}"
+                    )));
+                }
+            }
+        }
         if let Err(error) = super::persist_spawned_process(
             &self.workspace,
             &effect_context,
@@ -658,23 +1080,91 @@ impl ProcessSessionTool {
             },
         };
 
+        let identity = &effect_context
+            .as_ref()
+            .expect("start identity validated")
+            .identity;
+        let relative_cwd = cwd
+            .strip_prefix(self.workspace.root())
+            .unwrap_or(&cwd)
+            .to_string_lossy()
+            .replace('\\', "/");
+        let origin = json!({
+            "start_call_id": identity.call_id,
+            "start_operation_id": identity.operation_id,
+            "start_arguments_digest": identity.argument_digest,
+            "task_id": identity.task_id,
+            "program_basename": resolution.executable().file_name().unwrap_or_default().to_string_lossy(),
+            "cwd": if relative_cwd.is_empty() { ".".to_string() } else { relative_cwd.chars().take(256).collect::<String>() },
+            "cwd_truncated": relative_cwd.chars().count() > 256,
+            "intent_label": args.label.as_deref().map(str::trim).filter(|label| !label.is_empty()),
+            "label_is_verification": false,
+        });
+        let mut origin = origin;
+        let invocation = super::process::native_invocation(
+            identity.clone(),
+            resolution.executable(),
+            &cwd,
+            &self.workspace,
+        );
+        if let Some(id) = &args.validation_check_id {
+            origin["validation_check_id"] = json!(id);
+        }
+        if let Some(scope) = &args.validation_scope {
+            origin["validation_scope"] = json!(scope);
+        }
+        let origin_line = json!({"session_origin": origin}).to_string();
+        let launch_context = super::process::observed_launch_context(Some(args.inherit_env));
         let pid = guard.pid;
         #[cfg(windows)]
         let host_death_job = guard.host_death_job.take();
+        #[cfg(unix)]
+        let host_death_watchdog = guard.host_death_watchdog.take();
         let child = guard.keep();
         self.sessions.lock().await.insert(
             session_id.clone(),
-            SessionSlot::Running(Arc::new(tokio::sync::Mutex::new(ProcessSession {
-                child,
-                #[cfg(windows)]
-                host_death_job,
-                pid,
-                termination: None,
-                rx: line_rx,
-                capture: StreamCapture::new(),
-                artifact_ref: artifact_ref.clone(),
-                artifact: Some(BufWriter::new(draft)),
-            }))),
+            SessionSlot::Running {
+                task_id: identity.task_id,
+                launch_identity: launch_identity.clone(),
+                live: Arc::new(tokio::sync::Mutex::new(ProcessSession {
+                    child,
+                    effect_context: effect_context.clone().expect("start identity validated"),
+                    #[cfg(unix)]
+                    host_death_watchdog,
+                    #[cfg(target_os = "linux")]
+                    tree_settled: false,
+                    #[cfg(windows)]
+                    host_death_job,
+                    pid,
+                    origin: origin.clone(),
+                    launch_context: launch_context.clone(),
+                    invocation: invocation.clone(),
+                    observation: agent_contracts::ProcessSessionObservation {
+                        task_id: identity.task_id,
+                        session_id: session_id.clone(),
+                        start_operation_id: identity.operation_id,
+                        start_arguments_digest: identity.argument_digest.to_string(),
+                        pid: Some(pid),
+                        status: agent_contracts::ProcessSessionStatus::Started,
+                        observed_at_ms: observation_time_ms(),
+                        elapsed_ms: 0,
+                        quiet_polls: 0,
+                        last_new_output_bytes: 0,
+                        output_pending: false,
+                        exit_code: None,
+                    },
+                    launch_identity,
+                    started_at: tokio::time::Instant::now(),
+                    last_output_observed_at: None,
+                    consecutive_quiet_polls: 0,
+                    stop_output_pending: false,
+                    termination: None,
+                    rx: line_rx,
+                    capture: StreamCapture::new(),
+                    artifact_ref: artifact_ref.clone(),
+                    artifact: Some(BufWriter::new(draft)),
+                })),
+            },
         );
 
         Ok(ToolOutcome::Value(
@@ -684,20 +1174,31 @@ impl ProcessSessionTool {
                 ok: true,
                 summary: format!("session {session_id} started (pid {pid})"),
                 model_content: format!(
-                    "session started: {session_id} (pid {pid})\nDrain output with process.session poll.",
+                    "session started: {session_id} (pid {pid})\n{origin_line}\nMatch this start identity before polling; a caller label is not verification.",
                 ),
                 artifact_ref: Some(artifact_ref),
                 metadata: json!({
                     "action": "start",
                     "session_id": session_id,
                     "pid": pid,
+                    "session_origin": origin,
                     "output_bytes": 0,
                     "artifact_bytes": 0,
                     "artifact_limit_bytes": MAX_ARTIFACT_BYTES,
                     "artifact_truncated": false,
                 }),
             }
-            .with_native_execution_facts(super::builtin_bound(true)),
+            .with_native_execution_facts(super::builtin_bound(true)
+                .with_process_launch_key(outcome_key)
+                .with_process_session_id(&session_id)
+                .with_validation_check_id(args.validation_check_id.as_deref())
+                .with_invocation(Some(invocation))
+                .with_validation_scope(args.validation_scope.clone())
+                .with_process_outcome(agent_contracts::ExecutionProcessOutcome {
+                    state: agent_contracts::ExecutionProcessState::Running,
+                    exit_code: None, success: None, output_pending: false,
+                })
+                .with_launch_context(launch_context)),
         ))
     }
 
@@ -707,6 +1208,8 @@ impl ProcessSessionTool {
         args: SessionArgs,
         cancel: CancellationToken,
     ) -> AgentResult<ToolOutcome> {
+        let wait_started = tokio::time::Instant::now();
+        let wait_deadline = wait_started + std::time::Duration::from_millis(args.wait_ms);
         let session_id = args.session_id.ok_or_else(|| {
             AgentError::InvalidRequest("process.session poll requires a session_id".into())
         })?;
@@ -717,7 +1220,7 @@ impl ProcessSessionTool {
         let live = {
             let sessions = self.sessions.lock().await;
             match sessions.get(&session_id) {
-                Some(SessionSlot::Running(live)) => live.clone(),
+                Some(SessionSlot::Running { live, .. }) => live.clone(),
                 _ => {
                     return Err(AgentError::InvalidRequest(format!(
                         "process.session: no session '{session_id}' (unknown or already stopped)"
@@ -735,27 +1238,66 @@ impl ProcessSessionTool {
             artifact_bytes,
             artifact_truncated,
             artifact_ref,
-        ) = {
-            let mut session = live.lock().await;
-            let outcome @ DrainOutcome { new_lines, .. } = session.drain(&cancel).await?;
-            session
-                .artifact
-                .as_mut()
-                .expect("artifact lives until teardown")
-                .flush()
-                .await
-                .map_err(|e| AgentError::Io(format!("flush session artifact: {e}")))?;
-            (
-                outcome,
-                new_lines,
-                session.pid,
-                session.capture.model_tail(),
-                session.capture.total_lines(),
-                session.capture.total_bytes(),
-                session.capture.artifact_bytes(),
-                session.capture.artifact_truncated(),
-                session.artifact_ref.clone(),
-            )
+            new_output_bytes,
+            origin,
+            reported,
+            outcome_key,
+        ) = loop {
+            let snapshot = {
+                let mut session = live.lock().await;
+                if session.artifact.is_none() {
+                    return Err(AgentError::InvalidRequest(
+                        "session stopped while poll was waiting".into(),
+                    ));
+                }
+                let before_bytes = session.capture.total_bytes();
+                let outcome @ DrainOutcome { new_lines, .. } = session.drain(&cancel).await?;
+                if session.capture.total_bytes() > before_bytes {
+                    session.last_output_observed_at = Some(tokio::time::Instant::now());
+                }
+                session
+                    .artifact
+                    .as_mut()
+                    .expect("artifact lives until teardown")
+                    .flush()
+                    .await
+                    .map_err(|e| AgentError::Io(format!("flush session artifact: {e}")))?;
+                (
+                    outcome,
+                    new_lines,
+                    session.pid,
+                    session.capture.model_tail(),
+                    session.capture.total_lines(),
+                    session.capture.total_bytes(),
+                    session.capture.artifact_bytes(),
+                    session.capture.artifact_truncated(),
+                    session.artifact_ref.clone(),
+                    session.capture.total_bytes().saturating_sub(before_bytes),
+                    session.origin.clone(),
+                    session.capture.reported_validation(),
+                    session_outcome_key(
+                        &session.launch_identity,
+                        &session.origin["validation_scope"],
+                    ),
+                )
+            };
+            if args.wait_ms == 0
+                || cancel.is_cancelled()
+                || snapshot.0.termination.is_some()
+                || snapshot.0.output_pending
+                || snapshot.1 > 0
+                || snapshot.9 > 0
+                || tokio::time::Instant::now() >= wait_deadline
+            {
+                break snapshot;
+            }
+            // Neither the registry nor the session lock is held while
+            // waiting. Another stop/drain can still settle the child.
+            tokio::select! {
+                _ = cancel.cancelled() => {},
+                _ = tokio::time::sleep_until(std::cmp::min(wait_deadline,
+                    tokio::time::Instant::now() + std::time::Duration::from_millis(50))) => {},
+            }
         };
 
         // A1 (N07): the termination is a remembered fact (a signal kill is
@@ -773,9 +1315,23 @@ impl ProcessSessionTool {
                     _ => None,
                 };
                 if let ProcessTermination::Exited { code, .. } = termination {
-                    super::persist_process_exit(&self.workspace, pid, Some(code))?;
+                    let session = live.lock().await;
+                    super::persist_process_exit(
+                        &self.workspace,
+                        &session.effect_context,
+                        pid,
+                        Some(code),
+                    )
+                    .await?;
                 } else {
-                    super::persist_process_exit(&self.workspace, pid, None)?;
+                    let session = live.lock().await;
+                    super::persist_process_exit(
+                        &self.workspace,
+                        &session.effect_context,
+                        pid,
+                        None,
+                    )
+                    .await?;
                 }
                 ("exited", Some(termination), signal, success)
             }
@@ -812,6 +1368,55 @@ impl ProcessSessionTool {
         } else {
             ""
         };
+        let origin_line = json!({"session_origin": origin}).to_string();
+        let launch_context = live.lock().await.launch_context.clone();
+        let invocation = live.lock().await.invocation.clone();
+        let (elapsed_ms, quiet_ms, quiet_polls) = {
+            let mut session = live.lock().await;
+            if session.artifact.is_none() {
+                return Err(AgentError::InvalidRequest(
+                    "session stopped before poll observation completed".into(),
+                ));
+            }
+            session.consecutive_quiet_polls = if new_output_bytes == 0 {
+                session.consecutive_quiet_polls.saturating_add(1)
+            } else {
+                0
+            };
+            session.observation.status = if status == "exited" {
+                agent_contracts::ProcessSessionStatus::Exited
+            } else {
+                agent_contracts::ProcessSessionStatus::Running
+            };
+            session.observation.observed_at_ms = observation_time_ms();
+            session.observation.quiet_polls = session.consecutive_quiet_polls;
+            session.observation.last_new_output_bytes =
+                u64::try_from(new_output_bytes).unwrap_or(u64::MAX);
+            session.observation.output_pending = output_pending;
+            session.observation.exit_code = exit_code;
+            let now = tokio::time::Instant::now();
+            let millis = |instant| {
+                now.duration_since(instant)
+                    .as_millis()
+                    .min(u128::from(u64::MAX)) as u64
+            };
+            (
+                millis(session.started_at),
+                millis(
+                    session
+                        .last_output_observed_at
+                        .unwrap_or(session.started_at),
+                ),
+                session.consecutive_quiet_polls,
+            )
+        };
+        let retained_note = if new_output_bytes == 0 {
+            format!(
+                "\nNo new output captured; elapsed={elapsed_ms}ms, quiet={quiet_ms}ms, consecutive quiet polls={quiet_polls}. The tail below is retained evidence. Silence does not diagnose a stall: stdout may be buffered or the process may be waiting on a lock/network. If finite work is expected, inspect its task-specific progress or logs with a bounded check before deciding to wait, stop or restart. A persistent service may stay running. Stop/restart does not roll back or resume prior side effects."
+            )
+        } else {
+            String::new()
+        };
 
         Ok(ToolOutcome::Value(
             ToolOutput {
@@ -823,16 +1428,17 @@ impl ProcessSessionTool {
                 ),
                 model_content: if new_lines == 0 && tail.is_empty() {
                     format!(
-                        "session {session_id} {status}{termination_note}{pending_note}; no output yet{truncation_note}"
+                        "session {session_id} {status}{termination_note}{pending_note}; no output observed\n{origin_line}{retained_note}{truncation_note}"
                     )
                 } else {
                     format!(
-                        "[session {session_id} {status}{termination_note}{pending_note}; {new_lines} new line(s); {total_lines} total]\n{tail}{truncation_note}",
+                        "[session {session_id} {status}{termination_note}{pending_note}; {new_lines} new line(s); {total_lines} total]\n{origin_line}{retained_note}\n{tail}{truncation_note}",
                     )
                 },
                 artifact_ref: Some(artifact_ref),
                 metadata: json!({
                     "action": "poll",
+                    "session_origin": origin,
                     "session_id": session_id,
                     "status": status,
                     "exit_code": exit_code,
@@ -840,6 +1446,14 @@ impl ProcessSessionTool {
                     "success": success,
                     "output_pending": output_pending,
                     "new_lines": new_lines,
+                    "new_output_bytes": new_output_bytes,
+                    "session_elapsed_ms": elapsed_ms,
+                    "no_output_observed_ms": quiet_ms,
+                    "consecutive_quiet_polls": quiet_polls,
+                    "progress_verified": false,
+                    "wait_ms": args.wait_ms,
+                    "waited_ms": wait_started.elapsed().as_millis().min(u128::from(u64::MAX)) as u64,
+                    "wait_cancelled": cancel.is_cancelled(),
                     "total_lines": total_lines,
                     "output_bytes": output_bytes,
                     "artifact_bytes": artifact_bytes,
@@ -847,7 +1461,18 @@ impl ProcessSessionTool {
                     "artifact_truncated": artifact_truncated,
                 }),
             }
-            .with_native_execution_facts(super::builtin_bound(true)),
+            .with_native_execution_facts(super::builtin_bound(true)
+                .with_process_launch_key(outcome_key)
+                .with_process_session_id(&session_id)
+                .with_reported_validation(reported)
+                .with_invocation(Some(invocation))
+                .with_validation_check_id(origin["validation_check_id"].as_str())
+                .with_validation_scope(serde_json::from_value(origin["validation_scope"].clone()).ok())
+                .with_process_outcome(agent_contracts::ExecutionProcessOutcome {
+                    state: if status == "running" {agent_contracts::ExecutionProcessState::Running} else {agent_contracts::ExecutionProcessState::Exited},
+                    exit_code, success, output_pending,
+                })
+                .with_launch_context(launch_context)),
         ))
     }
 
@@ -855,13 +1480,13 @@ impl ProcessSessionTool {
         let session_id = args.session_id.ok_or_else(|| {
             AgentError::InvalidRequest("process.session stop requires a session_id".into())
         })?;
-        // A1 (N08): the table lock only guards the remove; teardown locks
+        // A1 (N08): the table lock only guards the lookup; teardown locks
         // the session itself, so a concurrent poll of ANOTHER session is
         // never blocked behind this session's kill/reap I/O.
         let live = {
-            let mut sessions = self.sessions.lock().await;
-            match sessions.remove(&session_id) {
-                Some(SessionSlot::Running(live)) => live,
+            let sessions = self.sessions.lock().await;
+            match sessions.get(&session_id) {
+                Some(SessionSlot::Running { live, .. }) => live.clone(),
                 _ => {
                     return Err(AgentError::InvalidRequest(format!(
                         "process.session: no session '{session_id}' (unknown or already stopped)"
@@ -869,23 +1494,58 @@ impl ProcessSessionTool {
                 }
             }
         };
-        let (total_lines, output_bytes, artifact_bytes, artifact_truncated, artifact_ref) = {
+        let (
+            total_lines,
+            output_bytes,
+            artifact_bytes,
+            artifact_truncated,
+            artifact_ref,
+            origin,
+            tail,
+            output_pending,
+            launch_context,
+            reported,
+            invocation,
+            outcome_key,
+        ) = {
             let mut session = live.lock().await;
+            // Teardown captures the buffered final output before sealing.
+            // Counts taken before it lose precisely the diagnostics emitted
+            // between the last poll and an intentional stop.
+            let artifact_ref = teardown_session(&self.workspace, &mut session).await?;
             let facts = (
                 session.capture.total_lines(),
                 session.capture.total_bytes(),
                 session.capture.artifact_bytes(),
                 session.capture.artifact_truncated(),
             );
-            let artifact_ref = teardown_session(&self.workspace, &mut session).await?;
-            (facts.0, facts.1, facts.2, facts.3, artifact_ref)
+            (
+                facts.0,
+                facts.1,
+                facts.2,
+                facts.3,
+                artifact_ref,
+                session.origin.clone(),
+                session.capture.model_tail(),
+                session.stop_output_pending,
+                session.launch_context.clone(),
+                session.capture.reported_validation(),
+                session.invocation.clone(),
+                session_outcome_key(
+                    &session.launch_identity,
+                    &session.origin["validation_scope"],
+                ),
+            )
         };
 
+        // A failed teardown retains the same live child/Job owner and slot.
+        self.sessions.lock().await.remove(&session_id);
         let truncation_summary = if artifact_truncated {
             ", artifact truncated"
         } else {
             ""
         };
+        let stop_note = "Stopped by request, not verified natural completion. Prior application changes may remain; inspect current conditions before restarting rather than assuming rollback or resume.";
 
         Ok(ToolOutcome::Value(
             ToolOutput {
@@ -897,16 +1557,20 @@ impl ProcessSessionTool {
                 ),
                 model_content: if artifact_truncated {
                     format!(
-                        "session {session_id} stopped; artifact capture was truncated at {MAX_ARTIFACT_BYTES} bytes"
+                        "session {session_id} stopped; artifact capture was truncated at {MAX_ARTIFACT_BYTES} bytes\n{}\n{stop_note}\nFinal captured tail (output_pending={output_pending}):\n{tail}", json!({"session_origin": origin})
                     )
                 } else {
-                    format!("session {session_id} stopped")
+                    format!("session {session_id} stopped\n{}\n{stop_note}\nFinal captured tail (output_pending={output_pending}):\n{tail}", json!({"session_origin": origin}))
                 },
                 artifact_ref: Some(artifact_ref),
                 metadata: json!({
                     "action": "stop",
+                    "session_origin": origin,
                     "session_id": session_id,
                     "status": "stopped",
+                    "stop_requested": true,
+                    "natural_completion_verified": false,
+                    "output_pending": output_pending,
                     "total_lines": total_lines,
                     "output_bytes": output_bytes,
                     "artifact_bytes": artifact_bytes,
@@ -914,7 +1578,18 @@ impl ProcessSessionTool {
                     "artifact_truncated": artifact_truncated,
                 }),
             }
-            .with_native_execution_facts(super::builtin_bound(true)),
+            .with_native_execution_facts(super::builtin_bound(true)
+                .with_process_launch_key(outcome_key)
+                .with_reported_validation(reported)
+                .with_invocation(Some(invocation))
+                .with_validation_check_id(origin["validation_check_id"].as_str())
+                .with_validation_scope(serde_json::from_value(origin["validation_scope"].clone()).ok())
+                .with_process_outcome(agent_contracts::ExecutionProcessOutcome {
+                    state: agent_contracts::ExecutionProcessState::Stopped,
+                    exit_code: None, success: None, output_pending,
+                })
+                .with_process_session_id(&session_id)
+                .with_launch_context(launch_context)),
         ))
     }
 }
@@ -953,17 +1628,134 @@ async fn teardown_session(
     workspace: &Workspace,
     session: &mut ProcessSession,
 ) -> AgentResult<String> {
+    #[cfg(unix)]
+    drop(session.host_death_watchdog.take());
+    #[cfg(target_os = "linux")]
+    let settlement_deadline =
+        tokio::time::Instant::now() + EXIT_DRAIN_TIMEOUT + std::time::Duration::from_secs(5);
     #[cfg(windows)]
-    drop(session.host_death_job.take());
-    kill_process_tree(session.pid);
-    let _ = session.child.start_kill();
-    let exit_status = reap_session_child(&mut session.child).await?;
-    super::persist_process_exit(workspace, session.pid, exit_status.code())?;
+    let exit_status = reap_windows_session_tree(
+        &mut session.child,
+        session.pid,
+        session.host_death_job.as_ref(),
+    )
+    .await?;
+    #[cfg(target_os = "linux")]
+    let exit_status = if session.tree_settled {
+        session
+            .child
+            .try_wait()
+            .map_err(|e| AgentError::RecoveryRequired(e.to_string()))?
+            .ok_or_else(|| {
+                AgentError::RecoveryRequired("settled session root status unavailable".into())
+            })?
+    } else {
+        kill_session_fallback(session.pid);
+        reap_session_child(&mut session.child, Some(settlement_deadline)).await?
+    };
+    #[cfg(not(any(windows, target_os = "linux")))]
+    let exit_status = {
+        kill_session_fallback(session.pid);
+        let _ = session.child.start_kill();
+        reap_session_child(&mut session.child, None).await?
+    };
+    #[cfg(target_os = "linux")]
+    // The helper already observed this reserved root's complete group.
+    // The existing journal authority validates the same operation/effect;
+    // do not restart another group wait before writing the observed fact.
+    workspace.record_process_exit(&session.effect_context, session.pid, exit_status.code())?;
+    #[cfg(not(target_os = "linux"))]
+    super::persist_process_exit(
+        workspace,
+        &session.effect_context,
+        session.pid,
+        exit_status.code(),
+    )
+    .await?;
+    #[cfg(target_os = "linux")]
+    {
+        // Keep the root/group anchor until the original WAL identity has
+        // accepted the exit fact, then permanently disarm numeric signalling.
+        session.tree_settled = true;
+        finalize_session_root(&mut session.child)?;
+    }
+    session.termination = ProcessTermination::from_status(&exit_status);
+    // A stopped child can still have unread bytes in the reader channel.
+    // Reuse the existing chunk/byte/deadline bounds, never wait indefinitely
+    // for an inherited pipe, and expose incomplete capture to the caller.
+    session.stop_output_pending = session
+        .drain(&CancellationToken::new())
+        .await?
+        .output_pending;
     let artifact = session
         .artifact
         .take()
         .ok_or_else(|| AgentError::Internal("session artifact already sealed".into()))?;
     workspace.seal_buffered_artifact(artifact).await
+}
+
+/// Keep the queryable Job owner through observation; closing it is a signal,
+/// never an exit receipt. The same deadline covers root and whole-Job waits.
+#[cfg(windows)]
+async fn reap_windows_session_tree(
+    child: &mut tokio::process::Child,
+    pid: u32,
+    job: Option<&agent_process::ProcessJob>,
+) -> AgentResult<std::process::ExitStatus> {
+    let mut deadline = tokio::time::Instant::now() + EXIT_DRAIN_TIMEOUT;
+    if let Some(job) = job {
+        job.request_termination(deadline)?;
+    } else {
+        // Compatibility only: current Windows starts always own a Job.
+        // Never turn an already-exited root into whole-tree confirmation.
+        #[cfg(test)]
+        SESSION_FALLBACK_KILLS.with(|count| count.set(count.get() + 1));
+        if child.id() != Some(pid) {
+            return Err(AgentError::RecoveryRequired(
+                "no owned live session root for tree cleanup".into(),
+            ));
+        }
+        let identity =
+            agent_process::capture_process_identity(pid).map_err(AgentError::RecoveryRequired)?;
+        let outcome = agent_process::terminate_matching_process_tree(pid, &identity.identity_token)
+            .map_err(AgentError::RecoveryRequired)?;
+        if !matches!(outcome, agent_process::ProcessCleanupOutcome::ExitConfirmed) {
+            return Err(AgentError::RecoveryRequired(format!(
+                "session tree cleanup unconfirmed: {outcome:?}"
+            )));
+        }
+        deadline = tokio::time::Instant::now() + EXIT_DRAIN_TIMEOUT;
+    }
+    let status = tokio::time::timeout_at(deadline, reap_session_child(child, None))
+        .await
+        .map_err(|_| AgentError::RecoveryRequired("session cleanup deadline elapsed".into()))??;
+    if job.is_some() {
+        confirm_session_job(job, deadline).await?;
+    }
+    Ok(status)
+}
+
+#[cfg(windows)]
+async fn confirm_session_job(
+    job: Option<&agent_process::ProcessJob>,
+    deadline: tokio::time::Instant,
+) -> AgentResult<()> {
+    let job = job.ok_or_else(|| {
+        AgentError::RecoveryRequired(
+            "session root exited without a complete owned Job receipt".into(),
+        )
+    })?;
+    job.terminate_and_confirm(deadline).await
+}
+
+#[cfg(not(windows))]
+fn kill_session_fallback(pid: u32) {
+    kill_process_tree(pid);
+}
+
+#[cfg(all(test, windows))]
+thread_local! {
+    static SESSION_FALLBACK_KILLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]
@@ -973,6 +1765,7 @@ thread_local! {
 
 async fn reap_session_child(
     child: &mut tokio::process::Child,
+    group_deadline: Option<tokio::time::Instant>,
 ) -> AgentResult<std::process::ExitStatus> {
     #[cfg(test)]
     if SIMULATE_UNCONFIRMED_REAP.with(|flag| flag.replace(false)) {
@@ -980,6 +1773,48 @@ async fn reap_session_child(
             "injected missing session exit observation".into(),
         ));
     }
+    #[cfg(target_os = "linux")]
+    if let Some(pid) = child.id() {
+        let deadline = tokio::time::Instant::now() + EXIT_DRAIN_TIMEOUT;
+        let status = loop {
+            if let Some(status) = agent_process::observe_child_exit(pid).map_err(|e| {
+                AgentError::RecoveryRequired(format!("observe session root {pid}: {e}"))
+            })? {
+                break status;
+            }
+            if tokio::time::Instant::now() >= deadline {
+                return Err(AgentError::RecoveryRequired(
+                    "session root exit deadline elapsed".into(),
+                ));
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        };
+        // Failed-start cleanup shares its original one-second wait. Stop
+        // passes the existing combined root/journal deadline, never rearming
+        // a new group wait at the WAL boundary.
+        let deadline = group_deadline.map_or(deadline, |cap| {
+            std::cmp::min(
+                cap,
+                tokio::time::Instant::now() + std::time::Duration::from_secs(5),
+            )
+        });
+        loop {
+            match agent_process::process_group_is_empty_until(pid, deadline.into_std()) {
+                Ok(true) => break,
+                Ok(false) if tokio::time::Instant::now() < deadline => {
+                    tokio::time::sleep(std::time::Duration::from_millis(5)).await
+                }
+                other => {
+                    return Err(AgentError::RecoveryRequired(format!(
+                        "session group {pid} cleanup unconfirmed: {other:?}"
+                    )));
+                }
+            }
+        }
+        return Ok(status);
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = group_deadline;
     tokio::time::timeout(EXIT_DRAIN_TIMEOUT, child.wait())
         .await
         .map_err(|_| {
@@ -990,6 +1825,27 @@ async fn reap_session_child(
         .map_err(|error| {
             AgentError::RecoveryRequired(format!("session exit could not be observed: {error}"))
         })
+}
+
+#[cfg(target_os = "linux")]
+fn finalize_session_root(child: &mut tokio::process::Child) -> AgentResult<()> {
+    child
+        .try_wait()
+        .map_err(|e| AgentError::RecoveryRequired(e.to_string()))?
+        .ok_or_else(|| {
+            AgentError::RecoveryRequired("final session root reap not observed".into())
+        })?;
+    Ok(())
+}
+
+fn observe_session_child(
+    child: &mut tokio::process::Child,
+) -> std::io::Result<Option<std::process::ExitStatus>> {
+    #[cfg(target_os = "linux")]
+    if let Some(pid) = child.id() {
+        return agent_process::observe_child_exit(pid);
+    }
+    child.try_wait()
 }
 
 /// Module shutdown: stop every live session with the same teardown as
@@ -1005,13 +1861,16 @@ pub(crate) async fn drain_sessions(
     let entries: Vec<(String, SessionSlot)> = std::mem::take(&mut *slots).into_iter().collect();
     drop(slots);
     let mut first_error: Option<AgentError> = None;
-    for (_, slot) in entries {
-        if let SessionSlot::Running(live) = slot {
+    for (id, slot) in entries {
+        if let SessionSlot::Running { live, .. } = &slot {
             let mut session = live.lock().await;
-            if let Err(error) = teardown_session(workspace, &mut session).await
-                && first_error.is_none()
-            {
-                first_error = Some(error);
+            if let Err(error) = teardown_session(workspace, &mut session).await {
+                if first_error.is_none() {
+                    first_error = Some(error);
+                }
+                drop(session);
+                // Unconfirmed teardown is still owned, never an empty registry.
+                sessions.lock().await.entry(id).or_insert(slot);
             }
         }
     }
@@ -1026,6 +1885,586 @@ mod tests {
     use super::*;
     use agent_contracts::{EffectReconciler, EffectReconciliation};
     use serde_json::json;
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn failed_start_tree_wait_does_not_rearm_the_root_deadline() {
+        let mut command = Command::new("sh");
+        command
+            .args(["-c", "sleep 30 & exit 0"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .kill_on_drop(true);
+        agent_process::configure_process_group(command.as_std_mut());
+        let mut child = command.spawn().unwrap();
+        let pid = child.id().unwrap();
+        let ready = tokio::time::Instant::now() + std::time::Duration::from_secs(2);
+        while agent_process::observe_child_exit(pid).unwrap().is_none() {
+            assert!(tokio::time::Instant::now() < ready);
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        let start = tokio::time::Instant::now();
+        let outcome = reap_session_child(&mut child, None).await;
+        let elapsed = start.elapsed();
+        // The unreaped root still owns its group: cleanup the fixture even
+        // if the following assertions fail, without signalling a stale ID.
+        kill_session_fallback(pid);
+        reap_session_child(
+            &mut child,
+            Some(tokio::time::Instant::now() + std::time::Duration::from_secs(5)),
+        )
+        .await
+        .unwrap();
+        finalize_session_root(&mut child).unwrap();
+        assert!(matches!(outcome, Err(AgentError::RecoveryRequired(_))));
+        assert!(
+            elapsed < std::time::Duration::from_secs(2),
+            "a new five-second wait was granted: {elapsed:?}"
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn linux_natural_exit_keeps_the_session_root_reserved_until_stop() {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = SessionRegistry::default();
+        let tool = ProcessSessionTool::new(Workspace::open(dir.path()).await.unwrap(), registry);
+        let run = RunId::new();
+        let args = json!({"action":"start","argv":["sh","-c","echo ready"]});
+        let started = value(
+            tool.execute(
+                run,
+                "root-start",
+                args.clone(),
+                Some(start_ctx(run, &args)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let id = started.metadata["session_id"].as_str().unwrap();
+        let pid = started.metadata["pid"].as_u64().unwrap() as u32;
+        let identity = agent_process::capture_process_identity(pid).unwrap();
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(2);
+        loop {
+            let output = value(
+                tool.execute(
+                    run,
+                    "root-poll",
+                    json!({"action":"poll","session_id":id,"wait_ms":100}),
+                    None,
+                    CancellationToken::new(),
+                )
+                .await
+                .unwrap(),
+            );
+            if output.metadata["status"] == "exited" {
+                break;
+            }
+            assert!(tokio::time::Instant::now() < deadline);
+        }
+        assert_eq!(
+            agent_process::capture_process_identity(pid).unwrap(),
+            identity
+        );
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+        assert_eq!(
+            stat.rsplit_once(')').unwrap().1.split_whitespace().next(),
+            Some("Z")
+        );
+        tool.execute(
+            run,
+            "root-stop",
+            json!({"action":"stop","session_id":id}),
+            None,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+        assert!(
+            !agent_process::capture_process_identity(pid).is_ok_and(|current| current == identity)
+        );
+    }
+
+    #[test]
+    fn session_outcome_identity_uses_effective_environment_and_scope_not_labels() {
+        let a: SessionArgs = serde_json::from_value(
+            json!({"action":"start","argv":["program","check"],"label":"first"}),
+        )
+        .unwrap();
+        let mut b: SessionArgs = serde_json::from_value(json!({"action":"start","argv":["program","check"],"label":"renamed","allow_parallel":true})).unwrap();
+        let key = |args: &SessionArgs| {
+            let launch = session_launch_identity(
+                std::path::Path::new("."),
+                std::path::Path::new("program"),
+                args,
+            );
+            session_outcome_key(&launch, &json!(args.validation_scope))
+        };
+        assert_eq!(key(&a), key(&b));
+        b.env.insert("LINEAGE_FIXTURE".into(), "changed".into());
+        assert_ne!(key(&a), key(&b));
+        b.env.clear();
+        b.inherit_env = false;
+        assert_ne!(key(&a), key(&b));
+        b.inherit_env = true;
+        b.env_remove.push("PATH".into());
+        assert_ne!(key(&a), key(&b));
+        assert_ne!(
+            session_outcome_key("same launch", &json!({"phase":"candidate","target":"A"})),
+            session_outcome_key("same launch", &json!({"phase":"delivery","target":"A"}))
+        );
+        let original_scope = json!({"phase":"delivery","target":"A"});
+        let recheck_scope = json!({"phase":"delivery","target":"A","recheck_of":"failed-call"});
+        assert_eq!(
+            session_outcome_key("same launch", &original_scope),
+            session_outcome_key("same launch", &recheck_scope)
+        );
+        assert_eq!(
+            recheck_scope["recheck_of"], "failed-call",
+            "identity projection must not strip native provenance"
+        );
+        assert_ne!(
+            session_outcome_key("same launch", &recheck_scope),
+            session_outcome_key(
+                "same launch",
+                &json!({"phase":"delivery","target":"B","recheck_of":"failed-call"})
+            )
+        );
+        assert_ne!(
+            session_outcome_key("same launch", &recheck_scope),
+            session_outcome_key(
+                "same launch",
+                &json!({"phase":"candidate","target":"A","recheck_of":"failed-call"})
+            )
+        );
+        let legacy_material = agent_contracts::jcs_serialize(&json!({
+            "schema":"session-outcome/v1", "launch_identity":"same launch",
+            "validation_scope":original_scope,
+        }))
+        .unwrap();
+        assert_eq!(
+            session_outcome_key("same launch", &original_scope),
+            agent_contracts::ContentDigest::sha256_bytes(legacy_material.as_bytes()),
+            "scopes without recheck retain their original v1 digest"
+        );
+        let mut scoped: SessionArgs = serde_json::from_value(json!({
+            "action":"start","argv":["program","check"],
+            "validation_scope":{"phase":"delivery","target":"A"},
+        }))
+        .unwrap();
+        let before_recheck = key(&scoped);
+        scoped.validation_scope.as_mut().unwrap().recheck_of = Some("failed-call".into());
+        assert_eq!(before_recheck, key(&scoped));
+        scoped
+            .env
+            .insert("LINEAGE_FIXTURE".into(), "changed".into());
+        assert_ne!(
+            before_recheck,
+            key(&scoped),
+            "recheck equivalence must retain effective environment identity"
+        );
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn contained_stop_uses_owned_job_without_a_second_pid_tree_kill() {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = SessionRegistry::default();
+        let tool =
+            ProcessSessionTool::new(Workspace::open(dir.path()).await.unwrap(), registry.clone());
+        let run = RunId::new();
+        let args = json!({"action":"start","argv":silent_wait_argv()});
+        let start = value(
+            tool.execute(
+                run,
+                "owned-start",
+                args.clone(),
+                Some(start_ctx(run, &args)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let id = start.metadata["session_id"].as_str().unwrap();
+        let pid = start.metadata["pid"].as_u64().unwrap() as u32;
+        {
+            let slots = registry.lock().await;
+            let SessionSlot::Running { live, .. } = slots.get(id).unwrap() else {
+                panic!("session must be running")
+            };
+            assert!(
+                live.lock().await.host_death_job.is_some(),
+                "the native host must actually own an assigned job"
+            );
+        }
+        let before = SESSION_FALLBACK_KILLS.with(std::cell::Cell::get);
+        let stopped = value(
+            tool.execute(
+                run,
+                "owned-stop",
+                json!({"action":"stop","session_id":id}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert_eq!(stopped.metadata["status"], "stopped");
+        assert!(
+            !agent_process::process_is_running(pid),
+            "stop ACK requires observed root exit"
+        );
+        assert_eq!(
+            SESSION_FALLBACK_KILLS.with(std::cell::Cell::get),
+            before,
+            "a contained stop must not re-enter PID-based tree cleanup after closing its owned job"
+        );
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn windows_session_assignment_failure_is_never_runnable() {
+        // Re-exec one test so the existing assignment-failure seam never
+        // changes the environment of concurrently running tests.
+        if std::env::var_os("TB228_SESSION_ASSIGN_CHILD").is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "tools::session::tests::windows_session_assignment_failure_is_never_runnable",
+                    "--nocapture",
+                ])
+                .env("TB228_SESSION_ASSIGN_CHILD", "1")
+                .env("AGENT_PROCESS_TEST_FORCE_JOB_ASSIGN_FAILURE", "1")
+                .output()
+                .unwrap();
+            assert!(
+                output.status.success(),
+                "{}\n{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert!(
+                String::from_utf8_lossy(&output.stdout).contains("1 passed"),
+                "the child must actually run the exact failure regression"
+            );
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let sessions = SessionRegistry::default();
+        let tool =
+            ProcessSessionTool::new(Workspace::open(dir.path()).await.unwrap(), sessions.clone());
+        let run = RunId::new();
+        let args = json!({"action":"start","argv":write_marker_argv()});
+        let result = tool
+            .execute(
+                run,
+                "refused-job",
+                args.clone(),
+                Some(start_ctx(run, &args)),
+                CancellationToken::new(),
+            )
+            .await;
+        let error = match result {
+            Err(error) => error,
+            Ok(_) => panic!("required assignment must refuse the start"),
+        };
+        let text = error.to_string();
+        assert!(
+            text.contains("job assignment") && text.contains("death was confirmed"),
+            "{text}"
+        );
+        assert!(
+            !dir.path().join("marker.txt").exists(),
+            "the suspended child executed before containment"
+        );
+        assert!(
+            sessions.lock().await.is_empty(),
+            "failed start must release its reservation"
+        );
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn windows_session_root_exit_confirms_the_whole_owned_job_before_poll_receipt() {
+        let dir = tempfile::tempdir().unwrap();
+        let sessions = SessionRegistry::default();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = ProcessSessionTool::new(workspace.clone(), sessions.clone());
+        let (argv, root_file, descendant_file) =
+            super::super::test_procs::tree_pidfile_argv(dir.path());
+        let run = RunId::new();
+        let args = json!({"action":"start","argv":argv});
+        let authority = start_ctx(run, &args);
+        let started = value(
+            tool.execute(
+                run,
+                "job-tree",
+                args,
+                Some(authority.clone()),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let id = started.metadata["session_id"].as_str().unwrap();
+        super::super::test_procs::wait_for_path(&root_file).await;
+        super::super::test_procs::wait_for_path(&descendant_file).await;
+        let descendant = super::super::test_procs::read_pid(&descendant_file);
+        let token = agent_process::capture_process_identity(descendant)
+            .unwrap()
+            .identity_token;
+        let live = match sessions.lock().await.get(id).unwrap() {
+            SessionSlot::Running { live, .. } => live.clone(),
+            _ => panic!("running session"),
+        };
+        {
+            let mut session = live.lock().await;
+            assert!(
+                session
+                    .host_death_job
+                    .as_ref()
+                    .unwrap()
+                    .active_processes()
+                    .unwrap()
+                    >= 2,
+                "the earliest descendant must belong to the same lifetime Job"
+            );
+            session.child.start_kill().unwrap();
+            session.child.wait().await.unwrap();
+            assert!(agent_process::process_identity_matches(descendant, &token));
+        }
+        let polled = value(
+            tool.execute(
+                run,
+                "poll-tree",
+                json!({"action":"poll","session_id":id}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert_eq!(polled.metadata["status"], "exited");
+        assert!(matches!(
+            agent_process::inspect_process(descendant),
+            Ok(agent_process::ProcessState::Exited)
+        ));
+        assert_eq!(
+            live.lock()
+                .await
+                .host_death_job
+                .as_ref()
+                .unwrap()
+                .active_processes()
+                .unwrap(),
+            0
+        );
+        assert!(matches!(
+            workspace.reconcile(&authority).unwrap(),
+            EffectReconciliation::CompletedValue { .. }
+        ));
+        tool.execute(
+            run,
+            "release-tree",
+            json!({"action":"stop","session_id":id}),
+            None,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn windows_session_host_death_ends_earliest_descendants() {
+        if let Some(path) = std::env::var_os("TB228_SESSION_HOST_CHILD") {
+            let dir = std::path::PathBuf::from(path);
+            let workspace = Workspace::open(&dir).await.unwrap();
+            let tool = ProcessSessionTool::new(workspace, SessionRegistry::default());
+            let (argv, root, descendant) = super::super::test_procs::tree_pidfile_argv(&dir);
+            let run = RunId::new();
+            let args = json!({"action":"start","argv":argv});
+            tool.execute(
+                run,
+                "host-tree",
+                args.clone(),
+                Some(start_ctx(run, &args)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap();
+            super::super::test_procs::wait_for_path(&root).await;
+            super::super::test_procs::wait_for_path(&descendant).await;
+            // Deliberately bypass Rust drops: OS process teardown must close
+            // the Job handle, including the immediate descendant's membership.
+            std::process::exit(0);
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "tools::session::tests::windows_session_host_death_ends_earliest_descendants",
+                "--nocapture",
+            ])
+            .env("TB228_SESSION_HOST_CHILD", dir.path())
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let ids = [
+            super::super::test_procs::read_pid(&dir.path().join("session.pid")),
+            super::super::test_procs::read_pid(&dir.path().join("heir.pid")),
+        ];
+        super::super::test_procs::wait_for_all_dead(&ids, "sessions after native host death").await;
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn stop_without_owned_job_keeps_fallback_and_exit_receipt() {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = SessionRegistry::default();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = ProcessSessionTool::new(workspace.clone(), registry.clone());
+        let run = RunId::new();
+        let args = json!({"action":"start","argv":silent_wait_argv()});
+        let authority = start_ctx(run, &args);
+        let started = value(
+            tool.execute(
+                run,
+                "fallback-start",
+                args,
+                Some(authority.clone()),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let id = started.metadata["session_id"].as_str().unwrap();
+        // Model a host that does not own the containment handle. Holding
+        // the job here keeps the fixture alive; the stop path cannot use it.
+        let detached_job = {
+            let slots = registry.lock().await;
+            let SessionSlot::Running { live, .. } = slots.get(id).unwrap() else {
+                panic!("running session")
+            };
+            live.lock().await.host_death_job.take().unwrap()
+        };
+        let before = SESSION_FALLBACK_KILLS.with(std::cell::Cell::get);
+        let stopped = value(
+            tool.execute(
+                run,
+                "fallback-stop",
+                json!({"action":"stop","session_id":id}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert_eq!(stopped.metadata["status"], "stopped");
+        assert_eq!(
+            SESSION_FALLBACK_KILLS.with(std::cell::Cell::get),
+            before + 1
+        );
+        assert!(
+            matches!(
+                workspace.reconcile(&authority).unwrap(),
+                EffectReconciliation::CompletedValue { .. }
+            ),
+            "the fallback must still observe exit before settling the start"
+        );
+        drop(detached_job);
+    }
+
+    #[tokio::test]
+    async fn session_schema_accepts_native_optional_nulls_without_relaxing_actions() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = ProcessSessionTool::new(
+            Workspace::open(dir.path()).await.unwrap(),
+            SessionRegistry::default(),
+        );
+        let profile = agent_contracts::SchemaProfile::compile(&tool.spec().input_schema).unwrap();
+        let args =
+            json!({"action":"start","argv":["program"],"cwd":null,"label":null,"session_id":null});
+        profile.validate(&args).unwrap();
+        let decoded: SessionArgs = serde_json::from_value(args).unwrap();
+        assert!(decoded.cwd.is_none() && decoded.label.is_none() && decoded.session_id.is_none());
+        assert!(decoded.inherit_env && decoded.env_remove.is_empty());
+        let clean = json!({"action":"start","argv":["program"],"inherit_env":false,"env_remove":["MYSQL_USER"]});
+        profile.validate(&clean).unwrap();
+        let clean: SessionArgs = serde_json::from_value(clean).unwrap();
+        assert!(!clean.inherit_env);
+        assert_ne!(
+            session_launch_identity(
+                std::path::Path::new("."),
+                std::path::Path::new("program"),
+                &decoded
+            ),
+            session_launch_identity(
+                std::path::Path::new("."),
+                std::path::Path::new("program"),
+                &clean
+            )
+        );
+        assert!(
+            profile
+                .validate(&json!({"action":"start","argv":["program"],"env_remove":["bad=name"]}))
+                .is_err()
+        );
+        let error = tool
+            .execute(
+                RunId::new(),
+                "poll-env",
+                json!({"action":"poll","session_id":"fake","inherit_env":false}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .err()
+            .unwrap();
+        assert!(
+            matches!(error,AgentError::InvalidRequest(message) if message.contains("configure start only"))
+        );
+        assert!(
+            profile
+                .validate(&json!({"action":null,"argv":["program"]}))
+                .is_err()
+        );
+        assert!(
+            profile
+                .validate(&json!({"action":"start","argv":["program"],"env":null}))
+                .is_err()
+        );
+        assert!(
+            profile
+                .validate(&json!({"action":"poll","wait_ms":null}))
+                .is_err()
+        );
+        assert!(
+            profile
+                .validate(&json!({"action":"start","argv":["program"],"label":"x".repeat(97)}))
+                .is_err()
+        );
+        let error = profile
+            .validate(&json!({"action":"start","argv":["program","x".repeat(MAX_ARG_CHARS+1)]}))
+            .unwrap_err();
+        assert_eq!(error.pointer, "/argv/1");
+        let invalid_poll = tool
+            .execute(
+                RunId::new(),
+                "missing-handle",
+                json!({"action":"poll","session_id":null}),
+                None,
+                CancellationToken::new(),
+            )
+            .await;
+        assert!(matches!(invalid_poll, Err(AgentError::InvalidRequest(_))));
+    }
 
     fn value(outcome: ToolOutcome) -> ToolOutput {
         match outcome {
@@ -1058,6 +2497,449 @@ mod tests {
 
     fn start_ctx(run_id: RunId, arguments: &Value) -> agent_contracts::OperationEffectContext {
         crate::tools::test_process_effect_context(run_id, "c", "process.session", arguments)
+    }
+
+    #[tokio::test]
+    async fn session_repetition_same_task_is_refused_but_explicit_parallelism_and_other_tasks_work()
+    {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = SessionRegistry::default();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let tool = ProcessSessionTool::new(workspace.clone(), registry.clone());
+        let run = RunId::new();
+        let task = agent_contracts::TaskId::new();
+        let launch = json!({"action":"start","argv":long_argv(),"label":"initial intent"});
+        let scoped = |arguments: &Value, task| {
+            let mut ctx = start_ctx(run, arguments);
+            ctx.identity.task_id = Some(task);
+            ctx
+        };
+        let first = value(
+            tool.execute(
+                run,
+                "c",
+                launch.clone(),
+                Some(scoped(&launch, task)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let mut repeated = launch.clone();
+        repeated["label"] = json!("different label must not hide equivalent launch");
+        let refused = value(
+            tool.execute(
+                run,
+                "c",
+                repeated.clone(),
+                Some(scoped(&repeated, task)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert!(!refused.ok);
+        assert_eq!(refused.metadata["executed"], false);
+        assert_eq!(
+            refused.metadata["existing_session_id"],
+            first.metadata["session_id"]
+        );
+        assert_eq!(registry.lock().await.len(), 1);
+        let own = session_inventory(&registry, task);
+        assert_eq!(own.sessions.len(), 1);
+        assert_eq!(
+            own.sessions[0].status,
+            agent_contracts::ProcessSessionStatus::Running
+        );
+        assert!(
+            session_inventory(&registry, agent_contracts::TaskId::new())
+                .sessions
+                .is_empty()
+        );
+        let guard = registry.lock().await;
+        assert!(session_inventory(&registry, task).incomplete);
+        drop(guard);
+        repeated["allow_parallel"] = json!(true);
+        let parallel = value(
+            tool.execute(
+                run,
+                "c",
+                repeated.clone(),
+                Some(scoped(&repeated, task)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert!(parallel.ok);
+        assert_ne!(
+            parallel.metadata["session_id"],
+            first.metadata["session_id"]
+        );
+        let other_task = agent_contracts::TaskId::new();
+        let other = value(
+            tool.execute(
+                run,
+                "c",
+                launch.clone(),
+                Some(scoped(&launch, other_task)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert!(other.ok);
+        assert_eq!(session_inventory(&registry, task).sessions.len(), 2);
+        assert_eq!(session_inventory(&registry, other_task).sessions.len(), 1);
+        for output in [first, parallel, other] {
+            tool.execute(
+                run,
+                "c",
+                json!({"action":"stop","session_id":output.metadata["session_id"]}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap();
+        }
+        assert!(session_inventory(&registry, task).sessions.is_empty());
+    }
+
+    #[tokio::test]
+    async fn session_inventory_does_not_poll_drain_or_restore_children() {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = SessionRegistry::default();
+        let tool =
+            ProcessSessionTool::new(Workspace::open(dir.path()).await.unwrap(), registry.clone());
+        let run = RunId::new();
+        let args = json!({"action":"start","argv":long_argv()});
+        let mut ctx = start_ctx(run, &args);
+        let task = agent_contracts::TaskId::new();
+        ctx.identity.task_id = Some(task);
+        let start = value(
+            tool.execute(run, "c", args, Some(ctx), CancellationToken::new())
+                .await
+                .unwrap(),
+        );
+        let inventory = session_inventory(&registry, task);
+        assert_eq!(
+            serde_json::to_value(&inventory.sessions[0]).unwrap()["pid"],
+            start.metadata["pid"]
+        );
+        assert_eq!(
+            inventory.sessions[0].status,
+            agent_contracts::ProcessSessionStatus::Started
+        );
+        assert_eq!(inventory.sessions[0].quiet_polls, 0);
+        let id = start.metadata["session_id"].as_str().unwrap();
+        let live = match registry.lock().await.get(id).unwrap() {
+            SessionSlot::Running { live, .. } => live.clone(),
+            _ => panic!("pending"),
+        };
+        let locked = live.lock().await;
+        let incomplete = session_inventory(&registry, task);
+        assert!(incomplete.incomplete && incomplete.sessions.is_empty());
+        assert_eq!(locked.capture.total_bytes(), 0);
+        drop(locked);
+        tool.execute(
+            run,
+            "c",
+            json!({"action":"stop","session_id":id}),
+            None,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+        assert!(
+            session_inventory(&SessionRegistry::default(), task)
+                .sessions
+                .is_empty()
+        );
+    }
+
+    #[tokio::test]
+    async fn stop_captures_unpolled_output_before_sealing() {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = SessionRegistry::default();
+        let tool =
+            ProcessSessionTool::new(Workspace::open(dir.path()).await.unwrap(), registry.clone());
+        #[cfg(windows)]
+        let argv = vec![
+            "cmd",
+            "/C",
+            "echo FINAL_UNPOLLED_DIAGNOSTIC & ping -n 20 127.0.0.1 >NUL",
+        ];
+        #[cfg(not(windows))]
+        let argv = vec![
+            "sh",
+            "-c",
+            "printf 'FINAL_UNPOLLED_DIAGNOSTIC\\n'; sleep 30",
+        ];
+        let args = json!({"action":"start","argv":argv});
+        let run = RunId::new();
+        let start = value(
+            tool.execute(
+                run,
+                "c",
+                args.clone(),
+                Some(start_ctx(run, &args)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let id = start.metadata["session_id"].as_str().unwrap().to_string();
+        let live = match registry.lock().await.get(&id).unwrap() {
+            SessionSlot::Running { live, .. } => live.clone(),
+            SessionSlot::Pending { .. } => panic!("start did not commit"),
+        };
+        // Wait for bytes in the channel without calling poll. This is the
+        // exact gap the previous stop path sealed without draining.
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            loop {
+                let session = live.lock().await;
+                assert_eq!(session.capture.total_bytes(), 0);
+                if !session.rx.is_empty() {
+                    break;
+                }
+                drop(session);
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        let stop = value(
+            tool.execute(
+                run,
+                "c",
+                json!({"action":"stop","session_id":id}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert_eq!(stop.metadata["status"], "stopped");
+        assert_eq!(stop.metadata["stop_requested"], true);
+        assert_eq!(stop.metadata["natural_completion_verified"], false);
+        assert!(stop.metadata["output_bytes"].as_u64().unwrap() > 0);
+        assert!(stop.metadata["artifact_bytes"].as_u64().unwrap() > 0);
+        assert!(stop.model_content.contains("FINAL_UNPOLLED_DIAGNOSTIC"));
+        assert!(live.lock().await.artifact.is_none());
+        assert!(registry.lock().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn quiet_poll_reports_elapsed_observation_without_claiming_a_stall() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = ProcessSessionTool::new(
+            Workspace::open(dir.path()).await.unwrap(),
+            SessionRegistry::default(),
+        );
+        #[cfg(windows)]
+        let argv = vec!["cmd", "/C", "ping -n 20 127.0.0.1 >NUL"];
+        #[cfg(not(windows))]
+        let argv = vec!["sleep", "30"];
+        let args = json!({"action":"start","argv":argv,"label":"finite caller intent"});
+        let run = RunId::new();
+        let start = value(
+            tool.execute(
+                run,
+                "c",
+                args.clone(),
+                Some(start_ctx(run, &args)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let id = start.metadata["session_id"].as_str().unwrap();
+        let mut prior_elapsed = 0;
+        for count in 1..=2 {
+            let poll = value(
+                tool.execute(
+                    run,
+                    "c",
+                    json!({"action":"poll","session_id":id,"wait_ms":20}),
+                    None,
+                    CancellationToken::new(),
+                )
+                .await
+                .unwrap(),
+            );
+            assert_eq!(poll.metadata["status"], "running");
+            assert_eq!(poll.metadata["new_output_bytes"], 0);
+            assert_eq!(poll.metadata["consecutive_quiet_polls"], count);
+            assert_eq!(poll.metadata["progress_verified"], false);
+            assert_eq!(
+                poll.metadata["session_origin"],
+                start.metadata["session_origin"]
+            );
+            let elapsed = poll.metadata["session_elapsed_ms"].as_u64().unwrap();
+            assert!(elapsed >= prior_elapsed);
+            assert_eq!(poll.metadata["no_output_observed_ms"], elapsed);
+            prior_elapsed = elapsed;
+            assert!(
+                poll.model_content
+                    .contains("Silence does not diagnose a stall")
+            );
+        }
+        let stopped = value(
+            tool.execute(
+                run,
+                "c",
+                json!({"action":"stop","session_id":id}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert_eq!(stopped.metadata["natural_completion_verified"], false);
+    }
+
+    #[tokio::test]
+    async fn session_origin_distinguishes_finished_work_from_a_running_service() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = ProcessSessionTool::new(
+            Workspace::open(dir.path()).await.unwrap(),
+            SessionRegistry::default(),
+        );
+        let run = RunId::new();
+        #[cfg(windows)]
+        let finite = vec!["cmd", "/C", "echo finite-work"];
+        #[cfg(not(windows))]
+        let finite = vec!["echo", "finite-work"];
+        let mut starts = Vec::new();
+        for (id, label, argv) in [
+            ("service-start", "persistent service", long_argv()),
+            (
+                "work-start",
+                "finite work",
+                finite.into_iter().map(String::from).collect(),
+            ),
+        ] {
+            let args = json!({"action":"start", "argv":argv, "label":label});
+            let ctx = crate::tools::test_process_effect_context(run, id, "process.session", &args);
+            starts.push(value(
+                tool.execute(run, id, args, Some(ctx), CancellationToken::new())
+                    .await
+                    .unwrap(),
+            ));
+        }
+        let service_id = starts[0].metadata["session_id"].as_str().unwrap();
+        let work_id = starts[1].metadata["session_id"].as_str().unwrap();
+        // wait_ms returns on output OR exit. The first echo can arrive
+        // before the child exits, so observe status under the same original
+        // two-second bound instead of treating an output wake as completion.
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(2);
+        let work = loop {
+            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+            assert!(
+                !remaining.is_zero(),
+                "finite work did not exit in its original observation budget"
+            );
+            let observed = value(tool.execute(run, "poll-work",
+                json!({"action":"poll","session_id":work_id,"wait_ms":remaining.as_millis().min(2000) as u64}),
+                None, CancellationToken::new()).await.unwrap());
+            if observed.metadata["status"] == "exited" {
+                break observed;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        };
+        let service = value(
+            tool.execute(
+                run,
+                "poll-service",
+                json!({"action":"poll","session_id":service_id}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let repeated = value(
+            tool.execute(
+                run,
+                "poll-again",
+                json!({"action":"poll","session_id":work_id}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let mut stops = Vec::new();
+        for id in [service_id, work_id] {
+            stops.push(value(
+                tool.execute(
+                    run,
+                    "stop",
+                    json!({"action":"stop","session_id":id}),
+                    None,
+                    CancellationToken::new(),
+                )
+                .await
+                .unwrap(),
+            ));
+        }
+        assert_eq!(work.metadata["status"], "exited");
+        assert_eq!(work.metadata["success"], true);
+        assert_eq!(service.metadata["status"], "running");
+        assert_eq!(
+            service.metadata["session_origin"]["start_call_id"],
+            "service-start"
+        );
+        assert_eq!(
+            work.metadata["session_origin"]["start_call_id"],
+            "work-start"
+        );
+        assert_eq!(
+            work.metadata["session_origin"]["intent_label"],
+            "finite work"
+        );
+        for (start, poll, stop) in [
+            (&starts[0], &service, &stops[0]),
+            (&starts[1], &work, &stops[1]),
+        ] {
+            let id = start
+                .native_execution_facts()
+                .unwrap()
+                .process_session_id()
+                .copied();
+            assert!(id.is_some());
+            assert_eq!(
+                id,
+                poll.native_execution_facts()
+                    .unwrap()
+                    .process_session_id()
+                    .copied()
+            );
+            assert_eq!(
+                id,
+                stop.native_execution_facts()
+                    .unwrap()
+                    .process_session_id()
+                    .copied()
+            );
+            assert_eq!(
+                start.metadata["session_origin"],
+                poll.metadata["session_origin"]
+            );
+            assert_eq!(
+                start.metadata["session_origin"],
+                stop.metadata["session_origin"]
+            );
+            assert!(!poll.is_verification(), "a label never mints verification");
+            assert!(poll.model_content.contains("session_origin"));
+        }
+        assert_eq!(repeated.metadata["new_output_bytes"], 0);
+        assert!(repeated.model_content.contains("No new output"));
+        assert!(
+            !starts[1].metadata["session_origin"]
+                .to_string()
+                .contains("echo finite-work")
+        );
     }
 
     fn write_marker_argv() -> Vec<String> {
@@ -1699,6 +3581,274 @@ mod tests {
         assert_eq!(value(stop).metadata["status"], "stopped");
     }
 
+    fn silent_wait_argv() -> Vec<String> {
+        #[cfg(windows)]
+        {
+            vec![
+                "cmd".into(),
+                "/d".into(),
+                "/c".into(),
+                "ping -n 30 127.0.0.1 >nul".into(),
+            ]
+        }
+        #[cfg(not(windows))]
+        {
+            vec!["sleep".into(), "30".into()]
+        }
+    }
+
+    #[tokio::test]
+    async fn session_wait_returns_delayed_output_in_one_poll() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = ProcessSessionTool::new(
+            Workspace::open(dir.path()).await.unwrap(),
+            SessionRegistry::default(),
+        );
+        #[cfg(windows)]
+        let argv = vec![
+            "cmd",
+            "/d",
+            "/c",
+            "ping -n 2 127.0.0.1 >nul & echo WAIT_READY",
+        ];
+        #[cfg(not(windows))]
+        let argv = vec!["sh", "-c", "sleep 0.3; echo WAIT_READY"];
+        let run_id = RunId::new();
+        let args = json!({"action":"start", "argv":argv});
+        let start = value(
+            tool.execute(
+                run_id,
+                "c",
+                args.clone(),
+                Some(start_ctx(run_id, &args)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let session_id = start.metadata["session_id"].as_str().unwrap();
+        let observed = value(
+            tool.execute(
+                run_id,
+                "c",
+                json!({"action":"poll", "session_id":session_id,"wait_ms":120000}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert!(
+            observed.model_content.contains("WAIT_READY"),
+            "{}",
+            observed.model_content
+        );
+        assert!(observed.metadata["new_lines"].as_u64().unwrap() > 0);
+        assert_eq!(observed.metadata["wait_ms"], 120000);
+        assert!(observed.metadata["waited_ms"].as_u64().unwrap() < 3000);
+        tool.execute(
+            run_id,
+            "c",
+            json!({"action":"stop","session_id":session_id}),
+            None,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn session_wait_obeys_the_requested_deadline_on_a_quiet_child() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = ProcessSessionTool::new(
+            Workspace::open(dir.path()).await.unwrap(),
+            SessionRegistry::default(),
+        );
+        let run_id = RunId::new();
+        let args = json!({"action":"start", "argv":silent_wait_argv()});
+        let start = value(
+            tool.execute(
+                run_id,
+                "c",
+                args.clone(),
+                Some(start_ctx(run_id, &args)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let id = start.metadata["session_id"].as_str().unwrap();
+        let observed = value(
+            tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tool.execute(
+                    run_id,
+                    "c",
+                    json!({"action":"poll", "session_id":id, "wait_ms":100}),
+                    None,
+                    CancellationToken::new(),
+                ),
+            )
+            .await
+            .unwrap()
+            .unwrap(),
+        );
+        assert_eq!(observed.metadata["status"], "running");
+        assert_eq!(observed.metadata["new_output_bytes"], 0);
+        assert!(observed.metadata["waited_ms"].as_u64().unwrap() >= 100);
+        tool.execute(
+            run_id,
+            "c",
+            json!({"action":"stop", "session_id":id}),
+            None,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn session_wait_rejects_invalid_bounds_before_spawning() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = ProcessSessionTool::new(
+            Workspace::open(dir.path()).await.unwrap(),
+            SessionRegistry::default(),
+        );
+        for args in [
+            json!({"action":"poll", "session_id":"unissued", "wait_ms":120001}),
+            json!({"action":"start", "argv":write_marker_argv(), "wait_ms":1}),
+        ] {
+            let error = tool
+                .execute(RunId::new(), "c", args, None, CancellationToken::new())
+                .await
+                .expect_err("invalid wait cannot reach execution");
+            assert!(error.to_string().contains("wait_ms is poll-only"));
+        }
+        assert!(tool.sessions.lock().await.is_empty());
+        assert!(!dir.path().join("marker.txt").exists());
+    }
+
+    #[tokio::test]
+    async fn session_wait_is_cancelled_without_stopping_the_child() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = Arc::new(ProcessSessionTool::new(
+            Workspace::open(dir.path()).await.unwrap(),
+            SessionRegistry::default(),
+        ));
+        let run_id = RunId::new();
+        let args = json!({"action":"start", "argv":silent_wait_argv()});
+        let start = value(
+            tool.execute(
+                run_id,
+                "c",
+                args.clone(),
+                Some(start_ctx(run_id, &args)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let id = start.metadata["session_id"].as_str().unwrap().to_owned();
+        let cancel = CancellationToken::new();
+        let waiter = {
+            let tool = tool.clone();
+            let cancel = cancel.clone();
+            let id = id.clone();
+            tokio::spawn(async move {
+                tool.execute(
+                    run_id,
+                    "c",
+                    json!({"action":"poll","session_id":id,"wait_ms":120000}),
+                    None,
+                    cancel,
+                )
+                .await
+            })
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        cancel.cancel();
+        let observed = value(
+            tokio::time::timeout(std::time::Duration::from_secs(2), waiter)
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap(),
+        );
+        assert_eq!(observed.metadata["status"], "running");
+        assert_eq!(observed.metadata["wait_cancelled"], true);
+        tool.execute(
+            run_id,
+            "c",
+            json!({"action":"stop","session_id":id}),
+            None,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn session_wait_does_not_block_concurrent_stop() {
+        let dir = tempfile::tempdir().unwrap();
+        let tool = Arc::new(ProcessSessionTool::new(
+            Workspace::open(dir.path()).await.unwrap(),
+            SessionRegistry::default(),
+        ));
+        let run_id = RunId::new();
+        let args = json!({"action":"start","argv":silent_wait_argv()});
+        let start = value(
+            tool.execute(
+                run_id,
+                "c",
+                args.clone(),
+                Some(start_ctx(run_id, &args)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let id = start.metadata["session_id"].as_str().unwrap().to_owned();
+        let waiter = {
+            let tool = tool.clone();
+            let id = id.clone();
+            tokio::spawn(async move {
+                tool.execute(
+                    run_id,
+                    "c",
+                    json!({"action":"poll","session_id":id,"wait_ms":120000}),
+                    None,
+                    CancellationToken::new(),
+                )
+                .await
+            })
+        };
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        let stopped = value(
+            tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tool.execute(
+                    run_id,
+                    "c",
+                    json!({"action":"stop","session_id":id}),
+                    None,
+                    CancellationToken::new(),
+                ),
+            )
+            .await
+            .unwrap()
+            .unwrap(),
+        );
+        assert_eq!(stopped.metadata["status"], "stopped");
+        let poll = tokio::time::timeout(std::time::Duration::from_secs(2), waiter)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            poll.is_err(),
+            "a stopped session must not become a fresh running observation"
+        );
+    }
+
     #[tokio::test]
     async fn pre_cancelled_start_does_not_spawn() {
         let dir = tempfile::tempdir().unwrap();
@@ -1730,6 +3880,195 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn capacity_refusal_before_spawn_is_a_known_no_effect() {
+        let dir = tempfile::tempdir().unwrap();
+        let sessions = SessionRegistry::default();
+        let owner = agent_contracts::TaskId::new();
+        for index in 0..MAX_SESSIONS {
+            sessions.lock().await.insert(
+                format!("pending-{index}"),
+                SessionSlot::Pending {
+                    task_id: Some(owner),
+                    launch_identity: format!("reserved-{index}"),
+                },
+            );
+        }
+        let tool =
+            ProcessSessionTool::new(Workspace::open(dir.path()).await.unwrap(), sessions.clone());
+        let run = RunId::new();
+        let arguments = json!({"action":"start","argv":long_argv(),"allow_parallel":true});
+        let mut context = start_ctx(run, &arguments);
+        context.identity.task_id = Some(owner);
+        let out = value(
+            tool.execute(run, "c", arguments, Some(context), CancellationToken::new())
+                .await
+                .unwrap(),
+        );
+        assert!(!out.ok);
+        assert_eq!(
+            out.failure_class(),
+            Some(agent_contracts::ToolFailureClass::InvalidRequest)
+        );
+        assert_eq!(out.metadata["executed"], false);
+        assert_eq!(out.metadata["capacity_refused"], true);
+        let facts = out.native_execution_facts().unwrap();
+        assert_eq!(facts.may_mutate_workspace(), Some(false));
+        assert!(matches!(
+            facts.mutation_footprint(out.ok, out.may_mutate_workspace()),
+            agent_contracts::MutationFootprint::None
+        ));
+        assert!(facts.process_session_id().is_none());
+        assert_eq!(out.metadata["session_inventory"]["incomplete"], true);
+        assert_eq!(sessions.lock().await.len(), MAX_SESSIONS);
+        drain_sessions(&tool.workspace, &sessions).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn capacity_feedback_is_task_scoped_and_never_waits_on_busy_sessions() {
+        let dir = tempfile::tempdir().unwrap();
+        let sessions = SessionRegistry::default();
+        let tool =
+            ProcessSessionTool::new(Workspace::open(dir.path()).await.unwrap(), sessions.clone());
+        let run = RunId::new();
+        let owner = agent_contracts::TaskId::new();
+        let other = agent_contracts::TaskId::new();
+        let args = json!({"action":"start","argv":long_argv(),"allow_parallel":true});
+        let context = |task| {
+            let mut context = start_ctx(run, &args);
+            context.identity.task_id = task;
+            context
+        };
+        let start = value(
+            tool.execute(
+                run,
+                "c",
+                args.clone(),
+                Some(context(Some(owner))),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let id = start.metadata["session_id"].as_str().unwrap().to_owned();
+        let live = {
+            let mut table = sessions.lock().await;
+            let live = match table.get(&id).unwrap() {
+                SessionSlot::Running { live, .. } => live.clone(),
+                _ => unreachable!(),
+            };
+            for index in 1..MAX_SESSIONS {
+                table.insert(
+                    format!("pending-{index}"),
+                    SessionSlot::Pending {
+                        task_id: Some(other),
+                        launch_identity: format!("reserved-{index}"),
+                    },
+                );
+            }
+            live
+        };
+        let busy = live.lock().await;
+        let out = value(
+            tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tool.execute(
+                    run,
+                    "c",
+                    args.clone(),
+                    Some(context(Some(owner))),
+                    CancellationToken::new(),
+                ),
+            )
+            .await
+            .unwrap()
+            .unwrap(),
+        );
+        assert_eq!(out.metadata["session_inventory"]["incomplete"], true);
+        assert!(
+            out.metadata["session_inventory"]["sessions"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+        drop(busy);
+        let own = value(
+            tool.execute(
+                run,
+                "c",
+                args.clone(),
+                Some(context(Some(owner))),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert_eq!(
+            own.metadata["session_inventory"]["sessions"][0]["session_id"],
+            id
+        );
+        let prior_status = live.lock().await.observation.status;
+        let mut equivalent = args.clone();
+        equivalent["allow_parallel"] = json!(false);
+        let mut exact_context = start_ctx(run, &equivalent);
+        exact_context.identity.task_id = Some(owner);
+        let refused = value(
+            tool.execute(
+                run,
+                "c",
+                equivalent,
+                Some(exact_context),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert_eq!(refused.metadata["capacity_refused"], true);
+        assert_eq!(
+            live.lock().await.observation.status,
+            prior_status,
+            "pure capacity refusal must not probe or retag the existing child"
+        );
+        let foreign = value(
+            tool.execute(
+                run,
+                "c",
+                args.clone(),
+                Some(context(Some(other))),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert!(!foreign.model_content.contains(&id));
+        assert!(
+            foreign.metadata["session_inventory"]["sessions"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+        let unknown = value(
+            tool.execute(
+                run,
+                "c",
+                args.clone(),
+                Some(context(None)),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        assert!(
+            unknown.metadata["session_inventory"]["sessions"]
+                .as_array()
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(unknown.metadata["session_inventory"]["incomplete"], true);
+        assert_eq!(sessions.lock().await.len(), MAX_SESSIONS);
+        drain_sessions(&tool.workspace, &sessions).await.unwrap();
+    }
+
+    #[tokio::test]
     async fn concurrent_starts_at_the_cap_are_reserved_atomically() {
         let dir = tempfile::tempdir().unwrap();
         let workspace = Workspace::open(dir.path()).await.unwrap();
@@ -1758,23 +4097,22 @@ mod tests {
         while let Some(result) = set.join_next().await {
             match result.expect("the start task must not panic") {
                 Ok(ToolOutcome::Value(output)) => {
-                    assert!(
-                        output.ok,
-                        "a reserved start must succeed: {}",
-                        output.summary
-                    );
-                    started += 1;
+                    if output.ok {
+                        started += 1;
+                    } else {
+                        assert_eq!(output.metadata["capacity_refused"], true);
+                        assert_eq!(
+                            output
+                                .native_execution_facts()
+                                .unwrap()
+                                .may_mutate_workspace(),
+                            Some(false)
+                        );
+                        refused += 1;
+                    }
                 }
                 Ok(other) => panic!("session start must return a plain value: {other:?}"),
-                Err(error) => {
-                    assert!(
-                        error
-                            .to_string()
-                            .contains("limited to 16 concurrent sessions"),
-                        "{error}"
-                    );
-                    refused += 1;
-                }
+                Err(error) => panic!("unexpected start error: {error}"),
             }
         }
         assert_eq!(started, MAX_SESSIONS);
@@ -1846,7 +4184,7 @@ mod tests {
         if let Some(heir_pid) = heir_pid {
             tracked.push(heir_pid);
         }
-        super::super::test_procs::wait_for_all_dead(&tracked, "the cancelled start's tree");
+        super::super::test_procs::wait_for_all_dead(&tracked, "the cancelled start's tree").await;
     }
 
     #[tokio::test]
@@ -1902,7 +4240,7 @@ mod tests {
             tracked.push(heir_pid);
         }
         if !tracked.is_empty() {
-            super::super::test_procs::wait_for_all_dead(&tracked, "the failed start's tree");
+            super::super::test_procs::wait_for_all_dead(&tracked, "the failed start's tree").await;
         }
     }
 
@@ -1938,7 +4276,10 @@ mod tests {
             )
             .await;
         assert!(matches!(result, Err(AgentError::RecoveryRequired(_))));
-        assert!(sessions.lock().await.is_empty());
+        assert!(
+            sessions.lock().await.contains_key(session_id),
+            "unconfirmed cleanup must retain its owner"
+        );
         assert!(
             matches!(
                 workspace.reconcile(&context).unwrap(),
@@ -1946,6 +4287,59 @@ mod tests {
             ),
             "a missing wait receipt cannot become durable completion"
         );
+        tool.execute(
+            run_id,
+            "retry-stop",
+            json!({"action":"stop","session_id":session_id}),
+            None,
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+        assert!(sessions.lock().await.is_empty());
+        assert!(matches!(
+            workspace.reconcile(&context).unwrap(),
+            EffectReconciliation::CompletedValue { .. }
+        ));
+    }
+
+    #[tokio::test]
+    async fn unconfirmed_shutdown_drain_retains_the_session_until_a_real_receipt() {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let sessions = SessionRegistry::default();
+        let tool = ProcessSessionTool::new(workspace.clone(), sessions.clone());
+        let run = RunId::new();
+        let args = json!({"action":"start","argv":long_argv()});
+        let authority = start_ctx(run, &args);
+        let started = value(
+            tool.execute(
+                run,
+                "drain-start",
+                args,
+                Some(authority.clone()),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap(),
+        );
+        let id = started.metadata["session_id"].as_str().unwrap();
+        SIMULATE_UNCONFIRMED_REAP.with(|flag| flag.set(true));
+        assert!(matches!(
+            drain_sessions(&workspace, &sessions).await,
+            Err(AgentError::RecoveryRequired(_))
+        ));
+        assert!(sessions.lock().await.contains_key(id));
+        assert!(matches!(
+            workspace.reconcile(&authority).unwrap(),
+            EffectReconciliation::Ambiguous { .. }
+        ));
+        drain_sessions(&workspace, &sessions).await.unwrap();
+        assert!(sessions.lock().await.is_empty());
+        assert!(matches!(
+            workspace.reconcile(&authority).unwrap(),
+            EffectReconciliation::CompletedValue { .. }
+        ));
     }
 
     #[tokio::test]
@@ -1985,7 +4379,7 @@ mod tests {
             sessions.lock().await.is_empty(),
             "shutdown drain must empty the registry"
         );
-        super::super::test_procs::wait_for_all_dead(&tracked, "the drained sessions");
+        super::super::test_procs::wait_for_all_dead(&tracked, "the drained sessions").await;
     }
 
     /// A1 (N07): a process that fails with exit code 7 must be distinguish
@@ -2297,51 +4691,67 @@ mod tests {
         );
         let session_id = output.metadata["session_id"].as_str().unwrap().to_string();
 
-        // Wait for the parent to exit; the descendant keeps ticking.
-        for _ in 0..60 {
-            let probe = value(
-                tool.execute(
-                    run_id,
-                    "c",
-                    json!({"action": "poll", "session_id": session_id}),
-                    None,
-                    CancellationToken::new(),
-                )
-                .await
-                .unwrap(),
-            );
-            if probe.metadata["status"] == "exited" {
+        let live = match tool.sessions.lock().await.get(&session_id).unwrap() {
+            SessionSlot::Running { live, .. } => live.clone(),
+            _ => panic!("running session"),
+        };
+        let ready_deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            if observe_session_child(&mut live.lock().await.child)
+                .unwrap()
+                .is_some()
+            {
                 break;
             }
-            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            assert!(tokio::time::Instant::now() < ready_deadline);
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
         }
-
-        // THE BOUND: this poll faces a writer ticking every 300 ms — under
-        // the per-chunk re-armed timeout it ran for the descendant's whole
-        // lifetime; now it returns within roughly one absolute deadline.
+        // Test the actual bounded drain. Public Linux poll additionally
+        // requires whole-group settlement before it can record an exit.
         let started = std::time::Instant::now();
-        let output = value(
-            tokio::time::timeout(
-                std::time::Duration::from_secs(10),
-                tool.execute(
-                    run_id,
-                    "c",
-                    json!({"action": "poll", "session_id": session_id}),
-                    None,
-                    CancellationToken::new(),
-                ),
+        let outcome = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            live.lock().await.drain(&CancellationToken::new()).await
+        })
+        .await
+        .expect("a continuous inherited writer must not extend the drain")
+        .unwrap();
+        assert!(outcome.termination.is_some());
+        assert!(started.elapsed() < std::time::Duration::from_secs(3));
+        #[cfg(not(windows))]
+        assert!(outcome.output_pending, "the inherited writer is still live");
+        #[cfg(windows)]
+        {
+            assert!(
+                !outcome.output_pending,
+                "the owned Job closes the inherited writer before exit confirmation"
+            );
+            assert_eq!(
+                live.lock()
+                    .await
+                    .host_death_job
+                    .as_ref()
+                    .unwrap()
+                    .active_processes()
+                    .unwrap(),
+                0
+            );
+        }
+        let polled = tool
+            .execute(
+                run_id,
+                "poll-exit",
+                json!({"action":"poll","session_id":session_id}),
+                None,
+                CancellationToken::new(),
             )
-            .await
-            .expect("the poll must be bounded (the old per-chunk timeout extended it forever)")
-            .unwrap(),
-        );
-        let elapsed = started.elapsed();
-        assert_eq!(output.metadata["status"], "exited");
-        assert_eq!(output.metadata["output_pending"], true);
+            .await;
+        #[cfg(target_os = "linux")]
         assert!(
-            elapsed < std::time::Duration::from_secs(3),
-            "the post-exit drain must be one absolute deadline, took {elapsed:?}"
+            matches!(polled, Err(AgentError::RecoveryRequired(_))),
+            "a live descendant cannot produce an exit ACK merely because the root exited"
         );
+        #[cfg(not(target_os = "linux"))]
+        assert_eq!(value(polled.unwrap()).metadata["status"], "exited");
 
         let stop = tool
             .execute(

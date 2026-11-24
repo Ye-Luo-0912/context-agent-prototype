@@ -19,10 +19,14 @@ tool-runtime.workspace = true
 provider-openai.workspace = true
 anyhow.workspace = true
 async-trait.workspace = true
+base64.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
+agent-workspace = { workspace = true, features = ["test-faults"] }
 tempfile = "3"
-reqwest.workspace = true

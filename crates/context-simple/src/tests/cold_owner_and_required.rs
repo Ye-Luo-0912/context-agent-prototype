@@ -436,6 +436,7 @@ async fn required_miss_reasons_distinguish_absent_corrupt_and_unread() {
     // 坏卡：覆盖卡片文件为垃圾字节。
     let card_path =
         crate::store::external_card_path(&crate::store::store_dir(&engine.config), target, &hash);
+    let original_card = tokio::fs::read(&card_path).await.unwrap();
     tokio::fs::write(&card_path, b"not a card at all")
         .await
         .unwrap();
@@ -507,7 +508,8 @@ async fn required_miss_reasons_distinguish_absent_corrupt_and_unread() {
         "the typed reason names the unread cold pages: {misses:?}"
     );
 
-    // 对照：pending 排空后，同一实体引用的 Miss 才是证明过的零命中。
+    // 对照：先修复坏卡，再排空 pending；不能把未知 owner 丢掉来证明零命中。
+    tokio::fs::write(&card_path, original_card).await.unwrap();
     let drained = {
         let probe = SimpleContextEngine::new(w1_config(&dir, 2, 64));
         let checkpoint = source.checkpoint().await.unwrap();

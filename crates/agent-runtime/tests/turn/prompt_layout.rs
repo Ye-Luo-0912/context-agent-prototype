@@ -29,6 +29,7 @@ impl ModelTransport for CaptureModel {
             content: "segment finished; no task closure claimed".into(),
             tool_calls: vec![],
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -51,7 +52,12 @@ async fn finished(events: &mut tokio::sync::broadcast::Receiver<RuntimeEventEnve
 
 #[tokio::test]
 async fn layout_switch_preserves_live_focus_changes_and_complete_directives() {
-    for layout in [PromptLayout::Legacy, PromptLayout::CurrentStateLast] {
+    for layout in [
+        PromptLayout::Legacy,
+        PromptLayout::CurrentStateLast,
+        PromptLayout::ProtocolBeforeContext,
+        PromptLayout::ProtocolBeforeContextData,
+    ] {
         let model = Arc::new(CaptureModel::default());
         let context = Arc::new(SimpleContextEngine::new(SimpleContextConfig::default()));
         let services = RuntimeServices::new(
@@ -66,7 +72,11 @@ async fn layout_switch_preserves_live_focus_changes_and_complete_directives() {
         let (handle, actor) = spawn_runtime(Arc::new(services));
         handle.start().await.unwrap();
         let mut events = handle.subscribe();
-        for goal in ["goal-alpha", "goal-beta"] {
+        for goal in [
+            "goal-alpha: plan a community event",
+            "goal-beta: analyze a survey",
+            "goal-gamma: design a vector illustration",
+        ] {
             handle.set_focus(goal.into()).await.unwrap();
             let directive = format!("{goal}: {}\n末尾约束必须保留。", "完整上下文 ".repeat(400));
             handle.user_message(directive.clone()).await.unwrap();
@@ -74,11 +84,22 @@ async fn layout_switch_preserves_live_focus_changes_and_complete_directives() {
             let records = model.0.lock().unwrap();
             let request = records.last().unwrap();
             let (messages, metadata) = (&request.messages, &request.metadata);
-            let boundary = request
-                .prompt_reuse_boundary()
-                .expect("final request has a valid boundary");
+            assert_eq!(
+                messages[0].content,
+                agent_contracts::DEFAULT_AGENT_SYSTEM_PROMPT,
+                "the live Core/Runtime path uses the general task policy"
+            );
+            let static_end = request
+                .protocol_reuse_boundary()
+                .map(|boundary| boundary.static_end())
+                .or_else(|| {
+                    request
+                        .prompt_reuse_boundary()
+                        .map(|boundary| boundary.message_count())
+                })
+                .expect("final request has a valid static boundary");
             assert!(
-                messages[..boundary.message_count()]
+                messages[..static_end]
                     .iter()
                     .all(|message| message.content != directive)
             );
@@ -93,17 +114,37 @@ async fn layout_switch_preserves_live_focus_changes_and_complete_directives() {
             );
             let focus_index = messages
                 .iter()
-                .position(|m| m.role == ModelRole::System && m.content.contains("CURRENT FOCUS"))
+                .position(|m| m.content.contains("CURRENT FOCUS"))
                 .expect("current focus must be visible");
+            assert_eq!(messages[focus_index].role, ModelRole::User);
+            let system: Vec<_> = messages
+                .iter()
+                .filter(|message| message.role == ModelRole::System)
+                .collect();
+            assert_eq!(
+                system.len(),
+                2,
+                "only policy and trusted host facts use system"
+            );
+            assert!(system[1].content.starts_with("runtime_facts/v1"));
             let focus = &messages[focus_index].content;
-            assert!(boundary.message_count() <= focus_index);
-            assert!(focus.contains(goal));
-            if goal == "goal-beta" {
+            assert!(static_end <= focus_index);
+            assert!(
+                messages
+                    .iter()
+                    .any(|m| m.role == ModelRole::User && m.content.contains(goal))
+            );
+            assert!(!focus.contains(goal));
+            if goal.starts_with("goal-beta") || goal.starts_with("goal-gamma") {
                 assert!(!focus.contains("goal-alpha"));
             }
             match layout {
                 PromptLayout::Legacy => assert!(focus_index < messages.len() - 1),
-                PromptLayout::CurrentStateLast => assert_eq!(focus_index, messages.len() - 1),
+                PromptLayout::CurrentStateLast
+                | PromptLayout::ProtocolBeforeContext
+                | PromptLayout::ProtocolBeforeContextData => {
+                    assert_eq!(focus_index, messages.len() - 1)
+                }
             }
         }
         assert!(context.diagnostics().await.unwrap().focus_task_id.is_some());

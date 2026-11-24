@@ -55,6 +55,7 @@ impl ModelTransport for RestoreModel {
                     content: "[scripted] segment delivered".into(),
                     tool_calls: Vec::new(),
                     usage: Default::default(),
+                    response_state: None,
                 });
             }
         };
@@ -69,6 +70,7 @@ impl ModelTransport for RestoreModel {
                 }),
             }],
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -313,6 +315,7 @@ async fn product_budget_stop_after_a_read_only_round_still_lands_a_resumable_che
                         arguments: json!({"path": "notes.txt"}),
                     }],
                     usage: Default::default(),
+                    response_state: None,
                 }),
                 1 => Ok(ModelOutput {
                     content: String::new(),
@@ -325,11 +328,13 @@ async fn product_budget_stop_after_a_read_only_round_still_lands_a_resumable_che
                         }),
                     }],
                     usage: Default::default(),
+                    response_state: None,
                 }),
                 _ => Ok(ModelOutput {
                     content: "[scripted] segment delivered".into(),
                     tool_calls: Vec::new(),
                     usage: Default::default(),
+                    response_state: None,
                 }),
             }
         }

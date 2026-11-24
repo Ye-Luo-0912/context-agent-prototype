@@ -1,18 +1,8 @@
-//! `code.symbols` — language-aware symbol-definition scan over the
-//! workspace, and `code.diagnostics` — navigation from diagnostic output
-//! (`file:line:col` positions) to their source context.
-//!
-//! Both are deliberately local and lightweight: line-level lexical rules,
-//! no language server, no index, no embeddings or vector storage
-//! (AGENTS.md invariant 8). They are catalog-optional first-party tools:
-//! the model loads them when a task needs precise symbol or diagnostic
-//! navigation, and they obey the same output bounds, confinement and
-//! artifact spill as every other tool.
+//! On-demand navigation over confined source files and compiler or test output.
 
-use std::collections::hash_map::Entry;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use agent_contracts::{
     AgentError, AgentResult, CancellationToken, RunId, ToolOutcome, ToolOutput, ToolRisk,
@@ -23,11 +13,10 @@ use async_trait::async_trait;
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio::io::AsyncReadExt;
 
 use super::{
-    Tool, coverage_footer, display_relative, hidden_path_output, ordinary_view_blocked, walk_files,
-    with_coverage_footer,
+    Tool, content_digest, coverage_footer, display_relative, hidden_path_output, model_json_string,
+    ordinary_view_blocked, walk_files, with_coverage_footer,
 };
 
 // ---------------------------------------------------------------------------
@@ -353,11 +342,67 @@ struct SymbolsArgs {
     /// Optional case-sensitive substring filter on the symbol name.
     #[serde(default)]
     query: String,
+    #[serde(default)]
+    mode: SymbolsMode,
     #[serde(default = "default_symbols_limit")]
     limit: usize,
     /// Parser-only compatibility. Model-visible paging uses artifact.read.
     #[serde(default)]
     cursor: Option<String>,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SymbolsMode {
+    #[default]
+    Definitions,
+    References,
+}
+
+static IDENTIFIER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\A[_$\p{XID_Start}][$\p{XID_Continue}]*\z").expect("identifier regex")
+});
+static IDENTIFIER_TOKEN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[_$\p{XID_Continue}]+").expect("identifier token regex"));
+
+#[derive(Eq, Ord, PartialEq, PartialOrd)]
+struct SymbolRow {
+    path: String,
+    line: usize,
+    column: usize,
+    kind: String,
+    name: String,
+    revision: Arc<str>,
+}
+
+fn display_source_path(path: &str) -> String {
+    if path
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'.' | b'-' | b'/'))
+    {
+        path.to_owned()
+    } else {
+        model_json_string(path)
+    }
+}
+
+fn render_symbol_rows(rows: &[SymbolRow]) -> String {
+    let mut previous_path = None;
+    rows.iter()
+        .map(|row| {
+            let path = display_source_path(&row.path);
+            let mut line = format!(
+                "{path}:{}:{}  {} {}",
+                row.line, row.column, row.kind, row.name
+            );
+            if previous_path != Some(row.path.as_str()) {
+                line.push_str(&format!(" revision={}", row.revision));
+                previous_path = Some(row.path.as_str());
+            }
+            line
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn default_symbols_limit() -> usize {
@@ -369,12 +414,13 @@ impl Tool for CodeSymbolsTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "code.symbols".into(),
-            description: "Language-aware symbol-definition scan over workspace source files (pure local lexical scan; no language server, no index). Returns `file:line:col  kind name` rows for definitions like fn/struct/class/def/func; comments and ignored dirs are skipped; C-like function detection is a heuristic. Overflow returns an artifact_ref; read further lines with artifact.read.".into(),
+            description: "Find definitions or lexical references with revisions. Read overflow with artifact.read.".into(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
-                    "path": {"type": "string", "description": "Optional workspace-relative directory"},
-                    "query": {"type": "string", "description": "Optional case-sensitive substring filter on the symbol name"},
+                    "path": {"type": "string", "description": "Optional workspace-relative source file or directory"},
+                    "query": {"type": "string", "description": "Definition name substring, or exact identifier for references"},
+                    "mode": {"type": "string", "enum": ["definitions", "references"], "description": "Defaults to definitions. References are lexical mentions, including possible comments and strings."},
                     "limit": {"type": "integer", "minimum": 1, "maximum": 1000}
                 }
             }),
@@ -397,6 +443,14 @@ impl Tool for CodeSymbolsTool {
         if let Some(cursor) = args.cursor.as_deref() {
             return self.page_from_snapshot(run_id, call_id, cursor).await;
         }
+        if matches!(args.mode, SymbolsMode::References)
+            && (args.query.chars().count() > MAX_SYMBOL_NAME_CHARS
+                || !IDENTIFIER.is_match(&args.query))
+        {
+            return Err(AgentError::InvalidRequest(
+                "code.symbols references requires one exact identifier in query".into(),
+            ));
+        }
         let limit = args.limit.clamp(1, 1_000);
         if ordinary_view_blocked(&args.path) {
             return Ok(ToolOutcome::Value(hidden_path_output(
@@ -408,12 +462,20 @@ impl Tool for CodeSymbolsTool {
         let root = self.workspace.resolve_relative(&args.path).await?;
 
         let mut files = Vec::new();
-        let mut budget = MAX_FILES_SCANNED;
-        let walk_incomplete = walk_files(&root, &mut files, &mut budget, Some(&cancel)).await?;
+        let root_metadata = tokio::fs::metadata(&root)
+            .await
+            .map_err(|error| AgentError::Io(format!("inspect source scope: {error}")))?;
+        let walk_incomplete = if root_metadata.is_file() {
+            files.push(root);
+            false
+        } else {
+            let mut budget = MAX_FILES_SCANNED;
+            walk_files(&root, &mut files, &mut budget, Some(&cancel)).await?
+        };
         files.sort();
 
         let query = args.query;
-        let mut symbols: Vec<(String, usize, usize, String, String)> = Vec::new();
+        let mut symbols = Vec::new();
         let mut scanned_files = 0usize;
         let mut clipped_names = 0usize;
         // F6: coverage accounting for the model-visible body — how far the
@@ -427,39 +489,75 @@ impl Tool for CodeSymbolsTool {
                 return Err(AgentError::Cancelled);
             }
             examined_files += 1;
+            let Some(lang) =
+                extension_of(&file).and_then(|extension| LANGS.get(extension.as_str()))
+            else {
+                continue;
+            };
             let relative = display_relative(&self.workspace, &file);
+            if ordinary_view_blocked(&relative) {
+                continue;
+            }
             let Some(text) =
                 super::read_confined_utf8(&self.workspace, &relative, MAX_BYTES_PER_FILE).await?
             else {
                 unread_files += 1;
                 continue;
             };
-            let Some(extension) = extension_of(&file) else {
-                continue;
-            };
-            let Some(lang) = LANGS.get(extension.as_str()) else {
-                continue;
-            };
             scanned_files += 1;
+            let mut revision = None::<Arc<str>>;
+            let mut record = |line, column, kind, name| {
+                symbols.push(SymbolRow {
+                    path: relative.clone(),
+                    line,
+                    column,
+                    kind,
+                    name,
+                    revision: revision
+                        .get_or_insert_with(|| Arc::from(content_digest(text.as_bytes())))
+                        .clone(),
+                });
+                symbols.len() >= limit
+            };
             for (index, line) in text.lines().enumerate() {
-                let Some((name, kind, column)) = scan_line(line, lang) else {
-                    continue;
-                };
-                if !query.is_empty() && !name.contains(&query) {
-                    continue;
+                if index.is_multiple_of(256) && cancel.is_cancelled() {
+                    return Err(AgentError::Cancelled);
                 }
-                let name = if name.chars().count() > MAX_SYMBOL_NAME_CHARS {
-                    clipped_names += 1;
-                    format!(
-                        "{}... [name clipped]",
-                        name.chars().take(MAX_SYMBOL_NAME_CHARS).collect::<String>()
-                    )
-                } else {
-                    name
-                };
-                symbols.push((relative.clone(), index + 1, column, kind, name));
-                if symbols.len() >= limit {
-                    break 'files;
+                match args.mode {
+                    SymbolsMode::Definitions => {
+                        let Some((name, kind, column)) = scan_line(line, lang) else {
+                            continue;
+                        };
+                        if !query.is_empty() && !name.contains(&query) {
+                            continue;
+                        }
+                        let name = if name.chars().count() > MAX_SYMBOL_NAME_CHARS {
+                            clipped_names += 1;
+                            format!(
+                                "{}... [name clipped]",
+                                name.chars().take(MAX_SYMBOL_NAME_CHARS).collect::<String>()
+                            )
+                        } else {
+                            name
+                        };
+                        if record(index + 1, column, kind, name) {
+                            break 'files;
+                        }
+                    }
+                    SymbolsMode::References => {
+                        let mut previous = 0;
+                        let mut column = 1;
+                        for occurrence in IDENTIFIER_TOKEN
+                            .find_iter(line)
+                            .filter(|m| m.as_str() == query)
+                        {
+                            column += line[previous..occurrence.start()].chars().count();
+                            previous = occurrence.start();
+                            if record(index + 1, column, "mention".into(), query.clone()) {
+                                break 'files;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -469,15 +567,9 @@ impl Tool for CodeSymbolsTool {
         symbols.sort();
 
         let model_face = MODEL_SYMBOLS.min(symbols.len());
-        let model_rows = symbols.iter().take(model_face).cloned().collect::<Vec<_>>();
-        let full = symbols
-            .iter()
-            .map(|(path, line, column, kind, name)| {
-                format!("{path}:{line}:{column}  {kind} {name}")
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
+        let model_rows = &symbols[..model_face];
         let artifact_ref = if symbols.len() > model_face {
+            let full = render_symbol_rows(&symbols);
             Some(
                 self.workspace
                     .write_artifact(run_id, "code-symbols", "txt", full.as_bytes())
@@ -509,7 +601,7 @@ impl Tool for CodeSymbolsTool {
         // (distinct from the display cap of a full list), and — since there
         // is no scan-resume implementation — an honest next step instead of
         // a continuation. A complete small scan gets no footer at all.
-        let scan_incomplete = walk_incomplete || symbols.len() >= limit;
+        let scan_incomplete = walk_incomplete || symbols.len() >= limit || unread_files > 0;
         let coverage = if scan_incomplete {
             let mut clauses = Vec::new();
             if walk_incomplete {
@@ -547,20 +639,12 @@ impl Tool for CodeSymbolsTool {
         } else {
             None
         };
-        let model_body = if model_rows.is_empty() {
+        let model_body = if model_rows.is_empty() && scan_incomplete {
+            "no symbols found in the files searched".to_string()
+        } else if model_rows.is_empty() {
             "no symbols found".to_string()
         } else {
-            format!(
-                "{}{}",
-                model_rows
-                    .iter()
-                    .map(|(path, line, column, kind, name)| {
-                        format!("{path}:{line}:{column}  {kind} {name}")
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-                truncated_note
-            )
+            format!("{}{}", render_symbol_rows(model_rows), truncated_note)
         };
 
         Ok(ToolOutcome::Value(
@@ -574,9 +658,11 @@ impl Tool for CodeSymbolsTool {
                 metadata: json!({
                     "symbols": symbols.len(),
                     "files_scanned": scanned_files,
+                    "unread_source_files": unread_files,
                     "clipped_names": clipped_names,
                     "scan_incomplete": scan_incomplete,
                     "returned": model_rows.len(),
+                    "source_revisions": model_rows.iter().map(|row| (row.path.as_str(), row.revision.as_ref())).collect::<BTreeMap<_, _>>(),
                     "has_more": has_more,
                     "next_start_line": has_more.then_some(model_rows.len() + 1),
                     "cursor": cursor,
@@ -646,243 +732,14 @@ impl CodeSymbolsTool {
     }
 }
 
-// ---------------------------------------------------------------------------
-// `code.diagnostics`
-// ---------------------------------------------------------------------------
-
-/// Diagnostic position regex: `<file>:<line>[:<col>]`. The file part is
-/// constrained to known source/config extensions so prose like URLs or
-/// timestamps (`example.com:8080`) cannot be misread as a position.
-static POSITION_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"(?m)\b(?P<f>(?:\./)?[A-Za-z0-9_][A-Za-z0-9_./\\-]*\.(?:rs|py|js|jsx|mjs|cjs|ts|tsx|go|c|h|cpp|hpp|cc|hh|cxx|hxx|java|cs|kt|kts|scala|swift|zig|toml|json|md|txt|sh|bat|ps1|sql|xml|yml|yaml|css|html))(?::(?P<l>[0-9]+))(?::(?P<c>[0-9]+))?",
-    )
-    .expect("static diagnostic position regex")
-});
-
-const MAX_DIAG_MODEL_CHARS: usize = 12_000;
-const MAX_DIAG_LINE_CHARS: usize = 200;
-const MAX_DIAG_INPUT_CHARS: usize = 100_000;
-const MAX_DIAG_FILE_BYTES: u64 = 2 * 1024 * 1024;
-const MAX_DIAG_POSITIONS: usize = 50;
-
-pub struct CodeDiagnosticsTool {
-    workspace: Workspace,
-}
-
-impl CodeDiagnosticsTool {
-    pub fn new(workspace: Workspace) -> Self {
-        Self { workspace }
-    }
-}
-
-#[derive(Deserialize)]
-struct DiagnosticsArgs {
-    /// Raw diagnostic text (compiler/lint output) containing
-    /// `file:line:col` positions to expand.
-    input: String,
-    /// Source context lines to show around each position.
-    #[serde(default = "default_context")]
-    context: usize,
-    /// Max positions to expand, in input order.
-    #[serde(default = "default_diag_limit")]
-    limit: usize,
-}
-
-fn default_context() -> usize {
-    3
-}
-
-fn default_diag_limit() -> usize {
-    20
-}
-
-#[async_trait]
-impl Tool for CodeDiagnosticsTool {
-    fn spec(&self) -> ToolSpec {
-        ToolSpec {
-            name: "code.diagnostics".into(),
-            description: "Expand diagnostic output into source context. Pass compiler/lint output; every `file:line:col` position (rustc `-->` style included) is resolved as a workspace-relative path and shown with its surrounding lines, so the model can jump from an error message straight to the code. Unresolvable or escaping paths are reported, never followed; output is bounded.".into(),
-            input_schema: json!({
-                "type": "object",
-                "required": ["input"],
-                "properties": {
-                    "input": {"type": "string", "description": "Raw diagnostic text containing file:line:col positions"},
-                    "context": {"type": "integer", "minimum": 0, "maximum": 10, "description": "Source lines around each position (default 3)"},
-                    "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Max positions to expand (default 20)"}
-                }
-            }),
-            risk: ToolRisk::ReadOnly,
-            output_budget: None,
-            roles: vec![ToolSemanticRole::InspectDiff],
-        }
-    }
-
-    async fn execute(
-        &self,
-        _run_id: RunId,
-        call_id: &str,
-        arguments: Value,
-        _effect_context: Option<agent_contracts::OperationEffectContext>,
-        _cancel: CancellationToken,
-    ) -> AgentResult<ToolOutcome> {
-        let mut args: DiagnosticsArgs = serde_json::from_value(arguments)
-            .map_err(|e| AgentError::InvalidRequest(format!("code.diagnostics args: {e}")))?;
-        let context = args.context.min(10);
-        let limit = args.limit.clamp(1, MAX_DIAG_POSITIONS);
-        let input_truncated = args.input.chars().count() > MAX_DIAG_INPUT_CHARS;
-        if input_truncated {
-            args.input = args.input.chars().take(MAX_DIAG_INPUT_CHARS).collect();
-        }
-
-        // Collect unique positions in input order, deduplicated by file+line.
-        let mut positions: Vec<(String, usize, usize)> = Vec::new();
-        let mut seen: HashSet<(String, usize)> = HashSet::new();
-        for captures in POSITION_RE.captures_iter(&args.input) {
-            let file = captures["f"].to_string();
-            let line: usize = captures["l"].parse().unwrap_or(1);
-            let column: usize = captures
-                .name("c")
-                .and_then(|m| m.as_str().parse().ok())
-                .unwrap_or(1);
-            if seen.insert((file.clone(), line)) {
-                positions.push((file, line, column));
-            }
-            if positions.len() >= limit {
-                break;
-            }
-        }
-
-        // Expand each position, bounded by a hard model-content budget.
-        let mut cache: HashMap<String, Result<Vec<String>, String>> = HashMap::new();
-        let mut out_lines: Vec<String> = Vec::new();
-        let mut out_chars = 0usize;
-        let mut expanded = 0usize;
-        let mut unresolved = 0usize;
-        let mut budget_exhausted = false;
-        for (file, line, column) in &positions {
-            if budget_exhausted {
-                break;
-            }
-            let block = match read_block(&self.workspace, file, *line, *column, context, &mut cache)
-                .await
-            {
-                Ok(block) => block,
-                Err(reason) => {
-                    unresolved += 1;
-                    out_lines.push(format!("(unresolved) {file}:{line}:{column}  {reason}"));
-                    continue;
-                }
-            };
-            let block_chars = block.chars().count();
-            if out_chars + block_chars > MAX_DIAG_MODEL_CHARS && !out_lines.is_empty() {
-                budget_exhausted = true;
-                continue;
-            }
-            out_chars += block_chars;
-            expanded += 1;
-            out_lines.push(block);
-        }
-        let skipped = positions.len() - expanded - unresolved;
-        if budget_exhausted {
-            out_lines.push(format!(
-                "... {skipped} more positions not expanded (bounded output)"
-            ));
-        }
-
-        Ok(ToolOutcome::Value(
-            ToolOutput {
-                call_id: call_id.into(),
-                tool_name: "code.diagnostics".into(),
-                ok: true,
-                summary: format!(
-                    "expanded {expanded} of {} positions ({unresolved} unresolved)",
-                    positions.len()
-                ),
-                model_content: if out_lines.is_empty() {
-                    "no file:line:col positions found in the input".to_string()
-                } else {
-                    out_lines.join("\n")
-                },
-                artifact_ref: None,
-                metadata: json!({
-                    "positions": positions.len(),
-                    "expanded": expanded,
-                    "unresolved": unresolved,
-                    "skipped": skipped,
-                    "input_truncated": input_truncated,
-                }),
-            }
-            .with_native_execution_facts(super::builtin_bound(false)),
-        ))
-    }
-}
-
-/// Read the source context block for one position: the line itself plus
-/// `context` lines around it, prefixed with a `== file:line:col ==` header.
-/// File contents are cached per path and read through the confined
-/// directory-handle descent; escaping or oversized files yield a
-/// `String` reason instead of an error.
-async fn read_block(
-    workspace: &Workspace,
-    file: &str,
-    line: usize,
-    column: usize,
-    context: usize,
-    cache: &mut HashMap<String, Result<Vec<String>, String>>,
-) -> Result<String, String> {
-    let lines = match cache.entry(file.to_string()) {
-        Entry::Occupied(entry) => entry.get().clone(),
-        Entry::Vacant(entry) => entry.insert(read_file_lines(workspace, file).await).clone(),
-    };
-    let lines = lines?;
-    let total = lines.len();
-    let start = line.saturating_sub(context + 1);
-    let end = (line + context).min(total);
-    let mut block = format!("== {file}:{line}:{column} ==\n");
-    for index in start..end {
-        let number = index + 1;
-        let marker = if number == line { "=>" } else { "  " };
-        let content = lines.get(index).map(|s| s.as_str()).unwrap_or_default();
-        let clipped: String = content.chars().take(MAX_DIAG_LINE_CHARS).collect();
-        block.push_str(&format!("{marker} {number:>5} | {clipped}\n"));
-    }
-    Ok(block)
-}
-
-async fn read_file_lines(workspace: &Workspace, file: &str) -> Result<Vec<String>, String> {
-    if ordinary_view_blocked(file) {
-        return Err("hidden from ordinary file tools; use git.* or artifact.read".into());
-    }
-    // `confined_open_read` takes the workspace-relative path directly: it
-    // validates it (lexical + link-swap pinned descent) and opens it from
-    // the root handle. Resolving first would hand it an absolute path,
-    // which `clean_relative` correctly refuses.
-    let confined = workspace
-        .confined_open_read(file)
-        .await
-        .map_err(|e| e.to_string())?;
-    let metadata = confined.metadata().map_err(|e| e.to_string())?;
-    if metadata.len() > MAX_DIAG_FILE_BYTES {
-        return Err(format!(
-            "file is {} bytes (above the {} byte expand cap)",
-            metadata.len(),
-            MAX_DIAG_FILE_BYTES
-        ));
-    }
-    let mut text = String::new();
-    let mut file = confined.into_tokio().take(MAX_DIAG_FILE_BYTES + 1);
-    file.read_to_string(&mut text)
-        .await
-        .map_err(|e| e.to_string())?;
-    if text.len() as u64 > MAX_DIAG_FILE_BYTES {
-        return Err("file grew beyond the diagnostic expand byte cap".into());
-    }
-    Ok(text.lines().map(String::from).collect())
-}
+mod diagnostics;
+pub(crate) mod semantic;
+pub use diagnostics::CodeDiagnosticsTool;
+pub(super) use diagnostics::append_verification_diagnostics;
 
 #[cfg(test)]
 mod tests {
+    use super::diagnostics::MAX_DIAG_MODEL_CHARS;
     use super::*;
     use agent_contracts::{CancellationToken, ToolExecutionRequest};
 
@@ -1106,6 +963,32 @@ mod tests {
         let none = execute_symbols_through_broker(&empty, RunId::new(), json!({})).await;
         assert_eq!(none.metadata["scan_incomplete"], false);
         assert_eq!(none.model_content, "no symbols found");
+    }
+
+    #[tokio::test]
+    async fn unread_source_is_partial_but_non_source_bytes_do_not_reduce_coverage() {
+        let (workspace, dir) = temp_workspace().await;
+        let run_id = RunId::new();
+        std::fs::write(dir.path().join("image.bin"), [0xff, 0xfe]).unwrap();
+        let complete = execute_symbols_through_broker(&workspace, run_id, json!({})).await;
+        assert_eq!(complete.metadata["scan_incomplete"], false);
+        assert_eq!(complete.model_content, "no symbols found");
+
+        std::fs::write(dir.path().join("broken.rs"), [0xff, 0xfe]).unwrap();
+        let partial = execute_symbols_through_broker(&workspace, run_id, json!({})).await;
+        assert_eq!(partial.metadata["scan_incomplete"], true);
+        assert_eq!(partial.metadata["unread_source_files"], 1);
+        assert!(
+            partial
+                .model_content
+                .starts_with("no symbols found in the files searched")
+        );
+        assert!(partial.model_content.contains("[coverage]"));
+        assert!(
+            partial
+                .model_content
+                .contains("1 unreadable or oversized files skipped")
+        );
     }
 
     #[tokio::test]
@@ -1378,6 +1261,92 @@ mod tests {
         assert_eq!(output.metadata["positions"], 1);
         assert_eq!(output.metadata["expanded"], 1);
         assert_eq!(output.metadata["unresolved"], 0);
+        let bytes = std::fs::read(root.join("src/main.rs")).unwrap();
+        assert!(content.contains(&format!("revision={}", content_digest(&bytes))));
+    }
+
+    #[tokio::test]
+    async fn exact_identifier_mentions_and_definitions_share_read_revisions() {
+        let (workspace, _dir) = temp_workspace().await;
+        let source = "def grade(report):\n    return report\n";
+        let consumer =
+            "result = grade(data) + grade(data)\nother = grade_report(data) # 123grade\n";
+        write(workspace.root(), "src/grade.py", source).await;
+        write(workspace.root(), "tests/test_grade.py", consumer).await;
+        let definitions = execute_symbols(
+            &workspace,
+            RunId::new(),
+            json!({"path":"src/grade.py","query":"grade"}),
+        )
+        .await;
+        assert!(
+            definitions
+                .model_content
+                .contains("src/grade.py:1:5  def grade")
+        );
+        assert_eq!(
+            definitions.metadata["source_revisions"]["src/grade.py"],
+            content_digest(source.as_bytes())
+        );
+        let mentions = execute_symbols(
+            &workspace,
+            RunId::new(),
+            json!({"mode":"references","query":"grade"}),
+        )
+        .await;
+        assert_eq!(mentions.metadata["symbols"], 3);
+        assert_eq!(mentions.metadata["scan_incomplete"], false);
+        assert!(
+            mentions
+                .model_content
+                .contains("tests/test_grade.py:1:10  mention grade")
+        );
+        assert!(
+            mentions
+                .model_content
+                .contains("tests/test_grade.py:1:24  mention grade")
+        );
+        assert_eq!(
+            mentions.metadata["source_revisions"]["tests/test_grade.py"],
+            content_digest(consumer.as_bytes())
+        );
+    }
+
+    #[tokio::test]
+    async fn failure_locations_resolve_against_recipe_cwd_and_omit_external_frames() {
+        let (workspace, _dir) = temp_workspace().await;
+        let path = workspace.root().join("source folder/grade.py");
+        let mut tail = format!(
+            "  File \"{}\", line 5, in grade\n  --> src/check.rs:3:4\n  --> ../external.rs:2:1\n  File \"{}\", line 1\nTypeError: invalid manifest",
+            path.display(),
+            workspace
+                .root()
+                .parent()
+                .unwrap()
+                .join("judge.py")
+                .display(),
+        );
+        let mut metadata = json!({});
+        append_verification_diagnostics(
+            &workspace,
+            &workspace.root().join("suite"),
+            &mut metadata,
+            &mut tail,
+        );
+        assert_eq!(
+            metadata["verification_diagnostics"]["locations"],
+            json!([{"path":"source folder/grade.py","line":5},{"path":"suite/src/check.rs","line":3,"column":4}])
+        );
+        assert!(tail.starts_with("Failure locations reported in the captured tail:"));
+        assert_eq!(
+            metadata["verification_diagnostics"]["failure_excerpt"],
+            "TypeError: invalid manifest"
+        );
+        assert!(
+            tail.lines()
+                .take(3)
+                .any(|line| line.contains("TypeError: invalid manifest"))
+        );
     }
 
     #[tokio::test]

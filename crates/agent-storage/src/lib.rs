@@ -8,14 +8,17 @@ use std::{
 
 use agent_contracts::{
     AgentError, AgentResult, AuthorityCheckpointMarker, AuthorityJournalId, AuthorityStateDigest,
-    EventJournal, MAX_AUTHORITY_JOURNAL_ANCESTORS, MAX_OPERATION_JOURNAL_RECOVERY_RECORDS,
-    OPERATION_JOURNAL_VERSION, OperationId, OperationJournal, OperationJournalRecord,
-    OperationJournalRecovery, OperationJournalTransition, OperationSnapshot, OperationState, RunId,
-    RuntimeEventEnvelope,
+    EventJournal, IndexedRunHistory, MAX_AUTHORITY_JOURNAL_ANCESTORS,
+    MAX_OPERATION_JOURNAL_RECOVERY_RECORDS, OPERATION_JOURNAL_VERSION, OperationId,
+    OperationJournal, OperationJournalRecord, OperationJournalRecovery, OperationJournalTransition,
+    OperationSnapshot, OperationState, RunId, RuntimeEvent, RuntimeEventEnvelope, TaskId,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use tokio::sync::{mpsc, oneshot};
+
+mod trace_completion;
+mod trace_history;
 
 const JOURNAL_BUFFER: usize = 4_096;
 const MAX_OPERATION_JOURNAL_FRAME_BYTES: usize = 16 * 1024;
@@ -463,6 +466,27 @@ fn persist_authority_metadata(path: &Path, metadata: &AuthorityJournalMetadata) 
     Ok(())
 }
 
+/// Publish a synced temporary file in the same directory as its destination.
+/// After the rename, a failed directory barrier leaves durability uncertain.
+pub fn publish_synced_file(temporary: &Path, destination: &Path) -> AgentResult<()> {
+    let parent = destination
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .ok_or_else(|| AgentError::InvalidRequest("state file needs a parent directory".into()))?;
+    if temporary.parent() != Some(parent) {
+        return Err(AgentError::InvalidRequest(
+            "state file and its temporary file must share a directory".into(),
+        ));
+    }
+    replace_file(temporary, destination)
+        .map_err(|error| AgentError::Storage(format!("publish state file: {error}")))?;
+    sync_directory(parent).map_err(|error| {
+        AgentError::RecoveryRequired(format!(
+            "state file was published but its durability is uncertain: {error}"
+        ))
+    })
+}
+
 fn replace_file(from: &Path, to: &Path) -> std::io::Result<()> {
     #[cfg(windows)]
     {
@@ -474,6 +498,20 @@ fn replace_file(from: &Path, to: &Path) -> std::io::Result<()> {
             MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
         };
         fn wide_path(path: &Path) -> std::io::Result<Vec<u16>> {
+            let leaf = path.file_name().ok_or_else(|| {
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "missing replacement file name",
+                )
+            })?;
+            let parent = path
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new("."));
+            // std::fs returns a verbatim Windows path for the directory.
+            // Resolve only the parent so MoveFileExW replaces the intended
+            // leaf entry without following a file link or needing it to exist.
+            let path = fs::canonicalize(parent)?.join(leaf);
             let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
             if wide.contains(&0) {
                 return Err(std::io::Error::new(
@@ -737,6 +775,12 @@ impl OperationJournal for FileOperationJournal {
             return Err(AgentError::Storage(error.clone()));
         }
         Ok(writer.recovery.clone())
+    }
+
+    fn authority_journal_id(&self) -> AgentResult<AuthorityJournalId> {
+        let writer = self.writer.lock().expect("operation journal poisoned");
+        ensure_operation_writer_healthy(&writer)?;
+        Ok(writer.metadata.journal_id)
     }
 
     fn authority_checkpoint_marker(&self) -> AgentResult<AuthorityCheckpointMarker> {
@@ -1546,9 +1590,23 @@ fn corrupt_operation_journal(path: &Path, detail: &str) -> AgentError {
 /// whether the window is complete (the journal holds nothing before it).
 pub type ReadTailWindow = (Vec<RuntimeEventEnvelope>, bool);
 
+type HistoryWindow = (TraceWindow, trace_history::HistorySource);
+
 enum JournalCommand {
     Append(Box<RuntimeEventEnvelope>),
     Flush(oneshot::Sender<AgentResult<()>>),
+    OpenTail(RunId, oneshot::Sender<AgentResult<Option<TraceWindow>>>),
+    OpenHistory(
+        RunId,
+        TaskId,
+        oneshot::Sender<AgentResult<Option<HistoryWindow>>>,
+    ),
+    FindCompletion(RunId, TaskId, oneshot::Sender<Option<RuntimeEventEnvelope>>),
+}
+
+struct TraceWriter {
+    bytes: BufWriter<File>,
+    completion_index: Option<trace_completion::CompletionIndex>,
 }
 
 /// Append-only JSONL trace storage.
@@ -1566,16 +1624,27 @@ enum JournalCommand {
 /// is intact.
 pub struct FileEventJournal {
     tx: mpsc::Sender<JournalCommand>,
-    /// EXEC-8 残余 (R3-11): the trace directory, kept so cold tail reads run
-    /// on their own blocking task instead of inside the journal writer loop
-    /// (a long scan must not stall appends or flushes).
-    directory: PathBuf,
 }
 
 impl FileEventJournal {
+    /// Inspect an existing trace without creating a journal or taking writer
+    /// ownership. The opened file gives the reader a fixed length boundary.
+    pub async fn inspect_tail(
+        directory: std::path::PathBuf,
+        run_id: RunId,
+        max: usize,
+    ) -> AgentResult<Option<ReadTailWindow>> {
+        tokio::task::spawn_blocking(move || {
+            open_trace_window(&directory, run_id)?
+                .map(|window| read_trace_window(window, max))
+                .transpose()
+        })
+        .await
+        .map_err(|error| AgentError::Storage(format!("inspect trace: {error}")))?
+    }
+
     pub async fn open(directory: impl AsRef<Path>) -> AgentResult<Self> {
         let directory = directory.as_ref().to_path_buf();
-        let directory_for_reads = directory.clone();
         tokio::task::spawn_blocking({
             let directory = directory.clone();
             move || {
@@ -1588,7 +1657,7 @@ impl FileEventJournal {
 
         let (tx, mut rx) = mpsc::channel::<JournalCommand>(JOURNAL_BUFFER);
         tokio::task::spawn_blocking(move || {
-            let mut writers: HashMap<RunId, BufWriter<File>> = HashMap::new();
+            let mut writers: HashMap<RunId, TraceWriter> = HashMap::new();
             // Sticky failure: once any write fails, every later barrier
             // reports it and the writer stops touching files — a trace with
             // a gap must never be mistaken for a complete one, and a broken
@@ -1609,7 +1678,7 @@ impl FileEventJournal {
                     JournalCommand::Flush(reply) => {
                         let result = match &failed {
                             Some(error) => Err(AgentError::Storage(error.clone())),
-                            None => match flush_all(&mut writers) {
+                            None => match flush_all(&directory, &mut writers) {
                                 Ok(()) => Ok(()),
                                 Err(error) => {
                                     failed = Some(error.to_string());
@@ -1619,18 +1688,58 @@ impl FileEventJournal {
                         };
                         let _ = reply.send(result);
                     }
+                    JournalCommand::OpenTail(run_id, reply) => {
+                        let result = match &failed {
+                            Some(error) => Err(AgentError::Storage(error.clone())),
+                            None => match writers
+                                .get_mut(&run_id)
+                                .map(|writer| flush_trace(&directory, run_id, writer))
+                                .transpose()
+                            {
+                                Ok(_) => open_trace_window(&directory, run_id),
+                                Err(error) => {
+                                    failed = Some(error.to_string());
+                                    Err(error)
+                                }
+                            },
+                        };
+                        let _ = reply.send(result);
+                    }
+                    JournalCommand::FindCompletion(run, task, reply) => {
+                        let found = if failed.is_some() {
+                            None
+                        } else {
+                            match writers.get(&run) {
+                                Some(writer)
+                                    if writer
+                                        .completion_index
+                                        .as_ref()
+                                        .is_some_and(|index| !index.has_pending()) =>
+                                {
+                                    trace_completion::find(&directory, run, task, true)
+                                }
+                                Some(_) => None,
+                                None => trace_completion::find(&directory, run, task, false),
+                            }
+                        };
+                        let _ = reply.send(found);
+                    }
+                    JournalCommand::OpenHistory(run, task, reply) => {
+                        let result = match &failed {
+                            Some(error) => Err(AgentError::Storage(error.clone())),
+                            None => open_history_window(&directory, writers.get(&run), run, task),
+                        };
+                        let _ = reply.send(result);
+                    }
                 }
             }
 
             if failed.is_none() {
-                let _ = flush_all(&mut writers);
+                let _ = flush_all(&directory, &mut writers);
             }
         });
 
-        Ok(Self {
-            tx,
-            directory: directory_for_reads,
-        })
+        Ok(Self { tx })
     }
 }
 
@@ -1653,24 +1762,73 @@ impl EventJournal for FileEventJournal {
             .map_err(|_| AgentError::Storage("event journal flush failed".into()))?
     }
 
+    async fn indexed_task_completion(
+        &self,
+        run: RunId,
+        task: TaskId,
+    ) -> AgentResult<Option<RuntimeEventEnvelope>> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(JournalCommand::FindCompletion(run, task, tx))
+            .await
+            .map_err(|_| AgentError::Storage("event journal writer stopped".into()))?;
+        rx.await
+            .map_err(|_| AgentError::Storage("event journal index query failed".into()))
+    }
+
+    async fn indexed_run_history(
+        &self,
+        run: RunId,
+        task: TaskId,
+    ) -> AgentResult<Option<IndexedRunHistory>> {
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(JournalCommand::OpenHistory(run, task, tx))
+            .await
+            .map_err(|_| AgentError::Storage("event journal writer stopped".into()))?;
+        let Some((window, source)) = rx
+            .await
+            .map_err(|_| AgentError::Storage("event journal history boundary failed".into()))??
+        else {
+            return Ok(None);
+        };
+        tokio::task::spawn_blocking(move || trace_history::read(run, task, window, source))
+            .await
+            .map_err(|error| {
+                AgentError::Storage(format!("event journal history read failed: {error}"))
+            })?
+    }
+
     async fn read_tail(&self, run_id: RunId, max: usize) -> AgentResult<Option<ReadTailWindow>> {
-        // EXEC-8 残余 (R3-11): flush (quick, serialized with appends), then
-        // run the bounded scan on a blocking task — the writer loop keeps
-        // serving appends and flushes while the scan runs, and the scan's
-        // total bytes/single-row bounds hold no matter how long the run grew.
-        self.flush().await?;
-        let directory = self.directory.clone();
-        tokio::task::spawn_blocking(move || read_trace_tail(&directory, run_id, max))
+        if max == 0 {
+            self.flush().await?;
+            return Ok(Some((Vec::new(), false)));
+        }
+        // Capture this run's durable byte boundary in the writer queue.
+        // The scan can run off-thread without observing a later partial append.
+        let (tx, rx) = oneshot::channel();
+        self.tx
+            .send(JournalCommand::OpenTail(run_id, tx))
+            .await
+            .map_err(|_| AgentError::Storage("event journal writer stopped".into()))?;
+        let Some(window) = rx
+            .await
+            .map_err(|_| AgentError::Storage("event journal tail boundary failed".into()))??
+        else {
+            return Ok(Some((Vec::new(), true)));
+        };
+        tokio::task::spawn_blocking(move || read_trace_window(window, max))
             .await
             .map_err(|error| {
                 AgentError::Storage(format!("event journal read task failed: {error}"))
             })?
+            .map(Some)
     }
 }
 
 fn append_event(
     directory: &Path,
-    writers: &mut HashMap<RunId, BufWriter<File>>,
+    writers: &mut HashMap<RunId, TraceWriter>,
     envelope: &RuntimeEventEnvelope,
 ) -> AgentResult<()> {
     match writers.entry(envelope.run_id) {
@@ -1685,35 +1843,84 @@ fn append_event(
             // A brand-new trace file needs its directory entry durable
             // before a later barrier can call it stable storage.
             sync_directory(directory)?;
-            entry.insert(BufWriter::with_capacity(64 * 1024, file));
+            let completion_index = file
+                .metadata()
+                .ok()
+                .filter(|metadata| metadata.len() == 0)
+                .map(|_| trace_completion::CompletionIndex::default());
+            entry.insert(TraceWriter {
+                bytes: BufWriter::with_capacity(64 * 1024, file),
+                completion_index,
+            });
         }
     }
 
     let writer = writers
         .get_mut(&envelope.run_id)
         .ok_or_else(|| AgentError::Storage("trace writer disappeared".into()))?;
-    serde_json::to_writer(&mut *writer, envelope)
-        .map_err(|e| AgentError::Storage(format!("serialize trace event: {e}")))?;
+    if let Some(index) = writer.completion_index.as_mut() {
+        index.advance(envelope.seq);
+    }
+    if let Some(index) = writer.completion_index.as_mut()
+        && matches!(
+            &envelope.event,
+            RuntimeEvent::TaskCompleted { .. }
+                | RuntimeEvent::RuntimeRestored { .. }
+                | RuntimeEvent::RunCompleted
+        )
+    {
+        let line = serde_json::to_vec(envelope)
+            .map_err(|e| AgentError::Storage(format!("serialize trace event: {e}")))?;
+        let offset = writer.bytes.get_ref().metadata().ok().and_then(|metadata| {
+            metadata
+                .len()
+                .checked_add(writer.bytes.buffer().len() as u64)
+        });
+        if !offset.is_some_and(|offset| index.track(envelope, offset, &line)) {
+            writer.completion_index = None;
+        }
+        writer
+            .bytes
+            .write_all(&line)
+            .map_err(|e| AgentError::Storage(format!("append trace event: {e}")))?;
+    } else {
+        serde_json::to_writer(&mut writer.bytes, envelope)
+            .map_err(|e| AgentError::Storage(format!("serialize trace event: {e}")))?;
+    }
     writer
+        .bytes
         .write_all(b"\n")
         .map_err(|e| AgentError::Storage(format!("append trace event: {e}")))?;
     Ok(())
 }
 
-fn flush_all(writers: &mut HashMap<RunId, BufWriter<File>>) -> AgentResult<()> {
-    for writer in writers.values_mut() {
-        writer
-            .flush()
-            .map_err(|e| AgentError::Storage(format!("flush trace: {e}")))?;
-        // The barrier promises stable storage, not just an OS page-cache
-        // handoff: drain the userspace buffer, then cross the file
-        // stability barrier before the acknowledgement.
-        writer
-            .get_ref()
-            .sync_all()
-            .map_err(|e| AgentError::Storage(format!("sync trace: {e}")))?;
+fn flush_all(directory: &Path, writers: &mut HashMap<RunId, TraceWriter>) -> AgentResult<()> {
+    for (&run, writer) in writers {
+        flush_trace(directory, run, writer)?;
     }
     Ok(())
+}
+
+fn flush_trace(directory: &Path, run: RunId, writer: &mut TraceWriter) -> AgentResult<()> {
+    flush_writer(&mut writer.bytes)?;
+    if let Some(index) = writer.completion_index.as_mut()
+        && index
+            .publish(directory, run, writer.bytes.get_ref())
+            .is_err()
+    {
+        writer.completion_index = None;
+    }
+    Ok(())
+}
+
+fn flush_writer(writer: &mut BufWriter<File>) -> AgentResult<()> {
+    writer
+        .flush()
+        .map_err(|e| AgentError::Storage(format!("flush trace: {e}")))?;
+    writer
+        .get_ref()
+        .sync_all()
+        .map_err(|e| AgentError::Storage(format!("sync trace: {e}")))
 }
 
 fn trace_path(directory: &Path, run_id: RunId) -> PathBuf {
@@ -1733,64 +1940,121 @@ fn trace_path(directory: &Path, run_id: RunId) -> PathBuf {
 pub const MAX_TAIL_SCAN_BYTES: u64 = 8 * 1024 * 1024;
 pub const MAX_TAIL_LINE_BYTES: usize = 1024 * 1024;
 
-fn read_trace_tail(
+struct TraceWindow {
+    file: File,
+    path: PathBuf,
+    end: u64,
+}
+
+fn open_history_window(
     directory: &Path,
-    run_id: RunId,
-    max: usize,
-) -> AgentResult<Option<(Vec<RuntimeEventEnvelope>, bool)>> {
-    use std::io::{BufRead, BufReader, Seek, SeekFrom};
-    if max == 0 {
-        return Ok(Some((Vec::new(), false)));
-    }
+    writer: Option<&TraceWriter>,
+    run: RunId,
+    task: TaskId,
+) -> AgentResult<Option<HistoryWindow>> {
+    use trace_history::HistorySource;
+    let source = match writer {
+        Some(writer) => match writer
+            .completion_index
+            .as_ref()
+            .and_then(|index| index.history(task))
+        {
+            Some(history) => HistorySource::Live(history),
+            None => return Ok(None),
+        },
+        None => HistorySource::Archived,
+    };
+    Ok(open_trace_window(directory, run)?.map(|window| (window, source)))
+}
+
+fn open_trace_window(directory: &Path, run_id: RunId) -> AgentResult<Option<TraceWindow>> {
     let path = trace_path(directory, run_id);
-    let mut file = match File::open(&path) {
+    let file = match File::open(&path) {
         Ok(file) => file,
         // No trace for this run yet: nothing is journaled, and the window
         // (the whole file) is complete.
-        Err(_) => return Ok(Some((Vec::new(), true))),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let metadata = std::fs::metadata(directory).map_err(|error| {
+                AgentError::Storage(format!(
+                    "inspect trace directory {}: {error}",
+                    directory.display()
+                ))
+            })?;
+            if !metadata.is_dir() {
+                return Err(AgentError::Storage(format!(
+                    "trace directory {} is not a directory",
+                    directory.display()
+                )));
+            }
+            return Ok(None);
+        }
+        Err(error) => {
+            return Err(AgentError::Storage(format!(
+                "open trace {}: {error}",
+                path.display()
+            )));
+        }
     };
-    let file_len = file
+    let end = file
         .metadata()
         .map_err(|error| AgentError::Storage(format!("stat trace {}: {error}", path.display())))?
         .len();
+    Ok(Some(TraceWindow { file, path, end }))
+}
 
-    // R3-11: read a bounded WINDOW at the end of the file instead of
-    // walking the whole journal — total scan bytes are capped no matter how
-    // long the run grew. The first (partial) row of the window is skipped
-    // when the window does not reach the file start; the window is then
-    // incomplete by construction.
-    let window = file_len.min(MAX_TAIL_SCAN_BYTES);
-    let window_starts_at_file_start = window == file_len;
-    let seek_to = file_len - window;
-    file.seek(SeekFrom::Start(seek_to))
-        .map_err(|error| AgentError::Storage(format!("seek trace {}: {error}", path.display())))?;
-    let mut reader = BufReader::new(file);
-    let mut first = String::new();
-    if !window_starts_at_file_start {
-        // Skip the (almost certainly partial) row split by the window.
-        reader.read_line(&mut first).map_err(|error| {
-            AgentError::Storage(format!("read trace {}: {error}", path.display()))
-        })?;
+fn read_trace_window(window: TraceWindow, max: usize) -> AgentResult<ReadTailWindow> {
+    let TraceWindow {
+        mut file,
+        path,
+        end,
+    } = window;
+    let read_error = |error| AgentError::Storage(format!("read trace {}: {error}", path.display()));
+    let start = end.saturating_sub(MAX_TAIL_SCAN_BYTES);
+    let mut previous = *b"\n";
+    if start > 0 {
+        file.seek(SeekFrom::Start(start - 1)).map_err(read_error)?;
+        file.read_exact(&mut previous).map_err(read_error)?;
+    }
+    let mut reader = BufReader::new(file.take(end - start));
+    if previous[0] != b'\n' {
+        // The first suffix may begin in the middle of a UTF-8 character.
+        reader.skip_until(b'\n').map_err(read_error)?;
     }
     let mut ring: std::collections::VecDeque<RuntimeEventEnvelope> =
         std::collections::VecDeque::with_capacity(max.min(256));
     let mut overflow = false;
-    for line in reader.lines() {
-        let line = line.map_err(|error| {
-            AgentError::Storage(format!("read trace {}: {error}", path.display()))
+    let mut bytes = Vec::new();
+    loop {
+        bytes.clear();
+        let limit = (MAX_TAIL_LINE_BYTES + 2) as u64; // Allow LF or CRLF framing.
+        let len = (&mut reader)
+            .take(limit)
+            .read_until(b'\n', &mut bytes)
+            .map_err(read_error)?;
+        if len == 0 {
+            break;
+        }
+        let line = match bytes.strip_suffix(b"\n") {
+            Some(row) => row.strip_suffix(b"\r").unwrap_or(row),
+            None => bytes.as_slice(),
+        };
+        if line.len() > MAX_TAIL_LINE_BYTES {
+            return Err(AgentError::Storage(format!(
+                "trace {} holds a row above the {}-byte single-row cap",
+                path.display(),
+                MAX_TAIL_LINE_BYTES
+            )));
+        }
+        let line = std::str::from_utf8(line).map_err(|error| {
+            AgentError::Storage(format!(
+                "trace {} holds an undecodable row: {error}",
+                path.display()
+            ))
         })?;
         if line.trim().is_empty() {
             continue;
         }
-        if line.len() > MAX_TAIL_LINE_BYTES {
-            return Err(AgentError::Storage(format!(
-                "trace {} holds a row of {} bytes, above the {} single-row cap; the journal                  read fails closed",
-                path.display(),
-                line.len(),
-                MAX_TAIL_LINE_BYTES
-            )));
-        }
-        let envelope: RuntimeEventEnvelope = serde_json::from_str(&line).map_err(|error| {
+        let envelope: RuntimeEventEnvelope = serde_json::from_str(line).map_err(|error| {
             AgentError::Storage(format!(
                 "trace {} holds an undecodable row; the journal read fails closed: {error}",
                 path.display()
@@ -1802,8 +2066,13 @@ fn read_trace_tail(
         }
         ring.push_back(envelope);
     }
-    let complete = window_starts_at_file_start && !overflow;
-    Ok(Some((ring.into_iter().collect(), complete)))
+    if reader.into_inner().limit() != 0 {
+        return Err(AgentError::Storage(format!(
+            "trace {} shrank during its tail read",
+            path.display()
+        )));
+    }
+    Ok((ring.into_iter().collect(), start == 0 && !overflow))
 }
 
 #[cfg(test)]
@@ -2144,6 +2413,34 @@ mod tests {
         replace_file(&second, &dest).unwrap();
         assert_eq!(fs::read(&dest).unwrap(), b"two");
         assert!(dest.exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn authority_metadata_publishes_and_compacts_at_a_long_windows_path() {
+        use std::os::windows::ffi::OsStrExt;
+        let fixture = tempfile::tempdir().unwrap();
+        let directory = fixture.path().join("a".repeat(115)).join("b".repeat(115));
+        fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("operations.jsonl");
+        assert!(path.as_os_str().encode_wide().count() > 260);
+        let operation_id = OperationId::new();
+        let (journal, _) = FileOperationJournal::open(&path).unwrap();
+        journal
+            .append_and_sync(&upsert(operation_snapshot(
+                operation_id,
+                OperationState::Accepted,
+            )))
+            .unwrap();
+        journal.compact().unwrap();
+        drop(journal);
+        let (_, recovery) = FileOperationJournal::open(&path).unwrap();
+        assert!(
+            recovery
+                .operations
+                .iter()
+                .any(|operation| operation.identity.operation_id == operation_id)
+        );
     }
 
     #[test]
@@ -3387,6 +3684,115 @@ mod exec8_read_tail_tests {
             assert!(error.to_string().contains("undecodable"), "{error}");
         });
     }
+
+    #[test]
+    fn read_tail_skips_a_partial_unicode_row_at_the_byte_boundary() {
+        let dir = tempfile::tempdir().unwrap();
+        let run = RunId::new();
+        let first = serde_json::to_string(&completion_envelope(run, 1, "语义验证")).unwrap();
+        let last = serde_json::to_string(&completion_envelope(run, 2, "最后一行")).unwrap();
+        let split = first.find('语').unwrap() + 1;
+        let mut file = File::create(trace_path(dir.path(), run)).unwrap();
+        writeln!(file, "{first}").unwrap();
+        let padding = MAX_TAIL_SCAN_BYTES as usize + split - first.len() - last.len() - 2;
+        write_blank_rows(&mut file, padding);
+        writeln!(file, "{last}").unwrap();
+        drop(file);
+
+        let window = open_trace_window(dir.path(), run).unwrap().unwrap();
+        let (rows, complete) = read_trace_window(window, 2).unwrap();
+        assert!(!complete);
+        assert_eq!(rows.iter().map(|row| row.seq).collect::<Vec<_>>(), [2]);
+    }
+
+    fn write_blank_rows(file: &mut File, padding: usize) {
+        let mut blank = [b' '; 4096];
+        blank[4095] = b'\n';
+        for _ in 0..(padding / blank.len()) {
+            file.write_all(&blank).unwrap();
+        }
+        let remainder = padding % blank.len();
+        if remainder != 0 {
+            writeln!(file, "{}", " ".repeat(remainder - 1)).unwrap();
+        }
+    }
+
+    #[test]
+    fn read_tail_keeps_a_full_row_at_the_byte_boundary() {
+        let dir = tempfile::tempdir().unwrap();
+        let run = RunId::new();
+        let mut file = File::create(trace_path(dir.path(), run)).unwrap();
+        let first = serde_json::to_string(&completion_envelope(run, 1, "boundary")).unwrap();
+        write_blank_rows(&mut file, 4096);
+        writeln!(file, "{first}").unwrap();
+        write_blank_rows(&mut file, MAX_TAIL_SCAN_BYTES as usize - first.len() - 1);
+        drop(file);
+        let window = open_trace_window(dir.path(), run).unwrap().unwrap();
+        let (rows, complete) = read_trace_window(window, 2).unwrap();
+        assert!(!complete);
+        assert_eq!(rows.iter().map(|row| row.seq).collect::<Vec<_>>(), [1]);
+    }
+
+    #[tokio::test]
+    async fn read_tail_does_not_observe_writes_after_its_durable_boundary() {
+        let dir = tempfile::tempdir().unwrap();
+        let run = RunId::new();
+        let journal = FileEventJournal::open(dir.path()).await.unwrap();
+        journal
+            .append(&completion_envelope(run, 1, "durable"))
+            .await
+            .unwrap();
+        let (tx, rx) = oneshot::channel();
+        journal
+            .tx
+            .send(JournalCommand::OpenTail(run, tx))
+            .await
+            .unwrap();
+        let window = rx.await.unwrap().unwrap().unwrap();
+        journal
+            .append(&completion_envelope(run, 2, "later"))
+            .await
+            .unwrap();
+        journal.flush().await.unwrap();
+
+        let (rows, complete) = read_trace_window(window, 2).unwrap();
+        assert!(complete);
+        assert_eq!(rows.iter().map(|row| row.seq).collect::<Vec<_>>(), [1]);
+        let (rows, complete) = journal.read_tail(run, 2).await.unwrap().unwrap();
+        assert!(complete);
+        assert_eq!(rows.iter().map(|row| row.seq).collect::<Vec<_>>(), [1, 2]);
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn review_existing_locked_trace_is_a_storage_error() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let journal = FileEventJournal::open(temp.path()).await.unwrap();
+        let run = RunId::new();
+        let locked = OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .share_mode(0)
+            .open(trace_path(temp.path(), run))
+            .unwrap();
+        assert!(matches!(
+            journal.read_tail(run, 32).await,
+            Err(AgentError::Storage(_))
+        ));
+        drop(locked);
+    }
+
+    #[tokio::test]
+    async fn review_invalid_trace_parent_does_not_become_empty_history() {
+        let temp = tempfile::tempdir().unwrap();
+        let non_directory = temp.path().join("not-a-directory");
+        std::fs::write(&non_directory, b"exists").unwrap();
+        assert!(matches!(
+            open_trace_window(&non_directory, RunId::new()),
+            Err(AgentError::Storage(_))
+        ));
+    }
 }
 
 #[cfg(test)]
@@ -3410,6 +3816,98 @@ mod exec8_r311_bounds_tests {
     /// larger than the row ring reports its newest window with
     /// `complete == false` instead of walking the whole file. Rows are
     /// real serialized envelopes.
+    #[tokio::test]
+    async fn indexed_completion_is_readable_beyond_the_tail_after_reopen() {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = FileEventJournal::open(dir.path()).await.unwrap();
+        let run = RunId::new();
+        let task = TaskId::new();
+        let event = |seq, event| RuntimeEventEnvelope {
+            run_id: run,
+            seq,
+            timestamp_ms: seq,
+            event,
+        };
+        journal
+            .append(&event(
+                1,
+                RuntimeEvent::TaskCompleted {
+                    task_id: task,
+                    anchor_revision: 1,
+                    summary: "verified old completion".into(),
+                    artifacts: Vec::new(),
+                    final_output_digest: None,
+                },
+            ))
+            .await
+            .unwrap();
+        journal.flush().await.unwrap();
+        assert!(
+            journal
+                .indexed_task_completion(run, task)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        let filler = "x".repeat(512 * 1024);
+        for seq in 2..20 {
+            journal
+                .append(&event(
+                    seq,
+                    RuntimeEvent::ContextFrameShadow {
+                        manifest: filler.clone(),
+                    },
+                ))
+                .await
+                .unwrap();
+        }
+        journal
+            .append(&event(20, RuntimeEvent::RunCompleted))
+            .await
+            .unwrap();
+        journal.flush().await.unwrap();
+        drop(journal);
+
+        let journal = FileEventJournal::open(dir.path()).await.unwrap();
+        let start = std::time::Instant::now();
+        let (tail, complete) = journal.read_tail(run, 4096).await.unwrap().unwrap();
+        let tail_ms = start.elapsed();
+        assert!(!complete && tail.iter().all(|row| row.seq != 1));
+        let start = std::time::Instant::now();
+        for _ in 0..32 {
+            assert_eq!(
+                journal
+                    .indexed_task_completion(run, task)
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .seq,
+                1
+            );
+        }
+        eprintln!(
+            "one bounded tail scan: {:?}; 32 indexed reads: {:?}",
+            tail_ms,
+            start.elapsed()
+        );
+
+        // A sealed index is an accelerator. A truncated or moved trace
+        // cannot turn the old pointer into a completion receipt.
+        File::options()
+            .write(true)
+            .open(trace_path(dir.path(), run))
+            .unwrap()
+            .set_len(0)
+            .unwrap();
+        assert!(
+            journal
+                .indexed_task_completion(run, task)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
     #[test]
     fn read_tail_reports_an_incomplete_window_when_history_outgrows_the_ring() {
         let dir = tempfile::tempdir().unwrap();

@@ -6,7 +6,9 @@
 //! tasks (the F07 misdelivery race), and every admission returns a stable
 //! receipt keyed by the caller's `client_request_id`.
 
-use agent_contracts::{AgentResult, RunId, TaskAnchorView, TaskId, TurnId};
+use agent_contracts::{
+    AgentError, AgentResult, RunId, RuntimeEvent, TaskAnchorView, TaskId, TurnId,
+};
 
 use crate::RuntimeHandle;
 use crate::task::TaskInfo;
@@ -15,6 +17,30 @@ use crate::task::TaskInfo;
 /// than this window is simply unknown again — the submission is not durable
 /// and no cross-restart exactly-once is promised.
 pub const MAX_PENDING_WORK_SUBMISSIONS: usize = 256;
+
+/// Add the long-task planning surface without replacing caller-owned demand.
+/// This only builds declarative requirements: the actor still owns the CAS,
+/// and Core still authorizes every operation. An existing entry is unchanged,
+/// including an operator's stronger MustSurface demand. Full sets stay intact.
+pub fn with_task_management_requirement(
+    entries: &[agent_contracts::ToolSurfaceRequirement],
+) -> AgentResult<Option<Vec<agent_contracts::ToolSurfaceRequirement>>> {
+    if entries.iter().any(|entry| entry.tool_name == "task.manage") {
+        return Ok(None);
+    }
+    if entries.len() >= agent_contracts::MAX_TASK_TOOL_REQUIREMENTS {
+        return Err(agent_contracts::AgentError::InvalidRequest(
+            "task tool requirements are at capacity; task.manage preference was not added".into(),
+        ));
+    }
+    let mut desired = entries.to_vec();
+    desired.push(agent_contracts::ToolSurfaceRequirement {
+        tool_name: "task.manage".into(),
+        demand: agent_contracts::ToolSurfaceDemand::PreferSurface,
+        reason: "long-task checklist".into(),
+    });
+    Ok(Some(desired))
+}
 
 /// Bound shared with the wire contract so a legal id never trips one bound
 /// while passing the other.
@@ -35,7 +61,7 @@ pub struct WorkSubmission {
     pub disposition: WorkSubmissionDisposition,
     /// The task the goal was atomically applied to.
     pub task_id: TaskId,
-    /// `task.manage` could not be attached to an empty requirement set; the
+    /// `task.manage` could not be attached within the bounded requirement set; the
     /// goal was still applied and the turn still started.
     pub task_manage_notice: Option<String>,
 }
@@ -172,14 +198,17 @@ pub enum ContinueOutcome {
 }
 
 /// F5: the receipt for a precise cancel. `Acknowledged` carries Core's exact
-/// truth (including `NoActiveTurn`); the mismatch arm proves nothing was
-/// cancelled and names what is actually live.
+/// truth (including `NoActiveTurn`). Refusals name what is still live.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CancelOutcome {
     Acknowledged(agent_contracts::TurnCancelAck),
     ExpectedIdentityMismatch {
         active_task_id: Option<TaskId>,
         active_turn_id: Option<TurnId>,
+    },
+    CommitInProgress {
+        task_id: Option<TaskId>,
+        turn_id: TurnId,
     },
 }
 
@@ -193,6 +222,7 @@ pub enum ContinueReason {
     NoActiveTask,
     TurnRunning,
     RecoveryRequired,
+    /// Explicit cleanup or a terminal/failed-checkpoint commit is still pending.
     CleanupInFlight,
     /// The active task holds no directive body to replay.
     NoRetainedDirective,
@@ -223,6 +253,19 @@ pub async fn start_long_task(handle: &RuntimeHandle, goal: String) -> AgentResul
 /// and must rebuild instead of splicing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeStatusSnapshot {
+    pub authority_recovery: agent_contracts::AuthorityRecoveryStatus,
+    pub authority_recovery_operations: Vec<agent_contracts::OperationSnapshot>,
+    pub autonomous_recovery: Option<crate::autonomy::AutonomousRecoveryView>,
+    pub active_turn_id: Option<agent_contracts::TurnId>,
+    /// The turn's cancellation receipt can be durable while this operation
+    /// is still proving resource cleanup.
+    pub pending_tool_cleanup_operation_id: Option<agent_contracts::OperationId>,
+    /// Configured transport cache behavior, independent of task authority.
+    pub model_cache_capabilities: Option<agent_contracts::ModelCacheCapabilities>,
+    /// Atomic sample of live main-lane transport diagnostics. These counters
+    /// may advance independently of the actor's durable event watermark.
+    pub cache_diagnostics: agent_contracts::CacheDiagnosticsSnapshot,
+    pub usage_audit_pending: bool,
     pub run_id: RunId,
     pub serving: bool,
     pub watermark: u64,
@@ -238,9 +281,14 @@ pub struct RuntimeStatusSnapshot {
     pub task_hot_state: crate::task::TaskHotStateSummary,
     /// EXEC-6 (R2-02): the predecessor runs whose sealed references the last
     /// restore could not admit into this run's lineage (typed degradation).
-    /// A re-obtainable fact, not a fire-once event: empty means nothing is
-    /// degraded. Bounded to the lineage cap.
+    /// A re-obtainable fact, not a fire-once event. Empty is complete only
+    /// when restore_evidence_omitted_runs is also zero. Named failures stay
+    /// bounded to the admission candidate set.
     pub restore_evidence_degraded: Vec<String>,
+    /// Number of distinct typed artifact runs beyond the last restore's
+    /// bounded admission candidate set. These references were not admitted;
+    /// zero named failures alone does not prove complete recovery coverage.
+    pub restore_evidence_omitted_runs: usize,
     /// CTX-8 接线 (R3-08): the engine's store-outage backpressure, observed
     /// at the last boundary pass and re-served here until the store
     /// recovers and a clean pass lands. A failing store keeps its items
@@ -255,6 +303,7 @@ pub struct RuntimeStatusSnapshot {
     /// F5: whether the active task's retained directive can be continued right
     /// now, with the typed reason when it cannot.
     pub continue_readiness: ContinueReadiness,
+    pub last_turn_result: Option<agent_platform_protocol::WorkTurnResult>,
 }
 
 /// CTX-8 接线 (R3-08): the observation itself. `active == true` means the
@@ -295,7 +344,8 @@ pub enum TaskCompletionLookup {
 
 /// EXEC-8 残余 (R3-11): the pure cold half of a completion lookup over a
 /// given set of journal partitions (current run first, then restored
-/// ancestors newest-first). The newest matching fact wins; an incomplete
+/// ancestors newest-first). Durable restore events can extend that list
+/// across cold starts. The newest matching fact wins; an incomplete
 /// window answers BeyondJournalWindow, a backend without read support is
 /// an honestly bounded unknown, and a corrupted row fails closed. Pure
 /// reads: no actor state, no model, no tools, no checkpoint write.
@@ -305,13 +355,40 @@ pub(crate) async fn cold_completion_lookup_in(
     task_id: TaskId,
 ) -> AgentResult<TaskCompletionLookup> {
     const LOOKUP_WINDOW_ROWS: usize = 4096;
+    const MAX_TAIL_SCANS: usize = 65;
     let Some(journal) = journal else {
         return Ok(TaskCompletionLookup::BeyondJournalWindow);
     };
-    let mut found = None;
     let mut all_complete = true;
-    for run in runs {
-        let (envelopes, window_complete) = match journal.read_tail(*run, LOOKUP_WINDOW_ROWS).await {
+    let mut pending = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for &run in runs {
+        all_complete &= enqueue_lookup_run(&mut pending, &mut seen, run);
+    }
+    let mut index = 0;
+    let mut tail_scans = 0;
+    while let Some(run) = pending.get(index).copied() {
+        index += 1;
+        if let Some(history) = journal.indexed_run_history(run, task_id).await? {
+            if let Some(row) = history.completion {
+                return indexed_completion(row, run, task_id);
+            }
+            for predecessor in history.predecessors {
+                all_complete &= enqueue_lookup_run(&mut pending, &mut seen, predecessor);
+            }
+            continue;
+        }
+        if let Some(row) = journal.indexed_task_completion(run, task_id).await? {
+            return indexed_completion(row, run, task_id);
+        }
+        // Compact projections can cover a much longer chain without getting
+        // a correspondingly larger budget for expensive raw tail scans.
+        if tail_scans == MAX_TAIL_SCANS {
+            all_complete = false;
+            continue;
+        }
+        tail_scans += 1;
+        let (envelopes, window_complete) = match journal.read_tail(run, LOOKUP_WINDOW_ROWS).await {
             // A backend without read support: honestly bounded, never
             // "does not exist".
             Ok(None) => {
@@ -323,38 +400,87 @@ pub(crate) async fn cold_completion_lookup_in(
             // never as "unknown", which would read as "never happened".
             Err(error) => return Err(error),
         };
-        all_complete &= window_complete;
-        for envelope in &envelopes {
-            if let agent_contracts::RuntimeEvent::TaskCompleted {
-                task_id: completed,
-                anchor_revision,
-                summary,
-                artifacts,
-                final_output_digest,
-            } = &envelope.event
-                && *completed == task_id
+        // A missing ancestor trace is a coverage gap, even if the
+        // journal represents its absent file as an empty complete window.
+        all_complete &= window_complete && (index == 1 || !envelopes.is_empty());
+        for envelope in envelopes.into_iter().rev() {
+            if envelope.run_id != run {
+                return Err(AgentError::Storage(format!(
+                    "trace partition {run} contains an event for a different run"
+                )));
+            }
+            if let RuntimeEvent::RuntimeRestored {
+                restored_run_id,
+                current_run_id,
+                ..
+            } = envelope.event
             {
-                found = Some((
-                    summary.clone(),
-                    *anchor_revision,
-                    artifacts.clone(),
-                    final_output_digest.clone(),
-                ));
+                if current_run_id != run {
+                    return Err(AgentError::Storage(format!(
+                        "trace partition {run} contains a restore for a different run"
+                    )));
+                }
+                all_complete &= enqueue_lookup_run(&mut pending, &mut seen, restored_run_id);
+            } else if let Some(completion) = retired_completion(envelope.event, task_id) {
+                return Ok(completion);
             }
         }
     }
-    match found {
-        Some((summary, anchor_revision, artifacts, final_output_digest)) => {
-            Ok(TaskCompletionLookup::Retired {
-                summary,
-                anchor_revision,
-                artifacts,
-                final_output_digest,
-            })
-        }
-        None if all_complete => Ok(TaskCompletionLookup::Unknown),
-        None => Ok(TaskCompletionLookup::BeyondJournalWindow),
+    if all_complete {
+        Ok(TaskCompletionLookup::Unknown)
+    } else {
+        Ok(TaskCompletionLookup::BeyondJournalWindow)
     }
+}
+
+fn indexed_completion(
+    row: agent_contracts::RuntimeEventEnvelope,
+    run: RunId,
+    task: TaskId,
+) -> AgentResult<TaskCompletionLookup> {
+    if row.run_id != run {
+        return Err(AgentError::Storage(
+            "indexed completion belongs to a different run".into(),
+        ));
+    }
+    retired_completion(row.event, task).ok_or_else(|| {
+        AgentError::Storage("indexed completion belongs to a different task or event".into())
+    })
+}
+
+fn retired_completion(event: RuntimeEvent, task_id: TaskId) -> Option<TaskCompletionLookup> {
+    match event {
+        RuntimeEvent::TaskCompleted {
+            task_id: completed,
+            anchor_revision,
+            summary,
+            artifacts,
+            final_output_digest,
+        } if completed == task_id => Some(TaskCompletionLookup::Retired {
+            summary,
+            anchor_revision,
+            artifacts,
+            final_output_digest,
+        }),
+        _ => None,
+    }
+}
+
+fn enqueue_lookup_run(
+    pending: &mut Vec<RunId>,
+    seen: &mut std::collections::HashSet<RunId>,
+    run: RunId,
+) -> bool {
+    const MAX_LOOKUP_RUNS: usize = 4096;
+    if seen.contains(&run) {
+        return true;
+    }
+    seen.insert(run);
+    if pending.len() >= MAX_LOOKUP_RUNS {
+        return false;
+    }
+    pending.push(run);
+    true
 }
 
 /// One task's full read-only detail (B3): its identity facts plus the
@@ -364,4 +490,366 @@ pub(crate) async fn cold_completion_lookup_in(
 pub struct TaskDetailSnapshot {
     pub task: TaskInfo,
     pub anchor: TaskAnchorView,
+}
+
+#[cfg(test)]
+mod review_completion_lookup_tests {
+    use super::*;
+    use agent_contracts::{EventJournal, RuntimeEvent, RuntimeEventEnvelope};
+    use std::sync::{Arc, Mutex};
+
+    struct Journal {
+        rows: std::collections::HashMap<RunId, Vec<RuntimeEventEnvelope>>,
+        reads: Mutex<Vec<RunId>>,
+    }
+    #[async_trait::async_trait]
+    impl EventJournal for Journal {
+        async fn append(&self, _: &RuntimeEventEnvelope) -> AgentResult<()> {
+            panic!("lookup must be read-only")
+        }
+        async fn flush(&self) -> AgentResult<()> {
+            Ok(())
+        }
+        async fn read_tail(
+            &self,
+            run: RunId,
+            _: usize,
+        ) -> AgentResult<Option<(Vec<RuntimeEventEnvelope>, bool)>> {
+            self.reads.lock().unwrap().push(run);
+            Ok(Some((
+                self.rows.get(&run).cloned().unwrap_or_default(),
+                true,
+            )))
+        }
+    }
+    fn completed(run_id: RunId, task_id: TaskId, seq: u64, summary: &str) -> RuntimeEventEnvelope {
+        RuntimeEventEnvelope {
+            run_id,
+            seq,
+            timestamp_ms: seq,
+            event: RuntimeEvent::TaskCompleted {
+                task_id,
+                anchor_revision: seq,
+                summary: summary.into(),
+                artifacts: Vec::new(),
+                final_output_digest: Some(summary.into()),
+            },
+        }
+    }
+
+    fn restored(run_id: RunId, predecessor: RunId) -> RuntimeEventEnvelope {
+        RuntimeEventEnvelope {
+            run_id,
+            seq: 1,
+            timestamp_ms: 1,
+            event: RuntimeEvent::RuntimeRestored {
+                checkpoint_version: crate::checkpoint::RUNTIME_CHECKPOINT_VERSION,
+                restored_run_id: predecessor,
+                current_run_id: run_id,
+                focus_revision: agent_contracts::RestoreRevision {
+                    old: 0,
+                    restored: 1,
+                    effective: 1,
+                },
+                surface_revision: agent_contracts::RestoreRevision {
+                    old: 0,
+                    restored: 1,
+                    effective: 1,
+                },
+                rebased_tasks: 0,
+                rebased_task_sample: Vec::new(),
+                capabilities_applied: false,
+            },
+        }
+    }
+
+    #[tokio::test]
+    async fn retired_completion_survives_two_cold_restores() {
+        let task = TaskId::new();
+        let current = RunId::new();
+        let predecessor = RunId::new();
+        let original = RunId::new();
+        let backend = Arc::new(Journal {
+            reads: Mutex::new(Vec::new()),
+            rows: std::collections::HashMap::from([
+                (current, vec![restored(current, predecessor)]),
+                (predecessor, vec![restored(predecessor, original)]),
+                (
+                    original,
+                    vec![completed(original, task, 3, "original proof")],
+                ),
+            ]),
+        });
+        let journal: Option<Arc<dyn EventJournal>> = Some(backend.clone());
+        let result = cold_completion_lookup_in(&journal, &[current, predecessor], task)
+            .await
+            .unwrap();
+        assert!(
+            matches!(result, TaskCompletionLookup::Retired { summary, .. } if summary == "original proof"),
+            "older completion was lost after the cold restore"
+        );
+        assert_eq!(
+            *backend.reads.lock().unwrap(),
+            vec![current, predecessor, original]
+        );
+    }
+
+    #[tokio::test]
+    async fn missing_ancestor_trace_is_incomplete_even_with_duplicate_links() {
+        let current = RunId::new();
+        let missing = RunId::new();
+        let backend = Arc::new(Journal {
+            reads: Mutex::new(Vec::new()),
+            rows: std::collections::HashMap::from([(
+                current,
+                vec![
+                    restored(current, missing),
+                    restored(current, missing),
+                    restored(current, current),
+                ],
+            )]),
+        });
+        let journal: Option<Arc<dyn EventJournal>> = Some(backend.clone());
+        assert_eq!(
+            cold_completion_lookup_in(&journal, &[current], TaskId::new())
+                .await
+                .unwrap(),
+            TaskCompletionLookup::BeyondJournalWindow
+        );
+        assert_eq!(*backend.reads.lock().unwrap(), vec![current, missing]);
+    }
+
+    #[tokio::test]
+    async fn restore_ancestry_search_stays_within_its_partition_budget() {
+        let predecessors: Vec<_> = std::iter::repeat_with(RunId::new).take(66).collect();
+        let backend = Arc::new(Journal {
+            reads: Mutex::new(Vec::new()),
+            rows: predecessors
+                .windows(2)
+                .map(|pair| (pair[0], vec![restored(pair[0], pair[1])]))
+                .collect(),
+        });
+        let journal: Option<Arc<dyn EventJournal>> = Some(backend.clone());
+        assert_eq!(
+            cold_completion_lookup_in(&journal, &predecessors[..1], TaskId::new())
+                .await
+                .unwrap(),
+            TaskCompletionLookup::BeyondJournalWindow
+        );
+        assert_eq!(
+            backend.reads.lock().unwrap().as_slice(),
+            &predecessors[..65]
+        );
+    }
+    #[tokio::test]
+    async fn review_newest_run_completion_wins_over_ancestor_records() {
+        let task = TaskId::new();
+        let current = RunId::new();
+        let ancestor = RunId::new();
+        let backend = Arc::new(Journal {
+            reads: Mutex::new(Vec::new()),
+            rows: std::collections::HashMap::from([
+                (
+                    current,
+                    vec![
+                        completed(current, task, 1, "first"),
+                        completed(current, task, 2, "latest"),
+                    ],
+                ),
+                (ancestor, vec![completed(ancestor, task, 100, "old")]),
+            ]),
+        });
+        let journal: Option<Arc<dyn EventJournal>> = Some(backend.clone());
+        let result = cold_completion_lookup_in(&journal, &[current, ancestor], task)
+            .await
+            .unwrap();
+        assert!(
+            matches!(result, TaskCompletionLookup::Retired { summary, final_output_digest: Some(digest), .. }
+            if summary == "latest" && digest == "latest")
+        );
+        assert_eq!(*backend.reads.lock().unwrap(), vec![current]);
+    }
+
+    /// Toggle the compact read while sharing the same immutable source to
+    /// compare the old bounded traversal with the indexed traversal.
+    struct CountedFileJournal {
+        journal: agent_storage::FileEventJournal,
+        compact: bool,
+        tail_scans: std::sync::atomic::AtomicUsize,
+    }
+
+    #[async_trait::async_trait]
+    impl EventJournal for CountedFileJournal {
+        async fn append(&self, _: &RuntimeEventEnvelope) -> AgentResult<()> {
+            panic!("completion lookup must be read-only")
+        }
+
+        async fn indexed_run_history(
+            &self,
+            run: RunId,
+            task: TaskId,
+        ) -> AgentResult<Option<agent_contracts::IndexedRunHistory>> {
+            if self.compact {
+                self.journal.indexed_run_history(run, task).await
+            } else {
+                Ok(None)
+            }
+        }
+
+        async fn indexed_task_completion(
+            &self,
+            run: RunId,
+            task: TaskId,
+        ) -> AgentResult<Option<RuntimeEventEnvelope>> {
+            self.journal.indexed_task_completion(run, task).await
+        }
+
+        async fn read_tail(
+            &self,
+            run: RunId,
+            limit: usize,
+        ) -> AgentResult<Option<(Vec<RuntimeEventEnvelope>, bool)>> {
+            self.tail_scans
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            self.journal.read_tail(run, limit).await
+        }
+    }
+
+    async fn open_lookup(
+        directory: &std::path::Path,
+        compact: bool,
+    ) -> (Arc<CountedFileJournal>, Option<Arc<dyn EventJournal>>) {
+        let counted = Arc::new(CountedFileJournal {
+            journal: agent_storage::FileEventJournal::open(directory)
+                .await
+                .unwrap(),
+            compact,
+            tail_scans: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let journal: Arc<dyn EventJournal> = counted.clone();
+        (counted, Some(journal))
+    }
+
+    #[tokio::test]
+    async fn long_cold_history_spans_indexed_and_legacy_runs_without_tail_scans() {
+        use std::sync::atomic::Ordering::Relaxed;
+
+        const RUNS: usize = 320;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        let task = TaskId::new();
+        let chain: Vec<_> = std::iter::repeat_with(RunId::new).take(RUNS).collect();
+        let journal = agent_storage::FileEventJournal::open(path).await.unwrap();
+        for (i, &run) in chain.iter().enumerate() {
+            let first = if i == 0 {
+                completed(run, task, 1, "oldest run proof")
+            } else {
+                restored(run, chain[i - 1])
+            };
+            if i % 7 == 1 {
+                // A legacy or crash-closed trace without any index or seal.
+                let mut encoded = serde_json::to_vec(&first).unwrap();
+                encoded.push(b'\n');
+                std::fs::write(path.join(format!("{run}.jsonl")), encoded).unwrap();
+                continue;
+            }
+            journal.append(&first).await.unwrap();
+            let mut seq = 1;
+            if matches!(i, 0 | 100) {
+                // The completion and a restore link precede the ordinary
+                // 8 MiB tail window in different runs.
+                let manifest = "x".repeat(512 * 1024);
+                for _ in 0..18 {
+                    seq += 1;
+                    journal
+                        .append(&RuntimeEventEnvelope {
+                            run_id: run,
+                            seq,
+                            timestamp_ms: seq,
+                            event: RuntimeEvent::ContextFrameShadow {
+                                manifest: manifest.clone(),
+                            },
+                        })
+                        .await
+                        .unwrap();
+                }
+            }
+            seq += 1;
+            journal
+                .append(&RuntimeEventEnvelope {
+                    run_id: run,
+                    seq,
+                    timestamp_ms: seq,
+                    event: RuntimeEvent::RunCompleted,
+                })
+                .await
+                .unwrap();
+        }
+        // A valid but unrelated completion must never join this lineage.
+        let unrelated = RunId::new();
+        journal
+            .append(&completed(unrelated, task, 1, "different lineage"))
+            .await
+            .unwrap();
+        journal.flush().await.unwrap();
+        drop(journal);
+
+        let roots = [chain[RUNS - 1]];
+        let (legacy, raw) = open_lookup(path, false).await;
+        assert_eq!(
+            cold_completion_lookup_in(&raw, &roots, task).await.unwrap(),
+            TaskCompletionLookup::BeyondJournalWindow
+        );
+        assert_eq!(legacy.tail_scans.load(Relaxed), 65);
+
+        let (indexed, lookup) = open_lookup(path, true).await;
+        let started = std::time::Instant::now();
+        for _ in 0..5 {
+            let result = cold_completion_lookup_in(&lookup, &roots, task)
+                .await
+                .unwrap();
+            assert!(
+                matches!(result, TaskCompletionLookup::Retired { summary, .. } if summary == "oldest run proof")
+            );
+        }
+        eprintln!(
+            "{RUNS} partitions, five indexed queries in {:?}, {} raw tail scans",
+            started.elapsed(),
+            indexed.tail_scans.load(Relaxed)
+        );
+        assert_eq!(indexed.tail_scans.load(Relaxed), 0);
+        assert_eq!(
+            cold_completion_lookup_in(&lookup, &roots, TaskId::new())
+                .await
+                .unwrap(),
+            TaskCompletionLookup::Unknown
+        );
+
+        // A corrupted summary cannot make the long partition look like it
+        // has no restore links. Its bounded tail is still incomplete.
+        let summary_path = path
+            .join(".completion-index-v1")
+            .join(chain[100].to_string())
+            .join("run-history-v1.json");
+        let original = std::fs::read(&summary_path).unwrap();
+        let mut altered: serde_json::Value = serde_json::from_slice(&original).unwrap();
+        altered["history"]["entries"]["restores"] = serde_json::json!({});
+        std::fs::write(&summary_path, serde_json::to_vec(&altered).unwrap()).unwrap();
+        assert_eq!(
+            cold_completion_lookup_in(&lookup, &roots, task)
+                .await
+                .unwrap(),
+            TaskCompletionLookup::BeyondJournalWindow
+        );
+        std::fs::write(summary_path, original).unwrap();
+
+        // A missing source breaks the lineage, even with a sealed index on disk.
+        std::fs::remove_file(path.join(format!("{}.jsonl", chain[100]))).unwrap();
+        assert_eq!(
+            cold_completion_lookup_in(&lookup, &roots, task)
+                .await
+                .unwrap(),
+            TaskCompletionLookup::BeyondJournalWindow
+        );
+    }
 }

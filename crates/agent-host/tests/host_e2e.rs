@@ -45,10 +45,15 @@ struct Composed {
 }
 
 async fn compose_workspace(root: &std::path::Path) -> anyhow::Result<Composed> {
+    compose_workspace_with_model(root, Arc::new(agent_compose::MockModelTransport)).await
+}
+
+async fn compose_workspace_with_model(
+    root: &std::path::Path,
+    model: Arc<dyn agent_contracts::ModelTransport>,
+) -> anyhow::Result<Composed> {
     let workspace = agent_workspace::Workspace::open(root).await?;
     let lock = SingleInstance::acquire(workspace.state_dir())?;
-    let model: Arc<dyn agent_contracts::ModelTransport> =
-        Arc::new(agent_compose::MockModelTransport);
     let context_engine = build_context_engine(
         ContextPolicy::Rolling,
         workspace.state_dir(),
@@ -58,6 +63,15 @@ async fn compose_workspace(root: &std::path::Path) -> anyhow::Result<Composed> {
         None,
     )
     .await?;
+    compose_fixture_with_context(workspace, lock, context_engine, model).await
+}
+
+async fn compose_fixture_with_context(
+    workspace: agent_workspace::Workspace,
+    lock: SingleInstance,
+    context_engine: Arc<dyn agent_contracts::ContextEngine>,
+    model: Arc<dyn agent_contracts::ModelTransport>,
+) -> anyhow::Result<Composed> {
     let verification_recipes = Arc::new(tool_runtime::VerificationRecipes::discover(&workspace)?);
     let host_policies = Arc::new(
         HostToolPolicyRegistry::with_builtins_and_verification(&verification_recipes)
@@ -1351,7 +1365,9 @@ async fn grants_revoke_on_disconnect(endpoint: LocalEndpoint) -> anyhow::Result<
     let dir = tempfile::tempdir()?;
     let fixture = compose_workspace(dir.path()).await?;
     fixture.composed.instance.start().await?;
-    let server = start_server(&fixture, endpoint, true).await?;
+    // The first client also checks readiness. A throwaway probe could still
+    // hold its grant when the baseline assertion runs.
+    let server = start_server(&fixture, endpoint, false).await?;
     assert_eq!(
         server.registry.live_sessions(),
         0,
@@ -1780,11 +1796,36 @@ async fn subscribe_delivers_runtime_events(endpoint: LocalEndpoint) -> anyhow::R
 /// runtime's own bounded broadcast channel plus the kernel buffer — never
 /// unbounded host memory — and the wind-down cancels its forwarder through
 /// the same interrupt path as every other parked connection.
+struct CancelledByOperatorModel(Arc<tokio::sync::Notify>);
+
+#[async_trait::async_trait]
+impl agent_contracts::ModelTransport for CancelledByOperatorModel {
+    fn capabilities(&self) -> agent_contracts::ModelCapabilities {
+        agent_contracts::ModelCapabilities::default()
+    }
+
+    async fn complete(
+        &self,
+        request: agent_contracts::ModelRequest,
+    ) -> agent_contracts::AgentResult<agent_contracts::ModelOutput> {
+        self.0.notify_one();
+        request.cancel.cancelled().await;
+        Err(agent_contracts::AgentError::Cancelled)
+    }
+}
+
 async fn slow_subscriber_never_blocks_service_or_stop(
     endpoint: LocalEndpoint,
 ) -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
-    let fixture = compose_workspace(dir.path()).await?;
+    // Hold an actual model operation so cancellation cannot race a mandatory
+    // turn-commit transaction, whose honest outcome is RecoveryRequired.
+    let started = Arc::new(tokio::sync::Notify::new());
+    let fixture = compose_workspace_with_model(
+        dir.path(),
+        Arc::new(CancelledByOperatorModel(started.clone())),
+    )
+    .await?;
     fixture.composed.instance.start().await?;
     let server = start_server(&fixture, endpoint, true).await?;
 
@@ -1823,6 +1864,7 @@ async fn slow_subscriber_never_blocks_service_or_stop(
         ),
     )?);
     assert_eq!(submitted.disposition, WorkSubmitDisposition::Accepted);
+    tokio::time::timeout(std::time::Duration::from_secs(10), started.notified()).await?;
     // Real runtime events now flow into the slow subscriber's forwarder.
     // The healthy client keeps getting prompt, correlated answers.
     for _ in 0..3 {
@@ -2344,8 +2386,10 @@ async fn unix_socket_refuses_a_live_listener_and_cleans_up_on_exit() {
         .map_err(|_| anyhow::anyhow!("serve thread panicked"))
         .unwrap();
     let error = joined.expect_err("a live listener must refuse takeover");
+    let message = error.to_string();
     assert!(
-        error.to_string().contains("already served"),
+        message.contains("already served")
+            || message.contains("already owned by another host generation"),
         "unexpected refusal: {error}"
     );
 
@@ -2475,3 +2519,6 @@ fn uuid_like() -> String {
     let serial = SERIAL.fetch_add(1, Ordering::Relaxed);
     format!("{nanos:x}-{serial}-{}", std::process::id())
 }
+
+#[path = "host_e2e/duplex.rs"]
+mod duplex;

@@ -268,8 +268,7 @@ fn run_bounded_command(
 ) -> Result<BoundedCommandOutput, BoundedCommandError> {
     #[cfg(unix)]
     {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
+        agent_process::configure_process_group(command);
     }
     let mut child = command
         .stdout(Stdio::piped())
@@ -521,11 +520,45 @@ mod tests {
             .trim()
             .parse()
             .unwrap();
+        // The fixture inherits the managed group: setpgid/setsid are denied.
+        // Pin its exact identity for independent test cleanup after the root
+        // has been reaped, instead of requiring the descendant to escape.
+        use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
         let identity = agent_process::capture_process_identity(pid).unwrap();
-        assert!(agent_process::kill_matching_process_tree(
-            identity.pid,
+        let raw = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) };
+        assert!(
+            raw >= 0,
+            "pin fixture descendant: {}",
+            std::io::Error::last_os_error()
+        );
+        let owned = unsafe { OwnedFd::from_raw_fd(raw as i32) };
+        assert!(agent_process::process_identity_matches(
+            pid,
             &identity.identity_token
         ));
+        assert_eq!(
+            unsafe {
+                libc::syscall(
+                    libc::SYS_pidfd_send_signal,
+                    owned.as_raw_fd(),
+                    libc::SIGKILL,
+                    std::ptr::null::<libc::siginfo_t>(),
+                    0,
+                )
+            },
+            0
+        );
+        let mut completion = libc::pollfd {
+            fd: owned.as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        assert_eq!(
+            unsafe { libc::poll(&mut completion, 1, 1000) },
+            1,
+            "fixture cleanup must observe exit through its pinned pidfd"
+        );
+        assert_ne!(completion.revents & libc::POLLIN, 0);
     }
 
     #[test]
@@ -560,12 +593,9 @@ mod tests {
                     .env(FIXTURE_PID_FILE_ENV, pid_file)
                     .stdout(Stdio::inherit())
                     .stderr(Stdio::null());
-                // Give the fixture its own group so identity-checked test
-                // cleanup can terminate it without using the already-reaped
-                // parent's stale PID. The fixture process must outlive this
-                // handler, so the child is reaped on a detached thread.
-                use std::os::unix::process::CommandExt;
-                descendant.process_group(0);
+                // The inherited stdout must outlive this handler while
+                // remaining in the managed group. The parent test pins this
+                // descendant with a pidfd for its independent cleanup.
                 let mut child = descendant.spawn().unwrap();
                 std::thread::spawn(move || {
                     let _ = child.wait();

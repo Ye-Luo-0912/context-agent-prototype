@@ -217,7 +217,7 @@ async fn reconcile_protects_an_older_checkpoints_blob_after_restore() {
         "a recovery-root blob must not be deleted as stale: {report:?}"
     );
     assert!(
-        dir.path().join(format!("{target}.json")).exists(),
+        crate::store::test_body_path(dir.path(), target).exists(),
         "the blob backstop of checkpoint A survives the reconcile"
     );
 
@@ -284,7 +284,7 @@ async fn fetch_rejects_a_tampered_blob() {
     // Valid JSON, same id, changed body: the checksum mismatch must fail
     // the authoritative read, not substitute the bytes.
     std::fs::write(
-        dir.path().join(format!("{externalized_id}.json")),
+        crate::store::test_body_path(dir.path(), externalized_id),
         serde_json::to_vec(&agent_contracts::ContextItem {
             content: "substituted body".into(),
             ..engine
@@ -368,7 +368,7 @@ async fn recall_rejects_a_tampered_blob() {
 
     // Tamper the blob under the same id, then make its entity hot again.
     std::fs::write(
-        dir.path().join(format!("{externalized_id}.json")),
+        crate::store::test_body_path(dir.path(), externalized_id),
         serde_json::to_vec(&agent_contracts::ContextItem {
             content: "substituted body".into(),
             ..engine
@@ -395,7 +395,7 @@ async fn recall_rejects_a_tampered_blob() {
         "the tampered blob must not be recalled: {report:?}"
     );
     assert!(
-        dir.path().join(format!("{externalized_id}.json")).exists(),
+        crate::store::test_body_path(dir.path(), externalized_id).exists(),
         "the rejected blob stays in the store for the reconcile to quarantine"
     );
 }
@@ -1526,7 +1526,7 @@ async fn completion_boundary_storage_gc_honors_retained_checkpoint_roots() {
         let second = seed_dead(&mut state, 1);
         (first, second)
     };
-    let blob = |id: ContextItemId| dir.path().join(format!("{id}.json"));
+    let blob = |id: ContextItemId| crate::store::test_body_path(dir.path(), id);
     assert!(blob(first).exists() && blob(second).exists());
 
     // Step 2: the retained checkpoint's recovery root keeps the blob.

@@ -9,6 +9,50 @@ use crate::engine::{SimpleContextConfig, SimpleContextEngine};
 
 use super::harness::*;
 
+#[tokio::test]
+async fn tb154_episode_selection_uses_creation_order_not_residency_arrival() {
+    let engine = SimpleContextEngine::new(SimpleContextConfig {
+        force_episode_llm_distill: true,
+        ..SimpleContextConfig::default()
+    });
+    open_focus(&engine, "keep the newest exact episode facts").await;
+    let mut state = engine.state.lock().await;
+    let opened = state
+        .scopes
+        .iter()
+        .filter(|s| s.kind == agent_contracts::ScopeKind::Focus)
+        .map(|s| s.opened_tick)
+        .max()
+        .unwrap();
+    let mut ids = Vec::new();
+    for index in 0..10 {
+        let mut item = crate::item::make_item(
+            &state,
+            &engine.config,
+            format!("fact-{index}"),
+            ContextKind::Note,
+            agent_contracts::ContextScope::Task,
+            agent_contracts::ContextRetention::Durable,
+            0.8,
+            Some("test-episode-fact".into()),
+        );
+        item.created_tick = opened + index + 1;
+        ids.push(item.id);
+        state.items.push(item);
+    }
+    let first = crate::distill::plan_episode_distill(&state, &engine.config).unwrap();
+    assert_eq!(first.source_ids, ids[2..]);
+    // Cold/hydrated entries can arrive at the end of the resident vector.
+    // Such physical reordering cannot make an older observation newer.
+    let mut resident = state.items.take_all();
+    resident.reverse();
+    state.items.replace_all(resident);
+    let reordered = crate::distill::plan_episode_distill(&state, &engine.config).unwrap();
+    assert_eq!(reordered.source_ids, first.source_ids);
+    assert_eq!(reordered.source, first.source);
+    assert_eq!(reordered.excluded_sources, first.excluded_sources);
+}
+
 /// Long-task acceptance (`long_task_10k_turns`): over 10,000 task turns the
 /// resident working set is bounded by the current episode plus unresolved
 /// semantic state, not by turn count. Required decisions stay recallable;
@@ -311,6 +355,261 @@ impl BoundedCompactor for FixedCard {
     }
 }
 
+#[derive(Clone)]
+struct CapturedSource(Arc<std::sync::Mutex<Vec<String>>>);
+
+#[async_trait::async_trait]
+impl BoundedCompactor for CapturedSource {
+    async fn compact(&self, request: CompactionRequest) -> AgentResult<CompactionOutput> {
+        self.0.lock().unwrap().push(request.source);
+        Ok(CompactionOutput {
+            text: "The episode was summarized.".into(),
+            ..CompactionOutput::default()
+        })
+    }
+}
+
+#[tokio::test]
+async fn episode_card_keeps_task_memory_when_recent_observations_fill_the_source_limit() {
+    let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let engine = distill_engine(CapturedSource(calls.clone()), 1);
+    open_focus(&engine, "continue the migration with the prior constraints").await;
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "keep the v1 wire format".into(),
+        })
+        .await
+        .unwrap();
+    engine
+        .ingest(ContextIngress::Pin {
+            content: "DECISION_KEEP_V1_WIRE".into(),
+            kind: ContextKind::Constraint,
+        })
+        .await
+        .unwrap();
+    let constraint = engine
+        .inspect(100)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|row| row.kind == ContextKind::Constraint)
+        .unwrap()
+        .id;
+    for index in 0..12 {
+        tool_observation(
+            &engine,
+            &format!("read-{index}"),
+            &format!("RAW_PAGE_{index} {}", "ordinary output ".repeat(14)),
+        )
+        .await;
+    }
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "continue with the implementation".into(),
+        })
+        .await
+        .unwrap();
+    let input = calls.lock().unwrap()[0].clone();
+    assert!(
+        input.contains("DECISION_KEEP_V1_WIRE"),
+        "recent raw observations displaced the task constraint: {input}"
+    );
+    assert!(input.contains("keep the v1 wire format"));
+    assert!(input.chars().count() <= agent_contracts::COMPACTION_SOURCE_CHARS);
+    eprintln!(
+        "episode compactor input {} chars; original constraint and direction included under the eight-source limit",
+        input.chars().count()
+    );
+    {
+        let state = engine.state.lock().await;
+        let card = episode_card(&state);
+        assert!(
+            card.dependencies
+                .iter()
+                .any(|edge| edge.target == constraint)
+        );
+        assert!(card.dependencies.len() <= 8);
+        assert!(card.content.contains("sources stay retrievable"));
+    }
+    // A cold restart keeps the original source and the card's provenance.
+    let restored = distill_engine(FixedCard, 1);
+    restored
+        .restore(engine.checkpoint().await.unwrap())
+        .await
+        .unwrap();
+    let original = restored.fetch_external(constraint).await.unwrap().unwrap();
+    assert_eq!(original.content, "DECISION_KEEP_V1_WIRE");
+    assert!(original.semantic.is_live());
+}
+
+/// A provenance edge names an included source, not complete coverage of
+/// its body. An oversized newest source must disclose the unread suffix to
+/// both the compactor and the eventual model, even with no excluded item.
+#[tokio::test]
+async fn partial_episode_source_is_disclosed_without_claiming_data_loss() {
+    let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let engine = distill_engine(CapturedSource(calls.clone()), 1);
+    open_focus(&engine, "continue the long task").await;
+    let original = format!("{} END_MUST_PRESERVE_CONSTRAINT", "x".repeat(5_000));
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: original.clone(),
+        })
+        .await
+        .unwrap();
+    let source_id = engine
+        .inspect(100)
+        .await
+        .unwrap()
+        .iter()
+        .find(|row| row.kind == ContextKind::UserMessage)
+        .unwrap()
+        .id;
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "rotate to the next step".into(),
+        })
+        .await
+        .unwrap();
+    let input = calls.lock().unwrap()[0].clone();
+    assert_eq!(
+        input.chars().count(),
+        agent_contracts::COMPACTION_SOURCE_CHARS
+    );
+    assert!(input.starts_with("[partial source:"), "{input}");
+    assert!(!input.contains("END_MUST_PRESERVE_CONSTRAINT"));
+    let state = engine.state.lock().await;
+    let card = episode_card(&state);
+    assert!(
+        card.content.contains("partial text from 1 source"),
+        "{}",
+        card.content
+    );
+    assert!(card.content.contains("omitted text stays retrievable"));
+    assert!(
+        card.dependencies
+            .iter()
+            .any(|edge| edge.target == source_id)
+    );
+    drop(state);
+    assert_eq!(
+        engine
+            .fetch_external(source_id)
+            .await
+            .unwrap()
+            .unwrap()
+            .content,
+        original,
+        "the raw source remains intact and fetchable"
+    );
+}
+
+#[tokio::test]
+async fn a_source_exactly_at_the_input_limit_is_not_marked_partial() {
+    let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let engine = distill_engine(CapturedSource(calls.clone()), 1);
+    open_focus(&engine, "continue the long task").await;
+    let original = "x".repeat(agent_contracts::COMPACTION_SOURCE_CHARS);
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: original.clone(),
+        })
+        .await
+        .unwrap();
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "rotate to the next step".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(calls.lock().unwrap()[0], original);
+    let state = engine.state.lock().await;
+    assert!(!episode_card(&state).content.contains("partial text"));
+}
+
+#[tokio::test]
+async fn partial_episode_source_and_excluded_sources_are_reported_separately() {
+    let engine = distill_engine(FixedCard, 3);
+    open_focus(&engine, "continue the long task").await;
+    for content in [
+        "an older source".into(),
+        "x".repeat(2_500),
+        "rotate now".into(),
+    ] {
+        engine
+            .ingest(ContextIngress::UserMessage { content })
+            .await
+            .unwrap();
+    }
+    let state = engine.state.lock().await;
+    let card = episode_card(&state);
+    assert!(
+        card.content.contains("covers 1 of 2 sources"),
+        "{}",
+        card.content
+    );
+    assert!(
+        card.content.contains("partial text from 1 source"),
+        "{}",
+        card.content
+    );
+    assert_eq!(card.dependencies.len(), 1);
+}
+
+/// A legal older/replacement checkpoint may contain an episode card larger
+/// than today's compactor output cap. Reading only its prefix establishes
+/// provenance, but must not retire the unread suffix with the old card.
+#[tokio::test]
+async fn only_complete_prior_episode_card_input_authorizes_supersession() {
+    for chars in [agent_contracts::COMPACTION_SOURCE_CHARS, 4_500] {
+        let engine = distill_engine(FixedCard, 1);
+        open_focus(&engine, "resume a legacy episode card").await;
+        let old_id = {
+            let mut state = engine.state.lock().await;
+            let old = crate::item::make_item(
+                &state,
+                &engine.config,
+                "x".repeat(chars),
+                ContextKind::Summary,
+                agent_contracts::ContextScope::Task,
+                agent_contracts::ContextRetention::Durable,
+                0.8,
+                Some("episode-derived".into()),
+            );
+            let id = old.id;
+            state.items.push(old);
+            id
+        };
+        engine
+            .restore(engine.checkpoint().await.unwrap())
+            .await
+            .unwrap();
+        engine
+            .ingest(ContextIngress::UserMessage {
+                content: "rotate after restore".into(),
+            })
+            .await
+            .unwrap();
+        engine
+            .maintain(ContextMaintenanceTrigger::AfterModel)
+            .await
+            .unwrap();
+        let state = engine.state.lock().await;
+        let old = state.items.iter().find(|item| item.id == old_id).unwrap();
+        assert_eq!(
+            old.semantic.is_live(),
+            chars > agent_contracts::COMPACTION_SOURCE_CHARS,
+            "only complete source input may retire the previous episode card"
+        );
+        assert!(
+            episode_card(&state)
+                .dependencies
+                .iter()
+                .any(|edge| edge.target == old_id)
+        );
+    }
+}
+
 struct FailingCompactor;
 #[async_trait::async_trait]
 impl BoundedCompactor for FailingCompactor {
@@ -319,6 +618,90 @@ impl BoundedCompactor for FailingCompactor {
         _request: CompactionRequest,
     ) -> agent_contracts::AgentResult<CompactionOutput> {
         Err(agent_contracts::AgentError::Model("compactor down".into()))
+    }
+}
+
+struct EmptySuccessfulCompactor;
+
+#[async_trait::async_trait]
+impl BoundedCompactor for EmptySuccessfulCompactor {
+    async fn compact(&self, _request: CompactionRequest) -> AgentResult<CompactionOutput> {
+        Ok(CompactionOutput {
+            text: " \n ".into(),
+            input_tokens: 140,
+            output_tokens: 9,
+            usage_identity: agent_contracts::UsageIdentity::Observed,
+            ..CompactionOutput::default()
+        })
+    }
+}
+
+#[tokio::test]
+async fn fallback_episode_cards_never_retire_a_prior_card_as_a_successful_summary() {
+    for mode in 0..4 {
+        let compactor: Arc<dyn BoundedCompactor> = match mode {
+            0 => Arc::new(FixedCard),
+            1 => Arc::new(FailingCompactor),
+            2 => Arc::new(EmptySuccessfulCompactor),
+            _ => Arc::new(EmptySummaryWithUsage),
+        };
+        let engine = SimpleContextEngine::new(SimpleContextConfig {
+            episode_rotate_threshold: 0.0,
+            episode_max_user_turns: 1,
+            force_episode_llm_distill: true,
+            ..SimpleContextConfig::default()
+        })
+        .with_compactor(compactor);
+        open_focus(&engine, "retain an unsummarized episode card").await;
+        let old_id = {
+            let mut state = engine.state.lock().await;
+            let old = crate::item::make_item(
+                &state,
+                &engine.config,
+                format!("{} TAIL_CONSTRAINT", "x".repeat(496)),
+                ContextKind::Summary,
+                agent_contracts::ContextScope::Task,
+                agent_contracts::ContextRetention::Durable,
+                0.8,
+                Some("episode-derived".into()),
+            );
+            let id = old.id;
+            state.items.push(old);
+            id
+        };
+        engine
+            .ingest(ContextIngress::UserMessage {
+                content: "rotate the episode".into(),
+            })
+            .await
+            .unwrap();
+        let report = engine
+            .maintain(ContextMaintenanceTrigger::AfterModel)
+            .await
+            .unwrap();
+        let state = engine.state.lock().await;
+        let old = state.items.iter().find(|item| item.id == old_id).unwrap();
+        assert_eq!(
+            old.semantic.is_live(),
+            mode != 0,
+            "only a successful nonempty summary may replace a completely included prior card (mode {mode})"
+        );
+        if mode != 0 {
+            let card = episode_card(&state);
+            assert!(card.content.starts_with("[episode distill incomplete"));
+            assert!(
+                !card.content.contains("TAIL_CONSTRAINT"),
+                "fallback cap must exercise the unread suffix"
+            );
+        }
+        if mode >= 2 {
+            assert_eq!(report.compactions[0].input_tokens, 140);
+            assert_eq!(report.compactions[0].output_tokens, 9);
+            assert_eq!(
+                report.compactions[0].usage_identity,
+                agent_contracts::UsageIdentity::Observed
+            );
+        }
     }
 }
 
@@ -333,14 +716,14 @@ impl BoundedCompactor for EmptySummaryWithUsage {
         _request: CompactionRequest,
     ) -> agent_contracts::AgentResult<CompactionOutput> {
         Err(agent_contracts::AgentError::EmptyCompactionSummary {
-            usage: agent_contracts::ModelUsage {
+            usage: Box::new(agent_contracts::ModelUsage {
                 input_tokens: Some(140),
                 output_tokens: Some(9),
                 cached_input_tokens: Some(90),
                 attempts: 1,
                 retries: 0,
                 ..Default::default()
-            },
+            }),
         })
     }
 }

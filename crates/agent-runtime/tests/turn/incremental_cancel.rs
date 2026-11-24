@@ -101,6 +101,7 @@ impl ModelTransport for TwoReadsModel {
                 })
                 .collect(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }

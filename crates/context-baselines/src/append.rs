@@ -11,7 +11,7 @@ use std::sync::Mutex as StdMutex;
 use agent_contracts::{
     AgentError, AgentResult, ContextDiagnostics, ContextEngine, ContextIngress,
     ContextMaintenanceReport, ContextMaintenanceTrigger, ContextQuery, ContextSelection,
-    ContextStateTransition, MaterializedContext, ScopeId, ScopeKind, ScoreBreakdown,
+    ContextStateTransition, MaterializedContext, ScopeId, ScopeKind, ScoreBreakdown, TaskId,
 };
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -24,8 +24,19 @@ use crate::shared::{
 struct AppendState {
     records: Vec<Record>,
     turn: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    focus_task_id: Option<TaskId>,
     #[serde(default)]
     materialization_revision: u64,
+}
+
+impl AppendState {
+    fn diagnostics(&self) -> ContextDiagnostics {
+        ContextDiagnostics {
+            focus_task_id: self.focus_task_id,
+            ..active_diagnostics(&self.records, None, 0)
+        }
+    }
 }
 
 /// Baseline A context engine: append-only, no maintenance.
@@ -51,8 +62,16 @@ impl Default for AppendOnlyEngine {
 impl ContextEngine for AppendOnlyEngine {
     async fn ingest(&self, ingress: ContextIngress) -> AgentResult<()> {
         let mut state = self.state.lock().expect("append-only state poisoned");
-        if matches!(ingress, ContextIngress::UserMessage { .. }) {
-            state.turn += 1;
+        match &ingress {
+            ContextIngress::UserMessage { .. } => state.turn += 1,
+            ContextIngress::FocusChanged { focus } => state.focus_task_id = Some(focus.task_id),
+            ContextIngress::FocusCleared => state.focus_task_id = None,
+            ContextIngress::TaskCompleted { task_id, .. }
+                if task_id.is_none() || *task_id == state.focus_task_id =>
+            {
+                state.focus_task_id = None;
+            }
+            _ => {}
         }
         let records = records_for_ingress(&ingress, state.turn);
         state.records.extend(records);
@@ -65,7 +84,7 @@ impl ContextEngine for AppendOnlyEngine {
     ) -> AgentResult<ContextMaintenanceReport> {
         let state = self.state.lock().expect("append-only state poisoned");
         Ok(ContextMaintenanceReport {
-            diagnostics: active_diagnostics(&state.records, None, 0),
+            diagnostics: state.diagnostics(),
             turn: state.turn,
             ..ContextMaintenanceReport::default()
         })
@@ -127,13 +146,13 @@ impl ContextEngine for AppendOnlyEngine {
             // returning an empty miss set that would read as "all satisfied".
             required_misses: crate::shared::required_claim_misses(&query.hints),
             optional_misses: Default::default(),
-            diagnostics: active_diagnostics(&state.records, None, 0),
+            diagnostics: state.diagnostics(),
         })
     }
 
     async fn diagnostics(&self) -> AgentResult<ContextDiagnostics> {
         let state = self.state.lock().expect("append-only state poisoned");
-        Ok(active_diagnostics(&state.records, None, 0))
+        Ok(state.diagnostics())
     }
 
     async fn inspect(&self, limit: usize) -> AgentResult<Vec<agent_contracts::ContextItemSummary>> {
@@ -156,5 +175,48 @@ impl ContextEngine for AppendOnlyEngine {
             .map_err(|e| AgentError::Internal(format!("append-only restore: {e}")))?;
         *self.state.lock().expect("append-only state poisoned") = restored;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agent_contracts::FocusState;
+
+    #[tokio::test]
+    async fn checkpoint_preserves_focus_from_typed_ingress() {
+        let task = TaskId::new();
+        let engine = AppendOnlyEngine::new();
+        engine
+            .ingest(ContextIngress::FocusChanged {
+                focus: FocusState::for_task(task, "append history"),
+            })
+            .await
+            .unwrap();
+        engine
+            .ingest(ContextIngress::TaskCompleted {
+                task_id: Some(TaskId::new()),
+                summary: "a different task finished".into(),
+            })
+            .await
+            .unwrap();
+
+        let restored = AppendOnlyEngine::new();
+        restored
+            .restore(engine.checkpoint().await.unwrap())
+            .await
+            .unwrap();
+        assert_eq!(
+            restored.diagnostics().await.unwrap().focus_task_id,
+            Some(task)
+        );
+        restored
+            .ingest(ContextIngress::TaskCompleted {
+                task_id: Some(task),
+                summary: "the active task finished".into(),
+            })
+            .await
+            .unwrap();
+        assert_eq!(restored.diagnostics().await.unwrap().focus_task_id, None);
     }
 }

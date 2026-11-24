@@ -51,6 +51,11 @@ pub struct ProofVerifierOutcome {
 /// proof-refresh transaction. `None` in services disables the transaction.
 #[async_trait::async_trait]
 pub trait ProofVerifier: Send + Sync {
+    /// Host route identity for isolated verification resources, not PASS proof.
+    fn workspace_scope_identity(&self) -> Option<String> {
+        None
+    }
+
     /// Resolve one deterministic exact recipe directly from the current
     /// host-owned coverage declaration. The default is fail-closed: hosts
     /// without an authoritative domain table cannot invent a route. Runtime

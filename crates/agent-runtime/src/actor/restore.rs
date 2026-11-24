@@ -13,6 +13,11 @@ impl RuntimeActor {
         checkpoint: RuntimeCheckpoint,
     ) -> AgentResult<u64> {
         self.ensure_no_active_turn()?;
+        if !self.state.usage_audit_failures.is_empty() || self.state.usage_audit_overflow {
+            return Err(AgentError::RecoveryRequired(
+                "usage audit has unresolved writes; an older checkpoint cannot settle them".into(),
+            ));
+        }
         // EXEC-10 (R3-09): a parked commit transaction (an explicit
         // completion's terminal freeze waiting on its checkpoint maintenance,
         // or a safe-point prepare carrying frozen debt) is isolated from
@@ -35,19 +40,60 @@ impl RuntimeActor {
             ));
         }
         checkpoint.validate()?;
+        self.check_steering_restore(&checkpoint)?;
+        for task in &checkpoint.tasks.tasks {
+            if task.status != crate::task::TaskStatus::Completed
+                && self.state.tasks.completion_of(task.id).is_some()
+            {
+                return Err(AgentError::InvalidRequest(format!(
+                    "checkpoint would reopen completed task {}",
+                    task.id
+                )));
+            }
+        }
+        if self
+            .state
+            .autonomous_budgets
+            .keys()
+            .any(|id| !checkpoint.tasks.tasks.iter().any(|task| task.id == *id))
+        {
+            return Err(AgentError::InvalidRequest(
+                "checkpoint omits a live autonomous budget; restore a snapshot that retains it"
+                    .into(),
+            ));
+        }
+        if self.state.autonomous_policy.is_none()
+            && checkpoint
+                .tasks
+                .tasks
+                .iter()
+                .any(|task| task.resume.autonomous_budget.is_some())
+        {
+            return Err(AgentError::InvalidRequest(
+                "checkpoint carries an autonomous budget; enable the matching autonomous execution policy before restore".into(),
+            ));
+        }
+        self.services.validate_task_workspace()?;
+        let expected_binding = self.services.task_workspace_binding();
+        match (expected_binding, checkpoint.run_metadata.task_workspace_binding.as_ref()) {
+            (None, None) => {}
+            (Some(expected), Some(recorded))
+                if expected.fingerprint() == recorded.fingerprint() => {}
+            _ => return Err(AgentError::InvalidRequest("checkpoint workspace isolation binding differs from this host; restore refused before mutation".into())),
+        }
         // EXEC-6 (R2-02): the decoded, validated checkpoint is at hand — take
         // its typed sealed references now. Finalization never re-reads or
         // scans any payload. A new restore also resets the previous run's
         // degradation facts; they are re-derived from this restore's
         // admission outcome, never accumulated across restores.
-        let protected_runs = protected_runs_from_checkpoint(&checkpoint);
-        self.state.restore_evidence_degraded = Vec::new();
+        let protection = protected_run_projection_from_checkpoint(&checkpoint);
         // CorePort is private to this single actor. No other component can
         // advance the authority epoch between this prefix proof and the CAS
         // below. A late tool may append operation truth in between, which is
         // safe: ancestor validation permits the append, and the epoch bump
         // fences that result before restored state becomes visible.
         self.validate_restore_authority(&checkpoint)?;
+        let budget_recovery = Box::pin(self.recover_autonomous_budgets(&checkpoint)).await?;
 
         // Restore may load an older checkpoint into a still-running actor.
         // Treat the restored focus as a new epoch so source revisions never
@@ -74,25 +120,58 @@ impl RuntimeActor {
             event_cover_seq: _,
             terminal_commit: _,
         } = checkpoint;
-        // Install the debts immediately: any restore failure path fences
-        // mutation anyway, and finalization runs the reconciliation pass.
-        self.state.unresolved_ack_debts = restored_ack_debts;
-
         let mut restored_requirement_high_water = self.state.task_requirement_high_water.clone();
+        let mut restored_user_direction_high_water =
+            self.state.user_direction_management_high_water;
         for task in self.state.tasks.list_records() {
+            let cache_ledger = task.cache_session.ledger();
+            if (cache_ledger.premium_committed_or_reserved > 0
+                || cache_ledger.bootstrap_requests > 0
+                || cache_ledger.profile.is_some())
+                && !tasks.tasks.iter().any(|restored| restored.id == task.id)
+            {
+                return Err(AgentError::InvalidRequest(format!(
+                    "checkpoint omits task {} with observed cache budget; retain its accounting before restore",
+                    task.id
+                )));
+            }
             restored_requirement_high_water
                 .entry(task.id)
                 .and_modify(|revision| {
                     *revision = (*revision).max(task.tool_requirements.revision);
                 })
                 .or_insert(task.tool_requirements.revision);
+            let revision = task.directive_history.management_revision;
+            restored_user_direction_high_water = Some(
+                restored_user_direction_high_water.map_or(revision, |seen| seen.max(revision)),
+            );
         }
+
+        // Every restored task must move past the pre-restore process floor.
+        // Compare against that fixed basis, so an incoming exhausted task
+        // does not change another row's preflight halfway through this loop.
+        let user_direction_restore_floor = restored_user_direction_high_water;
 
         // Record which task revisions had to move past a live-process CAS
         // high-water mark. The event sample stays bounded.
         let mut rebased_tasks = 0usize;
         let mut rebased_task_sample: Vec<TaskId> = Vec::new();
         for task in &mut tasks.tasks {
+            if let Some(live_revision) = user_direction_restore_floor
+                && live_revision >= task.directive_history.management_revision
+            {
+                task.directive_history.management_revision =
+                    live_revision.checked_add(1).ok_or_else(|| {
+                        AgentError::InvalidRequest(format!(
+                            "task {} user-direction management revision is exhausted",
+                            task.id
+                        ))
+                    })?;
+            }
+            let revision = task.directive_history.management_revision;
+            restored_user_direction_high_water = Some(
+                restored_user_direction_high_water.map_or(revision, |seen| seen.max(revision)),
+            );
             if let Some(live_revision) = restored_requirement_high_water.get(&task.id).copied()
                 && live_revision >= task.tool_requirements.revision
             {
@@ -117,6 +196,10 @@ impl RuntimeActor {
         // visible. Consuming one epoch when context restore later fails is
         // safe; installing restored state before a failed fence is not.
         let restore_id = self.bump_generation()?;
+        // All revision preflight checks passed and Core fenced the old
+        // generation. From this point a restore failure keeps mutation
+        // fenced, and finalization reconciles the restored ACK debts.
+        self.state.unresolved_ack_debts = restored_ack_debts;
         // Durability watermarks are process-local: the loaded checkpoint
         // is itself this segment's durability proof, so pre-restore
         // bookkeeping must not fence continuation after a restore. The
@@ -134,10 +217,35 @@ impl RuntimeActor {
         // Context and task authority become visible together. The host
         // capability plane is still outstanding, so keep the recovery fence
         // raised and retain the event fields for finalization.
+        let mut retained_cache_sessions = Vec::new();
+        for task in &mut tasks.tasks {
+            if let Some(live) = self.state.tasks.get(task.id) {
+                task.resume.merge_live_output_recovery(&live.resume);
+                live.cache_session
+                    .retain_ledger_after_restore(&task.cache_ledger);
+                retained_cache_sessions.push((task.id, live.cache_session.clone()));
+            }
+        }
         self.state.tasks.restore(tasks);
+        self.state
+            .autonomous_budgets
+            .extend(budget_recovery.budgets);
+        self.state.autonomous_recovery_blocks = budget_recovery.blocked;
+        self.retire_completed_autonomous_budgets();
+        for (task_id, session) in retained_cache_sessions {
+            if let Some(task) = self.state.tasks.get_mut(task_id) {
+                task.cache_session = session;
+            }
+        }
+        self.state.tasks.invalidate_validation_after_run_restore();
         self.state.task_id = current_task_id;
+        // Publish new recovery facts only after validation and Core restore
+        // succeed. A rejected restore must not erase prior degradation.
+        self.state.restore_evidence_degraded = Vec::new();
+        self.state.restore_evidence_omitted_runs = protection.omitted_unique_runs;
         self.state.last_assistant_artifact = None;
         self.state.task_requirement_high_water = restored_requirement_high_water;
+        self.state.user_direction_management_high_water = restored_user_direction_high_water;
         self.state.focus_revision = restored_focus_revision;
         self.state.last_surface_revision =
             self.state.last_surface_revision.max(last_surface_revision);
@@ -158,7 +266,8 @@ impl RuntimeActor {
             },
             rebased_tasks,
             rebased_task_sample,
-            protected_runs,
+            protected_runs: protection.runs,
+            omitted_protected_runs: protection.omitted_unique_runs,
         });
         Ok(restore_id)
     }
@@ -204,6 +313,7 @@ impl RuntimeActor {
         restore_id: u64,
         capabilities_applied: bool,
     ) -> AgentResult<()> {
+        self.services.validate_task_workspace()?;
         self.ensure_no_active_turn()?;
         let pending = self.state.pending_restore.as_ref().ok_or_else(|| {
             AgentError::InvalidRequest(
@@ -220,6 +330,7 @@ impl RuntimeActor {
         // EXEC-6 (R2-02): taken from the pending borrow up front; the pending
         // slot itself is consumed below once the restore commits.
         let protected_runs = pending.protected_runs.clone();
+        let omitted_protected_runs = pending.omitted_protected_runs;
         // EXEC-8 (R2-09): the restored run's durable journal partition stays
         // reachable for cold completion lookups. Bounded: a long restore
         // chain keeps the most recent ancestors.
@@ -298,7 +409,7 @@ impl RuntimeActor {
                         .await
                     {
                         Ok(admission) => {
-                            if !admission.unadmitted.is_empty() {
+                            if !admission.unadmitted.is_empty() || omitted_protected_runs > 0 {
                                 // Typed degradation: the restore succeeded,
                                 // but the bounded lineage could not carry
                                 // every protected reference. The named
@@ -317,6 +428,7 @@ impl RuntimeActor {
                                     .core
                                     .emit_event(RuntimeEvent::RestoreEvidenceDegraded {
                                         unadmitted_runs,
+                                        omitted_runs: Some(omitted_protected_runs),
                                     })
                                     .await;
                             }
@@ -333,6 +445,7 @@ impl RuntimeActor {
                                 .core
                                 .emit_event(RuntimeEvent::RestoreEvidenceDegraded {
                                     unadmitted_runs,
+                                    omitted_runs: Some(omitted_protected_runs),
                                 })
                                 .await;
                             let _ = self
@@ -345,6 +458,18 @@ impl RuntimeActor {
                                 .await;
                         }
                     }
+                } else if omitted_protected_runs > 0 {
+                    let _ = self
+                        .core
+                        .emit_event(RuntimeEvent::RestoreEvidenceDegraded {
+                            unadmitted_runs: Vec::new(),
+                            omitted_runs: Some(omitted_protected_runs),
+                        })
+                        .await;
+                }
+                if let Err(error) = self.reconcile_input_checkpoint().await {
+                    self.require_effect_recovery(error.to_string()).await;
+                    return Err(error);
                 }
                 Ok(())
             }
@@ -444,15 +569,30 @@ impl RuntimeActor {
 /// or anywhere else — is not a captured reference and grants nothing.
 /// Parsing is total (`ArtifactLocator::parse_sealed`): a value that does not
 /// parse is skipped, never guessed, and no byte shape can panic extraction.
-/// The set is deduplicated and capped; overflow keeps the earliest entrants,
-/// mirroring the bounded lineage it feeds.
-fn protected_runs_from_checkpoint(checkpoint: &RuntimeCheckpoint) -> Vec<RunId> {
+/// Names are capped while the omitted unique-run count remains exact. The
+/// bounded candidate projection never pretends to enumerate every reference.
+#[derive(Debug, Default)]
+struct ProtectedRunProjection {
+    runs: Vec<RunId>,
+    omitted_unique_runs: usize,
+}
+
+fn protected_run_projection_from_checkpoint(
+    checkpoint: &RuntimeCheckpoint,
+) -> ProtectedRunProjection {
+    // The validated checkpoint already bounds source and evidence counts.
+    // Retain only 64 candidates, but deduplicate the full typed reference
+    // set so repeated omitted references do not inflate the coverage fact.
+    let mut seen = std::collections::HashSet::new();
     let mut runs: Vec<RunId> = Vec::new();
-    fn consider(value: Option<&str>, runs: &mut Vec<RunId>) {
+    let mut omitted_unique_runs = 0usize;
+    fn consider(
+        value: Option<&str>,
+        runs: &mut Vec<RunId>,
+        seen: &mut std::collections::HashSet<RunId>,
+        omitted: &mut usize,
+    ) {
         const MAX_PROTECTED_RUNS: usize = 64;
-        if runs.len() >= MAX_PROTECTED_RUNS {
-            return;
-        }
         let Some(value) = value else {
             return;
         };
@@ -460,27 +600,260 @@ fn protected_runs_from_checkpoint(checkpoint: &RuntimeCheckpoint) -> Vec<RunId> 
             return;
         };
         let run = locator.run_id();
-        if !runs.contains(&run) {
+        if !seen.insert(run) {
+            return;
+        }
+        if runs.len() < MAX_PROTECTED_RUNS {
             runs.push(run);
+        } else {
+            *omitted += 1;
         }
     }
     for task in &checkpoint.tasks.tasks {
         if let Some(directive) = &task.current_directive {
-            consider(directive.input.body_ref.as_deref(), &mut runs);
+            consider(
+                directive.input.body_ref.as_deref(),
+                &mut runs,
+                &mut seen,
+                &mut omitted_unique_runs,
+            );
+        }
+        for directive in &task.directive_history.prior {
+            consider(
+                directive.input.body_ref.as_deref(),
+                &mut runs,
+                &mut seen,
+                &mut omitted_unique_runs,
+            );
+        }
+        // Native, durable observation fields are active evidence references.
+        // Do not scan producer text or parse locators out of stdout. Sealed
+        // identities keep their existing confinement and digest checks.
+        for observation in &task.resume.validation_observations {
+            consider(
+                observation.output_ref.as_deref(),
+                &mut runs,
+                &mut seen,
+                &mut omitted_unique_runs,
+            );
+        }
+        for check in &task.resume.validation_check_observations {
+            consider(
+                check.observation.output_ref.as_deref(),
+                &mut runs,
+                &mut seen,
+                &mut omitted_unique_runs,
+            );
+            if let Some(prior) = &check.unresolved {
+                consider(
+                    prior.observation.output_ref.as_deref(),
+                    &mut runs,
+                    &mut seen,
+                    &mut omitted_unique_runs,
+                );
+            }
         }
     }
     for record in &checkpoint.tasks.completed {
-        consider(record.final_output_ref.as_deref(), &mut runs);
+        consider(
+            record.final_output_ref.as_deref(),
+            &mut runs,
+            &mut seen,
+            &mut omitted_unique_runs,
+        );
         for artifact in &record.artifacts {
-            consider(Some(artifact.as_str()), &mut runs);
+            consider(
+                Some(artifact.as_str()),
+                &mut runs,
+                &mut seen,
+                &mut omitted_unique_runs,
+            );
         }
     }
-    runs
+    // Notes consume remaining admission space after user directions and
+    // authoritative validation/closure references. Optional memory cannot
+    // displace the instruction needed to continue this task.
+    for task in &checkpoint.tasks.tasks {
+        for note in &task.resume.task_notes.entries {
+            for source in &note.evidence {
+                consider(
+                    source.artifact_ref.as_deref(),
+                    &mut runs,
+                    &mut seen,
+                    &mut omitted_unique_runs,
+                );
+            }
+        }
+    }
+    // Optional replay acceleration uses only the remaining admission space.
+    for task in &checkpoint.tasks.tasks {
+        for read in &task.resume.carried_reads {
+            consider(
+                Some(&read.artifact_ref),
+                &mut runs,
+                &mut seen,
+                &mut omitted_unique_runs,
+            );
+        }
+    }
+    ProtectedRunProjection {
+        runs,
+        omitted_unique_runs,
+    }
+}
+
+#[cfg(test)]
+fn protected_runs_from_checkpoint(checkpoint: &RuntimeCheckpoint) -> Vec<RunId> {
+    protected_run_projection_from_checkpoint(checkpoint).runs
 }
 
 #[cfg(test)]
 mod exec6_extraction_tests {
     use super::*;
+
+    #[test]
+    fn carried_read_artifact_admission_preserves_user_direction_roots() {
+        let mut checkpoint = many_source_runs(64);
+        let expected = protected_runs_from_checkpoint(&checkpoint);
+        let run = RunId::new();
+        let digest = ContentDigest::sha256_bytes(b"test read body").to_string();
+        checkpoint.tasks.tasks[0].resume.carried_reads.push(
+            crate::execution::body_cache::CarriedReadBody {
+                window: agent_contracts::FileBodyWindow {
+                    path: "input.txt".into(),
+                    revision: Some(digest.clone()),
+                    covers_file: true,
+                    complete: true,
+                    ..Default::default()
+                },
+                artifact_ref: format!("artifact://v1/{run}/runtime-read-window/{digest}"),
+            },
+        );
+        checkpoint.validate().unwrap();
+        let projection = protected_run_projection_from_checkpoint(&checkpoint);
+        assert_eq!(projection.runs, expected);
+        assert_eq!(projection.omitted_unique_runs, 1);
+    }
+
+    #[test]
+    fn note_artifact_admission_cannot_displace_original_user_directions() {
+        let mut checkpoint = many_source_runs(64);
+        let expected = protected_runs_from_checkpoint(&checkpoint);
+        let run_id = RunId::new();
+        let task = &mut checkpoint.tasks.tasks[0];
+        let digest = ContentDigest::sha256_bytes(b"note source");
+        task.resume
+            .task_notes
+            .entries
+            .push(agent_contracts::TaskNote {
+                task_id: task.id,
+                id: "memory".into(),
+                revision: 1,
+                kind: agent_contracts::TaskNoteKind::Finding,
+                text: "historical finding".into(),
+                directive_revision: 1,
+                basis: None,
+                evidence: vec![agent_contracts::TaskNoteEvidence {
+                    run_id,
+                    turn_id: TurnId::new(),
+                    call_id: "read".into(),
+                    tool: "fs.read".into(),
+                    ok: true,
+                    failure: None,
+                    summary: "read".into(),
+                    output_digest: digest,
+                    artifact_ref: Some(format!("artifact://v1/{run_id}/fs-read/{digest}")),
+                    resources: Vec::new(),
+                    absent_path: None,
+                    observed_body: None,
+                    verification: None,
+                }],
+            });
+        let projection = protected_run_projection_from_checkpoint(&checkpoint);
+        assert_eq!(projection.runs, expected);
+        assert_eq!(projection.omitted_unique_runs, 1);
+    }
+
+    fn many_source_runs(count: usize) -> RuntimeCheckpoint {
+        let mut checkpoint = empty_checkpoint();
+        for n in 0..count {
+            let task = TaskId::new();
+            let body = format!("retained source {n}");
+            let digest = agent_contracts::ContentDigest::sha256_bytes(body.as_bytes()).to_string();
+            let run = RunId::new();
+            let input = agent_contracts::RuntimeInputEnvelope::user_dialogue(
+                body.clone(),
+                Some(agent_contracts::RuntimeInputId::new()),
+                Some(task),
+                None,
+                Some(format!("artifact://v1/{run}/user-input/{digest}")),
+                Some(digest),
+            )
+            .with_lifecycle(agent_contracts::InputLifecycle::Applied);
+            checkpoint
+                .tasks
+                .tasks
+                .push(crate::checkpoint::TaskRecordSnapshot {
+                    cache_ledger: Default::default(),
+                    id: task,
+                    goal: body.clone(),
+                    status: crate::task::TaskStatus::Suspended,
+                    created_at_ms: 0,
+                    last_active_ms: 0,
+                    tool_requirements: Default::default(),
+                    anchor: Default::default(),
+                    resume: Default::default(),
+                    turn_intent: body.clone(),
+                    directive_history: Default::default(),
+                    current_directive: Some(
+                        crate::TaskDirective::capture(task, &body, input).unwrap(),
+                    ),
+                });
+        }
+        checkpoint.validate().unwrap();
+        checkpoint
+    }
+
+    #[test]
+    fn tb159_protected_run_overflow_is_accounted_for_instead_of_silent() {
+        let checkpoint = many_source_runs(70);
+        let runs = protected_run_projection_from_checkpoint(&checkpoint);
+        assert_eq!(runs.runs.len(), 64);
+        assert_eq!(runs.omitted_unique_runs, 6);
+        assert_eq!(
+            runs.runs.len() + runs.omitted_unique_runs,
+            70,
+            "every typed run must be either named or explicitly counted as omitted"
+        );
+
+        let mut duplicate = checkpoint;
+        let existing = duplicate.tasks.tasks[68]
+            .current_directive
+            .as_ref()
+            .unwrap()
+            .input
+            .body_ref
+            .as_ref()
+            .unwrap();
+        let producer = agent_contracts::ArtifactLocator::parse_sealed(existing)
+            .unwrap()
+            .run_id();
+        let source = duplicate.tasks.tasks[69]
+            .current_directive
+            .as_mut()
+            .unwrap();
+        source.input.body_ref = Some(format!(
+            "artifact://v1/{producer}/user-input/{}",
+            source.input.digest.as_ref().unwrap()
+        ));
+        duplicate.validate().unwrap();
+        let deduplicated = protected_run_projection_from_checkpoint(&duplicate);
+        assert_eq!(deduplicated.runs.len(), 64);
+        assert_eq!(
+            deduplicated.omitted_unique_runs, 5,
+            "two omitted references from one run count once"
+        );
+    }
 
     fn sealed_locator(run: RunId, owner: &str) -> String {
         format!(
@@ -489,10 +862,52 @@ mod exec6_extraction_tests {
         )
     }
 
+    #[test]
+    fn necessary_evidence_protects_sealed_observation_refs_without_scanning_raw_text() {
+        let mut checkpoint = empty_checkpoint();
+        let referenced = RunId::new();
+        let text_only = RunId::new();
+        let mut resume = crate::execution::ExecutionState::default();
+        resume
+            .validation_observations
+            .push(agent_contracts::ValidationObservationView {
+                output_ref: Some(sealed_locator(referenced, "process")),
+                output_tail: sealed_locator(text_only, "stdout-data"),
+                ..Default::default()
+            });
+        checkpoint
+            .tasks
+            .tasks
+            .push(crate::checkpoint::TaskRecordSnapshot {
+                cache_ledger: Default::default(),
+                id: TaskId::new(),
+                goal: "preserve original evidence".into(),
+                status: crate::task::TaskStatus::Active,
+                created_at_ms: 0,
+                last_active_ms: 0,
+                tool_requirements: Default::default(),
+                anchor: Default::default(),
+                resume,
+                turn_intent: String::new(),
+                directive_history: Default::default(),
+                current_directive: None,
+            });
+        assert_eq!(
+            protected_runs_from_checkpoint(&checkpoint),
+            vec![referenced]
+        );
+        checkpoint.tasks.tasks[0].resume.validation_observations[0].output_ref = Some(format!(
+            "annotated {}",
+            sealed_locator(text_only, "process")
+        ));
+        assert!(protected_runs_from_checkpoint(&checkpoint).is_empty());
+    }
+
     fn empty_checkpoint() -> RuntimeCheckpoint {
         crate::checkpoint::RuntimeCheckpoint {
             version: crate::checkpoint::RUNTIME_CHECKPOINT_VERSION,
             run_metadata: crate::checkpoint::RunMetadata {
+                task_workspace_binding: None,
                 run_id: RunId::new(),
                 created_at_ms: 1,
                 provider_profile_digest: String::new(),
@@ -584,6 +999,7 @@ mod exec6_extraction_tests {
             .tasks
             .tasks
             .push(crate::checkpoint::TaskRecordSnapshot {
+                cache_ledger: Default::default(),
                 id: TaskId::new(),
                 goal: "g".into(),
                 status: crate::task::TaskStatus::Active,
@@ -593,6 +1009,7 @@ mod exec6_extraction_tests {
                 anchor: Default::default(),
                 resume: Default::default(),
                 turn_intent: String::new(),
+                directive_history: Default::default(),
                 current_directive: Some(crate::TaskDirective {
                     input: directive_input,
                     inline_body: None,

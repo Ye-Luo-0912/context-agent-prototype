@@ -20,8 +20,8 @@ futures-util.workspace = true
 tracing = { workspace = true }
 
 [dev-dependencies]
-context-baselines = { path = "../context-baselines" }
 agent-storage = { workspace = true }
+context-baselines = { path = "../context-baselines" }
 context-simple = { workspace = true }
 agent-workspace = { workspace = true }
 tool-runtime = { workspace = true }

@@ -20,6 +20,7 @@ tempfile = "3"
 libc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+uuid.workspace = true
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_System_JobObjects",

@@ -228,7 +228,9 @@ impl PluginRegistry {
 
         let mut results = Vec::new();
         for test in &tests {
-            results.push(run_test_command(&test.command, timeout).await);
+            let mut result = run_test_command(&test.command, timeout).await;
+            result.id = test.id.clone();
+            results.push(result);
         }
         Ok(PluginTestReport {
             package: id.to_string(),
@@ -606,7 +608,7 @@ async fn run_test_command(command: &[String], timeout: Duration) -> PluginTestRe
     // until the child is reaped below.
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
-    let drain =
+    let mut drain =
         tokio::spawn(
             async move { drain_output(stdout, stderr, PLUGIN_TEST_OUTPUT_TAIL_BYTES).await },
         );
@@ -622,12 +624,23 @@ async fn run_test_command(command: &[String], timeout: Duration) -> PluginTestRe
             (None, kill_ok)
         }
     };
-    let tail = drain.await.unwrap_or_default();
+    let (tail, drain_complete) =
+        match tokio::time::timeout(PLUGIN_TEST_TAIL_DRAIN_GRACE, &mut drain).await {
+            Ok(Ok(result)) => result,
+            _ => {
+                drain.abort();
+                let _ = drain.await;
+                (String::new(), false)
+            }
+        };
 
     let exit_code = status.and_then(|s| s.code());
     let timed_out = status.is_none();
-    let ok = !timed_out && exit_code == Some(0);
+    let ok = !timed_out && exit_code == Some(0) && drain_complete;
     let mut tail = tail;
+    if !drain_complete {
+        tail.push_str(" (self-check output drain was not confirmed)");
+    }
     if timed_out && !kill_ok {
         tail.push_str(" (the check process tree could not be killed)");
     }
@@ -648,32 +661,46 @@ async fn drain_output(
     stdout: Option<tokio::process::ChildStdout>,
     stderr: Option<tokio::process::ChildStderr>,
     cap_bytes: u64,
-) -> String {
-    let stdout_buf = bounded_read(stdout, cap_bytes).await;
-    let stderr_buf = bounded_read(stderr, cap_bytes).await;
-    format!(
-        "{}{}",
-        String::from_utf8_lossy(&stdout_buf),
-        String::from_utf8_lossy(&stderr_buf)
+) -> (String, bool) {
+    let ((stdout_buf, stdout_complete), (stderr_buf, stderr_complete)) = tokio::join!(
+        bounded_read(stdout, cap_bytes),
+        bounded_read(stderr, cap_bytes)
+    );
+    (
+        format!(
+            "{}{}",
+            String::from_utf8_lossy(&stdout_buf),
+            String::from_utf8_lossy(&stderr_buf)
+        ),
+        stdout_complete && stderr_complete,
     )
 }
 
-/// Read one stream up to the cap plus one byte (the extra byte marks
-/// truncation), within the drain budget.
-async fn bounded_read<R>(stream: Option<R>, cap_bytes: u64) -> Vec<u8>
+/// Keep a bounded tail while draining through EOF. The caller applies a
+/// drain deadline only after the command exits or times out.
+async fn bounded_read<R>(stream: Option<R>, cap_bytes: u64) -> (Vec<u8>, bool)
 where
     R: tokio::io::AsyncRead + Unpin,
 {
-    let Some(stream) = stream else {
-        return Vec::new();
+    let Some(mut stream) = stream else {
+        return (Vec::new(), true);
     };
-    let mut buf = Vec::new();
-    let _ = tokio::time::timeout(
-        PLUGIN_TEST_TAIL_DRAIN_GRACE,
-        stream.take(cap_bytes + 1).read_to_end(&mut buf),
-    )
-    .await;
-    buf
+    let mut tail = std::collections::VecDeque::new();
+    let mut buffer = [0u8; 4096];
+    loop {
+        match stream.read(&mut buffer).await {
+            Ok(0) => return (tail.into_iter().collect(), true),
+            Ok(n) => {
+                for byte in &buffer[..n] {
+                    if tail.len() >= cap_bytes as usize {
+                        tail.pop_front();
+                    }
+                    tail.push_back(*byte);
+                }
+            }
+            Err(_) => return (tail.into_iter().collect(), false),
+        }
+    }
 }
 
 fn clip_tail(text: &str) -> String {
@@ -717,7 +744,7 @@ async fn kill_tree(child: &mut tokio::process::Child) -> bool {
     {
         if let Some(pid) = child.id() {
             tokio::process::Command::new("kill")
-                .args(["-KILL", &format!("-{pid}")])
+                .args(["-KILL", "--", &format!("-{pid}")])
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .status()
@@ -1793,5 +1820,24 @@ mod tests {
             .skill_read("pack", "nested")
             .expect("a nested regular file must read");
         assert_eq!(body.body, "# nested howto");
+    }
+
+    #[tokio::test]
+    async fn review_verbose_successful_self_check_keeps_draining_both_pipes() {
+        let command = if cfg!(windows) {
+            vec!["powershell".into(), "-NoProfile".into(), "-Command".into(),
+                "1..100 | ForEach-Object { [Console]::Out.WriteLine('x' * 1000); [Console]::Error.WriteLine('y' * 1000) }; [Console]::Out.WriteLine('CHECK_COMPLETE'); [Console]::Error.WriteLine('CHECK_COMPLETE')".into()]
+        } else {
+            vec!["sh".into(), "-c".into(), "i=0; while [ $i -lt 2000 ]; do printf 'output-line-0123456789\\n'; printf 'error-line-0123456789\\n' >&2; i=$((i+1)); done; printf 'CHECK_COMPLETE\\n'; printf 'CHECK_COMPLETE\\n' >&2".into()]
+        };
+        let result = run_test_command(&command, Duration::from_secs(10)).await;
+        assert!(
+            result.ok,
+            "a successful verbose self-check was changed by diagnostic truncation: {result:?}"
+        );
+        assert!(
+            result.output_tail.contains("CHECK_COMPLETE"),
+            "the retained tail must reach the real command exit"
+        );
     }
 }

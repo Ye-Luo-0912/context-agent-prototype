@@ -3,7 +3,9 @@
 //! Prompt, ContextHints, and tool-surface policy all read this snapshot.
 //! Do not clone `ExecutionState` and replay `TurnFrame` per consumer.
 
-use agent_contracts::{ResourceKey, TaskProgressView};
+use agent_contracts::{
+    ResourceKey, TaskProgressView, TaskVerificationView, VerificationProgressState,
+};
 
 use crate::task::TaskAnchor;
 
@@ -39,13 +41,38 @@ impl RoundExecutionSnapshot {
         focus_goal: Option<&str>,
         anchor: Option<&TaskAnchor>,
         has_external_context: bool,
+        task_verification: Option<Box<TaskVerificationView>>,
     ) -> Self {
-        let due = state.verification_due_now(turn_intent);
+        use VerificationProgressState as State;
+        let due = task_verification.as_ref().map_or_else(
+            || state.verification_due_now(turn_intent),
+            |view| {
+                let waiting = ExecutionState::turn_requests_complete(turn_intent)
+                    || ExecutionState::turn_requests_verify(turn_intent);
+                if !view.criteria.is_empty() {
+                    return view.criteria.iter().any(|row| {
+                        row.state == State::Failed || (waiting && row.state != State::Current)
+                    });
+                }
+                !view.recipes.iter().any(|row| row.state == State::Current)
+                    && (waiting || view.recipes.iter().any(|row| row.state == State::Failed))
+            },
+        );
+        // Current/evolvable scope selects advisory rows. Historical origin
+        // and mere age cannot resolve a still-open failure.
+        let mut working_set = vec![turn_intent];
+        if let Some(anchor) = anchor {
+            working_set.push(&anchor.current_interpretation);
+            working_set.push(&anchor.next_action);
+            working_set.extend(anchor.open_loops.iter().map(String::as_str));
+        }
+        let mut progress = state.view_for_working_set(&working_set);
+        progress.task_verification = task_verification;
         Self {
             // The round snapshot is the model frame's progress source. The
             // current stall/frontier state remains visible until a real
             // frontier advance resets it.
-            progress: state.view_emitting(),
+            progress,
             foreground_resources: state.foreground_resources(turn_intent),
             verification: VerificationProjection {
                 validity: state.validity(),

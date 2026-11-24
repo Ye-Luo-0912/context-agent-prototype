@@ -105,7 +105,7 @@ pub(crate) async fn missing_path_output(
         entries.join(", ")
     };
     let hint = format!("parent `{parent}` exists; entries: [{listing}]");
-    tool_failure_output(
+    let mut output = tool_failure_output(
         call_id,
         tool_name,
         ToolFailureClass::PathNotFound,
@@ -119,7 +119,16 @@ pub(crate) async fn missing_path_output(
             "parent_entries": entries,
             "recovery_hint": hint,
         }),
-    )
+    );
+    if tool_name == "fs.read" {
+        output.set_native_execution_facts(
+            agent_contracts::ToolExecutionFacts::empty()
+                .with_observed_absence(path)
+                .with_mutation_bound(false)
+                .with_verification(false),
+        );
+    }
+    output
 }
 
 /// A file/directory mutation whose immediate parent is absent needs a

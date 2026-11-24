@@ -116,14 +116,135 @@ async fn unified_search_pages_and_spills_to_the_workspace() {
         "a catalog larger than the page must spill to an artifact"
     );
     assert!(
-        output.model_content.lines().count() <= 2,
+        output
+            .model_content
+            .lines()
+            .filter(|line| line.contains('\t'))
+            .count()
+            <= 2,
         "the model must only see the bounded page: {}",
         output.model_content
     );
     assert_eq!(output.metadata["has_more"], true);
+    let cursor = output.metadata["next_cursor"].as_str().unwrap();
+    assert!(
+        output
+            .model_content
+            .contains(&format!("next_cursor={cursor}"))
+    );
+    assert!(
+        output
+            .model_content
+            .contains(output.artifact_ref.as_deref().unwrap())
+    );
     assert_eq!(
         output.metadata["total"], 4,
         "fs.read + three capability tools"
+    );
+}
+
+#[tokio::test]
+async fn unified_search_continues_the_ranked_page_after_its_last_hit() {
+    let registry = Arc::new(agent_runtime::CapabilityRegistry::new());
+    let capability = DemoCapability::with_authority(
+        "ranked-tools",
+        &[],
+        [
+            ("aaa.find", "Find needle in indexed source."),
+            ("bbb.find", "Find needle in file titles."),
+            ("zzz.needle", "Exact-name tool for needle."),
+        ]
+        .into_iter()
+        .map(|(name, description)| agent_contracts::ToolSpec {
+            name: name.into(),
+            description: description.into(),
+            input_schema: json!({"type":"object"}),
+            risk: agent_contracts::ToolRisk::ReadOnly,
+            ..Default::default()
+        })
+        .collect(),
+    );
+    registry.register(Arc::new(capability)).unwrap();
+    let dispatcher = CapabilityAwareDispatcher::new(Arc::new(StubTools), registry.clone());
+    let run_id = RunId::new();
+    let request = |arguments| ToolExecutionRequest {
+        run_id,
+        call: ToolCall {
+            id: "ranked".into(),
+            name: agent_contracts::CAPABILITY_MANAGE.into(),
+            arguments,
+        },
+        effect_context: None,
+        cancel: CancellationToken::new(),
+    };
+    let ToolOutcome::Value(first) = dispatcher
+        .execute(request(json!({"op":"search","query":"needle","limit":1})))
+        .await
+        .unwrap()
+    else {
+        panic!("search returns a value");
+    };
+    assert_eq!(first.metadata["descriptors"][0]["ref"]["id"], "zzz.needle");
+    let cursor = first.metadata["next_cursor"]
+        .as_str()
+        .unwrap_or("zzz.needle");
+    let ToolOutcome::Value(next) = dispatcher
+        .execute(request(
+            json!({"op":"search","query":"needle","limit":1,"cursor":cursor}),
+        ))
+        .await
+        .unwrap()
+    else {
+        panic!("search returns a value");
+    };
+    assert_eq!(
+        next.metadata["descriptors"][0]["ref"]["id"], "aaa.find",
+        "lower alphabetic names still follow the first ranked hit: {next:?}"
+    );
+    let last_cursor = next.metadata["next_cursor"].as_str().unwrap();
+    let ToolOutcome::Value(last) = dispatcher
+        .execute(request(
+            json!({"op":"search","query":"needle","limit":1,"cursor":last_cursor}),
+        ))
+        .await
+        .unwrap()
+    else {
+        panic!("search returns a value");
+    };
+    assert_eq!(last.metadata["descriptors"][0]["ref"]["id"], "bbb.find");
+    assert_eq!(last.metadata["has_more"], false);
+    assert!(last.metadata["next_cursor"].is_null());
+
+    registry
+        .register(Arc::new(DemoCapability::with_authority(
+            "added-tools",
+            &[],
+            vec![agent_contracts::ToolSpec {
+                name: "added.needle".into(),
+                description: "Another needle result.".into(),
+                input_schema: json!({"type":"object"}),
+                risk: agent_contracts::ToolRisk::ReadOnly,
+                ..Default::default()
+            }],
+        )))
+        .unwrap();
+    let ToolOutcome::Value(stale) = dispatcher
+        .execute(request(
+            json!({"op":"search","query":"needle","limit":1,"cursor":cursor}),
+        ))
+        .await
+        .unwrap()
+    else {
+        panic!("stale search returns a value");
+    };
+    assert!(!stale.ok);
+    assert_eq!(stale.metadata["pagination_status"], "stale_cursor");
+    assert_eq!(stale.metadata["miss"], "stale_revision");
+    assert!(stale.artifact_ref.is_none());
+    assert!(
+        stale
+            .model_content
+            .contains("Restart the search without cursor")
     );
 }
 

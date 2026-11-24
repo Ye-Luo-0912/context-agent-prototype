@@ -60,7 +60,7 @@ impl RetrySchedule {
             .unwrap_or(self.max_delay)
             .min(self.max_delay);
         let jittered = (self.jitter)(exponential, retry_number).min(self.max_delay);
-        let retry_after = match error {
+        let retry_after = match error.failure_source() {
             AgentError::TransportRetryAfter { retry_after_ms, .. } => {
                 Duration::from_millis(u64::from(retry_after_ms.get())).min(self.max_delay)
             }
@@ -114,6 +114,9 @@ fn retry_class(error: &AgentError) -> Option<RetryClass> {
     let error = error.failure_source();
     match error {
         AgentError::Transport {
+            retryable: true, ..
+        }
+        | AgentError::ModelTransport {
             retryable: true, ..
         }
         | AgentError::TransportRetryAfter { .. } => Some(RetryClass::Transport),
@@ -242,7 +245,7 @@ impl KnownAttemptUsage {
 
     fn settle(&mut self, usage: &ModelUsage) {
         match &mut self.0 {
-            Some(total) => merge_known_usage(total, usage),
+            Some(total) => total.add_reported(usage),
             None => self.0 = Some(usage.clone()),
         }
     }
@@ -254,28 +257,6 @@ impl KnownAttemptUsage {
     fn take_record(&mut self) -> Option<ModelUsage> {
         self.0.take()
     }
-}
-
-/// Saturating merge of the counters the provider actually reported. A counter
-/// absent on both sides stays absent on the total; one side reporting is kept
-/// verbatim. Attempts/retries are transport counters stamped elsewhere.
-fn merge_known_usage(total: &mut ModelUsage, addition: &ModelUsage) {
-    fn add(target: &mut Option<u64>, source: Option<u64>) {
-        if source.is_some() || target.is_some() {
-            *target = Some(target.unwrap_or(0).saturating_add(source.unwrap_or(0)));
-        }
-    }
-    add(&mut total.input_tokens, addition.input_tokens);
-    add(&mut total.output_tokens, addition.output_tokens);
-    add(&mut total.cached_input_tokens, addition.cached_input_tokens);
-    add(
-        &mut total.cache_write_input_tokens,
-        addition.cache_write_input_tokens,
-    );
-    add(
-        &mut total.cache_miss_input_tokens,
-        addition.cache_miss_input_tokens,
-    );
 }
 
 /// A cancellation must stay readable as a cancellation through
@@ -347,6 +328,12 @@ const MAX_RETRY_METRICS_BYTES: u64 = 4 * 1024 * 1024;
 static NEXT_RETRY_OBSERVER_INSTANCE: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
+// Independent transports retain independent tags, but share append ordering.
+// A process-wide gate also covers aliases of the same file without retaining
+// a registry of host-supplied paths. This bounded diagnostic channel is not a
+// hot token stream; cross-process writers remain outside its contract.
+static RETRY_METRICS_WRITE_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Persists the transport's typed retry records as JSONL (one line per
 /// record) under the path the host selects. Without a path it is a no-op and
 /// the stderr retry line remains the human channel.
@@ -356,12 +343,6 @@ pub struct JsonlRetryObserver {
     /// sharing one metrics file stay attributable:
     /// `(transport_instance, call_seq)` pairs uniquely.
     instance: u64,
-    /// Serializes appends for this process so the remaining-cap accounting
-    /// and the line write are one observation; a line that would cross the
-    /// cap is dropped whole, never partial-appended. Cross-process writers
-    /// are out of scope for this best-effort diagnostic channel, but every
-    /// line is still one complete JSON value.
-    gate: std::sync::Mutex<()>,
 }
 
 impl JsonlRetryObserver {
@@ -371,7 +352,6 @@ impl JsonlRetryObserver {
             path,
             instance: NEXT_RETRY_OBSERVER_INSTANCE
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-            gate: std::sync::Mutex::new(()),
         }
     }
 
@@ -388,13 +368,16 @@ impl JsonlRetryObserver {
 
     fn append(&self, kind: &str, record: &impl serde::Serialize) {
         let Some(path) = &self.path else { return };
-        let Ok(line) = serde_json::to_string(
+        let Ok(mut line) = serde_json::to_vec(
             &serde_json::json!({ "kind": kind, "transport": self.instance, "record": record }),
         ) else {
             return;
         };
+        line.push(b'\n');
         use std::io::Write;
-        let _guard = self.gate.lock().expect("retry metrics observer poisoned");
+        let _guard = RETRY_METRICS_WRITE_GATE
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let result = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -402,12 +385,12 @@ impl JsonlRetryObserver {
             .and_then(|mut file| {
                 let current = file.metadata().map(|meta| meta.len()).unwrap_or(0);
                 let line_bytes = line.len() as u64;
-                // Exact remaining accounting: the line's own byte length
-                // decides, so the artifact cannot drift past the cap.
+                // Capacity and append are serialized across all observers;
+                // the complete buffer includes its newline.
                 if current.saturating_add(line_bytes) > MAX_RETRY_METRICS_BYTES {
                     return Ok(());
                 }
-                writeln!(file, "{line}")?;
+                file.write_all(&line)?;
                 file.flush()
             });
         if let Err(error) = result {
@@ -423,6 +406,104 @@ impl RetryObserver for JsonlRetryObserver {
 
     fn on_stage(&self, stage: &CallStage) {
         self.append("stage", stage);
+    }
+}
+
+#[cfg(test)]
+mod jsonl_concurrency_regressions {
+    use super::*;
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::sync::Barrier;
+
+    struct LogFile(std::path::PathBuf);
+
+    impl LogFile {
+        fn new() -> Self {
+            let directory = std::env::temp_dir().join(format!(
+                "retry-log-regression-{}-{}",
+                std::process::id(),
+                SystemTime::now()
+                    .duration_since(SystemTime::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            std::fs::create_dir(&directory).unwrap();
+            Self(directory.join("retry.jsonl"))
+        }
+    }
+
+    impl Drop for LogFile {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+            let _ = std::fs::remove_dir(self.0.parent().unwrap());
+        }
+    }
+
+    fn incident(call_seq: u64) -> RetryIncident {
+        RetryIncident {
+            call_seq,
+            class: RetryClass::Transport,
+            attempt: 2,
+            class_retry_number: 1,
+            total_attempt_limit: 3,
+            delay_ms: 0,
+        }
+    }
+
+    #[test]
+    fn independent_jsonl_observers_serialize_complete_lines_and_keep_writer_identity() {
+        const WRITERS: usize = 8;
+        const RECORDS: u64 = 500;
+        let file = LogFile::new();
+        let barrier = Arc::new(Barrier::new(WRITERS));
+        std::thread::scope(|scope| {
+            for _ in 0..WRITERS {
+                let observer = JsonlRetryObserver::new(Some(file.0.clone()));
+                let barrier = barrier.clone();
+                scope.spawn(move || {
+                    for seq in 0..RECORDS {
+                        barrier.wait();
+                        observer.on_incident(&incident(seq));
+                    }
+                });
+            }
+        });
+        let text = std::fs::read_to_string(&file.0).unwrap();
+        assert!(text.ends_with('\n'));
+        assert!(text.len() < MAX_RETRY_METRICS_BYTES as usize);
+        let mut writers = BTreeMap::<u64, BTreeSet<u64>>::new();
+        for line in text.lines() {
+            let row: serde_json::Value = serde_json::from_str(line).unwrap();
+            let transport = row["transport"].as_u64().unwrap();
+            let seq = row["record"]["call_seq"].as_u64().unwrap();
+            assert!(writers.entry(transport).or_default().insert(seq));
+        }
+        assert_eq!(writers.len(), WRITERS);
+        assert!(writers.values().all(|seqs| seqs.len() == RECORDS as usize));
+    }
+
+    #[test]
+    fn jsonl_byte_cap_counts_newline_at_exact_and_one_byte_short_boundaries() {
+        let file = LogFile::new();
+        let observer = JsonlRetryObserver::new(Some(file.0.clone()));
+        observer.on_incident(&incident(0));
+        let bytes = std::fs::metadata(&file.0).unwrap().len();
+        let handle = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&file.0)
+            .unwrap();
+        handle.set_len(MAX_RETRY_METRICS_BYTES - bytes).unwrap();
+        observer.on_incident(&incident(0));
+        assert_eq!(
+            std::fs::metadata(&file.0).unwrap().len(),
+            MAX_RETRY_METRICS_BYTES
+        );
+        handle.set_len(MAX_RETRY_METRICS_BYTES - bytes + 1).unwrap();
+        observer.on_incident(&incident(0));
+        assert_eq!(
+            std::fs::metadata(&file.0).unwrap().len(),
+            MAX_RETRY_METRICS_BYTES - bytes + 1
+        );
     }
 }
 
@@ -510,11 +591,26 @@ fn retry_delay(
 /// Provider error bodies are deliberately omitted: durable typed evidence is
 /// the destination, and intermediate bodies may contain sensitive data.
 fn retry_reason_label(error: &AgentError) -> &'static str {
-    match error {
+    // Usage envelopes preserve billing evidence, not the diagnostic cause.
+    // Peel them only for this fixed label; retry classification, authorization
+    // and settlement keep their existing paths and never mutate here.
+    let mut cause = error;
+    while let AgentError::FailedWithUsage { source, .. } = cause {
+        cause = source;
+    }
+    match cause {
         AgentError::ModelProtocol {
             kind: ModelProtocolErrorKind::MalformedToolCall,
             ..
         } => "malformed tool-call JSON",
+        AgentError::ModelTransport {
+            problem: agent_contracts::ModelTransportProblem::Timeout,
+            ..
+        } => "provider wait timeout",
+        AgentError::ModelTransport {
+            problem: agent_contracts::ModelTransportProblem::IncompleteStream,
+            ..
+        } => "incomplete provider stream",
         AgentError::TransportRetryAfter { .. }
         | AgentError::Transport {
             retryable: true, ..
@@ -548,6 +644,21 @@ pub struct RetryingTransport<T: ModelTransport> {
     /// measure outcomes rather than render live deltas; interactive hosts
     /// keep the live mode where already-emitted output blocks a replay.
     buffering: bool,
+    usage_policy: RetryUsagePolicy,
+}
+
+#[derive(Clone, Copy, Default)]
+struct RetryUsagePolicy {
+    every_retry: bool,
+    tool_format_retry: bool,
+}
+
+impl RetryUsagePolicy {
+    fn rejects(&self, error: &AgentError) -> bool {
+        (self.every_retry
+            || self.tool_format_retry && retry_class(error) == Some(RetryClass::ToolCallFormat))
+            && !fully_reported_usage(error)
+    }
 }
 
 impl<T: ModelTransport> RetryingTransport<T> {
@@ -563,6 +674,7 @@ impl<T: ModelTransport> RetryingTransport<T> {
             observer: Arc::new(NullRetryObserver),
             call_seq: AtomicU64::new(0),
             buffering: false,
+            usage_policy: RetryUsagePolicy::default(),
         }
     }
 
@@ -577,6 +689,7 @@ impl<T: ModelTransport> RetryingTransport<T> {
             observer: Arc::new(NullRetryObserver),
             call_seq: AtomicU64::new(0),
             buffering: true,
+            usage_policy: RetryUsagePolicy::default(),
         }
     }
 
@@ -584,6 +697,23 @@ impl<T: ModelTransport> RetryingTransport<T> {
     /// callers that only want the stderr log line do not have to opt in.
     pub fn with_observer(mut self, observer: Arc<dyn RetryObserver>) -> Self {
         self.observer = observer;
+        self
+    }
+
+    /// A bounded host may refuse replay when this attempt's billable usage
+    /// is unknown. An empty visible sink is not evidence of an unstarted
+    /// remote request. This never relaxes the existing stream replay barrier.
+    pub fn with_require_reported_usage_for_retry(mut self, enabled: bool) -> Self {
+        self.usage_policy.every_retry = enabled;
+        self
+    }
+
+    /// A relay can explicitly authorize an unfinished transport retry, but a
+    /// malformed tool call has no such signal. Require this attempt's usage
+    /// before consuming its independent regeneration credit; prior attempts'
+    /// known usage never settles the current attempt.
+    pub fn with_require_reported_usage_for_format_retry(mut self, enabled: bool) -> Self {
+        self.usage_policy.tool_format_retry = enabled;
         self
     }
 
@@ -634,39 +764,73 @@ impl ModelEventSink for EmissionTrackingSink<'_> {
 
 #[async_trait]
 impl<T: ModelTransport> ModelTransport for RetryingTransport<T> {
+    fn cumulative_budget_feedback(&self) -> Option<agent_contracts::CumulativeBudgetFeedback> {
+        self.inner.cumulative_budget_feedback()
+    }
+    fn cache_capabilities(&self) -> Option<agent_contracts::ModelCacheCapabilities> {
+        self.inner.cache_capabilities()
+    }
     fn capabilities(&self) -> ModelCapabilities {
         self.inner.capabilities()
     }
 
-    async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
-        let call_seq = self.call_seq.fetch_add(1, Ordering::Relaxed);
-        let (mut output, attempts, mut known) = retry(
-            self.max_attempts,
-            &self.schedule,
-            &request.cancel,
-            call_seq,
-            &*self.observer,
-            || self.inner.complete(request.clone()),
-        )
-        .await?;
-        if let Some(usage) = known.take_record() {
-            merge_known_usage(&mut output.usage, &usage);
+    fn prepare_request(&self, request: &mut ModelRequest) -> AgentResult<()> {
+        if request.prepared_cache.is_none() {
+            request.cache_attempt_limit = request
+                .cache_attempt_limit
+                .max(1)
+                .saturating_mul(RetryBudget::new(self.max_attempts).total_attempt_limit);
+            self.inner.prepare_request(request)?;
         }
-        stamp_attempt_usage(&mut output, attempts);
-        Ok(output)
+        Ok(())
+    }
+
+    async fn complete(&self, mut request: ModelRequest) -> AgentResult<ModelOutput> {
+        let owns_preparation = request.prepared_cache.is_none();
+        self.prepare_request(&mut request)?;
+        let result = async {
+            let call_seq = self.call_seq.fetch_add(1, Ordering::Relaxed);
+            let (mut output, attempts, mut known) = retry_with_usage_policy(
+                self.max_attempts,
+                &self.schedule,
+                &request.cancel,
+                call_seq,
+                &*self.observer,
+                self.usage_policy,
+                || self.inner.complete(request.clone()),
+            )
+            .await?;
+            if let Some(usage) = known.take_record() {
+                output.usage.add_reported(&usage);
+            }
+            stamp_attempt_usage(&mut output, attempts);
+            Ok(output)
+        }
+        .await;
+        if owns_preparation {
+            request.finish_cache_request(result.is_ok());
+        }
+        result
     }
 
     async fn complete_stream(
         &self,
-        request: ModelRequest,
+        mut request: ModelRequest,
         sink: &dyn ModelEventSink,
     ) -> AgentResult<ModelOutput> {
+        let owns_preparation = request.prepared_cache.is_none();
+        self.prepare_request(&mut request)?;
         let call_seq = self.call_seq.fetch_add(1, Ordering::Relaxed);
-        if self.buffering {
-            self.complete_stream_buffered(request, sink, call_seq).await
+        let result = if self.buffering {
+            self.complete_stream_buffered(&request, sink, call_seq)
+                .await
         } else {
-            self.complete_stream_live(request, sink, call_seq).await
+            self.complete_stream_live(&request, sink, call_seq).await
+        };
+        if owns_preparation {
+            request.finish_cache_request(result.is_ok());
         }
+        result
     }
 }
 
@@ -701,7 +865,7 @@ impl<T: ModelTransport> RetryingTransport<T> {
     /// that boundary when the sink explicitly says so.
     async fn complete_stream_live(
         &self,
-        request: ModelRequest,
+        request: &ModelRequest,
         sink: &dyn ModelEventSink,
         call_seq: u64,
     ) -> AgentResult<ModelOutput> {
@@ -719,13 +883,16 @@ impl<T: ModelTransport> RetryingTransport<T> {
                 Ok(mut output) => {
                     self.emit_stage(final_stage(&budget, true, None, call_seq), &known);
                     if let Some(usage) = known.take_record() {
-                        merge_known_usage(&mut output.usage, &usage);
+                        output.usage.add_reported(&usage);
                     }
                     stamp_attempt_usage(&mut output, budget.attempts);
                     return Ok(output);
                 }
                 Err(error) => {
                     known.settle_failure(&error);
+                    if self.usage_policy.rejects(&error) {
+                        return Err(self.finish_failed(&budget, None, call_seq, error, &mut known));
+                    }
                     let Some(class) = retry_class(&error) else {
                         return Err(self.finish_failed(&budget, None, call_seq, error, &mut known));
                     };
@@ -809,7 +976,7 @@ impl<T: ModelTransport> RetryingTransport<T> {
     /// transport failure can replay from scratch without duplication.
     async fn complete_stream_buffered(
         &self,
-        request: ModelRequest,
+        request: &ModelRequest,
         sink: &dyn ModelEventSink,
         call_seq: u64,
     ) -> AgentResult<ModelOutput> {
@@ -848,13 +1015,16 @@ impl<T: ModelTransport> RetryingTransport<T> {
                     }
                     self.emit_stage(final_stage(&budget, true, None, call_seq), &known);
                     if let Some(usage) = known.take_record() {
-                        merge_known_usage(&mut output.usage, &usage);
+                        output.usage.add_reported(&usage);
                     }
                     stamp_attempt_usage(&mut output, budget.attempts);
                     return Ok(output);
                 }
                 Err(error) => {
                     known.settle_failure(&error);
+                    if self.usage_policy.rejects(&error) {
+                        return Err(self.finish_failed(&budget, None, call_seq, error, &mut known));
+                    }
                     let Some(class) = retry_class(&error) else {
                         return Err(self.finish_failed(&budget, None, call_seq, error, &mut known));
                     };
@@ -1034,12 +1204,44 @@ fn stamp_attempt_usage(output: &mut ModelOutput, attempts: u32) {
     output.usage.retries = output.usage.attempts.saturating_sub(1);
 }
 
+fn fully_reported_usage(error: &AgentError) -> bool {
+    error
+        .reported_usage()
+        .is_some_and(|usage| usage.input_tokens.is_some() && usage.output_tokens.is_some())
+}
+
+#[cfg(test)]
 async fn retry<T, F, Fut>(
     max_attempts: u32,
     schedule: &RetrySchedule,
     cancel: &CancellationToken,
     call_seq: u64,
     observer: &dyn RetryObserver,
+    op: F,
+) -> AgentResult<(T, u32, KnownAttemptUsage)>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = AgentResult<T>>,
+{
+    retry_with_usage_policy(
+        max_attempts,
+        schedule,
+        cancel,
+        call_seq,
+        observer,
+        RetryUsagePolicy::default(),
+        op,
+    )
+    .await
+}
+
+async fn retry_with_usage_policy<T, F, Fut>(
+    max_attempts: u32,
+    schedule: &RetrySchedule,
+    cancel: &CancellationToken,
+    call_seq: u64,
+    observer: &dyn RetryObserver,
+    usage_policy: RetryUsagePolicy,
     mut op: F,
 ) -> AgentResult<(T, u32, KnownAttemptUsage)>
 where
@@ -1060,6 +1262,12 @@ where
             }
             Err(error) => {
                 known.settle_failure(&error);
+                if usage_policy.rejects(&error) {
+                    let mut stage = final_stage(&budget, false, None, call_seq);
+                    stage.known_usage = known.record();
+                    observer.on_stage(&stage);
+                    return Err(terminal_error(error, &mut known));
+                }
                 let Some(class) = retry_class(&error) else {
                     if is_cancellation(&error) {
                         let mut stage = cancelled_stage(&budget, call_seq);
@@ -1118,6 +1326,54 @@ mod tests {
         Arc,
         atomic::{AtomicU32, Ordering},
     };
+
+    #[test]
+    fn aggregating_attempts_keeps_the_original_conflicting_cache_alias_witness() {
+        let mut total = ModelUsage {
+            input_tokens: Some(100),
+            cached_input_tokens: Some(0),
+            cache_accounting_invalid: true,
+            cache_read_conflict: agent_contracts::CacheReadConflict::from_aliases(
+                Some(0),
+                Some(80),
+            ),
+            ..Default::default()
+        };
+        total.add_reported(&ModelUsage {
+            input_tokens: Some(10),
+            cached_input_tokens: Some(8),
+            ..Default::default()
+        });
+        assert_eq!(total.input_tokens, Some(110));
+        assert_eq!(total.cached_input_tokens, Some(8));
+        assert!(total.cache_accounting_invalid);
+        let witness = total.cache_read_conflict.unwrap();
+        assert_eq!(
+            (
+                witness.details_cached_tokens,
+                witness.prompt_cache_hit_tokens
+            ),
+            (0, 80)
+        );
+    }
+
+    #[test]
+    fn review_usage_envelope_preserves_server_retry_after() {
+        let schedule = RetrySchedule::new(Duration::ZERO);
+        let wrapped = AgentError::failed_with_usage(
+            ModelUsage {
+                input_tokens: Some(5),
+                output_tokens: Some(1),
+                ..Default::default()
+            },
+            AgentError::TransportRetryAfter {
+                retry_after_ms: RetryAfterMillis::new(200).unwrap(),
+                message: "local cooldown".into(),
+            },
+        );
+        assert_eq!(retry_class(&wrapped), Some(RetryClass::Transport));
+        assert_eq!(schedule.delay(1, &wrapped), Duration::from_millis(200));
+    }
 
     #[test]
     fn jsonl_observer_writes_one_typed_line_per_record() {
@@ -1220,6 +1476,130 @@ mod tests {
         );
     }
 
+    #[test]
+    fn retry_reason_label_reads_usage_wrappers_without_changing_retry_semantics() {
+        let usage = ModelUsage {
+            input_tokens: Some(39_092),
+            output_tokens: Some(11_123),
+            cached_input_tokens: Some(38_400),
+            ..Default::default()
+        };
+        let cases = [
+            (
+                AgentError::ModelProtocol {
+                    kind: ModelProtocolErrorKind::MalformedToolCall,
+                    message: "synthetic tool arguments".into(),
+                },
+                "malformed tool-call JSON",
+                Some(RetryClass::ToolCallFormat),
+            ),
+            (
+                AgentError::Transport {
+                    retryable: true,
+                    message: "synthetic transport failure".into(),
+                },
+                "retryable transport error",
+                Some(RetryClass::Transport),
+            ),
+            (
+                AgentError::TransportRetryAfter {
+                    retry_after_ms: RetryAfterMillis::new(100).unwrap(),
+                    message: "synthetic rate limit".into(),
+                },
+                "retryable transport error",
+                Some(RetryClass::Transport),
+            ),
+            (
+                AgentError::Transport {
+                    retryable: false,
+                    message: "unqualified transport failure".into(),
+                },
+                "unexpected retryable error",
+                None,
+            ),
+            (
+                AgentError::ModelProtocol {
+                    kind: ModelProtocolErrorKind::MalformedEvent,
+                    message: "synthetic wire damage".into(),
+                },
+                "unexpected retryable error",
+                None,
+            ),
+        ];
+        for (source, expected_label, expected_class) in cases {
+            let wrapped = AgentError::failed_with_usage(usage.clone(), source);
+            assert_eq!(retry_class(&wrapped), expected_class);
+            assert_eq!(retry_reason_label(&wrapped), expected_label);
+            assert_eq!(retry_class(&wrapped), expected_class);
+            assert_eq!(wrapped.reported_usage().unwrap().input_tokens, Some(39_092));
+            assert_eq!(
+                wrapped.reported_usage().unwrap().output_tokens,
+                Some(11_123)
+            );
+            assert_eq!(
+                wrapped.reported_usage().unwrap().cached_input_tokens,
+                Some(38_400)
+            );
+
+            let outer_usage = ModelUsage {
+                input_tokens: Some(7),
+                output_tokens: Some(3),
+                ..Default::default()
+            };
+            let nested = AgentError::failed_with_usage(outer_usage, wrapped);
+            // The shared retry classifier peels one envelope. Improving a
+            // diagnostic must not grant retries to a previously refused shape.
+            assert_eq!(retry_class(&nested), None);
+            assert_eq!(retry_reason_label(&nested), expected_label);
+            assert_eq!(retry_class(&nested), None);
+            assert_eq!(nested.reported_usage().unwrap().input_tokens, Some(7));
+            assert_eq!(nested.reported_usage().unwrap().output_tokens, Some(3));
+        }
+    }
+
+    #[test]
+    fn retry_reason_label_keeps_format_usage_gate_and_attempt_limits() {
+        let policy = RetryUsagePolicy {
+            every_retry: false,
+            tool_format_retry: true,
+        };
+        for (usage, rejected) in [
+            (ModelUsage::default(), true),
+            (
+                ModelUsage {
+                    input_tokens: Some(9),
+                    ..Default::default()
+                },
+                true,
+            ),
+            (
+                ModelUsage {
+                    input_tokens: Some(9),
+                    output_tokens: Some(2),
+                    ..Default::default()
+                },
+                false,
+            ),
+        ] {
+            let error = AgentError::failed_with_usage(
+                usage,
+                AgentError::ModelProtocol {
+                    kind: ModelProtocolErrorKind::MalformedToolCall,
+                    message: "synthetic format failure".into(),
+                },
+            );
+            assert_eq!(policy.rejects(&error), rejected);
+            assert_eq!(retry_reason_label(&error), "malformed tool-call JSON");
+            assert_eq!(policy.rejects(&error), rejected);
+            assert_eq!(retry_class(&error), Some(RetryClass::ToolCallFormat));
+        }
+        let mut budget = RetryBudget::new(3);
+        assert_eq!(budget.format_attempt_limit, 2);
+        assert_eq!(budget.total_attempt_limit, 4);
+        assert!(budget.reserve_retry(RetryClass::ToolCallFormat).is_some());
+        assert!(budget.reserve_retry(RetryClass::ToolCallFormat).is_none());
+    }
+
     fn request() -> ModelRequest {
         ModelRequest {
             messages: Vec::new(),
@@ -1306,7 +1686,80 @@ mod tests {
                 content: "ok".into(),
                 tool_calls: Vec::new(),
                 usage: ModelUsage::default(),
+                response_state: None,
             })
+        }
+    }
+
+    #[tokio::test]
+    async fn usage_guard_refuses_unknown_and_partial_attempts_but_keeps_known_retry() {
+        struct FailOnce {
+            calls: Arc<AtomicU32>,
+            usage: Option<ModelUsage>,
+        }
+        #[async_trait]
+        impl ModelTransport for FailOnce {
+            fn capabilities(&self) -> ModelCapabilities {
+                ModelCapabilities::default()
+            }
+            async fn complete(&self, _request: ModelRequest) -> AgentResult<ModelOutput> {
+                if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                    let error = AgentError::Transport {
+                        retryable: true,
+                        message: "synthetic accepted request lost its final stream".into(),
+                    };
+                    return Err(match &self.usage {
+                        Some(usage) => AgentError::failed_with_usage(usage.clone(), error),
+                        None => error,
+                    });
+                }
+                Ok(ModelOutput {
+                    content: "known retry completed".into(),
+                    tool_calls: Vec::new(),
+                    usage: ModelUsage {
+                        input_tokens: Some(1),
+                        output_tokens: Some(1),
+                        ..ModelUsage::default()
+                    },
+                    response_state: None,
+                })
+            }
+        }
+        for usage in [
+            None,
+            Some(ModelUsage {
+                input_tokens: Some(3),
+                output_tokens: None,
+                ..ModelUsage::default()
+            }),
+            Some(ModelUsage {
+                input_tokens: Some(3),
+                output_tokens: Some(1),
+                ..ModelUsage::default()
+            }),
+        ] {
+            let fully_known = usage
+                .as_ref()
+                .is_some_and(|u| u.input_tokens.is_some() && u.output_tokens.is_some());
+            let calls = Arc::new(AtomicU32::new(0));
+            let transport = RetryingTransport::new(
+                FailOnce {
+                    calls: calls.clone(),
+                    usage,
+                },
+                3,
+                Duration::from_millis(1),
+            )
+            .with_require_reported_usage_for_retry(true);
+            let result = transport.complete(request()).await;
+            assert_eq!(result.is_ok(), fully_known);
+            assert_eq!(
+                calls.load(Ordering::SeqCst),
+                if fully_known { 2 } else { 1 }
+            );
+            if fully_known {
+                assert_eq!(result.unwrap().usage.input_tokens, Some(4));
+            }
         }
     }
 
@@ -1402,6 +1855,7 @@ mod tests {
                         attempts: 1,
                         ..ModelUsage::default()
                     },
+                    response_state: None,
                 })
             }
         }
@@ -1466,6 +1920,7 @@ mod tests {
                     output_tokens: Some(2),
                     ..ModelUsage::default()
                 },
+                response_state: None,
             })
         }
     }
@@ -2122,6 +2577,7 @@ mod tests {
                 content: "full".into(),
                 tool_calls: Vec::new(),
                 usage: ModelUsage::default(),
+                response_state: None,
             })
         }
     }
@@ -2230,6 +2686,7 @@ mod tests {
                 content: "hello".into(),
                 tool_calls: Vec::new(),
                 usage: ModelUsage::default(),
+                response_state: None,
             })
         }
     }
@@ -2375,6 +2832,7 @@ mod tests {
                     arguments: json!({"path": "src/lib.rs"}),
                 }],
                 usage: ModelUsage::default(),
+                response_state: None,
             })
         }
     }

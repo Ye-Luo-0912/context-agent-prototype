@@ -247,6 +247,7 @@ impl ModelTransport for RecordingModel {
                 attempts: 1,
                 ..Default::default()
             },
+            response_state: None,
         })
     }
 }

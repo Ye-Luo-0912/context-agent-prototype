@@ -608,6 +608,7 @@ async fn materialize_is_preview_and_ack_reinforces_only_the_final_subset() {
     let kept = preview.items[0].item_id;
     engine
         .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 1,
@@ -656,6 +657,7 @@ async fn invalid_consumption_ack_is_atomic_and_the_exact_retry_can_commit() {
         .unwrap();
     let real_id = preview.items[0].item_id;
     let invalid = ContextConsumptionAck {
+        file_body_windows: Vec::new(),
         turn_id: TurnId::new(),
         operation_id: OperationId::new(),
         model_round: 1,
@@ -697,6 +699,7 @@ async fn consumption_ack_rejects_cross_residency_duplicate_ownership() {
 
     let error = engine
         .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 1,
@@ -751,6 +754,7 @@ async fn foreground_consumption_is_recorded_without_reinforcing_access() {
 
     engine
         .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 1,
@@ -784,6 +788,7 @@ async fn foreground_consumption_is_recorded_without_reinforcing_access() {
         .unwrap();
     let error = engine
         .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 1,

@@ -41,13 +41,20 @@ use crate::task::{
 };
 
 /// Bounded reasons why a fully settled batch owes a durable resume
-/// checkpoint. Reasons coalesce into one candidate snapshot; read-only
-/// exploration accrues nothing and never forces a synchronous write.
+/// checkpoint. Reasons coalesce into one candidate snapshot. Read-only
+/// exploration can save new evidence at turn end without writing per read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CheckpointDebtReason {
+    /// A newly applied full directive must survive process death before its
+    /// first model/provider dispatch, even if no tool has run yet.
+    DirectiveApplied,
     TaskAnchorChanged,
+    TaskNotesChanged,
+    ReadWindowsChanged,
     DurableWorkspaceMutation,
     VerificationChanged,
+    /// Consumed regeneration allowance is operational history, not tool work.
+    ModelOutputRecoveryChanged,
     /// A derived completion-opportunity key was persisted into the bounded
     /// resume state. Once-per-basis offer discipline must survive recovery,
     /// so the write owes a durable snapshot like any other resume change.
@@ -72,9 +79,13 @@ pub enum CheckpointDebtReason {
 impl CheckpointDebtReason {
     pub fn name(self) -> &'static str {
         match self {
+            Self::DirectiveApplied => "directive_applied",
             Self::TaskAnchorChanged => "task_anchor_changed",
+            Self::TaskNotesChanged => "task_notes_changed",
+            Self::ReadWindowsChanged => "read_windows_changed",
             Self::DurableWorkspaceMutation => "durable_workspace_mutation",
             Self::VerificationChanged => "verification_changed",
+            Self::ModelOutputRecoveryChanged => "model_output_recovery_changed",
             Self::OpportunityOffered => "opportunity_offered",
             Self::CompletionCommitFailed => "completion_commit_failed",
             Self::CompletionRepairChanged => "completion_repair_changed",
@@ -129,6 +140,63 @@ fn is_store_artifact_name(name: &str) -> bool {
 #[derive(Debug, Clone)]
 struct EnvelopeHeader {
     payload_bytes: u64,
+    resume: Option<ResumeIndex>,
+}
+
+/// Emitted only after validating a typed checkpoint. Bind discovery metadata
+/// to the payload digest so header damage cannot silently reorder history.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ResumeIndex {
+    snapshot_sequence: u64,
+    event_cover_seq: u64,
+    workspace_fingerprint: Option<String>,
+}
+
+impl ResumeIndex {
+    fn of(checkpoint: &RuntimeCheckpoint) -> Self {
+        Self {
+            snapshot_sequence: checkpoint.snapshot_sequence,
+            event_cover_seq: checkpoint.event_cover_seq,
+            workspace_fingerprint: workspace_fingerprint(
+                checkpoint.run_metadata.task_workspace_binding.as_deref(),
+            ),
+        }
+    }
+
+    fn order(&self) -> (u64, u64) {
+        (self.snapshot_sequence, self.event_cover_seq)
+    }
+
+    fn checksum(&self, payload_checksum: &str) -> String {
+        sha256_hex(
+            &serde_json::to_vec(&(payload_checksum, self)).expect("serializable resume index"),
+        )
+    }
+
+    fn from_header(header: &serde_json::Value) -> Result<Option<Self>, &'static str> {
+        let Some(raw) = header.get("resume") else {
+            return Ok(None);
+        };
+        let index: Self =
+            serde_json::from_value(raw.clone()).map_err(|_| "resume index is malformed")?;
+        let stored = header["resume_checksum"]
+            .as_str()
+            .ok_or("resume index checksum is missing")?;
+        let payload = header["checksum"]
+            .as_str()
+            .ok_or("payload checksum is missing")?;
+        if index.checksum(payload) != stored {
+            return Err("resume index checksum mismatch");
+        }
+        Ok(Some(index))
+    }
+}
+
+fn workspace_fingerprint(
+    binding: Option<&agent_workspace::TaskWorkspaceBinding>,
+) -> Option<String> {
+    binding.map(agent_workspace::TaskWorkspaceBinding::fingerprint)
 }
 
 /// Read and parse the envelope header of one candidate artifact file.
@@ -149,6 +217,7 @@ async fn read_envelope_header(path: &std::path::Path) -> Option<EnvelopeHeader> 
     }
     Some(EnvelopeHeader {
         payload_bytes: header["payload_bytes"].as_u64()?,
+        resume: ResumeIndex::from_header(&header).ok()?,
     })
 }
 
@@ -188,6 +257,27 @@ impl CheckpointStore {
         payload: &[u8],
         keep: usize,
     ) -> AgentResult<StoredCheckpoint> {
+        self.write_envelope(payload, keep, None).await
+    }
+
+    pub async fn write_runtime_checkpoint(
+        &self,
+        snapshot: &RuntimeCheckpoint,
+    ) -> AgentResult<StoredCheckpoint> {
+        snapshot.validate()?;
+        let payload = serde_json::to_vec(snapshot)
+            .map_err(|error| AgentError::Internal(format!("serialize checkpoint: {error}")))?;
+        let resume = ResumeIndex::of(snapshot);
+        self.write_envelope(&payload, DEFAULT_MAX_RETAINED_CHECKPOINTS, Some(&resume))
+            .await
+    }
+
+    async fn write_envelope(
+        &self,
+        payload: &[u8],
+        keep: usize,
+        resume: Option<&ResumeIndex>,
+    ) -> AgentResult<StoredCheckpoint> {
         if payload.len() > MAX_CHECKPOINT_PAYLOAD_BYTES {
             return Err(AgentError::InvalidRequest(format!(
                 "checkpoint payload is {} bytes; the limit is {MAX_CHECKPOINT_PAYLOAD_BYTES}",
@@ -211,11 +301,15 @@ impl CheckpointStore {
         let artifact = format!("checkpoint-{now}-{}.json", RunId::new());
         let checksum = sha256_hex(payload);
         let mut stored: Vec<u8> = Vec::with_capacity(payload.len() + 160);
-        let header = serde_json::json!({
+        let mut header = serde_json::json!({
             "format": CHECKPOINT_ENVELOPE_FORMAT,
             "checksum": checksum,
             "payload_bytes": payload.len(),
         });
+        if let Some(resume) = resume {
+            header["resume"] = serde_json::json!(resume);
+            header["resume_checksum"] = serde_json::json!(resume.checksum(&checksum));
+        }
         stored.extend_from_slice(header.to_string().as_bytes());
         stored.push(b'\n');
         stored.extend_from_slice(payload);
@@ -239,8 +333,13 @@ impl CheckpointStore {
                 AgentError::InvalidRequest(format!("checkpoint rename failed: {error}"))
             })?;
         sync_directory_best_effort(&self.dir).await;
-        self.prune_retained(keep, DEFAULT_MAX_RETAINED_CHECKPOINT_BYTES)
-            .await;
+        self.prune_retained(
+            keep,
+            DEFAULT_MAX_RETAINED_CHECKPOINT_BYTES,
+            Some(&final_path),
+            resume.is_some(),
+        )
+        .await;
         Ok(StoredCheckpoint {
             artifact,
             bytes: stored.len() as u64,
@@ -248,12 +347,18 @@ impl CheckpointStore {
         })
     }
 
-    /// Delete the oldest artifacts beyond `keep`, never touching the newest
-    /// (which is the only one continuation may resume from). Best-effort:
-    /// a failed unlink surfaces as nothing more than extra retained bytes,
-    /// so it must not fail the durable acknowledgement that triggered it.
-    async fn prune_retained(&self, keep: usize, max_total_bytes: u64) {
-        let mut entries: Vec<(std::time::SystemTime, std::path::PathBuf)> = Vec::new();
+    /// Protect the artifact this write will acknowledge, regardless of the
+    /// filesystem clock. Typed checkpoints carry the Actor's logical order.
+    /// A failed unlink leaves extra retained bytes without invalidating the
+    /// publication that triggered retention.
+    async fn prune_retained(
+        &self,
+        keep: usize,
+        max_total_bytes: u64,
+        published: Option<&std::path::Path>,
+        prefer_logical_order: bool,
+    ) {
+        let mut entries = Vec::new();
         let Ok(mut reader) = tokio::fs::read_dir(&self.dir).await else {
             return;
         };
@@ -268,24 +373,34 @@ impl CheckpointStore {
             // Only artifacts this store actually wrote compete for the
             // retention window; a foreign or corrupt file must neither be
             // deleted by, nor evict a real artifact from, retention.
-            if read_envelope_header(&entry.path()).await.is_none() {
+            let Some(header) = read_envelope_header(&entry.path()).await else {
                 continue;
-            }
+            };
+            let path = entry.path();
             entries.push((
+                published.is_some_and(|published| published == path),
+                header
+                    .resume
+                    .filter(|_| prefer_logical_order)
+                    .map(|index| index.order()),
                 metadata.modified().unwrap_or(std::time::UNIX_EPOCH),
-                entry.path(),
+                path,
+                metadata.len(),
             ));
         }
-        entries.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
-        // Newest-first. The newest artifact always survives (continuation
-        // may only resume from the latest durable snapshot); the rest fit
-        // inside the count window and the aggregate byte budget.
+        // A legacy file has no verified order in its header. Preserve the
+        // legacy retention rule until the entire comparison set is indexed.
+        let logical = entries.iter().all(|entry| entry.1.is_some());
+        entries.sort_unstable_by(|left, right| {
+            (right.0, right.1.filter(|_| logical), right.2, &right.3).cmp(&(
+                left.0,
+                left.1.filter(|_| logical),
+                left.2,
+                &left.3,
+            ))
+        });
         let mut kept_bytes = 0u64;
-        for (index, (_, path)) in entries.iter().enumerate() {
-            let size = tokio::fs::metadata(path)
-                .await
-                .map(|metadata| metadata.len())
-                .unwrap_or(0);
+        for (index, (_, _, _, path, size)) in entries.into_iter().enumerate() {
             if index > 0 && (index >= keep || kept_bytes.saturating_add(size) > max_total_bytes) {
                 let _ = tokio::fs::remove_file(path).await;
                 continue;
@@ -298,6 +413,11 @@ impl CheckpointStore {
     /// files, truncated payloads, checksum mismatches and wrong envelopes
     /// before any bytes reach the caller.
     pub async fn load_verified(&self, artifact: &str) -> AgentResult<Vec<u8>> {
+        let stored = self.load_stored(artifact).await?;
+        verify_envelope_bytes(artifact, &stored)
+    }
+
+    async fn load_stored(&self, artifact: &str) -> AgentResult<Vec<u8>> {
         // The name comes from an ack/event, never from model output; still,
         // refuse anything path-like outright.
         if artifact.is_empty()
@@ -310,19 +430,104 @@ impl CheckpointStore {
             ));
         }
         let path = self.dir.join(artifact);
-        let stored = tokio::fs::read(&path).await.map_err(|error| {
+        let file = tokio::fs::File::open(&path).await.map_err(|error| {
             AgentError::InvalidRequest(format!(
                 "checkpoint artifact {artifact} unreadable: {error}"
             ))
         })?;
-        verify_envelope_bytes(artifact, &stored)
+        read_checkpoint_bounded(file, artifact).await
+    }
+
+    /// Select by the logical checkpoint clock. Always verify retained bytes;
+    /// indexed artifacts avoid rebuilding every older task and context plane.
+    pub async fn load_latest_runtime_checkpoint(
+        &self,
+        binding: Option<&agent_workspace::TaskWorkspaceBinding>,
+    ) -> AgentResult<Option<RuntimeCheckpoint>> {
+        let listing = self.list_with_status(MAX_CHECKPOINT_LIST_ROWS).await?;
+        if !listing.complete {
+            return Err(AgentError::RecoveryRequired(
+                "session checkpoint listing is incomplete; refusing an empty or stale restart"
+                    .into(),
+            ));
+        }
+        let fingerprint = workspace_fingerprint(binding);
+        let mut latest = None::<(ResumeIndex, String, Vec<u8>, usize)>;
+        let mut latest_conflicts = false;
+        for row in listing.rows {
+            let metadata = tokio::fs::symlink_metadata(self.dir.join(&row.artifact))
+                .await
+                .map_err(|error| {
+                    AgentError::Storage(format!("stat session checkpoint: {error}"))
+                })?;
+            #[cfg(windows)]
+            {
+                use std::os::windows::fs::MetadataExt as _;
+                if metadata.file_attributes() & 0x400 != 0 {
+                    return Err(AgentError::RecoveryRequired(
+                        "session checkpoint is a reparse point".into(),
+                    ));
+                }
+            }
+            if !metadata.is_file() {
+                return Err(AgentError::RecoveryRequired(
+                    "session checkpoint is not an ordinary file".into(),
+                ));
+            }
+            let stored = self.load_stored(&row.artifact).await?;
+            let envelope = verify_envelope(&row.artifact, &stored)?;
+            let index = match envelope.resume {
+                Some(index) => index,
+                None => ResumeIndex::of(&decode_checkpoint_bytes(envelope.payload)?),
+            };
+            if index.workspace_fingerprint != fingerprint {
+                return Err(AgentError::RecoveryRequired(
+                    "session checkpoint workspace binding does not match its verified storage"
+                        .into(),
+                ));
+            }
+            if let Some((existing, checksum, _, _)) = &latest
+                && index.order() <= existing.order()
+            {
+                latest_conflicts |=
+                    index.order() == existing.order() && &envelope.checksum != checksum;
+                continue;
+            }
+            latest_conflicts = false;
+            let payload_offset = stored.len() - envelope.payload.len();
+            latest = Some((index, envelope.checksum, stored, payload_offset));
+        }
+        if latest_conflicts {
+            return Err(AgentError::RecoveryRequired(
+                "different checkpoints claim the same newest session snapshot sequence".into(),
+            ));
+        }
+        let Some((index, _, stored, offset)) = latest else {
+            return Ok(None);
+        };
+        let checkpoint = decode_checkpoint_bytes(&stored[offset..])?;
+        if ResumeIndex::of(&checkpoint) != index
+            || checkpoint.run_metadata.task_workspace_binding.as_deref() != binding
+        {
+            return Err(AgentError::RecoveryRequired(
+                "session checkpoint resume index does not match its payload".into(),
+            ));
+        }
+        Ok(Some(checkpoint))
     }
 
     /// Bounded newest-first listing of verified store artifacts. Foreign
     /// files and envelope-less lookalikes are skipped rather than surfaced
     /// or failed upon: the listing is discovery, not validation.
     pub async fn list(&self, limit: usize) -> AgentResult<Vec<ListedCheckpoint>> {
+        Ok(self.list_with_status(limit).await?.rows)
+    }
+
+    /// Available rows and whether every possible retained owner was inspected.
+    /// Display callers may use the rows; deletion must also require completeness.
+    pub async fn list_with_status(&self, limit: usize) -> AgentResult<CheckpointListing> {
         let limit = limit.min(MAX_CHECKPOINT_LIST_ROWS);
+        let mut complete = true;
         let mut rows: Vec<ListedCheckpoint> = Vec::new();
         let mut reader = tokio::fs::read_dir(&self.dir).await.map_err(|error| {
             AgentError::InvalidRequest(format!("checkpoint dir unavailable: {error}"))
@@ -330,17 +535,19 @@ impl CheckpointStore {
         while let Some(entry) = reader.next_entry().await.map_err(|error| {
             AgentError::InvalidRequest(format!("checkpoint dir read failed: {error}"))
         })? {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !is_store_artifact_name(&name) {
+                continue;
+            }
             let Ok(metadata) = entry.metadata().await else {
+                complete = false;
                 continue;
             };
             if !metadata.is_file() {
                 continue;
             }
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if !is_store_artifact_name(&name) {
-                continue;
-            }
             let Some(header) = read_envelope_header(&entry.path()).await else {
+                complete = false;
                 continue;
             };
             rows.push(ListedCheckpoint {
@@ -352,9 +559,39 @@ impl CheckpointStore {
             });
         }
         rows.sort_by_key(|row| std::cmp::Reverse(row.modified));
+        complete &= rows.len() <= limit;
         rows.truncate(limit);
-        Ok(rows)
+        Ok(CheckpointListing { rows, complete })
     }
+}
+
+async fn read_checkpoint_bounded(
+    reader: impl tokio::io::AsyncRead + Unpin,
+    artifact: &str,
+) -> AgentResult<Vec<u8>> {
+    use tokio::io::AsyncReadExt as _;
+    let mut stored = Vec::new();
+    reader
+        .take(MAX_CHECKPOINT_ARTIFACT_BYTES as u64 + 1)
+        .read_to_end(&mut stored)
+        .await
+        .map_err(|error| {
+            AgentError::InvalidRequest(format!(
+                "checkpoint artifact {artifact} unreadable: {error}"
+            ))
+        })?;
+    if stored.len() > MAX_CHECKPOINT_ARTIFACT_BYTES {
+        return Err(AgentError::InvalidRequest(format!(
+            "checkpoint artifact {artifact} exceeds its byte bounds"
+        )));
+    }
+    Ok(stored)
+}
+
+#[derive(Debug, Clone)]
+pub struct CheckpointListing {
+    pub rows: Vec<ListedCheckpoint>,
+    pub complete: bool,
 }
 
 /// One discovered store artifact. `payload_bytes` is the envelope-declared
@@ -370,6 +607,16 @@ pub struct ListedCheckpoint {
 /// Verify a stored envelope artifact (header line + payload) and return
 /// the payload bytes. Shared by store loads and product-file decoding.
 fn verify_envelope_bytes(artifact: &str, stored: &[u8]) -> AgentResult<Vec<u8>> {
+    Ok(verify_envelope(artifact, stored)?.payload.to_vec())
+}
+
+struct VerifiedEnvelope<'a> {
+    payload: &'a [u8],
+    checksum: String,
+    resume: Option<ResumeIndex>,
+}
+
+fn verify_envelope<'a>(artifact: &str, stored: &'a [u8]) -> AgentResult<VerifiedEnvelope<'a>> {
     let split = stored
         .iter()
         .position(|byte| *byte == b'\n')
@@ -420,7 +667,14 @@ fn verify_envelope_bytes(artifact: &str, stored: &[u8]) -> AgentResult<Vec<u8>> 
             "checkpoint artifact {artifact} fails its checksum"
         )));
     }
-    Ok(payload.to_vec())
+    let resume = ResumeIndex::from_header(&header).map_err(|error| {
+        AgentError::InvalidRequest(format!("checkpoint artifact {artifact}: {error}"))
+    })?;
+    Ok(VerifiedEnvelope {
+        payload,
+        checksum: expected_checksum.to_owned(),
+        resume,
+    })
 }
 
 /// Decode one checkpoint file in any format a product host may have
@@ -594,6 +848,10 @@ pub struct RunMetadata {
     /// older v4 payloads still load.
     #[serde(default)]
     pub provider_profile_digest: String,
+    /// Host allocation binding, including immutable snapshot/object identity.
+    /// It is checked against the current host before any restore mutation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task_workspace_binding: Option<Box<agent_workspace::TaskWorkspaceBinding>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -608,6 +866,12 @@ pub struct TaskManagerSnapshot {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TaskRecordSnapshot {
+    /// Cost reservations only: no prompt bodies, KV or speculative residency.
+    #[serde(
+        default,
+        skip_serializing_if = "agent_contracts::PromptCacheLedger::is_empty"
+    )]
+    pub cache_ledger: agent_contracts::PromptCacheLedger,
     pub id: TaskId,
     pub goal: String,
     pub status: TaskStatus,
@@ -630,6 +894,11 @@ pub struct TaskRecordSnapshot {
     /// or a byte-bounded inline body for compositions without artifacts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current_directive: Option<crate::TaskDirective>,
+    #[serde(
+        default,
+        skip_serializing_if = "crate::TaskDirectiveHistory::is_legacy_empty"
+    )]
+    pub directive_history: crate::TaskDirectiveHistory,
 }
 
 /// One dynamic capability's activation plus bounded mechanical tool
@@ -659,6 +928,18 @@ impl RuntimeCheckpoint {
     /// actor's `current_task_id`, and the record carrying `Active` must name
     /// exactly the same task.
     pub fn validate(&self) -> AgentResult<()> {
+        if let Some(binding) = &self.run_metadata.task_workspace_binding
+            && (self
+                .tasks
+                .tasks
+                .iter()
+                .any(|task| task.id != binding.task_id)
+                || self.current_task_id.is_some_and(|id| id != binding.task_id))
+        {
+            return Err(AgentError::InvalidRequest(
+                "checkpoint task does not match its isolated workspace binding".into(),
+            ));
+        }
         if self.version != RUNTIME_CHECKPOINT_VERSION {
             return Err(AgentError::InvalidRequest(format!(
                 "checkpoint version {} is not supported (expected {}); automatic migration is not available",
@@ -731,12 +1012,15 @@ impl RuntimeCheckpoint {
                     task.id
                 ))
             })?;
-            crate::execution::validate_resume(&task.resume).map_err(|error| {
-                AgentError::InvalidRequest(format!(
-                    "checkpoint task {} has an invalid resume point: {error}",
-                    task.id
-                ))
-            })?;
+            crate::execution::validate_resume(&task.resume)
+                .and_then(|()| task.resume.validate_validation_task_identity(task.id))
+                .and_then(|()| task.resume.task_notes.validate(Some(task.id)))
+                .map_err(|error| {
+                    AgentError::InvalidRequest(format!(
+                        "checkpoint task {} has an invalid resume point: {error}",
+                        task.id
+                    ))
+                })?;
             if task.turn_intent.chars().count() > agent_contracts::MAX_TASK_ANCHOR_TEXT_CHARS {
                 return Err(AgentError::InvalidRequest(
                     "checkpoint directive preview exceeds its character limit".into(),
@@ -745,6 +1029,8 @@ impl RuntimeCheckpoint {
             if let Some(directive) = &task.current_directive {
                 directive.validate(task.id)?;
             }
+            task.directive_history
+                .validate(task.id, task.current_directive.as_ref())?;
         }
 
         match self.current_task_id {
@@ -900,6 +1186,7 @@ impl TaskManagerSnapshot {
                 .list_records()
                 .iter()
                 .map(|task| TaskRecordSnapshot {
+                    cache_ledger: task.cache_session.ledger(),
                     id: task.id,
                     goal: task.goal.clone(),
                     status: task.status,
@@ -909,6 +1196,7 @@ impl TaskManagerSnapshot {
                     anchor: task.anchor.clone(),
                     resume: task.resume.clone(),
                     turn_intent: task.turn_intent.clone(),
+                    directive_history: task.directive_history.clone(),
                     current_directive: task.current_directive.clone(),
                 })
                 .collect(),
@@ -921,6 +1209,7 @@ impl TaskManagerSnapshot {
 impl From<TaskRecordSnapshot> for TaskRecord {
     fn from(snapshot: TaskRecordSnapshot) -> Self {
         Self {
+            cache_session: agent_contracts::PromptCacheSession::restored(snapshot.cache_ledger),
             id: snapshot.id,
             goal: snapshot.goal,
             status: snapshot.status,
@@ -930,6 +1219,7 @@ impl From<TaskRecordSnapshot> for TaskRecord {
             anchor: snapshot.anchor,
             resume: snapshot.resume,
             turn_intent: snapshot.turn_intent,
+            directive_history: snapshot.directive_history,
             current_directive: snapshot.current_directive,
         }
     }
@@ -940,6 +1230,37 @@ impl From<TaskRecordSnapshot> for TaskRecord {
 #[cfg(test)]
 mod store_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn review_checkpoint_byte_bound_stops_an_unending_reader() {
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            read_checkpoint_bounded(tokio::io::repeat(b'x'), "unending-fixture"),
+        )
+        .await
+        .unwrap();
+        assert!(
+            matches!(result, Err(AgentError::InvalidRequest(message)) if message.contains("byte bounds"))
+        );
+    }
+
+    #[tokio::test]
+    async fn review_checkpoint_listing_exposes_incompleteness_and_truncation() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = CheckpointStore::new(temp.path());
+        store.write_atomic(b"one").await.unwrap();
+        store.write_atomic(b"two").await.unwrap();
+        assert!(!store.list_with_status(1).await.unwrap().complete);
+        assert!(store.list_with_status(64).await.unwrap().complete);
+        std::fs::write(
+            temp.path().join("checkpoint-unreadable.json"),
+            b"broken header",
+        )
+        .unwrap();
+        let listed = store.list_with_status(64).await.unwrap();
+        assert_eq!(listed.rows.len(), 2);
+        assert!(!listed.complete);
+    }
 
     #[tokio::test]
     async fn oversized_payload_refuses_before_any_file_is_created() {
@@ -976,6 +1297,27 @@ mod store_tests {
     }
 
     #[tokio::test]
+    async fn checkpoint_acknowledgement_survives_retention_with_a_future_mtime() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = CheckpointStore::new(temp.path());
+        let previous = store.write_atomic(b"previous").await.unwrap();
+        let future = std::time::SystemTime::now() + std::time::Duration::from_secs(3600);
+        std::fs::File::options()
+            .write(true)
+            .open(temp.path().join(previous.artifact))
+            .unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(future))
+            .unwrap();
+
+        let stored = store.write_atomic_bounded(b"published", 1).await.unwrap();
+        assert_eq!(
+            store.load_verified(&stored.artifact).await.unwrap(),
+            b"published"
+        );
+        assert_eq!(store.list(2).await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
     async fn aggregate_byte_budget_prunes_oldest_first() {
         let dir = tempfile::tempdir().unwrap();
         let store = CheckpointStore::new(dir.path());
@@ -986,7 +1328,7 @@ mod store_tests {
             names.push(stored.artifact);
             tokio::time::sleep(std::time::Duration::from_millis(5)).await;
         }
-        store.prune_retained(32, 500 * 1024).await;
+        store.prune_retained(32, 500 * 1024, None, false).await;
         // ~800 KiB total against a 500 KiB budget: the two oldest die, the
         // newest two survive and fit.
         assert!(!dir.path().join(&names[0]).exists());
@@ -1108,6 +1450,7 @@ mod tests {
         RuntimeCheckpoint {
             version: RUNTIME_CHECKPOINT_VERSION,
             run_metadata: RunMetadata {
+                task_workspace_binding: None,
                 run_id: RunId::new(),
                 created_at_ms: 1,
                 provider_profile_digest: String::new(),
@@ -1127,6 +1470,100 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn resume_index_checks_older_bytes_and_orders_by_sequence() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = CheckpointStore::new(directory.path());
+        let mut snapshot = checkpoint(&TaskManager::default());
+        let older = store.write_runtime_checkpoint(&snapshot).await.unwrap();
+        snapshot.snapshot_sequence += 1;
+        let newer = store.write_runtime_checkpoint(&snapshot).await.unwrap();
+        let old_path = directory.path().join(&older.artifact);
+        std::fs::File::options()
+            .write(true)
+            .open(&old_path)
+            .unwrap()
+            .set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(3600))
+            .unwrap();
+        assert_eq!(
+            store
+                .load_latest_runtime_checkpoint(None)
+                .await
+                .unwrap()
+                .unwrap()
+                .snapshot_sequence,
+            snapshot.snapshot_sequence
+        );
+
+        let mut tampered = std::fs::read(&old_path).unwrap();
+        let last = tampered.last_mut().unwrap();
+        *last ^= 1;
+        std::fs::write(&old_path, tampered).unwrap();
+        assert!(
+            store
+                .load_latest_runtime_checkpoint(None)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("checksum")
+        );
+        std::fs::remove_file(old_path).unwrap();
+
+        // A typed receipt indexes only a validated write. An older product's
+        // unindexed artifact is still decoded and ordered normally.
+        snapshot.snapshot_sequence += 1;
+        store
+            .write_atomic(&serde_json::to_vec(&snapshot).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(
+            store
+                .load_latest_runtime_checkpoint(None)
+                .await
+                .unwrap()
+                .unwrap()
+                .snapshot_sequence,
+            snapshot.snapshot_sequence
+        );
+        assert!(store.load_verified(&newer.artifact).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn only_conflicting_checkpoints_at_the_greatest_order_block_resume() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = CheckpointStore::new(directory.path());
+        let mut snapshot = checkpoint(&TaskManager::default());
+        snapshot.event_cover_seq = 9;
+        let newest = store.write_runtime_checkpoint(&snapshot).await.unwrap();
+        snapshot.event_cover_seq = 3;
+        let first = store.write_runtime_checkpoint(&snapshot).await.unwrap();
+        snapshot.focus_revision += 1;
+        let conflicting = store.write_runtime_checkpoint(&snapshot).await.unwrap();
+        for row in [first, conflicting] {
+            std::fs::File::options()
+                .write(true)
+                .open(directory.path().join(row.artifact))
+                .unwrap()
+                .set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(3600))
+                .unwrap();
+        }
+        let loaded = store
+            .load_latest_runtime_checkpoint(None)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(loaded.event_cover_seq, 9);
+        std::fs::remove_file(directory.path().join(newest.artifact)).unwrap();
+        assert!(
+            store
+                .load_latest_runtime_checkpoint(None)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("same newest")
+        );
+    }
+
     #[test]
     fn v4_round_trip_preserves_task_surface_and_authority_shape() {
         let checkpoint = checkpoint(&task_manager_with_requirements());
@@ -1142,6 +1579,194 @@ mod tests {
         assert_eq!(requirements.entries[0].tool_name, "fs.read");
         assert_eq!(requirements.entries[1].tool_name, "search.grep");
         assert!(decoded.authority.is_none());
+    }
+
+    fn validation_identity_checkpoint() -> RuntimeCheckpoint {
+        use agent_contracts::{NativeInvocation, OperationId, ToolOperationIdentity, TurnId};
+        let mut checkpoint = checkpoint(&task_manager_with_requirements());
+        let task = &mut checkpoint.tasks.tasks[0];
+        let proposal = agent_contracts::ValidationCheckProposal {
+            id: "consumer".into(),
+            requirement: "read back the final consumer write".into(),
+            ..Default::default()
+        };
+        let observation = agent_contracts::ValidationObservationView {
+            invocation: Some(NativeInvocation {
+                identity: ToolOperationIdentity {
+                    run_id: checkpoint.run_metadata.run_id,
+                    task_id: Some(task.id),
+                    turn_id: TurnId::new(),
+                    scope_id: None,
+                    operation_id: OperationId::new(),
+                    generation: 1,
+                    call_id: "consumer-call".into(),
+                    tool_name: "process.run".into(),
+                    argument_digest: agent_contracts::ArgumentDigest::from_json(
+                        &serde_json::json!({"argv":["consumer"]}),
+                    ),
+                },
+                resolved_program: "consumer".into(),
+                cwd: ".".into(),
+                paths_partial: false,
+            }),
+            call_id: "consumer-call".into(),
+            tool_name: "process.run".into(),
+            observation_window_ms: (1, 2),
+            ..Default::default()
+        };
+        task.resume
+            .validation_observations
+            .push(observation.clone());
+        task.resume.validation_check_observations = serde_json::from_value(serde_json::json!([{
+            "id":proposal.id,
+            "definition":agent_contracts::validation_check_definition(&proposal),
+            "proposal":proposal,
+            "observation":observation,
+            "unresolved":{
+                "definition":agent_contracts::validation_check_definition(&proposal),
+                "proposal":proposal,
+                "observation":observation
+            }
+        }]))
+        .unwrap();
+        checkpoint.validate().unwrap();
+        checkpoint
+    }
+
+    #[test]
+    fn validation_restore_rejects_cross_task_identity_in_all_retained_positions() {
+        let original = serde_json::to_value(validation_identity_checkpoint()).unwrap();
+        for pointer in [
+            "/tasks/tasks/0/resume/validation_observations/0/invocation/identity/task_id",
+            "/tasks/tasks/0/resume/validation_check_observations/0/observation/invocation/identity/task_id",
+            "/tasks/tasks/0/resume/validation_check_observations/0/unresolved/observation/invocation/identity/task_id",
+        ] {
+            let mut wire = original.clone();
+            *wire.pointer_mut(pointer).unwrap() = serde_json::json!(TaskId::new());
+            let altered: RuntimeCheckpoint = serde_json::from_value(wire).unwrap();
+            assert!(
+                altered.validate().is_err(),
+                "another task's native evidence must not enter this task: {pointer}"
+            );
+        }
+    }
+
+    #[test]
+    fn validation_restore_rejects_mismatched_call_tool_and_session_origin() {
+        let original = validation_identity_checkpoint();
+        for (field, value) in [("call_id", "another-call"), ("tool_name", "another.tool")] {
+            let mut wire = serde_json::to_value(&original).unwrap();
+            wire["tasks"]["tasks"][0]["resume"]["validation_observations"][0]["invocation"]["identity"]
+                [field] = serde_json::json!(value);
+            let altered: RuntimeCheckpoint = serde_json::from_value(wire).unwrap();
+            assert!(altered.validate().is_err(), "transplanted {field}");
+        }
+        let mut session = original;
+        let row = &mut session.tasks.tasks[0].resume.validation_check_observations[0];
+        row.observation.tool_name = "process.session".into();
+        row.observation
+            .invocation
+            .as_mut()
+            .unwrap()
+            .identity
+            .tool_name = "process.session".into();
+        row.observation.call_id = "later-poll".into();
+        let start = row
+            .observation
+            .invocation
+            .as_ref()
+            .unwrap()
+            .identity
+            .operation_id;
+        row.session_start_operation_id = Some(start);
+        session.validate().unwrap();
+        session.tasks.tasks[0].resume.validation_check_observations[0].session_start_operation_id =
+            Some(agent_contracts::OperationId::new());
+        assert!(
+            session.validate().is_err(),
+            "poll evidence must keep its actual start operation"
+        );
+    }
+
+    #[test]
+    fn validation_restore_keeps_ancestor_run_sessions_long_ids_and_legacy_unknowns() {
+        let mut checkpoint = validation_identity_checkpoint();
+        // Same Task, a prior Run: restoring evidence must not relabel it as
+        // this run's invocation, or reject the immutable ancestor identity.
+        checkpoint.run_metadata.run_id = RunId::new();
+        let resume = &mut checkpoint.tasks.tasks[0].resume;
+        let row = &mut resume.validation_check_observations[0];
+        row.observation.tool_name = "process.session".into();
+        row.observation
+            .invocation
+            .as_mut()
+            .unwrap()
+            .identity
+            .tool_name = "process.session".into();
+        row.observation.call_id = "ancestor-poll".into();
+        row.session_start_operation_id = Some(
+            row.observation
+                .invocation
+                .as_ref()
+                .unwrap()
+                .identity
+                .operation_id,
+        );
+        let standalone = &mut resume.validation_observations[0];
+        standalone.invocation.as_mut().unwrap().identity.call_id = "x".repeat(256);
+        standalone.call_id = "x".repeat(agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS);
+        checkpoint.validate().unwrap();
+        let current = serde_json::to_value(&checkpoint).unwrap();
+        let decoded: RuntimeCheckpoint = serde_json::from_value(current.clone()).unwrap();
+        decoded.validate().unwrap();
+        assert_ne!(
+            decoded.tasks.tasks[0].resume.validation_check_observations[0]
+                .observation
+                .invocation
+                .as_ref()
+                .unwrap()
+                .identity
+                .run_id,
+            decoded.run_metadata.run_id,
+        );
+
+        let mut legacy = current;
+        for pointer in [
+            "/tasks/tasks/0/resume/validation_observations/0",
+            "/tasks/tasks/0/resume/validation_check_observations/0/observation",
+            "/tasks/tasks/0/resume/validation_check_observations/0/unresolved/observation",
+        ] {
+            let observation = legacy
+                .pointer_mut(pointer)
+                .unwrap()
+                .as_object_mut()
+                .unwrap();
+            for field in [
+                "invocation",
+                "output_snapshot",
+                "output_head",
+                "declared_scope",
+            ] {
+                observation.remove(field);
+            }
+        }
+        let row = legacy["tasks"]["tasks"][0]["resume"]["validation_check_observations"][0]
+            .as_object_mut()
+            .unwrap();
+        row.remove("basis");
+        let decoded: RuntimeCheckpoint = serde_json::from_value(legacy).unwrap();
+        decoded.validate().unwrap();
+        let resume = &decoded.tasks.tasks[0].resume;
+        let row = &resume.validation_check_observations[0];
+        assert!(row.basis.is_none());
+        assert!(row.observation.invocation.is_none());
+        assert!(row.observation.output_snapshot.is_none());
+        assert!(
+            row.unresolved.is_some(),
+            "compatibility must not wash out a failure"
+        );
+        let view = resume.project_validation_checks(&[row.proposal.clone().unwrap()]);
+        assert_eq!(view[0].delivery_followup(), Some("unresolved"));
     }
 
     #[test]
@@ -1279,6 +1904,7 @@ mod tests {
         let base = || RuntimeCheckpoint {
             version: RUNTIME_CHECKPOINT_VERSION,
             run_metadata: RunMetadata {
+                task_workspace_binding: None,
                 run_id: RunId::new(),
                 created_at_ms: 0,
                 provider_profile_digest: String::new(),

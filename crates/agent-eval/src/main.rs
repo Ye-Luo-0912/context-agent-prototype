@@ -992,7 +992,7 @@ async fn main() -> anyhow::Result<()> {
                                 repeat,
                                 repeats,
                                 true,
-                            );
+                            )?;
                             let outcome = long_live::run_pack_cell(
                                 pack,
                                 mode,
@@ -1146,7 +1146,7 @@ async fn run_live_compare(
                 round,
                 repeats,
                 true,
-            );
+            )?;
             let runs = fixture_driver::compare_engines_live(
                 fixture,
                 dir.path(),
@@ -1238,7 +1238,7 @@ async fn run_pilot_live(
                 round,
                 repeats,
                 true,
-            );
+            )?;
             let runs =
                 fixture_driver::compare_suite_live(task, dir.path(), model.clone(), Some(&pair))
                     .await?;
@@ -1292,7 +1292,7 @@ async fn run_context_bench_live(
                 round,
                 repeats,
                 true,
-            );
+            )?;
             let runs = fixture_driver::compare_bench_live(
                 &pack,
                 task,
@@ -1340,7 +1340,7 @@ async fn run_context_bench_ablation(
             round,
             repeats,
             true,
-        );
+        )?;
         let runs = fixture_driver::compare_ablation_live(
             &pack,
             task,
@@ -1389,7 +1389,7 @@ async fn run_context_mech_live(
                 round,
                 repeats,
                 true,
-            );
+            )?;
             let runs = fixture_driver::compare_mech_live(
                 &pack,
                 task,
@@ -1440,7 +1440,7 @@ async fn run_longflow_live(
                 round,
                 repeats,
                 true,
-            );
+            )?;
             let runs = fixture_driver::compare_mech_live_parallel(
                 &pack,
                 task,
@@ -1488,7 +1488,7 @@ async fn run_long_task_live(
                 repeat,
                 repeats,
                 true,
-            );
+            )?;
             let outcome = long_live::run_cell(
                 *mode,
                 &pair,
@@ -1738,7 +1738,7 @@ async fn run_m15_window(
                     repeat,
                     repeats,
                     true,
-                );
+                )?;
                 let outcome = long_live::run_pack_cell(
                     pack,
                     mode,
@@ -1812,7 +1812,7 @@ async fn run_opportunity_gate(
                     repeat,
                     repeats,
                     true,
-                );
+                )?;
                 let outcome = long_live::run_cell(
                     *mode,
                     &pair,
@@ -1926,7 +1926,7 @@ async fn run_recovery_surface_gate(
                         repeat,
                         repeats,
                         true,
-                    );
+                    )?;
                     let outcome = long_live::run_pack_cell(
                         pack,
                         *mode,
@@ -2537,7 +2537,7 @@ async fn run_diag_smoke(
                 repeat,
                 repeats,
                 true,
-            );
+            )?;
             let outcome = long_live::run_pack_cell(
                 &pack,
                 *mode,
@@ -2790,7 +2790,7 @@ async fn collect_tool_edit_cell(
         round,
         repeats,
         true,
-    );
+    )?;
     let run =
         fixture_driver::run_tool_edit_live(pack, task, dir.path(), model, Some(&pair)).await?;
     print!(

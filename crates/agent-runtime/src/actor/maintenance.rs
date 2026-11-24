@@ -1,8 +1,33 @@
 //! Context maintenance continuations on the actor's existing operation lane.
 
 use super::*;
+use futures_util::FutureExt;
+use std::panic::AssertUnwindSafe;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const MAINTENANCE_CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Cleanup is a confirmation barrier: panic or timeout cannot acknowledge
+/// rollback or cancellation, even when the original work already stopped.
+async fn bounded_context_rollback<T>(
+    phase: &'static str,
+    work: impl std::future::Future<Output = AgentResult<T>>,
+) -> AgentResult<T> {
+    match tokio::time::timeout(
+        MAINTENANCE_CLEANUP_TIMEOUT,
+        AssertUnwindSafe(work).catch_unwind(),
+    )
+    .await
+    {
+        Ok(Ok(result)) => result,
+        Ok(Err(_)) => Err(AgentError::RecoveryRequired(format!(
+            "{phase} panicked; rollback was not confirmed"
+        ))),
+        Err(_) => Err(AgentError::RecoveryRequired(format!(
+            "{phase} exceeded cleanup deadline; rollback was not confirmed"
+        ))),
+    }
+}
 
 pub(super) enum TurnStartReply {
     Message(Reply<AgentResult<()>>),
@@ -22,9 +47,20 @@ pub(super) enum TurnStartReply {
 }
 
 pub(super) struct PendingTurnStart {
-    pub(super) checkpoint: Option<serde_json::Value>,
+    pub(super) durable_edit: bool,
+    pub(super) continuation: bool,
     pub(super) directive: Option<crate::TaskDirective>,
+    /// The existing current source additionally rendered before a new
+    /// control-only dialogue. It is not copied into persistent prior history.
+    pub(super) retained_current: Option<crate::TaskDirective>,
+    pub(super) directive_history: crate::TaskDirectiveHistory,
+    pub(super) resolved_prior:
+        Arc<std::sync::Mutex<Option<Vec<agent_contracts::UserDirectiveView>>>>,
     pub(super) reply: Option<TurnStartReply>,
+}
+
+pub(super) struct PendingDirectiveAdmission {
+    reply: Option<TurnStartReply>,
 }
 
 pub(super) enum MaintenanceContinuation {
@@ -58,10 +94,13 @@ impl MaintenanceContinuation {
 }
 
 pub(super) struct PendingMaintenance {
+    operation_id: OperationId,
+    panic_usage_unknown: Arc<AtomicBool>,
     continuation: MaintenanceContinuation,
     task: JoinHandle<()>,
     rollback_basis: Option<Arc<tokio::sync::Mutex<Option<serde_json::Value>>>>,
     ingested_through: Option<usize>,
+    pressure_gc: Option<Arc<tokio::sync::Mutex<Option<agent_contracts::ContextGcReport>>>>,
 }
 
 /// EXEC-1: the round tail parked while a spawned materialization runs. The
@@ -78,8 +117,23 @@ pub(super) struct PendingMaterialization {
 /// gate/state locks and commits no consumption, so joining is all the
 /// rollback there is; the timeout is the trustworthy-cancellation boundary.
 const MATERIALIZATION_CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
+/// Local, non-consuming Context preview; independent of provider generation
+/// or compaction deadlines. Failure keeps the existing preparation fence.
+const MATERIALIZATION_TIMEOUT: Duration = Duration::from_secs(30);
 
 impl RuntimeActor {
+    pub(super) fn preparing_user_input(&self) -> bool {
+        self.state.maintenance.as_ref().is_some_and(|pending| {
+            matches!(pending.continuation, MaintenanceContinuation::UserInput(_))
+        }) || self.state.pending_directive_admission.is_some()
+            || self.state.gc_work.as_ref().is_some_and(|pending| {
+                matches!(
+                    pending.continuation,
+                    GcContinuation::DirectiveAdmission { .. }
+                )
+            })
+    }
+
     pub(super) fn set_turn_start_reply(&mut self, reply: TurnStartReply) {
         let Some(PendingMaintenance {
             continuation: MaintenanceContinuation::UserInput(start),
@@ -123,6 +177,8 @@ impl RuntimeActor {
         continuation: MaintenanceContinuation,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        let pressure_policy = self.services.context_pressure_policy();
+        let deadline = self.active_execution_deadline();
         let turn = self
             .state
             .turn
@@ -148,6 +204,14 @@ impl RuntimeActor {
         });
         let context = self.services.context_engine();
         let trigger = continuation.trigger();
+        let pressure_policy = pressure_policy.filter(|policy| {
+            matches!(continuation, MaintenanceContinuation::BeforeModel)
+                && turn.pressure_gc_passes < policy.max_passes_per_turn
+                && turn.model_round.saturating_sub(turn.last_pressure_gc_round)
+                    >= policy.min_model_round_interval
+        });
+        let pressure_gc = pressure_policy.map(|_| Arc::new(tokio::sync::Mutex::new(None)));
+        let task_pressure_gc = pressure_gc.clone();
         let (settled_observations, ingested_through) =
             if matches!(continuation, MaintenanceContinuation::BeforeModel) {
                 let pending = turn
@@ -174,13 +238,17 @@ impl RuntimeActor {
             } else {
                 (Vec::new(), None)
             };
-        let rollback_basis = ingested_through.map(|_| Arc::new(tokio::sync::Mutex::new(None)));
+        let rollback_basis = (matches!(continuation, MaintenanceContinuation::BeforeModel)
+            || matches!(&continuation, MaintenanceContinuation::UserInput(start) if !start.continuation)
+            || ingested_through.is_some()
+            || pressure_policy.is_some())
+        .then(|| Arc::new(tokio::sync::Mutex::new(None)));
         let task_basis = rollback_basis.clone();
         // Episode compaction can await inside ingest, before maintain is
         // reached. Keep both calls under the same abort/join and rollback
         // boundary. A continuation has no new input transaction to ingest.
         let ingress = match &continuation {
-            MaintenanceContinuation::UserInput(start) if start.checkpoint.is_some() => {
+            MaintenanceContinuation::UserInput(start) if !start.continuation => {
                 Some(ContextIngress::UserMessage {
                     content: turn.turn_frame.user_message.clone(),
                 })
@@ -188,28 +256,106 @@ impl RuntimeActor {
             _ => None,
         };
         let op_tx = op_tx.clone();
+        let task_services = self.services.clone();
+        let prior_sources = match &continuation {
+            MaintenanceContinuation::UserInput(start) => Some((
+                start.directive_history.clone(),
+                start.resolved_prior.clone(),
+                self.state.task_id.expect("user input task"),
+                start.retained_current.clone(),
+            )),
+            _ => None,
+        };
+        let panic_usage_unknown = Arc::new(AtomicBool::new(false));
+        let task_panic_usage_unknown = panic_usage_unknown.clone();
         let task = tokio::spawn(async move {
-            let mut report = async {
+            let mut engine_work_started = false;
+            let caught = AssertUnwindSafe(async {
+                task_services.validate_task_workspace()?;
+                if let Some((history, slot, task_id, retained_current)) = prior_sources {
+                    let mut resolved = history
+                        .resolve(task_id, task_services.artifact_workspace())
+                        .await?;
+                    if let Some(current) = retained_current {
+                        // Availability and digest validation still apply when
+                        // an older checkpoint's current source is itself only
+                        // a control utterance. A preview is not an artifact.
+                        let content = current
+                            .resolve(task_id, task_services.artifact_workspace())
+                            .await?;
+                        if !crate::directive_history::continuation_only(&current) {
+                            resolved.push(agent_contracts::UserDirectiveView {
+                                input_id: current.input.input_id.expect("validated current source"),
+                                content,
+                            });
+                        }
+                    }
+                    *slot.lock().expect("prepared directives poisoned") = Some(resolved);
+                }
                 if let Some(basis) = task_basis.as_ref() {
                     *basis.lock().await = Some(context.checkpoint().await?);
                 }
+                engine_work_started = true;
                 if let Some(ingress) = ingress {
                     context.ingest(ingress).await?;
                 }
                 for observation in settled_observations {
                     context.ingest(observation).await?;
                 }
-                context.maintain(trigger).await
-            }
-            .await;
+                let mut report = context.maintain(trigger).await?;
+                if let Some(policy) = pressure_policy
+                    && (report.diagnostics.resident_items > policy.resident_item_limit
+                        || report.diagnostics.resident_bytes as u64 > policy.resident_byte_limit
+                        || report.diagnostics.pending_items > 0)
+                {
+                    let gc = context.gc().await?;
+                    report.diagnostics = gc.diagnostics.clone();
+                    *task_pressure_gc
+                        .as_ref()
+                        .expect("pressure candidate owns report slot")
+                        .lock()
+                        .await = Some(gc);
+                }
+                Ok(report)
+            })
+            .catch_unwind();
+            let caught = tokio::select! {
+                biased;
+                _ = autonomy::wait_execution_deadline(deadline) => return,
+                outcome = caught => outcome,
+            };
+            let mut report = match caught {
+                Ok(report) => report,
+                Err(_) => {
+                    // Ingest/maintain/GC may have called a compactor. A panic
+                    // lost its report, so rollback cannot manufacture zero cost.
+                    task_panic_usage_unknown.store(engine_work_started, Ordering::SeqCst);
+                    Err(AgentError::Internal("context maintenance panicked".into()))
+                }
+            };
             if report.is_err()
                 && let Some(basis) = task_basis.as_ref()
-                && let Some(checkpoint) = basis.lock().await.take()
-                && let Err(error) = context.restore(checkpoint).await
             {
-                report = Err(AgentError::RecoveryRequired(format!(
-                    "incremental tool-observation rollback failed: {error}"
-                )));
+                let checkpoint = { basis.lock().await.clone() };
+                if let Some(checkpoint) = checkpoint {
+                    // Keep the basis until rollback settles: cancellation can
+                    // interrupt this restore and must still have the full basis.
+                    match bounded_context_rollback(
+                        "context maintenance rollback",
+                        context.restore(checkpoint),
+                    )
+                    .await
+                    {
+                        Ok(()) => {
+                            basis.lock().await.take();
+                        }
+                        Err(error) => {
+                            report = Err(AgentError::RecoveryRequired(format!(
+                                "context maintenance rollback was not confirmed: {error}"
+                            )));
+                        }
+                    }
+                }
             }
             // A full completion channel cannot hold cancellation cleanup:
             // once the engine future ended, cancellation may drop this send.
@@ -227,16 +373,19 @@ impl RuntimeActor {
                     value_completion_pending: false, recovery_required: None,
                     directive: None, disposition: ToolResultDisposition::PersistObservation,
                     context_ack: None, maintenance: Some(report),
-                    materialization: None, gc: None,
+                    materialization: None, gc: None, task_note_write: None,
                 }) => {}
             }
         });
         turn.op.as_mut().unwrap().abort = Some(task.abort_handle());
         self.state.maintenance = Some(PendingMaintenance {
+            operation_id,
+            panic_usage_unknown,
             continuation,
             task,
             rollback_basis,
             ingested_through,
+            pressure_gc,
         });
     }
 
@@ -278,7 +427,20 @@ impl RuntimeActor {
         let context = self.services.context_engine();
         let op_tx = op_tx.clone();
         let task = tokio::spawn(async move {
-            let result = context.materialize(query).await;
+            let result = match tokio::time::timeout(
+                MATERIALIZATION_TIMEOUT,
+                AssertUnwindSafe(context.materialize(query)).catch_unwind(),
+            )
+            .await
+            {
+                Ok(Ok(result)) => result,
+                Ok(Err(_)) => Err(AgentError::Internal(
+                    "context materialization panicked".into(),
+                )),
+                Err(_) => Err(AgentError::Internal(
+                    "context materialization exceeded its 30s preparation deadline".into(),
+                )),
+            };
             // A full completion channel cannot hold cancellation cleanup:
             // once the engine future ended, cancellation may drop this send.
             tokio::select! {
@@ -295,7 +457,7 @@ impl RuntimeActor {
                     value_completion_pending: false, recovery_required: None,
                     directive: None, disposition: ToolResultDisposition::PersistObservation,
                     context_ack: None, maintenance: None,
-                    materialization: Some(result), gc: None,
+                    materialization: Some(result), gc: None, task_note_write: None,
                 }) => {}
             }
         });
@@ -352,7 +514,45 @@ impl RuntimeActor {
             .take()
             .expect("current maintenance has a continuation");
         // The completion is sent only after the engine future returned.
+        let report = if pending.panic_usage_unknown.load(Ordering::SeqCst)
+            && !self.usage_already_accounted(pending.operation_id)
+        {
+            match self
+                .record_model_usage(
+                    pending.operation_id,
+                    agent_contracts::ModelCallRole::Maintenance,
+                    &agent_contracts::ModelUsage::default(),
+                    false,
+                )
+                .await
+            {
+                Ok(()) => report,
+                Err(error) => Err(AgentError::RecoveryRequired(format!(
+                    "maintenance usage audit failed: {error}"
+                ))),
+            }
+        } else {
+            report
+        };
         let ingested_through = pending.ingested_through;
+        if report.is_ok()
+            && let Some(slot) = pending.pressure_gc.as_ref()
+            && let Some(gc) = slot.lock().await.take()
+        {
+            if let Some(turn) = self.state.turn.as_mut() {
+                turn.pressure_gc_passes += 1;
+                turn.last_pressure_gc_round = turn.model_round;
+            }
+            if let Err(error) = self
+                .core
+                .emit_event(RuntimeEvent::ContextGc { report: gc })
+                .await
+            {
+                self.fail_round_preparation("pressure_gc_audit", error)
+                    .await;
+                return;
+            }
+        }
         match pending.continuation {
             MaintenanceContinuation::BeforeModel => {
                 if report.is_ok()
@@ -418,21 +618,30 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
         let PendingTurnStart {
-            checkpoint,
+            durable_edit,
+            continuation,
             directive,
+            retained_current: _,
+            directive_history,
+            resolved_prior,
             reply,
         } = start;
-        let continuation = checkpoint.is_none();
-        let report = match checkpoint {
-            Some(checkpoint) => self.services.finish_user_message(checkpoint, report).await,
-            None => report,
-        };
+        let targeted = self
+            .state
+            .turn
+            .as_ref()
+            .and_then(|turn| turn.applied_input.as_ref())
+            .and_then(|input| self.steering_sequence(input.input_id))
+            .is_some();
         let result = async {
             let report = report.map_err(|error| self.context_transition_failed(error))?;
             let turn = self.state.turn.as_ref().expect("current turn start");
             let applied = turn.applied_input.clone().expect("prepared input");
             let content = turn.turn_frame.user_message.clone();
-            if !continuation && let Err(error) = self.emit_user_input(applied).await {
+            if !continuation
+                && !targeted
+                && let Err(error) = self.emit_user_input(applied).await
+            {
                 return Err(self.audit_gap_after_commit(error).await);
             }
             if let Err(error) = self
@@ -442,7 +651,18 @@ impl RuntimeActor {
                 return Err(self.audit_gap_after_commit(error).await);
             }
             if let Some(directive) = directive {
-                self.state.tasks.apply_user_directive(&content, directive);
+                self.state
+                    .tasks
+                    .apply_user_directive(&content, directive, directive_history);
+                let management_revision = self
+                    .state
+                    .tasks
+                    .active()
+                    .and_then(|id| self.state.tasks.get(id))
+                    .expect("the admitted directive belongs to the active task")
+                    .directive_history
+                    .management_revision;
+                self.observe_user_direction_management_revision(management_revision);
                 // Admission advances the directive/verification basis. The
                 // prepared turn held the old resume only while rollback was
                 // still possible; model/tool work must use the committed one.
@@ -459,6 +679,27 @@ impl RuntimeActor {
                     .expect("current turn start")
                     .execution = execution;
             }
+            let input_id = self
+                .state
+                .turn
+                .as_ref()
+                .and_then(|t| t.applied_input.as_ref())
+                .and_then(|input| input.input_id);
+            if let Some(sequence) = self.steering_sequence(input_id) {
+                let turn = self.state.turn.as_mut().expect("admitted input");
+                let turn_id = turn.turn_id;
+                turn.execution.steering_turn = Some(turn_id);
+                turn.execution.steering_sequence = Some(sequence);
+                if let Some(task) = self
+                    .state
+                    .tasks
+                    .active()
+                    .and_then(|id| self.state.tasks.get_mut(id))
+                {
+                    task.resume.steering_sequence = Some(sequence);
+                    task.resume.steering_turn = Some(turn_id);
+                }
+            }
             if continuation && let Some(task_id) = self.state.task_id {
                 let anchor_revision = self
                     .state
@@ -473,11 +714,28 @@ impl RuntimeActor {
                     })
                     .await?;
             }
+            self.state
+                .turn
+                .as_mut()
+                .expect("current turn")
+                .prior_user_directives = resolved_prior
+                .lock()
+                .expect("prepared directives poisoned")
+                .take()
+                .ok_or_else(|| {
+                    AgentError::Internal("user directive projection was not resolved".into())
+                })?;
             Ok(())
         }
         .await;
         if let Err(error) = &result {
             self.state.turn = None;
+            if targeted {
+                self.require_effect_recovery(format!(
+                    "could not confirm application of a queued input: {error}"
+                ))
+                .await;
+            }
             // Queued input has no waiting caller; its asynchronous failure
             // still needs a visible outcome.
             if reply.is_none() {
@@ -492,11 +750,104 @@ impl RuntimeActor {
             }
         }
         let succeeded = result.is_ok();
-        self.reply_to_turn_start(reply, result);
-        if succeeded {
-            self.advance_turn(op_tx).await;
+        if succeeded && !continuation && (self.state.durable_turn_admission || durable_edit) {
+            if targeted {
+                crate::crash::failpoint("steering-before-checkpoint");
+            }
+            self.accrue_checkpoint_debt(crate::checkpoint::CheckpointDebtReason::DirectiveApplied);
+            self.safe_point_resume_commit().await;
+            if self.state.gc_work.is_none() && self.state.checkpoint_prepare.is_some() {
+                // Keep the reply and model edge on the existing checkpoint
+                // relay; slow Context maintenance cannot occupy the command lane.
+                self.relay_checkpoint_prepare(GcContinuation::DirectiveAdmission { reply }, op_tx)
+                    .await;
+                return;
+            }
+            self.finish_directive_admission(reply, op_tx).await;
+        } else {
+            if succeeded && let Err(error) = self.settle_applied_steer().await {
+                self.require_effect_recovery(error.to_string()).await;
+                self.reply_to_turn_start(reply, Err(error));
+                return;
+            }
+            self.reply_to_turn_start(reply, result);
+            if succeeded {
+                self.advance_turn(op_tx).await;
+            }
         }
         self.drain_queued_user_input(op_tx).await;
+    }
+
+    async fn finish_directive_admission(
+        &mut self,
+        reply: Option<TurnStartReply>,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+    ) {
+        loop {
+            if self.state.gc_work.is_some() {
+                self.state.pending_directive_admission = Some(PendingDirectiveAdmission { reply });
+                return;
+            }
+            if self.state.checkpoint_prepare.is_some() {
+                self.relay_checkpoint_prepare(GcContinuation::DirectiveAdmission { reply }, op_tx)
+                    .await;
+                return;
+            }
+            if let Err(error) = self.await_pending_checkpoint().await {
+                self.require_effect_recovery(format!(
+                    "accepted directive checkpoint failed: {error}"
+                ))
+                .await;
+                self.reply_to_turn_start(
+                    reply,
+                    Err(AgentError::RecoveryRequired(error.to_string())),
+                );
+                self.settle_aborted_turn().await;
+                return;
+            }
+            // An older in-flight artifact cannot retire this directive's
+            // newly accrued debt. Recapture after that owner settles.
+            if !self
+                .state
+                .checkpoint_debt
+                .contains(&crate::checkpoint::CheckpointDebtReason::DirectiveApplied)
+            {
+                break;
+            }
+            if self.state.turn.is_none() {
+                self.reply_to_turn_start(reply, Err(AgentError::Cancelled));
+                return;
+            }
+            self.safe_point_resume_commit().await;
+            if self.state.gc_work.is_none() && self.state.checkpoint_prepare.is_some() {
+                self.relay_checkpoint_prepare(GcContinuation::DirectiveAdmission { reply }, op_tx)
+                    .await;
+                return;
+            }
+        }
+        if self.input_commit_in_progress()
+            && let Err(error) = self.continuation_durability_gate().await
+        {
+            self.require_effect_recovery(error.to_string()).await;
+            self.reply_to_turn_start(reply, Err(error));
+            return;
+        }
+        if let Err(error) = self.settle_applied_steer().await {
+            self.require_effect_recovery(error.to_string()).await;
+            self.reply_to_turn_start(reply, Err(error));
+            return;
+        }
+        self.reply_to_turn_start(reply, Ok(()));
+        if let Some(reason) = self.state.commit_interrupt.take() {
+            if let Err(error) = Box::pin(self.cancel_turn(reason, None)).await {
+                self.require_effect_recovery(error.to_string()).await;
+            }
+            self.drain_queued_user_input(op_tx).await;
+            return;
+        }
+        if self.state.turn.is_some() && !self.state.recovery_required {
+            self.advance_turn(op_tx).await;
+        }
     }
 
     /// Called after the Core generation fence and abort are installed.
@@ -526,32 +877,18 @@ impl RuntimeActor {
             && let Some(basis) = rollback_basis
             && let Some(checkpoint) = basis.lock().await.take()
         {
-            match tokio::time::timeout(
-                MAINTENANCE_CLEANUP_TIMEOUT,
+            match bounded_context_rollback(
+                "incremental context rollback",
                 self.services.context_engine().restore(checkpoint),
             )
             .await
             {
-                Ok(Ok(())) => {}
-                Ok(Err(error)) => failure = Some(error.to_string()),
-                Err(_) => failure = Some("incremental context rollback was not confirmed".into()),
+                Ok(()) => {}
+                Err(error) => failure = Some(error.to_string()),
             }
         }
         if let MaintenanceContinuation::UserInput(start) = continuation {
             let start = *start;
-            if stopped && let Some(checkpoint) = start.checkpoint {
-                match tokio::time::timeout(
-                    MAINTENANCE_CLEANUP_TIMEOUT,
-                    self.services
-                        .finish_user_message(checkpoint, Err(AgentError::Cancelled)),
-                )
-                .await
-                {
-                    Ok(Err(AgentError::Cancelled)) => {}
-                    Ok(Err(error)) => failure = Some(error.to_string()),
-                    _ => failure = Some("user-input rollback was not confirmed".into()),
-                }
-            }
             let reply_error = match &failure {
                 Some(reason) => AgentError::RecoveryRequired(reason.clone()),
                 None => AgentError::Cancelled,
@@ -606,6 +943,8 @@ impl RuntimeActor {
 
 /// The engine result one spawned `OpKind::Gc` operation carries home.
 pub(super) enum GcOutcome {
+    /// Protection projection committed; post-commit GC still owns its lane.
+    ProjectionCommitted,
     /// One full GC pass (turn-final boundary or an explicit collect).
     FullGc(AgentResult<agent_contracts::ContextGcReport>),
     /// The post-completion boundary: the full GC result and the storage
@@ -666,10 +1005,41 @@ pub(super) struct TerminalFreezePark {
     pub(super) reply: Option<crate::actor::Reply<AgentResult<()>>>,
 }
 
+#[derive(Default)]
+struct GcRollbackState {
+    checkpoint: Option<serde_json::Value>,
+    restore_started: bool,
+}
+
+type GcRollbackBasis = Option<Arc<tokio::sync::Mutex<GcRollbackState>>>;
+type GcSpawnResult = Result<(), (GcContinuation, AgentError)>;
+
 pub(super) struct PendingGc {
     pub(super) operation_id: OperationId,
     pub(super) continuation: GcContinuation,
+    /// An idle management edit waits behind this existing boundary owner.
+    /// Its reply stays parked until its own checkpoint actually lands.
+    pub(super) user_direction_edit: Option<PendingUserDirectionEdit>,
     task: JoinHandle<()>,
+    rollback_basis: GcRollbackBasis,
+    cleanup_only: bool,
+    joined: bool,
+    checkpoint_resume: Option<CheckpointResume>,
+    completion_reply: Option<Reply<AgentResult<()>>>,
+    projection_committed: bool,
+    queued_turn_gc: Option<QueuedTurnGc>,
+}
+
+struct QueuedTurnGc {
+    turn_id: TurnId,
+    generation: u64,
+    continuation: GcContinuation,
+    work: GcEngineWork,
+}
+
+pub(super) struct PendingUserDirectionEdit {
+    pub(super) revision: u64,
+    pub(super) reply: Reply<AgentResult<u64>>,
 }
 
 /// A failed model turn whose safe-point tail could not claim the single
@@ -684,6 +1054,15 @@ pub(super) struct PendingFailedTurnCheckpoint {
 }
 
 impl PendingGc {
+    pub(super) fn cleanup_ready(&self) -> bool {
+        self.cleanup_only && !self.joined && self.task.is_finished()
+    }
+    pub(super) fn cleanup_waiting(&self) -> bool {
+        self.cleanup_only && !self.joined
+    }
+    pub(super) fn cleanup_worker_joined(&self) -> bool {
+        self.cleanup_only && self.joined
+    }
     pub(super) fn new(
         operation_id: OperationId,
         continuation: GcContinuation,
@@ -692,12 +1071,31 @@ impl PendingGc {
         Self {
             operation_id,
             continuation,
+            user_direction_edit: None,
             task,
+            rollback_basis: None,
+            cleanup_only: false,
+            joined: false,
+            checkpoint_resume: None,
+            completion_reply: None,
+            projection_committed: false,
+            queued_turn_gc: None,
         }
     }
 }
 
 pub(super) enum GcContinuation {
+    /// A capture joins the outstanding safe-point prepare before exporting
+    /// its snapshot; idle polling alone cannot settle that parked report.
+    ReadOnlyCaptureAfterPrepare {
+        reply: crate::actor::Reply<AgentResult<crate::checkpoint::RuntimeCheckpoint>>,
+    },
+    /// An explicit source retirement is applied; settle its durable
+    /// checkpoint before acknowledging the edit or admitting continuation.
+    UserDirectionEditCheckpoint(PendingUserDirectionEdit),
+    /// New directive applied, but its checkpoint must be durable before
+    /// admission acknowledgement and the first provider/model call.
+    DirectiveAdmission { reply: Option<TurnStartReply> },
     /// The turn-final full GC between the last model round and the commit
     /// barrier. The turn's `InFlightOp` fences it; cancellation aborts it.
     TurnFinal {
@@ -731,20 +1129,41 @@ pub(super) enum GcContinuation {
 }
 
 impl PendingGc {
+    pub(super) fn can_queue_capture(&self) -> bool {
+        !self.cleanup_only
+            && !matches!(
+                self.checkpoint_resume,
+                Some(CheckpointResume::TerminalFreeze(_))
+            )
+            && self.user_direction_edit.is_none()
+            && matches!(
+                self.continuation,
+                GcContinuation::CompletionBoundary | GcContinuation::ExplicitCollect
+            )
+    }
+
     pub(super) fn is_commit_in_flight(&self) -> bool {
-        matches!(
-            self.continuation,
-            GcContinuation::CheckpointMaintain(CheckpointResume::TerminalFreeze(_))
-                | GcContinuation::SafepointCommit { .. }
-                | GcContinuation::SafepointFailure { .. }
-        )
+        // A failed projection may restore this snapshot. No independent
+        // context mutation may interleave before its owner settles.
+        (self.rollback_basis.is_some() && !self.projection_committed)
+            || self.user_direction_edit.is_some()
+            || self.checkpoint_resume.is_some()
+            || matches!(
+                self.continuation,
+                GcContinuation::CheckpointMaintain(CheckpointResume::TerminalFreeze(_))
+                    | GcContinuation::ReadOnlyCaptureAfterPrepare { .. }
+                    | GcContinuation::SafepointCommit { .. }
+                    | GcContinuation::SafepointFailure { .. }
+                    | GcContinuation::DirectiveAdmission { .. }
+                    | GcContinuation::UserDirectionEditCheckpoint(_)
+            )
     }
 
     /// True when the completion belongs to this parked work.
     fn owns(&self, operation_id: OperationId) -> bool {
-        // The parked slot is the single flight: a cancel takes the slot, so
-        // a late completion finds nothing to resume and is dropped — a GC
-        // pass that never committed has nothing to roll back.
+        // The parked slot is the single flight. Cancellation either settles
+        // its worker/rollback or retains a cleanup-only owner; a late result
+        // cannot resume either cancelled continuation.
         self.operation_id == operation_id
     }
 }
@@ -761,7 +1180,17 @@ impl RuntimeActor {
     /// the turn's `InFlightOp` (kind `Gc`) so the generic cancellation path
     /// sees them; idle continuations run without a turn. Exactly one boundary
     /// operation is parked at a time.
-    async fn spawn_gc_op(
+    fn spawn_gc_op<'a>(
+        &'a mut self,
+        continuation: GcContinuation,
+        work: GcEngineWork,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = GcSpawnResult> + Send + 'a>> {
+        // Keep boundary worker construction out of every caller's async
+        // frame; the actor must fit the normal Windows thread stack.
+        Box::pin(self.spawn_gc_op_inner(continuation, work))
+    }
+
+    async fn spawn_gc_op_inner(
         &mut self,
         continuation: GcContinuation,
         work: GcEngineWork,
@@ -788,7 +1217,15 @@ impl RuntimeActor {
             // same behavior the pre-EXEC-7 inline waits had.
             let context = self.services.context_engine();
             let services = self.services.clone();
-            let outcome = run_gc_engine_work(context, services, work).await;
+            let projections = if matches!(work, GcEngineWork::CheckpointMaintain) {
+                Vec::new()
+            } else {
+                self.gc_projection_ingress(matches!(work, GcEngineWork::CompletionBoundary))
+            };
+            let basis = (!projections.is_empty())
+                .then(|| Arc::new(tokio::sync::Mutex::new(GcRollbackState::default())));
+            let outcome =
+                run_gc_engine_work(context, services, work, projections, basis.clone(), None).await;
             let operation_id = OperationId::new();
             let generation = self.state.generation;
             let run_id = self.core.run_id();
@@ -801,7 +1238,15 @@ impl RuntimeActor {
             self.state.gc_work = Some(PendingGc {
                 operation_id,
                 continuation,
+                user_direction_edit: None,
                 task: tokio::spawn(async {}),
+                rollback_basis: basis,
+                cleanup_only: false,
+                joined: false,
+                checkpoint_resume: None,
+                completion_reply: None,
+                projection_committed: false,
+                queued_turn_gc: None,
             });
             self.continue_after_gc_work(
                 OperationCompletion {
@@ -830,13 +1275,18 @@ impl RuntimeActor {
                     maintenance: None,
                     materialization: None,
                     gc: Some(outcome),
+                    task_note_write: None,
                 },
                 &dummy_tx,
             )
             .await;
             return Ok(());
         };
-        let turn_scoped = matches!(continuation, GcContinuation::TurnFinal { .. });
+        let turn_scoped = self.state.turn.is_some()
+            && matches!(
+                continuation,
+                GcContinuation::TurnFinal { .. } | GcContinuation::ExplicitCollect
+            );
         let operation_id = OperationId::new();
         let generation = self.state.generation;
         let run_id = self.core.run_id();
@@ -863,26 +1313,60 @@ impl RuntimeActor {
         }
         let context = self.services.context_engine();
         let services = self.services.clone();
+        let projections = if matches!(work, GcEngineWork::CheckpointMaintain) {
+            Vec::new()
+        } else {
+            self.gc_projection_ingress(matches!(work, GcEngineWork::CompletionBoundary))
+        };
+        let basis = (!projections.is_empty())
+            .then(|| Arc::new(tokio::sync::Mutex::new(GcRollbackState::default())));
+        let worker_basis = basis.clone();
         let task = tokio::spawn(async move {
-            let outcome = run_gc_engine_work(context, services, work).await;
+            let completion = |outcome| OperationCompletion {
+                operation: OperationResult {
+                    run_id,
+                    turn_id: turn_id.unwrap_or_default(),
+                    task_id,
+                    scope_id,
+                    operation_id,
+                    generation,
+                    outcome: OperationOutcome::Completed,
+                },
+                kind: OpKind::Gc,
+                effect: None,
+                lease: None,
+                effect_id: None,
+                argument_digest: None,
+                attribution: None,
+                verification_call: None,
+                tool_identity: None,
+                value_completion_pending: false,
+                recovery_required: None,
+                directive: None,
+                disposition: ToolResultDisposition::PersistObservation,
+                context_ack: None,
+                maintenance: None,
+                materialization: None,
+                gc: Some(outcome),
+                task_note_write: None,
+            };
+            let projection_ready = matches!(work, GcEngineWork::CompletionBoundary)
+                .then(|| (op_tx.clone(), completion(GcOutcome::ProjectionCommitted)));
+            let outcome = run_gc_engine_work(
+                context,
+                services,
+                work,
+                projections,
+                worker_basis,
+                projection_ready,
+            )
+            .await;
             // A full completion channel cannot hold cancellation cleanup:
             // once the engine future ended, cancellation may drop this send.
             tokio::select! {
                 biased;
                 _ = cancel.cancelled() => {}
-                _ = op_tx.send(OperationCompletion {
-                    operation: OperationResult {
-                        run_id, turn_id: turn_id.unwrap_or_default(), task_id, scope_id, operation_id, generation,
-                        outcome: OperationOutcome::Completed,
-                    },
-                    kind: OpKind::Gc,
-                    effect: None, lease: None, effect_id: None, argument_digest: None,
-                    attribution: None, verification_call: None, tool_identity: None,
-                    value_completion_pending: false, recovery_required: None,
-                    directive: None, disposition: ToolResultDisposition::PersistObservation,
-                    context_ack: None, maintenance: None, materialization: None,
-                    gc: Some(outcome),
-                }) => {}
+                _ = op_tx.send(completion(outcome)) => {}
             }
         });
         if turn_scoped
@@ -893,7 +1377,15 @@ impl RuntimeActor {
         self.state.gc_work = Some(PendingGc {
             operation_id,
             continuation,
+            user_direction_edit: None,
             task,
+            rollback_basis: basis,
+            cleanup_only: false,
+            joined: false,
+            checkpoint_resume: None,
+            completion_reply: None,
+            projection_committed: false,
+            queued_turn_gc: None,
         });
         Ok(())
     }
@@ -908,25 +1400,49 @@ impl RuntimeActor {
             .is_some_and(|bp| bp.active)
     }
 
+    async fn spawn_or_queue_turn_gc(
+        &mut self,
+        continuation: GcContinuation,
+        work: GcEngineWork,
+    ) -> GcSpawnResult {
+        if let Some(pending) = self.state.gc_work.as_mut() {
+            let Some(turn) = self.state.turn.as_ref() else {
+                return Err((
+                    continuation,
+                    AgentError::InvalidRequest("queued GC has no current turn".into()),
+                ));
+            };
+            if pending.queued_turn_gc.is_some() {
+                return Err((
+                    continuation,
+                    AgentError::InvalidRequest(
+                        "a turn GC already waits for this boundary owner".into(),
+                    ),
+                ));
+            }
+            pending.queued_turn_gc = Some(QueuedTurnGc {
+                turn_id: turn.turn_id,
+                generation: self.state.generation,
+                continuation,
+                work,
+            });
+            return Ok(());
+        }
+        self.spawn_gc_op(continuation, work).await
+    }
+
     /// EXEC-7: park the turn-final full GC. The commit tail resumes from the
-    /// completion; a cancelled pass dies with the turn (the pass never
-    /// committed, so there is nothing to roll back).
+    /// completion; cancellation joins the pass and restores its projection
+    /// basis before acknowledging the interrupted turn.
     pub(super) async fn begin_turn_final_gc(
         &mut self,
         evidence: Option<super::AssistantArtifactEvidence>,
     ) {
-        if self
-            .spawn_gc_op(GcContinuation::TurnFinal { evidence }, GcEngineWork::FullGc)
+        if let Err((_, error)) = self
+            .spawn_or_queue_turn_gc(GcContinuation::TurnFinal { evidence }, GcEngineWork::FullGc)
             .await
-            .is_err()
         {
-            // Practically unreachable (the slot is free at the turn-final
-            // boundary), but the pass is mandatory: run it inline rather
-            // than silently skipping the turn's only full GC. The parked
-            // evidence went with the refused spawn, so the resumed tail has
-            // none — the pass itself still lands and is audited.
-            let report = self.services.context_engine().gc().await;
-            self.finish_turn_final_gc(report, None).await;
+            self.finish_turn_final_gc(Err(error), None).await;
         }
     }
 
@@ -934,15 +1450,11 @@ impl RuntimeActor {
     /// model decision round resumes when the pass lands.
     pub(super) async fn begin_explicit_collect(&mut self) {
         if let Err(error) = self
-            .spawn_gc_op(GcContinuation::ExplicitCollect, GcEngineWork::FullGc)
+            .spawn_or_queue_turn_gc(GcContinuation::ExplicitCollect, GcEngineWork::FullGc)
             .await
         {
-            // Same unreachable-in-practice fallback as the turn-final pass:
-            // the collect's audit must not be silently dropped.
-            let _ = error;
-            let context = self.services.context_engine();
-            let report = context.gc().await;
-            self.finish_explicit_collect(report).await;
+            self.fail_round_preparation("context_collect_admission", error.1)
+                .await;
         }
     }
 
@@ -956,83 +1468,93 @@ impl RuntimeActor {
             )
             .await
         {
-            // The post-commit boundary is events-only; a slot collision
-            // (practically unreachable) downgrades to running the passes
-            // inline rather than dropping the audit.
-            let _ = error;
-            let context = self.services.context_engine();
-            let gc = context.gc().await;
-            let (roots, roots_complete) =
-                collect_checkpoint_recovery_roots_for(&self.services).await;
-            let storage = self
-                .services
-                .context_storage_gc_protecting(&roots, roots_complete)
+            let _ = self
+                .core
+                .emit_warning(format!(
+                    "post-completion GC could not claim the existing boundary lane: {}",
+                    error.1
+                ))
                 .await;
-            self.finish_completion_boundary(gc, storage).await;
+        }
+    }
+
+    /// Preserve the existing sequencing of the explicit completion receipt:
+    /// a caller may immediately focus its next task after awaiting it. The
+    /// post-commit GC owner carries the reply while projections are pending.
+    pub(super) fn settle_operator_completion_reply(
+        &mut self,
+        reply: Reply<AgentResult<()>>,
+        result: AgentResult<()>,
+    ) {
+        if result.is_ok()
+            && let Some(pending) = self.state.gc_work.as_mut()
+            && matches!(pending.continuation, GcContinuation::CompletionBoundary)
+            && !pending.projection_committed
+        {
+            pending.completion_reply = Some(reply);
+        } else {
+            let _ = reply.send(result);
         }
     }
 
     /// EXEC-7: park checkpoint maintenance ahead of one assembly resume.
     /// A Core recovery fence keeps the assembly pure — no maintenance claim —
     /// exactly like the inline path it replaces.
-    /// EXEC-7: park checkpoint maintenance ahead of one assembly resume.
-    /// A Core recovery fence keeps the assembly pure — no maintenance claim —
-    /// exactly like the inline path it replaces.
     ///
     /// EXEC-10 (R3-10): the lane is single-slot. When another boundary op
-    /// still occupies it (e.g. the previous completion's storage boundary
-    /// under a burst of completions), the maintenance runs INLINE and lands
-    /// immediately — the reply/transaction stays determinate instead of the
-    /// parked entry being overwritten. The inline wait is bounded by the
-    /// engine call, not the store.
+    /// still occupies it, one capture may wait behind that owner. Further
+    /// captures and terminal transactions receive a typed busy refusal;
+    /// no second engine call occupies the actor command lane.
     pub(super) async fn begin_checkpoint_maintain(&mut self, resume: CheckpointResume) {
+        if let Some(pending) = self.state.gc_work.as_mut() {
+            if pending.cleanup_only {
+                self.reject_waiting_checkpoint(
+                    resume,
+                    AgentError::RecoveryRequired(
+                        "checkpoint waits for unresolved GC cleanup".into(),
+                    ),
+                )
+                .await;
+            } else if pending.checkpoint_resume.is_none() {
+                // Preserve the prepared terminal transaction or the read-only
+                // reply under the existing owner; never run a second engine
+                // pass inline and never discard a valid completion as busy.
+                pending.checkpoint_resume = Some(resume);
+            } else {
+                self.finish_checkpoint_maintain(
+                    resume,
+                    Some(Err(AgentError::InvalidRequest(
+                        "a checkpoint is already waiting for the boundary owner".into(),
+                    ))),
+                )
+                .await;
+            }
+            return;
+        }
         let fenced = matches!(
             self.core.recovery_status(),
             agent_contracts::AuthorityRecoveryStatus::RecoveryRequired { .. }
         );
-        let run_inline = fenced || self.state.gc_work.is_some();
-        if run_inline {
-            // Fenced Core: no maintenance claim, pure snapshot — or the lane
-            // is busy: the maintenance runs here, bounded by the engine call.
-            let report = if fenced {
-                None
-            } else {
-                Some(
-                    self.services
-                        .context_engine()
-                        .maintain(ContextMaintenanceTrigger::Checkpoint)
-                        .await,
-                )
-            };
-            self.finish_checkpoint_maintain(resume, report).await;
+        if fenced || self.durable_autonomous_budget_needs_recovery() {
+            self.finish_checkpoint_maintain(resume, None).await;
             return;
         }
-        if let Err((continuation, error)) = self
+        if let Err((GcContinuation::CheckpointMaintain(resume), error)) = self
             .spawn_gc_op(
                 GcContinuation::CheckpointMaintain(resume),
                 GcEngineWork::CheckpointMaintain,
             )
             .await
         {
-            // Raced (single actor loop — practically unreachable): the
-            // refused spawn handed the resume back; land it inline so the
-            // resume always has a report.
-            let _ = error;
-            if let GcContinuation::CheckpointMaintain(resume) = continuation {
-                let report = self
-                    .services
-                    .context_engine()
-                    .maintain(ContextMaintenanceTrigger::Checkpoint)
-                    .await;
-                self.finish_checkpoint_maintain(resume, Some(report)).await;
-            }
+            self.finish_checkpoint_maintain(resume, Some(Err(error)))
+                .await;
         }
     }
 
     /// Dispatch a finished `OpKind::Gc` completion against its parked
-    /// continuation. Anything without a live parked owner is dropped: a
-    /// cancelled boundary pass never committed, so dropping IS the rollback
-    /// (and the storage boundary never claims landed deletes back).
+    /// continuation. A late result cannot resume a cancelled owner. Its
+    /// engine cleanup and any projection rollback belong to cancellation;
+    /// the storage boundary never claims landed deletes back.
     pub(super) fn continue_after_gc_work<'a>(
         &'a mut self,
         completion: OperationCompletion,
@@ -1057,14 +1579,103 @@ impl RuntimeActor {
         if !owns {
             return;
         }
+        if self
+            .state
+            .gc_work
+            .as_ref()
+            .is_some_and(|pending| pending.cleanup_only)
+        {
+            if self
+                .state
+                .gc_work
+                .as_ref()
+                .is_some_and(PendingGc::cleanup_ready)
+            {
+                let _ = self.cancel_pending_gc_work().await;
+            }
+            return;
+        }
+        if matches!(outcome, GcOutcome::ProjectionCommitted) {
+            let pending = self
+                .state
+                .gc_work
+                .as_mut()
+                .expect("ownership checked above");
+            pending.projection_committed = true;
+            if let Some(reply) = pending.completion_reply.take() {
+                let _ = reply.send(Ok(()));
+            }
+            self.drain_queued_user_input(op_tx).await;
+            return;
+        }
         let pending = self.state.gc_work.take().expect("ownership checked above");
         let PendingGc {
             operation_id: _,
             continuation,
+            user_direction_edit,
             task,
+            rollback_basis: _,
+            cleanup_only: _,
+            joined: _,
+            checkpoint_resume,
+            completion_reply,
+            projection_committed: _,
+            queued_turn_gc,
         } = pending;
+        let recovery = match &outcome {
+            GcOutcome::FullGc(Err(AgentError::RecoveryRequired(reason)))
+            | GcOutcome::CheckpointMaintain(Err(AgentError::RecoveryRequired(reason))) => {
+                Some(reason.clone())
+            }
+            GcOutcome::CompletionBoundary(Err(AgentError::RecoveryRequired(reason)), _)
+            | GcOutcome::CompletionBoundary(_, Err(AgentError::RecoveryRequired(reason))) => {
+                Some(reason.clone())
+            }
+            _ => None,
+        };
+        if let Some(reason) = recovery {
+            self.core.require_recovery(&reason);
+            self.require_effect_recovery(reason).await;
+        }
         let dispatch = async {
             match (continuation, outcome) {
+                (
+                    GcContinuation::ReadOnlyCaptureAfterPrepare { reply },
+                    GcOutcome::SafepointPrepareSettled(report),
+                ) => {
+                    if let Some(prepare) = self.state.checkpoint_prepare.take() {
+                        self.land_safepoint_write(
+                            prepare.sequence,
+                            prepare.anchor_revision,
+                            prepare.captured_debt,
+                            Some(report),
+                        )
+                        .await;
+                    }
+                    // The joined prepare just performed checkpoint
+                    // maintenance. Capture that result without a second pass.
+                    self.finish_checkpoint_maintain(
+                        CheckpointResume::ReadOnlyCapture { reply },
+                        None,
+                    )
+                    .await;
+                }
+                (
+                    GcContinuation::UserDirectionEditCheckpoint(edit),
+                    GcOutcome::SafepointPrepareSettled(report),
+                ) => {
+                    if let Some(prepare) = self.state.checkpoint_prepare.take() {
+                        self.land_safepoint_write(
+                            prepare.sequence,
+                            prepare.anchor_revision,
+                            prepare.captured_debt,
+                            Some(report),
+                        )
+                        .await;
+                    }
+                    self.finish_user_direction_edit_checkpoint(edit, op_tx)
+                        .await;
+                }
                 (GcContinuation::TurnFinal { evidence }, GcOutcome::FullGc(report)) => {
                     if let Some(turn) = self.state.turn.as_mut() {
                         turn.op = None;
@@ -1092,6 +1703,25 @@ impl RuntimeActor {
                     // now assembles — with the eviction the model asked for
                     // in place.
                     self.spawn_model_operation(op_tx).await;
+                }
+                (
+                    GcContinuation::DirectiveAdmission { reply },
+                    GcOutcome::SafepointPrepareSettled(report),
+                ) => {
+                    if let Some(turn) = self.state.turn.as_mut() {
+                        turn.op = None;
+                    }
+                    if let Some(prepare) = self.state.checkpoint_prepare.take() {
+                        self.land_safepoint_write(
+                            prepare.sequence,
+                            prepare.anchor_revision,
+                            prepare.captured_debt,
+                            Some(report),
+                        )
+                        .await;
+                    }
+                    self.finish_directive_admission(reply, op_tx).await;
+                    self.drain_queued_user_input(op_tx).await;
                 }
                 (
                     GcContinuation::SafepointCommit { content },
@@ -1161,6 +1791,13 @@ impl RuntimeActor {
             }
         };
         dispatch.await;
+        if let Some(resume) = checkpoint_resume {
+            self.begin_checkpoint_maintain(resume).await;
+        }
+        if let Some(edit) = user_direction_edit {
+            self.finish_user_direction_edit_checkpoint(edit, op_tx)
+                .await;
+        }
         // A failed-turn tail may have arrived while this boundary owned the
         // lane. Retry it only after the owner has been removed, so it can use
         // the normal relay path without blocking the actor on maintenance.
@@ -1168,11 +1805,65 @@ impl RuntimeActor {
             self.resume_failed_turn_checkpoint(pending.class, pending.retryable, pending.captured)
                 .await;
         }
+        if let Some(pending) = self.state.pending_directive_admission.take() {
+            self.finish_directive_admission(pending.reply, op_tx).await;
+        }
         // The spawned operation's future produced its completion, but its
         // task may still be returning — its captured services (and whatever
         // they hold) must be dropped before a caller can depend on those
         // resources being released (shutdown joins, journal locks).
         let _ = task.await;
+        if let Some(reply) = completion_reply {
+            // The task transaction was already durably committed. Post-commit
+            // GC errors are events; they cannot reverse that task outcome.
+            let _ = reply.send(Ok(()));
+        }
+        if let Some(queued) = queued_turn_gc
+            && !self.state.recovery_required
+            && queued.generation == self.state.generation
+            && self
+                .state
+                .turn
+                .as_ref()
+                .is_some_and(|turn| turn.turn_id == queued.turn_id)
+            && let Err((continuation, error)) = self
+                .spawn_or_queue_turn_gc(queued.continuation, queued.work)
+                .await
+        {
+            match continuation {
+                GcContinuation::TurnFinal { evidence } => {
+                    self.finish_turn_final_gc(Err(error), evidence).await
+                }
+                GcContinuation::ExplicitCollect => {
+                    self.fail_round_preparation("context_collect_admission", error)
+                        .await
+                }
+                _ => {
+                    self.require_effect_recovery("invalid queued GC continuation".into())
+                        .await
+                }
+            }
+        }
+        self.drain_queued_user_input(op_tx).await;
+    }
+
+    async fn reject_waiting_checkpoint(&mut self, resume: CheckpointResume, error: AgentError) {
+        match resume {
+            CheckpointResume::ReadOnlyCapture { reply } => {
+                let _ = reply.send(Err(error));
+            }
+            CheckpointResume::TerminalFreeze(mut park) => {
+                // A prepared terminal plane must not be rolled back over an
+                // unconfirmed older worker. Preserve the recovery fence and
+                // report failure; never manufacture completion or replay it.
+                let reason = format!("terminal checkpoint owner did not settle: {error}");
+                self.core.require_recovery(&reason);
+                self.require_effect_recovery(reason.clone()).await;
+                if let Some(reply) = park.reply.take() {
+                    let _ = reply.send(Err(AgentError::RecoveryRequired(reason)));
+                }
+            }
+        }
     }
 
     /// Cancellation boundary for turn-scoped boundary work. The caller
@@ -1180,44 +1871,89 @@ impl RuntimeActor {
     /// future actually stopped. An unconfirmed join cannot claim a
     /// trustworthy cancellation, so it fences like an interrupted commit.
     pub(super) async fn cancel_pending_gc_work(&mut self) -> AgentResult<()> {
-        let Some(pending) = self.state.gc_work.take() else {
+        if let Some(pending) = self.state.pending_directive_admission.take() {
+            self.reply_to_turn_start(pending.reply, Err(AgentError::Cancelled));
+        }
+        let Some(mut pending) = self.state.gc_work.take() else {
             return Ok(());
         };
-        if matches!(
-            pending.continuation,
-            GcContinuation::SafepointCommit { .. } | GcContinuation::SafepointFailure { .. }
-        ) {
-            // The parked turn-commit tail dies with the cancelled turn, but
-            // the relay is NEVER aborted: it still carries the safe-point
-            // report home (through the completion channel, whose stale
-            // delivery the ownership check drops), and the parked prepare
-            // lands through the ordinary barriers. Detach silently.
+        // This continuation has not dispatched any engine work. Cancellation
+        // revokes it with the current turn while the older idle owner stays.
+        pending.queued_turn_gc = None;
+        if pending.cleanup_only && pending.joined {
+            self.state.gc_work = Some(pending);
+            return Err(AgentError::RecoveryRequired(
+                "GC rollback remains unresolved; automatic restore retry is fenced".into(),
+            ));
+        }
+        if !pending.cleanup_only
+            && let GcContinuation::DirectiveAdmission { reply } = pending.continuation
+        {
+            self.reply_to_turn_start(reply, Err(AgentError::Cancelled));
+            return Ok(());
+        }
+        if !pending.cleanup_only
+            && matches!(
+                pending.continuation,
+                GcContinuation::SafepointCommit { .. } | GcContinuation::SafepointFailure { .. }
+            )
+        {
             return Ok(());
         }
         if !matches!(
             pending.continuation,
             GcContinuation::TurnFinal { .. } | GcContinuation::ExplicitCollect
-        ) {
-            // Idle boundary work is not cancelled with the turn: it has no
-            // turn to revoke, its outcome is events only, and landed
-            // physical deletes are durable facts. Shutdown joins it.
+        ) && !pending.cleanup_only
+        {
             self.state.gc_work = Some(pending);
             return Ok(());
         }
-        let PendingGc {
-            operation_id: _,
-            continuation,
-            mut task,
-        } = pending;
-        let stopped = match tokio::time::timeout(MAINTENANCE_CLEANUP_TIMEOUT, &mut task).await {
-            Ok(Ok(())) => true,
-            Ok(Err(error)) => error.is_cancelled(),
-            Err(_) => false,
-        };
-        if !stopped {
-            let reason = "boundary gc cleanup was not confirmed".to_string();
-            self.state.recovery_required = true;
+        pending.task.abort();
+        let deadline = tokio::time::Instant::now() + MAINTENANCE_CLEANUP_TIMEOUT;
+        let mut failure = None;
+        if !pending.joined {
+            match tokio::time::timeout_at(deadline, &mut pending.task).await {
+                Ok(Ok(())) => pending.joined = true,
+                Ok(Err(error)) => {
+                    pending.joined = true;
+                    if !error.is_cancelled() {
+                        failure = Some(format!("boundary GC task failed: {error}"));
+                    }
+                }
+                Err(_) => failure = Some("boundary GC task cleanup was not confirmed".into()),
+            }
+        }
+        if pending.joined {
+            // Joining and rollback share the original cleanup deadline.
+            match tokio::time::timeout_at(
+                deadline,
+                restore_gc_basis(
+                    self.services.context_engine().as_ref(),
+                    &pending.rollback_basis,
+                ),
+            )
+            .await
+            {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => failure = Some(format!("boundary GC rollback failed: {error}")),
+                Err(_) => {
+                    failure = Some("boundary GC rollback exceeded the cleanup deadline".into())
+                }
+            }
+        }
+        if let Some(reason) = failure {
+            self.core.require_recovery(&reason);
+            pending.cleanup_only = true;
+            if let Some(resume) = pending.checkpoint_resume.take() {
+                self.reject_waiting_checkpoint(
+                    resume,
+                    AgentError::RecoveryRequired(reason.clone()),
+                )
+                .await;
+            }
+            self.state.gc_work = Some(pending);
             self.state.turn = None;
+            self.require_effect_recovery(reason.clone()).await;
             let audit = self
                 .core
                 .emit_events_durable(vec![
@@ -1233,10 +1969,10 @@ impl RuntimeActor {
                 Err(error) => format!("{reason}; recovery audit barrier failed: {error}"),
             }));
         }
-        // The pass never committed: eviction is the engine's reversible
-        // residency machine and nothing was consumed, so the dying turn's
-        // commit tail simply does not run.
-        let _ = continuation;
+        if let Some(resume) = pending.checkpoint_resume {
+            self.reject_waiting_checkpoint(resume, AgentError::Cancelled)
+                .await;
+        }
         Ok(())
     }
 
@@ -1251,6 +1987,14 @@ impl RuntimeActor {
     ) -> AgentResult<()> {
         if self.state.gc_work.is_none() {
             return Ok(());
+        }
+        if self
+            .state
+            .gc_work
+            .as_ref()
+            .is_some_and(|pending| pending.cleanup_only)
+        {
+            return self.cancel_pending_gc_work().await;
         }
         let deadline = tokio::time::Instant::now() + SHUTDOWN_OPERATION_DRAIN_TIMEOUT;
         // Drain EVERY boundary operation, including ones spawned while a
@@ -1269,12 +2013,44 @@ impl RuntimeActor {
                 Ok(None) | Err(_) => break,
             }
         }
-        if let Some(pending) = self.state.gc_work.take() {
+        if let Some(mut pending) = self.state.gc_work.take() {
             pending.task.abort();
+            pending.cleanup_only = true;
             let message = format!(
                 "boundary operation {} did not settle before the shutdown deadline; its pass was aborted and landed deletes remain durable facts",
                 pending.operation_id
             );
+            self.core.require_recovery(&message);
+            self.state.recovery_required = true;
+            if let Some(reply) = pending.completion_reply.take() {
+                let _ = reply.send(Ok(()));
+            }
+            // The source edit was already applied. A shutdown deadline
+            // cannot acknowledge persistence or silently drop its caller.
+            if let Some(edit) = pending.user_direction_edit.take() {
+                let _ = edit
+                    .reply
+                    .send(Err(AgentError::RecoveryRequired(message.clone())));
+            }
+            if let Some(resume) = pending.checkpoint_resume.take() {
+                self.reject_waiting_checkpoint(
+                    resume,
+                    AgentError::RecoveryRequired(message.clone()),
+                )
+                .await;
+            }
+            let continuation = std::mem::replace(
+                &mut pending.continuation,
+                GcContinuation::CompletionBoundary,
+            );
+            if let GcContinuation::UserDirectionEditCheckpoint(edit) = continuation {
+                let _ = edit
+                    .reply
+                    .send(Err(AgentError::RecoveryRequired(message.clone())));
+            } else {
+                pending.continuation = continuation;
+            }
+            self.state.gc_work = Some(pending);
             let _ = self
                 .core
                 .emit_event(RuntimeEvent::Error {
@@ -1289,22 +2065,114 @@ impl RuntimeActor {
 
 /// The engine call one boundary operation performs, shared by the spawned
 /// task and the inline fallback.
+async fn restore_gc_basis(
+    context: &dyn agent_contracts::ContextEngine,
+    basis: &GcRollbackBasis,
+) -> AgentResult<()> {
+    if let Some(basis) = basis {
+        let snapshot = {
+            let mut state = basis.lock().await;
+            match &state.checkpoint {
+                None => None,
+                Some(_) if state.restore_started => {
+                    return Err(AgentError::RecoveryRequired(
+                        "GC rollback already started without a confirmed receipt; automatic retry is fenced".into(),
+                    ));
+                }
+                Some(snapshot) => {
+                    let snapshot = snapshot.clone();
+                    // Set before await: cancellation cannot turn an interrupted
+                    // restore into permission to dispatch it again.
+                    state.restore_started = true;
+                    Some(snapshot)
+                }
+            }
+        };
+        if let Some(snapshot) = snapshot {
+            bounded_context_rollback("boundary GC rollback", context.restore(snapshot)).await?;
+            basis.lock().await.checkpoint = None;
+        }
+    }
+    Ok(())
+}
+
+fn gc_work_failure(work: GcEngineWork, error: AgentError) -> GcOutcome {
+    match work {
+        GcEngineWork::FullGc => GcOutcome::FullGc(Err(error)),
+        GcEngineWork::CheckpointMaintain => GcOutcome::CheckpointMaintain(Err(error)),
+        GcEngineWork::CompletionBoundary => {
+            let message =
+                format!("storage GC skipped because its protection projection failed: {error}");
+            GcOutcome::CompletionBoundary(Err(error), Err(AgentError::Context(message)))
+        }
+    }
+}
+
 async fn run_gc_engine_work(
     context: Arc<dyn agent_contracts::ContextEngine>,
     services: Arc<RuntimeServices>,
     work: GcEngineWork,
+    projections: Vec<ContextIngress>,
+    basis: GcRollbackBasis,
+    projection_ready: Option<(mpsc::Sender<OperationCompletion>, OperationCompletion)>,
 ) -> GcOutcome {
+    if !projections.is_empty() {
+        let checkpoint = match context.checkpoint().await {
+            Ok(snapshot) => snapshot,
+            Err(error) => return gc_work_failure(work, error),
+        };
+        if let Some(basis) = &basis {
+            basis.lock().await.checkpoint = Some(checkpoint);
+        }
+        for ingress in projections {
+            if let Err(error) = context.ingest(ingress).await {
+                let error = match restore_gc_basis(context.as_ref(), &basis).await {
+                    Ok(()) => error,
+                    Err(rollback) => AgentError::RecoveryRequired(format!(
+                        "GC projection failed ({error}); rollback failed ({rollback})"
+                    )),
+                };
+                return gc_work_failure(work, error);
+            }
+        }
+    }
     match work {
-        GcEngineWork::FullGc => GcOutcome::FullGc(context.gc().await),
+        GcEngineWork::FullGc => {
+            let mut report = context.gc().await;
+            if report.is_err() {
+                if let Err(error) = restore_gc_basis(context.as_ref(), &basis).await {
+                    report = Err(AgentError::RecoveryRequired(format!(
+                        "GC state rollback failed: {error}"
+                    )));
+                }
+            } else if let Some(basis) = &basis {
+                basis.lock().await.checkpoint = None;
+            }
+            GcOutcome::FullGc(report)
+        }
         GcEngineWork::CheckpointMaintain => GcOutcome::CheckpointMaintain(
             context
                 .maintain(ContextMaintenanceTrigger::Checkpoint)
                 .await,
         ),
         GcEngineWork::CompletionBoundary => {
-            // The full pass and the storage boundary report independently:
-            // a failed full pass never skipped the storage boundary.
+            // Projection is complete. From here, landed physical deletes
+            // remain facts: no cancellation or failure restores old storage.
+            if let Some(basis) = &basis {
+                basis.lock().await.checkpoint = None;
+            }
+            if let Some((sender, ready)) = projection_ready {
+                let _ = sender.send(ready).await;
+            }
             let gc = context.gc().await;
+            if matches!(&gc, Err(AgentError::RecoveryRequired(_))) {
+                return GcOutcome::CompletionBoundary(
+                    gc,
+                    Err(AgentError::Context(
+                        "storage GC skipped because the preceding pass requires recovery".into(),
+                    )),
+                );
+            }
             let (roots, roots_complete) = collect_checkpoint_recovery_roots_for(&services).await;
             let storage = services
                 .context_storage_gc_protecting(&roots, roots_complete)
@@ -1329,14 +2197,14 @@ pub(super) async fn collect_checkpoint_recovery_roots_for(
     };
     let store = crate::CheckpointStore::new(workspace.state_dir().join("checkpoints"));
     let Ok(listed) = store
-        .list(crate::checkpoint::MAX_CHECKPOINT_LIST_ROWS)
+        .list_with_status(crate::checkpoint::MAX_CHECKPOINT_LIST_ROWS)
         .await
     else {
         return (Vec::new(), false);
     };
-    let mut complete = listed.len() < crate::checkpoint::MAX_CHECKPOINT_LIST_ROWS;
+    let mut complete = listed.complete;
     let mut roots = std::collections::HashSet::new();
-    for row in listed {
+    for row in listed.rows {
         let payload = match store.load_verified(&row.artifact).await {
             Ok(payload) => payload,
             Err(_) => {
@@ -1416,8 +2284,213 @@ impl RuntimeActor {
     pub(super) async fn begin_read_only_capture(
         &mut self,
         reply: crate::actor::Reply<AgentResult<RuntimeCheckpoint>>,
+        op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        if self.state.checkpoint_prepare.is_some() && self.state.gc_work.is_none() {
+            let parked = self
+                .relay_checkpoint_prepare(
+                    GcContinuation::ReadOnlyCaptureAfterPrepare { reply },
+                    op_tx,
+                )
+                .await;
+            debug_assert!(
+                parked,
+                "checked single Actor-owned prepare and vacant boundary lane"
+            );
+            return;
+        }
         self.begin_checkpoint_maintain(CheckpointResume::ReadOnlyCapture { reply })
             .await;
+    }
+}
+
+#[cfg(test)]
+mod review_recovery_roots_tests {
+    use super::*;
+    use agent_contracts::{
+        ContextAction, ContextEngine, ModelCapabilities, ModelOutput, ModelRequest, ModelTransport,
+        ToolDispatcher, ToolExecutionRequest, ToolOutcome, ToolOutput, ToolSpec,
+    };
+    use context_simple::{SimpleContextConfig, SimpleContextEngine};
+
+    struct UnusedServices;
+    #[async_trait::async_trait]
+    impl ModelTransport for UnusedServices {
+        fn capabilities(&self) -> ModelCapabilities {
+            ModelCapabilities::default()
+        }
+        async fn complete(&self, _: ModelRequest) -> AgentResult<ModelOutput> {
+            panic!("no model request belongs to this storage regression")
+        }
+    }
+    #[async_trait::async_trait]
+    impl ToolDispatcher for UnusedServices {
+        fn specs(&self) -> Vec<ToolSpec> {
+            Vec::new()
+        }
+        async fn execute(&self, _: ToolExecutionRequest) -> AgentResult<ToolOutcome> {
+            panic!("no tool dispatch belongs to this storage regression")
+        }
+    }
+
+    #[tokio::test]
+    async fn review_unreadable_checkpoint_keeps_its_recovery_blob() {
+        unreadable_checkpoint_keeps_its_recovery_blob(false).await;
+    }
+
+    #[tokio::test]
+    async fn unparseable_context_in_verified_checkpoint_defers_blob_deletion() {
+        unreadable_checkpoint_keeps_its_recovery_blob(true).await;
+    }
+
+    async fn unreadable_checkpoint_keeps_its_recovery_blob(corrupt_context: bool) {
+        let temp = tempfile::tempdir().unwrap();
+        let workspace = Arc::new(agent_workspace::Workspace::open(temp.path()).await.unwrap());
+        let blob_dir = temp.path().join("context-store");
+        let engine = Arc::new(SimpleContextEngine::new(SimpleContextConfig {
+            gc_buffer_capacity: 1,
+            gc_reactivate_per_pass: 8,
+            context_store_dir: Some(blob_dir.clone()),
+            ..Default::default()
+        }));
+        let task_id = TaskId::new();
+        engine
+            .ingest(ContextIngress::FocusChanged {
+                focus: FocusState::for_task(task_id, "service layer"),
+            })
+            .await
+            .unwrap();
+        engine
+            .ingest(ContextIngress::UserMessage {
+                content: "work on AuthService.rs".into(),
+            })
+            .await
+            .unwrap();
+        for i in 0..2 {
+            engine
+                .ingest(ContextIngress::ToolObservation {
+                    output: ToolOutput {
+                        call_id: format!("observation-{i}"),
+                        tool_name: "shell.exec".into(),
+                        ok: true,
+                        summary: "read".into(),
+                        model_content: format!("step {i}: AuthService.rs {}", "x".repeat(160)),
+                        artifact_ref: None,
+                        metadata: serde_json::json!({"path":"AuthService.rs"}),
+                    },
+                    scope_id: None,
+                    facts: None,
+                })
+                .await
+                .unwrap();
+        }
+        engine
+            .maintain(ContextMaintenanceTrigger::AfterModel)
+            .await
+            .unwrap();
+        assert!(engine.gc().await.unwrap().externalized > 0);
+        let snapshot = engine.checkpoint().await.unwrap();
+        let ids = engine
+            .checkpoint_recovery_item_ids(&snapshot)
+            .await
+            .unwrap();
+        let id = ids[0];
+        let captured_blob = std::fs::read_dir(&blob_dir)
+            .unwrap()
+            .filter_map(Result::ok)
+            .find(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(&format!("{id}."))
+            })
+            .expect("the captured version has a physical body")
+            .path();
+        let expected_body = engine.fetch_external(id).await.unwrap().unwrap().content;
+        let checkpoint: RuntimeCheckpoint = serde_json::from_value(serde_json::json!({
+            "version":crate::checkpoint::RUNTIME_CHECKPOINT_VERSION,
+            "run_metadata":{"run_id":RunId::new(),"created_at_ms":0},
+            "tasks":{"active":task_id,"tasks":[{"id":task_id,"goal":"service layer","status":crate::TaskStatus::Active,
+                "created_at_ms":0,"last_active_ms":0,"anchor":crate::TaskAnchor { original_goal:"service layer".into(), ..Default::default() }}]},
+            "current_task_id":task_id,"context":snapshot,
+        })).unwrap();
+        checkpoint.validate().unwrap();
+        let store = crate::CheckpointStore::new(workspace.state_dir().join("checkpoints"));
+        let mut retained = checkpoint.clone();
+        if corrupt_context {
+            retained.context["turn"] = serde_json::json!("invalid counter");
+            assert!(engine.restore(retained.context.clone()).await.is_err());
+            assert!(
+                engine
+                    .checkpoint_recovery_item_ids(&retained.context)
+                    .await
+                    .is_err()
+            );
+        }
+        let stored = store
+            .write_atomic(&serde_json::to_vec(&retained).unwrap())
+            .await
+            .unwrap();
+        let file = workspace
+            .state_dir()
+            .join("checkpoints")
+            .join(&stored.artifact);
+        let original = std::fs::read(&file).unwrap();
+        engine
+            .ingest(ContextIngress::ContextDirective {
+                action: ContextAction::Admit {
+                    item_id: id,
+                    reason: "current task needs the body".into(),
+                },
+            })
+            .await
+            .unwrap();
+        // A temporarily damaged header is still an unknown retained owner.
+        // Replacing it with the original after reconciliation must work.
+        if !corrupt_context {
+            std::fs::write(&file, b"unreadable envelope header\n").unwrap();
+        }
+        let services = RuntimeServices::new(
+            agent_core::CoreAuthorityConfig::default(),
+            engine.clone(),
+            Arc::new(UnusedServices),
+            Arc::new(UnusedServices),
+            Arc::new(agent_core::PolicyApprovalGate::read_only()),
+            None,
+        )
+        .with_artifact_workspace(workspace);
+        let (roots, complete) = collect_checkpoint_recovery_roots_for(&services).await;
+        let report = engine
+            .reconcile_store_protecting(&roots, complete)
+            .await
+            .unwrap();
+        assert!(
+            !complete,
+            "unreadable retained owners cannot produce a complete root set"
+        );
+        assert_eq!(
+            report.deleted_stale, 0,
+            "unknown recovery ownership must defer deletion"
+        );
+        assert!(captured_blob.exists());
+        if corrupt_context {
+            // Replace the unknown retained owner with a valid envelope.
+            // Only this test's private checkpoint is removed.
+            std::fs::remove_file(&file).unwrap();
+            store
+                .write_atomic(&serde_json::to_vec(&checkpoint).unwrap())
+                .await
+                .unwrap();
+        } else {
+            std::fs::write(&file, original).unwrap();
+        }
+        let (roots, complete) = collect_checkpoint_recovery_roots_for(&services).await;
+        assert!(complete);
+        assert!(roots.contains(&id));
+        engine.restore(checkpoint.context).await.unwrap();
+        assert_eq!(
+            engine.fetch_external(id).await.unwrap().unwrap().content,
+            expected_body
+        );
     }
 }

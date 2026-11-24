@@ -1,9 +1,10 @@
 //! Windows contained spawn: the single entry that establishes required
 //! Job-Object containment BEFORE the child runs any target code.
 //!
-//! Both real production spawn paths in this crate — the generic
+//! The production spawn paths — the generic
 //! [`crate::ProcessHost`] spawn and the Low-IL integrity wrap
-//! (`integrity::run_wrap`) — create the child with `CREATE_SUSPENDED`,
+//! (`integrity::run_wrap`), plus native [`crate::ProcessJob`] clients —
+//! create the child with `CREATE_SUSPENDED`,
 //! perform the required `AssignProcessToJobObject` while the child has not
 //! executed a single instruction, and only then resume the initial thread.
 //! A descendant born before the assignment never joins the job and survives

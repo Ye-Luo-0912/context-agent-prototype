@@ -82,7 +82,7 @@ pub async fn handle(op: ServiceOp, engine: &dyn ContextEngine) -> Result<Value, 
             serde_json::to_value(report).map_err(|e| AgentError::Context(e.to_string()))
         }
         ServiceOp::Materialize { query } => {
-            let materialized = engine.materialize(query).await?;
+            let materialized = engine.materialize(*query).await?;
             serde_json::to_value(materialized).map_err(|e| AgentError::Context(e.to_string()))
         }
         ServiceOp::AcknowledgeConsumption { ack } => {
@@ -100,6 +100,17 @@ pub async fn handle(op: ServiceOp, engine: &dyn ContextEngine) -> Result<Value, 
         ServiceOp::Diagnostics => {
             let diagnostics = engine.diagnostics().await?;
             serde_json::to_value(diagnostics).map_err(|e| AgentError::Context(e.to_string()))
+        }
+        ServiceOp::FsReadResidency {
+            path,
+            revision,
+            range,
+        } => {
+            context_contextcore::validate_fs_read_query(&path, revision.as_deref(), range)?;
+            let class = engine
+                .fs_read_residency_for(&path, revision.as_deref(), range)
+                .await?;
+            serde_json::to_value(class).map_err(|error| AgentError::Context(error.to_string()))
         }
         ServiceOp::Inspect { limit } => {
             let items = engine.inspect(limit).await?;

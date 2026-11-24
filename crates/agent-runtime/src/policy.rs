@@ -208,6 +208,7 @@ mod tests {
         working_refs: bool,
     ) -> TaskAnchor {
         TaskAnchor {
+            validation_checks: Vec::new(),
             revision: 7,
             verification_revision: 0,
             original_goal: "goal".into(),

@@ -1,0 +1,118 @@
+use agent_contracts::{
+    AgentError, AgentResult, CancellationToken, RunId, RuntimeDirective, TaskNoteRequest,
+    ToolOutcome, ToolOutput, ToolRisk, ToolSpec,
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+pub(crate) struct TaskNotesTool;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Arguments {
+    op: String,
+    id: Option<String>,
+    expected_revision: Option<u64>,
+    kind: Option<agent_contracts::TaskNoteKind>,
+    scope: Option<agent_contracts::TaskNoteScope>,
+    text: Option<String>,
+    evidence_call_ids: Option<Vec<String>>,
+}
+
+impl Arguments {
+    fn request(self) -> AgentResult<TaskNoteRequest> {
+        let required = || {
+            AgentError::InvalidRequest(
+                "task.notes put requires id, expected_revision, kind, text and evidence_call_ids"
+                    .into(),
+            )
+        };
+        match self.op.as_str() {
+            "put" => Ok(TaskNoteRequest::Put {
+                id: self.id.ok_or_else(required)?,
+                expected_revision: self.expected_revision.ok_or_else(required)?,
+                kind: self.kind.ok_or_else(required)?,
+                scope: self.scope.unwrap_or_default(),
+                text: self.text.ok_or_else(required)?,
+                evidence_call_ids: self.evidence_call_ids.ok_or_else(required)?,
+            }),
+            "list"
+                if self.expected_revision.is_none()
+                    && self.kind.is_none()
+                    && self.scope.is_none()
+                    && self.text.is_none()
+                    && self.evidence_call_ids.is_none() =>
+            {
+                Ok(TaskNoteRequest::List { id: self.id })
+            }
+            _ => Err(AgentError::InvalidRequest(
+                "task.notes requires list with optional id, or a complete put request".into(),
+            )),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl super::Tool for TaskNotesTool {
+    fn spec(&self) -> ToolSpec {
+        ToolSpec {
+            name: "task.notes".into(),
+            description: "Save findings, work and failures with observed call IDs. Updates may keep this note's retained sources. List after resume for source validity.".into(),
+            input_schema: json!({
+                "type":"object","additionalProperties":false,"required":["op"],
+                "properties":{
+                    "op":{"type":"string","enum":["list","put"]},
+                    "id":{"type":"string","minLength":1,"maxLength":64,"pattern":"^[A-Za-z0-9_-]+$","description":"Stable note ID. On list, supply it to recheck this note's source versions. Omit for summaries using available round checks."},
+                    "expected_revision":{"type":"integer","minimum":0,"description":"0 for creation; current note revision for replacement."},
+                    "kind":{"type":"string","enum":["finding","work","failure"]},
+                    "scope":{"type":"string","enum":["task","sources"],"description":"Task by default. Use sources for a finding tied to the observed sources."},
+                    "text":{"type":"string","minLength":1,"maxLength":agent_contracts::MAX_TASK_NOTE_TEXT},
+                    "evidence_call_ids":{"type":"array","minItems":1,"maxItems":agent_contracts::MAX_TASK_NOTE_SOURCES,"items":{"type":"string","maxLength":128}}
+                }
+            }),
+            risk: ToolRisk::ReadOnly,
+            output_budget: None,
+            roles: Vec::new(),
+        }
+    }
+
+    async fn execute(
+        &self,
+        _run: RunId,
+        call_id: &str,
+        arguments: Value,
+        _effect: Option<agent_contracts::OperationEffectContext>,
+        _cancel: CancellationToken,
+    ) -> AgentResult<ToolOutcome> {
+        let args: Arguments = serde_json::from_value(arguments)
+            .map_err(|error| AgentError::InvalidRequest(format!("task.notes: {error}")))?;
+        let request = args.request()?;
+        request.validate().map_err(AgentError::InvalidRequest)?;
+        Ok(ToolOutcome::RuntimeDirective {
+            output: ToolOutput {
+                call_id: call_id.into(),
+                tool_name: "task.notes".into(),
+                ok: true,
+                summary: "task note request awaits Runtime".into(),
+                model_content: String::new(),
+                artifact_ref: None,
+                metadata: json!({}),
+            },
+            directive: RuntimeDirective::TaskNotes(request),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nullable_schema_fields_do_not_change_the_list_operation() {
+        let args: Arguments = serde_json::from_value(json!({"op":"list","id":null,"kind":null,
+            "expected_revision":null,"text":null,"evidence_call_ids":null}))
+        .unwrap();
+        assert_eq!(args.request().unwrap(), TaskNoteRequest::List { id: None });
+        assert!(serde_json::from_value::<Arguments>(json!({"op":"list","grant":null})).is_err());
+    }
+}

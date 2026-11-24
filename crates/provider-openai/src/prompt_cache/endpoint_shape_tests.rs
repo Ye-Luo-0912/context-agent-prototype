@@ -116,6 +116,92 @@ fn boundary_request() -> ModelRequest {
     .into_request(json!({}), Default::default())
 }
 
+#[test]
+fn responses_keyed_keeps_an_opaque_route_across_a_changing_suffix_without_explicit_writes() {
+    let request = |tail: &str| {
+        let mut request = boundary_request();
+        request.messages.push(ModelMessage::user(tail));
+        request.prompt_cache_key = Some(format!("rc2-{}", "1".repeat(64)));
+        request
+    };
+    let render = |request: &ModelRequest, mode| {
+        build_responses_wire_request(
+            request,
+            &responses_config(),
+            &ToolNameCodec::from_request(request).unwrap(),
+            mode,
+        )
+    };
+    let first = request("changing one");
+    let next = request("changing two");
+    let default = render(&first, OpenAiPromptCacheMode::ProviderDefault);
+    let mut first = render(&first, OpenAiPromptCacheMode::ResponsesKeyed);
+    let next = render(&next, OpenAiPromptCacheMode::ResponsesKeyed);
+    let key = first
+        .as_object_mut()
+        .unwrap()
+        .remove("prompt_cache_key")
+        .unwrap();
+    assert_eq!(key, next["prompt_cache_key"]);
+    assert_eq!(key.as_str().unwrap().len(), 64);
+    assert_eq!(
+        first, default,
+        "automatic routing must not change the prompt or opt into explicit writes"
+    );
+    let a = first["input"].as_array().unwrap();
+    let b = next["input"].as_array().unwrap();
+    assert_eq!(a[..a.len() - 1], b[..b.len() - 1]);
+    assert_ne!(a.last(), b.last());
+}
+
+#[test]
+fn appended_user_sources_keep_the_static_fallback_without_changing_default_wire() {
+    let input = ModelInput {
+        layout: PromptLayout::CurrentStateLast,
+        system_policy: vec![
+            ModelMessage::system("policy"),
+            ModelMessage::system("runtime facts"),
+            ModelMessage::user("retained user sources"),
+            ModelMessage::user("original user requirement"),
+        ],
+        context_frame: vec![ModelMessage::user("evidence")],
+        evidence_split: Some(agent_contracts::EvidenceSplit { base: 0, epoch: 1 }),
+        turn_frame: TurnFrame::new("continue"),
+        ..Default::default()
+    };
+    let request = input.into_request(json!({}), Default::default());
+    assert_eq!(request.cache_breakpoints, vec![1, 4]);
+    let mut previous = request.clone();
+    previous.cache_breakpoints = vec![3, 4];
+    let config = responses_config();
+    let codec = ToolNameCodec::from_request(&request).unwrap();
+    let actual = build_responses_wire_request(
+        &request,
+        &config,
+        &codec,
+        OpenAiPromptCacheMode::ProviderDefault,
+    );
+    let before = build_responses_wire_request(
+        &previous,
+        &config,
+        &codec,
+        OpenAiPromptCacheMode::ProviderDefault,
+    );
+    assert_eq!(
+        serde_json::to_vec(&actual).unwrap(),
+        serde_json::to_vec(&before).unwrap()
+    );
+    let explicit = mapped(&request);
+    assert!(
+        explicit["input"][1]["content"][0]
+            .get("prompt_cache_breakpoint")
+            .is_some()
+    );
+    assert!(explicit["input"][3]["content"].is_string());
+    assert_eq!(actual["input"][3]["role"], "user");
+    assert_eq!(actual["input"][3]["content"], "original user requirement");
+}
+
 /// The legacy whole-boundary hint ALREADY matches the official placement:
 /// the boundary message's content is rewritten into an `input_text` block
 /// and the breakpoint rides inside that block — never on the item.

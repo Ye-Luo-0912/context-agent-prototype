@@ -130,6 +130,243 @@ async fn task_completion_surface_is_gated_by_explicit_turn_intent() {
     handle.stop().await.unwrap();
 }
 
+#[derive(Default)]
+struct BoundedLoadTools {
+    task_loaded: AtomicBool,
+    generation: std::sync::atomic::AtomicU64,
+}
+
+impl BoundedLoadTools {
+    fn tool(name: &str, pad: usize) -> ToolSpec {
+        ToolSpec {
+            name: name.into(),
+            description: format!("bounded fixture {name}"),
+            input_schema: serde_json::json!({
+                "type":"object", "properties":{"pad":{"type":"string","enum":["x".repeat(pad)]}}
+            }),
+            risk: ToolRisk::ReadOnly,
+            output_budget: None,
+            roles: Vec::new(),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl ToolDispatcher for BoundedLoadTools {
+    fn specs(&self) -> Vec<ToolSpec> {
+        let mut specs = vec![
+            Self::tool("core.read", 0),
+            Self::tool(agent_contracts::CAPABILITY_MANAGE, 0),
+            Self::tool("context.manage", 8_000),
+        ];
+        if self.task_loaded.load(Ordering::SeqCst) {
+            // The explicit load is larger than the existing task preference,
+            // so sharing its priority and sorting by cost would still starve it.
+            specs.push(Self::tool("task.manage", 12_000));
+        }
+        specs
+    }
+
+    fn snapshot(&self) -> agent_contracts::ToolSurfaceSnapshot {
+        agent_contracts::ToolSurfaceSnapshot {
+            specs: self.specs(),
+            generation: self.generation.load(Ordering::SeqCst),
+            ..Default::default()
+        }
+    }
+
+    fn may_omit_from_round(&self, name: &str) -> bool {
+        matches!(name, "context.manage" | "task.manage")
+    }
+
+    fn catalog(&self) -> Vec<ToolCatalogEntry> {
+        [
+            "core.read",
+            agent_contracts::CAPABILITY_MANAGE,
+            "context.manage",
+            "task.manage",
+        ]
+        .into_iter()
+        .map(|name| ToolCatalogEntry {
+            name: name.into(),
+            state: if name == "task.manage" && !self.task_loaded.load(Ordering::SeqCst) {
+                ToolLifecycle::Available
+            } else {
+                ToolLifecycle::Loaded
+            },
+            owner: "builtin".into(),
+            description: format!("fixture {name}"),
+            risk: ToolRisk::ReadOnly,
+            roles: Vec::new(),
+        })
+        .collect()
+    }
+
+    fn load_tool(&self, name: &str) -> AgentResult<()> {
+        if name != "task.manage" {
+            return Err(AgentError::InvalidRequest("unexpected fixture load".into()));
+        }
+        self.task_loaded.store(true, Ordering::SeqCst);
+        self.generation.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+
+    async fn execute(&self, request: ToolExecutionRequest) -> AgentResult<ToolOutcome> {
+        let call = request.call;
+        let output = match call.name.as_str() {
+            agent_contracts::CAPABILITY_MANAGE
+                if call.arguments == serde_json::json!({"op":"load","name":"task.manage"}) =>
+            {
+                self.load_tool("task.manage")?;
+                agent_contracts::ToolOutput {
+                    call_id: call.id,
+                    tool_name: agent_contracts::CAPABILITY_MANAGE.into(),
+                    ok: true,
+                    summary: "catalog load accepted".into(),
+                    model_content: "catalog load accepted".into(),
+                    artifact_ref: None,
+                    metadata: serde_json::json!({"op":"load","tool":"task.manage"}),
+                }
+            }
+            "task.manage" | "core.read" => agent_contracts::ToolOutput {
+                call_id: call.id,
+                tool_name: call.name,
+                ok: true,
+                summary: "fixture task control observed".into(),
+                model_content: "fixture task control observed".into(),
+                artifact_ref: None,
+                metadata: serde_json::json!({}),
+            },
+            _ => return Err(AgentError::InvalidRequest("unexpected fixture call".into())),
+        };
+        Ok(ToolOutcome::Value(output))
+    }
+}
+
+#[derive(Default)]
+struct BoundedLoadModel {
+    step: std::sync::atomic::AtomicUsize,
+    seen: std::sync::Mutex<Vec<(bool, bool)>>,
+}
+
+#[async_trait::async_trait]
+impl agent_contracts::ModelTransport for BoundedLoadModel {
+    fn capabilities(&self) -> agent_contracts::ModelCapabilities {
+        agent_contracts::ModelCapabilities {
+            tool_calls: true,
+            max_output_tokens: 1_000,
+            context_window: Some(16_000),
+            ..Default::default()
+        }
+    }
+
+    async fn complete(
+        &self,
+        request: agent_contracts::ModelRequest,
+    ) -> AgentResult<agent_contracts::ModelOutput> {
+        let step = self.step.fetch_add(1, Ordering::SeqCst);
+        let context = request
+            .tools
+            .iter()
+            .any(|spec| spec.name == "context.manage");
+        let task = request.tools.iter().any(|spec| spec.name == "task.manage");
+        self.seen.lock().unwrap().push((context, task));
+        let calls = match step {
+            0 => {
+                assert!(
+                    context && !task,
+                    "initial request needs the context tool only"
+                );
+                vec![agent_contracts::ToolCall {
+                    id: "load-task".into(),
+                    name: agent_contracts::CAPABILITY_MANAGE.into(),
+                    arguments: serde_json::json!({"op":"load","name":"task.manage"}),
+                }]
+            }
+            1 => {
+                assert!(
+                    task && !context,
+                    "explicit load must win the bounded next surface"
+                );
+                vec![agent_contracts::ToolCall {
+                    id: "call-task".into(),
+                    name: "task.manage".into(),
+                    arguments: serde_json::json!({}),
+                }]
+            }
+            2 => {
+                assert!(
+                    task && !context,
+                    "the called tool stays for its result-delivery round"
+                );
+                vec![agent_contracts::ToolCall {
+                    id: "consume-task-result".into(),
+                    name: "core.read".into(),
+                    arguments: serde_json::json!({}),
+                }]
+            }
+            3 => {
+                assert!(
+                    context && !task,
+                    "after result consumption, context priority returns"
+                );
+                Vec::new()
+            }
+            _ => panic!("unexpected model round {step}"),
+        };
+        Ok(agent_contracts::ModelOutput {
+            content: if step == 3 { "done" } else { "" }.into(),
+            tool_calls: calls,
+            usage: Default::default(),
+            response_state: None,
+        })
+    }
+}
+
+#[tokio::test]
+async fn accepted_catalog_load_wins_one_bounded_model_surface_and_releases_on_use() {
+    let model = Arc::new(BoundedLoadModel::default());
+    let tools = Arc::new(BoundedLoadTools::default());
+    let kernel = Arc::new(RuntimeServices::new(
+        CoreAuthorityConfig::default(),
+        Arc::new(TestContextEngine),
+        model.clone(),
+        tools,
+        Arc::new(PolicyApprovalGate::read_only()),
+        None,
+    ));
+    let (handle, _task) = spawn_runtime(kernel);
+    let mut events = handle.subscribe();
+    handle.start().await.unwrap();
+    handle
+        .set_focus("review current evidence and update the task".into())
+        .await
+        .unwrap();
+    let task_id = handle.list_tasks().await.unwrap()[0].id;
+    handle
+        .replace_task_tool_requirements(
+            task_id,
+            0,
+            vec![ToolSurfaceRequirement {
+                tool_name: "context.manage".into(),
+                demand: ToolSurfaceDemand::PreferSurface,
+                reason: "current evidence requires context".into(),
+            }],
+        )
+        .await
+        .unwrap();
+    handle
+        .user_message("complete the task's current work".into())
+        .await
+        .unwrap();
+    wait_for_turn_completed(&mut events).await;
+    assert_eq!(
+        &*model.seen.lock().unwrap(),
+        &[(true, false), (false, true), (false, true), (true, false)]
+    );
+    handle.stop().await.unwrap();
+}
+
 #[tokio::test]
 async fn final_guard_trims_to_the_input_budget_not_the_window() {
     // Window 10_000, output reserve 4_000 -> max input budget 6_000. Three

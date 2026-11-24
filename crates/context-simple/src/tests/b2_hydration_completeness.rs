@@ -140,6 +140,102 @@ async fn cited_evidence_engine() -> (tempfile::TempDir, CitedEvidence) {
     (dir, cited)
 }
 
+#[tokio::test]
+async fn public_fetch_preserves_a_transient_cold_card_failure_as_unknown() {
+    let (_dir, fixture) = cited_evidence_engine().await;
+    let engine = fixture.engine;
+    let id = fixture.citing;
+    engine.card_read_failure_bomb.store(1, Ordering::Relaxed);
+    let first = engine.fetch_external(id).await;
+    assert!(
+        first.is_err(),
+        "unread cold metadata is not a proven missing body: {first:?}"
+    );
+    assert!(
+        engine
+            .state
+            .lock()
+            .await
+            .pending_external_cards
+            .iter()
+            .any(|(pending, _)| *pending == id)
+    );
+    let body = engine.fetch_external(id).await.unwrap().unwrap();
+    assert_eq!(body.id, id);
+    assert!(body.content.contains("alpha citing"));
+}
+
+#[tokio::test]
+async fn public_inspect_preserves_a_transient_cold_card_failure_as_unknown() {
+    let (_dir, fixture) = cited_evidence_engine().await;
+    let engine = fixture.engine;
+    let id = fixture.citing;
+    engine.card_read_failure_bomb.store(1, Ordering::Relaxed);
+    let first = engine.inspect_external(id).await;
+    assert!(
+        first.is_err(),
+        "unread cold metadata is not catalog absence: {first:?}"
+    );
+    assert!(
+        engine
+            .state
+            .lock()
+            .await
+            .pending_external_cards
+            .iter()
+            .any(|(pending, _)| *pending == id)
+    );
+    assert_eq!(
+        engine.inspect_external(id).await.unwrap().unwrap().item_id,
+        id
+    );
+}
+
+#[tokio::test]
+async fn corrupt_pending_metadata_cannot_authorize_deleting_unread_dependencies() {
+    let (_dir, fixture) = cited_evidence_engine().await;
+    let engine = fixture.engine;
+    let (id, hash) = engine.state.lock().await.pending_external_cards[0].clone();
+    let card =
+        crate::store::external_card_path(&crate::store::store_dir(&engine.config), id, &hash);
+    let original = std::fs::read(&card).unwrap();
+    std::fs::write(&card, b"corrupt metadata").unwrap();
+    let report = engine.storage_gc_protecting(&[], true).await.unwrap();
+    assert_eq!(
+        report.deleted, 0,
+        "unknown outgoing edges are not an empty dependency set: {report:?}"
+    );
+    assert!(
+        engine
+            .state
+            .lock()
+            .await
+            .pending_external_cards
+            .iter()
+            .any(|(pending, _)| *pending == id)
+    );
+    // Repair the exact existing card version and prove forward progress.
+    std::fs::write(&card, original).unwrap();
+    assert!(engine.fetch_external(id).await.unwrap().is_some());
+    assert_eq!(
+        engine
+            .storage_gc_protecting(&[], true)
+            .await
+            .unwrap()
+            .deleted,
+        0
+    );
+    assert!(
+        engine
+            .state
+            .lock()
+            .await
+            .external
+            .get(fixture.evidence)
+            .is_some()
+    );
+}
+
 /// B2 (red-first): the citing record's metadata is a pending card whose read
 /// transiently fails. The old shape drained, saw "nothing installed", and
 /// kept planning deletions against the partial external set: B, with no
@@ -187,7 +283,7 @@ async fn an_unread_pending_citation_defers_storage_gc_deletion() {
     // storage GC's deletion target is the blob file plus the entry, and
     // both are still there.
     assert!(
-        dir.path().join(format!("{b_id}.json")).exists(),
+        crate::store::test_body_path(dir.path(), b_id).exists(),
         "the evidence blob survives the deferred pass"
     );
     let evidence_body = crate::store::read_item(dir.path(), b_id)
@@ -276,7 +372,7 @@ async fn an_unread_pending_owner_survives_reconcile() {
     let a_id = cited.citing;
     // The crash window: A's blob is gone; the pending card is the only
     // metadata left for the id.
-    std::fs::remove_file(dir.path().join(format!("{a_id}.json"))).unwrap();
+    std::fs::remove_file(crate::store::test_body_path(dir.path(), a_id)).unwrap();
     engine.card_read_failure_bomb.store(1, Ordering::Relaxed);
     let card_survived = |dir: &std::path::Path, id: ContextItemId| {
         std::fs::read_dir(dir.join("cards"))

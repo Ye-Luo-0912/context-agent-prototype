@@ -53,7 +53,10 @@ async fn main() {
                 let Some(value) = args.next() else {
                     usage();
                 };
-                max_frame_bytes = value.parse().expect("--max-frame-bytes must be a number");
+                max_frame_bytes = value.parse().unwrap_or_else(|_| {
+                    eprintln!("--max-frame-bytes must be a number");
+                    usage()
+                });
             }
             "--cold-paging" => {
                 // W2 (V3) parity affordance: pin the dynamic engine's cold
@@ -68,10 +71,14 @@ async fn main() {
                 if parts.len() != 3 {
                     usage();
                 }
-                let parsed: Vec<usize> = parts
+                let parsed = parts
                     .iter()
-                    .map(|part| part.parse().expect("--cold-paging values must be numbers"))
-                    .collect();
+                    .map(|part| part.parse::<usize>())
+                    .collect::<Result<Vec<_>, _>>()
+                    .unwrap_or_else(|_| {
+                        eprintln!("--cold-paging values must be numbers");
+                        usage()
+                    });
                 if parsed.contains(&0) {
                     usage();
                 }
@@ -83,7 +90,10 @@ async fn main() {
             }
         }
     }
-    let engine_name = engine.expect("--engine is required");
+    let Some(engine_name) = engine else {
+        eprintln!("--engine is required");
+        usage();
+    };
     if !(MIN_CONTEXT_SERVICE_MAX_FRAME_BYTES..=DEFAULT_CONTEXT_SERVICE_MAX_FRAME_BYTES)
         .contains(&max_frame_bytes)
     {

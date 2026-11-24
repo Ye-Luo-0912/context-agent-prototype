@@ -1,14 +1,197 @@
 use super::*;
 
 impl RuntimeActor {
+    pub(super) fn observe(&self, observation: RuntimeObservation) {
+        match observation {
+            RuntimeObservation::Status(reply) => {
+                let _ = reply.send(Ok(self.status_snapshot()));
+            }
+            RuntimeObservation::StatusWithTurnResult(reply) => {
+                let mut status = self.status_snapshot();
+                let journal = self.services.event_journal();
+                tokio::spawn(async move {
+                    status.last_turn_result = Some(match (journal, status.focus_task_id) {
+                        (Some(journal), Some(task)) => {
+                            crate::turn_result::last_turn_result(
+                                journal.as_ref(),
+                                task,
+                                status.run_id,
+                                Some(status.watermark),
+                            )
+                            .await
+                        }
+                        _ => agent_platform_protocol::WorkTurnResult::Unknown,
+                    });
+                    let _ = reply.send(Ok(status));
+                });
+            }
+            RuntimeObservation::Inputs { task, reply } => {
+                let _ = reply.send(self.ensure_serving().map(|()| self.input_receipts(task)));
+            }
+            RuntimeObservation::Input { task, id, reply } => {
+                let _ = reply.send(self.query_input(task, id));
+            }
+        }
+    }
+
+    fn status_snapshot(&self) -> crate::work::RuntimeStatusSnapshot {
+        let focus = self.state.task_id;
+        let focused = focus.and_then(|task_id| self.state.tasks.get(task_id));
+        crate::work::RuntimeStatusSnapshot {
+            authority_recovery: self.core.recovery_status(),
+            authority_recovery_operations: self.core.recovery_operations(),
+            autonomous_recovery: self.autonomous_recovery_view(),
+            active_turn_id: self.state.turn.as_ref().map(|turn| turn.turn_id),
+            pending_tool_cleanup_operation_id: self.state.pending_tool_cleanup,
+            model_cache_capabilities: self.services.model_transport().cache_capabilities(),
+            cache_diagnostics: self.state.cache_diagnostics.snapshot(),
+            usage_audit_pending: !self.state.usage_audit_failures.is_empty()
+                || self.state.usage_audit_overflow,
+            run_id: self.core.run_id(),
+            serving: self.state.lifecycle == ActorLifecycle::Serving,
+            watermark: self.core.event_sequence(),
+            focus_task_id: focus,
+            focus_goal: focused.map(|task| task.goal.clone()).unwrap_or_default(),
+            focus_anchor_revision: focused.map(|task| task.anchor.revision).unwrap_or(0),
+            tasks: self.state.tasks.list(),
+            task_hot_state: self.state.tasks.hot_state_summary(),
+            restore_evidence_degraded: self.state.restore_evidence_degraded.clone(),
+            restore_evidence_omitted_runs: self.state.restore_evidence_omitted_runs,
+            store_backpressure: self.state.store_backpressure.clone(),
+            // F5: the budget the kernel actually enforces and the
+            // typed continuation reason, so a headless client can
+            // answer "what is configured?" and "can I continue?"
+            // without a GUI and without parsing text.
+            max_model_rounds: self.services.max_tool_rounds(),
+            continue_readiness: self.continue_readiness(),
+            last_turn_result: None,
+        }
+    }
+
     pub(super) async fn process(
         &mut self,
         command: RuntimeCommand,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        if matches!(
+            &command,
+            RuntimeCommand::Start { .. }
+                | RuntimeCommand::UserMessage { .. }
+                | RuntimeCommand::ReplaceUserDirections { .. }
+                | RuntimeCommand::ForgetUserDirections { .. }
+                | RuntimeCommand::SetFocus { .. }
+                | RuntimeCommand::StartWork { .. }
+                | RuntimeCommand::SteerActiveTask { .. }
+                | RuntimeCommand::ActivateTask { .. }
+                | RuntimeCommand::SuspendTask { .. }
+                | RuntimeCommand::ReplaceTaskToolRequirements { .. }
+                | RuntimeCommand::UpdateTaskAnchor { .. }
+                | RuntimeCommand::PatchTaskAnchor { .. }
+                | RuntimeCommand::Pin { .. }
+                | RuntimeCommand::CompleteTask { .. }
+                | RuntimeCommand::ContinueActiveTask { .. }
+                | RuntimeCommand::PrepareRestore { .. }
+                | RuntimeCommand::FinalizeRestore { .. }
+        ) && self.services.validate_task_workspace().is_err()
+        {
+            self.state.recovery_required = true;
+        }
         match command {
+            RuntimeCommand::TaskUserDirections { reply } => {
+                let _ = reply.send(Ok(self.user_direction_view()));
+            }
+            RuntimeCommand::ReplaceUserDirections {
+                task_id,
+                base_revision,
+                content,
+                reply,
+            } => {
+                if let Err(error) = self.check_user_direction_basis(task_id, base_revision) {
+                    let _ = reply.send(Err(error));
+                } else {
+                    self.start_turn_with_history(content, reply, op_tx, true)
+                        .await;
+                }
+            }
+            RuntimeCommand::ForgetUserDirections {
+                task_id,
+                base_revision,
+                input_ids,
+                reply,
+            } => {
+                let result = self
+                    .forget_prior_user_directions(task_id, base_revision, input_ids)
+                    .await;
+                match result {
+                    Ok(revision) => {
+                        self.finish_user_direction_edit_checkpoint(
+                            maintenance::PendingUserDirectionEdit { revision, reply },
+                            op_tx,
+                        )
+                        .await;
+                    }
+                    Err(error) => {
+                        let _ = reply.send(Err(error));
+                    }
+                }
+            }
             RuntimeCommand::Start { reply } => {
                 let _ = reply.send(self.start_serving().await);
+            }
+            RuntimeCommand::EnableDurableTurnAdmission { reply } => {
+                let result = self.ensure_idle().and_then(|_| {
+                    if self.checkpoint_store().is_none() {
+                        return Err(Self::checkpoint_store_missing_error());
+                    }
+                    self.state.durable_turn_admission = true;
+                    Ok(())
+                });
+                let result = match result {
+                    Ok(()) => {
+                        let opened = Box::pin(self.open_steering_inbox()).await;
+                        if let Err(error) = &opened {
+                            self.require_effect_recovery(error.to_string()).await;
+                        }
+                        opened
+                    }
+                    err => err,
+                };
+                let _ = reply.send(result);
+            }
+            RuntimeCommand::EnableDurableAutonomousBudget {
+                resume_with_unknown_usage,
+                reply,
+            } => {
+                let _ =
+                    reply.send(self.configure_durable_autonomous_budget(resume_with_unknown_usage));
+            }
+            RuntimeCommand::EnableAutonomousExecution { policy, reply } => {
+                let result = self.configure_autonomous_execution(policy, false);
+                let _ = reply.send(result);
+            }
+            RuntimeCommand::EnableAutonomousVerifiedCompletion { policy, reply } => {
+                let result = self.configure_autonomous_execution(policy, true);
+                let _ = reply.send(result);
+            }
+            RuntimeCommand::ConfigureAutonomousTransportRecovery { limit, reply } => {
+                let result = self.configure_autonomous_transport_recovery(limit);
+                let _ = reply.send(result);
+            }
+            RuntimeCommand::ConfigureSettledProbeCompletion { enabled, reply } => {
+                let result = self.ensure_idle().and_then(|()| {
+                    if self.state.retain_settled_probe_failures == enabled {
+                        return Ok(());
+                    }
+                    if !self.state.tasks.list().is_empty() {
+                        return Err(AgentError::InvalidRequest(
+                            "completion probe policy must be set before creating/restoring tasks"
+                                .into(),
+                        ));
+                    }
+                    self.state.retain_settled_probe_failures = enabled;
+                    Ok(())
+                });
+                let _ = reply.send(result);
             }
             RuntimeCommand::UserMessage { content, reply } => {
                 self.start_turn(content, reply, op_tx).await;
@@ -52,6 +235,13 @@ impl RuntimeActor {
                     }
                 }
             }
+            RuntimeCommand::InputReceipts { task, reply } => {
+                self.observe(RuntimeObservation::Inputs { task, reply });
+            }
+            RuntimeCommand::WorkInput { request, reply } => {
+                let result = Box::pin(self.control_input(request, op_tx)).await;
+                let _ = reply.send(result);
+            }
             RuntimeCommand::SteerActiveTask {
                 instruction,
                 expected_task_id,
@@ -61,6 +251,11 @@ impl RuntimeActor {
                     .await;
             }
             RuntimeCommand::ActivateTask { task_id, reply } => {
+                if let Err(error) = self.services.validate_task_workspace() {
+                    let error = self.context_transition_failed(error);
+                    let _ = reply.send(Err(error));
+                    return;
+                }
                 let previously_active = self.state.tasks.active();
                 if previously_active == Some(task_id) {
                     // Already on it: nothing to move, and re-running the focus
@@ -357,13 +552,27 @@ impl RuntimeActor {
                     let _ = reply.send(result);
                 }
             }
-            RuntimeCommand::Checkpoint { reply } => {
+            RuntimeCommand::Checkpoint {
+                for_persistence,
+                reply,
+            } => {
                 // EXEC-7 (R2-08): the capture's maintenance parks the reply
                 // on the boundary lane, so a slow engine never blocks the
                 // actor's other commands while the reply still carries the
                 // same authoritative snapshot.
-                match self.ensure_idle() {
-                    Ok(()) => self.begin_read_only_capture(reply).await,
+                match self.ensure_idle_for_capture() {
+                    Ok(()) => {
+                        if for_persistence {
+                            let Some(sequence) = self.state.snapshot_sequence.checked_add(1) else {
+                                let _ = reply.send(Err(AgentError::Internal(
+                                    "snapshot sequence exhausted".into(),
+                                )));
+                                return;
+                            };
+                            self.state.snapshot_sequence = sequence;
+                        }
+                        self.begin_read_only_capture(reply, op_tx).await;
+                    }
                     Err(error) => {
                         let _ = reply.send(Err(error));
                     }
@@ -385,7 +594,7 @@ impl RuntimeActor {
                     return;
                 }
                 let result = match self.ensure_idle() {
-                    Ok(()) => self.continue_active_task_turn(op_tx).await,
+                    Ok(()) => Box::pin(self.continue_active_task_turn(op_tx)).await,
                     Err(error) => Err(error),
                 };
                 match result {
@@ -398,30 +607,10 @@ impl RuntimeActor {
                 }
             }
             RuntimeCommand::StatusSnapshot { reply } => {
-                // Read-only, like ListTasks: no lifecycle or busy fence, so
-                // recovery tooling and slow clients can always observe the
-                // exact current truth.
-                let focus = self.state.task_id;
-                let focused = focus.and_then(|task_id| self.state.tasks.get(task_id));
-                let snapshot = crate::work::RuntimeStatusSnapshot {
-                    run_id: self.core.run_id(),
-                    serving: self.state.lifecycle == ActorLifecycle::Serving,
-                    watermark: self.core.event_sequence(),
-                    focus_task_id: focus,
-                    focus_goal: focused.map(|task| task.goal.clone()).unwrap_or_default(),
-                    focus_anchor_revision: focused.map(|task| task.anchor.revision).unwrap_or(0),
-                    tasks: self.state.tasks.list(),
-                    task_hot_state: self.state.tasks.hot_state_summary(),
-                    restore_evidence_degraded: self.state.restore_evidence_degraded.clone(),
-                    store_backpressure: self.state.store_backpressure.clone(),
-                    // F5: the budget the kernel actually enforces and the
-                    // typed continuation reason, so a headless client can
-                    // answer "what is configured?" and "can I continue?"
-                    // without a GUI and without parsing text.
-                    max_model_rounds: self.services.max_tool_rounds(),
-                    continue_readiness: self.continue_readiness(),
-                };
-                let _ = reply.send(Ok(snapshot));
+                self.observe(RuntimeObservation::Status(reply));
+            }
+            RuntimeCommand::StatusSnapshotWithTurnResult { reply } => {
+                self.observe(RuntimeObservation::StatusWithTurnResult(reply));
             }
             RuntimeCommand::PrepareRestore { checkpoint, reply } => {
                 let result = match self.ensure_serving() {
@@ -546,7 +735,11 @@ impl RuntimeActor {
                 }
                 let _ = reply.send(result);
             }
-            RuntimeCommand::CancelTurn { expected, reply } => {
+            RuntimeCommand::CancelTurn {
+                expected,
+                interrupt_commit,
+                reply,
+            } => {
                 // F5: an expectation is checked against the LIVE turn here,
                 // in the same serialized step that would cancel it. A client
                 // that snapshotted a turn which has since ended cancels
@@ -571,6 +764,29 @@ impl RuntimeActor {
                 }
                 let result = match self.ensure_serving() {
                     Ok(()) => {
+                        if !interrupt_commit
+                            && let Some(turn) = self.state.turn.as_ref()
+                            && (turn.turn_state == TurnState::Committing
+                                || self.input_commit_in_progress()
+                                || self.task_note_writing()
+                                || self.state.effect_commit.is_some())
+                        {
+                            // The finalization owner is already persisting
+                            // accepted observations. Decline before advancing
+                            // the Core generation or touching that worker.
+                            let outcome = if self.state.recovery_required {
+                                Err(AgentError::RecoveryRequired(
+                                    "turn commit already requires recovery".into(),
+                                ))
+                            } else {
+                                Ok(crate::work::CancelOutcome::CommitInProgress {
+                                    task_id: self.state.task_id,
+                                    turn_id: turn.turn_id,
+                                })
+                            };
+                            let _ = reply.send(outcome);
+                            return;
+                        }
                         self.cancel_turn(TurnCancellationReason::Requested, None)
                             .await
                     }

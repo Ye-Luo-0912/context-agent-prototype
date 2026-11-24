@@ -33,6 +33,7 @@ impl ModelTransport for PlainModel {
             content: "[scripted] idle".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }

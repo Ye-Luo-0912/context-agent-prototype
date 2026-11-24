@@ -78,6 +78,7 @@ impl ModelTransport for StubModel {
             content: "ok".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }

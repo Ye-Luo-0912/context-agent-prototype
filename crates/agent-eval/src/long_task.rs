@@ -312,12 +312,14 @@ impl ModelTransport for ScriptGateModel {
                 content: String::new(),
                 tool_calls: vec![call.clone()],
                 usage: Default::default(),
+                response_state: None,
             });
         }
         Ok(ModelOutput {
             content: "phase finished".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }

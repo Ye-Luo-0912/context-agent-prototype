@@ -32,11 +32,13 @@ pub(crate) struct DeferredProofRefresh {
 
 /// Watchdog handle for one in-flight deferred proof refresh. Turn
 /// cancellation and shutdown arm the token first — the runner's bounded
-/// loop then kills and reaps the verification process tree — and abort
-/// the task only afterwards, so a dying turn cannot orphan the child.
+/// loop then kills and reaps the verification process tree. The handle is
+/// retained across cleanup timeouts until completion is observed.
 pub(super) struct PendingProofRefresh {
     pub(super) task: tokio::task::JoinHandle<()>,
     pub(super) cancel: agent_contracts::CancellationToken,
+    turn_id: TurnId,
+    generation: u64,
 }
 
 impl RuntimeActor {
@@ -48,7 +50,29 @@ impl RuntimeActor {
         reply: Reply<AgentResult<()>>,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        self.start_turn_with_history(content, reply, op_tx, false)
+            .await;
+    }
+
+    pub(super) async fn start_turn_with_history(
+        &mut self,
+        content: String,
+        reply: Reply<AgentResult<()>>,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+        replace_history: bool,
+    ) {
+        if replace_history && content.trim().is_empty() {
+            let _ = reply.send(Err(AgentError::InvalidRequest(
+                "replacement user directions must not be empty".into(),
+            )));
+            return;
+        }
         if let Err(error) = self.ensure_serving() {
+            let _ = reply.send(Err(error));
+            return;
+        }
+        if let Err(error) = self.services.validate_task_workspace() {
+            let error = self.context_transition_failed(error);
             let _ = reply.send(Err(error));
             return;
         }
@@ -56,6 +80,10 @@ impl RuntimeActor {
             let _ = reply.send(Err(AgentError::RecoveryRequired(
                 "runtime recovery is required before normal mutation may continue".into(),
             )));
+            return;
+        }
+        if let Err(error) = self.ensure_proof_cleanup_complete() {
+            let _ = reply.send(Err(error));
             return;
         }
         if let Some(operation_id) = self.state.pending_tool_cleanup {
@@ -77,8 +105,36 @@ impl RuntimeActor {
             ))));
             return;
         }
+        if self.state.turn.is_none() && self.steering_pending() {
+            let _ = reply.send(Err(AgentError::InvalidRequest(
+                "pending task inputs must be resumed first".into(),
+            )));
+            return;
+        }
+        if replace_history {
+            let admitted = match self.ensure_idle() {
+                Err(error)=>Err(error),
+                Ok(())=>self.authorize_user_direction_edit(serde_json::json!({
+                    "operation":"replace","task_id":self.state.task_id,
+                    "bytes":content.len(),"digest":agent_contracts::ContentDigest::sha256_bytes(content.as_bytes()).to_string(),
+                    "preview":agent_contracts::bounded_preview(&content,agent_contracts::USER_INPUT_PREVIEW_CHARS)
+                })).await,
+            };
+            if let Err(error) = admitted {
+                let _ = reply.send(Err(error));
+                return;
+            }
+        }
         if self.state.turn.is_some() {
             let _ = reply.send(self.queue_user_dialogue(content).await);
+            return;
+        }
+        // An idle source edit can still own the commit lane. Preserve the
+        // running-turn queue above, but admit no new Context transaction
+        // while that edit's checkpoint is settling.
+        if let Err(error) = self.ensure_idle() {
+            let _ = self.record_rejected_user_dialogue(&content).await;
+            let _ = reply.send(Err(error));
             return;
         }
 
@@ -98,7 +154,10 @@ impl RuntimeActor {
             persist.0,
             persist.1,
         );
-        match self.begin_applied_turn(content, input, op_tx).await {
+        match self
+            .begin_applied_turn_with_history(content, input, op_tx, replace_history)
+            .await
+        {
             Ok(()) => self.set_turn_start_reply(maintenance::TurnStartReply::Message(reply)),
             Err(error) => {
                 let _ = reply.send(Err(error));
@@ -134,6 +193,10 @@ impl RuntimeActor {
             let _ = reply.send(Err(AgentError::RecoveryRequired(
                 "runtime recovery is required before normal mutation may continue".into(),
             )));
+            return;
+        }
+        if let Err(error) = self.ensure_proof_cleanup_complete() {
+            let _ = reply.send(Err(error));
             return;
         }
         if let Some(operation_id) = self.state.pending_tool_cleanup {
@@ -177,10 +240,11 @@ impl RuntimeActor {
             return;
         }
 
-        if self.state.turn.is_some() {
+        if self.state.turn.is_some() || self.steering_pending() || self.state.inbox.paused(task_id)
+        {
             // The correction rides the running turn's single input slot. A
             // full slot is a typed refusal, not a silent overwrite.
-            if self.state.pending_user_input.is_some() {
+            if self.state.pending_user_input.is_some() || self.steering_pending() {
                 let _ = self.record_rejected_user_dialogue(&instruction).await;
                 let _ = reply.send(Ok(SteeringOutcome::Rejected {
                     rejection: SteeringRejection::QueueFull,
@@ -188,14 +252,32 @@ impl RuntimeActor {
                 }));
                 return;
             }
-            let result = self.queue_user_dialogue(instruction).await;
-            let _ = reply.send(result.map(|()| SteeringOutcome::Accepted {
+            let result = Box::pin(self.control_input(
+                agent_platform_protocol::WorkInputRequest {
+                    task_id,
+                    input_id: RuntimeInputId::new(),
+                    action: agent_platform_protocol::WorkInputAction::Deliver {
+                        instruction,
+                        interrupt: false,
+                        expected_revision: None,
+                        expected_turn: None,
+                    },
+                },
+                op_tx,
+            ))
+            .await;
+            let _ = reply.send(result.map(|_| SteeringOutcome::Accepted {
                 disposition: SteeringDisposition::Queued,
                 task_id,
             }));
             return;
         }
 
+        if let Err(error) = self.ensure_idle() {
+            let _ = self.record_rejected_user_dialogue(&instruction).await;
+            let _ = reply.send(Err(error));
+            return;
+        }
         let input_id = RuntimeInputId::new();
         let persist = match self.persist_user_input_body(&instruction).await {
             Ok(stored) => stored,
@@ -232,9 +314,32 @@ impl RuntimeActor {
     pub(super) fn continue_readiness(&self) -> crate::work::ContinueReadiness {
         use crate::work::{ContinueReadiness, ContinueReason};
 
-        let reason = if self.state.recovery_required {
+        let reason = if self.state.recovery_required
+            || self.durable_autonomous_budget_needs_recovery()
+        {
             ContinueReason::RecoveryRequired
-        } else if self.state.pending_tool_cleanup.is_some() {
+        } else if self.proof_cleanup_pending() || self.state.pending_tool_cleanup.is_some() {
+            ContinueReason::CleanupInFlight
+        } else if self.state.turn.as_ref().is_some_and(|turn| {
+            turn.op
+                .as_ref()
+                .is_some_and(|operation| operation.kind == OpKind::Model)
+        }) {
+            // A background checkpoint prepare may still be retained until
+            // the next barrier. It must not hide a live model operation.
+            ContinueReason::TurnRunning
+        } else if self
+            .state
+            .checkpoint_prepare
+            .as_ref()
+            .is_some_and(|pending| !pending.handle.is_finished())
+            || self
+                .state
+                .gc_work
+                .as_ref()
+                .is_some_and(|pending| pending.is_commit_in_flight())
+            || self.state.pending_failed_turn_checkpoint.is_some()
+        {
             ContinueReason::CleanupInFlight
         } else if self.state.turn.is_some() {
             ContinueReason::TurnRunning
@@ -246,7 +351,9 @@ impl RuntimeActor {
                 .and_then(|task_id| self.state.tasks.get(task_id))
             {
                 None => ContinueReason::NoActiveTask,
-                Some(task) if task.current_directive.is_some() => ContinueReason::Ready,
+                Some(task) if task.current_directive.is_some() || self.steering_ready() => {
+                    ContinueReason::Ready
+                }
                 // Legacy record: complete below the old cap, indistinguishable
                 // from a truncated prefix exactly at it.
                 Some(task) if task.turn_intent.trim().is_empty() => {
@@ -337,25 +444,25 @@ impl RuntimeActor {
         // because `prepare_create` resumes the same-goal task.
         let task_id = self.apply_focus(goal.clone()).await?;
 
-        // Attach the long-task checklist surface only onto an empty
-        // requirement set; a blind whole-set replace would drop someone
-        // else's entries. A failed attach still applies the goal.
+        // Merge the planning preference into the actor-owned snapshot. The
+        // whole-set CAS preserves every existing demand; a full set remains
+        // intact and produces a notice without rejecting the user's goal.
         let mut task_manage_notice = None;
-        if let Some(task) = self.state.tasks.get(task_id)
-            && task.tool_requirements.entries.is_empty()
-            && let Err(error) = self
-                .set_task_tool_requirements(
-                    task_id,
-                    task.tool_requirements.revision,
-                    vec![ToolSurfaceRequirement {
-                        tool_name: "task.manage".into(),
-                        demand: ToolSurfaceDemand::PreferSurface,
-                        reason: "long-task checklist".into(),
-                    }],
-                )
-                .await
-        {
-            task_manage_notice = Some(format!("task.manage not attached: {error}"));
+        if let Some(task) = self.state.tasks.get(task_id) {
+            let revision = task.tool_requirements.revision;
+            let attachment = match crate::work::with_task_management_requirement(
+                &task.tool_requirements.entries,
+            ) {
+                Ok(Some(entries)) => self
+                    .set_task_tool_requirements(task_id, revision, entries)
+                    .await
+                    .map(|_| ()),
+                Ok(None) => Ok(()),
+                Err(error) => Err(error),
+            };
+            if let Err(error) = attachment {
+                task_manage_notice = Some(format!("task.manage not attached: {error}"));
+            }
         }
 
         let input_id = RuntimeInputId::new();
@@ -380,9 +487,34 @@ impl RuntimeActor {
     pub(super) async fn begin_applied_turn(
         &mut self,
         content: String,
-        mut input: RuntimeInputEnvelope,
+        input: RuntimeInputEnvelope,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) -> AgentResult<()> {
+        self.begin_applied_turn_with_history(content, input, op_tx, false)
+            .await
+    }
+
+    async fn begin_applied_turn_with_history(
+        &mut self,
+        content: String,
+        mut input: RuntimeInputEnvelope,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+        replace_history: bool,
+    ) -> AgentResult<()> {
+        if self
+            .state
+            .tasks
+            .active()
+            .is_some_and(|t| self.state.inbox.paused(t))
+        {
+            return Err(AgentError::InvalidRequest("task input is paused".into()));
+        }
+        // A cold task without a reconciled budget cannot start directive
+        // maintenance, which can itself consult a model.
+        self.ensure_autonomous_budget_recovered()?;
+        if let Err(error) = self.services.validate_task_workspace() {
+            return Err(self.context_transition_failed(error));
+        }
         // The typed input envelope is the sole authority for whether this is
         // a new instruction or a replay of the current directive. Keeping a
         // second boolean beside it lets callers accidentally advance the
@@ -402,8 +534,17 @@ impl RuntimeActor {
         // the anchor bound before the record or event exists.
         if self.state.tasks.active().is_none() {
             let next_focus_revision = self.next_focus_revision()?;
-            let goal = bounded_text_chars(content.trim(), MAX_TASK_ANCHOR_TEXT_CHARS);
-            let (txn, task_id) = self.state.tasks.prepare_create(&goal)?;
+            let goal = self
+                .services
+                .isolated_task_id()
+                .and_then(|id| self.state.tasks.get(id))
+                .filter(|task| task.status != crate::task::TaskStatus::Completed)
+                .map(|task| task.goal.clone())
+                .unwrap_or_else(|| bounded_text_chars(content.trim(), MAX_TASK_ANCHOR_TEXT_CHARS));
+            let (txn, task_id) = self
+                .state
+                .tasks
+                .prepare_create_in_workspace(&goal, self.services.isolated_task_id())?;
             match self.services.set_focus(task_id, goal.clone()).await {
                 Err(error) => return Err(self.context_transition_failed(error)),
                 Ok(report) => {
@@ -436,7 +577,7 @@ impl RuntimeActor {
         input.task_id = self.state.task_id;
         input.lifecycle = InputLifecycle::Applied;
         let applied = input.with_lifecycle(InputLifecycle::Applied);
-        let directive = if continuation {
+        let mut directive = if continuation {
             None
         } else {
             Some(crate::TaskDirective::capture(
@@ -445,17 +586,39 @@ impl RuntimeActor {
                 applied.clone(),
             )?)
         };
-        let checkpoint = if continuation {
-            self.emit_user_input(applied.clone()).await?;
-            None
+        let task = self
+            .state
+            .tasks
+            .get(self.state.task_id.expect("prepared task"))
+            .expect("active task");
+        // A complete, exact control-only dialogue still enters the transcript
+        // and Context, but does not replace an existing authoritative source.
+        // In this request that old current source is rendered after its prior
+        // sources and before the raw control dialogue. Persistent bounds and
+        // execution/management repair identities therefore stay unchanged.
+        // Legacy tasks without a complete source and explicit replacements
+        // retain ordinary new-instruction semantics.
+        let plan = task.plan_user_direction(directive.as_ref(), replace_history)?;
+        let control_dialogue = plan.control_dialogue;
+        let retained_current = if control_dialogue {
+            task.current_directive.clone()
         } else {
-            Some(
-                self.services
-                    .prepare_user_message()
-                    .await
-                    .map_err(|error| self.context_transition_failed(error))?,
-            )
+            None
         };
+        if control_dialogue {
+            // The operator's short dialogue remains an audited Dialogue,
+            // but does not authorize resuming an unconfirmed source edit.
+            // Share the typed-continuation barrier before Context prepare
+            // or ingest, including runtimes with default admission policy.
+            // The checkpoint gate owns a sizeable capture future. Keep it
+            // off the actor command future's stack while retaining this lane.
+            Box::pin(self.continuation_durability_gate()).await?;
+            directive = None;
+        }
+        let directive_history = plan.history;
+        if continuation {
+            self.emit_user_input(applied.clone()).await?;
+        }
 
         // A new turn has no active call from a previous turn: the
         // active-call policy only pins tools while the turn that issued
@@ -466,17 +629,36 @@ impl RuntimeActor {
         // turn. A continuation therefore re-materializes just like a fresh
         // directive instead of inheriting a prior round's readiness claim.
         self.state.context_requirement_observation = None;
-        let execution = self
+        let mut execution = self
             .state
             .task_id
             .and_then(|task_id| self.state.tasks.get(task_id))
             .map(|task| task.resume.clone())
             .unwrap_or_default();
+        let initial_model_round = self.restore_live_autonomous_budget(&mut execution);
+        let load_carried_reads = !execution.carried_reads.is_empty();
+        let autonomous_deadline = execution.autonomous_budget.as_ref().map(|budget| {
+            let now = crate::autonomy::now_ms();
+            let remaining_ms = if now < budget.observed_at_ms {
+                0
+            } else {
+                budget.deadline_ms.saturating_sub(now)
+            };
+            tokio::time::Instant::now() + Duration::from_millis(remaining_ms)
+        });
         self.state.turn = Some(ActiveTurn {
+            autonomous_deadline,
+            autonomous_report: None,
+            autonomous_review_pending: false,
+            autonomous_continue_cursor: None,
+            autonomous_negative_cursor: None,
+            pressure_gc_passes: 0,
+            last_pressure_gc_round: 0,
             turn_id,
             turn_frame: TurnFrame::new(content),
+            prior_user_directives: Vec::new(),
             context_ingested_steps: 0,
-            model_round: 0,
+            model_round: initial_model_round,
             exhausted_grant_denials: HashMap::new(),
             pending_tools: VecDeque::new(),
             deferred_context_collect: false,
@@ -485,12 +667,14 @@ impl RuntimeActor {
             result_delivery_tools: Vec::new(),
             action_batch: None,
             tool_surface: None,
+            model_finalization: None,
             turn_state: TurnState::Running,
             op: None,
             execution,
             edit_attempts: Vec::new(),
             launch_failures: Vec::new(),
             protocol_bodies: crate::execution::body_cache::ProtocolBodyCache::default(),
+            load_carried_reads,
             round_snapshot: None,
             pending_completion: None,
             opportunity_lease: None,
@@ -503,8 +687,12 @@ impl RuntimeActor {
         self.spawn_maintenance(
             maintenance::MaintenanceContinuation::UserInput(Box::new(
                 maintenance::PendingTurnStart {
-                    checkpoint,
+                    durable_edit: replace_history && self.checkpoint_store().is_some(),
+                    continuation,
                     directive,
+                    retained_current,
+                    directive_history,
+                    resolved_prior: Arc::new(std::sync::Mutex::new(None)),
                     reply: None,
                 },
             )),
@@ -521,6 +709,7 @@ impl RuntimeActor {
         &mut self,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) -> AgentResult<TaskId> {
+        self.ensure_proof_cleanup_complete()?;
         if self.state.recovery_required {
             return Err(AgentError::RecoveryRequired(
                 "runtime recovery is required before normal mutation may continue".into(),
@@ -541,9 +730,14 @@ impl RuntimeActor {
                 "no active task to continue".into(),
             ));
         };
+        self.ensure_autonomous_budget_recovered()?;
         // Resolve the directive only after the persisted task state is
         // acknowledged. A body reference is not permission to resume.
         self.continuation_durability_gate().await?;
+        self.resume_input_delivery(task_id).await?;
+        if self.begin_pending_steer(op_tx).await? {
+            return Ok(task_id);
+        }
         let task = self
             .state
             .tasks
@@ -578,6 +772,14 @@ impl RuntimeActor {
     /// Spawn the next operation the turn state says should run: a pending
     /// tool call, or the next model round. No-op while one is in flight.
     pub(super) async fn advance_turn(&mut self, op_tx: &mpsc::Sender<OperationCompletion>) {
+        if self.state.stopping || Box::pin(self.expire_active_execution()).await {
+            return;
+        }
+        if self.state.turn.as_ref().is_some_and(|t| t.op.is_none())
+            && self.yield_to_steering(0, op_tx).await
+        {
+            return;
+        }
         enum Action {
             Model,
             Tool(ToolCall),
@@ -638,29 +840,34 @@ impl RuntimeActor {
         // future out of the hot operation-completion state machine avoids a
         // multi-megabyte polling stack on Windows.
         Box::pin(async move {
-            if let Err(error) = self.settle_action_batch().await {
-                self.require_effect_recovery(format!(
-                    "action-batch audit failed before terminal completion: {error}"
-                ))
-                .await;
-                self.settle_aborted_turn().await;
-                return;
+            if self.settle_terminal_tool_batch().await {
+                self.finalize_turn(summary, op_tx).await;
             }
-            // The ordinary next-model path closes every result scope before
-            // consuming the batch. One-shot completion has no next model,
-            // so perform the same bounded close here; otherwise a later
-            // completion-transaction failure could drop the turn while its
-            // already-landed tool scope remained open.
-            if let Err(error) = self.close_tool_frames().await {
-                let _ = self
-                    .core
-                    .emit_event(RuntimeEvent::Error {
-                        message: crate::output::bound_error_message(error.to_string()),
-                    })
-                    .await;
-            }
-            self.finalize_turn(summary, op_tx).await;
         })
+    }
+
+    async fn settle_terminal_tool_batch(&mut self) -> bool {
+        let audit = self.settle_action_batch().await;
+        // Both terminal tool paths consume their last batch without another
+        // model preparation. Close its scopes just as ordinary preparation does.
+        if let Err(error) = self.close_tool_frames().await {
+            let _ = self
+                .core
+                .emit_event(RuntimeEvent::Error {
+                    message: crate::output::bound_error_message(error.to_string()),
+                })
+                .await;
+        }
+        if let Err(error) = audit {
+            self.require_effect_recovery(format!(
+                "action-batch audit failed before terminal completion: {error}"
+            ))
+            .await;
+            self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
+                .await;
+            return false;
+        }
+        true
     }
 
     pub(super) async fn spawn_next_model_or_end(
@@ -673,9 +880,21 @@ impl RuntimeActor {
         if self.state.pending_proof_refresh.is_some() {
             return;
         }
+        // The model has already paid for and authored this answer. Apply the
+        // ordinary final disposition and commit gates before considering the
+        // admission or reservation of another provider decision.
+        if let Some(answer) = self.take_disposition_answer() {
+            if self.settle_terminal_tool_batch().await
+                && !self.review_autonomous_final(&answer, None, op_tx).await
+            {
+                Box::pin(self.finalize_turn(answer, op_tx)).await;
+            }
+            return;
+        }
         // A model request consumes only a fully terminalized tool batch.
         // Settle the body-free ledger first; the round-budget refusal path
         // must report the batch too rather than dropping its accounting.
+        let batch_progress = self.autonomous_batch_progress();
         if let Err(error) = self.settle_action_batch().await {
             self.require_effect_recovery(format!(
                 "action-batch audit failed before the next model decision: {error}"
@@ -685,8 +904,15 @@ impl RuntimeActor {
             return;
         }
         let over_budget = self.state.turn.as_ref().is_some_and(|turn| {
-            turn.op.is_none() && turn.model_round >= self.services.max_tool_rounds()
+            turn.op.is_none() && turn.model_round >= self.decision_round_limit()
         });
+        if self.autonomous_enabled() && self.stop_autonomous_admission_if_needed(op_tx, false).await
+        {
+            return;
+        }
+        if self.review_autonomous_batch(batch_progress, op_tx).await {
+            return;
+        }
         if over_budget {
             // EXEC-7: a collect deferred to this funnel runs inline here —
             // the turn is stopping, and the model asked for it "now".
@@ -704,7 +930,7 @@ impl RuntimeActor {
             }
             let message = format!(
                 "tool round budget exhausted after {} rounds",
-                self.services.max_tool_rounds()
+                self.decision_round_limit()
             );
             let _ = self
                 .core
@@ -770,9 +996,8 @@ impl RuntimeActor {
             RuntimeDirective::Context(agent_contracts::ContextAction::Collect) => {
                 // GC 前把当前活跃任务的 anchor 根声明投影给引擎：声明指向
                 // 的条目在本次 pass 中受保护/召回，store 声明保护留存。
-                // 推送失败不阻塞 collect——引擎仍按已推送的根集运行。
+                // 投影由 GC worker 事务化推送；失败时跳过本次 collect。
                 // 空投影跳过（collect 本身不是 ingest directive）。
-                self.push_gc_projections(false).await;
                 // EXEC-7 (R2-08): the pass runs as a spawned boundary
                 // operation. The eviction is deferred to the next model
                 // round funnel — `spawn_model_operation` exchanges this flag
@@ -783,8 +1008,7 @@ impl RuntimeActor {
                 if let Some(turn) = self.state.turn.as_mut() {
                     turn.deferred_context_collect = true;
                 } else {
-                    self.finish_explicit_collect(self.services.context_engine().gc().await)
-                        .await;
+                    self.begin_explicit_collect().await;
                 }
             }
             RuntimeDirective::Context(other) => {
@@ -827,6 +1051,29 @@ impl RuntimeActor {
                     )
                     .await;
                 drop(proposal);
+            }
+            RuntimeDirective::TaskNotes(_) => {
+                let _ = self
+                    .core
+                    .emit_warning("task note request requires its committed tool result".into())
+                    .await;
+            }
+            RuntimeDirective::ProjectMemory(_) => {
+                let _ = self
+                    .core
+                    .emit_warning(
+                        "project memory request requires its committed tool result".into(),
+                    )
+                    .await;
+            }
+            RuntimeDirective::ReportExecutionDisposition { .. } => {
+                let _ = self
+                    .core
+                    .emit_warning(
+                        "execution disposition refused: no model-visible committed tool result"
+                            .into(),
+                    )
+                    .await;
             }
         }
     }
@@ -909,12 +1156,9 @@ impl RuntimeActor {
         proposal: &mut Option<CompletionProposal>,
         proof_tx: &tokio::sync::mpsc::Sender<DeferredProofRefresh>,
     ) -> bool {
-        // Default is the historical inline refresh: the model sees the
-        // authoritative gate result in the same round. Deferral is an
-        // explicit composition-root choice.
-        if !self.services.defer_proof_refresh() {
-            return false;
-        }
+        // Verification always runs outside the actor, including hosts with
+        // the legacy defer_proof_refresh=false setting. Control commands
+        // must remain serviceable while an arbitrary host verifier runs.
         let Some(plan) = self.plan_proof_refresh() else {
             return false;
         };
@@ -931,11 +1175,21 @@ impl RuntimeActor {
         let proof_tx = proof_tx.clone();
         let request = plan.request.clone();
         let proof_cancel = request.cancel.clone();
+        let deadline = self.active_execution_deadline();
+        let deadline_cancel = proof_cancel.clone();
         let task = tokio::spawn(async move {
             let verify = std::panic::AssertUnwindSafe(verifier.verify_exact(request));
             let outcome = {
                 use futures_util::FutureExt as _;
-                verify.catch_unwind().await
+                let verify = verify.catch_unwind();
+                tokio::pin!(verify);
+                tokio::select! {
+                    outcome = &mut verify => outcome,
+                    _ = autonomy::wait_execution_deadline(deadline) => {
+                        deadline_cancel.cancel();
+                        verify.await
+                    }
+                }
             };
             let outcome = match outcome {
                 Ok(outcome) => outcome,
@@ -957,6 +1211,8 @@ impl RuntimeActor {
         self.state.pending_proof_refresh = Some(PendingProofRefresh {
             task,
             cancel: proof_cancel,
+            turn_id,
+            generation,
         });
         // Keep the model's round moving: the runtime now owns this
         // completion intent and reports the authoritative outcome through
@@ -1072,17 +1328,26 @@ impl RuntimeActor {
             .as_ref()
             .is_some_and(|turn| turn.turn_id == resumed.turn_id)
             && self.state.generation == resumed.generation;
+        if !self
+            .state
+            .pending_proof_refresh
+            .as_ref()
+            .is_some_and(|pending| {
+                pending.turn_id == resumed.turn_id && pending.generation == resumed.generation
+            })
+        {
+            return;
+        }
+        let cancelled = self.proof_cleanup_pending();
         self.state.pending_proof_refresh = None;
-        if !live {
-            // The turn moved on while the verifier ran. Nothing is lost:
-            // the refreshed verification observation is already durable in
-            // the context, so the model's next `task.complete` proposal is
-            // admitted inline without another verifier run. Name the drop.
+        if !live || cancelled {
+            // Cancellation invalidates both the parked proposal and proof.
+            // Observing this completion settles cleanup, never verification.
             let _ = self
                 .core
                 .emit_event(RuntimeEvent::Warning {
                     message: crate::output::bound_error_message(
-                        "deferred completion dropped: its turn finished first; the refreshed proof is recorded, so the next task.complete is admitted directly".to_string(),
+                        "deferred completion dropped: its turn was cancelled or changed; no refreshed proof was accepted".to_string(),
                     ),
                 })
                 .await;
@@ -1152,17 +1417,6 @@ impl RuntimeActor {
                 "begin_deferred_proof_refresh returned false without consuming the proposal"
             )
         });
-        // Historical inline refresh: the model sees the authoritative gate
-        // result in this same round. The await holds the actor loop — the
-        // opt-in deferred path above is what removes that stall.
-        if let (Some(plan), Some(verifier)) = (
-            self.plan_proof_refresh(),
-            self.services.proof_verifier().cloned(),
-        ) {
-            let request = plan.request.clone();
-            let outcome = verifier.verify_exact(request).await;
-            self.apply_proof_refresh_outcome(plan, outcome).await;
-        }
         self.finalize_completion_proposal(output, proposal).await;
     }
 
@@ -1434,6 +1688,7 @@ impl RuntimeActor {
         &mut self,
         output: &mut ToolOutput,
         proposal: TaskProgressProposal,
+        before_final_answer: bool,
     ) {
         let Some(task_id) = self.state.tasks.active() else {
             output.ok = false;
@@ -1446,12 +1701,34 @@ impl RuntimeActor {
             plan_progress: proposal.plan_progress.clone(),
             open_loops: proposal.open_loops.clone(),
             next_action: proposal.next_action.clone(),
+            validation_checks: proposal.validation_checks.clone(),
             ..AnchorPatch::default()
         };
-        let prepared =
+        let role_repair_key =
+            agent_contracts::task_progress_argument_identity(&serde_json::json!({
+                "current_interpretation":proposal.current_interpretation,
+                "plan_progress":proposal.plan_progress,
+                "open_loops":proposal.open_loops,
+                "next_action":proposal.next_action,
+                "validation_checks":proposal.validation_checks,
+            }));
+        let evidence_capacity = proposal
+            .validation_checks
+            .as_ref()
+            .map_or(Ok(()), |checks| {
+                self.state
+                    .turn
+                    .as_ref()
+                    .map(|turn| &turn.execution)
+                    .unwrap_or(&self.state.tasks.get(task_id).expect("active task").resume)
+                    .validate_validation_check_update(checks)
+                    .map_err(AgentError::InvalidRequest)
+            });
+        let prepared = evidence_capacity.and_then(|()| {
             self.state
                 .tasks
-                .prepare_patch_anchor(task_id, proposal.base_anchor_revision, &patch);
+                .prepare_patch_anchor(task_id, proposal.base_anchor_revision, &patch)
+        });
         let (txn, revision, changed_fields, kind) = match prepared {
             Ok(prepared) => prepared,
             Err(error) => {
@@ -1480,29 +1757,8 @@ impl RuntimeActor {
                 return;
             }
         };
-        if changed_fields.is_empty() {
-            // Idempotent no-op: nothing moved, so no generation bump and
-            // no anchor event — but the model still learns the live
-            // revision for its next CAS base.
-            self.state.tasks.commit(txn);
-            if let Some(turn) = self.state.turn.as_mut() {
-                turn.execution.anchor_revision = revision;
-            }
-            output.summary = format!("task progress already current at anchor revision {revision}");
-            output.metadata = serde_json::json!({ "anchor_revision": revision, "changed": 0 });
-            let _ = self
-                .core
-                .emit_event(RuntimeEvent::TaskProgressUpdated {
-                    task_id,
-                    accepted: true,
-                    anchor_revision: revision,
-                    changed_fields: Vec::new(),
-                    reason: "idempotent".into(),
-                })
-                .await;
-            return;
-        }
-        if let Err(error) = self.bump_generation() {
+        let changed = !changed_fields.is_empty();
+        if changed && let Err(error) = self.bump_generation() {
             output.ok = false;
             output.summary = format!("task.manage refused: {error}");
             output.metadata = serde_json::json!({ "refused": "generation" });
@@ -1515,49 +1771,77 @@ impl RuntimeActor {
             return;
         }
         debug_assert!(matches!(kind, AnchorPatchKind::Autonomous));
-        if let Err(error) = self
-            .core
-            .emit_event(RuntimeEvent::TaskAnchorChanged {
+        let mut events = Vec::with_capacity(2);
+        if changed {
+            events.push(RuntimeEvent::TaskAnchorChanged {
                 task_id,
                 revision,
                 changed_fields: changed_fields.clone(),
                 patch_kind: kind,
-            })
-            .await
-        {
-            let _ = self
-                .core
-                .emit_event(RuntimeEvent::Error {
-                    message: error.to_string(),
-                })
-                .await;
+            });
         }
-        let _ = self
-            .core
-            .emit_event(RuntimeEvent::TaskProgressUpdated {
-                task_id,
-                accepted: true,
-                anchor_revision: revision,
-                changed_fields: changed_fields.clone(),
-                reason: String::new(),
-            })
-            .await;
+        events.push(RuntimeEvent::TaskProgressUpdated {
+            task_id,
+            accepted: true,
+            anchor_revision: revision,
+            changed_fields: changed_fields.clone(),
+            reason: if changed {
+                String::new()
+            } else {
+                "idempotent".into()
+            },
+        });
+        if before_final_answer {
+            // Publish the accompanying CAS only after its own audit barrier.
+            // The later assistant/turn commit has a separate receipt.
+            if let Err(error) = self.core.emit_events_durable(events).await {
+                output.ok = false;
+                output.summary = "closing progress could not be durably recorded".into();
+                output.metadata = serde_json::json!({"refused":"progress_audit"});
+                self.require_effect_recovery(format!("closing progress audit failed: {error}"))
+                    .await;
+                return;
+            }
+        } else {
+            for event in events {
+                if let Err(error) = self.core.emit_event(event).await {
+                    let _ = self
+                        .core
+                        .emit_event(RuntimeEvent::Error {
+                            message: error.to_string(),
+                        })
+                        .await;
+                }
+            }
+        }
         self.state.tasks.commit(txn);
-        // The active Turn owns the live execution projection. Keep its
-        // task-state basis synchronized with the just-committed CAS before a
-        // safe-point resume install can clone it back over TaskManager.
+        // Install the observed CAS basis before a safe point can copy the
+        // live execution state back into TaskManager.
         if let Some(turn) = self.state.turn.as_mut() {
             turn.execution.anchor_revision = revision;
+            turn.execution.decision_state.reported_plan_round = Some(turn.model_round as u64);
+            turn.execution.decision_state.reported_plan_world =
+                Some(turn.execution.workspace_revision);
+            if proposal.next_action.is_some() {
+                turn.execution.record_next_action_basis();
+            }
+            turn.execution
+                .retire_progress_role_diagnostic(&role_repair_key);
         }
-        self.accrue_checkpoint_debt(crate::checkpoint::CheckpointDebtReason::TaskAnchorChanged);
-        output.summary = format!(
-            "task progress recorded at anchor revision {revision}: {}",
-            changed_fields.join(", ")
-        );
-        output.metadata = serde_json::json!({
-            "anchor_revision": revision,
-            "changed": changed_fields,
-        });
+        if changed || proposal.next_action.is_some() {
+            self.accrue_checkpoint_debt(crate::checkpoint::CheckpointDebtReason::TaskAnchorChanged);
+        }
+        if changed {
+            output.summary = format!(
+                "task progress recorded at anchor revision {revision}: {}",
+                changed_fields.join(", ")
+            );
+            output.metadata =
+                serde_json::json!({"anchor_revision":revision,"changed":changed_fields});
+        } else {
+            output.summary = format!("task progress already current at anchor revision {revision}");
+            output.metadata = serde_json::json!({"anchor_revision":revision,"changed":0});
+        }
     }
 
     /// Build one bounded, state-derived repair stage for a refused completion
@@ -1653,7 +1937,17 @@ impl RuntimeActor {
             })
             .unwrap_or_default();
 
-        let (step, instruction) = if terminal {
+        let closure_only =
+            readiness.repair_scope() == crate::task::CompletionRepairScope::DurableClosure;
+        let (step, instruction) = if closure_only {
+            (
+                serde_json::json!({"kind":"operator_required","scope":"durable_task_closure",
+                    "terminal":terminal,"terminal_surface":"business_tools","task_remains_active":true,
+                    "blocked_tool":"task.complete","blockers":operator_blockers}),
+                "operator_required/durable_task_closure: do not retry task.complete; closure needs operator/host authority. Continue authorized unfinished work and final consumer validation within existing budgets and safety/recovery fences. Use ordinary final when ready or unable to progress safely; report gaps. This is not task acceptance."
+                    .into(),
+            )
+        } else if terminal {
             (
                 serde_json::json!({
                     "kind": "repair_stalled",
@@ -1791,6 +2085,7 @@ impl RuntimeActor {
         };
         let plan = serde_json::json!({
             "schema": "completion-repair.v2",
+            "scope":if closure_only {"durable_task_closure"} else {"turn"},
             "basis": basis,
             "episode": {
                 "refusals": refusal_count,
@@ -1817,7 +2112,7 @@ impl RuntimeActor {
             )
         };
         let text = format!(
-            "completion_repair/v2 {basis_text} episode_refusals={refusal_count} no_progress_steps={no_progress_steps}\nCurrent typed blockers: {blocker_summary}.{debt_summary}\n1. {instruction}\nThis is a one-stage snapshot. Only a smaller typed blocker frontier is progress; changing revisions, repeating evidence, or rewriting progress text does not reset the episode."
+            "completion_repair/v2 {basis_text} episode_refusals={refusal_count} no_progress_steps={no_progress_steps}\n1. {instruction}\nCurrent typed blockers: {blocker_summary}.{debt_summary}\nOnly a smaller typed blocker frontier resets this completion episode; changing revisions or rewriting progress text does not."
         );
         (plan, text)
     }
@@ -1952,15 +2247,15 @@ impl RuntimeActor {
         let basis = readiness.verification_basis?;
 
         for (index, criterion) in task.anchor.acceptance_criteria.iter().enumerate() {
-            let covered = task.anchor.acceptance_coverage.iter().any(|receipt| {
-                receipt.criterion_index as usize == index
-                    && receipt.coverage_domain == criterion.coverage_domain
-                    && receipt.domain_declaration_revision == criterion.domain_declaration_revision
-                    && receipt.domain_source_digest == criterion.domain_source_digest
-                    && crate::task::acceptance_receipt_fact(&turn.execution, task, &basis, receipt)
-                        .is_some()
-            });
-            if covered {
+            if crate::task::acceptance_criterion_fact(
+                &turn.execution,
+                task,
+                &basis,
+                index,
+                criterion,
+            )
+            .is_some()
+            {
                 continue;
             }
             let declaration = agent_contracts::VerificationCoverageDeclaration {
@@ -2398,7 +2693,14 @@ impl RuntimeActor {
             .tasks
             .active()
             .map(|task_id| format!("task:{task_id}:completion"));
-        let (verification_status, verification_refs) = {
+        let (verification_status, verification_refs) = if let Some(refs) =
+            readiness.acceptance_evidence.as_ref()
+        {
+            (
+                crate::task::CompletionVerificationStatus::Current,
+                refs.clone(),
+            )
+        } else {
             let state = if let Some(turn) = self.state.turn.as_ref() {
                 Some(&turn.execution)
             } else {
@@ -2500,7 +2802,7 @@ impl RuntimeActor {
                     )
                     .await;
                 if let Some(reply) = reply {
-                    let _ = reply.send(result);
+                    self.settle_operator_completion_reply(reply, result);
                 }
                 Ok(CompletionCommitOutcome::Settled(Ok(()), None))
             }
@@ -2682,24 +2984,6 @@ impl RuntimeActor {
                 )
                 .await;
         }
-        let bytes = match serde_json::to_vec(&snapshot) {
-            Ok(bytes) => bytes,
-            Err(error) => {
-                self.state.checkpoint_debt = prior_debt;
-                self.state.required_sequence = prior_required_sequence;
-                return self
-                    .fail_terminal_commit(
-                        intent,
-                        task_id,
-                        prepared,
-                        reply,
-                        AgentError::Internal(format!(
-                            "terminal checkpoint serialization failed: {error}"
-                        )),
-                    )
-                    .await;
-            }
-        };
         let capability_generation = snapshot.capability_generation;
         let Some(store) = self.checkpoint_store() else {
             self.state.checkpoint_debt = prior_debt;
@@ -2713,7 +2997,7 @@ impl RuntimeActor {
         };
         let in_flight_handle = tokio::spawn(async move {
             store
-                .write_atomic(&bytes)
+                .write_runtime_checkpoint(&snapshot)
                 .await
                 .map(|stored| (sequence, stored))
         });
@@ -2754,7 +3038,7 @@ impl RuntimeActor {
                     )
                     .await;
                 if let Some(reply) = reply {
-                    let _ = reply.send(result);
+                    self.settle_operator_completion_reply(reply, result);
                     return Ok(());
                 }
                 result
@@ -2851,10 +3135,15 @@ impl RuntimeActor {
         terminal_events.push(RuntimeEvent::RuntimeCommitBarrier {
             kind: RuntimeCommitKind::TaskCompletion,
             checkpoint_sequence,
+            turn: None,
         });
         if let Err(error) = self.core.emit_events_durable(terminal_events).await {
             return Err(self.audit_gap_after_commit(error).await);
         }
+        if let Err(error) = self.reconcile_input_checkpoint().await {
+            return Err(self.audit_gap_after_commit(error).await);
+        }
+        self.retire_completed_autonomous_budgets();
         // LONG-TASK advisory: account closure against the opportunity
         // lifecycle. The key repeats the last offered key when the offer's
         // basis survived to the commit; empty rows mean an explicit path.
@@ -2878,7 +3167,6 @@ impl RuntimeActor {
         }
         // 完成边界前的根声明投影：完成任务后 active 通常已切换/清空，
         // 强制推送当前（或空）根集，声明不再保护已完成任务的工作集。
-        self.push_gc_projections(true).await;
         // EXEC-7 (R2-08): the post-commit boundary (full GC + retained-root
         // enumeration + storage GC) runs as a spawned operation. Landed
         // physical deletes are durable facts; failures are events and never
@@ -2905,6 +3193,16 @@ impl RuntimeActor {
         content: String,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        if let Some(turn) = self.state.turn.as_ref()
+            && let Some(task) = self.state.task_id.and_then(|id| self.state.tasks.get(id))
+            && turn.execution.carried_reads != task.resume.carried_reads
+        {
+            // Model preparation already ingested the reads. Capture both
+            // planes at the segment boundary, not after each observation.
+            self.accrue_checkpoint_debt(
+                crate::checkpoint::CheckpointDebtReason::ReadWindowsChanged,
+            );
+        }
         // Segment boundary: flush any accrued debt here too, so a failed
         // background write retries at the next turn end even when the
         // closing round had no tool batch.
@@ -3009,6 +3307,9 @@ impl RuntimeActor {
         content: String,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        if self.yield_to_steering(0, op_tx).await {
+            return;
+        }
         // The deferred turn-end barrier: the prepare already landed and put
         // the write in flight — wait for its durable acknowledgement here so
         // the JSONL order still proves resume-before-TurnCompleted. This
@@ -3169,7 +3470,6 @@ impl RuntimeActor {
         // residency machine demoted. Eviction is reversible, and the report
         // explains every eviction and reactivation. Push TaskProgress
         // checked paths first so covered file bodies stay Warm/Stored.
-        self.push_gc_projections(false).await;
         // EXEC-7 (R2-08): the full pass runs as a spawned boundary
         // operation, so a slow engine no longer occupies the actor's
         // command branch — cancel/stop/status stay live while it waits.
@@ -3231,6 +3531,12 @@ impl RuntimeActor {
                 RuntimeEvent::RuntimeCommitBarrier {
                     kind: RuntimeCommitKind::Turn,
                     checkpoint_sequence: None,
+                    turn: self.state.task_id.zip(self.state.turn.as_ref()).map(
+                        |(task_id, turn)| agent_contracts::TurnCommitIdentity {
+                            task_id,
+                            turn_id: turn.turn_id,
+                        },
+                    ),
                 },
             ])
             .await
@@ -3264,11 +3570,22 @@ impl RuntimeActor {
             .and_then(|turn| turn.pending_completion.clone());
         self.state.turn = None;
         if let Some(proposal) = pending_completion
-            && self.process_pending_completion(proposal).await
+            && self
+                .state
+                .tasks
+                .active()
+                .is_none_or(|task| !self.state.inbox.paused(task))
         {
-            // The terminal transaction parked: its resume runs the
-            // queued-input drain after the commit settles.
-            return;
+            match self.settle_rejected_steering().await {
+                Ok(false) => {
+                    if self.process_pending_completion(proposal).await {
+                        // The terminal transaction resumes the input drain.
+                        return;
+                    }
+                }
+                Ok(true) => {}
+                Err(_) => return,
+            }
         }
         // EXEC-7: this tail may have resumed from the boundary lane — the
         // queued-input drain that used to follow finalize inline runs here,
@@ -3593,32 +3910,32 @@ impl RuntimeActor {
         &mut self,
         cleanup_kind: Option<OpKind>,
         operation_id: Option<OperationId>,
-    ) {
+    ) -> AgentResult<()> {
         if let Some(operation_id) = operation_id
             && self.usage_already_accounted(operation_id)
         {
-            return;
+            return Ok(());
         }
-        match cleanup_kind {
-            Some(OpKind::Model) => {
-                Self::emit_unknown_model_usage_row(
-                    &self.core,
-                    agent_contracts::ModelCallRole::Main,
-                )
-                .await;
-            }
-            Some(OpKind::Maintenance) => {
-                Self::emit_unknown_model_usage_row(
-                    &self.core,
-                    agent_contracts::ModelCallRole::Maintenance,
-                )
-                .await;
-            }
-            _ => return,
+        let role = match cleanup_kind {
+            Some(OpKind::Model) => agent_contracts::ModelCallRole::Main,
+            Some(OpKind::Maintenance) => agent_contracts::ModelCallRole::Maintenance,
+            _ => return Ok(()),
+        };
+        let operation_id = operation_id.expect("model and maintenance operations have identities");
+        if let Err(error) = self
+            .record_model_usage(
+                operation_id,
+                role,
+                &agent_contracts::ModelUsage::default(),
+                false,
+            )
+            .await
+        {
+            let reason = format!("cancelled operation {operation_id} usage audit failed: {error}");
+            self.require_effect_recovery(reason.clone()).await;
+            return Err(AgentError::RecoveryRequired(reason));
         }
-        if let Some(operation_id) = operation_id {
-            self.mark_usage_accounted(operation_id);
-        }
+        Ok(())
     }
 
     /// COST-7 (R2-11): remember that this operation's cost is already in
@@ -3666,26 +3983,85 @@ impl RuntimeActor {
         self.state.usage_supplemented_ops.contains(&operation_id)
     }
 
-    /// COST-1 (E05.1): the shared unknown-round row — the provider may still
-    /// bill for an aborted or failed model call, so the account records an
-    /// explicit `unknown` row instead of a silent zero. COST-7: the row
-    /// names its call lane.
-    pub(super) async fn emit_unknown_model_usage_row(
-        core: &Arc<dyn CorePort>,
+    pub(super) fn note_usage_audit_failure(&mut self, operation_id: OperationId) {
+        if self.state.usage_audit_failures.contains(&operation_id) {
+            return;
+        }
+        if self.state.usage_audit_failures.len() < MAX_USAGE_ACCOUNTED_OPS {
+            self.state.usage_audit_failures.push(operation_id);
+        } else {
+            self.state.usage_audit_overflow = true;
+        }
+    }
+
+    /// Publish through Core before advancing the local accounting fence.
+    /// A late reported observation can reconcile a failed unknown write.
+    pub(super) async fn record_model_usage(
+        &mut self,
+        operation_id: OperationId,
         role: agent_contracts::ModelCallRole,
-    ) {
-        let _ = core
-            .emit_event(RuntimeEvent::ModelUsed {
-                input_tokens: 0,
-                output_tokens: 0,
-                cached_input_tokens: 0,
-                attempts: 0,
-                retries: 0,
-                usage_identity: agent_contracts::UsageIdentity::Unknown,
-                role,
-                usage: Some(agent_contracts::ModelUsage::default()),
-            })
-            .await;
+        usage: &agent_contracts::ModelUsage,
+        settled: bool,
+    ) -> AgentResult<()> {
+        if self.usage_settled(operation_id)
+            || !settled && self.usage_already_accounted(operation_id)
+        {
+            return Ok(());
+        }
+        if self.state.usage_audit_failures.contains(&operation_id) && !usage.has_any_reported() {
+            return Err(AgentError::RecoveryRequired(
+                "usage audit remains unresolved for this operation".into(),
+            ));
+        }
+        let durable_task = (settled
+            && role == agent_contracts::ModelCallRole::Main
+            && usage.covers_dispatch()
+            && usage
+                .attempt_accounting
+                .as_ref()
+                .is_none_or(|trace| trace.operation_id == operation_id))
+        .then(|| self.pending_durable_autonomous_dispatch(operation_id))
+        .flatten();
+        let event = RuntimeEvent::ModelUsed {
+            input_tokens: usage.input_tokens.unwrap_or(0),
+            output_tokens: usage.output_tokens.unwrap_or(0),
+            cached_input_tokens: usage.cached_input_tokens.unwrap_or(0),
+            attempts: if settled && usage.attempt_accounting.is_none() {
+                usage.attempts.max(1)
+            } else {
+                usage.attempts
+            },
+            retries: usage.retries,
+            usage_identity: usage.usage_identity(),
+            role,
+            usage: Some(usage.clone()),
+        };
+        let (result, durable_task) = match durable_task {
+            Some((task_id, accounted)) => (
+                self.core.emit_events_durable(vec![event, accounted]).await,
+                Some(task_id),
+            ),
+            None => (self.core.emit_event(event).await, None),
+        };
+        if let Err(error) = result {
+            self.note_usage_audit_failure(operation_id);
+            return Err(error);
+        }
+        self.state
+            .usage_audit_failures
+            .retain(|failed| *failed != operation_id);
+        self.mark_usage_accounted(operation_id);
+        if settled {
+            self.mark_usage_settled(operation_id);
+        }
+        // The Core event is already booked. A failure publishing the
+        // handoff receipt must leave it booked so late evidence cannot
+        // create another usage row for the same operation.
+        if let Some(task_id) = durable_task {
+            crate::crash::failpoint("autonomous-after-usage-audit");
+            self.settle_durable_autonomous_dispatch(task_id).await?;
+        }
+        Ok(())
     }
 
     /// QB (review Q2): settle one live model round's reported usage through
@@ -3705,21 +4081,13 @@ impl RuntimeActor {
         operation_id: OperationId,
         usage: &agent_contracts::ModelUsage,
     ) -> bool {
-        if self.usage_settled(operation_id) {
-            return true;
-        }
         if let Err(error) = self
-            .core
-            .emit_event(RuntimeEvent::ModelUsed {
-                input_tokens: usage.input_tokens.unwrap_or(0),
-                output_tokens: usage.output_tokens.unwrap_or(0),
-                cached_input_tokens: usage.cached_input_tokens.unwrap_or(0),
-                attempts: usage.attempts.max(1),
-                retries: usage.retries,
-                usage_identity: usage.usage_identity(),
-                role: agent_contracts::ModelCallRole::Main,
-                usage: Some(usage.clone()),
-            })
+            .record_model_usage(
+                operation_id,
+                agent_contracts::ModelCallRole::Main,
+                usage,
+                true,
+            )
             .await
         {
             // The account write failed: this is not a settled booking and
@@ -3732,11 +4100,55 @@ impl RuntimeActor {
                 .await;
             return false;
         }
-        // Booked AND settled: the account holds a real value for this
-        // operation and no further evidence may be layered on top of it.
-        self.mark_usage_accounted(operation_id);
-        self.mark_usage_settled(operation_id);
         true
+    }
+
+    pub(super) fn proof_cleanup_pending(&self) -> bool {
+        self.state
+            .pending_proof_refresh
+            .as_ref()
+            .is_some_and(|pending| pending.cancel.is_cancelled())
+    }
+
+    pub(super) fn ensure_proof_cleanup_complete(&self) -> AgentResult<()> {
+        if self.proof_cleanup_pending() {
+            Err(AgentError::RecoveryRequired(
+                "trusted proof verifier cleanup is not yet confirmed; retry after it finishes"
+                    .into(),
+            ))
+        } else {
+            Ok(())
+        }
+    }
+
+    pub(super) async fn cancel_pending_proof_refresh(&mut self) -> AgentResult<()> {
+        let Some(pending) = self.state.pending_proof_refresh.as_mut() else {
+            return Ok(());
+        };
+        pending.cancel.cancel();
+        // Borrow the handle: timeout must not detach the verifier. Its
+        // matching completion clears this cleanup fence in the actor loop.
+        match tokio::time::timeout(Duration::from_secs(5), &mut pending.task).await {
+            Ok(Ok(())) => {
+                self.state.pending_proof_refresh = None;
+                Ok(())
+            }
+            Ok(Err(error)) => {
+                self.state.pending_proof_refresh = None;
+                self.state.recovery_required = true;
+                let _ = self.core.emit_event(RuntimeEvent::RecoveryRequired).await;
+                Err(AgentError::RecoveryRequired(format!(
+                    "proof verifier cleanup task failed: {error}"
+                )))
+            }
+            Err(_) => self.ensure_proof_cleanup_complete(),
+        }
+    }
+
+    fn wait_for_tool_cleanup(&mut self, operation_id: Option<OperationId>) {
+        self.state.pending_tool_cleanup = operation_id;
+        self.state.tool_cleanup_deadline =
+            operation_id.map(|_| tokio::time::Instant::now() + SHUTDOWN_OPERATION_DRAIN_TIMEOUT);
     }
 
     pub(super) async fn cancel_turn(
@@ -3744,6 +4156,17 @@ impl RuntimeActor {
         reason: TurnCancellationReason,
         operation_id_override: Option<OperationId>,
     ) -> AgentResult<TurnCancelAck> {
+        if self.state.effect_commit.is_some() || self.input_commit_in_progress() {
+            self.state.commit_interrupt.get_or_insert(reason);
+            return Err(AgentError::InvalidRequest(
+                "cancellation is pending the effect receipt".into(),
+            ));
+        }
+        if self.defer_task_note_interrupt(Some(reason)) {
+            return Err(AgentError::InvalidRequest(
+                "cancellation is pending the task note commit receipt".into(),
+            ));
+        }
         // A deferred proof refresh has already taken the turn edge:
         // `state.turn` is None while the host verifier runs, so its
         // cancellation must be armed before the NoActiveTurn early return —
@@ -3751,11 +4174,12 @@ impl RuntimeActor {
         // token makes the runner's bounded loop kill and reap the
         // verification process tree; the abandoned resume is then dropped
         // by the apply fence (no turn to refresh).
-        if let Some(pending) = self.state.pending_proof_refresh.take() {
+        if let Some(pending) = self.state.pending_proof_refresh.as_ref() {
             pending.cancel.cancel();
-            let _ = tokio::time::timeout(Duration::from_secs(5), pending.task).await;
         }
         let Some(turn) = self.state.turn.as_ref() else {
+            self.cancel_pending_proof_refresh().await?;
+            self.cancel_pending_gc_work().await?;
             return Ok(TurnCancelAck::NoActiveTurn);
         };
         let cancelled_generation = self.state.generation;
@@ -3784,6 +4208,17 @@ impl RuntimeActor {
                 abort.abort();
             }
         }
+        let deadline_audit = if reason == TurnCancellationReason::Deadline {
+            self.record_autonomous_stop(agent_contracts::AutonomousStopReason::Deadline, None)
+                .await
+        } else {
+            Ok(())
+        };
+        // Cleanup may fail and clear the turn. Preserve interrupted usage
+        // before any cleanup boundary can return RecoveryRequired.
+        let usage_audit = self
+            .emit_cancelled_usage_row(cleanup_kind, operation_id)
+            .await;
         self.cancel_pending_maintenance().await?;
         // EXEC-7 (R2-08): turn-scoped boundary work (the turn-final GC, an
         // explicit collect) joins under the same bounded cleanup cap;
@@ -3794,15 +4229,13 @@ impl RuntimeActor {
         // cleanup cap; an unconfirmed join fences instead of claiming a
         // trustworthy cancellation.
         self.cancel_pending_materialization().await?;
+        self.cancel_pending_revalidation().await?;
         // A deferred proof refresh belongs to the dying turn: arm its
         // cancellation so the runner's own loop kills and reaps the host
         // verifier process, wait (bounded) for that cleanup, and only then
         // drop the parked proposal — abort alone would orphan the child
         // before the fence can ever be crossed by a stale resume.
-        if let Some(pending) = self.state.pending_proof_refresh.take() {
-            pending.cancel.cancel();
-            let _ = tokio::time::timeout(Duration::from_secs(5), pending.task).await;
-        }
+        let proof_cleanup = self.cancel_pending_proof_refresh().await;
         if let Some(identity) = tool_identity
             && let Err(error) = self.core.cancel_operation(identity)
         {
@@ -3820,7 +4253,7 @@ impl RuntimeActor {
             )));
         }
         if cleanup_kind == Some(OpKind::Tool) {
-            self.state.pending_tool_cleanup = operation_id;
+            self.wait_for_tool_cleanup(operation_id);
         }
         if let Err(error) = self.close_tool_scopes(true).await {
             self.state.recovery_required = true;
@@ -3849,10 +4282,6 @@ impl RuntimeActor {
         } else {
             None
         };
-        // Preservation can fail after the provider request was cancelled;
-        // its unknown cost must still be accounted before that failure.
-        self.emit_cancelled_usage_row(cleanup_kind, operation_id)
-            .await;
         self.preserve_cancelled_tool_observations().await?;
         let mut turn = self
             .state
@@ -3876,12 +4305,17 @@ impl RuntimeActor {
                 turn.turn_id
             )));
         }
-        self.publish_interrupt_committed(
-            turn.turn_id,
-            turn.applied_input.as_ref().and_then(|input| input.input_id),
-            reason,
-        )
-        .await;
+        if reason != TurnCancellationReason::Deadline {
+            self.publish_interrupt_committed(
+                turn.turn_id,
+                turn.applied_input.as_ref().and_then(|input| input.input_id),
+                reason,
+            )
+            .await;
+        }
+        deadline_audit?;
+        usage_audit?;
+        proof_cleanup?;
         if let Some(error) = action_audit_error {
             return Err(AgentError::RecoveryRequired(error));
         }
@@ -3922,8 +4356,11 @@ impl RuntimeActor {
         if let Some(operation) = turn.op.as_ref() {
             operation.cancel.cancel();
         }
+        let usage_audit = self
+            .emit_cancelled_usage_row(cleanup_kind, operation_id)
+            .await;
         if cleanup_kind == Some(OpKind::Tool) {
-            self.state.pending_tool_cleanup = operation_id;
+            self.wait_for_tool_cleanup(operation_id);
         }
         if let Err(error) = self.close_tool_scopes(true).await {
             self.state.recovery_required = true;
@@ -3952,8 +4389,6 @@ impl RuntimeActor {
         } else {
             None
         };
-        self.emit_cancelled_usage_row(cleanup_kind, operation_id)
-            .await;
         self.preserve_cancelled_tool_observations().await?;
         let mut turn = self
             .state
@@ -3983,6 +4418,7 @@ impl RuntimeActor {
             reason,
         )
         .await;
+        usage_audit?;
         if let Some(error) = action_audit_error {
             return Err(AgentError::RecoveryRequired(error));
         }
@@ -4032,6 +4468,16 @@ impl RuntimeActor {
         if active_identity != &identity {
             return Err(AgentError::InvalidRequest(
                 "operation identity does not match the current in-flight tool operation".into(),
+            ));
+        }
+        if self.state.effect_commit.is_some() {
+            return Err(AgentError::InvalidRequest(
+                "Core is settling this operation".into(),
+            ));
+        }
+        if self.defer_task_note_interrupt(Some(TurnCancellationReason::Requested)) {
+            return Err(AgentError::InvalidRequest(
+                "operation cancellation is pending the task note commit receipt".into(),
             ));
         }
 

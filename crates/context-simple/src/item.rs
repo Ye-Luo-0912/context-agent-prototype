@@ -82,8 +82,19 @@ pub(crate) fn truncate_chars(mut text: String, max_chars: usize) -> String {
 /// A clipped body cannot prove same-revision coverage by substring.
 pub(crate) const ENGINE_CLIP_MARK: &str = "\n...[truncated by context engine]";
 
+/// Producer/broker clipping survives ingestion so later materialization,
+/// range supersession and required evidence checks cannot promote the
+/// declared interval into complete-body proof.
+pub(crate) const INCOMPLETE_BODY_MARK: &str = "\n...[file body incomplete at tool delivery]";
+/// The body remains intact, but a shortened/trimmed resource path cannot
+/// identify the exact source for range coverage or supersession proof.
+pub(crate) const INEXACT_FILE_IDENTITY_MARK: &str =
+    "\n...[file identity unavailable for exact coverage]";
+
 pub(crate) fn content_was_clipped(content: &str) -> bool {
     content.contains(ENGINE_CLIP_MARK)
+        || content.contains(INCOMPLETE_BODY_MARK)
+        || content.contains(INEXACT_FILE_IDENTITY_MARK)
 }
 
 pub(crate) fn short_id(id: &ContextItemId) -> String {

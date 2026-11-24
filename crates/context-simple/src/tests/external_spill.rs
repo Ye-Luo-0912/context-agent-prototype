@@ -289,7 +289,7 @@ async fn reconcile_cleans_orphan_cards_and_honors_protection() {
             .retain(|entry| !removed.contains(&entry.item_id));
     }
     for id in removed.iter().filter(|id| **id != rebuilt_source) {
-        std::fs::remove_file(dir.path().join(format!("{id}.json"))).unwrap();
+        std::fs::remove_file(crate::store::test_body_path(dir.path(), *id)).unwrap();
     }
     // 保留 checkpoint 的恢复承诺仍覆盖第一个被删 id：其卡片必须幸存。
     let protected = vec![spilled[0]];

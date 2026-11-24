@@ -36,6 +36,8 @@ pub struct ProcessCapabilityAdapter {
     /// a first start and skip [`RestartCircuit`].
     host: Mutex<HostLifecycle<ProcessHost>>,
     restart: RestartCircuit,
+    #[cfg(test)]
+    cleanup_uncertain: std::sync::atomic::AtomicBool,
 }
 
 /// How many raw bytes one brokered `fs.read` answer may carry. The control
@@ -161,7 +163,23 @@ impl ProcessCapabilityAdapter {
             config,
             host: Mutex::new(HostLifecycle::NeverStarted),
             restart: RestartCircuit::new(agent_process::DEFAULT_MAX_CONNECTION_RESTARTS),
+            #[cfg(test)]
+            cleanup_uncertain: std::sync::atomic::AtomicBool::new(false),
         }
+    }
+
+    async fn settle_owned_host(&self, host: &ProcessHost) -> AgentResult<()> {
+        host.shutdown().await?;
+        #[cfg(test)]
+        if self
+            .cleanup_uncertain
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            return Err(AgentError::RecoveryRequired(
+                "injected missing cleanup acknowledgement".into(),
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -181,23 +199,26 @@ impl Capability for ProcessCapabilityAdapter {
         {
             return Ok(());
         }
+        if let HostLifecycle::Serving(old) = &*slot {
+            self.settle_owned_host(old).await?;
+        }
         if slot.connect_kind() == agent_process::ConnectKind::Restart {
             self.restart.try_acquire()?;
-            if let HostLifecycle::Serving(old) = std::mem::replace(
-                &mut *slot,
-                HostLifecycle::Quarantined {
-                    reason: "restarting".into(),
-                },
-            ) {
-                old.shutdown().await;
-            }
+            *slot = HostLifecycle::Quarantined {
+                reason: "restarting".into(),
+            };
         }
-        match ProcessHost::connect(self.config.clone()).await {
-            Ok(host) => {
+        let mut pending = None;
+        match ProcessHost::connect_retaining(self.config.clone(), &mut pending).await {
+            Ok(()) => {
+                let host = pending.take().expect("successful handshake owns host");
                 let attestation = host.sandbox_attestation();
                 let profile = self.manifest.sandbox_profile;
                 if !profile.allows_start(attestation.capabilities) {
-                    host.shutdown().await;
+                    if let Err(error) = self.settle_owned_host(&host).await {
+                        *slot = HostLifecycle::Serving(host);
+                        return Err(error);
+                    }
                     let error = AgentError::Context(format!(
                         "capability '{}' sandbox profile {:?} is not covered by enforced {:?} (backend {} {})",
                         self.manifest.id,
@@ -213,18 +234,22 @@ impl Capability for ProcessCapabilityAdapter {
                 Ok(())
             }
             Err(error) => {
-                slot.record_connect_failure(error.to_string());
+                if let Some(owner) = pending {
+                    *slot = HostLifecycle::Serving(owner);
+                } else {
+                    slot.record_connect_failure(error.to_string());
+                }
                 Err(error)
             }
         }
     }
 
     async fn stop(&self) -> AgentResult<()> {
-        if let HostLifecycle::Serving(host) =
-            std::mem::replace(&mut *self.host.lock().await, HostLifecycle::Stopped)
-        {
-            host.shutdown().await;
+        let mut slot = self.host.lock().await;
+        if let HostLifecycle::Serving(host) = &*slot {
+            self.settle_owned_host(host).await?;
         }
+        *slot = HostLifecycle::Stopped;
         Ok(())
     }
 
@@ -512,6 +537,69 @@ fn private_capability_dir(id: &str) -> std::path::PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn stop_without_cleanup_ack_retains_owner_and_restart_credits() {
+        let python =
+            tool_runtime::resolve_python_interpreter(&[tool_runtime::PYTHON_EXECUTABLE_ENV])
+                .unwrap();
+        let script = r#"import json,sys
+for line in sys.stdin:
+ r=json.loads(line)
+ print(json.dumps({'id':r['id'],'version':r['version'],'ok':True,'value':'pong'}),flush=True)
+ if r.get('op')=='shutdown': break
+"#;
+        let config = ProcessHostConfig {
+            program: python.executable().into(),
+            args: vec!["-I".into(), "-c".into(), script.into()],
+            env: vec![],
+            startup_timeout: Duration::from_secs(5),
+            request_timeout: Duration::from_secs(5),
+            max_frame_bytes: 4096,
+            max_call_bytes: 8192,
+            max_system_answer_bytes: 4096,
+            offered_features: Default::default(),
+            sandbox: Default::default(),
+        };
+        let manifest = CapabilityManifest {
+            id: "owned-cleanup".into(),
+            version: "1".into(),
+            name: "fixture".into(),
+            summary: "fixture".into(),
+            status: agent_contracts::CapabilityStatus::Experimental,
+            provides: vec![],
+            permissions: vec![],
+            requires: vec![],
+            tools: vec![],
+            lifecycle: agent_contracts::CapabilityLifecycle::Lazy,
+            transport: CapabilityTransport::Builtin,
+            sandbox_profile: Default::default(),
+        };
+        let adapter = ProcessCapabilityAdapter::with_config(manifest, config);
+        adapter.start().await.unwrap();
+        adapter
+            .cleanup_uncertain
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        assert!(matches!(
+            adapter.stop().await,
+            Err(AgentError::RecoveryRequired(_))
+        ));
+        assert!(!adapter.is_live().await);
+        assert!(matches!(
+            *adapter.host.lock().await,
+            HostLifecycle::Serving(_)
+        ));
+        assert!(matches!(
+            adapter.start().await,
+            Err(AgentError::RecoveryRequired(_))
+        ));
+        assert_eq!(adapter.restart.restarts_used(), 0);
+        adapter
+            .cleanup_uncertain
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+        adapter.stop().await.unwrap();
+        assert!(matches!(*adapter.host.lock().await, HostLifecycle::Stopped));
+    }
 
     fn output_value(call_id: &str, tool_name: &str) -> Value {
         serde_json::to_value(agent_contracts::ToolOutput {

@@ -369,12 +369,14 @@ impl ModelTransport for CapabilityToolModel {
                     arguments: json!({}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             })
         } else {
             Ok(ModelOutput {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }
@@ -949,6 +951,7 @@ impl ModelTransport for RetryAfterUnknownModel {
             },
             tool_calls,
             usage: Default::default(),
+            response_state: None,
         })
     }
 }

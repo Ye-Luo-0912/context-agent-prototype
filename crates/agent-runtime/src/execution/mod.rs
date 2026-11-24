@@ -48,12 +48,26 @@
 pub mod body_cache;
 mod classify;
 mod freshness;
+pub(crate) use freshness::{ResourceRevisionChecks, check_resource_revisions_until};
+mod instances;
+pub mod task_notes;
+pub use instances::{NativeRuntimeHistory, NativeRuntimeInstance, ValidationDispatchContext};
 pub mod memo;
 mod needs;
+mod output_limit;
+pub use output_limit::ModelOutputRecovery;
+mod repair;
+pub use repair::RepairFocus;
+#[cfg(test)]
+mod repair_tests;
 mod snapshot;
 mod state;
+mod validation;
 
 pub use classify::{classify_fs_read_motive, stamp_fs_read_motive};
+pub(crate) use classify::{
+    classify_fs_read_motive_with_protocol_exposure, prior_protocol_exposure_covers,
+};
 pub use needs::{
     ExecutionNeeds, RoundNeeds, catalog_has_external_context, derive_execution_needs,
     derive_round_needs,

@@ -13,7 +13,11 @@
 //! `required`, `items`, `minItems`/`maxItems`, `minimum`/`maximum`,
 //! `minLength`/`maxLength`, `enum` (primitive options), and
 //! `additionalProperties` (boolean). `description` is an annotation and is
-//! ignored. Every other keyword fails compilation.
+//! ignored. A type array supports exactly `["string", "null"]` (either order)
+//! for native optional strings. Object `allOf` supports only bounded
+//! `if`/`then` presence rules selected by a required string-enum field;
+//! other unions/combinators fail compilation.
+//! Every other keyword fails compilation.
 //!
 //! ## Constraint survival
 //!
@@ -105,6 +109,12 @@ impl std::fmt::Display for SchemaViolation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 enum BoundedNode {
     Any,
+    /// The supported optional-string shape: exactly string plus null.
+    /// The inner string retains every constraint, and enum may exclude null.
+    NullableString {
+        inner: Box<BoundedNode>,
+        accept_null: bool,
+    },
     Null {
         enum_options: Option<Vec<Value>>,
     },
@@ -141,7 +151,116 @@ enum BoundedNode {
         properties: BTreeMap<String, BoundedNode>,
         required: BTreeSet<String>,
         allow_additional: bool,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        conditional_required: Vec<ConditionalRequired>,
     },
+}
+
+/// A finite discriminator controls presence only. Field shapes stay in the
+/// enclosing object, so no branch can weaken a type or additional-key gate.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct ConditionalRequired {
+    selector: String,
+    values: BTreeSet<String>,
+    required: BTreeSet<String>,
+}
+
+impl ConditionalRequired {
+    fn compile_all(
+        value: &Value,
+        properties: &BTreeMap<String, BoundedNode>,
+        required: &BTreeSet<String>,
+        budget: &mut BuildBudget,
+    ) -> Result<Vec<Self>, String> {
+        let error = || "allOf supports only bounded if-enum/then-required object rules".to_string();
+        let rules = value
+            .as_array()
+            .filter(|rules| !rules.is_empty() && rules.len() <= 16)
+            .ok_or_else(error)?;
+        let mut compiled = Vec::with_capacity(rules.len());
+        for rule in rules {
+            budget.charge()?;
+            let rule = rule
+                .as_object()
+                .filter(|rule| rule.len() == 2)
+                .ok_or_else(error)?;
+            let condition = rule
+                .get("if")
+                .and_then(Value::as_object)
+                .filter(|condition| condition.len() == 2)
+                .ok_or_else(error)?;
+            let fields = condition
+                .get("properties")
+                .and_then(Value::as_object)
+                .filter(|fields| fields.len() == 1)
+                .ok_or_else(error)?;
+            let (selector, constraint) = fields.iter().next().ok_or_else(error)?;
+            if selector.len() > 64 || !required.contains(selector) {
+                return Err(error());
+            }
+            let Some(BoundedNode::String {
+                enum_options: Some(domain),
+                ..
+            }) = properties.get(selector)
+            else {
+                return Err(error());
+            };
+            let condition_required = condition
+                .get("required")
+                .and_then(Value::as_array)
+                .ok_or_else(error)?;
+            if condition_required.len() != 1 || condition_required[0].as_str() != Some(selector) {
+                return Err(error());
+            }
+            let constraint = constraint
+                .as_object()
+                .filter(|constraint| constraint.len() == 1)
+                .ok_or_else(error)?;
+            let tags = constraint
+                .get("enum")
+                .and_then(Value::as_array)
+                .filter(|tags| !tags.is_empty() && tags.len() <= 64)
+                .ok_or_else(error)?;
+            let mut values = BTreeSet::new();
+            for tag in tags {
+                budget.charge()?;
+                let text = tag
+                    .as_str()
+                    .filter(|text| text.len() <= 128)
+                    .ok_or_else(error)?;
+                if !domain.contains(tag) || !values.insert(text.to_string()) {
+                    return Err(error());
+                }
+            }
+            let consequence = rule
+                .get("then")
+                .and_then(Value::as_object)
+                .filter(|consequence| consequence.len() == 1)
+                .ok_or_else(error)?;
+            let names = consequence
+                .get("required")
+                .and_then(Value::as_array)
+                .filter(|names| !names.is_empty() && names.len() <= 24)
+                .ok_or_else(error)?;
+            let mut required_fields = BTreeSet::new();
+            for name in names {
+                budget.charge()?;
+                let name = name
+                    .as_str()
+                    .filter(|name| name.len() <= 64)
+                    .ok_or_else(error)?;
+                if !properties.contains_key(name) || !required_fields.insert(name.to_string()) {
+                    return Err(error());
+                }
+            }
+            compiled.push(Self {
+                selector: selector.clone(),
+                values,
+                required: required_fields,
+            });
+        }
+        Ok(compiled)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,6 +294,180 @@ impl SchemaProfile {
     pub fn validate(&self, arguments: &Value) -> Result<(), SchemaViolation> {
         let mut budget = VerifyBudget::default();
         self.root.validate(arguments, "", &mut budget)
+    }
+
+    /// Bounded diagnostic of the compiled node at a refused argument path.
+    /// Names/types come from the same profile that validates the call; this
+    /// contains no rejected values, annotations, or authorization claim.
+    pub fn repair_shape(&self, pointer: &str) -> Value {
+        fn kind(node: &BoundedNode) -> &'static str {
+            match node.node_type() {
+                NodeType::Any => "any",
+                NodeType::Null => "null",
+                NodeType::Bool => "boolean",
+                NodeType::Integer => "integer",
+                NodeType::Number => "number",
+                NodeType::String => "string",
+                NodeType::Array => "array",
+                NodeType::Object => "object",
+            }
+        }
+        fn required(node: &BoundedNode) -> Vec<&str> {
+            match node {
+                BoundedNode::Object { required, .. } => required
+                    .iter()
+                    .filter(|name| name.len() <= 64)
+                    .take(24)
+                    .map(String::as_str)
+                    .collect(),
+                _ => Vec::new(),
+            }
+        }
+        fn constraints(node: &BoundedNode, hint: &mut Value) {
+            if let BoundedNode::NullableString { inner, accept_null } = node {
+                constraints(inner, hint);
+                hint["nullable"] = serde_json::json!(accept_null);
+                return;
+            }
+            let options = match node {
+                BoundedNode::Null { enum_options }
+                | BoundedNode::Bool { enum_options }
+                | BoundedNode::Integer { enum_options, .. }
+                | BoundedNode::Number { enum_options, .. }
+                | BoundedNode::String { enum_options, .. } => enum_options.as_deref(),
+                BoundedNode::Enum { options } => Some(options.as_slice()),
+                _ => None,
+            };
+            if let Some(options) = options {
+                let shown: Vec<_> = options
+                    .iter()
+                    .filter(|value| value.as_str().is_none_or(|text| text.len() <= 48))
+                    .take(8)
+                    .cloned()
+                    .collect();
+                hint["enum_values_omitted"] = serde_json::json!(options.len() - shown.len());
+                hint["enum"] = serde_json::json!(shown);
+            }
+            match node {
+                BoundedNode::Integer {
+                    minimum, maximum, ..
+                } => {
+                    if let Some(value) = minimum {
+                        hint["minimum"] = serde_json::json!(value);
+                    }
+                    if let Some(value) = maximum {
+                        hint["maximum"] = serde_json::json!(value);
+                    }
+                }
+                BoundedNode::Number {
+                    minimum, maximum, ..
+                } => {
+                    if let Some(value) = minimum {
+                        hint["minimum"] = serde_json::json!(value);
+                    }
+                    if let Some(value) = maximum {
+                        hint["maximum"] = serde_json::json!(value);
+                    }
+                }
+                BoundedNode::String {
+                    min_length,
+                    max_length,
+                    pattern,
+                    ..
+                } => {
+                    if let Some(value) = min_length {
+                        hint["min_length"] = serde_json::json!(value);
+                    }
+                    if let Some(value) = max_length {
+                        hint["max_length"] = serde_json::json!(value);
+                    }
+                    if let Some(pattern) = pattern {
+                        if pattern.len() <= 128 {
+                            hint["pattern"] = serde_json::json!(pattern);
+                        } else {
+                            hint["pattern_omitted"] = serde_json::json!(true);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        fn describe(node: &BoundedNode, depth: usize) -> Value {
+            let mut hint = serde_json::json!({"type":kind(node),"required_fields":required(node)});
+            constraints(node, &mut hint);
+            match node {
+                BoundedNode::Object {
+                    properties,
+                    allow_additional,
+                    required: required_set,
+                    conditional_required,
+                    ..
+                } => {
+                    hint["additional_fields_allowed"] = serde_json::json!(allow_additional);
+                    if !conditional_required.is_empty() {
+                        hint["required_when"] = serde_json::json!(conditional_required);
+                    }
+                    hint["required_fields_omitted"] =
+                        serde_json::json!(required_set.len().saturating_sub(required(node).len()));
+                    hint["fields"] = serde_json::json!(
+                        properties
+                            .iter()
+                            .filter(|(name, _)| name.len() <= 64)
+                            .take(24)
+                            .map(|(name, field)| {
+                                let mut value = serde_json::json!({"name":name,"type":kind(field)});
+                                constraints(field, &mut value);
+                                value
+                            })
+                            .collect::<Vec<_>>()
+                    );
+                    hint["fields_omitted"] = serde_json::json!(
+                        properties
+                            .len()
+                            .saturating_sub(hint["fields"].as_array().map_or(0, Vec::len))
+                    );
+                }
+                BoundedNode::Array {
+                    items,
+                    min_items,
+                    max_items,
+                } => {
+                    hint["min_items"] = serde_json::json!(min_items);
+                    hint["max_items"] = serde_json::json!(max_items);
+                    if depth == 0 {
+                        hint["items"] = describe(items, 1);
+                    }
+                }
+                _ => {}
+            }
+            hint
+        }
+        let mut node = &self.root;
+        for token in pointer.split('/').skip(1).take(MAX_SCHEMA_DEPTH) {
+            let token = token.replace("~1", "/").replace("~0", "~");
+            let next = match node {
+                BoundedNode::Object { properties, .. } => properties.get(&token),
+                BoundedNode::Array { items, .. } if token.parse::<usize>().is_ok() => {
+                    Some(items.as_ref())
+                }
+                _ => None,
+            };
+            match next {
+                Some(next) => node = next,
+                None => break,
+            }
+        }
+        let hint = describe(node, 0);
+        if hint.to_string().len() <= 2048 {
+            hint
+        } else {
+            let required_total = match node {
+                BoundedNode::Object { required, .. } => required.len(),
+                _ => 0,
+            };
+            serde_json::json!({"required_fields":required(node),"shape_truncated":true,
+                "required_fields_omitted":required_total.saturating_sub(required(node).len())})
+        }
     }
 }
 
@@ -222,6 +515,7 @@ impl BoundedNode {
         budget.charge()?;
 
         let mut declared: Option<NodeType> = None;
+        let mut nullable_string = false;
         let mut properties: BTreeMap<String, BoundedNode> = BTreeMap::new();
         let mut required: BTreeSet<String> = BTreeSet::new();
         let mut items: Option<BoundedNode> = None;
@@ -234,11 +528,27 @@ impl BoundedNode {
         let mut enum_options: Option<Vec<Value>> = None;
         let mut allow_additional: Option<bool> = None;
         let mut pattern: Option<String> = None;
+        let mut conditional_schema = None;
         let mut saw_container_keyword = false;
 
         for (key, value) in object {
             match key.as_str() {
-                "type" => declared = Some(primitive_type(value)?),
+                "type" => {
+                    if let Some(types) = value.as_array() {
+                        // No general unions or combinators: only the finite
+                        // string/null shape used by native Option<String>.
+                        if types.len() != 2
+                            || !types.contains(&Value::String("string".into()))
+                            || !types.contains(&Value::String("null".into()))
+                        {
+                            return Err("schema type arrays support exactly string and null".into());
+                        }
+                        nullable_string = true;
+                        declared = Some(NodeType::String);
+                    } else {
+                        declared = Some(primitive_type(value)?);
+                    }
+                }
                 "properties" => {
                     saw_container_keyword = true;
                     let map = value
@@ -265,6 +575,10 @@ impl BoundedNode {
                         // presence, not shape.
                         required.insert(name.to_string());
                     }
+                }
+                "allOf" => {
+                    saw_container_keyword = true;
+                    conditional_schema = Some(value);
                 }
                 "items" => {
                     saw_container_keyword = true;
@@ -330,8 +644,8 @@ impl BoundedNode {
                     })?;
                     allow_additional = Some(flag);
                 }
-                // Annotation; the model-facing compactor strips these but a
-                // producer may still include them at this boundary.
+                // Annotation retained on the model surface for parameter
+                // semantics; it is not executable validation or authority.
                 "description" => {}
                 other => {
                     return Err(format!(
@@ -363,7 +677,11 @@ impl BoundedNode {
             return Err("schema 'enum' cannot constrain a container type".into());
         }
         if enum_options.as_ref().is_some_and(|options| {
-            declared.is_some_and(|ty| options.iter().any(|option| !ty.matches_value(option)))
+            declared.is_some_and(|ty| {
+                options.iter().any(|option| {
+                    !ty.matches_value(option) && !(nullable_string && option.is_null())
+                })
+            })
         }) {
             return Err("schema enum options must match the declared type".into());
         }
@@ -402,6 +720,17 @@ impl BoundedNode {
             }
         }
 
+        let conditional_required = match conditional_schema {
+            Some(value) if declared == Some(NodeType::Object) => {
+                ConditionalRequired::compile_all(value, &properties, &required, budget)?
+            }
+            Some(_) => return Err("conditional presence requires an explicit object type".into()),
+            None => Vec::new(),
+        };
+        let accept_null = nullable_string
+            && enum_options
+                .as_ref()
+                .is_none_or(|options| options.contains(&Value::Null));
         let node = match declared.unwrap_or(NodeType::Any) {
             NodeType::Array => {
                 let items = items.ok_or_else(|| "array schema requires 'items'".to_string())?;
@@ -415,6 +744,7 @@ impl BoundedNode {
                 properties,
                 required,
                 allow_additional: allow_additional.unwrap_or(true),
+                conditional_required,
             },
             NodeType::Integer => {
                 // `number_from` already confined both bound literals to the
@@ -454,12 +784,21 @@ impl BoundedNode {
                 None => BoundedNode::Any,
             },
         };
-        Ok(node)
+        if nullable_string {
+            budget.charge()?;
+            Ok(BoundedNode::NullableString {
+                inner: Box::new(node),
+                accept_null,
+            })
+        } else {
+            Ok(node)
+        }
     }
 
     fn node_type(&self) -> NodeType {
         match self {
             BoundedNode::Any => NodeType::Any,
+            BoundedNode::NullableString { .. } => NodeType::String,
             BoundedNode::Null { .. } => NodeType::Null,
             BoundedNode::Bool { .. } => NodeType::Bool,
             BoundedNode::Integer { .. } => NodeType::Integer,
@@ -482,6 +821,22 @@ impl BoundedNode {
             // An unconstrained node still bounds and domain-checks the value
             // it admits: numbers under it reach the digest like any other.
             BoundedNode::Any => budget.scan_value(value, pointer),
+            BoundedNode::NullableString { inner, accept_null } => {
+                if value.is_null() {
+                    if !accept_null {
+                        return Err(violation_named(
+                            pointer,
+                            "declared enum excluding null",
+                            value,
+                        ));
+                    }
+                    budget.node_size(value, pointer)
+                } else if !value.is_string() {
+                    Err(violation(pointer, "string or null", value))
+                } else {
+                    inner.validate(value, pointer, budget)
+                }
+            }
             BoundedNode::Null { enum_options } => {
                 expect(value, pointer, NodeType::Null, budget)?;
                 check_enum(enum_options.as_deref(), value, pointer)?;
@@ -658,6 +1013,7 @@ impl BoundedNode {
                 properties,
                 required,
                 allow_additional,
+                conditional_required,
             } => {
                 let Some(map) = value.as_object() else {
                     return Err(violation(pointer, "object", value));
@@ -687,6 +1043,26 @@ impl BoundedNode {
                             ));
                         }
                         None => budget.scan_value(field, pointer)?,
+                    }
+                }
+                for rule in conditional_required {
+                    if map
+                        .get(&rule.selector)
+                        .and_then(Value::as_str)
+                        .is_some_and(|tag| rule.values.contains(tag))
+                    {
+                        for name in &rule.required {
+                            if !map.contains_key(name) {
+                                return Err(violation_named(
+                                    pointer,
+                                    &format!(
+                                        "object with required field '{name}' for '{}'",
+                                        rule.selector
+                                    ),
+                                    value,
+                                ));
+                            }
+                        }
                     }
                 }
                 budget.leave();
@@ -1191,6 +1567,208 @@ impl<'de> serde::de::Visitor<'de> for StrictValueVisitor {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    fn conditional_schema() -> Value {
+        json!({"type":"object", "required":["op"], "additionalProperties":false,
+            "properties":{"op":{"type":"string","enum":["search","load"]},
+                "name":{"type":"string","minLength":1}},
+            "allOf":[{"if":{"properties":{"op":{"enum":["load"]}},"required":["op"]},
+                "then":{"required":["name"]}}]})
+    }
+
+    #[test]
+    fn bounded_conditional_presence_is_enforced_and_survives_serialization() {
+        let profile = compile(conditional_schema());
+        assert!(profile.validate(&json!({"op":"search"})).is_ok());
+        assert!(
+            profile
+                .validate(&json!({"op":"load","name":"fs.read"}))
+                .is_ok()
+        );
+        assert!(profile.validate(&json!({"op":"load","name":""})).is_err());
+        assert!(
+            profile
+                .validate(&json!({"op":"unknown","name":"fs.read"}))
+                .is_err()
+        );
+        let mismatch = profile.validate(&json!({"op":"load"})).unwrap_err();
+        assert!(mismatch.expected.contains("name"));
+        let hint = profile.repair_shape(&mismatch.pointer);
+        assert!(hint.to_string().contains("required_when"), "{hint}");
+        let encoded = serde_json::to_value(&profile).unwrap();
+        let restored: SchemaProfile = serde_json::from_value(encoded).unwrap();
+        assert_eq!(restored, profile);
+        assert!(restored.validate(&json!({"op":"load"})).is_err());
+
+        // Old compiled profiles have no conditional field and remain readable.
+        let old = compile(json!({"type":"object","properties":{"op":{"type":"string"}}}));
+        let mut encoded = serde_json::to_value(&old).unwrap();
+        encoded["root"]["Object"]
+            .as_object_mut()
+            .unwrap()
+            .remove("conditional_required");
+        let restored: SchemaProfile = serde_json::from_value(encoded).unwrap();
+        assert_eq!(restored, old);
+    }
+
+    #[test]
+    fn conditional_presence_rejects_unbounded_or_unsupported_logic() {
+        let mut cases = Vec::new();
+        for replacement in [
+            json!({"properties":{"name":{"type":"string"}}}),
+            json!({"required":["undeclared"]}),
+            json!({"required":[]}),
+        ] {
+            let mut schema = conditional_schema();
+            schema["allOf"][0]["then"] = replacement;
+            cases.push(schema);
+        }
+        let mut schema = conditional_schema();
+        schema["allOf"][0]["else"] = json!({"required":["name"]});
+        cases.push(schema);
+        let mut schema = conditional_schema();
+        schema["allOf"][0]["if"]["properties"]["op"]["enum"] = json!(["unadvertised"]);
+        cases.push(schema);
+        let mut schema = conditional_schema();
+        schema["allOf"][0]["if"]["required"] = json!([]);
+        cases.push(schema);
+        let mut schema = conditional_schema();
+        schema["required"] = json!([]);
+        cases.push(schema);
+        let mut schema = conditional_schema();
+        schema["allOf"] = json!(vec![schema["allOf"][0].clone(); 17]);
+        cases.push(schema);
+        cases.push(json!({"type":"object","anyOf":[{"type":"object"}]}));
+        for schema in cases {
+            assert!(SchemaProfile::compile(&schema).is_err(), "{schema}");
+        }
+    }
+
+    #[test]
+    fn optional_string_null_keeps_constraints_and_required_presence() {
+        for types in [json!(["string", "null"]), json!(["null", "string"])] {
+            let profile = compile(json!({"type":"object","required":["cwd"],
+                "properties":{"cwd":{"type":types,"maxLength":3,"pattern":"^[a-z.]+$"}}}));
+            valid(&profile, json!({"cwd":null}));
+            valid(&profile, json!({"cwd":"."}));
+            assert_eq!(invalid(&profile, json!({})).pointer, "");
+            assert_eq!(invalid(&profile, json!({"cwd":false})).pointer, "/cwd");
+            assert!(
+                invalid(&profile, json!({"cwd":"long"}))
+                    .expected
+                    .contains("at most 3")
+            );
+            assert!(profile.validate(&json!({"cwd":"!"})).is_err());
+            let hint = profile.repair_shape("/cwd");
+            assert_eq!(hint["nullable"], true);
+            assert_eq!(hint["max_length"], 3);
+            let restored: SchemaProfile =
+                serde_json::from_slice(&serde_json::to_vec(&profile).unwrap()).unwrap();
+            assert_eq!(profile, restored);
+            valid(&restored, json!({"cwd":null}));
+        }
+    }
+
+    #[test]
+    fn nullable_string_enum_never_bypasses_enum_or_value_bounds() {
+        for options in [json!(["a"]), json!([null]), json!([null, "a"])] {
+            let profile = compile(json!({"type":"object","properties":{"value":{
+                "type":["string","null"],"enum":options,"maxLength":2}}}));
+            assert_eq!(
+                profile.validate(&json!({"value":null})).is_ok(),
+                options.as_array().unwrap().contains(&Value::Null)
+            );
+            assert_eq!(
+                profile.validate(&json!({"value":"a"})).is_ok(),
+                options.as_array().unwrap().contains(&json!("a"))
+            );
+            assert!(profile.validate(&json!({"value":"b"})).is_err());
+            assert!(profile.validate(&json!({"value":123})).is_err());
+        }
+    }
+
+    #[test]
+    fn nullable_admission_keeps_original_argument_bytes_distinct_for_authority() {
+        let profile =
+            compile(json!({"type":"object","properties":{"cwd":{"type":["string","null"]}}}));
+        let values = [json!({}), json!({"cwd":null}), json!({"cwd":"."})];
+        for value in &values {
+            valid(&profile, value.clone());
+        }
+        let canonical = values
+            .iter()
+            .map(|value| crate::jcs_serialize(value).unwrap())
+            .collect::<Vec<_>>();
+        assert_ne!(canonical[0], canonical[1]);
+        assert_ne!(canonical[1], canonical[2]);
+        assert_eq!(
+            values[1],
+            json!({"cwd":null}),
+            "validation cannot rewrite approval arguments"
+        );
+    }
+
+    #[test]
+    fn unsupported_type_unions_remain_fail_closed() {
+        for types in [
+            json!(["string"]),
+            json!(["null", "null"]),
+            json!(["integer", "null"]),
+            json!(["string", "number"]),
+            json!(["string", "null", "boolean"]),
+            json!([]),
+        ] {
+            assert!(
+                SchemaProfile::compile(
+                    &json!({"type":"object","properties":{"value":{"type":types}}})
+                )
+                .is_err()
+            );
+        }
+        assert!(
+            SchemaProfile::compile(&json!({"type":"object","properties":{"value":{
+            "type":["string","null"],"enum":[null,7]}}}))
+            .is_err()
+        );
+        assert!(
+            SchemaProfile::compile(&json!({"type":"object","properties":{"value":{
+            "type":["string","null"],"anyOf":[]}}}))
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn scalar_repair_choices_are_bounded_and_still_validate() {
+        for field in [
+            json!({"type":"boolean","enum":[false]}),
+            json!({"type":"null","enum":[null]}),
+            json!({"type":"integer","enum":[1,2]}),
+            json!({"type":"number","enum":[0.5,1.5]}),
+            json!({"enum":[null,true,1,"one"]}),
+        ] {
+            let profile = compile(json!({"type":"object","required":["value"],
+                "properties":{"value":field}}));
+            let hint = profile.repair_shape("/value");
+            assert_eq!(hint["enum_values_omitted"], 0);
+            for value in hint["enum"].as_array().unwrap() {
+                valid(&profile, json!({"value":value}));
+            }
+        }
+        let mut choices: Vec<_> = (0..30).map(|i| json!(format!("choice-{i}"))).collect();
+        choices.push(json!("x".repeat(200)));
+        let profile = compile(json!({"type":"object","properties":{"value":{
+            "type":"string","enum":choices,"description":"private annotation"
+        }}}));
+        let hint = profile.repair_shape("/value");
+        assert_eq!(hint["enum"].as_array().unwrap().len(), 8);
+        assert_eq!(hint["enum_values_omitted"], 23);
+        assert!(hint.to_string().len() <= 2048);
+        assert!(!hint.to_string().contains("private annotation"));
+        assert!(!hint.to_string().contains(&"x".repeat(200)));
+        for value in hint["enum"].as_array().unwrap() {
+            valid(&profile, json!({"value":value}));
+        }
+    }
 
     fn compile(value: Value) -> SchemaProfile {
         SchemaProfile::compile(&value).expect("schema compiles")

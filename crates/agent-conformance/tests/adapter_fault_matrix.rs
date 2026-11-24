@@ -338,7 +338,7 @@ async fn duplicate_or_stale_id_frames_fail_closed() {
             error.to_string().contains("id mismatch"),
             "ProcessHost stale id: {error}"
         );
-        host.shutdown().await;
+        host.shutdown().await.unwrap();
     }
 }
 
@@ -375,7 +375,7 @@ async fn notification_and_broker_floods_are_bounded() {
             error.to_string().contains("system request") || error.to_string().contains("poisoned"),
             "process broker-less flood/abuse: {error}"
         );
-        host.shutdown().await;
+        host.shutdown().await.unwrap();
     }
 }
 
@@ -415,7 +415,7 @@ async fn cancel_late_poisons_so_a_late_frame_cannot_reconnect() {
         );
         let second = host.call(json!({ "op": "ping" })).await.unwrap_err();
         assert!(second.to_string().contains("poisoned"));
-        host.shutdown().await;
+        host.shutdown().await.unwrap();
     }
 }
 

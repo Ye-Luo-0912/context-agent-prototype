@@ -66,12 +66,16 @@ impl BoundedCompactor for GatedCompactor {
 #[derive(Debug, Default)]
 struct RecordingModel {
     requests: Mutex<Vec<ModelRequest>>,
+    tool_calls: bool,
 }
 
 #[async_trait::async_trait]
 impl ModelTransport for RecordingModel {
     fn capabilities(&self) -> ModelCapabilities {
-        ModelCapabilities::default()
+        ModelCapabilities {
+            tool_calls: self.tool_calls,
+            ..Default::default()
+        }
     }
 
     async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
@@ -80,6 +84,7 @@ impl ModelTransport for RecordingModel {
             content: "The current directive remains ready for operator review.".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -111,6 +116,10 @@ struct Fixture {
 
 impl Fixture {
     async fn new() -> Self {
+        Self::with_deadline(None).await
+    }
+
+    async fn with_deadline(deadline_ms: Option<u64>) -> Self {
         let store = tempfile::tempdir().unwrap();
         let compactor = Arc::new(GatedCompactor::default());
         let engine = Arc::new(
@@ -125,17 +134,47 @@ impl Fixture {
             })
             .with_compactor(compactor.clone()),
         );
-        let model = Arc::new(RecordingModel::default());
-        let services = Arc::new(RuntimeServices::new(
+        let model = Arc::new(RecordingModel {
+            tool_calls: deadline_ms.is_some(),
+            ..Default::default()
+        });
+        let workspace = if deadline_ms.is_some() {
+            Some(Arc::new(
+                agent_workspace::Workspace::open(store.path())
+                    .await
+                    .unwrap(),
+            ))
+        } else {
+            None
+        };
+        let tools: Arc<dyn agent_contracts::ToolDispatcher> = match &workspace {
+            Some(workspace) => {
+                Arc::new(tool_runtime::BuiltinToolDispatcher::new((**workspace).clone()).unwrap())
+            }
+            None => Arc::new(super::harness::TestToolDispatcher),
+        };
+        let mut services = RuntimeServices::new(
             CoreAuthorityConfig::default(),
             engine.clone(),
             model.clone(),
-            Arc::new(super::harness::TestToolDispatcher),
+            tools,
             Arc::new(PolicyApprovalGate::read_only()),
             None,
-        ));
-        let (handle, _) = spawn_runtime(services);
+        );
+        if let Some(workspace) = workspace {
+            services = services.with_artifact_workspace(workspace);
+        }
+        let (handle, _) = spawn_runtime(Arc::new(services));
         handle.start().await.unwrap();
+        if let Some(max_duration_ms) = deadline_ms {
+            handle
+                .enable_autonomous_execution(agent_runtime::AutonomousExecutionPolicy {
+                    max_final_reviews: 1,
+                    max_duration_ms,
+                })
+                .await
+                .unwrap();
+        }
         handle
             .set_focus("keep AuthService.rs stable".into())
             .await
@@ -180,8 +219,54 @@ impl Fixture {
 }
 
 #[tokio::test]
+async fn execution_deadline_interrupts_context_ingest_and_restores_the_prior_directive() {
+    let mut f = Fixture::with_deadline(Some(3000)).await;
+    let prior = f.handle.user_directions().await.unwrap();
+    let request_count = f.model.requests.lock().unwrap().len();
+    let input = f.enter_ingest().await;
+    let status = tokio::time::timeout(Duration::from_millis(500), f.handle.status_snapshot())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(status.active_turn_id.is_some());
+    assert!(matches!(
+        tokio::time::timeout(Duration::from_secs(5), input)
+            .await
+            .unwrap()
+            .unwrap(),
+        Err(AgentError::Cancelled)
+    ));
+    let cancelled = tokio::time::timeout(Duration::from_secs(2), async {
+        loop {
+            let event = f.events.recv().await.unwrap().event;
+            if matches!(event, RuntimeEvent::TurnCancelled { .. }) {
+                break event;
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert!(matches!(
+        cancelled,
+        RuntimeEvent::TurnCancelled {
+            reason: agent_contracts::TurnCancellationReason::Deadline,
+            ..
+        }
+    ));
+    assert!(f.compactor.aborted.load(Ordering::SeqCst));
+    assert_eq!(f.engine.checkpoint().await.unwrap(), f.before);
+    assert_eq!(
+        serde_json::to_value(f.handle.user_directions().await.unwrap()).unwrap(),
+        serde_json::to_value(prior).unwrap()
+    );
+    assert_eq!(f.model.requests.lock().unwrap().len(), request_count);
+    f.handle.stop().await.unwrap();
+}
+
+#[tokio::test]
 async fn cancel_during_dynamic_ingest_restores_context_and_original_directive() {
     let mut f = Fixture::new().await;
+    let sources_before = serde_json::to_value(f.handle.user_directions().await.unwrap()).unwrap();
     let input = f.enter_ingest().await;
     assert!(
         f.compactor
@@ -207,6 +292,10 @@ async fn cancel_during_dynamic_ingest_restores_context_and_original_directive() 
         TurnCancelAck::Cancelled { .. }
     ));
     assert!(matches!(input.await.unwrap(), Err(AgentError::Cancelled)));
+    assert_eq!(
+        serde_json::to_value(f.handle.user_directions().await.unwrap()).unwrap(),
+        sources_before
+    );
     assert!(
         f.compactor.aborted.load(Ordering::SeqCst),
         "ACK must follow compactor drop"

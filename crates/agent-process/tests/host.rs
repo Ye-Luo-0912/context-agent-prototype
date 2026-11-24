@@ -54,7 +54,7 @@ async fn normal_exchange_and_graceful_shutdown() {
     assert_eq!(status.epoch.peer, 1, "mock ping advertises epoch 1");
     let value = host.call(json!({ "op": "ping" })).await.unwrap();
     assert_eq!(value, json!("pong"));
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -260,7 +260,7 @@ async fn cancel_before_write_leaves_the_connection_usable() {
     assert_eq!(host.status().health, ConnectionHealth::Ready);
     let value = host.call(json!({ "op": "ping" })).await.unwrap();
     assert_eq!(value, json!("pong"));
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 /// The blocked-write tests each hold a real wedged child for their whole
@@ -531,7 +531,7 @@ async fn cancel_before_any_write_keeps_the_brokered_connection_usable() {
     assert_eq!(host.status().health, ConnectionHealth::Ready);
     let value = host.call(json!({ "op": "ping" })).await.unwrap();
     assert_eq!(value, json!("pong"));
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -539,7 +539,7 @@ async fn progress_frames_are_coalesced_and_the_final_value_is_admitted() {
     let host = spawn_mock(|_| {}).await;
     let value = host.call(json!({ "op": "progress" })).await.unwrap();
     assert_eq!(value, json!("done"));
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -576,7 +576,7 @@ async fn outbound_oversize_request_is_rejected_before_any_byte_is_written() {
         json!("pong"),
         "a rejected request must not poison the connection (nothing was written)"
     );
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -587,7 +587,7 @@ async fn caller_cannot_override_host_owned_request_identity_or_version() {
         .await
         .unwrap();
     assert_eq!(value, json!("pong"));
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -726,7 +726,7 @@ async fn typed_domain_error_does_not_poison_a_well_framed_session() {
 
     let value = host.call(json!({ "op": "ping" })).await.unwrap();
     assert_eq!(value, json!("pong"));
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -755,7 +755,7 @@ async fn sandbox_drops_unlisted_secrets_and_forces_the_dedicated_cwd() {
         json!(""),
         "an unlisted parent secret must not be inherited"
     );
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 
     // An explicit grant crosses the boundary even under a strict whitelist.
     let host = spawn_mock(|config| {
@@ -777,7 +777,7 @@ async fn sandbox_drops_unlisted_secrets_and_forces_the_dedicated_cwd() {
         json!("granted-value"),
         "explicitly granted variables must reach the child"
     );
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -789,7 +789,7 @@ async fn handshake_keeps_legacy_invoke_output_off_when_not_offered() {
         "a child cannot enable an unoffered feature"
     );
     assert!(host.negotiated_features().is_empty());
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[tokio::test]
@@ -800,7 +800,7 @@ async fn handshake_enables_legacy_invoke_output_when_both_sides_offer_it() {
     })
     .await;
     assert!(host.allows_feature(FEATURE_LEGACY_INVOKE_OUTPUT));
-    host.shutdown().await;
+    host.shutdown().await.unwrap();
 }
 
 #[tokio::test]

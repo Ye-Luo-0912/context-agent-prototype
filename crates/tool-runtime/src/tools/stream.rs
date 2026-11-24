@@ -28,6 +28,65 @@ pub(crate) const MAX_ARTIFACT_BYTES: usize = 8 * 1024 * 1024;
 
 const READ_BUFFER_BYTES: usize = 8 * 1024;
 
+/// After a timed-out/cancelled child has been reaped, readers may still own
+/// queued fragments or a final unterminated line. Drain them under ONE
+/// deadline; neither child exit nor channel emptiness is observed pipe EOF.
+pub(crate) async fn drain_reaped_process_output<W>(
+    rx: &mut mpsc::Receiver<StreamChunk>,
+    capture: &mut StreamCapture,
+    artifact: &mut W,
+) -> AgentResult<bool>
+where
+    W: tokio::io::AsyncWrite + Unpin,
+{
+    let deadline = tokio::time::Instant::now() + std::time::Duration::from_millis(500);
+    loop {
+        if tokio::time::Instant::now() >= deadline {
+            return Ok(false);
+        }
+        match tokio::time::timeout_at(deadline, rx.recv()).await {
+            Ok(Some(chunk)) => {
+                // A cancelled partial artifact write cannot be presented as
+                // a sealed complete capture with committed byte counters.
+                tokio::time::timeout_at(deadline, capture.record(chunk, artifact))
+                    .await
+                    .map_err(|_| {
+                        AgentError::RecoveryRequired(
+                            "process output capture did not settle before its drain deadline"
+                                .into(),
+                        )
+                    })??;
+            }
+            Ok(None) => return Ok(true),
+            Err(_) => return Ok(false),
+        }
+    }
+}
+
+/// Describe capture completeness independently of process exit/success.
+pub(crate) fn process_artifact_note(
+    reference: &str,
+    truncated: bool,
+    pipes_drained: bool,
+) -> String {
+    if !pipes_drained {
+        let limit = if truncated {
+            "; artifact size cap also reached"
+        } else {
+            ""
+        };
+        format!(
+            "Output capture incomplete: pipe EOF was not observed{limit}. Captured bytes: {reference}"
+        )
+    } else if truncated {
+        format!(
+            "Artifact capture truncated at {MAX_ARTIFACT_BYTES} bytes; remaining output was drained but not stored. Captured prefix: {reference}"
+        )
+    } else {
+        format!("Full output: {reference}")
+    }
+}
+
 #[derive(Clone, Copy)]
 enum StreamSource {
     Stdout,
@@ -291,6 +350,7 @@ pub(crate) struct StreamCapture {
     /// most a 3-byte unfinished sequence between fragments, and the two
     /// streams never share state.
     decode: [Utf8Tail; 2],
+    reports: [super::validation_report::ReportCollector; 2],
 }
 
 impl StreamCapture {
@@ -303,6 +363,7 @@ impl StreamCapture {
             artifact_bytes: 0,
             artifact_truncated: false,
             decode: [Utf8Tail::default(), Utf8Tail::default()],
+            reports: Default::default(),
         }
     }
 
@@ -319,6 +380,7 @@ impl StreamCapture {
     {
         let (source, output) = item.into_parts();
         debug_assert!(output.bytes.len() <= MAX_STREAM_ITEM_BYTES);
+        self.reports[source.decode_slot()].record(&output.bytes, output.line_end);
 
         // The pump's empty end-of-stream marker: flush THIS stream's
         // retained decode suffix with lossy semantics. The raw bytes were
@@ -418,6 +480,54 @@ impl StreamCapture {
         self.artifact_truncated
     }
 
+    pub(crate) fn reported_validation(&self) -> Option<agent_contracts::ReportedValidation> {
+        let reports = self
+            .reports
+            .iter()
+            .filter_map(|collector| collector.observation())
+            .collect::<Vec<_>>();
+        if reports.is_empty() {
+            return None;
+        }
+        let mut aggregate = agent_contracts::ReportedValidation::default();
+        for report in reports {
+            let conflicting_delivery = aggregate
+                .delivery
+                .as_ref()
+                .zip(report.delivery.as_ref())
+                .is_some_and(|(old, new)| old != new);
+            let next = agent_contracts::ReportedValidation {
+                reports: aggregate.reports.saturating_add(report.reports),
+                passed: aggregate.passed.saturating_add(report.passed),
+                failed: aggregate.failed.saturating_add(report.failed),
+                unknown: aggregate.unknown.saturating_add(report.unknown),
+                positive_passed: aggregate
+                    .positive_passed
+                    .saturating_add(report.positive_passed),
+                negative_passed: aggregate
+                    .negative_passed
+                    .saturating_add(report.negative_passed),
+                invalid: aggregate.invalid || report.invalid || conflicting_delivery,
+                invalid_reason: aggregate
+                    .invalid_reason
+                    .or(report.invalid_reason)
+                    .or(conflicting_delivery
+                        .then_some(agent_contracts::ValidationReportError::Delivery)),
+                repair: aggregate.repair.clone().or(report.repair.clone()),
+                delivery: aggregate.delivery.clone().or(report.delivery),
+            };
+            if next.is_bounded() {
+                aggregate = next;
+            } else {
+                aggregate.invalid = true;
+                aggregate
+                    .invalid_reason
+                    .get_or_insert(agent_contracts::ValidationReportError::Bounds);
+            }
+        }
+        Some(aggregate)
+    }
+
     /// Render the bounded tail. `total_chunks` (not logical lines) determines
     /// omission because one hostile no-newline line may occupy many fragments.
     pub(crate) fn model_tail(&self) -> String {
@@ -453,6 +563,120 @@ pub(crate) fn tail_chars(text: &str, max_chars: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn reaped_output_drain_has_one_deadline_even_while_bytes_keep_arriving() {
+        let (tx, mut rx) = mpsc::channel(2);
+        let producer = tokio::spawn(async move {
+            loop {
+                if !send_output(
+                    &tx,
+                    StreamSource::Stdout,
+                    b"prefix".to_vec(),
+                    true,
+                    true,
+                    false,
+                    false,
+                )
+                .await
+                {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+        });
+        let mut capture = StreamCapture::new();
+        let mut artifact = Vec::new();
+        let started = std::time::Instant::now();
+        let complete = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            drain_reaped_process_output(&mut rx, &mut capture, &mut artifact),
+        )
+        .await
+        .expect("continuous output must not re-arm the drain deadline")
+        .unwrap();
+        producer.abort();
+        let _ = producer.await;
+        assert!(!complete);
+        assert!(started.elapsed() >= std::time::Duration::from_millis(450));
+        assert!(capture.total_bytes() > 0);
+        for capped in [false, true] {
+            let note = process_artifact_note("artifact://capture", capped, complete);
+            assert!(note.contains("incomplete"));
+            assert!(
+                !note.contains("Full output") && !note.contains("remaining output was drained")
+            );
+        }
+    }
+
+    struct StalledArtifact;
+    impl tokio::io::AsyncWrite for StalledArtifact {
+        fn poll_write(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+            _: &[u8],
+        ) -> std::task::Poll<std::io::Result<usize>> {
+            std::task::Poll::Pending
+        }
+        fn poll_flush(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+        fn poll_shutdown(
+            self: std::pin::Pin<&mut Self>,
+            _: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::task::Poll::Ready(Ok(()))
+        }
+    }
+
+    #[tokio::test]
+    async fn stalled_capture_write_cannot_claim_a_complete_or_settled_artifact() {
+        let (tx, mut rx) = mpsc::channel(2);
+        assert!(
+            send_output(
+                &tx,
+                StreamSource::Stderr,
+                b"pending".to_vec(),
+                true,
+                true,
+                false,
+                false
+            )
+            .await
+        );
+        drop(tx);
+        let mut capture = StreamCapture::new();
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            drain_reaped_process_output(&mut rx, &mut capture, &mut StalledArtifact),
+        )
+        .await
+        .expect("blocked artifact write must stay within the drain deadline");
+        assert!(matches!(result, Err(AgentError::RecoveryRequired(_))));
+    }
+
+    #[test]
+    fn stdout_and_stderr_delivery_claims_cannot_merge_different_preparations() {
+        let mut capture = StreamCapture::new();
+        for (i, after) in ["first-cleanup", "different-cleanup"]
+            .into_iter()
+            .enumerate()
+        {
+            let report = serde_json::json!({"schema":"agent.validation.v1","passed":1,"failed":0,"unknown":0,
+                "positive_passed":1,"negative_passed":0,"delivery":{"after_call_id":after,
+                "isolated":false,"after_cleanup":true,"coverage":["write_readback"]}});
+            capture.reports[i].record(report.to_string().as_bytes(), true);
+        }
+        let report = capture.reported_validation().unwrap();
+        assert!(report.needs_attention());
+        assert_eq!(
+            report.invalid_reason,
+            Some(agent_contracts::ValidationReportError::Delivery)
+        );
+    }
     use tokio::io::BufWriter;
 
     #[tokio::test]

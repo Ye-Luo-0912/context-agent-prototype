@@ -9,12 +9,13 @@
 //!
 //! This is a wire-level assertion, not a DTO hand-fill: nothing in the
 //! test writes `prompt_cache_key` itself — only the production chain does.
+//! The declared evidence breakpoints use the CurrentStateLast layout.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_compose::{ComposeConfig, compose};
-use agent_contracts::PromptCacheRouting;
+use agent_compose::{ComposeConfig, compose_with_prompt_layout};
+use agent_contracts::{PromptCacheRouting, PromptLayout};
 use agent_core::PolicyApprovalGate;
 use agent_workspace::Workspace;
 use provider_openai::{OpenAiConfig, OpenAiPromptCacheMode, OpenAiProtocol, OpenAiProvider};
@@ -209,7 +210,9 @@ async fn two_production_requests_of_one_task_share_the_key_and_carry_b0_b1() {
         mcp_servers: Vec::new(),
         plugins: None,
     };
-    let composed = compose(config).await.unwrap();
+    let composed = compose_with_prompt_layout(config, PromptLayout::CurrentStateLast)
+        .await
+        .unwrap();
     composed.instance.start().await.unwrap();
     let handle = composed.handle().clone();
     // Subscribe BEFORE the first turn: an early TurnCompleted must not be
@@ -289,12 +292,9 @@ async fn two_production_requests_of_one_task_share_the_key_and_carry_b0_b1() {
         Some("explicit")
     );
 
-    // B0/B1 mapped per the DECLARED selection: round 1 runs with an empty
-    // selection, so the honest wire carries only B0 (N05 — an empty stable
-    // set is explicit, never the legacy whole-frame prefix). Once the
-    // fs.write evidence exists, a later round carries BOTH B0 and B1, in
-    // order, mapped through empty-message filtering and tool-call item
-    // expansion.
+    // The first selection is empty, but its independent creation purpose
+    // remains a stable User message after the policy. Later evidence moves
+    // the second endpoint forward. Current dialogue stays after it.
     let breakpoint_positions = |body: &serde_json::Value| -> Vec<usize> {
         body["input"]
             .as_array()
@@ -315,13 +315,26 @@ async fn two_production_requests_of_one_task_share_the_key_and_carry_b0_b1() {
     let first_round = breakpoint_positions(&parsed[0]);
     assert_eq!(
         first_round,
-        vec![1],
-        "an empty selection declares only B0 (the stable policy end): {first_round:?}"
+        vec![1, 2],
+        "empty evidence retains the stable policy and independent creation purpose: {first_round:?}"
+    );
+    let first_input = parsed[0]["input"].as_array().unwrap();
+    assert_eq!(first_input[2]["role"], "user");
+    let purpose = first_input[2]["content"][0]["text"].as_str().unwrap();
+    assert!(purpose.starts_with("TASK CREATION PURPOSE"));
+    assert!(purpose.contains("the capture task"));
+    assert!(!purpose.contains("first turn of the capture task"));
+    assert!(
+        first_input
+            .iter()
+            .skip(3)
+            .any(|item| item.to_string().contains("first turn of the capture task"))
     );
     let with_selection = parsed
         .iter()
+        .skip(1)
         .map(breakpoint_positions)
-        .find(|positions| positions.len() == 2)
+        .find(|positions| positions.len() == 2 && positions[1] > 2)
         .expect("a round with a non-empty selection must carry B0 and B1");
     assert!(
         with_selection[0] < with_selection[1],

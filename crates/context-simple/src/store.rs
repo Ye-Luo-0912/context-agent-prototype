@@ -55,10 +55,8 @@ pub(crate) struct StoredSearchRead {
     descriptor_text: String,
 }
 
-/// FNV-1a 64-bit checksum of a blob, hex-encoded. Not cryptographic: it is
-/// a corruption/bit-rot detector for reconcile, which compares the blob
-/// against the checksum the owning entry captured at write time. The hot
-/// read path skips it so per-item retrieval stays IO-cheap.
+/// Legacy FNV-1a corruption checksum, also used by metadata cards. New
+/// bodies use full SHA-256 versions; legacy checkpoints keep this verifier.
 pub(crate) fn checksum_hex(bytes: &[u8]) -> String {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in bytes {
@@ -83,6 +81,136 @@ pub(crate) fn store_dir(config: &SimpleContextConfig) -> PathBuf {
 fn file_path(dir: &Path, item_id: ContextItemId) -> PathBuf {
     dir.join(format!("{item_id}.json"))
 }
+
+fn body_checksum(bytes: &[u8]) -> String {
+    agent_contracts::ContentDigest::sha256_bytes(bytes).to_string()
+}
+
+fn is_body_version(checksum: &str) -> bool {
+    checksum.len() == 64 && checksum.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+pub(crate) fn body_file_path(
+    dir: &Path,
+    item_id: ContextItemId,
+    checksum: Option<&str>,
+) -> PathBuf {
+    match checksum.filter(|checksum| is_body_version(checksum)) {
+        Some(checksum) => dir.join(format!("{item_id}.{checksum}.json")),
+        None => file_path(dir, item_id),
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn test_body_path(dir: &Path, id: impl std::borrow::Borrow<ContextItemId>) -> PathBuf {
+    let id = *id.borrow();
+    let paths: Vec<_> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .and_then(parse_body_name)
+                .is_some_and(|(found, _)| found == id)
+        })
+        .map(|entry| entry.path())
+        .collect();
+    assert!(
+        paths.len() <= 1,
+        "a test with multiple captured versions must name its checksum"
+    );
+    paths
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| file_path(dir, id))
+}
+
+fn parse_body_name(name: &str) -> Option<(ContextItemId, Option<&str>)> {
+    let stem = name.strip_suffix(".json")?;
+    if let Some((id, checksum)) = stem.split_once('.') {
+        return is_body_version(checksum).then_some((id.parse().ok()?, Some(checksum)));
+    }
+    Some((stem.parse().ok()?, None))
+}
+
+fn checksum_matches(bytes: &[u8], expected: &str) -> bool {
+    if is_body_version(expected) {
+        body_checksum(bytes) == expected
+    } else {
+        checksum_hex(bytes) == expected
+    }
+}
+
+/// Unix publishes directory entries durably before a checkpoint may name
+/// them. Windows retains file sync + atomic publication; it does not offer
+/// this Unix directory-fsync guarantee through std::fs.
+async fn sync_published_directory(dir: &Path) -> std::io::Result<()> {
+    #[cfg(test)]
+    if DIRECTORY_SYNC_FAILURES
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap()
+        .contains(dir)
+    {
+        return Err(std::io::Error::other("injected directory sync failure"));
+    }
+    #[cfg(unix)]
+    {
+        let dir = dir.to_path_buf();
+        tokio::task::spawn_blocking(move || {
+            let handle = std::fs::File::open(&dir)?;
+            if !handle.metadata()?.is_dir() {
+                return Err(std::io::Error::from(std::io::ErrorKind::NotADirectory));
+            }
+            handle.sync_all()?;
+            if let Some(parent) = dir.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+                std::fs::File::open(parent)?.sync_all()?;
+            }
+            Ok(())
+        })
+        .await
+        .map_err(std::io::Error::other)?
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = dir;
+        Ok(())
+    }
+}
+
+async fn create_durable_directory(dir: &Path) -> std::io::Result<()> {
+    let absolute = if dir.is_absolute() {
+        dir.to_path_buf()
+    } else {
+        std::env::current_dir()?.join(dir)
+    };
+    let mut missing = Vec::new();
+    let mut ancestor = absolute.as_path();
+    loop {
+        match tokio::fs::metadata(ancestor).await {
+            Ok(metadata) if metadata.is_dir() => break,
+            Ok(_) => return Err(std::io::Error::from(std::io::ErrorKind::NotADirectory)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                missing.push(ancestor.to_path_buf());
+                ancestor = ancestor
+                    .parent()
+                    .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    tokio::fs::create_dir_all(&absolute).await?;
+    for directory in missing.iter().rev() {
+        sync_published_directory(directory).await?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+static DIRECTORY_SYNC_FAILURES: std::sync::OnceLock<std::sync::Mutex<HashSet<PathBuf>>> =
+    std::sync::OnceLock::new();
 
 fn context_uri(item_id: ContextItemId) -> String {
     format!("context://run/{item_id}")
@@ -125,8 +253,8 @@ pub(crate) fn externalize(dir: &Path, item: &ContextItem) -> std::io::Result<Con
 /// join failure cannot lose the source item; the returned checksum is
 /// captured on the owning entry so the reconcile can detect corruption.
 ///
-/// The write is atomic: temp file -> flush + sync -> rename. A crash
-/// between the temp write and the rename leaves only a `.tmp` file (cleaned
+/// The write is atomic: temp file -> flush + sync -> no-replace link. A crash
+/// between the temp write and publication leaves only a `.tmp` file (cleaned
 /// by the startup reconcile), never a half-written blob under the formal
 /// name.
 pub(crate) async fn externalize_async(
@@ -143,18 +271,42 @@ pub(crate) async fn externalize_async(
             ),
         ));
     }
-    tokio::fs::create_dir_all(dir).await?;
-    let path = file_path(dir, item_id);
-    let tmp = dir.join(format!("{item_id}.tmp"));
+    create_durable_directory(dir).await?;
+    let checksum = body_checksum(bytes);
+    let path = body_file_path(dir, item_id, Some(&checksum));
+    let tmp = dir.join(format!("{item_id}-{}.tmp", ContextItemId::new()));
     {
         use tokio::io::AsyncWriteExt;
-        let mut file = tokio::fs::File::create(&tmp).await?;
+        let mut file = tokio::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+            .await?;
         file.write_all(bytes).await?;
         file.flush().await?;
         file.sync_all().await?;
     }
-    tokio::fs::rename(&tmp, &path).await?;
-    Ok(checksum_hex(bytes))
+    // Atomic no-replace publication. Re-evicting an admitted id creates a
+    // new immutable version; an old checkpoint's bytes cannot be replaced.
+    let publish = match tokio::fs::hard_link(&tmp, &path).await {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            match read_bounded_blob(&path).await {
+                Ok(existing) if existing == bytes => Ok(()),
+                Ok(_) => Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "immutable context body version differs from its captured bytes",
+                )),
+                Err(error) => Err(error),
+            }
+        }
+        Err(error) => Err(error),
+    };
+    let cleanup = tokio::fs::remove_file(&tmp).await;
+    publish?;
+    cleanup?;
+    sync_published_directory(dir).await?;
+    Ok(checksum)
 }
 
 /// CTX-9 残余：外置条目的元数据侧车（卡片）——checkpoint 外置尾分片的
@@ -208,7 +360,7 @@ pub(crate) async fn write_external_card_async(
     path: &Path,
     bytes: &[u8],
 ) -> std::io::Result<()> {
-    tokio::fs::create_dir_all(path.parent().unwrap_or(dir)).await?;
+    create_durable_directory(path.parent().unwrap_or(dir)).await?;
     let tmp = dir.join(format!(
         "card-{}.tmp",
         agent_contracts::ContextItemId::new()
@@ -221,6 +373,8 @@ pub(crate) async fn write_external_card_async(
         file.sync_all().await?;
     }
     tokio::fs::rename(&tmp, path).await?;
+    sync_published_directory(path.parent().unwrap_or(dir)).await?;
+    sync_published_directory(dir).await?;
     Ok(())
 }
 
@@ -302,7 +456,7 @@ pub(crate) fn read_item(
     dir: &Path,
     item_id: ContextItemId,
 ) -> Result<ContextItem, StoreReadFailure> {
-    let bytes = std::fs::read(file_path(dir, item_id)).map_err(classify_read_io)?;
+    let bytes = std::fs::read(test_body_path(dir, item_id)).map_err(classify_read_io)?;
     decode_item(item_id, &bytes, None)
 }
 
@@ -314,26 +468,38 @@ pub(crate) async fn read_item_checked_async(
     item_id: ContextItemId,
     expected_checksum: Option<&str>,
 ) -> Result<ContextItem, StoreReadFailure> {
-    let bytes = read_bounded_blob(&file_path(dir, item_id))
-        .await
-        .map_err(|error| {
+    let path = body_file_path(dir, item_id, expected_checksum);
+    let checksum = expected_checksum.map(str::to_owned);
+    // Keep the bounded read and its integrity checks in one blocking job.
+    // Callers still own the concurrency limit and the plan's result order.
+    tokio::task::spawn_blocking(move || {
+        let bytes = read_bounded_blob_sync(&path).map_err(|error| {
             if error.kind() == std::io::ErrorKind::InvalidData {
                 StoreReadFailure::Corrupt
             } else {
                 classify_read_io(error)
             }
         })?;
-    decode_item(item_id, &bytes, expected_checksum)
+        decode_item(item_id, &bytes, checksum.as_deref())
+    })
+    .await
+    .map_err(|_| StoreReadFailure::IoFailed)?
+}
+
+async fn read_bounded_blob(path: &Path) -> std::io::Result<Vec<u8>> {
+    let path = path.to_path_buf();
+    tokio::task::spawn_blocking(move || read_bounded_blob_sync(&path))
+        .await
+        .map_err(std::io::Error::other)?
 }
 
 /// Read through one opened handle with both a metadata fast refusal and a
 /// `take(cap + 1)` guard, so growth/replacement around the metadata check
 /// cannot turn a Context read into an unbounded allocation.
-async fn read_bounded_blob(path: &Path) -> std::io::Result<Vec<u8>> {
-    use tokio::io::AsyncReadExt;
+fn read_bounded_blob_sync(path: &Path) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
 
-    let file = tokio::fs::File::open(path).await?;
-    let metadata = file.metadata().await?;
+    let (file, metadata) = open_regular_read(path)?;
     if metadata.len() > MAX_CONTEXT_STORE_BLOB_BYTES as u64 {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
@@ -345,7 +511,7 @@ async fn read_bounded_blob(path: &Path) -> std::io::Result<Vec<u8>> {
     }
     let mut bytes = Vec::with_capacity(metadata.len() as usize);
     let mut limited = file.take(MAX_CONTEXT_STORE_BLOB_BYTES as u64 + 1);
-    limited.read_to_end(&mut bytes).await?;
+    limited.read_to_end(&mut bytes)?;
     if bytes.len() > MAX_CONTEXT_STORE_BLOB_BYTES {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
@@ -370,19 +536,54 @@ pub(crate) async fn read_existing_card_bounded(
     path: &Path,
     expected_len: usize,
 ) -> std::io::Result<Vec<u8>> {
-    use tokio::io::AsyncReadExt;
+    use std::io::Read;
+    let path = path.to_path_buf();
+    tokio::task::spawn_blocking(move || {
+        let (file, _) = open_regular_read(&path)?;
+        let limit = expected_len.checked_add(1).ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "card read limit overflowed",
+            )
+        })?;
+        let mut bytes = Vec::with_capacity(limit);
+        file.take(limit as u64).read_to_end(&mut bytes)?;
+        Ok(bytes)
+    })
+    .await
+    .map_err(std::io::Error::other)?
+}
 
-    let file = tokio::fs::File::open(path).await?;
-    if !file.metadata().await?.is_file() {
+/// Refuse special files before a read can wait on their peer. Inspect the
+/// opened handle, so replacing a pathname cannot bypass the type check.
+fn open_regular_read(path: &Path) -> std::io::Result<(std::fs::File, std::fs::Metadata)> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW | libc::O_CLOEXEC);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.custom_flags(0x0020_0000); // FILE_FLAG_OPEN_REPARSE_POINT
+    }
+    let file = options.open(path)?;
+    let metadata = file.metadata()?;
+    if metadata.is_dir() {
         return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            "existing card path is not a plain file",
+            std::io::ErrorKind::IsADirectory,
+            "context store source is a directory",
         ));
     }
-    let mut limited = file.take(expected_len as u64 + 1);
-    let mut bytes = Vec::with_capacity(expected_len + 1);
-    limited.read_to_end(&mut bytes).await?;
-    Ok(bytes)
+    if !metadata.is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "context store source is not a regular file",
+        ));
+    }
+    Ok((file, metadata))
 }
 
 fn classify_read_io(error: std::io::Error) -> StoreReadFailure {
@@ -398,7 +599,7 @@ fn decode_item(
     bytes: &[u8],
     expected_checksum: Option<&str>,
 ) -> Result<ContextItem, StoreReadFailure> {
-    if expected_checksum.is_some_and(|expected| checksum_hex(bytes) != expected) {
+    if expected_checksum.is_some_and(|expected| !checksum_matches(bytes, expected)) {
         return Err(StoreReadFailure::Corrupt);
     }
     let item: ContextItem = serde_json::from_slice(bytes).map_err(|_| StoreReadFailure::Corrupt)?;
@@ -1378,6 +1579,38 @@ pub(crate) async fn run_storage_io(
     dir: &Path,
     plan: &StorageGcPlan,
 ) -> Vec<(ContextItemId, Result<DeleteOutcome, std::io::Error>)> {
+    if plan.candidates.is_empty() {
+        return Vec::new();
+    }
+    let wanted: HashSet<_> = plan.candidates.iter().map(|(id, _)| *id).collect();
+    let mut versions: HashMap<ContextItemId, Vec<PathBuf>> = HashMap::new();
+    let scan = async {
+        let mut entries = match tokio::fs::read_dir(dir).await {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error),
+        };
+        while let Some(entry) = entries.next_entry().await? {
+            if let Some((id, _)) = entry.file_name().to_str().and_then(parse_body_name)
+                && wanted.contains(&id)
+            {
+                versions.entry(id).or_default().push(entry.path());
+            }
+        }
+        Ok::<_, std::io::Error>(())
+    }
+    .await;
+    if let Err(error) = scan {
+        return wanted
+            .into_iter()
+            .map(|id| {
+                (
+                    id,
+                    Err(std::io::Error::new(error.kind(), error.to_string())),
+                )
+            })
+            .collect();
+    }
     // Bounded concurrency like every other store IO phase: a store with
     // many candidates must not pile up one task per candidate before the
     // first join.
@@ -1385,16 +1618,31 @@ pub(crate) async fn run_storage_io(
     let mut tasks = tokio::task::JoinSet::new();
     for (item_id, _) in &plan.candidates {
         let item_id = *item_id;
-        let path = file_path(dir, item_id);
+        let paths = versions.remove(&item_id).unwrap_or_default();
+        let dir = dir.to_path_buf();
         let semaphore = std::sync::Arc::clone(&semaphore);
         let permit = semaphore.acquire_owned().await.expect("semaphore");
         tasks.spawn(async move {
             let _permit = permit;
-            let outcome = match tokio::fs::remove_file(&path).await {
-                Ok(()) => Ok(DeleteOutcome::Deleted),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(DeleteOutcome::NotFound),
-                Err(e) => Err(e),
-            };
+            let outcome = async {
+                let mut deleted = false;
+                for path in paths {
+                    match tokio::fs::remove_file(path).await {
+                        Ok(()) => deleted = true,
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                        Err(error) => return Err(error),
+                    }
+                }
+                if deleted {
+                    sync_published_directory(&dir).await?;
+                }
+                Ok(if deleted {
+                    DeleteOutcome::Deleted
+                } else {
+                    DeleteOutcome::NotFound
+                })
+            }
+            .await;
             (item_id, outcome)
         });
     }
@@ -1642,6 +1890,9 @@ pub(crate) async fn run_reconcile_io_protecting(
 ) -> ReconcileIo {
     let protected: HashSet<ContextItemId> = protected.iter().copied().collect();
     let mut io = ReconcileIo::default();
+    let mut seen_owned = HashSet::new();
+    let mut orphan_versions: HashMap<ContextItemId, (usize, Option<(ContextItem, String)>)> =
+        HashMap::new();
     let quarantine_dir = dir.join("quarantine");
 
     let mut entries = match tokio::fs::read_dir(dir).await {
@@ -1684,7 +1935,7 @@ pub(crate) async fn run_reconcile_io_protecting(
         io.scanned += 1;
 
         // The file name must parse as the id it claims to hold.
-        let Ok(item_id) = name.trim_end_matches(".json").parse::<ContextItemId>() else {
+        let Some((item_id, version)) = parse_body_name(&name) else {
             quarantine(
                 &quarantine_dir,
                 &path,
@@ -1695,6 +1946,17 @@ pub(crate) async fn run_reconcile_io_protecting(
             .await;
             continue;
         };
+        let current_owner = map_checksums.get(&item_id).is_some_and(|expected| {
+            match (expected.as_deref(), version) {
+                (Some(expected), Some(version)) => expected == version,
+                (Some(expected), None) => !is_body_version(expected),
+                (None, None) => true,
+                (None, Some(_)) => false,
+            }
+        });
+        if current_owner {
+            seen_owned.insert(item_id);
+        }
         io.seen_ids.insert(item_id);
         let bytes = match read_bounded_blob(&path).await {
             Ok(bytes) => bytes,
@@ -1710,7 +1972,7 @@ pub(crate) async fn run_reconcile_io_protecting(
                 // Retire the owner only when the blob actually moved; a
                 // failed quarantine keeps the owner so the next scan sees
                 // the same rejection instead of a re-ownable orphan.
-                if moved && map_checksums.contains_key(&item_id) {
+                if moved && current_owner {
                     io.owner_quarantined_ids.push(item_id);
                 }
                 continue;
@@ -1721,7 +1983,25 @@ pub(crate) async fn run_reconcile_io_protecting(
                 continue;
             }
         };
-        let checksum = checksum_hex(&bytes);
+        let checksum = if version.is_some() {
+            body_checksum(&bytes)
+        } else {
+            checksum_hex(&bytes)
+        };
+        if version.is_some_and(|version| version != checksum) {
+            let moved = quarantine(
+                &quarantine_dir,
+                &path,
+                &name,
+                &mut io,
+                "immutable body version checksum mismatch",
+            )
+            .await;
+            if moved && current_owner {
+                io.owner_quarantined_ids.push(item_id);
+            }
+            continue;
+        }
         let item: ContextItem = match serde_json::from_slice(&bytes) {
             Ok(item) => item,
             Err(e) => {
@@ -1758,7 +2038,7 @@ pub(crate) async fn run_reconcile_io_protecting(
             // rejection stands on the next scan instead of dissolving
             // into an ownerless blob the next pass would re-own under the
             // tampered content's checksum.
-            Some(Some(expected)) if *expected != checksum => {
+            Some(Some(expected)) if current_owner && !checksum_matches(&bytes, expected) => {
                 let moved = quarantine(
                     &quarantine_dir,
                     &path,
@@ -1793,7 +2073,16 @@ pub(crate) async fn run_reconcile_io_protecting(
                         "kept blob {name}: a pending cold card owns the id (metadata unread, not ownerless)"
                     ));
                 } else if !resident_ids.contains(&item_id) {
-                    io.rebuilt_candidates.push((item, checksum));
+                    match orphan_versions.entry(item_id) {
+                        std::collections::hash_map::Entry::Vacant(entry) => {
+                            entry.insert((1, Some((item, checksum))));
+                        }
+                        std::collections::hash_map::Entry::Occupied(mut entry) => {
+                            let (count, candidate) = entry.get_mut();
+                            *count = count.saturating_add(1);
+                            *candidate = None;
+                        }
+                    }
                 } else if !roots_complete {
                     // W03: with the root enumeration incomplete, residency
                     // alone cannot prove the blob is a stale duplicate.
@@ -1833,10 +2122,20 @@ pub(crate) async fn run_reconcile_io_protecting(
     // surfaced as reason rows — the reads of such entries fail closed with a
     // typed Missing failure. Report-only: no owner is dropped here.
     for item_id in map_checksums.keys() {
-        if !io.seen_ids.contains(item_id) {
+        if !seen_owned.contains(item_id) {
             io.reasons.push(format!(
                 "owned blob {item_id}.json missing from the store (dangling owner)"
             ));
+        }
+    }
+    // Multiple unowned versions cannot establish which captured state is
+    // current. Preserve their bytes and require checkpoint ownership instead
+    // of choosing a filesystem enumeration winner as task truth.
+    for (id, (count, candidate)) in orphan_versions {
+        if let Some(candidate) = candidate {
+            io.rebuilt_candidates.push(candidate);
+        } else {
+            io.reasons.push(format!("kept {count} unowned body versions of {id}: checkpoint ownership is required to select a captured version"));
         }
     }
     // CTX-9 残余：孤儿卡片清扫。卡片与 blob 的保护规则完全镜像——
@@ -2046,10 +2345,217 @@ pub(crate) fn commit_reconcile(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn special_store_files_are_rejected_without_waiting_for_a_writer() {
+        use std::os::unix::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let fifo = dir.path().join("fifo");
+        let name = std::ffi::CString::new(fifo.to_str().unwrap()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+        let body = tokio::time::timeout(
+            std::time::Duration::from_millis(250),
+            read_bounded_blob(&fifo),
+        )
+        .await;
+        // If the regression returns, release any OS-level open left in Tokio's
+        // blocking pool before making assertions, so this test cannot hang exit.
+        let release = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&fifo)
+            .unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        drop(release);
+        assert_eq!(
+            body.unwrap().unwrap_err().kind(),
+            std::io::ErrorKind::InvalidData
+        );
+        let card = tokio::time::timeout(
+            std::time::Duration::from_millis(250),
+            read_existing_card_bounded(&fifo, 32),
+        )
+        .await;
+        let release = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&fifo)
+            .unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        drop(release);
+        assert_eq!(
+            card.unwrap().unwrap_err().kind(),
+            std::io::ErrorKind::InvalidData
+        );
+        let normal = dir.path().join("normal");
+        std::fs::write(&normal, b"regular bytes").unwrap();
+        assert_eq!(read_bounded_blob(&normal).await.unwrap(), b"regular bytes");
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&normal, &link).unwrap();
+        assert!(read_bounded_blob(&link).await.is_err());
+        assert!(read_bounded_blob(dir.path()).await.is_err());
+    }
     use crate::engine::{SimpleContextConfig, State};
     use crate::item::make_item;
     use agent_contracts::{ContextKind, ContextScope, DependencyEdge, SemanticState};
     use std::collections::{HashMap, HashSet};
+
+    struct DirectorySyncFault(PathBuf);
+    impl DirectorySyncFault {
+        fn new(path: PathBuf) -> Self {
+            DIRECTORY_SYNC_FAILURES
+                .get_or_init(Default::default)
+                .lock()
+                .unwrap()
+                .insert(path.clone());
+            Self(path)
+        }
+    }
+    impl Drop for DirectorySyncFault {
+        fn drop(&mut self) {
+            DIRECTORY_SYNC_FAILURES
+                .get_or_init(Default::default)
+                .lock()
+                .unwrap()
+                .remove(&self.0);
+        }
+    }
+
+    #[tokio::test]
+    async fn body_directory_barrier_failure_is_not_a_successful_externalization() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = ContextItemId::new();
+        let bytes = serde_json::to_vec(&test_item(id, "captured evidence")).unwrap();
+        let fault = DirectorySyncFault::new(dir.path().into());
+        let error = externalize_async(dir.path(), id, &bytes).await.unwrap_err();
+        assert!(error.to_string().contains("directory sync failure"));
+        let path = body_file_path(dir.path(), id, Some(&body_checksum(&bytes)));
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            bytes,
+            "the failure occurred after publication, before its acknowledgement"
+        );
+        drop(fault);
+        let checksum = externalize_async(dir.path(), id, &bytes).await.unwrap();
+        assert_eq!(checksum, body_checksum(&bytes));
+        assert_eq!(
+            std::fs::read(path).unwrap(),
+            bytes,
+            "the retry must verify the existing immutable version"
+        );
+    }
+
+    #[tokio::test]
+    async fn reconcile_keeps_ambiguous_orphan_versions_without_choosing_the_latest() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = ContextItemId::new();
+        let first = serde_json::to_vec(&test_item(id, "first capture")).unwrap();
+        let second = serde_json::to_vec(&test_item(id, "second capture")).unwrap();
+        let a = externalize_async(dir.path(), id, &first).await.unwrap();
+        let b = externalize_async(dir.path(), id, &second).await.unwrap();
+        let io = run_reconcile_io(dir.path(), &HashMap::new(), &HashSet::new()).await;
+        assert!(io.rebuilt_candidates.is_empty());
+        assert!(
+            io.reasons
+                .iter()
+                .any(|reason| reason.contains("checkpoint ownership is required"))
+        );
+        assert_eq!(
+            read_item_checked_async(dir.path(), id, Some(&a))
+                .await
+                .unwrap()
+                .content,
+            "first capture"
+        );
+        assert_eq!(
+            read_item_checked_async(dir.path(), id, Some(&b))
+                .await
+                .unwrap()
+                .content,
+            "second capture"
+        );
+    }
+
+    #[tokio::test]
+    async fn legacy_checkpoint_body_and_new_version_remain_independently_readable() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = ContextItemId::new();
+        let old = test_item(id, "legacy capture");
+        externalize(dir.path(), &old).unwrap();
+        let old_checksum = checksum_hex(&serde_json::to_vec(&old).unwrap());
+        let new_checksum = externalize_async(
+            dir.path(),
+            id,
+            &serde_json::to_vec(&test_item(id, "new capture")).unwrap(),
+        )
+        .await
+        .unwrap();
+        let owners = [(id, Some(new_checksum.clone()))].into_iter().collect();
+        let io = run_reconcile_io_protecting(
+            dir.path(),
+            &owners,
+            &HashSet::new(),
+            &HashSet::new(),
+            &[id],
+            true,
+            true,
+        )
+        .await;
+        assert_eq!(io.quarantined, 0);
+        assert_eq!(
+            read_item_checked_async(dir.path(), id, Some(&old_checksum))
+                .await
+                .unwrap()
+                .content,
+            "legacy capture"
+        );
+        assert_eq!(
+            read_item_checked_async(dir.path(), id, Some(&new_checksum))
+                .await
+                .unwrap()
+                .content,
+            "new capture"
+        );
+    }
+
+    #[tokio::test]
+    async fn async_storage_gc_preserves_not_found_when_the_store_is_absent() {
+        let root = tempfile::tempdir().unwrap();
+        let id = ContextItemId::new();
+        let plan = StorageGcPlan {
+            candidates: vec![(id, "expired unreferenced entry".into())],
+            anchor_roots_protected: 0,
+            anchor_root_protections: Vec::new(),
+            deletion_deferred: false,
+            deletion_deferred_because_metadata: false,
+            deletion_deferred_metadata_remaining: 0,
+        };
+        let outcomes = run_storage_io(&root.path().join("absent-store"), &plan).await;
+        assert_eq!(outcomes.len(), 1);
+        assert_eq!(outcomes[0].0, id);
+        assert!(matches!(outcomes[0].1, Ok(DeleteOutcome::NotFound)));
+    }
+
+    #[tokio::test]
+    async fn card_directory_barrier_failure_does_not_acknowledge_the_card() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = external_card_path(dir.path(), ContextItemId::new(), "123456789abc");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let fault = DirectorySyncFault::new(path.parent().unwrap().into());
+        assert!(
+            write_external_card_async(dir.path(), &path, b"captured metadata")
+                .await
+                .is_err()
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), b"captured metadata");
+        drop(fault);
+        write_external_card_async(dir.path(), &path, b"captured metadata")
+            .await
+            .unwrap();
+    }
 
     fn store_config(dir: &Path) -> SimpleContextConfig {
         SimpleContextConfig {
@@ -2862,7 +3368,7 @@ mod tests {
         let id = ContextItemId::new();
         let item = test_item(id, "crash window content");
         let bytes = serde_json::to_vec(&item).unwrap();
-        let checksum = checksum_hex(&bytes);
+        let checksum = body_checksum(&bytes);
 
         // Window 1: crash after the temp write, before the rename. Only a
         // `.tmp` file exists; no formal blob, no owner needed.
@@ -2906,7 +3412,7 @@ mod tests {
         let report = commit_reconcile(&mut state, io, 1, 1);
         assert_eq!(report.deleted_stale, 1, "stale blob reclaimed: {report:?}");
         assert!(
-            !dir.path().join(format!("{id}.json")).exists(),
+            !test_body_path(dir.path(), id).exists(),
             "the reclaimed blob is gone"
         );
         assert!(
@@ -2953,7 +3459,7 @@ mod tests {
         );
         assert_eq!(report.rebuilt, 0, "protected blobs are not re-owned");
         assert!(
-            dir.path().join(format!("{id}.json")).exists(),
+            test_body_path(dir.path(), id).exists(),
             "the recovery-root blob survives the reconcile"
         );
         assert!(
@@ -2985,7 +3491,7 @@ mod tests {
             report.deleted_stale, 1,
             "stale duplicate reclaimed: {report:?}"
         );
-        assert!(!dir.path().join(format!("{id}.json")).exists());
+        assert!(!test_body_path(dir.path(), id).exists());
     }
 
     /// G1（红-first 由 tests::owner_reconcile 的引擎级反例建立）：pending
@@ -3018,7 +3524,7 @@ mod tests {
         );
         assert_eq!(io.deleted_stale, 0, "an owned blob is not deleted");
         assert!(
-            dir.path().join(format!("{id}.json")).exists(),
+            test_body_path(dir.path(), id).exists(),
             "the pending owner's blob survives the scan"
         );
         assert!(
@@ -3119,7 +3625,7 @@ mod tests {
 
         let damaged_id = ContextItemId::new();
         std::fs::write(
-            dir.path().join(format!("{damaged_id}.json")),
+            test_body_path(dir.path(), damaged_id),
             b"not a context item{{{",
         )
         .unwrap();
@@ -3136,7 +3642,7 @@ mod tests {
         // Tamper after the entry captured its checksum: different bytes
         // under the same name.
         std::fs::write(
-            dir.path().join(format!("{tampered_id}.json")),
+            test_body_path(dir.path(), tampered_id),
             serde_json::to_vec(&test_item(tampered_id, "changed content")).unwrap(),
         )
         .unwrap();
@@ -3167,17 +3673,11 @@ mod tests {
         assert_eq!(report.temp_cleaned, 1, "abandoned temp removed: {report:?}");
         assert_eq!(report.io_errors, 0);
         assert!(
-            dir.path()
-                .join("quarantine")
-                .join(format!("{damaged_id}.json"))
-                .exists(),
+            test_body_path(&dir.path().join("quarantine"), damaged_id).exists(),
             "damaged evidence is preserved"
         );
         assert!(
-            dir.path()
-                .join("quarantine")
-                .join(format!("{tampered_id}.json"))
-                .exists(),
+            test_body_path(&dir.path().join("quarantine"), tampered_id).exists(),
             "tampered evidence is preserved"
         );
         assert!(
@@ -3216,7 +3716,7 @@ mod tests {
         // id, changed body — the exact substitution the ownership checksum
         // exists to detect.
         std::fs::write(
-            dir.path().join(format!("{id}.json")),
+            test_body_path(dir.path(), id),
             serde_json::to_vec(&test_item(id, "substituted body")).unwrap(),
         )
         .unwrap();
@@ -3238,10 +3738,7 @@ mod tests {
             "the map must stop advertising the moved blob"
         );
         assert!(
-            dir.path()
-                .join("quarantine")
-                .join(format!("{id}.json"))
-                .exists(),
+            test_body_path(&dir.path().join("quarantine"), id).exists(),
             "the tampered evidence is preserved for inspection"
         );
         assert_eq!(state.external.len(), 0, "no entry survives the retire");
@@ -3261,7 +3758,7 @@ mod tests {
             None,
         ));
         std::fs::write(
-            dir.path().join(format!("{id}.json")),
+            test_body_path(dir.path(), id),
             vec![b'x'; MAX_CONTEXT_STORE_BLOB_BYTES + 1],
         )
         .unwrap();
@@ -3330,15 +3827,18 @@ mod tests {
 
         // Every entry owns one readable blob matching its checksum.
         for entry in state.external.iter() {
-            let bytes = std::fs::read(dir.path().join(format!("{}.json", entry.item_id)))
-                .expect("every entry has a readable blob");
+            let bytes = std::fs::read(body_file_path(
+                dir.path(),
+                entry.item_id,
+                entry.blob_checksum.as_deref(),
+            ))
+            .expect("every entry has a readable blob");
             let expected = entry
                 .blob_checksum
                 .clone()
                 .expect("every entry captures a checksum");
-            assert_eq!(
-                checksum_hex(&bytes),
-                expected,
+            assert!(
+                checksum_matches(&bytes, &expected),
                 "blob matches its entry checksum"
             );
         }
@@ -3348,11 +3848,10 @@ mod tests {
             .filter_map(|e| e.ok())
             .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
             .map(|e| {
-                e.file_name()
-                    .to_str()
+                parse_body_name(e.file_name().to_str().unwrap())
                     .unwrap()
-                    .trim_end_matches(".json")
-                    .to_owned()
+                    .0
+                    .to_string()
             })
             .collect();
         assert_eq!(
@@ -3379,7 +3878,7 @@ mod tests {
             .unwrap();
         // Bit rot / tampering after the write: same id, different bytes.
         std::fs::write(
-            dir.path().join(format!("{id}.json")),
+            test_body_path(dir.path(), id),
             serde_json::to_vec(&test_item(id, "changed content")).unwrap(),
         )
         .unwrap();
@@ -3392,14 +3891,11 @@ mod tests {
             "tampered blob quarantined: {report:?}"
         );
         assert!(
-            dir.path()
-                .join("quarantine")
-                .join(format!("{id}.json"))
-                .exists(),
+            test_body_path(&dir.path().join("quarantine"), id).exists(),
             "the corrupted evidence is preserved for inspection"
         );
         assert!(
-            !dir.path().join(format!("{id}.json")).exists(),
+            !test_body_path(dir.path(), id).exists(),
             "the corrupted blob no longer masquerades as a formal blob"
         );
     }

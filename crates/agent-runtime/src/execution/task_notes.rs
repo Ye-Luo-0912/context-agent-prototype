@@ -1,0 +1,686 @@
+//! Task-local notes retain exact historical observations across context
+//! compaction. Current source checks are ephemeral and never authorize work.
+use std::cmp::Reverse;
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::panic::AssertUnwindSafe;
+
+use agent_contracts::{
+    ArtifactLocator, ContentDigest, MAX_RESOURCE_TOUCHES, MAX_TASK_NOTE_SOURCES,
+    MAX_TASK_NOTE_TEXT, MAX_TASK_NOTES, ResourceKey, ResourceVersionOracle, RunId, TaskId,
+    TaskNote, TaskNoteApplicability, TaskNoteCoverage, TaskNoteEvidence, TaskNoteKind,
+    TaskNoteScope, TaskNoteValidity, TaskNoteView, ToolFailureClass, ToolResultDisposition,
+    TurnFrame, TurnFrameStep, TurnId, bounded_text_chars, canonical_workspace_relative_path,
+    resource_path_has_exact_identity,
+};
+use futures_util::FutureExt as _;
+use serde::{Deserialize, Serialize};
+use tokio::time::Instant;
+
+use super::freshness::{ResourceRevisionChecks, check_resource_revisions_until};
+use super::state::path_mentioned_in_query;
+
+const MAX_SOURCE_SUMMARY: usize = 200;
+// Enough to check every source of a single explicit note lookup.
+const MAX_NOTE_SOURCE_CHECKS: usize = MAX_TASK_NOTE_SOURCES * MAX_RESOURCE_TOUCHES;
+
+pub(crate) struct TaskNoteQuery {
+    text: String,
+    terms: BTreeSet<String>,
+}
+
+impl TaskNoteQuery {
+    pub(crate) fn new(query: &str) -> Self {
+        let text = query.to_lowercase().replace('\\', "/");
+        let terms = text
+            .split(|ch: char| !ch.is_alphanumeric())
+            .filter(|term| term.len() >= 3)
+            .map(str::to_owned)
+            .collect();
+        Self { text, terms }
+    }
+
+    pub(crate) fn relevance(&self, note: &TaskNote) -> (bool, u8, usize) {
+        let claim = note.text.to_lowercase();
+        let terms = claim
+            .split(|ch: char| !ch.is_alphanumeric())
+            .filter(|term| self.terms.contains(*term))
+            .collect::<BTreeSet<_>>();
+        (
+            self.text
+                .split(|ch: char| !(ch.is_alphanumeric() || ch == '-' || ch == '_'))
+                .any(|term| term.eq_ignore_ascii_case(&note.id)),
+            source_paths(note)
+                .map(|path| {
+                    let path = path.to_lowercase();
+                    if path.contains('/') && self.text.contains(&path) {
+                        2
+                    } else {
+                        u8::from(path_mentioned_in_query(&self.text, &path))
+                    }
+                })
+                .max()
+                .unwrap_or(0),
+            terms.len(),
+        )
+    }
+}
+
+fn note_applicability(note: &TaskNote, directive_revision: u64) -> TaskNoteApplicability {
+    if note
+        .basis
+        .as_ref()
+        .is_some_and(|basis| basis.scope == TaskNoteScope::Sources)
+    {
+        TaskNoteApplicability::SourceBound
+    } else if directive_revision == note.directive_revision {
+        TaskNoteApplicability::CurrentTask
+    } else {
+        TaskNoteApplicability::InstructionChanged
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TaskNotes {
+    #[serde(default)]
+    pub(crate) entries: Vec<TaskNote>,
+    #[serde(skip)]
+    source_checks: HashMap<String, Option<String>>,
+}
+
+impl TaskNotes {
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    pub(crate) fn clear_checks(&mut self) {
+        self.source_checks.clear();
+    }
+
+    pub(crate) fn has_resources(&self) -> bool {
+        self.entries
+            .iter()
+            .any(|note| source_paths(note).next().is_some())
+    }
+
+    /// Add the current round's file checks, then spend at most one note's
+    /// allowance on additional paths. Check relevant, applicable notes
+    /// first so an older finding can be considered for the next request.
+    pub(crate) async fn check_sources(
+        &mut self,
+        oracle: &dyn ResourceVersionOracle,
+        mut checks: ResourceRevisionChecks,
+        query: &str,
+        directive_revision: u64,
+        deadline: Instant,
+    ) {
+        if self.entries.is_empty() {
+            return;
+        }
+        let query = TaskNoteQuery::new(query);
+        let mut candidates = self.entries.iter().rev().collect::<Vec<_>>();
+        candidates.sort_by_cached_key(|note| {
+            Reverse((
+                note_applicability(note, directive_revision)
+                    != TaskNoteApplicability::InstructionChanged,
+                query.relevance(note),
+            ))
+        });
+        let mut seen = HashSet::new();
+        let pending = candidates
+            .into_iter()
+            .flat_map(source_paths)
+            .filter(|path| {
+                !checks.contains_key(*path)
+                    && !self.source_checks.contains_key(*path)
+                    && seen.insert(*path)
+            })
+            .take(MAX_NOTE_SOURCE_CHECKS)
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        if !pending.is_empty() && Instant::now() < deadline {
+            // An advisory lookup cannot undo completed execution checks.
+            let additional =
+                AssertUnwindSafe(check_resource_revisions_until(oracle, pending, deadline))
+                    .catch_unwind();
+            if let Ok(additional) = additional.await {
+                checks.extend(additional);
+            }
+        }
+        for (path, result) in checks {
+            if let Ok(revision) = result {
+                self.source_checks.insert(path, revision);
+            }
+        }
+    }
+
+    pub(crate) fn listing_snapshot(&self, id: Option<&str>) -> Self {
+        match id {
+            Some(id) => Self {
+                entries: self.get(id).cloned().into_iter().collect(),
+                // A detail lookup observes the workspace at tool time. A
+                // check from before the model call may already be stale.
+                source_checks: HashMap::new(),
+            },
+            None => self.clone(),
+        }
+    }
+
+    pub(crate) fn views(&self, directive_revision: u64) -> Vec<TaskNoteView> {
+        self.entries
+            .iter()
+            .rev()
+            .map(|note| {
+                let assessment = assess_sources(note, |path| {
+                    self.source_checks.get(path).map(|value| value.as_deref())
+                });
+                let applicability = note_applicability(note, directive_revision);
+                TaskNoteView {
+                    validity: assessment.validity(applicability),
+                    changed_resources: assessment
+                        .changed
+                        .union(&assessment.missing)
+                        .cloned()
+                        .collect(),
+                    coverage: assessment.coverage,
+                    applicability,
+                    note: note.clone(),
+                }
+            })
+            .collect()
+    }
+
+    pub(crate) fn prepare(
+        &self,
+        mut proposed: TaskNote,
+        expected_revision: u64,
+    ) -> Result<TaskNote, String> {
+        let old = self.entries.iter().find(|note| note.id == proposed.id);
+        let revision = old.map_or(0, |note| note.revision);
+        if expected_revision != revision {
+            return Err(format!(
+                "note {} has revision {revision}; expected {expected_revision}",
+                proposed.id
+            ));
+        }
+        if old.is_none() && self.entries.len() >= MAX_TASK_NOTES {
+            return Err(
+                "task note storage is full; replace an existing note by its ID and revision".into(),
+            );
+        }
+        proposed.revision = revision;
+        if old == Some(&proposed) {
+            return Ok(proposed);
+        }
+        proposed.revision = revision
+            .checked_add(1)
+            .ok_or("task note revision exhausted")?;
+        validate_note(&proposed)?;
+        Ok(proposed)
+    }
+
+    pub(crate) fn install(&mut self, note: TaskNote) {
+        self.entries.retain(|old| old.id != note.id);
+        self.entries.push(note);
+        self.clear_checks();
+    }
+
+    pub(crate) fn get(&self, id: &str) -> Option<&TaskNote> {
+        self.entries.iter().find(|note| note.id == id)
+    }
+
+    pub(crate) fn validate(&self, task: Option<TaskId>) -> Result<(), String> {
+        if self.entries.len() > MAX_TASK_NOTES {
+            return Err("too many task notes".into());
+        }
+        let mut ids = HashSet::new();
+        for note in &self.entries {
+            validate_note(note)?;
+            if task.is_some_and(|task| note.task_id != task) || !ids.insert(&note.id) {
+                return Err("task note owner or ID is inconsistent".into());
+            }
+        }
+        Ok(())
+    }
+}
+
+fn source_bindings(source: &TaskNoteEvidence) -> impl Iterator<Item = (&str, Option<&str>)> {
+    source
+        .resources
+        .iter()
+        .filter(|resource| {
+            source.tool != "fs.list" && resource_path_has_exact_identity(&resource.path)
+        })
+        .filter_map(|resource| Some((resource.path.as_str(), Some(resource.revision.as_deref()?))))
+        .chain(source.absent_path.iter().map(|path| (path.as_str(), None)))
+}
+
+pub(crate) fn source_paths(note: &TaskNote) -> impl Iterator<Item = &str> {
+    note.evidence
+        .iter()
+        .flat_map(source_bindings)
+        .map(|(path, _)| path)
+}
+
+#[derive(Default)]
+pub(crate) struct NoteAssessment {
+    pub coverage: TaskNoteCoverage,
+    pub changed: BTreeSet<String>,
+    pub missing: BTreeSet<String>,
+    unbound_history: bool,
+}
+
+impl NoteAssessment {
+    pub(crate) fn validity(&self, applicability: TaskNoteApplicability) -> TaskNoteValidity {
+        use TaskNoteValidity as Validity;
+        if !self.changed.is_empty() {
+            Validity::SourceChanged
+        } else if !self.missing.is_empty() {
+            Validity::SourceMissing
+        } else if applicability == TaskNoteApplicability::InstructionChanged {
+            Validity::InstructionChanged
+        } else if self.coverage.unconfirmed != 0 {
+            Validity::NeedsRevalidation
+        } else if self.coverage.confirmed == 0 || self.unbound_history {
+            Validity::Historical
+        } else {
+            Validity::SourcesUnchanged
+        }
+    }
+}
+
+pub(crate) fn assess_sources<'a>(
+    note: &TaskNote,
+    current: impl Fn(&str) -> Option<Option<&'a str>>,
+) -> NoteAssessment {
+    let mut result = NoteAssessment::default();
+    for source in &note.evidence {
+        let mut changed = false;
+        let mut missing = false;
+        let mut bound = 0;
+        let mut unknown = false;
+        for (path, expected) in source_bindings(source) {
+            bound += 1;
+            match current(path) {
+                Some(actual) if actual == expected => {}
+                Some(None) => {
+                    result.missing.insert(path.to_owned());
+                    missing = true;
+                }
+                Some(Some(_)) => {
+                    result.changed.insert(path.to_owned());
+                    changed = true;
+                }
+                None => unknown = true,
+            }
+        }
+        if changed {
+            result.coverage.changed += 1;
+        } else if missing {
+            result.coverage.missing += 1;
+        } else if unknown || bound < source.resources.len() {
+            // A directory snapshot uses its own revision format.
+            result.coverage.unconfirmed += 1;
+        } else if bound == 0 {
+            result.coverage.historical += 1;
+            result.unbound_history |= source.artifact_ref.is_none();
+        } else {
+            result.coverage.confirmed += 1;
+        }
+    }
+    result
+}
+
+pub(crate) fn bind_evidence(
+    frame: &TurnFrame,
+    run_id: RunId,
+    turn_id: TurnId,
+    call_ids: &[String],
+    retained: Option<&TaskNote>,
+) -> Result<Vec<TaskNoteEvidence>, String> {
+    let mut evidence = Vec::new();
+    for id in call_ids {
+        let mut matches = frame.steps.iter().filter_map(|step| match step {
+            TurnFrameStep::ToolResult {
+                output,
+                facts,
+                disposition,
+                ..
+            } if &output.call_id == id => Some((output, facts, disposition)),
+            _ => None,
+        });
+        let Some((output, facts, disposition)) = matches.next() else {
+            let mut prior = retained
+                .into_iter()
+                .flat_map(|note| &note.evidence)
+                .filter(|source| &source.call_id == id);
+            let source = prior
+                .next()
+                .ok_or_else(|| format!("note source {id} is absent from this turn and note"))?;
+            if prior.next().is_some() {
+                return Err(format!("retained note source {id} is ambiguous"));
+            }
+            evidence.push(source.clone());
+            continue;
+        };
+        if matches.next().is_some()
+            || *disposition != ToolResultDisposition::PersistObservation
+            || output.tool_name.starts_with("task.")
+            || output.tool_name.starts_with("capability.")
+            || output.tool_name == "context.manage"
+            || output.tool_name == agent_contracts::PROJECT_MEMORY_TOOL
+        {
+            return Err(format!(
+                "note source {id} has ambiguous identity or is control feedback"
+            ));
+        }
+        let facts = facts
+            .as_deref()
+            .ok_or_else(|| format!("note source {id} has no captured execution facts"))?;
+        let resources: Vec<ResourceKey> = facts
+            .resource_touches()
+            .iter()
+            .filter_map(|touch| {
+                let revision = touch
+                    .revision
+                    .as_ref()
+                    .filter(|revision| !revision.is_empty())?;
+                agent_contracts::resource_path_has_exact_identity(&touch.path).then(|| {
+                    ResourceKey {
+                        path: touch.path.clone(),
+                        revision: Some(revision.clone()),
+                    }
+                })
+            })
+            .collect();
+        let artifact_ref = output
+            .artifact_ref
+            .as_ref()
+            .filter(|reference| ArtifactLocator::parse_sealed(reference).is_ok())
+            .cloned();
+        let observed_body = (output.ok && output.tool_name == "fs.read")
+            .then(|| facts.resource_touches().first())
+            .flatten()
+            .and_then(|touch| crate::prompt::file_read_window_from_output(output, touch))
+            .filter(|window| {
+                resources.iter().any(|resource| {
+                    resource.path == window.path && resource.revision == window.revision
+                }) && window
+                    .start_line
+                    .zip(window.end_line)
+                    .is_none_or(|(start, end)| start > 0 && end >= start)
+            });
+        evidence.push(TaskNoteEvidence {
+            run_id,
+            turn_id,
+            call_id: id.clone(),
+            tool: output.tool_name.clone(),
+            ok: output.ok,
+            failure: output.failure_class(),
+            summary: bounded_text_chars(&output.summary, MAX_SOURCE_SUMMARY),
+            output_digest: ContentDigest::sha256_bytes(
+                &serde_json::to_vec(output).map_err(|error| error.to_string())?,
+            ),
+            artifact_ref,
+            resources,
+            absent_path: facts.observed_absence().map(str::to_owned),
+            observed_body,
+            verification: facts.verification_probe().cloned(),
+        });
+    }
+    Ok(evidence)
+}
+
+fn validate_note(note: &TaskNote) -> Result<(), String> {
+    agent_contracts::validate_note_id(&note.id)?;
+    if note.task_id.0.is_nil()
+        || note.revision == 0
+        || note.text.trim().is_empty()
+        || note.text.chars().count() > MAX_TASK_NOTE_TEXT
+        || note.evidence.is_empty()
+        || note.evidence.len() > MAX_TASK_NOTE_SOURCES
+    {
+        return Err("invalid task note identity, text or source count".into());
+    }
+    if note.kind == TaskNoteKind::Failure && note.evidence.iter().all(|source| source.ok) {
+        return Err("failure notes require an observed failed result".into());
+    }
+    if note.kind == TaskNoteKind::Work && note.evidence.iter().all(|source| !source.ok) {
+        return Err("work notes require at least one successful observation".into());
+    }
+    let mut identities = HashSet::new();
+    for source in &note.evidence {
+        if source.run_id.0.is_nil()
+            || source.turn_id.0.is_nil()
+            || source.call_id.is_empty()
+            || source.call_id.len() > 128
+            || source.tool.is_empty()
+            || source.tool.len() > 128
+            || source.summary.chars().count() > MAX_SOURCE_SUMMARY
+            || !identities.insert((source.run_id, source.turn_id, &source.call_id))
+            || source
+                .artifact_ref
+                .as_deref()
+                .is_some_and(|reference| ArtifactLocator::parse_sealed(reference).is_err())
+            || source.absent_path.as_deref().is_some_and(|path| {
+                source.tool != "fs.read"
+                    || source.ok
+                    || source.failure != Some(ToolFailureClass::PathNotFound)
+                    || !source.resources.is_empty()
+                    || !resource_path_has_exact_identity(path)
+                    || canonical_workspace_relative_path(path).as_deref() != Some(path)
+            })
+            || source.observed_body.as_ref().is_some_and(|window| {
+                !source.ok
+                    || source.tool != "fs.read"
+                    || !source.resources.iter().any(|resource| {
+                        resource.path == window.path && resource.revision == window.revision
+                    })
+                    || window
+                        .start_line
+                        .zip(window.end_line)
+                        .is_some_and(|(start, end)| start == 0 || end < start)
+            })
+            || source.resources.len() > MAX_RESOURCE_TOUCHES
+            || source.resources.iter().any(|resource| {
+                !agent_contracts::resource_path_has_exact_identity(&resource.path)
+                    || resource
+                        .revision
+                        .as_deref()
+                        .is_none_or(|revision| revision.is_empty() || revision.len() > 256)
+            })
+            || source.verification.as_ref().is_some_and(|probe| {
+                probe.recipe_id.len() > 200
+                    || probe.recipe_revision.len() > 200
+                    || probe.definition_digest.len() > 256
+            })
+        {
+            return Err("invalid task note evidence binding".into());
+        }
+    }
+    if serde_json::to_vec(note)
+        .map_err(|error| error.to_string())?
+        .len()
+        > agent_contracts::MAX_TASK_NOTE_BYTES
+    {
+        return Err("task note and evidence exceed 8192 bytes".into());
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agent_contracts::{AgentResult, ToolExecutionFacts, ToolOutput};
+
+    fn frame() -> TurnFrame {
+        let mut frame = TurnFrame::new("preserve public API");
+        let output = ToolOutput {
+            call_id: "read-api".into(),
+            tool_name: "fs.read".into(),
+            ok: true,
+            summary: "read API definition".into(),
+            model_content: "fn public_api() {}".into(),
+            artifact_ref: None,
+            metadata: serde_json::json!({}),
+        };
+        frame.push_tool_result(
+            output,
+            None,
+            ToolExecutionFacts::from_resource_touches([("src/api.rs", Some("original".into()))])
+                .with_mutation_bound(false),
+        );
+        frame
+    }
+
+    fn proposed(frame: &TurnFrame, task: TaskId) -> TaskNote {
+        TaskNote {
+            task_id: task,
+            id: "api".into(),
+            revision: 0,
+            kind: TaskNoteKind::Finding,
+            text: "Keep the public API stable".into(),
+            directive_revision: 1,
+            evidence: bind_evidence(
+                frame,
+                RunId::new(),
+                TurnId::new(),
+                &["read-api".into()],
+                None,
+            )
+            .unwrap(),
+            basis: None,
+        }
+    }
+
+    struct Oracle(Result<Option<String>, ()>);
+    #[async_trait::async_trait]
+    impl ResourceVersionOracle for Oracle {
+        async fn revision(&self, _: &str) -> AgentResult<Option<String>> {
+            self.0
+                .clone()
+                .map_err(|_| agent_contracts::AgentError::Io("fixture unavailable".into()))
+        }
+    }
+
+    impl Oracle {
+        async fn check(self, notes: &mut TaskNotes) {
+            notes.clear_checks();
+            notes
+                .check_sources(
+                    &self,
+                    HashMap::new(),
+                    "",
+                    1,
+                    Instant::now() + std::time::Duration::from_secs(2),
+                )
+                .await;
+        }
+    }
+
+    #[tokio::test]
+    async fn note_binding_survives_restore_but_freshness_requires_a_new_hash() {
+        let task = TaskId::new();
+        let mut notes = TaskNotes::default();
+        let note = notes.prepare(proposed(&frame(), task), 0).unwrap();
+        notes.install(note.clone());
+        Oracle(Ok(Some("original".into()))).check(&mut notes).await;
+        assert_eq!(
+            notes.views(1)[0].validity,
+            TaskNoteValidity::SourcesUnchanged
+        );
+        let bytes = serde_json::to_vec(&notes).unwrap();
+        let mut restored: TaskNotes = serde_json::from_slice(&bytes).unwrap();
+        restored.validate(Some(task)).unwrap();
+        assert!(restored.validate(Some(TaskId::new())).is_err());
+        assert_eq!(
+            restored.views(1)[0].validity,
+            TaskNoteValidity::NeedsRevalidation
+        );
+        Oracle(Ok(Some("changed".into())))
+            .check(&mut restored)
+            .await;
+        assert_eq!(
+            restored.views(1)[0].validity,
+            TaskNoteValidity::SourceChanged
+        );
+        assert_eq!(restored.views(1)[0].changed_resources, vec!["src/api.rs"]);
+        Oracle(Err(())).check(&mut restored).await;
+        assert_eq!(
+            restored.views(1)[0].validity,
+            TaskNoteValidity::NeedsRevalidation
+        );
+        Oracle(Ok(None)).check(&mut restored).await;
+        assert_eq!(
+            restored.views(1)[0].validity,
+            TaskNoteValidity::SourceMissing
+        );
+        assert_eq!(restored.entries[0], note);
+    }
+
+    #[test]
+    fn unknown_ambiguous_and_control_sources_are_refused_and_cas_is_idempotent() {
+        let task = TaskId::new();
+        let mut frame = frame();
+        assert!(
+            bind_evidence(
+                &frame,
+                RunId::new(),
+                TurnId::new(),
+                &["unseen".into()],
+                None
+            )
+            .is_err()
+        );
+        let mut notes = TaskNotes::default();
+        let original = notes.prepare(proposed(&frame, task), 0).unwrap();
+        notes.install(original.clone());
+        assert_eq!(notes.prepare(original.clone(), 1).unwrap(), original);
+        assert!(notes.prepare(original.clone(), 0).is_err());
+        let retained = bind_evidence(
+            &TurnFrame::new("continue"),
+            RunId::new(),
+            TurnId::new(),
+            &["read-api".into()],
+            Some(&original),
+        )
+        .unwrap();
+        assert_eq!(
+            retained, original.evidence,
+            "wording changes retain the original run, turn and result digest"
+        );
+        let mut clarified = original.clone();
+        clarified.text = "Keep the public API stable while refactoring internals".into();
+        clarified.evidence = retained;
+        assert_eq!(notes.prepare(clarified, 1).unwrap().revision, 2);
+        let mut failure = original.clone();
+        failure.kind = TaskNoteKind::Failure;
+        assert!(notes.prepare(failure, 1).is_err());
+        frame.steps.push(frame.steps[0].clone());
+        assert!(
+            bind_evidence(
+                &frame,
+                RunId::new(),
+                TurnId::new(),
+                &["read-api".into()],
+                None
+            )
+            .is_err()
+        );
+        frame.steps.pop();
+        let TurnFrameStep::ToolResult { output, .. } = &mut frame.steps[0] else {
+            unreachable!()
+        };
+        output.tool_name = "task.manage".into();
+        assert!(
+            bind_evidence(
+                &frame,
+                RunId::new(),
+                TurnId::new(),
+                &["read-api".into()],
+                None
+            )
+            .is_err()
+        );
+    }
+}

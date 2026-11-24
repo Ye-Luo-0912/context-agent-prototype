@@ -24,6 +24,78 @@ use crate::context::{MutationFootprint, ResourceTouch};
 use crate::tool::RuntimeDiagnosis;
 use serde::{Deserialize, Serialize};
 
+/// Historical Core pre-dispatch observation, never a grant or a reusable deny.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ApprovalRefusalKind {
+    PolicyDenied,
+    CheckFailed,
+}
+
+/// Only a bounded selection of intended targets is retained. This is a
+/// historical call shape, never a set of individually denied/granted paths.
+pub const MAX_APPROVAL_REFUSAL_BATCH_TARGETS: usize = 4;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ApprovalRefusalWriteBatch {
+    /// Number of write entries in the host-derived intent, not a count of
+    /// denied targets. Entries not represented in `targets` remain unknown.
+    pub write_count: u32,
+    pub targets: Vec<String>,
+}
+
+impl ApprovalRefusalWriteBatch {
+    pub fn is_bounded(&self) -> bool {
+        self.write_count >= 2
+            && self.targets.len() <= MAX_APPROVAL_REFUSAL_BATCH_TARGETS
+            && self.targets.len() <= self.write_count as usize
+            && self.targets.iter().enumerate().all(|(index, path)| {
+                refusal_path_is_bounded(path) && !self.targets[..index].contains(path)
+            })
+    }
+
+    pub fn omitted_entries(&self) -> u32 {
+        self.write_count.saturating_sub(self.targets.len() as u32)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ApprovalRefusalObservation {
+    pub kind: ApprovalRefusalKind,
+    /// A single intended write target from the trusted host policy. No file
+    /// was read or written; this is not a resource/version observation.
+    /// None means the single-target identity is not available; inspect the
+    /// optional batch shape separately. Absence never proves an empty scope.
+    pub write_target: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub write_batch: Option<ApprovalRefusalWriteBatch>,
+}
+
+impl ApprovalRefusalObservation {
+    pub fn is_bounded(&self) -> bool {
+        self.write_target
+            .as_deref()
+            .is_none_or(refusal_path_is_bounded)
+            && self
+                .write_batch
+                .as_ref()
+                .is_none_or(|batch| self.write_target.is_none() && batch.is_bounded())
+    }
+}
+
+fn refusal_path_is_bounded(path: &str) -> bool {
+    path.chars().count() <= crate::MAX_TASK_ANCHOR_ITEM_CHARS
+        && crate::resource_path_has_exact_identity(path)
+        && crate::normalize_resource_path(path) == path
+        && !path.contains(':')
+        && !path.chars().any(char::is_control)
+        && path
+            .split('/')
+            .all(|part| !part.is_empty() && part != "." && part != ".." && part.trim() == part)
+}
+
 /// Stable identity of the check that observed a fault. It covers the host
 /// recipe definition and declared coverage, not the changing source inputs:
 /// a fix must be allowed to change those inputs. It is not a PASS receipt or
@@ -33,6 +105,63 @@ pub struct VerificationProbe {
     pub recipe_id: String,
     pub recipe_revision: String,
     pub definition_digest: String,
+}
+
+/// Display bound for a host-registered verification recipe's purpose.
+pub const MAX_VERIFICATION_RECIPE_PURPOSE_BYTES: usize = 240;
+
+fn bounded_recipe_purpose(purpose: &str) -> bool {
+    !purpose.trim().is_empty() && purpose.len() <= MAX_VERIFICATION_RECIPE_PURPOSE_BYTES
+}
+
+fn deserialize_recipe_purpose<'de, D: serde::Deserializer<'de>>(
+    de: D,
+) -> Result<Option<Box<str>>, D::Error> {
+    Ok(Option::<Box<str>>::deserialize(de)?.filter(|s| bounded_recipe_purpose(s)))
+}
+
+/// Invocation host observations, never credentials or permission authority.
+/// This identifies the launching tool host, not a descendant or remote
+/// service user, nor the user of a freshly materialized deployment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExecutionLaunchPlatform {
+    Linux,
+    Windows,
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExecutionLaunchContext {
+    pub platform: ExecutionLaunchPlatform,
+    pub effective_uid: Option<u32>,
+    /// Starting environment configuration only. Old observations are unknown;
+    /// a child/remote service may later change its environment independently.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment_inherited: Option<bool>,
+}
+
+/// Host-resolved launch, identified by Core's immutable operation identity.
+/// This measures an invocation on the tool host, not the DB/service it calls,
+/// nor the code image ultimately loaded by a shell or descendant.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NativeInvocation {
+    pub identity: crate::ToolOperationIdentity,
+    pub resolved_program: String,
+    pub cwd: String,
+    pub paths_partial: bool,
+}
+
+impl NativeInvocation {
+    pub fn is_bounded(&self) -> bool {
+        self.identity.validate().is_ok()
+            && !self.resolved_program.is_empty()
+            && !self.cwd.is_empty()
+            && self.resolved_program.chars().count() <= crate::MAX_TASK_ANCHOR_ITEM_CHARS
+            && self.cwd.chars().count() <= crate::MAX_TASK_ANCHOR_ITEM_CHARS
+    }
 }
 
 /// Old checkpoints stored only a recipe id. Preserve their loadability but
@@ -74,12 +203,55 @@ pub(crate) fn deserialize_verification_probe<'de, D: serde::Deserializer<'de>>(
 /// producer output). A separate top-level wire field remains deferred.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct ToolExecutionFacts {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    rendered_file_bodies: Option<Box<crate::file_body::RenderedFileBodies>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    invocation: Option<NativeInvocation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    process_outcome: Option<crate::ExecutionProcessOutcome>,
+    /// Native host handle used to navigate observations of one managed
+    /// session. It is not a restored live handle or permission to control it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    process_session_id: Option<Box<crate::ContextItemId>>,
+    /// Host-observed effective launch identity. Reconciles execution
+    /// incidents only; never authorizes a retry, verification or closure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    process_launch_key: Option<Box<crate::ContentDigest>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    // Reports are uncommon compared with ordinary tool results. Keep their
+    // bounded diagnostic payload off the inline RuntimeEvent footprint;
+    // serde's wire representation and the public getter stay unchanged.
+    reported_validation: Option<Box<crate::ReportedValidation>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    validation_check_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    validation_scope: Option<crate::ValidationScope>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    argument_schema_repair: Option<crate::ArgumentSchemaRepair>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    approval_refusal: Option<Box<ApprovalRefusalObservation>>,
     resources: Vec<ResourceTouch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    observed_absence: Option<Box<str>>,
     may_mutate_workspace: Option<bool>,
     verification: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     verification_probe: Option<VerificationProbe>,
+    /// Optional catalog description for interpreting a multi-recipe result.
+    /// Separate from fault identity, coverage, permissions and acceptance.
+    #[serde(
+        default,
+        deserialize_with = "deserialize_recipe_purpose",
+        skip_serializing_if = "Option::is_none"
+    )]
+    verification_purpose: Option<Box<str>>,
     failure: Option<RuntimeDiagnosis>,
+    /// Host-observed invocation interval, not proof of continuous coverage
+    /// or of the code version running in an external service.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    observation_window_ms: Option<(u64, u64)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    launch_context: Option<ExecutionLaunchContext>,
 }
 
 /// Versioned top-level carrier for trusted execution facts on the durable
@@ -116,6 +288,157 @@ impl ExecutionFactsEnvelope {
 }
 
 impl ToolExecutionFacts {
+    /// Native candidate text is not observed file data until Core confirms a
+    /// durable, acknowledged commit. Never call the confirmer on a proposal.
+    pub fn with_prepared_file_bodies(mut self, bodies: Vec<crate::RenderedFileBody>) -> Self {
+        self.rendered_file_bodies =
+            crate::file_body::RenderedFileBodies::new(bodies, true).map(Box::new);
+        self
+    }
+    /// Trusted no-effect path that actually read the current file in full.
+    pub fn with_observed_file_bodies(mut self, bodies: Vec<crate::RenderedFileBody>) -> Self {
+        self.rendered_file_bodies =
+            crate::file_body::RenderedFileBodies::new(bodies, false).map(Box::new);
+        self
+    }
+    /// Runtime consumes Core's durable Applied receipt with no ack debt.
+    /// This only publishes content evidence and grants no effect authority.
+    pub fn confirm_file_bodies_committed(&mut self) {
+        if let Some(bodies) = self.rendered_file_bodies.as_mut() {
+            bodies.confirm_commit();
+        }
+    }
+    /// Settled native descriptors. Consumers must still validate their
+    /// spans against final output bytes with [`crate::observed_file_bodies`].
+    pub fn rendered_file_bodies(&self) -> &[crate::RenderedFileBody] {
+        self.rendered_file_bodies
+            .as_ref()
+            .map_or(&[], |bodies| bodies.observations())
+    }
+    /// Records native observation of a child report, never the report's truth.
+    pub fn with_reported_validation(mut self, reported: Option<crate::ReportedValidation>) -> Self {
+        self.reported_validation = reported
+            .filter(crate::ReportedValidation::is_bounded)
+            .map(Box::new);
+        self
+    }
+
+    pub fn reported_validation(&self) -> Option<&crate::ReportedValidation> {
+        self.reported_validation
+            .as_deref()
+            .filter(|report| report.is_bounded())
+    }
+
+    pub fn with_process_outcome(mut self, outcome: crate::ExecutionProcessOutcome) -> Self {
+        self.process_outcome = Some(outcome);
+        self
+    }
+
+    pub fn process_outcome(&self) -> Option<&crate::ExecutionProcessOutcome> {
+        self.process_outcome.as_ref()
+    }
+
+    pub fn with_process_session_id(mut self, session_id: &str) -> Self {
+        self.process_session_id = session_id
+            .parse::<crate::ContextItemId>()
+            .ok()
+            .filter(|id| !id.0.is_nil())
+            .map(Box::new);
+        self
+    }
+
+    pub fn process_session_id(&self) -> Option<&crate::ContextItemId> {
+        self.process_session_id
+            .as_deref()
+            .filter(|id| !id.0.is_nil())
+    }
+
+    pub fn with_process_launch_key(mut self, key: crate::ContentDigest) -> Self {
+        self.process_launch_key = Some(Box::new(key));
+        self
+    }
+
+    pub fn process_launch_key(&self) -> Option<&crate::ContentDigest> {
+        self.process_launch_key.as_deref()
+    }
+
+    /// Caller-proposed association only, not a coverage or verification stamp.
+    pub fn with_validation_check_id(mut self, id: Option<&str>) -> Self {
+        self.validation_check_id = id
+            .filter(|id| crate::valid_validation_check_id(id))
+            .map(str::to_owned);
+        self
+    }
+
+    pub fn validation_check_id(&self) -> Option<&str> {
+        self.validation_check_id
+            .as_deref()
+            .filter(|id| crate::valid_validation_check_id(id))
+    }
+
+    /// Approved invocation intent only; it is not measured target coverage.
+    pub fn with_validation_scope(mut self, scope: Option<crate::ValidationScope>) -> Self {
+        self.validation_scope = scope.filter(crate::ValidationScope::is_bounded);
+        self
+    }
+
+    pub fn validation_scope(&self) -> Option<&crate::ValidationScope> {
+        self.validation_scope
+            .as_ref()
+            .filter(|scope| scope.is_bounded())
+    }
+
+    pub fn with_argument_schema_repair(mut self, repair: crate::ArgumentSchemaRepair) -> Self {
+        self.argument_schema_repair = repair.is_bounded().then_some(repair);
+        self
+    }
+
+    pub fn argument_schema_repair(&self) -> Option<&crate::ArgumentSchemaRepair> {
+        self.argument_schema_repair
+            .as_ref()
+            .filter(|repair| repair.is_bounded())
+    }
+
+    pub fn with_approval_refusal(mut self, observation: ApprovalRefusalObservation) -> Self {
+        self.approval_refusal = observation.is_bounded().then(|| Box::new(observation));
+        self
+    }
+
+    pub fn approval_refusal(&self) -> Option<&ApprovalRefusalObservation> {
+        self.approval_refusal
+            .as_deref()
+            .filter(|value| value.is_bounded())
+    }
+
+    pub fn with_launch_context(mut self, context: ExecutionLaunchContext) -> Self {
+        self.launch_context = Some(context);
+        self
+    }
+
+    pub fn launch_context(&self) -> Option<&ExecutionLaunchContext> {
+        self.launch_context.as_ref()
+    }
+
+    pub fn with_invocation(mut self, invocation: Option<NativeInvocation>) -> Self {
+        self.invocation = invocation.filter(NativeInvocation::is_bounded);
+        self
+    }
+
+    pub fn invocation(&self) -> Option<&NativeInvocation> {
+        self.invocation.as_ref().filter(|value| value.is_bounded())
+    }
+
+    pub fn with_observation_window(mut self, started_ms: u64, finished_ms: u64) -> Self {
+        self.observation_window_ms =
+            (started_ms > 0 && finished_ms >= started_ms).then_some((started_ms, finished_ms));
+        self
+    }
+
+    pub fn observation_window_ms(&self) -> Option<(u64, u64)> {
+        self.observation_window_ms
+            .filter(|(start, end)| *start > 0 && end >= start)
+    }
+
     /// The capability default: no resource fact, no stamped bound, no
     /// verification claim, no failure class. Untrusted producers cannot
     /// mint facts by producing output.
@@ -169,12 +492,27 @@ impl ToolExecutionFacts {
 
     pub fn with_verification_probe(mut self, probe: VerificationProbe) -> Self {
         self.verification_probe = Some(probe);
+        self.verification_purpose = None;
         self.verification = Some(true);
         self
     }
 
     pub fn verification_probe(&self) -> Option<&VerificationProbe> {
         self.verification_probe.as_ref()
+    }
+
+    pub fn with_verification_purpose(mut self, purpose: &str) -> Self {
+        self.verification_purpose = (self.verification_probe.is_some()
+            && bounded_recipe_purpose(purpose))
+        .then(|| purpose.into());
+        self
+    }
+
+    pub fn verification_purpose(&self) -> Option<&str> {
+        self.verification_probe.as_ref()?;
+        self.verification_purpose
+            .as_deref()
+            .filter(|_| self.verification == Some(true))
     }
 
     /// Attach the runtime-owned failure diagnosis. A producer cannot
@@ -187,6 +525,17 @@ impl ToolExecutionFacts {
 
     pub fn resource_touches(&self) -> &[ResourceTouch] {
         &self.resources
+    }
+
+    pub fn with_observed_absence(mut self, path: &str) -> Self {
+        self.observed_absence = crate::canonical_workspace_relative_path(path)
+            .filter(|path| crate::resource_path_has_exact_identity(path))
+            .map(String::into_boxed_str);
+        self
+    }
+
+    pub fn observed_absence(&self) -> Option<&str> {
+        self.observed_absence.as_deref()
     }
 
     pub fn may_mutate_workspace(&self) -> Option<bool> {
@@ -243,6 +592,161 @@ mod tests {
     use crate::tool::{ToolFailureClass, ToolOutput};
     use serde_json::json;
 
+    #[test]
+    fn approval_refusal_is_optional_bounded_and_not_a_resource_or_permission() {
+        let observation = ApprovalRefusalObservation {
+            kind: ApprovalRefusalKind::PolicyDenied,
+            write_target: Some("docs/guide.md".into()),
+            write_batch: None,
+        };
+        let facts = ToolExecutionFacts::empty().with_approval_refusal(observation.clone());
+        let mut wire = serde_json::to_value(&facts).unwrap();
+        let roundtrip: ToolExecutionFacts = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(roundtrip.approval_refusal(), Some(&observation));
+        assert!(roundtrip.resource_touches().is_empty());
+        assert_eq!(roundtrip.is_verification(), None);
+        assert_eq!(roundtrip.may_mutate_workspace(), None);
+        wire.as_object_mut().unwrap().remove("approval_refusal");
+        assert!(
+            serde_json::from_value::<ToolExecutionFacts>(wire)
+                .unwrap()
+                .approval_refusal()
+                .is_none()
+        );
+        for path in [
+            "".to_string(),
+            "../escape".into(),
+            "/absolute".into(),
+            "a/../b".into(),
+            "C:/absolute".into(),
+            "a//b".into(),
+            "a/./b".into(),
+            " a".into(),
+            "a\\b".into(),
+            "x".repeat(201),
+        ] {
+            let bad = ApprovalRefusalObservation {
+                kind: ApprovalRefusalKind::PolicyDenied,
+                write_target: Some(path),
+                write_batch: None,
+            };
+            assert!(
+                ToolExecutionFacts::empty()
+                    .with_approval_refusal(bad.clone())
+                    .approval_refusal()
+                    .is_none()
+            );
+            let mut wire = serde_json::to_value(ToolExecutionFacts::empty()).unwrap();
+            wire["approval_refusal"] = json!(bad);
+            assert!(
+                serde_json::from_value::<ToolExecutionFacts>(wire)
+                    .unwrap()
+                    .approval_refusal()
+                    .is_none()
+            );
+        }
+        let mut forged = output_with(json!({}));
+        forged.set_native_execution_facts(facts);
+        crate::sanitize_untrusted_producer_output(&mut forged);
+        assert!(forged.native_execution_facts().is_none());
+    }
+
+    #[test]
+    fn batch_refusal_roundtrips_without_turning_partial_targets_into_an_empty_scope() {
+        let legacy: ApprovalRefusalObservation =
+            serde_json::from_value(json!({"kind":"policy_denied","write_target":"a"})).unwrap();
+        assert!(legacy.write_batch.is_none() && legacy.is_bounded());
+        let observation = ApprovalRefusalObservation {
+            kind: ApprovalRefusalKind::PolicyDenied,
+            write_target: None,
+            write_batch: Some(ApprovalRefusalWriteBatch {
+                write_count: 16,
+                targets: vec!["a".into(), "b".into()],
+            }),
+        };
+        let facts = ToolExecutionFacts::empty().with_approval_refusal(observation.clone());
+        let restored: ToolExecutionFacts =
+            serde_json::from_value(serde_json::to_value(&facts).unwrap()).unwrap();
+        assert_eq!(restored.approval_refusal(), Some(&observation));
+        assert_eq!(
+            restored
+                .approval_refusal()
+                .unwrap()
+                .write_batch
+                .as_ref()
+                .unwrap()
+                .omitted_entries(),
+            14
+        );
+        assert!(restored.resource_touches().is_empty());
+        assert_eq!(restored.may_mutate_workspace(), None);
+        let mut forged = output_with(json!({}));
+        forged.set_native_execution_facts(facts);
+        crate::sanitize_untrusted_producer_output(&mut forged);
+        assert!(forged.native_execution_facts().is_none());
+        let empty_selection = ApprovalRefusalWriteBatch {
+            write_count: 2,
+            targets: vec![],
+        };
+        assert!(empty_selection.is_bounded());
+        assert_eq!(empty_selection.omitted_entries(), 2);
+    }
+
+    #[test]
+    fn malformed_or_ambiguous_batch_refusal_facts_are_withheld() {
+        for batch in [
+            ApprovalRefusalWriteBatch {
+                write_count: 1,
+                targets: vec!["a".into()],
+            },
+            ApprovalRefusalWriteBatch {
+                write_count: 2,
+                targets: vec!["a".into(), "a".into()],
+            },
+            ApprovalRefusalWriteBatch {
+                write_count: 2,
+                targets: vec!["a".into(), "b".into(), "c".into()],
+            },
+            ApprovalRefusalWriteBatch {
+                write_count: 5,
+                targets: (0..5).map(|n| format!("file{n}")).collect(),
+            },
+            ApprovalRefusalWriteBatch {
+                write_count: 2,
+                targets: vec!["../escape".into()],
+            },
+        ] {
+            let bad = ApprovalRefusalObservation {
+                kind: ApprovalRefusalKind::PolicyDenied,
+                write_target: None,
+                write_batch: Some(batch),
+            };
+            assert!(
+                ToolExecutionFacts::empty()
+                    .with_approval_refusal(bad.clone())
+                    .approval_refusal()
+                    .is_none()
+            );
+            let mut wire = serde_json::to_value(ToolExecutionFacts::empty()).unwrap();
+            wire["approval_refusal"] = json!(bad);
+            assert!(
+                serde_json::from_value::<ToolExecutionFacts>(wire)
+                    .unwrap()
+                    .approval_refusal()
+                    .is_none()
+            );
+        }
+        let mixed = ApprovalRefusalObservation {
+            kind: ApprovalRefusalKind::PolicyDenied,
+            write_target: Some("a".into()),
+            write_batch: Some(ApprovalRefusalWriteBatch {
+                write_count: 2,
+                targets: vec!["a".into(), "b".into()],
+            }),
+        };
+        assert!(!mixed.is_bounded());
+    }
+
     fn diagnosis(class: ToolFailureClass) -> RuntimeDiagnosis {
         RuntimeDiagnosis {
             class,
@@ -274,6 +778,51 @@ mod tests {
             facts.mutation_footprint(true, false),
             MutationFootprint::None
         );
+    }
+
+    #[test]
+    fn native_process_launch_key_roundtrips_without_granting_verification() {
+        let old = ToolExecutionFacts::empty();
+        let wire = serde_json::to_value(&old).unwrap();
+        assert!(wire.get("process_launch_key").is_none());
+        assert!(
+            serde_json::from_value::<ToolExecutionFacts>(wire)
+                .unwrap()
+                .process_launch_key()
+                .is_none()
+        );
+        let key = crate::ContentDigest::sha256_bytes(b"effective native launch");
+        let facts = old.with_process_launch_key(key);
+        let decoded: ToolExecutionFacts =
+            serde_json::from_slice(&serde_json::to_vec(&facts).unwrap()).unwrap();
+        assert_eq!(decoded.process_launch_key(), Some(&key));
+        assert_eq!(decoded.is_verification(), None);
+        assert!(decoded.verification_probe().is_none());
+        let mut output = output_with(serde_json::json!({}));
+        output.set_native_execution_facts(decoded);
+        crate::sanitize_untrusted_producer_output(&mut output);
+        assert!(output.native_execution_facts().is_none());
+    }
+
+    #[test]
+    fn execution_observation_session_navigation_is_optional_and_uuid_bounded() {
+        let id = crate::ContextItemId::new();
+        let facts = ToolExecutionFacts::empty().with_process_session_id(&id.to_string());
+        assert_eq!(facts.process_session_id(), Some(&id));
+        let wire = serde_json::to_value(&facts).unwrap();
+        assert_eq!(wire["process_session_id"], id.to_string());
+        let mut legacy = wire;
+        legacy.as_object_mut().unwrap().remove("process_session_id");
+        let old: ToolExecutionFacts = serde_json::from_value(legacy).unwrap();
+        assert!(old.process_session_id().is_none());
+        for invalid in ["not-a-handle", "00000000-0000-0000-0000-000000000000"] {
+            assert!(
+                ToolExecutionFacts::empty()
+                    .with_process_session_id(invalid)
+                    .process_session_id()
+                    .is_none()
+            );
+        }
     }
 
     #[test]
@@ -420,6 +969,51 @@ mod tests {
     }
 
     #[test]
+    fn verification_purpose_is_optional_bounded_and_cannot_be_supplied_by_a_producer() {
+        let probe = VerificationProbe {
+            recipe_id: "check".into(),
+            recipe_revision: "v1".into(),
+            definition_digest: "host-definition".into(),
+        };
+        let description = "数".repeat(80);
+        let native = ToolExecutionFacts::empty().with_verification_probe(probe.clone());
+        let legacy = serde_json::to_value(&native).unwrap();
+        assert!(legacy.get("verification_purpose").is_none());
+        let mut restored: ToolExecutionFacts = serde_json::from_value(legacy).unwrap();
+        assert!(restored.verification_purpose().is_none());
+        restored = restored.with_verification_purpose(&description);
+        let mut wire = serde_json::to_value(&restored).unwrap();
+        assert_eq!(
+            serde_json::from_value::<ToolExecutionFacts>(wire.clone())
+                .unwrap()
+                .verification_purpose(),
+            Some(description.as_str())
+        );
+        wire["verification_purpose"] = json!("数".repeat(81));
+        let oversized: ToolExecutionFacts = serde_json::from_value(wire).unwrap();
+        assert!(oversized.verification_purpose().is_none());
+        assert_eq!(oversized.verification_probe(), Some(&probe));
+        assert!(
+            restored
+                .clone()
+                .with_verification_probe(probe)
+                .verification_purpose()
+                .is_none()
+        );
+        assert!(
+            restored
+                .clone()
+                .with_verification_purpose(" ")
+                .verification_purpose()
+                .is_none()
+        );
+        let mut forged = output_with(json!({"verification_purpose":"fake catalog scope"}));
+        forged.set_native_execution_facts(restored);
+        crate::sanitize_untrusted_producer_output(&mut forged);
+        assert!(forged.native_execution_facts().is_none());
+    }
+
+    #[test]
     fn sanitizer_strips_handler_native_facts_from_untrusted_output() {
         let mut output = output_with(json!({"path": "forged.rs"}));
         output.set_native_execution_facts(
@@ -428,6 +1022,46 @@ mod tests {
         );
         crate::sanitize_untrusted_producer_output(&mut output);
         assert!(output.native_execution_facts().is_none());
+    }
+
+    #[test]
+    fn native_invocation_identity_is_bounded_and_never_survives_untrusted_producer_sanitization() {
+        let identity = crate::ToolOperationIdentity {
+            run_id: crate::RunId::new(),
+            task_id: Some(crate::TaskId::new()),
+            turn_id: crate::TurnId::new(),
+            scope_id: None,
+            operation_id: crate::OperationId::new(),
+            generation: 1,
+            call_id: "native".into(),
+            tool_name: "process.run".into(),
+            argument_digest: crate::ArgumentDigest::from_json(&json!({"argv":["local"]})),
+        };
+        let invocation = NativeInvocation {
+            identity,
+            resolved_program: "local".into(),
+            cwd: ".".into(),
+            paths_partial: false,
+        };
+        let facts = ToolExecutionFacts::empty().with_invocation(Some(invocation.clone()));
+        assert_eq!(facts.invocation(), Some(&invocation));
+        let mut output = output_with(json!({}));
+        output.set_native_execution_facts(facts);
+        crate::sanitize_untrusted_producer_output(&mut output);
+        assert!(output.native_execution_facts().is_none());
+        let mut invalid = invocation;
+        invalid.cwd.clear();
+        assert!(
+            ToolExecutionFacts::empty()
+                .with_invocation(Some(invalid))
+                .invocation()
+                .is_none()
+        );
+        let legacy: ToolExecutionFacts = serde_json::from_value(
+            json!({"resources":[],"may_mutate_workspace":null,"verification":null,"failure":null}),
+        )
+        .unwrap();
+        assert!(legacy.invocation().is_none());
     }
 
     #[test]
@@ -490,5 +1124,63 @@ mod tests {
             event,
             crate::event::RuntimeEvent::ToolFinished { facts: None, .. }
         ));
+    }
+}
+
+#[cfg(test)]
+mod observation_window_tests {
+    use super::*;
+    #[test]
+    fn intervals_are_observations_not_verification_or_mutation_authority() {
+        let facts = ToolExecutionFacts::empty().with_observation_window(100, 150);
+        assert_eq!(facts.observation_window_ms(), Some((100, 150)));
+        assert_eq!(facts.is_verification(), None);
+        assert_eq!(facts.may_mutate_workspace(), None);
+        assert!(
+            ToolExecutionFacts::empty()
+                .with_observation_window(150, 100)
+                .observation_window_ms()
+                .is_none()
+        );
+        let old: ToolExecutionFacts = serde_json::from_str(
+            r#"{"resources":[],"may_mutate_workspace":null,"verification":null,"failure":null}"#,
+        )
+        .unwrap();
+        assert!(old.observation_window_ms().is_none());
+        assert!(old.launch_context().is_none());
+    }
+
+    #[test]
+    fn launcher_identity_does_not_mint_verification_or_mutation_authority() {
+        let context = ExecutionLaunchContext {
+            platform: ExecutionLaunchPlatform::Linux,
+            effective_uid: Some(0),
+            environment_inherited: None,
+        };
+        let facts = ToolExecutionFacts::empty().with_launch_context(context.clone());
+        assert_eq!(facts.launch_context(), Some(&context));
+        assert_eq!(facts.is_verification(), None);
+        assert_eq!(facts.may_mutate_workspace(), None);
+        assert!(facts.observation_window_ms().is_none());
+        let roundtrip: ToolExecutionFacts =
+            serde_json::from_slice(&serde_json::to_vec(&facts).unwrap()).unwrap();
+        assert_eq!(roundtrip.launch_context(), Some(&context));
+    }
+
+    #[test]
+    fn old_environment_observation_stays_unknown_and_clean_policy_is_not_pass() {
+        let old: ExecutionLaunchContext =
+            serde_json::from_str(r#"{"platform":"linux","effective_uid":0}"#).unwrap();
+        assert_eq!(old.environment_inherited, None);
+        let context = ExecutionLaunchContext {
+            environment_inherited: Some(false),
+            ..old
+        };
+        let facts = ToolExecutionFacts::empty().with_launch_context(context.clone());
+        assert_eq!(facts.is_verification(), None);
+        assert_eq!(facts.may_mutate_workspace(), None);
+        let roundtrip: ToolExecutionFacts =
+            serde_json::from_slice(&serde_json::to_vec(&facts).unwrap()).unwrap();
+        assert_eq!(roundtrip.launch_context(), Some(&context));
     }
 }

@@ -17,7 +17,7 @@ mod work;
 pub use work::{
     BoundWorkSessionAuthorizer, HostRunConfig, MAX_WORK_CONTROL_SESSIONS, WorkControlAction,
     WorkControlAuthorization, WorkControlAuthorizationRequest, WorkControlAuthorizer,
-    WorkControlGrant, WorkControlRouter, WorkControlSessionRegistry,
+    WorkControlGrant, WorkControlRouter, WorkControlSessionRegistry, read_work_artifact_page,
 };
 
 use std::{sync::Arc, time::Instant};
@@ -801,7 +801,11 @@ mod tests {
     ) {
         let (tx, rx) = mpsc::channel(8);
         let (events, _) = broadcast::channel(8);
-        (RuntimeHandle::new(tx, events.clone(), run_id), rx, events)
+        (
+            RuntimeHandle::new(tx, None, events.clone(), run_id),
+            rx,
+            events,
+        )
     }
 
     #[tokio::test]

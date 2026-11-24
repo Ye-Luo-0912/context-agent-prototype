@@ -18,7 +18,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use agent_contracts::{
     AgentResult, ApprovalDecision, ApprovalGate, CancellationToken, Effect, EventJournal,
     IntentShadowGate, OutputBroker, RunId, RuntimeEvent, RuntimeEventEnvelope, ShadowVerdict,
-    ToolCall, ToolOutput, ToolSpec, apply_runtime_diagnosis, take_runtime_diagnosis,
+    ToolCall, ToolExecutionFacts, ToolOutput, ToolSpec, apply_runtime_diagnosis,
+    take_runtime_diagnosis,
 };
 use tokio::sync::broadcast;
 
@@ -296,14 +297,58 @@ impl OutputAuthority {
         budget: Option<usize>,
         output: ToolOutput,
     ) -> ToolOutput {
+        self.bound_with_facts(run_id, budget, output, None).await
+    }
+
+    /// Facts enter through the dispatching host's typed trust decision,
+    /// independently of producer metadata. Keep that decision across
+    /// normalization and broker clipping; ordinary/query output has no facts
+    /// channel. Reserved producer keys are still stripped unconditionally.
+    pub(crate) async fn bound_with_facts(
+        &self,
+        run_id: RunId,
+        budget: Option<usize>,
+        output: ToolOutput,
+        facts: Option<ToolExecutionFacts>,
+    ) -> ToolOutput {
         let mut output = output;
         let diagnosis = take_runtime_diagnosis(&mut output);
+        let facts = facts.filter(|facts| {
+            !facts.resource_touches().is_empty()
+                || facts.may_mutate_workspace().is_some()
+                || facts.is_verification().is_some()
+                || facts.verification_probe().is_some()
+                || facts.observation_window_ms().is_some()
+                || facts.failure_diagnosis().is_some()
+        });
+        // Include the trusted carrier in the broker's size accounting. The
+        // independent copy below survives a metadata spill/replacement.
+        if let Some(facts) = &facts {
+            output.set_native_execution_facts(facts.clone());
+        }
         let mut output = if let Some(broker) = &self.broker {
             broker.bound(run_id, budget, output).await
         } else {
             output
         };
         apply_runtime_diagnosis(&mut output, diagnosis);
+        if let Some(mut facts) = facts {
+            // A broker-produced failure must use Core's normalized diagnosis,
+            // rather than reviving the producer's failure classification.
+            if let Some(class) = output.failure_class() {
+                facts = facts.with_failure(agent_contracts::RuntimeDiagnosis {
+                    class,
+                    hint: output.metadata[agent_contracts::RUNTIME_METADATA_KEY]
+                        [agent_contracts::TOOL_RECOVERY_HINT_KEY]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_owned(),
+                });
+            }
+            // The default/foreign dispatcher contributes nothing. In
+            // particular, do not turn a stripped forged key into an envelope.
+            output.set_native_execution_facts(facts);
+        }
         output
     }
 }
@@ -563,6 +608,7 @@ mod tests {
                             RuntimeEvent::RuntimeCommitBarrier {
                                 kind: RuntimeCommitKind::Turn,
                                 checkpoint_sequence: None,
+                                turn: None,
                             },
                         ],
                     )

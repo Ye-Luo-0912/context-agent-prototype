@@ -364,6 +364,7 @@ impl ModelTransport for PlainModel {
             content: "ok".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -433,6 +434,7 @@ impl ModelTransport for RecallModel {
                     },
                 ],
                 usage: Default::default(),
+                response_state: None,
             });
         }
 
@@ -444,6 +446,7 @@ impl ModelTransport for RecallModel {
             content: "recalled the observation".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }
@@ -689,12 +692,14 @@ async fn admit_and_derive_through_the_runtime_never_duplicate_observations() {
                         },
                     ],
                     usage: Default::default(),
+                    response_state: None,
                 });
             }
             Ok(ModelOutput {
                 content: "done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }

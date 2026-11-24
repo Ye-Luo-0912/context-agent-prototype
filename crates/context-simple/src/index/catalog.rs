@@ -344,7 +344,9 @@ impl ContextCatalog {
             Some(SearchCandidates { ids, incomplete })
         };
         let needle = query.query.trim();
-        if let Ok(item_id) = ContextItemId::parse_ref(needle) {
+        if let Ok(item_id) = ContextItemId::parse_ref(needle)
+            && (needle.starts_with("context://run/") || self.by_id.contains_key(&item_id))
+        {
             let ids = self
                 .matches_structured_filters(item_id, query)
                 .then_some(item_id)

@@ -76,6 +76,29 @@ async fn prompt_required_body_reports_budget_exclusion() {
 }
 
 #[tokio::test]
+async fn prompt_required_reference_includes_both_resident_id_and_exact_entity() {
+    let engine = SimpleContextEngine::new(SimpleContextConfig::default());
+    let mut state = engine.state.lock().await;
+    let owner = required_item(&state, &engine.config, "exact item body");
+    let mut alias = required_item(&state, &engine.config, "separate exact entity body");
+    let reference = format!("context://run/{}", owner.id);
+    alias.entities = vec![reference.clone()];
+    let ids = [owner.id, alias.id];
+    state.items.push(owner);
+    state.items.push(alias);
+    let mut query = query_for(ids[0], 400);
+    query.hints.anchor_roots[0].item_ref = reference;
+
+    // Inspect primary selection before the mandatory overlay, which would
+    // otherwise mask an omitted resident from the candidate index.
+    let frame = crate::materializer::materialize(&mut state, &engine.config, &query, &[]);
+    assert!(
+        ids.iter()
+            .all(|id| frame.items.iter().any(|item| &item.item_id == id))
+    );
+}
+
+#[tokio::test]
 async fn oversized_later_required_keeps_the_existing_visible_set() {
     let engine = SimpleContextEngine::new(SimpleContextConfig::default());
     let (small_required_id, oversized_required_id, optional_id) = {
@@ -164,7 +187,7 @@ async fn checksum_mismatched_required_blob_is_typed_corrupt() {
     let mut tampered = item.clone();
     tampered.content = "different but valid JSON evidence".into();
     std::fs::write(
-        dir.path().join(format!("{}.json", item.id)),
+        crate::store::test_body_path(dir.path(), item.id),
         serde_json::to_vec(&tampered).unwrap(),
     )
     .unwrap();
@@ -188,7 +211,7 @@ async fn required_store_operational_failure_is_typed_io_failed() {
         let state = engine.state.lock().await;
         required_item(&state, &engine.config, "unreadable evidence")
     };
-    std::fs::create_dir(dir.path().join(format!("{}.json", item.id))).unwrap();
+    std::fs::create_dir(crate::store::test_body_path(dir.path(), item.id)).unwrap();
     install_external(&engine, &item, None).await;
 
     let materialized = engine.materialize(query_for(item.id, 4_096)).await.unwrap();

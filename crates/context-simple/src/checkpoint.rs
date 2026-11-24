@@ -29,18 +29,13 @@ pub(crate) fn deserialize(data: Value) -> AgentResult<State> {
 /// the strong recovery roots a later store reconcile must not delete while
 /// the checkpoint is retained and restorable (R03).
 ///
-/// A missing `external` payload still degrades to "nothing inline
-/// protected" (legacy / unparseable body). A **present** `external_spilled`
-/// list is parsed strictly: malformed rows are a structural error so the
-/// caller treats the root set as incomplete and defers deletion, rather
-/// than silently dropping ids that still name live blobs.
+/// Both the state and any spill manifest must parse successfully. An
+/// unreadable retained checkpoint has unknown ownership, so its caller
+/// must defer deletion rather than treating it as an empty root set.
 pub(crate) fn recovery_item_ids(data: &Value) -> AgentResult<Vec<ContextItemId>> {
-    let mut ids: Vec<ContextItemId> = match serde_json::from_value::<State>(data.clone()) {
-        Ok(state) => state.external.iter().map(|entry| entry.item_id).collect(),
-        // A spilled-tail checkpoint may carry more external ids than the
-        // inline array alone; the id parse below still owns those roots.
-        Err(_) => Vec::new(),
-    };
+    let state: State = serde_json::from_value(data.clone())
+        .map_err(|e| AgentError::Context(format!("checkpoint recovery roots: {e}")))?;
+    let mut ids: Vec<ContextItemId> = state.external.iter().map(|entry| entry.item_id).collect();
     for (id, _) in spilled_entries_from_value(data)? {
         if !ids.contains(&id) {
             ids.push(id);

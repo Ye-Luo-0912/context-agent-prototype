@@ -1059,14 +1059,22 @@ impl AppState {
         self.current_event = Some((run_id, seq));
         self.status_projection.fold(&envelope.event);
         match envelope.event {
+            RuntimeEvent::AutonomousDispatchAccounted { .. }
+            | RuntimeEvent::AutonomousUsageGapResumeAuthorized { .. }
+            | RuntimeEvent::ModelAttempt { .. }
+            | RuntimeEvent::TaskNoteRecorded { .. } => {}
             RuntimeEvent::RunStarted => self.status = "ready".into(),
             // EXEC-3 (E07): restore succeeded, but some protected evidence
             // references could not be admitted — surfaced, never inferred.
-            RuntimeEvent::RestoreEvidenceDegraded { unadmitted_runs } => {
+            RuntimeEvent::RestoreEvidenceDegraded {
+                unadmitted_runs,
+                omitted_runs,
+            } => {
                 self.status = format!(
-                    "restored, but {} protected reference(s) are unreadable: {}",
+                    "restored, but {} named protected run(s) were not admitted: {}; {} additional run(s) omitted before admission",
                     unadmitted_runs.len(),
-                    unadmitted_runs.join(", ")
+                    unadmitted_runs.join(", "),
+                    omitted_runs.map_or_else(|| "unreported".into(), |count| count.to_string())
                 );
             }
             RuntimeEvent::UserMessageAccepted { input } => {
@@ -1159,6 +1167,13 @@ impl AppState {
                     "task {task_id} anchor r{revision} updated ({patch_kind:?}): {}",
                     changed_fields.join(", ")
                 ));
+            }
+            RuntimeEvent::TaskUserDirectionsChanged {
+                task_id,
+                directive_revision,
+                retired_input_ids,
+            } => {
+                self.push_system(format!("task {task_id} user directions r{directive_revision}: retired {} prior source(s)",retired_input_ids.len()));
             }
             RuntimeEvent::TaskProgressUpdated {
                 task_id,
@@ -1762,11 +1777,25 @@ impl AppState {
                 output_tokens,
                 attempts,
                 retries,
+                usage,
                 ..
             } => {
                 self.input_tokens += input_tokens;
                 self.output_tokens += output_tokens;
-                let retry_note = if retries > 0 {
+                let retry_note = if let Some(trace) =
+                    usage.and_then(|usage| usage.attempt_accounting)
+                {
+                    let unknown = trace.admitted.saturating_sub(trace.fully_reported);
+                    let lower_bound = if trace.complete() {
+                        ""
+                    } else {
+                        " (tokens lower-bound)"
+                    };
+                    format!(
+                        " attempts={} reported_usage={} unconfirmed_usage={unknown}{lower_bound}",
+                        trace.admitted, trace.fully_reported
+                    )
+                } else if retries > 0 {
                     format!(" attempts={attempts} retries={retries} (tokens lower-bound)")
                 } else {
                     String::new()
@@ -1816,6 +1845,28 @@ impl AppState {
             RuntimeEvent::RunCompleted => {
                 self.busy = false;
                 self.status = "stopped".into();
+            }
+            RuntimeEvent::AutonomousExecutionReviewed {
+                review,
+                review_limit,
+                decisions_used,
+                ..
+            } => {
+                self.push_system(format!(
+                    "autonomous review {review}/{review_limit} after {decisions_used} decisions"
+                ));
+            }
+            RuntimeEvent::AutonomousExecutionContinued {
+                decisions_used,
+                decision_limit,
+                ..
+            } => {
+                self.push_system(format!("autonomous continuation after {decisions_used}/{decision_limit} decisions; task remains open"));
+            }
+            RuntimeEvent::AutonomousExecutionStopped { reason, .. } => {
+                self.push_system(format!(
+                    "autonomous execution yielded: {reason:?}; this does not close the task"
+                ));
             }
             RuntimeEvent::ContextFrameShadow { manifest } => {
                 // Shadow measurement: surface a compact line only; the

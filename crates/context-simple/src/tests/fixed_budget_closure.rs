@@ -501,12 +501,16 @@ async fn a_corrupt_page_does_not_block_the_continuation_walk() {
         passes += 1;
         assert!(passes <= 6, "the bad page must not stall the walk");
         let page = engine
-            .search_external_continuation(ContextSearchQuery::new("unique-token", 20), &token)
+            .search_external_report(ContextSearchQuery::new("unique-token", 20), Some(&token))
             .await
             .unwrap();
-        seen.extend(page.iter().map(|hit| hit.item_id));
-        let coverage = engine.last_search_coverage();
-        if coverage.complete {
+        seen.extend(page.hits.iter().map(|hit| hit.item_id));
+        let coverage = page.coverage;
+        assert!(
+            !coverage.complete,
+            "unread corrupt metadata is not a complete catalog"
+        );
+        if coverage.continuation.is_none() {
             break;
         }
         token = coverage
@@ -514,6 +518,15 @@ async fn a_corrupt_page_does_not_block_the_continuation_walk() {
             .clone()
             .expect("an incomplete pass issues the next continuation");
     }
+    assert!(
+        engine
+            .state
+            .lock()
+            .await
+            .pending_external_cards
+            .iter()
+            .any(|(id, _)| *id == bad_id)
+    );
     let expected: std::collections::HashSet<_> = ids.iter().copied().collect();
     let mut reachable = expected.clone();
     reachable.remove(&bad_id);

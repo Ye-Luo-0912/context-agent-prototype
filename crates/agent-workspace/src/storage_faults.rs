@@ -20,6 +20,11 @@ use std::sync::{Arc, Mutex};
 /// Which writes a fixture wants the filesystem to refuse.
 #[derive(Debug, Clone, Default)]
 pub struct StorageFaultPlan {
+    /// Refuse an artifact's file-data stability barrier before it is sealed.
+    pub refuse_artifact_file_sync: bool,
+    /// Refuse the directory barrier after its sealed rename. The returned
+    /// error must remain visible: no sealed locator is acknowledged.
+    pub refuse_artifact_directory_sync: bool,
     /// Refuse the authority-journal intent append inside `prepare`.
     /// Nothing is staged and no record exists afterwards.
     pub refuse_prepare_intent_append: bool,
@@ -31,6 +36,10 @@ pub struct StorageFaultPlan {
     /// already landed. The caller receives an applied-but-not-durably-
     /// acknowledged receipt; reopen must classify by hash evidence.
     pub refuse_commit_record_append: bool,
+    /// Test probe that leaves a project catalog staged until cancellation
+    /// or the configured delay expires.
+    #[cfg(feature = "test-faults")]
+    pub project_memory_prepare_delay: Option<std::time::Duration>,
 }
 
 /// The shared armed state behind one workspace handle.

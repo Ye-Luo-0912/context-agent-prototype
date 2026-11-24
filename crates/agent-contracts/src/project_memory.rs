@@ -1,0 +1,320 @@
+//! Model-facing queries and advisory results for published project notes.
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::{
+    AgentError, AgentResult, ContentDigest, FileBodyWindow, ResourceKey, RunId, TaskId,
+    TaskNoteApplicability, TaskNoteBasis, TaskNoteCoverage, TaskNoteKind, ToolFailureClass, TurnId,
+    VerificationProbe,
+};
+
+pub const PROJECT_MEMORY_TOOL: &str = "project.memory";
+pub const MAX_PROJECT_MEMORY_QUERY_CHARS: usize = 160;
+pub const MAX_PROJECT_MEMORY_HITS: usize = 4;
+pub const MAX_PROJECT_MEMORY_CURSOR_CHARS: usize = 96;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectMemoryQuery {
+    pub query: String,
+    pub limit: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    #[serde(default, skip_serializing_if = "ProjectMemoryView::is_full")]
+    pub view: ProjectMemoryView,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProjectMemoryView {
+    #[default]
+    Full,
+    Summary,
+}
+
+impl ProjectMemoryView {
+    fn is_full(&self) -> bool {
+        *self == Self::Full
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ProjectMemoryRequest {
+    Search(ProjectMemoryQuery),
+    Publish { id: String, expected_revision: u64 },
+    Withdraw { id: String, expected_revision: u64 },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProjectMemoryWriteKind {
+    Publish,
+    Withdraw,
+}
+
+/// Host-bound authority for one catalog change. The model supplies only the
+/// note identity and revision, never the project scope.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectMemoryWrite {
+    pub project: ContentDigest,
+    pub kind: ProjectMemoryWriteKind,
+    pub note_id: String,
+    pub note_revision: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProjectMemoryArguments {
+    op: String,
+    query: Option<String>,
+    limit: Option<usize>,
+    cursor: Option<String>,
+    view: Option<ProjectMemoryView>,
+    id: Option<String>,
+    expected_revision: Option<u64>,
+}
+
+impl ProjectMemoryRequest {
+    pub fn write_target(&self, project: ContentDigest) -> Option<ProjectMemoryWrite> {
+        let (kind, note_id, note_revision) = match self {
+            Self::Search(_) => return None,
+            Self::Publish {
+                id,
+                expected_revision,
+            } => (ProjectMemoryWriteKind::Publish, id, expected_revision),
+            Self::Withdraw {
+                id,
+                expected_revision,
+            } => (ProjectMemoryWriteKind::Withdraw, id, expected_revision),
+        };
+        Some(ProjectMemoryWrite {
+            project,
+            kind,
+            note_id: note_id.clone(),
+            note_revision: *note_revision,
+        })
+    }
+
+    /// Shared decoder for the built-in handler and host effect binding.
+    pub fn from_tool_arguments(arguments: &Value) -> AgentResult<Self> {
+        let args = ProjectMemoryArguments::deserialize(arguments)
+            .map_err(|error| AgentError::InvalidRequest(format!("project.memory: {error}")))?;
+        let invalid = || {
+            AgentError::InvalidRequest(
+            "project.memory requires search with query, or publish/withdraw with a note ID and revision".into()
+        )
+        };
+        let request = match args.op.as_str() {
+            "search" if args.id.is_none() && args.expected_revision.is_none() => {
+                Self::Search(ProjectMemoryQuery {
+                    query: args.query.ok_or_else(invalid)?,
+                    limit: args.limit.unwrap_or(3),
+                    cursor: args.cursor,
+                    view: args.view.unwrap_or_default(),
+                })
+            }
+            "publish" | "withdraw"
+                if args.query.is_none()
+                    && args.limit.is_none()
+                    && args.cursor.is_none()
+                    && args.view.is_none() =>
+            {
+                let id = args.id.ok_or_else(invalid)?;
+                let expected_revision = args.expected_revision.ok_or_else(invalid)?;
+                if args.op == "publish" {
+                    Self::Publish {
+                        id,
+                        expected_revision,
+                    }
+                } else {
+                    Self::Withdraw {
+                        id,
+                        expected_revision,
+                    }
+                }
+            }
+            _ => return Err(invalid()),
+        };
+        request.validate().map_err(AgentError::InvalidRequest)?;
+        Ok(request)
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        match self {
+            Self::Search(query) => query.validate(),
+            Self::Publish {
+                id,
+                expected_revision,
+            }
+            | Self::Withdraw {
+                id,
+                expected_revision,
+            } => {
+                crate::validate_note_id(id)?;
+                if *expected_revision == 0 {
+                    return Err("project memory writes require an exact note revision".into());
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+impl ProjectMemoryQuery {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.query.trim().is_empty()
+            || self.query.chars().count() > MAX_PROJECT_MEMORY_QUERY_CHARS
+        {
+            return Err("project memory query must contain 1..=160 characters".into());
+        }
+        if !(1..=MAX_PROJECT_MEMORY_HITS).contains(&self.limit) {
+            return Err("project memory limit must be 1..=4".into());
+        }
+        if self.cursor.as_ref().is_some_and(|cursor| {
+            cursor.is_empty() || cursor.len() > MAX_PROJECT_MEMORY_CURSOR_CHARS
+        }) {
+            return Err("invalid project memory cursor".into());
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProjectMemoryStatus {
+    SourcesUnchanged,
+    SourceChanged,
+    SourceMissing,
+    EvidenceMissing,
+    EvidenceInvalid,
+    NeedsRevalidation,
+    Historical,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProjectArtifactStatus {
+    Verified,
+    Missing,
+    Invalid,
+    Unavailable,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectMemoryEvidence {
+    pub run_id: RunId,
+    pub turn_id: TurnId,
+    pub call_id: String,
+    pub tool: String,
+    pub ok: bool,
+    pub failure: Option<ToolFailureClass>,
+    pub summary: String,
+    pub output_digest: ContentDigest,
+    pub resources: Vec<ResourceKey>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub absent_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_body: Option<FileBodyWindow>,
+    pub verification: Option<VerificationProbe>,
+    pub artifact: Option<ProjectArtifactStatus>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectMemoryHit {
+    pub memory_id: ContentDigest,
+    pub source_session: String,
+    pub task_id: TaskId,
+    pub note_id: String,
+    pub note_revision: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces_revision: Option<u64>,
+    #[serde(default)]
+    pub source_directive_revision: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_basis: Option<TaskNoteBasis>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publisher_directive_revision: Option<u64>,
+    #[serde(default)]
+    pub applicability: TaskNoteApplicability,
+    #[serde(default)]
+    pub coverage: TaskNoteCoverage,
+    pub kind: TaskNoteKind,
+    pub claim: String,
+    pub status: ProjectMemoryStatus,
+    pub changed_resources: Vec<String>,
+    pub missing_resources: Vec<String>,
+    pub evidence: Vec<ProjectMemoryEvidence>,
+    /// Present in the requested summary view. Use the full memory ID with
+    /// the default view and compare the note revision to read these rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence_count: Option<usize>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectMemoryPage {
+    pub shown: usize,
+    pub matching: usize,
+    pub source_current: usize,
+    #[serde(default)]
+    pub usable: usize,
+    pub invalidated: usize,
+    pub has_more: bool,
+}
+
+/// A bounded scan beyond the ranked page, when it has no usable hit.
+/// The recommendation is advisory and does not advance the ranked cursor.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectMemoryLookahead {
+    pub reviewed: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recommendation: Option<ProjectMemoryHit>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectMemoryContinuation {
+    pub name: String,
+    pub arguments: ProjectMemoryRequest,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectMemorySearch {
+    // Keep actionable coverage before the potentially long evidence rows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page: Option<ProjectMemoryPage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lookahead: Option<ProjectMemoryLookahead>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suggested_next_call: Option<ProjectMemoryContinuation>,
+    #[serde(default, skip_serializing_if = "ProjectMemoryView::is_full")]
+    pub view: ProjectMemoryView,
+    pub matches: Vec<ProjectMemoryHit>,
+    pub matching: usize,
+    pub truncated: bool,
+    /// Resume the same query at the first match not shown in this response.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_cursor: Option<String>,
+    /// Published notes describe historical observations and model claims.
+    pub advisory_only: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn memory_search_keeps_the_existing_wire_shape_and_accepts_a_cursor() {
+        let original = json!({"op":"search","query":"source","limit":3});
+        let request: ProjectMemoryRequest = serde_json::from_value(original.clone()).unwrap();
+        assert_eq!(serde_json::to_value(request).unwrap(), original);
+
+        let mut continued = original;
+        continued["cursor"] = json!("opaque cursor");
+        let request: ProjectMemoryRequest = serde_json::from_value(continued.clone()).unwrap();
+        assert_eq!(serde_json::to_value(request).unwrap(), continued);
+        continued["unexpected"] = json!(true);
+        assert!(serde_json::from_value::<ProjectMemoryRequest>(continued).is_err());
+    }
+}

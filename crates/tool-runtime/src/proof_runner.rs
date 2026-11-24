@@ -22,7 +22,7 @@ use agent_workspace::Workspace;
 use serde_json::json;
 
 use crate::VERIFY_RUN_TOOL_NAME;
-use crate::tools::{ProcessArgs, ProcessInvocation, ProcessRunTool};
+use crate::tools::{ProcessInvocation, ProcessRunTool};
 use crate::verification::{VerificationRecipes, recipe_exact_identity};
 
 /// Runs host-owned verification recipes for the completion-gate
@@ -46,6 +46,16 @@ pub struct RecipeProofRun {
 }
 
 impl RecipeProofRunner {
+    pub fn workspace_scope_identity(&self) -> Option<String> {
+        self.workspace
+            .task_binding()
+            .map(|binding| binding.fingerprint())
+    }
+
+    pub fn workspace_task_id(&self) -> Option<agent_contracts::TaskId> {
+        self.workspace.task_binding().map(|binding| binding.task_id)
+    }
+
     /// Constructs only when the recipe table carries a host-effect policy;
     /// an empty or unregistered table refuses to exist rather than minting
     /// proof without authority.
@@ -124,6 +134,7 @@ impl RecipeProofRunner {
                 "verification recipe '{recipe_id}' is not an exact current-world recipe"
             )));
         }
+        recipe.check_fixtures(&self.workspace)?;
         let identity = recipe_exact_identity(&self.recipes, recipe, &self.workspace).ok_or_else(
             || {
                 AgentError::InvalidRequest(format!(
@@ -146,18 +157,12 @@ impl RecipeProofRunner {
                 call_id: "host-proof",
                 authority_arguments: &json!({ "recipe_id": recipe_id }),
                 authority_policy: &policy,
-                args: ProcessArgs {
-                    argv: recipe.argv.clone(),
-                    cwd: recipe.cwd.clone(),
-                    env: recipe
-                        .env
-                        .iter()
-                        .map(|(key, value)| (key.clone(), value.clone()))
-                        .collect(),
-                    timeout_ms: recipe.timeout_ms,
-                },
+                args: recipe.into(),
                 effect_context: None,
                 cancel,
+                sandbox: recipe.sandbox,
+                sandbox_read_roots: &recipe.sandbox_read_roots,
+                resources: recipe.resources,
                 host_trusted: true,
             })
             .await?;

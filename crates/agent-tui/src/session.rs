@@ -119,6 +119,10 @@ const DRAIN_BUDGET_PER_FRAME: usize = 2048;
 /// draw loop, so a slow disk never freezes the operator's input.
 #[derive(Debug)]
 enum SessionCommand {
+    UserDirections {
+        action: UserDirectionAction,
+        observed: Option<TaskId>,
+    },
     Work {
         goal: String,
     },
@@ -152,6 +156,13 @@ enum SessionCommand {
     Input {
         text: String,
     },
+}
+
+#[derive(Debug)]
+enum UserDirectionAction {
+    List,
+    Replace(String),
+    Forget(agent_contracts::RuntimeInputId),
 }
 
 /// A view fact a command resolved off the draw loop. The loop applies it, so
@@ -475,9 +486,87 @@ async fn run_command_worker(
             SessionCommand::Input { text } => {
                 // R6: ordinary text rides the same lane, so a correction
                 // typed after `/task B` cannot overtake it.
-                if let Err(error) = handle.user_message(text).await {
+                let result = async {
+                    let status = handle.status_snapshot().await?;
+                    if let (Some(task), Some(_)) = (status.focus_task_id, status.active_turn_id) {
+                        match handle.steer_active_task(text, Some(task)).await? {
+                            agent_runtime::SteeringOutcome::Accepted { .. } => Ok(()),
+                            agent_runtime::SteeringOutcome::Rejected { rejection, .. } => {
+                                Err(agent_contracts::AgentError::InvalidRequest(format!(
+                                    "steering rejected: {rejection:?}"
+                                )))
+                            }
+                        }
+                    } else {
+                        handle.user_message(text).await
+                    }
+                }
+                .await;
+                if let Err(error) = result {
                     let _ = notice_tx.try_send(format!("input not accepted: {error}"));
                 }
+            }
+            SessionCommand::UserDirections { action, observed } => {
+                let result = async {
+                    let view = handle.user_directions().await?.ok_or_else(|| {
+                        agent_contracts::AgentError::InvalidRequest("no active task".into())
+                    })?;
+                    if !matches!(action, UserDirectionAction::List)
+                        && observed != Some(view.task_id)
+                    {
+                        return Err(agent_contracts::AgentError::InvalidRequest(
+                            "the observed task changed; inspect /requirements again".into(),
+                        ));
+                    }
+                    match action {
+                        UserDirectionAction::List => {
+                            let mut lines = vec![format!(
+                                "User requirements for {} (revision {}, earlier coverage {}):",
+                                view.task_id,
+                                view.revision,
+                                if view.complete {
+                                    "complete"
+                                } else {
+                                    "legacy/incomplete"
+                                }
+                            )];
+                            for source in view.prior {
+                                lines.push(format!(
+                                    "{}: {}",
+                                    source.input_id.expect("retained source"),
+                                    source.preview
+                                ));
+                            }
+                            if let Some(source) = view.current {
+                                lines.push(format!(
+                                    "current {}: {}",
+                                    source.input_id.expect("retained source"),
+                                    source.preview
+                                ));
+                            }
+                            Ok(lines.join("\n"))
+                        }
+                        UserDirectionAction::Replace(text) => {
+                            handle
+                                .replace_user_directions(view.task_id, view.revision, text)
+                                .await?;
+                            Ok("Replacement user requirements accepted.".into())
+                        }
+                        UserDirectionAction::Forget(id) => {
+                            let revision = handle
+                                .forget_user_directions(view.task_id, view.revision, vec![id])
+                                .await?;
+                            Ok(format!(
+                                "Prior user requirement retired at revision {revision}."
+                            ))
+                        }
+                    }
+                }
+                .await;
+                let _ = notice_tx.try_send(match result {
+                    Ok(line) => line,
+                    Err(error) => format!("requirements: {error}"),
+                });
             }
         }
         // The Runtime interaction for this command completed — its outcome
@@ -588,9 +677,7 @@ pub(crate) async fn run_session<S: UiSource, O: UiSink>(
         ));
     }
     if defer_proof {
-        app.push_system(
-            "deferred proof refresh: enabled (--defer-proof); default stays inline".into(),
-        );
+        app.push_system("proof refresh runs in background; legacy --defer-proof accepted".into());
     }
     app.state_dir = checkpoint_dir.parent().map(std::path::Path::to_path_buf);
 
@@ -1073,6 +1160,46 @@ async fn dispatch_command(
         });
         return Ok(true);
     }
+    if trimmed == "/requirements" {
+        submit_command(
+            commands,
+            app,
+            SessionCommand::UserDirections {
+                action: UserDirectionAction::List,
+                observed,
+            },
+        );
+        return Ok(true);
+    }
+    if let Some(content) = trimmed.strip_prefix("/requirements replace ") {
+        submit_command(
+            commands,
+            app,
+            SessionCommand::UserDirections {
+                action: UserDirectionAction::Replace(content.to_string()),
+                observed,
+            },
+        );
+        return Ok(true);
+    }
+    if let Some(id) = trimmed.strip_prefix("/requirements forget ") {
+        match id.trim().parse() {
+            Ok(id) => {
+                submit_command(
+                    commands,
+                    app,
+                    SessionCommand::UserDirections {
+                        action: UserDirectionAction::Forget(id),
+                        observed,
+                    },
+                );
+            }
+            Err(_) => {
+                app.push_system("Use an input id shown by /requirements".to_string());
+            }
+        }
+        return Ok(true);
+    }
     if let Some(summary) = trimmed.strip_prefix("/done ") {
         // Queued for ordering and checked against the observed task in the
         // worker (CompleteTask has no identity-expecting variant yet).
@@ -1235,12 +1362,15 @@ pub(crate) fn load_runtime_checkpoint(
 
 /// The product command list `/help` renders. Kept in one place so the
 /// welcome hint and the help output cannot drift apart.
-const HELP_LINES: [&str; 19] = [
+const HELP_LINES: [&str; 22] = [
     "/focus <directive> - point the runtime at a task directive",
     "/work <goal> - start (or resume) a long task with task.manage available",
     "/plan - show the active task's checklist, next action and open loops",
     "/review - show what changed, what was checked, what remains",
     "/pin <note> - pin a durable note into the working set",
+    "/requirements - list retained user requirements and source ids",
+    "/requirements replace <text> - explicitly replace the retained user directions",
+    "/requirements forget <input-id> - retire one prior user direction",
     "/done <summary> - close the current task with a summary",
     "/context - inspect the selected working context",
     "/status - run, task anchor, recovery debts, last checkpoint",
@@ -1313,33 +1443,48 @@ fn format_plan_lines(view: &agent_contracts::TaskAnchorView) -> Vec<String> {
     lines
 }
 
-/// Resume discovery: the newest saved checkpoint in the store. A missing
-/// or empty store is a configuration error with the fix in the message.
+/// Startup must not turn an incomplete directory enumeration into "latest".
+/// Keep the scan bounded, reject link candidates and fail on metadata errors.
 pub(crate) fn resolve_latest_checkpoint(
-    dir: &std::path::Path,
+    directory: &std::path::Path,
 ) -> anyhow::Result<std::path::PathBuf> {
-    let mut newest: Option<(std::time::SystemTime, std::path::PathBuf)> = None;
-    for entry in std::fs::read_dir(dir)?.flatten() {
+    let metadata = std::fs::symlink_metadata(directory).map_err(|error| {
+        anyhow::Error::new(error).context(format!(
+            "cannot open checkpoint directory {}; no task was restarted",
+            directory.display()
+        ))
+    })?;
+    super::ensure_ordinary_state_entry(directory, &metadata)?;
+    if !metadata.is_dir() {
+        anyhow::bail!("checkpoint path is not an ordinary directory");
+    }
+    let mut latest = None;
+    for (index, entry) in std::fs::read_dir(directory)?.enumerate() {
+        if index >= 4096 {
+            anyhow::bail!("checkpoint enumeration limit reached; pass an explicit --restore path");
+        }
+        let entry = entry?;
         let path = entry.path();
         if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
             continue;
         }
-        let modified = entry
-            .metadata()
-            .and_then(|metadata| metadata.modified())
-            .unwrap_or(std::time::SystemTime::UNIX_EPOCH);
-        let replaces = match &newest {
-            None => true,
-            Some((newest_at, _)) => modified > *newest_at,
-        };
-        if replaces {
-            newest = Some((modified, path));
+        let metadata = std::fs::symlink_metadata(&path)?;
+        super::ensure_ordinary_state_entry(&path, &metadata)?;
+        if !metadata.is_file() {
+            anyhow::bail!(
+                "checkpoint candidate is not an ordinary file: {}",
+                path.display()
+            );
+        }
+        let key = (metadata.modified()?, path);
+        if latest.as_ref().is_none_or(|old| key > *old) {
+            latest = Some(key);
         }
     }
-    newest.map(|(_, path)| path).ok_or_else(|| {
+    latest.map(|(_, path)| path).ok_or_else(|| {
         anyhow::anyhow!(
-            "no checkpoint found in {}: /checkpoint saves one, or pass --restore=<file>              for an explicit path",
-            dir.display()
+            "no checkpoint found in {}; no restore was authorized",
+            directory.display()
         )
     })
 }
@@ -1392,6 +1537,8 @@ mod plan_format_tests {
 
     fn view() -> agent_contracts::TaskAnchorView {
         agent_contracts::TaskAnchorView {
+            user_directives: None,
+            validation_checks: Vec::new(),
             revision: 7,
             original_goal: "migrate the config module".into(),
             current_interpretation: String::new(),
@@ -1405,6 +1552,7 @@ mod plan_format_tests {
             ],
             open_loops: vec!["confirm old default behavior".into()],
             next_action: "edit the parser and add a regression".into(),
+            continuation: None,
         }
     }
 
@@ -1499,6 +1647,29 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("no checkpoint found"), "{error}");
+    }
+
+    #[test]
+    fn latest_checkpoint_refuses_non_files_and_an_incomplete_bounded_scan() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("directory.json")).unwrap();
+        assert!(
+            resolve_latest_checkpoint(dir.path())
+                .unwrap_err()
+                .to_string()
+                .contains("not an ordinary file")
+        );
+
+        let many = tempfile::tempdir().unwrap();
+        for index in 0..4097 {
+            std::fs::write(many.path().join(format!("{index}.txt")), b"").unwrap();
+        }
+        assert!(
+            resolve_latest_checkpoint(many.path())
+                .unwrap_err()
+                .to_string()
+                .contains("enumeration limit")
+        );
     }
 
     #[test]
@@ -1838,12 +2009,14 @@ mod tui_e2e {
                             }),
                         }],
                         usage: Default::default(),
+                        response_state: None,
                     });
                 }
                 Ok(ModelOutput {
                     content: "[scripted] work delivered".into(),
                     tool_calls: Vec::new(),
                     usage: Default::default(),
+                    response_state: None,
                 })
             }
         }
@@ -1962,6 +2135,7 @@ mod tui_e2e {
                     content: format!("[scripted] turn {call} done"),
                     tool_calls: Vec::new(),
                     usage: Default::default(),
+                    response_state: None,
                 })
             }
         }
@@ -2080,6 +2254,7 @@ mod tui_e2e {
                         }),
                     }],
                     usage: Default::default(),
+                    response_state: None,
                 })
             }
         }
@@ -2228,6 +2403,7 @@ mod tui_e2e {
                             arguments: serde_json::json!({ "path": "service.txt" }),
                         }],
                         usage: Default::default(),
+                        response_state: None,
                     });
                 }
                 let read_the_file = request.messages.iter().any(|message| {
@@ -2245,12 +2421,14 @@ mod tui_e2e {
                             }),
                         }],
                         usage: Default::default(),
+                        response_state: None,
                     });
                 }
                 Ok(ModelOutput {
                     content: "[scripted] fix delivered".into(),
                     tool_calls: Vec::new(),
                     usage: Default::default(),
+                    response_state: None,
                 })
             }
         }
@@ -2411,6 +2589,7 @@ mod tui_e2e {
                 content: "[scripted] turn done".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         }
     }

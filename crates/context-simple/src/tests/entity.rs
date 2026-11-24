@@ -917,7 +917,7 @@ fn fs_read(call_id: &str, path: &str) -> ToolOutput {
         summary: "read".into(),
         model_content: "     1 | fn body() {}".into(),
         artifact_ref: None,
-        metadata: serde_json::json!({"path": path}),
+        metadata: serde_json::json!({"path": path, "revision": "test-rev", "start_line": 1, "end_line": 1}),
     }
 }
 
@@ -1137,6 +1137,7 @@ async fn fs_read_reread_classes_and_selected_attribution() {
         "selected tokens must carry kind/source: {:?}",
         snapshot.selected
     );
+    super::harness::acknowledge_all(&engine, &snapshot).await;
     engine
         .ingest(ContextIngress::ToolObservation {
             facts: None,
@@ -1177,7 +1178,7 @@ async fn fs_read_of_a_descriptorized_body_is_selected_descriptor() {
     // CTX-1/E01: descriptor pricing needs a real window now — an identity
     // hint alone no longer omits the body. A whole-file window of the same
     // revision drives the same descriptor stamp.
-    engine
+    let preview = engine
         .materialize(ContextQuery {
             current_input: "inspect src/a.rs".into(),
             budget_tokens: 10_000,
@@ -1196,10 +1197,13 @@ async fn fs_read_of_a_descriptorized_body_is_selected_descriptor() {
         })
         .await
         .unwrap();
+    super::harness::acknowledge_all(&engine, &preview).await;
+    let mut reread = fs_read("2", "src/a.rs");
+    reread.metadata["revision"] = serde_json::json!("rev");
     engine
         .ingest(ContextIngress::ToolObservation {
             facts: None,
-            output: fs_read("2", "src/a.rs"),
+            output: reread,
             scope_id: None,
         })
         .await
@@ -1303,6 +1307,158 @@ async fn fs_read_reread_warm_and_stored() {
         .unwrap();
     let state = engine.state.lock().await;
     assert_eq!(state.reread_stored, 1);
+}
+
+#[tokio::test]
+async fn prior_turn_read_is_fetchable_and_returns_on_demand() {
+    let engine = SimpleContextEngine::new(SimpleContextConfig::default());
+    open_focus(&engine, "review totals").await;
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "inspect records".into(),
+        })
+        .await
+        .unwrap();
+    let read = fs_read("read", "data/lines.txt");
+    let body = read.model_content.clone();
+    engine
+        .ingest(ContextIngress::ToolObservation {
+            facts: None,
+            output: read,
+            scope_id: None,
+        })
+        .await
+        .unwrap();
+    let query = |text: &str| ContextQuery {
+        current_input: text.into(),
+        budget_tokens: 8192,
+        hints: ContextHints::default(),
+    };
+    let warm = engine.materialize(query("inspect records")).await.unwrap();
+    let id = warm
+        .items
+        .iter()
+        .find(|i| i.content == body)
+        .unwrap()
+        .item_id;
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "check the totals".into(),
+        })
+        .await
+        .unwrap();
+    let cold = engine.materialize(query("check the totals")).await.unwrap();
+    assert!(!cold.items.iter().any(|i| i.item_id == id));
+    assert!(!cold.selected.iter().any(|i| i.item_id == id));
+    assert!(
+        cold.external
+            .iter()
+            .any(|i| i.item_id == id && !i.context_ref.summary.contains(&body))
+    );
+    super::harness::acknowledge_all(&engine, &cold).await;
+    assert_eq!(
+        engine.fetch_external(id).await.unwrap().unwrap().content,
+        body
+    );
+    let named = engine.materialize(query("open lines.txt")).await.unwrap();
+    assert!(
+        named
+            .items
+            .iter()
+            .chain(&named.foreground)
+            .any(|i| i.item_id == id && i.content == body)
+    );
+    let mut required = query("check the totals");
+    required
+        .hints
+        .anchor_roots
+        .push(agent_contracts::AnchorRootClaim {
+            item_ref: id.to_string(),
+            strength: agent_contracts::AnchorRootStrength::PromptRequired,
+            source_field_id: "test".into(),
+            ..Default::default()
+        });
+    let required = engine.materialize(required).await.unwrap();
+    assert!(required.required_item_ids.contains(&id));
+    assert!(
+        required
+            .items
+            .iter()
+            .any(|i| i.item_id == id && i.content == body)
+    );
+}
+
+#[tokio::test]
+async fn cold_read_groups_and_explicit_direction_edits_select_only_the_requested_evidence() {
+    use agent_contracts::{TaskAnchorView, UserDirectiveHistoryView};
+    let engine = SimpleContextEngine::new(SimpleContextConfig::default());
+    let task_id = open_focus(&engine, "review the inputs").await;
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "check draft.txt".into(),
+        })
+        .await
+        .unwrap();
+    let paths = [
+        "audit-north.csv",
+        "audit-south.csv",
+        "draft.txt",
+        "receipt.txt",
+    ];
+    for path in paths {
+        engine
+            .ingest(ContextIngress::ToolObservation {
+                facts: None,
+                output: fs_read(path, path),
+                scope_id: None,
+            })
+            .await
+            .unwrap();
+    }
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: "compare the audits".into(),
+        })
+        .await
+        .unwrap();
+    let mut query = ContextQuery {
+        current_input: "compare the audits".into(),
+        budget_tokens: 8192,
+        hints: ContextHints::default(),
+    };
+    let body_paths = |frame: &agent_contracts::MaterializedContext| {
+        frame
+            .items
+            .iter()
+            .chain(&frame.foreground)
+            .filter_map(|item| item.file_path.clone())
+            .collect::<std::collections::HashSet<_>>()
+    };
+    let adjacent = engine.materialize(query.clone()).await.unwrap();
+    assert_eq!(
+        body_paths(&adjacent),
+        paths[..3].iter().map(|p| p.to_string()).collect()
+    );
+    query.hints.task = Some(TaskAnchorView {
+        user_directives: Some(Box::new(UserDirectiveHistoryView {
+            task_id,
+            prior: Vec::new(),
+            complete: true,
+            explicitly_edited: true,
+        })),
+        ..Default::default()
+    });
+    let edited = engine.materialize(query).await.unwrap();
+    assert_eq!(
+        body_paths(&edited),
+        paths[..2].iter().map(|p| p.to_string()).collect()
+    );
+    assert!(
+        edited
+            .external
+            .iter()
+            .any(|entry| entry.file_path.as_deref() == Some("draft.txt"))
+    );
 }
 
 #[tokio::test]

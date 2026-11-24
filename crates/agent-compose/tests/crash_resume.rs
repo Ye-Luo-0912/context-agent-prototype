@@ -62,12 +62,14 @@ impl ModelTransport for ScriptedWriteModel {
                     }),
                 }],
                 usage: Default::default(),
+                response_state: None,
             });
         }
         Ok(ModelOutput {
             content: "[scripted] wrote hello.txt - crash flow turn complete.".into(),
             tool_calls: Vec::new(),
             usage: Default::default(),
+            response_state: None,
         })
     }
 }

@@ -1,10 +1,42 @@
 use super::*;
 
 use crate::task::COMPLETION_REPAIR_VIEW_CHARS;
+use agent_contracts::ModelMessage;
+
+#[cfg(test)]
+#[path = "final_pack_body_tests.rs"]
+mod final_pack_body_tests;
+
+fn related_foreground_resources(
+    progress: Option<&TaskProgressView>,
+    fallback: Vec<ResourceKey>,
+) -> Vec<ResourceKey> {
+    let mut sources = progress
+        .map(|view| view.related_sources.clone())
+        .unwrap_or_default();
+    for source in fallback {
+        if !sources.iter().any(|old| old.path == source.path) {
+            sources.push(source);
+        }
+    }
+    sources.truncate(agent_contracts::MAX_FOREGROUND_RESOURCES);
+    sources
+}
 
 fn is_required_context_body(materialized: &MaterializedContext, item: &MaterializedItem) -> bool {
     item.retention == ContextRetention::Pinned
         || materialized.required_item_ids.contains(&item.item_id)
+}
+
+fn selected_body_tokens(materialized: &MaterializedContext, item: &MaterializedItem) -> usize {
+    materialized
+        .selected
+        .iter()
+        .find(|selection| selection.item_id == item.item_id)
+        .map_or_else(
+            || approx_tokens(&item.content),
+            |selection| selection.approx_tokens,
+        )
 }
 
 /// T1 (R1): one trim candidate of the final packing layer. The view spans
@@ -77,7 +109,7 @@ fn largest_final_pack_candidate(
                 index,
                 identity: item.item_id.to_string(),
                 required: is_required_context_body(materialized, item),
-                approx_size: approx_tokens(&item.content),
+                approx_size: selected_body_tokens(materialized, item),
             },
             &mut best,
         );
@@ -110,6 +142,13 @@ fn largest_final_pack_candidate(
 }
 
 fn final_pack_window_covers(candidate: &MaterializedItem, dropped: &MaterializedItem) -> bool {
+    // A file window covers file evidence, never the additional semantics of
+    // an Error, partial observation, note or edit receipt.
+    if !crate::prompt::complete_file_body_item(candidate)
+        || !crate::prompt::complete_file_body_item(dropped)
+    {
+        return false;
+    }
     // W02: a remaining copy proves the dropped body is still visible only
     // under the R09 interval rule — same path and revision, and the
     // candidate's window contains the dropped record's interval. The old
@@ -180,13 +219,16 @@ fn record_final_pack_drop(
     dropped: &MaterializedItem,
     required: bool,
     active_anchor_revision: u64,
+    request_body_windows: &[agent_contracts::FileBodyWindow],
 ) -> bool {
     // The same body may legitimately live in both the selected and the
     // foreground layer (a resource that was both scored and explicitly
     // requested). Removing one copy is not a miss while another copy of
     // the same body stays in the final frame; recording a
     // `BudgetExcluded` entry for it would misclassify a body that remains
-    // visible to the model.
+    // visible to the model. Retained protocol and actually restored bodies
+    // are equally valid file-body proof. These windows come from the same
+    // assembly generation that final packing is pricing.
     let still_visible = materialized
         .items
         .iter()
@@ -194,8 +236,13 @@ fn record_final_pack_drop(
         .any(|item| {
             // The same source may have multiple, differently clipped
             // projections. Only an exact complete projection is a copy;
-            // equal bytes from another source are not attributed evidence.
+            // rendering metadata must match too: it controls body omission,
+            // receipt projection and the evidence's semantic header.
             (item.item_id == dropped.item_id
+                && item.kind == dropped.kind
+                && item.scope == dropped.scope
+                && item.source == dropped.source
+                && item.semantic == dropped.semantic
                 && item.content == dropped.content
                 && item.file_path == dropped.file_path
                 && item.file_revision == dropped.file_revision
@@ -204,7 +251,7 @@ fn record_final_pack_drop(
                 && !item.partial_body)
                 || final_pack_window_covers(item, dropped)
         });
-    if still_visible {
+    if still_visible || crate::prompt::omit_selected_file_body(dropped, request_body_windows) {
         return false;
     }
     let miss = ContextMaterializationMiss {
@@ -318,6 +365,8 @@ pub(super) struct ModelRoundPlan {
     pub(super) model_round: usize,
     pub(super) turn_frame: TurnFrame,
     pub(super) retained_turn_exchanges: usize,
+    /// Local non-consuming preview passes, never provider/tool retries.
+    pub(super) budget_repack_passes: u8,
     pub(super) runtime_focus: Option<agent_contracts::FocusState>,
     pub(super) task_view: Option<agent_contracts::TaskAnchorView>,
     pub(super) base_progress_view: Option<agent_contracts::TaskProgressView>,
@@ -331,33 +380,228 @@ pub(super) struct ModelRoundPlan {
     pub(super) proof_surface_available: bool,
 }
 
-/// The conservative input-token estimate of one assembled request: the wire
-/// form of the final message list plus the wire form of its tool schemas.
-/// The provider ingests exactly these bytes, so this is the honest measure
-/// the published accounting uses.
-fn assembled_input_total(input: &ModelInput) -> usize {
-    approx_layer_tokens(&input.into_messages()) + approx_layer_tokens(&input.tool_schemas)
+const MAX_BUDGET_REPACK_PASSES: u8 = 3;
+
+/// Bounded retry of preparation only. Whole settled exchanges already
+/// have their observations in Context/artifacts; the full audit TurnFrame
+/// and user directive stay unchanged. Refuse to compact malformed/in-flight
+/// groups, and never turn a preview retry into effect replay.
+fn next_budget_repack_keep(frame: &TurnFrame, keep: usize, passes: u8) -> Option<usize> {
+    if passes >= MAX_BUDGET_REPACK_PASSES {
+        return None;
+    }
+    let starts: Vec<_> = frame
+        .steps
+        .iter()
+        .enumerate()
+        .filter_map(|(i, step)| {
+            matches!(step, TurnFrameStep::AssistantToolCalls { .. }).then_some(i)
+        })
+        .collect();
+    let effective = keep.min(starts.len());
+    if effective == 0 {
+        return None;
+    }
+    for (group, &start) in starts.iter().enumerate() {
+        let TurnFrameStep::AssistantToolCalls { calls, .. } = &frame.steps[start] else {
+            unreachable!()
+        };
+        let end = starts.get(group + 1).copied().unwrap_or(frame.steps.len());
+        let expected: HashSet<_> = calls.iter().map(|call| call.id.as_str()).collect();
+        let results: Vec<_> = frame.steps[start + 1..end]
+            .iter()
+            .filter_map(|step| match step {
+                TurnFrameStep::ToolResult { output, .. } => Some(output.call_id.as_str()),
+                _ => None,
+            })
+            .collect();
+        if expected.len() != calls.len()
+            || results.len() != calls.len()
+            || results.into_iter().collect::<HashSet<_>>() != expected
+        {
+            return None;
+        }
+    }
+    Some(match passes {
+        0 => effective - 1,
+        1 => effective / 2,
+        _ => 0,
+    })
 }
 
-/// T1 (R2): the one immutable publish state of final packing. The request
-/// input, its body-cache accounting and every count derived from them come
-/// from the SAME assembly generation. All packing mutations — body drops,
-/// schema omissions, the settlement-projection revocation — rebuild this
-/// state through one recompute step, so no branch can leave a stale count
-/// behind for the budget check or the Ready report.
-struct FinalPackInputs {
+/// The conservative input-token estimate of one assembled request: the wire
+/// form of the final message list plus the wire form of its tool schemas.
+/// Ciphertext continuation is planned using completed-response estimates;
+/// public bytes/schemas retain the shared estimator. This is not billing.
+fn assembled_input_total(input: &ModelInput) -> usize {
+    crate::budget::model_message_tokens(&input.into_messages())
+        .saturating_add(approx_layer_tokens(&input.tool_schemas))
+}
+
+/// One assembled view and the counts for its current contents.
+struct FinalPackView {
     input: ModelInput,
     body_cache_stats: crate::prompt::ProtocolBodyAssemblyStats,
-    input_total: usize,
-    packing_input: Option<ModelInput>,
-    packing_total: Option<usize>,
+    total: usize,
+}
+
+impl FinalPackView {
+    fn new(input: ModelInput, body_cache_stats: crate::prompt::ProtocolBodyAssemblyStats) -> Self {
+        let total = assembled_input_total(&input);
+        Self {
+            input,
+            body_cache_stats,
+            total,
+        }
+    }
+}
+
+struct FinalPackInputs {
+    actual: FinalPackView,
+    counterfactual: Option<FinalPackView>,
 }
 
 impl FinalPackInputs {
     /// The conservative total the final budget check prices: the diagnostic
     /// packing probe when one exists, otherwise the actual request.
     fn packed_total(&self) -> usize {
-        self.packing_total.unwrap_or(self.input_total)
+        self.counterfactual
+            .as_ref()
+            .map_or(self.actual.total, |view| view.total)
+    }
+
+    fn restored_body_count(&self) -> usize {
+        let actual = self.actual.body_cache_stats.restored;
+        self.counterfactual
+            .as_ref()
+            .map_or(actual, |view| actual.max(view.body_cache_stats.restored)) as usize
+    }
+
+    fn views_mut(&mut self) -> impl Iterator<Item = &mut FinalPackView> {
+        std::iter::once(&mut self.actual).chain(self.counterfactual.iter_mut())
+    }
+
+    fn append_message_if_fits(
+        &mut self,
+        message: &agent_contracts::ModelMessage,
+        limit: usize,
+        frame: fn(&mut ModelInput) -> &mut Vec<agent_contracts::ModelMessage>,
+    ) -> bool {
+        let original_totals = [
+            Some(self.actual.total),
+            self.counterfactual.as_ref().map(|view| view.total),
+        ];
+        for view in self.views_mut() {
+            frame(&mut view.input).push(message.clone());
+            view.total = assembled_input_total(&view.input);
+        }
+        if self.actual.total <= limit && self.packed_total() <= limit {
+            return true;
+        }
+        for (view, total) in self.views_mut().zip(original_totals.into_iter().flatten()) {
+            frame(&mut view.input).pop();
+            view.total = total;
+        }
+        false
+    }
+
+    // These optional messages have assembler-owned slots and cannot affect
+    // selection, file coverage, or the tool surface. Reprice the complete
+    // views after editing the slots, without assembling either view again.
+    fn limit_external_refs(
+        &mut self,
+        entries: &[agent_contracts::ExternalizedContext],
+        keep: usize,
+    ) {
+        for view in self.views_mut() {
+            view.body_cache_stats
+                .limit_external_refs(&mut view.input, entries, keep);
+            view.total = assembled_input_total(&view.input);
+        }
+    }
+
+    fn omit_read_feedback(&mut self) {
+        for view in self.views_mut() {
+            view.body_cache_stats.omit_read_feedback(&mut view.input);
+            view.total = assembled_input_total(&view.input);
+        }
+    }
+
+    fn take_task_notes(&mut self) -> Option<ModelMessage> {
+        let mut notes = None;
+        for view in self.views_mut() {
+            if let Some(message) = view.body_cache_stats.take_task_notes(&mut view.input) {
+                view.total = assembled_input_total(&view.input);
+                notes.get_or_insert(message);
+            }
+        }
+        notes
+    }
+
+    fn fit_continuation_window(&mut self, budget: usize) {
+        let mut omitted = 0usize;
+        // Only the wire projection changes. Whole oldest reasoning items
+        // yield after history/repacking; public messages, calls and results
+        // are never rewritten. Both diagnostic arms get identical removals.
+        while self.packed_total() > budget {
+            let candidate = self
+                .actual
+                .input
+                .turn_frame
+                .steps
+                .iter()
+                .enumerate()
+                .find_map(|(index, step)| {
+                    if let agent_contracts::TurnFrameStep::AssistantToolCalls {
+                        response_state: Some(state),
+                        ..
+                    } = step
+                    {
+                        let count = state
+                            .items
+                            .iter()
+                            .filter(|item| item["type"] == "reasoning")
+                            .count();
+                        if count > 0 {
+                            return Some((index, count.div_ceil(2)));
+                        }
+                    }
+                    None
+                });
+            let Some((index, count)) = candidate else {
+                break;
+            };
+            for view in self.views_mut() {
+                if let agent_contracts::TurnFrameStep::AssistantToolCalls {
+                    response_state: Some(state),
+                    ..
+                } = &mut view.input.turn_frame.steps[index]
+                {
+                    let mut removed = 0;
+                    state.items.retain(|item| {
+                        if item["type"] == "reasoning" && removed < count {
+                            removed += 1;
+                            false
+                        } else {
+                            true
+                        }
+                    });
+                    state.estimated_input_tokens = None;
+                    state.omitted_reason = Some("input_budget_partial_reasoning".into());
+                }
+                view.total = assembled_input_total(&view.input);
+            }
+            omitted += count;
+        }
+        if omitted > 0 {
+            let note = agent_contracts::ModelMessage::user(format!(
+                "PROVIDER CONTINUATION WINDOW: {omitted} oldest reasoning items omitted for the current input window. Public commentary, tool call/result pairs and operator requirements remain; omission is not completion or retry authority."
+            ));
+            for view in self.views_mut() {
+                view.input.current_state_frame.push(note.clone());
+                view.total = assembled_input_total(&view.input);
+            }
+        }
     }
 }
 
@@ -389,6 +633,8 @@ impl RuntimeActor {
         // resumes.
         if let Some(turn) = self.state.turn.as_mut()
             && turn.deferred_context_collect
+            && self.state.usage_audit_failures.is_empty()
+            && !self.state.usage_audit_overflow
         {
             turn.deferred_context_collect = false;
             self.begin_explicit_collect().await;
@@ -408,6 +654,20 @@ impl RuntimeActor {
                 .await;
         }
 
+        if !self.state.usage_audit_failures.is_empty() || self.state.usage_audit_overflow {
+            self.fail_round_preparation(
+                "usage_audit_model_admission",
+                AgentError::RecoveryRequired(
+                    "model admission waits for unresolved usage audit writes".into(),
+                ),
+            )
+            .await;
+            return;
+        }
+        if self.autonomous_enabled() && self.stop_autonomous_admission_if_needed(op_tx, false).await
+        {
+            return;
+        }
         // Advance the decision-round counter. The
         // remaining round inputs are re-read by the maintenance continuation
         // once the fence passes.
@@ -415,6 +675,11 @@ impl RuntimeActor {
             return;
         };
         turn.model_round += 1;
+        if let Err(error) = self.reserve_autonomous_decision().await {
+            self.fail_round_preparation("autonomous_decision_budget", error)
+                .await;
+            return;
+        }
 
         self.spawn_maintenance(maintenance::MaintenanceContinuation::BeforeModel, op_tx);
     }
@@ -427,17 +692,6 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
         report: AgentResult<ContextMaintenanceReport>,
     ) {
-        let (turn_id, model_round, current_input, turn_frame) = {
-            let Some(turn) = self.state.turn.as_ref() else {
-                return;
-            };
-            (
-                turn.turn_id,
-                turn.model_round,
-                turn.turn_frame.user_message.clone(),
-                turn.turn_frame.clone(),
-            )
-        };
         let has_external_context = match report {
             Ok(report) => {
                 let has_external_context =
@@ -464,7 +718,27 @@ impl RuntimeActor {
             }
         };
 
-        self.revalidate_stored_resource_facts(&current_input).await;
+        self.begin_resource_revalidation(has_external_context, op_tx)
+            .await;
+    }
+
+    pub(super) async fn continue_model_operation_after_revalidation(
+        &mut self,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+        has_external_context: bool,
+    ) {
+        let (turn_id, model_round, current_input, turn_frame) = {
+            let Some(turn) = self.state.turn.as_ref() else {
+                return;
+            };
+            (
+                turn.turn_id,
+                turn.model_round,
+                turn.turn_frame.user_message.clone(),
+                turn.turn_frame.clone(),
+            )
+        };
+
         self.capture_round_snapshot(&current_input, has_external_context);
         let snapshot = self.round_snapshot().cloned();
 
@@ -544,6 +818,12 @@ impl RuntimeActor {
             .as_ref()
             .map(CompletionReadiness::applicable_blockers)
             .unwrap_or_default();
+        let completion_closure_only =
+            completion_repair_readiness
+                .as_ref()
+                .is_some_and(|readiness| {
+                    readiness.repair_scope() == crate::task::CompletionRepairScope::DurableClosure
+                });
         let completion_repair_terminal = completion_repair_readiness
             .as_ref()
             .and_then(|readiness| {
@@ -551,7 +831,7 @@ impl RuntimeActor {
                     .turn
                     .as_ref()
                     .and_then(|turn| turn.execution.completion_repair.as_ref())
-                    .filter(|record| record.terminal_applies(readiness))
+                    .filter(|record| record.finalizes_turn(readiness))
             })
             .is_some();
         let has_failures = snapshot
@@ -566,6 +846,13 @@ impl RuntimeActor {
                 )
             })
             .unwrap_or((None, Vec::new()));
+        if self.autonomous_enabled() {
+            requirements.push(ToolSurfaceRequirement {
+                tool_name: "task.manage".into(),
+                demand: ToolSurfaceDemand::MustSurface,
+                reason: "explicit autonomous execution needs typed disposition reporting".into(),
+            });
+        }
         // Ending a model turn is implicit; closing the durable task is a
         // separate lifecycle transition. `task.complete` is always present
         // in the v5 catalog: this requirement only prefers it on the
@@ -690,7 +977,7 @@ impl RuntimeActor {
                 .and_then(|task| {
                     self.state.turn.as_ref().map(|turn| {
                         turn.execution
-                            .verification_source_tools(task.anchor.revision)
+                            .verification_source_tools(task.anchor.verification_revision)
                     })
                 })
                 .unwrap_or_default()
@@ -735,7 +1022,32 @@ impl RuntimeActor {
         // Dispatcher snapshot is the complete currently-loaded candidate
         // set. Runtime owns the sole bounded projection so Task MustSurface
         // can never disappear inside a provider adapter before policy sees it.
-        let candidates = self.services.tool_snapshot();
+        let mut candidates = self.services.tool_snapshot();
+        if self.autonomous_enabled() {
+            for spec in &mut candidates.specs {
+                if spec.name == "task.manage"
+                    && let Some(properties) = spec
+                        .input_schema
+                        .get_mut("properties")
+                        .and_then(serde_json::Value::as_object_mut)
+                {
+                    properties.insert(
+                        "execution_disposition".into(),
+                        agent_contracts::ExecutionDispositionReport::input_schema(),
+                    );
+                    properties.insert(
+                        "final_answer".into(),
+                        agent_contracts::ExecutionDispositionReport::final_answer_schema(),
+                    );
+                }
+            }
+        }
+        crate::surface::bind_validation_references(
+            &mut candidates,
+            active_task
+                .map(|task| task.anchor.validation_checks.as_slice())
+                .unwrap_or_default(),
+        );
         let candidate_names: HashSet<String> = candidates
             .specs
             .iter()
@@ -765,6 +1077,13 @@ impl RuntimeActor {
                 has_external_context,
             },
         ));
+        if anchor.is_some_and(|anchor| !anchor.validation_checks.is_empty()) {
+            requirements.push(ToolSurfaceRequirement {
+                tool_name: "task.manage".into(),
+                demand: ToolSurfaceDemand::PreferSurface,
+                reason: "maintain registered validation references".into(),
+            });
+        }
 
         // Unsatisfiable MustSurface requirements stay typed as requirements
         // until the refusal decision, so a text-only finalization round can
@@ -781,9 +1100,37 @@ impl RuntimeActor {
             }
         }
 
-        let mut surface_plan = RoundSurfacePlan::build(candidates, &requirements, |name| {
-            self.services.tool_may_omit_from_round(name)
-        });
+        // A catalog load awaiting its exact call gets the first optional
+        // fit, before task preferences. Loaded remains distinct from Selected;
+        // this changes neither task requirements nor Core permission/effects.
+        let pending_loads = self
+            .state
+            .turn
+            .as_ref()
+            .map(|turn| turn.pending_loaded_tools.as_slice())
+            .unwrap_or_default();
+        use crate::surface::TextOnlyFinalizationReason;
+        let text_only = if completion_repair_terminal {
+            Some(TextOnlyFinalizationReason::CompletionRepairTerminal)
+        } else if self.state.turn.as_ref().is_some_and(|turn| {
+            turn.exhausted_grant_denials
+                .values()
+                .any(|count| *count >= MAX_REPEATED_EXHAUSTED_GRANT_DENIALS)
+        }) {
+            Some(TextOnlyFinalizationReason::AuthorityGrantExhausted)
+        } else if self.decision_round_limit() > 1 && model_round >= self.decision_round_limit() {
+            Some(TextOnlyFinalizationReason::DecisionBudgetExhausted)
+        } else {
+            None
+        };
+        let unavailable_closure = completion_closure_only && text_only.is_none();
+        let mut surface_plan = RoundSurfacePlan::build_for_decision(
+            candidates,
+            &requirements,
+            pending_loads,
+            unavailable_closure,
+            |name| self.services.tool_may_omit_from_round(name),
+        );
         // The recovery-derived requirement enters as a task-style demand;
         // relabel its provenance so report rows answer "why" truthfully.
         if let Some(request) = self
@@ -807,21 +1154,24 @@ impl RuntimeActor {
         // required tool, but a text-only finalization round carries no tool
         // execution obligations at all, so the reserved answer must not be
         // blocked by a tool this round will never call.
-        if completion_repair_terminal {
-            surface_plan.force_completion_finalization();
-        } else if self.state.turn.as_ref().is_some_and(|turn| {
-            turn.exhausted_grant_denials
-                .values()
-                .any(|count| *count >= MAX_REPEATED_EXHAUSTED_GRANT_DENIALS)
-        }) {
-            surface_plan.force_authority_finalization();
-        } else if self.services.max_tool_rounds() > 1
-            && model_round >= self.services.max_tool_rounds()
-        {
-            // Reserve the last decision inside the existing host budget for
-            // an ordinary answer. Tool results are already settled at this
-            // safe point; no extra call, auto-acceptance or effect replay.
-            surface_plan.force_budget_finalization();
+        match text_only {
+            Some(TextOnlyFinalizationReason::CompletionRepairTerminal) => {
+                surface_plan.force_completion_finalization()
+            }
+            Some(TextOnlyFinalizationReason::AuthorityGrantExhausted) => {
+                surface_plan.force_authority_finalization()
+            }
+            Some(TextOnlyFinalizationReason::DecisionBudgetExhausted) => {
+                surface_plan.force_budget_finalization()
+            }
+            None => {}
+        }
+        if unavailable_closure {
+            // One unavailable closure schema cannot block all other work.
+            // This does not clear the durable task requirement or waive any
+            // unrelated MustSurface tool's availability/approval boundary.
+            unavailable_must.retain(|requirement| requirement.tool_name != "task.complete");
+            unavailable_optional.retain(|requirement| requirement.tool_name != "task.complete");
         }
         surface_plan
             .source_revisions_mut()
@@ -1044,6 +1394,12 @@ impl RuntimeActor {
         // treatment-sized envelope needed to prevent a one-line treatment
         // from indirectly changing context or tool selection.
         let mut budget_progress_view = base_progress_view.clone();
+        // Notes can use spare send capacity after Context has priced the
+        // required bodies. Do not compact fresh protocol or shortchange the
+        // engine's required evidence just to reserve an advisory projection.
+        if let Some(progress) = budget_progress_view.as_mut() {
+            progress.task_notes.clear();
+        }
         if settlement_packing_projects(
             settlement_candidate,
             project_settlement,
@@ -1052,10 +1408,21 @@ impl RuntimeActor {
         {
             progress.settlement = Some(crate::task::SETTLED_CANDIDATE_PROMPT_LINE.to_string());
         }
-        let runtime_focus_frame_tokens = crate::prompt::focus_frame_tokens(
+        let runtime_focus_frame_tokens = crate::prompt::focus_frame_tokens_with_input(
             runtime_focus.as_ref(),
             task_view.as_ref(),
             budget_progress_view.as_ref(),
+            &turn_frame.user_message,
+        )
+        .saturating_add(
+            self.model_output_preparation_note(
+                budget_progress_view.as_ref(),
+                surface_plan
+                    .specs()
+                    .iter()
+                    .any(|spec| spec.name == "task.manage"),
+            )
+            .map_or(0, |note| crate::budget::model_message_tokens(&[note])),
         );
         // Start with the extra complete exchanges that the provider's send
         // headroom can carry. Before asking Context to materialize, price the
@@ -1066,12 +1433,14 @@ impl RuntimeActor {
         // exchanges until the fixed request fits. Doing this *before* the
         // Context query keeps its visible-body hints aligned with the final
         // turn projection instead of silently invalidating them afterward.
-        let mut retained_turn_exchanges = crate::budget::retained_turn_exchanges(
+        let mut retained_turn_exchanges = crate::budget::retained_turn_exchanges_for_layout(
             &turn_frame,
             send_window.saturating_sub(pack_window),
+            self.services.prompt_layout(),
         );
         let input_budget = send_window.saturating_sub(output_reserve);
         const FIXED_REQUEST_RENDER_MARGIN: usize = 512;
+        let headroom_retention = retained_turn_exchanges;
         while retained_turn_exchanges > 0 {
             let (minimal_input, _) = self.assemble_model_input(
                 runtime_focus.as_ref(),
@@ -1081,16 +1450,56 @@ impl RuntimeActor {
                 &turn_frame,
                 retained_turn_exchanges,
                 surface_plan.specs().to_vec(),
+                false,
+                0,
+                0,
             );
             if assembled_input_total(&minimal_input)
                 <= input_budget.saturating_sub(FIXED_REQUEST_RENDER_MARGIN)
             {
                 break;
             }
+            if retained_turn_exchanges==1 && turn_frame.steps.iter().rev().any(|step| {
+                matches!(step, agent_contracts::TurnFrameStep::AssistantToolCalls {response_state:Some(state),..} if state.items.iter().any(|item| item["type"]=="reasoning"))
+            }) {
+                // Final packing can compact opaque items without erasing the
+                // latest call/result exchange and its public explanation.
+                break;
+            }
             retained_turn_exchanges -= 1;
         }
-        let turn_frame_tokens =
-            approx_layer_tokens(&turn_frame.checkpointed_messages(retained_turn_exchanges));
+        if retained_turn_exchanges < headroom_retention {
+            let segmented = crate::budget::segmented_turn_exchanges_with_cap(
+                &turn_frame,
+                retained_turn_exchanges,
+                self.services.prompt_layout(),
+            );
+            if segmented < retained_turn_exchanges {
+                // The guard's tighter envelope owns this selection. Price
+                // the full proposal: checkpoint receipts/body-cache views
+                // need not get cheaper merely because fewer groups remain.
+                let (candidate, _) = self.assemble_model_input(
+                    runtime_focus.as_ref(),
+                    task_view.as_ref(),
+                    budget_progress_view.as_ref(),
+                    &MaterializedContext::default(),
+                    &turn_frame,
+                    segmented,
+                    surface_plan.specs().to_vec(),
+                    false,
+                    0,
+                    0,
+                );
+                if assembled_input_total(&candidate)
+                    <= input_budget.saturating_sub(FIXED_REQUEST_RENDER_MARGIN)
+                {
+                    retained_turn_exchanges = segmented;
+                }
+            }
+        }
+        let turn_frame_tokens = crate::budget::model_message_tokens(
+            &turn_frame.checkpointed_messages(retained_turn_exchanges),
+        );
         // Complete exchanges retained in the provider-only send headroom are
         // paid by that headroom, not charged to Context's smaller pack window.
         // The final assembler still checks the full request against the
@@ -1116,20 +1525,15 @@ impl RuntimeActor {
             .and_then(|task_id| self.state.tasks.get(task_id))
             .map(|task| crate::task::anchor_root_claims(&task.anchor))
             .unwrap_or_default();
-        let foreground_resources = self.foreground_resource_hints(&turn_frame, &current_input);
-        let protocol_bodies = self.eligible_protocol_bodies();
-        let visible_body_identities = crate::prompt::visible_body_identities_for_request_keep(
-            &turn_frame,
+        let foreground_resources = related_foreground_resources(
             base_progress_view.as_ref(),
-            &protocol_bodies,
-            retained_turn_exchanges,
+            self.foreground_resource_hints(&turn_frame, &current_input),
         );
-        let visible_body_windows = crate::prompt::visible_body_windows_for_request_keep(
-            &turn_frame,
-            base_progress_view.as_ref(),
-            &protocol_bodies,
-            retained_turn_exchanges,
-        );
+        let retained_context =
+            crate::prompt::retained_context_projections(&turn_frame, retained_turn_exchanges);
+        // Optional read feedback may use leftover send space after the
+        // evidence is materialized. It must never reduce the engine's
+        // allocation and exclude a required body before final packing.
         let context_budget = model_budget.context_frame_budget;
         let query = ContextQuery {
             current_input: current_input.clone(),
@@ -1137,13 +1541,18 @@ impl RuntimeActor {
             hints: ContextHints {
                 max_selected_items: Some(CONTEXT_CONSUMPTION_ACK_ITEM_CAP),
                 anchor_roots,
-                task: task_view.clone(),
+                task: task_view.as_ref().map(TaskAnchorView::context_hint),
                 checked_files: base_progress_view
                     .as_ref()
                     .map(|view| view.checked_files.clone())
                     .unwrap_or_default(),
-                visible_body_identities,
-                visible_body_windows,
+                visible_body_identities: retained_context.identities,
+                visible_body_windows: retained_context.windows,
+                user_text_projection_costs: crate::prompt::user_text_projection_costs(
+                    task_view.as_ref(),
+                    &turn_frame,
+                ),
+                receipt_projection_costs: retained_context.receipt_costs,
                 foreground_resources,
             },
         };
@@ -1152,6 +1561,7 @@ impl RuntimeActor {
             model_round,
             turn_frame,
             retained_turn_exchanges,
+            budget_repack_passes: 0,
             runtime_focus,
             task_view,
             base_progress_view,
@@ -1164,13 +1574,10 @@ impl RuntimeActor {
             surface_plan,
             proof_surface_available,
         };
-        // EXEC-1: the engine's materialization is the round's one unbounded
-        // wait (engine gate + storage reads bounded by bytes, never by
-        // time). It runs as a spawned operation so Cancel/Stop keep being
-        // received while it waits; the prepared tail is parked with the
-        // actor and resumes from this exact plan on the operation's
-        // completion. The query is fully cloned here — the actor only
-        // plans, fences and commits.
+        // The engine preview runs in the existing operation lane with its
+        // own preparation deadline. Cancel/Stop remain responsive while the
+        // plan is parked; only its fenced completion can resume this tail.
+        // The query is cloned here — the Actor plans, fences and commits.
         self.spawn_materialization(query, plan, op_tx);
     }
 
@@ -1188,6 +1595,7 @@ impl RuntimeActor {
             model_round,
             turn_frame,
             retained_turn_exchanges,
+            budget_repack_passes,
             runtime_focus,
             task_view,
             mut base_progress_view,
@@ -1211,6 +1619,9 @@ impl RuntimeActor {
                 return;
             }
         };
+        if self.yield_to_steering(0, op_tx).await {
+            return;
+        }
         if let Err(error) = materialized.validate_materialization() {
             // Concrete and test context engines share this in-process trust
             // boundary. Reject an oversized, malformed or unowned frame
@@ -1257,6 +1668,7 @@ impl RuntimeActor {
         // the pre-materialization settlement observation for the request
         // being prepared. Packing may still reserve the line, but neither
         // arm claims the task is settled until all required bodies landed.
+        let candidate_before_materialization = settlement_candidate;
         let mut settlement_candidate =
             settlement_candidate && materialized.required_misses.is_empty();
         let (mut treatment_progress_view, mut progress_view) = settlement_progress_views(
@@ -1291,6 +1703,13 @@ impl RuntimeActor {
         // fact, and the single recompute step below re-reads it after every
         // mutation, so the counts can never outlive the projection state
         // they were derived from.
+        let mut external_refs_kept = materialized.external.len();
+        let mut restored_body_limit = agent_contracts::MAX_VISIBLE_BODY_WINDOWS;
+        let mut include_read_feedback = crate::prompt::fs_read_feedback_tokens_for_request_keep(
+            &turn_frame,
+            retained_turn_exchanges,
+            progress_view.as_ref(),
+        ) > 0;
         let mut final_inputs = self.reassemble_final_pack_inputs(
             runtime_focus.as_ref(),
             task_view.as_ref(),
@@ -1300,6 +1719,9 @@ impl RuntimeActor {
             &turn_frame,
             retained_turn_exchanges,
             surface_plan.specs().to_vec(),
+            include_read_feedback,
+            external_refs_kept,
+            restored_body_limit,
             settlement_packing_requires_counterfactual(
                 settlement_candidate,
                 project_settlement,
@@ -1312,7 +1734,77 @@ impl RuntimeActor {
         // remains the engine's own heuristic while the final refusal keeps
         // its conservative margin.
         let mut packed_now = final_inputs.packed_total();
+        let deferred_notes = if packed_now > max_input_budget {
+            final_inputs.take_task_notes()
+        } else {
+            None
+        };
+        if deferred_notes.is_some() {
+            // Keep later reassembly and repacking of this decision consistent.
+            // The execution ledger and task.notes retrieval keep the notes.
+            for progress in [
+                &mut base_progress_view,
+                &mut treatment_progress_view,
+                &mut progress_view,
+                &mut packing_progress_view,
+            ]
+            .into_iter()
+            .flatten()
+            {
+                progress.task_notes.clear();
+            }
+            packed_now = final_inputs.packed_total();
+        }
+        let may_trim_external_refs =
+            next_budget_repack_keep(&turn_frame, retained_turn_exchanges, budget_repack_passes)
+                .is_none();
         while packed_now > max_input_budget {
+            // Navigation is optional exposure, not stored-body ownership.
+            // Keep the engine-ranked prefix before displacing required evidence.
+            if may_trim_external_refs && external_refs_kept > 0 {
+                external_refs_kept -= 1;
+                final_inputs
+                    .limit_external_refs(materialized.external.as_slice(), external_refs_kept);
+                packed_now = final_inputs.packed_total();
+                continue;
+            }
+            let candidate = largest_final_pack_candidate(
+                &materialized,
+                surface_plan.peek_provider_budget_omission_candidate(),
+            );
+            if candidate.as_ref().is_none_or(|row| row.required)
+                && let Some(smaller) = final_inputs.restored_body_count().checked_sub(1)
+            {
+                restored_body_limit = smaller;
+                final_inputs = self.reassemble_final_pack_inputs(
+                    runtime_focus.as_ref(),
+                    task_view.as_ref(),
+                    progress_view.as_ref(),
+                    packing_progress_view.as_ref(),
+                    &materialized,
+                    &turn_frame,
+                    retained_turn_exchanges,
+                    surface_plan.specs().to_vec(),
+                    include_read_feedback,
+                    external_refs_kept,
+                    restored_body_limit,
+                    settlement_packing_requires_counterfactual(
+                        settlement_candidate,
+                        project_settlement,
+                        settlement_projection_diagnostics,
+                    ),
+                );
+                packed_now = final_inputs.packed_total();
+                continue;
+            }
+            // Remove optional redundant/history content before actionable
+            // read feedback. Required evidence still outranks advice.
+            if include_read_feedback && candidate.as_ref().is_none_or(|row| row.required) {
+                include_read_feedback = false;
+                final_inputs.omit_read_feedback();
+                packed_now = final_inputs.packed_total();
+                continue;
+            }
             // T1 (R1): ONE candidate view across selected bodies, foreground
             // bodies and omitable optional schemas. Optional content
             // anywhere goes before required content, so the partition
@@ -1323,15 +1815,13 @@ impl RuntimeActor {
             // `BudgetExcluded` miss — never a silent loss and never
             // fabricated coverage. A remainder whose mandatory layers still
             // overshoot is refused after the loop, never sent.
-            let Some(candidate) = largest_final_pack_candidate(
-                &materialized,
-                surface_plan.peek_provider_budget_omission_candidate(),
-            ) else {
+            let Some(candidate) = candidate else {
                 break;
             };
             match candidate.partition {
                 FinalPackPartition::SelectedBody => {
                     let dropped = materialized.items.remove(candidate.index);
+                    let dropped_tokens = selected_body_tokens(&materialized, &dropped);
                     // S2a: whether a required miss was recorded (no covering
                     // evidence) or the obligation was picked up by a covering
                     // record, the physical record is gone from `items` — the
@@ -1345,15 +1835,15 @@ impl RuntimeActor {
                         &dropped,
                         is_pack_required(&dropped),
                         active_anchor_revision,
+                        &final_inputs.actual.body_cache_stats.file_body_windows,
                     ) {
                         // A required miss was appended (no covering evidence).
                     }
                     materialized
                         .selected
                         .retain(|selection| selection.item_id != dropped.item_id);
-                    materialized.approx_tokens = materialized
-                        .approx_tokens
-                        .saturating_sub(approx_tokens(&dropped.content));
+                    materialized.approx_tokens =
+                        materialized.approx_tokens.saturating_sub(dropped_tokens);
                 }
                 FinalPackPartition::ForegroundBody => {
                     let dropped = materialized.foreground.remove(candidate.index);
@@ -1369,6 +1859,7 @@ impl RuntimeActor {
                         &dropped,
                         is_pack_required(&dropped),
                         active_anchor_revision,
+                        &final_inputs.actual.body_cache_stats.file_body_windows,
                     ) {
                         // A required miss was appended.
                     }
@@ -1421,6 +1912,9 @@ impl RuntimeActor {
                 &turn_frame,
                 retained_turn_exchanges,
                 surface_plan.specs().to_vec(),
+                include_read_feedback,
+                external_refs_kept,
+                restored_body_limit,
                 settlement_packing_requires_counterfactual(
                     settlement_candidate,
                     project_settlement,
@@ -1461,6 +1955,9 @@ impl RuntimeActor {
                 &turn_frame,
                 retained_turn_exchanges,
                 surface_plan.specs().to_vec(),
+                include_read_feedback,
+                external_refs_kept,
+                restored_body_limit,
                 settlement_packing_requires_counterfactual(
                     settlement_candidate,
                     project_settlement,
@@ -1468,16 +1965,90 @@ impl RuntimeActor {
                 ),
             );
         }
+        // The empty-frame estimate preceding materialization cannot price
+        // an engine's auxiliary catalog, required-miss notices, or changed
+        // body restoration. If that actual frame still does not fit, shrink
+        // only complete settled protocol exchanges and ask Context again.
+        // Old visible-body hints are no longer true after changing keep.
+        // Keep the latest public protocol exchange when only its opaque
+        // continuation exceeds the window; do not compact the whole exchange
+        // to zero before trying whole-item continuation compaction.
+        if final_inputs.packed_total() > max_input_budget {
+            final_inputs.fit_continuation_window(max_input_budget.saturating_sub(96));
+        }
+        let required_budget_miss = materialized
+            .required_misses
+            .iter()
+            .any(|miss| miss.reason == ContextMaterializationMissReason::BudgetExcluded);
+        if (final_inputs.packed_total() > max_input_budget || required_budget_miss)
+            && let Some(next_keep) =
+                next_budget_repack_keep(&turn_frame, retained_turn_exchanges, budget_repack_passes)
+        {
+            let next_pass = budget_repack_passes + 1;
+            if let Err(error) = self.core.emit_warning(format!(
+                "model round {model_round} input preparation repack {next_pass}/{MAX_BUDGET_REPACK_PASSES}: protocol keep setting {retained_turn_exchanges} -> {next_keep}, complete settled exchanges only; no model or tool retry"
+            )).await {
+                self.fail_round_preparation("input_budget_repack_event",error).await;
+                return;
+            }
+            let proof_surface_available = surface_plan
+                .specs()
+                .iter()
+                .any(|spec| spec.name == "verify.run");
+            let next_plan = ModelRoundPlan {
+                turn_id,
+                model_round,
+                turn_frame,
+                retained_turn_exchanges: next_keep,
+                budget_repack_passes: next_pass,
+                runtime_focus,
+                task_view,
+                base_progress_view,
+                settlement_candidate: candidate_before_materialization,
+                project_settlement,
+                settlement_projection_diagnostics,
+                materialize_started,
+                output_reserve,
+                send_window,
+                surface_plan,
+                proof_surface_available,
+            };
+            let query = self.repacked_context_query(&next_plan);
+            self.spawn_materialization(query, next_plan, op_tx);
+            return;
+        }
+        // Packing may have removed a large optional body after temporarily
+        // setting the note projection aside. Reuse only spare space in the
+        // final frame, without displacing any retained evidence.
+        let restored_notes = deferred_notes.filter(|notes| {
+            final_inputs
+                .append_message_if_fits(notes, max_input_budget, |input| &mut input.context_frame)
+        });
+        // Discovery is optional. It cannot displace packed requirements or
+        // turn an otherwise sendable request into an input-budget failure.
+        let discovery_hint = if model_round == 1 && final_inputs.packed_total() < max_input_budget {
+            self.project_memory_discovery_hint(&turn_frame.user_message, surface_plan.specs())
+                .await
+                .filter(|hint| {
+                    final_inputs.append_message_if_fits(hint, max_input_budget, |input| {
+                        &mut input.current_state_frame
+                    })
+                })
+        } else {
+            None
+        };
         // COST-3 (D04): the destructured totals ARE the final derivation —
         // no extra message re-serialization for the accounting read, and no
         // branch-local counts that can drift from the published request.
-        let FinalPackInputs {
+        let FinalPackView {
             input,
             body_cache_stats,
-            input_total: estimated_input_tokens,
-            packing_input,
-            packing_total,
-        } = final_inputs;
+            total: estimated_input_tokens,
+        } = final_inputs.actual;
+        let (packing_input, packing_total) = final_inputs
+            .counterfactual
+            .map(|view| (view.input, view.total))
+            .unzip();
         let packing_input_tokens = packing_total.unwrap_or(estimated_input_tokens);
 
         if let Err(error) = materialized.validate_materialization() {
@@ -1503,6 +2074,7 @@ impl RuntimeActor {
                     suspended: deltas.suspended,
                     oversize: deltas.oversize,
                     restored_body_tokens: body_cache_stats.restored_body_tokens,
+                    read_feedback: body_cache_stats.read_feedback,
                 })
                 .await;
         }
@@ -1516,11 +2088,23 @@ impl RuntimeActor {
 
         // ContextPrepared now describes the final packed frame, not the
         // engine's larger preview before runtime rendering overhead was paid.
+        let selected = materialized
+            .selected
+            .iter()
+            .cloned()
+            .map(|mut selection| {
+                if let Some(tokens) = body_cache_stats.referenced_replies.get(&selection.item_id) {
+                    selection.approx_tokens = *tokens;
+                    selection.reason = "Earlier assistant reply rendered as a fetchable reference".into();
+                }
+                selection
+            })
+            .collect();
         if let Err(error) = self
             .core
             .emit_event(RuntimeEvent::ContextPrepared {
                 diagnostics: materialized.diagnostics.clone(),
-                selected: materialized.selected.clone(),
+                selected,
                 materialize_ms,
             })
             .await
@@ -1576,7 +2160,7 @@ impl RuntimeActor {
             // Deliberate refusal, not a fault: settle the applied input and
             // publish the typed terminal after the budget diagnostic.
             let message = format!(
-                "model input exceeds the provider window even with the context frame emptied and optional tool schemas omitted for this round ({packing_input_tokens} > {max_input_budget} conservatively packed input tokens); refusing to send"
+                "model input exceeds the provider window after bounded protocol repacking and optional context/schema omission for this round ({packing_input_tokens} > {max_input_budget} conservatively packed input tokens); refusing to send"
             );
             let _ = self
                 .core
@@ -1605,7 +2189,7 @@ impl RuntimeActor {
             // treatment-sized packing probe. The on arm constructs only its
             // missing baseline counterfactual. Diagnostics therefore prove
             // both shapes without assembling either shape twice.
-            let baseline_counterfactual;
+            let mut baseline_counterfactual;
             let (baseline_input, treatment_input) = if project_settlement {
                 baseline_counterfactual = self
                     .assemble_model_input(
@@ -1616,8 +2200,15 @@ impl RuntimeActor {
                         &turn_frame,
                         retained_turn_exchanges,
                         surface_plan.specs().to_vec(),
+                        include_read_feedback,
+                        external_refs_kept,
+                        restored_body_limit,
                     )
                     .0;
+                if let Some(hint) = discovery_hint {
+                    baseline_counterfactual.current_state_frame.push(hint);
+                }
+                baseline_counterfactual.context_frame.extend(restored_notes);
                 (&baseline_counterfactual, &input)
             } else {
                 let Some(treatment_input) = packing_input.as_ref() else {
@@ -1667,6 +2258,23 @@ impl RuntimeActor {
             None
         };
 
+        if !self.state.usage_audit_failures.is_empty() || self.state.usage_audit_overflow {
+            self.fail_round_preparation(
+                "usage_audit_model_dispatch",
+                AgentError::RecoveryRequired(
+                    "model dispatch waits for unresolved usage audit writes".into(),
+                ),
+            )
+            .await;
+            return;
+        }
+        // Context maintenance and materialization may settle provider usage
+        // after the decision was reserved. Recheck the live source before
+        // installing or announcing a main model operation, keeping that debit.
+        if self.stop_autonomous_admission_if_needed(op_tx, true).await {
+            return;
+        }
+
         let report = surface_plan.ready_report(SurfaceReportContext {
             turn_id,
             model_round,
@@ -1674,17 +2282,35 @@ impl RuntimeActor {
             estimated_input_tokens,
             input_budget_tokens: max_input_budget,
         });
+        let model_finalization = surface_plan.text_only_finalization();
         let tool_surface = surface_plan.into_snapshot(surface_revision);
         let operation_id = OperationId::new();
+        if let Err(error) = self
+            .admit_durable_autonomous_dispatch(turn_id, operation_id)
+            .await
+        {
+            self.fail_round_preparation("autonomous_dispatch_budget", error)
+                .await;
+            return;
+        }
+        if self.stop_autonomous_admission_if_needed(op_tx, true).await {
+            return;
+        }
         let context_ack = ContextConsumptionAck {
             turn_id,
             operation_id,
             model_round,
             materialization_id: materialized.materialization_id,
-            item_ids: materialized.items.iter().map(|item| item.item_id).collect(),
+            item_ids: materialized
+                .items
+                .iter()
+                .filter(|item| !body_cache_stats.referenced_replies.contains_key(&item.item_id))
+                .map(|item| item.item_id)
+                .collect(),
             external_item_ids: materialized
                 .external
                 .iter()
+                .take(body_cache_stats.external_refs_kept)
                 .map(|entry| entry.item_id)
                 .collect(),
             // Foreground bodies the prompt rendered this round: the model
@@ -1695,6 +2321,11 @@ impl RuntimeActor {
                 .iter()
                 .map(|item| item.item_id)
                 .collect(),
+            file_body_windows: body_cache_stats.file_body_windows.iter().filter(|window| {
+                window.complete && agent_contracts::resource_path_has_exact_identity(&window.path) && window.path.len() <= 1024
+                    && window.revision.as_ref().is_some_and(|revision| !revision.is_empty() && revision.len() <= 256)
+                    && (window.covers_file || matches!((window.start_line, window.end_line), (Some(start), Some(end)) if start > 0 && end >= start))
+            }).cloned().collect(),
         };
         let generation = self.state.generation;
         let cancel = CancellationToken::new();
@@ -1707,6 +2338,7 @@ impl RuntimeActor {
             return;
         };
         turn.tool_surface = Some(tool_surface);
+        turn.model_finalization = model_finalization;
         turn.op = Some(InFlightOp {
             operation_id,
             turn_id,
@@ -1740,17 +2372,13 @@ impl RuntimeActor {
                     .as_ref()
                     .map(agent_contracts::TurnCheckpointStats::from)
                     .unwrap_or_default(),
-                prompt_layers: crate::prompt::prompt_layer_costs_with_catalog_keep(
+                prompt_layers: crate::prompt::prompt_layer_costs_from_input(
                     &self.assembler,
                     runtime_focus.as_ref(),
                     task_view.as_ref(),
                     progress_view.as_ref(),
-                    &materialized,
-                    &turn_frame,
-                    &input.tool_schemas,
-                    &self.services.tool_catalog(),
-                    &self.eligible_protocol_bodies(),
-                    retained_turn_exchanges,
+                    &input,
+                    body_cache_stats,
                 ),
             })
             .await
@@ -1763,6 +2391,12 @@ impl RuntimeActor {
             return;
         }
 
+        if let Err(error) = self.record_prepared_input(operation_id).await {
+            self.require_effect_recovery(format!("could not record prepared input: {error}"))
+                .await;
+            self.settle_aborted_turn().await;
+            return;
+        }
         // Completion proposals from this operation are evaluated against
         // exactly the final packed frame whose start event is now durable.
         self.record_context_requirement_observation(materialized.required_misses.total());
@@ -1773,7 +2407,7 @@ impl RuntimeActor {
         // cannot keep tool dispatchers or workspace locks alive across
         // shutdown/recomposition.
         let model = self.services.model_transport();
-        let sink = LiveSink::new(
+        let mut sink = LiveSink::new(
             core.event_sender(),
             core.event_sequence(),
             core.run_id(),
@@ -1783,6 +2417,7 @@ impl RuntimeActor {
         );
         let op_tx = op_tx.clone();
         let run_id = core.run_id();
+        let attempt_core = Arc::downgrade(&core);
         let task_id = self.state.task_id;
         let scope_id = self.state.scope_id;
         let mut request_metadata = model_request_metadata(
@@ -1796,25 +2431,90 @@ impl RuntimeActor {
         // Application-side accounting only; this field is not prompt text
         // or a provider-specific cache-control parameter.
         request_metadata["prompt_layout"] = serde_json::json!(input.layout);
+        request_metadata["task_id"] = serde_json::json!(task_id);
+        request_metadata["turn_id"] = serde_json::json!(turn_id);
+        request_metadata["operation_id"] = serde_json::json!(operation_id);
+        request_metadata["generation"] = serde_json::json!(generation);
+        request_metadata["context_materialization_id"] =
+            serde_json::json!(materialized.materialization_id);
+        // Safe diagnostics only. Private item bodies stay on the opt-in
+        // request-log lane; they are already priced by final message packing.
+        let states = input.response_state_carriers().collect::<Vec<_>>();
+        request_metadata["provider_continuation"] = serde_json::json!({
+            "carriers":states.len(),
+            "items":states.iter().map(|state| state.items.len()).sum::<usize>(),
+            "serialized_item_bytes":states.iter().map(|state| serde_json::to_vec(&state.items).map_or(0,|bytes| bytes.len())).sum::<usize>(),
+            "omitted_carriers":states.iter().filter(|state| state.omitted_reason.is_some()).count(),
+        });
         // N04: the composition root's stable routing namespace names this
         // task on the main lane. The key is an opaque routing string —
         // stable across the rounds and restores of one task, different
         // across isolation domains — never a per-round identity or a
         // request digest. Keyless compositions keep the historical payload.
         let cache_routing = self.services.cache_routing().cloned();
+        let cache_session = input
+            .layout
+            .protocol_first()
+            .then(|| {
+                task_id
+                    .and_then(|id| self.state.tasks.get(id))
+                    .map(|task| task.cache_session.clone())
+            })
+            .flatten();
+        let cache_diagnostics =
+            self.state
+                .cache_diagnostics
+                .begin_operation(operation_id, task_id, generation);
+        let deadline = self.active_execution_deadline();
         tokio::spawn(async move {
             let mut request = input.into_request(request_metadata, cancel.clone());
+            let attempts = Arc::new(super::model_attempt::AttemptJournal::new(
+                attempt_core,
+                operation_id,
+                task_id,
+                turn_id,
+                generation,
+            ));
+            request.attempt_observer = Some(attempts.clone());
+            request.cache_diagnostics = Some(cache_diagnostics);
+            request.cache_session = cache_session;
+            if request.cache_session.is_some() {
+                request.metadata["cache_lane"] = serde_json::json!("main");
+            }
             if let Some(routing) = cache_routing.as_ref() {
                 let task = task_id
                     .map(|id| id.to_string())
                     .unwrap_or_else(|| "unassigned".to_string());
                 request.prompt_cache_key = Some(routing.key_for(&task, "main"));
             }
-            let outcome = match model.complete_stream(request, &sink).await {
+            sink.begin_transport();
+            let result = tokio::select! {
+                biased;
+                _ = autonomy::wait_execution_deadline(deadline) => {
+                    cancel.cancel();
+                    Err(AgentError::Cancelled)
+                }
+                result = model.complete_stream(request, &sink) => result,
+            };
+            let timing = sink.transport_timing();
+            let attempt_report = attempts.report().await;
+            let timed_usage = |usage: Option<agent_contracts::ModelUsage>| {
+                let mut usage = attempt_report.usage.clone().or_else(|| {
+                    usage.map(|mut usage| {
+                        usage.attempt_accounting = None;
+                        usage
+                    })
+                })?;
+                usage.runtime_timing = Some(Box::new(timing));
+                Some(usage)
+            };
+            let outcome = match result {
                 Ok(output) => OperationOutcome::ModelOutput {
                     content: output.content,
                     tool_calls: output.tool_calls,
-                    usage: output.usage,
+                    usage: timed_usage(Some(output.usage))
+                        .expect("model output has a usage envelope"),
+                    response_state: output.response_state,
                 },
                 // W4 (V7): a cancellation stays a cancellation whether or
                 // not the transport wrapped it with already-settled usage —
@@ -1824,7 +2524,7 @@ impl RuntimeActor {
                 // historical unknown semantics.
                 Err(error) if matches!(error.failure_source(), AgentError::Cancelled) => {
                     OperationOutcome::Cancelled {
-                        known_usage: error.reported_usage().cloned(),
+                        known_usage: timed_usage(error.reported_usage().cloned()),
                     }
                 }
                 Err(error) => {
@@ -1836,7 +2536,7 @@ impl RuntimeActor {
                         // COST-7 (R3-12): usage the provider already
                         // reported for the failed attempt travels with the
                         // outcome instead of degrading to unknown.
-                        usage: error.reported_usage().cloned(),
+                        usage: timed_usage(error.reported_usage().cloned()),
                     }
                 }
             };
@@ -1860,13 +2560,14 @@ impl RuntimeActor {
                     verification_call: None,
                     tool_identity: None,
                     value_completion_pending: false,
-                    recovery_required: None,
+                    recovery_required: attempt_report.fault,
                     directive: None,
                     disposition: ToolResultDisposition::PersistObservation,
                     context_ack: Some(context_ack),
                     maintenance: None,
                     materialization: None,
                     gc: None,
+                    task_note_write: None,
                 })
                 .await;
         });
@@ -1882,7 +2583,32 @@ impl RuntimeActor {
             AgentError::TransportRetryAfter { .. } => {
                 (RuntimeFailureClass::ProviderTransport, true)
             }
+            AgentError::ModelTransport {
+                problem, retryable, ..
+            } => {
+                let class = match problem {
+                    agent_contracts::ModelTransportProblem::Timeout => {
+                        RuntimeFailureClass::ProviderTimeout
+                    }
+                    agent_contracts::ModelTransportProblem::IncompleteStream => {
+                        RuntimeFailureClass::ProviderIncompleteStream
+                    }
+                };
+                (class, *retryable)
+            }
             AgentError::ModelOutputLimit { .. } => (RuntimeFailureClass::ModelOutputLimit, false),
+            AgentError::ModelAdmissionRefused { limit } => {
+                use agent_contracts::ModelAdmissionLimit;
+
+                let class = match limit {
+                    ModelAdmissionLimit::Input => RuntimeFailureClass::RunInputBudget,
+                    ModelAdmissionLimit::Output => RuntimeFailureClass::RunOutputBudget,
+                    ModelAdmissionLimit::Requests => RuntimeFailureClass::RunRequestBudget,
+                    ModelAdmissionLimit::Cost => RuntimeFailureClass::RunCostBudget,
+                    ModelAdmissionLimit::Budget => RuntimeFailureClass::RunBudget,
+                };
+                (class, false)
+            }
             AgentError::Model(_) | AgentError::ModelProtocol { .. } => {
                 (RuntimeFailureClass::Model, false)
             }
@@ -1900,23 +2626,132 @@ impl RuntimeActor {
         turn_frame: &TurnFrame,
         retained_turn_exchanges: usize,
         tools: Vec<ToolSpec>,
+        include_read_feedback: bool,
+        external_refs_kept: usize,
+        restored_body_limit: usize,
     ) -> (ModelInput, crate::prompt::ProtocolBodyAssemblyStats) {
         // 当轮正文缓存的可回注行交给组装器。休眠
         // 条目只有在事实表里同 path@digest 重新 Fresh（BeforeModel 重
         // 验证通过）时才恢复资格；是否回注由组装器再核对 checkpoint
         // 截断 + Fresh 事实一致。
         let protocol_bodies = self.eligible_protocol_bodies();
-        self.assembler.assemble_with_catalog_stats_keep(
+        let (mut input, mut stats) = self.assembler.assemble_with_protocol_body_limit(
             focus,
             task,
             progress,
             history,
             turn_frame,
             tools,
-            &self.services.tool_catalog(),
             &protocol_bodies,
             retained_turn_exchanges,
-        )
+            restored_body_limit,
+        );
+        if !include_read_feedback {
+            stats.omit_read_feedback(&mut input);
+        }
+        if external_refs_kept < history.external.len() {
+            stats.limit_external_refs(&mut input, history.external.as_slice(), external_refs_kept);
+        }
+        if let Some(note) = self.model_output_preparation_note(
+            progress,
+            input
+                .tool_schemas
+                .iter()
+                .any(|spec| spec.name == "task.manage"),
+        ) {
+            input.current_state_frame.push(note);
+        }
+        (input, stats)
+    }
+
+    fn model_output_preparation_note(
+        &self,
+        progress: Option<&TaskProgressView>,
+        report_tool_present: bool,
+    ) -> Option<agent_contracts::ModelMessage> {
+        let execution = &self.state.turn.as_ref()?.execution;
+        let cap = self.services.model_capabilities().max_output_tokens;
+        let report_chars = (cap > 0
+            && report_tool_present
+            && progress.is_some_and(crate::prompt::recipe_report_can_be_considered))
+        .then_some((cap / 4).clamp(64, 2048));
+        let recovery = execution.output_limit_recovery_note(report_chars);
+        let planning = if self.autonomous_enabled() && cap > 0 {
+            let chars = (cap / 4).clamp(64, 2048);
+            Some(format!(
+                "MODEL OUTPUT BUDGET max_tokens={cap} target_new_text_chars={chars} per decision. Tool JSON and response text share the output cap. For long code or reports, persist small complete parts with revision-checked edits; carry the returned revision and preserve prior content. The character target is conservative planning guidance, not a tokenizer guarantee. Clipped arguments never execute. Existing permissions and total budgets still apply."
+            ))
+        } else {
+            None
+        };
+        let transport=execution.autonomous_budget.as_ref()
+            .filter(|budget|budget.transport_recoveries_used>0)
+            .map(|budget|format!("MODEL TRANSPORT RECOVERY used={}/{}. A previous pure model response failed before acceptance. Its partial calls were discarded; prior accepted observations remain. Make a fresh decision for the original task. Existing decision/deadline/token limits and all unknown usage reservations remain charged. This note grants no effect permission.",budget.transport_recoveries_used,self.state.autonomous_transport_recovery_limit));
+        let probe_policy=self.state.retain_settled_probe_failures.then(||"HOST GOAL COMPLETION POLICY: after current trusted verification covers every declared goal criterion, native known-exited unlinked exploratory failures may remain as history. Linked validation failures, unknown/pending work, obligations and Core recovery fences still block. Keep verification current and finish through task.complete; this policy grants no effects.".to_owned());
+        let closeout = self.closeout_budget_note();
+        let notes = [planning, recovery, transport, probe_policy, closeout]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>();
+        (!notes.is_empty()).then(|| agent_contracts::ModelMessage::user(notes.join("\n")))
+    }
+
+    fn closeout_budget_note(&self) -> Option<String> {
+        let feedback = self
+            .services
+            .model_transport()
+            .cumulative_budget_feedback()?
+            .sanitized();
+        if feedback.state != agent_contracts::CumulativeBudgetState::Current {
+            return None;
+        }
+        let snapshot = feedback.snapshot?;
+        let remaining = snapshot
+            .request_limit
+            .saturating_sub(snapshot.requests_used);
+        let headroom = agent_contracts::CLOSEOUT_REQUEST_HEADROOM;
+        let low = remaining <= headroom
+            || snapshot.input_remaining().is_some_and(|tokens| {
+                tokens
+                    <= snapshot
+                        .observed_input_reservation_peak
+                        .saturating_mul(headroom)
+            })
+            || snapshot.output_remaining().is_some_and(|tokens| {
+                tokens
+                    <= snapshot
+                        .observed_output_reservation_peak
+                        .saturating_mul(headroom)
+            });
+        low.then(|| {
+            format!(
+                "RUN BUDGET CLOSEOUT remaining_requests={remaining} remaining_input_tokens={} remaining_output_tokens={}. Use already verified evidence. Prioritize a small authorized deliverable and its most relevant native verification before spending decisions on broad rereads. Report unmet checks explicitly. Existing permissions and hard budget limits still apply.",
+                snapshot.input_remaining().map_or_else(|| "unreported".into(), |value| value.to_string()),
+                snapshot.output_remaining().map_or_else(|| "unreported".into(), |value| value.to_string()),
+            )
+        })
+    }
+
+    pub(super) fn sync_model_output_recovery(&mut self) {
+        let state = self
+            .state
+            .turn
+            .as_ref()
+            .and_then(|turn| turn.execution.model_output_recovery.clone());
+        if let Some(state) = state
+            && let Some(task) = self
+                .state
+                .task_id
+                .and_then(|id| self.state.tasks.get_mut(id))
+            && task.resume.model_output_recovery.as_ref() != Some(&state)
+        {
+            // Usage/recovery spending survives cancellation even when no
+            // tool observation was committed in this turn.
+            task.resume.model_output_recovery = Some(state);
+            self.accrue_checkpoint_debt(
+                crate::checkpoint::CheckpointDebtReason::ModelOutputRecoveryChanged,
+            );
+        }
     }
 
     /// T1 (R2): the single recompute exit of final packing. Assembles the
@@ -1954,8 +2789,12 @@ impl RuntimeActor {
         turn_frame: &TurnFrame,
         retained_turn_exchanges: usize,
         tool_specs: Vec<ToolSpec>,
+        include_read_feedback: bool,
+        external_refs_kept: usize,
+        restored_body_limit: usize,
         assemble_counterfactual: bool,
     ) -> FinalPackInputs {
+        let counterfactual_specs = assemble_counterfactual.then(|| tool_specs.clone());
         let (input, body_cache_stats) = self.assemble_model_input(
             runtime_focus,
             task_view,
@@ -1963,28 +2802,104 @@ impl RuntimeActor {
             materialized,
             turn_frame,
             retained_turn_exchanges,
-            tool_specs.clone(),
+            tool_specs,
+            include_read_feedback,
+            external_refs_kept,
+            restored_body_limit,
         );
-        let input_total = assembled_input_total(&input);
-        let packing_input = assemble_counterfactual.then(|| {
-            self.assemble_model_input(
+        let actual = FinalPackView::new(input, body_cache_stats);
+        let counterfactual = counterfactual_specs.map(|specs| {
+            let (input, stats) = self.assemble_model_input(
                 runtime_focus,
                 task_view,
                 packing_progress_view,
                 materialized,
                 turn_frame,
                 retained_turn_exchanges,
-                tool_specs,
-            )
-            .0
+                specs,
+                include_read_feedback,
+                external_refs_kept,
+                restored_body_limit,
+            );
+            FinalPackView::new(input, stats)
         });
-        let packing_total = packing_input.as_ref().map(assembled_input_total);
         FinalPackInputs {
-            input,
-            body_cache_stats,
-            input_total,
-            packing_input,
-            packing_total,
+            actual,
+            counterfactual,
+        }
+    }
+
+    /// Same task/decision, new preview. Context receives the budget and
+    /// exact visibility of this smaller protocol tail, so a descriptor from
+    /// the discarded preview cannot substitute for a now-missing body.
+    fn repacked_context_query(&self, plan: &ModelRoundPlan) -> ContextQuery {
+        let mut progress = plan.base_progress_view.clone();
+        if settlement_packing_projects(
+            plan.settlement_candidate,
+            plan.project_settlement,
+            plan.settlement_projection_diagnostics,
+        ) && let Some(progress) = progress.as_mut()
+        {
+            progress.settlement = Some(crate::task::SETTLED_CANDIDATE_PROMPT_LINE.to_string());
+        }
+        let pack_window = engine_pack_window(
+            Some(plan.send_window),
+            self.services.context_budget_tokens(),
+        );
+        let charged_turn = crate::budget::model_message_tokens(
+            &plan
+                .turn_frame
+                .checkpointed_messages(plan.retained_turn_exchanges),
+        )
+        .saturating_sub(plan.send_window.saturating_sub(pack_window));
+        let budget = ModelBudget::compute(
+            pack_window,
+            plan.output_reserve,
+            self.assembler.system_prompt_tokens(),
+            crate::prompt::focus_frame_tokens_with_input(
+                plan.runtime_focus.as_ref(),
+                plan.task_view.as_ref(),
+                progress.as_ref(),
+                &plan.turn_frame.user_message,
+            ),
+            charged_turn,
+            approx_layer_tokens(&plan.surface_plan.specs()),
+        );
+        let retained_context = crate::prompt::retained_context_projections(
+            &plan.turn_frame,
+            plan.retained_turn_exchanges,
+        );
+        let current_input = plan.turn_frame.user_message.clone();
+        ContextQuery {
+            current_input: current_input.clone(),
+            budget_tokens: budget.context_frame_budget,
+            hints: ContextHints {
+                max_selected_items: Some(CONTEXT_CONSUMPTION_ACK_ITEM_CAP),
+                anchor_roots: self
+                    .state
+                    .tasks
+                    .active()
+                    .and_then(|id| self.state.tasks.get(id))
+                    .map(|task| crate::task::anchor_root_claims(&task.anchor))
+                    .unwrap_or_default(),
+                task: plan.task_view.as_ref().map(TaskAnchorView::context_hint),
+                checked_files: plan
+                    .base_progress_view
+                    .as_ref()
+                    .map(|view| view.checked_files.clone())
+                    .unwrap_or_default(),
+                visible_body_identities: retained_context.identities,
+                visible_body_windows: retained_context.windows,
+                receipt_projection_costs: retained_context.receipt_costs,
+                user_text_projection_costs: crate::prompt::user_text_projection_costs(
+                    plan.task_view.as_ref(),
+                    &plan.turn_frame,
+                ),
+                foreground_resources: related_foreground_resources(
+                    plan.base_progress_view.as_ref(),
+                    self.foreground_resource_hints(&plan.turn_frame, &current_input),
+                ),
+            },
         }
     }
 
@@ -2032,6 +2947,9 @@ impl RuntimeActor {
                     .collect()
             })
             .unwrap_or_default();
+        if self.autonomous_enabled() && !roots.iter().any(|name| name == "task.manage") {
+            roots.push("task.manage".into());
+        }
 
         let verification_due = snapshot
             .map(|round| round.verification.due)
@@ -2041,7 +2959,7 @@ impl RuntimeActor {
                 .and_then(|task| {
                     self.state.turn.as_ref().map(|turn| {
                         turn.execution
-                            .verification_source_tools(task.anchor.revision)
+                            .verification_source_tools(task.anchor.verification_revision)
                     })
                 })
                 .unwrap_or_default()
@@ -2075,6 +2993,15 @@ impl RuntimeActor {
                 .unwrap_or(false),
         });
         roots.extend(derived.into_iter().map(|requirement| requirement.tool_name));
+
+        if snapshot
+            .and_then(|round| round.progress.process_sessions.as_ref())
+            .is_some_and(|inventory| inventory.incomplete || !inventory.sessions.is_empty())
+        {
+            // A managed handle roots its control schema, not execution
+            // permission. Exited handles may still need an explicit drain/stop.
+            roots.push("process.session".into());
+        }
 
         if snapshot.is_some_and(|round| {
             round.needs.evidence_needed || round.needs.open_loop_needs_evidence
@@ -2192,35 +3119,15 @@ impl RuntimeActor {
         Ok(())
     }
 
-    async fn revalidate_stored_resource_facts(&mut self, current_query: &str) {
-        let Some(oracle) = self.services.artifact_workspace() else {
-            return;
-        };
-        let priority_body_identities = self
-            .state
-            .turn
-            .as_ref()
-            .map(|turn| crate::prompt::checkpoint_spilled_body_identities(&turn.turn_frame))
-            .unwrap_or_default();
-        let Some(turn) = self.state.turn.as_mut() else {
-            return;
-        };
-        turn.execution
-            .revalidate_with_priority(
-                oracle as &dyn ResourceVersionOracle,
-                current_query,
-                &priority_body_identities,
-            )
-            .await;
-    }
-
     fn capture_round_snapshot(&mut self, current_input: &str, has_external_context: bool) {
-        let max_rounds = self.services.max_tool_rounds();
-        let (focus_goal, anchor) = match self
+        let max_rounds = self.decision_round_limit();
+        let autonomous_view = self.autonomous_view();
+        let task = self
             .state
             .task_id
             .and_then(|task_id| self.state.tasks.get(task_id))
-        {
+            .filter(|task| task.status != crate::task::TaskStatus::Completed);
+        let (focus_goal, anchor) = match task {
             Some(task) if task.status != crate::task::TaskStatus::Completed => {
                 (Some(task.goal.clone()), Some(task.anchor.clone()))
             }
@@ -2229,17 +3136,58 @@ impl RuntimeActor {
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
+        let task_verification = task.and_then(|task| {
+            crate::task::project_task_verification(
+                task,
+                &turn.execution,
+                self.services.verification_coverage_declarations(),
+            )
+        });
         let mut snapshot = crate::execution::RoundExecutionSnapshot::capture(
             &mut turn.execution,
             current_input,
             focus_goal.as_deref(),
             anchor.as_ref(),
             has_external_context,
+            task_verification,
         );
         snapshot.progress.decision_budget = Some(agent_contracts::ModelDecisionBudget {
             current_round: turn.model_round,
             max_rounds,
         });
+        snapshot.progress.autonomous_execution = autonomous_view;
+        snapshot.progress.discovery_searches_used =
+            Some(self.state.discovery_budget.queries_this_turn());
+        snapshot.progress.process_sessions = self
+            .state
+            .task_id
+            .and_then(|task_id| self.services.tools().process_sessions(task_id))
+            .map(|mut inventory| {
+                let task_id = self.state.task_id.expect("inventory is task scoped");
+                let before = inventory.sessions.len();
+                inventory.sessions.retain(|row| {
+                    row.task_id == Some(task_id)
+                        && row
+                            .session_id
+                            .parse::<agent_contracts::ContextItemId>()
+                            .is_ok()
+                        && row.start_arguments_digest.len() == 64
+                        && row
+                            .start_arguments_digest
+                            .bytes()
+                            .all(|byte| byte.is_ascii_hexdigit())
+                });
+                inventory.incomplete |= before != inventory.sessions.len();
+                if inventory.sessions.len() > agent_contracts::MAX_PROCESS_SESSION_OBSERVATIONS {
+                    inventory.incomplete = true;
+                    inventory
+                        .sessions
+                        .truncate(agent_contracts::MAX_PROCESS_SESSION_OBSERVATIONS);
+                }
+                inventory
+            });
+        turn.execution
+            .reconcile_runtime_inventory(snapshot.progress.process_sessions.as_ref());
         turn.round_snapshot = Some(snapshot);
     }
 
@@ -2305,6 +3253,28 @@ impl RuntimeActor {
         } else {
             None
         };
+        if let Some(progress) = progress.as_mut() {
+            let execution = self
+                .state
+                .turn
+                .as_ref()
+                .map(|turn| &turn.execution)
+                .unwrap_or(&task.resume);
+            if self.round_snapshot().is_none() {
+                progress.task_verification = crate::task::project_task_verification(
+                    task,
+                    execution,
+                    self.services.verification_coverage_declarations(),
+                );
+            }
+            progress.validation_checks =
+                execution.project_validation_checks(&task.anchor.validation_checks);
+            progress.validation_association_overflow = execution.validation_association_overflow;
+            // One bounded source group. No extra roots or residency promotion.
+            let round = self.state.turn.as_ref().map_or(0, |turn| turn.model_round);
+            let paths = execution.validation_source_paths(&task.anchor.validation_checks, round);
+            progress.related_sources = execution.validation_source_versions(&paths);
+        }
         self.project_completion_repair(&mut progress, proof_surface_available);
         // Advisory completion-opportunity (default off): project the bounded
         // closure statement only while the one-decision lease is live.
@@ -2331,9 +3301,26 @@ impl RuntimeActor {
                         == agent_contracts::SettlementLabel::SettledCandidate
                 }
             };
+        let mut anchor_view = crate::task::task_anchor_view(&task.anchor);
+        anchor_view.continuation = self
+            .state
+            .turn
+            .as_ref()
+            .map(|turn| &turn.execution)
+            .unwrap_or(&task.resume)
+            .continuation_view(!task.anchor.next_action.is_empty());
+        if let Some(turn) = self.state.turn.as_ref() {
+            anchor_view.user_directives =
+                Some(Box::new(agent_contracts::UserDirectiveHistoryView {
+                    task_id: task.id,
+                    complete: task.directive_history.complete,
+                    explicitly_edited: task.directive_history.explicitly_edited,
+                    prior: turn.prior_user_directives.clone(),
+                }));
+        }
         (
             Some(focus),
-            Some(crate::task::task_anchor_view(&task.anchor)),
+            Some(anchor_view),
             progress,
             settlement_candidate,
         )
@@ -2398,6 +3385,10 @@ impl RuntimeActor {
             .as_mut()
             .expect("repair projection exists")
             .completion_repair = Some(bounded_preview(&rendered, COMPLETION_REPAIR_VIEW_CHARS));
+        progress
+            .as_mut()
+            .expect("repair projection exists")
+            .completion_repair_scope = Some(readiness.repair_scope());
     }
 }
 
@@ -2496,13 +3487,15 @@ mod failure_class_tests {
             &dropped_optional,
             false,
             9,
+            &[]
         ));
         materialized.items.remove(0);
         assert!(record_final_pack_drop(
             &mut materialized,
             &required,
             true,
-            9
+            9,
+            &[]
         ));
         assert_eq!(materialized.required_misses.total(), 1);
         let miss = &materialized.required_misses.as_slice()[0];
@@ -2513,6 +3506,46 @@ mod failure_class_tests {
             ContextMaterializationMissReason::BudgetExcluded
         );
         assert_eq!(materialized.optional_misses.total(), 1);
+    }
+
+    #[test]
+    fn final_pack_uses_selected_projection_cost_for_priority_and_removed_charge() {
+        let receipt = context_item(
+            ContextRetention::Working,
+            &"large native receipt ".repeat(160),
+        );
+        let independent = context_item(
+            ContextRetention::Working,
+            &"independent evidence ".repeat(40),
+        );
+        let mut materialized = MaterializedContext {
+            items: vec![receipt.clone(), independent.clone()],
+            selected: vec![
+                agent_contracts::ContextSelection {
+                    item_id: receipt.item_id,
+                    approx_tokens: 83,
+                    ..Default::default()
+                },
+                agent_contracts::ContextSelection {
+                    item_id: independent.item_id,
+                    approx_tokens: approx_tokens(&independent.content),
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let candidate = largest_final_pack_candidate(&materialized, None).unwrap();
+        assert_eq!(
+            candidate.index, 1,
+            "the original large receipt is cheap after exact projection"
+        );
+        assert_eq!(selected_body_tokens(&materialized, &receipt), 83);
+        materialized.selected.clear();
+        assert_eq!(
+            selected_body_tokens(&materialized, &receipt),
+            approx_tokens(&receipt.content),
+            "engines without a selected-cost record keep raw pricing"
+        );
     }
 
     #[test]
@@ -2612,7 +3645,8 @@ mod failure_class_tests {
             &mut materialized,
             &required,
             true,
-            9
+            9,
+            &[]
         ));
         assert_eq!(
             materialized.required_misses.total(),
@@ -2633,6 +3667,7 @@ mod failure_class_tests {
         end_line: Option<u32>,
     ) -> MaterializedItem {
         let mut item = context_item(retention, content);
+        item.kind = agent_contracts::ContextKind::FileObservation;
         item.file_path = Some("src/main.rs".into());
         item.file_revision = Some("rev-1".into());
         item.file_start_line = start_line;
@@ -2685,7 +3720,7 @@ mod failure_class_tests {
                 required_item_ids: vec![required.item_id],
                 ..Default::default()
             };
-            record_final_pack_drop(&mut materialized, &required, true, 9);
+            record_final_pack_drop(&mut materialized, &required, true, 9, &[]);
             assert_eq!(materialized.required_misses.total(), 1, "{case}");
         }
 
@@ -2704,7 +3739,8 @@ mod failure_class_tests {
             &mut materialized,
             &required,
             true,
-            9
+            9,
+            &[]
         ));
         assert!(materialized.required_misses.is_empty());
     }
@@ -2734,7 +3770,13 @@ mod failure_class_tests {
             ..Default::default()
         };
         let dropped = materialized.items.remove(0);
-        assert!(record_final_pack_drop(&mut materialized, &dropped, true, 9));
+        assert!(record_final_pack_drop(
+            &mut materialized,
+            &dropped,
+            true,
+            9,
+            &[]
+        ));
         assert_eq!(
             materialized.required_misses.total(),
             1,
@@ -2769,7 +3811,8 @@ mod failure_class_tests {
             &mut materialized,
             &dropped,
             true,
-            9
+            9,
+            &[]
         ));
         assert_eq!(
             materialized.required_misses.total(),
@@ -2801,7 +3844,13 @@ mod failure_class_tests {
             ..Default::default()
         };
         let dropped = materialized.items.remove(0);
-        assert!(record_final_pack_drop(&mut materialized, &dropped, true, 9));
+        assert!(record_final_pack_drop(
+            &mut materialized,
+            &dropped,
+            true,
+            9,
+            &[]
+        ));
         assert_eq!(
             materialized.required_misses.total(),
             1,
@@ -2831,7 +3880,8 @@ mod failure_class_tests {
             &mut materialized,
             &dropped,
             true,
-            9
+            9,
+            &[]
         ));
         assert_eq!(
             materialized.required_misses.total(),
@@ -3144,12 +4194,14 @@ mod budget_finalization_tests {
                         arguments: serde_json::json!({ "path": "src/auth.rs" }),
                     }],
                     usage: Default::default(),
+                    response_state: None,
                 })
             } else {
                 Ok(ModelOutput {
                     content: "reserved ordinary final answer".into(),
                     tool_calls: Vec::new(),
                     usage: Default::default(),
+                    response_state: None,
                 })
             }
         }

@@ -11,10 +11,11 @@ use agent_contracts::{
 use async_trait::async_trait;
 
 const COMPACTION_SYSTEM: &str = "\
-You compress folded coding-agent history into a short working note. \
-Keep the task goal, decisions, errors and fixes, file paths, and open loops. \
-Drop repeated tool chatter, raw dumps, and greetings. \
-Do not call tools. Do not invent files or results.";
+You compress task history into a short working note. \
+Preserve the user's goal and constraints, observations and their source identities, \
+decisions, delivered work, unresolved errors, unknown effects, and next necessary actions. \
+Distinguish verified results from assumptions and retain permission and recovery boundaries. \
+Drop duplicate chatter and raw dumps. Do not call tools or invent evidence.";
 
 /// 用当前 live 模型做有界压缩。模型失败或空回复必须以 Err 交给引擎：
 /// 显示用 fallback 前缀不能替代表达式退役源正文（W08），Rolling 的
@@ -76,6 +77,7 @@ impl BoundedCompactor for ModelBackedCompactor {
                 cache_write_policy: Some(CacheWritePolicy::ExplicitOnly),
                 cache_breakpoints: Vec::new(),
                 cancel: CancellationToken::new(),
+                ..Default::default()
             })
             .await?;
         let text = bound_compaction_output(&output.content);
@@ -85,7 +87,7 @@ impl BoundedCompactor for ModelBackedCompactor {
             // 计费——已收到的 usage 随类型化错误一起交还引擎，不再随
             // Err 一起丢失。
             return Err(AgentError::EmptyCompactionSummary {
-                usage: output.usage,
+                usage: Box::new(output.usage),
             });
         }
         // CORE-4: the approximation fallback must be labelled as an
@@ -160,6 +162,7 @@ mod tests {
                 } else {
                     ModelUsage::default()
                 },
+                response_state: None,
             })
         }
     }
@@ -239,6 +242,7 @@ mod tests {
                     content: "short summary".into(),
                     tool_calls: Vec::new(),
                     usage: ModelUsage::default(),
+                    response_state: None,
                 })
             }
         }
@@ -287,6 +291,7 @@ mod tests {
                     content: "short summary".into(),
                     tool_calls: Vec::new(),
                     usage: ModelUsage::default(),
+                    response_state: None,
                 })
             }
         }
@@ -368,6 +373,7 @@ mod tests {
                         retries: 0,
                         ..Default::default()
                     },
+                    response_state: None,
                 })
             }
         }
@@ -407,8 +413,9 @@ mod tests {
                         cache_write_input_tokens: Some(10),
                         cache_miss_input_tokens: Some(20),
                         attempts: 1,
-                        retries: 0,
+                        ..Default::default()
                     },
+                    response_state: None,
                 })
             }
         }

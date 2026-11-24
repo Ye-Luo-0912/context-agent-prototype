@@ -20,6 +20,8 @@ use crate::operation::{
     DEFAULT_OPERATION_REGISTRY_CAPACITY, OperationCancelTransition, OperationRegistry,
 };
 
+mod refusal_feedback;
+
 /// Default commit-time lease window for one side-effecting tool call (ACI
 /// v2 §6): how long after approval a staged effect may still be committed.
 /// Short by design — a tool computation that overruns this window is
@@ -78,7 +80,7 @@ impl std::fmt::Debug for CoreAuthorityConfig {
 impl Default for CoreAuthorityConfig {
     fn default() -> Self {
         Self {
-            system_prompt: agent_contracts::DEFAULT_CODING_AGENT_SYSTEM_PROMPT.to_string(),
+            system_prompt: agent_contracts::DEFAULT_AGENT_SYSTEM_PROMPT.to_string(),
             context_budget_tokens: 24_000,
             max_tool_rounds: 16,
             output_broker: None,
@@ -164,6 +166,34 @@ impl CoreAuthority {
             Some(journal) => journal.recover()?,
             None => agent_contracts::OperationJournalRecovery::default(),
         };
+        // Archived process receipts can outlive the hot operation table.
+        // Certify them from the full durable fold while it is available.
+        let process_archive_authority = effect_reconciler.as_ref().and_then(|_| {
+            let journal_id = operation_journal.as_ref()?.authority_journal_id().ok()?;
+            let completed = operation_recovery
+                .operations
+                .iter()
+                .filter_map(|row| match row.state {
+                    OperationState::Terminal {
+                        effect_id: Some(effect_id),
+                        terminal: OperationTerminal::CompletedValue,
+                    } if agent_contracts::is_non_transactional_process_tool(
+                        &row.identity.tool_name,
+                    ) =>
+                    {
+                        Some(OperationEffectContext {
+                            identity: row.identity.clone(),
+                            effect_id,
+                        })
+                    }
+                    _ => None,
+                })
+                .collect();
+            Some(agent_contracts::ProcessArchiveAuthority {
+                journal_id,
+                completed,
+            })
+        });
         let recovered_epoch = operation_recovery.authority_epoch;
         let operations = OperationRegistry::recover(
             DEFAULT_OPERATION_REGISTRY_CAPACITY,
@@ -186,11 +216,19 @@ impl CoreAuthority {
             .effect_broker
             .clone()
             .unwrap_or_else(|| Arc::new(crate::port::LocalEffectBroker));
-        reconcile_recovered_operations(
-            &operations,
-            effect_reconciler.as_deref(),
-            Some(broker.as_ref()),
-        );
+        let archive_admission = effect_reconciler.as_deref().map_or(Ok(()), |reconciler| {
+            reconciler.prepare_process_archives(process_archive_authority.as_ref())
+        });
+        if let Err(error) = archive_admission {
+            operations
+                .require_recovery(format!("process archive authority is unavailable: {error}"));
+        } else {
+            reconcile_recovered_operations(
+                &operations,
+                effect_reconciler.as_deref(),
+                Some(broker.as_ref()),
+            );
+        }
         Ok(Self {
             run_id: RunId::new(),
             authority_epoch: AtomicU64::new(authority_epoch),
@@ -217,6 +255,28 @@ impl CoreAuthority {
 
     pub(crate) fn recovery_status(&self) -> AuthorityRecoveryStatus {
         self.operations.recovery_status()
+    }
+
+    pub(crate) fn recovery_operations(&self) -> Vec<agent_contracts::OperationSnapshot> {
+        if matches!(self.recovery_status(), AuthorityRecoveryStatus::Ready) {
+            return Vec::new();
+        }
+        self.operations
+            .recovered_snapshots()
+            .into_iter()
+            .filter(|row| match &row.state {
+                OperationState::Terminal { terminal, .. } => matches!(
+                    terminal,
+                    OperationTerminal::OutcomeUnknown { .. }
+                        | OperationTerminal::Applied {
+                            durability: EffectDurability::DurabilityFailed(_),
+                            ..
+                        }
+                ),
+                _ => true,
+            })
+            .take(16)
+            .collect()
     }
 
     /// Reconcile one persisted effect-ack debt against the broker's durable
@@ -497,6 +557,7 @@ impl CoreAuthority {
                     RuntimeEvent::RuntimeCommitBarrier {
                         kind: agent_contracts::RuntimeCommitKind::RunStart,
                         checkpoint_sequence: None,
+                        turn: None,
                     },
                 ],
             )
@@ -558,15 +619,22 @@ impl CoreAuthority {
     /// GC, scopes, focus) lives on `RuntimeServices`; this one stays on the
     /// kernel because it is an *authority transaction* — the access stamp
     /// plus its mandatory audit event commit or roll back together.
+    fn context_result<T>(&self, result: AgentResult<T>) -> AgentResult<T> {
+        if let Err(AgentError::RecoveryRequired(reason)) = &result {
+            self.operations.require_recovery(reason);
+        }
+        result
+    }
+
     pub(crate) async fn acknowledge_context_consumption(
         &self,
         ack: ContextConsumptionAck,
     ) -> AgentResult<()> {
         self.ensure_mutation_allowed()?;
         ack.validate()?;
-        let checkpoint = self.context.checkpoint().await?;
+        let checkpoint = self.context_result(self.context.checkpoint().await)?;
         let result = async {
-            self.context.acknowledge_consumption(ack.clone()).await?;
+            self.context_result(self.context.acknowledge_consumption(ack.clone()).await)?;
             self.emit_event(RuntimeEvent::ContextConsumed { ack }).await
         }
         .await;
@@ -617,18 +685,27 @@ impl CoreAuthority {
                 // W2 (V3): one atomic call returns hits AND the pass's
                 // coverage/observation — no read-after-call side channel
                 // (which a process-boundary engine cannot serve honestly).
-                let result = self
-                    .context
-                    .search_external_report(search, continuation.as_deref())
-                    .await;
+                let result = self.context_result(
+                    self.context
+                        .search_external_report(search, continuation.as_deref())
+                        .await,
+                );
                 match result {
                     Ok(report) => {
                         let hits = report.hits;
                         let observation = report.observation;
+                        let coverage = report.coverage;
                         if hits.is_empty() {
                             output.ok = true;
-                            output.summary = "no catalog items match".into();
-                            output.model_content = if has_filter {
+                            output.summary = if coverage.complete {
+                                "no catalog items match"
+                            } else {
+                                "no hits in the examined catalog region"
+                            }
+                            .into();
+                            output.model_content = if !coverage.complete {
+                                "context.search: no hits in the examined region; unread catalog pages may contain matches.".into()
+                            } else if has_filter {
                                 "context.search: nothing matches within the requested filter."
                                     .into()
                             } else {
@@ -696,37 +773,6 @@ impl CoreAuthority {
                                     "\n[coverage] result capped at limit={search_limit}; the catalog may hold more matches"
                                 ));
                             }
-                            // S3 (R4): a result-capped fact and an incomplete
-                            // candidate coverage are DIFFERENT facts — a cap
-                            // truncates a ranked Top-K over the visible region,
-                            // an incomplete coverage means whole cold pages were
-                            // never examined. The model-visible body must carry
-                            // the incompleteness (metadata alone never reaches
-                            // the model) plus the continuation that advances to
-                            // the next cold page. W2 (V3): the facts come from
-                            // the atomic result of THIS pass.
-                            let coverage = report.coverage;
-                            if !coverage.complete {
-                                output.model_content.push_str(&format!(
-                                    "\n[coverage] INCOMPLETE: {} cold page(s) were not readable in \
-                                     this pass (stopped: {}), so matches may be missing from those \
-                                     pages. To advance to the next page, rerun the SAME search with \
-                                     continuation=\"{}\".",
-                                    coverage.unread_pages,
-                                    coverage.stop,
-                                    coverage.continuation.as_deref().unwrap_or("-")
-                                ));
-                            }
-                            let coverage_metadata = if coverage.complete {
-                                serde_json::json!({ "complete": true })
-                            } else {
-                                serde_json::json!({
-                                    "complete": false,
-                                    "unread_pages": coverage.unread_pages,
-                                    "stop": coverage.stop.to_string(),
-                                    "continuation": coverage.continuation,
-                                })
-                            };
                             output.metadata = serde_json::json!({
                                 "op": "search",
                                 "kind": "context",
@@ -738,9 +784,36 @@ impl CoreAuthority {
                                 "cold_read_bytes": observation.cold_read_bytes,
                                 "cold_read_ms": observation.cold_read_ms,
                                 "result_capped": capped,
-                                "coverage": coverage_metadata,
                             });
                         }
+                        // S3 (R4): a result-capped fact and an incomplete
+                        // candidate coverage are DIFFERENT facts — a cap
+                        // truncates a ranked Top-K over the visible region,
+                        // an incomplete coverage means whole cold pages were
+                        // never examined. The model-visible body must carry
+                        // the incompleteness (metadata alone never reaches
+                        // the model) plus the continuation that advances to
+                        // the next cold page. W2 (V3): the facts come from
+                        // the atomic result of THIS pass.
+                        if !coverage.complete {
+                            output.model_content.push_str(&format!("\n[coverage] INCOMPLETE: {} cold page(s) were not readable in this pass (stopped: {}); matches may be missing.", coverage.unread_pages, coverage.stop));
+                            if let Some(token) = coverage.continuation.as_deref() {
+                                output.model_content.push_str(&format!(" To advance, rerun the SAME search with continuation=\"{token}\"."));
+                            } else {
+                                output.model_content.push_str(" No forward continuation is available; unread metadata must be resolved before treating absence as proven.");
+                            }
+                        }
+                        let coverage_metadata = if coverage.complete {
+                            serde_json::json!({ "complete": true })
+                        } else {
+                            serde_json::json!({
+                                "complete": false,
+                                "unread_pages": coverage.unread_pages,
+                                "stop": coverage.stop.to_string(),
+                                "continuation": coverage.continuation,
+                            })
+                        };
+                        output.metadata["coverage"] = coverage_metadata;
                     }
                     Err(error) => {
                         output.ok = false;
@@ -754,7 +827,7 @@ impl CoreAuthority {
                 }
             }
             EngineQuery::InspectExternal { item_id } => {
-                match self.context.inspect_external(item_id).await {
+                match self.context_result(self.context.inspect_external(item_id).await) {
                     Ok(Some(entry)) => {
                         output.ok = true;
                         output.summary = "external ref metadata".into();
@@ -798,10 +871,18 @@ impl CoreAuthority {
                         });
                     }
                     Ok(None) => {
-                        let miss = context_inspect_miss(self.context.as_ref(), item_id).await;
-                        output.ok = true;
-                        output.summary = "no such catalog item".into();
+                        let miss = context_inspect_miss(self, item_id).await;
+                        output.ok = !matches!(&miss, DiscoveryMiss::ProviderUnavailable { .. });
+                        output.summary = if output.ok {
+                            "no such catalog item"
+                        } else {
+                            "context.inspect catalog lookup failed"
+                        }
+                        .into();
                         output.model_content = match &miss {
+                            DiscoveryMiss::ProviderUnavailable { reason } => format!(
+                                "context.inspect: catalog lookup failed for {item_id}: {reason}; item availability is unknown."
+                            ),
                             DiscoveryMiss::EvidenceAbsent { reason } => format!(
                                 "context.inspect: item {item_id} is not current evidence ({reason})."
                             ),
@@ -823,7 +904,7 @@ impl CoreAuthority {
                 }
             }
             EngineQuery::FetchExternal { item_id } => {
-                match self.context.fetch_external(item_id).await {
+                match self.context_result(self.context.fetch_external(item_id).await) {
                     Ok(Some(item)) => {
                         output.ok = true;
                         output.summary = "external item fetched".into();
@@ -836,45 +917,69 @@ impl CoreAuthority {
                             .map(|path| format!(" | path={path}"))
                             .unwrap_or_default();
                         output.model_content = format!(
-                            "[{:?} | {:?} | id={} | source={}{path}]\n{}",
+                            "[{:?} | {:?} | id={} | source={}{path} | created_context_turn={} | created_tick={} | currency=not_revalidated]\nContext clocks name historical provenance, not wall time or current world state. Fetching does not refresh this observation.\n{}",
                             item.kind,
                             item.scope,
                             item.id,
                             item.source.as_deref().unwrap_or("-"),
+                            item.created_turn,
+                            item.created_tick,
                             item.content
                         );
                     }
                     Ok(None) => {
-                        if let Ok(Some(entry)) = self.context.inspect_external(item_id).await
-                            && matches!(
-                                entry.residency,
-                                ContextResidency::Resident | ContextResidency::Warm
-                            )
-                        {
-                            output.ok = true;
-                            output.summary = "item in catalog, not stored".into();
-                            output.model_content = format!(
-                                "context.fetch: item {item_id} is {:?}; body lives in the catalog, not the store. Catalog residency is not the selected working set.",
-                                entry.residency
-                            );
-                            output.metadata = serde_json::json!({
-                                "op": "fetch",
-                                "kind": "context",
-                                "descriptor": ResourceDescriptor::from_context(&entry),
-                            });
-                        } else {
-                            let miss = context_inspect_miss(self.context.as_ref(), item_id).await;
-                            output.ok = true;
-                            output.summary = "no such external ref".into();
-                            output.model_content = match &miss {
-                                DiscoveryMiss::EvidenceAbsent { reason } => format!(
-                                    "context.fetch: item {item_id} is not current evidence ({reason})."
-                                ),
-                                _ => format!(
-                                    "context.fetch: no stored item with id {item_id} (it may have been deleted by storage GC)."
-                                ),
-                            };
-                            output.metadata = miss.to_metadata();
+                        match self.context_result(self.context.inspect_external(item_id).await) {
+                            Ok(Some(entry))
+                                if matches!(
+                                    entry.residency,
+                                    ContextResidency::Resident | ContextResidency::Warm
+                                ) =>
+                            {
+                                output.ok = true;
+                                output.summary = "item in catalog, not stored".into();
+                                output.model_content = format!(
+                                    "context.fetch: item {item_id} is {:?}; body lives in the catalog, not the store. Catalog residency is not the selected working set.",
+                                    entry.residency
+                                );
+                                output.metadata = serde_json::json!({
+                                    "op": "fetch",
+                                    "kind": "context",
+                                    "descriptor": ResourceDescriptor::from_context(&entry),
+                                });
+                            }
+                            Err(error) => {
+                                output.ok = false;
+                                output.summary = "context.fetch metadata inspection failed".into();
+                                output.model_content =
+                                    format!("context.fetch metadata inspection failed: {error}");
+                                output.metadata = DiscoveryMiss::ProviderUnavailable {
+                                    reason: error.to_string(),
+                                }
+                                .to_metadata();
+                            }
+                            _ => {
+                                let miss = context_inspect_miss(self, item_id).await;
+                                output.ok =
+                                    !matches!(&miss, DiscoveryMiss::ProviderUnavailable { .. });
+                                output.summary = if output.ok {
+                                    "no such external ref"
+                                } else {
+                                    "context.fetch catalog lookup failed"
+                                }
+                                .into();
+                                output.model_content = match &miss {
+                                    DiscoveryMiss::ProviderUnavailable { reason } => format!(
+                                        "context.fetch: catalog lookup failed for {item_id}: {reason}; item availability is unknown."
+                                    ),
+                                    DiscoveryMiss::EvidenceAbsent { reason } => format!(
+                                        "context.fetch: item {item_id} is not current evidence ({reason})."
+                                    ),
+                                    _ => format!(
+                                        "context.fetch: no stored item with id {item_id} (it may have been deleted by storage GC)."
+                                    ),
+                                };
+                                output.metadata = miss.to_metadata();
+                            }
                         }
                     }
                     Err(error) => {
@@ -1040,6 +1145,7 @@ impl CoreAuthority {
         call: ToolCall,
         cancel: CancellationToken,
         surface: &ToolSurfaceSnapshot,
+        prepare_project_memory: Option<crate::port::ProjectMemoryPreparer>,
     ) -> crate::port::CoreToolExecution {
         let identity = permit.identity;
         let generation = identity.generation;
@@ -1092,7 +1198,7 @@ impl CoreAuthority {
             .iter()
             .find(|spec| spec.name == call.name)
             .cloned();
-        let Some(spec) = spec else {
+        let Some(mut spec) = spec else {
             let message = tool_not_on_surface_message(&call, surface);
             if let Err(error) = self
                 .operations
@@ -1132,11 +1238,95 @@ impl CoreAuthority {
                     error.to_string(),
                 )));
             }
-            return refused(ToolOutcome::Value(schema_mismatch_output(&call, violation)));
+            return refused(ToolOutcome::Value(schema_mismatch_output(
+                &call,
+                surface
+                    .schema_profiles
+                    .get(&call.name)
+                    .map(|profile| profile.repair_shape(&violation.pointer)),
+                violation,
+                refusal_feedback::progress_role_misroute(&call, surface),
+            )));
         }
 
+        let mut intent = match &self.config.host_policies {
+            Some(policies) => policies.effect_intent(&call, &spec),
+            None => agent_contracts::unbound_effect_intent(&spec),
+        };
+        if call.name == agent_contracts::PROJECT_MEMORY_TOOL {
+            let request =
+                agent_contracts::ProjectMemoryRequest::from_tool_arguments(&call.arguments);
+            let valid = match request {
+                Ok(agent_contracts::ProjectMemoryRequest::Search(_))
+                    if prepare_project_memory.is_none() =>
+                {
+                    spec.risk = ToolRisk::ReadOnly;
+                    intent = agent_contracts::EffectIntent::ReadOnly;
+                    true
+                }
+                Ok(_)
+                    if matches!(intent, agent_contracts::EffectIntent::ProjectMemory(_))
+                        && prepare_project_memory.is_some() =>
+                {
+                    spec.risk = ToolRisk::WorkspaceWrite;
+                    true
+                }
+                _ => false,
+            };
+            if !valid {
+                let message = "project memory requires a valid search or a host-bound write prepared by Runtime";
+                if let Err(error) = self
+                    .operations
+                    .finish_refused(identity.operation_id, message)
+                {
+                    return refused(ToolOutcome::Value(tool_error_output(
+                        &call,
+                        error.to_string(),
+                    )));
+                }
+                return refused(ToolOutcome::Value(tool_error_output(&call, message.into())));
+            }
+        } else if prepare_project_memory.is_some() {
+            let message = "project memory preparation cannot dispatch another tool";
+            if let Err(error) = self
+                .operations
+                .finish_refused(identity.operation_id, message)
+            {
+                return refused(ToolOutcome::Value(tool_error_output(
+                    &call,
+                    error.to_string(),
+                )));
+            }
+            return refused(ToolOutcome::Value(tool_error_output(&call, message.into())));
+        }
+        if spec.risk == ToolRisk::ExternalRequest
+            && !matches!(&intent, agent_contracts::EffectIntent::ExternalRequest { tool, target, .. }
+                if tool == &call.name && !target.is_empty())
+        {
+            let message = "outbound call has no valid host effect binding";
+            if let Err(error) = self
+                .operations
+                .finish_refused(identity.operation_id, message)
+            {
+                return refused(ToolOutcome::Value(tool_error_output(
+                    &call,
+                    error.to_string(),
+                )));
+            }
+            return refused(ToolOutcome::Value(tool_error_output(&call, message.into())));
+        }
+        let refusal_scope = refusal_feedback::capture_refusal_scope(
+            &call,
+            &spec,
+            self.config.host_policies.as_deref(),
+        );
         let verdict = self.approval.authorize(&call, &spec, &cancel).await;
         let legacy_allowed = matches!(verdict, ApprovalVerdict::Allowed);
+        let refusal_kind = if matches!(&verdict, ApprovalVerdict::Failed(_)) {
+            agent_contracts::ApprovalRefusalKind::CheckFailed
+        } else {
+            agent_contracts::ApprovalRefusalKind::PolicyDenied
+        };
 
         match verdict {
             ApprovalVerdict::Allowed => {}
@@ -1150,14 +1340,16 @@ impl CoreAuthority {
                         error.to_string(),
                     )));
                 }
-                return refused(ToolOutcome::Value(agent_contracts::tool_failure_output(
-                    call.id.clone(),
-                    call.name.clone(),
-                    agent_contracts::ToolFailureClass::ApprovalDenied,
-                    message.clone(),
-                    format!("tool error: {message}"),
-                    serde_json::json!({"executed": false}),
-                )));
+                return refused(ToolOutcome::Value(
+                    refusal_feedback::approval_refusal_output(
+                        &call,
+                        self.config.host_policies.as_deref(),
+                        &refusal_scope,
+                        message,
+                        refusal_kind,
+                        None,
+                    ),
+                ));
             }
             ApprovalVerdict::DeniedDetailed { message, reason } => {
                 if let Err(error) = self
@@ -1169,14 +1361,16 @@ impl CoreAuthority {
                         error.to_string(),
                     )));
                 }
-                return refused(ToolOutcome::Value(agent_contracts::tool_failure_output(
-                    call.id.clone(),
-                    call.name.clone(),
-                    agent_contracts::ToolFailureClass::ApprovalDenied,
-                    message.clone(),
-                    format!("tool error: {message}"),
-                    serde_json::json!({"executed": false, "approval_denial": reason}),
-                )));
+                return refused(ToolOutcome::Value(
+                    refusal_feedback::approval_refusal_output(
+                        &call,
+                        self.config.host_policies.as_deref(),
+                        &refusal_scope,
+                        message,
+                        agent_contracts::ApprovalRefusalKind::PolicyDenied,
+                        Some(reason),
+                    ),
+                ));
             }
         }
 
@@ -1258,10 +1452,7 @@ impl CoreAuthority {
                 operation_id: identity.operation_id,
                 argument_digest: identity.argument_digest,
                 operation_generation: generation,
-                intent: match &self.config.host_policies {
-                    Some(policies) => policies.effect_intent(&call, &spec),
-                    None => agent_contracts::unbound_effect_intent(&spec),
-                },
+                intent,
                 grant_id,
                 decision: agent_contracts::ApprovalDecision::Allow,
                 issued_at_ms,
@@ -1336,7 +1527,19 @@ impl CoreAuthority {
                 format!("tool dispatch rejected: {error}"),
             )));
         }
-        let (mut outcome, mut recovery_required) = match self.tools.execute(request).await {
+        let outcome = match prepare_project_memory {
+            Some(prepare) => {
+                prepare(
+                    request
+                        .effect_context
+                        .expect("authorized project write has an effect identity"),
+                    request.cancel,
+                )
+                .await
+            }
+            None => self.tools.execute(request).await,
+        };
+        let (mut outcome, mut recovery_required) = match outcome {
             Ok(outcome) => (outcome, None),
             Err(error @ AgentError::RecoveryRequired(_)) => {
                 let message = bound_utf8(
@@ -1433,18 +1636,18 @@ impl CoreAuthority {
         let budget = spec.output_budget;
         let outcome = match outcome {
             ToolOutcome::Value(output) => {
-                ToolOutcome::Value(self.output.bound(self.run_id, budget, output).await)
+                ToolOutcome::Value(self.bound_dispatched_output(&call, budget, output).await)
             }
             ToolOutcome::PreparedEffect { output, effect } => ToolOutcome::PreparedEffect {
-                output: self.output.bound(self.run_id, budget, output).await,
+                output: self.bound_dispatched_output(&call, budget, output).await,
                 effect,
             },
             ToolOutcome::RuntimeDirective { output, directive } => ToolOutcome::RuntimeDirective {
-                output: self.output.bound(self.run_id, budget, output).await,
+                output: self.bound_dispatched_output(&call, budget, output).await,
                 directive,
             },
             ToolOutcome::EngineQuery { output, query } => ToolOutcome::EngineQuery {
-                output: self.output.bound(self.run_id, budget, output).await,
+                output: self.bound_dispatched_output(&call, budget, output).await,
                 query,
             },
         };
@@ -1456,6 +1659,22 @@ impl CoreAuthority {
             value_completion_pending,
             recovery_required,
         }
+    }
+
+    async fn bound_dispatched_output(
+        &self,
+        call: &ToolCall,
+        budget: Option<usize>,
+        output: ToolOutput,
+    ) -> ToolOutput {
+        // A producer cannot borrow another catalog entry's trust by naming
+        // its output after that tool. The dispatcher decides facts only for
+        // the result of this exact accepted invocation, before normalization.
+        let facts = (output.call_id == call.id && output.tool_name == call.name)
+            .then(|| self.tools.execution_facts(&output));
+        self.output
+            .bound_with_facts(self.run_id, budget, output, facts)
+            .await
     }
 
     /// Test-only composition of WAL-first admission and admitted execution.
@@ -1485,7 +1704,7 @@ impl CoreAuthority {
                     Ok(permit) => permit,
                     Err(error) => return refused(error.to_string()),
                 };
-                self.execute_published_tool(permit, call, cancel, surface)
+                self.execute_published_tool(permit, call, cancel, surface, None)
                     .await
             }
             Ok(crate::port::ToolOperationAdmission::AlreadyKnown { snapshot }) => refused(format!(
@@ -1497,7 +1716,7 @@ impl CoreAuthority {
     }
 
     pub(crate) async fn emit_diagnostics(&self) -> AgentResult<()> {
-        let diagnostics = self.context.diagnostics().await?;
+        let diagnostics = self.context_result(self.context.diagnostics().await)?;
         self.emit_event(RuntimeEvent::Diagnostics { diagnostics })
             .await
     }
@@ -1507,7 +1726,7 @@ impl CoreAuthority {
         // maintenance is a mutation and therefore belongs to the runtime
         // actor's schedule, never to a Core read; the actor runs
         // `maintain(Checkpoint)` explicitly once before assembling.
-        self.context.checkpoint().await
+        self.context_result(self.context.checkpoint().await)
     }
 
     /// Restore and verify the context half of a runtime checkpoint before
@@ -1522,15 +1741,15 @@ impl CoreAuthority {
         expected_task_id: Option<TaskId>,
     ) -> AgentResult<()> {
         self.ensure_mutation_allowed()?;
-        let checkpoint = self.context.checkpoint().await?;
+        let checkpoint = self.context_result(self.context.checkpoint().await)?;
         let restored = async {
             // Stub engines persist `Null` and do not track focus. Production
             // engines persist a non-null state blob; after restore their
             // `diagnostics.focus_task_id` must match the runtime task.
             let check_focus = !data.is_null();
-            self.context.restore(data).await?;
+            self.context_result(self.context.restore(data).await)?;
             if check_focus {
-                let actual_task_id = self.context.diagnostics().await?.focus_task_id;
+                let actual_task_id = self.context_result(self.context.diagnostics().await)?.focus_task_id;
                 if actual_task_id != expected_task_id {
                     return Err(AgentError::InvalidRequest(format!(
                         "checkpoint context focus {actual_task_id:?} does not match current task {expected_task_id:?}"
@@ -1559,9 +1778,12 @@ impl CoreAuthority {
             Ok(value) => Ok(value),
             Err(error) => match self.context.restore(checkpoint).await {
                 Ok(()) => Err(error),
-                Err(rollback_error) => Err(AgentError::RecoveryRequired(format!(
-                    "{operation} failed ({error}); rollback failed ({rollback_error})"
-                ))),
+                Err(rollback_error) => {
+                    let reason =
+                        format!("{operation} failed ({error}); rollback failed ({rollback_error})");
+                    self.operations.require_recovery(&reason);
+                    Err(AgentError::RecoveryRequired(reason))
+                }
             },
         }
     }
@@ -1625,7 +1847,7 @@ fn reconcile_recovered_operations(
         && let Err(error) = reconciler.recover_orphans()
     {
         operations.require_recovery(format!(
-            "startup could not contain leftover process trees: {error}"
+            "startup could not reconcile remaining effects: {error}"
         ));
     }
 }
@@ -1792,24 +2014,64 @@ fn surface_unavailable_output(call: &ToolCall, message: String) -> ToolOutput {
 /// shapes so the model can repair the next call instead of guessing.
 fn schema_mismatch_output(
     call: &ToolCall,
+    repair_shape: Option<serde_json::Value>,
     violation: agent_contracts::SchemaViolation,
+    task_progress_misroute: bool,
 ) -> ToolOutput {
+    let repair = agent_contracts::ArgumentSchemaRepair {
+        pointer: violation.pointer.clone(),
+        expected: agent_contracts::bounded_text_chars(
+            &violation.expected,
+            agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS,
+        ),
+        actual: agent_contracts::bounded_text_chars(
+            &violation.actual,
+            agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS,
+        ),
+        max_length: repair_shape
+            .as_ref()
+            .and_then(|shape| shape["max_length"].as_u64()),
+        max_items: repair_shape
+            .as_ref()
+            .and_then(|shape| shape["max_items"].as_u64()),
+    };
     let message = schema_mismatch_message(call, &violation);
+    let content = if task_progress_misroute {
+        format!(
+            "tool_role_repair: these progress fields match task.manage on the current surface. Submit them to task.manage with the current base_anchor_revision; do not add file content or context operations to this payload. This suggestion grants no authority and does not execute or accept a progress update.\nOriginal dispatch refusal: {message}"
+        )
+    } else {
+        match &repair_shape {
+            Some(shape) => format!(
+                "tool error: {message}\nargument_schema_repair: {shape}\nSubmit corrected arguments; this refusal did not execute the tool."
+            ),
+            None => format!("tool error: {message}"),
+        }
+    };
+    let facts = agent_contracts::ToolExecutionFacts::empty().with_mutation_bound(false);
+    let facts = if task_progress_misroute {
+        facts
+    } else {
+        facts.with_argument_schema_repair(repair)
+    };
     agent_contracts::tool_failure_output(
         call.id.clone(),
         call.name.clone(),
         agent_contracts::ToolFailureClass::SchemaMismatch,
         message.clone(),
-        format!("tool error: {message}"),
+        content,
         serde_json::json!({
             "executed": false,
+            "tool_role_repair": if task_progress_misroute { Some("task.manage") } else { None },
+            "role_repair_key": if task_progress_misroute { Some(agent_contracts::task_progress_argument_identity(&call.arguments)) } else { None },
             "schema": {
                 "pointer": violation.pointer,
                 "expected": violation.expected,
                 "actual": violation.actual,
+                "repair_shape": repair_shape,
             }
         }),
-    )
+    ).with_native_execution_facts(facts)
 }
 
 /// The JSON-schema subset describes an argv array but cannot constrain only
@@ -1902,11 +2164,8 @@ fn now_ms() -> u64 {
 /// terminal semantic is `evidence_absent`; a missing id is `not_found`.
 /// Provider errors stay `provider_unavailable`. Inspect-by-id does not
 /// take a revision yet, so `stale_revision` is not produced here.
-async fn context_inspect_miss(
-    context: &dyn ContextEngine,
-    item_id: ContextItemId,
-) -> DiscoveryMiss {
-    match context.inspect(usize::MAX).await {
+async fn context_inspect_miss(core: &CoreAuthority, item_id: ContextItemId) -> DiscoveryMiss {
+    match core.context_result(core.context.inspect(usize::MAX).await) {
         Ok(summaries) => {
             if let Some(item) = summaries
                 .iter()

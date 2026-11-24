@@ -597,6 +597,19 @@ impl WorkControlRouter {
                     },
                 },
             ),
+            Ok(crate::CancelOutcome::CommitInProgress { .. }) => self.cancel_response(
+                &request,
+                started,
+                PlatformResponse::Error {
+                    error: platform_error(
+                        PlatformErrorClass::Domain,
+                        "work.turn_commit_in_progress",
+                        "The turn is committing its final state. Cancellation was declined.",
+                        RetryDisposition::Never,
+                        EffectStateDisposition::NotApplied,
+                    ),
+                },
+            ),
             Err(error) => self.cancel_response(
                 &request,
                 started,
@@ -610,6 +623,78 @@ impl WorkControlRouter {
     /// F5: in-task steering — apply a correction to work already running.
     /// Never creates a task (that is `submit`) and never re-focuses: the
     /// receipt says applied, queued, or refused with the live identity.
+    pub async fn task_inputs(
+        &self,
+        request: PlatformEnvelope<agent_platform_protocol::TaskInputsRequest>,
+    ) -> AgentResult<PlatformEnvelope<PlatformResponse<agent_platform_protocol::TaskInputsResponse>>>
+    {
+        use agent_platform_protocol::{
+            validate_task_inputs_request, validate_task_inputs_response,
+        };
+        validate_task_inputs_request(&self.profile, &request)
+            .map_err(|e| AgentError::InvalidRequest(e.to_string()))?;
+        let started = Instant::now();
+        let result = if self.is_authorized(WorkControlAction::Snapshot, &request) {
+            match self
+                .bounded(started, || {
+                    self.runtime.input_receipts(request.payload.task_id)
+                })
+                .await
+            {
+                Ok(value) => PlatformResponse::Success { value },
+                Err(e) => PlatformResponse::Error {
+                    error: work_runtime_error(e),
+                },
+            }
+        } else {
+            PlatformResponse::Error {
+                error: forbidden_error(),
+            }
+        };
+        self.finish(&request, started, result, validate_task_inputs_response)
+    }
+
+    pub async fn work_input(
+        &self,
+        request: PlatformEnvelope<agent_platform_protocol::WorkInputRequest>,
+    ) -> AgentResult<PlatformEnvelope<PlatformResponse<agent_platform_protocol::WorkInputReceipt>>>
+    {
+        use agent_platform_protocol::{
+            WorkInputAction, validate_work_input_request, validate_work_input_response,
+        };
+        validate_work_input_request(&self.profile, &request)
+            .map_err(|e| AgentError::InvalidRequest(e.to_string()))?;
+        let started = Instant::now();
+        let authorized = match request.payload.action {
+            WorkInputAction::Query => self.is_authorized(WorkControlAction::Snapshot, &request),
+            WorkInputAction::Pause => self.is_authorized(WorkControlAction::Cancel, &request),
+            WorkInputAction::Resume => self.is_authorized(WorkControlAction::Continue, &request),
+            WorkInputAction::Deliver {
+                interrupt: true, ..
+            } => {
+                self.is_authorized(WorkControlAction::Steer, &request)
+                    && self.is_authorized(WorkControlAction::Cancel, &request)
+            }
+            _ => self.is_authorized(WorkControlAction::Steer, &request),
+        };
+        let result = if authorized {
+            match self
+                .bounded(started, || self.runtime.work_input(request.payload.clone()))
+                .await
+            {
+                Ok(value) => PlatformResponse::Success { value },
+                Err(e) => PlatformResponse::Error {
+                    error: work_runtime_error(e),
+                },
+            }
+        } else {
+            PlatformResponse::Error {
+                error: forbidden_error(),
+            }
+        };
+        self.finish(&request, started, result, validate_work_input_response)
+    }
+
     pub async fn steer(
         &self,
         request: PlatformEnvelope<WorkSteerRequest>,
@@ -808,7 +893,9 @@ impl WorkControlRouter {
         // The capture itself is bounded by the request deadline; the store
         // write is a durable side effect and must not be abandoned midway, so
         // it runs after the capture with its own failure reported honestly.
-        let captured = self.bounded(started, || plane.capture()).await;
+        let captured = self
+            .bounded(started, || plane.capture_for_persistence())
+            .await;
         let checkpoint = match captured {
             Ok(checkpoint) => checkpoint,
             Err(error) => {
@@ -915,10 +1002,19 @@ impl WorkControlRouter {
                 // EXEC-6: a successful restore may still leave earlier evidence
                 // unreadable. That degradation is reported, never hidden behind
                 // the success.
-                let evidence_degraded = self
-                    .runtime
-                    .status_snapshot()
-                    .await
+                let evidence_report = self.runtime.status_snapshot().await.ok();
+                let evidence_omitted_runs = if self
+                    .profile
+                    .active_features
+                    .contains(agent_platform_protocol::FEATURE_RESTORE_EVIDENCE_COVERAGE)
+                {
+                    evidence_report
+                        .as_ref()
+                        .map(|status| status.restore_evidence_omitted_runs)
+                } else {
+                    None
+                };
+                let evidence_degraded = evidence_report
                     .map(|status| status.restore_evidence_degraded)
                     .unwrap_or_default();
                 let value = WorkRestoreResponse {
@@ -926,6 +1022,7 @@ impl WorkControlRouter {
                     checkpoint_version: version,
                     restored_run_id,
                     evidence_degraded,
+                    evidence_omitted_runs,
                 };
                 self.restore_response(&request, started, PlatformResponse::Success { value })
             }
@@ -959,7 +1056,13 @@ impl WorkControlRouter {
             );
         }
         let status = self
-            .bounded(started, || self.runtime.status_snapshot())
+            .bounded(started, || async {
+                if request.route.operation == "snapshot_with_turn_result" {
+                    self.runtime.status_snapshot_with_turn_result().await
+                } else {
+                    self.runtime.status_snapshot().await
+                }
+            })
             .await;
         let status = match status {
             Ok(status) => status,
@@ -1019,7 +1122,11 @@ impl WorkControlRouter {
                 request_id: pending.request_id,
                 call_name: pending.call.name.clone(),
                 risk: approval_risk(pending.spec.risk),
-                target_summary: approval_target_summary(&pending.call.arguments),
+                target_summary: if pending.spec.risk == ToolRisk::ExternalRequest {
+                    outbound_target_summary(&pending.call.arguments)
+                } else {
+                    approval_target_summary(&pending.call.arguments)
+                },
             })
             .collect();
         let value = WorkSnapshotResponse {
@@ -1042,6 +1149,11 @@ impl WorkControlRouter {
             // EXEC-6 (R2-02): the typed status snapshot re-serves the last
             // restore's evidence degradation so clients can re-obtain it.
             restore_evidence_degraded: status.restore_evidence_degraded.clone(),
+            restore_evidence_omitted_runs: self
+                .profile
+                .active_features
+                .contains(agent_platform_protocol::FEATURE_RESTORE_EVIDENCE_COVERAGE)
+                .then_some(status.restore_evidence_omitted_runs),
             // F5: the configuration in force pairs the host's own choices with
             // the round budget the kernel is actually enforcing.
             effective_config: self.run_config.as_ref().map(|config| WorkRunConfig {
@@ -1085,6 +1197,7 @@ impl WorkControlRouter {
                     }
                 },
             }),
+            last_turn_result: status.last_turn_result,
         };
         self.snapshot_response(&request, started, PlatformResponse::Success { value })
     }
@@ -1457,69 +1570,13 @@ impl WorkControlRouter {
                 },
             );
         }
-        let max = request
-            .payload
-            .max_bytes
-            .unwrap_or(DEFAULT_ARTIFACT_READ_BYTES)
-            .min(MAX_ARTIFACT_READ_BYTES) as u64;
-        let offset = request.payload.offset.unwrap_or(0);
         let read = self
             .bounded(started, || {
-                let workspace = Arc::clone(&self.workspace);
-                let run_id = self.runtime.run_id();
-                let reference = request.payload.reference.clone();
-                async move {
-                    let (canonical, file) =
-                        workspace.open_artifact_for_run(&reference, run_id).await?;
-                    let size = file
-                        .metadata()
-                        .map_err(|e| AgentError::Io(format!("stat artifact: {e}")))?
-                        .len();
-                    if offset > size {
-                        return Err(AgentError::InvalidRequest(format!(
-                            "artifact offset {offset} is beyond the artifact of {size} bytes"
-                        )));
-                    }
-                    let want = size.saturating_sub(offset).min(max) as usize;
-                    let mut buf = vec![0_u8; want];
-                    let mut handle = file.into_tokio();
-                    if offset > 0 {
-                        use tokio::io::AsyncSeekExt;
-                        handle
-                            .seek(std::io::SeekFrom::Start(offset))
-                            .await
-                            .map_err(|e| AgentError::Io(format!("seek artifact: {e}")))?;
-                    }
-                    use tokio::io::AsyncReadExt;
-                    let mut filled = 0usize;
-                    while filled < want {
-                        let n = handle
-                            .read(&mut buf[filled..])
-                            .await
-                            .map_err(|e| AgentError::Io(format!("read artifact: {e}")))?;
-                        if n == 0 {
-                            break;
-                        }
-                        filled += n;
-                    }
-                    buf.truncate(filled);
-                    Ok::<_, AgentError>((canonical, size, buf))
-                }
+                read_work_artifact_page(&self.workspace, self.runtime.run_id(), &request.payload)
             })
             .await;
         match read {
-            Ok((canonical, size, body)) => {
-                let end = offset + body.len() as u64;
-                let truncated = end < size;
-                let next_offset = truncated.then_some(end);
-                let value = WorkArtifactResponse {
-                    reference: canonical,
-                    size_bytes: size,
-                    offset,
-                    truncated,
-                    next_offset,
-                    content_base64: base64::engine::general_purpose::STANDARD.encode(&body),
-                };
+            Ok(value) => {
                 self.artifact_response(&request, started, PlatformResponse::Success { value })
             }
             Err(error) => self.artifact_response(
@@ -1842,7 +1899,60 @@ fn approval_risk(risk: ToolRisk) -> ApprovalRisk {
         ToolRisk::ReadOnly => ApprovalRisk::ReadOnly,
         ToolRisk::WorkspaceWrite => ApprovalRisk::WorkspaceWrite,
         ToolRisk::ProcessExecution => ApprovalRisk::ProcessExecution,
+        ToolRisk::ExternalRequest => ApprovalRisk::ExternalRequest,
     }
+}
+
+/// Shared bounded reader for trusted local entry points. IPC callers must
+/// authorize the operation before this function; Workspace still verifies
+/// the reference, content and current run's admitted lineage on each page.
+pub async fn read_work_artifact_page(
+    workspace: &agent_workspace::Workspace,
+    run_id: RunId,
+    request: &WorkArtifactRequest,
+) -> AgentResult<WorkArtifactResponse> {
+    use tokio::io::{AsyncReadExt, AsyncSeekExt};
+    request
+        .validate()
+        .map_err(|error| AgentError::InvalidRequest(error.to_string()))?;
+    let max = u64::from(
+        request
+            .max_bytes
+            .unwrap_or(DEFAULT_ARTIFACT_READ_BYTES)
+            .min(MAX_ARTIFACT_READ_BYTES),
+    );
+    let offset = request.offset.unwrap_or(0);
+    let (reference, file) = workspace
+        .open_artifact_for_run(&request.reference, run_id)
+        .await?;
+    let size = file
+        .metadata()
+        .map_err(|error| AgentError::Io(format!("stat artifact: {error}")))?
+        .len();
+    if offset > size {
+        return Err(AgentError::InvalidRequest(format!(
+            "artifact offset {offset} is beyond the artifact of {size} bytes"
+        )));
+    }
+    let mut body = vec![0; (size - offset).min(max) as usize];
+    let mut file = file.into_tokio();
+    if offset > 0 {
+        file.seek(std::io::SeekFrom::Start(offset))
+            .await
+            .map_err(|error| AgentError::Io(format!("seek artifact: {error}")))?;
+    }
+    file.read_exact(&mut body)
+        .await
+        .map_err(|error| AgentError::Io(format!("read artifact: {error}")))?;
+    let end = offset + body.len() as u64;
+    Ok(WorkArtifactResponse {
+        reference,
+        size_bytes: size,
+        offset,
+        truncated: end < size,
+        next_offset: (end < size).then_some(end),
+        content_base64: base64::engine::general_purpose::STANDARD.encode(body),
+    })
 }
 
 /// PLATFORM-3: the workspace root as the snapshot reports it — the host's
@@ -2007,6 +2117,14 @@ fn approval_target_summary(arguments: &serde_json::Value) -> Option<String> {
         }
     }
     None
+}
+
+fn outbound_target_summary(arguments: &serde_json::Value) -> Option<String> {
+    let fields: Vec<_> = ["path", "url", "query", "prompt"]
+        .into_iter()
+        .filter_map(|key| string_argument(arguments, key).map(|value| format!("{key}: {value}")))
+        .collect();
+    bounded_display_summary(fields.join(" | "))
 }
 
 fn string_argument<'a>(arguments: &'a serde_json::Value, key: &str) -> Option<&'a str> {

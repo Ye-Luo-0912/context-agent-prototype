@@ -1,0 +1,570 @@
+use agent_contracts::{
+    MAX_RESOURCE_TOUCHES, MAX_TASK_NOTE_SOURCES, MAX_TOOL_MODEL_CONTENT_CHARS, ModelMessage,
+    PROJECT_MEMORY_TOOL, ProjectArtifactStatus, ProjectMemoryContinuation, ProjectMemoryEvidence,
+    ProjectMemoryHit, ProjectMemoryLookahead, ProjectMemoryPage, ProjectMemoryQuery,
+    ProjectMemoryRequest, ProjectMemorySearch, ProjectMemoryStatus, ProjectMemoryView,
+    ProjectMemoryWrite, ProjectMemoryWriteKind, TaskNote, TaskNoteApplicability, TaskNoteScope,
+    TaskNoteValidity, ToolOperationIdentity,
+};
+use agent_workspace::{ProjectMemoryCandidate, Workspace};
+use tokio::time::Instant;
+
+use super::*;
+use crate::execution::task_notes::{assess_sources, source_paths};
+use crate::execution::{ResourceRevisionChecks, check_resource_revisions_until};
+
+const MAX_SOURCE_CHECKS: usize = MAX_TASK_NOTE_SOURCES * MAX_RESOURCE_TOUCHES;
+
+impl RuntimeActor {
+    pub(super) async fn project_memory_discovery_hint(
+        &self,
+        directive: &str,
+        specs: &[ToolSpec],
+    ) -> Option<ModelMessage> {
+        let workspace = self.services.project_memory_workspace()?;
+        if !specs.iter().any(|spec| spec.name == CAPABILITY_MANAGE)
+            || specs.iter().any(|spec| spec.name == PROJECT_MEMORY_TOOL)
+            || self
+                .services
+                .tools()
+                .inspect_tool(PROJECT_MEMORY_TOOL)
+                .is_none()
+        {
+            return None;
+        }
+        let explicit = mentions_project_memory(directive);
+        if !explicit
+            && !matches!(
+                tokio::time::timeout(
+                    std::time::Duration::from_millis(35),
+                    workspace.has_related_project_notes(directive.to_owned()),
+                )
+                .await,
+                Ok(Ok(true))
+            )
+        {
+            return None;
+        }
+        let mut message = ModelMessage::user(if explicit {
+            "Use capability.manage ({\"op\":\"find_load\",\"query\":\"project memory\"}) to load the requested search tool. A lookahead recommendation may identify usable evidence beyond the ranked page. If neither has usable evidence, follow next_cursor with the same query. Follow the current user directive."
+        } else {
+            "The project memory index found a possible match to this directive. If relevant, discover project memory with capability.manage and verify source status and applicability before using the result."
+        });
+        message.name = Some("project_memory_discovery".into());
+        Some(message)
+    }
+
+    pub(super) fn project_memory_preparer(
+        &self,
+        call: &ToolCall,
+    ) -> Option<agent_core::ProjectMemoryPreparer> {
+        if call.name != PROJECT_MEMORY_TOOL {
+            return None;
+        }
+        let request = ProjectMemoryRequest::from_tool_arguments(&call.arguments).ok()?;
+        if matches!(request, ProjectMemoryRequest::Search(_)) {
+            return None;
+        }
+        let captured = self.capture_project_memory_write(request);
+        Some(Box::new(move |context, cancel| {
+            Box::pin(async move { captured?.prepare(context, cancel).await })
+        }))
+    }
+
+    fn capture_project_memory_write(
+        &self,
+        request: ProjectMemoryRequest,
+    ) -> AgentResult<CapturedProjectMemoryWrite> {
+        let workspace = self
+            .services
+            .project_memory_workspace()
+            .ok_or_else(disabled)?
+            .clone();
+        let target = request
+            .write_target(workspace.project_memory_project().ok_or_else(disabled)?)
+            .ok_or_else(|| {
+                AgentError::InvalidRequest("project memory search cannot stage a write".into())
+            })?;
+        let active = self
+            .state
+            .tasks
+            .active()
+            .ok_or_else(|| AgentError::InvalidRequest("no active task".into()))?;
+        let execution = &self
+            .state
+            .turn
+            .as_ref()
+            .ok_or_else(|| {
+                AgentError::InvalidRequest("project memory requires a live turn".into())
+            })?
+            .execution;
+        let note = if target.kind == ProjectMemoryWriteKind::Publish {
+            Some(
+                execution
+                    .task_notes
+                    .get(&target.note_id)
+                    .filter(|note| note.task_id == active && note.revision == target.note_revision)
+                    .cloned()
+                    .ok_or_else(|| {
+                        AgentError::InvalidRequest(
+                            "the active task has no note at that exact revision".into(),
+                        )
+                    })?,
+            )
+        } else {
+            None
+        };
+        Ok(CapturedProjectMemoryWrite {
+            workspace,
+            target,
+            active,
+            note,
+            directive_revision: execution.directive_revision,
+        })
+    }
+}
+
+struct CapturedProjectMemoryWrite {
+    workspace: Workspace,
+    target: ProjectMemoryWrite,
+    active: TaskId,
+    note: Option<TaskNote>,
+    directive_revision: u64,
+}
+
+impl CapturedProjectMemoryWrite {
+    async fn prepare(
+        self,
+        context: agent_contracts::OperationEffectContext,
+        cancel: CancellationToken,
+    ) -> AgentResult<ToolOutcome> {
+        if context.identity.task_id != Some(self.active) {
+            return Err(AgentError::InvalidRequest(
+                "project memory write belongs to a different task".into(),
+            ));
+        }
+        if let Some(note) = &self.note {
+            let references = note
+                .evidence
+                .iter()
+                .filter_map(|source| source.artifact_ref.as_deref())
+                .collect::<Vec<_>>();
+            tokio::select! {
+                biased;
+                _ = cancel.cancelled() => return Err(AgentError::Cancelled),
+                result = super::task_notes::verify_note_artifacts(
+                    Some(&self.workspace), context.identity.run_id, &references
+                ) => result?,
+            }
+        }
+        let call_id = context.identity.call_id.clone();
+        let (memory_id, effect) = self
+            .workspace
+            .prepare_project_memory_write(
+                context,
+                self.target.clone(),
+                self.note,
+                self.directive_revision,
+                cancel,
+            )
+            .await?;
+        let action = match self.target.kind {
+            ProjectMemoryWriteKind::Publish => "published",
+            ProjectMemoryWriteKind::Withdraw => "withdrawn",
+        };
+        let metadata = serde_json::json!({
+            "memory_id": memory_id, "note_revision": self.target.note_revision, "state": action,
+        });
+        Ok(ToolOutcome::PreparedEffect {
+            output: ToolOutput {
+                call_id,
+                tool_name: PROJECT_MEMORY_TOOL.into(),
+                ok: true,
+                summary: format!(
+                    "Project note {} {action} at revision {}",
+                    self.target.note_id, self.target.note_revision
+                ),
+                model_content: metadata.to_string(),
+                artifact_ref: None,
+                metadata,
+            }
+            .with_native_execution_facts(
+                agent_contracts::ToolExecutionFacts::empty().with_mutation_bound(false),
+            ),
+            effect,
+        })
+    }
+}
+
+fn mentions_project_memory(directive: &str) -> bool {
+    let directive = directive.to_ascii_lowercase();
+    [
+        "project memory",
+        "project.memory",
+        "cross-session memory",
+        "项目记忆",
+        "项目级记忆",
+        "跨会话记忆",
+    ]
+    .iter()
+    .any(|term| directive.contains(term))
+}
+
+/// Search resolves on the admitted tool worker. Only a fenced current
+/// operation can deliver its results to the model.
+pub(super) async fn resolve_search(
+    workspace: Option<&Workspace>,
+    output: &mut ToolOutput,
+    identity: &ToolOperationIdentity,
+    query: ProjectMemoryQuery,
+    active_directive_revision: Option<u64>,
+    cancel: &CancellationToken,
+    execution_deadline: Option<Instant>,
+) {
+    let deadline = Instant::now() + super::revalidation::REVALIDATION_TIMEOUT;
+    let deadline = execution_deadline.map_or(deadline, |end| end.min(deadline));
+    let result = match require_tool(output, Some(identity)) {
+        Err(error) => Err(error),
+        Ok(()) => tokio::select! {
+            biased;
+            _ = cancel.cancelled() => Err(AgentError::Cancelled),
+            result = search(workspace, output, query, identity.task_id.zip(active_directive_revision), deadline) => result,
+        },
+    };
+    if let Err(error) = result {
+        refuse(output, error);
+    }
+}
+
+async fn search(
+    workspace: Option<&Workspace>,
+    output: &mut ToolOutput,
+    query: ProjectMemoryQuery,
+    active: Option<(TaskId, u64)>,
+    deadline: Instant,
+) -> AgentResult<()> {
+    let workspace = workspace.ok_or_else(disabled)?;
+    let mut candidates =
+        tokio::time::timeout_at(deadline, workspace.search_project_notes_page(query.clone()))
+            .await
+            .map_err(|_| AgentError::Io("project memory search deadline expired".into()))??;
+    let mut checks = SearchSourceChecks::default();
+    let matches = checks
+        .assess_page(
+            workspace,
+            std::mem::take(&mut candidates.matches),
+            active,
+            query.view,
+            deadline,
+        )
+        .await;
+    let lookahead = if query.cursor.is_none()
+        && !matches.iter().any(usable)
+        && Instant::now() < deadline
+        && let Some(cursor) = candidates.next_cursor_after(matches.len())
+    {
+        let next = ProjectMemoryQuery {
+            cursor: Some(cursor),
+            view: ProjectMemoryView::Summary,
+            ..query.clone()
+        };
+        // The same catalog/query cursor must still be valid. A timeout or
+        // concurrent publication leaves the primary page's coverage intact.
+        match tokio::time::timeout_at(deadline, workspace.search_project_notes_page(next)).await {
+            Ok(Ok(next)) => {
+                let hits = checks
+                    .assess_page(
+                        workspace,
+                        next.matches,
+                        active,
+                        ProjectMemoryView::Summary,
+                        deadline,
+                    )
+                    .await;
+                Some(ProjectMemoryLookahead {
+                    reviewed: hits.len(),
+                    recommendation: hits.into_iter().find(usable),
+                })
+            }
+            _ => None,
+        }
+    } else {
+        None
+    };
+    let mut response = ProjectMemorySearch {
+        page: None,
+        lookahead,
+        suggested_next_call: None,
+        view: query.view,
+        matches,
+        matching: candidates.matching,
+        truncated: false,
+        next_cursor: None,
+        advisory_only: true,
+    };
+    loop {
+        response.next_cursor = candidates.next_cursor_after(response.matches.len());
+        response.truncated = response.next_cursor.is_some();
+        let invalidated = response
+            .matches
+            .iter()
+            .filter(|hit| {
+                matches!(
+                    hit.status,
+                    ProjectMemoryStatus::SourceChanged
+                        | ProjectMemoryStatus::SourceMissing
+                        | ProjectMemoryStatus::EvidenceMissing
+                        | ProjectMemoryStatus::EvidenceInvalid
+                ) || matches!(
+                    hit.applicability,
+                    TaskNoteApplicability::InstructionChanged
+                        | TaskNoteApplicability::OriginalTaskOnly
+                )
+            })
+            .count();
+        let shown = response.matches.len();
+        let usable_count = response.matches.iter().filter(|hit| usable(hit)).count();
+        response.page = Some(ProjectMemoryPage {
+            shown,
+            matching: response.matching,
+            source_current: response
+                .matches
+                .iter()
+                .filter(|hit| hit.status == ProjectMemoryStatus::SourcesUnchanged)
+                .count(),
+            usable: usable_count,
+            invalidated,
+            has_more: response.truncated,
+        });
+        response.suggested_next_call = response
+            .next_cursor
+            .as_ref()
+            .filter(|_| {
+                shown > 0
+                    && usable_count == 0
+                    && response
+                        .lookahead
+                        .as_ref()
+                        .is_none_or(|scan| scan.recommendation.is_none())
+            })
+            .map(|cursor| ProjectMemoryContinuation {
+                name: PROJECT_MEMORY_TOOL.into(),
+                arguments: ProjectMemoryRequest::Search(ProjectMemoryQuery {
+                    cursor: Some(cursor.clone()),
+                    ..query.clone()
+                }),
+            });
+        let content = serde_json::to_string(&response)
+            .map_err(|error| AgentError::Internal(error.to_string()))?;
+        if content.len() <= MAX_TOOL_MODEL_CONTENT_CHARS {
+            output.summary = format!("{} project memory result(s)", response.matches.len());
+            output.metadata = serde_json::json!({
+                "matching": response.matching,
+                "truncated": response.truncated,
+                "next_cursor": response.next_cursor,
+            });
+            output.model_content = content;
+            return Ok(());
+        }
+        if response.matches.len() <= 1 {
+            if response.lookahead.take().is_some() {
+                continue;
+            }
+            return Err(AgentError::InvalidRequest(
+                "a project memory result exceeds the model response limit. Use view=summary".into(),
+            ));
+        }
+        response.matches.pop();
+    }
+}
+
+#[derive(Default)]
+struct SearchSourceChecks {
+    attempted: HashSet<String>,
+    revisions: ResourceRevisionChecks,
+}
+
+impl SearchSourceChecks {
+    async fn assess_page(
+        &mut self,
+        workspace: &Workspace,
+        candidates: Vec<ProjectMemoryCandidate>,
+        active: Option<(TaskId, u64)>,
+        view: ProjectMemoryView,
+        deadline: Instant,
+    ) -> Vec<ProjectMemoryHit> {
+        let allowance = MAX_SOURCE_CHECKS.saturating_sub(self.attempted.len());
+        let mut seen = HashSet::new();
+        let paths = candidates
+            .iter()
+            .flat_map(|candidate| source_paths(&candidate.note))
+            .filter(|path| !self.attempted.contains(*path) && seen.insert(*path))
+            .take(allowance)
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        if !paths.is_empty() && Instant::now() < deadline {
+            self.attempted.extend(paths.iter().cloned());
+            self.revisions
+                .extend(check_resource_revisions_until(workspace, paths, deadline).await);
+        }
+        candidates
+            .into_iter()
+            .map(|candidate| assess(candidate, &self.revisions, active, view))
+            .collect()
+    }
+}
+
+fn usable(hit: &ProjectMemoryHit) -> bool {
+    hit.status == ProjectMemoryStatus::SourcesUnchanged
+        && matches!(
+            hit.applicability,
+            TaskNoteApplicability::SourceBound | TaskNoteApplicability::CurrentTask
+        )
+}
+
+fn assess(
+    candidate: ProjectMemoryCandidate,
+    checks: &ResourceRevisionChecks,
+    active: Option<(TaskId, u64)>,
+    view: ProjectMemoryView,
+) -> ProjectMemoryHit {
+    let note = candidate.note;
+    let active_revision = active
+        .filter(|(id, _)| *id == note.task_id)
+        .map(|(_, rev)| rev);
+    let observed_revision = active_revision.or(candidate.publisher_directive_revision);
+    let applicability = match note.basis.as_ref().map(|basis| basis.scope) {
+        Some(TaskNoteScope::Sources) => TaskNoteApplicability::SourceBound,
+        _ if observed_revision.is_some_and(|revision| revision != note.directive_revision) => {
+            TaskNoteApplicability::InstructionChanged
+        }
+        Some(TaskNoteScope::Task) if active_revision.is_some() => {
+            TaskNoteApplicability::CurrentTask
+        }
+        Some(TaskNoteScope::Task) => TaskNoteApplicability::OriginalTaskOnly,
+        None => TaskNoteApplicability::Unknown,
+    };
+    let assessment = assess_sources(&note, |path| {
+        checks
+            .get(path)
+            .and_then(|result| result.as_ref().ok())
+            .map(|value| value.as_deref())
+    });
+    let artifacts = candidate.artifacts.iter().flatten();
+    let status = if artifacts
+        .clone()
+        .any(|state| *state == ProjectArtifactStatus::Missing)
+    {
+        ProjectMemoryStatus::EvidenceMissing
+    } else if artifacts
+        .clone()
+        .any(|state| *state == ProjectArtifactStatus::Invalid)
+    {
+        ProjectMemoryStatus::EvidenceInvalid
+    } else if !assessment.missing.is_empty() {
+        ProjectMemoryStatus::SourceMissing
+    } else if !assessment.changed.is_empty() {
+        ProjectMemoryStatus::SourceChanged
+    } else if assessment.coverage.unconfirmed != 0
+        || artifacts
+            .clone()
+            .any(|state| *state == ProjectArtifactStatus::Unavailable)
+    {
+        ProjectMemoryStatus::NeedsRevalidation
+    } else if assessment.validity(TaskNoteApplicability::Unknown) == TaskNoteValidity::Historical {
+        ProjectMemoryStatus::Historical
+    } else {
+        ProjectMemoryStatus::SourcesUnchanged
+    };
+    let evidence_count = (view == ProjectMemoryView::Summary).then_some(note.evidence.len());
+    ProjectMemoryHit {
+        memory_id: candidate.memory_id,
+        source_session: candidate.source_session,
+        task_id: note.task_id,
+        note_id: note.id,
+        note_revision: note.revision,
+        replaces_revision: candidate.replaces_revision,
+        source_directive_revision: note.directive_revision,
+        source_basis: note.basis,
+        publisher_directive_revision: candidate.publisher_directive_revision,
+        applicability,
+        coverage: assessment.coverage,
+        kind: note.kind,
+        claim: note.text,
+        status,
+        changed_resources: assessment.changed.into_iter().collect(),
+        missing_resources: assessment.missing.into_iter().collect(),
+        evidence: note
+            .evidence
+            .into_iter()
+            .zip(candidate.artifacts)
+            .filter(|_| evidence_count.is_none())
+            .map(|(source, artifact)| ProjectMemoryEvidence {
+                run_id: source.run_id,
+                turn_id: source.turn_id,
+                call_id: source.call_id,
+                tool: source.tool,
+                ok: source.ok,
+                failure: source.failure,
+                summary: source.summary,
+                output_digest: source.output_digest,
+                resources: source.resources,
+                absent_path: source.absent_path,
+                observed_body: source.observed_body,
+                verification: source.verification,
+                artifact,
+            })
+            .collect(),
+        evidence_count,
+    }
+}
+
+fn require_tool(output: &ToolOutput, identity: Option<&ToolOperationIdentity>) -> AgentResult<()> {
+    tools::require_admitted_tool_result(PROJECT_MEMORY_TOOL, output, identity)
+}
+
+fn disabled() -> AgentError {
+    AgentError::InvalidRequest("project memory requires a named shared workspace".into())
+}
+
+pub(super) fn refuse(output: &mut ToolOutput, error: AgentError) {
+    output.ok = false;
+    output.summary = bounded_text_chars(&format!("project.memory: {error}"), 400);
+    output.model_content = output.summary.clone();
+    output.metadata = serde_json::json!({"unavailable": true});
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_named_response_does_not_authorize_a_project_memory_directive() {
+        let output = ToolOutput {
+            call_id: "note".into(),
+            tool_name: PROJECT_MEMORY_TOOL.into(),
+            ok: true,
+            summary: String::new(),
+            model_content: String::new(),
+            artifact_ref: None,
+            metadata: serde_json::Value::Null,
+        };
+        let mut admitted = ToolOperationIdentity {
+            run_id: RunId::new(),
+            task_id: Some(TaskId::new()),
+            turn_id: TurnId::new(),
+            scope_id: None,
+            operation_id: OperationId::new(),
+            generation: 1,
+            call_id: output.call_id.clone(),
+            tool_name: "other.context-capability".into(),
+            argument_digest: agent_contracts::ArgumentDigest::sha256_bytes(b"fixture"),
+        };
+        assert!(require_tool(&output, None).is_err());
+        assert!(require_tool(&output, Some(&admitted)).is_err());
+        admitted.tool_name = PROJECT_MEMORY_TOOL.into();
+        require_tool(&output, Some(&admitted)).unwrap();
+        admitted.call_id = "other-call".into();
+        assert!(require_tool(&output, Some(&admitted)).is_err());
+    }
+}

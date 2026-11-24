@@ -50,6 +50,7 @@ impl ModelTransport for LateUsageModel {
                 output_tokens: Some(78),
                 ..Default::default()
             },
+            response_state: None,
         })
     }
 }
@@ -318,6 +319,7 @@ impl ModelTransport for UsageModel {
                 output_tokens: Some(self.1),
                 ..Default::default()
             },
+            response_state: None,
         })
     }
 }

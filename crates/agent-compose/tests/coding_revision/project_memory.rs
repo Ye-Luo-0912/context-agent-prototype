@@ -1,0 +1,1411 @@
+use super::task_notes::{count, finish, open_with_model, output};
+use super::*;
+use agent_compose::sessions::NamedSession;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+const QUERY: &str = "canonical events";
+const NOTE: &str = "canonical-events";
+const DIAGNOSIS: &str = "The initial rollup fails canonical events and duplicate idempotence. Normalize parser inputs and finish report aggregation and CLI output.";
+const DIAGNOSTIC_CALLS: [&str; 4] = ["read-0", "read-1", "read-2", "diagnose-baseline"];
+const GOAL: &str = "Implement the rollup contract using the Python standard library and preserve the supplied tests.";
+const RECALL_GOAL: &str = "Consult project memory for the canonical events failure, then implement the rollup contract using the Python standard library and preserve the supplied tests.";
+
+enum Step {
+    Calls(Vec<ToolCall>),
+    FindRequestedMemory,
+    FindPriorFixes,
+    AssertNoDiscoveryHint,
+    ChooseRepairFromRecall,
+    ChooseRepairFromLookahead,
+}
+
+struct Script {
+    steps: Mutex<VecDeque<Step>>,
+    decisions: AtomicUsize,
+}
+
+impl Script {
+    fn new(steps: Vec<Step>) -> Arc<Self> {
+        Arc::new(Self {
+            steps: Mutex::new(steps.into()),
+            decisions: AtomicUsize::new(0),
+        })
+    }
+}
+
+#[async_trait::async_trait]
+impl ModelTransport for Script {
+    fn capabilities(&self) -> ModelCapabilities {
+        ModelCapabilities {
+            tool_calls: true,
+            context_window: Some(16_384),
+            max_output_tokens: 512,
+            ..Default::default()
+        }
+    }
+
+    async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+        self.decisions.fetch_add(1, Ordering::SeqCst);
+        let mut steps = self.steps.lock().unwrap();
+        if matches!(steps.front(), Some(Step::ChooseRepairFromRecall)) {
+            steps.pop_front();
+            let recall = observed_page(&request, "consumer-recall");
+            assert!(recall.advisory_only);
+            let reusable = recall.matches.iter().any(|row| {
+                row.note_id == NOTE
+                    && row.status == ProjectMemoryStatus::SourcesUnchanged
+                    && row.claim.contains(QUERY)
+                    && row.evidence.iter().any(|evidence| {
+                        evidence.tool == "verify.run"
+                            && !evidence.ok
+                            && evidence.artifact == Some(ProjectArtifactStatus::Verified)
+                    })
+            });
+            if !reusable {
+                steps.extend(diagnose());
+            }
+            steps.extend(repair());
+        }
+        let discovery_hint = request
+            .messages
+            .iter()
+            .find(|message| message.name.as_deref() == Some("project_memory_discovery"));
+        let calls = match steps.pop_front() {
+            Some(Step::Calls(calls)) => calls,
+            Some(Step::FindRequestedMemory) => {
+                let hint =
+                    discovery_hint.expect("explicit memory request should get discovery help");
+                assert_eq!(hint.role, ModelRole::User);
+                assert!(
+                    hint.content
+                        .contains(r#""op":"find_load","query":"project memory""#)
+                );
+                assert!(
+                    !request
+                        .tools
+                        .iter()
+                        .any(|spec| spec.name == PROJECT_MEMORY_TOOL)
+                );
+                call(
+                    "capability.manage",
+                    "find-and-load",
+                    json!({
+                        "op":"find_load","query":"project memory"
+                    }),
+                )
+            }
+            Some(Step::FindPriorFixes) => {
+                assert!(discovery_hint.is_none());
+                call(
+                    "capability.manage",
+                    "find-and-load",
+                    json!({"op":"find_load","query":"过往修复"}),
+                )
+            }
+            Some(Step::ChooseRepairFromLookahead) => {
+                assert!(discovery_hint.is_none(), "the hint is first-decision only");
+                let page = observed_page(&request, "stale-first-page");
+                assert!(page.advisory_only && page.truncated);
+                assert_eq!(page.matches.len(), agent_contracts::MAX_PROJECT_MEMORY_HITS);
+                assert!(
+                    page.matches
+                        .iter()
+                        .all(|row| row.status == ProjectMemoryStatus::SourceChanged)
+                );
+                assert!(page.next_cursor.is_some());
+                assert!(page.suggested_next_call.is_none());
+                let coverage = page.page.unwrap();
+                assert_eq!(coverage.invalidated, coverage.shown);
+                assert_eq!(coverage.usable, 0);
+                let scan = page.lookahead.unwrap();
+                assert_eq!(scan.reviewed, 1);
+                let wanted = scan.recommendation.unwrap();
+                assert_eq!(wanted.note_id, NOTE);
+                assert_eq!(wanted.status, ProjectMemoryStatus::SourcesUnchanged);
+                assert!(wanted.claim.contains(QUERY) && wanted.evidence_count.unwrap() > 0);
+                steps.extend(repair());
+                let Some(Step::Calls(calls)) = steps.pop_front() else {
+                    unreachable!("repair starts with a tool action")
+                };
+                calls
+            }
+            Some(Step::AssertNoDiscoveryHint) => {
+                assert!(discovery_hint.is_none());
+                Vec::new()
+            }
+            None => Vec::new(),
+            Some(Step::ChooseRepairFromRecall) => unreachable!(),
+        };
+        for call in &calls {
+            assert!(
+                request.tools.iter().any(|spec| spec.name == call.name),
+                "missing tool {}",
+                call.name
+            );
+        }
+        Ok(ModelOutput {
+            content: if calls.is_empty() {
+                "Work is ready for review.".into()
+            } else {
+                String::new()
+            },
+            tool_calls: calls,
+            usage: ModelUsage::default(),
+            response_state: None,
+        })
+    }
+}
+
+fn observed_page(request: &ModelRequest, call_id: &str) -> ProjectMemorySearch {
+    let message = request
+        .messages
+        .iter()
+        .find(|message| {
+            message.role == ModelRole::Tool && message.tool_call_id.as_deref() == Some(call_id)
+        })
+        .expect("the decision must see the actual recall response");
+    serde_json::from_str(&message.content).unwrap()
+}
+
+fn step(name: &str, id: &str, args: Value) -> Step {
+    Step::Calls(call(name, id, args))
+}
+
+fn discover() -> Vec<Step> {
+    vec![
+        step(
+            "capability.manage",
+            "find-memory",
+            json!({"op":"search","query":"project.memory"}),
+        ),
+        step(
+            "capability.manage",
+            "load-memory",
+            json!({"op":"load","name":PROJECT_MEMORY_TOOL}),
+        ),
+    ]
+}
+
+fn diagnose() -> Vec<Step> {
+    vec![
+        Step::Calls(
+            INITIAL
+                .iter()
+                .enumerate()
+                .flat_map(|(index, (path, _))| {
+                    call("fs.read", &format!("read-{index}"), json!({"path":path}))
+                })
+                .collect(),
+        ),
+        step(
+            "verify.run",
+            "diagnose-baseline",
+            json!({"recipe_id":"rollup.baseline"}),
+        ),
+    ]
+}
+
+fn repair() -> [Step; 2] {
+    [
+        Step::Calls(
+            GOOD.iter()
+                .enumerate()
+                .flat_map(|(index, (path, body))| {
+                    call(
+                        "fs.write",
+                        &format!("repair-{index}"),
+                        json!({"path":path,"content":body}),
+                    )
+                })
+                .collect(),
+        ),
+        step(
+            "verify.run",
+            "verify-repair",
+            json!({"recipe_id":"rollup.baseline"}),
+        ),
+    ]
+}
+
+fn recall(id: &str, query: &str) -> Step {
+    step(
+        PROJECT_MEMORY_TOOL,
+        id,
+        json!({"op":"search","query":query,"limit":2}),
+    )
+}
+
+async fn open_named(
+    root: &Path,
+    home: &Path,
+    name: &str,
+    model: Arc<Script>,
+) -> (ComposedRuntime, std::fs::File) {
+    open_named_with_model(
+        root,
+        home,
+        name,
+        model,
+        true,
+        32,
+        tool_runtime::VerificationSandbox::Host,
+    )
+    .await
+}
+
+pub(super) async fn open_named_with_model(
+    root: &Path,
+    home: &Path,
+    name: &str,
+    model: Arc<dyn ModelTransport>,
+    memory_enabled: bool,
+    decision_limit: usize,
+    sandbox: tool_runtime::VerificationSandbox,
+) -> (ComposedRuntime, std::fs::File) {
+    let session = NamedSession::open(&root.join("workspace"), home, name)
+        .await
+        .unwrap();
+    let lock = session.acquire().unwrap();
+    let plan = session.plan(false).await.unwrap();
+    let setup = setup_in_workspace(
+        root,
+        plan.open_workspace().await.unwrap(),
+        memory_enabled,
+        sandbox,
+    )
+    .await;
+    assert!(setup.workspace.has_project_memory());
+    assert_eq!(
+        setup.tools.inspect_tool(PROJECT_MEMORY_TOOL).is_some(),
+        memory_enabled
+    );
+    assert!(
+        !setup
+            .tools
+            .specs()
+            .iter()
+            .any(|spec| spec.name == PROJECT_MEMORY_TOOL)
+    );
+    let runtime = open_with_model(&setup, model, decision_limit).await;
+    session
+        .boot(&runtime.instance, &setup.workspace, plan.checkpoint)
+        .await
+        .unwrap();
+    (runtime, lock)
+}
+
+async fn turn(runtime: &ComposedRuntime, prompt: &str) -> Vec<RuntimeEvent> {
+    let mut events = runtime.subscribe();
+    runtime.handle().user_message(prompt.into()).await.unwrap();
+    finish(&mut events).await
+}
+
+fn read_recall(rows: &[RuntimeEvent], id: &str) -> ProjectMemorySearch {
+    let result = output(rows, id);
+    assert!(result.ok, "{result:?}");
+    assert!(
+        !result.model_content.contains("artifact://"),
+        "foreign artifact locator escaped into the response"
+    );
+    serde_json::from_str(&result.model_content).unwrap()
+}
+
+struct Published {
+    run: RunId,
+    id: ContentDigest,
+    reference: String,
+    log: PathBuf,
+}
+
+/// Build the same evidence corpus before each live arm without provider calls.
+#[cfg(target_os = "linux")]
+pub(super) async fn seed_live_corpus(
+    root: &Path,
+    home: &Path,
+) -> (ContentDigest, Vec<ContentDigest>) {
+    let sandbox = tool_runtime::VerificationSandbox::LinuxOfflineReadConfined;
+    let target = publish_named(root, home, "diagnosis", true, sandbox)
+        .await
+        .unwrap();
+    let older = publish_older_diagnoses(root, home, sandbox).await;
+    (target.id, older)
+}
+
+async fn publish_older_diagnoses(
+    root: &Path,
+    home: &Path,
+    sandbox: tool_runtime::VerificationSandbox,
+) -> Vec<ContentDigest> {
+    let parse = root.join("workspace/rollup/parse.py");
+    // Keep the same failure and source ranges on an earlier revision.
+    // Independent publishers give the same note ID and vocabulary distinct
+    // publication identities, so freshness is exercised even on narrow queries.
+    let earlier = INITIAL[0].1.replacen("README", "DESIGN", 1);
+    assert_ne!(earlier, INITIAL[0].1);
+    write(&parse, &earlier);
+    let mut ids = Vec::with_capacity(MAX_PROJECT_MEMORY_HITS);
+    for index in 0..MAX_PROJECT_MEMORY_HITS {
+        let name = format!("older-diagnosis-{index}");
+        let published = publish_named(root, home, &name, true, sandbox)
+            .await
+            .unwrap();
+        ids.push(published.id);
+    }
+    write(&parse, INITIAL[0].1);
+    ids
+}
+
+async fn publish(root: &Path, home: &Path, share: bool) -> Option<Published> {
+    publish_named(
+        root,
+        home,
+        "diagnosis",
+        share,
+        tool_runtime::VerificationSandbox::Host,
+    )
+    .await
+}
+
+async fn publish_named(
+    root: &Path,
+    home: &Path,
+    name: &str,
+    share: bool,
+    sandbox: tool_runtime::VerificationSandbox,
+) -> Option<Published> {
+    let mut script = discover();
+    script.push(step(
+        "capability.manage",
+        "load-notes",
+        json!({"op":"load","name":"task.notes"}),
+    ));
+    script.extend(diagnose());
+    script.push(step(
+        "task.notes",
+        "save-finding",
+        json!({
+            "op":"put","id":NOTE,"expected_revision":0,"kind":"failure","scope":"sources",
+            "text":DIAGNOSIS,
+            "evidence_call_ids":DIAGNOSTIC_CALLS
+        }),
+    ));
+    if share {
+        for (id, revision) in [
+            ("refuse-revision", 2),
+            ("publish-finding", 1),
+            ("repeat-publication", 1),
+        ] {
+            script.push(step(
+                PROJECT_MEMORY_TOOL,
+                id,
+                json!({
+                    "op":"publish","id":NOTE,"expected_revision":revision
+                }),
+            ));
+        }
+    }
+    let (runtime, _session_lock) =
+        open_named_with_model(root, home, name, Script::new(script), true, 32, sandbox).await;
+    let rows = turn(
+        &runtime,
+        "Diagnose the rollup baseline without changing source files. Record the failure cause.",
+    )
+    .await;
+    assert!(
+        output(&rows, "find-memory")
+            .model_content
+            .contains(PROJECT_MEMORY_TOOL)
+    );
+    assert!(
+        output(&rows, "save-finding").ok,
+        "{:?}",
+        output(&rows, "save-finding")
+    );
+    let diagnosis = output(&rows, "diagnose-baseline");
+    assert!(!diagnosis.ok);
+    let published = share.then(|| {
+        assert!(!output(&rows, "refuse-revision").ok);
+        let publication = output(&rows, "publish-finding");
+        assert!(publication.ok, "{publication:?}");
+        assert!(output(&rows, "repeat-publication").ok);
+        assert_eq!(
+            publication.metadata,
+            output(&rows, "repeat-publication").metadata
+        );
+        let reference = diagnosis
+            .artifact_ref
+            .clone()
+            .expect("sealed failed verification log");
+        let run = runtime.handle().run_id();
+        let relative = runtime
+            .workspace
+            .artifact_relative_path_for_run(&reference, run)
+            .unwrap();
+        let log = runtime
+            .workspace
+            .state_dir()
+            .join(relative.strip_prefix(".focus-agent").unwrap());
+        assert!(std::fs::read_to_string(&log).unwrap().contains(QUERY));
+        Published {
+            run,
+            id: serde_json::from_value(publication.metadata["memory_id"].clone()).unwrap(),
+            reference,
+            log,
+        }
+    });
+    runtime.shutdown().await.unwrap();
+    published
+}
+
+pub(super) async fn probe(
+    root: &Path,
+    home: &Path,
+    name: &str,
+    query: &str,
+) -> ProjectMemorySearch {
+    probe_page(
+        root,
+        home,
+        name,
+        ProjectMemoryQuery {
+            query: query.into(),
+            limit: 2,
+            cursor: None,
+            view: ProjectMemoryView::Full,
+        },
+    )
+    .await
+}
+
+pub(super) async fn probe_page(
+    root: &Path,
+    home: &Path,
+    name: &str,
+    query: ProjectMemoryQuery,
+) -> ProjectMemorySearch {
+    let mut script = discover();
+    let arguments = serde_json::to_value(ProjectMemoryRequest::Search(query)).unwrap();
+    script.push(step(PROJECT_MEMORY_TOOL, "probe", arguments));
+    let (runtime, _session_lock) = open_named(root, home, name, Script::new(script)).await;
+    let rows = turn(
+        &runtime,
+        "Check the project memory's evidence availability.",
+    )
+    .await;
+    let result = read_recall(&rows, "probe");
+    runtime.shutdown().await.unwrap();
+    result
+}
+
+async fn invalidation_probes(root: &Path, home: &Path, published: &Published) {
+    let id = published.id.to_string();
+    let parse = root.join("workspace/rollup/parse.py");
+    write(&parse, GOOD[0].1);
+    let changed = probe(root, home, "changed-source", &id).await;
+    assert_eq!(
+        changed.matches[0].status,
+        ProjectMemoryStatus::SourceChanged
+    );
+    assert_eq!(changed.matches[0].changed_resources, ["rollup/parse.py"]);
+    std::fs::remove_file(&parse).unwrap();
+    let missing = probe(root, home, "missing-source", &id).await;
+    assert_eq!(
+        missing.matches[0].status,
+        ProjectMemoryStatus::SourceMissing
+    );
+    assert_eq!(missing.matches[0].missing_resources, ["rollup/parse.py"]);
+    write(&parse, INITIAL[0].1);
+
+    let original = std::fs::read(&published.log).unwrap();
+    std::fs::write(&published.log, b"changed evidence").unwrap();
+    let damaged = probe(root, home, "damaged-evidence", &id).await;
+    assert_eq!(
+        damaged.matches[0].status,
+        ProjectMemoryStatus::EvidenceInvalid
+    );
+    std::fs::remove_file(&published.log).unwrap();
+    let lost = probe(root, home, "missing-evidence", &id).await;
+    assert_eq!(lost.matches[0].status, ProjectMemoryStatus::EvidenceMissing);
+    std::fs::write(&published.log, original).unwrap();
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct WorkCounts {
+    file_reads: usize,
+    verify_requests: usize,
+    verify_executions: usize,
+    decisions: usize,
+}
+
+async fn consume(
+    root: &Path,
+    home: &Path,
+    published: Option<&Published>,
+    combined_discovery: bool,
+) -> WorkCounts {
+    let script = if published.is_some() {
+        let mut script = if combined_discovery {
+            vec![step(
+                "capability.manage",
+                "find-and-load",
+                json!({
+                    "op":"find_load","query":"project memory"
+                }),
+            )]
+        } else {
+            discover()
+        };
+        script.extend([
+            recall("consumer-recall", QUERY),
+            Step::ChooseRepairFromRecall,
+        ]);
+        script
+    } else {
+        let mut script = diagnose();
+        script.extend(repair());
+        script
+    };
+    let model = Script::new(script);
+    let (runtime, _session_lock) = open_named(root, home, "implementation", model.clone()).await;
+    let rows = turn(&runtime, GOAL).await;
+    if let Some(published) = published {
+        if combined_discovery {
+            let loaded = output(&rows, "find-and-load");
+            assert!(loaded.ok, "{loaded:?}");
+            assert_eq!(loaded.metadata["op"], "load");
+            assert_eq!(loaded.metadata["tool"], PROJECT_MEMORY_TOOL);
+            assert_eq!(count(&rows, "capability.manage"), 1);
+        }
+        let recall = read_recall(&rows, "consumer-recall");
+        assert_ne!(runtime.handle().run_id(), published.run);
+        assert_eq!(recall.matching, 1);
+        let matching = &recall.matches[0];
+        assert_eq!(matching.memory_id, published.id);
+        assert_eq!(matching.source_session, "diagnosis");
+        assert_eq!(matching.status, ProjectMemoryStatus::SourcesUnchanged);
+        assert_ne!(
+            runtime
+                .handle()
+                .status_snapshot()
+                .await
+                .unwrap()
+                .focus_task_id,
+            Some(matching.task_id)
+        );
+        assert!(
+            matching
+                .evidence
+                .iter()
+                .any(|source| source.run_id == published.run
+                    && source.call_id == "diagnose-baseline"
+                    && source.artifact == Some(ProjectArtifactStatus::Verified))
+        );
+        assert!(
+            runtime
+                .workspace
+                .open_artifact_for_run(&published.reference, runtime.handle().run_id())
+                .await
+                .is_err()
+        );
+    } else {
+        assert_eq!(count(&rows, PROJECT_MEMORY_TOOL), 0);
+        assert!(!output(&rows, "diagnose-baseline").ok);
+    }
+    verify_implementation(root, &runtime, &rows).await;
+    let counts = work_counts(&rows, &model);
+    runtime.shutdown().await.unwrap();
+    counts
+}
+
+fn work_counts(rows: &[RuntimeEvent], model: &Script) -> WorkCounts {
+    WorkCounts {
+        file_reads: count(rows, "fs.read"),
+        verify_requests: rows.iter().filter(|row| matches!(row, RuntimeEvent::ToolFinished { output, .. } if output.tool_name == "verify.run")).count(),
+        verify_executions: count(rows, "verify.run"),
+        decisions: model.decisions.load(Ordering::SeqCst),
+    }
+}
+
+async fn verify_implementation(root: &Path, runtime: &ComposedRuntime, rows: &[RuntimeEvent]) {
+    let repair = output(rows, "verify-repair");
+    assert!(repair.ok, "{repair:?}");
+    assert_eq!(count(rows, "fs.write"), 3);
+    let python = tool_runtime::resolve_python_interpreter(&[]).unwrap();
+    let argv = python.command_argv([
+        "-I".into(),
+        root.join("private/verify.py")
+            .to_string_lossy()
+            .into_owned(),
+        runtime.workspace.root().to_string_lossy().into_owned(),
+        "baseline".into(),
+    ]);
+    let verified = tokio::process::Command::new(&argv[0])
+        .args(&argv[1..])
+        .output()
+        .await
+        .unwrap();
+    assert!(
+        verified.status.success(),
+        "{}",
+        String::from_utf8_lossy(&verified.stderr)
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&verified.stdout).unwrap()["checks"],
+        8
+    );
+}
+
+#[tokio::test]
+async fn project_memory_named_sessions_reuse_real_cross_file_findings_and_report_invalidation() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("sessions");
+    let treatment = dir.path().join("treatment");
+    let control = dir.path().join("control");
+    seed_project(&treatment);
+    seed_project(&control);
+    let published = publish(&treatment, &home, true).await.unwrap();
+    publish(&control, &home, false).await;
+    let foreign = probe(
+        &control,
+        &home,
+        "foreign-project",
+        &published.id.to_string(),
+    )
+    .await;
+    assert_eq!(foreign.matching, 0);
+    assert!(foreign.matches.is_empty());
+    let private = probe(&control, &home, "unpublished-note", QUERY).await;
+    assert_eq!(private.matching, 0, "unpublished notes stay in their task");
+    invalidation_probes(&treatment, &home, &published).await;
+    let with_memory = consume(&treatment, &home, Some(&published), false).await;
+    let without_memory = consume(&control, &home, None, false).await;
+    eprintln!(
+        "project memory cross-file acceptance passed; without memory {without_memory:?}; with memory {with_memory:?}"
+    );
+    assert_eq!(
+        (
+            without_memory.file_reads,
+            without_memory.verify_requests,
+            without_memory.verify_executions
+        ),
+        (3, 2, 2)
+    );
+    assert_eq!(
+        (
+            with_memory.file_reads,
+            with_memory.verify_requests,
+            with_memory.verify_executions
+        ),
+        (0, 1, 1)
+    );
+}
+
+#[tokio::test]
+async fn find_load_exposes_cold_project_memory_one_decision_earlier() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("sessions");
+    let legacy = dir.path().join("legacy");
+    let combined = dir.path().join("combined");
+    seed_project(&legacy);
+    seed_project(&combined);
+    let legacy_note = publish(&legacy, &home, true).await.unwrap();
+    let combined_note = publish(&combined, &home, true).await.unwrap();
+    let before = consume(&legacy, &home, Some(&legacy_note), false).await;
+    let after = consume(&combined, &home, Some(&combined_note), true).await;
+    assert_eq!(
+        after,
+        WorkCounts {
+            decisions: before.decisions - 1,
+            ..before
+        }
+    );
+    eprintln!("cold project memory discovery: {before:?} -> {after:?}");
+}
+
+#[tokio::test]
+async fn explicit_project_memory_request_finds_and_uses_evidence_after_a_stale_first_page() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("sessions");
+    let root = dir.path().join("project");
+    seed_project(&root);
+    let target = publish(&root, &home, true).await.unwrap();
+    let stale_ids =
+        publish_older_diagnoses(&root, &home, tool_runtime::VerificationSandbox::Host).await;
+    let (off, _lock) = open_named_with_model(
+        &root,
+        &home,
+        "memory-off",
+        Script::new(vec![Step::AssertNoDiscoveryHint]),
+        false,
+        32,
+        tool_runtime::VerificationSandbox::Host,
+    )
+    .await;
+    turn(&off, RECALL_GOAL).await;
+    off.shutdown().await.unwrap();
+
+    let model = Script::new(vec![
+        Step::FindRequestedMemory,
+        step(
+            PROJECT_MEMORY_TOOL,
+            "stale-first-page",
+            json!({
+                "op":"search","query":QUERY,"limit":agent_contracts::MAX_PROJECT_MEMORY_HITS,
+            }),
+        ),
+        Step::ChooseRepairFromLookahead,
+    ]);
+    let (runtime, _lock) = open_named(&root, &home, "paged-repair", model.clone()).await;
+    let rows = turn(&runtime, RECALL_GOAL).await;
+    let loaded = output(&rows, "find-and-load");
+    assert!(loaded.ok, "{loaded:?}");
+    assert_eq!(loaded.metadata["tool"], PROJECT_MEMORY_TOOL);
+    assert_eq!(count(&rows, "capability.manage"), 1);
+    assert_eq!(count(&rows, PROJECT_MEMORY_TOOL), 1);
+    let first = read_recall(&rows, "stale-first-page");
+    assert_eq!(
+        first
+            .matches
+            .iter()
+            .map(|row| row.memory_id)
+            .collect::<Vec<_>>(),
+        stale_ids.into_iter().rev().collect::<Vec<_>>(),
+    );
+    assert_eq!(first.matching, 5);
+    assert_eq!(
+        first
+            .lookahead
+            .as_ref()
+            .unwrap()
+            .recommendation
+            .as_ref()
+            .unwrap()
+            .memory_id,
+        target.id
+    );
+    let next = probe_page(
+        &root,
+        &home,
+        "ordered-continuation",
+        ProjectMemoryQuery {
+            query: QUERY.into(),
+            cursor: first.next_cursor,
+            limit: MAX_PROJECT_MEMORY_HITS,
+            view: ProjectMemoryView::Full,
+        },
+    )
+    .await;
+    assert_eq!(next.matching, first.matching);
+    assert_eq!(next.matches.len(), 1);
+    assert_eq!(next.matches[0].memory_id, target.id);
+    // The just-completed repair changed these sources. The raw cursor
+    // still reaches the same publication, with fresh validity.
+    assert_eq!(next.matches[0].status, ProjectMemoryStatus::SourceChanged);
+    assert!(!next.truncated);
+    assert_eq!(next.next_cursor, None);
+    verify_implementation(&root, &runtime, &rows).await;
+    let counts = work_counts(&rows, &model);
+    assert_eq!(
+        counts,
+        WorkCounts {
+            file_reads: 0,
+            verify_requests: 1,
+            verify_executions: 1,
+            decisions: 5,
+        }
+    );
+    eprintln!(
+        "stale project memory page with a usable lookahead followed by verified repair: {counts:?}"
+    );
+    runtime.shutdown().await.unwrap();
+
+    let narrow = probe_page(
+        &root,
+        &home,
+        "bounded-lookahead",
+        ProjectMemoryQuery {
+            query: QUERY.into(),
+            cursor: None,
+            limit: 1,
+            view: ProjectMemoryView::Summary,
+        },
+    )
+    .await;
+    let scan = narrow.lookahead.unwrap();
+    assert_eq!(scan.reviewed, 1);
+    assert!(
+        scan.recommendation.is_none(),
+        "the usable result is outside both bounded pages"
+    );
+    let next = narrow.suggested_next_call.unwrap();
+    assert!(
+        matches!(next.arguments, ProjectMemoryRequest::Search(q) if q.query == QUERY && q.cursor == narrow.next_cursor)
+    );
+}
+
+#[tokio::test]
+async fn ordinary_task_can_discover_prior_fixes_with_a_catalog_query() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("project");
+    let home = directory.path().join("sessions");
+    seed_project(&root);
+    let (runtime, _lock) = open_named(
+        &root,
+        &home,
+        "natural-discovery",
+        Script::new(vec![Step::FindPriorFixes]),
+    )
+    .await;
+    let rows = turn(&runtime, "修好报表重复计数，保留原有测试。").await;
+    let output = output(&rows, "find-and-load");
+    assert!(output.ok, "{output:?}");
+    assert_eq!(output.metadata["tool"], PROJECT_MEMORY_TOOL);
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_wire_bounded_page_resumes_at_the_first_unreported_match() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("sessions");
+    let root = dir.path().join("project");
+    seed_project(&root);
+    let publisher = NamedSession::open(&root.join("workspace"), &home, "dense-fixture")
+        .await
+        .unwrap()
+        .plan(false)
+        .await
+        .unwrap()
+        .open_workspace()
+        .await
+        .unwrap();
+    let mut ordered = Vec::new();
+    for _ in 0..MAX_PROJECT_MEMORY_HITS {
+        // Large, admissible rows exercise the tool response cap without
+        // coupling the regression to which evidence paths happen to change.
+        let evidence = (0..MAX_TASK_NOTE_SOURCES)
+            .map(|index| TaskNoteEvidence {
+                run_id: RunId::new(),
+                turn_id: TurnId::new(),
+                call_id: format!("read-{index}"),
+                tool: "fs.read".into(),
+                ok: true,
+                failure: None,
+                summary: "诊断".repeat(200),
+                output_digest: ContentDigest::sha256_bytes(b"dense evidence"),
+                artifact_ref: None,
+                resources: Vec::new(),
+                absent_path: None,
+                observed_body: None,
+                verification: None,
+            })
+            .collect();
+        let id = publisher
+            .publish_project_note(TaskNote {
+                task_id: TaskId::new(),
+                id: NOTE.into(),
+                revision: 1,
+                kind: TaskNoteKind::Finding,
+                text: QUERY.into(),
+                directive_revision: 0,
+                evidence,
+                basis: None,
+            })
+            .await
+            .unwrap();
+        ordered.push(id);
+    }
+    ordered.reverse();
+    let mut cursor: Option<String> = None;
+    let mut observed = Vec::new();
+    for page_index in 0..MAX_PROJECT_MEMORY_HITS {
+        let mut script = discover();
+        let mut args = json!({"op":"search","query":QUERY,"limit":MAX_PROJECT_MEMORY_HITS});
+        if let Some(cursor) = cursor.take() {
+            args["cursor"] = json!(cursor);
+        }
+        script.push(step(PROJECT_MEMORY_TOOL, "dense-page", args));
+        let (runtime, _lock) = open_named(
+            &root,
+            &home,
+            &format!("dense-page-{page_index}"),
+            Script::new(script),
+        )
+        .await;
+        let rows = turn(&runtime, "Inspect the published findings.").await;
+        let page = read_recall(&rows, "dense-page");
+        assert!(!page.matches.is_empty());
+        assert_eq!(page.matching, ordered.len());
+        if page_index == 0 {
+            assert!(page.matches.len() < MAX_PROJECT_MEMORY_HITS && page.truncated);
+        }
+        observed.extend(page.matches.into_iter().map(|hit| hit.memory_id));
+        cursor = page.next_cursor;
+        runtime.shutdown().await.unwrap();
+        if cursor.is_none() {
+            break;
+        }
+    }
+    assert_eq!(observed, ordered);
+    assert!(cursor.is_none());
+}
+
+#[tokio::test]
+async fn project_memory_keeps_task_scope_and_rechecks_observed_absence() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("project");
+    let home = directory.path().join("sessions");
+    let source = seed_project(&root);
+    let test_file = "tests/test_agent.py";
+    std::fs::remove_file(source.join(test_file)).unwrap();
+    let mut script = discover();
+    script.extend([
+        step("capability.manage", "load-notes", json!({"op":"find_load","query":"task.notes"})),
+        step("fs.read", "parser", json!({"path":"rollup/parse.py","start_line":4,"end_line":5})),
+        step("fs.read", "missing", json!({"path":test_file})),
+        step("task.notes","save-requirement",json!({
+            "op":"put","id":"aggregate","expected_revision":0,"kind":"finding",
+            "text":"This task needs a per-service aggregate.","evidence_call_ids":["parser"]
+        })),
+        step("task.notes","save-absence",json!({
+            "op":"put","id":"absence","expected_revision":0,"kind":"failure","scope":"sources",
+            "text":"The parser exists and the agent test is absent.","evidence_call_ids":["parser","missing"]
+        })),
+        step("fs.write", "write-test", json!({"path":test_file,"content":"# now present\n"})),
+        step("task.notes", "inspect-changed", json!({"op":"list","id":"absence"})),
+    ]);
+    let model = Script::new(script);
+    let (owner, _lock) = open_named(&root, &home, "note-owner", model.clone()).await;
+    let initial = turn(
+        &owner,
+        "Use a per-service aggregate and record the missing test before creating it.",
+    )
+    .await;
+    assert!(output(&initial, "save-absence").ok);
+    let changed: Value =
+        serde_json::from_str(&output(&initial, "inspect-changed").model_content).unwrap();
+    assert_eq!(changed["notes"][0]["validity"], "source_changed");
+    assert_eq!(changed["notes"][0]["changed_resources"], json!([test_file]));
+    assert_eq!(changed["notes"][0]["coverage"]["confirmed"], 1);
+    assert_eq!(changed["notes"][0]["coverage"]["changed"], 1);
+    model.steps.lock().unwrap().extend(discover());
+    model.steps.lock().unwrap().extend([
+        step(
+            PROJECT_MEMORY_TOOL,
+            "publish-requirement",
+            json!({"op":"publish","id":"aggregate","expected_revision":1}),
+        ),
+        step(
+            PROJECT_MEMORY_TOOL,
+            "publish-absence",
+            json!({"op":"publish","id":"absence","expected_revision":1}),
+        ),
+    ]);
+    let revised = turn(
+        &owner,
+        "Replace per-service output with per-region output. Share the observed history.",
+    )
+    .await;
+    for id in ["publish-requirement", "publish-absence"] {
+        assert!(output(&revised, id).ok, "{:?}", output(&revised, id));
+    }
+    let lookup = |id| output(&revised, id).metadata["memory_id"].as_str().unwrap();
+    let requirement = probe(
+        &root,
+        &home,
+        "requirement-reader",
+        lookup("publish-requirement"),
+    )
+    .await;
+    let hit = &requirement.matches[0];
+    assert_eq!(hit.status, ProjectMemoryStatus::SourcesUnchanged);
+    assert_eq!(hit.applicability, TaskNoteApplicability::InstructionChanged);
+    assert!(hit.source_basis.as_ref().unwrap().directive_id.is_some());
+    assert!(
+        hit.source_basis
+            .as_ref()
+            .unwrap()
+            .directive_digest
+            .is_some()
+    );
+    assert!(hit.publisher_directive_revision.unwrap() > hit.source_directive_revision);
+
+    let absence = probe(&root, &home, "absence-reader", lookup("publish-absence")).await;
+    let hit = &absence.matches[0];
+    assert_eq!(hit.status, ProjectMemoryStatus::SourceChanged);
+    assert_eq!(hit.applicability, TaskNoteApplicability::SourceBound);
+    assert_eq!(hit.changed_resources, [test_file]);
+    assert_eq!(hit.evidence[1].absent_path.as_deref(), Some(test_file));
+    let window = hit.evidence[0].observed_body.as_ref().unwrap();
+    assert_eq!((window.start_line, window.end_line), (Some(4), Some(5)));
+    assert!(!window.covers_file);
+    let summary = probe_page(
+        &root,
+        &home,
+        "summary-reader",
+        ProjectMemoryQuery {
+            query: lookup("publish-absence").into(),
+            limit: 1,
+            cursor: None,
+            view: ProjectMemoryView::Summary,
+        },
+    )
+    .await;
+    assert_eq!(summary.matches[0].note_revision, hit.note_revision);
+    assert_eq!(summary.matches[0].evidence_count, Some(2));
+    assert!(summary.matches[0].evidence.is_empty());
+
+    model.steps.lock().unwrap().extend(discover());
+    model.steps.lock().unwrap().extend([
+        step(
+            PROJECT_MEMORY_TOOL,
+            "withdraw-requirement",
+            json!({"op":"withdraw","id":"aggregate","expected_revision":1}),
+        ),
+        step(
+            PROJECT_MEMORY_TOOL,
+            "republish-withdrawn",
+            json!({"op":"publish","id":"aggregate","expected_revision":1}),
+        ),
+    ]);
+    let withdrawn = turn(
+        &owner,
+        "Withdraw the outdated aggregate note by its published revision.",
+    )
+    .await;
+    let receipt = output(&withdrawn, "withdraw-requirement");
+    assert!(receipt.ok, "{receipt:?}");
+    assert_eq!(receipt.metadata["state"], "withdrawn");
+    assert_eq!(receipt.metadata["memory_id"], lookup("publish-requirement"));
+    assert!(!output(&withdrawn, "republish-withdrawn").ok);
+    owner.shutdown().await.unwrap();
+    let retired = probe(
+        &root,
+        &home,
+        "retired-reader",
+        lookup("publish-requirement"),
+    )
+    .await;
+    assert_eq!(retired.matching, 0);
+}
+
+#[tokio::test]
+async fn project_memory_query_does_not_grant_publish_or_withdraw() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("project");
+    let home = directory.path().join("sessions");
+    let source = seed_project(&root);
+    let published = publish(&root, &home, true).await.unwrap();
+    let session = NamedSession::open(&source, &home, "read-only")
+        .await
+        .unwrap();
+    let _lock = session.acquire().unwrap();
+    let plan = session.plan(false).await.unwrap();
+    let setup = setup_in_workspace(
+        &root,
+        plan.open_workspace().await.unwrap(),
+        true,
+        tool_runtime::VerificationSandbox::Host,
+    )
+    .await;
+    assert!(setup.gate.revoke("publish-project-findings").await);
+    setup
+        .gate
+        .grant(StandingGrant {
+            id: "other-project".into(),
+            risk: ToolRisk::WorkspaceWrite,
+            target: GrantTarget {
+                project_memory: Some(ContentDigest::sha256_bytes(b"unrelated project")),
+                ..Default::default()
+            },
+            constraint: Default::default(),
+            expires_at_ms: u64::MAX,
+        })
+        .await
+        .unwrap();
+    let mut script = discover();
+    script.extend([
+        recall("saved-finding", &published.id.to_string()),
+        step(
+            "capability.manage",
+            "load-notes",
+            json!({"op":"find_load","query":"task.notes"}),
+        ),
+        step("fs.read", "parser", json!({"path":"rollup/parse.py"})),
+        step(
+            "task.notes",
+            "save-private",
+            json!({
+                "op":"put","id":"private","expected_revision":0,"kind":"finding",
+                "text":"Private idea unique to this task.","evidence_call_ids":["parser"]
+            }),
+        ),
+        step(
+            PROJECT_MEMORY_TOOL,
+            "publish-denied",
+            json!({"op":"publish","id":"private","expected_revision":1}),
+        ),
+        step(
+            PROJECT_MEMORY_TOOL,
+            "withdraw-denied",
+            json!({"op":"withdraw","id":"private","expected_revision":1}),
+        ),
+    ]);
+    let runtime = open_with_model(&setup, Script::new(script), 32).await;
+    session
+        .boot(&runtime.instance, &setup.workspace, plan.checkpoint)
+        .await
+        .unwrap();
+    let events = turn(
+        &runtime,
+        "Read an existing project finding and attempt to publish and withdraw a private note.",
+    )
+    .await;
+    assert_eq!(
+        read_recall(&events, "saved-finding").matches[0].memory_id,
+        published.id
+    );
+    assert!(output(&events, "save-private").ok);
+    for call_id in ["publish-denied", "withdraw-denied"] {
+        let reply = output(&events, call_id);
+        assert!(!reply.ok);
+        assert_eq!(
+            reply.failure_class(),
+            Some(ToolFailureClass::ApprovalDenied)
+        );
+    }
+    assert_eq!(
+        runtime
+            .workspace
+            .search_project_notes("Private idea unique".into(), 4)
+            .await
+            .unwrap()
+            .matching,
+        0
+    );
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn project_memory_cancellation_keeps_status_live_while_a_catalog_is_staged() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("project");
+    let home = directory.path().join("sessions");
+    seed_project(&root);
+    let mut script = discover();
+    script.extend([
+        step(
+            "capability.manage",
+            "load-notes",
+            json!({"op":"find_load","query":"task.notes"}),
+        ),
+        step("fs.read", "parser", json!({"path":"rollup/parse.py"})),
+        step(
+            "task.notes",
+            "save",
+            json!({
+                "op":"put","id":"staged-note","expected_revision":0,"kind":"finding",
+                "text":"cancelled staging fixture","evidence_call_ids":["parser"]
+            }),
+        ),
+        step(
+            PROJECT_MEMORY_TOOL,
+            "publish",
+            json!({"op":"publish","id":"staged-note","expected_revision":1}),
+        ),
+    ]);
+    let (runtime, _lock) = open_named(&root, &home, "cancel-owner", Script::new(script)).await;
+    let stage = runtime
+        .workspace
+        .state_dir()
+        .parent()
+        .unwrap()
+        .join(".project-memory-v1/catalog.stage");
+    runtime
+        .workspace
+        .arm_storage_faults(Some(agent_workspace::StorageFaultPlan {
+            project_memory_prepare_delay: Some(Duration::from_secs(10)),
+            ..Default::default()
+        }));
+    runtime
+        .handle()
+        .user_message("Save and publish one observed finding.".into())
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(8), async {
+        while !stage.is_file() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
+    let snapshot = tokio::time::timeout(Duration::from_secs(2), runtime.handle().status_snapshot())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(snapshot.active_turn_id.is_some());
+    assert!(matches!(
+        tokio::time::timeout(Duration::from_secs(2), runtime.handle().cancel_turn())
+            .await
+            .unwrap()
+            .unwrap(),
+        TurnCancelAck::Cancelled { .. }
+    ));
+    tokio::time::timeout(Duration::from_secs(8), async {
+        while stage.exists() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        runtime
+            .workspace
+            .search_project_notes("cancelled staging fixture".into(), 2)
+            .await
+            .unwrap()
+            .matching,
+        0
+    );
+    runtime.shutdown().await.unwrap();
+}
+
+const RUNTIME_CRASH_ROOT: &str = "TB268_PROJECT_MEMORY_RUNTIME_CRASH_FIXTURE";
+
+#[tokio::test]
+#[ignore = "child fixture for the normal Core commit and recovery path"]
+async fn project_memory_runtime_crash_child() {
+    let directory = PathBuf::from(std::env::var_os(RUNTIME_CRASH_ROOT).unwrap());
+    let mut script = discover();
+    script.extend([
+        step(
+            "capability.manage",
+            "load-notes",
+            json!({"op":"find_load","query":"task.notes"}),
+        ),
+        step("fs.read", "parser", json!({"path":"rollup/parse.py"})),
+        step(
+            "task.notes",
+            "save",
+            json!({
+                "op":"put","id":"interrupted","expected_revision":0,"kind":"finding",
+                "text":"Interrupted publication fixture","evidence_call_ids":["parser"]
+            }),
+        ),
+        step(
+            PROJECT_MEMORY_TOOL,
+            "crash-write",
+            json!({"op":"publish","id":"interrupted","expected_revision":1}),
+        ),
+    ]);
+    let (runtime, _lock) = open_named(
+        &directory.join("project"),
+        &directory.join("sessions"),
+        "crash-owner",
+        Script::new(script),
+    )
+    .await;
+    turn(&runtime, "Record a project finding and publish it.").await;
+    panic!("the Core commit did not reach the armed crash point");
+}
+
+#[tokio::test]
+async fn project_memory_core_recovery_settles_the_original_operation_without_replay() {
+    for point in ["effect-after-prepare", "effect-applied-before-ack"] {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("project");
+        let home = directory.path().join("sessions");
+        let source = seed_project(&root);
+        let child = tokio::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--ignored",
+                "--exact",
+                "project_memory::project_memory_runtime_crash_child",
+                "--nocapture",
+            ])
+            .env(RUNTIME_CRASH_ROOT, directory.path())
+            .env("FOCUS_AGENT_FAILPOINTS", point)
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+        let output = tokio::time::timeout(Duration::from_secs(80), child.wait_with_output())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            output.status.code(),
+            Some(9),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(String::from_utf8_lossy(&output.stderr).contains(point));
+
+        let before = NamedSession::inspect(&source, &home, "crash-owner")
+            .await
+            .unwrap();
+        let identity = {
+            let (wal, _) = agent_storage::FileOperationJournal::open(
+                before.state_dir().join("authority/operations.jsonl"),
+            )
+            .unwrap();
+            wal.recover()
+                .unwrap()
+                .operations
+                .into_iter()
+                .find(|snapshot| snapshot.identity.call_id == "crash-write")
+                .unwrap()
+                .identity
+        };
+        let applied = point == "effect-applied-before-ack";
+        if applied {
+            // A sibling advances the catalog after the crash, preserving the
+            // original unacknowledged write in its sealed receipt.
+            publish(&root, &home, true).await.unwrap();
+        }
+        let (runtime, _lock) = open_named(&root, &home, "crash-owner", Script::new(vec![])).await;
+        assert!(!matches!(
+            runtime
+                .handle()
+                .status_snapshot()
+                .await
+                .unwrap()
+                .authority_recovery,
+            AuthorityRecoveryStatus::RecoveryRequired { .. }
+        ));
+        let result = runtime
+            .handle()
+            .query_operation(identity.operation_id)
+            .await
+            .unwrap();
+        let OperationQueryResult::Found { snapshot } = result else {
+            panic!("missing recovered operation: {result:?}");
+        };
+        assert_eq!(snapshot.identity, identity);
+        match snapshot.state {
+            OperationState::Terminal {
+                terminal:
+                    OperationTerminal::Applied {
+                        durability: EffectDurability::Durable,
+                        ..
+                    },
+                ..
+            } => assert!(applied),
+            OperationState::Terminal {
+                terminal: OperationTerminal::NotApplied { .. },
+                ..
+            } => assert!(!applied),
+            other => panic!("unsettled original project operation: {other:?}"),
+        }
+        assert_eq!(
+            runtime
+                .workspace
+                .search_project_notes("Interrupted publication fixture".into(), 2)
+                .await
+                .unwrap()
+                .matching,
+            usize::from(applied)
+        );
+        runtime.shutdown().await.unwrap();
+    }
+}

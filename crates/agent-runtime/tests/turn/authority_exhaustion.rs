@@ -40,6 +40,7 @@ impl ModelTransport for RepeatProcessModel {
                 content: "The process grant is exhausted; work needs operator review.".into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             });
         }
         let (name, arguments) = if step == 3 {
@@ -58,6 +59,7 @@ impl ModelTransport for RepeatProcessModel {
                 arguments,
             }],
             usage: Default::default(),
+            response_state: None,
         })
     }
 }

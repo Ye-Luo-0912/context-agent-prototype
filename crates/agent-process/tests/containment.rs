@@ -112,6 +112,17 @@ fn identity_token(pid: u32, label: &str) -> String {
 #[tokio::test]
 async fn host_job_kills_the_child_and_its_immediate_descendant() {
     let _guard = ENV_SEAM.lock().unwrap_or_else(|e| e.into_inner());
+    assert_host_tree_contained(8).await;
+}
+
+#[allow(clippy::await_holding_lock)]
+#[tokio::test]
+async fn default_host_owns_its_tree_without_claiming_a_process_quota() {
+    let _guard = ENV_SEAM.lock().unwrap_or_else(|e| e.into_inner());
+    assert_host_tree_contained(0).await;
+}
+
+async fn assert_host_tree_contained(process_limit: u64) {
     let dir = tempfile::tempdir().unwrap();
     let pidfile = dir.path().join("descendant.pids");
     let host = ProcessHost::connect(ProcessHostConfig {
@@ -131,9 +142,7 @@ async fn host_job_kills_the_child_and_its_immediate_descendant() {
         max_system_answer_bytes: 512 * 1024,
         offered_features: Default::default(),
         sandbox: ProcessSandbox {
-            // A quota makes the job REQUIRED: the assignment must be
-            // confirmed before the mock runs any code.
-            process_limit: 8,
+            process_limit,
             ..ProcessSandbox::default()
         },
     })
@@ -144,6 +153,11 @@ async fn host_job_kills_the_child_and_its_immediate_descendant() {
         .await
         .expect("a contained child still serves the protocol");
     assert_eq!(value, json!("pong"));
+    assert_eq!(
+        host.sandbox_attestation().capabilities.process_count_quota,
+        process_limit > 0,
+        "lifetime ownership is not proof of a process-count quota"
+    );
 
     let (child_pid, descendant_pid) = read_tree_pids(&pidfile);
     let child_token = identity_token(child_pid, "the host child");
@@ -157,6 +171,36 @@ async fn host_job_kills_the_child_and_its_immediate_descendant() {
         &descendant_token,
         "the descendant born at child startup",
     );
+}
+
+#[allow(clippy::await_holding_lock)]
+#[tokio::test]
+async fn default_host_refuses_unassigned_spawn_before_the_child_runs() {
+    let _guard = ENV_SEAM.lock().unwrap_or_else(|e| e.into_inner());
+    unsafe { std::env::set_var(TEST_FORCE_ASSIGN_FAILURE, "1") };
+    let result = ProcessHost::connect(ProcessHostConfig {
+        program: mock_host_program(),
+        args: vec!["--serve".into()],
+        env: vec![("MOCK_MARKER".into(), "1".into())],
+        startup_timeout: Duration::from_secs(10),
+        request_timeout: Duration::from_secs(5),
+        max_frame_bytes: 1024 * 1024,
+        max_call_bytes: 4 * 1024 * 1024,
+        max_system_answer_bytes: 512 * 1024,
+        offered_features: Default::default(),
+        sandbox: ProcessSandbox::default(),
+    })
+    .await;
+    unsafe { std::env::remove_var(TEST_FORCE_ASSIGN_FAILURE) };
+    let message = match result {
+        Ok(host) => {
+            host.shutdown().await.unwrap();
+            panic!("default host admitted a child without its required lifetime job")
+        }
+        Err(error) => error.to_string(),
+    };
+    assert!(message.contains("job assignment"), "{message}");
+    assert!(message.contains("death was confirmed"), "{message}");
 }
 
 /// Entry 1, fail-closed: a forced assignment refusal must surface a typed

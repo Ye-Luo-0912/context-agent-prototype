@@ -23,12 +23,18 @@ pub use agent_process::PROTOCOL_VERSION;
 /// facing a service that did not advertise it must treat the atomic facts as
 /// `Unsupported` (never default them to `complete`).
 pub const FEATURE_CONTEXT_SEARCH_REPORT: &str = "context-search-report.v1";
+/// Exact, read-only version/window exposure attribution. Older services
+/// without this capability must report unmeasured rather than path proof.
+pub const FEATURE_CONTEXT_READ_WINDOW: &str = "context-read-window.v1";
 
 /// The feature names this service build advertises in its handshake pong.
 /// The process host intersects them with what the adapter offered; a missing
 /// entry is an explicit "old service" signal, not a silent fallback.
 pub fn service_features() -> Vec<String> {
-    vec![FEATURE_CONTEXT_SEARCH_REPORT.to_string()]
+    vec![
+        FEATURE_CONTEXT_READ_WINDOW.to_string(),
+        FEATURE_CONTEXT_SEARCH_REPORT.to_string(),
+    ]
 }
 
 /// Default hard cap for one context-service JSON payload in either
@@ -71,7 +77,7 @@ pub enum ServiceOp {
     /// entries, damaged blobs are quarantined, never guessed away.
     ReconcileStore,
     Materialize {
-        query: ContextQuery,
+        query: Box<ContextQuery>,
     },
     /// Commit access reinforcement for the exact final context frame used by
     /// one successful model operation.
@@ -86,6 +92,13 @@ pub enum ServiceOp {
         scope_id: ScopeId,
     },
     Diagnostics,
+    /// Catalog and final-frame exposure only; no file/store-body read,
+    /// mutation, authorization or Runtime command is exposed by this op.
+    FsReadResidency {
+        path: String,
+        revision: Option<String>,
+        range: Option<(u32, u32)>,
+    },
     Inspect {
         limit: usize,
     },
@@ -147,6 +160,22 @@ pub enum ServiceOp {
     },
     /// Graceful stop: the service replies and exits 0.
     Shutdown,
+}
+
+pub fn validate_fs_read_query(
+    path: &str,
+    revision: Option<&str>,
+    range: Option<(u32, u32)>,
+) -> agent_contracts::AgentResult<()> {
+    if path.len() > 1024
+        || revision.is_some_and(|revision| revision.len() > 256)
+        || range.is_some_and(|(start, end)| start == 0 || end < start)
+    {
+        return Err(agent_contracts::AgentError::InvalidRequest(
+            "context read-window query exceeds identity or range bounds".into(),
+        ));
+    }
+    Ok(())
 }
 
 /// One response per request. `ok: false` carries a bounded typed error the
@@ -348,11 +377,11 @@ mod tests {
             id: 1,
             version: PROTOCOL_VERSION,
             op: ServiceOp::Materialize {
-                query: ContextQuery {
+                query: Box::new(ContextQuery {
                     current_input: "i".into(),
                     budget_tokens: 100,
                     hints: Default::default(),
-                },
+                }),
             },
         };
         let line = serde_json::to_string(&request).unwrap();
@@ -465,7 +494,7 @@ mod tests {
         let encoded = serde_json::to_value(&response).unwrap();
         assert_eq!(
             encoded["features"],
-            serde_json::json!([FEATURE_CONTEXT_SEARCH_REPORT]),
+            serde_json::json!(service_features()),
             "the pong frame names the atomic-search capability"
         );
         let decoded: ServiceResponse =
@@ -490,6 +519,7 @@ mod tests {
         let item_id = ContextItemId::new();
         let external_id = ContextItemId::new();
         let ack = ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 3,
@@ -512,6 +542,37 @@ mod tests {
         let decoded: ServiceRequest = serde_json::from_str(&encoded).unwrap();
         match decoded.op {
             ServiceOp::AcknowledgeConsumption { ack: decoded } => assert_eq!(decoded, ack),
+            other => panic!("unexpected op: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn read_window_query_is_bounded_and_capability_table_is_canonical() {
+        agent_process::ActiveFeatures::new(service_features()).unwrap();
+        assert!(validate_fs_read_query("src/a.rs", Some("rev-a"), Some((1, 10))).is_ok());
+        assert!(validate_fs_read_query("src/a.rs", None, None).is_ok());
+        for range in [(0, 1), (10, 9)] {
+            assert!(validate_fs_read_query("src/a.rs", Some("rev-a"), Some(range)).is_err());
+        }
+        assert!(validate_fs_read_query(&"x".repeat(1025), None, None).is_err());
+        assert!(validate_fs_read_query("src/a.rs", Some(&"x".repeat(257)), None).is_err());
+        let op = ServiceOp::FsReadResidency {
+            path: "src/a.rs".into(),
+            revision: Some("rev-a".into()),
+            range: Some((1, 10)),
+        };
+        let encoded = serde_json::to_value(&op).unwrap();
+        assert_eq!(encoded["op"], "fs_read_residency");
+        match serde_json::from_value::<ServiceOp>(encoded).unwrap() {
+            ServiceOp::FsReadResidency {
+                path,
+                revision,
+                range,
+            } => {
+                assert_eq!(path, "src/a.rs");
+                assert_eq!(revision.as_deref(), Some("rev-a"));
+                assert_eq!(range, Some((1, 10)));
+            }
             other => panic!("unexpected op: {other:?}"),
         }
     }

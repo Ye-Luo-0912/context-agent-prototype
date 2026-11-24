@@ -22,7 +22,50 @@ pub type Reply<T> = oneshot::Sender<T>;
 /// structural race where focus/pin/task commands interleaved with a turn.
 #[derive(Debug)]
 pub enum RuntimeCommand {
+    TaskUserDirections {
+        reply: Reply<AgentResult<Option<crate::TaskUserDirections>>>,
+    },
+    ReplaceUserDirections {
+        task_id: TaskId,
+        base_revision: u64,
+        content: String,
+        reply: Reply<AgentResult<()>>,
+    },
+    ForgetUserDirections {
+        task_id: TaskId,
+        base_revision: u64,
+        input_ids: Vec<agent_contracts::RuntimeInputId>,
+        reply: Reply<AgentResult<u64>>,
+    },
     Start {
+        reply: Reply<AgentResult<()>>,
+    },
+    /// Host opts into durable directive admission on a configured workspace.
+    /// Not model-routable and never an effect authorization.
+    EnableDurableTurnAdmission {
+        reply: Reply<AgentResult<()>>,
+    },
+    /// Local host enables persistence of autonomous decisions before opening a named session.
+    EnableDurableAutonomousBudget {
+        resume_with_unknown_usage: Option<TaskId>,
+        reply: Reply<AgentResult<()>>,
+    },
+    /// Explicit host policy for a fresh Native execution; never model-routable.
+    EnableAutonomousExecution {
+        policy: crate::AutonomousExecutionPolicy,
+        reply: Reply<AgentResult<()>>,
+    },
+    /// Host-selected stopping target. Never grants task-completion authority.
+    EnableAutonomousVerifiedCompletion {
+        policy: crate::AutonomousExecutionPolicy,
+        reply: Reply<AgentResult<()>>,
+    },
+    ConfigureAutonomousTransportRecovery {
+        limit: u8,
+        reply: Reply<AgentResult<()>>,
+    },
+    ConfigureSettledProbeCompletion {
+        enabled: bool,
         reply: Reply<AgentResult<()>>,
     },
     /// 用户对话。Actor 收成 `RuntimeInputEnvelope`（Dialogue / UserSteering）。
@@ -54,6 +97,14 @@ pub enum RuntimeCommand {
     /// refuses with the live identity attached when `expected_task_id` names a
     /// different task. The comparison happens inside this one serialized
     /// command, so no client can act on a stale snapshot.
+    InputReceipts {
+        task: TaskId,
+        reply: Reply<AgentResult<agent_platform_protocol::TaskInputsResponse>>,
+    },
+    WorkInput {
+        request: agent_platform_protocol::WorkInputRequest,
+        reply: Reply<AgentResult<agent_platform_protocol::WorkInputReceipt>>,
+    },
     SteerActiveTask {
         instruction: String,
         expected_task_id: Option<TaskId>,
@@ -119,6 +170,7 @@ pub enum RuntimeCommand {
         reply: Reply<AgentResult<()>>,
     },
     Checkpoint {
+        for_persistence: bool,
         reply: Reply<AgentResult<RuntimeCheckpoint>>,
     },
     /// Continue the active task's current directive in a fresh turn after
@@ -135,6 +187,9 @@ pub enum RuntimeCommand {
     /// revisions and the durable event watermark, read atomically inside
     /// the serialized actor loop. Reading never mutates state.
     StatusSnapshot {
+        reply: Reply<AgentResult<RuntimeStatusSnapshot>>,
+    },
+    StatusSnapshotWithTurnResult {
         reply: Reply<AgentResult<RuntimeStatusSnapshot>>,
     },
     /// Prepare a full restore: transactionally install context + task
@@ -209,10 +264,26 @@ pub enum RuntimeCommand {
     /// slow client can never cancel a turn that started after its snapshot.
     CancelTurn {
         expected: Option<TurnIdentityExpectation>,
+        interrupt_commit: bool,
         reply: Reply<AgentResult<CancelOutcome>>,
     },
     Stop {
         reply: Reply<AgentResult<()>>,
+    },
+}
+
+/// Read-only projections the actor can serve during receipt publication.
+pub(crate) enum RuntimeObservation {
+    Status(Reply<AgentResult<RuntimeStatusSnapshot>>),
+    StatusWithTurnResult(Reply<AgentResult<RuntimeStatusSnapshot>>),
+    Inputs {
+        task: TaskId,
+        reply: Reply<AgentResult<agent_platform_protocol::TaskInputsResponse>>,
+    },
+    Input {
+        task: TaskId,
+        id: agent_contracts::RuntimeInputId,
+        reply: Reply<AgentResult<agent_platform_protocol::WorkInputReceipt>>,
     },
 }
 
@@ -222,6 +293,7 @@ pub enum RuntimeCommand {
 #[derive(Clone)]
 pub struct RuntimeHandle {
     tx: mpsc::Sender<RuntimeCommand>,
+    observations: Option<mpsc::Sender<RuntimeObservation>>,
     event_tx: broadcast::Sender<RuntimeEventEnvelope>,
     run_id: RunId,
 }
@@ -229,11 +301,13 @@ pub struct RuntimeHandle {
 impl RuntimeHandle {
     pub(crate) fn new(
         tx: mpsc::Sender<RuntimeCommand>,
+        observations: Option<mpsc::Sender<RuntimeObservation>>,
         event_tx: broadcast::Sender<RuntimeEventEnvelope>,
         run_id: RunId,
     ) -> Self {
         Self {
             tx,
+            observations,
             event_tx,
             run_id,
         }
@@ -249,9 +323,75 @@ impl RuntimeHandle {
         self.event_tx.subscribe()
     }
 
+    /// Observe when the actor's existing command receiver stops accepting
+    /// commands. Unlike the event stream, this signal cannot be kept open by
+    /// a caller retaining a `RuntimeHandle` or another event sender.
+    ///
+    /// Receiver closure is not proof that the actor task has been joined,
+    /// effects have been cleaned up, a cancellation was acknowledged, or a
+    /// task durably completed. It gives clients a read-only failure boundary;
+    /// queued typed events and Core authority retain their own meanings.
+    pub async fn actor_closed(&self) {
+        self.tx.closed().await;
+    }
+
     /// Start the runtime (emits `RunStarted`). Subscribe first to see it.
     pub async fn start(&self) -> AgentResult<()> {
         self.call(|reply| RuntimeCommand::Start { reply }).await
+    }
+
+    /// Require a full checkpoint of each newly applied directive before its
+    /// admission acknowledgement and first model dispatch. Host configuration
+    /// is process-local; a restoring host enables its own policy again.
+    pub async fn enable_durable_turn_admission(&self) -> AgentResult<()> {
+        self.call(|reply| RuntimeCommand::EnableDurableTurnAdmission { reply })
+            .await
+    }
+
+    /// Enable durable autonomous debits for a host with exclusive workspace
+    /// and Core journal ownership and a durable event journal. Call after
+    /// configuring policy and before restoring or creating a task.
+    pub async fn enable_durable_autonomous_budget(&self) -> AgentResult<()> {
+        self.call(|reply| RuntimeCommand::EnableDurableAutonomousBudget {
+            resume_with_unknown_usage: None,
+            reply,
+        })
+        .await
+    }
+
+    /// Local operator authorization to recover the spent decision budget of
+    /// one active Task whose latest dispatch is accounted. Older unknown
+    /// usage stays recorded. Host cumulative-usage limits require ordinary
+    /// accounting recovery instead.
+    pub async fn enable_durable_autonomous_budget_with_unknown_usage(
+        &self,
+        task_id: TaskId,
+    ) -> AgentResult<()> {
+        self.call(|reply| RuntimeCommand::EnableDurableAutonomousBudget {
+            resume_with_unknown_usage: Some(task_id),
+            reply,
+        })
+        .await
+    }
+
+    pub async fn enable_autonomous_execution(
+        &self,
+        policy: crate::AutonomousExecutionPolicy,
+    ) -> AgentResult<()> {
+        self.call(|reply| RuntimeCommand::EnableAutonomousExecution { policy, reply })
+            .await
+    }
+
+    /// Keep an explicitly configured run open until Core accepts verified Task
+    /// completion, or an existing budget/user/blocker boundary stops it. Configure
+    /// before creating/restoring tasks. Task policy/criteria remain host-owned;
+    /// this target cannot override OperatorClosureOnly or grant effects.
+    pub async fn enable_autonomous_execution_until_verified_completion(
+        &self,
+        policy: crate::AutonomousExecutionPolicy,
+    ) -> AgentResult<()> {
+        self.call(|reply| RuntimeCommand::EnableAutonomousVerifiedCompletion { policy, reply })
+            .await
     }
 
     /// Run one user turn. Returns once the turn is accepted (it runs in the
@@ -259,6 +399,41 @@ impl RuntimeHandle {
     pub async fn user_message(&self, content: String) -> AgentResult<()> {
         self.call(|reply| RuntimeCommand::UserMessage { content, reply })
             .await
+    }
+
+    pub async fn user_directions(&self) -> AgentResult<Option<crate::TaskUserDirections>> {
+        self.call(|reply| RuntimeCommand::TaskUserDirections { reply })
+            .await
+    }
+    /// Explicit replacement, approved by Core before ordinary turn admission.
+    pub async fn replace_user_directions(
+        &self,
+        task_id: TaskId,
+        base_revision: u64,
+        content: String,
+    ) -> AgentResult<()> {
+        self.call(|reply| RuntimeCommand::ReplaceUserDirections {
+            task_id,
+            base_revision,
+            content,
+            reply,
+        })
+        .await
+    }
+    /// Retire exact prior sources; current input is replaced via the method above.
+    pub async fn forget_user_directions(
+        &self,
+        task_id: TaskId,
+        base_revision: u64,
+        input_ids: Vec<agent_contracts::RuntimeInputId>,
+    ) -> AgentResult<u64> {
+        self.call(|reply| RuntimeCommand::ForgetUserDirections {
+            task_id,
+            base_revision,
+            input_ids,
+            reply,
+        })
+        .await
     }
 
     pub async fn set_focus(&self, goal: String) -> AgentResult<()> {
@@ -286,6 +461,22 @@ impl RuntimeHandle {
     /// This is the steering half of the submit/steer split: it never creates a
     /// task and never re-focuses, so a correction can never silently become a
     /// new piece of work. `expected_task_id` is compared inside the actor.
+    pub async fn input_receipts(
+        &self,
+        task: TaskId,
+    ) -> AgentResult<agent_platform_protocol::TaskInputsResponse> {
+        self.call(|reply| RuntimeCommand::InputReceipts { task, reply })
+            .await
+    }
+
+    pub async fn work_input(
+        &self,
+        request: agent_platform_protocol::WorkInputRequest,
+    ) -> AgentResult<agent_platform_protocol::WorkInputReceipt> {
+        self.call(|reply| RuntimeCommand::WorkInput { request, reply })
+            .await
+    }
+
     pub async fn steer_active_task(
         &self,
         instruction: String,
@@ -399,6 +590,22 @@ impl RuntimeHandle {
         .await
     }
 
+    /// Opt into bounded fresh decisions after retryable model transport
+    /// failures. Configure before tasks; unknown costs are never refunded.
+    /// This does not replay the rejected response or any tool effect.
+    pub async fn configure_autonomous_transport_recovery(&self, limit: u8) -> AgentResult<()> {
+        self.call(|reply| RuntimeCommand::ConfigureAutonomousTransportRecovery { limit, reply })
+            .await
+    }
+
+    /// Host-only policy, fixed before tasks. Only a later current proof of
+    /// every declared goal criterion may retain unlinked, known-exited probe
+    /// failures as history. Pending/unknown work and obligations still block.
+    pub async fn configure_settled_probe_completion(&self, enabled: bool) -> AgentResult<()> {
+        self.call(|reply| RuntimeCommand::ConfigureSettledProbeCompletion { enabled, reply })
+            .await
+    }
+
     pub async fn pin(&self, content: String) -> AgentResult<()> {
         self.call(|reply| RuntimeCommand::Pin { content, reply })
             .await
@@ -414,8 +621,19 @@ impl RuntimeHandle {
     /// capability state and must never be persisted as a complete runtime
     /// checkpoint by an external caller.
     pub(crate) async fn checkpoint(&self) -> AgentResult<RuntimeCheckpoint> {
-        self.call(|reply| RuntimeCommand::Checkpoint { reply })
-            .await
+        self.call(|reply| RuntimeCommand::Checkpoint {
+            for_persistence: false,
+            reply,
+        })
+        .await
+    }
+
+    pub(crate) async fn checkpoint_for_persistence(&self) -> AgentResult<RuntimeCheckpoint> {
+        self.call(|reply| RuntimeCommand::Checkpoint {
+            for_persistence: true,
+            reply,
+        })
+        .await
     }
 
     /// Continue the active task's stored current directive in a fresh
@@ -453,6 +671,11 @@ impl RuntimeHandle {
     /// it.
     pub async fn status_snapshot(&self) -> AgentResult<RuntimeStatusSnapshot> {
         self.call(|reply| RuntimeCommand::StatusSnapshot { reply })
+            .await
+    }
+
+    pub async fn status_snapshot_with_turn_result(&self) -> AgentResult<RuntimeStatusSnapshot> {
+        self.call(|reply| RuntimeCommand::StatusSnapshotWithTurnResult { reply })
             .await
     }
 
@@ -571,15 +794,24 @@ impl RuntimeHandle {
             .await
     }
 
-    /// Cancel the in-flight turn (if any). The actor immediately considers
-    /// the turn superseded, so its late completion is dropped as stale.
+    /// Interrupt the in-flight turn. This lower-level path also interrupts
+    /// finalization and may require recovery if a mandatory commit is cut.
+    /// A started task-note audit defers interruption until its Core receipt.
     pub async fn cancel_turn(&self) -> AgentResult<TurnCancelAck> {
-        match self.cancel_turn_expecting(None).await? {
+        match self
+            .call(|reply| RuntimeCommand::CancelTurn {
+                expected: None,
+                interrupt_commit: true,
+                reply,
+            })
+            .await?
+        {
             CancelOutcome::Acknowledged(ack) => Ok(ack),
             // Unreachable without an expectation, for the same reason as
             // `continue_active_task`.
-            CancelOutcome::ExpectedIdentityMismatch { .. } => Err(AgentError::Internal(
-                "cancellation reported an identity mismatch for an unconditional request".into(),
+            CancelOutcome::ExpectedIdentityMismatch { .. }
+            | CancelOutcome::CommitInProgress { .. } => Err(AgentError::Internal(
+                "interrupt returned an unexpected refusal".into(),
             )),
         }
     }
@@ -588,12 +820,17 @@ impl RuntimeHandle {
     /// compared against the live turn inside the actor — a mismatch cancels
     /// nothing and reports what is actually running, instead of the
     /// snapshot-then-unconditional-cancel race a client would otherwise run.
+    /// A turn already in its final commit keeps ownership of that commit.
     pub async fn cancel_turn_expecting(
         &self,
         expected: Option<TurnIdentityExpectation>,
     ) -> AgentResult<CancelOutcome> {
-        self.call(|reply| RuntimeCommand::CancelTurn { expected, reply })
-            .await
+        self.call(|reply| RuntimeCommand::CancelTurn {
+            expected,
+            interrupt_commit: false,
+            reply,
+        })
+        .await
     }
 
     /// Stop the runtime: cancel any turn, stop the kernel (flush the journal,
@@ -610,10 +847,38 @@ impl RuntimeHandle {
         make: impl FnOnce(Reply<AgentResult<T>>) -> RuntimeCommand,
     ) -> AgentResult<T> {
         let (tx, rx) = oneshot::channel();
-        self.tx
-            .send(make(tx))
-            .await
-            .map_err(|_| AgentError::Internal("runtime actor stopped".into()))?;
+        let sent = match (&self.observations, make(tx)) {
+            (Some(lane), RuntimeCommand::StatusSnapshot { reply }) => {
+                lane.send(RuntimeObservation::Status(reply)).await.is_ok()
+            }
+            (Some(lane), RuntimeCommand::StatusSnapshotWithTurnResult { reply }) => lane
+                .send(RuntimeObservation::StatusWithTurnResult(reply))
+                .await
+                .is_ok(),
+            (Some(lane), RuntimeCommand::InputReceipts { task, reply }) => lane
+                .send(RuntimeObservation::Inputs { task, reply })
+                .await
+                .is_ok(),
+            (
+                Some(lane),
+                RuntimeCommand::WorkInput {
+                    request:
+                        agent_platform_protocol::WorkInputRequest {
+                            task_id: task,
+                            input_id: id,
+                            action: agent_platform_protocol::WorkInputAction::Query,
+                        },
+                    reply,
+                },
+            ) => lane
+                .send(RuntimeObservation::Input { task, id, reply })
+                .await
+                .is_ok(),
+            (_, command) => self.tx.send(command).await.is_ok(),
+        };
+        if !sent {
+            return Err(AgentError::Internal("runtime actor stopped".into()));
+        }
         rx.await
             .map_err(|_| AgentError::Internal("runtime actor dropped the reply".into()))?
     }

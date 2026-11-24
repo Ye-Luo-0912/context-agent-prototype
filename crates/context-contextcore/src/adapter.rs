@@ -18,14 +18,15 @@ use agent_contracts::{
     ContextGcReport, ContextIngress, ContextItem, ContextItemId, ContextItemSummary,
     ContextMaintenanceReport, ContextMaintenanceTrigger, ContextQuery, ContextSearchCoverage,
     ContextSearchCoverageStop, ContextSearchObservation, ContextSearchQuery, ContextSearchResult,
-    ContextStateTransition, ExternalizedContext, MaterializedContext, ScopeId, ScopeKind,
+    ContextStateTransition, ExternalizedContext, FsRereadClass, MaterializedContext, ScopeId,
+    ScopeKind,
 };
 use async_trait::async_trait;
 use serde_json::Value;
 
 use crate::wire::{
-    DEFAULT_CONTEXT_SERVICE_MAX_FRAME_BYTES, FEATURE_CONTEXT_SEARCH_REPORT,
-    MIN_CONTEXT_SERVICE_MAX_FRAME_BYTES, ServiceOp,
+    DEFAULT_CONTEXT_SERVICE_MAX_FRAME_BYTES, FEATURE_CONTEXT_READ_WINDOW,
+    FEATURE_CONTEXT_SEARCH_REPORT, MIN_CONTEXT_SERVICE_MAX_FRAME_BYTES, ServiceOp,
 };
 use agent_process::{ProcessHost, ProcessHostConfig, resolve_program};
 
@@ -158,6 +159,7 @@ impl ContextServiceAdapter {
             // a service that did not advertise it leaves
             // `search_external_report` explicitly Unsupported.
             offered_features: agent_process::ActiveFeatures::new(vec![
+                FEATURE_CONTEXT_READ_WINDOW.to_string(),
                 FEATURE_CONTEXT_SEARCH_REPORT.to_string(),
             ])
             .unwrap_or_default(),
@@ -191,9 +193,27 @@ impl ContextServiceAdapter {
     }
 
     /// Graceful stop: ask the service to exit, then reap it.
-    pub async fn shutdown(self) {
-        self.host.shutdown().await;
+    pub async fn shutdown(&self) -> AgentResult<()> {
+        self.host.shutdown().await
     }
+}
+
+/// The negotiated atomic report can express an unknown region; a legacy
+/// Vec cannot. Never erase a known coverage gap into proven zero matches.
+fn legacy_search_hits(report: ContextSearchResult) -> AgentResult<Vec<ExternalizedContext>> {
+    if report.hits.is_empty() && !report.coverage.complete {
+        let hint = report
+            .coverage
+            .continuation
+            .as_deref()
+            .map(|token| format!("; continuation=\"{token}\""))
+            .unwrap_or_default();
+        return Err(AgentError::Context(format!(
+            "context search coverage incomplete: {} unread pages (stopped: {}); not a proven zero-match{hint}",
+            report.coverage.unread_pages, report.coverage.stop,
+        )));
+    }
+    Ok(report.hits)
 }
 
 #[async_trait]
@@ -231,7 +251,11 @@ impl ContextEngine for ContextServiceAdapter {
     }
 
     async fn materialize(&self, query: ContextQuery) -> AgentResult<MaterializedContext> {
-        let value = self.call(ServiceOp::Materialize { query }).await?;
+        let value = self
+            .call(ServiceOp::Materialize {
+                query: Box::new(query),
+            })
+            .await?;
         let materialized: MaterializedContext = serde_json::from_value(value)
             .map_err(|e| AgentError::Context(format!("decode materialized context: {e}")))?;
         // Cross-process adapters bypass the in-process engine boundary, so
@@ -266,6 +290,29 @@ impl ContextEngine for ContextServiceAdapter {
             .map_err(|e| AgentError::Context(format!("decode diagnostics: {e}")))
     }
 
+    async fn fs_read_residency_for(
+        &self,
+        path: &str,
+        revision: Option<&str>,
+        range: Option<(u32, u32)>,
+    ) -> AgentResult<FsRereadClass> {
+        crate::wire::validate_fs_read_query(path, revision, range)?;
+        if !self.host.allows_feature(FEATURE_CONTEXT_READ_WINDOW) {
+            // Compatibility is conservative: an older sidecar has not
+            // measured exact exposure and cannot assert body visibility.
+            return Ok(FsRereadClass::FirstRead);
+        }
+        let value = self
+            .call(ServiceOp::FsReadResidency {
+                path: path.to_owned(),
+                revision: revision.map(str::to_owned),
+                range,
+            })
+            .await?;
+        serde_json::from_value(value)
+            .map_err(|error| AgentError::Context(format!("decode read-window residency: {error}")))
+    }
+
     async fn inspect(&self, limit: usize) -> AgentResult<Vec<ContextItemSummary>> {
         let value = self.call(ServiceOp::Inspect { limit }).await?;
         serde_json::from_value(value)
@@ -287,7 +334,7 @@ impl ContextEngine for ContextServiceAdapter {
         // consequence that no coverage facts are available (see
         // `last_search_coverage`).
         if self.search_report_negotiated() {
-            return Ok(self.search_external_report(query, None).await?.hits);
+            return legacy_search_hits(self.search_external_report(query, None).await?);
         }
         let value = self
             .call(ServiceOp::SearchExternal {
@@ -309,10 +356,10 @@ impl ContextEngine for ContextServiceAdapter {
         // Unsupported error — silently ignoring it would degrade a resumed
         // search into a fresh one and lose the walk semantics.
         if self.search_report_negotiated() {
-            return Ok(self
-                .search_external_report(query, Some(continuation))
-                .await?
-                .hits);
+            return legacy_search_hits(
+                self.search_external_report(query, Some(continuation))
+                    .await?,
+            );
         }
         Err(AgentError::Context(format!(
             "context service did not negotiate '{FEATURE_CONTEXT_SEARCH_REPORT}': search \

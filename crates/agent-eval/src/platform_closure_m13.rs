@@ -267,16 +267,30 @@ fn locate_mock_host() -> Option<PathBuf> {
         let candidate = PathBuf::from(from_env);
         return candidate.exists().then_some(candidate);
     }
+    let filename = format!("mock_host{}", std::env::consts::EXE_SUFFIX);
+    // Cargo may put the workspace outside repo/target. The running eval
+    // binary and its workspace fixtures still share a profile directory.
+    if let Ok(executable) = std::env::current_exe()
+        && let Some(directory) = executable.parent()
+    {
+        let profile = if directory.file_name().is_some_and(|name| name == "deps") {
+            directory.parent()
+        } else {
+            Some(directory)
+        };
+        if let Some(profile) = profile {
+            let candidate = profile.join(&filename);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
     let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()?
         .parent()?
         .to_path_buf();
-    let exe_suffix = std::env::consts::EXE_SUFFIX;
     for profile in ["debug", "release"] {
-        let candidate = repo_root
-            .join("target")
-            .join(profile)
-            .join(format!("mock_host{exe_suffix}"));
+        let candidate = repo_root.join("target").join(profile).join(&filename);
         if candidate.exists() {
             return Some(candidate);
         }
@@ -324,7 +338,10 @@ async fn drive_activation(
         match ProcessHost::connect(config.clone()).await {
             Ok(host) => {
                 let attestation = host.sandbox_attestation();
-                host.shutdown().await;
+                if let Err(error) = host.shutdown().await {
+                    row.fail(format!("attestation host cleanup unconfirmed: {error}"));
+                    return;
+                }
                 let result = match attestation.validate() {
                     Ok(()) => "Ok".to_string(),
                     Err(reason) => format!("Err({reason})"),
@@ -337,7 +354,10 @@ async fn drive_activation(
     let manifest = demo_manifest(profile, &program.to_string_lossy());
     let capability = ProcessCapabilityAdapter::with_config(manifest, config.clone());
     let start_result = capability.start().await;
-    let _ = capability.stop().await;
+    if let Err(error) = capability.stop().await {
+        row.fail(format!("capability cleanup unconfirmed: {error}"));
+        return;
+    }
 
     if let Some(attestation) = &attestation {
         row.actual_attested_set = true_flag_names(&attestation.capabilities);

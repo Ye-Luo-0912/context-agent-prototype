@@ -40,9 +40,10 @@ async fn turn_completed_is_broadcast_only_after_the_barrier() {
     );
     {
         let appended = journal.appended.lock().unwrap();
-        assert_eq!(
-            appended.last().map(String::as_str),
-            Some("RuntimeCommitBarrier { kind: Turn, checkpoint_sequence: None }"),
+        assert!(
+            appended.last().is_some_and(|event| event.starts_with(
+                "RuntimeCommitBarrier { kind: Turn, checkpoint_sequence: None, turn:"
+            )),
             "the explicit marker must close the durable turn batch"
         );
         assert!(

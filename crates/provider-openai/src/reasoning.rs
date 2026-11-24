@@ -9,6 +9,7 @@ pub enum ResponsesReasoningEffort {
     ProviderDefault,
     None,
     Low,
+    Medium,
     High,
     Max,
 }
@@ -19,9 +20,10 @@ impl ResponsesReasoningEffort {
             "provider_default" => Ok(Self::ProviderDefault),
             "none" => Ok(Self::None),
             "low" => Ok(Self::Low),
+            "medium" => Ok(Self::Medium),
             "high" => Ok(Self::High),
             "max" => Ok(Self::Max),
-            _ => Err("OPENAI_RESPONSES_REASONING_EFFORT must be provider_default, none, low, high, or max".into()),
+            _ => Err("OPENAI_RESPONSES_REASONING_EFFORT must be provider_default, none, low, medium, high, or max".into()),
         }
     }
 
@@ -30,6 +32,7 @@ impl ResponsesReasoningEffort {
             Self::ProviderDefault => "provider_default",
             Self::None => "none",
             Self::Low => "low",
+            Self::Medium => "medium",
             Self::High => "high",
             Self::Max => "max",
         }
@@ -62,7 +65,7 @@ mod tests {
         ResponsesReasoningEffort::ProviderDefault.apply(&mut wire);
         assert_eq!(wire, original);
         assert!(ResponsesReasoningEffort::parse("bogus").is_err());
-        for value in ["none", "low", "high", "max"] {
+        for value in ["none", "low", "medium", "high", "max"] {
             let effort = ResponsesReasoningEffort::parse(value).unwrap();
             assert!(effort.validate_protocol(OpenAiProtocol::Responses).is_ok());
             assert!(effort.validate_protocol(OpenAiProtocol::Auto).is_err());

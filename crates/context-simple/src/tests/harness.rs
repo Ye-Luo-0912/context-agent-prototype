@@ -12,6 +12,7 @@ pub(crate) async fn acknowledge_all(
 ) {
     engine
         .acknowledge_consumption(ContextConsumptionAck {
+            file_body_windows: Vec::new(),
             turn_id: TurnId::new(),
             operation_id: OperationId::new(),
             model_round: 1,
@@ -118,7 +119,7 @@ pub(crate) fn fs_read_touching(id: &str, path: &str, body: &str) -> ToolOutput {
         summary: "read".into(),
         model_content: body.into(),
         artifact_ref: None,
-        metadata: serde_json::json!({ "path": path, "revision": "test-rev" }),
+        metadata: serde_json::json!({ "path": path, "revision": "test-rev", "start_line": 1, "end_line": 1 }),
     }
 }
 

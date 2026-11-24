@@ -96,7 +96,7 @@ impl SseEventFramer {
 
 #[derive(Debug, Deserialize)]
 pub struct WireChunk {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable_collection")]
     pub choices: Vec<WireChoice>,
     #[serde(default)]
     pub usage: Option<WireUsage>,
@@ -116,14 +116,26 @@ pub struct WireChoice {
 pub struct WireError {
     #[serde(default)]
     pub message: Option<String>,
+    #[serde(default)]
+    pub code: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Default, Deserialize)]
 pub struct WireDelta {
     #[serde(default)]
     pub content: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable_collection")]
     pub tool_calls: Vec<WireToolCallDelta>,
+}
+
+// Compatible servers use null for an absent optional collection. This is
+// equivalent to omission; wrong element/container types still fail closed.
+fn nullable_collection<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<Vec<T>>::deserialize(deserializer).map(Option::unwrap_or_default)
 }
 
 #[derive(Debug, Deserialize)]
@@ -160,6 +172,21 @@ pub struct WireUsage {
     pub prompt_cache_hit_tokens: Option<u64>,
     #[serde(default)]
     pub prompt_cache_miss_tokens: Option<u64>,
+    /// Extra compatibility counters. Keep the ordinary response parse
+    /// tolerant and use disagreement only to qualify cache telemetry.
+    #[serde(default)]
+    pub cache_read_input_tokens: Option<Value>,
+    #[serde(default)]
+    pub cached_tokens: Option<Value>,
+}
+
+pub(crate) fn ambiguous_chat_cache_read(standard: Option<u64>, extra: [Option<&Value>; 2]) -> bool {
+    standard.is_some_and(|known| {
+        extra
+            .into_iter()
+            .flatten()
+            .any(|value| !value.is_null() && value.as_u64() != Some(known))
+    })
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -273,6 +300,10 @@ impl StreamAccumulator {
         let mut events = Vec::new();
 
         if let Some(error) = &chunk.error {
+            if error.code.as_ref().and_then(serde_json::Value::as_str) == Some("max_output_tokens")
+            {
+                self.output_limit = true;
+            }
             self.terminal_error = Some(
                 error
                     .message
@@ -291,15 +322,40 @@ impl StreamAccumulator {
             // and is recorded as a miss. A counter the provider did not send
             // stays `None` — zeros are never invented, no bucket is derived
             // from the others, and inconsistent counters are kept verbatim.
-            let cached_input_tokens = usage
+            let details_cached_tokens = usage
                 .prompt_tokens_details
                 .as_ref()
-                .and_then(|details| details.cached_tokens)
-                .or(usage.prompt_cache_hit_tokens);
+                .and_then(|details| details.cached_tokens);
+            let cached_input_tokens = details_cached_tokens.or(usage.prompt_cache_hit_tokens);
+            let ambiguous_read = ambiguous_chat_cache_read(
+                cached_input_tokens,
+                [
+                    usage.cache_read_input_tokens.as_ref(),
+                    usage.cached_tokens.as_ref(),
+                ],
+            );
+            let cache_read_conflict = self
+                .usage
+                .as_ref()
+                .and_then(|usage| usage.cache_read_conflict.clone())
+                .or_else(|| {
+                    agent_contracts::CacheReadConflict::from_aliases(
+                        details_cached_tokens,
+                        usage.prompt_cache_hit_tokens,
+                    )
+                });
+            let previous_invalid = self
+                .usage
+                .as_ref()
+                .is_some_and(|usage| usage.cache_accounting_invalid);
             self.usage = Some(ModelUsage {
                 input_tokens: usage.prompt_tokens,
                 output_tokens: usage.completion_tokens,
                 cached_input_tokens,
+                cache_accounting_invalid: previous_invalid
+                    || cache_read_conflict.is_some()
+                    || ambiguous_read,
+                cache_read_conflict,
                 cache_write_input_tokens: usage
                     .prompt_tokens_details
                     .as_ref()
@@ -482,6 +538,36 @@ impl StreamAccumulator {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn null_optional_chat_collections_preserve_content_and_cache_usage() {
+        let mut accumulator = StreamAccumulator::default();
+        let chunks = [
+            r#"{"choices":[{"delta":{"role":"assistant","content":"","tool_calls":null},"finish_reason":null}],"usage":null}"#,
+            r#"{"choices":[{"delta":{"content":"correct","tool_calls":null},"finish_reason":"stop"}]}"#,
+            r#"{"choices":null,"usage":{"prompt_tokens":7082,"completion_tokens":10,"prompt_tokens_details":{"cached_tokens":7040}}}"#,
+        ];
+        for data in chunks {
+            accumulator
+                .apply(&parse_wire_chunk(data).unwrap().unwrap())
+                .unwrap();
+        }
+        assert_eq!(
+            accumulator.usage.as_ref().unwrap().cached_input_tokens,
+            Some(7040)
+        );
+        assert_eq!(accumulator.usage.as_ref().unwrap().input_tokens, Some(7082));
+        let (content, calls) = accumulator.finalize().unwrap();
+        assert_eq!(content, "correct");
+        assert!(calls.is_empty());
+        for invalid in [
+            r#"{"choices":"bad"}"#,
+            r#"{"choices":[null]}"#,
+            r#"{"choices":[{"delta":{"tool_calls":{}}}]}"#,
+        ] {
+            assert!(parse_wire_chunk(invalid).is_err());
+        }
+    }
     use agent_contracts::ModelChunk;
 
     #[test]
@@ -790,6 +876,99 @@ mod tests {
         let usage = acc.usage.expect("usage should be captured");
         assert_eq!(usage.cached_input_tokens, Some(30));
         assert_eq!(usage.cache_write_input_tokens, None);
+        assert!(usage.cache_accounting_invalid);
+        assert_eq!(
+            usage
+                .cache_read_conflict
+                .as_ref()
+                .unwrap()
+                .details_cached_tokens,
+            30
+        );
+        assert_eq!(
+            usage
+                .cache_read_conflict
+                .as_ref()
+                .unwrap()
+                .prompt_cache_hit_tokens,
+            96
+        );
+    }
+
+    #[test]
+    fn chat_compatibility_counters_cannot_turn_ambiguous_reads_into_cache_totals() {
+        use agent_contracts::{CacheUsageSummary, UsageIdentity};
+        for (extra, invalid) in [
+            (serde_json::json!(0), true),
+            (serde_json::json!(80), false),
+            (serde_json::json!("unknown"), true),
+            (Value::Null, false),
+        ] {
+            let chunk: WireChunk = serde_json::from_value(serde_json::json!({
+                "choices":[],
+                "usage":{"prompt_tokens":100,"completion_tokens":6,
+                    "prompt_tokens_details":{"cached_tokens":80},"prompt_cache_hit_tokens":80,
+                    "cache_read_input_tokens":extra,"cached_tokens":extra}
+            }))
+            .unwrap();
+            let mut acc = StreamAccumulator::default();
+            acc.apply(&chunk).unwrap();
+            let usage = acc.usage.unwrap();
+            assert_eq!(usage.output_tokens, Some(6));
+            assert_eq!(usage.cached_input_tokens, Some(80));
+            assert_eq!(usage.cache_accounting_invalid, invalid);
+            let mut summary = CacheUsageSummary::default();
+            summary.observe(UsageIdentity::Observed, Some(&usage));
+            assert_eq!(summary.reported_input_tokens, Some(100));
+            assert_eq!(
+                summary.reported_cached_input_tokens,
+                if invalid { None } else { Some(80) }
+            );
+        }
+    }
+
+    #[test]
+    fn conflicting_chat_cache_aliases_are_retained_and_excluded_from_statistics() {
+        for (details, top) in [
+            (Some(0), Some(80)),
+            (Some(80), Some(0)),
+            (Some(30), Some(30)),
+            (None, Some(0)),
+            (Some(0), None),
+            (None, None),
+        ] {
+            let mut usage = serde_json::json!({"prompt_tokens":100,"completion_tokens":5});
+            if let Some(count) = details {
+                usage["prompt_tokens_details"] = serde_json::json!({"cached_tokens":count});
+            }
+            if let Some(count) = top {
+                usage["prompt_cache_hit_tokens"] = serde_json::json!(count);
+            }
+            let chunk: WireChunk =
+                serde_json::from_value(serde_json::json!({"choices":[],"usage":usage})).unwrap();
+            let mut acc = StreamAccumulator::default();
+            acc.apply(&chunk).unwrap();
+            let result = acc.usage.clone().unwrap();
+            let conflict = matches!((details,top),(Some(a),Some(b)) if a!=b);
+            assert_eq!(result.cache_accounting_invalid, conflict);
+            assert_eq!(result.cached_input_tokens, details.or(top));
+            let mut summary = agent_contracts::CacheUsageSummary::default();
+            summary.observe(agent_contracts::UsageIdentity::Observed, Some(&result));
+            assert_eq!(summary.invalid_cache_observations, u64::from(conflict));
+            if conflict {
+                assert!(summary.hit_ratio_on_covered_input().is_none());
+                let decoded: ModelUsage =
+                    serde_json::from_value(serde_json::to_value(&result).unwrap()).unwrap();
+                assert_eq!(decoded.cache_read_conflict, result.cache_read_conflict);
+                let later: WireChunk = serde_json::from_value(serde_json::json!({"choices":[],"usage":{"prompt_tokens":100,"prompt_tokens_details":{"cached_tokens":10},"prompt_cache_hit_tokens":10}})).unwrap();
+                acc.apply(&later).unwrap();
+                assert!(acc.usage.as_ref().unwrap().cache_accounting_invalid);
+                assert_eq!(
+                    acc.usage.as_ref().unwrap().cache_read_conflict,
+                    result.cache_read_conflict
+                );
+            }
+        }
     }
 
     #[test]

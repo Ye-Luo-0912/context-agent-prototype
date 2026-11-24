@@ -1425,7 +1425,8 @@ mod tests {
             1,
             1,
             false,
-        );
+        )
+        .unwrap();
         let workspace = tmp.path().join("ws");
         fs::create_dir_all(&workspace).unwrap();
         let events = Vec::new();

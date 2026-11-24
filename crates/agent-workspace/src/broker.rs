@@ -136,6 +136,12 @@ impl WorkspaceOutputBroker {
 
 #[async_trait]
 impl OutputBroker for WorkspaceOutputBroker {
+    fn workspace_scope_identity(&self) -> Option<String> {
+        self.workspace
+            .task_binding()
+            .map(|binding| binding.fingerprint())
+    }
+
     async fn bound(
         &self,
         run_id: RunId,

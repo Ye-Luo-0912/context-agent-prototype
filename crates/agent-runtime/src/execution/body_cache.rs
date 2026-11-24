@@ -1,9 +1,9 @@
 //! Current-turn protocol body cache.
 //!
-//! 目标群体：fs.read 正文已被 turn checkpoint 截掉、身份头还在、模型
+//! 目标群体：读取或已提交编辑的完整正文被 turn checkpoint 截掉、身份头还在、模型
 //! 只好原样重读的那批调用（实测 motive=protocol_checkpoint_body_missing）。
 //! 缓存把最近几份正文留在 ActiveTurn 内存里，组装下一轮请求时按严格
-//! 条件回注，省掉一个模型轮。
+//! 条件回注，减少正文丢失引起的重读机会。
 //!
 //! 边界：条目不进 Context 引擎、不被 admit、不落盘——它只是
 //! `ModelInput` 组装时的一次性输入，随轮结束消失。Known mutation 使对
@@ -16,14 +16,91 @@
 
 use std::collections::VecDeque;
 
-use agent_contracts::FileBodyWindow;
+use agent_contracts::{ArtifactLocator, FileBodyWindow};
 
-/// 最多缓存的正文件数。
-pub(crate) const MAX_PROTOCOL_BODIES: usize = 4;
+/// Maximum retained windows across all files, including cold-loaded reads.
+pub(crate) const MAX_PROTOCOL_BODIES: usize = MAX_CARRIED_READS;
 /// A normal bounded tool window may exceed 8KiB. Let complete windows share
 /// the same aggregate budget instead of rejecting them at a smaller row cap.
 pub(crate) const MAX_PROTOCOL_BODY_BYTES: usize = 16 * 1024;
 pub(crate) const MAX_PROTOCOL_BODY_TOTAL_BYTES: usize = 32 * 1024;
+pub(crate) const MAX_CARRIED_READS: usize = 8;
+pub(crate) const CARRIED_READ_OWNER: &str = "runtime-read-window";
+
+/// Strip transport line numbering only when the resulting whole file
+/// matches the trusted revision byte-for-byte. Ranged and mixed-EOL
+/// observations keep the original renderer and numbering.
+pub(crate) fn compact_whole_read(window: &FileBodyWindow, body: &str) -> Option<String> {
+    if !window.complete || !window.covers_file || window.start_line != Some(1) {
+        return None;
+    }
+    let revision = window
+        .revision
+        .as_deref()?
+        .parse::<agent_contracts::ContentDigest>()
+        .ok()?;
+    let (header, numbered) = body.split_once('\n')?;
+    if !header.starts_with("file=") {
+        return None;
+    }
+    let field = |name: &str| header.split_once(name)?.1.split_ascii_whitespace().next();
+    let style = field(" line_ending=")?;
+    let separator = match style {
+        "lf" => "\n",
+        "crlf" => "\r\n",
+        "none" => "",
+        _ => return None,
+    };
+    let end = window.end_line? as usize;
+    if style == "none" && end != 1 {
+        return None;
+    }
+    let eof = match field(" eof=")? {
+        "none" => "",
+        ending if ending == style => separator,
+        _ => return None,
+    };
+    let mut decoded = String::with_capacity(numbered.len());
+    let mut count = 0;
+    for line in numbered.split_terminator('\n') {
+        let (number, text) = line.split_once(" | ")?;
+        count += 1;
+        if number.trim().parse::<usize>().ok()? != count || count > end {
+            return None;
+        }
+        if count > 1 {
+            decoded.push_str(separator);
+        }
+        decoded.push_str(text);
+    }
+    decoded.push_str(eof);
+    (count == end && agent_contracts::ContentDigest::sha256_bytes(decoded.as_bytes()) == revision)
+        .then_some(decoded)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CarriedReadBody {
+    pub window: FileBodyWindow,
+    pub artifact_ref: String,
+}
+
+impl CarriedReadBody {
+    pub(crate) fn validate(&self) -> bool {
+        self.window.complete
+            && agent_contracts::resource_path_has_exact_identity(&self.window.path)
+            && self
+                .window
+                .revision
+                .as_deref()
+                .is_some_and(|value| !value.is_empty() && value.len() <= 128)
+            && (self.window.covers_file
+                || matches!((self.window.start_line, self.window.end_line),
+                    (Some(start), Some(end)) if start > 0 && start <= end))
+            && ArtifactLocator::parse_sealed(&self.artifact_ref)
+                .is_ok_and(|locator| locator.owner() == CARRIED_READ_OWNER)
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ProtocolBodyEntry {
@@ -35,6 +112,7 @@ struct ProtocolBodyEntry {
     window: Option<FileBodyWindow>,
     /// Unknown mutation 后置 true：字节保留但不再视为当前可用。
     dormant: bool,
+    carried: bool,
 }
 
 /// record 的结果：入账 / 超限拒收 / 空值忽略。超限计入
@@ -69,9 +147,10 @@ pub(crate) struct ProtocolBodyCache {
 }
 
 impl ProtocolBodyCache {
-    /// 记录一份成功观察到的正文。同 path 覆盖并移到最新位。
+    /// Record an observed body window. Same-revision disjoint windows share
+    /// the fixed byte/entry cap; repeated windows refresh only their own row.
     ///
-    /// `window` 是这份正文实际暴露的范围与完整性（来自 fs.read 的可信
+    /// `window` 是这份正文实际暴露的范围与完整性（来自原生读取或已提交正文的可信
     /// metadata）。`None` 表示范围未知；未知范围不得被当作整文件覆盖，
     /// 但仍可回注正文（回注的资格由身份与 Fresh 事实决定，不由覆盖证明
     /// 决定）。
@@ -89,7 +168,18 @@ impl ProtocolBodyCache {
             self.pending.oversize += 1;
             return BodyRecordOutcome::Oversize;
         }
-        self.entries.retain(|entry| entry.path != path);
+        let window = window.filter(|window| {
+            window.path == path
+                && window
+                    .revision
+                    .as_deref()
+                    .is_none_or(|revision| revision == digest)
+        });
+        // Retain disjoint windows of the same revision under the SAME byte
+        // and entry caps. A new revision invalidates every old window.
+        self.entries.retain(|entry| {
+            entry.path != path || (entry.digest == digest && entry.window != window)
+        });
         self.entries.push_back(ProtocolBodyEntry {
             path: path.to_string(),
             digest: digest.to_string(),
@@ -97,14 +187,9 @@ impl ProtocolBodyCache {
             // A window that names a different path/revision than the entry
             // itself cannot describe this body; drop it rather than let a
             // mismatched interval prove coverage for the wrong identity.
-            window: window.filter(|window| {
-                window.path == path
-                    && window
-                        .revision
-                        .as_deref()
-                        .is_none_or(|revision| revision == digest)
-            }),
+            window,
             dormant: false,
+            carried: false,
         });
         while self.entries.len() > MAX_PROTOCOL_BODIES
             || self
@@ -117,6 +202,16 @@ impl ProtocolBodyCache {
             self.entries.pop_front();
         }
         BodyRecordOutcome::Stored
+    }
+
+    pub(crate) fn record_carried(&mut self, window: FileBodyWindow, body: &str) {
+        let Some(revision) = window.revision.clone() else {
+            return;
+        };
+        let path = window.path.clone();
+        if self.record(&path, &revision, body, Some(window)) == BodyRecordOutcome::Stored {
+            self.entries.back_mut().expect("stored read window").carried = true;
+        }
     }
 
     /// Known mutation：这个 path 的旧正文不再是当前身份。返回失效条数。
@@ -172,6 +267,7 @@ impl ProtocolBodyCache {
                 identity: format!("{}@{}", entry.path, entry.digest),
                 body: entry.body.clone(),
                 window: entry.window.clone(),
+                carried: entry.carried,
             })
             .collect()
     }
@@ -206,6 +302,36 @@ mod tests {
     }
 
     #[test]
+    fn compact_whole_read_requires_the_original_bytes() {
+        let cases = [
+            (
+                "a\n\n  b\n",
+                "lf",
+                "lf",
+                "     1 | a\n     2 | \n     3 |   b",
+                3,
+            ),
+            ("a\r\n  b", "crlf", "none", "     1 | a\n     2 |   b", 2),
+            ("a", "none", "none", "     1 | a", 1),
+        ];
+        for (source, style, eof, numbered, end) in cases {
+            let revision = agent_contracts::ContentDigest::sha256_bytes(source.as_bytes());
+            let mut file = window("file.txt", &revision.to_string(), 1, end);
+            file.covers_file = true;
+            let body = format!("file=file.txt line_ending={style} eof={eof}\n{numbered}");
+            assert_eq!(compact_whole_read(&file, &body).as_deref(), Some(source));
+            assert!(compact_whole_read(&file, &body.replace("1 | a", "1 | z")).is_none());
+            assert!(compact_whole_read(&file, &body.replace("1 | a", "9 | a")).is_none());
+            assert!(compact_whole_read(&file, &body.replace("line_ending=", "other=")).is_none());
+            file.covers_file = false;
+            assert!(compact_whole_read(&file, &body).is_none());
+            file.covers_file = true;
+            file.complete = false;
+            assert!(compact_whole_read(&file, &body).is_none());
+        }
+    }
+
+    #[test]
     fn record_is_bounded_and_lru_evicts_oldest() {
         let mut cache = ProtocolBodyCache::default();
         for index in 0..(MAX_PROTOCOL_BODIES + 2) {
@@ -215,7 +341,25 @@ mod tests {
         // 最老的两个被挤出；最新的在 rows 首位。
         assert!(cache.lookup("src/f0.rs", "r1").is_none());
         let rows = cache.eligible_rows(&[]);
-        assert!(rows[0].identity.starts_with("src/f5.rs@"));
+        assert_eq!(
+            rows[0].identity,
+            format!("src/f{}.rs@r1", MAX_PROTOCOL_BODIES + 1)
+        );
+    }
+
+    #[test]
+    fn same_revision_windows_survive_repeats_but_changes_invalidate_all() {
+        let mut cache = ProtocolBodyCache::default();
+        cache.record("a", "v1", "first", Some(window("a", "v1", 1, 10)));
+        cache.record("a", "v1", "second", Some(window("a", "v1", 101, 110)));
+        cache.record("a", "v1", "first", Some(window("a", "v1", 1, 10)));
+        assert_eq!(cache.len(), 2);
+        cache.suspend_all();
+        assert!(cache.eligible_rows(&[]).is_empty());
+        assert_eq!(cache.eligible_rows(&[("a".into(), "v1".into())]).len(), 2);
+        cache.record("a", "v2", "new", Some(window("a", "v2", 1, 10)));
+        assert_eq!(cache.len(), 1);
+        assert_eq!(cache.eligible_rows(&[])[0].identity, "a@v2");
     }
 
     #[test]

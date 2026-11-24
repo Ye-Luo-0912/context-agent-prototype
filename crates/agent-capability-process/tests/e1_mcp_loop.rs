@@ -83,6 +83,7 @@ impl ModelTransport for LoopModel {
                 content: content.into(),
                 tool_calls: Vec::new(),
                 usage: Default::default(),
+                response_state: None,
             })
         };
         match self.take_step() {
@@ -102,6 +103,7 @@ impl ModelTransport for LoopModel {
                         arguments: json!({"op": "search", "query": "mock"}),
                     }],
                     usage: Default::default(),
+                    response_state: None,
                 })
             }
             // Round 2: load the one tool this task needs.
@@ -113,6 +115,7 @@ impl ModelTransport for LoopModel {
                     arguments: json!({"op": "load", "name": "mock.echo"}),
                 }],
                 usage: Default::default(),
+                response_state: None,
             }),
             // Round 3: the loaded tool is now on the surface and invocable;
             // its bounded result comes back as ordinary output.
@@ -134,6 +137,7 @@ impl ModelTransport for LoopModel {
                         }),
                     }],
                     usage: Default::default(),
+                    response_state: None,
                 })
             }
             // Round 4: end the turn.

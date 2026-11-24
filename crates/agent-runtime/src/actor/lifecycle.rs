@@ -20,6 +20,11 @@ impl RuntimeActor {
     /// never retry startup or accept work that could later be mistaken for a
     /// committed legacy turn.
     pub(super) async fn start_serving(&mut self) -> AgentResult<()> {
+        if let Err(error) = self.services.validate_task_workspace() {
+            self.state.lifecycle = ActorLifecycle::StartFailed;
+            self.state.recovery_required = true;
+            return Err(error);
+        }
         match self.state.lifecycle {
             ActorLifecycle::NotStarted => match self.core.start().await {
                 Ok(()) => {
@@ -62,6 +67,18 @@ impl RuntimeActor {
     /// mutation removes the structural race where focus/pin/task commands
     /// interleaved with an in-flight turn.
     pub(super) fn ensure_idle(&self) -> AgentResult<()> {
+        self.ensure_idle_for(false)
+    }
+
+    /// A capture may wait behind idle GC without mutating its snapshot
+    /// basis. Every serving, recovery, turn and actual commit gate remains.
+    pub(super) fn ensure_idle_for_capture(&self) -> AgentResult<()> {
+        self.ensure_idle_for(true)
+    }
+
+    fn ensure_idle_for(&self, allow_gc_capture_wait: bool) -> AgentResult<()> {
+        self.ensure_proof_cleanup_complete()?;
+        self.services.validate_task_workspace()?;
         self.ensure_serving()?;
         if self.state.recovery_required {
             Err(AgentError::RecoveryRequired(
@@ -71,12 +88,9 @@ impl RuntimeActor {
             Err(AgentError::InvalidRequest(format!(
                 "agent is finishing explicit cleanup for cancelled tool operation {operation_id}"
             )))
-        } else if self
-            .state
-            .gc_work
-            .as_ref()
-            .is_some_and(|pending| pending.is_commit_in_flight())
-        {
+        } else if self.state.gc_work.as_ref().is_some_and(|pending| {
+            pending.is_commit_in_flight() && !(allow_gc_capture_wait && pending.can_queue_capture())
+        }) {
             // EXEC-7 (R2-08): a task-completion or safe-point commit is in
             // flight as a spawned boundary operation. Its prepared task
             // transaction must apply over exactly the task table it was
@@ -131,6 +145,37 @@ impl RuntimeActor {
         }
     }
 
+    pub(super) async fn authorize_user_direction_edit(
+        &self,
+        arguments: serde_json::Value,
+    ) -> AgentResult<()> {
+        let call = ToolCall {
+            id: format!("user-directions-{}", RunId::new()),
+            name: "task.user_directives".into(),
+            arguments,
+        };
+        let spec = agent_contracts::ToolSpec {
+            name: call.name.clone(),
+            description: "Explicitly replace or retire user directions for a task".into(),
+            input_schema: serde_json::json!({"type":"object"}),
+            risk: agent_contracts::ToolRisk::WorkspaceWrite,
+            output_budget: None,
+            roles: Vec::new(),
+        };
+        match self
+            .core
+            .authorize(&call, &spec, &CancellationToken::new())
+            .await
+        {
+            ApprovalVerdict::Allowed => Ok(()),
+            ApprovalVerdict::Denied(message)
+            | ApprovalVerdict::DeniedDetailed { message, .. }
+            | ApprovalVerdict::Failed(message) => Err(AgentError::InvalidRequest(format!(
+                "user-direction edit denied by approval policy: {message}"
+            ))),
+        }
+    }
+
     pub(super) fn next_focus_revision(&self) -> AgentResult<u64> {
         self.state
             .focus_revision
@@ -165,6 +210,7 @@ impl RuntimeActor {
     }
 
     pub(super) fn ensure_no_active_turn(&self) -> AgentResult<()> {
+        self.ensure_proof_cleanup_complete()?;
         if self.state.turn.is_some() {
             Err(AgentError::InvalidRequest(
                 "agent is busy: a turn is already running".into(),
@@ -180,8 +226,15 @@ impl RuntimeActor {
     /// planes can never diverge. An oversized goal or a saturated catalog
     /// fails closed here, before any engine or event mutation.
     pub(super) async fn apply_focus(&mut self, goal: String) -> AgentResult<TaskId> {
+        if let Err(error) = self.services.validate_task_workspace() {
+            return Err(self.context_transition_failed(error));
+        }
         let next_focus_revision = self.next_focus_revision()?;
-        let (txn, task_id) = self.state.tasks.prepare_create(&goal)?;
+        let (txn, task_id) = self
+            .state
+            .tasks
+            .prepare_create_in_workspace(&goal, self.services.isolated_task_id())?;
+        let newly_created = self.state.tasks.get(task_id).is_none();
         let event_goal = goal.clone();
         self.bump_generation()?;
         match self.services.set_focus(task_id, goal).await {
@@ -194,6 +247,10 @@ impl RuntimeActor {
                     .entry(task_id)
                     .or_insert(0);
                 self.state.focus_revision = next_focus_revision;
+                if newly_created && let Err(error) = self.register_autonomous_task(task_id).await {
+                    self.require_effect_recovery(error.to_string()).await;
+                    return Err(error);
+                }
                 self.publish_context_transition(
                     RuntimeEvent::FocusChanged {
                         task_id,
@@ -292,56 +349,28 @@ impl RuntimeActor {
         ))
     }
 
-    /// GC/Storage GC 前把当前活跃任务的 anchor 根声明投影给引擎。
-    /// ResidentRequired/PromptRequired 的声明保护（或召回）工作集条目，
-    /// StorageRequired 的声明保护 store 留存。任务权威留在 TaskManager，
-    /// 这里只导出有界投影；推送失败不阻塞 GC——引擎仍按已推送的根集
-    /// 运行（失败以 Error 事件暴露，绝不静默）。`force` 时即使投影为空
-    /// 也推送（完成边界用它清掉旧声明，让完成任务的记录不再被保护）；
-    /// 否则空投影跳过，不打扰既有的 directive 语义。
-    pub(super) async fn push_anchor_roots_for_gc(&self, force: bool) {
+    /// The Actor snapshots bounded projection data; the existing GC worker
+    /// applies it transactionally before any collection is allowed to run.
+    pub(super) fn gc_projection_ingress(&self, force_anchor: bool) -> Vec<ContextIngress> {
         let roots = self
             .state
             .tasks
             .active()
-            .and_then(|task_id| self.state.tasks.get(task_id))
+            .and_then(|id| self.state.tasks.get(id))
             .map(|task| crate::task::anchor_root_claims(&task.anchor))
             .unwrap_or_default();
-        if roots.is_empty() && !force {
-            return;
-        }
-        if let Err(error) = self
-            .services
-            .context_ingest(ContextIngress::ContextDirective {
+        let mut ingress = Vec::new();
+        if force_anchor || !roots.is_empty() {
+            ingress.push(ContextIngress::ContextDirective {
                 action: agent_contracts::ContextAction::AnchorRoots { roots },
-            })
-            .await
-        {
-            let _ = self
-                .core
-                .emit_event(RuntimeEvent::Error {
-                    message: format!("failed to push anchor roots before GC: {error}"),
-                })
-                .await;
+            });
         }
-    }
-
-    pub(super) async fn push_checked_files_for_gc(&self) {
-        let files = self.projected_checked_files();
-        if let Err(error) = self
-            .services
-            .context_ingest(ContextIngress::ContextDirective {
-                action: agent_contracts::ContextAction::CheckedFiles { files },
-            })
-            .await
-        {
-            let _ = self
-                .core
-                .emit_event(RuntimeEvent::Error {
-                    message: format!("failed to push checked files before GC: {error}"),
-                })
-                .await;
-        }
+        ingress.push(ContextIngress::ContextDirective {
+            action: agent_contracts::ContextAction::CheckedFiles {
+                files: self.projected_checked_files(),
+            },
+        });
+        ingress
     }
 
     fn projected_checked_files(&self) -> Vec<String> {
@@ -361,11 +390,6 @@ impl RuntimeActor {
             None => task.resume.view(),
         };
         view.checked_files
-    }
-
-    pub(super) async fn push_gc_projections(&self, force_anchor: bool) {
-        self.push_anchor_roots_for_gc(force_anchor).await;
-        self.push_checked_files_for_gc().await;
     }
 
     /// EXEC-7 (R2-08): the post-completion boundary's resume half. The
@@ -492,6 +516,7 @@ impl RuntimeActor {
         match reason {
             TurnCancellationReason::Requested => "cancel turn",
             TurnCancellationReason::OperationCancelled => "operation cancelled",
+            TurnCancellationReason::Deadline => "autonomous execution deadline elapsed",
             TurnCancellationReason::Shutdown => "shutdown",
         }
     }
@@ -582,6 +607,7 @@ impl RuntimeActor {
             class,
             retryable,
         };
+        crate::crash::failpoint("turn-before-failure-terminal");
         if let Err(error) = self.core.emit_event_durable(event).await {
             // The turn itself is already dropped, but its terminal audit
             // could not be made durable. Fence subsequent mutations and
@@ -597,6 +623,8 @@ impl RuntimeActor {
                 })
                 .await;
             let _ = self.core.emit_event(RuntimeEvent::RecoveryRequired).await;
+        } else {
+            crate::crash::failpoint("turn-after-failure-terminal");
         }
     }
 
@@ -786,7 +814,7 @@ impl RuntimeActor {
                 content.len()
             )));
         }
-        if self.state.pending_user_input.is_some() {
+        if self.state.pending_user_input.is_some() || self.steering_pending() {
             let _ = self.record_rejected_user_dialogue(&content).await;
             return Err(AgentError::InvalidRequest(format!(
                 "agent is busy: a turn is already running and {USER_INPUT_QUEUE_CAP} user message is already queued"
@@ -818,11 +846,41 @@ impl RuntimeActor {
         &mut self,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
-        if self.state.recovery_required
+        if self.state.stopping
+            || self.state.recovery_required
             || self.state.turn.is_some()
+            || self
+                .state
+                .gc_work
+                .as_ref()
+                .is_some_and(|pending| pending.is_commit_in_flight())
             || self.state.pending_tool_cleanup.is_some()
+            || self.proof_cleanup_pending()
         {
             return;
+        }
+        if self
+            .state
+            .tasks
+            .active()
+            .is_some_and(|task| self.state.inbox.paused(task))
+        {
+            return;
+        }
+        if self.steering_pending() {
+            match self.begin_pending_steer(op_tx).await {
+                Ok(false) => {}
+                Ok(true) => return,
+                Err(error) => {
+                    if !self.state.recovery_required {
+                        self.require_effect_recovery(format!(
+                            "pending instruction could not start: {error}"
+                        ))
+                        .await;
+                    }
+                    return;
+                }
+            }
         }
         let Some(queued) = self.state.pending_user_input.take() else {
             return;

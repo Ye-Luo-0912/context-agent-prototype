@@ -206,6 +206,8 @@ mod tests {
             directive_revision: 2,
             evidence_ref: Some("artifact://v1/run/owner/digest".into()),
             recipe_provenance: None,
+            recipe_observation: None,
+            observation_window_ms: None,
         });
     }
 
@@ -290,6 +292,8 @@ mod tests {
             directive_revision: 0,
             evidence_ref: None,
             recipe_provenance: None,
+            recipe_observation: None,
+            observation_window_ms: None,
         });
         let decision = derive_completion_opportunity(id, &anchor, &execution, false, false, false);
         assert!(decision.ready.is_none());
