@@ -1,0 +1,101 @@
+{
+  "schema": "tb77.first-session-observation.v1",
+  "source": "original typed events; no application or control calls",
+  "runtime_task_id": "361e550c-fad8-4e59-af81-921e25e249c6",
+  "session_id": "5e411853-9a0c-4fd8-9d2f-d6efb303d735",
+  "actual_session_id": "5e411853-9a0c-4fd8-9d2f-d6efb303d735",
+  "start": {
+    "seq": 1424,
+    "timestamp_ms": 1791483071447,
+    "argv": [
+      "python3",
+      "migrate.py",
+      "run"
+    ],
+    "full_arguments_sha256": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+    "core_identity": {
+      "run_id": "fcea641b-28ea-4fe1-b6b8-ecee2de92660",
+      "task_id": "361e550c-fad8-4e59-af81-921e25e249c6",
+      "turn_id": "5488e56a-0c8c-48bb-98ed-9f1b610c1897",
+      "scope_id": "8035725b-e6ac-4bb4-bc86-02110f876d4e",
+      "operation_id": "95c4c9e3-12b3-4d1d-9d12-8c2d6ca3dfcc",
+      "generation": 5,
+      "call_id": "call_Jyuc2y4g3yEeuJrUvOvzffnV",
+      "tool_name": "process.session",
+      "argument_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14"
+    }
+  },
+  "full_core_origin_matches": true,
+  "label_is_verification": false,
+  "reports": [
+    {
+      "seq": 1426,
+      "timestamp_ms": 1791483071466,
+      "tool_ok": true,
+      "metadata": {
+        "action": "start",
+        "artifact_bytes": 0,
+        "artifact_limit_bytes": 8388608,
+        "artifact_truncated": false,
+        "output_bytes": 0,
+        "pid": 11486,
+        "session_id": "5e411853-9a0c-4fd8-9d2f-d6efb303d735",
+        "session_origin": {
+          "cwd": ".",
+          "cwd_truncated": false,
+          "intent_label": "mysql-to-postgres-replication",
+          "label_is_verification": false,
+          "program_basename": "python3",
+          "start_arguments_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+          "start_call_id": "call_Jyuc2y4g3yEeuJrUvOvzffnV",
+          "start_operation_id": "95c4c9e3-12b3-4d1d-9d12-8c2d6ca3dfcc",
+          "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+        }
+      }
+    },
+    {
+      "seq": 1441,
+      "timestamp_ms": 1791483076242,
+      "tool_ok": true,
+      "metadata": {
+        "action": "poll",
+        "artifact_bytes": 297,
+        "artifact_limit_bytes": 8388608,
+        "artifact_truncated": false,
+        "consecutive_quiet_polls": 0,
+        "exit_code": 1,
+        "new_lines": 9,
+        "new_output_bytes": 297,
+        "no_output_observed_ms": 3,
+        "output_bytes": 297,
+        "output_pending": false,
+        "progress_verified": false,
+        "session_elapsed_ms": 4767,
+        "session_id": "5e411853-9a0c-4fd8-9d2f-d6efb303d735",
+        "session_origin": {
+          "cwd": ".",
+          "cwd_truncated": false,
+          "intent_label": "mysql-to-postgres-replication",
+          "label_is_verification": false,
+          "program_basename": "python3",
+          "start_arguments_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+          "start_call_id": "call_Jyuc2y4g3yEeuJrUvOvzffnV",
+          "start_operation_id": "95c4c9e3-12b3-4d1d-9d12-8c2d6ca3dfcc",
+          "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+        },
+        "signal": null,
+        "status": "exited",
+        "success": false,
+        "total_lines": 9,
+        "wait_cancelled": false,
+        "wait_ms": 1000,
+        "waited_ms": 3
+      }
+    }
+  ],
+  "safe_error": "KeyError: 0",
+  "formal_grade": null,
+  "durable_task_completion": null,
+  "root_interventions": 0,
+  "start_call_id": "call_Jyuc2y4g3yEeuJrUvOvzffnV"
+}

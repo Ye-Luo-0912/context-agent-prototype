@@ -1,0 +1,696 @@
+{
+  "observed_at_ms": 1791532358535,
+  "actual": {
+    "containers": [
+      {
+        "id": "bf99d73df7ccafe17ab9eafef8ec99b363652e82ad62b0a0b53a71791277dac1",
+        "name": "/live-database-cutover__f5blfpt__env-main-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/etc/context-agent/grants.json"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/agent"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/artifacts"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/verifier"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/opt/context-agent/bin/agent-tui"
+          }
+        ]
+      },
+      {
+        "id": "d1b9f3c8462bee141a43616ed5b6c793c1705f66baf160648f58117d1b2ae3c8",
+        "name": "/live-database-cutover__f5blfpt__env-customer-1",
+        "state": "exited",
+        "mounts": []
+      },
+      {
+        "id": "0d6eac0de492af615d83c818611d22e85a291e33836e5537df38a8d0fe30a2ed",
+        "name": "/live-database-cutover__f5blfpt__env-redis-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "c4126ed2be7991ce8e048fff4b8dece33d469762c0b2d5f3a6722f43017ff752",
+            "destination": "/data"
+          }
+        ]
+      },
+      {
+        "id": "99a5053a8e73e3ef33cfa63875ce0014c623301ca8f07b50c38acfe92ab90fbb",
+        "name": "/live-database-cutover__f5blfpt__env-mysql-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "d0f549d69a328fa1ce55162530c620393602e62a727d41159d8859e3ec79af4d",
+            "destination": "/var/lib/mysql"
+          }
+        ]
+      },
+      {
+        "id": "2d3b400bbd9eb029bb7cd2b63bd88f775c053fd564cb0d56817f1121bfe87a08",
+        "name": "/live-database-cutover__f5blfpt__env-postgres-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "82141067464fe16d5b8fb84c79e86f2eded19ace99fe609b40c333e26a4dba48",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "id": "6b699552819cf72cf583990eb7af0b4e5f3a693cefdd32e5a27cb83c1863dd9c",
+        "name": "/live-database-cutover__iuzmkrw__env-main-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/artifacts"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/verifier"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/opt/context-agent/bin/agent-tui"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/etc/context-agent/grants.json"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/agent"
+          }
+        ]
+      },
+      {
+        "id": "395043daf9cfdbe9d7f9a0d18ce0c8d130d4a9a7692f3979600e74cd5f7cde3c",
+        "name": "/live-database-cutover__iuzmkrw__env-customer-1",
+        "state": "exited",
+        "mounts": []
+      },
+      {
+        "id": "c767fb2b672f59e531e91db11163d8ed7c7b417d6a7575c5b5676e8425cefb6a",
+        "name": "/live-database-cutover__iuzmkrw__env-redis-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "64fd47790b17919b79fbd28df28802b94631fcc45ef5448ec5e11007ffc3e98c",
+            "destination": "/data"
+          }
+        ]
+      },
+      {
+        "id": "e808b2d1d9d40fd49daa4e7beb11c5173f19829fc5a1087e644722b5fa37db26",
+        "name": "/live-database-cutover__iuzmkrw__env-postgres-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "485bbdaabe2e21f3845d579bfa196f4e670393cdee3c2522ac39eaccce2cc335",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "id": "1180af5f21750a3bc2749bab9800afa4867282d9e921fdd6976c654c265c7330",
+        "name": "/live-database-cutover__iuzmkrw__env-mysql-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "108d536209afa8686cbad96307807c67a6d4bbf665a3679f21928899e2b84bc4",
+            "destination": "/var/lib/mysql"
+          }
+        ]
+      },
+      {
+        "id": "85520b3e61babd933a904b1b0d2cc6e67e566da7afda68ed230ccce569f59f07",
+        "name": "/live-database-cutover__ba9vz68__env-main-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/etc/context-agent/grants.json"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/agent"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/artifacts"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/verifier"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/opt/context-agent/bin/agent-tui"
+          }
+        ]
+      },
+      {
+        "id": "a0566ad19c418bded5478d79a9ddbd6075b2fc1e1ee32fc4baf7fefe7e768a76",
+        "name": "/live-database-cutover__ba9vz68__env-customer-1",
+        "state": "exited",
+        "mounts": []
+      },
+      {
+        "id": "ec7f8e655b712b1c39def35f05e494a0c9ae085650411f747e203995d7260e5f",
+        "name": "/live-database-cutover__ba9vz68__env-redis-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "73ca98d79c6f07f60cd6613134bfc80f973a65210754187a3d9677abd570af3e",
+            "destination": "/data"
+          }
+        ]
+      },
+      {
+        "id": "9d2c3f48ca0502b50526bdcae2b60d1e44d09d0c788477060763adae6962f3d9",
+        "name": "/live-database-cutover__ba9vz68__env-postgres-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "c5881fac1df21d20d6dd0d0c82e96dd1d3bab9c99cff84ff7daff7cde68e30e3",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "id": "c1ce41b2100d0309df9932ae668a11d0b9b17037188ec6b22626684accd36f1a",
+        "name": "/live-database-cutover__ba9vz68__env-mysql-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "39d1f97689cd2535bca48880e2909172fa03636f8a3ac3f3a4138ee626fd7cc1",
+            "destination": "/var/lib/mysql"
+          }
+        ]
+      },
+      {
+        "id": "2ca79c3dd0a476337c20c3074778e8cf8b1b5bc82ae0b795e5168d5439d3ff6c",
+        "name": "/live-database-cutover__pd7dm7b__env-main-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/etc/context-agent/grants.json"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/agent"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/artifacts"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/verifier"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/opt/context-agent/bin/agent-tui"
+          }
+        ]
+      },
+      {
+        "id": "ed66a4d226611d052a6a38c69df6333d90d1eebff30b20c401fb8c6b1ae54d0e",
+        "name": "/live-database-cutover__pd7dm7b__env-customer-1",
+        "state": "exited",
+        "mounts": []
+      },
+      {
+        "id": "11e32ddbe0c265d814d5aa9c27a46582e56823fb5ff6df652aeddab810ba5170",
+        "name": "/live-database-cutover__pd7dm7b__env-redis-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "ad6ae55619073449f03aa14aec21c97f3562a2ac83fc99eace3ae82c91e566cb",
+            "destination": "/data"
+          }
+        ]
+      },
+      {
+        "id": "0e626e6ae638779526e7daac04cf48f7c6224c101b127e974a5516570710c9f1",
+        "name": "/live-database-cutover__pd7dm7b__env-postgres-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "7d2013012d7b265a52b354355be8d1b5eb7cfaab30dce0939542551de2b54a60",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "id": "6f84ae1d1e46d53d1ed5e0098ab57c84f77ca4ab30e61fd4c1117761f6ba3dc3",
+        "name": "/live-database-cutover__pd7dm7b__env-mysql-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "7914ce81e7ead0c8b1572de690446a6bcd09f35ebcfc032532b2fb4ec3eb88b2",
+            "destination": "/var/lib/mysql"
+          }
+        ]
+      },
+      {
+        "id": "2d7faf057a39193e1258e42dabd68c451a52ba503b384408dc38931abbf4235e",
+        "name": "/live-database-cutover__eubv9yw__env-main-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/agent"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/artifacts"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/verifier"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/opt/context-agent/bin/agent-tui"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/etc/context-agent/grants.json"
+          }
+        ]
+      },
+      {
+        "id": "1da7535ade711e97b4d2e7c937314eba6c84005aff04a7f4eb654ffb7de73991",
+        "name": "/live-database-cutover__eubv9yw__env-customer-1",
+        "state": "exited",
+        "mounts": []
+      },
+      {
+        "id": "3cde06ad7035e0bd68ca195d774613a6a50044d8ae5f889a9d1a972d5cdb7bfe",
+        "name": "/live-database-cutover__eubv9yw__env-redis-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "74a1479dab12926e426ba20aa3533ef1a20cd3259236352cd6af854f1b8d09f8",
+            "destination": "/data"
+          }
+        ]
+      },
+      {
+        "id": "dbb9d3eced6141e8a6597f7b3ca97585cc924ea9135e2522934313702f316bc8",
+        "name": "/live-database-cutover__eubv9yw__env-postgres-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "9276a89488c196d518d77e09a674aec2e4fe1be4e9e239181520d1b246e73fc3",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "id": "cdeee1fba49da47e3572a78075792c1929e7751d8afa22c36f144704e1d0b1d5",
+        "name": "/live-database-cutover__eubv9yw__env-mysql-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "8380978f04e9cb334568bc70bca5d6c9f4e2a2af9bda6d9148a089b5e918519c",
+            "destination": "/var/lib/mysql"
+          }
+        ]
+      },
+      {
+        "id": "5d26e8a91834324ae171ef2a789e8fbd16ef1e9990d5d587667890f3ce05f0db",
+        "name": "/live-database-cutover__72vmkcz__env-main-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/opt/context-agent/bin/agent-tui"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/etc/context-agent/grants.json"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/agent"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/artifacts"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/verifier"
+          }
+        ]
+      },
+      {
+        "id": "abb51513213649c025ed7386323ff4f40bc88ac3647514268ab6ce4d219723c9",
+        "name": "/live-database-cutover__72vmkcz__env-customer-1",
+        "state": "exited",
+        "mounts": []
+      },
+      {
+        "id": "53d1950903c19c2f4b5ce979e355ab7635f13a41eb8072e52156ba0ae6f3b38d",
+        "name": "/live-database-cutover__72vmkcz__env-redis-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "5d18585d93ae9c29fecd818639cc03b71bbe0c1eda497a6cf081a63f44e810b9",
+            "destination": "/data"
+          }
+        ]
+      },
+      {
+        "id": "1eaea7510450449a3837b3bfbace6d4076777c268b30a0700c4d80ce464a6520",
+        "name": "/live-database-cutover__72vmkcz__env-postgres-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "a140363fdf33de2d6a53f78a24a3ffde7371b61a1bb6c9f9c512bd042a331e52",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "id": "24db5fdb268e9e02e1c431d907d681f4d82dd6d6950bfbe419f81af631517bb5",
+        "name": "/live-database-cutover__72vmkcz__env-mysql-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "12d30f61741255749842da0cc4ee5ed9f3497d1f118c4344c7d95bce6f6e32ff",
+            "destination": "/var/lib/mysql"
+          }
+        ]
+      },
+      {
+        "id": "d4b6b9414731eb240b711e3f20e50c530e0fd0b30bae6021fa4dbbd0437c751d",
+        "name": "/live-database-cutover__mk8o5ff__env-main-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/etc/context-agent/grants.json"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/agent"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/artifacts"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/verifier"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/opt/context-agent/bin/agent-tui"
+          }
+        ]
+      },
+      {
+        "id": "e20ea7e8abccb673309a883e10d1f57dbac817a04da2906c19ca1935ccb265ac",
+        "name": "/live-database-cutover__mk8o5ff__env-customer-1",
+        "state": "exited",
+        "mounts": []
+      },
+      {
+        "id": "62e0cbeec1f3569c94a44f8daf37703ee838fecd6ba0be2fa0b55b356d70ed5b",
+        "name": "/live-database-cutover__mk8o5ff__env-redis-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "3e403ed89c7c5c6eb6bb8f356fcb34fec6a7efc5e2d7932c95fbdcdcf9c40cd2",
+            "destination": "/data"
+          }
+        ]
+      },
+      {
+        "id": "85ac4dc702d8510525a70675ff6ae867c9251ecbe42d350d54f1117f4125bc4d",
+        "name": "/live-database-cutover__mk8o5ff__env-postgres-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "a4384061073c2c24582e2ab0f69108642fa40c7389c27bdf04231c3e504c23c2",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "id": "202c3d41d6b8685f96cfdbda1b49a8593fb5a31df77a7ca021b12a0d07edc6b5",
+        "name": "/live-database-cutover__mk8o5ff__env-mysql-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "ff347f6a9d5a2115223ceab0454298293217482d364a9bd7b2adcdb869a3e745",
+            "destination": "/var/lib/mysql"
+          }
+        ]
+      },
+      {
+        "id": "206d1470b2bf2f74463916572ec38351834e5c4def82286e44a817d4c3e0c285",
+        "name": "/live-database-cutover__brhdwre__env-main-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/opt/context-agent/bin/agent-tui"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/opt/context-agent/bin/read-probe"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/etc/context-agent/grants.json"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/agent"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/artifacts"
+          },
+          {
+            "type": "bind",
+            "name": null,
+            "destination": "/logs/verifier"
+          }
+        ]
+      },
+      {
+        "id": "b4b988a0b38d0fd159d04b67eeea7dd0320077a5ea3e0ce8286dc8a45f6df7af",
+        "name": "/live-database-cutover__brhdwre__env-customer-1",
+        "state": "exited",
+        "mounts": []
+      },
+      {
+        "id": "0155f0e3ed2ce2e80737daf6f7724e01289ac46ba379bdca87017ec86966f6b6",
+        "name": "/live-database-cutover__brhdwre__env-redis-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "cb808d36806a16ec8ccad2e177c91b991217bc9ce79179a9dedc859c8efc8d42",
+            "destination": "/data"
+          }
+        ]
+      },
+      {
+        "id": "d7a6b623cbfdd646cf380a19404d5c2d86720ae6c0ccfca3132578d65793f6ce",
+        "name": "/live-database-cutover__brhdwre__env-postgres-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "29a7848ff40ea0fde129bab5c226703eb08b710065c9743ae012c372f0c91d89",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "id": "b2a22521381a06c76883ec8764e9c9d62909b7f657ad24a26867512e4ce3cd92",
+        "name": "/live-database-cutover__brhdwre__env-mysql-db-1",
+        "state": "exited",
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "2fb7fad2048e6e6c0f3d965f121c987d55a15516d5e611b8f6f7bd0f6629e0d8",
+            "destination": "/var/lib/mysql"
+          }
+        ]
+      }
+    ],
+    "volumes": [
+      "1c618caf68c876b5f8921d7b02a22db8e908fb7e7e3cf02bc538501a680e7518",
+      "2fb7fad2048e6e6c0f3d965f121c987d55a15516d5e611b8f6f7bd0f6629e0d8",
+      "3e403ed89c7c5c6eb6bb8f356fcb34fec6a7efc5e2d7932c95fbdcdcf9c40cd2",
+      "4f31e77e238938cba50997b818c0ee0d59ab582e5fcd453c8bd67fff431e3ac3",
+      "5d18585d93ae9c29fecd818639cc03b71bbe0c1eda497a6cf081a63f44e810b9",
+      "7bd8f066b4f088e8a5a5b9f8414435513a6a512f063af116783799b94d1c189a",
+      "7d2013012d7b265a52b354355be8d1b5eb7cfaab30dce0939542551de2b54a60",
+      "8b21feebb577af1a21c4d80aee53a52b3639b75b37344c11a05d05d208e7374f",
+      "8e07aef76b53bd2c8bb6fe67a5716ad33621a47dc164689e452480ffa896a5d4",
+      "9a8f3ab372ec1945b0222cca2fb14a663d8d8981eab1d69e445d1eaeb5b6cb01",
+      "12d30f61741255749842da0cc4ee5ed9f3497d1f118c4344c7d95bce6f6e32ff",
+      "29a7848ff40ea0fde129bab5c226703eb08b710065c9743ae012c372f0c91d89",
+      "39d1f97689cd2535bca48880e2909172fa03636f8a3ac3f3a4138ee626fd7cc1",
+      "50a35e017b0861db9993d54719653d6febc22469a590e12accd6749c906179f0",
+      "64fd47790b17919b79fbd28df28802b94631fcc45ef5448ec5e11007ffc3e98c",
+      "73ca98d79c6f07f60cd6613134bfc80f973a65210754187a3d9677abd570af3e",
+      "74a1479dab12926e426ba20aa3533ef1a20cd3259236352cd6af854f1b8d09f8",
+      "108d536209afa8686cbad96307807c67a6d4bbf665a3679f21928899e2b84bc4",
+      "300f0925c5e6133778a597d8af258f7aa4ba991115c9b0752fbccbf9e3720ce5",
+      "485bbdaabe2e21f3845d579bfa196f4e670393cdee3c2522ac39eaccce2cc335",
+      "7914ce81e7ead0c8b1572de690446a6bcd09f35ebcfc032532b2fb4ec3eb88b2",
+      "9276a89488c196d518d77e09a674aec2e4fe1be4e9e239181520d1b246e73fc3",
+      "75540ce0b38982002d283200f207688d02c9650f1b085411e6d801cfef662a61",
+      "87035de5721c5cf5d5d62eced288920051e26f0341409655c06ecb41d16e5061",
+      "8380978f04e9cb334568bc70bca5d6c9f4e2a2af9bda6d9148a089b5e918519c",
+      "82141067464fe16d5b8fb84c79e86f2eded19ace99fe609b40c333e26a4dba48",
+      "a43d59e3ca0faf38d280becf74f270d6b9904b79946131239dc0bddda2f06613",
+      "a9276c9dab71deaa16fdce19891e72f58742d0820c229e3ee30275db1c3a8c86",
+      "a140363fdf33de2d6a53f78a24a3ffde7371b61a1bb6c9f9c512bd042a331e52",
+      "a3907811333bdc9796b0b26f977c4a67723443185f6e83a0094c6a45d22d61e8",
+      "a4384061073c2c24582e2ab0f69108642fa40c7389c27bdf04231c3e504c23c2",
+      "ad6ae55619073449f03aa14aec21c97f3562a2ac83fc99eace3ae82c91e566cb",
+      "b58ab2b7ac1bb4a1e73efea879968ef4b7be46236fa1e2abbae66fd408800840",
+      "b71aa67259868c0dab2a31928803d7bc846bbeedf46f805273353f257e347924",
+      "c2eaaf715e1131d096fb35f5213bb9586490da1933f2e07bf4b3bc1301fa494a",
+      "c4126ed2be7991ce8e048fff4b8dece33d469762c0b2d5f3a6722f43017ff752",
+      "c5881fac1df21d20d6dd0d0c82e96dd1d3bab9c99cff84ff7daff7cde68e30e3",
+      "cb808d36806a16ec8ccad2e177c91b991217bc9ce79179a9dedc859c8efc8d42",
+      "cb141251bab3b0977cd1a18a54ffea00c3f07e5eefaffbbe1bf5f5a4081930bb",
+      "d0f549d69a328fa1ce55162530c620393602e62a727d41159d8859e3ec79af4d",
+      "f5a40f5aec895e7d174ee0da647c8fd3cefa545ba0ffa85a6a2dfec4b39c6404",
+      "fda7bda69df6931f128109bca7a1fc0589e01c510c715ef012895050bbea1e3e",
+      "ff347f6a9d5a2115223ceab0454298293217482d364a9bd7b2adcdb869a3e745"
+    ],
+    "networks": [
+      "bridge",
+      "host",
+      "live-database-cutover__72vmkcz__env_default",
+      "live-database-cutover__ba9vz68__env_default",
+      "live-database-cutover__brhdwre__env_default",
+      "live-database-cutover__eubv9yw__env_default",
+      "live-database-cutover__f5blfpt__env_default",
+      "live-database-cutover__iuzmkrw__env_default",
+      "live-database-cutover__mk8o5ff__env_default",
+      "live-database-cutover__pd7dm7b__env_default",
+      "none"
+    ]
+  },
+  "comparison": {
+    "containers": {
+      "before": 35,
+      "after": 40,
+      "missing": [],
+      "added": [
+        "0d6eac0de492af615d83c818611d22e85a291e33836e5537df38a8d0fe30a2ed",
+        "2d3b400bbd9eb029bb7cd2b63bd88f775c053fd564cb0d56817f1121bfe87a08",
+        "99a5053a8e73e3ef33cfa63875ce0014c623301ca8f07b50c38acfe92ab90fbb",
+        "bf99d73df7ccafe17ab9eafef8ec99b363652e82ad62b0a0b53a71791277dac1",
+        "d1b9f3c8462bee141a43616ed5b6c793c1705f66baf160648f58117d1b2ae3c8"
+      ]
+    },
+    "volumes": {
+      "before": 39,
+      "after": 43,
+      "missing": [],
+      "added": [
+        "82141067464fe16d5b8fb84c79e86f2eded19ace99fe609b40c333e26a4dba48",
+        "c4126ed2be7991ce8e048fff4b8dece33d469762c0b2d5f3a6722f43017ff752",
+        "d0f549d69a328fa1ce55162530c620393602e62a727d41159d8859e3ec79af4d",
+        "f5a40f5aec895e7d174ee0da647c8fd3cefa545ba0ffa85a6a2dfec4b39c6404"
+      ]
+    },
+    "networks": {
+      "before": 10,
+      "after": 11,
+      "missing": [],
+      "added": [
+        "live-database-cutover__f5blfpt__env_default"
+      ]
+    }
+  },
+  "root_deletions": 0
+}

@@ -1,0 +1,272 @@
+{
+  "checkpoints": [
+    {
+      "path": "state\\checkpoints\\checkpoint-1791508244992-6047973c-fca2-4327-93db-723276e3ba1a.json",
+      "payload_bytes": 15036,
+      "payload_sha256": "2aa007a512f762b17b469980f6160db9c98acbb333c0d783c25c89f27d908144",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 9,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791526151068-a5e1dec3-28c1-4e51-8948-2ae870766c42.json",
+      "payload_bytes": 2327541,
+      "payload_sha256": "5e97e8a87b0236db081c8f44628c9c41aaa6b7230eed4d9b58aae2ca880b6d0a",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 4703,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791526394887-937e0a5a-73c1-4e43-8e4f-dc6627dab564.json",
+      "payload_bytes": 2364145,
+      "payload_sha256": "302947022aee38ae79e346a1120c5238c16e41d0d3de89411493b7c79b5b5a43",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 4954,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791526887144-2bd4a586-a2cc-4797-bff5-6c20ec88393c.json",
+      "payload_bytes": 2563894,
+      "payload_sha256": "124023860834558070428d89b8f295f167b8ca10b22f3b3c324709329d29da9f",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 5355,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791527347935-383dd8c2-8416-4c37-92de-82f8529c492c.json",
+      "payload_bytes": 2830254,
+      "payload_sha256": "2649b2dce519254647d5fe941f11b4acc1114b1569e5d4d3dabfc2e5da2d5d17",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 5928,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791527392540-e80cab95-5626-4555-bc0d-e348857a8308.json",
+      "payload_bytes": 2861939,
+      "payload_sha256": "295df7e1e0799de0aae329d93bbe6c7b09c41418529bc4fac7c0bd360863021c",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 6004,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791527420367-ad1cc59f-7648-4309-8d2c-a59f68f5a52d.json",
+      "payload_bytes": 2870623,
+      "payload_sha256": "7611895c3444f6b22c44ffed62c31eb08adfe4ca80a803b995c79a13b5a21aa6",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 6057,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791527479711-8da2c13d-c4cf-43bb-9639-947b126d0df7.json",
+      "payload_bytes": 2908757,
+      "payload_sha256": "773b6b519062955f5005976f8970e49b85c1a428c566d75eb375ab124db15485",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 6172,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791527606252-bde5e9cf-3706-4d71-88e0-51951e9cda1d.json",
+      "payload_bytes": 3078288,
+      "payload_sha256": "d99934f5392d7fe14dc375f3cfdc7ae0b66dff98b7929ad8fdb287d58bf73950",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 6394,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791528472600-3910f87d-3144-43ab-be70-d705c111ed22.json",
+      "payload_bytes": 3674465,
+      "payload_sha256": "3cfc5622f62a5852aa6472386fa3608960e82b3b2358ce5c8c390cafabde6793",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 7548,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791528510227-b768b30c-12b5-408d-822b-5eb8da605c70.json",
+      "payload_bytes": 3691539,
+      "payload_sha256": "9eb858a58236fd23e0d43e77daa1be3cce4d88c3c724b6fa51ccc1c72f7e0d4e",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 7598,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791529967606-ffc487b3-19d8-484c-9bf5-754334ad2d86.json",
+      "payload_bytes": 4840221,
+      "payload_sha256": "ecddce5a4c36df21d56305eb851891c1f8963913b93ed0f4632b58cd4671c49c",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 9023,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791530558863-ab849bde-7baa-4c73-8c70-01f9d70433d3.json",
+      "payload_bytes": 5219593,
+      "payload_sha256": "95a5528b110a5e83323be4a8e7736925988e7b9b56b375528a91ee64c0bacac7",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 9661,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791531111024-e1e113c8-454c-4e50-92c8-83b2d14c741d.json",
+      "payload_bytes": 5448788,
+      "payload_sha256": "f7b55a37029b7969bc10acf2c260176d04b78ae5cb590bef6df0df5b972d6e90",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 10033,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791531622445-16102501-d59e-4a94-bb60-066b36de2845.json",
+      "payload_bytes": 5561285,
+      "payload_sha256": "f09cd393cffeaad7875eba064476a7545730e7d547a7596f51e249c18558fd1a",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 10241,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791531698879-5ca1982a-5e65-466c-92d0-70a2ba40743f.json",
+      "payload_bytes": 5651470,
+      "payload_sha256": "aa56f1e03f040dab02ab49ae711dc2887b4373dc1f154caaf852d1f2010924e4",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 10346,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791531721960-4c8de125-a5f3-4baa-9c3d-d815c3deaf76.json",
+      "payload_bytes": 5652724,
+      "payload_sha256": "485b3e470e2689baa4b1dcc4af885ee77bd18d3511ab58b305de7ff25eb44a5d",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 10368,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    },
+    {
+      "path": "state\\checkpoints\\checkpoint-1791531900510-ccb80252-b8d2-4ed6-80e8-3b9e0d541dfa.json",
+      "payload_bytes": 5448381,
+      "payload_sha256": "8887f34ad652d6d80658abfac69937594382e994351b09e71eba4aef329430fd",
+      "envelope_valid": true,
+      "version": 4,
+      "event_cover_seq": 10521,
+      "terminal_commit": false,
+      "task_ids": [
+        "7cca8980-b429-4381-a419-d808d88c0eb5"
+      ]
+    }
+  ],
+  "artifact_count": 578,
+  "artifact_bytes": 7291034,
+  "artifact_filename_hash_mismatches": [],
+  "journals": [
+    {
+      "path": "state\\authority\\broker-reservations.jsonl",
+      "bytes": 26819,
+      "sha256": "17431ce7ab7b336dc24b001213861489b65a96193d8f9bee7521537b3a350834",
+      "records": 78,
+      "first_keys": [
+        "frame",
+        "checksum"
+      ]
+    },
+    {
+      "path": "state\\authority\\operations.jsonl",
+      "bytes": 2903809,
+      "sha256": "3423f009c82350f19f54f62cb9b6c0a07c618780a0048f08dadaa19fc79a4eea",
+      "records": 4469,
+      "first_keys": [
+        "record",
+        "checksum"
+      ]
+    },
+    {
+      "path": "state\\authority\\process-effects.jsonl",
+      "bytes": 522021,
+      "sha256": "49221996b03e0b2defb29e60389f3ff8eeee4c2b9a56495eef08ffe4a11e7278",
+      "records": 1180,
+      "first_keys": [
+        "record",
+        "checksum"
+      ]
+    },
+    {
+      "path": "state\\authority\\remote-effects.jsonl",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "records": 0,
+      "first_keys": []
+    },
+    {
+      "path": "state\\authority\\workspace-effects.jsonl",
+      "bytes": 30958,
+      "sha256": "e9a035fd12f8eced929e379c19819983c1b751fc8d7fef9d8d9e3772350873d3",
+      "records": 52,
+      "first_keys": [
+        "record",
+        "checksum"
+      ]
+    }
+  ]
+}

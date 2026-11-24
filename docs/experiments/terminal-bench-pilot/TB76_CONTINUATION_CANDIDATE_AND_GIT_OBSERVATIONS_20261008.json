@@ -1,0 +1,256 @@
+{
+  "identity": "tb76-autonomous-e2e-network-continuation-20261008",
+  "task_id": "216dc8b1-40d4-4bb4-b42b-3935895613e9",
+  "observed_at_ms": 1791451763934,
+  "typed_prefix_cover_seq": 1880,
+  "candidate_write_receipts": [
+    {
+      "seq": 254,
+      "timestamp_ms": 1791445190584,
+      "tool": "edit.patch",
+      "ok": true,
+      "summary": "applied 1 hunk(s) across 1 file(s)",
+      "metadata": {
+        "changed": true,
+        "files": [
+          {
+            "bytes_after": 297,
+            "bytes_before": 248,
+            "changed": true,
+            "hunks": 1,
+            "line_ending": "lf",
+            "line_ending_before": "lf",
+            "line_endings_normalized": false,
+            "path": "api/requirements.txt",
+            "revision": "cc46087e8fe87e162a3c98e2ec7ad305bd80bcbf828ab3bf31dcf61f270b3002"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 489,
+      "timestamp_ms": 1791446793831,
+      "tool": "edit.patch",
+      "ok": true,
+      "summary": "applied 2 hunk(s) across 1 file(s)",
+      "metadata": {
+        "changed": true,
+        "files": [
+          {
+            "bytes_after": 17164,
+            "bytes_before": 16267,
+            "changed": true,
+            "hunks": 2,
+            "line_ending": "lf",
+            "line_ending_before": "lf",
+            "line_endings_normalized": false,
+            "path": "api/main.py",
+            "revision": "50c453457c15d0a5d0ac3240d9cc6a8dcfe6b14d3232b03db2c1e1dd7e3aa1db"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 793,
+      "timestamp_ms": 1791448147420,
+      "tool": "edit.patch",
+      "ok": true,
+      "summary": "applied 1 hunk(s) across 1 file(s)",
+      "metadata": {
+        "changed": true,
+        "files": [
+          {
+            "bytes_after": 3757,
+            "bytes_before": 3279,
+            "changed": true,
+            "hunks": 1,
+            "line_ending": "lf",
+            "line_ending_before": "lf",
+            "line_endings_normalized": false,
+            "path": "api/db.py",
+            "revision": "5194037757bc55b07a1cf4c7ae3f3d2a0e5f93018a1b2f680b74880f400616b8"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 895,
+      "timestamp_ms": 1791449292405,
+      "tool": "edit.patch",
+      "ok": true,
+      "summary": "applied 2 hunk(s) across 1 file(s)",
+      "metadata": {
+        "changed": true,
+        "files": [
+          {
+            "bytes_after": 17294,
+            "bytes_before": 17164,
+            "changed": true,
+            "hunks": 2,
+            "line_ending": "lf",
+            "line_ending_before": "lf",
+            "line_endings_normalized": false,
+            "path": "api/main.py",
+            "revision": "fda61c9feeb6e7a951fd687e012c0554df31cc1d00f8ec8d951a7502887a20a9"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 1323,
+      "timestamp_ms": 1791450735970,
+      "tool": "fs.write",
+      "ok": true,
+      "summary": "wrote 20675 bytes to migrate.py",
+      "metadata": {
+        "bytes": 20675,
+        "path": "migrate.py",
+        "revision": "712e424bad7107dbad50e7a59f4a684aeb92c00e176404b1b2ddfb4b93e0517f"
+      }
+    },
+    {
+      "seq": 1604,
+      "timestamp_ms": 1791451294794,
+      "tool": "edit.patch",
+      "ok": false,
+      "summary": "edit.patch refused: no_exact_match",
+      "metadata": {
+        "path": "migrate.py",
+        "revision": "712e424bad7107dbad50e7a59f4a684aeb92c00e176404b1b2ddfb4b93e0517f"
+      }
+    },
+    {
+      "seq": 1619,
+      "timestamp_ms": 1791451433851,
+      "tool": "edit.patch",
+      "ok": false,
+      "summary": "edit.patch refused: ambiguous_match",
+      "metadata": {
+        "path": "migrate.py",
+        "revision": "712e424bad7107dbad50e7a59f4a684aeb92c00e176404b1b2ddfb4b93e0517f"
+      }
+    },
+    {
+      "seq": 1759,
+      "timestamp_ms": 1791451650751,
+      "tool": "edit.patch",
+      "ok": false,
+      "summary": "edit.patch refused: no_exact_match",
+      "metadata": {
+        "path": "migrate.py",
+        "revision": "712e424bad7107dbad50e7a59f4a684aeb92c00e176404b1b2ddfb4b93e0517f"
+      }
+    },
+    {
+      "seq": 1774,
+      "timestamp_ms": 1791451673683,
+      "tool": "edit.patch",
+      "ok": true,
+      "summary": "applied 1 hunk(s) across 1 file(s)",
+      "metadata": {
+        "changed": true,
+        "files": [
+          {
+            "bytes_after": 21259,
+            "bytes_before": 20675,
+            "changed": true,
+            "hunks": 1,
+            "line_ending": "lf",
+            "line_ending_before": "lf",
+            "line_endings_normalized": false,
+            "path": "migrate.py",
+            "revision": "3d29bbf9634094972a45e28648859f2fa81c428ad44701efa9df927b7b0cae15"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 1871,
+      "timestamp_ms": 1791451753143,
+      "tool": "edit.patch",
+      "ok": true,
+      "summary": "applied 1 hunk(s) across 1 file(s)",
+      "metadata": {
+        "changed": true,
+        "files": [
+          {
+            "bytes_after": 21224,
+            "bytes_before": 21259,
+            "changed": true,
+            "hunks": 1,
+            "line_ending": "lf",
+            "line_ending_before": "lf",
+            "line_endings_normalized": false,
+            "path": "migrate.py",
+            "revision": "6e7de8d245e1361740b5ee1e1b919d1649364c2085459d58f1f618b8825c1582"
+          }
+        ]
+      }
+    }
+  ],
+  "migration_write": {
+    "seq": 1323,
+    "timestamp_ms": 1791450735970,
+    "tool": "fs.write",
+    "ok": true,
+    "summary": "wrote 20675 bytes to migrate.py",
+    "metadata": {
+      "bytes": 20675,
+      "path": "migrate.py",
+      "revision": "712e424bad7107dbad50e7a59f4a684aeb92c00e176404b1b2ddfb4b93e0517f"
+    }
+  },
+  "git_unavailable_receipts": [
+    {
+      "seq": 728,
+      "timestamp_ms": 1791447408129,
+      "summary": "Git repository discovery found no repository for this workspace",
+      "operation_performed": false,
+      "git_precondition": {
+        "alternatives": [
+          "fs.list",
+          "fs.read"
+        ],
+        "evidence": "host_git_rev_parse_c_locale",
+        "kind": "repository_unavailable",
+        "retry_after": "repository_environment_changed",
+        "suggestion_only": true
+      }
+    },
+    {
+      "seq": 1183,
+      "timestamp_ms": 1791450041222,
+      "summary": "Git repository discovery found no repository for this workspace",
+      "operation_performed": false,
+      "git_precondition": {
+        "alternatives": [
+          "fs.list",
+          "fs.read"
+        ],
+        "evidence": "host_git_rev_parse_c_locale",
+        "kind": "repository_unavailable",
+        "retry_after": "repository_environment_changed",
+        "suggestion_only": true
+      }
+    },
+    {
+      "seq": 1717,
+      "timestamp_ms": 1791451512047,
+      "summary": "Git repository discovery found no repository for this workspace",
+      "operation_performed": false,
+      "git_precondition": {
+        "alternatives": [
+          "fs.list",
+          "fs.read"
+        ],
+        "evidence": "host_git_rev_parse_c_locale",
+        "kind": "repository_unavailable",
+        "retry_after": "repository_environment_changed",
+        "suggestion_only": true
+      }
+    }
+  ],
+  "git_operation_not_performed": true,
+  "no_grade_claim": true,
+  "no_root_intervention": true
+}

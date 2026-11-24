@@ -1,0 +1,105 @@
+{
+  "schema": "tb95.authorized-original-retest-readiness.v1",
+  "status": "PREPARED_BLOCKED_NOT_ADMITTED",
+  "prepared_at": "2026-10-16T04:01:24.927677+00:00",
+  "identity": "tb95-autonomous-e2e-runtime-delivery-closure-20261016",
+  "previous_completed_window": "tb95-autonomous-e2e-root-cause-actionability-linux-20261016",
+  "plan_sha256": "b5883fd78d04b993535d5fe4ef77230204af1e3ecec1810bbbcb0855aaf88374",
+  "program": {
+    "path": "target/tb95-runtime-delivery-repair-20261016/linux-agent-build-20261016/agent-tui",
+    "sha256": "bec1b0119889fbc5ea55d07837fcdaed74829e87a18b90a7305a419cf3c6c5da",
+    "bytes": 77593992,
+    "original_task_image_abi": "passed"
+  },
+  "configuration_and_budget": {
+    "equal_to_previous_complete_window_except": [
+      "identity",
+      "binary_relative",
+      "binary_sha256",
+      "grant_sha256",
+      "grant_expiration_ms"
+    ],
+    "budgets": {
+      "max_decisions": 400,
+      "max_attempts": 460,
+      "input_cap": 16000000,
+      "output_cap": 3276800,
+      "agent_wall_seconds": 28800
+    },
+    "model": "gpt-6-luna",
+    "api_protocol": "responses",
+    "reasoning_effort": "max",
+    "task_commit": "452bf305c6daa62fc59061d22133a7cbc7c1572e",
+    "task_tree_sha1": "5821e6e3b25686e6460eaa46faa350ae7ec9dd19",
+    "original_files": 40,
+    "controllers": 7,
+    "grant_entries": 10,
+    "task_image_sha256": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+    "verifier_image_sha256": "sha256:ef8c2eb446624c3e8a37f8487771b5b6dbe853e4b42cac856ef1f518b3a214ac",
+    "cached_images_verified": true,
+    "fresh_workspace": true,
+    "restored_state_or_old_feedback_imported": false
+  },
+  "admission": {
+    "runner_preflight": {
+      "supplier_calls": 0,
+      "provider_contacted": false,
+      "status": "NOT_READY",
+      "blockers": [
+        "harbor_python_runtime_unavailable"
+      ],
+      "source_files_verified": 40,
+      "binary_sha256": "bec1b0119889fbc5ea55d07837fcdaed74829e87a18b90a7305a419cf3c6c5da",
+      "no_probe_injection": true
+    },
+    "approved_cpaH_loopback_tcp_probe": true,
+    "managed_host_harbor_import_available": false,
+    "locked_images": {
+      "task": {
+        "available": true,
+        "pinned": true,
+        "match": true
+      },
+      "verifier": {
+        "available": true,
+        "pinned": true,
+        "match": true
+      },
+      "main": {
+        "available": true,
+        "pinned": true,
+        "match": true
+      },
+      "mysql-db": {
+        "available": true,
+        "pinned": true,
+        "match": true
+      },
+      "postgres-db": {
+        "available": true,
+        "pinned": true,
+        "match": true
+      },
+      "customer": {
+        "available": true,
+        "pinned": true,
+        "match": true
+      },
+      "redis": {
+        "available": true,
+        "pinned": true,
+        "match": true
+      }
+    },
+    "windows_task_slot_free": true,
+    "systemd_host_unit_created": false,
+    "supplier_requests": 0,
+    "usage_unknown": false
+  },
+  "stop_condition": "runner preflight has harbor_python_runtime_unavailable; provider was not contacted and the original plan permits no network fallback.",
+  "next_action": "Restore the original managed-host Harbor Python runtime for /usr/bin/python3 in WSL Ubuntu. Rerun supplier-zero preflight; only if clear, launch this fresh identity once through the existing Task Scheduler/systemd path.",
+  "automatic_replay_or_successor": false,
+  "historical_unknown_refunded_or_replayed": false,
+  "original_tb95_grade_unchanged": true,
+  "source_scope": "The 40 fixed task files and seven controller copies match the previous paid window."
+}

@@ -1,0 +1,116 @@
+{
+  "schema": "tb84.supervision_stopped.v1",
+  "automation_id": "tb84",
+  "status": "SUPERVISION_STOPPED",
+  "stopped_at_utc": "2026-10-11 23:10:39 UTC",
+  "app_delete_confirmed": true,
+  "app_delete_tool_result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Deleted automation in the app."
+      },
+      {
+        "type": "text",
+        "text": "{\"automationId\":\"tb84\",\"mode\":\"delete\",\"deleteStatus\":\"deleted\",\"snapshot\":{\"kind\":\"heartbeat\",\"name\":\"tb84\",\"rrule\":\"FREQ=MINUTELY;INTERVAL=5\"}}"
+      }
+    ],
+    "isError": false
+  },
+  "saved_trigger_absent": true,
+  "final_reports_saved_and_sha": [
+    {
+      "path": "docs/experiments/terminal-bench-pilot/TB84_FINAL_AUDIT_20261012.md",
+      "bytes": 2397,
+      "sha256": "94a5d70628603fa81e2cf37fe57aefb52e20fbb1a1971c11f09a26c4610af789"
+    },
+    {
+      "path": "docs/experiments/terminal-bench-pilot/TB84_FINAL_AUDIT_20261012.json",
+      "bytes": 180143,
+      "sha256": "7a8efa86406e19f717732e1f19d1bdc455ff618e01e5b3d426d1deaf7cded58d"
+    },
+    {
+      "path": "docs/experiments/terminal-bench-pilot/TB84_LONG_TASK_CONTINUATION_20261012.md",
+      "bytes": 2397,
+      "sha256": "94a5d70628603fa81e2cf37fe57aefb52e20fbb1a1971c11f09a26c4610af789"
+    },
+    {
+      "path": "docs/experiments/terminal-bench-pilot/TB84_LONG_TASK_CONTINUATION_20261012.json",
+      "bytes": 30506,
+      "sha256": "8a2dd62cdd69ea3171d3645893f78796c86cd932d5e1b4245bfc7af9a5d54508"
+    },
+    {
+      "path": "docs/experiments/terminal-bench-pilot/TB84_FINAL_INTERPRETATION_20261012.md",
+      "bytes": 6010,
+      "sha256": "9a85cbd49b3ca255fa60d7b1100759b34ef3ae2d8a3ad907359c0954b70ceb2e"
+    },
+    {
+      "path": "docs/experiments/terminal-bench-pilot/TB84_FINAL_INTERPRETATION_20261012.json",
+      "bytes": 22728,
+      "sha256": "d6835322302bac0dc5bdc5c1cc9634380b1c7f146a3f4da40330bc54da42b3bd"
+    }
+  ],
+  "legacy_paused": [
+    {
+      "id": "tb70",
+      "name": "TB70 原完整自主测评监督",
+      "status": "PAUSED"
+    },
+    {
+      "id": "tb71",
+      "name": "TB71 原完整自主测评监督",
+      "status": "PAUSED"
+    },
+    {
+      "id": "tb72",
+      "name": "TB72候选续做监督",
+      "status": "PAUSED"
+    },
+    {
+      "id": "tb72-coding",
+      "name": "TB72 coding 长测评监督",
+      "status": "PAUSED"
+    },
+    {
+      "id": "tb73",
+      "name": "TB73",
+      "status": "PAUSED"
+    },
+    {
+      "id": "tb74",
+      "name": "tb74",
+      "status": "PAUSED"
+    },
+    {
+      "id": "tb75",
+      "name": "tb75",
+      "status": "PAUSED"
+    }
+  ],
+  "prior_deleted_triggers_present": [],
+  "result": "FINAL_AUDITED_GRADED_FAILED",
+  "original_reward": 0,
+  "ctrf_executed": false,
+  "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+  "run_id": "0529207c-1912-4d4a-accd-c38afc17ff22",
+  "durable_task_status": "active",
+  "terminal_commit": false,
+  "native_exit": 1,
+  "host_exit": 0,
+  "windows_exit": 0,
+  "linux_unit": {
+    "ActiveState": "inactive",
+    "SubState": "dead",
+    "Result": "success",
+    "ExecMainCode": 0,
+    "ExecMainStatus": 0,
+    "observed_read_only": true
+  },
+  "unknown_input_reserved": 489745,
+  "unknown_output_reserved": 49152,
+  "historical_unknown_refunded_or_replayed": false,
+  "automatic_successor_budget_identity_recovery_or_success_loop": false,
+  "root_resource_deletions": 0,
+  "original_final_audited_files_overwritten": false,
+  "errata": "TB84_FINAL_INTERPRETATION_20261012.json corrects retained TB83 template labels without overwriting final audit reports"
+}

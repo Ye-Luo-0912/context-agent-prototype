@@ -1,0 +1,191 @@
+{
+  "status": "AUDITED_ZERO_SUPPLIER_STARTUP_FAILED",
+  "identity": "tb107-autonomous-e2e-validation-instance-20261019",
+  "audited_at_utc": "2026-10-19T04:01:06.226381+00:00",
+  "request_completed": false,
+  "original_paid_retest_ran": false,
+  "cause": "CachedOriginalDockerEnvironment.select_original_configuration hardcoded target parent; initial storage relocation missed this adapter boundary",
+  "source_before_execution_verified": 700,
+  "frozen_source_entries_verified_now": 700,
+  "current_source_drift_after_terminal_storage_repair": [
+    "scripts/terminal_bench_pilot/cached_original_environment.py",
+    "scripts/terminal_bench_pilot/run_autonomous_e2e.py",
+    "scripts/tests/test_terminal_bench_cached_environment.py"
+  ],
+  "post_terminal_repair_scope": "explicit original_evidence_root binds exact trial store; default target compatibility, role/source/image/resource checks retained; local 60-test suites passed; failed identity not replayed",
+  "binary_unchanged": true,
+  "controller_files_verified": 9,
+  "original_task_files_verified": 40,
+  "original_task_commit": "452bf305c6daa62fc59061d22133a7cbc7c1572e",
+  "original_task_tree_sha1": "5821e6e3b25686e6460eaa46faa350ae7ec9dd19",
+  "plan_sha256": "7e7457e12b0e66e3057028eab26e8f5a4b71e01eac390135e69de160204f8454",
+  "budgets": {
+    "max_decisions": 400,
+    "max_attempts": 460,
+    "input_cap": 16000000,
+    "output_cap": 3276800,
+    "agent_wall_seconds": 28800,
+    "host_max_seconds": 32400
+  },
+  "provider_ledger": {
+    "mode": "recovered_accounting_evidence",
+    "identity": "tb107-autonomous-e2e-validation-instance-20261019",
+    "may_resume": false,
+    "valid_records": 2,
+    "last_sha256": "12b6cc1b4725f37bdbb5b477084fab643e7ac64f2b75533d7b8d893c896f7502",
+    "counts_cover_only_valid_prefix": true,
+    "attempt_count_complete": true,
+    "ledger_error": null,
+    "admission_closed": true,
+    "usage_complete": true,
+    "requires_review": false,
+    "attempts_admitted": 0,
+    "attempts_settled": 0,
+    "input_tokens_committed": 0,
+    "cached_input_tokens_committed": 0,
+    "output_tokens_committed": 0,
+    "input_tokens_reserved": 0,
+    "output_tokens_reserved": 0,
+    "unresolved_attempts": [],
+    "limits": {
+      "input_cap": 16000000,
+      "max_requests": 460,
+      "output_cap": 3276800,
+      "reported_output_limit": 24576,
+      "reported_total_limit": 65536,
+      "requested_output": 16384
+    }
+  },
+  "provider_receipt_summary": {
+    "relay_closed": true,
+    "attempts": 0,
+    "active_calls_after_close": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "new_unknown": false
+  },
+  "run_result": {
+    "identity": "tb107-autonomous-e2e-validation-instance-20261019",
+    "supplier_calls": 0,
+    "official_grade": [],
+    "status": "ended_without_trial_result",
+    "observation_errors": [],
+    "pricing_basis": "user_supplied_reference_not_plus_invoice",
+    "plus_invoice_verified": false,
+    "harbor_pid": 1020,
+    "harbor_exit": 1,
+    "trials": [],
+    "observation": {
+      "schema": "agent.passive-e2e-observation.v1",
+      "observed_at_ms": 1792381457243,
+      "source": "host-visible Harbor event logs; availability may lag until collection",
+      "control_messages_sent": 0,
+      "application_probes_run": 0,
+      "trials": {}
+    },
+    "network_resources": {
+      "schema": "original-harbor-network-reservation.v1",
+      "identity": "tb107-autonomous-e2e-validation-instance-20261019",
+      "plan_sha256": "7e7457e12b0e66e3057028eab26e8f5a4b71e01eac390135e69de160204f8454",
+      "owner": "8b7100ed2b7246c1b0105d2c33f3d7e8",
+      "status": "ready",
+      "supplier_calls": 0,
+      "networks": {
+        "agent": {
+          "name": "context-agent-e2e-cd610b563a647288b33fa340-agent",
+          "state": "reserved",
+          "id": "24ffadc5bb74067531e0b1ea5b466d7f283fc5d791a023695e51dcbfc55ea881"
+        },
+        "verifier": {
+          "name": "context-agent-e2e-cd610b563a647288b33fa340-verifier",
+          "state": "released",
+          "id": "579e3c3476e1226bd9a47ae359b896032b6be5284065ebec6d8f26bc085a3629"
+        }
+      }
+    },
+    "source_unchanged": true
+  },
+  "host_exit": {
+    "identity": "tb107-autonomous-e2e-validation-instance-20261019",
+    "exit_code": 0,
+    "error_type": null,
+    "finished_at_ms": 1792381459583,
+    "official_grade_source": "original Harbor trial result; host exit is not a grade"
+  },
+  "windows_host_exit": {
+    "finished_at": "2026-10-19T03:44:19.8850786+00:00",
+    "is_official_grade": false,
+    "exit_code": 0,
+    "error_type": null,
+    "identity": "tb107-autonomous-e2e-validation-instance-20261019"
+  },
+  "judge_reward": null,
+  "original_18_tests": null,
+  "runtime_task_state": "not_created",
+  "runtime_persistent_completion": null,
+  "model_decisions": 0,
+  "repeat_comparison_available": false,
+  "repeat_comparison_reason": "No Runtime events or model tool trajectory was produced; zero calls cannot demonstrate optimization",
+  "evidence_relative": "experiment-evidence",
+  "all_new_evidence_outside_target": true,
+  "old_unknown_fences": {
+    "tb95": {
+      "attempts": [
+        147,
+        364,
+        393,
+        394
+      ],
+      "input_reserved": 973164,
+      "output_reserved": 98304
+    },
+    "tb97": {
+      "attempts": [
+        190
+      ],
+      "input_reserved": 167146,
+      "output_reserved": 24576
+    },
+    "tb100": {
+      "attempts": [
+        74,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        234
+      ],
+      "input_reserved": 1635097,
+      "output_reserved": 245760
+    },
+    "dotnet": "actual calls/tokens/invoice unknown; separate; no replay/refund",
+    "basis": "existing retained experiment reports; underlying original ledgers are presently missing"
+  },
+  "historical_raw_evidence_missing": true,
+  "old_reports_unchanged": true,
+  "application_probes": 0,
+  "control_messages": 0,
+  "replay": false,
+  "successor_created": false,
+  "stop_basis": "latest TB107 heartbeat explicitly limits supervision to this identity and prohibits restart/replay/new windows",
+  "limits": [
+    "No original agent task, model call or original grading occurred.",
+    "Host exit0 is not success; Harbor exited1 before environment construction.",
+    "Local storage tests do not constitute an end-to-end paid retest.",
+    "Historical original ledgers are missing; old unknown reservations are retained from reports, not re-audited."
+  ],
+  "monitoring_cleanup": {
+    "automation_id": "tb107",
+    "delete_status": "deleted",
+    "tool_acknowledgement": "automation_update mode=delete returned deleteStatus=deleted",
+    "completed_windows_scheduled_definition_removed": true,
+    "task_name": "ContextAgent-E2E-cd610b563a647288b33fa340",
+    "timestamp_utc": "2026-10-19T04:02:13.059527+00:00",
+    "paid_successor_created": false,
+    "raw_evidence_removed": false
+  }
+}

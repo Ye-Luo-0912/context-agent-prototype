@@ -1,0 +1,98 @@
+{
+  "status": "IMPLEMENTED_LOCAL_WITH_NATIVE_FACT_CHANNEL_GAP",
+  "date_shanghai": "2026-10-11",
+  "changed_source_files": [
+    "crates/agent-contracts/src/context.rs",
+    "crates/agent-contracts/src/discovery.rs",
+    "crates/agent-contracts/src/execution_facts.rs",
+    "crates/agent-contracts/src/schema_profile.rs",
+    "crates/agent-contracts/src/tool.rs",
+    "crates/agent-runtime/src/actor/mod.rs",
+    "crates/agent-runtime/src/actor/model.rs",
+    "crates/agent-runtime/src/actor/tools.rs",
+    "crates/agent-runtime/src/execution/body_cache.rs",
+    "crates/agent-runtime/src/execution/freshness.rs",
+    "crates/agent-runtime/src/execution/state.rs",
+    "crates/agent-runtime/src/execution/tests.rs",
+    "crates/agent-runtime/src/opportunity.rs",
+    "crates/agent-runtime/src/process_session_feedback_tests.rs",
+    "crates/agent-runtime/src/prompt.rs",
+    "crates/agent-runtime/src/surface.rs",
+    "crates/agent-runtime/src/task.rs",
+    "crates/agent-runtime/tests/fs_read_feedback_budget.rs",
+    "crates/agent-runtime/tests/verification_progress_visibility.rs",
+    "crates/tool-runtime/src/registry.rs",
+    "crates/tool-runtime/src/tools/context.rs",
+    "crates/tool-runtime/src/tools/fs.rs",
+    "crates/tool-runtime/src/tools/mod.rs",
+    "crates/tool-runtime/src/tools/process.rs",
+    "crates/tool-runtime/src/tools/session.rs",
+    "crates/tool-runtime/src/tools/verify.rs"
+  ],
+  "source_count": 518,
+  "frozen_manifest_sha256": "07785faec895b4972a581749bc27f46db2c281e36aae2f10d329967335df996e",
+  "repairs": {
+    "tool_semantics": "preserve schema annotations and explicit operation/identity semantics; compact narrative only",
+    "discovery": "attempt accounting only; no quota/fingerprint-based refusal or hidden search op",
+    "context": "same-revision windows share old32KiB/4row cap; exact foreground exposure reuse, mutations still fenced",
+    "packing": "optional history omitted before advice, advice before required evidence; final assembly accounting unchanged",
+    "validation": "native host invocation windows and observed source epochs persist/project; loaded service version and continuous requirement coverage remain unknown without matching evidence",
+    "test_fixture": "async wait allows actual Tokio SIGCHLD reap; strict proc-disappearance assertion retained"
+  },
+  "validation": {
+    "windows_libs": {
+      "agent_contracts": {
+        "passed": 202,
+        "ignored": 0
+      },
+      "agent_runtime": {
+        "passed": 500,
+        "ignored": 1
+      },
+      "tool_runtime": {
+        "passed": 343,
+        "ignored": 1
+      }
+    },
+    "windows_actual_request_tests": 9,
+    "windows_additional_boundary_tests": 34,
+    "linux_libs_initial": {
+      "contracts": 202,
+      "runtime": 502,
+      "runtime_ignored": 1,
+      "tool_runtime_passed": 341,
+      "tool_runtime_failed": 4
+    },
+    "linux_native_tool_suite_before_reap_fixture_fix": {
+      "passed": 344,
+      "failed": 1,
+      "ignored": 1
+    },
+    "linux_native_failed_cases_after_fix": "4 targeted tests passed; killed zombie proved while synchronous Tokio thread was blocked; no active application process was signalled",
+    "linux_actual_request_tests": 9,
+    "python_harness": {
+      "tests": 28,
+      "skipped": 3
+    },
+    "workspace_all_targets": "passed",
+    "clippy_six_packages_all_targets_D_warnings": "passed",
+    "initial_errors_retained": "missing optional fields in test fixtures, old expectation strings, temporary clock helper symbol, legacy JSON fixture fields, single-turn test fixture max16 changed to32, Linux fixture/environment failures; all corrected/preserved logs"
+  },
+  "limits": [
+    "repository mechanisms and focused behavior verified; no claim of complete business or long-duration stability",
+    "host window is an invocation interval, not continuous coverage or running deployment identity",
+    "source/code and tests remain local uncommitted; not a main/CI claim"
+  ],
+  "new_full_test_authorized": true,
+  "human_candidate_repairs": 0,
+  "new_provider_calls_before_launch": 0,
+  "native_integration_gap": {
+    "observed": true,
+    "actual_tool_semantics_preserved": true,
+    "actual_invocation_window_projection": false,
+    "cause": "OutputAuthority applies take_runtime_diagnosis; RESERVED_RUNTIME_METADATA_KEYS includes _execution_facts",
+    "source": "crates/agent-core/src/authority.rs:300",
+    "remaining": "trusted dispatcher facts through Core/broker normalization and true Native composition regression",
+    "policy": "keep TB82 frozen/in-flight; complete remaining authorized repair after ended audit; no automatic new paid budget"
+  }
+}

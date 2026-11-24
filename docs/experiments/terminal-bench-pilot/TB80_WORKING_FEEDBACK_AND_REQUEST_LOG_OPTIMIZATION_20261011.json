@@ -1,0 +1,103 @@
+{
+  "status": "IMPLEMENTED_LOCAL_VALIDATED_NOT_COMMITTED",
+  "scope": "repository agent feedback, schema consistency and opt-in complete model-request logging",
+  "changed_files": {
+    "crates/agent-compose/src/lib.rs": "b977cc7bfebb8e66387aec7dc1c2da5cf21c2f1e6e16e03df34179e5e9b08638",
+    "crates/agent-compose/src/model_request_log.rs": "7db883bb6110efbfe2ee1ca2437aec319b6e9e8472a2d3eb591735fddaa9c6da",
+    "crates/agent-contracts/src/event.rs": "7b511e02150ffa5257c391010e97456d7687b205896127658f675856a95a3cb0",
+    "crates/agent-eval/src/bundle.rs": "9e9ecd0857888f67307e1bb8493e2fbada91d84c6994a68422820ba10273d86a",
+    "crates/agent-eval/src/metrics.rs": "57683d84503856e1d3225aae7d49939692aed24db8c050062ed3ed4b6abb477c",
+    "crates/agent-runtime/src/actor/model.rs": "ce18c450bba637821694d5f6cce7631140c11f49d3e87d5dc025e928040ecc33",
+    "crates/agent-runtime/src/execution/state.rs": "6fde23d36d53366b7297be43a32b00f0ac410abf5226739406504bdd65ba089e",
+    "crates/agent-runtime/src/execution/tests.rs": "3c4a875dc5751eb4a87b73f2f3800587c2f7b79d331cf64950e0c29297cfb1b3",
+    "crates/agent-runtime/src/prompt.rs": "85948173cf33ef86ec162cf3e8d9970d376ee65b2300578c89df891e36f4078d",
+    "crates/provider-openai/src/lib.rs": "b877b01147ea0811a0490649b24457cfe7b4058c916e6d16e1ee46cafe35f9da",
+    "crates/tool-runtime/src/tools/task_manage.rs": "e77b4f4eb3a12063f480016e56f88907e0ad88777e139f1ec5b74b89e77e2ea2",
+    "scripts/terminal_bench_pilot/harbor_agent.py": "4da96402ef87e72dc6bce5773a3dfa5772ddb753734a845b330f29eef53ceed6"
+  },
+  "default_full_prompt_logging": false,
+  "activation_env": "AGENT_DEBUG_MODEL_REQUEST_DIR",
+  "recording_boundary": "each wrapped provider transport invocation, inside retry; not HTTP admission proof",
+  "raw_prompt_stdout": false,
+  "http_auth_headers_logged": false,
+  "request_body_limit_bytes": 4194304,
+  "capture_instance_reservation_limit_bytes": 268435456,
+  "writer_wait_limit_ms": 100,
+  "max_active_private_writers": 4,
+  "paid_tests_started": 0,
+  "candidate_repairs": 0,
+  "old_evidence_unchanged": 76,
+  "windows_libraries": {
+    "agent-compose": 55,
+    "agent-contracts": 201,
+    "agent-runtime": 495,
+    "provider-openai": 188,
+    "tool-runtime": 343
+  },
+  "ignored": {
+    "agent-runtime": 1,
+    "tool-runtime": 1
+  },
+  "runtime_integrations_passed": 13,
+  "actor_protocol_tests_passed": 2,
+  "eval_accounting_passed": 1,
+  "adapter_python": {
+    "tests": 30,
+    "skipped": 1
+  },
+  "linux_recording_tests_passed_at_previous_checkpoint": 4,
+  "limitations": [
+    "task quality/token reduction not established by local regressions",
+    "deployment instance/source version and requirement coverage remain a later slice",
+    "debug files are local evidence data, not checkpoint/restore/retry authority"
+  ],
+  "validation_logs": {
+    "optimization-lib-tests-final.log": {
+      "relative": "target\\tb80-rootcause-analysis-20261011\\optimization-lib-tests-final.log",
+      "sha256": "df1585c7db3f3a4461d0bbed949bb8be10d6f3b3814a09ca2fa5fb4aa4b25548"
+    },
+    "optimization-compose-final.log": {
+      "relative": "target\\tb80-rootcause-analysis-20261011\\optimization-compose-final.log",
+      "sha256": "36961a9d36a41415df5f84ba3fcf7565303b6f79ddec4e18279ae40d8b1352a2"
+    },
+    "optimization-runtime-integration.log": {
+      "relative": "target\\tb80-rootcause-analysis-20261011\\optimization-runtime-integration.log",
+      "sha256": "236ef35b1fb0188aecce34037428e50cbeb597cc588db749cb39010eed5c9ae2"
+    },
+    "optimization-actor-protocol.log": {
+      "relative": "target\\tb80-rootcause-analysis-20261011\\optimization-actor-protocol.log",
+      "sha256": "cb2cc1cfefb9ed7b3557baa4d9f857702b9802f8f2ef7829da62300f381355d9"
+    },
+    "optimization-eval-accounting.log": {
+      "relative": "target\\tb80-rootcause-analysis-20261011\\optimization-eval-accounting.log",
+      "sha256": "8a408a61bd01819fd1dd587bb71031a09bb6eb976cfa661750b3363a8d9400e6"
+    },
+    "optimization-adapter-tests.log": {
+      "relative": "target\\tb80-rootcause-analysis-20261011\\optimization-adapter-tests.log",
+      "sha256": "ae31bb4927bbae0671b294a63b377afe09d8359f05bbf395f4a122e0235e1baa"
+    },
+    "optimization-workspace-check-final.log": {
+      "relative": "target\\tb80-rootcause-analysis-20261011\\optimization-workspace-check-final.log",
+      "sha256": "57f07991922c8c8f4624536498778a5c7ce91781ef06cf96299c3ecdc6261966"
+    },
+    "optimization-clippy-final.log": {
+      "relative": "target\\tb80-rootcause-analysis-20261011\\optimization-clippy-final.log",
+      "sha256": "727eb0006ffe6a9c0ca9bdcd125a840a2811bb291b6e8d9381e3d4521547393f"
+    },
+    "optimization-linux-log-tests.log": {
+      "relative": "target\\tb80-rootcause-analysis-20261011\\optimization-linux-log-tests.log",
+      "sha256": "f57906bc66467c17cb3579f277ba7a5d667f8bd89b89075570e933500233349e"
+    },
+    "optimization-fmt-check-final.log": {
+      "relative": "target\\tb80-rootcause-analysis-20261011\\optimization-fmt-check-final.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "final_delivery_checks": {
+    "workspace_all_targets": "PASS",
+    "six_package_clippy_all_targets_D_warnings": "PASS",
+    "fmt_check": "PASS",
+    "doc_consistency": "PASS (13 live docs)",
+    "git_diff_check": "PASS"
+  }
+}

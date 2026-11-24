@@ -1,0 +1,58 @@
+{
+  "schema": "tb78.working_set_repeat_feedback.v1",
+  "scope": "current production Runtime; offline tests; original TB78 evidence preserved",
+  "failure_lifecycle": {
+    "retire_only_with": "exact matching success or typed blocker-specific condition change",
+    "unresolved_outside_scope": "still open; scope changes only projection priority",
+    "bounded_hot_set": 32,
+    "overflow": "durable historical events retained; conservative unresolved sentinel, no automatic waiver"
+  },
+  "current_scope_sources": [
+    "current user directive",
+    "TaskAnchor.current_interpretation",
+    "TaskAnchor.next_action",
+    "TaskAnchor.open_loops"
+  ],
+  "projection_changes": [
+    "exact resource-related failure and obligation rows first",
+    "same RoundExecutionSnapshot for prompt/tool/context consumers",
+    "do not infer resource dependency from process command text"
+  ],
+  "repeat_feedback_changes": [
+    "count exact path/revision/line-window BodyVisibleCurrent observations",
+    "guidance to use available evidence or fetch only missing ranges",
+    "later known mutation invalidates matching older hints",
+    "later unknown mutation invalidates older hints conservatively",
+    "later version change or failed read suppresses older hints",
+    "normal explicit reads and Core approval remain available"
+  ],
+  "verification": {
+    "windows_runtime_lib": {
+      "passed": 490,
+      "failed": 0,
+      "ignored": 1
+    },
+    "windows_integration": {
+      "passed": 9,
+      "targets": [
+        "failure_working_set_feedback",
+        "fs_read_exposure_feedback",
+        "fs_read_feedback_budget",
+        "fs_read_protocol_exposure",
+        "git_recovery_feedback"
+      ]
+    },
+    "linux": "runtime lib and same 9 integration cases passed; isolated /tmp target",
+    "clippy": "agent-runtime --lib and two affected integration targets -D warnings passed",
+    "fmt": "affected Rust files passed",
+    "documentation": "doc_consistency 13 live docs, normalized new report links and git diff --check passed"
+  },
+  "not_proven": [
+    "Real LLM adoption or reduced duplicate counts on a new paid trial",
+    "Resolution of original TB78 request failures and latency failure"
+  ],
+  "new_provider_calls": 0,
+  "frozen_candidate_edits": 0,
+  "old_unknown_reservations_cleared": 0,
+  "original_log_and_checkpoint_unchanged": true
+}

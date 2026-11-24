@@ -1,0 +1,16 @@
+Fixed meter.py; `meter.public` now passes 6/6 checks.
+
+Cause — it was aggregation order, not "rounding" per se
+The old code collected the first accepted row per job ID (dedupe was already right) and then did `(sum(seconds) + 59) // 60`: it summed all raw seconds and rounded the *grand total* up once. The contract is per-job: round each job's positive seconds up to whole minutes, then sum. Rounding once at the end lets each job's remainder share a single minute, so totals come out low whenever two or more jobs have partial minutes.
+
+The observation that distinguishes this from a plain rounding error is **OBS-A2P9** in controls.csv: two different accepted jobs of 21 s and 22 s are observed as **1** minute but the contract requires **2**. Aggregate-rounding gives (21+22+59)//60 = 1; per-job ceiling gives ceil(21/60)+ceil(22/60) = 1+1 = 2. So the defect is where the rounding is applied, which no aggregate report can show — consistent with incident.txt ("aggregate figures do not isolate the cause") and dashboard.txt (deployment mixed a rounding change with intake-feed changes). CONTROL-PASS (one 60 s job → 1) passes either way, confirming it doesn't discriminate; OBS-A2P9 does.
+
+Change made (meter.py)
+- Drops the whole-file `(sum + 59)//60`.
+- Keeps a `seen` set so each distinct job ID is counted once (first eligible occurrence wins).
+- Requires `row["state"] == "accepted"` exactly — no case-folding, no substring matching.
+- Adds `ceil(seconds/60)` (`-(-seconds // 60)`) per job, only for positive seconds, and skips zero/negative values.
+
+Finding outside the stated contract: the host's `meter.adjusted` recipe fails case 6 — `[{'id':'x','seconds':61,'state':'accepted'}, {'id':'x','seconds':0,'state':'retracted'}]` expects 0, i.e. it treats a later retraction event as revoking a previously accepted job. The stated requirement ("Only the exact state string 'accepted' is eligible", count each distinct accepted job once) has no revocation rule, so I did not implement it; it would change the requested behavior, and `meter.public` passes without it. If retraction-revocation is actually wanted, that is a separate, explicitly specified behavior (e.g. latest event per ID governs) that would need to be added deliberately.
+
+Residual ambiguity worth flagging: if one ID appears in several accepted rows, I use the first accepted occurrence only; the contract says count the ID once and doesn't define which seconds win in that case.

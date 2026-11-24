@@ -1,0 +1,360 @@
+{
+  "schema": "sse_wire_fragmentation.live_acceptance.v2",
+  "status": "V2_LOCAL_AND_REAL_BUFFERED_RESPONSES_PASSED",
+  "relay_mode": "bounded_coalesced_responses_v2",
+  "relay_sha256": "771f0491f100b2e2f9bdf6ae589dca73147102117c32997274f29241cac252ec",
+  "new_finding": "real stream random string obfuscation prevented v1 identical-metadata merging",
+  "padding_policy": "upstream default unchanged; fully buffered downstream merges padding and preserves last original string",
+  "provider_error_classification": {
+    "schema": "local.provider_error.sanitized.v1",
+    "matched_usage_records": [
+      {
+        "time_ms": 1791507199110,
+        "failed": 1,
+        "http_status": 400,
+        "diagnostic": {
+          "message_sha256": "9a5d6ee1d874718f6f6749ce9e31f825efd563f4982f053241578a119a5ba4b3",
+          "referenced_fields": [
+            "background"
+          ],
+          "classes": [
+            "unsupported"
+          ],
+          "phrases": [
+            "unsupported parameter"
+          ],
+          "error_keys": [
+            "message"
+          ],
+          "param": null,
+          "code": "other_or_absent",
+          "type": "other_or_absent"
+        }
+      }
+    ],
+    "log_sha256": "9bffcf765057c9ff47737ec267e1313939436dea23b9ac7ce9b71cc26044bc8a",
+    "log_errors": [
+      {
+        "message_sha256": "9a5d6ee1d874718f6f6749ce9e31f825efd563f4982f053241578a119a5ba4b3",
+        "referenced_fields": [
+          "background"
+        ],
+        "classes": [
+          "unsupported"
+        ],
+        "phrases": [
+          "unsupported parameter"
+        ],
+        "error_keys": [
+          "message"
+        ],
+        "param": null,
+        "code": "other_or_absent",
+        "type": "other_or_absent"
+      }
+    ],
+    "known_message_presence": {
+      "instructions are required": false,
+      "input must be a list": false,
+      "stream must be true": false,
+      "unsupported parameter": true,
+      "unsupported value": false,
+      "invalid value": false
+    }
+  },
+  "real_diagnostics": [
+    {
+      "identity": "tb78-sse-live-probe-20261009",
+      "result": {
+        "schema": "sse_wire_repair.live_probe.v1",
+        "identity": "tb78-sse-live-probe-20261009",
+        "model": "gpt-6-luna",
+        "api_protocol": "responses",
+        "reasoning_effort": "max",
+        "max_attempts": 1,
+        "retry_cap": 0,
+        "input_cap": 16000,
+        "output_cap_including_reservation": 4096,
+        "requested_output_cap": 2048,
+        "idle_seconds": 150,
+        "absolute_seconds": 180,
+        "functions_executed": 0,
+        "request_sha256": "7d089c761ec9752ca3b5802da180d3a35a3e0f6f0f2aaa83930572d997378818",
+        "relay_source_sha256": "4efee7c520f1439938fe797c7ae83bec7f45eed886f2dac2b07919fef9ad16fb",
+        "original_unknown_request_replayed": false,
+        "status": "FAILED_CLOSED",
+        "error_type": "HTTPError",
+        "client_http_status": 502,
+        "supplier_calls": 1,
+        "budget_unknown": true,
+        "budget_exceeded": false,
+        "input_reserved": 4847,
+        "output_reserved": 4096,
+        "ledger_error": null,
+        "all_settled": false
+      },
+      "committed_input": 0,
+      "committed_output": 0,
+      "cached_input": 0,
+      "reserved_input": 4847,
+      "reserved_output": 4096,
+      "user_reference_cost_nano_usd": 0,
+      "receipt_sha256": "bde44f93c7d42367e20e7c218c94e8a80ae0bd210aa7e65d767b8d5b2630fb53"
+    },
+    {
+      "identity": "tb78-sse-live-probe-r2-20261009",
+      "result": {
+        "schema": "sse_wire_repair.live_probe.v1",
+        "identity": "tb78-sse-live-probe-r2-20261009",
+        "model": "gpt-6-luna",
+        "api_protocol": "responses",
+        "reasoning_effort": "max",
+        "max_attempts": 1,
+        "retry_cap": 0,
+        "input_cap": 16000,
+        "output_cap_including_reservation": 4096,
+        "requested_output_cap": 2048,
+        "idle_seconds": 150,
+        "absolute_seconds": 180,
+        "functions_executed": 0,
+        "request_sha256": "c7916cb54d30c59577a185c0fa8330393e7cb90fb6374d42178c79c991e69110",
+        "relay_source_sha256": "4efee7c520f1439938fe797c7ae83bec7f45eed886f2dac2b07919fef9ad16fb",
+        "original_unknown_request_replayed": false,
+        "status": "PASS_REAL_BUFFERED_RESPONSES",
+        "corrected_field": "omit unsupported explicit background=false; default false retained",
+        "prior_diagnostic_unknown_retained": {
+          "identity": "tb78-sse-live-probe-20261009",
+          "input": 4847,
+          "output": 4096
+        },
+        "independent_diagnostic_total_attempt_cap": 2,
+        "combined_diagnostic_input_cap": 32000,
+        "combined_diagnostic_output_cap": 8192,
+        "client_http_status": 200,
+        "terminal_completed": true,
+        "emitted_function_calls": 1,
+        "marker_matched": true,
+        "delivered_bytes": 9673,
+        "supplier_calls": 1,
+        "budget_unknown": false,
+        "budget_exceeded": false,
+        "input_reserved": 0,
+        "output_reserved": 0,
+        "ledger_error": null,
+        "all_settled": true
+      },
+      "committed_input": 388,
+      "committed_output": 40,
+      "cached_input": 0,
+      "reserved_input": 0,
+      "reserved_output": 0,
+      "user_reference_cost_nano_usd": 235200,
+      "receipt_sha256": "49ce4fdb8edf61626a97f1d65dec98acadf2d7814d42f83465f052dc349a247f"
+    },
+    {
+      "identity": "tb78-sse-live-probe-metadata-20261009",
+      "result": {
+        "schema": "sse_wire_repair.live_probe.v1",
+        "identity": "tb78-sse-live-probe-metadata-20261009",
+        "model": "gpt-6-luna",
+        "api_protocol": "responses",
+        "reasoning_effort": "max",
+        "max_attempts": 1,
+        "retry_cap": 0,
+        "input_cap": 16000,
+        "output_cap_including_reservation": 4096,
+        "requested_output_cap": 2048,
+        "idle_seconds": 150,
+        "absolute_seconds": 180,
+        "functions_executed": 0,
+        "request_sha256": "c7916cb54d30c59577a185c0fa8330393e7cb90fb6374d42178c79c991e69110",
+        "relay_source_sha256": "4efee7c520f1439938fe797c7ae83bec7f45eed886f2dac2b07919fef9ad16fb",
+        "original_unknown_request_replayed": false,
+        "status": "PASS_REAL_BUFFERED_RESPONSES",
+        "corrected_field": "omit unsupported explicit background=false; default false retained",
+        "prior_diagnostic_unknown_retained": {
+          "identity": "tb78-sse-live-probe-20261009",
+          "input": 4847,
+          "output": 4096
+        },
+        "independent_diagnostic_total_attempt_cap": 2,
+        "combined_diagnostic_input_cap": 32000,
+        "combined_diagnostic_output_cap": 8192,
+        "client_http_status": 200,
+        "delta_metadata": {
+          "events": 10,
+          "fields": [
+            "item_id",
+            "obfuscation",
+            "output_index",
+            "type"
+          ],
+          "distinct_value_counts": {
+            "type": 1,
+            "item_id": 1,
+            "obfuscation": 10,
+            "output_index": 1
+          }
+        },
+        "additional_pure_diagnostic_attempts": 1,
+        "terminal_completed": true,
+        "emitted_function_calls": 1,
+        "marker_matched": true,
+        "delivered_bytes": 9673,
+        "supplier_calls": 1,
+        "budget_unknown": false,
+        "budget_exceeded": false,
+        "input_reserved": 0,
+        "output_reserved": 0,
+        "ledger_error": null,
+        "all_settled": true
+      },
+      "committed_input": 388,
+      "committed_output": 40,
+      "cached_input": 0,
+      "reserved_input": 0,
+      "reserved_output": 0,
+      "user_reference_cost_nano_usd": 235200,
+      "receipt_sha256": "419cbaea84b1f827657fea4f0480540cd0f1d55b81124afae60cac83eebae284"
+    },
+    {
+      "identity": "tb78-sse-live-probe-v2-20261009",
+      "result": {
+        "schema": "sse_wire_repair.live_probe.v1",
+        "identity": "tb78-sse-live-probe-v2-20261009",
+        "model": "gpt-6-luna",
+        "api_protocol": "responses",
+        "reasoning_effort": "max",
+        "max_attempts": 1,
+        "retry_cap": 0,
+        "input_cap": 16000,
+        "output_cap_including_reservation": 4096,
+        "requested_output_cap": 2048,
+        "idle_seconds": 150,
+        "absolute_seconds": 180,
+        "functions_executed": 0,
+        "request_sha256": "c7916cb54d30c59577a185c0fa8330393e7cb90fb6374d42178c79c991e69110",
+        "relay_source_sha256": "771f0491f100b2e2f9bdf6ae589dca73147102117c32997274f29241cac252ec",
+        "original_unknown_request_replayed": false,
+        "status": "PASS_REAL_BUFFERED_RESPONSES",
+        "corrected_field": "omit unsupported explicit background=false; default false retained",
+        "prior_diagnostic_unknown_retained": {
+          "identity": "tb78-sse-live-probe-20261009",
+          "input": 4847,
+          "output": 4096
+        },
+        "diagnostic_serial_ordinal": 4,
+        "all_diagnostic_total_attempt_cap": 4,
+        "all_diagnostic_input_cap": 64000,
+        "all_diagnostic_output_cap": 16384,
+        "client_http_status": 200,
+        "delta_metadata": {
+          "events": 1,
+          "fields": [
+            "item_id",
+            "obfuscation",
+            "output_index",
+            "type"
+          ],
+          "distinct_value_counts": {
+            "type": 1,
+            "item_id": 1,
+            "obfuscation": 1,
+            "output_index": 1
+          }
+        },
+        "additional_pure_diagnostic_attempts": 1,
+        "terminal_completed": true,
+        "emitted_function_calls": 1,
+        "marker_matched": true,
+        "delivered_bytes": 7449,
+        "supplier_calls": 1,
+        "budget_unknown": false,
+        "budget_exceeded": false,
+        "input_reserved": 0,
+        "output_reserved": 0,
+        "ledger_error": null,
+        "coalesced_delta_events": 9,
+        "obfuscation_events": 10,
+        "all_settled": true
+      },
+      "committed_input": 388,
+      "committed_output": 40,
+      "cached_input": 0,
+      "reserved_input": 0,
+      "reserved_output": 0,
+      "user_reference_cost_nano_usd": 235200,
+      "receipt_sha256": "03f98185ad0a118a21399b62a4934ab45d78fba61d8fde14deba65b29b542987"
+    }
+  ],
+  "supplier_attempts": 4,
+  "committed_input": 1164,
+  "committed_output": 120,
+  "cached_input": 0,
+  "new_unknown_input_retained": 4847,
+  "new_unknown_output_retained": 4096,
+  "user_reference_cost_nano_usd": 705600,
+  "pricing_not_plus_invoice": true,
+  "CPAH_internal_retries_incomplete": true,
+  "native_fixtures": [
+    {
+      "platform": "windows",
+      "raw_bytes": 10624296,
+      "forwarded_bytes": 99870,
+      "coalesced_delta_events": 32719,
+      "native_sha256": "43232bcf69336c217b401581efa7f6f84427e6bd8bdc32b576192aae00b259e9",
+      "file_matches": true,
+      "file_sha256": "007f7259aea79aefa4068917b801e8b9cb63b35f06aa8c2a1bfe49d2426a0823",
+      "checkpoint_saved": true,
+      "task_completed": false
+    },
+    {
+      "platform": "linux",
+      "raw_bytes": 10624296,
+      "forwarded_bytes": 99870,
+      "coalesced_delta_events": 32719,
+      "native_sha256": "5e6df12c7a74070dd9334f96e6741b2d6b8e6dddc8e476332a6bc4553d173c02",
+      "file_matches": true,
+      "file_sha256": "007f7259aea79aefa4068917b801e8b9cb63b35f06aa8c2a1bfe49d2426a0823",
+      "checkpoint_saved": true,
+      "task_completed": false
+    }
+  ],
+  "test_logs": {
+    "wire-budget-tests-v2-windows.log": {
+      "passed": 13,
+      "sha256": "a7ccaccef8d10dc415a58277f0646b7e15aa0386df12dfa92dfbfca155347252"
+    },
+    "wire-budget-tests-v2-linux.log": {
+      "passed": 13,
+      "sha256": "d211763eb23ef6cde818d055a880ee8892b5820c4d534a4e1cbffa7f2985cd01"
+    },
+    "relay-tests-v2-windows.log": {
+      "passed": 34,
+      "sha256": "2ca369aeb9be0eda6ed96bad5df38f173fd83096a8055299fa212f918f7e7447"
+    },
+    "relay-tests-v2-linux.log": {
+      "passed": 34,
+      "sha256": "04acc69a919f7a10a3d411d8089216ef4361e42912bcf5cff98e94ebdaa31a20"
+    }
+  },
+  "only_changed_frozen_controller": [
+    "credential_relay.py"
+  ],
+  "protected_tb77_sha256": {
+    "target/tb77-autonomous-e2e-session-observation-20261009/provider-receipt.json": "9c49b2e64bae5a30ecc553b37190b23393326a285e7464909410585e01e75d40",
+    "target/tb77-autonomous-e2e-session-observation-20261009/provider-attempt-ledger.jsonl": "7081f17b966ac963fca57eb16bed90167c7c22c5ec7231248b3eee4f1ebe81c4",
+    "target/tb77-autonomous-e2e-session-observation-20261009/provider-retry-evidence.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "target/tb77-autonomous-e2e-session-observation-20261009/run-result.json": "1b8ee3a28d492c91d59df17cee34efe71fe850c874285050eed0be0781ffe61d",
+    "target/tb77-autonomous-e2e-session-observation-20261009/plan.json": "8adf873bb72e2653c2cb5c43f32a9a6ba889129a1421ba6016185e906cc5fe7e",
+    "target/tb77-autonomous-e2e-session-observation-20261009/grants.json": "80be6f5f7605ac8e91a8b31f4223fc9e5d0d0b4b48722390296decd9b984cb00",
+    "docs/experiments/terminal-bench-pilot/TB77_FINAL_AUDIT_20261009.json": "b58993321e80dd89d8798e380883a0a5d65baf04eaa51d921d336bf472971358",
+    "docs/experiments/terminal-bench-pilot/TB77_SESSION_DIAGNOSTICS_AND_RETEST_20261009.json": "b15b30bd7719cdd9d83e730c1a02faee647a3aa1d28a676ce8fd7198a64da20c",
+    "docs/experiments/terminal-bench-pilot/TB77_SESSION_DIAGNOSTICS_AND_RETEST_20261009.md": "788c44c643eae99d6bf134aa4334b3c8f975c05ba9eb9d373d69fb98a8faf7a6"
+  },
+  "full_window_plan_sha256": "fb80c921ed3f6eff0aacff909db91d368d1d6c0611d24dfe212d3046e4a635b7",
+  "superseded_preparation_no_calls": "tb78-autonomous-e2e-sse-buffer-20261009",
+  "no_original_unknown_replay": true,
+  "real_natural_8mib_recurrence_observed": false,
+  "protocol_source": "https://developers.openai.com/api/reference/resources/responses/methods/create"
+}

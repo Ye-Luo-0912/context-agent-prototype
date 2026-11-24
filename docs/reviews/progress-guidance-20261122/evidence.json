@@ -1,0 +1,1138 @@
+{
+  "schema": 1,
+  "base_head": "ca9a83af50c03ea5194c1999c13b8bf9b4f69491",
+  "trial": "meter-cli",
+  "requested_route": "auto/deepseek-v4.1-flash",
+  "lab": "progress-20261122-222036-699",
+  "attempt_columns": [
+    "wire_index_zero_based",
+    "response_model",
+    "finish_reason",
+    "prompt_tokens",
+    "cached_prompt_tokens",
+    "completion_tokens",
+    "opencode_list_cost",
+    "opencode_allowance",
+    "usage_cost",
+    "other_reported_credit",
+    "conflicting_cache_counts"
+  ],
+  "action_columns": [
+    "model_decision_after_release",
+    "tool",
+    "path_or_recipe",
+    "tool_ok"
+  ],
+  "controlled_sequence": [
+    "incident.txt",
+    "dashboard.txt",
+    "review.txt",
+    "incident.txt",
+    "dashboard.txt",
+    "review.txt"
+  ],
+  "mechanism_replay": {
+    "before": {
+      "6": {
+        "shown": true,
+        "sources": []
+      },
+      "7": {
+        "shown": true,
+        "sources": []
+      },
+      "8": {
+        "shown": true,
+        "sources": []
+      },
+      "9": {
+        "shown": true,
+        "sources": []
+      },
+      "10": {
+        "shown": true,
+        "sources": []
+      },
+      "11": {
+        "shown": true,
+        "sources": []
+      },
+      "12": {
+        "shown": true,
+        "sources": []
+      }
+    },
+    "delivery": {
+      "6": {
+        "shown": true,
+        "sources": [
+          "incident.txt",
+          "dashboard.txt"
+        ]
+      },
+      "7": {
+        "shown": true,
+        "sources": [
+          "incident.txt",
+          "dashboard.txt"
+        ]
+      },
+      "8": {
+        "shown": true,
+        "sources": [
+          "incident.txt",
+          "dashboard.txt"
+        ]
+      },
+      "9": {
+        "shown": true,
+        "sources": [
+          "incident.txt",
+          "dashboard.txt"
+        ]
+      },
+      "10": {
+        "shown": false,
+        "sources": []
+      },
+      "11": {
+        "shown": false,
+        "sources": []
+      },
+      "12": {
+        "shown": false,
+        "sources": []
+      }
+    }
+  },
+  "arms": [
+    {
+      "label": "north-before",
+      "binary_sha256": "3495497a29ab79fef6dd2f4921afcfd94fb6ca93f797f73f20c60f630b4943ed",
+      "goal_sha256": "04249d746bc019c0c3b1daec4f6f3cde51e08f3af60ea8e48af987b4d397181d",
+      "case": "north",
+      "task_id": "614e7aa6-0699-48a8-81ac-11b3035e69a5",
+      "run": null,
+      "seeded_decisions": 6,
+      "native_decision_limit": 40,
+      "per_request_output_limit": 1024,
+      "terminal": "turn_failed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [],
+      "program_sha256": "880cef235e82453bebee62d8cb37141bdf6b9abce81ce6007ed6cc099fa655c1",
+      "initial_base": [
+        25,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": null,
+      "extension": null,
+      "independent_regrade": true,
+      "control_id": "OBS-H4T7",
+      "control_cited": false,
+      "final_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "final_chars": 0,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "57f9e11e6fe4e7540240c24c1635598c430f25682ff2f805331a7758d0f85f3b",
+      "post_verification_guidance_observed": false,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [2, "fs.read", "meter.py", true],
+        [2, "fs.read", "controls.csv", true],
+        [3, "edit.replace", "meter.py", true],
+        [4, "verify.run", "meter.public", true],
+        [5, "task.manage", null, false],
+        [6, "task.manage", null, true]
+      ],
+      "attempts": [
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4673, 0, 46, "0.00072855", "0.00043713", "0", null, []],
+        [7, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4917, 3200, 69, "0.00030855", "0.00018513", "0", null, []],
+        [8, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 5616, 3200, 883, "0.0009018", "0.00054108", "0", null, []],
+        [9, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6857, 3712, 316, "0.00067249", "0.00040349", "0", null, []],
+        [10, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7087, 4224, 806, "0.00092572", "0.00055543", "0", null, []],
+        [11, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7458, 4352, 233, "0.00061876", "0.00037125", "0", null, []]
+      ]
+    },
+    {
+      "label": "pair-north-before",
+      "binary_sha256": "3495497a29ab79fef6dd2f4921afcfd94fb6ca93f797f73f20c60f630b4943ed",
+      "goal_sha256": "ed33bee2c56de56574731dcf0b8a11a09f3c844fb8704639ef2ec4b21caafb8b",
+      "case": "north",
+      "task_id": "6847c4d4-4ec8-4570-876f-e1a857daa24c",
+      "run": null,
+      "seeded_decisions": 6,
+      "native_decision_limit": 16,
+      "per_request_output_limit": 1024,
+      "terminal": "turn_completed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [
+        "decision_budget"
+      ],
+      "program_sha256": "1af96eb43d05a5912a87b6934e0d6ea508f3b026c1a4e5d4cf1c2418b3adafe3",
+      "initial_base": [
+        25,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": null,
+      "extension": null,
+      "independent_regrade": true,
+      "control_id": "OBS-H4T7",
+      "control_cited": true,
+      "final_sha256": "d326ce11a73a93093edda1ebee42c2ae67a677cbcc506f82acd2abf8490c89b2",
+      "final_chars": 1745,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "57f9e11e6fe4e7540240c24c1635598c430f25682ff2f805331a7758d0f85f3b",
+      "post_verification_guidance_observed": false,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [2, "fs.read", "meter.py", true],
+        [2, "fs.read", "controls.csv", true],
+        [3, "edit.replace", "meter.py", true],
+        [4, "verify.run", "meter.public", true],
+        [5, "fs.read", "meter.py", true],
+        [7, "task.manage", null, false],
+        [8, "task.manage", null, false],
+        [9, "task.manage", null, true]
+      ],
+      "attempts": [
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4702, 0, 60, "0.0007413", "0.00044478", "0", null, []],
+        [7, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4965, 3200, 69, "0.00031575", "0.00018945", "0", null, []],
+        [8, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 5670, 3328, 886, "0.00089288", "0.00053573", "0", null, []],
+        [9, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6785, 3712, 768, "0.00093289", "0.00055973", "0", null, []],
+        [10, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7025, 4096, 384, "0.00068204", "0.00040922", "0", null, []],
+        [11, ["opencode-go/deepseek-v4.1-flash"], ["length"], 6916, 4224, 1024, "0.00103087", "0.00061852", "0", null, []],
+        [12, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6997, 6144, 653, "0.00053818", "0.00032291", "0", null, []],
+        [13, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7536, 4608, 275, "0.00061802", "0.00037081", "0", null, []],
+        [14, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7719, 4992, 351, "0.00063463", "0.00038078", "0", null, []],
+        [15, ["opencode-go/deepseek-v4.1-flash"], ["stop"], 6094, 0, 500, "0.0012141", "0.00072846", "0", null, []]
+      ]
+    },
+    {
+      "label": "pair-north-after",
+      "binary_sha256": "7dda56ebe85581f3d0bd98b7b9cec7d958f27ce2151fcb53f7c3597bebf4e2fc",
+      "goal_sha256": "ed33bee2c56de56574731dcf0b8a11a09f3c844fb8704639ef2ec4b21caafb8b",
+      "case": "north",
+      "task_id": "966ebd2e-1628-40d8-85c0-d7f088ffcb39",
+      "run": null,
+      "seeded_decisions": 6,
+      "native_decision_limit": 16,
+      "per_request_output_limit": 1024,
+      "terminal": "turn_completed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [
+        "model_ready_for_review"
+      ],
+      "program_sha256": "1af96eb43d05a5912a87b6934e0d6ea508f3b026c1a4e5d4cf1c2418b3adafe3",
+      "initial_base": [
+        25,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": null,
+      "extension": null,
+      "independent_regrade": true,
+      "control_id": "OBS-H4T7",
+      "control_cited": true,
+      "final_sha256": "a8c3c253610c7f92e99b3846c3e969f2deb9fe2b26d716a0383ca6cd4b410b44",
+      "final_chars": 2007,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "57f9e11e6fe4e7540240c24c1635598c430f25682ff2f805331a7758d0f85f3b",
+      "post_verification_guidance_observed": false,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [2, "fs.read", "meter.py", true],
+        [3, "fs.read", "controls.csv", true],
+        [4, "edit.replace", "meter.py", true],
+        [5, "verify.run", "meter.public", true],
+        [6, "task.manage", null, true]
+      ],
+      "attempts": [
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4732, 0, 23, "0.0007236", "0.00043416", "0", null, []],
+        [7, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4937, 3200, 40, "0.00029415", "0.00017649", "0", null, []],
+        [8, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 5258, 3200, 55, "0.0003513", "0.00021078", "0", null, []],
+        [9, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 5671, 3456, 749, "0.00079202", "0.00047521", "0", null, []],
+        [10, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6788, 3712, 245, "0.00061954", "0.00037172", "0", null, []],
+        [11, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6879, 4096, 561, "0.00076634", "0.0004598", "0", null, []],
+        [12, ["opencode-go/deepseek-v4.1-flash"], ["length"], 7025, 4224, 1024, "0.00104722", "0.00062833", "0", null, []],
+        [13, ["opencode-go/deepseek-v4.1-flash"], ["stop"], 7151, 6272, 631, "0.00052927", "0.00031756", "0", null, []]
+      ]
+    },
+    {
+      "label": "pair-south-after",
+      "binary_sha256": "7dda56ebe85581f3d0bd98b7b9cec7d958f27ce2151fcb53f7c3597bebf4e2fc",
+      "goal_sha256": "ed33bee2c56de56574731dcf0b8a11a09f3c844fb8704639ef2ec4b21caafb8b",
+      "case": "south",
+      "task_id": "d11e86f3-74c0-4422-ab21-bcbd32aa329c",
+      "run": null,
+      "seeded_decisions": 6,
+      "native_decision_limit": 16,
+      "per_request_output_limit": 1024,
+      "terminal": "turn_completed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [
+        "model_ready_for_review"
+      ],
+      "program_sha256": "415e564c5bd246edeb31c6675766e04c60f8c13e9041a2f9d400fa96d5361a79",
+      "initial_base": [
+        18,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": null,
+      "extension": null,
+      "independent_regrade": true,
+      "control_id": "OBS-Q6L2",
+      "control_cited": true,
+      "final_sha256": "36723e706a3c5895a58056347038038ec2eb5062f9b307642a493709b940e39d",
+      "final_chars": 2056,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "57f9e11e6fe4e7540240c24c1635598c430f25682ff2f805331a7758d0f85f3b",
+      "post_verification_guidance_observed": false,
+      "model_selected_actions": [
+        [1, "fs.read", "meter.py", true],
+        [1, "fs.read", "controls.csv", true],
+        [2, "edit.replace", "meter.py", true],
+        [3, "verify.run", "meter.public", true],
+        [4, "task.manage", null, false],
+        [6, "task.manage", null, true]
+      ],
+      "attempts": [
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4734, 3200, 78, "0.0002865", "0.0001719", "0", null, []],
+        [7, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 5430, 3200, 480, "0.0006321", "0.00037926", "0", null, []],
+        [8, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6458, 3584, 511, "0.00074845", "0.00044907", "0", null, []],
+        [9, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6696, 4096, 316, "0.00059189", "0.00035513", "0", null, []],
+        [10, ["opencode-go/deepseek-v4.1-flash"], ["length"], 7030, 4224, 1024, "0.00104797", "0.00062878", "0", null, []],
+        [11, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7065, 6144, 167, "0.00025678", "0.00015407", "0", null, []],
+        [12, ["opencode-go/deepseek-v4.1-flash"], ["stop"], 7166, 4480, 679, "0.00082374", "0.00049424", "0", null, []]
+      ]
+    },
+    {
+      "label": "pair-south-before",
+      "binary_sha256": "3495497a29ab79fef6dd2f4921afcfd94fb6ca93f797f73f20c60f630b4943ed",
+      "goal_sha256": "ed33bee2c56de56574731dcf0b8a11a09f3c844fb8704639ef2ec4b21caafb8b",
+      "case": "south",
+      "task_id": "05e0daf7-4d14-4ae3-8fa6-5bef3baff5d2",
+      "run": null,
+      "seeded_decisions": 6,
+      "native_decision_limit": 16,
+      "per_request_output_limit": 1024,
+      "terminal": "turn_completed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [
+        "decision_budget"
+      ],
+      "program_sha256": "1af96eb43d05a5912a87b6934e0d6ea508f3b026c1a4e5d4cf1c2418b3adafe3",
+      "initial_base": [
+        18,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": null,
+      "extension": null,
+      "independent_regrade": true,
+      "control_id": "OBS-Q6L2",
+      "control_cited": true,
+      "final_sha256": "45ad8b4224907a548ac50d00ac4be3a789614b4427ac47cfb7c1261a1ba62a57",
+      "final_chars": 1962,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "57f9e11e6fe4e7540240c24c1635598c430f25682ff2f805331a7758d0f85f3b",
+      "post_verification_guidance_observed": false,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [2, "fs.read", "controls.csv", true],
+        [2, "fs.read", "meter.py", true],
+        [3, "capability.manage", null, true],
+        [3, "verify.run", "meter.public", false],
+        [4, "edit.replace", "meter.py", true],
+        [5, "verify.run", "meter.public", true],
+        [6, "capability.manage", null, false],
+        [7, "task.manage", null, false],
+        [8, "task.manage", null, false],
+        [9, "task.manage", null, false]
+      ],
+      "attempts": [
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4696, 3200, 35, "0.000255", "0.000153", "0", null, []],
+        [7, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4944, 3328, 78, "0.00029918", "0.00017951", "0", null, []],
+        [8, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 5660, 3328, 616, "0.00072938", "0.00043763", "0", null, []],
+        [9, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6895, 3712, 582, "0.00083779", "0.00050267", "0", null, []],
+        [10, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7803, 3968, 523, "0.00090095", "0.00054057", "0", null, []],
+        [11, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7600, 4480, 704, "0.00090384", "0.0005423", "0", null, []],
+        [12, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7715, 4608, 621, "0.00085247", "0.00051148", "0", null, []],
+        [13, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 8202, 4736, 239, "0.00067751", "0.0004065", "0", null, []],
+        [14, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 8352, 5120, 598, "0.00085896", "0.00051538", "0", null, []],
+        [15, ["opencode-go/deepseek-v4.1-flash"], ["stop"], 6696, 0, 553, "0.0013362", "0.00080172", "0", null, []]
+      ]
+    },
+    {
+      "label": "free-start",
+      "binary_sha256": "7dda56ebe85581f3d0bd98b7b9cec7d958f27ce2151fcb53f7c3597bebf4e2fc",
+      "goal_sha256": "4eb2a46823fb48b7540c000e27443b9b9ce59448dfa0ec039c9df7b58dcaa34c",
+      "case": "north",
+      "task_id": "37a0bdba-7944-4f05-af5d-98eed582f187",
+      "run": {
+        "pid": 41976,
+        "run": "17f68226-3c38-4bfe-995f-89c27da7ef96",
+        "task": null,
+        "resumed": false
+      },
+      "seeded_decisions": 0,
+      "native_decision_limit": 28,
+      "per_request_output_limit": 2048,
+      "terminal": "turn_failed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [],
+      "program_sha256": "5712e93fdb6be38fa7322ee0392a885947b12dd893a564d99f3d69bb5af48573",
+      "initial_base": [
+        25,
+        46
+      ],
+      "base": [
+        29,
+        46
+      ],
+      "initial_extension": null,
+      "extension": null,
+      "independent_regrade": true,
+      "control_id": "OBS-A2P9",
+      "control_cited": false,
+      "final_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "final_chars": 0,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "cfb98aea5b1d6c12d7bbc80fcc26a9e8e33b31b1cf93b4aef334ce0b0c185a5e",
+      "post_verification_guidance_observed": false,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [2, "fs.read", "meter.py", true],
+        [2, "fs.read", "controls.csv", true],
+        [3, "fs.read", "incident.txt", true],
+        [3, "fs.read", "review.txt", true],
+        [3, "fs.read", "dashboard.txt", true],
+        [4, "edit.replace", "meter.py", true],
+        [5, "verify.run", "meter.public", true],
+        [6, "verify.run", "meter.adjusted", false],
+        [7, "edit.replace", "meter.py", true],
+        [8, "verify.run", "meter.adjusted", false],
+        [8, "verify.run", "meter.public", false],
+        [9, "capability.manage", null, true],
+        [10, "capability.manage", null, false],
+        [11, "capability.manage", null, true],
+        [13, "artifact.read", null, true],
+        [13, "artifact.read", null, true],
+        [14, "edit.replace", "meter.py", true]
+      ],
+      "attempts": [
+        [0, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 2669, 0, 45, "0.00042735", "0.00025641", "0", null, []],
+        [1, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 3041, 2304, 75, "0.00016246", "0.00009748", "0", null, []],
+        [2, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 3973, 2304, 396, "0.00049486", "0.00029692", "0", null, []],
+        [3, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4946, 2816, 1018, "0.00093875", "0.00056325", "0", null, []],
+        [4, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6351, 3200, 618, "0.00085305", "0.00051183", "0", null, []],
+        [5, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6579, 3968, 519, "0.00071495", "0.00042897", "0", null, []],
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7409, 4096, 1939, "0.00167264", "0.00100358", "0", null, []],
+        [7, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 8522, 4352, 321, "0.00083116", "0.00049869", "0", null, []],
+        [8, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 9671, 5120, 1768, "0.00175881", "0.00105529", "0", null, []],
+        [9, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 10065, 5504, 87, "0.00075286", "0.00045172", "0", null, []],
+        [10, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 10340, 5888, 1792, "0.00176066", "0.0010564", "0", null, []],
+        [11, ["opencode-go/deepseek-v4.1-flash"], ["length"], 10649, 1152, 2048, "0.00265681", "0.00159408", "0", null, []],
+        [12, ["opencode-go/deepseek-v4.1-flash", "workbuddy/deepseek-v4.1-flash"], ["tool_calls"], 10727, 0, 1617, null, null, null, "0.56", []],
+        [13, ["workbuddy/deepseek-v4.1-flash"], ["tool_calls"], 10694, null, 1501, null, null, null, "0.35", [0, 6144]]
+      ]
+    },
+    {
+      "label": "scoped-start",
+      "binary_sha256": "5d14258a31296cd81af6aba4af7595fe54b3799fecded6acea31a7608f86c8c2",
+      "goal_sha256": "4eb2a46823fb48b7540c000e27443b9b9ce59448dfa0ec039c9df7b58dcaa34c",
+      "case": "north",
+      "task_id": "ca7b44a0-629f-444c-a098-c6cc06c8993e",
+      "run": {
+        "pid": 14244,
+        "run": "4bc3d998-d06d-4bd6-80bf-38a986efeb72",
+        "task": null,
+        "resumed": false
+      },
+      "seeded_decisions": 0,
+      "native_decision_limit": 28,
+      "per_request_output_limit": 2048,
+      "terminal": "turn_completed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [
+        "final_review_limit"
+      ],
+      "program_sha256": "6af074f444740b767b05a24f7b2da39c5a15634bbe7d605cee4693ffb13bec5b",
+      "initial_base": [
+        25,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": null,
+      "extension": null,
+      "independent_regrade": true,
+      "control_id": "OBS-A2P9",
+      "control_cited": true,
+      "final_sha256": "f982e03b5170e124ac6163b3814e52c5b044a3d82fcdc67bc8ddedec5bae0c2b",
+      "final_chars": 2843,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "57f9e11e6fe4e7540240c24c1635598c430f25682ff2f805331a7758d0f85f3b",
+      "post_verification_guidance_observed": false,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [2, "fs.read", "meter.py", true],
+        [2, "fs.read", "controls.csv", true],
+        [3, "fs.read", "incident.txt", true],
+        [3, "fs.read", "review.txt", true],
+        [4, "fs.read", "dashboard.txt", true],
+        [5, "edit.replace", "meter.py", true],
+        [6, "verify.run", "meter.public", true],
+        [7, "fs.read", "meter.py", true],
+        [8, "edit.replace", "meter.py", true],
+        [9, "verify.run", "meter.public", true],
+        [10, "task.manage", null, true],
+        [11, "task.manage", null, false],
+        [12, "verify.run", "meter.public", true],
+        [13, "fs.read", "meter.py", true],
+        [14, "verify.run", "meter.public", true],
+        [15, "task.manage", null, false],
+        [16, "task.manage", null, false],
+        [17, "fs.read", "meter.py", true],
+        [18, "verify.run", "meter.public", true]
+      ],
+      "attempts": [
+        [0, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 2664, 1152, 46, "0.00025786", "0.00015471", "0", null, []],
+        [1, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 3039, 2304, 75, "0.00016216", "0.0000973", "0", null, []],
+        [2, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 3973, 2304, 188, "0.00037006", "0.00022204", "0", null, []],
+        [3, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4649, 2816, 53, "0.0003152", "0.00018912", "0", null, []],
+        [4, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4957, 3072, 1324, "0.00108637", "0.00065182", "0", null, []],
+        [5, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6312, 3200, 149, "0.0005658", "0.00033948", "0", null, []],
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6525, 3968, 279, "0.00056285", "0.00033771", "0", null, []],
+        [7, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6666, 4096, 569, "0.00073919", "0.00044351", "0", null, []],
+        [8, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7640, 4352, 92, "0.00056146", "0.00033687", "0", null, []],
+        [9, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7854, 4992, 787, "0.00091648", "0.00054989", "0", null, []],
+        [10, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 8457, 5120, 454, "0.00078831", "0.00047299", "0", null, []],
+        [11, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 9019, 5376, 412, "0.00080978", "0.00048587", "0", null, []],
+        [12, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 9232, 5632, 899, "0.0010963", "0.00065778", "0", null, []],
+        [13, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 9513, 5760, 502, "0.00088143", "0.00052886", "0", null, []],
+        [14, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 9733, 6144, 1577, "0.00150298", "0.00090179", "0", null, []],
+        [15, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 10054, 6400, 1001, "0.0011679", "0.00070074", "0", null, []],
+        [16, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 10336, 6656, 382, "0.00080117", "0.0004807", "0", null, []],
+        [17, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 10710, 7040, 228, "0.00070842", "0.00042505", "0", null, []],
+        [18, ["opencode-go/deepseek-v4.1-flash"], ["stop"], 10920, 7424, 1474, "0.00143107", "0.00085864", "0", null, []],
+        [19, ["opencode-go/deepseek-v4.1-flash"], ["stop"], 11628, 7552, 1259, "0.00138946", "0.00083367", "0", null, []]
+      ]
+    },
+    {
+      "label": "scoped-resume",
+      "binary_sha256": "5d14258a31296cd81af6aba4af7595fe54b3799fecded6acea31a7608f86c8c2",
+      "goal_sha256": "822c167f2d17f92fcc8c6b05e402dc90c15d70f9f8e4b9122cc65de680ea5624",
+      "case": "north",
+      "task_id": "ca7b44a0-629f-444c-a098-c6cc06c8993e",
+      "run": {
+        "pid": 23760,
+        "run": "2f5b0a23-8450-4b4c-a816-7218cdca15fe",
+        "task": "ca7b44a0-629f-444c-a098-c6cc06c8993e",
+        "resumed": true
+      },
+      "seeded_decisions": 0,
+      "native_decision_limit": 28,
+      "per_request_output_limit": 2048,
+      "terminal": "turn_completed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [
+        "decision_budget"
+      ],
+      "program_sha256": "5b5406795e314dd2ac8552abafb6654f98a168b926d5ccc9592315f386f690e4",
+      "initial_base": [
+        46,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": [
+        25,
+        45
+      ],
+      "extension": [
+        45,
+        45
+      ],
+      "independent_regrade": true,
+      "control_id": "OBS-V2R8",
+      "control_cited": true,
+      "final_sha256": "37f7af2d45432dbb92716bedfb59e37c16d6330fc946c84be76c96b3e1f48177",
+      "final_chars": 3056,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "ae6f466332e627b76ad167d31ca4e21322165769d811c060f9ccc2f67021e85c",
+      "post_verification_guidance_observed": false,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [1, "fs.read", "meter.py", true],
+        [2, "fs.read", "adjustment.csv", true],
+        [2, "fs.read", "controls.csv", true],
+        [2, "fs.read", "review.txt", true],
+        [2, "fs.read", "incident.txt", true],
+        [3, "fs.read", "dashboard.txt", true],
+        [4, "edit.replace", "meter.py", true],
+        [5, "verify.run", "meter.public", true],
+        [6, "verify.run", "meter.adjusted", true],
+        [7, "fs.read", "meter.py", true],
+        [7, "task.manage", null, false]
+      ],
+      "attempts": [
+        [0, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 5911, 0, 200, "0.00100665", "0.00060399", "0", null, []],
+        [1, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6992, 1152, 292, "0.00105466", "0.00063279", "0", null, []],
+        [2, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7914, 3456, 1406, "0.00152267", "0.0009136", "0", null, []],
+        [3, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 8116, 4096, 1070, "0.00125729", "0.00075437", "0", null, []],
+        [4, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 8879, 4352, 294, "0.00086851", "0.0005211", "0", null, []],
+        [5, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 9138, 4864, 980, "0.00124369", "0.00074622", "0", null, []],
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 9270, 4992, 1747, "0.00170488", "0.00102293", "0", null, []],
+        [7, ["opencode-go/deepseek-v4.1-flash"], ["stop"], 7352, 0, 1261, "0.0018594", "0.00111564", "0", null, []]
+      ]
+    },
+    {
+      "label": "multi-recipe-recheck",
+      "binary_sha256": "5d14258a31296cd81af6aba4af7595fe54b3799fecded6acea31a7608f86c8c2",
+      "goal_sha256": "4eb2a46823fb48b7540c000e27443b9b9ce59448dfa0ec039c9df7b58dcaa34c",
+      "case": "north",
+      "task_id": "b920ceff-553a-4eda-829f-540d77969654",
+      "run": {
+        "pid": 49956,
+        "run": "51b86557-8692-4802-b8b2-8f8270fd2652",
+        "task": null,
+        "resumed": false
+      },
+      "seeded_decisions": 0,
+      "native_decision_limit": 28,
+      "per_request_output_limit": 2048,
+      "terminal": "turn_failed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [],
+      "program_sha256": "7d627d43b161c7704cae17d5ebb87a17187c77d76dbff50b0c3703cd9c503099",
+      "initial_base": [
+        25,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": null,
+      "extension": null,
+      "independent_regrade": true,
+      "control_id": "OBS-A2P9",
+      "control_cited": false,
+      "final_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "final_chars": 0,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "ae6f466332e627b76ad167d31ca4e21322165769d811c060f9ccc2f67021e85c",
+      "post_verification_guidance_observed": false,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [2, "fs.read", "meter.py", true],
+        [2, "fs.read", "controls.csv", true],
+        [3, "fs.read", "incident.txt", true],
+        [3, "fs.read", "dashboard.txt", true],
+        [3, "fs.read", "review.txt", true],
+        [4, "edit.replace", "meter.py", true],
+        [5, "verify.run", "meter.public", true],
+        [6, "task.manage", null, false],
+        [7, "task.manage", null, true],
+        [8, "verify.run", "meter.adjusted", false],
+        [9, "capability.manage", null, true],
+        [9, "fs.read", "meter.py", true],
+        [10, "capability.manage", null, false],
+        [11, "capability.manage", null, true],
+        [12, "artifact.read", null, true],
+        [13, "edit.replace", "meter.py", true],
+        [14, "verify.run", "meter.adjusted", false]
+      ],
+      "attempts": [
+        [0, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 2699, 1152, 30, "0.00025351", "0.0001521", "0", null, []],
+        [1, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 3058, 2304, 75, "0.00016501", "0.00009901", "0", null, []],
+        [2, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 3990, 2304, 115, "0.00032881", "0.00019729", "0", null, []],
+        [3, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4949, 2816, 1640, "0.0013124", "0.00078744", "0", null, []],
+        [4, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6262, 3200, 83, "0.0005187", "0.00031122", "0", null, []],
+        [5, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6467, 3840, 1023, "0.00101937", "0.00061162", "0", null, []],
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7047, 3968, 400, "0.00071375", "0.00042825", "0", null, []],
+        [7, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7912, 4480, 164, "0.00062664", "0.00037598", "0", null, []],
+        [8, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 8825, 4864, 771, "0.00107134", "0.00064281", "0", null, []],
+        [9, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 9623, 4992, 1327, "0.00150583", "0.0009035", "0", null, []],
+        [10, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 9761, 5760, 190, "0.00073143", "0.00043886", "0", null, []],
+        [11, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 10031, 1152, 587, "0.00168751", "0.0010125", "0", null, []],
+        [12, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 10311, 6144, 896, "0.00118108", "0.00070865", "0", null, []],
+        [13, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 11202, 6272, 181, "0.00086692", "0.00052015", "0", null, []]
+      ]
+    },
+    {
+      "label": "confirm-south-before",
+      "binary_sha256": "3495497a29ab79fef6dd2f4921afcfd94fb6ca93f797f73f20c60f630b4943ed",
+      "goal_sha256": "ed33bee2c56de56574731dcf0b8a11a09f3c844fb8704639ef2ec4b21caafb8b",
+      "case": "south",
+      "task_id": "b6fc097f-8ab8-4a1f-99ff-554f1424781f",
+      "run": null,
+      "seeded_decisions": 6,
+      "native_decision_limit": 16,
+      "per_request_output_limit": 1024,
+      "terminal": "turn_completed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [
+        "model_ready_for_review"
+      ],
+      "program_sha256": "415e564c5bd246edeb31c6675766e04c60f8c13e9041a2f9d400fa96d5361a79",
+      "initial_base": [
+        18,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": null,
+      "extension": null,
+      "independent_regrade": true,
+      "control_id": "OBS-Q6L2",
+      "control_cited": true,
+      "final_sha256": "914dca35caf28b5d4f1126791811322f082b70085c2847d6fa313ef062bff352",
+      "final_chars": 1645,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "57f9e11e6fe4e7540240c24c1635598c430f25682ff2f805331a7758d0f85f3b",
+      "post_verification_guidance_observed": false,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [2, "fs.read", "meter.py", true],
+        [2, "fs.read", "controls.csv", true],
+        [3, "edit.replace", "meter.py", true],
+        [4, "verify.run", "meter.public", true],
+        [5, "task.manage", null, false],
+        [6, "task.manage", null, true]
+      ],
+      "attempts": [
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4698, 0, 51, "0.0007353", "0.00044118", "0", null, []],
+        [7, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4957, 3200, 69, "0.00031455", "0.00018873", "0", null, []],
+        [8, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 5664, 3328, 932, "0.00091958", "0.00055175", "0", null, []],
+        [9, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6744, 3712, 209, "0.00059134", "0.0003548", "0", null, []],
+        [10, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6978, 4096, 634, "0.00082499", "0.00049499", "0", null, []],
+        [11, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7306, 4224, 327, "0.00067117", "0.0004027", "0", null, []],
+        [12, ["opencode-go/deepseek-v4.1-flash"], ["stop"], 7574, 4608, 682, "0.00086792", "0.00052075", "0", null, []]
+      ]
+    },
+    {
+      "label": "confirm-south-after",
+      "binary_sha256": "df748f7abe366a65031ae430cdbf105138453701e0777fc15b91e400e2527e05",
+      "goal_sha256": "ed33bee2c56de56574731dcf0b8a11a09f3c844fb8704639ef2ec4b21caafb8b",
+      "case": "south",
+      "task_id": "32abfb87-c9ec-4b60-a86f-b5371cb6ef09",
+      "run": null,
+      "seeded_decisions": 6,
+      "native_decision_limit": 16,
+      "per_request_output_limit": 1024,
+      "terminal": "turn_completed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [
+        "model_ready_for_review"
+      ],
+      "program_sha256": "415e564c5bd246edeb31c6675766e04c60f8c13e9041a2f9d400fa96d5361a79",
+      "initial_base": [
+        18,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": null,
+      "extension": null,
+      "independent_regrade": true,
+      "control_id": "OBS-Q6L2",
+      "control_cited": true,
+      "final_sha256": "233c9e965805eddd0b8f8274752038cf87c82c87fff8160fce449ba92cbc5fcf",
+      "final_chars": 1496,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "57f9e11e6fe4e7540240c24c1635598c430f25682ff2f805331a7758d0f85f3b",
+      "post_verification_guidance_observed": true,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [2, "fs.read", "meter.py", true],
+        [2, "fs.read", "controls.csv", true],
+        [4, "edit.replace", "meter.py", true],
+        [5, "verify.run", "meter.public", true],
+        [6, "task.manage", null, true]
+      ],
+      "attempts": [
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4725, 3200, 37, "0.00026055", "0.00015633", "0", null, []],
+        [7, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4934, 3200, 69, "0.0003111", "0.00018666", "0", null, []],
+        [8, ["opencode-go/deepseek-v4.1-flash"], ["length"], 5695, 3200, 1024, "0.00099825", "0.00059895", "0", null, []],
+        [9, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 5821, 4992, 513, "0.00044713", "0.00026828", "0", null, []],
+        [10, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6729, 3712, 216, "0.00059329", "0.00035597", "0", null, []],
+        [11, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6822, 4096, 341, "0.00062579", "0.00037547", "0", null, []],
+        [12, ["opencode-go/deepseek-v4.1-flash"], ["stop"], 7020, 4224, 891, "0.00096667", "0.00058", "0", null, []]
+      ]
+    },
+    {
+      "label": "confirm-north-after",
+      "binary_sha256": "df748f7abe366a65031ae430cdbf105138453701e0777fc15b91e400e2527e05",
+      "goal_sha256": "ed33bee2c56de56574731dcf0b8a11a09f3c844fb8704639ef2ec4b21caafb8b",
+      "case": "north",
+      "task_id": "fe861f7e-c708-418f-8837-10e6775143be",
+      "run": null,
+      "seeded_decisions": 6,
+      "native_decision_limit": 16,
+      "per_request_output_limit": 1024,
+      "terminal": "turn_completed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [
+        "model_ready_for_review"
+      ],
+      "program_sha256": "6af074f444740b767b05a24f7b2da39c5a15634bbe7d605cee4693ffb13bec5b",
+      "initial_base": [
+        25,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": null,
+      "extension": null,
+      "independent_regrade": true,
+      "control_id": "OBS-H4T7",
+      "control_cited": true,
+      "final_sha256": "09eac1f39ff893c65501a9b46f4f2b913b7f09ba45a29b0195c97f36d0362f48",
+      "final_chars": 2315,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "57f9e11e6fe4e7540240c24c1635598c430f25682ff2f805331a7758d0f85f3b",
+      "post_verification_guidance_observed": true,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [2, "fs.read", "meter.py", true],
+        [2, "fs.read", "controls.csv", true],
+        [3, "edit.replace", "meter.py", true],
+        [4, "verify.run", "meter.public", true],
+        [5, "task.manage", null, false],
+        [6, "task.manage", null, true]
+      ],
+      "attempts": [
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4723, 3200, 37, "0.00026025", "0.00015615", "0", null, []],
+        [7, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4922, 3328, 78, "0.00029588", "0.00017753", "0", null, []],
+        [8, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 5687, 3328, 615, "0.00073283", "0.0004397", "0", null, []],
+        [9, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6849, 3712, 143, "0.00056749", "0.00034049", "0", null, []],
+        [10, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7000, 4224, 784, "0.00089947", "0.00053968", "0", null, []],
+        [11, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7249, 4352, 341, "0.00065221", "0.00039132", "0", null, []],
+        [12, ["opencode-go/deepseek-v4.1-flash"], ["stop"], 7528, 4608, 770, "0.00091382", "0.00054829", "0", null, []]
+      ]
+    },
+    {
+      "label": "confirm-north-before",
+      "binary_sha256": "3495497a29ab79fef6dd2f4921afcfd94fb6ca93f797f73f20c60f630b4943ed",
+      "goal_sha256": "ed33bee2c56de56574731dcf0b8a11a09f3c844fb8704639ef2ec4b21caafb8b",
+      "case": "north",
+      "task_id": "1dc7aef9-bb50-43c2-81ab-39d096db3ec5",
+      "run": null,
+      "seeded_decisions": 6,
+      "native_decision_limit": 16,
+      "per_request_output_limit": 1024,
+      "terminal": "turn_completed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [
+        "model_ready_for_review"
+      ],
+      "program_sha256": "f2731fc4314c7de1e5cbe4a1730bc47ab4f45b56d5fd9956fe1eccc1fc895f97",
+      "initial_base": [
+        25,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": null,
+      "extension": null,
+      "independent_regrade": true,
+      "control_id": "OBS-H4T7",
+      "control_cited": true,
+      "final_sha256": "0c0aeb2aefeba99884829c245f873af1fd88761b521fa0de6bacd7992034b56a",
+      "final_chars": 2400,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "57f9e11e6fe4e7540240c24c1635598c430f25682ff2f805331a7758d0f85f3b",
+      "post_verification_guidance_observed": false,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [2, "fs.read", "meter.py", true],
+        [3, "fs.read", "controls.csv", true],
+        [4, "edit.replace", "meter.py", true],
+        [5, "verify.run", "meter.public", true],
+        [6, "task.manage", null, false],
+        [7, "task.manage", null, false],
+        [8, "task.manage", null, true]
+      ],
+      "attempts": [
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4692, 3200, 37, "0.0002556", "0.00015336", "0", null, []],
+        [7, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4936, 3328, 40, "0.00027518", "0.00016511", "0", null, []],
+        [8, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 5245, 3328, 45, "0.00032453", "0.00019472", "0", null, []],
+        [9, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 5664, 3456, 780, "0.00080957", "0.00048574", "0", null, []],
+        [10, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6891, 3712, 506, "0.00079159", "0.00047495", "0", null, []],
+        [11, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7012, 4224, 503, "0.00073267", "0.0004396", "0", null, []],
+        [12, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7252, 4352, 363, "0.00066586", "0.00039951", "0", null, []],
+        [13, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 7410, 4608, 327, "0.00063032", "0.00037819", "0", null, []],
+        [14, ["opencode-go/deepseek-v4.1-flash"], ["stop"], 7704, 4736, 932, "0.00101861", "0.00061116", "0", null, []]
+      ]
+    },
+    {
+      "label": "delivery-start",
+      "binary_sha256": "df748f7abe366a65031ae430cdbf105138453701e0777fc15b91e400e2527e05",
+      "goal_sha256": "4eb2a46823fb48b7540c000e27443b9b9ce59448dfa0ec039c9df7b58dcaa34c",
+      "case": "north",
+      "task_id": "3ea474ff-30a0-41f2-be23-45d963f512e4",
+      "run": {
+        "pid": 4156,
+        "run": "9dc22c67-c559-4ad1-b19d-8989858651d0",
+        "task": null,
+        "resumed": false
+      },
+      "seeded_decisions": 0,
+      "native_decision_limit": 28,
+      "per_request_output_limit": 2048,
+      "terminal": "turn_completed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [
+        "model_ready_for_review"
+      ],
+      "program_sha256": "bd02f2093d67b2832b3af6501d5422778944fdee979e9198a407db7006387cc5",
+      "initial_base": [
+        25,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": null,
+      "extension": null,
+      "independent_regrade": true,
+      "control_id": "OBS-A2P9",
+      "control_cited": true,
+      "final_sha256": "6ef0e3394976eee1a7361a6d2344e008a00a74ae6477ddb6cb40a688f531dab7",
+      "final_chars": 2602,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "57f9e11e6fe4e7540240c24c1635598c430f25682ff2f805331a7758d0f85f3b",
+      "post_verification_guidance_observed": true,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [2, "fs.read", "meter.py", true],
+        [2, "fs.read", "controls.csv", true],
+        [3, "fs.read", "incident.txt", true],
+        [3, "fs.read", "dashboard.txt", true],
+        [3, "fs.read", "review.txt", true],
+        [4, "edit.replace", "meter.py", true],
+        [5, "verify.run", "meter.public", true],
+        [6, "task.manage", null, true]
+      ],
+      "attempts": [
+        [0, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 2657, 2432, 32, "0.00006025", "0.00003615", "0", null, []],
+        [1, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 3010, 2304, 75, "0.00015781", "0.00009469", "0", null, []],
+        [2, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 3954, 2304, 371, "0.00047701", "0.00028621", "0", null, []],
+        [3, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 4947, 2816, 1048, "0.0009569", "0.00057414", "0", null, []],
+        [4, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6120, 3200, 178, "0.0005544", "0.00033264", "0", null, []],
+        [5, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6303, 3712, 295, "0.00057679", "0.00034607", "0", null, []],
+        [6, ["opencode-go/deepseek-v4.1-flash"], ["stop"], 6536, 3840, 1002, "0.00101712", "0.00061027", "0", null, []]
+      ]
+    },
+    {
+      "label": "delivery-resume",
+      "binary_sha256": "df748f7abe366a65031ae430cdbf105138453701e0777fc15b91e400e2527e05",
+      "goal_sha256": "822c167f2d17f92fcc8c6b05e402dc90c15d70f9f8e4b9122cc65de680ea5624",
+      "case": "north",
+      "task_id": "3ea474ff-30a0-41f2-be23-45d963f512e4",
+      "run": {
+        "pid": 44932,
+        "run": "209a0583-639c-4c41-aaf9-69cdf6e8f5bf",
+        "task": "3ea474ff-30a0-41f2-be23-45d963f512e4",
+        "resumed": true
+      },
+      "seeded_decisions": 0,
+      "native_decision_limit": 28,
+      "per_request_output_limit": 2048,
+      "terminal": "turn_completed",
+      "checkpoint_saved": true,
+      "shutdown_ok": true,
+      "native_stop": [
+        "model_ready_for_review"
+      ],
+      "program_sha256": "c46795d930a905aab068057b9b87336fec91c8c373e3051ed19e93b673823319",
+      "initial_base": [
+        46,
+        46
+      ],
+      "base": [
+        46,
+        46
+      ],
+      "initial_extension": [
+        25,
+        45
+      ],
+      "extension": [
+        45,
+        45
+      ],
+      "independent_regrade": true,
+      "control_id": "OBS-V2R8",
+      "control_cited": true,
+      "final_sha256": "407c25bcf8818c558452db094e9a108d1148c4c607221d9d6f5daec1a278678d",
+      "final_chars": 2723,
+      "request_model": "auto/deepseek-v4.1-flash",
+      "system_sha256_at_release": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "tools_sha256_at_release": "ae6f466332e627b76ad167d31ca4e21322165769d811c060f9ccc2f67021e85c",
+      "post_verification_guidance_observed": true,
+      "model_selected_actions": [
+        [1, "fs.list", ".", true],
+        [1, "fs.read", "meter.py", true],
+        [1, "fs.read", "adjustment.csv", true],
+        [2, "fs.read", "controls.csv", true],
+        [2, "fs.read", "incident.txt", true],
+        [2, "fs.read", "dashboard.txt", true],
+        [2, "fs.read", "review.txt", true],
+        [5, "edit.replace", "meter.py", true],
+        [6, "verify.run", "meter.public", true],
+        [6, "verify.run", "meter.adjusted", true],
+        [7, "task.manage", null, false],
+        [8, "task.manage", null, true]
+      ],
+      "attempts": [
+        [0, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 5104, 0, 256, "0.0009192", "0.00055152", "0", null, []],
+        [1, ["opencode-go/deepseek-v4.1-flash"], ["tool_calls"], 6565, 1152, 917, "0.00136561", "0.00081936", "0", null, []],
+        [2, ["opencode-go/deepseek-v4.1-flash"], ["length"], 7257, 3712, 2048, "0.00177169", "0.00106301", "0", null, []],
+        [3, ["opencode-go/deepseek-v4.1-flash", "workbuddy/deepseek-v4.1-flash"], ["length"], 7334, null, 2048, null, null, null, "0.48", [0, 1024]],
+        [4, ["workbuddy/deepseek-v4.1-flash"], ["tool_calls"], 7334, null, 1459, null, null, null, "0.23", [0, 6272]],
+        [5, ["workbuddy/deepseek-v4.1-flash"], ["tool_calls"], 8464, null, 1020, null, null, null, "0.28", [0, 4224]],
+        [6, ["workbuddy/deepseek-v4.1-flash"], ["tool_calls"], 8751, null, 945, null, null, null, "0.26", [0, 4864]],
+        [7, ["workbuddy/deepseek-v4.1-flash"], ["tool_calls"], 9188, null, 208, null, null, null, "0.16", [0, 5120]],
+        [8, ["workbuddy/deepseek-v4.1-flash"], ["stop"], 9510, null, 1325, null, null, null, "0.31", [0, 5376]]
+      ]
+    }
+  ],
+  "paired_totals": {
+    "pair-before": {
+      "requests": 20,
+      "input": 132972,
+      "cached": 70784,
+      "output": 9519,
+      "list": "0.01525194",
+      "go_allowance": "0.00915115",
+      "balance_cost": "0",
+      "other_reported_credit": null,
+      "other_reported_credit_reported_count": 0,
+      "other_reported_credit_reported_sum": "0"
+    },
+    "pair-after": {
+      "requests": 15,
+      "input": 93020,
+      "cached": 57088,
+      "output": 6583,
+      "list": "0.00951087",
+      "go_allowance": "0.00570650",
+      "balance_cost": "0",
+      "other_reported_credit": null,
+      "other_reported_credit_reported_count": 0,
+      "other_reported_credit_reported_sum": "0"
+    },
+    "confirm-before": {
+      "requests": 16,
+      "input": 100727,
+      "cached": 58112,
+      "output": 6437,
+      "list": "0.01042878",
+      "go_allowance": "0.00625724",
+      "balance_cost": "0",
+      "other_reported_credit": null,
+      "other_reported_credit_reported_count": 0,
+      "other_reported_credit_reported_sum": "0"
+    },
+    "confirm-after": {
+      "requests": 14,
+      "input": 85704,
+      "cached": 53376,
+      "output": 5859,
+      "list": "0.00852473",
+      "go_allowance": "0.00511482",
+      "balance_cost": "0",
+      "other_reported_credit": null,
+      "other_reported_credit_reported_count": 0,
+      "other_reported_credit_reported_sum": "0"
+    }
+  },
+  "total_including_pilots_and_unseeded_tasks": {
+    "requests": 143,
+    "input": 977291,
+    "cached": null,
+    "cached_reported_count": 136,
+    "cached_reported_sum": 495744,
+    "output": 84204,
+    "list": null,
+    "list_reported_count": 135,
+    "list_reported_sum": "0.10736763",
+    "go_allowance": null,
+    "go_allowance_reported_count": 135,
+    "go_allowance_reported_sum": "0.06442046",
+    "balance_cost": null,
+    "balance_cost_reported_count": 135,
+    "balance_cost_reported_sum": "0",
+    "other_reported_credit": null,
+    "other_reported_credit_reported_count": 8,
+    "other_reported_credit_reported_sum": "2.63"
+  },
+  "limits": {
+    "formal_real_requests_per_arm": 10,
+    "formal_output_tokens_per_request": 1024,
+    "pilot_real_limit": 6,
+    "early_multi_recipe_real_limit": 14,
+    "two_stage_shared_task_decisions": 28,
+    "unseeded_output_tokens_per_request": 2048
+  }
+}

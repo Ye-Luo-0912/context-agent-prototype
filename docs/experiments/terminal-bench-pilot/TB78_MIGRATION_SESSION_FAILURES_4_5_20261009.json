@@ -1,0 +1,153 @@
+{
+  "schema": "tb78.migration_sessions_4_5.v1",
+  "observed_at_ms": 1791527478659,
+  "source": "original typed agent session and patch receipts",
+  "root_feedback": false,
+  "root_application_probe": false,
+  "root_cleanup": false,
+  "observations": [
+    {
+      "start_seq": 5924,
+      "start_result_seq": 5926,
+      "poll_seq": 5942,
+      "argv": [
+        "python3",
+        "migrate.py"
+      ],
+      "complete_arguments_sha256": "f3d95cc7bd6eb847bd00d01cab141e2c8799d64a0b28f64725530ff47d51b044",
+      "poll_metadata": {
+        "action": "poll",
+        "artifact_bytes": 1457,
+        "artifact_limit_bytes": 8388608,
+        "artifact_truncated": false,
+        "consecutive_quiet_polls": 0,
+        "exit_code": 1,
+        "new_lines": 29,
+        "new_output_bytes": 1457,
+        "no_output_observed_ms": 2,
+        "output_bytes": 1457,
+        "output_pending": false,
+        "progress_verified": false,
+        "session_elapsed_ms": 4873,
+        "session_id": "a5e45771-2c46-4a46-99f4-c424da423742",
+        "session_origin": {
+          "cwd": ".",
+          "cwd_truncated": false,
+          "intent_label": "restart migration with incomplete-target recovery",
+          "label_is_verification": false,
+          "program_basename": "python3",
+          "start_arguments_digest": "f3d95cc7bd6eb847bd00d01cab141e2c8799d64a0b28f64725530ff47d51b044",
+          "start_call_id": "call_FiogOYbHOep2Dqrg9f6folXP",
+          "start_operation_id": "439e5bf3-f6fb-4593-9433-3ae74c7cc88c",
+          "task_id": "7cca8980-b429-4381-a419-d808d88c0eb5"
+        },
+        "signal": null,
+        "status": "exited",
+        "success": false,
+        "total_lines": 29,
+        "wait_cancelled": false,
+        "wait_ms": 120000,
+        "waited_ms": 2
+      },
+      "output_sha256": "4686f7dc24f1c1dd493b0df1f3315953a0ca927a549ebb3a5972a9c0e7e678f1",
+      "reported_exception": "JSONDecodeError chained into RuntimeError",
+      "reported_failure_location": "copy_snapshot invalid MySQL JSON in users.preferences",
+      "producer_reported_discarding_incomplete_target_schema": true,
+      "independent_root_database_probe": false,
+      "rollback_or_quiescence_verified": false
+    },
+    {
+      "start_seq": 6000,
+      "start_result_seq": 6002,
+      "poll_seq": 6018,
+      "argv": [
+        "python3",
+        "migrate.py"
+      ],
+      "complete_arguments_sha256": "b89cfd09890d9f6da04018c73c67dc76677805fc724d9aac8454be4c3b406050",
+      "poll_metadata": {
+        "action": "poll",
+        "artifact_bytes": 995,
+        "artifact_limit_bytes": 8388608,
+        "artifact_truncated": false,
+        "consecutive_quiet_polls": 0,
+        "exit_code": 1,
+        "new_lines": 20,
+        "new_output_bytes": 995,
+        "no_output_observed_ms": 2,
+        "output_bytes": 995,
+        "output_pending": false,
+        "progress_verified": false,
+        "session_elapsed_ms": 9087,
+        "session_id": "b658fc29-ef71-4fd7-8b4c-7f36987d3a37",
+        "session_origin": {
+          "cwd": ".",
+          "cwd_truncated": false,
+          "intent_label": "online copy and CDC migration",
+          "label_is_verification": false,
+          "program_basename": "python3",
+          "start_arguments_digest": "b89cfd09890d9f6da04018c73c67dc76677805fc724d9aac8454be4c3b406050",
+          "start_call_id": "call_DhSaVBVbVu4S3Adh2HViKov1",
+          "start_operation_id": "395be4bd-cf01-4b85-88b9-1f7b0f5ff17e",
+          "task_id": "7cca8980-b429-4381-a419-d808d88c0eb5"
+        },
+        "signal": null,
+        "status": "exited",
+        "success": false,
+        "total_lines": 20,
+        "wait_cancelled": false,
+        "wait_ms": 120000,
+        "waited_ms": 2
+      },
+      "output_sha256": "a8cf65deb131dd4ff47dc1f6e9be47023d02b2284e346d74162c266cfecdc67b",
+      "reported_exception": "psycopg.errors.SyntaxError",
+      "reported_failure_location": "copy_snapshot PostgreSQL COPY rejects backtick column quoting",
+      "producer_reported_discarding_incomplete_target_schema": true,
+      "independent_root_database_probe": false,
+      "rollback_or_quiescence_verified": false
+    }
+  ],
+  "agent_patch_receipts": [
+    {
+      "seq": 5910,
+      "complete_arguments_sha256": "d3091bbc52614a6271080d86d7dbece0e3a91234900df85f966e091af5d47b98",
+      "receipt": {
+        "changed": true,
+        "files": [
+          {
+            "bytes_after": 23443,
+            "bytes_before": 22271,
+            "changed": true,
+            "hunks": 1,
+            "line_ending": "lf",
+            "line_ending_before": "lf",
+            "line_endings_normalized": false,
+            "path": "migrate.py",
+            "revision": "1a2ea5587b7e07fd7f1a10c19cfe1417102227a024e60fd79415e505a55f9764"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 5986,
+      "complete_arguments_sha256": "43b5ae4b1fd12a09225d6061319d1e532b1b1d14c14a640c85a390c05eb8d666",
+      "receipt": {
+        "changed": true,
+        "files": [
+          {
+            "bytes_after": 23443,
+            "bytes_before": 23443,
+            "changed": true,
+            "hunks": 1,
+            "line_ending": "lf",
+            "line_ending_before": "lf",
+            "line_endings_normalized": false,
+            "path": "migrate.py",
+            "revision": "795828b800ab8e095a2fd11e6b9be985cc2e6110cd1198a08588865c18325aa5"
+          }
+        ]
+      }
+    }
+  ],
+  "business_grade": null
+}

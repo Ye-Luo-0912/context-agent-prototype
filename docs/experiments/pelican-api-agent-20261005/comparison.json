@@ -1,0 +1,569 @@
+{
+  "schema": "pelican.api-vs-agent.comparison.v1",
+  "date_shanghai": "2026-10-05",
+  "generated_at_utc": "2026-10-04T19:38:49.295279+00:00",
+  "status": "ARTIFACT_COMPARISON_COMPLETE_CLEANUP_BLOCKED",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "max",
+  "protocol": "responses",
+  "mode": "standard/default",
+  "same_user_prompt_sha256": "abbda26d16bbb84d537e755d2fc4d5e23e1818892d154599beb1603d67113e17",
+  "upstream": "http://127.0.0.1:8317/v1",
+  "upstream_is_local_gateway": true,
+  "not_direct_to_api_openai_com": true,
+  "success_samples_per_arm": 1,
+  "generated_order": [
+    "agent",
+    "direct-compatible"
+  ],
+  "api_direct": {
+    "wall_s": 265.347975499928,
+    "error_type": null,
+    "response_status": "completed",
+    "artifact": {
+      "exists": true,
+      "bytes": 14347,
+      "sha256": "0617c2bf9fad7c6509df40407d9c47eddc51c5cbc701b3ab93c59e9304071957",
+      "xml_valid": true,
+      "svg_root": true,
+      "viewBox": "0 0 1200 800",
+      "text_elements": 0,
+      "image_elements": 0,
+      "script_elements": 0,
+      "external_hrefs": [],
+      "element_counts": {
+        "circle": 19,
+        "defs": 1,
+        "ellipse": 1,
+        "g": 11,
+        "linearGradient": 6,
+        "path": 42,
+        "rect": 1,
+        "stop": 13,
+        "svg": 1,
+        "use": 48
+      },
+      "structural_pass": true
+    },
+    "usage": {
+      "wire_attempts": 1,
+      "active_calls": 0,
+      "budget_unknown": false,
+      "non_retryable_unknown": false,
+      "relay_closed": true,
+      "attempts": [
+        {
+          "attempt": 1,
+          "state": "completed",
+          "admitted_at_ms": 1791142187600,
+          "response_headers_at_ms": 1791142188308,
+          "last_stream_activity_ms": 1791142452858,
+          "finished_at_ms": 1791142452895,
+          "input_tokens": 502,
+          "cached_input_tokens": 0,
+          "output_tokens": 14676,
+          "upstream_status_code": 200,
+          "response_completed": true,
+          "request_sha256": "06107536d324d576663786fbe9629ded7f331af1010fcc62f66abbabd2c64eb3",
+          "local_error_code": null,
+          "reported_reasoning_tokens": 9790,
+          "request_reasoning_effort": "max"
+        }
+      ],
+      "input_tokens": 502,
+      "cached_input_tokens": 0,
+      "output_tokens": 14676,
+      "reported_reasoning_tokens": 9790,
+      "provider_wait_s": 265.295
+    }
+  },
+  "repository_agent": {
+    "wall_s": 560.7068551001139,
+    "exit_code": 0,
+    "model_started": 4,
+    "model_used": 4,
+    "tool_started": 3,
+    "tool_finished": 3,
+    "session_end": {
+      "approval_denied": false,
+      "cancellation_ack": null,
+      "cancellation_error": null,
+      "cancellation_requested": false,
+      "checkpoint_artifact": "checkpoint-1791142079572-5873dc5a-6ba2-4274-9077-5fbe211615c8.json",
+      "checkpoint_retention_error": null,
+      "checkpoint_saved": true,
+      "event_drain_complete": true,
+      "exit": 0,
+      "kind": "session_end",
+      "round_budget": false,
+      "runtime_actor_closed": false,
+      "schema": "agent.headless.v1",
+      "status": "completed",
+      "stop": "turn_completed",
+      "task_completed": false,
+      "task_id": "7580553f-40f2-42b3-aab7-36cc7b9cfd0a",
+      "task_id_at_start": "7580553f-40f2-42b3-aab7-36cc7b9cfd0a",
+      "task_id_observed": true,
+      "task_snapshot_error": null,
+      "task_state": "awaiting_operator_review"
+    },
+    "artifact": {
+      "exists": true,
+      "bytes": 11005,
+      "sha256": "a53dfa4f2560349e414bb59b574360a7b01a5fa7a14f52d61047d1a114839237",
+      "xml_valid": true,
+      "svg_root": true,
+      "viewBox": "0 0 1200 800",
+      "text_elements": 0,
+      "image_elements": 0,
+      "script_elements": 0,
+      "external_hrefs": [],
+      "element_counts": {
+        "circle": 28,
+        "defs": 1,
+        "ellipse": 1,
+        "g": 22,
+        "line": 32,
+        "linearGradient": 2,
+        "path": 45,
+        "rect": 1,
+        "stop": 4,
+        "svg": 1
+      },
+      "structural_pass": true
+    },
+    "usage": {
+      "wire_attempts": 4,
+      "active_calls": 0,
+      "budget_unknown": false,
+      "non_retryable_unknown": false,
+      "relay_closed": true,
+      "attempts": [
+        {
+          "attempt": 1,
+          "state": "completed",
+          "admitted_at_ms": 1791141521653,
+          "response_headers_at_ms": 1791141522581,
+          "last_stream_activity_ms": 1791141613356,
+          "finished_at_ms": 1791141613365,
+          "input_tokens": 2097,
+          "cached_input_tokens": 0,
+          "output_tokens": 2167,
+          "upstream_status_code": 200,
+          "response_completed": true,
+          "request_sha256": "2271337944712f515f223d7e1bdd6af6a8f9b3c2ee16f85bedfd71d0796f0223",
+          "local_error_code": null,
+          "reported_reasoning_tokens": 2132,
+          "request_reasoning_effort": "max"
+        },
+        {
+          "attempt": 2,
+          "state": "completed",
+          "admitted_at_ms": 1791141613380,
+          "response_headers_at_ms": 1791141614194,
+          "last_stream_activity_ms": 1791142056140,
+          "finished_at_ms": 1791142056187,
+          "input_tokens": 2276,
+          "cached_input_tokens": 0,
+          "output_tokens": 10818,
+          "upstream_status_code": 200,
+          "response_completed": true,
+          "request_sha256": "aeab10304864cceebe7f7d70eb9ec1778b7bf6cab159bc60d685bc8af2a8c628",
+          "local_error_code": null,
+          "reported_reasoning_tokens": 5512,
+          "request_reasoning_effort": "max"
+        },
+        {
+          "attempt": 3,
+          "state": "completed",
+          "admitted_at_ms": 1791142056325,
+          "response_headers_at_ms": 1791142057131,
+          "last_stream_activity_ms": 1791142066094,
+          "finished_at_ms": 1791142066103,
+          "input_tokens": 7837,
+          "cached_input_tokens": 0,
+          "output_tokens": 116,
+          "upstream_status_code": 200,
+          "response_completed": true,
+          "request_sha256": "b7e2f895bed5c523976d0f9a52790aa54724d8a56ec57ae8a8cd6e4762f7d9d7",
+          "local_error_code": null,
+          "reported_reasoning_tokens": 74,
+          "request_reasoning_effort": "max"
+        },
+        {
+          "attempt": 4,
+          "state": "completed",
+          "admitted_at_ms": 1791142066132,
+          "response_headers_at_ms": 1791142066817,
+          "last_stream_activity_ms": 1791142079550,
+          "finished_at_ms": 1791142079560,
+          "input_tokens": 7350,
+          "cached_input_tokens": 0,
+          "output_tokens": 272,
+          "upstream_status_code": 200,
+          "response_completed": true,
+          "request_sha256": "fddea1c7560f839b2a8578f72265e0e6ce9c59f4b818bd22beab3f942978ea69",
+          "local_error_code": null,
+          "reported_reasoning_tokens": 232,
+          "request_reasoning_effort": "max"
+        }
+      ],
+      "input_tokens": 19560,
+      "cached_input_tokens": 0,
+      "output_tokens": 13373,
+      "reported_reasoning_tokens": 7950,
+      "provider_wait_s": 557.725
+    }
+  },
+  "agent_wall_ratio": 2.1131001811629275,
+  "agent_extra_wall_s": 295.3588796001859,
+  "agent_input_ratio": 38.96414342629482,
+  "successful_reported_usage": {
+    "input_tokens": 20062,
+    "output_tokens": 28049,
+    "reported_reasoning_tokens": 17740,
+    "cached_tokens": 0
+  },
+  "initial_direct_400": {
+    "arm": {
+      "wall_s": 1.2470688000321388,
+      "error_type": "HTTPError",
+      "response_status": null,
+      "artifact": {
+        "exists": false
+      },
+      "usage": {
+        "wire_attempts": 1,
+        "active_calls": 0,
+        "budget_unknown": true,
+        "non_retryable_unknown": true,
+        "relay_closed": true,
+        "attempts": [
+          {
+            "attempt": 1,
+            "state": "usage_unknown",
+            "admitted_at_ms": 1791141517330,
+            "response_headers_at_ms": null,
+            "last_stream_activity_ms": null,
+            "finished_at_ms": 1791141518548,
+            "input_tokens": null,
+            "cached_input_tokens": null,
+            "output_tokens": null,
+            "upstream_status_code": 400,
+            "response_completed": false,
+            "request_sha256": "d20cfe51643fefef5a3edec1157c9ebad15b822bcdc44bd2151b1e6e0ca1090b",
+            "local_error_code": null,
+            "reported_reasoning_tokens": null,
+            "request_reasoning_effort": "max"
+          }
+        ],
+        "input_tokens": 0,
+        "cached_input_tokens": 0,
+        "output_tokens": 0,
+        "reported_reasoning_tokens": 0,
+        "provider_wait_s": 1.218
+      }
+    },
+    "diagnostic": {
+      "source": "existing local gateway usage event; read-only",
+      "timestamp_ms": 1791141517370,
+      "http_status": 400,
+      "unsupported_background_parameter": true,
+      "input_reported_locally": 0,
+      "output_reported_locally": 0,
+      "does_not_clear_original_relay_unknown": true
+    },
+    "unknown_input_reserved": 4950,
+    "unknown_output_reserved": 24576,
+    "reservation_retained": true,
+    "excluded_from_success_latency": true,
+    "aggregate_cost_complete": false
+  },
+  "preservation_and_trajectory": {
+    "checked_original_tb71_artifacts": 29,
+    "mismatches": [],
+    "comparison_agent_binary_sha256": "cddf0bd46644bfdd3a9a4b633d75f8163fc67d303b480e01f69f71972d624da6",
+    "binary_matches_plan": true,
+    "cache_cleanup": {
+      "direct_delete_completed": false,
+      "delete_review": "blocked by policy",
+      "no_deletion_bypass": true,
+      "no_new_cache_migration": true,
+      "cargo_release_clean": {
+        "cargoExit": 101,
+        "freeBefore": 60917964800,
+        "freeAfter": 60917964800,
+        "observedDelta": 0,
+        "releaseExists": true,
+        "activeTestBinaryExists": true
+      },
+      "cargo_marker_not_added": true,
+      "latest_free_bytes": {
+        "C": 92029476864,
+        "D": 60917678080
+      }
+    },
+    "agent_models": [
+      {
+        "round": 1,
+        "start_seq": 14,
+        "end_seq": 15,
+        "start_ms": 1791141521648,
+        "end_ms": 1791141613368,
+        "duration_s": 91.72,
+        "usage": {
+          "input_tokens": 2097,
+          "output_tokens": 2167,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "attempts": 1,
+          "retries": 0
+        }
+      },
+      {
+        "round": 2,
+        "start_seq": 27,
+        "end_seq": 28,
+        "start_ms": 1791141613378,
+        "end_ms": 1791142056267,
+        "duration_s": 442.889,
+        "usage": {
+          "input_tokens": 2276,
+          "output_tokens": 10818,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "attempts": 1,
+          "retries": 0
+        }
+      },
+      {
+        "round": 3,
+        "start_seq": 41,
+        "end_seq": 42,
+        "start_ms": 1791142056320,
+        "end_ms": 1791142066106,
+        "duration_s": 9.786,
+        "usage": {
+          "input_tokens": 7837,
+          "output_tokens": 116,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "attempts": 1,
+          "retries": 0
+        }
+      },
+      {
+        "round": 4,
+        "start_seq": 54,
+        "end_seq": 55,
+        "start_ms": 1791142066129,
+        "end_ms": 1791142079562,
+        "duration_s": 13.433,
+        "usage": {
+          "input_tokens": 7350,
+          "output_tokens": 272,
+          "cached_input_tokens": 0,
+          "cache_write_input_tokens": 0,
+          "attempts": 1,
+          "retries": 0
+        }
+      }
+    ],
+    "agent_tools": [
+      {
+        "seq": 19,
+        "timestamp_ms": 1791141613370,
+        "call_id": "call_crXyChIwX4SmuZl6ZWWbvuma",
+        "name": "artifact.read",
+        "arguments": {
+          "limit": 40,
+          "path": ""
+        },
+        "end_seq": 20,
+        "end_ms": 1791141613372,
+        "metadata": {
+          "executed": false,
+          "failure_class": "schema_mismatch",
+          "recovery_hint": "Fix the arguments to match the tool schema exactly: keys, types, enums and bounds.",
+          "schema": {
+            "actual": "object with 2 fields",
+            "expected": "object with required field 'reference'",
+            "pointer": "",
+            "repair_shape": {
+              "additional_fields_allowed": true,
+              "fields": [
+                {
+                  "name": "end_line",
+                  "type": "integer"
+                },
+                {
+                  "name": "line_byte_offset",
+                  "type": "integer"
+                },
+                {
+                  "name": "reference",
+                  "type": "string"
+                },
+                {
+                  "name": "start_line",
+                  "type": "integer"
+                }
+              ],
+              "fields_omitted": 0,
+              "required_fields": [
+                "reference"
+              ],
+              "required_fields_omitted": 0,
+              "type": "object"
+            }
+          }
+        },
+        "duration_s": 0.002
+      },
+      {
+        "seq": 31,
+        "timestamp_ms": 1791142056274,
+        "call_id": "call_VaihsWMbXKwNm1YZrqEiHq2n",
+        "name": "fs.write",
+        "arguments": {
+          "path": "pelican-bike.svg"
+        },
+        "end_seq": 33,
+        "end_ms": 1791142056308,
+        "metadata": {
+          "bytes": 11005,
+          "line_ending": "lf",
+          "path": "pelican-bike.svg",
+          "revision": "a53dfa4f2560349e414bb59b574360a7b01a5fa7a14f52d61047d1a114839237"
+        },
+        "duration_s": 0.034
+      },
+      {
+        "seq": 45,
+        "timestamp_ms": 1791142066111,
+        "call_id": "call_NOKfCkto6FTXbyw5XlEzb87I",
+        "name": "capability.manage",
+        "arguments": {
+          "name": "shell.exec",
+          "op": "load"
+        },
+        "end_seq": 46,
+        "end_ms": 1791142066119,
+        "metadata": {
+          "already_loaded": false,
+          "op": "load",
+          "tool": "shell.exec"
+        },
+        "duration_s": 0.008
+      }
+    ]
+  },
+  "image_asset_sha256": {
+    "direct.svg": "0617c2bf9fad7c6509df40407d9c47eddc51c5cbc701b3ab93c59e9304071957",
+    "agent.svg": "a53dfa4f2560349e414bb59b574360a7b01a5fa7a14f52d61047d1a114839237",
+    "direct.png": "6da623b6e6c090a76719de2089c58b1045590ed19adae308d651cbd498895839",
+    "agent.png": "5684f3a5530d4e62cb9007e8ef6250ac6501caab6db6ae0eab47aa7e9902e08d",
+    "prompt.txt": "12ace28ff3478bb604322e0a419e75696aa3f2e427c58cfa82bba6ed7fcede2b",
+    "initial-plan.json": "afa4b84b28f95d66d23350507e95303d05fd29fdc62022222ce18ada24efd33d",
+    "comparison.png": "ec150d143ab870691964fb409af64206568f7c6a318f3ef6254c50f1265ed325"
+  },
+  "visual_review": {
+    "method": "Root viewed both sharp-rendered original SVGs; subjective comparison, no model grading call",
+    "both_subject_recognizable": true,
+    "both_bicycle_and_spokes_recognizable": true,
+    "both_bill_pouch_neck_wing_and_orange_feet_visible": true,
+    "direct": "slimmer bird; seat and diagonal pedal placement more visible",
+    "agent": "larger body, more decorative scenery, heavier outlines; seat more occluded",
+    "clear_agent_quality_advantage_observed": false,
+    "formal_quality_grade": null
+  },
+  "limitations": [
+    "One successful generation per arm; no population or fixed framework slowdown claim",
+    "Production Runtime/system prompt/tool schema and context differ from minimal direct request",
+    "Direct output mechanically extracted by host; agent wrote through native fs.write/Core grant",
+    "Gateway routing/account load and stochastic reasoning work not isolated",
+    "Same configured/requested model and effort do not prove identical hidden reasoning work",
+    "Agent ordinary final and turn_completed do not mean persistent Task completion",
+    "Initial 400 has no settled usage in original relay; local gateway error counters do not clear reservation",
+    "Disk deletion was blocked and Cargo clean protected mixed target; no cache deletion completed"
+  ],
+  "evidence_root": "D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\pelican-api-agent-20261005",
+  "readonly_gateway_model_and_effort_verification": [
+    {
+      "timestamp_ms": 1791141517370,
+      "failed": 1,
+      "http_status": 400,
+      "requested_model": "gpt-6-luna",
+      "reported_model": "",
+      "reasoning_effort": "max",
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "reasoning_tokens": 0
+    },
+    {
+      "timestamp_ms": 1791141521687,
+      "failed": 0,
+      "http_status": 200,
+      "requested_model": "gpt-6-luna",
+      "reported_model": "gpt-6-luna",
+      "reasoning_effort": "max",
+      "input_tokens": 2097,
+      "output_tokens": 2167,
+      "reasoning_tokens": 2132
+    },
+    {
+      "timestamp_ms": 1791141613429,
+      "failed": 0,
+      "http_status": 200,
+      "requested_model": "gpt-6-luna",
+      "reported_model": "gpt-6-luna",
+      "reasoning_effort": "max",
+      "input_tokens": 2276,
+      "output_tokens": 10818,
+      "reasoning_tokens": 5512
+    },
+    {
+      "timestamp_ms": 1791142056376,
+      "failed": 0,
+      "http_status": 200,
+      "requested_model": "gpt-6-luna",
+      "reported_model": "gpt-6-luna",
+      "reasoning_effort": "max",
+      "input_tokens": 7837,
+      "output_tokens": 116,
+      "reasoning_tokens": 74
+    },
+    {
+      "timestamp_ms": 1791142066194,
+      "failed": 0,
+      "http_status": 200,
+      "requested_model": "gpt-6-luna",
+      "reported_model": "gpt-6-luna",
+      "reasoning_effort": "max",
+      "input_tokens": 7350,
+      "output_tokens": 272,
+      "reasoning_tokens": 232
+    },
+    {
+      "timestamp_ms": 1791142187628,
+      "failed": 0,
+      "http_status": 200,
+      "requested_model": "gpt-6-luna",
+      "reported_model": "gpt-6-luna",
+      "reasoning_effort": "max",
+      "input_tokens": 502,
+      "output_tokens": 14676,
+      "reasoning_tokens": 9790
+    }
+  ],
+  "cache_final_observation": {
+    "free_bytes": {
+      "C": 91922833408,
+      "D": 60913917952
+    },
+    "copied_debug_cache_exists": true,
+    "copied_incremental_cache_exists": true,
+    "cache_delete_completed": false,
+    "no_further_migration": true
+  }
+}

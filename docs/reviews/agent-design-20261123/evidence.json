@@ -1,0 +1,479 @@
+{
+  "date": "2026-11-23",
+  "basis": {
+    "branch": "codex/tb194-bounded-continuation",
+    "worktree_base_head": "ca9a83af50c03ea5194c1999c13b8bf9b4f69491",
+    "dirty_worktree": true,
+    "source_sha256": {
+      "crates/agent-runtime/src/prompt.rs": "c2e10e88c47fbf0d11397756176da8d269ec343c85c0c5353c695c1266bcf330",
+      "crates/agent-runtime/src/execution/state.rs": "e6a9054965d6b27deb75da2ce20b18532c8fcab75d7ec2bb8595f82d2e57bc33",
+      "crates/agent-runtime/src/execution/freshness.rs": "b0b7e0660cf69067c906e3a8ba4f9493201635a203fc201872e7f039a8da8057",
+      "crates/agent-replay/src/facts.rs": "e9527ddd582314192bc17adb9f5c4765a58e4e8392e83b2615de7143508fcf46",
+      "crates/agent-replay/src/scenarios.rs": "ad0383c0cd36e8ba1acb32b521b8178bf85c651731f492623ef4c985ad9b647b",
+      "crates/provider-openai/src/sse.rs": "178e7477d101b48bbbf1f7bf570d7abe7affe67b655d1d607e2f5dec9039a0bc"
+    }
+  },
+  "new_external_provider_requests": 0,
+  "recipe_order": {
+    "fixture": "north billing discrepancy, original public CLI",
+    "mode": "scripted decisions via loopback SSE; real agent-session, file tools and verifier processes",
+    "agent_session_sha256": "a0e5f89efb83a2744defa95eef196909e0ba0ad1a4a70b41b9bf7b3ab9e01157",
+    "delivered_meter_sha256": "415e564c5bd246edeb31c6675766e04c60f8c13e9041a2f9d400fa96d5361a79",
+    "operator_criteria": [],
+    "declared_validation_checks": 0,
+    "procedural_grade": "docs/reviews/progress-guidance-20261122/grade_meter.py",
+    "rows": [
+      {
+        "context": "dynamic",
+        "checks": [
+          {
+            "id": "meter.adjusted",
+            "revision": "1",
+            "ok": false
+          },
+          {
+            "id": "meter.public",
+            "revision": "1",
+            "ok": true
+          }
+        ],
+        "after_both": {
+          "state": "current",
+          "exact_host_pass": false,
+          "conditional_final_guidance": true
+        },
+        "after_ordinary_read": {
+          "state": "current",
+          "exact_host_pass": false,
+          "conditional_final_guidance": true
+        },
+        "paired_recipe_message_after_ordinary_read": false,
+        "independent_grade": [
+          46,
+          46
+        ],
+        "turn_terminal": "turn_completed"
+      },
+      {
+        "context": "rolling",
+        "checks": [
+          {
+            "id": "meter.adjusted",
+            "revision": "1",
+            "ok": false
+          },
+          {
+            "id": "meter.public",
+            "revision": "1",
+            "ok": true
+          }
+        ],
+        "after_both": {
+          "state": "current",
+          "exact_host_pass": false,
+          "conditional_final_guidance": true
+        },
+        "after_ordinary_read": {
+          "state": "current",
+          "exact_host_pass": false,
+          "conditional_final_guidance": true
+        },
+        "paired_recipe_message_after_ordinary_read": false,
+        "independent_grade": [
+          46,
+          46
+        ],
+        "turn_terminal": "turn_completed"
+      },
+      {
+        "context": "dynamic",
+        "checks": [
+          {
+            "id": "meter.public",
+            "revision": "1",
+            "ok": true
+          },
+          {
+            "id": "meter.adjusted",
+            "revision": "1",
+            "ok": false
+          }
+        ],
+        "after_both": {
+          "state": "failed",
+          "exact_host_pass": false,
+          "conditional_final_guidance": false
+        },
+        "after_ordinary_read": {
+          "state": "failed",
+          "exact_host_pass": false,
+          "conditional_final_guidance": false
+        },
+        "paired_recipe_message_after_ordinary_read": false,
+        "independent_grade": [
+          46,
+          46
+        ],
+        "turn_terminal": "turn_completed"
+      },
+      {
+        "context": "rolling",
+        "checks": [
+          {
+            "id": "meter.public",
+            "revision": "1",
+            "ok": true
+          },
+          {
+            "id": "meter.adjusted",
+            "revision": "1",
+            "ok": false
+          }
+        ],
+        "after_both": {
+          "state": "failed",
+          "exact_host_pass": false,
+          "conditional_final_guidance": false
+        },
+        "after_ordinary_read": {
+          "state": "failed",
+          "exact_host_pass": false,
+          "conditional_final_guidance": false
+        },
+        "paired_recipe_message_after_ordinary_read": false,
+        "independent_grade": [
+          46,
+          46
+        ],
+        "turn_terminal": "turn_completed"
+      }
+    ],
+    "stable_request_sections": {
+      "loopback_requests": 28,
+      "canonical_system_messages_sha256": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+      "canonical_tools_sha256": "1c85ea1e4225d818ef87ec71d2f157d44acda3160d01f5610276fd7f05f618a0",
+      "scope": "canonical JSON by section across all four local sessions"
+    }
+  },
+  "context_replay": {
+    "benchmark": "agent-replay --facts",
+    "budget": 12000,
+    "engines": {
+      "A": "append-only",
+      "B": "rolling-summary",
+      "C": "dynamic"
+    },
+    "scenarios": {
+      "long_refactor": {
+        "A": {
+          "input_token_proxy": 634632,
+          "required_turns_met": 4,
+          "required_turns_declared": 4,
+          "forbidden_facts_violated": 0
+        },
+        "B": {
+          "input_token_proxy": 485270,
+          "required_turns_met": 4,
+          "required_turns_declared": 4,
+          "forbidden_facts_violated": 0
+        },
+        "C": {
+          "input_token_proxy": 87783,
+          "required_turns_met": 3,
+          "required_turns_declared": 4,
+          "forbidden_facts_violated": 0
+        }
+      },
+      "test_fix_loop": {
+        "A": {
+          "input_token_proxy": 411560,
+          "required_turns_met": 15,
+          "required_turns_declared": 15,
+          "forbidden_facts_violated": 0
+        },
+        "B": {
+          "input_token_proxy": 320455,
+          "required_turns_met": 15,
+          "required_turns_declared": 15,
+          "forbidden_facts_violated": 0
+        },
+        "C": {
+          "input_token_proxy": 69118,
+          "required_turns_met": 15,
+          "required_turns_declared": 15,
+          "forbidden_facts_violated": 0
+        }
+      },
+      "task_switch_and_return": {
+        "A": {
+          "input_token_proxy": 31852,
+          "required_turns_met": 0,
+          "required_turns_declared": 0,
+          "forbidden_facts_violated": 1
+        },
+        "B": {
+          "input_token_proxy": 31852,
+          "required_turns_met": 0,
+          "required_turns_declared": 0,
+          "forbidden_facts_violated": 1
+        },
+        "C": {
+          "input_token_proxy": 17122,
+          "required_turns_met": 0,
+          "required_turns_declared": 0,
+          "forbidden_facts_violated": 0
+        }
+      },
+      "superseded_decisions": {
+        "A": {
+          "input_token_proxy": 11456,
+          "required_turns_met": 9,
+          "required_turns_declared": 9,
+          "forbidden_facts_violated": 1
+        },
+        "B": {
+          "input_token_proxy": 11456,
+          "required_turns_met": 9,
+          "required_turns_declared": 9,
+          "forbidden_facts_violated": 1
+        },
+        "C": {
+          "input_token_proxy": 9117,
+          "required_turns_met": 9,
+          "required_turns_declared": 9,
+          "forbidden_facts_violated": 0
+        }
+      },
+      "high_volume_irrelevant_output": {},
+      "completed_then_unrelated": {
+        "A": {
+          "input_token_proxy": 148825,
+          "required_turns_met": 9,
+          "required_turns_declared": 9,
+          "forbidden_facts_violated": 1
+        },
+        "B": {
+          "input_token_proxy": 148825,
+          "required_turns_met": 9,
+          "required_turns_declared": 9,
+          "forbidden_facts_violated": 1
+        },
+        "C": {
+          "input_token_proxy": 25811,
+          "required_turns_met": 9,
+          "required_turns_declared": 9,
+          "forbidden_facts_violated": 0
+        }
+      },
+      "pinned_constraint": {
+        "A": {
+          "input_token_proxy": 10810,
+          "required_turns_met": 15,
+          "required_turns_declared": 15,
+          "forbidden_facts_violated": 0
+        },
+        "B": {
+          "input_token_proxy": 10810,
+          "required_turns_met": 15,
+          "required_turns_declared": 15,
+          "forbidden_facts_violated": 0
+        },
+        "C": {
+          "input_token_proxy": 8430,
+          "required_turns_met": 15,
+          "required_turns_declared": 15,
+          "forbidden_facts_violated": 0
+        }
+      }
+    },
+    "empty_scenario_rows_mean_no_key_facts": true,
+    "missing_required_text": "fn handle_21()",
+    "dynamic_turn_24_probe": [
+      {
+        "coverage": {
+          "complete": true,
+          "stop": "Complete",
+          "unread_pages": 0
+        },
+        "exact_body": [
+          {
+            "map_ref": true,
+            "rank": 3,
+            "residency": "Resident",
+            "semantic": "Live"
+          }
+        ],
+        "foreground": false,
+        "hits": 10,
+        "input": "step 23: refactor src/auth/token.rs to async",
+        "path_in_items": true,
+        "round": 1,
+        "search": "src/auth/login.rs",
+        "turn": 24,
+        "visible": false
+      },
+      {
+        "coverage": {
+          "complete": true,
+          "stop": "Complete",
+          "unread_pages": 0
+        },
+        "exact_body": [
+          {
+            "map_ref": true,
+            "rank": 7,
+            "residency": "Resident",
+            "semantic": "Live"
+          }
+        ],
+        "foreground": false,
+        "hits": 10,
+        "input": "step 23: refactor src/auth/token.rs to async",
+        "path_in_items": true,
+        "round": 2,
+        "search": "src/auth/login.rs",
+        "turn": 24,
+        "visible": false
+      },
+      {
+        "coverage": {
+          "complete": true,
+          "stop": "Complete",
+          "unread_pages": 0
+        },
+        "exact_body": [
+          {
+            "map_ref": true,
+            "rank": 9,
+            "residency": "Resident",
+            "semantic": "Live"
+          }
+        ],
+        "foreground": false,
+        "hits": 10,
+        "input": "step 23: refactor src/auth/token.rs to async",
+        "path_in_items": true,
+        "round": 3,
+        "search": "src/auth/login.rs",
+        "turn": 24,
+        "visible": false
+      }
+    ]
+  },
+  "receipt_reconciliation": {
+    "source": "2026-11-23 closing-live historical Magpie run",
+    "charged_requests": 14,
+    "native_model_used_events": 15,
+    "disagreeing_workbuddy_usage_rows": [
+      {
+        "request": 3,
+        "input": 4948,
+        "output": 1556,
+        "nested_and_prompt_hit": 1280,
+        "flat_cached_and_cache_read_input": 0,
+        "native_cached_input": 1280,
+        "native_invalid": false
+      },
+      {
+        "request": 4,
+        "input": 6467,
+        "output": 74,
+        "nested_and_prompt_hit": 3072,
+        "flat_cached_and_cache_read_input": 0,
+        "native_cached_input": 3072,
+        "native_invalid": false
+      },
+      {
+        "request": 5,
+        "input": 6693,
+        "output": 509,
+        "nested_and_prompt_hit": 3968,
+        "flat_cached_and_cache_read_input": 0,
+        "native_cached_input": 3968,
+        "native_invalid": false
+      },
+      {
+        "request": 6,
+        "input": 7775,
+        "output": 1255,
+        "nested_and_prompt_hit": 4096,
+        "flat_cached_and_cache_read_input": 0,
+        "native_cached_input": 4096,
+        "native_invalid": false
+      },
+      {
+        "request": 7,
+        "input": 8687,
+        "output": 1818,
+        "nested_and_prompt_hit": 2048,
+        "flat_cached_and_cache_read_input": 0,
+        "native_cached_input": 2048,
+        "native_invalid": false
+      },
+      {
+        "request": 8,
+        "input": 9607,
+        "output": 1539,
+        "nested_and_prompt_hit": 5376,
+        "flat_cached_and_cache_read_input": 0,
+        "native_cached_input": 5376,
+        "native_invalid": false
+      },
+      {
+        "request": 9,
+        "input": 9798,
+        "output": 984,
+        "nested_and_prompt_hit": 6144,
+        "flat_cached_and_cache_read_input": 0,
+        "native_cached_input": 6144,
+        "native_invalid": false
+      },
+      {
+        "request": 10,
+        "input": 10096,
+        "output": 1114,
+        "nested_and_prompt_hit": 1024,
+        "flat_cached_and_cache_read_input": 0,
+        "native_cached_input": 1024,
+        "native_invalid": false
+      },
+      {
+        "request": 11,
+        "input": 10175,
+        "output": 2048,
+        "nested_and_prompt_hit": 6656,
+        "flat_cached_and_cache_read_input": 0,
+        "native_cached_input": 6656,
+        "native_invalid": false
+      },
+      {
+        "request": 12,
+        "input": 10301,
+        "output": 2048,
+        "nested_and_prompt_hit": 9216,
+        "flat_cached_and_cache_read_input": 0,
+        "native_cached_input": 9216,
+        "native_invalid": false
+      },
+      {
+        "request": 13,
+        "input": 10301,
+        "output": 2016,
+        "nested_and_prompt_hit": 9216,
+        "flat_cached_and_cache_read_input": 0,
+        "native_cached_input": 9216,
+        "native_invalid": false
+      },
+      {
+        "request": 14,
+        "input": 10687,
+        "output": 1456,
+        "nested_and_prompt_hit": 6912,
+        "flat_cached_and_cache_read_input": 0,
+        "native_cached_input": 6912,
+        "native_invalid": false
+      }
+    ],
+    "unmatched_last_event": "local refusal before forwarding"
+  }
+}

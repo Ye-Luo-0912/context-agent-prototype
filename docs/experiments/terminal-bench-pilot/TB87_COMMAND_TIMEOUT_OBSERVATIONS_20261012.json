@@ -1,0 +1,90 @@
+{
+  "schema": "tb87.command-timeout-observations.v1",
+  "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53",
+  "run_id": "c15e9726-4374-48fb-85a2-0e4abd448544",
+  "observations": [
+    {
+      "seq": 4306,
+      "time_ms": 1791821584085,
+      "round": 238,
+      "call_id": "call_zEECq3bdVou5QmwhEOu4dUkg",
+      "program": "python3",
+      "failure_class": "timeout",
+      "exit_code": null,
+      "arguments_sha256": "6017bdb44de188c86556295f5d30eafb5978586e7a509f89e035b07e06b36ced",
+      "curl_timeout_text_present": false
+    },
+    {
+      "seq": 4321,
+      "time_ms": 1791821621073,
+      "round": 239,
+      "call_id": "call_FCDC8vGfuK7quIz69WcUI9r4",
+      "program": "curl",
+      "failure_class": "process_exit",
+      "exit_code": 28,
+      "arguments_sha256": "cc9444885f9827d3b6980cc0507e0468d3a1282b904391795aa4f6e813159ff1",
+      "curl_timeout_text_present": true
+    },
+    {
+      "seq": 4331,
+      "time_ms": 1791821631233,
+      "round": 239,
+      "call_id": "call_TikVzABmkb3ERuVJ95Mqmpzq",
+      "program": "python3",
+      "failure_class": "timeout",
+      "exit_code": null,
+      "arguments_sha256": "756eab9fe65fb27c1568e41aee5b5e603cd08d49caa7885e7120c8897762c677",
+      "curl_timeout_text_present": false
+    },
+    {
+      "seq": 4351,
+      "time_ms": 1791821667368,
+      "round": 240,
+      "call_id": "call_fwl00CGhLeC4Fay1eSYCdxQE",
+      "program": "curl",
+      "failure_class": "process_exit",
+      "exit_code": 28,
+      "arguments_sha256": "a8a222520d06ae7e4255ae7ef82119bda2fca82acd33cb16debfce065e71de0a",
+      "curl_timeout_text_present": true
+    },
+    {
+      "seq": 4434,
+      "time_ms": 1791821837245,
+      "round": 243,
+      "call_id": "call_7Jdd8ybH5K9kFYZtpJVmB5HX",
+      "program": "curl",
+      "failure_class": "process_exit",
+      "exit_code": 28,
+      "arguments_sha256": "a554be003a55001ac2dd8801648fc0207b92da965965cea0ec725d920c8abab6",
+      "curl_timeout_text_present": true
+    },
+    {
+      "seq": 4482,
+      "time_ms": 1791821916422,
+      "round": 246,
+      "call_id": "call_xvs2xBbqwpM6JufmGGPeAFXe",
+      "program": "curl",
+      "failure_class": "process_exit",
+      "exit_code": 28,
+      "arguments_sha256": "a554be003a55001ac2dd8801648fc0207b92da965965cea0ec725d920c8abab6",
+      "curl_timeout_text_present": true
+    },
+    {
+      "seq": 4487,
+      "time_ms": 1791821926569,
+      "round": 246,
+      "call_id": "call_twwUMMxf34xawDdMoO1uM4W2",
+      "program": "python3",
+      "failure_class": "timeout",
+      "exit_code": null,
+      "arguments_sha256": "c02075efa6b1724e4334bb428ec231a70a2a53fcb8337af2142c67b0e05f8c81",
+      "curl_timeout_text_present": false
+    }
+  ],
+  "curl_exit28_count": 4,
+  "python_command_timeout_count": 3,
+  "same_arguments_does_not_prove_unchanged_running_version": true,
+  "official_grade": null,
+  "root_probe_replay_or_candidate_repair": false,
+  "body_printed": false
+}

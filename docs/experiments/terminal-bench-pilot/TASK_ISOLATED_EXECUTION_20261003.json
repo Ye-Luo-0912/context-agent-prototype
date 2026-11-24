@@ -1,0 +1,194 @@
+{
+  "status": "IMPLEMENTED_OFFLINE_WORKSPACE_VALIDATION_PASS",
+  "authorization": "all audited optimizations plus confirmed runtime Task file/state/managed process isolation",
+  "branch": "main",
+  "head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "supplier_calls": 0,
+  "paid_benchmark_restarted": false,
+  "old_unknown_replayed": false,
+  "staged_or_committed": false,
+  "original_benchmark": {
+    "reward": 0,
+    "completed": false,
+    "decision_count": 400,
+    "last_round": "decision_budget_finalization",
+    "task_durably_closed": false,
+    "raw_final_checkpoint_integrity": "failed SDK scrub; preserved"
+  },
+  "read_policy": {
+    "default_request_lines": 200,
+    "max_request_lines": 800,
+    "max_delivered_lines": 400,
+    "max_output_characters": 16000,
+    "automatic_retry_or_range_expansion": false
+  },
+  "context_pressure": {
+    "product_compose_default_enabled": true,
+    "bare_services_default_enabled": false,
+    "resident_item_limit": 512,
+    "resident_byte_limit": 2097152,
+    "min_model_round_interval": 32,
+    "max_passes_per_turn": 8,
+    "pending_debt_also_triggers": true,
+    "storage_gc_called": false,
+    "user_turn_or_semantic_ttl_changed": false
+  },
+  "task_isolation": {
+    "mode": "explicit product CLI/API allocation, legacy shared entry remains supported",
+    "snapshot_excludes": [
+      ".git",
+      ".focus-agent",
+      "target",
+      "node_modules"
+    ],
+    "snapshot_max_files": 20000,
+    "snapshot_max_file_bytes": 16777216,
+    "snapshot_max_total_bytes": 268435456,
+    "snapshot_max_depth": 32,
+    "data_copy_multiplier": 2,
+    "os_sandbox_for_arbitrary_native_programs": false,
+    "atomic_multifile_snapshot_of_noncooperating_writers": false,
+    "windows_directory_entry_power_loss_limit_retained": true
+  },
+  "semantic_limits": {
+    "ordinary_final_is_completion": false,
+    "operator_safe_override_available": true,
+    "operator_override_proves_verified_quality": false,
+    "producer_metadata_waives_failure": false,
+    "any_successful_other_check_clears_same_failed_verification": false
+  },
+  "first_workspace_check": {
+    "exit_code": 101,
+    "failed_target": "agent-compose::kv_production_sequence",
+    "cause_proven": "old local capture consumer ignored structured continuation JSON, never advanced to planned failure",
+    "fixed_exact_passed": 1,
+    "fixed_affected_target_passed": 6,
+    "deadline_or_synthetic_usage_changed": false,
+    "log": "target/task-optimization-20261003/tests-workspace.log"
+  },
+  "scope_fences": [
+    "live owner lease consumed by value before child reconciliation",
+    "tools/artifact/outputbroker/proof route fingerprint consistency",
+    "checkpoint and both restore phases validate physical binding",
+    "mutating command gates retain RecoveryRequired",
+    "unsafe normalized path cannot prove exact body visibility"
+  ],
+  "validation": {
+    "final_workspace_test_log": "target\\task-optimization-20261003\\tests-workspace-stable.log",
+    "final_workspace_result": "exit0",
+    "full_clippy_result": "exit0",
+    "focused_task_core_isolation_passed": 6,
+    "pressure_actor_passed": 3,
+    "physical_isolation_passed": 12,
+    "cli_binary_passed": 8,
+    "host_proof_and_broker_scope_passed": 2,
+    "full_clippy_log": "target/task-optimization-20261003/clippy-workspace-stable.log",
+    "format_workspace": "exit0",
+    "doc_structure": "exit0",
+    "harness_summary": {
+      "segments": 105,
+      "passed_sum": 3195,
+      "failed_sum": 0,
+      "ignored_sum": 10,
+      "unique_test_count_claimed": false
+    },
+    "managed_process_isolation_passed": 2,
+    "optional_git_operator_closure_passed": 1,
+    "source_hashes_verified_after_all_checks": true,
+    "report_links_resolve": true
+  },
+  "original_report_sha256_unchanged": "c660a1b917e75be8af2d1227bbd56de98d6d760a35c8a2ccea1b44cbfae0abc6",
+  "managed_process_shutdown": {
+    "original_production_failure": "Drop killed child but no persisted Exited",
+    "bounded_async_drain_hook_production_wired": true,
+    "peer_resource_and_shutdown_tests_passed": 2,
+    "errors_propagate": true
+  },
+  "second_workspace_check": {
+    "exit_code": 101,
+    "failed_target": "agent-eval::hygiene old preview-only/no-range fixture",
+    "failed_original_counts": {
+      "passed": 225,
+      "failed": 1,
+      "ignored": 1
+    },
+    "fixed_exact_passed": 1,
+    "fixed_affected_target_counts": {
+      "passed": 227,
+      "failed": 0,
+      "ignored": 1
+    },
+    "consumption_comparison_basis_changed": true,
+    "log": "target/task-optimization-20261003/tests-workspace-final.log"
+  },
+  "mixed_build_check": {
+    "exit_code": 101,
+    "log": "target/task-optimization-20261003/tests-workspace-complete.log",
+    "failures": [
+      "task_process_isolation compiled before async shutdown hook",
+      "runtime rustdoc stale contracts rlib lacks shutdown",
+      "tool-runtime rustdoc stale contracts rlib lacks shutdown"
+    ],
+    "source_frozen_then_coherent_full_rerun": "exit0"
+  },
+  "source_sha256": {
+    "crates/tool-runtime/src/tools/fs.rs": "c3daf251593d1cc85140e43f440c27ef15a7474e58e7cc4b95dcc34a574ae522",
+    "crates/tool-runtime/src/tools/git.rs": "0135195370d07d578eeeff00e500533bb347802d4974edf41bae657d4824fa33",
+    "crates/tool-runtime/src/registry.rs": "ee056cfa39d7991df7aeac59aaf645440d76d938243dce892382c0bbef12df2a",
+    "crates/tool-runtime/src/proof_runner.rs": "3016f492badf4ca5838d7f10cd885f2615f92ca1a034588dc29f9446444945a6",
+    "crates/agent-contracts/src/context.rs": "fecd6b3f1dc8f69aedffe694139962bea3e2f64848be99e546735978246bc1b2",
+    "crates/agent-contracts/src/tool.rs": "5703b3b203ca38c5f826273d6d606f4456f1468a1ca47830f516bb27dfcc6d44",
+    "crates/context-simple/src/engine.rs": "2bcb7806afea374f3d0abacfb8ab845ceb88f2de7e670ae70688b4b20bce3770",
+    "crates/context-simple/src/item.rs": "21f0d47e79a654d8314ab17b1d51be13f6d97ac9d187064b4a2fc5dfb836fcd9",
+    "crates/context-simple/src/materializer.rs": "b9290607066dd61b6abca406ccb3b279afef4d11409689deeb0895206e0264e3",
+    "crates/context-contextcore/src/adapter.rs": "d60c4cbf325ad7716d2d40f412cb2004ed51459005f861422416e603d77aa87b",
+    "crates/context-contextcore/src/wire.rs": "850d82f3588c04262283834bbc619767458ec5bcbde763b6e8bdec75b46f0f44",
+    "crates/agent-context-service/src/lib.rs": "34263a33df8d81db8eecc216b37f038b787aa0a162e7e9bda6983f63cca36b22",
+    "crates/agent-workspace/src/isolation.rs": "f0902269063be4974c3c5e101b5a59396f55c52aca9d6239b3a3a54c78900678",
+    "crates/agent-workspace/src/lib.rs": "d3d4a19ed011da275d3bb17d1d43fb3edfbaf951cc207027eb9d3e1ff570d018",
+    "crates/agent-workspace/src/broker.rs": "fcf4b6398c92079d1d3157b057328499db001a0169f6bfd1b60b278cc82d9997",
+    "crates/agent-runtime/src/services.rs": "c2431755c8f9e6ae79ad77814f180257bf81be8c6ca03ab80af2104c589871f5",
+    "crates/agent-runtime/src/checkpoint.rs": "a3378e561bd8372f86841a2ad7365378cfc3a521c474b76c65cc29e75e3d2135",
+    "crates/agent-runtime/src/actor/commands.rs": "2af491dedcf81d24d2bc6422f1572e8b8e101d51d6cf79e48854a9addbdf11d2",
+    "crates/agent-runtime/src/actor/lifecycle.rs": "5443352f21a881bc343c1b1e56f6fb354d28e14b2ef30ad95452f025202f50ea",
+    "crates/agent-runtime/src/actor/maintenance.rs": "54d5128cf035e6615da84a804c03195993f278c686bd8a3525e415baa2c5885b",
+    "crates/agent-runtime/src/actor/model.rs": "d1dd35d5b1b49f77b9b4f165d04d3a611fc268a08a7e02be7a323c5b330662c2",
+    "crates/agent-runtime/src/actor/restore.rs": "2bc61a541e9977b04b869ec2b1142ef38ee0012b4ebca8dfb7f2686701807c0f",
+    "crates/agent-runtime/src/actor/safepoint.rs": "c9224238b9c9a046d0e1d65f54346d72ededf4da37585ee0b55d7679a41ee0d7",
+    "crates/agent-runtime/src/actor/tools.rs": "50e46dc47e97e6c8d6b660e5afb7f4a6abfd01e8526cd615796eaeb41d4584ad",
+    "crates/agent-runtime/src/actor/turn.rs": "faf7b7ac2bf1b512f264fa1ad1089eec58c81c17918687dceb73935e8a46935a",
+    "crates/agent-runtime/src/capability/mod.rs": "f37b0dd3895a3ef7610b4c063cf5b35bc1fd2b79603b36bb90f8b23ce77a4f58",
+    "crates/agent-runtime/src/execution/state.rs": "b388091093ce5a2ab47d81849ecd205ee95c3720007137f2fa9b3474e1e2ae3e",
+    "crates/agent-runtime/src/modules.rs": "559f8aabfaf80af217f7dae444ecf6a4dc7523efb1a6714c944c401342e21020",
+    "crates/agent-runtime/src/prompt.rs": "0ecffcd5becf51bbbaa729874e45e9a1fd4fe59b97f97d2336a5ee5330192334",
+    "crates/agent-runtime/src/verification.rs": "9b99bb6e758fbf4ec95d3be436dec7b9b14be6591c67b88a30a48ed946c71621",
+    "crates/agent-compose/src/lib.rs": "f29541a5c31c76576b96e2cf914ff5495187797cba65bd1d600e35c58c3b5481",
+    "crates/agent-compose/src/proof_verifier.rs": "eac98322febe1b9afe0cf456428ffa88342113905a18dd7e19df6ac225f07a19",
+    "crates/agent-compose/tests/task_workspace_isolation.rs": "d848fcef3eacebb029331549764f9a9454bdcd0b0fb00110fe8b874ae8c41923",
+    "crates/agent-compose/tests/task_process_isolation.rs": "fac0a384c1adb054d9ef0a475eba8ed4bf91a760de28601600985ce4b47ee24a",
+    "crates/agent-compose/tests/task_proof_scope.rs": "ef375d139323f821a47409a12c232d0d9a051866d6b8be45d1b3498bd9379a9f",
+    "crates/agent-compose/tests/kv_production_sequence.rs": "151da25903bfbce61673436df1cd8c2f9030ede0e5fccda87452a645b634c664",
+    "crates/agent-eval/src/hygiene.rs": "57fea44ea8e305686a9ec9780fe6d9436101997a2d65c6544be16c7509ca5cc6",
+    "crates/agent-runtime/tests/context_pressure_gc.rs": "d0312d44571bd1908e0c52775eb047f1036aa5fad03b7c3d4b2013a26d225438",
+    "crates/agent-runtime/tests/git_recovery_feedback.rs": "d52a39066cb6ca66c2881287f2a6a5f9c7e69593628f8a6246dae4464705c3b3",
+    "crates/agent-runtime/tests/git_optional_operator_closure.rs": "5ce01d0546f33b9a3c8eea6deb75f49530792bb1d63514592e1ed79ac4b432eb",
+    "crates/agent-runtime/tests/range_repair_feedback.rs": "6b04622fa509e80651b926c0db19574816ca45ce940961cf63b273e428d8c7df",
+    "crates/agent-tui/src/args.rs": "0b810c33fc71d6fca80a131007236341db4d7d298be3aad0ecc616f6ec9b71d1",
+    "crates/agent-tui/src/main.rs": "b3a5b372f72eb40fedbe47f82fd1b1b3f9804b9469734b036b3efc08c88675eb",
+    "crates/agent-tui/src/session.rs": "4aef0a5da8ed8c6c4dc4651730384b41148c5fd602d34f34244d066399c683af",
+    "crates/agent-tui/tests/real_binary_startup.rs": "2a134219c8263f19cffbaf30ea5abfc4ce6a522e4f447720ce0207fa0a545524"
+  },
+  "validation_logs_sha256": {
+    "target\\task-optimization-20261003\\tests-workspace-stable.log": "32ead63847331f7224e0eee8af3438d01ca4668026a1320f0fab76bdccceb523",
+    "target\\task-optimization-20261003\\clippy-workspace-stable.log": "e79ce03f15a025763ff32b8a945547b02f72378a91cee70d011ff1885a55dfa0",
+    "target\\task-optimization-20261003\\tests-workspace.log": "1e8132ecca865de476fc99384ec7e3725c215ddf77f0d4a396060508fc3c593b",
+    "target\\task-optimization-20261003\\tests-workspace-final.log": "2155b88030403d2ad04fb6231cbd8f96d08da0055fe0848f02987ebaae8ce053",
+    "target\\task-optimization-20261003\\tests-workspace-complete.log": "90b2db8b72170c51f5ac3604b74292eb6c9ebca55687411b7eeba8fe95155a00"
+  },
+  "live_quality_acceptance": "NOT_RUN; original TB68 remains reward0; no new paid identity",
+  "report_sha256": "abe029bca88a46668adaf79e8376d3d2445ebda0f47628185d7d0960cfb34919",
+  "final_docs_sha256": {
+    "docs/CURRENT.md": "85f74e606a3e830d90b9ca691841c8222fdcce27c9f1e5a5e544988112614ec3",
+    "docs/NEXT_TASKS.md": "68a2bc2ba4f76cb34ca343f5f90cae95278e0407560e8e9132bcbaea4f617764"
+  }
+}

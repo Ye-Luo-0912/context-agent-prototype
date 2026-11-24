@@ -1,0 +1,132 @@
+{
+  "identity": "tb103-autonomous-e2e-repair-closure-20261018",
+  "prior_identity": "tb100-autonomous-e2e-execution-lineage-20261018",
+  "binary_relative": "target/tb103-execution-closure-retest-20261018/linux-agent-build/agent-tui",
+  "binary_sha256": "a19a4f2c05da625f752b9bb89e853dcf6a2173a73f48789fafe94705e6b5db6e",
+  "source_files_frozen": 693,
+  "runtime_rust_cargo_files": 527,
+  "policy_differences": [
+    "binary_relative",
+    "binary_sha256",
+    "controller_sha256",
+    "grant_expiration_ms",
+    "grant_sha256",
+    "identity",
+    "runner_sha256"
+  ],
+  "all_business_policy_budget_prompt_and_retry_fields_equal": true,
+  "budgets": {
+    "max_decisions": 400,
+    "max_attempts": 460,
+    "input_cap": 16000000,
+    "output_cap": 3276800,
+    "agent_wall_seconds": 28800,
+    "host_max_seconds": 32400
+  },
+  "original_task_files": 40,
+  "controller_files": 8,
+  "preflight": {
+    "supplier_calls": 0,
+    "provider_contacted": false,
+    "status": "LOCAL_CAPABILITIES_PRESENT_PENDING_IMAGE_ABI_AND_SCHEMA",
+    "blockers": [],
+    "source_files_verified": 40,
+    "binary_sha256": "a19a4f2c05da625f752b9bb89e853dcf6a2173a73f48789fafe94705e6b5db6e",
+    "no_probe_injection": true
+  },
+  "locked_images": {
+    "task": true,
+    "verifier": true,
+    "main": true,
+    "mysql-db": true,
+    "postgres-db": true,
+    "customer": true,
+    "redis": true
+  },
+  "approved_existing_route_ready": true,
+  "provider_calls": 400,
+  "plan_sha256": "68aa53a5be069c29310ac492fe9cad01621ef6781e52e38741b7b5e1b06f6229",
+  "source_manifest_sha256": "7fb925f31259cc8fdee05194ee4d0d71cb505343047ee4e9e0144ae89167da7b",
+  "old_evidence_unchanged": true,
+  "prepared_at_utc": "2026-10-18T14:55:31.738934+00:00",
+  "automatic_paid_successor": false,
+  "status": "TERMINAL_AUDITED_GRADED_FAILED",
+  "judge_reward": 0.0,
+  "runtime_task_completed": false,
+  "repetition_metrics": null,
+  "external_feedback": false,
+  "application_probes": 0,
+  "updated_at_utc": "2026-10-18T15:01:13.613788+00:00",
+  "trial": "live-database-cutover__n3vjVno",
+  "task_ids": [
+    "c08884ce-d0da-405b-a4ee-7e70b248702e"
+  ],
+  "run_id": "29fe2e07-2f27-45d5-a65e-c53d6f106ba3",
+  "observed_at_ms": 1792335665425,
+  "model_used": 6,
+  "tool_finished": 17,
+  "control_messages_sent": 0,
+  "application_probes_run": 0,
+  "reserved_networks": {
+    "agent": "context-agent-e2e-3654166598baf4f6d04ce23c-agent",
+    "verifier": "context-agent-e2e-3654166598baf4f6d04ce23c-verifier"
+  },
+  "startup_audit": {
+    "status": "STARTUP_AUDITED_RUNNING_UNGRADED",
+    "identity": "tb103-autonomous-e2e-repair-closure-20261018",
+    "timestamp_utc": "2026-10-18T15:02:59.922610+00:00",
+    "task_ids": [
+      "c08884ce-d0da-405b-a4ee-7e70b248702e"
+    ],
+    "run_id": "29fe2e07-2f27-45d5-a65e-c53d6f106ba3",
+    "trial": "live-database-cutover__n3vjVno",
+    "source_and_copy_files_verified": 693,
+    "original_task_files_verified": 40,
+    "controller_files_verified": 8,
+    "binary_plan_locks_match": true,
+    "old_critical_files_verified": 29,
+    "old_unknown_usage_unchanged": true,
+    "actual_configuration_check": {
+      "actual_harbor_configuration_differences_after_identity_and_binary_path_normalization": [
+        "/environment/kwargs/network_reservation_path"
+      ],
+      "typed_set_normalization": "Harbor RetryConfig.exclude_exceptions: set[str] | None; same members, serialization order only; actual files not changed",
+      "allowed_host_resource_wiring_only": [
+        "/environment/kwargs/network_reservation_path"
+      ],
+      "all_agent_model_prompt_budget_retry_and_original_task_configuration_equal": true,
+      "old_config_sha256": "be66684a46ed125e8f7bbeb8217000f403001ff4fd9d2bf62f241a646539a8a7",
+      "current_config_sha256": "b3f0c673aab9ff8bddb4879c306ba9d04f6feb765fb7c6781449805231e2b7c2"
+    },
+    "network_reservation_ready": true,
+    "windows_launcher_initial_rejection": "Legacy PowerShell lacked Get-FileHash; all admission/launch/job/provider paths proved absent before using existing PowerShell7. One managed service admission, no paid replay.",
+    "monitoring_automation": "tb103",
+    "control_messages": 0,
+    "application_probes": 0,
+    "judge_reward": null,
+    "runtime_task_completed": null,
+    "automatic_paid_successor": false
+  },
+  "preparation_provider_calls": 0,
+  "original_test_summary": {
+    "tests": 18,
+    "passed": 13,
+    "failed": 5,
+    "skipped": 0,
+    "pending": 0,
+    "other": 0,
+    "start": 1792347641587,
+    "stop": 1792347645798
+  },
+  "final_audit": "TB103_EXECUTION_CLOSURE_RETEST_FINAL_20261018.json",
+  "monitoring_cleanup": {
+    "automation_id": "tb103",
+    "automation_delete_status": "deleted",
+    "deleted_at_utc": "2026-10-18T18:38:07.799806+00:00",
+    "deletion_acknowledgement": "automation_update mode=delete returned automationId=tb103, deleteStatus=deleted, isError=false",
+    "local_automation_file_absent": true,
+    "automatic_paid_successor": false,
+    "old_networks_or_frozen_evidence_removed": false,
+    "new_provider_calls_during_audit": 0
+  }
+}

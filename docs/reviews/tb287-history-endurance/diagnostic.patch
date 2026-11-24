@@ -1,0 +1,69 @@
+--- a/crates/agent-compose/src/sessions.rs
++++ b/crates/agent-compose/src/sessions.rs
+@@ -536,15 +536,10 @@
+         let mut budget = history::Budget::new(SESSION_SEARCH_BYTES, SESSION_SEARCH_MATCHES);
+         let mut last_scanned = None;
+         let mut names = names.into_iter().peekable();
+-        while let Some(name) = names.next() {
+-            if page.scanned == SESSION_SEARCH_PAGE {
++        while page.scanned < SESSION_SEARCH_PAGE && !budget.exhausted() {
++            let Some(name) = names.next() else {
+                 break;
+-            }
+-            // Starting a session with no budget left would read nothing and
+-            // then claim coverage for it: leave it to the next page instead.
+-            if page.scanned > 0 && budget.exhausted() {
+-                break;
+-            }
++            };
+             let session = Self {
+                 state_dir: directory.join(&name),
+                 name,
+--- a/crates/agent-compose/src/sessions/history.rs
++++ b/crates/agent-compose/src/sessions/history.rs
+@@ -41,6 +41,8 @@
+     /// Traces carry no deletion tombstone, so this is the one deletion the
+     /// search can still prove; anything older is simply gone without a trace.
+     MissingRun,
++    CursorRunUnavailable,
++    CursorOffsetUnavailable,
+     /// A sealed input body could not be read, so that message is unknown and
+     /// must not be reported as absent.
+     UnreadableInputBody,
+@@ -245,6 +247,10 @@
+             }
+         };
+         if start > 0 {
++            if file.metadata()?.len() < start {
++                self.gap(run, start, GapKind::CursorOffsetUnavailable);
++                return Ok(None);
++            }
+             file.seek(SeekFrom::Start(start))?;
+         }
+         self.runs_scanned += 1;
+@@ -413,6 +419,7 @@
+     // store with no journals at all is indistinguishable from a session that
+     // never spoke, so no loss is claimed there.
+     if let Some(expected) = expected
++        && directory_complete
+         && !runs.is_empty()
+         && !runs.contains(&expected)
+     {
+@@ -420,6 +427,17 @@
+             run_id: expected,
+             offset: 0,
+             kind: GapKind::MissingRun,
++        });
++    }
++    if let Some(cursor) = from
++        && directory_complete
++        && !runs.contains(&cursor.run)
++        && !gaps.iter().any(|gap| gap.run_id == cursor.run)
++    {
++        gaps.push(HistoryGap {
++            run_id: cursor.run,
++            offset: cursor.offset,
++            kind: GapKind::CursorRunUnavailable,
+         });
+     }
+     let mut scan = Scan {

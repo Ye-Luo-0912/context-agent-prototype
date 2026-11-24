@@ -1,0 +1,418 @@
+{
+  "cursors": {
+    "jobs\\tb87-autonomous-e2e-agent-semantics-20261012\\live-database-cutover__dcGuUQJ\\agent\\context-agent\\events.jsonl": 10480347
+  },
+  "counts": {
+    "run_started": 1,
+    "runtime_commit_barrier": 1,
+    "focus_changed": 1,
+    "context_maintained": 462,
+    "task_tool_requirements_changed": 1,
+    "user_message_accepted": 2,
+    "task_resume_committed": 87,
+    "checkpoint_durable": 87,
+    "protocol_body_cache_stats": 373,
+    "context_prepared": 373,
+    "tool_surface_planned": 373,
+    "model_started": 373,
+    "model_used": 373,
+    "context_consumed": 372,
+    "tool_leases_reconciled": 372,
+    "operation_accepted": 634,
+    "tool_started": 634,
+    "tool_finished": 634,
+    "execution_batch_settled": 372,
+    "execution_frontier": 599,
+    "lease_issued": 266,
+    "context_degraded": 258,
+    "task_anchor_changed": 53,
+    "task_progress_updated": 53,
+    "execution_obligation": 3,
+    "context_gc": 3,
+    "warning": 2,
+    "failure": 1,
+    "turn_failed": 1
+  },
+  "pending_tools": [],
+  "sessions": {
+    "8d90fb96-6913-4416-bc7d-e1e0e80e013f": {
+      "seq": 4176,
+      "timestamp_ms": 1791821238738,
+      "action": "poll",
+      "status": "exited",
+      "exit_code": 1,
+      "success": false,
+      "session_origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "live snapshot and change capture",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "ca430488687c2f89a838954dd4129cf5a1bdba38d3833986247c4be6ae971d2f",
+        "start_call_id": "call_scaYNhLpdSibNTMEn7uFJBQF",
+        "start_operation_id": "7ff92404-2238-4308-8d56-12bc38e1ff21",
+        "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53"
+      },
+      "session_elapsed_ms": 3206379,
+      "new_output_bytes": 0,
+      "output_bytes": 5177,
+      "output_pending": false,
+      "stop_requested": null
+    },
+    "15e6f028-a428-4b33-bb39-e087ff9d3db0": {
+      "seq": 3406,
+      "timestamp_ms": 1791819683467,
+      "action": "poll",
+      "status": "exited",
+      "exit_code": 1,
+      "success": false,
+      "session_origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "prepare-postgresql-migration",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "d27bb457b0be6c809b41d533a4a851b8ed0a826700d4f6350a93de64151c8651",
+        "start_call_id": "call_ezpiCvOFpoX5Mv7t7bf2y99h",
+        "start_operation_id": "3756c219-506a-4a7f-ab47-dc97bc1ab32f",
+        "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53"
+      },
+      "session_elapsed_ms": 760269,
+      "new_output_bytes": 0,
+      "output_bytes": 1567,
+      "output_pending": false,
+      "stop_requested": null
+    },
+    "8551a93d-5483-4680-a391-1822c74ea13b": {
+      "seq": 5891,
+      "timestamp_ms": 1791824218774,
+      "action": "poll",
+      "status": "exited",
+      "exit_code": 1,
+      "success": false,
+      "session_origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "resume-postgresql-cdc",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "0c672baef52e642d7e629bb404fd884965ab383ec8a5682c758934b7782e02ed",
+        "start_call_id": "call_lnYkFvoLQtwIVJamiJpsueb5",
+        "start_operation_id": "59a205cb-d71d-48bc-b78b-ebed972ac954",
+        "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53"
+      },
+      "session_elapsed_ms": 4511936,
+      "new_output_bytes": 0,
+      "output_bytes": 872,
+      "output_pending": false,
+      "stop_requested": null
+    },
+    "e5502df9-8550-4f5f-83e6-14ba3002f585": {
+      "seq": 5192,
+      "timestamp_ms": 1791823085119,
+      "action": "stop",
+      "status": "stopped",
+      "exit_code": null,
+      "success": null,
+      "session_origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "mysql-binlog-postgres-replay",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "2a7ab46e44e7e47239e0b28b73b8c8e4921b79c85de9e2f067c71449064ce5a1",
+        "start_call_id": "call_Gnp1KMxxubRBz0KZfi5dzziU",
+        "start_operation_id": "30168b1d-6419-4a25-bcbd-992e9982f57a",
+        "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53"
+      },
+      "session_elapsed_ms": null,
+      "new_output_bytes": null,
+      "output_bytes": 78881,
+      "output_pending": false,
+      "stop_requested": true
+    },
+    "27c67a10-9e94-40ec-8d9d-ce743a982c00": {
+      "seq": 6730,
+      "timestamp_ms": 1791825786493,
+      "action": "stop",
+      "status": "stopped",
+      "exit_code": null,
+      "success": null,
+      "session_origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "replay-after-search-trigger-fix",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "bdba7e54e7d037e4055fd35028b5c6f714afe3d10147946d93ebdc2776e97cb6",
+        "start_call_id": "call_OpX4QwnpLObO4YQDoUXJK5Gg",
+        "start_operation_id": "7b507190-41f4-4c84-b5d2-bb62344e0bac",
+        "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53"
+      },
+      "session_elapsed_ms": null,
+      "new_output_bytes": null,
+      "output_bytes": 288044,
+      "output_pending": false,
+      "stop_requested": true
+    },
+    "e5c24ce3-02ab-4dec-955d-0bfd80a356bd": {
+      "seq": 5409,
+      "timestamp_ms": 1791823384433,
+      "action": "poll",
+      "status": "exited",
+      "exit_code": 0,
+      "success": true,
+      "session_origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "capture-mysql-baseline",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "d11fd21891cfd2b9f69415418e95d3b01aba59236d45208a912776efe425ac98",
+        "start_call_id": "call_BAYHKHBu4PFwFehCdaD1cvCy",
+        "start_operation_id": "484432f2-0ce9-4192-9dbc-fcc65d3a088d",
+        "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53"
+      },
+      "session_elapsed_ms": 138136,
+      "new_output_bytes": 0,
+      "output_bytes": 4071,
+      "output_pending": false,
+      "stop_requested": null
+    }
+  },
+  "last_progress_marker": [
+    6764,
+    748,
+    1791825899455,
+    6730
+  ],
+  "progress_observed_at_ms": 1791826532765,
+  "last_summary": {
+    "observed_at_ms": 1791826532765,
+    "identity": "tb87-autonomous-e2e-agent-semantics-20261012",
+    "host_admitted": true,
+    "host_started": true,
+    "host_launch_accepted": true,
+    "windows": {
+      "scheduler_status": {
+        "last_result": 0,
+        "task_name": "ContextAgent-E2E-817522dbadb06f0e228d8233",
+        "state": "Ready"
+      },
+      "started": {
+        "pid": 32052,
+        "identity": "tb87-autonomous-e2e-agent-semantics-20261012",
+        "started_at": "2026-10-12T13:56:27.6145816+00:00",
+        "owner": "TaskScheduler"
+      },
+      "exit": {
+        "identity": "tb87-autonomous-e2e-agent-semantics-20261012",
+        "exit_code": 0,
+        "error_type": null,
+        "finished_at": "2026-10-12T17:28:51.2449976+00:00",
+        "is_official_grade": false
+      }
+    },
+    "known_single_usage_warning_count": 0,
+    "status": "HOST_EXITED_AUDIT_REQUIRED",
+    "runtime": {
+      "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53",
+      "run_id": "c15e9726-4374-48fb-85a2-0e4abd448544",
+      "trial": "live-database-cutover__dcGuUQJ",
+      "seq": 3,
+      "timestamp_ms": 1791813434594
+    },
+    "last_typed": {
+      "seq": 6764,
+      "timestamp_ms": 1791825900143,
+      "type": "turn_failed"
+    },
+    "runtime_restore": null,
+    "model_started": 373,
+    "model_used": 373,
+    "tool_started": 634,
+    "tool_finished": 634,
+    "pending_tools": 0,
+    "new_failed_tools": {
+      "task.manage:schema_mismatch": 1
+    },
+    "running_sessions": 0,
+    "new_session_transitions": [
+      {
+        "session_id": "27c67a10-9e94-40ec-8d9d-ce743a982c00",
+        "seq": 6730,
+        "timestamp_ms": 1791825786493,
+        "action": "stop",
+        "status": "stopped",
+        "exit_code": null,
+        "success": null,
+        "session_origin": {
+          "cwd": ".",
+          "cwd_truncated": false,
+          "intent_label": "replay-after-search-trigger-fix",
+          "label_is_verification": false,
+          "program_basename": "python3",
+          "start_arguments_digest": "bdba7e54e7d037e4055fd35028b5c6f714afe3d10147946d93ebdc2776e97cb6",
+          "start_call_id": "call_OpX4QwnpLObO4YQDoUXJK5Gg",
+          "start_operation_id": "7b507190-41f4-4c84-b5d2-bb62344e0bac",
+          "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53"
+        },
+        "session_elapsed_ms": null,
+        "new_output_bytes": null,
+        "output_bytes": 288044,
+        "output_pending": false,
+        "stop_requested": true
+      }
+    ],
+    "session_transitions_omitted": 0,
+    "active_calls": 0,
+    "attempts": 373,
+    "last_attempt": {
+      "attempt": 373,
+      "state": "usage_unknown",
+      "admitted_at_ms": 1791825808524,
+      "finished_at_ms": 1791825899505,
+      "last_stream_activity_ms": 1791825899455,
+      "last_sse_event_type": "response.output_item.done",
+      "local_error_code": "rewritten_response_bytes_limit",
+      "response_buffer_mode": "bounded_coalesced_responses_v2",
+      "response_bytes_seen": 8918879,
+      "forwarded_response_bytes": 0,
+      "normalized_response_bytes": 5265058,
+      "coalesced_delta_events": 0,
+      "sse_storage_policy": "response_envelope",
+      "sse_effective_event_limit_bytes": 8388608,
+      "max_sse_line_bytes_seen": 3703080
+    },
+    "unknown_input_reserved": 196136,
+    "unknown_output_reserved": 24576,
+    "retry_count": 0,
+    "ledger_records": 748,
+    "critical": [
+      {
+        "seq": 6758,
+        "timestamp_ms": 1791825899568,
+        "type": "failure",
+        "class": "provider_transport",
+        "retryable": false,
+        "task_id": null,
+        "turn_id": null
+      },
+      {
+        "seq": 6764,
+        "timestamp_ms": 1791825900143,
+        "type": "turn_failed",
+        "class": "provider_transport",
+        "retryable": false,
+        "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53",
+        "turn_id": "9765cba5-fbe6-47cc-a783-b3fb9a0bf771"
+      }
+    ],
+    "critical_omitted": 0,
+    "anomalies": [
+      "non_retryable_unknown"
+    ],
+    "frozen_drift": [],
+    "stall_candidate_needs_second_confirmation": false,
+    "changed": true,
+    "backlog_or_partial_line": false,
+    "desired_interval_minutes": 5,
+    "decision_allowance_left_after_started": 27,
+    "near_authorized_decision_end": false,
+    "native_end": {
+      "kind": "session_end",
+      "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53",
+      "run_id": null,
+      "checkpoint_artifact": "checkpoint-1791825900397-6e446c9a-f0ce-465a-bee8-b00cbca5aec7.json",
+      "stop_reason": null,
+      "round_budget_exhausted": null,
+      "task_completed": false,
+      "native_exit_code": null
+    },
+    "provider_receipt_present": true,
+    "host_exit": {
+      "identity": "tb87-autonomous-e2e-agent-semantics-20261012",
+      "exit_code": 0,
+      "error_type": null,
+      "finished_at_ms": 1791826130776,
+      "official_grade_source": "original Harbor trial result; host exit is not a grade"
+    },
+    "run_result_present": true,
+    "request_logging": {
+      "current_run_files": 373,
+      "inherited_files": 0,
+      "explicitly_enabled": true,
+      "files": 373,
+      "bytes": 74520994,
+      "start_evidence": {
+        "path": "target/tb87-admission-20261012/request-log-start-evidence.json",
+        "files": 1,
+        "inherited_parent_files": 0,
+        "all_json_sha_task_run_verified": true,
+        "encrypted_reasoning_requested_in_actual_forward": null
+      },
+      "body_printed": false,
+      "latest_safe_metadata": {
+        "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53",
+        "run_id": "c15e9726-4374-48fb-85a2-0e4abd448544",
+        "model_round": 373,
+        "operation_id": "9206d252-a894-4051-a8d0-333eeff4af07",
+        "provider_continuation": {
+          "carriers": 13,
+          "items": 20,
+          "omitted_carriers": 7,
+          "serialized_item_bytes": 87817
+        }
+      }
+    }
+  },
+  "last_typed": {
+    "seq": 6764,
+    "timestamp_ms": 1791825900143,
+    "type": "turn_failed"
+  },
+  "first_focus": {
+    "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53",
+    "run_id": "c15e9726-4374-48fb-85a2-0e4abd448544",
+    "trial": "live-database-cutover__dcGuUQJ",
+    "seq": 3,
+    "timestamp_ms": 1791813434594
+  },
+  "last_anomaly_notified": {
+    "key": "completion_gate_refused_6368_6601",
+    "observed_at_ms": 1791825633899,
+    "last_refusal_seq": 6601,
+    "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53"
+  },
+  "last_supervision_disposition": {
+    "observed_at_ms": 1791825633899,
+    "notification": "COMPLETION_PROPOSALS_REFUSED_BY_GATE",
+    "cadence_minutes": 15,
+    "root_intervention": false
+  },
+  "native_end": {
+    "approval_denied": false,
+    "cancellation_ack": {
+      "status": "no_active_turn"
+    },
+    "cancellation_error": null,
+    "cancellation_requested": true,
+    "checkpoint_artifact": "checkpoint-1791825900397-6e446c9a-f0ce-465a-bee8-b00cbca5aec7.json",
+    "checkpoint_retention_error": null,
+    "checkpoint_saved": true,
+    "event_drain_complete": true,
+    "exit": 1,
+    "kind": "session_end",
+    "round_budget": false,
+    "runtime_actor_closed": false,
+    "schema": "agent.headless.v1",
+    "status": "failed",
+    "stop": "provider_transport",
+    "task_completed": false,
+    "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53",
+    "task_id_at_start": "e63fd871-7005-473d-ba5f-3689fa426b53",
+    "task_id_observed": true,
+    "task_snapshot_error": null,
+    "task_state": "awaiting_operator_review"
+  }
+}

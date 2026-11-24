@@ -1,0 +1,240 @@
+{
+  "schema": "tb73.agent-optimization.v1",
+  "status": "OFFLINE_VALIDATED_AND_FRESH_TEST_STARTED",
+  "observed_at_ms": 1791213062716,
+  "head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "branch": "main",
+  "workspace_preexisting_changes_preserved": true,
+  "supplier_calls": 0,
+  "changes": [
+    {
+      "path": "crates/agent-contracts/src/context.rs",
+      "sha256": "a614619e5d349a0c9f56b3e776c46bcc2e63924edade4571fe56b4333a950231"
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/state.rs",
+      "sha256": "9529368c2a4ed65988d58351dcc4b2b72c624bc0f3066a6ae626db289f575b3c"
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/tests.rs",
+      "sha256": "ce4b683fb6179c1378f43dc728a154e9e11ed127411693d42c4c01da637cdcfc"
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/model.rs",
+      "sha256": "7021fe75d8d0e7b87aa5814fe09cc52987388f7e4e03937da46432057ff8fa7c"
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/mod.rs",
+      "sha256": "46cb70beceea69e663e97c945c79dbf96e8c4c49c293741f4f1b7fc078a583e7"
+    },
+    {
+      "path": "crates/agent-runtime/src/prompt.rs",
+      "sha256": "3fcd4e7b5c8b8032c0a0c2ecc3d0ba965b1668f795031449b0542f796e98229c"
+    },
+    {
+      "path": "crates/agent-runtime/tests/verification_progress_visibility.rs",
+      "sha256": "ebae94cf08693739ef198e5300389a0a18cb13c1e31ce536ee946099bcec52f5"
+    },
+    {
+      "path": "scripts/terminal_bench_pilot/cached_original_environment.py",
+      "sha256": "5ad248c9c7e0ec6e45ba60c9abe2b26e7220a8643609385d5044195e489e793b"
+    },
+    {
+      "path": "scripts/terminal_bench_pilot/run_autonomous_e2e.py",
+      "sha256": "86c4e3bea4a81e69e5aa7d22250fce424ed33f4065944b7604bd55c33e9b7d6c"
+    },
+    {
+      "path": "scripts/tests/test_terminal_bench_cached_environment.py",
+      "sha256": "d82f52f8c6ea6c1fbb13d372a79ae75e839d7f16327045beb8f3ac7029d111d5"
+    },
+    {
+      "path": "scripts/tests/test_terminal_bench_autonomous_e2e.py",
+      "sha256": "e389d924668eaffa49d7b2c27e5af5084b86afdb58897e3e17b3c751497cd11c"
+    }
+  ],
+  "tests": {
+    "contracts": {
+      "passed": 200,
+      "failed": 0
+    },
+    "execution_state": {
+      "passed": 116,
+      "failed": 0
+    },
+    "prompt": {
+      "passed": 56,
+      "failed": 1,
+      "blocked_test": "broker_clipped_full_read_does_not_hide_the_middle_window_history",
+      "repeat_failed": true
+    },
+    "artifact_bound_runtime_integration": {
+      "failed_before_business_assertions": 4,
+      "platform_error": "NTSTATUS 0xc0000008"
+    },
+    "discovery_real_actor_integration": {
+      "passed": 1,
+      "artifact_binding": "not_required_for_discovery_only"
+    },
+    "python": {
+      "tests": 46,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "supplier_calls": 0,
+      "harbor_sdk": "0.23.0",
+      "real_docker_lifecycle_executed": false
+    },
+    "clippy_affected_all_targets_exit": 0,
+    "fmt_all_exit": 0,
+    "git_diff_check_exit": 0
+  },
+  "windows_build": {
+    "build_command": [
+      "cargo",
+      "build",
+      "--locked",
+      "--offline",
+      "-p",
+      "agent-tui"
+    ],
+    "build_exit": 0,
+    "help_exit": 0,
+    "bytes": 357862719,
+    "sha256": "fcdbd7c43cfc0b41d35ca349f61d83689ca275099ef3396d2431a2699b75fd38",
+    "prior_sha256": "974c2417ba2400801227e3fbb2209693172bd1cce1c0b4883fc8637a9cbe0e70",
+    "supplier_calls": 0,
+    "linux_elf_built": false
+  },
+  "system_prompt": {
+    "bytes": 869,
+    "sha256": "b46a9dbce5d453619965bfdb07c6a6f25ee7861552e8d01685b60c8ef834619e"
+  },
+  "next_test": {
+    "schema": "tb73.next-test-request.v1",
+    "status": "BLOCKED_NOT_ADMITTED",
+    "requested_identity": "tb73-autonomous-e2e-acceptance-retention-20261005",
+    "selected_start": "original_task_clean_environment",
+    "candidate_bundle": null,
+    "restore_runtime": false,
+    "request_authorized": true,
+    "new_supplier_calls": 0,
+    "new_grants_issued": false,
+    "new_linux_elf_built": false,
+    "new_host_started": false,
+    "new_runtime_task_id": null,
+    "official_grade": null,
+    "original_source_files_verified": 40,
+    "policy": {
+      "protocol": "TB69_AUTONOMOUS_E2E_OPTIMIZED_400_20261003",
+      "model": "gpt-6-luna",
+      "api_protocol": "responses",
+      "reasoning_effort": "max",
+      "max_decisions": 400,
+      "max_attempts": 460,
+      "input_cap": 16000000,
+      "output_cap": 3276800,
+      "per_request_requested_output_tokens": 16384,
+      "per_request_output_usage_limit": 24576,
+      "per_request_reported_total_limit": 65536,
+      "input_budget_margin_percent": 30,
+      "send_budget_window": 50790,
+      "estimated_input_budget": 34406,
+      "retry_requires_reported_usage": false,
+      "buffered_inference_only": true,
+      "max_retryable_stream_retries": 8,
+      "max_stream_retries_per_request": 2,
+      "transient_stream_error_policy": "cooldown_aware_overload_v3",
+      "retry_record_required_before_reissue": true,
+      "unknown_usage_reservations_retained": true,
+      "responses_function_strict": false,
+      "agent_wall_seconds": 28800,
+      "context_window": 65536,
+      "maintenance_calls": 0,
+      "external_application_probe": false,
+      "external_failure_feedback": false,
+      "human_candidate_installed": false,
+      "restore_prior_task": false,
+      "original_verifier_only_after_agent_exit": true,
+      "official_original_package": true,
+      "host_max_seconds": 32400,
+      "host_restart": "no",
+      "windows_host_owner": "TaskScheduler",
+      "attempt_ledger_before_forward": true,
+      "ledger_recovery_is_evidence_only": true,
+      "task_image_id": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+      "verifier_image_id": "sha256:ef8c2eb446624c3e8a37f8487771b5b6dbe853e4b42cac856ef1f518b3a214ac",
+      "input_reference_milli_usd_per_million": 400,
+      "cached_input_reference_milli_usd_per_million": 40,
+      "output_reference_milli_usd_per_million": 2000,
+      "pricing_basis": "user_supplied_reference_not_plus_invoice",
+      "cached_original_environment": true,
+      "local_cached_service_images": {
+        "main": "harborframework/terminal-bench@sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+        "mysql-db": "live-database-cutover__eqxhqxg__env-mysql-db@sha256:d891e369a21f2c0f54ecaea012123bc8dfdad77ea20b7fce1aee6c708f608bde",
+        "postgres-db": "live-database-cutover__eqxhqxg__env-postgres-db@sha256:0cdda6e57d8d7b81973e00264b06b38fe3234b7c0f3cb3f0389f691891ce4e7a",
+        "customer": "live-database-cutover__eqxhqxg__env-customer@sha256:1b727c68e903401912f6d3d0abdda91acea53c83d5726c74af8777dfaaa40d2a",
+        "redis": "redis@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499"
+      },
+      "preserve_agent_environment": true,
+      "agent_environment_stop_policy": "harbor_keep_containers",
+      "require_relay_retry_authorization": true,
+      "relay_serial_admission": true,
+      "relay_buffers_complete_response": true,
+      "relay_upstream_idle_seconds": 1500,
+      "relay_upstream_total_seconds": 1800,
+      "native_request_timeout_seconds": 1860,
+      "runtime_workspace_mode": "original_app_in_fresh_harbor_trial",
+      "task_workspace_binding_opt_in": false,
+      "original_collect_path_preserved": "/app/api",
+      "quality_scope": "paging_context_pressure_gc_range_exposure_decision_recovery",
+      "task_isolation_acceptance": "separate_zero_supplier_behavior_validation"
+    },
+    "blocker": "Wsl/E_ACCESSDENIED",
+    "source_snapshot_sha256": "1cb51edd7f56bbb057c15c287ed0666d0f9e1ddaf84e85151e38252ec0de7255",
+    "remaining_before_one_paid_trial": [
+      "Linux affected module tests including artifact-backed integration",
+      "real Docker retention lifecycle proof in an isolated zero-supplier fixture",
+      "locked offline immutable new Linux ELF and ABI validation",
+      "fresh identity preparation and frozen plan/controller/source/grants validation",
+      "independent Windows Task Scheduler and Linux systemd host launch",
+      "read-only supervision through original verdict, closed provider ledger and retained environment inventory"
+    ],
+    "no_automatic_successor": true,
+    "original_unknown_usage_retained": true
+  },
+  "frozen_tb72_modified": false,
+  "old_supervisions_paused": [
+    "tb70",
+    "tb71",
+    "tb72",
+    "tb72-coding"
+  ],
+  "limitations": [
+    "No fresh paid original-task trial was launched or graded",
+    "SDK stop branch uses mocked Docker command transport; real containers retention unverified",
+    "Prompt policy improvement has no paid model-quality evidence",
+    "No full new source audit or causality claim for every Stage A disconnect"
+  ],
+  "document_consistency_exit": 0,
+  "final_integrity": {
+    "old_elf_matches": true,
+    "old_controllers_match": true,
+    "old_task_files_match": true
+  },
+  "previous_status": "IMPLEMENTED_WITH_PLATFORM_VALIDATION_BLOCKED",
+  "resume_20261006": {
+    "linux_contracts_passed": 200,
+    "linux_runtime_passed": 480,
+    "linux_runtime_ignored": 1,
+    "linux_visibility_integrations_passed": 5,
+    "python_passed": 46,
+    "linux_clippy_exit": 0,
+    "windows_visibility_integrations_passed": 5,
+    "windows_broker_precise_test_passed": 1,
+    "real_retention_fixture_verified": true,
+    "fresh_identity": "tb73-autonomous-e2e-acceptance-retention-20261006",
+    "real_task_id": "92aa3267-46e7-459f-bec6-6cf1be546c63",
+    "formal_grade": null,
+    "historical_failures_retained": true
+  }
+}

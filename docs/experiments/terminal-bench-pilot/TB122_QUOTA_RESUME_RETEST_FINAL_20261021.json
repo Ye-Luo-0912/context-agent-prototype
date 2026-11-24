@@ -1,0 +1,1377 @@
+{
+  "status": "FINAL_AUDITED_UNGRADED_HOST_CONTROL_FAILURE",
+  "identity": "tb122-autonomous-e2e-quota-resume-20261021",
+  "recorded_at_utc": "2026-10-21T01:46:26.297427+00:00",
+  "official_reward": null,
+  "official_tests": null,
+  "official_passed": null,
+  "official_total_expected": 18,
+  "official_judge_started": false,
+  "reason": "Agent phase raised FileNotFoundError before the separate original verifier ran",
+  "direct_failure": {
+    "exception_type": "FileNotFoundError",
+    "exception_message": "[Errno 2] No such file or directory: '/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/experiment-evidence/tb122-autonomous-e2e-quota-resume-20261021/quota-control/state.json'",
+    "exception_traceback": "Traceback (most recent call last):\n  File \"/home/ye_luo/.venvs/harbor-0.23.0/lib/python3.12/site-packages/harbor/trial/trial.py\", line 418, in run\n    await self._run()\n  File \"/home/ye_luo/.venvs/harbor-0.23.0/lib/python3.12/site-packages/harbor/trial/single_step.py\", line 41, in _run\n    await self._run_agent()\n  File \"/home/ye_luo/.venvs/harbor-0.23.0/lib/python3.12/site-packages/harbor/trial/single_step.py\", line 77, in _run_agent\n    await self._run_agent_phase(\n  File \"/home/ye_luo/.venvs/harbor-0.23.0/lib/python3.12/site-packages/harbor/trial/trial.py\", line 554, in _run_agent_phase\n    await asyncio.wait_for(\n  File \"/usr/lib/python3.12/asyncio/tasks.py\", line 520, in wait_for\n    return await fut\n           ^^^^^^^^^\n  File \"/home/ye_luo/.venvs/harbor-0.23.0/lib/python3.12/site-packages/harbor/agents/installed/base.py\", line 186, in wrapper\n    return await fn(self, instruction, *args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/experiment-evidence/tb122-autonomous-e2e-quota-resume-20261021/controller/terminal_bench_pilot/harbor_agent.py\", line 947, in run\n    await self._run_preserving_quota_native(environment, command, env)\n  File \"/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/experiment-evidence/tb122-autonomous-e2e-quota-resume-20261021/controller/terminal_bench_pilot/harbor_agent.py\", line 1012, in _run_preserving_quota_native\n    state = read_json(self.quota_control_dir/'state.json')\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/experiment-evidence/tb122-autonomous-e2e-quota-resume-20261021/controller/terminal_bench_pilot/quota_suspension.py\", line 58, in read_json\n    fd = os.open(path, flags)\n         ^^^^^^^^^^^^^^^^^^^^\nFileNotFoundError: [Errno 2] No such file or directory: '/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/experiment-evidence/tb122-autonomous-e2e-quota-resume-20261021/quota-control/state.json'\n",
+    "occurred_at": "2026-10-21T01:31:18.894086Z"
+  },
+  "underlying_file_visibility_cause": "not isolated",
+  "persistent_task": {
+    "id": "496cc0cd-d5e1-4977-8baf-b4cbfb52556d",
+    "latest_checkpoint_status": "active",
+    "completion_policy": "operator_closure_only",
+    "completed": false,
+    "session_end_present": false,
+    "final_checkpoint_retained": false,
+    "valid_existing_checkpoints": 5,
+    "latest_valid_checkpoint": {
+      "name": "checkpoint-1792546192800-b4de9357-1e25-497a-b90f-994f8e2c21f8.json",
+      "sha256": "89f7bbae66eda8dd331794c40111907a4488a517c9284675bb6548bfcbd904de",
+      "checksum_valid": true,
+      "tasks": [
+        {
+          "id": "496cc0cd-d5e1-4977-8baf-b4cbfb52556d",
+          "status": "active",
+          "terminal_commit": null,
+          "title": null,
+          "completion_policy": "operator_closure_only"
+        }
+      ]
+    },
+    "native_command_exit_observed": false,
+    "private_capture_status": {
+      "mode": "private_runtime_evidence_only",
+      "status": "FAILED",
+      "may_restore": false,
+      "source_quiescence_proven": false,
+      "command_exit_observed": false,
+      "total_bytes": 10330964,
+      "failures": [
+        {
+          "code": "capture_source_changed",
+          "error_type": "ValueError"
+        }
+      ],
+      "file_count": 82
+    }
+  },
+  "execution_closure": {
+    "native_false_observed_at_ms": 1792546210293,
+    "events_after_native_false": {
+      "model_used": 3,
+      "context_consumed": 3,
+      "tool_leases_reconciled": 3,
+      "operation_accepted": 3,
+      "tool_started": 3,
+      "lease_issued": 1,
+      "tool_finished": 3,
+      "execution_frontier": 3,
+      "execution_batch_settled": 3,
+      "context_maintained": 3,
+      "protocol_body_cache_stats": 3,
+      "context_prepared": 3,
+      "context_degraded": 3,
+      "tool_surface_planned": 3,
+      "model_started": 3,
+      "task_anchor_changed": 1,
+      "task_progress_updated": 1,
+      "task_resume_committed": 1
+    },
+    "last_event_after_native_false_ms": 85734,
+    "session_end_present": false,
+    "cancel_ack_observed": false,
+    "events_after_false_times": [
+      {
+        "timestamp_ms": 1792546269627,
+        "event_type": "model_used"
+      },
+      {
+        "timestamp_ms": 1792546269628,
+        "event_type": "context_consumed"
+      },
+      {
+        "timestamp_ms": 1792546269629,
+        "event_type": "tool_leases_reconciled"
+      },
+      {
+        "timestamp_ms": 1792546269637,
+        "event_type": "operation_accepted"
+      },
+      {
+        "timestamp_ms": 1792546269637,
+        "event_type": "tool_started"
+      },
+      {
+        "timestamp_ms": 1792546269640,
+        "event_type": "lease_issued"
+      },
+      {
+        "timestamp_ms": 1792546269646,
+        "event_type": "tool_finished"
+      },
+      {
+        "timestamp_ms": 1792546269646,
+        "event_type": "execution_frontier"
+      },
+      {
+        "timestamp_ms": 1792546269646,
+        "event_type": "execution_batch_settled"
+      },
+      {
+        "timestamp_ms": 1792546269672,
+        "event_type": "context_maintained"
+      },
+      {
+        "timestamp_ms": 1792546269828,
+        "event_type": "protocol_body_cache_stats"
+      },
+      {
+        "timestamp_ms": 1792546269828,
+        "event_type": "context_prepared"
+      },
+      {
+        "timestamp_ms": 1792546269828,
+        "event_type": "context_degraded"
+      },
+      {
+        "timestamp_ms": 1792546269831,
+        "event_type": "tool_surface_planned"
+      },
+      {
+        "timestamp_ms": 1792546269837,
+        "event_type": "model_started"
+      },
+      {
+        "timestamp_ms": 1792546277454,
+        "event_type": "model_used"
+      },
+      {
+        "timestamp_ms": 1792546277457,
+        "event_type": "context_consumed"
+      },
+      {
+        "timestamp_ms": 1792546277458,
+        "event_type": "tool_leases_reconciled"
+      },
+      {
+        "timestamp_ms": 1792546277462,
+        "event_type": "operation_accepted"
+      },
+      {
+        "timestamp_ms": 1792546277463,
+        "event_type": "tool_started"
+      },
+      {
+        "timestamp_ms": 1792546277472,
+        "event_type": "tool_finished"
+      },
+      {
+        "timestamp_ms": 1792546277472,
+        "event_type": "execution_frontier"
+      },
+      {
+        "timestamp_ms": 1792546277472,
+        "event_type": "execution_batch_settled"
+      },
+      {
+        "timestamp_ms": 1792546277507,
+        "event_type": "context_maintained"
+      },
+      {
+        "timestamp_ms": 1792546277745,
+        "event_type": "protocol_body_cache_stats"
+      },
+      {
+        "timestamp_ms": 1792546277745,
+        "event_type": "context_prepared"
+      },
+      {
+        "timestamp_ms": 1792546277745,
+        "event_type": "context_degraded"
+      },
+      {
+        "timestamp_ms": 1792546277749,
+        "event_type": "tool_surface_planned"
+      },
+      {
+        "timestamp_ms": 1792546277758,
+        "event_type": "model_started"
+      },
+      {
+        "timestamp_ms": 1792546295789,
+        "event_type": "model_used"
+      },
+      {
+        "timestamp_ms": 1792546295791,
+        "event_type": "context_consumed"
+      },
+      {
+        "timestamp_ms": 1792546295791,
+        "event_type": "tool_leases_reconciled"
+      },
+      {
+        "timestamp_ms": 1792546295795,
+        "event_type": "operation_accepted"
+      },
+      {
+        "timestamp_ms": 1792546295795,
+        "event_type": "tool_started"
+      },
+      {
+        "timestamp_ms": 1792546295802,
+        "event_type": "task_anchor_changed"
+      },
+      {
+        "timestamp_ms": 1792546295802,
+        "event_type": "task_progress_updated"
+      },
+      {
+        "timestamp_ms": 1792546295802,
+        "event_type": "tool_finished"
+      },
+      {
+        "timestamp_ms": 1792546295802,
+        "event_type": "execution_frontier"
+      },
+      {
+        "timestamp_ms": 1792546295802,
+        "event_type": "task_resume_committed"
+      },
+      {
+        "timestamp_ms": 1792546295803,
+        "event_type": "execution_batch_settled"
+      },
+      {
+        "timestamp_ms": 1792546295845,
+        "event_type": "context_maintained"
+      },
+      {
+        "timestamp_ms": 1792546296020,
+        "event_type": "protocol_body_cache_stats"
+      },
+      {
+        "timestamp_ms": 1792546296020,
+        "event_type": "context_prepared"
+      },
+      {
+        "timestamp_ms": 1792546296021,
+        "event_type": "context_degraded"
+      },
+      {
+        "timestamp_ms": 1792546296023,
+        "event_type": "tool_surface_planned"
+      },
+      {
+        "timestamp_ms": 1792546296027,
+        "event_type": "model_started"
+      }
+    ],
+    "interpretation": "Adapter native_alive=false is transport-control cleanup metadata, not proof the actual Docker exec or Native exited. Do not equate cancelled Python waiter with acknowledged Native cancellation."
+  },
+  "quota": {
+    "enabled": true,
+    "wait_candidates": 0,
+    "retry_authorizations": 0,
+    "real_quota_wait_or_resume_validated": false,
+    "original_deadlines_unchanged": true
+  },
+  "provider": {
+    "gateway_forwards": 42,
+    "logical_model_requests": 40,
+    "relay_retries": 2,
+    "completed_known": 39,
+    "finished_ledger_rows": 41,
+    "closed_with_active_calls": 1,
+    "known": {
+      "input_tokens_committed": 1067855,
+      "cached_input_tokens_committed": 100992,
+      "output_tokens_committed": 49822
+    },
+    "unknown_reservations": {
+      "input_tokens_reserved": 605275,
+      "output_tokens_reserved": 73728
+    },
+    "unknown_attempts": [
+      18,
+      27,
+      42
+    ],
+    "finished_unknown_attempts": [
+      18,
+      27
+    ],
+    "closed_unsettled_attempts": [
+      42
+    ],
+    "accounting_complete": false,
+    "ledger_chain_valid": true,
+    "gateway_is_not_invoice": true,
+    "invoice_actual_calls_tokens_cost": "unknown"
+  },
+  "repeat_metrics": {
+    "model_decisions": 40,
+    "tool_calls": 59,
+    "exact_argument_extra_repeats": 5,
+    "exact_argument_repeat_ratio": 0.0847457627118644,
+    "by_tool": {
+      "artifact.read": {
+        "calls": 3,
+        "extra_repeats": 0
+      },
+      "capability.manage": {
+        "calls": 3,
+        "extra_repeats": 0
+      },
+      "edit.patch": {
+        "calls": 4,
+        "extra_repeats": 0
+      },
+      "edit.replace": {
+        "calls": 1,
+        "extra_repeats": 0
+      },
+      "fs.list": {
+        "calls": 3,
+        "extra_repeats": 0
+      },
+      "fs.read": {
+        "calls": 19,
+        "extra_repeats": 5
+      },
+      "fs.write": {
+        "calls": 2,
+        "extra_repeats": 0
+      },
+      "git.status": {
+        "calls": 1,
+        "extra_repeats": 0
+      },
+      "process.run": {
+        "calls": 20,
+        "extra_repeats": 0
+      },
+      "task.manage": {
+        "calls": 3,
+        "extra_repeats": 0
+      }
+    },
+    "excluding_session_polls": {
+      "calls": 59,
+      "extra_repeats": 5,
+      "ratio": 0.0847457627118644
+    },
+    "same_revision_range_read_extra_repeats": 5,
+    "successful_reads": 18,
+    "reads_missing_identity": 0,
+    "session_poll_count": 0,
+    "typed_span_seconds": 1437.507,
+    "supplier_forward_attempts": 42,
+    "forwarding_retries_marked_in_receipt": 2,
+    "event_sha256": "34650124db2aca7fceb7b04781d88ee40598c7d501367e3eb5fe6b0f30c21143",
+    "scope": "complete observed trace of prematurely terminated ungraded trial"
+  },
+  "comparison": {
+    "tb95": {
+      "identity": "tb95-autonomous-e2e-runtime-delivery-closure-20261016",
+      "event_lines": 7220,
+      "model_decisions": 400,
+      "typed_span_seconds": 13632.137,
+      "tool_calls": 786,
+      "exact_argument_extra_repeats": 256,
+      "exact_argument_repeat_ratio": 0.3256997455470738,
+      "by_tool": {
+        "artifact.read": {
+          "calls": 70,
+          "extra_repeats": 35
+        },
+        "capability.manage": {
+          "calls": 5,
+          "extra_repeats": 0
+        },
+        "context.manage": {
+          "calls": 27,
+          "extra_repeats": 0
+        },
+        "edit.patch": {
+          "calls": 13,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 47,
+          "extra_repeats": 28
+        },
+        "fs.read": {
+          "calls": 333,
+          "extra_repeats": 151
+        },
+        "fs.write": {
+          "calls": 3,
+          "extra_repeats": 0
+        },
+        "git.status": {
+          "calls": 4,
+          "extra_repeats": 3
+        },
+        "process.run": {
+          "calls": 164,
+          "extra_repeats": 18
+        },
+        "process.session": {
+          "calls": 65,
+          "extra_repeats": 21
+        },
+        "search.grep": {
+          "calls": 5,
+          "extra_repeats": 0
+        },
+        "task.manage": {
+          "calls": 50,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 736,
+        "extra_repeats": 235,
+        "ratio": 0.31929347826086957
+      },
+      "same_revision_range_read_extra_repeats": 202,
+      "successful_reads": 330,
+      "session_poll_count": 50,
+      "logical_requests": 400,
+      "callable_request_counts": {
+        "capability.manage": 399,
+        "fs.write": 399,
+        "artifact.read": 399,
+        "edit.patch": 399,
+        "fs.read": 399,
+        "task.complete": 399,
+        "git.diff": 399,
+        "fs.list": 399,
+        "process.session": 399,
+        "git.status": 399,
+        "search.grep": 399,
+        "process.run": 399,
+        "task.manage": 346,
+        "context.manage": 349
+      },
+      "prompt_presence_counts": {
+        "NEXT DELIVERY CHECK": 350,
+        "EXECUTION STALL": 22,
+        "ARGUMENT BOUND REPAIR": 43,
+        "VALIDATION CHECK MAP": 350,
+        "malformed": 0,
+        "prior_unresolved": 188,
+        "READ COVERAGE": 0,
+        "before repeating": 0,
+        "same revision": 0
+      }
+    },
+    "tb96": {
+      "identity": "tb96-autonomous-e2e-feedback-cycle-20261017",
+      "event_lines": 8959,
+      "model_decisions": 400,
+      "typed_span_seconds": 10252.293,
+      "tool_calls": 1255,
+      "exact_argument_extra_repeats": 526,
+      "exact_argument_repeat_ratio": 0.4191235059760956,
+      "by_tool": {
+        "artifact.read": {
+          "calls": 68,
+          "extra_repeats": 45
+        },
+        "capability.manage": {
+          "calls": 3,
+          "extra_repeats": 0
+        },
+        "context.manage": {
+          "calls": 186,
+          "extra_repeats": 33
+        },
+        "edit.patch": {
+          "calls": 19,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 72,
+          "extra_repeats": 50
+        },
+        "fs.read": {
+          "calls": 551,
+          "extra_repeats": 285
+        },
+        "fs.write": {
+          "calls": 2,
+          "extra_repeats": 0
+        },
+        "git.diff": {
+          "calls": 3,
+          "extra_repeats": 2
+        },
+        "git.status": {
+          "calls": 17,
+          "extra_repeats": 16
+        },
+        "process.run": {
+          "calls": 161,
+          "extra_repeats": 2
+        },
+        "process.session": {
+          "calls": 139,
+          "extra_repeats": 93
+        },
+        "search.grep": {
+          "calls": 5,
+          "extra_repeats": 0
+        },
+        "task.manage": {
+          "calls": 29,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 1122,
+        "extra_repeats": 433,
+        "ratio": 0.3859180035650624
+      },
+      "same_revision_range_read_extra_repeats": 348,
+      "successful_reads": 548,
+      "session_poll_count": 133,
+      "logical_requests": 400,
+      "callable_request_counts": {
+        "capability.manage": 399,
+        "fs.write": 399,
+        "artifact.read": 399,
+        "edit.patch": 399,
+        "fs.read": 399,
+        "task.complete": 399,
+        "git.diff": 399,
+        "fs.list": 399,
+        "process.session": 399,
+        "git.status": 399,
+        "search.grep": 399,
+        "process.run": 399,
+        "task.manage": 347,
+        "context.manage": 348
+      },
+      "prompt_presence_counts": {
+        "NEXT DELIVERY CHECK": 352,
+        "EXECUTION STALL": 37,
+        "ARGUMENT BOUND REPAIR": 21,
+        "VALIDATION CHECK MAP": 352,
+        "malformed": 0,
+        "prior_unresolved": 273,
+        "READ COVERAGE": 0,
+        "before repeating": 0,
+        "same revision": 0
+      }
+    },
+    "tb97": {
+      "identity": "tb97-autonomous-e2e-algorithm-closure-20261017",
+      "event_lines": 8049,
+      "model_decisions": 400,
+      "typed_span_seconds": 13129.547,
+      "tool_calls": 940,
+      "exact_argument_extra_repeats": 360,
+      "exact_argument_repeat_ratio": 0.3829787234042553,
+      "by_tool": {
+        "artifact.read": {
+          "calls": 39,
+          "extra_repeats": 25
+        },
+        "capability.manage": {
+          "calls": 14,
+          "extra_repeats": 4
+        },
+        "context.manage": {
+          "calls": 17,
+          "extra_repeats": 0
+        },
+        "edit.patch": {
+          "calls": 29,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 60,
+          "extra_repeats": 39
+        },
+        "fs.mkdir": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 513,
+          "extra_repeats": 258
+        },
+        "fs.write": {
+          "calls": 7,
+          "extra_repeats": 0
+        },
+        "git.diff": {
+          "calls": 4,
+          "extra_repeats": 3
+        },
+        "git.status": {
+          "calls": 8,
+          "extra_repeats": 7
+        },
+        "process.run": {
+          "calls": 175,
+          "extra_repeats": 3
+        },
+        "process.session": {
+          "calls": 46,
+          "extra_repeats": 21
+        },
+        "search.grep": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "task.complete": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "task.manage": {
+          "calls": 25,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 901,
+        "extra_repeats": 339,
+        "ratio": 0.3762486126526082
+      },
+      "same_revision_range_read_extra_repeats": 324,
+      "successful_reads": 508,
+      "session_poll_count": 39,
+      "logical_requests": 400,
+      "callable_request_counts": {
+        "capability.manage": 399,
+        "fs.write": 399,
+        "artifact.read": 399,
+        "edit.patch": 399,
+        "fs.read": 399,
+        "task.complete": 312,
+        "git.diff": 399,
+        "fs.list": 399,
+        "process.session": 399,
+        "git.status": 399,
+        "search.grep": 399,
+        "process.run": 399,
+        "task.manage": 169,
+        "context.manage": 334,
+        "fs.mkdir": 168
+      },
+      "prompt_presence_counts": {
+        "NEXT DELIVERY CHECK": 336,
+        "EXECUTION STALL": 3,
+        "ARGUMENT BOUND REPAIR": 20,
+        "VALIDATION CHECK MAP": 336,
+        "malformed": 0,
+        "prior_unresolved": 234,
+        "READ COVERAGE": 0,
+        "before repeating": 0,
+        "same revision": 0
+      }
+    },
+    "tb100": {
+      "identity": "tb100-autonomous-e2e-execution-lineage-20261018",
+      "event_lines": 8700,
+      "model_decisions": 400,
+      "typed_span_seconds": 13026.729,
+      "tool_calls": 1140,
+      "exact_argument_extra_repeats": 389,
+      "exact_argument_repeat_ratio": 0.3412280701754386,
+      "by_tool": {
+        "artifact.read": {
+          "calls": 18,
+          "extra_repeats": 3
+        },
+        "capability.manage": {
+          "calls": 7,
+          "extra_repeats": 0
+        },
+        "context.manage": {
+          "calls": 12,
+          "extra_repeats": 1
+        },
+        "edit.patch": {
+          "calls": 22,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 84,
+          "extra_repeats": 61
+        },
+        "fs.read": {
+          "calls": 635,
+          "extra_repeats": 304
+        },
+        "fs.write": {
+          "calls": 2,
+          "extra_repeats": 0
+        },
+        "git.diff": {
+          "calls": 3,
+          "extra_repeats": 1
+        },
+        "git.status": {
+          "calls": 16,
+          "extra_repeats": 15
+        },
+        "process.run": {
+          "calls": 292,
+          "extra_repeats": 2
+        },
+        "process.session": {
+          "calls": 23,
+          "extra_repeats": 2
+        },
+        "search.grep": {
+          "calls": 8,
+          "extra_repeats": 0
+        },
+        "task.manage": {
+          "calls": 18,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 1126,
+        "extra_repeats": 387,
+        "ratio": 0.34369449378330375
+      },
+      "same_revision_range_read_extra_repeats": 347,
+      "successful_reads": 621,
+      "session_poll_count": 14,
+      "logical_requests": 400,
+      "callable_request_counts": {
+        "capability.manage": 399,
+        "fs.write": 399,
+        "artifact.read": 399,
+        "edit.patch": 399,
+        "fs.read": 399,
+        "task.complete": 399,
+        "git.diff": 399,
+        "fs.list": 399,
+        "process.session": 399,
+        "git.status": 399,
+        "search.grep": 399,
+        "process.run": 399,
+        "task.manage": 345,
+        "context.manage": 349
+      },
+      "prompt_presence_counts": {
+        "NEXT DELIVERY CHECK": 350,
+        "EXECUTION STALL": 15,
+        "ARGUMENT BOUND REPAIR": 49,
+        "VALIDATION CHECK MAP": 350,
+        "malformed": 0,
+        "prior_unresolved": 176,
+        "READ COVERAGE": 0,
+        "before repeating": 0,
+        "same revision": 0
+      }
+    },
+    "tb103": {
+      "identity": "tb103-autonomous-e2e-repair-closure-20261018",
+      "event_lines": 7312,
+      "model_decisions": 400,
+      "typed_span_seconds": 11921.729,
+      "tool_calls": 716,
+      "exact_argument_extra_repeats": 212,
+      "exact_argument_repeat_ratio": 0.29608938547486036,
+      "by_tool": {
+        "artifact.read": {
+          "calls": 35,
+          "extra_repeats": 6
+        },
+        "capability.manage": {
+          "calls": 33,
+          "extra_repeats": 25
+        },
+        "context.manage": {
+          "calls": 12,
+          "extra_repeats": 0
+        },
+        "edit.patch": {
+          "calls": 20,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 49,
+          "extra_repeats": 29
+        },
+        "fs.mkdir": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 354,
+          "extra_repeats": 128
+        },
+        "fs.write": {
+          "calls": 4,
+          "extra_repeats": 0
+        },
+        "git.diff": {
+          "calls": 2,
+          "extra_repeats": 0
+        },
+        "git.status": {
+          "calls": 7,
+          "extra_repeats": 6
+        },
+        "process.run": {
+          "calls": 119,
+          "extra_repeats": 3
+        },
+        "process.session": {
+          "calls": 55,
+          "extra_repeats": 15
+        },
+        "search.grep": {
+          "calls": 9,
+          "extra_repeats": 0
+        },
+        "task.complete": {
+          "calls": 2,
+          "extra_repeats": 0
+        },
+        "task.manage": {
+          "calls": 14,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 675,
+        "extra_repeats": 197,
+        "ratio": 0.29185185185185186
+      },
+      "same_revision_range_read_extra_repeats": 183,
+      "successful_reads": 352,
+      "session_poll_count": 41,
+      "logical_requests": 400,
+      "callable_request_counts": {
+        "capability.manage": 399,
+        "fs.write": 399,
+        "artifact.read": 399,
+        "edit.patch": 399,
+        "fs.read": 399,
+        "task.complete": 130,
+        "git.diff": 399,
+        "fs.list": 399,
+        "process.session": 399,
+        "git.status": 399,
+        "search.grep": 399,
+        "process.run": 399,
+        "fs.mkdir": 325,
+        "task.manage": 28,
+        "context.manage": 279
+      },
+      "prompt_presence_counts": {
+        "NEXT DELIVERY CHECK": 281,
+        "EXECUTION STALL": 8,
+        "ARGUMENT BOUND REPAIR": 164,
+        "VALIDATION CHECK MAP": 281,
+        "malformed": 0,
+        "prior_unresolved": 13,
+        "READ COVERAGE": 0,
+        "before repeating": 0,
+        "same revision": 0
+      }
+    },
+    "tb108": {
+      "model_decisions": 15,
+      "tool_calls": 25,
+      "exact_argument_extra_repeats": 1,
+      "exact_argument_repeat_ratio": 0.04,
+      "by_tool": {
+        "fs.list": {
+          "calls": 4,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 10,
+          "extra_repeats": 1
+        },
+        "process.run": {
+          "calls": 11,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 25,
+        "extra_repeats": 1,
+        "ratio": 0.04
+      },
+      "same_revision_range_read_extra_repeats": 1,
+      "successful_reads": 10,
+      "reads_missing_identity": 0,
+      "session_poll_count": 0,
+      "typed_span_seconds": 5250.337,
+      "supplier_forward_attempts": 96,
+      "forwarding_retries_marked_in_receipt": 81,
+      "event_sha256": "e09f5eb48252e5fec3a697f3a696f827eaac8b8b8ab49d87d26c084bf601c0cf",
+      "scope": "original terminal trace"
+    },
+    "tb111": {
+      "model_decisions": 6,
+      "tool_calls": 16,
+      "exact_argument_extra_repeats": 0,
+      "exact_argument_repeat_ratio": 0.0,
+      "by_tool": {
+        "capability.manage": {
+          "calls": 4,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 3,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 8,
+          "extra_repeats": 0
+        },
+        "git.status": {
+          "calls": 1,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 16,
+        "extra_repeats": 0,
+        "ratio": 0.0
+      },
+      "same_revision_range_read_extra_repeats": 0,
+      "successful_reads": 8,
+      "reads_missing_identity": 0,
+      "session_poll_count": 0,
+      "typed_span_seconds": 60.872,
+      "supplier_forward_attempts": 8,
+      "forwarding_retries_marked_in_receipt": 2,
+      "event_sha256": "48312c7914a3471d7706ae43fe874d1caaeab7d12884f653c032780fccee495f",
+      "scope": "original terminal trace"
+    },
+    "tb113": {
+      "model_decisions": 8,
+      "tool_calls": 15,
+      "exact_argument_extra_repeats": 0,
+      "exact_argument_repeat_ratio": 0.0,
+      "by_tool": {
+        "capability.manage": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 2,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 8,
+          "extra_repeats": 0
+        },
+        "process.run": {
+          "calls": 4,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 15,
+        "extra_repeats": 0,
+        "ratio": 0.0
+      },
+      "same_revision_range_read_extra_repeats": 0,
+      "successful_reads": 8,
+      "reads_missing_identity": 0,
+      "session_poll_count": 0,
+      "typed_span_seconds": 327.632,
+      "supplier_forward_attempts": 11,
+      "forwarding_retries_marked_in_receipt": 3,
+      "event_sha256": "d96fb58f4efed31c6e946c564677031d44a58ed7856c1408e11dd7543b819053",
+      "scope": "original terminal trace"
+    },
+    "tb116": {
+      "model_decisions": 8,
+      "tool_calls": 17,
+      "exact_argument_extra_repeats": 0,
+      "exact_argument_repeat_ratio": 0.0,
+      "by_tool": {
+        "capability.manage": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 3,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 10,
+          "extra_repeats": 0
+        },
+        "process.run": {
+          "calls": 3,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 17,
+        "extra_repeats": 0,
+        "ratio": 0.0
+      },
+      "same_revision_range_read_extra_repeats": 0,
+      "successful_reads": 9,
+      "reads_missing_identity": 0,
+      "session_poll_count": 0,
+      "typed_span_seconds": 104.055,
+      "supplier_forward_attempts": 10,
+      "forwarding_retries_marked_in_receipt": 2,
+      "event_sha256": "97cc3daf237204406f075e41c69a9bd21c7f7e2d7cd0ae07b8e02f6ef2145b13",
+      "scope": "original terminal trace"
+    },
+    "tb118": {
+      "model_decisions": 5,
+      "tool_calls": 17,
+      "exact_argument_extra_repeats": 0,
+      "exact_argument_repeat_ratio": 0.0,
+      "by_tool": {
+        "fs.list": {
+          "calls": 5,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 8,
+          "extra_repeats": 0
+        },
+        "process.run": {
+          "calls": 4,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 17,
+        "extra_repeats": 0,
+        "ratio": 0.0
+      },
+      "same_revision_range_read_extra_repeats": 0,
+      "successful_reads": 8,
+      "reads_missing_identity": 0,
+      "session_poll_count": 0,
+      "typed_span_seconds": 196.706,
+      "supplier_forward_attempts": 7,
+      "forwarding_retries_marked_in_receipt": 2,
+      "event_sha256": "f1c62fc09795443494a9d0416e64250893aa7356444abb2e0a9fdc8f7bb991f0",
+      "scope": "original terminal trace"
+    },
+    "tb120": {
+      "model_decisions": 209,
+      "tool_calls": 437,
+      "exact_argument_extra_repeats": 136,
+      "exact_argument_repeat_ratio": 0.3112128146453089,
+      "by_tool": {
+        "artifact.read": {
+          "calls": 25,
+          "extra_repeats": 7
+        },
+        "capability.manage": {
+          "calls": 10,
+          "extra_repeats": 2
+        },
+        "context.manage": {
+          "calls": 12,
+          "extra_repeats": 0
+        },
+        "edit.patch": {
+          "calls": 12,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 39,
+          "extra_repeats": 23
+        },
+        "fs.mkdir": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 189,
+          "extra_repeats": 93
+        },
+        "fs.write": {
+          "calls": 2,
+          "extra_repeats": 0
+        },
+        "git.diff": {
+          "calls": 3,
+          "extra_repeats": 1
+        },
+        "git.status": {
+          "calls": 5,
+          "extra_repeats": 4
+        },
+        "process.run": {
+          "calls": 94,
+          "extra_repeats": 1
+        },
+        "process.session": {
+          "calls": 16,
+          "extra_repeats": 5
+        },
+        "search.grep": {
+          "calls": 3,
+          "extra_repeats": 0
+        },
+        "task.manage": {
+          "calls": 26,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 424,
+        "extra_repeats": 131,
+        "ratio": 0.3089622641509434
+      },
+      "same_revision_range_read_extra_repeats": 114,
+      "successful_reads": 184,
+      "reads_missing_identity": 0,
+      "session_poll_count": 13,
+      "typed_span_seconds": 9587.439,
+      "supplier_forward_attempts": 230,
+      "forwarding_retries_marked_in_receipt": 21,
+      "event_sha256": "cbefa8e2401fd6f5390db3728c60177811bbb59ca1aef214076ea83804b57d7f",
+      "scope": "original terminal trace"
+    },
+    "tb122": {
+      "model_decisions": 40,
+      "tool_calls": 59,
+      "exact_argument_extra_repeats": 5,
+      "exact_argument_repeat_ratio": 0.0847457627118644,
+      "by_tool": {
+        "artifact.read": {
+          "calls": 3,
+          "extra_repeats": 0
+        },
+        "capability.manage": {
+          "calls": 3,
+          "extra_repeats": 0
+        },
+        "edit.patch": {
+          "calls": 4,
+          "extra_repeats": 0
+        },
+        "edit.replace": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 3,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 19,
+          "extra_repeats": 5
+        },
+        "fs.write": {
+          "calls": 2,
+          "extra_repeats": 0
+        },
+        "git.status": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "process.run": {
+          "calls": 20,
+          "extra_repeats": 0
+        },
+        "task.manage": {
+          "calls": 3,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 59,
+        "extra_repeats": 5,
+        "ratio": 0.0847457627118644
+      },
+      "same_revision_range_read_extra_repeats": 5,
+      "successful_reads": 18,
+      "reads_missing_identity": 0,
+      "session_poll_count": 0,
+      "typed_span_seconds": 1437.507,
+      "supplier_forward_attempts": 42,
+      "forwarding_retries_marked_in_receipt": 2,
+      "event_sha256": "34650124db2aca7fceb7b04781d88ee40598c7d501367e3eb5fe6b0f30c21143",
+      "scope": "complete observed trace of prematurely terminated ungraded trial"
+    }
+  },
+  "causality": "No improvement proven: this 40-round 59-tool ungraded trace terminated early; TB120 had 209 rounds and 437 tools.",
+  "delivery": {
+    "collected_api_patch_bytes": 20188,
+    "patch_files": [
+      "diff --git a/config.py b/config.py",
+      "diff --git a/db.py b/db.py",
+      "diff --git a/main.py b/main.py",
+      "diff --git a/requirements.txt b/requirements.txt"
+    ],
+    "postgres_dump_bytes": 1275,
+    "redis_snapshot_bytes": 172,
+    "customer_done": true,
+    "customer_fail_count": 7013,
+    "customer_counters": {
+      "write_attempts": 71133,
+      "write_ok": 69753,
+      "write_fail": 1379,
+      "write_4xx_whitelisted": 1,
+      "read_attempts": 350693,
+      "read_ok": 345282,
+      "read_fail": 5411,
+      "readback_attempts": 57167,
+      "readback_ok": 56944,
+      "readback_fail": 223,
+      "fail_transport": 7013,
+      "fail_hard": 0
+    },
+    "retained_fail_records": 200,
+    "business_completed": false,
+    "original_verifier_test_results_missing": true,
+    "collection_is_not_passing_verification": true
+  },
+  "locks": {
+    "status": "AUDITED_TERMINAL_UNGRADED_FAILURE_WITH_UNRESOLVED_USAGE",
+    "identity": "tb122-autonomous-e2e-quota-resume-20261021",
+    "at_utc": "2026-10-21T01:44:19.179828+00:00",
+    "source_files": 703,
+    "source_hashes_unchanged": true,
+    "controllers": 10,
+    "exact_ELF": "eebc324fa917328df85e47e43664d99b21efea12a7ed6dbcd7f094c6662c505e",
+    "original_task_files": 40,
+    "original_config_match": true,
+    "input_source_zip_sha256": "d5494b4a0f231924eda2812d1eabcec79d2d831eefa79fcdbb8cd92e22f0a0be",
+    "plan_sha256": "290b0bd98f791268fce786c59b048b2908b47774811ab858d9a4e9376348933f",
+    "images": {
+      "task": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+      "verifier": "sha256:ef8c2eb446624c3e8a37f8487771b5b6dbe853e4b42cac856ef1f518b3a214ac",
+      "main": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+      "mysql-db": "sha256:d891e369a21f2c0f54ecaea012123bc8dfdad77ea20b7fce1aee6c708f608bde",
+      "postgres-db": "sha256:0cdda6e57d8d7b81973e00264b06b38fe3234b7c0f3cb3f0389f691891ce4e7a",
+      "customer": "sha256:1b727c68e903401912f6d3d0abdda91acea53c83d5726c74af8777dfaaa40d2a",
+      "redis": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499"
+    },
+    "original_grants_unmodified": true,
+    "quota_resume_triggered": false,
+    "grant_expiry_ms": 1792577033374,
+    "original_host_deadline_ms": 1792573624652,
+    "old_frozen_manifests_verified": [
+      {
+        "manifest": "tb120-original-route-v6-retest-20261020/terminal-evidence-manifest.json",
+        "files": 855,
+        "sha256": "8fa17a9be77c9958aeef0e0f42e224272bd2607c51514ef38d1692b002064293"
+      },
+      {
+        "manifest": "tb120-original-route-v6-retest-20261020/preparation-terminal-manifest.json",
+        "files": 71,
+        "sha256": "98e91a28e4d699d56a90a7e2792dec30a680228745ac5a5d1cd3efa7d28b0e9a"
+      },
+      {
+        "manifest": "tb121-quota-suspension-repair-20261020/terminal-evidence-manifest.json",
+        "files": 764,
+        "sha256": "70699f0981825b942f57cf49cc7e69a47ea06ddc8af7015a6c80e3959391fc7c"
+      },
+      {
+        "manifest": "tb108-retest-preparation-20261019/terminal-evidence-manifest.json",
+        "files": 361,
+        "sha256": "978e8bedea4548b98008412da58b876e9aedec6d7b217b50a31d2f0d7e722ac0"
+      },
+      {
+        "manifest": "tb111-reliability-retest-20261019/terminal-evidence-manifest.json",
+        "files": 166,
+        "sha256": "ef1e431e264319992f1de3ac1eaa118a1470d0ec2710a5aa50c7c5532b573b1c"
+      },
+      {
+        "manifest": "tb111-reliability-retest-20261019/preparation-terminal-manifest.json",
+        "files": 32,
+        "sha256": "7aa5690aedf251ed2567e55587ffb243aa18b263a5121fdc92109adab7f62cd4"
+      },
+      {
+        "manifest": "tb113-terminal-stream-retest-20261019/terminal-evidence-manifest.json",
+        "files": 180,
+        "sha256": "06ab08b050627558a13a75dc13d99e602a9d813430d5f51f75c012a970fddf4b"
+      },
+      {
+        "manifest": "tb113-terminal-stream-retest-20261019/preparation-terminal-manifest.json",
+        "files": 34,
+        "sha256": "6ec4401427315c5c1e40762f28b7a97bebb0347ee72257099a03f6bb07494296"
+      },
+      {
+        "manifest": "tb115-proxy-residue-cleanup-20261019/cleanup-evidence-manifest.json",
+        "files": 9,
+        "sha256": "5f98b7889165729ce4fb5bb1f317da7aaf0b209f0ecdb38d32fe70938f4d0f44"
+      },
+      {
+        "manifest": "tb116-proxy-clean-retest-20261019/terminal-evidence-manifest.json",
+        "files": 176,
+        "sha256": "3c8ab4481db7daa82a78ad356020c4225985a9738b36c08dc5e515a8d7a18f0c"
+      },
+      {
+        "manifest": "tb116-proxy-clean-retest-20261019/preparation-terminal-manifest.json",
+        "files": 35,
+        "sha256": "a7b8eb2e430dc59f8d2949c370824dbb1602e28a0a5c0d6977233d19d183cdda"
+      },
+      {
+        "manifest": "tb117-magpie-route-validation-20261019/delivery-evidence-manifest.json",
+        "files": 33,
+        "sha256": "e11bf3f52f9ff346212b38b8b2cb8ba3c43c0298a05bb88f414d3e919896f1c4"
+      },
+      {
+        "manifest": "tb118-magpie-retest-preparation-20261019/terminal-evidence-manifest.json",
+        "files": 172,
+        "sha256": "0287ff9b1c8cf74a206111289000c7403af4195613b1dbc7e77a367b6a8a27fe"
+      },
+      {
+        "manifest": "tb118-magpie-retest-preparation-20261019/preparation-terminal-manifest.json",
+        "files": 48,
+        "sha256": "d891a824ad536b0dbab951d61be73376a41a3a512c16f67df302300a272c74c6"
+      },
+      {
+        "manifest": "tb119-original-route-retry-diagnosis-20261020/evidence-manifest.json",
+        "files": 120,
+        "sha256": "eac9bf3c9047c8a6105026ff90ab1b1853f1a1b547de7e3896fd8387a4d18e3e"
+      }
+    ],
+    "live_document_snapshot_exceptions": {
+      "docs/CURRENT.md": {
+        "snapshot": "experiment-evidence/tb122-quota-resume-retest-20261021/prior-live-documents/CURRENT.md",
+        "sha256": "fde77b01a2eecc1c27b75ffdb380e8d6702c1b4186b3793e707045117f89dab7",
+        "reason": "Live navigation documents will change for the newly authorized trial; frozen snapshot retained"
+      },
+      "docs/NEXT_TASKS.md": {
+        "snapshot": "experiment-evidence/tb122-quota-resume-retest-20261021/prior-live-documents/NEXT_TASKS.md",
+        "sha256": "9083265ede9a2f1388f23cba95e49a451988e222dc21ff0e9ad2cb0f02a79eff",
+        "reason": "Live navigation documents will change for the newly authorized trial; frozen snapshot retained"
+      }
+    },
+    "host_exit_zero_is_not_completion": true,
+    "automatic_replay": false,
+    "source_changes": 0,
+    "accounting_complete": false,
+    "ledger_chain_valid": true,
+    "active_calls_at_close": 1,
+    "reservations_preserved": true,
+    "official_reward": null,
+    "official_18_results": null,
+    "persistent_task_completed": false
+  },
+  "source_changes_during_window": 0,
+  "candidate_manually_modified": false,
+  "application_probes": 0,
+  "new_model_probes": 0,
+  "automatic_replay": false,
+  "free_validation_scope": "Fresh16/16 quota unit/integration checks; same-source TB121 reused Windows200+13skip/213 Linux213 provider199 both platforms four isolated Native cases and Clippy; not full workspace CI.",
+  "audit_limitations": [
+    "The host process exited0, but the trial failed and has no official grade.",
+    "state.json exists now; ENOENT at failure is proven, the lower filesystem cause is not.",
+    "Python exec-wait cancellation did not prove actual Native exit; events continued85.734s after heartbeat false.",
+    "Last model admission has no settlement; reservations retained and no invoice claims.",
+    "No code repair, candidate probe, additional inference or paid successor in this supervision."
+  ],
+  "completed_host_definition_exported_and_removed": true,
+  "containers_and_networks_preserved": true
+}

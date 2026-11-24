@@ -1,0 +1,1075 @@
+{
+  "status": "TERMINAL_AUDITED_GRADED_STARTUP_FAILED",
+  "identity": "tb113-autonomous-e2e-terminal-stream-20261019",
+  "completed_at_utc": "2026-10-19T14:35:03.375860+00:00",
+  "source_and_zip_entries_verified": 700,
+  "controller_files_verified": 9,
+  "original_task_files_verified": 40,
+  "original_task_commit": "452bf305c6daa62fc59061d22133a7cbc7c1572e",
+  "original_task_tree_sha1": "5821e6e3b25686e6460eaa46faa350ae7ec9dd19",
+  "images": {
+    "task": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+    "verifier": "sha256:ef8c2eb446624c3e8a37f8487771b5b6dbe853e4b42cac856ef1f518b3a214ac",
+    "main": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+    "mysql-db": "sha256:d891e369a21f2c0f54ecaea012123bc8dfdad77ea20b7fce1aee6c708f608bde",
+    "postgres-db": "sha256:0cdda6e57d8d7b81973e00264b06b38fe3234b7c0f3cb3f0389f691891ce4e7a",
+    "customer": "sha256:1b727c68e903401912f6d3d0abdda91acea53c83d5726c74af8777dfaaa40d2a",
+    "redis": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499"
+  },
+  "plan_sha256": "be523fb2a65c764422874aedced74543aaababad4e055dac6d5ef491f8532419",
+  "binary_sha256": "dddfdce553dcc399745c6b2760f17209848de142afe1e3d472221ed10746302e",
+  "actual_config_sha256": "e04295ca7a6548c3fd16e942c2e571242537796f6d483d8c3fa554439e5c3e27",
+  "original_fixed_policy_verified": true,
+  "budgets": {
+    "max_decisions": 400,
+    "max_attempts": 460,
+    "input_cap": 16000000,
+    "output_cap": 3276800,
+    "agent_wall_seconds": 28800,
+    "host_max_seconds": 32400
+  },
+  "run_result": {
+    "identity": "tb113-autonomous-e2e-terminal-stream-20261019",
+    "supplier_calls": 11,
+    "official_grade": [
+      {
+        "reward": 0.0
+      }
+    ],
+    "status": "finished",
+    "observation_errors": [],
+    "pricing_basis": "user_supplied_reference_not_plus_invoice",
+    "plus_invoice_verified": false,
+    "harbor_pid": 1646,
+    "harbor_exit": 0,
+    "trials": [
+      {
+        "trial": "live-database-cutover__8rZKfck",
+        "harbor_exception": "NonZeroAgentExitCodeError",
+        "rewards": {
+          "reward": 0.0
+        },
+        "runtime": {
+          "status": "failed",
+          "exit": 1,
+          "approval_denied": false,
+          "task_completed": false,
+          "round_budget": false,
+          "finalization_reason": null
+        },
+        "verifier": null,
+        "grading_status": "GRADED"
+      }
+    ],
+    "observation": {
+      "schema": "agent.passive-e2e-observation.v1",
+      "observed_at_ms": 1792420014412,
+      "source": "host-visible Harbor event logs; availability may lag until collection",
+      "control_messages_sent": 0,
+      "application_probes_run": 0,
+      "trials": {
+        "live-database-cutover__8rZKfck": {
+          "event_counts": {
+            "run_started": 1,
+            "runtime_commit_barrier": 1,
+            "focus_changed": 1,
+            "context_maintained": 12,
+            "task_tool_requirements_changed": 1,
+            "user_message_accepted": 2,
+            "task_resume_committed": 2,
+            "checkpoint_durable": 2,
+            "protocol_body_cache_stats": 8,
+            "context_prepared": 8,
+            "tool_surface_planned": 8,
+            "model_started": 8,
+            "model_used": 8,
+            "context_consumed": 7,
+            "tool_leases_reconciled": 7,
+            "operation_accepted": 15,
+            "tool_started": 15,
+            "tool_finished": 15,
+            "execution_batch_settled": 7,
+            "execution_frontier": 14,
+            "lease_issued": 4,
+            "failure": 1,
+            "turn_failed": 1,
+            "session_end": 1
+          },
+          "task_ids": [
+            "de84e2c7-2879-4f39-9027-fd0557996736"
+          ],
+          "repeated_tool_arguments": 0,
+          "tool_failures": 0,
+          "peak_model_input_tokens": 17786,
+          "last_context_diagnostics": {
+            "total_items": 15,
+            "active_items": 10,
+            "cooling_items": 5,
+            "archived_items": 0,
+            "tombstoned_items": 0,
+            "approx_active_tokens": 7422,
+            "focus_generation": 2,
+            "turn": 1,
+            "event_seq": 60,
+            "tool_round": 14,
+            "open_scopes": 0,
+            "active_scopes": 3,
+            "suspended_scopes": 0,
+            "closed_scopes": 15,
+            "resident_items": 15,
+            "resident_bytes": 35764,
+            "warm_items": 0,
+            "pending_items": 0,
+            "pending_bytes": 0,
+            "retired_scope_notes": 0,
+            "cold_items": 0,
+            "external_items": 0,
+            "gc_evicted_total": 0,
+            "gc_reactivated_total": 0,
+            "gc_externalized_total": 0,
+            "gc_storage_deleted_total": 0,
+            "access_search_hits": 0,
+            "access_inspects": 0,
+            "access_fetches": 0,
+            "access_admits": 0,
+            "access_consumption_acks": 33,
+            "foreground_consumed_acks": 0,
+            "reactivation_selected": 0,
+            "reactivation_consumed": 0,
+            "reactivation_selected_tokens": 0,
+            "reactivation_consumed_tokens": 0,
+            "reactivation_events": 0,
+            "unique_reactivated": 0,
+            "reactivated_tokens": 0,
+            "reactivation_tool_observation_selected": 0,
+            "reactivation_tool_observation_consumed": 0,
+            "reactivation_file_observation_selected": 0,
+            "reactivation_file_observation_consumed": 0,
+            "compaction_input_tokens": 0,
+            "compaction_output_tokens": 0,
+            "reread_previously_selected": 0,
+            "reread_selected_descriptor": 1,
+            "reread_external_descriptor": 0,
+            "reread_resident_unselected": 0,
+            "reread_warm": 0,
+            "reread_stored": 0,
+            "reread_first_read": 7
+          },
+          "session_end": {
+            "schema": "agent.headless.v1",
+            "status": "failed",
+            "exit": 1,
+            "stop": "provider_transport",
+            "task_state": "awaiting_operator_review",
+            "task_completed": false,
+            "round_budget": false,
+            "approval_denied": false,
+            "task_id_at_start": "de84e2c7-2879-4f39-9027-fd0557996736",
+            "task_id": "de84e2c7-2879-4f39-9027-fd0557996736",
+            "task_id_observed": true,
+            "checkpoint_saved": true,
+            "checkpoint_artifact": "checkpoint-1792419860238-2b68bdb0-c9da-4729-aeac-b6bbe5a0f506.json"
+          },
+          "malformed_lines": 0,
+          "oversized_lines": 0,
+          "stream_resets": 0,
+          "first_model_started_at_ms": 1792419532713,
+          "first_write_attempt_at_ms": null,
+          "write_attempts": 0,
+          "peak_resident_bytes": 35764,
+          "tool_call_counts": {
+            "capability.manage": 1,
+            "fs.list": 2,
+            "fs.read": 8,
+            "process.run": 4
+          },
+          "tool_failure_classes": {},
+          "last_timestamp_ms": 1792419860222,
+          "identity_drift_observed": false,
+          "last_tool_name": "process.run"
+        }
+      }
+    },
+    "network_resources": {
+      "schema": "original-harbor-network-reservation.v1",
+      "identity": "tb113-autonomous-e2e-terminal-stream-20261019",
+      "plan_sha256": "be523fb2a65c764422874aedced74543aaababad4e055dac6d5ef491f8532419",
+      "owner": "ebe94c6af0014308872bbe69f6e69f6a",
+      "status": "ready",
+      "supplier_calls": 0,
+      "networks": {
+        "agent": {
+          "name": "context-agent-e2e-24ecadb4b7df93c771146277-agent",
+          "state": "reserved",
+          "id": "9d1bc86bc583484e6d78786492ee2887a98b478c3dada1f3fa184d679b28f663"
+        },
+        "verifier": {
+          "name": "context-agent-e2e-24ecadb4b7df93c771146277-verifier",
+          "state": "released",
+          "id": "d71d802fd0b947e1a6d18bbeb4bb89cf20352379275eff96d6e8dfa84cf4e1ae"
+        }
+      }
+    },
+    "source_unchanged": true
+  },
+  "original_judge_reward": 0.0,
+  "original_verifier_executed": true,
+  "original_18_item_results": null,
+  "original_18_item_results_reason": "Original verifier failed fresh MySQL-less application startup before the 18-item suite; no CTRF result was produced. Not 0/18 measured results.",
+  "business_delivery": {
+    "collected_api_patch_bytes": 0,
+    "fs_write_or_edit_calls": 0,
+    "fresh_app_health": "failed",
+    "startup_error": "KeyError: MYSQL_HOST",
+    "customer_fail_count": 0,
+    "customer_counters": {
+      "write_attempts": 16633,
+      "write_ok": 16633,
+      "write_fail": 0,
+      "write_4xx_whitelisted": 0,
+      "read_attempts": 82074,
+      "read_ok": 82074,
+      "read_fail": 0,
+      "readback_attempts": 13657,
+      "readback_ok": 13657,
+      "readback_fail": 0,
+      "fail_transport": 0,
+      "fail_hard": 0
+    }
+  },
+  "runtime": {
+    "task_id": "de84e2c7-2879-4f39-9027-fd0557996736",
+    "status": "active",
+    "completion_policy": "operator_closure_only",
+    "task_state": "awaiting_operator_review",
+    "terminal_commit": false,
+    "checkpoint": "experiment-evidence/tb113-autonomous-e2e-terminal-stream-20261019/jobs/tb113-autonomous-e2e-terminal-stream-20261019/live-database-cutover__8rZKfck/agent/context-agent/state/checkpoints/checkpoint-1792419860238-2b68bdb0-c9da-4729-aeac-b6bbe5a0f506.json",
+    "checkpoint_checksum_valid": true,
+    "checkpoint_run_id": "e8d6c590-27e1-48db-9bb9-19b0953726d2",
+    "checkpoint_saved": true,
+    "completed": false
+  },
+  "session_end": {
+    "approval_denied": false,
+    "cancellation_ack": {
+      "status": "no_active_turn"
+    },
+    "cancellation_error": null,
+    "cancellation_requested": true,
+    "checkpoint_artifact": "checkpoint-1792419860238-2b68bdb0-c9da-4729-aeac-b6bbe5a0f506.json",
+    "checkpoint_retention_error": null,
+    "checkpoint_saved": true,
+    "event_drain_complete": true,
+    "exit": 1,
+    "kind": "session_end",
+    "round_budget": false,
+    "runtime_actor_closed": false,
+    "schema": "agent.headless.v1",
+    "status": "failed",
+    "stop": "provider_transport",
+    "task_completed": false,
+    "task_id": "de84e2c7-2879-4f39-9027-fd0557996736",
+    "task_id_at_start": "de84e2c7-2879-4f39-9027-fd0557996736",
+    "task_id_observed": true,
+    "task_snapshot_error": null,
+    "task_state": "awaiting_operator_review"
+  },
+  "transport_failures": [
+    {
+      "type": "failure",
+      "class": "provider_transport",
+      "retryable": false,
+      "message": "transport error (retryable=false): HTTP 423:  [relay_stop_reason=retry_request_limit]"
+    },
+    {
+      "type": "turn_failed",
+      "turn_id": "9e9543cd-c9d2-4de7-90d9-2761efa87c40",
+      "task_id": "de84e2c7-2879-4f39-9027-fd0557996736",
+      "class": "provider_transport",
+      "retryable": false
+    }
+  ],
+  "supplier_accounting": {
+    "mode": "recovered_accounting_evidence",
+    "identity": "tb113-autonomous-e2e-terminal-stream-20261019",
+    "may_resume": false,
+    "valid_records": 24,
+    "last_sha256": "8e47fc2814e8851602b5d0a38579126c322231d390d23f5b6b1a10249dd9dd03",
+    "counts_cover_only_valid_prefix": true,
+    "attempt_count_complete": true,
+    "ledger_error": null,
+    "admission_closed": true,
+    "usage_complete": false,
+    "requires_review": true,
+    "attempts_admitted": 11,
+    "attempts_settled": 7,
+    "stream_retry_reissues": 3,
+    "input_tokens_committed": 65264,
+    "cached_input_tokens_committed": 20224,
+    "output_tokens_committed": 6302,
+    "input_tokens_reserved": 585649,
+    "output_tokens_reserved": 98304,
+    "limits": {
+      "input_cap": 16000000,
+      "max_consecutive_unknown_attempts": 3,
+      "max_requests": 460,
+      "max_retryable_stream_retries": 60,
+      "max_stream_retries_per_request": 2,
+      "output_cap": 3276800,
+      "reported_output_limit": 24576,
+      "reported_total_limit": 65536,
+      "requested_output": 16384,
+      "retry_headroom_requests": 1
+    }
+  },
+  "unknown_attempt_numbers": [
+    7,
+    9,
+    10,
+    11
+  ],
+  "unknown_error_classes": {
+    "http200_incomplete_stream_request_timeout": 4
+  },
+  "forwarding": {
+    "attempts": 11,
+    "logical_request_index_groups": 8,
+    "retry_forwards_verified_by_flags_and_chain": 3,
+    "completed_attempts": 7,
+    "usage_unknown_attempts": 4,
+    "active_calls": 0
+  },
+  "remaining_input_allowance": 15349087,
+  "failed_logical_request_input_reservation": 163598,
+  "comparison": {
+    "tb95": {
+      "identity": "tb95-autonomous-e2e-runtime-delivery-closure-20261016",
+      "event_lines": 7220,
+      "model_decisions": 400,
+      "typed_span_seconds": 13632.137,
+      "tool_calls": 786,
+      "exact_argument_extra_repeats": 256,
+      "exact_argument_repeat_ratio": 0.3256997455470738,
+      "by_tool": {
+        "artifact.read": {
+          "calls": 70,
+          "extra_repeats": 35
+        },
+        "capability.manage": {
+          "calls": 5,
+          "extra_repeats": 0
+        },
+        "context.manage": {
+          "calls": 27,
+          "extra_repeats": 0
+        },
+        "edit.patch": {
+          "calls": 13,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 47,
+          "extra_repeats": 28
+        },
+        "fs.read": {
+          "calls": 333,
+          "extra_repeats": 151
+        },
+        "fs.write": {
+          "calls": 3,
+          "extra_repeats": 0
+        },
+        "git.status": {
+          "calls": 4,
+          "extra_repeats": 3
+        },
+        "process.run": {
+          "calls": 164,
+          "extra_repeats": 18
+        },
+        "process.session": {
+          "calls": 65,
+          "extra_repeats": 21
+        },
+        "search.grep": {
+          "calls": 5,
+          "extra_repeats": 0
+        },
+        "task.manage": {
+          "calls": 50,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 736,
+        "extra_repeats": 235,
+        "ratio": 0.31929347826086957
+      },
+      "same_revision_range_read_extra_repeats": 202,
+      "successful_reads": 330,
+      "session_poll_count": 50,
+      "logical_requests": 400,
+      "callable_request_counts": {
+        "capability.manage": 399,
+        "fs.write": 399,
+        "artifact.read": 399,
+        "edit.patch": 399,
+        "fs.read": 399,
+        "task.complete": 399,
+        "git.diff": 399,
+        "fs.list": 399,
+        "process.session": 399,
+        "git.status": 399,
+        "search.grep": 399,
+        "process.run": 399,
+        "task.manage": 346,
+        "context.manage": 349
+      },
+      "prompt_presence_counts": {
+        "NEXT DELIVERY CHECK": 350,
+        "EXECUTION STALL": 22,
+        "ARGUMENT BOUND REPAIR": 43,
+        "VALIDATION CHECK MAP": 350,
+        "malformed": 0,
+        "prior_unresolved": 188,
+        "READ COVERAGE": 0,
+        "before repeating": 0,
+        "same revision": 0
+      }
+    },
+    "tb96": {
+      "identity": "tb96-autonomous-e2e-feedback-cycle-20261017",
+      "event_lines": 8959,
+      "model_decisions": 400,
+      "typed_span_seconds": 10252.293,
+      "tool_calls": 1255,
+      "exact_argument_extra_repeats": 526,
+      "exact_argument_repeat_ratio": 0.4191235059760956,
+      "by_tool": {
+        "artifact.read": {
+          "calls": 68,
+          "extra_repeats": 45
+        },
+        "capability.manage": {
+          "calls": 3,
+          "extra_repeats": 0
+        },
+        "context.manage": {
+          "calls": 186,
+          "extra_repeats": 33
+        },
+        "edit.patch": {
+          "calls": 19,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 72,
+          "extra_repeats": 50
+        },
+        "fs.read": {
+          "calls": 551,
+          "extra_repeats": 285
+        },
+        "fs.write": {
+          "calls": 2,
+          "extra_repeats": 0
+        },
+        "git.diff": {
+          "calls": 3,
+          "extra_repeats": 2
+        },
+        "git.status": {
+          "calls": 17,
+          "extra_repeats": 16
+        },
+        "process.run": {
+          "calls": 161,
+          "extra_repeats": 2
+        },
+        "process.session": {
+          "calls": 139,
+          "extra_repeats": 93
+        },
+        "search.grep": {
+          "calls": 5,
+          "extra_repeats": 0
+        },
+        "task.manage": {
+          "calls": 29,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 1122,
+        "extra_repeats": 433,
+        "ratio": 0.3859180035650624
+      },
+      "same_revision_range_read_extra_repeats": 348,
+      "successful_reads": 548,
+      "session_poll_count": 133,
+      "logical_requests": 400,
+      "callable_request_counts": {
+        "capability.manage": 399,
+        "fs.write": 399,
+        "artifact.read": 399,
+        "edit.patch": 399,
+        "fs.read": 399,
+        "task.complete": 399,
+        "git.diff": 399,
+        "fs.list": 399,
+        "process.session": 399,
+        "git.status": 399,
+        "search.grep": 399,
+        "process.run": 399,
+        "task.manage": 347,
+        "context.manage": 348
+      },
+      "prompt_presence_counts": {
+        "NEXT DELIVERY CHECK": 352,
+        "EXECUTION STALL": 37,
+        "ARGUMENT BOUND REPAIR": 21,
+        "VALIDATION CHECK MAP": 352,
+        "malformed": 0,
+        "prior_unresolved": 273,
+        "READ COVERAGE": 0,
+        "before repeating": 0,
+        "same revision": 0
+      }
+    },
+    "tb97": {
+      "identity": "tb97-autonomous-e2e-algorithm-closure-20261017",
+      "event_lines": 8049,
+      "model_decisions": 400,
+      "typed_span_seconds": 13129.547,
+      "tool_calls": 940,
+      "exact_argument_extra_repeats": 360,
+      "exact_argument_repeat_ratio": 0.3829787234042553,
+      "by_tool": {
+        "artifact.read": {
+          "calls": 39,
+          "extra_repeats": 25
+        },
+        "capability.manage": {
+          "calls": 14,
+          "extra_repeats": 4
+        },
+        "context.manage": {
+          "calls": 17,
+          "extra_repeats": 0
+        },
+        "edit.patch": {
+          "calls": 29,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 60,
+          "extra_repeats": 39
+        },
+        "fs.mkdir": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 513,
+          "extra_repeats": 258
+        },
+        "fs.write": {
+          "calls": 7,
+          "extra_repeats": 0
+        },
+        "git.diff": {
+          "calls": 4,
+          "extra_repeats": 3
+        },
+        "git.status": {
+          "calls": 8,
+          "extra_repeats": 7
+        },
+        "process.run": {
+          "calls": 175,
+          "extra_repeats": 3
+        },
+        "process.session": {
+          "calls": 46,
+          "extra_repeats": 21
+        },
+        "search.grep": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "task.complete": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "task.manage": {
+          "calls": 25,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 901,
+        "extra_repeats": 339,
+        "ratio": 0.3762486126526082
+      },
+      "same_revision_range_read_extra_repeats": 324,
+      "successful_reads": 508,
+      "session_poll_count": 39,
+      "logical_requests": 400,
+      "callable_request_counts": {
+        "capability.manage": 399,
+        "fs.write": 399,
+        "artifact.read": 399,
+        "edit.patch": 399,
+        "fs.read": 399,
+        "task.complete": 312,
+        "git.diff": 399,
+        "fs.list": 399,
+        "process.session": 399,
+        "git.status": 399,
+        "search.grep": 399,
+        "process.run": 399,
+        "task.manage": 169,
+        "context.manage": 334,
+        "fs.mkdir": 168
+      },
+      "prompt_presence_counts": {
+        "NEXT DELIVERY CHECK": 336,
+        "EXECUTION STALL": 3,
+        "ARGUMENT BOUND REPAIR": 20,
+        "VALIDATION CHECK MAP": 336,
+        "malformed": 0,
+        "prior_unresolved": 234,
+        "READ COVERAGE": 0,
+        "before repeating": 0,
+        "same revision": 0
+      }
+    },
+    "tb100": {
+      "identity": "tb100-autonomous-e2e-execution-lineage-20261018",
+      "event_lines": 8700,
+      "model_decisions": 400,
+      "typed_span_seconds": 13026.729,
+      "tool_calls": 1140,
+      "exact_argument_extra_repeats": 389,
+      "exact_argument_repeat_ratio": 0.3412280701754386,
+      "by_tool": {
+        "artifact.read": {
+          "calls": 18,
+          "extra_repeats": 3
+        },
+        "capability.manage": {
+          "calls": 7,
+          "extra_repeats": 0
+        },
+        "context.manage": {
+          "calls": 12,
+          "extra_repeats": 1
+        },
+        "edit.patch": {
+          "calls": 22,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 84,
+          "extra_repeats": 61
+        },
+        "fs.read": {
+          "calls": 635,
+          "extra_repeats": 304
+        },
+        "fs.write": {
+          "calls": 2,
+          "extra_repeats": 0
+        },
+        "git.diff": {
+          "calls": 3,
+          "extra_repeats": 1
+        },
+        "git.status": {
+          "calls": 16,
+          "extra_repeats": 15
+        },
+        "process.run": {
+          "calls": 292,
+          "extra_repeats": 2
+        },
+        "process.session": {
+          "calls": 23,
+          "extra_repeats": 2
+        },
+        "search.grep": {
+          "calls": 8,
+          "extra_repeats": 0
+        },
+        "task.manage": {
+          "calls": 18,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 1126,
+        "extra_repeats": 387,
+        "ratio": 0.34369449378330375
+      },
+      "same_revision_range_read_extra_repeats": 347,
+      "successful_reads": 621,
+      "session_poll_count": 14,
+      "logical_requests": 400,
+      "callable_request_counts": {
+        "capability.manage": 399,
+        "fs.write": 399,
+        "artifact.read": 399,
+        "edit.patch": 399,
+        "fs.read": 399,
+        "task.complete": 399,
+        "git.diff": 399,
+        "fs.list": 399,
+        "process.session": 399,
+        "git.status": 399,
+        "search.grep": 399,
+        "process.run": 399,
+        "task.manage": 345,
+        "context.manage": 349
+      },
+      "prompt_presence_counts": {
+        "NEXT DELIVERY CHECK": 350,
+        "EXECUTION STALL": 15,
+        "ARGUMENT BOUND REPAIR": 49,
+        "VALIDATION CHECK MAP": 350,
+        "malformed": 0,
+        "prior_unresolved": 176,
+        "READ COVERAGE": 0,
+        "before repeating": 0,
+        "same revision": 0
+      }
+    },
+    "tb103": {
+      "identity": "tb103-autonomous-e2e-repair-closure-20261018",
+      "event_lines": 7312,
+      "model_decisions": 400,
+      "typed_span_seconds": 11921.729,
+      "tool_calls": 716,
+      "exact_argument_extra_repeats": 212,
+      "exact_argument_repeat_ratio": 0.29608938547486036,
+      "by_tool": {
+        "artifact.read": {
+          "calls": 35,
+          "extra_repeats": 6
+        },
+        "capability.manage": {
+          "calls": 33,
+          "extra_repeats": 25
+        },
+        "context.manage": {
+          "calls": 12,
+          "extra_repeats": 0
+        },
+        "edit.patch": {
+          "calls": 20,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 49,
+          "extra_repeats": 29
+        },
+        "fs.mkdir": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 354,
+          "extra_repeats": 128
+        },
+        "fs.write": {
+          "calls": 4,
+          "extra_repeats": 0
+        },
+        "git.diff": {
+          "calls": 2,
+          "extra_repeats": 0
+        },
+        "git.status": {
+          "calls": 7,
+          "extra_repeats": 6
+        },
+        "process.run": {
+          "calls": 119,
+          "extra_repeats": 3
+        },
+        "process.session": {
+          "calls": 55,
+          "extra_repeats": 15
+        },
+        "search.grep": {
+          "calls": 9,
+          "extra_repeats": 0
+        },
+        "task.complete": {
+          "calls": 2,
+          "extra_repeats": 0
+        },
+        "task.manage": {
+          "calls": 14,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 675,
+        "extra_repeats": 197,
+        "ratio": 0.29185185185185186
+      },
+      "same_revision_range_read_extra_repeats": 183,
+      "successful_reads": 352,
+      "session_poll_count": 41,
+      "logical_requests": 400,
+      "callable_request_counts": {
+        "capability.manage": 399,
+        "fs.write": 399,
+        "artifact.read": 399,
+        "edit.patch": 399,
+        "fs.read": 399,
+        "task.complete": 130,
+        "git.diff": 399,
+        "fs.list": 399,
+        "process.session": 399,
+        "git.status": 399,
+        "search.grep": 399,
+        "process.run": 399,
+        "fs.mkdir": 325,
+        "task.manage": 28,
+        "context.manage": 279
+      },
+      "prompt_presence_counts": {
+        "NEXT DELIVERY CHECK": 281,
+        "EXECUTION STALL": 8,
+        "ARGUMENT BOUND REPAIR": 164,
+        "VALIDATION CHECK MAP": 281,
+        "malformed": 0,
+        "prior_unresolved": 13,
+        "READ COVERAGE": 0,
+        "before repeating": 0,
+        "same revision": 0
+      }
+    },
+    "tb108": {
+      "model_decisions": 15,
+      "tool_calls": 25,
+      "exact_argument_extra_repeats": 1,
+      "exact_argument_repeat_ratio": 0.04,
+      "by_tool": {
+        "fs.list": {
+          "calls": 4,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 10,
+          "extra_repeats": 1
+        },
+        "process.run": {
+          "calls": 11,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 25,
+        "extra_repeats": 1,
+        "ratio": 0.04
+      },
+      "same_revision_range_read_extra_repeats": 1,
+      "successful_reads": 10,
+      "reads_missing_identity": 0,
+      "session_poll_count": 0,
+      "typed_span_seconds": 5250.337,
+      "supplier_forward_attempts": 96,
+      "forwarding_retries_marked_in_receipt": 81
+    },
+    "tb111": {
+      "model_decisions": 6,
+      "tool_calls": 16,
+      "exact_argument_extra_repeats": 0,
+      "exact_argument_repeat_ratio": 0.0,
+      "by_tool": {
+        "capability.manage": {
+          "calls": 4,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 3,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 8,
+          "extra_repeats": 0
+        },
+        "git.status": {
+          "calls": 1,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 16,
+        "extra_repeats": 0,
+        "ratio": 0.0
+      },
+      "same_revision_range_read_extra_repeats": 0,
+      "successful_reads": 8,
+      "reads_missing_identity": 0,
+      "session_poll_count": 0,
+      "typed_span_seconds": 60.872,
+      "supplier_forward_attempts": 8,
+      "forwarding_retries_marked_in_receipt": 2
+    },
+    "tb113": {
+      "model_decisions": 8,
+      "tool_calls": 15,
+      "exact_argument_extra_repeats": 0,
+      "exact_argument_repeat_ratio": 0.0,
+      "by_tool": {
+        "capability.manage": {
+          "calls": 1,
+          "extra_repeats": 0
+        },
+        "fs.list": {
+          "calls": 2,
+          "extra_repeats": 0
+        },
+        "fs.read": {
+          "calls": 8,
+          "extra_repeats": 0
+        },
+        "process.run": {
+          "calls": 4,
+          "extra_repeats": 0
+        }
+      },
+      "excluding_session_polls": {
+        "calls": 15,
+        "extra_repeats": 0,
+        "ratio": 0.0
+      },
+      "same_revision_range_read_extra_repeats": 0,
+      "successful_reads": 8,
+      "reads_missing_identity": 0,
+      "session_poll_count": 0,
+      "typed_span_seconds": 327.632,
+      "supplier_forward_attempts": 11,
+      "forwarding_retries_marked_in_receipt": 3,
+      "initial_forward_attempts": 8,
+      "distinct_request_body_hashes": 8
+    }
+  },
+  "comparison_interpretation": "Observed0repeats on15tools/8started rounds is truncated before API implementation; cannot establish tool-repeat improvement.3forward retries are not model tool repetition. Complete failure terminals end the relay read immediately and Runtime preserves retry_request_limit; external EOF cause remains unisolated.",
+  "old_unknown_fences": {
+    "tb95": {
+      "attempts": [
+        147,
+        364,
+        393,
+        394
+      ],
+      "input_reserved": 973164,
+      "output_reserved": 98304
+    },
+    "tb97": {
+      "attempts": [
+        190
+      ],
+      "input_reserved": 167146,
+      "output_reserved": 24576
+    },
+    "tb100": {
+      "attempts": [
+        74,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        234
+      ],
+      "input_reserved": 1635097,
+      "output_reserved": 245760
+    },
+    "dotnet": "actual calls/tokens/invoice unknown; separate; no replay/refund",
+    "basis": "existing retained experiment reports; underlying original ledgers are presently missing"
+  },
+  "old_tb107_files_and_historical_reports_unchanged": true,
+  "tb108_361_frozen_files_unchanged": true,
+  "tb111_166_run_32_preparation_files_unchanged": true,
+  "tb111_unknown_preserved": {
+    "attempts": 3,
+    "input": 234768,
+    "output": 73728
+  },
+  "tb108_unknown_reservations_preserved": {
+    "attempts": 82,
+    "input": 15600370,
+    "output": 2015232
+  },
+  "v5_policy_differences": {},
+  "historical_raw_archives_missing": true,
+  "all_new_evidence_outside_target": true,
+  "evidence_manifest_files": 180,
+  "evidence_manifest_sha256": "06ab08b050627558a13a75dc13d99e602a9d813430d5f51f75c012a970fddf4b",
+  "host_exit": {
+    "identity": "tb113-autonomous-e2e-terminal-stream-20261019",
+    "exit_code": 0,
+    "error_type": null,
+    "finished_at_ms": 1792420016031,
+    "official_grade_source": "original Harbor trial result; host exit is not a grade"
+  },
+  "windows_host_exit": {
+    "identity": "tb113-autonomous-e2e-terminal-stream-20261019",
+    "is_official_grade": false,
+    "error_type": null,
+    "exit_code": 0,
+    "finished_at": "2026-10-19T14:26:56.2108345+00:00"
+  },
+  "host_state": "Result=success\nActiveState=inactive\nSubState=dead\n",
+  "application_probes": 0,
+  "control_messages": 0,
+  "new_provider_calls_during_audit": 0,
+  "replay_or_paid_successor": false,
+  "limits": [
+    "Read-only artifact/accounting/source audit; no application probe, candidate repair, grading rerun or new paid inference.",
+    "4 usage-unknown attempts remain reserved; limits are accounting fences, not proof of actual billed token consumption.",
+    "Reference prices and reported use do not verify a supplier invoice.",
+    "Historical comparison uses retained report aggregates; old raw trajectories cannot be recomputed.",
+    "Checkpoint envelope and durable fields were validated; no Runtime restore or full repository/CI test suite was run."
+  ],
+  "failure_closure_observed": {
+    "explicit_error_ends_read_without_waiting_eof": true,
+    "unknown_attempts": [
+      7,
+      9,
+      10,
+      11
+    ],
+    "runtime_message_preserves_stop_reason": true,
+    "logical7_same_body_retry_recovered": true,
+    "automatic_runtime_resume_or_tool_replay": false
+  },
+  "budget_accounting": {
+    "input_tokens_committed": 65264,
+    "cached_input_tokens_committed": 20224,
+    "output_tokens_committed": 6302,
+    "input_tokens_reserved": 585649,
+    "output_tokens_reserved": 98304
+  },
+  "proxy_cause_status": "unresolved; TB114 read-only route investigation; do not attribute EOF to proxy without causal evidence",
+  "invoice_call_count_verified": false,
+  "monitoring_cleanup": {
+    "automation_id": "tb113",
+    "delete_status": "deleted",
+    "tool_acknowledgement": "automation_update mode=delete returned deleteStatus=deleted",
+    "scheduled_definition_removed": true,
+    "scheduled_task_name": "ContextAgent-E2E-24ecadb4b7df93c771146277",
+    "completed_at_utc": "2026-10-19T14:38:51.715196+00:00",
+    "raw_evidence_removed": false,
+    "old_networks_removed": false,
+    "paid_successor_created": false
+  }
+}

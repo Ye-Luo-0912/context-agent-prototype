@@ -1,0 +1,132 @@
+{
+  "schema": "tb87.supervision-stopped.v1",
+  "status": "SUPERVISION_STOPPED_NO_AUTOMATIC_SUCCESSOR",
+  "observed_at_ms": 1791827176360,
+  "app_deletion_receipt": {
+    "automationId": "tb87",
+    "mode": "delete",
+    "deleteStatus": "deleted",
+    "confirmed_tool_result": true,
+    "snapshot": {
+      "kind": "heartbeat",
+      "name": "tb87",
+      "rrule": "FREQ=MINUTELY;INTERVAL=5"
+    }
+  },
+  "automation_file_absent": true,
+  "historical_paused": {
+    "tb70": "PAUSED",
+    "tb71": "PAUSED",
+    "tb72": "PAUSED",
+    "tb72-coding": "PAUSED",
+    "tb73": "PAUSED",
+    "tb74": "PAUSED",
+    "tb75": "PAUSED"
+  },
+  "historical_deleted": {
+    "tb76": true,
+    "tb77": true,
+    "tb78": true,
+    "tb79": true,
+    "tb80": true,
+    "tb81": true,
+    "tb82": true,
+    "tb83": true,
+    "tb84": true,
+    "tb85": true,
+    "tb86": true
+  },
+  "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53",
+  "run_id": "c15e9726-4374-48fb-85a2-0e4abd448544",
+  "trial": "live-database-cutover__dcGuUQJ",
+  "original_reward": 0.0,
+  "ctrf_summary": null,
+  "persistent_task": {
+    "status": "active",
+    "completion_policy": "operator_closure_only",
+    "terminal_commit": false,
+    "completed_records": 0,
+    "snapshot_sequence": 87,
+    "event_cover_seq": 6765,
+    "authority": {
+      "journal_id": "182b818c-6b99-4bed-9fda-8518a11444c9",
+      "generation": 1,
+      "authority_epoch": 58,
+      "last_seq": 1999,
+      "state_digest": "6c91354bf85080ab1081e5d05e5e60594e7310950e71229b88330cc7e256997f"
+    },
+    "checkpoint": "checkpoint-1791825900397-6e446c9a-f0ce-465a-bee8-b00cbca5aec7.json",
+    "decision_state": {
+      "reported_plan_round": 372,
+      "reported_plan_world": 262,
+      "observation_round": 372,
+      "last_result": {
+        "call_id": "call_NKS0uMen6u0dEcMHT8pJuEAH",
+        "tool": "task.manage",
+        "ok": true,
+        "failure": null,
+        "targets": [],
+        "observed_round": 372,
+        "observed_world": 262,
+        "evidence_ref": null
+      },
+      "unapplied_edits": []
+    }
+  },
+  "native": {
+    "approval_denied": false,
+    "cancellation_ack": {
+      "status": "no_active_turn"
+    },
+    "cancellation_error": null,
+    "cancellation_requested": true,
+    "checkpoint_artifact": "checkpoint-1791825900397-6e446c9a-f0ce-465a-bee8-b00cbca5aec7.json",
+    "checkpoint_retention_error": null,
+    "checkpoint_saved": true,
+    "event_drain_complete": true,
+    "exit": 1,
+    "kind": "session_end",
+    "round_budget": false,
+    "runtime_actor_closed": false,
+    "schema": "agent.headless.v1",
+    "status": "failed",
+    "stop": "provider_transport",
+    "task_completed": false,
+    "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53",
+    "task_id_at_start": "e63fd871-7005-473d-ba5f-3689fa426b53",
+    "task_id_observed": true,
+    "task_snapshot_error": null,
+    "task_state": "awaiting_operator_review"
+  },
+  "original_pytest_executed": false,
+  "original_ctrf_executed": false,
+  "host_exit": {
+    "identity": "tb87-autonomous-e2e-agent-semantics-20261012",
+    "exit_code": 0,
+    "error_type": null,
+    "finished_at_ms": 1791826130776,
+    "official_grade_source": "original Harbor trial result; host exit is not a grade"
+  },
+  "windows_exit": {
+    "identity": "tb87-autonomous-e2e-agent-semantics-20261012",
+    "exit_code": 0,
+    "error_type": null,
+    "finished_at": "2026-10-12T17:28:51.2449976+00:00",
+    "is_official_grade": false
+  },
+  "final_reports_sha256": {
+    "TB87_FINAL_AUDIT_20261012.md": "d8c2c0e5449042cb167813868d45e1c3217ea1284e877d8dc43ee7e7cdb23e7d",
+    "TB87_FINAL_AUDIT_20261012.json": "1c5af687c9459afec6f9a62a5ce46169fb49df6accd1fc1aa289babcf4efcaad",
+    "TB87_AGENT_SEMANTICS_AUTONOMOUS_RETEST_20261012.md": "d8c2c0e5449042cb167813868d45e1c3217ea1284e877d8dc43ee7e7cdb23e7d",
+    "TB87_AGENT_SEMANTICS_AUTONOMOUS_RETEST_20261012.json": "2ccd0f03b8daa980ba1214a359aaca3264990170b485526ef9377f8a14332ce4",
+    "TB87_FINAL_INTERPRETATION_20261012.md": "4dc39abc6758c993425267624a15871dc805ec0ac99f61cbfafe4617c01ded37",
+    "TB87_FINAL_INTERPRETATION_20261012.json": "24354c65317eeaae9e1583329890f5f8617c1d60152646c20bd1e1a5f2f24394"
+  },
+  "old_reports_verified": 310,
+  "source_files_verified": 520,
+  "past_unknown_refunded_or_replayed": false,
+  "root_resource_deletions": 0,
+  "new_paid_successor_or_budget": false,
+  "may_restore": false,
+  "source_quiescence_proven": false
+}

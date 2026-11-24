@@ -1,0 +1,206 @@
+{
+  "schema": "tb83.root_state_repair.v1",
+  "status": "LOCALLY_VERIFIED_FULL_PAID_QUALITY_PENDING",
+  "client_date": "2026-10-12",
+  "observed_at_ms": 1791739953163,
+  "git_branch": "main",
+  "git_head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "uncommitted_shared_tree_preserved": true,
+  "source": {
+    "frozen_files": 520,
+    "manifest_sha256": "9548eb5b8a4802565b84d9737b38df69341cb3eb21d4bf0a0a2633c60146e29e",
+    "changed_files_relative_to_before": 86,
+    "diff": "target/tb83-repair-20261012/repair-only.diff"
+  },
+  "elf": {
+    "binary_relative": "target/tb83-native-root-state-repair-20261012/bin/agent-tui",
+    "bytes": 74949296,
+    "sha256": "82ec790ef262075c629528c477ed059d0bc67968d2b36e385ebc2f49255b9819",
+    "shared_cache": "target/compact-debian12",
+    "debug_symbols": false,
+    "incremental": false,
+    "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+  },
+  "repairs": [
+    "Post-spawn child failure remains ProcessExit; arbitrary child text never mints no-execution truth. Pre-spawn host/refusal boundaries remain.",
+    "Responses reasoning/message/function-call items and phase traverse provider->Actor->TurnFrame->next wire. Public commentary remains with tool calls; commentary-only/reasoning-only continues within original decision limit.",
+    "Opaque state is endpoint/model/account scoped, bounded to 64KiB per item group and six live carriers, explicit whole-item omission, final input accounting, redacted Debug and omitted from cold checkpoint/public operation serialization.",
+    "Dated plan proposals and bounded decision observations distinguish current execution from stale plan. Four unapplied edit refusals remain advisory across reads; successful exact-target mutation retires them. No completion authority or task debt is minted.",
+    "EOF exact-anchor diagnosis exposes trailing-LF discrepancy without relaxing exact matching or applying a guessed edit."
+  ],
+  "production_elf_local_proof": {
+    "post_spawn": {
+      "schema": "native.process_classification_diagnosis.v1",
+      "variant": "case_with_not_found",
+      "native_exit": 0,
+      "requests": 3,
+      "supplier_requests": 0,
+      "only_disposable_fixture_modified": true,
+      "process_spawned_and_exited": true,
+      "process_exit": 1,
+      "host_reported_outcome": "completed",
+      "core_failure_class": "process_exit",
+      "core_recovery_hint": "Inspect the bounded output and fix the command or code.",
+      "workspace_file_really_changed": true,
+      "original_digest": "1bb5a8073ce0186314d13831617ed697b913df1d1fec5d8fee8e516a010a038f",
+      "actual_new_digest": "340ae1d09ebb267787136cf49adb218a32dc284ac9394633e827111ca906937f",
+      "retained_digest": "340ae1d09ebb267787136cf49adb218a32dc284ac9394633e827111ca906937f",
+      "retained_freshness": "fresh",
+      "workspace_revision": 1,
+      "last_frontier": {
+        "type": "execution_frontier",
+        "delta": "world_invalidated_unknown",
+        "actions_since_frontier_advance": 1,
+        "actions_since_delivery_advance": 2,
+        "evidence_revision": 2,
+        "invalidated": 1,
+        "settlement": null
+      },
+      "false_fresh_fact_after_executed_mutation": false,
+      "limitations": [
+        "Mechanism reproduction; no original application or paid provider operation"
+      ]
+    },
+    "stateless_continuation": {
+      "schema": "native.continuation_diagnosis.v1",
+      "native_exit": 0,
+      "requests": 2,
+      "supplier_requests": 0,
+      "original_benchmark_executed": false,
+      "synthetic_reasoning_item_and_commentary_sent": true,
+      "second_request_store": false,
+      "second_request_previous_response_id_present": false,
+      "second_input_types": [
+        "role_message",
+        "role_message",
+        "role_message",
+        "role_message",
+        "reasoning",
+        "message",
+        "function_call",
+        "function_call_output",
+        "role_message",
+        "role_message",
+        "role_message"
+      ],
+      "reasoning_item_replayed": true,
+      "opaque_fixture_marker_replayed": true,
+      "public_commentary_marker_replayed_anywhere": true,
+      "public_commentary_as_assistant_message": true,
+      "assistant_phase_replayed": true,
+      "function_call_replayed": true,
+      "function_output_replayed": true,
+      "limits": [
+        "Mechanism reproduction only; no business-quality A/B or hidden-reasoning inspection"
+      ],
+      "private_log_bodies_printed": false
+    }
+  },
+  "validation": {
+    "libs-completed.log": {
+      "file_sha256": "e0edd7d0c4187ec8d691fc0ad870312124bb6fd6cd576e9ff67403bed4e51f59",
+      "rust_test_results": [
+        "ok. 204 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s",
+        "ok. 501 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.67s",
+        "ok. 191 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s",
+        "ok. 1 passed; 0 failed; 0 ignored; 0 measured; 344 filtered out; finished in 0.00s",
+        "FAILED. 343 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 50.69s"
+      ]
+    },
+    "authority-runtime-libs.log": {
+      "file_sha256": "4698c4494ac4391b8917566ff69a79ee070aeefb354e3c84e0f690e7c0a02f4d",
+      "rust_test_results": [
+        "ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.53s",
+        "ok. 163 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s",
+        "ok. 501 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.66s"
+      ]
+    },
+    "tool-libs-final.log": {
+      "file_sha256": "e4a25457e5a848300c5316486edc66c8b79349d1948f78ab98cb5f809f409395",
+      "rust_test_results": [
+        "ok. 1 passed; 0 failed; 0 ignored; 0 measured; 344 filtered out; finished in 0.00s",
+        "ok. 344 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 168.22s"
+      ]
+    },
+    "linux-libs.log": {
+      "file_sha256": "7e62ce91d62c35eb66a983d724649c7a099210b562a27f8ee573c9b3c64e8edd",
+      "rust_test_results": [
+        "ok. 204 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s",
+        "ok. 191 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.89s",
+        "ok. 1 passed; 0 failed; 0 ignored; 0 measured; 346 filtered out; finished in 0.00s",
+        "ok. 346 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 120.93s"
+      ]
+    },
+    "windows-native-final.log": {
+      "file_sha256": "6549ad5698f708eb72ab4d46b670375791131d448e52cf7f1b45cd28027c9b4b",
+      "rust_test_results": [
+        "ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.45s",
+        "ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.87s"
+      ]
+    },
+    "linux-native-final.log": {
+      "file_sha256": "433174a2a9c40c7652812c761ff197863dc1884cafa5d57d9e4a98f684cf8c97",
+      "rust_test_results": [
+        "ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s",
+        "ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s"
+      ]
+    },
+    "input-budget-final.log": {
+      "file_sha256": "7741360220b7014393389d253a78ecc15b43e9d9894f7ff11f0b34382af48000",
+      "rust_test_results": [
+        "ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.21s"
+      ]
+    },
+    "linux-budget.log": {
+      "file_sha256": "9df2b06cb576a4274073db5b33e1a10152a20fa90b9b7281d6fc1ee33d8bfb4d",
+      "rust_test_results": [
+        "ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.64s"
+      ]
+    },
+    "turn-final.log": {
+      "file_sha256": "12ecc6eb1578f965db857a471841ee3a84540b507b2e0355e8ff03bd50ad1285",
+      "rust_test_results": [
+        "ok. 176 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 31.80s"
+      ]
+    },
+    "conformance.log": {
+      "file_sha256": "645fa833f642cf7aa12b9682efaef54904ed794122fef1bee6f760f6f259d648",
+      "rust_test_results": [
+        "ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.41s",
+        "ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.61s",
+        "ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s",
+        "ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    "clippy.log": {
+      "file_sha256": "f48e830092a0dff42a100451f15496f585b4ba7995e998e4f1d80e50d89be1c8",
+      "rust_test_results": []
+    },
+    "harness-completed.log": {
+      "file_sha256": "3ae98f87075695e969b393f7f88f49f9672c29da5624ea2680eceae00f39fc78",
+      "rust_test_results": []
+    },
+    "build.log": {
+      "file_sha256": "2b60adee86bc02d6842b29acd51a5117669838f3d2d610c976614b8858f96408",
+      "rust_test_results": []
+    }
+  },
+  "old_reports_verified": 265,
+  "supplier_calls_during_repair_validation": 0,
+  "retained_initial_failures": [
+    "libs-initial.log empty decision view compatibility: fixed",
+    "libs-final.log new test Option mismatch: corrected",
+    "input-budget.log new test handle API mismatch: corrected",
+    "input-budget-completed.log redundant read-only decision projection exhausted small window: fixed",
+    "libs-completed.log concurrent Windows two-second stop timing: isolated pass and complete two-thread suite pass",
+    "harness-tests.log incorrect test import path: bootstrap fixed",
+    "turn-tests.log wrong target name: corrected"
+  ],
+  "limits": [
+    "Local behavioral/production wiring acceptance, not remote CI or real task-quality success",
+    "Cold restores intentionally do not replay opaque private state; public text/call receipts survive",
+    "Single fresh full paid run will measure aggregate quality, not isolate causal cost savings",
+    "No production source cleanup, old unknown-usage refund or replay, old candidate/manual repair import"
+  ]
+}

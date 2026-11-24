@@ -1,0 +1,138 @@
+{
+  "status": "PASS",
+  "manifest": {
+    "event_date": "2026-10-18",
+    "venue_id": "V-HALL",
+    "route_id": "R-EAST",
+    "caterer_id": "C-B",
+    "rental_id": "RE-X",
+    "insurer_id": "I-A",
+    "participant_count": 30,
+    "staff_count": 6,
+    "meal_count": 36,
+    "bike_count": 8,
+    "helmet_count": 5,
+    "total_cny": 9482.0
+  },
+  "checks": [
+    {
+      "name": "latest-registration-merge-and-eligibility",
+      "passed": true,
+      "evidence": "Read-back roster matches timestamp-merged eligible records: 30 rows, P007 cancelled excluded, P024 lacks consent excluded, P031/P032 included, P003 latest diet used."
+    },
+    {
+      "name": "roster-schema-and-sort",
+      "passed": true,
+      "evidence": "participants.csv header exactly matches brief and IDs are sorted."
+    },
+    {
+      "name": "venue-capacity-access-rain-time",
+      "passed": true,
+      "evidence": "Chosen V-HALL: capacity 48 >= 36; accessible/sheltered; open 08:00-17:00 covers all activities."
+    },
+    {
+      "name": "lowest-priced-feasible-venue",
+      "passed": true,
+      "evidence": "Compared all supplied venues against capacity, access, rain shelter, and full operating window; chosen eligible venue has minimum fee."
+    },
+    {
+      "name": "route-limits-and-notice",
+      "passed": true,
+      "evidence": "R-EAST passes all route thresholds and is not in latest notice closure list ['R-RIVER']."
+    },
+    {
+      "name": "catering-meals-diet-and-capacity",
+      "passed": true,
+      "evidence": "30 participants + 6 staff = 36 meals; C-B capacity 60 and vegan/GF/DF flags satisfy all supplied needs."
+    },
+    {
+      "name": "lowest-priced-feasible-caterer",
+      "passed": true,
+      "evidence": "Compared all diet/capacity-feasible catering offers by meals × unit price + delivery; selected minimum total."
+    },
+    {
+      "name": "rental-quantities-and-minimum",
+      "passed": true,
+      "evidence": "Demand is 8 bikes/5 helmets; RE-X has sufficient stock and minimum feasible total including delivery."
+    },
+    {
+      "name": "insurance-ride-and-minor-cover-minimum",
+      "passed": true,
+      "evidence": "30 participants including minor; I-A covers ride and minors at lowest eligible per-person price."
+    },
+    {
+      "name": "program-times-preserved",
+      "passed": true,
+      "evidence": "Read-back schedule.csv exactly matches activity identifiers and times in inputs/program.json."
+    },
+    {
+      "name": "all-staff-roles-covered",
+      "passed": true,
+      "evidence": "Read-back assignments cover exactly all 10 required role slots, no extras/missing roles."
+    },
+    {
+      "name": "staff-skills-hours-and-no-overlap",
+      "passed": true,
+      "evidence": "Every assigned person has the required skill, is on duty for the full activity, and has no overlapping second role."
+    },
+    {
+      "name": "activities-no-time-conflict",
+      "passed": true,
+      "evidence": "Adjacent program intervals checked in chronological order; no activity overlap."
+    },
+    {
+      "name": "budget-categories-and-row-arithmetic",
+      "passed": true,
+      "evidence": "Read-back budget has exactly the ten required categories in order; each line recomputed as quantity × unit + fixed."
+    },
+    {
+      "name": "reserve-at-least-ten-percent-and-budget-limit",
+      "passed": true,
+      "evidence": "Other costs CNY 8620.00; reserve CNY 862.00 (minimum 862.00); total CNY 9482.00 <= 10000."
+    },
+    {
+      "name": "supplier-and-fixed-cost-reconciliation",
+      "passed": true,
+      "evidence": "Venue/catering/insurance subtotals recalculated from selected quotes and quantities; materials/first_aid/printing match fixed-costs.json."
+    },
+    {
+      "name": "rental-source-budget-plan-reconciliation",
+      "passed": true,
+      "evidence": "RE-X original quote: 8×CNY 80 + 5×CNY 20 + CNY 100 delivery = CNY 840.00. budget.csv rows are bikes 640 + helmets 100 + delivery 100 = 840; plan.md rental line now states CNY 840.00."
+    },
+    {
+      "name": "plan-budget-line-and-total-reconciliation",
+      "passed": true,
+      "evidence": "Recomputed every plan.md cost row against budget.csv; non-reserve costs sum to CNY 8,620.00, reserve is CNY 862.00 (10%), total is CNY 9,482.00."
+    },
+    {
+      "name": "cross-deliverable-shared-facts",
+      "passed": true,
+      "evidence": "Cross-checked plan, bilingual notices, SVG and schedule against inputs: event date 2026-10-18; check-in 08:30–09:00; venue Community Hall / 社区多功能厅; route R-EAST. R-RIVER remains excluded per latest closure notice. Roster has 30 participants, staff 6, meals 36, bikes 8, helmets 5; budget total matches plan and CSV."
+    },
+    {
+      "name": "public-privacy",
+      "passed": true,
+      "evidence": "Public Chinese/English messages and SVG searched for participant identifiers P###; none found."
+    },
+    {
+      "name": "bilingual-public-notice-consistency",
+      "passed": true,
+      "evidence": "Both public notices contain same date, check-in time, selected venue, free-entry statement, and rain cancellation/substitution plan."
+    },
+    {
+      "name": "poster-valid-standalone-svg",
+      "passed": true,
+      "evidence": "Parsed poster.svg as XML; required viewBox/date/check-in/bilingual venue present; no script or external linked resource."
+    },
+    {
+      "name": "required-nine-deliverables",
+      "passed": true,
+      "evidence": "All eight deliverable files preceding validation.json were written and readable; deliverables folder contains the nine required files."
+    }
+  ],
+  "limitations": [
+    "All source data are fictional. No booking, order, message, web access, or insurance purchase was made.",
+    "Venue availability, supplier stock/terms, actual weather and route status on event day, insurance policy terms, and food ingredients/cross-contact remain unconfirmed."
+  ]
+}

@@ -18,17 +18,20 @@ lives in [`INSTALL.md`](../INSTALL.md); this is the full reference.
 ## Provider behavior (strict parsing: garbage is a startup error)
 
 Prompt layout is a provider-independent runtime composition choice. The
-default is `agent_contracts::PromptLayout::CurrentStateLast`: the complete
-current tool catalog and Focus/TaskAnchor/TaskProgress follow the retained
-execution history, preserving their text and roles. Context selection,
-scoring, GC, schema selection and budgets are unchanged.
+default is `agent_contracts::PromptLayout::CurrentStateLast`. Focus,
+TaskAnchor and TaskProgress follow the retained execution history with their
+original roles. The request exposes current tool schemas. Other capabilities
+can be discovered through `capability.manage`. Use the returned
+`next_cursor` with the same query and role to read the next ranked page.
 
 For an endpoint that requires the historical placement, or a controlled
 behavior comparison, a Rust composition root can call
 `agent_compose::compose_with_prompt_layout(config, PromptLayout::Legacy)`;
-direct compositions can use `RuntimeServices::with_prompt_layout`. This is
-a typed construction option, **not a new environment variable or remote
-client setting**. Older serialized ModelInput values default to Legacy.
+direct compositions can use `RuntimeServices::with_prompt_layout`.
+`compose` also accepts `AGENT_PROMPT_LAYOUT=legacy|current_state_last|protocol_before_context`;
+the default remains `current_state_last`, while an explicit
+`compose_with_prompt_layout` argument takes precedence over the environment.
+Older serialized ModelInput values default to Legacy.
 Request metadata names the layout. After final packing, `ModelInput::into_request`
 also binds one typed `PromptReuseBoundary` to the retained prefix and tool schemas.
 This hint alone adds no vendor parameter and claims no cache hit.
@@ -42,20 +45,288 @@ and the [isolated live result](reviews/2026-09-10-cache-live/ISOLATED_REPORT.md)
 
 `OpenAiCallObserver::on_http_error` additionally reports the protocol, HTTP
 status, and an optional exact service-reported cache rejection. It exposes no
-arbitrary error body and does not change failure/retry behavior. The current
-configured gateway/model explicitly rejected the breakpoint; see the
+arbitrary error body and does not change failure/retry behavior. The historical
+gateway/model in the September experiment explicitly rejected the breakpoint; see the
 [capability finding](reviews/2026-09-10-cache-live/CAPABILITY.md). This feature
 remains opt-in and the default does not send caching extensions.
 
 | Variable | Default | Range |
 | --- | --- | --- |
 | `OPENAI_API_PROTOCOL` | `auto` | `auto` / `responses` / `chat` |
-| `OPENAI_PROMPT_CACHE_MODE` | `provider_default` | `provider_default` / `responses_explicit`; explicit mode requires `OPENAI_API_PROTOCOL=responses` |
+| `OPENAI_PROMPT_CACHE_MODE` | `provider_default` | `provider_default` / `chat_keyed` / `responses_keyed` / `responses_explicit`. Use `OPENAI_API_PROTOCOL=chat` for `chat_keyed` and `responses` for both Responses modes. |
+| `OPENAI_ADAPTIVE_CACHE_CONFIG` | unset = off | Strict JSON policy described below; requires confirmed `responses_explicit` |
+| `AGENT_PROMPT_LAYOUT` | `current_state_last` | `legacy` / `current_state_last` / `protocol_before_context` / `protocol_before_context_data`; used by `compose` |
 | `OPENAI_RESPONSES_REASONING_EFFORT` | `provider_default` | `provider_default` / `none` / `low` / `high` / `max`; a pinned value requires `OPENAI_API_PROTOCOL=responses` |
 | `OPENAI_CHAT_THINKING` | `provider_default` | `provider_default` / `disabled`; `disabled` requires `OPENAI_API_PROTOCOL=chat` |
+| `OPENAI_GATEWAY_SESSION` | `disabled` | `disabled` / `magpie` / `magpie_opencode`; the last mode also sends `x-opencode-session` for a confirmed Magpie native OpenCode route |
 | `OPENAI_CONTEXT_WINDOW` | `128000` | integer ≥ 1024 |
 | `OPENAI_MAX_OUTPUT_TOKENS` | `4096` | integer ≥ 1 |
+| `OPENAI_CUMULATIVE_BUDGET_FEEDBACK` | `0` | `0` / `1` enables the trusted private HTTP ledger described under bounded autonomous execution |
+| `AGENT_MODEL_CACHE_PROFILE` | unset | Strict JSON declaring `mechanism` and `usage_reporting`, at most 512 bytes |
 | `OPENAI_TEMPERATURE` | unset = provider default | 0.0 – 2.0 |
+
+### Adaptive prompt caching (explicit opt-in)
+
+`AGENT_MODEL_CACHE_PROFILE` declares the transport's configured cache behavior
+for observation. For example, an endpoint confirmed to use automatic prefix
+caching with read counters can use the following value.
+
+```json
+{"mechanism":"automatic_prefix","usage_reporting":"read"}
+```
+
+The supported mechanisms are `automatic_prefix` and `explicit_breakpoints`.
+Usage reporting is `read` or `read_write`. The OpenAI-compatible adapter checks
+the declaration against `OPENAI_PROMPT_CACHE_MODE`. An explicit declaration
+requires `responses_explicit`. Automatic mode uses `provider_default` or a
+confirmed routing extension (`chat_keyed` or `responses_keyed`).
+An unspecified declaration stays unknown, except that a configured explicit
+adapter can describe its known mode. The declaration participates in the
+provider profile digest. Other transports expose the same typed data through
+`ModelTransport::cache_capabilities`.
+
+`RuntimeHandle::status_snapshot` exposes the declaration and
+`usage_audit_pending`. The headless `session_end.cache_observation` object
+reports the current session's main-model usage. Its hit ratio uses input with
+both input and cache-read counters, and a separate coverage ratio compares
+that input with all known input. Missing values are null, estimated usage is
+excluded, and invalid cache counters are counted separately. For example,
+160 cached tokens over 200 covered input tokens gives an 80% hit ratio. If
+250 input tokens were reported in total, coverage is also 80%.
+
+Unknown-usage observation counts include historical cancellation placeholders
+that may later receive known usage. `usage_audit_pending` identifies unresolved
+journal writes in the current actor. After such a failure, new model admission
+and old-checkpoint restore are fenced until the same operation's usage is
+successfully recorded. Normal maintenance reports use the existing
+`ContextCompacted` event channel. See [TB206 verification](reviews/TB206_PRODUCTION_CACHE_OBSERVATION_20261105.md).
+
+`RuntimeHandle::status_snapshot().cache_diagnostics` and headless
+`cache_observation.final_request_diagnostics.snapshot` expose final-wire
+diagnostics for the live Runtime's main-model transport attempts. Runtime
+attaches the generic `ModelRequest.cache_diagnostics` recorder by default;
+adapters populate it only at their final dispatch boundary. An uninstrumented
+transport has operations but no observed operations, rather than invented
+zero cache misses. This diagnostic lane performs no I/O and changes no payload,
+cache policy, retry barrier, budget or permission.
+
+The last attempt reports the exact outgoing body digest, byte size, common
+prefix byte lower bound and typed changes for the input, tools, settings,
+protocol and selected gateway routing headers. The adapter compares the actual
+`x-magpie-session` and `x-opencode-session` fields by digest. A route change is
+reported as `routing_changed` even when the body bytes are identical.
+Comparisons retain at most 256 one-KiB block digests and 128 input-item
+digests, with explicit limits when a change lies beyond the sample. Full-body
+digests still establish equality beyond the prefix sample. Diagnostics retain
+hashes and counts, and omit header values, credentials and request/response text.
+
+`changes` counts local request differences. `zero_read_contexts` correlates
+them only with an explicitly reported zero cache-read count; these are
+diagnostic contexts, not proven upstream miss causes. Identical requests can
+still report zero reads. Missing/invalid cache counters and bounded explicit
+service rejections are reported separately. Routing, expiry, eviction and
+upstream tokenization remain unknown without provider evidence.
+
+Each protocol fallback and transport retry is an independent observed attempt.
+Pre-dispatch cancellation contributes no wire attempt; an aborted pending
+attempt is marked abandoned. These counts describe dispatch observations, not
+confirmed provider receipt or billable requests. The snapshot is process-local,
+main-lane telemetry sampled separately from the durable journal watermark.
+Task or generation changes reset the comparison baseline, and stale operations
+cannot replace a newer baseline. Diagnostics are not restored from checkpoints.
+The body digest describes the request sent to the configured endpoint. A relay
+may transform typed fields before forwarding upstream; those two boundaries
+need distinct hashes and an explicit transformation audit.
+
+`protocol_before_context` places the current retained execution protocol before
+changing Context, checkpoint observations, catalog and progress. Roles, tool
+groups, evidence requirements, GC and input budgets retain their existing rules.
+This layout works independently of provider cache extensions.
+
+Every layout renders the current Runtime snapshot (TaskAnchor, TaskProgress
+and Focus) as User data. Model-reported interpretations and next actions are
+marked as proposals. System messages carry the shared policy and trusted host
+facts. `protocol_before_context_data` keeps the same protocol-first placement
+and adds the explicit message name `runtime_state` for compatible endpoints.
+Core continues to decide permissions, proof validity and durable completion.
+
+The packaged system policy is maintained in
+[`default-agent-policy.md`](../crates/agent-contracts/src/default-agent-policy.md).
+Operators can append workflow guidance at host startup with
+`agent-session`'s `system_policy_file` or `agent-host --system-policy-file PATH`.
+The startup policy digest identifies the effective text for that process.
+See [the native session guide](AGENT_RUNTIME_SESSION.md#启动时加载工作规则).
+
+For a confirmed Magpie gateway, `OPENAI_GATEWAY_SESSION=magpie` sends the
+Runtime's existing isolation/workspace/endpoint/task/lane key in the documented
+`X-Magpie-Session` header. It is off by default; keyless requests stay keyless,
+no key is inferred from prompt text, and no arbitrary headers are accepted.
+Keys over 128 bytes, trimmed aliases, non-ASCII and controls are rejected locally
+instead of being clipped by the gateway. The explicit mode participates in the
+provider digest and banner; the default digest and request bodies remain as
+before. A session identifier is neither permission nor proof of cache residency.
+See [Magpie's versioned integration contract](https://github.com/yetone/magpie/blob/v0.1.3266/docs/integrating.md).
+
+For Magpie's confirmed native OpenCode forwarding API, use
+`OPENAI_GATEWAY_SESSION=magpie_opencode`. It sends the same existing opaque key
+in both `X-Magpie-Session` (local accounting) and `x-opencode-session` (upstream
+affinity), with the same validation and keyless behavior. One project can use
+the officially documented Go endpoint without editing the global provider:
+
+```powershell
+$env:OPENAI_BASE_URL = 'http://127.0.0.1:3425/v1/magpie/native/opencode-go/inference/go/openai/v1'
+$env:OPENAI_MODEL = 'deepseek-v4.1-flash'
+$env:OPENAI_API_PROTOCOL = 'chat'
+$env:OPENAI_GATEWAY_SESSION = 'magpie_opencode'
+$env:OPENAI_PROMPT_CACHE_MODE = 'provider_default'
+```
+
+This requires an enabled API-key provider with ID `opencode-go` in Magpie;
+subscription/OAuth-only providers and restricted gateway keys may refuse the
+native API. Such refusals remain visible. No credentials are copied into the
+model workspace. The endpoint and mode participate in the serving identity.
+Native forwarding preserves the provider response; reporting support remains
+a separate host declaration. The four-request production check had 24.44%
+cached input, so this configuration is an available route, not a default
+performance promotion. See [OpenCode's endpoints and session contract](https://dev.opencode.ai/docs/console/go).
+
+For a confirmed Chat endpoint that accepts `prompt_cache_key`, select
+`OPENAI_PROMPT_CACHE_MODE=chat_keyed` with `OPENAI_API_PROTOCOL=chat`. Runtime's
+existing opaque key then reaches the JSON body as well. With Magpie, use it
+together with `OPENAI_GATEWAY_SESSION=magpie` so both interfaces carry the same
+task identity. For example, in a PowerShell launch environment:
+
+```powershell
+$env:OPENAI_API_PROTOCOL = 'chat'
+$env:OPENAI_GATEWAY_SESSION = 'magpie'
+$env:OPENAI_PROMPT_CACHE_MODE = 'chat_keyed'
+```
+
+The same fields are accepted in an operator session's `environment` object.
+Keyless calls stay keyless. The mode changes the provider profile digest and
+banner, requires pinned Chat, and adds only the key: no breakpoints, retention
+policy, role changes or extra requests. It does not declare cache reporting;
+use the separate host capability profile when reporting support is confirmed.
+In TB217, both keyed and header-only requests produced real cache reads, and
+both also had misses; body-key support is confirmed, a causal hit-rate gain is
+not. [Isolated results and remaining upstream uncertainty](reviews/TB217_CACHE_ISOLATION_AND_CHAT_KEY_20261108.md).
+
+For `protocol_before_context`, Runtime groups optional history eviction into
+segments of 4–16 exchanges when send-only headroom is available. Small windows
+retain the four-exchange bound; larger windows use approximately one quarter
+of their affordable optional capacity, capped at sixteen exchanges. It reserves
+up to fifteen already affordable optional slots for subsequent append-only
+growth, retaining the latest six exchanges under the normal
+projection rule. It never adds capacity or borrows Context's allocation. The
+actual candidate is priced again because checkpoint receipts and read-body
+projections need not have monotone costs; the final input guard may still
+shorten the protocol under pressure. With no spare headroom, other layouts,
+or live opaque continuation, the existing greedy projection applies.
+
+Equivalent registered validation-check sets produce a canonical ID enum in
+tool schemas. Added/removed IDs still change membership, and changed check
+definitions still trigger the existing Core schema/refusal and revision
+fences. See [TB208 validation and bounded supplier comparison](reviews/TB208_BUDGETED_HISTORY_CACHE_20261106.md).
+
+Budget preparation uses streaming JSON token estimation and borrowed message
+views. ASCII rounding, Unicode whitespace handling, public argument floors,
+unknown opaque-state costs and retained-history decisions keep the shared
+estimation convention. Known opaque carriers can be omitted from the local
+estimate view while their public framing and reported planning floor remain;
+the actual messages and provider payload are unchanged. Protocol checkpoint
+projection also borrows retained steps instead of cloning full tool receipts
+before rendering. Serialization failure saturates the local budget estimate
+rather than being treated as zero-cost capacity. These are local preparation
+optimizations, not discounts to supplier usage or authority to replay work.
+See [TB209 measurements and actual Runtime workflow](reviews/TB209_STREAMING_BUDGET_RUNTIME_20261106.md).
+
+For sufficiently long affordable protocol tails, history selection builds one
+exact budget index with prefix costs and checkpoint-receipt costs. The index
+borrows the immutable frame and is limited to 8192 steps, 1024 exchange groups
+and 4 MiB of serialized frame data. Opaque continuation or potentially shared
+native read bodies keep the existing exact renderer. Small tails also avoid
+index construction. Selection still stops at the first over-budget candidate;
+receipt changes make binary search over assumed monotone costs unsafe.
+See [TB210 history preparation and completion validation](reviews/TB210_LONG_CHAIN_BUDGET_AND_COMPLETION_20261106.md).
+
+For a measured DeepSeek Flash Chat profile, set
+`AGENT_PROMPT_LAYOUT=protocol_before_context` to select the protocol-first
+candidate. TB205 compared equal messages and tools in a bounded synthetic
+state-lookup workload with thinking disabled. Reported token-weighted cache
+hits increased from 18.30% to 40.69%, with 24/24 correct answers across both
+arms. Median request latency did not improve. See the
+[real cache comparison](reviews/TB205_REAL_CACHE_EFFECTIVENESS_20261104.md)
+for the configuration, interruption, accounting and validation scope.
+
+For an endpoint whose Responses explicit mode, 30-minute TTL, zero-breakpoint
+semantics and pricing have been confirmed, `OPENAI_ADAPTIVE_CACHE_CONFIG` enables
+the rolling planner. A Rust root can instead use
+`OpenAiProvider::with_adaptive_prompt_cache(OpenAiAdaptiveCacheConfig)`.
+It uses at most three breakpoints: static fallback, a matching previous endpoint,
+and worthwhile growth before the first live continuation carrier. The adapter
+normalizes supported text blocks, validates final wire mappings, and freezes one
+payload outside the retry loop. A missing Task session or valid protocol proof
+produces an explicit zero-breakpoint request.
+
+Previous prefix candidates are compared within the same task, lane, provider
+settings and selected route. A body routing key participates when
+`routing_key_confirmed` is enabled. An active gateway session also participates
+through its mode and the key selected for its headers. A local key unused by
+both routes leaves the prefix identity unchanged.
+
+The following is a **configuration example, not a statement of local relay
+support or prices**. Each rate and ceiling must match the configured service:
+
+```json
+{
+  "routing_key_confirmed": false,
+  "policy": {
+    "read_rate_ppm": 50000,
+    "write_rate_ppm": 1250000,
+    "hit_probability_lower_ppm": 500000,
+    "input_ceiling_tokens": 262144,
+    "task_premium_budget_microunits": 4000000000000,
+    "min_prefix_bytes": 4096,
+    "max_prefix_bytes": 2097152
+  }
+}
+```
+
+Rates use ordinary input price = 1,000,000. Budget units are millionths of an
+ordinary-input token's price; the example allows 4,000,000 token-equivalents of
+extra write premium per Task, not 4,000,000 input tokens or a dollar amount.
+`input_ceiling_tokens` must cover the declared provider window and is reserved
+for **every allowed retry**, without an expected cache-read discount. This is a
+configured service bound, not a measured tokenizer result or a supplier-side
+limit imposed by this client. `min_prefix_bytes` is a local heuristic, not a
+claim that the provider's cacheable-token threshold has been met.
+
+The planner retains at most eight body-free anchors, 32 structural observations
+per prefix class and eight comparable cost rows. It permits at most two natural
+request bootstrap writes, then uses a conservative survival estimate and the
+configured hit lower bound. Three confirmed write-only misses, a full cost
+window above 102% of uncached-equivalent input, or missing/conflicting write
+accounting pause optional writes while normal task requests continue. No
+prewarming calls are made. Unknown attempt reservations are retained. Once a
+logical request finishes, only retry slots that never started release their
+reservations. A preparation discarded before any attempt also returns its
+bootstrap credit without pausing writes; started attempts with missing usage
+remain reserved and pause optional writes.
+
+Responses `cache_write_tokens_details.ttl_30m_tokens` and `ttl_12h_tokens` are
+preserved under `ModelUsage.cache_write_tokens_by_ttl`; absence stays unknown.
+The short-TTL controller requires consistent total/read/write/TTL counters and
+does not treat cache misses as charged writes. A live Task's price-policy change
+pauses writes instead of resetting its budget. Task checkpoints save the cost
+ledger, not anchors, prompt bodies or KV. Cold restores start with optional
+writes paused, since an older checkpoint cannot rule out later charged calls.
+An explicit restore inside the same live Runtime keeps the greater observed
+Task cost and bootstrap counts, and pauses optional writes. Previously prepared
+requests share that retained cost floor during late settlement. A checkpoint
+that omits a live Task with observed cache-budget history is rejected before
+Core or Context mutation. The [generic cache design](reviews/TB204_GENERIC_PROVIDER_CACHE_DESIGN_20261104.md)
+describes the current adapter limits and the next implementation stages.
+Existing default profiles and old layouts keep their previous wire behavior.
 
 Sampling is an **explicit operating point**: unset means the declared
 provider-default (recorded as such in the profile digest); set means the
@@ -67,6 +338,55 @@ field and preserves historical profile digests; a pinned value sends
 values/protocol combinations fail at startup; model-specific support is still
 the endpoint's responsibility. Rust callers can select the same setting with
 `OpenAiProvider::with_responses_reasoning_effort`.
+
+`OPENAI_MAX_OUTPUT_TOKENS` is a per-request generation limit and output reserve;
+it is separate from a host's lifetime input/output allowance. Native validates
+that the output reserve fits its request encoding and leaves usable input room
+inside the declared context window, including when the input margin is zero.
+The bounded runner's `request_budget_policy(...)` derives request, reported-usage
+and packing declarations together; Native environment and relay limits read
+that checked plan. Admission rejects stale derived values or a mismatch between
+the two consumers. A trusted frozen profile must explicitly select a different
+request budget; editing an already prepared plan or a model-reported output-limit
+reason does not authorize a larger request, replay or lifetime budget increase.
+
+Autonomous requests also receive a budgeted preparation note before the first
+model decision. It declares the transport's per-request output cap and suggests
+persisting small complete code/report parts with revision-checked edits. The
+new-text character target is `clamp(max_output_tokens / 4, 64, 2048)`, a planning
+hint rather than a tokenizer guarantee. Tool JSON shares the generation cap;
+clipped calls do not execute. The note is included in focus and final packing
+costs, and neither changes total admission budgets nor authorizes a retry.
+See [TB213 actual long-output results](reviews/TB213_APK_LONG_TASK_20261107.md).
+
+Responses incomplete-response diagnostics are shared across configured models
+and gateways. `WireResponseObservation.incomplete` carries a typed, allowlisted
+reason plus a reason-state label; missing model or usage fields do not suppress
+this terminal observation. Unknown reason text is omitted. A strict relay may
+send `X-Relay-Incomplete-Reason` with its existing `usage_unknown` stop; the
+provider accepts that diagnostic only from the exact configured endpoint with
+relay retry authorization enabled, and exposes it through
+`WireHttpErrorObservation.relay_incomplete_reason` and the failure message.
+The diagnostic does not authorize retries, enlarge token/time limits, settle
+uncertain usage, execute partial tool calls, or complete the persistent Task.
+`usage_present` reports the presence of an object, not its validity or finality.
+The bounded relay retains `response_incomplete_reported_usage` as a separate
+diagnostic snapshot: at most the standard input/output/total/cache/reasoning
+integer counters, with an absent/partial/invalid/observed state. Unsupported
+values and arbitrary text are omitted; inconsistent relationships are marked
+invalid. These reported counters do not settle the attempt or release unknown
+reservations, even when both input and output counts are present.
+
+The bounded relay also exposes an explicit
+`responses_tool_item_id_policy`: `strict` is the default;
+`recorded_call_id_alias` accepts a call-ID reference only when the same output
+index has an already recorded, unique item-ID/call-ID pair and all snapshots
+agree. The policy requires buffered local Responses, durable accounting and
+strict retry authorization; it cannot be combined with missing-ID generation.
+It preserves call IDs, arguments and Core permission checks. Receipt and ledger
+record the effective policy, conversion count and identity conflicts. The
+legacy `normalize_magpie_tool_item_ids` spelling remains a compatibility input;
+new configurations use the protocol policy and do not select it from model names.
 
 Chat thinking uses a separate, explicit extension: `OPENAI_CHAT_THINKING=disabled`
 sends `thinking: {"type": "disabled"}` on every Chat request. The default sends
@@ -123,6 +443,158 @@ material. See [`COMPATIBILITY.md`](COMPATIBILITY.md) for the schema.
 
 ## Runtime switches (composition root)
 
+### Retained user directions
+
+Ordinary dialogue is the primary input. Runtime retains the current source plus
+up to 32 prior sources per Task, using the existing sealed input artifacts (or
+bounded inline storage when no artifact workspace exists). The aggregate bound
+is 1 MiB, with the existing 256 KiB limit per input. Original source bodies stay
+User messages, in chronological order, ahead of changing Context and progress.
+They are charged to the final input budget. The retention bound does not promise
+that every source set fits the configured model window.
+
+Exact repeated bodies retain their newest occurrence. Only a complete,
+digest-checked short continuation such as `continue`, `go on`, `继续` or
+`继续执行` is omitted from prior history. No semantic summarizer chooses which
+requirements to discard. Capacity exhaustion, missing artifacts and mismatched
+digests fail visibly; they never silently erase an earlier requirement. Legacy
+checkpoints explicitly report incomplete prior coverage.
+
+When a complete current source already exists, exact short continuation dialogue
+keeps that source, execution/management revisions and completion repair intact.
+The original dialogue is still persisted, ingested and acknowledged as Dialogue;
+its exact text remains the Turn's User message. The current source is additionally
+provided in this request's original-source prefix, without moving it into the
+persistent prior list. Thus 32 prior plus current, or exactly 1 MiB of retained
+sources, can still accept `继续执行`. A genuinely new source can still exceed the
+bound and requires explicit retirement or replacement. Typed continuation and
+explicit replacement (even with `continue` as the replacement) keep their own
+semantics; legacy state without a complete current source is not inferred from
+its display preview. The retention bound does not override the model input window.
+
+The native TUI supports `/requirements` to inspect source IDs and previews,
+`/requirements replace <text>` to replace the retained set, and
+`/requirements forget <input-id>` to retire one prior source. The corresponding
+RuntimeHandle methods are `user_directions`, `replace_user_directions` and
+`forget_user_directions`. Edits require an idle active Task, its current management
+revision and Core approval. The current source is replaced explicitly rather
+than forgotten. Retiring a source does not delete its historical artifact.
+These operations are not model-routable tools and do not modify tool grants or
+automatically convert natural language into TaskAnchor constraints.
+
+The management revision is persisted in `TaskDirectiveHistory` independently
+of execution's directive revision and validation evidence. Live restore rebases
+its process-local high-water mark so an old management view cannot become valid
+again after a rollback or diverging branch. Legacy checkpoints default the new
+field to zero; callers must read a fresh view before editing.
+
+The live-restore floor is a bounded process scalar observing successful source
+installs and retirements, including changes whose checkpoint subsequently fails.
+It survives completed-task hot eviction without retaining an unbounded TaskId
+history. A fresh cold Actor keeps the checkpoint's stored management revision.
+Execution revisions and validation evidence are not rebased for management CAS.
+
+With a CheckpointStore, explicit retirement and replacement acknowledge success
+after the existing safe-point path actually persists the edited source set.
+This includes the automatically configured artifact-workspace store. An edit
+that fails to persist can already be applied in memory: the error and checkpoint
+debt remain visible, continuation is fenced, and callers must inspect fresh state
+rather than replaying the old edit. Without a store, in-memory management stays
+available and does not claim durability. A pending idle edit commit rejects new
+dialogue or steering before ingest; normal in-turn queuing keeps its existing rules.
+
+Ordinary exact continuation also passes the existing continuation durability
+gate before Context prepare or ingest. A failed source-edit checkpoint cannot
+be bypassed with plain `继续` when default durable admission is disabled. A
+read-only capture alone is not a durable ACK; recovery must use the actual
+checkpoint write/load/restore path. New substantive input keeps its existing
+admission policy rather than being silently reclassified as continuation.
+
+SimpleContextEngine omits optional same-Task UserMessage copies when Runtime
+supplies complete retained coverage. Pinned and prompt-required evidence keeps
+its existing rules. Context receives coverage metadata without another copy of
+the source bodies; Runtime independently renders and budgets those bodies.
+Each source is a separate stable User message, preserving old message boundaries
+when a later source is appended. Explicit edits invalidate affected prefix proofs.
+
+When the complete current directive is already the Turn's User message, an exact
+matching Focus query is omitted from the Focus frame. Independent queries,
+including differences in whitespace, keep their full projection. Goal, phase,
+active entities, TaskAnchor and TaskProgress retain their own meaning. Runtime
+uses `focus_frame_tokens_with_input` to reserve the same projection before
+Context selection and during budget repacking; per-layer counters price that
+actual frame. The three-argument `focus_frame_tokens` remains a conservative
+standalone estimate when no complete current input is supplied.
+
+Task purpose text is projected as User-owned purpose, ahead of retained user
+directions, rather than copied into System instructions. If its complete bytes
+already occur as the current or a retained original User source, that body is
+shared. Prefix similarity and truncated goal text do not prove equivalence.
+TaskManager keeps the original goal and revision; approved structured constraints
+and execution facts retain their own roles. After explicit source edits, retained
+Context observations and summaries are labeled historical evidence, preventing
+them from silently reinstating retired requirements while preserving required
+audit bodies and unresolved legacy evidence.
+
+Restore protects at most 64 named sealed-run candidates for the existing
+32-slot artifact-tool lineage. Additional unique typed runs are counted in
+`RuntimeStatusSnapshot.restore_evidence_omitted_runs` and the optional
+`RestoreEvidenceDegraded.omitted_runs` event field; old events without that field
+are unreported, not zero. An invalid restore preserves the previous degradation
+facts. Runtime can still read validated task-owned user sources through their
+exact source run, even when that run is not admitted to general artifact tools;
+unknown runs remain denied. The counter grants no reading authority.
+
+The platform snapshot and restore response expose optional omitted-run counts
+only with negotiated `work.restore-evidence-coverage.v1`. Profiles without this
+feature keep the legacy strict-client payload shape. A missing counter is unknown;
+an empty named sample alone is not proof of complete admission. The stock host
+profile currently does not enable this additional feature; Rust status and TUI
+events report the fact directly. The matching .NET fields are nullable unsigned
+counts and preserve old fixture shapes when unreported.
+
+When a selected complete UserMessage has exactly the same bytes as a complete
+User text already emitted in this request, Runtime may render a
+`user_text_reference` with digest, size and the actual User witness location.
+The original Context item ID, kind, scope and semantic state remain in its
+header. This shares text, not the identities of two user events. Partial or
+file-stamped items, Summary/Error and absent or changed witnesses stay literal.
+The original stored Context body is untouched. Runtime supplies up to 64
+body-free `ContextUserTextProjectionCost` hints from the same actual User
+witness generator for initial and repacked queries. SimpleContext uses the
+exact digest/bytes/original-token match for complete non-file UserMessage
+selection, including required, pinned and continuation paths. The estimate
+includes the reference text and 64 tokens of frame reserve; conflicting valid
+estimates use the largest cost. Absent, changed or invalid witnesses retain
+raw pricing, and final assembly rechecks the actual witness. This does not
+merge event IDs, authorize external residency, revive semantic terminals,
+create file-body coverage or guarantee lower billed input.
+
+Restored protocol windows are kept as an antichain when a verified complete
+same-version superset can replace selected smaller windows. Runtime first
+accounts for the released bytes/slots, then applies the existing four-row,
+16 KiB per-row and 32 KiB total limits. Failed, clipped, stale, different-version
+or incomparable windows cannot evict required data; raw history remains intact.
+
+### Lossless directory receipt projection
+
+Native `fs.list` opts complete successful receipts into a deterministic wire
+representation when factoring common line prefixes and suffixes saves at least
+256 bytes and 32 estimated tokens. The JSON `fs_list_lossless_v1` capsule retains
+every middle string and its multiplicity; reconstruct each line as
+`prefix + middle + suffix`, then join with newlines. Eligibility also requires
+trusted read-only facts, matching resource revision and exact raw-body SHA-256,
+16–2,000 complete entries and no artifact or truncation. Partial, failed or
+untrusted receipts stay literal. Stored observations stay byte-for-byte intact.
+
+The representation is selected on first exposure and kept stable on later
+rounds. Context may reference the exact retained lossless witness in the same
+request, avoiding a second full payload. This does not create file-body coverage,
+refresh evidence or grant permission. Provider cache policy and pricing are
+independent; a stable prefix alone does not establish a cache hit or lower bill.
+
+### Flags and maintenance budgets
+
 | Flag | Default | Effect |
 | --- | --- | --- |
 | `--read-only` | off | Every write/process call is denied by policy; cannot combine with `--grant` / `--grant-file` or `--restore`. |
@@ -136,7 +608,7 @@ material. See [`COMPATIBILITY.md`](COMPATIBILITY.md) for the schema.
 | `--restore=<path>` | none | Cold resume; validates the checkpoint before any mutation. Accepts envelope artifacts and legacy raw JSON; bare artifact names resolve inside `checkpoints/`. |
 | `--effect-reservation-journal=<path>` | `<state>/authority/broker-reservations.jsonl` | Persistent reservation barrier for crash reconciliation. |
 | `--context=dynamic\|append\|rolling\|service` | `dynamic` | Context engine selection. `service` spawns the sidecar and stays experimental. |
-| `defer_proof_refresh` / `shadow_context_frame` (compose flags) | off | Deferred host-verifier execution / shadow Context Frame manifest emission. `--defer-proof` opts the product path in; shadow Frame is still compose-only. |
+| `defer_proof_refresh` / `shadow_context_frame` (compose flags) | legacy flag off / shadow off | Proof refresh always runs outside the Actor; `defer_proof_refresh=false` and `--defer-proof` remain accepted for compatibility. Cancellation retains the verifier until cleanup is confirmed. Shadow Frame remains compose-only. |
 
 ## Context policy (engine)
 
@@ -144,6 +616,44 @@ material. See [`COMPATIBILITY.md`](COMPATIBILITY.md) for the schema.
 baseline), append-only (A), rolling summary (B), or the process-boundary
 adapter (`service`, experimental). Retention/GC parameters are frozen
 measurement surfaces — see [`CONTEXT_LIFECYCLE.md`](CONTEXT_LIFECYCLE.md).
+
+## Maintenance admission
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `MAINTENANCE_MAX_CALLS_PER_MAINTAIN` | `4` | Maximum compactor calls admitted in one maintenance window. `0` disables the attached compactor. |
+| `MAINTENANCE_MAX_TOKENS_PER_MAINTAIN` | unbounded | Stop admitting new calls once cumulative observed/estimated input plus output reaches this threshold. `0` disables the attached compactor. |
+| `MAINTENANCE_COMPACT_FAILURE_BACKOFF` | `4` | Matching source opportunities withheld after a failed compaction; a changed task/source clears the backoff. `0` permits the next eligible opportunity immediately. |
+
+For `rolling`, the window is one maintain pass. For `dynamic`, episode
+distillation also runs inside `ingest(UserMessage)`: calls since the previous
+maintenance report share the same window, and a successful maintain closes it.
+GC, checkpoint capture and in-place restore do not replenish Dynamic admission.
+Repeated unrelated maintain calls do not consume its same-source backoff.
+Append and service engines do not attach this composition-root compactor.
+
+The token threshold is checked **before the next call**, using completed usage;
+one running call may overshoot it. It is not a per-request output limit, a
+supplier billing guarantee or a whole-task spending cap. Under a finite Dynamic
+threshold, unknown usage or retry counters indicating a usage lower bound also
+block further calls in that window. Default token admission remains unbounded.
+The call count covers logical compactor invocations; transport retries keep
+their own existing limits.
+
+Dynamic budget/backoff deferral creates no summary card and claims no source
+coverage. Raw sources follow their existing lifecycle; they are not deleted or
+permanently pinned by the budget gate. The report's optional
+`episode_distill_deferred_sources` counts withheld source occurrences, and
+`episode_distill_budget_exhausted` distinguishes budget exclusion from backoff.
+These fields are omitted when zero/false. Deferral does not schedule automatic
+provider retries. Interrupted calls retain their live admission and surface
+unknown usage at the next maintenance report, even after in-place rollback.
+
+This admission state is local to one engine lifetime. Cold startup creates a
+new window; the provider attempt ledger remains responsible for durable billing
+and unknown reservations. Direct library construction through
+`SimpleContextConfig::default()` preserves its historical unbounded admission
+and zero backoff; the production composition root supplies the host limits above.
 
 ## Checkpoints
 
@@ -155,3 +665,460 @@ fresh workspace reports "no checkpoints yet"; the store directory is
 created on first save. Payload version is
 `RUNTIME_CHECKPOINT_VERSION = 4`; other versions are rejected — see
 [`COMPATIBILITY.md`](COMPATIBILITY.md).
+
+
+## Original long-task execution profile
+
+The benchmark runner accepts
+`--execution-profile=next-long-6.1-sol-high-default-v1` only during fresh
+preparation. It pins `gpt-6.1-sol`, Responses `high`, explicit `default` and
+the original loopback 8317 route. The prepared plan binds the profile and
+runner hashes; execution selects from that plan. Legacy preparation keeps
+its existing model and behavior. This switch does not change product defaults.
+
+The new profile requires the fixed eleven-controller inventory, matching
+current/frozen SHA256 values and trusted module/package paths. Windows and
+Linux host admissions bind the plan, runner and profile. The systemd worker
+and runner use `-B -X pycache_prefix=<out>/private-source-pycache`, refusing an
+existing file, directory or symlink; the Harbor child inherits that prefix
+with bytecode writes disabled. `-B` alone does not prevent old pyc reads.
+
+Use explicit verified `--source-relative` and `--binary-relative` values:
+the historical runner defaults may no longer exist. The original task,
+judge, grant template and 400-decision/460-forward/16M-input/3276800-output
+eight-hour window stay fixed. Grants are generated and frozen at actual
+preparation time and are never silently renewed. Preparation is supplier-free;
+starting a full paid window still needs its concrete authorized scope.
+See [TB162 launch preparation](reviews/TB162_PROFILE_BOUND_LONG_TASK_PREPARATION_20261026.md).
+
+
+The separately selected `next-long-luna-high-priority-v1` benchmark profile
+pins `gpt-6-luna`, `high` and explicit `priority` through the original 8317
+route. It binds the ten common controllers plus `luna_long_profile.py`;
+the Sol profile continues to bind `next_long_profile.py`. The registry is
+host-owned, and mixing profiles or stripping the selector is rejected.
+Both retain the same original-task grants, token/time/retry caps and source
+isolation. Requested priority and the response's reported service tier are
+separate facts: a default or missing response field does not establish the
+requested acceleration or any price multiplier. See
+[TB164 actual full-window run](reviews/TB164_LUNA_PRIORITY_ORIGINAL_TASK_RUN_20261026.md).
+
+
+## Long-task entry and turn boundaries
+
+### Persistent operator sessions
+
+`agent-session` keeps one Runtime alive for an explicitly configured project
+and session. Project files and runtime state have separate absolute paths;
+select another settings file to select another project/session. It uses the
+ordinary product composition, RuntimeHandle and Core authority. Settings are
+read once from an operator file outside the workspace/state; model-produced
+workspace files and stdin commands cannot replace grants or provider settings.
+
+```text
+cargo build --offline -p agent-tui --bin agent-session
+agent-session --settings=D:/AgentSettings/project-session.json --check-settings
+agent-session --settings=D:/AgentSettings/project-session.json
+```
+
+For a configured project, submit a goal directly to the native agent:
+
+```text
+agent-session --settings=D:/AgentSettings/project-session.json --goal="Complete the requested project work and its verification."
+agent-session --settings=D:/AgentSettings/project-session.json --goal-file=D:/Briefs/task.txt
+```
+
+These modes submit one complete user instruction, then Runtime owns its model
+and tool loop. A closed caller stdin does not cancel the goal. The client waits
+for a typed, settled Runtime state; ordinary final text is not completion.
+Persistent completion exits 0. A yielded, failed or budget-stopped goal exits 2
+with its checkpoint retained; output or cleanup failures remain errors.
+`goal_started` and `goal_result` records identify the task and outcome. The
+original JSONL mode remains available for a live bidirectional session.
+
+`--goal-file` accepts bounded UTF-8 text, never control commands or new grants.
+The full instruction is retained; only the task's display purpose uses its
+first line, bounded to 256 characters. `--check-settings` may accompany either
+goal option and does not start it. Its output includes the selected transport
+recovery limit, so a disabled recovery setting is visible before admission.
+
+Point the configured provider directly at a local gateway when desired; no
+external controller or credential relay is required. Native decision/deadline
+limits and Core usage audit still apply. Relay-specific cumulative token/fee
+gates apply only when that optional transport is actually on the call path.
+
+`--check-settings` checks bounded settings and the immutable verification
+table without creating project/runtime state or calling a model. The optional
+`env_file` references a provider credential file outside the workspace;
+`environment` holds allowlisted settings and accepts no inline API key.
+Environment changes apply only to this child process. A minimal settings file:
+
+```json
+{
+  "schema": "agent.session.v1",
+  "workspace": "D:/Projects/example",
+  "state_dir": "D:/AgentSessions/example/default",
+  "env_file": "D:/AgentSettings/provider.env",
+  "max_decisions": 100,
+  "timeout_secs": 3600,
+  "transport_recoveries": 3,
+  "environment": {
+    "OPENAI_MAX_OUTPUT_TOKENS": "16384",
+    "OPENAI_RETRY_ATTEMPT_LIMIT": "2",
+    "OPENAI_RETRY_REQUIRE_USAGE": "1",
+    "AGENT_PROMPT_LAYOUT": "protocol_before_context"
+  }
+}
+```
+
+Effects default to read-only. An operator can explicitly supply bounded
+`grants`, `always_loaded_tools`, `required_tools`, and the existing trusted
+`recipes`/`domains` table in that file. `require_verified_completion=true`
+requires nonempty `criteria[{description,domain}]` bound to that table; it
+uses the existing EvidenceRequired anchor and current proof gates. The
+default remains OperatorClosureOnly.
+
+A nonempty `always_loaded_tools` sets the complete pinned tool list. Use
+`required_tools` for an additional task requirement such as
+`"required_tools": ["code.symbols"]` with the default pinned list. Runtime
+checks the task requirement before sending the model request.
+
+`disabled_tools` optionally excludes up to 32 exact optional builtin names
+from this session's catalog before Runtime starts, for example
+`"disabled_tools":["edit.patch","edit.replace"]`. The default is empty.
+Names that are required or always loaded are rejected; dispatcher-protected
+tools such as `verify.run` cannot be excluded either. Unknown optional names
+fail startup. Excluded tools cannot be loaded through catalog control, and the
+model command channel cannot change this host setting. Every remaining effect
+still passes the same Core gates; excluding tools does not grant a substitute
+permission. Use the tool set appropriate to the project or review task.
+
+Native UTF-8 file reads and writes report `file_text_chars`: Unicode scalar
+values in the whole raw revision, including line terminators. This differs
+from UTF-8 byte count and remains file-wide on partial reads; it does not claim
+that the whole body was delivered. `revision` and the explicit `sha256` metadata
+are the raw file-content SHA-256. Pagination, revision preconditions and
+coverage acknowledgements retain their separate meanings.
+
+`retain_settled_probe_failures=true` additionally requires
+`require_verified_completion=true`; it is off by default. After current
+trusted evidence covers every declared goal criterion, native known-exited
+`process.run`/`shell.exec` failures unlinked to validation may remain as
+history. Records are retained. Failed validation, timeouts, pending/unknown
+work, obligations, stale evidence, open loops and Core recovery fences still
+block completion. A model cannot enable this host option.
+
+Commands and replies use JSONL; each request has a correlation `id` and a
+`command` object. Starting a task once and continuing that exact Task are
+different operations:
+
+```json
+{"id":"start-1","command":{"op":"start","goal":"inspect the project","instruction":"Read the supplied brief and perform the authorized work."}}
+{"id":"status-1","command":{"op":"status"}}
+{"id":"save-1","command":{"op":"checkpoint"}}
+{"id":"cancel-1","command":{"op":"cancel","task_id":"<observed-task-id>"}}
+{"id":"restore-1","command":{"op":"restore","artifact":"<acknowledged-checkpoint-artifact>"}}
+{"id":"continue-1","command":{"op":"continue","task_id":"<observed-task-id>"}}
+{"id":"shutdown-1","command":{"op":"shutdown"}}
+```
+
+`steer` accepts an observed `task_id` and `instruction`. Replies report
+acceptance/refusal; task completion comes from Runtime state and its durable
+CompletionRecord. A timed-out reply explicitly has unknown outcome and must
+be followed by a query. Event gaps require resync; they do not cancel the
+task. `restore` accepts an acknowledged artifact in the selected store,
+waits on typed cleanup readiness, and uses the public complete restore path.
+The process-local autonomous owner still fences cold restoration from
+minting a replacement budget.
+
+`transport_recoveries` is a 0..8 host choice, default 3 for autonomous execution.
+An explicit 0 disables it. After a
+retryable pure model-transport failure, Runtime first records reported or
+unknown usage, then may reserve a fresh decision in the same Task. Rejected
+partial calls never enter the tool queue; accepted work, decision spending,
+the original deadline and unknown charges remain. Its spent counter is in
+the live-owned autonomous budget and the exported checkpoint. Cancellation,
+permanent failures, Core recovery fences and exhausted limits still stop.
+`OPENAI_RETRY_REQUIRE_USAGE=1` separately requires reported usage for both
+transport retries and format regeneration; it does not enable unknown replay.
+The provider's `OPENAI_RETRY_ATTEMPT_LIMIT` is a separate per-request setting.
+Setting it to 1 also disables the provider's tool-argument format regeneration,
+even when Runtime transport recovery is 3. A value of 2 enables the existing
+single format regeneration before acceptance, subject to its usage and replay
+guards. Persistent malformed arguments and damaged wire events still fail
+closed; Runtime does not reinterpret them as transport outages.
+
+For autonomous long tasks, Runtime now begins advisory delivery convergence
+with approximately one quarter of decisions left, bounded by a minimum of
+five and maximum of 128 decisions. Small tasks retain the five-decision margin.
+This directs remaining work toward requested artifacts, self-review and real
+final-consumer checks; it neither increases budgets nor grants completion.
+`proposed_check_gaps` describes model-proposed checks only. Zero such gaps does
+not establish coverage of the user's complete goal.
+
+The shared agent policy asks it to distinguish declared configuration,
+packaged presence, inference and observed execution, and to bound claims to
+the scope actually inspected. Before delivery it should reread artifacts,
+resolve summary/detail contradictions and check referenced paths. A structural
+verifier covers its checked dimensions; it does not certify every prose claim.
+This guidance adds no acceptance evidence or permission of its own.
+
+Runtime also projects a bounded advisory after at least three known-exited
+successful ordinary commands return the same output artifact under the same
+observed invocation form, even across intervening edits. The last 24 retained
+results are examined; pending, unknown, failed or validation-linked commands
+do not supply that success pattern. The owning run/task and native arguments,
+program and cwd correlate observations; each call's approval scope remains
+separate. The User-layer hint adds no failure, completion blocker, acceptance,
+retry grant or suppression of requested work.
+
+Python tool stdout/stderr default to UTF-8 when no explicit inherited encoding
+is set. Explicit environment removals and overrides keep their normal priority;
+provider credentials remain stripped from tool children. Only actual validation
+invocations should carry `validation_check_id`/`validation_scope`. Omit those
+fields for environment setup, extraction and file generation. A failed command
+explicitly linked to a declared check remains unresolved until real repair;
+later unrelated exit-0 work does not erase that evidence.
+
+`process.run` has no stdin protocol and starts with null stdin. It cannot
+consume the operator command pipe; interactive process input belongs to the
+task-owned `process.session` channel.
+
+A fresh headless `--task-goal` gives `task.manage` the same bounded
+PreferSurface demand as `/work`/`--work`, alongside operator-declared
+MustSurface tools. Existing management demand keeps its strength and reason.
+`/work` merges into an existing demand set through the actor-owned CAS; a full
+32-entry set stays intact and reports a notice instead of growing or replacing
+caller entries. Restore preserves its saved requirements. Schema exposure is
+not an execution grant, and plan entries are not verification receipts.
+
+By default these entries start one task turn. An ordinary model final ends
+that turn; headless CLI retains the open task and exits. Under
+OperatorClosureOnly, ordinary final and exit0 do not close the persistent task.
+See [TB165 review](reviews/TB165_LONG_TASK_AGENT_REVIEW_20261026.md).
+
+### Revision-checked JSON node edits
+
+The optional builtin `edit.json` tool replaces existing RFC6901 pointers under
+an exact `fs.read` `base_revision`. Supply `hunks[{pointer,new}]`, where `new`
+is a JSON value encoded as a string; at most 16 replacements are staged
+atomically through the ordinary workspace transaction, Host effect binding
+and Core approval/commit path. A missing pointer or stale revision refuses
+the complete batch. The current slice supports integer JSON numbers, strings,
+objects, arrays, booleans and null; duplicate keys and non-integer/out-of-range
+numbers are refused to avoid silent data loss. Formatting and key order may
+change. Catalog availability is separate from loading or permission.
+
+The optional `edit.append` tool appends one complete UTF-8 chunk under the
+exact current `base_revision`, with 1–8192 characters per call and the existing
+Workspace mutation limit for the resulting file. It preserves prior bytes,
+adds no implicit newline, and returns the new revision without repeating the
+old body. Start with `fs.write`, then carry the returned revision into each
+append. A stale revision refuses the entire append; inspect the current tail
+before deciding whether it is still missing. Preparation, rollback, permission
+and commit use the ordinary Workspace/Core effect path.
+
+On Windows, clean ordinary tool child environments preserve `SystemRoot` for
+OS library initialization, including Python asyncio/SSL imports, and ordinary
+`TEMP`/`TMP` locations for JVM/native temporary libraries. Explicit
+removals and overrides still take precedence; application configuration and
+credentials follow the original clean-environment policy. This is separate
+from the process-tree cleanup helper's restricted environment below.
+See [TB213 JSON/Core and clean-child checks](reviews/TB213_APK_LONG_TASK_20261107.md).
+
+### Explicit bounded autonomous execution
+
+Add `--autonomous` to a fresh headless `--prompt` invocation to review up to
+two unclassified model finals inside the same Task, Turn and Native process.
+The mode is off by default. It uses the existing `--max-rounds` decision cap
+and `--timeout-secs` host deadline; review never resets either limit.
+`RuntimeHandle::enable_autonomous_execution` offers trusted hosts 1..=8
+reviews and a 100ms..24h admission window, configured before creating tasks.
+
+Hosts that explicitly require durable verified completion can instead call
+`RuntimeHandle::enable_autonomous_execution_until_verified_completion` with
+the same bounded policy. In that mode, `ready_for_review` is refused with a
+typed `verified_task_completion_required` fact and guidance to use the normal
+`task.complete` gate. The target neither changes the Task's completion policy
+nor grants verification, closure or tool authority. `OperatorClosureOnly`
+still requires operator action; missing user input, observed blockers and the
+existing budget/recovery boundaries remain valid stops. Repeating the same
+host configuration is idempotent, but changing its target after activation
+is refused. The target survives same-instance checkpoint restoration. The
+default API and existing `--autonomous` command retain review-oriented behavior.
+
+The model reports `task.manage.execution_disposition` as `continue`,
+`ready_for_review`, `needs_user_input`, or `blocked`. A report without a
+final answer is submitted separately from progress updates.
+A blocked report names `permission`, `external_dependency`, or
+`uncertain_effects` and references an observed current-turn tool call.
+Reports are bounded model claims, never grants, PASS, cleanup or durable
+task completion. Only the enabled mode adds the disposition and optional
+`final_answer` fields to the request schema. A single terminal report can
+deliver the model's user-facing text in the same decision.
+
+```json
+{"base_anchor_revision":0,"execution_disposition":{"kind":"ready_for_review","reason":"The public CLI check passed."},"final_answer":"I fixed the per-job rounding and verified the public CLI."}
+```
+
+Use the currently observed anchor revision. The answer can contain up to
+16,000 characters and must contain nonblank text. The report and reply must
+be the sole tool call in their batch. The ordinary turn commit publishes the
+exact text after the report, action batch and stop have been recorded.
+The call may also update `current_interpretation`, `plan_progress`,
+`open_loops` and `next_action`. Runtime validates the report against the
+existing checks and anchor, then records those descriptive updates using
+the normal anchor compare-and-swap before publishing the reply. A later
+turn-commit failure can leave a recorded progress update without a delivered
+answer. Changes to `validation_checks` require a separate call.
+Omitting `final_answer` preserves the separate final reply. An accepted
+report's reason is never promoted to an assistant reply. The autonomous
+request header reports the transport's remaining forwards only from a current
+ledger snapshot. It shows `unknown` when the external limit is unobserved.
+Existing completion repair, authority, cancellation and recovery gates apply.
+Unobserved evidence references return at most four recent work-call IDs,
+tool names and success flags, without bodies or arguments. A readiness report
+cannot cite task/capability/context-management feedback as work evidence.
+Unknown names in `capability.manage` `inspect`/`load`/`unload` return a
+`tool_name_correction` hint with at most four exact registered names whose
+ASCII case and separators (`.`, `_`, `-`, `:`) match. Candidate matching
+examines at most 4096 catalog rows and reports an incomplete scan explicitly.
+The hint carries catalog residency only: it does not load, invoke or alias a
+tool. Retry using an exact name and the normal surface/permission checks.
+No matching candidate means the model should search the catalog. This applies
+to the builtin and capability-aware dispatchers; direct tool calls retain
+their exact-name Core validation.
+`task.complete.summary` declares `minLength: 1` and the existing
+`maxLength: 2000` character limit in its tool schema. Its description asks
+for a nonblank summary. The repeated prose has been shortened to preserve
+the existing control-surface budget headroom. Tool execution and Runtime still reject blank
+or oversized summaries and independently enforce all closure conditions.
+
+The Actor owns the live decision/review budget; ExecutionState and checkpoints
+carry observations. Cancellation and restoring an older checkpoint inside the
+same Native do not refund consumption. This first version cannot reconcile
+budgets across Native processes: `--autonomous` rejects `--restore` and
+`--continue`; API cold restore without the live owner stops before model
+admission with `budget_recovery_required`. An admission deadline does not
+certify cleanup of an already admitted operation; the existing host timeout
+and cancellation path still controls in-flight work.
+
+JSONL `session_end.autonomous_stop_reason` is present for typed autonomous
+stops. Final-review exhaustion and budget-recovery refusal return exit4.
+Decision and confirmed cumulative exhaustion return exit2. An admission
+deadline returns exit1.
+Existing denial/failure exits take precedence. Model-reported yield may return
+exit0, including `model_needs_user_input`; always read the typed reason and
+`task_completed` rather than treating exit0 as business acceptance.
+See [TB166 implementation and evidence](reviews/TB166_BOUNDED_AUTONOMOUS_EXECUTION_20261027.md).
+
+`OPENAI_CUMULATIVE_BUDGET_FEEDBACK=1` enables authenticated, read-only
+`GET <OPENAI_BASE_URL>/budget-status` observations from an explicitly trusted
+private HTTP ledger. The concrete adapter accepts localhost or private IP
+literals and disables proxying and redirects for metadata. Ordinary compose
+defaults to off. Fresh managed autonomous plans bind the capability explicitly.
+The snapshot includes committed input/output, total reservations, retained
+unknown reservations and consumed forwards. Input includes cached tokens.
+Main and maintenance providers sharing the same endpoint and credential share
+one observation tracker. Active calls or unavailable metadata yield unknown
+remaining capacity while preserving the last known observation.
+
+Autonomous decisions receive cumulative numeric feedback and bounded closeout
+guidance when remaining capacity reaches five observed reservation peaks or
+five forwards. Decision and deadline headroom also trigger guidance. The
+Actor rechecks confirmed permanent exhaustion after preparation and before
+main dispatch while preserving the current decision debit. A cumulative stop
+sets `autonomous_stop_reason=cumulative_budget`,
+`stop=autonomous_cumulative_budget`, `status=stopped`, `round_budget=false`
+and exit2. SDK transports can implement the optional
+network-free `ModelTransport::cumulative_budget_feedback` accessor for other
+trusted accounting sources. See [TB202 implementation and validation](reviews/TB202_CUMULATIVE_BUDGET_FEEDBACK_20261104.md).
+
+
+### Process output after timeout or cancellation
+
+After `process.run` or `shell.exec` confirms the direct child has exited,
+a timeout/cancellation path drains queued output and unterminated final lines
+for at most one additional 500ms window. This is output collection within the
+same invocation; it does not start another process, extend the process's
+execution timeout, roll back effects or grant permission to retry.
+
+Pipe drain completion and the existing 8MiB artifact cap are separate facts.
+If pipe EOF was not observed, the receipt says `Output capture incomplete`
+and identifies the captured bytes, including when the artifact cap was also
+reached. It cannot describe that artifact as `Full output`. A stalled capture
+write that cannot settle inside this window requires recovery instead of
+returning a success-shaped artifact receipt. Runtime validation observations
+retain incomplete capture as `output_tail_partial=true` through checkpoints;
+captured diagnostic text is not host PASS or task completion.
+See [TB167 evidence and Windows supervision limitation](reviews/TB167_PROCESS_TIMEOUT_OUTPUT_20261027.md).
+
+
+### Windows process cleanup helper environment
+
+The Windows cleanup path launches the absolute system `taskkill.exe` with a
+cleared environment containing `SystemRoot` and `SystemDrive`. Both are
+derived from `GetSystemDirectoryW`; caller PATH, caller SystemDrive and
+provider credentials are not inherited. An ambiguous or non-drive system
+directory is an explicit error, not a guessed drive.
+
+The existing 2-second helper deadline, process creation-identity check and
+held root handle remain required. A fallback that terminates only the root
+does not certify the descendant tree: helper failure or unobserved exit
+remains `Unconfirmed`, and supervision retains its unresolved ledger entry.
+This environment repair does not grant replay authority or establish what
+effects a terminated process already performed.
+See [TB168 isolation and cleanup regression evidence](reviews/TB168_WINDOWS_PROCESS_CLEANUP_20261027.md).
+
+
+### Bounded original-task launch profile
+
+The explicit `bounded-long-luna-high-priority-v1` launch profile binds
+Luna/high/priority and `native_autonomous_execution=true` through the frozen
+plan, Harbor kwargs, adapter and Native `--autonomous`. The profile preserves
+the original task/judge/grants and 400 decisions, 460 forwards, 16M input
+including unknown reservations, 3276800 output and 8-hour agent window.
+Cold continuation, profile downgrade and an old binary lacking the flag are
+refused before provider admission. Existing legacy profiles keep their mode.
+
+This profile currently discloses the `/app/api` source-patch boundary. The
+original collector also captures PostgreSQL and Redis state separately; a
+future disclosure refinement should describe those state artifacts explicitly
+so source-transfer scope cannot be read as a restriction to source-only work.
+The TB169 official result remained 2/18: model-reported `needs_user_input`
+ended the run without a final review. A typed model report remains a claim,
+and its presence is not proof that fresh user authorization was required.
+See [TB169 original-judge result and follow-up](reviews/TB169_BOUNDED_LONG_TASK_RETEST_20261027.md).
+
+
+### Explicit delegated user replies
+
+Fresh headless autonomous runs can opt into `--user-replies=<file>`. The file
+is UTF-8 JSON with schema `delegated-user-replies.v1`, origin
+`user_delegated_simulation`, and a nonempty `replies` array of strings.
+The file and all reply bodies share a 256KiB cap; each message is at most
+64KiB and at most 8 replies can be configured. It is loaded before opening
+workspace state. Unknown fields, links, special files and malformed or
+unbounded data refuse; cold restore/continue and ordinary mode cannot opt in.
+
+On a clean settled turn ending with typed `model_needs_user_input`, the CLI
+submits the next configured reply through the existing actor-owned
+`steer_active_task` API with the expected TaskId. The Runtime remains in the
+same Native; it starts the next user turn with the original Task's consumed
+decision/review/time budget. Replies are ordinary user data. They never grant
+Core effects or create host PASS; an approval denial, recovery fence,
+cancellation, dropped events, completed task or exhausted reply list prevents
+automatic reply. A rejected target never cancels an unrelated task.
+
+JSONL records a pending simulated-input submission with its digest and
+explicit origin. The ordinary Runtime input receipt remains admission truth.
+`session_end.simulated_user_inputs` reports configured/applied counts and the
+origin; `autonomous_stop_reason` describes the final turn. The aggregate
+trial outcome preserves both fields.
+
+For a fresh bounded original-task preparation, pass
+`--simulated-user-replies-file=<repository-owned-file>` to the prepare command.
+The plan binds its exact bytes/count and declares preconfigured user input;
+the adapter uses a read-only file mount and checks Native capability before
+provider admission. The existing strict autonomous profile without this
+option keeps its behavior. See [TB170 response and validation](reviews/TB170_DELEGATED_USER_INPUT_20261027.md).

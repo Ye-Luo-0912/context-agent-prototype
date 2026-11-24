@@ -1,0 +1,105 @@
+{
+  "schema": "tb78.fs_read_exact_schema_repeat.v1",
+  "observed_at_ms": 1791530509288,
+  "source": "original typed start and rejection output",
+  "runtime_task_id": "7cca8980-b429-4381-a419-d808d88c0eb5",
+  "observations": [
+    {
+      "start_seq": 8504,
+      "finish_seq": 8505,
+      "timestamp_ms": 1791529324596,
+      "call_id": "call_JSXUTLNwImH80TSoaD4I9Q4L",
+      "arguments": {
+        "limit": 100
+      },
+      "complete_arguments_sha256": "d8261df1943813bf2678ae070f11f8cad37ad5c8784fc6309bb88e0430d6f06d",
+      "metadata": {
+        "executed": false,
+        "failure_class": "schema_mismatch",
+        "recovery_hint": "Fix the arguments to match the tool schema exactly: keys, types, enums and bounds.",
+        "schema": {
+          "actual": "object with 1 fields",
+          "expected": "object with required field 'path'",
+          "pointer": "",
+          "repair_shape": {
+            "additional_fields_allowed": true,
+            "fields": [
+              {
+                "minimum": 1,
+                "name": "end_line",
+                "type": "integer"
+              },
+              {
+                "name": "path",
+                "type": "string"
+              },
+              {
+                "minimum": 1,
+                "name": "start_line",
+                "type": "integer"
+              }
+            ],
+            "fields_omitted": 0,
+            "required_fields": [
+              "path"
+            ],
+            "required_fields_omitted": 0,
+            "type": "object"
+          }
+        }
+      },
+      "output_sha256": "09ed437caaffb13590db142db1d60b0a4c0da9162a8cee810db14b95678c2ddd"
+    },
+    {
+      "start_seq": 9519,
+      "finish_seq": 9520,
+      "timestamp_ms": 1791530434806,
+      "call_id": "call_HvzjIc5kXpXwqWTw8Vh0sEOp",
+      "arguments": {
+        "limit": 100
+      },
+      "complete_arguments_sha256": "d8261df1943813bf2678ae070f11f8cad37ad5c8784fc6309bb88e0430d6f06d",
+      "metadata": {
+        "executed": false,
+        "failure_class": "schema_mismatch",
+        "recovery_hint": "Fix the arguments to match the tool schema exactly: keys, types, enums and bounds.",
+        "schema": {
+          "actual": "object with 1 fields",
+          "expected": "object with required field 'path'",
+          "pointer": "",
+          "repair_shape": {
+            "additional_fields_allowed": true,
+            "fields": [
+              {
+                "minimum": 1,
+                "name": "end_line",
+                "type": "integer"
+              },
+              {
+                "name": "path",
+                "type": "string"
+              },
+              {
+                "minimum": 1,
+                "name": "start_line",
+                "type": "integer"
+              }
+            ],
+            "fields_omitted": 0,
+            "required_fields": [
+              "path"
+            ],
+            "required_fields_omitted": 0,
+            "type": "object"
+          }
+        }
+      },
+      "output_sha256": "09ed437caaffb13590db142db1d60b0a4c0da9162a8cee810db14b95678c2ddd"
+    }
+  ],
+  "same_complete_arguments": true,
+  "tool_executed": false,
+  "root_feedback": false,
+  "root_reissue": false,
+  "permanent_permission_denial_claimed": false
+}

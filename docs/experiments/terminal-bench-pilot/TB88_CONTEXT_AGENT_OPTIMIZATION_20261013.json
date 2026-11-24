@@ -1,0 +1,628 @@
+{
+  "status": "IMPLEMENTED_LOCAL_VALIDATED_SUPPLIER0",
+  "date": "2026-10-13",
+  "scope": "four user-authorized repository context/trajectory optimizations; no new paid window",
+  "branch": "main",
+  "head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "dirty_entries": 533,
+  "source_changes": [
+    {
+      "path": "crates/agent-contracts/src/context.rs",
+      "before_sha256": "7107026e80c265b327c0aa220eda61a4d35544de6ba0e3a6b42e427a9b2c0207",
+      "after_sha256": "b4c24efb6d287b4efbe792015a7ca41a80c736fe5b3c729d06a24bad3409b875",
+      "bytes": 187461
+    },
+    {
+      "path": "crates/agent-contracts/src/execution_facts.rs",
+      "before_sha256": "79b980fc77f3889e60768419dbf91b2d6531335a443965df66864c611a57bbe1",
+      "after_sha256": "801c90bc746b266fb7a22e349fb78d66edc99e32ca6600499d2de6997099b31a",
+      "bytes": 24635
+    },
+    {
+      "path": "crates/agent-contracts/src/lib.rs",
+      "before_sha256": "e25fd0ed246d7dcaa13b6d714d09125726381fa5b1e893104acc76e6358bdd18",
+      "after_sha256": "9cd84ae6356b198a70c6e57d999a94b7132cdfd885c3355682e09f8f9f9f683e",
+      "bytes": 1464
+    },
+    {
+      "path": "crates/agent-contracts/src/runtime.rs",
+      "before_sha256": "82e2c168d02306f1880531babf96314dbb280b204b38c7cb204376f431d0ff4f",
+      "after_sha256": "df8c4c4722ca6a8f0d3069b194f6fb10956fa846b136fd19773defb44ebc3a55",
+      "bytes": 6768
+    },
+    {
+      "path": "crates/agent-contracts/src/tool.rs",
+      "before_sha256": "32d7d7f7c680b98255b99d1b5106953ea066acd44981cca782588f6abdb9222d",
+      "after_sha256": "1ec6caae2ff20668bce6a60b19d0ca5b244451a0081a8b5abb54dce9158e4283",
+      "bytes": 180212
+    },
+    {
+      "path": "crates/agent-contracts/src/validation.rs",
+      "before_sha256": null,
+      "after_sha256": "4d0822190b364ccec29e3bb00e4a90d05cd0526eeac238d83ae27416c1fab8aa",
+      "bytes": 7326
+    },
+    {
+      "path": "crates/agent-core/src/kernel/mod.rs",
+      "before_sha256": "03849dd03c7a3c4b9fd4db3787193bc5592477e404452d44f5e9ead35eadb7a7",
+      "after_sha256": "662cdb5acdd736c4467d0f9f9cfddbbd598fbc62b46d97937d8c9ef076850dbc",
+      "bytes": 87856
+    },
+    {
+      "path": "crates/agent-platform-protocol/src/work.rs",
+      "before_sha256": "346b9d1656803908c0a698df26044010850ea967f03afed355e50757fb89f71a",
+      "after_sha256": "c3907521e9907d2666d515d430adbbaa41c26e6ca046f9dce4355383c1f8f827",
+      "bytes": 148573
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/model.rs",
+      "before_sha256": "126f060cf12583506088cfb3c32e5393ea1ce1f73375d92b5bed52623a9225c3",
+      "after_sha256": "2a50412ecf5a82c41612ae840ae1e2a24b721c99d9d389e54087c91a3479a4f0",
+      "bytes": 163267
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/revalidation.rs",
+      "before_sha256": "3ef4a12ede1c1b961e5a2661cf55f45fc847c195f395998aa7cbb40726a96133",
+      "after_sha256": "2f5b9967d34aa9a0970fc065ba9b2ac8ae441e50be583d0c9e900e7b1f3b594d",
+      "bytes": 8161
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/tools.rs",
+      "before_sha256": "5b2a448337745b631afd6277a74f26dd5aeede7024174aee26862d7378df6d55",
+      "after_sha256": "66014ff75a374fac2550cb31fc8ece886520034b18d0dc29e28634fa472b043b",
+      "bytes": 124143
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/turn.rs",
+      "before_sha256": "f92db62f3ef8c88823cb2788231712c736c4a0ea720907648a929a6bbe864d54",
+      "after_sha256": "2fb08bcdf89a8174d79fd40b9e25a9c61ddac3f1f66a19711d5b82ff126f2312",
+      "bytes": 183539
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/freshness.rs",
+      "before_sha256": "960851fa19ab2f7d61f2aceb912559a6e9c10f53cd6307f543fe6aae24cc076b",
+      "after_sha256": "8002ba4bc61fda784e95fe435fc8145d27524f298b86992b0154164d12708f6a",
+      "bytes": 27246
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/mod.rs",
+      "before_sha256": "6499307994c421beb02d3ded47b63574c54e131bc69e188b86576519352888b0",
+      "after_sha256": "6c05bf9a84f54b6b43d2c975cadfdce572bd809c1a9c8ca395acb27e42ebb360",
+      "bytes": 3620
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/state.rs",
+      "before_sha256": "2c4ecf6125346c2bb52fd078d589b91ff06d4205bebf07e61258c1a609a5127e",
+      "after_sha256": "6210574b39c5388adfdbf3342620e31f3ece6a500a1fb01d30a557789d5e7098",
+      "bytes": 146307
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/validation.rs",
+      "before_sha256": null,
+      "after_sha256": "7d0f03f3f7ed0b4434398cf4a3ba3d62a58b286a7cad730c1edff40c9ce87985",
+      "bytes": 18268
+    },
+    {
+      "path": "crates/agent-runtime/src/frame.rs",
+      "before_sha256": "32ca97ad4ed23538b94bf6c784715e11d6c05153994230fedfe96cfd816c58ab",
+      "after_sha256": "4650a64eab48c9f2b9e7b0ae765b47ed057275010e3c6f1ce479832ea01246fb",
+      "bytes": 35499
+    },
+    {
+      "path": "crates/agent-runtime/src/policy.rs",
+      "before_sha256": "f312f87832050a3bb4fcff5775922276d80564a487fa921dda2694ec7b079639",
+      "after_sha256": "a74787a6cd91b4ae42f25717656a222941292e6144f5d0c402b93ddebcdbf67a",
+      "bytes": 23115
+    },
+    {
+      "path": "crates/agent-runtime/src/process_session_feedback_tests.rs",
+      "before_sha256": "1fa57f342cd47ee097438e382f9e256f34c4c11ac5d6e2172a4d27f9ca3f8654",
+      "after_sha256": "03d51adc470e7ed103ffe471d8c3fcd18327c00af88333d675a78894d19cc8ae",
+      "bytes": 9195
+    },
+    {
+      "path": "crates/agent-runtime/src/prompt.rs",
+      "before_sha256": "0084186a138a3c06acbfa1d0d152f7213a714f87ea4ad6cfeeedb2772e4ec55e",
+      "after_sha256": "e48b6153b89283eebf054dcceb5020729d58311958d9d77fa251905aa826bc37",
+      "bytes": 235349
+    },
+    {
+      "path": "crates/agent-runtime/src/task.rs",
+      "before_sha256": "53c4930204096e97e2575f7c7665ce627d8364e50469a4dfdeeb17a80d18b4f7",
+      "after_sha256": "c11be746c5f395a5d81e6efc0620012b4c9c9f8d40dfc3083eaf2c41e601d16f",
+      "bytes": 195797
+    },
+    {
+      "path": "crates/agent-runtime/src/validation_projection_tests.rs",
+      "before_sha256": null,
+      "after_sha256": "8ec7503e3ab65c8243c9d0969206d105bee043b4c18c4896dc21bae20697b935",
+      "bytes": 6708
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/completion.rs",
+      "before_sha256": "44ede6a70f096916bba0b37b18aece19f380f1f453fe9e5b0ce1d2c8d3950f37",
+      "after_sha256": "98af17b6838a7a8a9b01a79f94d85bc194e46fdbd4c71a80afa518a286019238",
+      "bytes": 154455
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/settlement.rs",
+      "before_sha256": "2a6e3edf872e4d17bafdb96e6f994a57729d816a9c60dc50a8c2ad4539ffd14e",
+      "after_sha256": "abfa1b0fca98463b1d5c9aa02d4eafd1d90ff6e18ab0831550728b7aed252e99",
+      "bytes": 71755
+    },
+    {
+      "path": "crates/agent-tui/src/session.rs",
+      "before_sha256": "4432f2ad69f5068540ff53936f54f5400bb00b40d02499e0a7824e1b7a74d284",
+      "after_sha256": "de4f797d34c36a7cb006db497cab2862e86a83cfd66f06a55f2da861b0d6dee4",
+      "bytes": 128545
+    },
+    {
+      "path": "crates/agent-tui/tests/native_fact_channel.rs",
+      "before_sha256": "3ea91cc224300fbe4d6851c234f21776707314b506005aaa4bc98d98154f9aa8",
+      "after_sha256": "c6677a2a4563ff1efdfd97ca272b5e691ca23f61f0ca1295019dfdd9666083c5",
+      "bytes": 50399
+    },
+    {
+      "path": "crates/context-simple/src/materializer.rs",
+      "before_sha256": "572d54762662ee89afde638f5ba2071040d8b1f8ac226dd68c880085e16bb9de",
+      "after_sha256": "454c644a870a19793fc04daf8e688e07dc017cdcbefa894734b30d758ef54a93",
+      "bytes": 79643
+    },
+    {
+      "path": "crates/tool-runtime/src/proof_runner.rs",
+      "before_sha256": "60e859b1d7b5ccfd142ac31059605aedfd6b488f4785556d3316b60ef2ae657e",
+      "after_sha256": "d940b099c4f86ed279d00f418fa8701e4104118bf08db8f6556c125da49dd4e4",
+      "bytes": 15775
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/process.rs",
+      "before_sha256": "8cf85dfc2b0722f278a1ccf4cdf4eaedf45b1270627066cbdf23538f3e4740de",
+      "after_sha256": "9252cc83d3cd65bed3a36230b2d8841d882dabca23467ddb53d55308ae18c2f3",
+      "bytes": 110648
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/session.rs",
+      "before_sha256": "230d79c5fccb07c565d5bf61662e8e665506d17caeb535a31e2d9b2dd4bb9480",
+      "after_sha256": "f40c42bbb86abb6fe32de93148ead419e4ccfde9302838383e60796dc23ee08b",
+      "bytes": 144066
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/task_manage.rs",
+      "before_sha256": "e77b4f4eb3a12063f480016e56f88907e0ad88777e139f1ec5b74b89e77e2ea2",
+      "after_sha256": "af47b2f45550406da2154bbeff6a352da7f0b369f50856d78d2629cdf1b3a3c3",
+      "bytes": 14726
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/verify.rs",
+      "before_sha256": "70347c81fcf0275a5eb7fc5ce6e7b438072b5e8f45a0dd38d9098e25cc90c8a5",
+      "after_sha256": "ae8832bd31e5a4bb18eee1a70c9ab4f2a6d326099a3ecb575b7117bc8f144f8a",
+      "bytes": 14730
+    }
+  ],
+  "source_change_manifest_sha256": "5d98bb6519dddbdc49ac9ec816565c0f17876c9b4cb5fff15ee05c9e151cadd8",
+  "protected_reports": 340,
+  "protected_changes": 0,
+  "supplier_requests": 0,
+  "paid_windows_started": 0,
+  "automations_created": 0,
+  "native_fixture": {
+    "windows_passed": 8,
+    "linux_passed": 8,
+    "new_case_local_http_requests": 23,
+    "same_task_public_restore": true,
+    "new_run_observed": true,
+    "task_completed": false,
+    "source_change_invalidates_check_basis": true,
+    "private_body_or_ciphertext_printed": false,
+    "hidden_reasoning_decoded": false
+  },
+  "bounds": {
+    "validation_checks": 6,
+    "sources_per_check": 2,
+    "argument_repair_rows": 2,
+    "check_map_chars": 1536,
+    "task_progress_chars": 2048,
+    "hashes_per_round": 8,
+    "restored_body_rows": 4,
+    "body_row_bytes": 16384,
+    "body_total_bytes": 32768
+  },
+  "validation": [
+    {
+      "group": "windows-libraries-final-v2",
+      "exit_code": 0,
+      "command": [
+        "D:\\Users\\Ye_Luo\\AppData\\Python\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "scripts/compact_cargo.py",
+        "test",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "--lib"
+      ],
+      "log_sha256": "48155fc6f031a9bd2669ba3abe04ba1b6a8e527c683760281d3972adee3031e2",
+      "test_results": [
+        [
+          "212",
+          "0"
+        ],
+        [
+          "163",
+          "0"
+        ],
+        [
+          "514",
+          "1"
+        ]
+      ]
+    },
+    {
+      "group": "windows-native-final",
+      "exit_code": 0,
+      "command": [
+        "D:\\Users\\Ye_Luo\\AppData\\Python\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "scripts/compact_cargo.py",
+        "test",
+        "-p",
+        "agent-tui",
+        "--test",
+        "native_fact_channel"
+      ],
+      "log_sha256": "6004f4ab6024dab82ab9d04585d9bc6804ddd5b95dcdbe23e5ec8bbbc04178f7",
+      "test_results": [
+        [
+          "8",
+          "0"
+        ]
+      ]
+    },
+    {
+      "group": "windows-context",
+      "exit_code": 0,
+      "command": [
+        "D:\\Users\\Ye_Luo\\AppData\\Python\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "scripts/compact_cargo.py",
+        "test",
+        "-p",
+        "context-simple",
+        "--lib"
+      ],
+      "log_sha256": "7327b9ab2c4d20ba8817aa519428e3bfa036e92373d85a4bb6183297d980659c",
+      "test_results": [
+        [
+          "474",
+          "0"
+        ]
+      ]
+    },
+    {
+      "group": "windows-clippy-final",
+      "exit_code": 0,
+      "command": [
+        "D:\\Users\\Ye_Luo\\AppData\\Python\\python.exe",
+        "-B",
+        "-X",
+        "utf8",
+        "scripts/compact_cargo.py",
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "log_sha256": "e9e03319e44fcf79d2525e8a61daa546498436a7951c1f4ea99c734117e13c5e",
+      "test_results": []
+    },
+    {
+      "group": "linux-libraries-final-v2",
+      "exit_code": 0,
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "--lib"
+      ],
+      "log_sha256": "86ec705fcb2961554caa9a54ae8df3aa2ed2366a2735d6f1acee58da61e6b21f",
+      "test_results": [
+        [
+          "212",
+          "0"
+        ],
+        [
+          "163",
+          "0"
+        ],
+        [
+          "516",
+          "1"
+        ]
+      ]
+    },
+    {
+      "group": "linux-native",
+      "exit_code": 0,
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-tui",
+        "--test",
+        "native_fact_channel"
+      ],
+      "log_sha256": "5ba6a4cc792c4184c553da88e4a3dbf8a16d44ac16518e8b599b437c7b0d11bd",
+      "test_results": [
+        [
+          "8",
+          "0"
+        ]
+      ]
+    },
+    {
+      "group": "linux-context",
+      "exit_code": 0,
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "context-simple",
+        "--lib"
+      ],
+      "log_sha256": "5185a8d20505b53d3b9813c5118ee9c9ad6049c399dc738ea9920cf0e92da4d6",
+      "test_results": [
+        [
+          "474",
+          "0"
+        ]
+      ]
+    },
+    {
+      "group": "linux-conformance",
+      "exit_code": 0,
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-conformance"
+      ],
+      "log_sha256": "7ff0472de116e7c3dc2e3875344e78434b4b8c014c8e043af0f01c04185c6cff",
+      "test_results": [
+        [
+          "16",
+          "0"
+        ],
+        [
+          "11",
+          "0"
+        ],
+        [
+          "5",
+          "0"
+        ],
+        [
+          "3",
+          "0"
+        ],
+        [
+          "0",
+          "0"
+        ]
+      ]
+    },
+    {
+      "group": "linux-clippy-v3",
+      "exit_code": 0,
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "-v",
+        "/home/ye_luo/.rustup/toolchains/stable-x86_64-unknown-linux-gnu:/toolchain:ro",
+        "-e",
+        "RUSTC=/toolchain/bin/rustc",
+        "-e",
+        "PATH=/toolchain/bin:/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "/toolchain/bin/cargo-clippy",
+        "clippy",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "tool-runtime",
+        "-p",
+        "context-simple",
+        "-p",
+        "agent-tui",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "log_sha256": "45cca66b69c1b9635e979e23ae85abbb9c28bfde5868cbecdea4401f96031afc",
+      "test_results": []
+    }
+  ],
+  "fmt_exit_code": 0,
+  "initial_findings": [
+    "Additive DTO fields required explicit None/empty values in existing fixtures; initial compile logs retained.",
+    "Old ok/basis_current display assertions were updated to api_ok/world_epoch_matches; initial failing test logs retained.",
+    "New Native fixture parser initially read content arrays only; actual string-form content support fixed in fixture, not production codec.",
+    "Windows formatter initially hit a compiler file mapping (1224); retry after compilation succeeded.",
+    "Pinned Debian builder lacked Clippy; matching installed host 1.97.1 toolchain mounted read-only, no installation or network."
+  ],
+  "limitations": [
+    "Scopes are model proposals; opaque exit0/API success do not establish requirement PASS.",
+    "Source versions describe observed workspace bytes, not loaded/deployed code or continuous coverage.",
+    "Only one bounded related source pair receives preference; unavailable/stale/partial bodies remain unavailable/stale/partial.",
+    "Model must declare check scopes and tag invocations; no judge-specific requirements or API patches are injected.",
+    "Local loopback fixtures and scoped tests do not establish new paid task quality, long-duration stability, or causal cost savings.",
+    "Original TB88 reward0, 14/18 pass and 4/18 fail remain frozen; old unknown reservations are not refunded or replayed."
+  ]
+}

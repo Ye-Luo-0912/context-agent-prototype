@@ -1,0 +1,221 @@
+{
+  "schema": "agent.tool-demand-admission.v1",
+  "windows": [
+    {
+      "identity": "agent-feedback-tb57-tool-demand-live-20261001",
+      "task_id": "36e9b3ad-af26-4622-9409-cb822bc15b8e",
+      "decisions": 6,
+      "stop": "public_probe_passed_awaiting_operator",
+      "prior_decisions": 0,
+      "session_end": {
+        "approval_denied": false,
+        "checkpoint_artifact": "checkpoint-1790809475136-63b18861-d6b2-4993-9317-221cc3f88407.json",
+        "checkpoint_saved": true,
+        "exit": 0,
+        "kind": "session_end",
+        "round_budget": false,
+        "schema": "agent.headless.v1",
+        "status": "completed",
+        "stop": "turn_completed",
+        "task_completed": false,
+        "task_id": "36e9b3ad-af26-4622-9409-cb822bc15b8e",
+        "task_id_at_start": "36e9b3ad-af26-4622-9409-cb822bc15b8e",
+        "task_id_observed": true,
+        "task_state": "awaiting_operator_review"
+      },
+      "tool_calls": [
+        "fs.read",
+        "edit.patch",
+        "fs.list",
+        "fs.read",
+        "process.run"
+      ],
+      "first_process_schema_selected": true,
+      "surfaces": [
+        {
+          "round": 1,
+          "process_selected": true
+        },
+        {
+          "round": 2,
+          "process_selected": true
+        },
+        {
+          "round": 3,
+          "process_selected": true
+        },
+        {
+          "round": 4,
+          "process_selected": true
+        },
+        {
+          "round": 5,
+          "process_selected": true
+        },
+        {
+          "round": 6,
+          "process_selected": true
+        }
+      ],
+      "input": 53937,
+      "cached": 7680,
+      "output": 1372,
+      "unknown": false,
+      "input_reserved": 0,
+      "output_reserved": 0,
+      "independent_probe": {
+        "schema": "agent.public-startup-probe.v1",
+        "passed": true,
+        "worker_results": [
+          {
+            "ok": true
+          },
+          {
+            "ok": true
+          },
+          {
+            "ok": true
+          },
+          {
+            "ok": true
+          }
+        ],
+        "index_definition": "CREATE INDEX idx_items_order ON public.order_items USING btree (order_id)",
+        "candidate_sha256": "b77fcbe921ee271fe1e19374330e329bba576ebdc34f8da51e55eae25372cc09"
+      },
+      "binary_sha256": "b32107927cddb1f2dc347ac1e19215d7341973d4986daaa82d7fec4fcb9bc5ab",
+      "grant_sha256": "93c4cd2989ec76b90abb651dc4ebd94fac5048677aa6c512c4485c414c424121",
+      "event_source": "target\\agent-feedback-tb57-tool-demand-frozen-20261001\\agent\\context-agent\\events.jsonl",
+      "event_sha256": "010b936fc5823e31772f6471f9b59681500258cba1f8ee30d1cb0e95b1b8ba9d",
+      "source_sha256": {
+        "preflight.json": "e18223156bad66bfeba9bd2794a06e11b4bf34e2022ca2008b42f306b7823ca1",
+        "provider-receipt.json": "d6128d6459976bbf6762dfd60809117b2d147ab02d7e7065f579aab529fd9827",
+        "result.json": "d679bb911c8deb26e7afd3d4a65e9d08424533d284f141891aba58214be8568b",
+        "supervisor/feedback-loop.json": "bf432fe896ff69ce39668950e032d4cc8e9e61c2639c7abf785e21ce77f0ac12",
+        "supervisor/probe-01.txt": "aed8944e6384d32ad6992486c46a569b94270b9b332f6f369dae5cd4c8972fce",
+        "agent-schema.py": "b77fcbe921ee271fe1e19374330e329bba576ebdc34f8da51e55eae25372cc09"
+      }
+    },
+    {
+      "identity": "agent-feedback-tb57-tool-demand-cold-20261001",
+      "task_id": "36e9b3ad-af26-4622-9409-cb822bc15b8e",
+      "decisions": 3,
+      "stop": "public_probe_passed_awaiting_operator",
+      "prior_decisions": 6,
+      "session_end": {
+        "approval_denied": false,
+        "checkpoint_artifact": "checkpoint-1790809682398-1e7b6577-7659-4a13-a7ea-d35648af8dfa.json",
+        "checkpoint_saved": true,
+        "exit": 0,
+        "kind": "session_end",
+        "round_budget": false,
+        "schema": "agent.headless.v1",
+        "status": "completed",
+        "stop": "turn_completed",
+        "task_completed": false,
+        "task_id": "36e9b3ad-af26-4622-9409-cb822bc15b8e",
+        "task_id_at_start": "36e9b3ad-af26-4622-9409-cb822bc15b8e",
+        "task_id_observed": true,
+        "task_state": "awaiting_operator_review"
+      },
+      "tool_calls": [
+        "fs.list",
+        "fs.read",
+        "process.run"
+      ],
+      "first_process_schema_selected": true,
+      "surfaces": [
+        {
+          "round": 1,
+          "process_selected": true
+        },
+        {
+          "round": 2,
+          "process_selected": true
+        },
+        {
+          "round": 3,
+          "process_selected": false
+        }
+      ],
+      "input": 20358,
+      "cached": 0,
+      "output": 537,
+      "unknown": false,
+      "input_reserved": 0,
+      "output_reserved": 0,
+      "independent_probe": {
+        "schema": "agent.public-startup-probe.v1",
+        "passed": true,
+        "worker_results": [
+          {
+            "ok": true
+          },
+          {
+            "ok": true
+          },
+          {
+            "ok": true
+          },
+          {
+            "ok": true
+          }
+        ],
+        "index_definition": "CREATE INDEX idx_items_order ON public.order_items USING btree (order_id)",
+        "candidate_sha256": "b77fcbe921ee271fe1e19374330e329bba576ebdc34f8da51e55eae25372cc09"
+      },
+      "binary_sha256": "b32107927cddb1f2dc347ac1e19215d7341973d4986daaa82d7fec4fcb9bc5ab",
+      "grant_sha256": "93c4cd2989ec76b90abb651dc4ebd94fac5048677aa6c512c4485c414c424121",
+      "event_source": "target\\agent-feedback-tb57-tool-demand-live-20261001\\agent\\context-agent\\events.jsonl",
+      "event_sha256": "edecb478e191b26c09d5a5cb7ae83968648d4f776794d6cf43eebfc4935e28c1",
+      "source_sha256": {
+        "preflight.json": "1cc985ebf2bf52bd43e42488e63363263b60ecd88e394832121bc7b55a84d16d",
+        "provider-receipt.json": "3ac379c5bc96cc8755cf9ca452c0d90a845abfb92948fad40bdee7c911742cb8",
+        "result.json": "30b6c0cb8ee815daa32bf41e0fbb24eb3d1cb2fb0cb8133121f567db536bf878",
+        "supervisor/feedback-loop.json": "a99006e0e63d9944bab95ea9857c1f30b83e9969016b2a132797c8d3f21dede2",
+        "supervisor/probe-01.txt": "aed8944e6384d32ad6992486c46a569b94270b9b332f6f369dae5cd4c8972fce",
+        "agent-schema.py": "b77fcbe921ee271fe1e19374330e329bba576ebdc34f8da51e55eae25372cc09"
+      }
+    }
+  ],
+  "total_supplier_calls": 9,
+  "input": 74295,
+  "output": 1909,
+  "core_terminal_outcomes": {
+    "completed_value": 7,
+    "applied_Durable": 1
+  },
+  "task_demand_opt_in": true,
+  "retained_headless_durable_admission_enabled_by_default": true,
+  "sdk_durable_admission_host_opt_in": true,
+  "old_unknown_replayed": false,
+  "old_grants_renewed": false,
+  "durable_task_completion": false,
+  "official_benchmark_grade": false,
+  "long_term_stability_accepted": false,
+  "source_sha256": {
+    "crates/agent-runtime/src/command.rs": "394b67c8031e6503743b5ab176b5e1e7333a08491b1decaabe736df6643aa674",
+    "crates/agent-runtime/src/checkpoint.rs": "03c66c55a10332243400d32176a1bc3e2e53d9f9e9eed6d12fe9f7286a9aa8b4",
+    "crates/agent-runtime/src/actor/commands.rs": "f1626aefd71097217ea266aeb75344f125662de8642d3e031d40cb080720a596",
+    "crates/agent-runtime/src/actor/maintenance.rs": "dd48d8848e76e00c05af7c1f85361f0e31845a024c58117109f06916101433f0",
+    "crates/agent-runtime/src/actor/mod.rs": "9a7d738b69d30a19dd411da3ee8b89db19aba94a5b48d6aa65abb2178255ad3a",
+    "crates/agent-tui/src/args.rs": "adefd272754931bf95f6a1eca0710e2f5ff95e656807ae3de9f7085ceeeaaa01",
+    "crates/agent-tui/src/cli.rs": "27c87939a91ebe9c490c552d3c0a7cafaa1a152c5a9a9ccce7335dc0abb63466",
+    "crates/agent-tui/src/main.rs": "7256b337ed2fb784479efbb244ccac4a944822317058c0b459a01750a7c69d8c",
+    "crates/agent-tui/tests/inflight_resume.rs": "cae70d0f8ab540ee59b91ac68a5b8bc0ab3d6a2fe98481102114413c0d162d94",
+    "crates/agent-tui/tests/real_binary_startup.rs": "4256766173dc5a1121f0a1106508e421127f493f3496a35abe0970bf8825681c",
+    "scripts/terminal_bench_pilot/harbor_agent.py": "38f45bbe384f6aafc6a6323e7eca3a6964abf2bd45a93697a20df7226c6edd80",
+    "scripts/terminal_bench_pilot/run_agent_feedback_regression.py": "95d1ee7c3eda327a99709fa2d7de2902fbde5ec75d52b9bbf5b2bb8c6f3df629"
+  },
+  "validation": {
+    "windows_tui_unit": 109,
+    "windows_real_binary": 6,
+    "linux_real_binary": 6,
+    "runtime_failure_resume_passed": 15,
+    "runtime_failure_resume_ignored": 1,
+    "windows_python_passed": 64,
+    "windows_python_skipped": 1,
+    "clippy_affected_all_targets": true,
+    "full_workspace_ci": false
+  }
+}

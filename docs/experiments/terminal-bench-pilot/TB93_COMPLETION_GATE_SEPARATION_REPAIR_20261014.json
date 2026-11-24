@@ -1,0 +1,708 @@
+{
+  "schema": "tb93.completion-gate-separation-repair.v1",
+  "status": "LOCAL_CONTROL_SLICE_VALIDATED",
+  "supplier_calls": 0,
+  "source_baseline_files": 524,
+  "changed_source": {
+    "crates/agent-contracts/src/context.rs": {
+      "before": "a34425afb841fb8ec0ef2d98052c8c130a0a6594fb2add7147bb2b047a2a55b6",
+      "after": "5c4c33d27c936de749dae72d316648ba38c3192de4e0bef125b75cc6b4cc0aed"
+    },
+    "crates/agent-contracts/src/tool.rs": {
+      "before": "1ec6caae2ff20668bce6a60b19d0ca5b244451a0081a8b5abb54dce9158e4283",
+      "after": "3aa26b3ba3e6295950d36408e11d869f6ad4f46173ae110564611adf7ee21f2f"
+    },
+    "crates/agent-runtime/src/actor/model.rs": {
+      "before": "30c0dbd6ff992707c9e3561ab88e39c5a586874ccaa77dede06a7f588b3ec47b",
+      "after": "f355d3356f7d640e1e86c2a4454fca739a55187f2095acd142dcfb91fcf66502"
+    },
+    "crates/agent-runtime/src/actor/tools.rs": {
+      "before": "66014ff75a374fac2550cb31fc8ece886520034b18d0dc29e28634fa472b043b",
+      "after": "3059f3e8858d9d0d9d2a23775f261b2356e85e113fed827ff1847d2a1ffdbc77"
+    },
+    "crates/agent-runtime/src/actor/turn.rs": {
+      "before": "2fb08bcdf89a8174d79fd40b9e25a9c61ddac3f1f66a19711d5b82ff126f2312",
+      "after": "66d356093dfdbdc15ec144aaec9fc979c849ba9563e6381e965104a2a9b79bfc"
+    },
+    "crates/agent-runtime/src/execution/state.rs": {
+      "before": "553db6d550198951e72e4474f29b7deb4d4b4a39b70832caadd2036d8bd7a0d6",
+      "after": "20e0a2ef8bcb9b7e7d465bc750936ba6a76385a80265e95d057aeb56de50c4bd"
+    },
+    "crates/agent-runtime/src/prompt.rs": {
+      "before": "30abdf76f54f933cbb738bac8ba24ea6a8a910cdaa176460acaad78c35dfb0fc",
+      "after": "6092da542453ee25e17659f013e5d87a97417874a33f00f4d7241b84c0129dde"
+    },
+    "crates/agent-runtime/src/surface.rs": {
+      "before": "3b13bec2937ba2199cd66fc195caac87481aaf44e9e1f397c36318eede701126",
+      "after": "019f0c682212770d45c8c89d0c8984c071a2ebd0888ac458832be3841ad2b598"
+    },
+    "crates/agent-runtime/src/task.rs": {
+      "before": "c11be746c5f395a5d81e6efc0620012b4c9c9f8d40dfc3083eaf2c41e601d16f",
+      "after": "8926e86132770c7a5064be7986bada545001308deb7ea5935e61042c5fd383cf"
+    },
+    "crates/agent-runtime/src/validation_projection_tests.rs": {
+      "before": "ce0a31992f405c3a63e2e1c0db5a95061c021b3b9cfcd9e9b2cd84fec935bc76",
+      "after": "f8570fc5a8a7781f5b4f24996e761778d15de69fcd0df91057e2c50269238218"
+    },
+    "crates/agent-runtime/tests/turn/completion.rs": {
+      "before": "98af17b6838a7a8a9b01a79f94d85bc194e46fdbd4c71a80afa518a286019238",
+      "after": "06acdc335348e3cbbb660c1c58edfcddfa5f618654e3010b4ffcddc1038c09c3"
+    },
+    "crates/agent-tui/tests/native_fact_channel.rs": {
+      "before": "01a2905c87630deff67bb4be570178880002af7a10f02e4b75344064aa682084",
+      "after": "7b60f098e8a931a66eaf4f24f470d4949300ee076b1d222826d7bc98b55d9dae"
+    }
+  },
+  "protected_reports_verified": 396,
+  "tb93_frozen_source_copies_verified": 524,
+  "root_problem": "completion-repair terminal for closure-authority gaps removed all business schemas with work/budget remaining",
+  "implementation": [
+    "current typed blockers derive durable-closure versus turn control scope",
+    "after a closure-only refusal withhold only task.complete; retain business mandatory tools",
+    "surface and returned-model-action checks use identical scoped finalization rule",
+    "Core safety/identity/recovery/cleanup/pending-work fences preserve whole-turn behavior",
+    "short typed control scope stays in existing priced progress header while verbose diagnostics may omit",
+    "legacy terminal plan/text rederived from current typed state; no second task authority"
+  ],
+  "behavior_tests": [
+    "three premature closure proposals still allow the authorized subsequent read",
+    "closure schema removed after known authority refusal, Task stays active",
+    "model-authorized no-progress repair stays bounded under existing 3/6 thresholds",
+    "all operator safety blocker classes retain turn scope",
+    "legacy terminal diagnostic cannot force whole-turn close under closure-only current state",
+    "business MustSurface retained, unavailable closure omission is explicit",
+    "saturated progress retains typed control and does not infer control from prose",
+    "real Native/Core/broker/HTTP grant-backed write/exact-readback asserts and same-Task public restore"
+  ],
+  "checks": {
+    "green-business-after-closure": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-runtime",
+        "--test",
+        "turn",
+        "operator_closure_refusals_do_not_end_unfinished_business_work"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 37.327,
+      "log_sha256": "10c5fe976a48fa05eeb07010253b07772d40be36a5c2a57a13952a82ec25ecae",
+      "log_bytes": 1392,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 35.87s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 177 filtered out; finished in 0.04s"
+      ]
+    },
+    "windows-native-final": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-tui",
+        "--test",
+        "native_fact_channel"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 8.264,
+      "log_sha256": "eff5c286634e02ab528720c51d04d96f5005314f73498f5768656604ae00e79d",
+      "log_bytes": 1408,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.88s",
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.20s"
+      ]
+    },
+    "windows-turn-final": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-runtime",
+        "--test",
+        "turn"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 66.782,
+      "log_sha256": "5e4757fcf5982e37ce49589a2ab61cd2c116acd3bc0770ede8a1e1d217120249",
+      "log_bytes": 15652,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 33.49s",
+        "test result: ok. 177 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 31.86s"
+      ]
+    },
+    "windows-libraries-final": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "--lib"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 55.643,
+      "log_sha256": "ad4b63586533bf579a763878ccb8b88c811bb6e5290d7143d9bc38d2fa39a388",
+      "log_bytes": 79495,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 50.50s",
+        "test result: ok. 212 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s",
+        "test result: ok. 163 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s",
+        "test result: ok. 529 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.53s"
+      ]
+    },
+    "windows-conformance": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-conformance"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 14.273,
+      "log_sha256": "2c7b000bc6cbb813cd8c9dad012dedbb4b96b015293aa27a353b26c3f3316b5a",
+      "log_bytes": 3839,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.65s",
+        "test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.68s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.39s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    "windows-clippy-v2": {
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "agent-tui",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 8.471,
+      "log_sha256": "76c7cea612bafebc506fd99ab18300b4a976ca38dbd8f695e473f62fa168e7f3",
+      "log_bytes": 173,
+      "summary": [
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.26s"
+      ]
+    },
+    "bounded-repair-final": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-runtime",
+        "--test",
+        "turn",
+        "repair_actions_without_typed_progress_cannot_loop_forever"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 7.819,
+      "log_sha256": "924c47a24a9081d5605c5bc29ed0c100c31ef9ee23adf07ca0b577c344e3b873",
+      "log_bytes": 448,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.33s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 177 filtered out; finished in 0.05s"
+      ]
+    },
+    "fmt-check-final": {
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 3.107,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "log_bytes": 0,
+      "summary": []
+    },
+    "final-elf-build": {
+      "command": [
+        "wsl",
+        "-d",
+        "Ubuntu",
+        "-u",
+        "ye_luo",
+        "--",
+        "/home/ye_luo/.venvs/harbor-0.23.0/bin/python",
+        "-B",
+        "-X",
+        "utf8",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/scripts/build_compact_agent.py",
+        "--output-dir",
+        "target/closure-business-gate-build-20261014/bin"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 37.727,
+      "log_sha256": "c9f775aecb2f3098c643eb30b954a17c24d5971e17f55d88f21aae7c72fb783a",
+      "log_bytes": 1141,
+      "summary": [
+        "    Finished `dev` profile [unoptimized] target(s) in 36.08s"
+      ]
+    },
+    "final-original-image-abi": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--read-only",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/closure-business-gate-build-20261014/bin/agent-tui:/native/agent-tui:ro",
+        "--entrypoint",
+        "/native/agent-tui",
+        "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+        "--help"
+      ],
+      "exit_code": 0,
+      "image": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+      "network": "none",
+      "supplier_calls": 0,
+      "binary_sha256": "a7f329d87a8c00225af895e4632e8140a79a3c4718f2ff8dde9b9b0690373e3e",
+      "binary_bytes": 76585656,
+      "log_sha256": "09c5479bc2e37dd49b282f6f1db22a50d395ed13b9740a91dee376ac1090c397"
+    },
+    "linux-gate-libraries-final": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "--lib"
+      ],
+      "exit_code": 0,
+      "supplier_requests": 0,
+      "network": "none",
+      "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+    },
+    "linux-gate-turn-final": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-runtime",
+        "--test",
+        "turn"
+      ],
+      "exit_code": 0,
+      "supplier_requests": 0,
+      "network": "none",
+      "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+    },
+    "linux-gate-native-final": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-tui",
+        "--test",
+        "native_fact_channel"
+      ],
+      "exit_code": 0,
+      "supplier_requests": 0,
+      "network": "none",
+      "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+    },
+    "linux-gate-conformance": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-conformance"
+      ],
+      "exit_code": 0,
+      "supplier_requests": 0,
+      "network": "none",
+      "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+    },
+    "linux-gate-clippy-v2": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "-v",
+        "/home/ye_luo/.rustup/toolchains/stable-x86_64-unknown-linux-gnu:/toolchain:ro",
+        "-e",
+        "RUSTC=/toolchain/bin/rustc",
+        "-e",
+        "PATH=/toolchain/bin:/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "/toolchain/bin/cargo-clippy",
+        "clippy",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "agent-tui",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "supplier_requests": 0,
+      "network": "none",
+      "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+    }
+  },
+  "all_validation_logs": {
+    "bounded-repair-final.log": {
+      "bytes": 448,
+      "sha256": "924c47a24a9081d5605c5bc29ed0c100c31ef9ee23adf07ca0b577c344e3b873"
+    },
+    "compile-gate.log": {
+      "bytes": 1113,
+      "sha256": "b8e29538a331292848946e7d2e6f5b8a6cbacdd33394191479a6b693a8284f60"
+    },
+    "compile-scope-projection.log": {
+      "bytes": 1589,
+      "sha256": "da90088861e142714d25d422cb7ac581c60f64eea59768d680d8b9deb8a29f2d"
+    },
+    "final-elf-build.log": {
+      "bytes": 1141,
+      "sha256": "c9f775aecb2f3098c643eb30b954a17c24d5971e17f55d88f21aae7c72fb783a"
+    },
+    "final-original-image-abi.log": {
+      "bytes": 2344,
+      "sha256": "09c5479bc2e37dd49b282f6f1db22a50d395ed13b9740a91dee376ac1090c397"
+    },
+    "fmt-applied-final.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "fmt-check-final.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "fmt-check.log": {
+      "bytes": 646,
+      "sha256": "2d97482b48790786f8d33c6d22429d32b185bbfa5ad4225ca4dbc0f3b99a1138"
+    },
+    "fmt-final.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "fmt-v2.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "fmt-v3.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "fmt.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "green-business-after-closure.log": {
+      "bytes": 1392,
+      "sha256": "10c5fe976a48fa05eeb07010253b07772d40be36a5c2a57a13952a82ec25ecae"
+    },
+    "linux-gate-clippy-v2.log": {
+      "bytes": 129,
+      "sha256": "160c0371d48bd72747d195a6d93a75c3a467605a586081efdd4ef8c8d143892a"
+    },
+    "linux-gate-clippy.log": {
+      "bytes": 1838,
+      "sha256": "047c1810092aab52cc1718bb52cd2589efbb250b3b7add75465ee93b673e94af"
+    },
+    "linux-gate-conformance.log": {
+      "bytes": 3679,
+      "sha256": "6a194259a0aac57bbef74f0d39fddce5e178526c7220a8e70c47da6cc35cc64e"
+    },
+    "linux-gate-libraries-final.log": {
+      "bytes": 79157,
+      "sha256": "fd6ba6ec321aed382bdfac339be48a31cd6c7eea3618962bdcc0e919f3c9afe2"
+    },
+    "linux-gate-libraries.log": {
+      "bytes": 79018,
+      "sha256": "be65600861a502b3d3f848bdfe74fb9d5f6b5db91a42548da0b40202b94730fc"
+    },
+    "linux-gate-native-final.log": {
+      "bytes": 2380,
+      "sha256": "d589245e5d07c4ac5af7f08b2a641aefb377daad664056e09fd34a594b1df540"
+    },
+    "linux-gate-native.log": {
+      "bytes": 3039,
+      "sha256": "30b8fa31b8c73ec951b7fb40536ccac08956d652db547e54db896e546d3dbada"
+    },
+    "linux-gate-turn-final.log": {
+      "bytes": 15603,
+      "sha256": "bc473f3b8923359131add0e4202923efa64f0da394be0622bedd4c3c8eb7947b"
+    },
+    "linux-gate-turn.log": {
+      "bytes": 15603,
+      "sha256": "15e044c9404edcdcf9fa6a4febe9bdee155e88eab02b1c736cfd1723bd5e8c94"
+    },
+    "native-scope-diagnostic.log": {
+      "bytes": 1128,
+      "sha256": "1a44f0d1877ff8155f9ad86aa873973f926aecb426bd8f4174b49329e1fd83e5"
+    },
+    "native-write-diagnostic.log": {
+      "bytes": 2786,
+      "sha256": "88fb2c0645714cca0b1b9e66691508780c88cd9d2ef81f651ce0d29134151178"
+    },
+    "native-write-readback-v3.log": {
+      "bytes": 1112,
+      "sha256": "d585da62e2461edf459566752b9345dd6710a6e15d41d713336424596a3441c2"
+    },
+    "native-write-readback-v4.log": {
+      "bytes": 485,
+      "sha256": "92f5edcc9328cbc868d810468d20b238eac304bb60c1ae73ec495035e31e3d45"
+    },
+    "red-business-after-closure.log": {
+      "bytes": 1084,
+      "sha256": "c0058ec6b0cf9100957358735ff9196f0e4fd24b1dc0ea6580dee5bf9e2932b5"
+    },
+    "windows-clippy-v2.log": {
+      "bytes": 173,
+      "sha256": "76c7cea612bafebc506fd99ab18300b4a976ca38dbd8f695e473f62fa168e7f3"
+    },
+    "windows-clippy.log": {
+      "bytes": 2333,
+      "sha256": "4d10ce17da8da04e94e920a04eb58f4b01840aef6ed4c5c854c092c614024836"
+    },
+    "windows-conformance.log": {
+      "bytes": 3839,
+      "sha256": "2c7b000bc6cbb813cd8c9dad012dedbb4b96b015293aa27a353b26c3f3316b5a"
+    },
+    "windows-libraries-final.log": {
+      "bytes": 79495,
+      "sha256": "ad4b63586533bf579a763878ccb8b88c811bb6e5290d7143d9bc38d2fa39a388"
+    },
+    "windows-native-final.log": {
+      "bytes": 1408,
+      "sha256": "eff5c286634e02ab528720c51d04d96f5005314f73498f5768656604ae00e79d"
+    },
+    "windows-native-v2.log": {
+      "bytes": 3616,
+      "sha256": "e7d1d544be5919df963d14f3c06445a0f5741ce3858926edd54ac7dd1738daaf"
+    },
+    "windows-native.log": {
+      "bytes": 3552,
+      "sha256": "7397c16e1d61a2a2287c433d9f0e81a53f1b2091795c4b62c5d8dcc970cc582b"
+    },
+    "windows-runtime-lib.log": {
+      "bytes": 47579,
+      "sha256": "8cdd0e91c28a53834e0ac4326a18419671fc1c0657cc9aaaf46df6923b46b4f4"
+    },
+    "windows-turn-final.log": {
+      "bytes": 15652,
+      "sha256": "5e4757fcf5982e37ce49589a2ab61cd2c116acd3bc0770ede8a1e1d217120249"
+    },
+    "windows-turn-integration.log": {
+      "bytes": 16977,
+      "sha256": "8654d4195311d6854fa1e85fdbd44fee1d00b85e77da0a4b146f6cd43205dcae"
+    },
+    "windows-turn-v2.log": {
+      "bytes": 15652,
+      "sha256": "4c77291121e5f1a80b208b8383129923b73a4657a59adc52874e8473ef13d558"
+    }
+  },
+  "source_diff_sha256": "5ebb367d5f1c09d7439e3a8df66b7b9f51f01bc9cf21183a9abca70fe0267833",
+  "failures_preserved": [
+    "red read count0 versus expected1",
+    "three old turn expectations revised for scoped behavior and model-authorized bounded repair",
+    "Native whole diagnostic omitted at request6 under saturated progress, fixed typed control header",
+    "new public view initially missed explicit initializer, repaired",
+    "Windows quoted CMD fixture exited7, fixed fixture assertions/report-file emission",
+    "needless-borrow and formatting-only check repaired"
+  ],
+  "evidence_scope": {
+    "current_working_tree_uncommitted": true,
+    "full_ci_run": false,
+    "clean_main_or_release": false,
+    "new_paid_original_judge": false,
+    "business_quality_or_cost_improvement_proven": false,
+    "complete_task_tree_dependency_graph_implemented": false,
+    "native_external_cancel_ack_repaired": false
+  },
+  "tb93_original_grade_unchanged": {
+    "reward": 0.0,
+    "tests": 18,
+    "passed": 2,
+    "failed": 16
+  },
+  "past_unknown_refunded_or_replayed": false,
+  "old_monitors_revived": false,
+  "automatic_new_paid_window_or_budget": false,
+  "new_final_elf": {
+    "binary_relative": "target/closure-business-gate-build-20261014/bin/agent-tui",
+    "bytes": 76585656,
+    "sha256": "a7f329d87a8c00225af895e4632e8140a79a3c4718f2ff8dde9b9b0690373e3e",
+    "shared_cache": "target/compact-debian12",
+    "debug_symbols": false,
+    "incremental": false,
+    "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+  }
+}

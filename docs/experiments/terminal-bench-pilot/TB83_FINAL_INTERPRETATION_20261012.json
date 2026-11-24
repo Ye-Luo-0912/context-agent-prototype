@@ -1,0 +1,115 @@
+{
+  "schema": "tb83.final_interpretation.v1",
+  "status": "SINGLE_WINDOW_FAILED_NO_AUTOMATIC_SUCCESSOR",
+  "observed_at_ms": 1791742145429,
+  "immutable_audit_sha256": "6191b1fef30e81ff31c4eeeab6ec17536bc715d2ed44fa72564cdcb1360224ac",
+  "original_reward": 0,
+  "ctrf_status": "NOT_EXECUTED_FRESH_START_HEALTH_GATE",
+  "failure_chain": [
+    {
+      "stage": "provider_attempt_14",
+      "requested_output_cap_recorded": 16384,
+      "reported_output_limit": 24576,
+      "reported_input_tokens": 23128,
+      "reported_output_tokens": 26472,
+      "reported_reasoning_tokens": 26005,
+      "state": "completed",
+      "terminal": "response.completed",
+      "actual_wire_parameter_or_backend_enforcement_proof": false
+    },
+    {
+      "stage": "following_local_request_15",
+      "logical_request_saved": true,
+      "forwarded": false,
+      "rejection": "budget_exceeded",
+      "typed_native_stop": "provider_transport",
+      "native_exit": 1
+    },
+    {
+      "stage": "original_judge",
+      "api_patch": "empty",
+      "fresh_start_failure": "KeyError MYSQL_HOST",
+      "health_gate_seconds": 90,
+      "ctrf_executed": false,
+      "reward": 0
+    }
+  ],
+  "single_request_limit_vs_window_budget": {
+    "is_reported_single_request_output_limit": true,
+    "whole_window_exhausted": false,
+    "input_committed": 202272,
+    "input_cap": 16000000,
+    "output_committed": 35850,
+    "output_cap": 3276800,
+    "new_unknown_input": 0,
+    "new_unknown_output": 0,
+    "prior_unknowns_unchanged": true
+  },
+  "continuation_limit_actually_observed": {
+    "attempt": 14,
+    "reasoning_items": 51,
+    "encrypted_group_bytes": 405764,
+    "max_single_encrypted_item_bytes": 8440,
+    "carrier_group_limit_bytes": 65536,
+    "next_request_omission_reasons": {
+      "provider_items_exceeded_bound": 1
+    },
+    "full_large_response_continuation_retained": false,
+    "is_direct_cause_of_pre_forward_budget_rejection": false,
+    "business_quality_effect_proven": false,
+    "note": "Bounded group omission worked as implemented; cannot claim uninterrupted full reasoning continuity or all-size repair acceptance"
+  },
+  "scope_of_paid_quality_validation": {
+    "actual_continuation_requests": 14,
+    "actual_phase_count": {},
+    "decision_projection_requests": 9,
+    "task_manage_calls": 0,
+    "workspace_edits": 0,
+    "unapplied_edit_path_exercised": false,
+    "full_requirement_validation": false,
+    "local_wiring_tests_remain_independent": true
+  },
+  "native_command_markers": [
+    {
+      "path": "native-diagnostics/7df65d33c60f4577b23b7d844cbc9522/command-exit.json",
+      "sha256": "4df53b2641c5c5e49e50101a267150fbc166d670b0bd84b78345deda7fb4cf40",
+      "return_code": 1,
+      "drains_complete": true,
+      "errors": []
+    }
+  ],
+  "task_completion": {
+    "persistent_status": "active",
+    "policy": "operator_closure_only",
+    "terminal_commit": false,
+    "native_summary_task_state": "awaiting_operator_review",
+    "host_exit": 0,
+    "windows_exit": 0,
+    "host0_does_not_override_native_or_task": true
+  },
+  "comparison_tb82": {
+    "tb82_tools": 1325,
+    "tb82_repeat_ratio": 0.3750943396226415,
+    "tb83_tools": 32,
+    "tb83_repeat_ratio": 0.125,
+    "comparison_truncated_by_early_stop": true,
+    "quality_or_cost_improvement_established": false
+  },
+  "output_handling_correction": {
+    "original_harbor_exception_message_including_launch_command_task_prompt_was_printed_to_tool_output_once": true,
+    "full_private_model_request_body_printed": false,
+    "hidden_reasoning_decoded_or_printed": false,
+    "credential_printed": false,
+    "subsequent_reads_restricted_to_exception_type_and_safe_metadata": true
+  },
+  "remaining_work_not_implemented_or_paid": [
+    "Verify actual supplier/proxy single-response limit request and usage semantics with sanitized wire evidence; do not assume cap alone proves backend enforcement",
+    "Expose typed single-request reported-output fence separately from aggregate-window budget and generic provider_transport",
+    "Reassess whole-response carrier bounds for many small reasoning items within original overall input/memory limits; do not solve by blindly raising constants",
+    "Full business and plan/edit/validation coverage remains unproved; any fresh paid window needs explicit new authorization"
+  ],
+  "frozen_originals_preserved": true,
+  "root_new_paid_windows": 0,
+  "root_replays": 0,
+  "root_resource_deletions": 0
+}

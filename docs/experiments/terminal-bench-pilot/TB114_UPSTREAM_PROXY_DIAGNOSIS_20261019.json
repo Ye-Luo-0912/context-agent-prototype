@@ -1,0 +1,386 @@
+{
+  "status": "PARTIAL_PROXY_CHAIN_CONFIRMED_REMOTE_STREAM_CLOSE_CAUSE_UNISOLATED",
+  "completed_at_utc": "2026-10-19T14:46:56.444994+00:00",
+  "user_report": {
+    "no_active_proxy_switch_or_restart_during_tb111_tb113": true,
+    "legacy10808_previously_affected_other_software": true,
+    "attribution": "user response in this chat; does not prove historical packet route"
+  },
+  "actual_core_runtime_config": {
+    "runtime_config_api_read": true,
+    "selected_nonsecret_fields": [
+      {
+        "field": "/proxy-url",
+        "scheme": "http",
+        "loopback": true,
+        "port": 7890
+      },
+      {
+        "field": "/request-log",
+        "value": false
+      },
+      {
+        "field": "/debug",
+        "value": false
+      },
+      {
+        "field": "/logging-to-file",
+        "value": false
+      },
+      {
+        "field": "/error-logs-max-files",
+        "value": 10
+      }
+    ]
+  },
+  "auth_route_metadata": [
+    {
+      "file_id_sha256": "1ad9fbafc111b28e517c2ac88f7836c616663dcfbc1b80eec5a6544ac5f8ccc2",
+      "type": "codex",
+      "per_auth_proxy_present": false,
+      "scheme": "",
+      "loopback": false,
+      "port": null,
+      "base_url_present": false
+    }
+  ],
+  "flclash_route_snapshot": {
+    "at_utc": "2026-10-19T14:33:27.471779+00:00",
+    "live_group_chain": [
+      {
+        "name_sha256": "8b7d1a3187ab355dc31bc683aaa71ab5ed217940c12196a9cd5f4ca984babfa4",
+        "type": "Selector",
+        "alive": true
+      },
+      {
+        "name_sha256": "c106fff00d2f893ab9f02c5a8825dc5d8d2d9fcd5b44c54107387d60ccaeccb9",
+        "type": "Selector",
+        "alive": true
+      },
+      {
+        "name_sha256": "8704b54063ad5eb26f2f0c8e09b4d4811aabbe0ddb24eddee86ea85b105c80a8",
+        "type": "Hysteria2",
+        "alive": true
+      }
+    ],
+    "leaf_transport": {
+      "type": "hysteria2",
+      "port": 40003,
+      "skip-cert-verify": true,
+      "server_sha256": "7521e1de87d18cfadcf535d3bc74a6ef1eb400abb8c933d23130015f4c7e93cb",
+      "dialer_proxy_present": false
+    },
+    "tun_enabled": false,
+    "rule_mode": "rule",
+    "config_log_level": "error",
+    "historical_core_log_files_found": 0,
+    "config_sha256": "17701ccab0bb28e7a2fe21fa3ba2f0b5b31241bf6694e4f966e8548c4091d115",
+    "config_mtime_utc": "2026-10-19T09:37:16.944021+00:00",
+    "node_changed": false,
+    "node_name_contains_dynamic_residential_label": true,
+    "label_is_not_proof_of_instability": true
+  },
+  "configuration_metadata_hashes": {
+    "proxy_core": {
+      "sha256": "88a97d4d476e2657a2789070a81fc308c3bf22caaaf2506c064c8dfd700ad906",
+      "mtime_utc": "2026-10-19T03:13:48.184586+00:00"
+    },
+    "proxy_gui": {
+      "sha256": "08312d378015044fd6760ceee5dc4a4d2dbf6672924abf34b5afeb08267039bb",
+      "mtime_utc": "2026-10-19T03:13:48.905525+00:00"
+    },
+    "flclash": {
+      "sha256": "17701ccab0bb28e7a2fe21fa3ba2f0b5b31241bf6694e4f966e8548c4091d115",
+      "mtime_utc": "2026-10-19T09:37:16.944021+00:00"
+    }
+  },
+  "environment_proxy": {
+    "HTTP_PROXY_port": 10808,
+    "HTTPS_PROXY_port": 10808,
+    "ALL_PROXY_port": 10808,
+    "loopback": true,
+    "values_changed": false,
+    "observed_connect_errno": 10061
+  },
+  "proxy_cause_findings": [
+    "10808 legacy environment endpoint refused connection; independently confirms a current generic application-network configuration problem.",
+    "Running gateway managementAPI confirms explicit globalHTTPproxy7890; singleCodex credential has no per-auth proxy override. Source priority selects request/auth/global proxy, not stale environment10808 when explicit7890applies.",
+    "No live proxy socket was captured for cli-proxy-api PID44420 after its requests completed; actual failure-time transport chain is not proven by current snapshots.",
+    "CurrentFlClash routesOpenAI via selector/main selector/Hysteria2 leaf; TUNoff. Node name carries dynamic residential label, which is not evidence of instability.",
+    "On explicit7890 basic unauthenticated GET, OpenSSL SSLEOFError occurred; subsequent nativecurl and alternatingHTTP1.1/HTTP2 requests toChatGPT succeeded. This is a transient TLS/path observation, not proof that proxy caused modelSSE EOF.",
+    "TB113 logicalrequest7 identical-body retry recovered, sameauthIndex; finalrequest8 failed3times. Deterministic malformed-request or account-switch explanations are not established.",
+    "Gateway genericrequest_timeout does not identify low-level read error; raw historical upstream trace/mainlogs unavailable."
+  ],
+  "noninference_https_attempts": 11,
+  "noninference_results": [
+    {
+      "route": "explicit_7890",
+      "target": "https://chatgpt.com/robots.txt",
+      "inference_request": false,
+      "credentials_sent": false,
+      "trust_env": false,
+      "error_type": "ConnectError",
+      "cause_type": "ConnectError",
+      "elapsed_seconds": 1.266
+    },
+    {
+      "route": "legacy_10808",
+      "target": "https://chatgpt.com/robots.txt",
+      "inference_request": false,
+      "credentials_sent": false,
+      "trust_env": false,
+      "error_type": "ConnectError",
+      "cause_type": "ConnectError",
+      "elapsed_seconds": 2.453
+    },
+    {
+      "route": "direct",
+      "target": "https://chatgpt.com/robots.txt",
+      "inference_request": false,
+      "credentials_sent": false,
+      "trust_env": false,
+      "error_type": "ConnectTimeout",
+      "cause_type": "ConnectTimeout",
+      "elapsed_seconds": 6.25
+    },
+    {
+      "port": 7890,
+      "elapsed": 0.953,
+      "cause_chain": [
+        {
+          "type": "ConnectError",
+          "errno": null,
+          "winerror": null,
+          "known_flags": [
+            "SSL"
+          ]
+        },
+        {
+          "type": "ConnectError",
+          "errno": null,
+          "winerror": null,
+          "known_flags": [
+            "SSL"
+          ]
+        },
+        {
+          "type": "SSLEOFError",
+          "errno": 8,
+          "winerror": null,
+          "known_flags": [
+            "SSL"
+          ]
+        }
+      ]
+    },
+    {
+      "port": 10808,
+      "elapsed": 2.437,
+      "cause_chain": [
+        {
+          "type": "ConnectError",
+          "errno": null,
+          "winerror": null,
+          "known_flags": [
+            "10061"
+          ]
+        },
+        {
+          "type": "ConnectError",
+          "errno": null,
+          "winerror": null,
+          "known_flags": [
+            "10061"
+          ]
+        },
+        {
+          "type": "ConnectionRefusedError",
+          "errno": 10061,
+          "winerror": 10061,
+          "known_flags": [
+            "10061"
+          ]
+        }
+      ]
+    },
+    {
+      "url": "https://chatgpt.com/robots.txt",
+      "route": "explicit7890",
+      "client": "Windows native curl",
+      "exit_code": 0,
+      "http_metadata": "200 1.1 4390 1.851462",
+      "stderr_known_flags": [],
+      "stderr_bytes": 0,
+      "inference": false
+    },
+    {
+      "url": "https://www.cloudflare.com/robots.txt",
+      "route": "explicit7890",
+      "client": "Windows native curl",
+      "exit_code": 35,
+      "http_metadata": "000 0 0 0.481131",
+      "stderr_known_flags": [
+        "handshake",
+        "SSL",
+        "schannel"
+      ],
+      "stderr_bytes": 76,
+      "inference": false
+    },
+    {
+      "client": "httpx/OpenSSL",
+      "http2_enabled": false,
+      "route": "explicit7890",
+      "target": "https://chatgpt.com/robots.txt",
+      "credentials": false,
+      "inference": false,
+      "status": 200,
+      "actual_http_version": "HTTP/1.1",
+      "bytes": 4390,
+      "elapsed_seconds": 1.813
+    },
+    {
+      "client": "httpx/OpenSSL",
+      "http2_enabled": true,
+      "route": "explicit7890",
+      "target": "https://chatgpt.com/robots.txt",
+      "credentials": false,
+      "inference": false,
+      "status": 200,
+      "actual_http_version": "HTTP/2",
+      "bytes": 4390,
+      "elapsed_seconds": 1.953
+    },
+    {
+      "client": "httpx/OpenSSL",
+      "http2_enabled": false,
+      "route": "explicit7890",
+      "target": "https://chatgpt.com/robots.txt",
+      "credentials": false,
+      "inference": false,
+      "status": 200,
+      "actual_http_version": "HTTP/1.1",
+      "bytes": 4390,
+      "elapsed_seconds": 1.953
+    },
+    {
+      "client": "httpx/OpenSSL",
+      "http2_enabled": true,
+      "route": "explicit7890",
+      "target": "https://chatgpt.com/robots.txt",
+      "credentials": false,
+      "inference": false,
+      "status": 200,
+      "actual_http_version": "HTTP/2",
+      "bytes": 4390,
+      "elapsed_seconds": 1.688
+    }
+  ],
+  "proxy_live_error_watch": {
+    "at_utc": "2026-10-19T14:31:20.333765+00:00",
+    "seconds": 12.03,
+    "log_level": "error",
+    "rows": [],
+    "status": "bounded_watch_completed",
+    "config_mutations": 0,
+    "historical_log_available": false
+  },
+  "gateway_historical_log_availability": {
+    "at_utc": "2026-10-19T14:44:01.671229+00:00",
+    "error_log_listing_count": 10,
+    "files_matching_tb111_modified_window": 0,
+    "files_matching_tb113_modified_window": 0,
+    "main_log_api": "HTTP400_logging_to_file_disabled",
+    "raw_error_log_contents_read": false,
+    "mutations": 0
+  },
+  "selected_windows_system_event_query": {
+    "MatchedEventCount": 0,
+    "ErrorIds": [
+      "NoMatchingEventsFound,Microsoft.PowerShell.Commands.GetWinEventCommand"
+    ],
+    "Scope": "Selected System TCPIP/Schannel/adapter event IDs only; absence is not proof of no network failure"
+  },
+  "tb113_terminal": {
+    "reward": 0.0,
+    "model_decisions": 8,
+    "tool_calls": 15,
+    "gateway_forwards": 11,
+    "forward_retries": 3,
+    "known_completed": 7,
+    "unknown_attempts": [
+      7,
+      9,
+      10,
+      11
+    ],
+    "input_unknown_reservation": 585649,
+    "output_unknown_reservation": 98304,
+    "runtime_task_completed": false,
+    "monitor_deleted": true,
+    "scheduled_definition_removed": true,
+    "frozen_run_host_files": 180,
+    "frozen_preparation_files": 34
+  },
+  "source_changes": 0,
+  "proxy_config_changes": 0,
+  "environment_changes": 0,
+  "node_switches": 0,
+  "service_restarts": 0,
+  "extra_paid_inference_calls": 0,
+  "benchmark_application_probes": 0,
+  "paid_successors_created": 0,
+  "unknown_refund_or_replay": false,
+  "needed_evidence": [
+    "Low-level gateway upstream reader error/cancel state atfailure: cleanEOF, TCPreset, TLSalert, HTTP2RST_STREAM/GOAWAY or scannerbound.",
+    "Failure-time actual effectiveproxy route/connectionidentity and proxy node reconnect/QUIC errors, with request correlation.",
+    "A controlled single-variable transport/node comparison, only under fresh explicit paid authorization if it requires model inference; publicHTTPS checks cannot substitute."
+  ],
+  "not_implemented_actions": [
+    "No sharedproxy logging config changed",
+    "No new diagnostic gateway or model call started",
+    "No stale environment variables rewritten globally"
+  ],
+  "primary_source_urls": [
+    "https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/v8.0.32/internal/runtime/executor/helps/proxy_helpers.go",
+    "https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/v8.0.32/internal/runtime/executor/helps/utls_client.go",
+    "https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/v8.0.32/internal/runtime/executor/codex_executor_stream.go"
+  ],
+  "agent_api_proxy_boundary_addendum": {
+    "observed_at_utc": "2026-10-19T14:50:27.992218+00:00",
+    "user_clarification": "10808 is no longer intentionally used; repository Agent uses a relay API and may not need an outbound proxy.",
+    "repository_eval_env_base_url": {
+      "present": true,
+      "scheme": "https",
+      "loopback": false,
+      "raw_url_or_credentials_exported": false,
+      "env_file_automatically_loaded_not_assumed": true
+    },
+    "paid_harness_actual_route": {
+      "agent_base_url": "trial-scoped host relay injected by Harbor adapter",
+      "relay_upstream": "http://127.0.0.1:8317/v1",
+      "overrides_eval_env_for_the_trial": true,
+      "relay_to_gateway_uses_direct_HTTPConnection": true,
+      "old_HTTP_PROXY_10808_not_used_by_that_direct_hop": true,
+      "gateway_effective_upstream_proxy": "http://127.0.0.1:7890"
+    },
+    "general_agent_default_client": {
+      "constructor": "OpenAiProvider::new",
+      "inherits_environment_and_system_proxy": true,
+      "composition_uses_default_constructor": true,
+      "remote_relay_reachable_directly_does_not_disable_proxy_inheritance": true,
+      "not_claimed_as_cause_of_paid_gateway_error_frames": true
+    },
+    "code_locations": {
+      "harness_upstream": "scripts/terminal_bench_pilot/run_autonomous_e2e.py:616",
+      "trial_override": "scripts/terminal_bench_pilot/harbor_agent.py:907",
+      "direct_gateway_socket": "scripts/terminal_bench_pilot/credential_relay.py:947",
+      "default_provider_client": "crates/provider-openai/src/lib.rs:309",
+      "compose_provider_constructor": "crates/agent-compose/src/lib.rs:702"
+    },
+    "source_changes": 0,
+    "provider_route_changes": 0,
+    "new_paid_calls": 0,
+    "frozen_evidence_modified": false
+  }
+}

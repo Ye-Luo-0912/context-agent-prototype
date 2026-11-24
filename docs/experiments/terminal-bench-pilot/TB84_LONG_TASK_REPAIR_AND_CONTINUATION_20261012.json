@@ -1,0 +1,80 @@
+{
+  "schema": "tb84.long_task_repair.v1",
+  "status": "LOCALLY_VERIFIED_CONTINUATION_PREPARED",
+  "client_date": "2026-10-12",
+  "observed_at_ms": 1791746707461,
+  "source_manifest_sha256": "0c550b021f5ed26921220af9eca0188e8d0688c24e3700d9a5bd599c64eae394",
+  "elf": {
+    "binary_relative": "target/tb84-native-long-task-repair-20261012/bin/agent-tui",
+    "bytes": 74983624,
+    "sha256": "3edde9009943cbe9fda4aa48b54e9ba74ec81104fdf281d3ec5ca0a0fba83544",
+    "shared_cache": "target/compact-debian12",
+    "debug_symbols": false,
+    "incremental": false,
+    "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+  },
+  "repairs": {
+    "known_usage_overrun": "completed valid usage charged exactly; single-request reported thresholds remain diagnostics in explicit aggregate-budget mode; finite run caps, unknown usage, durable settlement and serial admission remain",
+    "continuation": "full reasoning groups within bounded provider envelope; completed-output token estimate with public-framing floor, unknown estimates price bytes; current window compacts whole oldest reasoning items only after optional history trimming; latest public call/result pairs remain",
+    "memory": "8MiB live continuation envelope shared across up to six carrier exchanges; 9MiB transport envelope; bounded response/unknown fences remain",
+    "restore": "operator-selected complete state copied to a new mutable branch; exact file/envelope SHA; public Core restore is required; no checkpoint editing or automatic effect replay"
+  },
+  "same_task_zero_supplier_proof": {
+    "schema": "tb84.native-restore-acceptance.v1",
+    "native_exit": 0,
+    "expected_task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+    "actual_task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+    "same_task_confirmed": true,
+    "original_directive_preserved": true,
+    "checkpoint_saved": true,
+    "source_files_unchanged": true,
+    "supplier_calls": 0,
+    "tool_side_effects": 0,
+    "runtime_restore_through_public_core": true,
+    "task_completed": false,
+    "private_prompt_printed": false
+  },
+  "continuation": {
+    "identity": "tb84-autonomous-e2e-long-task-resume-v2-20261012",
+    "runtime_parent": "tb83-autonomous-e2e-root-state-repair-20261012",
+    "expected_task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+    "max_decisions": 385,
+    "max_attempts": 446,
+    "input_cap": 15797728,
+    "output_cap": 3240950,
+    "agent_wall_seconds": 28090,
+    "parent_accounting_debit": {
+      "decisions": 15,
+      "local_attempts": 14,
+      "input_including_unknown": 202272,
+      "output_including_unknown": 35850,
+      "unknown_input_retained": 0,
+      "unknown_output_retained": 0,
+      "agent_execution_seconds_debited": 710
+    }
+  },
+  "environment_recreated": true,
+  "old_database_or_process_state_restored": false,
+  "parent_runtime_bytes_unchanged": true,
+  "old_reports_verified": 275,
+  "source_changed_files": 12,
+  "validation": {
+    "windows_native_and_resume": "4 Native + 1 process-death resume passed",
+    "linux_native_and_resume": "4 Native + 1 process-death resume passed",
+    "core_actual_parent_restore": "final ELF in original image, actual TB83 complete checkpoint -> same TaskId and full directive; 1 loopback request, 0 tools, 0 supplier",
+    "input_budget": "8 passed",
+    "contracts_runtime_provider_libs": "204 / 502(1 ignored) / 192 passed before final projection guard; subsequent actual Native validates final guard",
+    "relay": "14 passed including known over-reservation and aggregate hard limit",
+    "runtime_bundle_negative_tests": "3 passed: identity/drift/path/unlisted/automatic replay",
+    "python_related_suite": "71 run, 65 passed, 6 existing opt-in skipped; new runtime continuation tests separate",
+    "workspace_clippy": "all-targets -D warnings passed",
+    "format": "passed"
+  },
+  "limits": [
+    "not remote CI or full business quality proof",
+    "ciphertext cost is planning estimate; actual accounting uses provider reports and byte reservations",
+    "source runtime restored through Core, database/process environment recreated because old original judge finalized load",
+    "cold checkpoints do not replay old opaque credentials",
+    "only original remaining allowance; no historic unknown refund or replay"
+  ]
+}

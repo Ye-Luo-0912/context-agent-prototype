@@ -1,0 +1,433 @@
+# 原生 Runtime：项目会话、搜索、图片和权限
+
+这套能力由 `agent-host` 和 `agent-session` 接入。命名会话各有独立的运行日志、权限账本、上下文、检查点和制品。普通命名会话共享项目文件，新会话可以选择独立工作区。
+
+## 开启和续接会话
+
+从仓库根目录执行 `bash scripts/dist.sh` 或 Windows 的
+`powershell -ExecutionPolicy Bypass -File scripts/dist.ps1`，在
+`dist/<version>/` 生成四个原生入口和校验清单。运行命名会话使用包根目录的
+`agent-session`，IPC 使用同目录的 `agent-host`，选用 `"context": "service"` 时
+会启动包内的 `agent-context-service`。有兼容 .NET SDK 时同时生成 `desktop/`，
+桌面启动器可从包根目录找到 Host。可以用 `agent-session --help` 和
+`agent-host --help` 离线检查入口。
+
+在工作区外准备操作员设置，例如 `D:/agent-config/project.json`：
+
+```json
+{
+  "schema": "agent.session.v1",
+  "workspace": "D:/work/project",
+  "state_dir": "D:/agent-state",
+  "max_decisions": 24,
+  "timeout_secs": 180,
+  "environment": {
+    "AGENT_WEB_FETCH": "1"
+  }
+}
+```
+
+供应商密钥由宿主从进程环境取得；`agent-session` 还可从操作员设置引用的 `env_file` 取得。示例的路径应按实际项目替换；`state_dir` 是命名会话的根目录，父目录须已存在。
+
+```powershell
+agent-session --settings=D:/agent-config/project.json --session=review --interactive-approvals
+agent-session --settings=D:/agent-config/project.json --list-sessions
+agent-session --settings=D:/agent-config/project.json '--search-sessions=缓存检查'
+agent-host --workdir D:/work/project --sessions-root D:/agent-state --session review
+agent-host --workdir D:/work/project --sessions-root D:/agent-state --search-sessions '缓存检查'
+```
+
+两个入口打开同一命名会话时使用同一把锁。重开会话先验证并恢复检查点，再接收新输入。已有会话不接受 `--goal`，避免在重连时重新提交任务；用返回的任务 ID 发 `steer` 或 `continue`。普通模型回答仍不等同于持久任务完成。历史记录、待恢复状态或检查点损坏会给出错误，不能据此静默建立一条新会话。
+
+### 启动时加载工作规则
+
+默认系统提示词来自随宿主打包的 Markdown 策略。`agent-session` 的操作员 JSON 可以设置 `"system_policy_file": "D:/agent-config/workflow.md"`。对应的 IPC 宿主参数是 `--system-policy-file D:/agent-config/workflow.md`。文件以 UTF-8 编写，采用绝对路径，放在 Agent 工作区和运行状态目录之外，最多 8 KiB。宿主启动时读一次并追加到内置规则。配置的文件无法校验时，启动会报告错误。
+
+`agent-session --check-settings`、`session_ready` 和 `agent-host` 启动日志都提供 `system_policy_sha256`，可用来核对本次实际采用的规则。编辑文件后，下次启动读取新内容。任务状态和提案继续由 Runtime 作为数据发送，重开会话时仍按原任务、权限和预算检查是否可以续跑。
+
+## 为新会话分配独立工作区
+
+```powershell
+agent-session --settings=D:/agent-config/project.json --session=review-a --isolated --check-settings
+agent-session --settings=D:/agent-config/project.json --session=review-a --isolated --interactive-approvals
+agent-session --settings=D:/agent-config/project.json --session=review-a --interactive-approvals
+agent-host --workdir D:/work/project --sessions-root D:/agent-state --session ipc-review --isolated
+```
+
+首次使用 `--isolated` 时，宿主在该命名会话下建立一份封存基线和一份可写工作区，并绑定一个 Task ID。基线取自分配时的项目文件，包括当时的本地编辑。现有快照规则排除 `.git`、`.focus-agent`、`target` 和 `node_modules`，默认允许最多 20,000 个文件、256 MiB 总量和 16 MiB 单文件。大型项目可以把 `workspace` 指向准备好的源码目录。副本没有 Git 工作树元数据，差异交付需要单独处理。
+
+以后按原项目路径和名称重开即可。会话会验证原分配和每个保留检查点的工作区绑定。已有共享会话要改用隔离模式时，请使用新名称。隔离模式已记录后，分配缺失、快照损坏或有多个分配都会阻止启动。
+
+`--check-settings` 中的 `session_plan` 显示计划使用的模式、已存在的分配及校验通过的检查点。检查无需启动模型或创建任务目录。实际启动成功后，`session_ready` 提供 `task_workspace` 和 `resumed_from_checkpoint`。用原操作员设置重开命名 `agent-session` 时，可以凭匹配的持久预算继续原 Task，累积决策数和原截止时间随任务保留。宿主如果死在已确认用量和预算更新之间，Runtime 会核对最后一条持久用量回执与原检查点、Task、回合和操作身份，再恢复预算。
+
+`status.autonomous_recovery` 提供用量阶段、原 Task、派发回合、操作 ID、已用决策数和截止时间。用量待核对、检查点缺失或策略不匹配时，`continue_readiness` 为 `recovery_required`，仍可查询状态和制品。若 Core 保持恢复围栏，启动回执 `session_recovery_required` 提供检查点 Task、Core 原因以及最多 16 个需要恢复的操作。普通 IPC 宿主仍拒绝接管带自主预算的共享或隔离命名会话。
+
+请求用量未知时，操作者可以用 `--resume-with-unknown-usage=<Task ID>` 重开原命名会话，再提交同一 Task 的 `continue`。这一入口适用于受决策数和截止时间约束、且未启用宿主累计用量账本的会话。最新派发的身份、已用计数和检查点必须与持久记录一致。最新派发已有用量结算时，可以保留较早的未知用量继续执行。最新派发本身用量仍未知时，同一运行的检查点必须覆盖其可重试的传输失败终态，日志还必须证实每次发送均已结束、未接纳模型输出。突然退出留下的在途请求继续触发恢复围栏。
+
+Runtime 写入 `autonomous_usage_gap_resume_authorized`，记录依据对应的派发，保留未知用量及已用额度。后续决策使用原指令、原截止时间和正常权限及恢复检查。
+
+`timeout_secs` 从创建任务开始计时，并约束在途模型、工具和 Context 工作。到期发出 `turn_cancelled`，其 `reason` 为 `deadline`。清理使用独立等待时间，`status.pending_tool_cleanup_operation_id` 在有工具待确认清理时提供原操作身份。JSONL 的 `status`、`cancel`、`approvals` 和 `approval_respond` 可以在普通命令等待期间先回包。客户端按请求 `id` 关联回执。
+
+对正在执行的回合，`cancel` 经过取消屏障后才确认 `cancelled`。如果已进入最终提交，JSONL 返回 `commit_in_progress` 和该回合的身份，IPC 返回 `work.turn_commit_in_progress`，其中 `effect_state` 为 `not_applied`。原回合继续提交，最终结果以持久事件和快照为准。
+
+### 大型项目的源码范围与离线交付
+
+在操作员设置中添加 `"isolation_sources": ["Cargo.toml", "Cargo.lock", "crates/agent-workspace"]`，然后用新会话名和 `--isolated` 创建会话。每项是相对于项目根的文件或子树，使用 `/` 分隔。同一个父目录在新分配的路径列表里使用同一大小写。选择会封存进基线。重开时可以省略此字段，或提供同一组路径。空列表沿用整树快照。 `--check-settings` 显示选定范围，实际文件在分配时校验。
+
+关闭会话后导出到项目和隔离分配之外的一个新目录。离线导出和复核可以沿用凭据文件已移走的操作员设置。 `delivery.json` 记录新增、删除、内容和执行位变化。 `before/` 与 `after/` 只保存变更涉及的前后字节，适用于文本和二进制文件。独立复核使用封存基线和交付包重新计算结果树摘要。回执 `verification.json` 证明字节、文件覆盖和执行位一致。任务功能和验收结果继续使用项目自身的验证证据。
+
+```text
+agent-session --settings=D:/agent-config/project.json --session=review-a --export-delivery=D:/agent-deliveries/review-a
+agent-session --settings=D:/agent-config/project.json --session=review-a --verify-delivery=D:/agent-deliveries/review-a
+git -C D:/agent-deliveries/review-a --no-pager diff --no-index --binary --no-ext-diff --no-textconv -- before after
+```
+
+用设置里的 `recipes` 声明项目验收命令，再明确指定配方 ID。验收在由封存基线和交付包重建的临时副本运行，回执保存在会话状态目录。命令结束后，程序确认进程树已清理，再核对交付范围内的字节和执行位。生成文件可放进交付规则排除的 `target/`，以保留输入树一致。
+
+```text
+agent-session --settings=D:/agent-config/project.json --session=review-a --validate-delivery=D:/agent-deliveries/review-a --recipe=project.acceptance
+agent-session --settings=D:/agent-config/project.json --session=review-a --check-delivery-acceptance=D:/agent-deliveries/review-a --recipe=project.acceptance
+```
+
+查询会重新复核交付字节，并读取该配方的最近一次结果。换用另一份有效交付，或修改配方定义，都会得到 `stale`。命令返回 0 表示当前交付与配方匹配到通过回执，2 表示结构化的其他状态，1 表示输入、存储或完整性错误。回执记录当时执行的验收结果。验收命令以本机操作员身份运行，Task 的完成仍走 Core 的验收流程。
+
+#### Linux 离线验证配方
+
+在工作区外的操作员设置中给需要离线执行的 `recipes` 条目添加 `"sandbox": "linux_offline"`。
+例如，已安装 pytest 的项目可以声明以下配方。
+
+```json
+{
+  "id": "project.tests",
+  "description": "Run the installed Python test suite offline",
+  "revision": "v1",
+  "argv": ["/usr/bin/python3", "-B", "-m", "pytest", "-p", "no:cacheprovider"],
+  "reuse": "task_scoped",
+  "source_read_only": true,
+  "sandbox": "linux_offline",
+  "timeout_ms": 120000
+}
+```
+
+该设置应用于 `verify.run`、宿主刷新证明和 `--validate-delivery`。模型仍只选择 `recipe_id`。
+此模式需要 x86_64 或 aarch64 Linux、Landlock ABI 3 及 seccomp。
+Windows 拒绝该配置，Linux 若无法安装限制则拒绝启动目标进程。
+成功启动并返回的工具元数据和离线执行回执含 `sandbox: linux_offline`。
+既有配方省略此字段时使用 `host`，沿用主机环境与进程管理。
+
+配方以清理后的环境启动，保留声明的环境变量并清除供应商密钥。子进程默认使用
+`/usr/bin:/bin`，配方可以声明 `PATH`。`TMPDIR`、`TMP`、`TEMP`、`CARGO_TARGET_DIR`
+和 `XDG_CACHE_HOME` 由宿主指向本次的临时目录，构建工具可以读取预装依赖。
+Landlock 限制打开普通文件写入、截断和创建文件的位置。Seccomp 禁止建立外部
+socket 连接，保留用于本地 IPC 的匿名 Unix 流式和顺序包式 socket pair。编译产物可以在同一个验证临时目录的子目录之间发布，子进程可以重定向输出到 Linux 的 `/dev/null`。工作区、其他设备和运行状态继续受文件权限约束。进程组退出确认后，临时目录才可清理。
+该模式允许读取宿主文件。CPU、内存和任务数可用下方的 `resources` 配置。Landlock ABI 3
+下，同用户信号、文件权限或时间戳等元数据操作仍受普通 OS 权限控制。
+[Landlock](https://docs.kernel.org/userspace-api/landlock.html)、[seccomp](https://docs.kernel.org/userspace-api/seccomp_filter.html)
+
+#### 限制验证进程可读取的文件
+
+在 Linux 配方里设置 `"sandbox": "linux_offline_read_confined"`，即可在离线模式上
+增加文件读取、目录打开和程序执行的范围限制。Runtime 允许读取当前项目、当次临时目录、
+已解析的启动程序和标准系统工具链目录。项目源码仍以只读方式使用，构建和临时输出写入临时目录。
+
+虚拟环境、预装在自定义路径的依赖和独立裁判文件可用 `sandbox_read_roots` 声明。例如，
+独立验收需要读取 `/opt/project-judge/check.py` 和其测试数据时，可以把两条路径分别列出。
+路径由操作员在工作区外的设置中声明，子进程和模型参数不能扩大范围。
+
+```json
+{
+  "id": "project.acceptance",
+  "description": "Check the delivered tree with an independent judge",
+  "revision": "v1",
+  "argv": ["/usr/bin/python3", "-B", "/opt/project-judge/check.py"],
+  "reuse": "task_scoped",
+  "source_read_only": true,
+  "sandbox": "linux_offline_read_confined",
+  "sandbox_read_roots": ["/opt/project-judge/check.py", "/opt/project-judge/fixtures"],
+  "timeout_ms": 120000
+}
+```
+
+将 `state_dir` 放在项目之外。任何读取根目录如果覆盖 Runtime 状态，配方会拒绝启动。
+`verify.run`、宿主刷新证明和离线验收均使用所选配置。独立验收时，项目根自动指向由交付包
+重建的目录。成功启动后的工具与验收回执记录 `linux_offline_read_confined`。
+读取规则保护文件内容和目录枚举。文件存在性、部分元数据操作和宿主资源总量仍由现有 OS
+权限与部署环境控制。允许列表中的文件对象可能有多个硬链接路径。
+[Landlock 文件权限](https://docs.kernel.org/userspace-api/landlock.html)
+
+#### 限制验证进程树的资源
+
+Linux 离线配方可以在操作员设置中加入 `resources`。下例允许整棵验证进程树使用半个 CPU
+的调度带宽、128 MiB 内存和最多 8 个任务，并限制普通文件大小和临时目录总占用。
+`max_tasks` 按内核任务计数，包括线程。`max_file_bytes` 和 `max_scratch_bytes` 可分别省略。
+
+```json
+"resources": {
+  "cpu_millis": 500,
+  "memory_bytes": 134217728,
+  "max_tasks": 8,
+  "max_file_bytes": 8388608,
+  "max_scratch_bytes": 16777216
+}
+```
+
+启动宿主前，将 `AGENT_VERIFICATION_CGROUP_PARENT` 设为已委派的 cgroup v2 绝对路径。
+宿主进程应在该委派范围内，父 cgroup 须启用 `cpu`、`memory`、`pids` 并允许创建子组。
+例如，可以在支持用户级委派的 systemd 环境里打开一条专用命令行，再在其中启动或重开会话。
+
+```sh
+systemd-run --user --scope -p Delegate=yes /bin/bash
+scope="/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)"
+mkdir "$scope/host"
+printf '%s\n' "$$" > "$scope/host/cgroup.procs"
+printf '+cpu +memory +pids\n' > "$scope/cgroup.subtree_control"
+export AGENT_VERIFICATION_CGROUP_PARENT="$scope"
+```
+
+`verify.run`、宿主刷新证明和离线验收均在目标程序运行前加入新的子 cgroup。
+设置配额或加入失败会拒绝执行。进程树退出确认后清理该子组。回执记录实际启用的 `resource_limits`
+和可读取的内核计数 `resource_usage`。内存策略禁用该子组的 swap 并启用 OOM 组处理。
+`max_file_bytes` 使用 `RLIMIT_FSIZE`。设置 `max_scratch_bytes` 后，Runtime 为本次配方创建
+独立的 tmpfs，按 Linux 页大小向下取整，最小为一页，同时限制 inode 数。累计分配写满时，
+内核返回 `ENOSPC`，包括多个文件都低于单文件上限的情况。分配的 tmpfs 页计入配方的内存
+限制，`memory_bytes` 需要同时容纳程序与临时数据。此配置需要 Linux 允许创建用户和挂载
+命名空间。启动失败会拒绝执行配方。私有挂载随进程树退出释放，Runtime 确认退出后删除
+宿主侧临时目录。省略 `max_scratch_bytes` 时，临时目录容量取决于
+宿主文件系统。
+[Linux cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html)、[systemd 资源控制](https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html)、[Linux tmpfs](https://docs.kernel.org/filesystems/tmpfs.html)
+
+#### 宿主崩溃后的验证资源
+
+配置了 `resources` 的 Linux 验证会在会话状态下持久记录宿主身份、cgroup 和临时目录，
+绑定资源后才启动配方。用原状态目录重开会话时，Runtime 只处理已失效宿主拥有的记录。
+它核对记录中的 cgroup，终止其中的后代并确认已退出，再回收临时目录。已绑定的 cgroup
+在同一系统启动周期内无法访问时会保留记录并报告错误。正在运行的其他会话仍持有其资源。
+
+离线交付验收使用同一命名会话的持久状态回收其临时重建目录。重开只处理资源，
+验收回执保留原记录。若 Core 仍有未结算操作，`agent-session` 输出 `session_recovery_required`
+后退出。中断的配方仍需要操作员按原任务的恢复状态处理。
+
+#### Windows 离线验证配方
+
+在 Windows 配方中设置 `"sandbox":"windows_offline_read_confined"`，供 `verify.run`、宿主证明刷新和离线交付验收使用。Runtime 准备只读工作区副本，`sandbox_read_roots` 可声明所需的外部解释器、运行库或额外输入。能解析到已暂存根的绝对路径参数会指向副本。`AGENT_VERIFICATION_SCRATCH`、`TEMP`、`TMP` 和 Runtime 设置的工具缓存目录都指向本次 AppContainer 的临时目录。
+
+每次启动使用独立的最小权限 AppContainer 和 Job。AppContainer 省略网络能力，子进程只继承标准输入、输出和错误句柄。Job 在目标开始运行前绑定。填写 `resources` 时，`cpu_millis` 和 `memory_bytes` 约束整个 Job，`max_tasks` 在 Windows 上计数进程。[AppContainer](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer) [Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)
+
+设置 `max_file_bytes` 或 `max_scratch_bytes` 会启用专用的内存暂存卷。前者限制单个文件的分配和逻辑长度，后者限制卷上所有文件的累计分配。已删除但还持有打开句柄的文件继续占用配额。只设置单文件限制时，卷容量取 `memory_bytes`，为 Runtime 持有的暂存数据提供有限上限。暂存数据由 Runtime 持有，子进程仍受自身 Job 的内存限制。
+
+硬配额模式需要 64 位 Dokan 2.2 用户库和匹配的驱动 ABI。Runtime 从系统目录查找 `dokan2.dll`，也可由宿主通过绝对路径 `AGENT_VERIFICATION_DOKAN_DLL` 指定可信库。加载、挂载或启动前的完整性降级失败时，配方报错退出。配额卷给当前 AppContainer 的专用 SID 授予访问权，进程以 Untrusted 完整性运行，普通 Profile 和 Low 完整性文件目录的写入受 Windows 约束。[Dokan API](https://github.com/dokan-dev/dokany/blob/v2.2.0.1000/dokan/dokan.h) [Windows 完整性控制](https://learn.microsoft.com/en-us/windows/win32/secauthz/mandatory-integrity-control)
+
+宿主在启动之前持有资源记录的文件锁。配方退出后，在确认 Job 没有后代之后回收暂存和 AppContainer。重开状态目录时只回收已解除宿主持有的资源，仍运行的会话拥有各自的锁。
+
+配额卷挂在专用 Profile 的 `Temp` 下。宿主崩溃后的回收先确认 Job 已退出，再非递归地移除该 Profile 的挂载链接，最后回收暂存副本和 Profile。[Windows 目录链接删除](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-removedirectoryw)
+
+### 会话和工作区搜索
+
+离线搜索每页扫描最多 8 条命名会话，覆盖名称、任务目标、保留指令及已落盘的对话正文。`messages` 返回命中的运行 ID、事件序号和角色。长用户输入按已封存正文核对。现代日志的助手消息以耐久回合提交为界，旧日志可使用旧版的回合完成事件。
+
+有 `next_after` 时，把它原样作为 `--sessions-after` 的值。游标绑定项目和原查询，可以在两个入口间交替使用。旧版按会话名续页的参数仍可接受。查询在有界工作量内向前推进，跨分卷的扫描按稳定身份排序。`coverage.pending` 表示当前会话还有下一页。丢失、截短、替换或损坏的来源会留下缺口，`history_incomplete` 记录受影响的会话。`unavailable` 表示会话或检查点无法取得可信内容。翻页期间发现分卷清单改变时，继续返回能验证的后继命中，同时将覆盖标为不完整。
+
+宿主在会话状态目录保存分卷清单和可重建的区间索引。热路径按文件身份和版本复用派生索引，返回命中前读取原始事件核对。文件追加时复核旧区间，继续索引新字节。`source_bytes`、`index_bytes` 和区间复用次数可用于比较首次建索引和重复查询。工作区文件搜索 `search.grep` 续扫沿用原查询与过滤条件。上下文历史由 `context.manage` 查询。
+
+### 注册 Cargo 集成验证目标
+
+`verify.run` 按宿主登记的配方 ID 执行。`agent-session --check-settings` 的 `verification_recipes` 和工具说明会显示各配方声明的编译、单元测试或集成测试范围。若已有受信的 `cargo test` 配方，可以在操作员 JSON 的顶层登记目标。
+
+```json
+{
+  "cargo_integration_targets": [
+    {
+      "base_recipe": "rust.workspace-test",
+      "package": "agent-compose",
+      "target": "history_endurance"
+    }
+  ]
+}
+```
+
+宿主生成 `rust.integration.agent-compose:history_endurance`，用 `-p agent-compose --test history_endurance` 选择目标，继承基础配方的工具链、限时、环境及隔离。Cargo 在运行时查找目标，因此宿主可预先登记任务准备新增的测试。IPC 宿主可用 `--cargo-test agent-compose:history_endurance` 登记同一类目标。所有执行仍通过 Core 对实际命令的审批。
+
+需要现成夹具的配方可以声明 `prerequisites.workspace_fixtures`，路径须在工作区内，启动前会检查文件。Linux 离线配方会拒绝声明 `prerequisites.nested_process_groups` 的配置。集成测试的生成文件可写入 `std::env::temp_dir()`，离线配方会提供并回收自己的临时目录。
+
+### 按需发现工具和定位源码
+
+模型请求带基础工具和当前决策需要的 Schema。额外工具走
+`capability.manage` 的 `search`，用关键词或角色找能力，然后用 `load`
+和结果里的精确名称把对应 Schema 纳入后续决策。已经知道准确名称时可直接请求加载。
+较长的结果按相关性分页。将返回的 `next_cursor` 传给下一次 `search`，
+并沿用相同查询和角色。匹配结果改变时重新从第一页搜索。首个多页结果还可通过返回的
+制品引用查看完整排名。
+加载只改变模型可见的工具集合，调用仍由 Core 检查权限、审批和 effect 身份。
+工具可以反复使用，任务总预算和扫描、输出的资源上限各自适用。
+
+`code.symbols` 支持工作区相对文件或目录。默认列出词法定义，设置
+`"mode": "references"` 和精确标识符可找跨文件提及。引用结果可能包含声明、注释和字符串，
+由调用方结合源码判断绑定关系。每个命中文件带有与 `fs.read` 一致的修订摘要，
+未读、超限和部分扫描会显式显示。模型需要编辑时先读取当前源码和锚点。
+
+失败的 `verify.run` 会从捕获的日志尾部提取工作区位置和短错误摘要，
+完整捕获可通过返回的制品引用读取。`code.diagnostics` 可以展开识别到的位置，
+返回当前源码片段及其修订。日志位置描述测试报告中的观察，
+当前源码修订来自随后实际读取的文件。
+
+项目明确要求每次决策都提供符号工具时，可在 `agent-session` 的设置中加入
+`"required_tools": ["code.symbols"]`。非空 `always_loaded_tools` 指定完整的
+常驻列表，设置时请列出工作流所需的全部常驻工具。
+
+### 项目语义索引
+
+配置 `AGENT_SEMANTIC_INDEX` 后，目录可发现 `code.navigate`。设置值是模型工作区
+之外的绝对 bundle 路径，也可以写在 `agent-session` 设置的 `environment` 里。
+用 `fs.read` 或 `code.symbols` 定位源文件，然后将相对路径、从 1 开始的行和
+Unicode 字符列、文件修订 `base_revision` 交给 `code.navigate`。
+`op` 可选 `definition` 或 `references`。同名符号按 SCIP 符号身份区分。
+
+由宿主从稳定的源码副本运行对应语言的索引器。先把索引使用的工作区源码与项目
+配置路径写成 UTF-8 列表，每行一个以 `/` 分隔的相对路径。下面的 `before.json`
+和 `navigation.json` 应位于模型工作区之外。已有文档列号编码时可省略
+`--position-encoding`。这里的 `utf16` 是本地验证用的 scip-python 0.6.6
+导出所需的设置。
+
+```text
+python scripts/prepare_semantic_index.py capture --workspace <project> --paths-file <inputs.txt> --output <before.json>
+scip print --json <index.scip> > <index.json>
+python scripts/prepare_semantic_index.py bundle --workspace <project> --before <before.json> --scip-json <index.json> --position-encoding utf16 --output <navigation.json>
+```
+
+`capture` 在运行索引器之前执行。已绑定的输入发生变化时重新生成 bundle 并替换
+原文件，后续调用会读取新索引。`stale_source` 表示调用的位置基于旧修订，
+`stale_index` 表示索引输入已变。`indexed_files` 的覆盖范围仅限导出的文件，
+依赖、项目配置及文件集合变化后由宿主重新索引。工具在本地读取并验证 bundle，
+现有词法导航适合尚无索引的文件。[SCIP CLI](https://github.com/scip-code/scip/blob/v0.10.0/docs/CLI.md)
+
+在希望固定索引修订的会话里，可以把 `bundle` 命令的 `--output` 换成
+`--pinned-dir <现有的宿主目录>`，将打印的 `scip-sha256-<64 位小写十六进制>.json`
+绝对路径填入 `AGENT_SEMANTIC_INDEX`。发布使用目录内硬链接，已验证 NTFS 和 ext4。
+Runtime 第一次读取时校验完整 SHA-256，
+后续查询复用这个已验证的索引。每次仍核对所有已声明的源码和配置输入。
+即使承载文件被替换，当前进程也继续使用已选的修订。需要切换时，生成新的
+摘要路径并用新配置重开 Runtime。需要同进程刷新时，用普通文件名和 `--output`。
+
+Rust 项目可在稳定源码副本上运行
+`rust-analyzer scip <project> --output <index.scip>`。有列号编码的
+rust-analyzer 导出可直接打包。大工作区可以选取需要导航的文档分片，
+并在 bundle 中保留影响这些符号解析的全部分析输入。当前单包上限为
+16 MiB 和 250,000 个 occurrence。对同一 bundle，Runtime 复用已解析的符号索引，
+查询时仍按实际字节核对所有声明的输入。工具输出元数据的 `navigation_metrics`
+分别记录索引读取与哈希、解析、符号查找和源码核对时间；
+`pinned_bundle_cache_hit` 表示命中固定修订的已验证索引。
+[rust-analyzer SCIP 参数](https://github.com/rust-lang/rust-analyzer/blob/2026-09-21/crates/rust-analyzer/src/cli/flags.rs)
+
+## 配置外部服务
+
+| 原生工具 | 宿主配置 | 返回 |
+| --- | --- | --- |
+| `web.search` | `BRAVE_SEARCH_API_KEY`；或设置 `AGENT_WEB_SEARCH_MODEL` 并使用支持 Responses Web Search 的 `OPENAI_BASE_URL` / `OPENAI_API_KEY` | 来源 URL 与摘要。Brave 支持站点、时效和翻页；Responses 支持站点过滤并要求实际搜索与引用。 |
+| `web.fetch`、`image.fetch` | 配好网页搜索时随之提供；也可用 `AGENT_WEB_FETCH=1` 单独打开，或用 `0` 关闭 | 直接访问一个公网 HTTPS 地址，封存文本源码或图片。连接只使用经检查的公网地址，不跟随重定向。 |
+| `image.search` | `BRAVE_SEARCH_API_KEY` | 原图、缩略图和来源页 URL。需要图片字节时用 `image.fetch`。 |
+| `image.describe` | `AGENT_VISION_MODEL`、已有 `OPENAI_BASE_URL` / `OPENAI_API_KEY`；用 `AGENT_VISION_PROTOCOL=chat_completions` 或 `responses` 固定接口 | 通过实际 PNG/JPEG/WebP 字节取得视觉回答，支持工作区路径或本会话的已封存制品。 |
+| `image.generate` | `AGENT_IMAGE_MODEL`，默认沿用现有 OpenAI 兼容端点；独立图像服务需要同时设置 `AGENT_IMAGE_BASE_URL`、`AGENT_IMAGE_API_KEY` | 调用 Images API 生成一张 PNG，要求供应商返回 `b64_json`，封存实际字节并返回 `artifact://`。 |
+| `image.edit` | `AGENT_IMAGE_RESPONSES_MODEL`，使用同一图像端点配置，要求端点支持 Responses 图像生成工具 | 上传经审批的源图及编辑提示，封存返回 PNG。 |
+| `image.start`、`image.status` | `AGENT_IMAGE_RESPONSES_MODEL`，同时要求端点支持 Responses 后台模式 | 启动单个供应商作业，进行中时返回封存回执。用回执查询原作业，完成后取得封存 PNG。后台模式在供应商处保存作业状态。 |
+
+原生工具只在配置相应能力后进入工具目录。模型可以用 `capability.manage` 查找和装载。供应商 URL 使用 HTTPS；本机服务和测试可用回环 HTTP。配置兼容接口不代表网关已经确认支持对应模型、视觉或生图 API。图片下载和视觉输入上限为 8 MiB，生成 PNG 上限为 12 MiB。生成结果不直接写入项目目录。
+
+接口参考：[Brave Web Search](https://api-dashboard.search.brave.com/api-reference/web/search/get)、[Brave Image Search](https://api-dashboard.search.brave.com/api-reference/images/image_search)、[OpenAI Web Search](https://developers.openai.com/api/docs/guides/tools-web-search)、[OpenAI 视觉](https://developers.openai.com/api/docs/guides/images-vision)、[Responses 图像工具](https://developers.openai.com/api/docs/guides/tools-image-generation) 和 [后台模式](https://developers.openai.com/api/docs/guides/background)。
+
+## 权限和结果
+
+Core 校验宿主绑定并决定权限。工具是否出现在目录或模型提示里，不影响授权。默认非交互入口仅允许只读以及操作员给出的限额授权。宿主的 `--read-only` 禁止外部调用；交互宿主和 `agent-session --interactive-approvals` 可以逐次允许或拒绝。
+
+JSONL 客户端发送 `start` 后，收到 `approval_requested` 会看到工具、风险类别和实际参数。可以用 `approvals` 重读仍待处理的请求，再发送：
+
+```json
+{"id":"decision-1","command":{"op":"approval_respond","request_id":"<pending-request-id>","decision":"Allow"}}
+```
+
+`Deny` 拒绝本次请求。已应答、取消或过期的请求失效。定时执行需要搜索时，操作员可在外部 settings 给 `web.search` 或 `image.search` 配置精确工具名的 `ExternalRequest` grant，填写 `target.external_tool`、`constraint.max_runs`（1–1000）及 `expires_at_ms`。命名会话的有限次授权由 Core 在放行前持久扣减。重开时，`session_ready.finite_grants` 显示可核对的剩余次数，`withheld_finite_grants` 统计缺少匹配凭据或已过期的条目。旧会话中无法核对的次数，以及用完的次数，可由 `--interactive-approvals` 逐次接管。图片上传、生成和任意网址获取都要求逐次确认。
+
+工具记录外部请求的预约、发送和确认。对端是否收到或执行无法确认时保留恢复状态，不重发请求。网页和供应商正文作为外部证据处理。要下载制品，IPC 用 `work.artifact`，JSONL 用同一个分页读取实现，例如：
+
+```json
+{"id":"image-1","command":{"op":"artifact","reference":"<artifact://...>","offset":0,"max_bytes":65536}}
+```
+
+读端验证会话的 run 谱系和制品摘要。客户端依 `next_offset` 继续，解码每页的 `content_base64` 拼成文件。
+
+## 任务笔记
+
+当前任务可从 `capability.manage` 搜索、检查并加载 `task.notes`。笔记保存稳定 ID、修订号、类型、简短解释，以及原工具结果的 run、turn、call ID、摘要、结果摘要哈希、封存制品和源码修订。工具参数示例为
+
+```json
+{"op":"put","id":"parser-failure","expected_revision":0,"kind":"failure","scope":"sources","text":"旧解析器未正确处理重复 ID，失败日志已定位原因。","evidence_call_ids":["baseline-failed","read-parser"]}
+```
+
+`{"op":"list"}` 列出简短索引，`{"op":"list","id":"parser-failure"}` 读取完整绑定。新增笔记引用当前回合中实际观察过的调用。修改同一笔记可以继续引用它已经保留的来源，原 run、turn 和结果摘要哈希随来源保留。更新时传当前笔记的 `expected_revision`，重复相同写入返回相同修订。
+
+笔记存于原 Task 的 ExecutionState，经过正常安全点写入检查点。每个任务最多 16 条，每条正文最多 400 字符、最多 4 个来源，完整单条上限 8 KiB。预算满时可以更新已有稳定 ID。下一模型请求最多投影四条简短笔记，其余可按 ID 查询。内容以 user-role 数据传递。
+
+笔记的制品核验和日志写入在当前工具操作的后台执行，期间状态查询仍可响应。写入开始前可中断核验。日志刷写已开始时，带身份的取消会返回 `CommitInProgress`。低层中断请求会在确认回执后关闭原回合。已确认笔记进入原 Task，刷写失败会要求恢复。笔记正文仍随正常安全点保存。
+
+笔记默认使用 `scope=task`，绑定保存时的指令身份、摘要和任务内修订。独立于原任务要求、适用条件能由观察来源复核的项目发现可以声明 `scope=sources`。笔记仍是模型主张，实际验证是否可复用由原验证机制判定。
+
+任务笔记与项目查询共用来源评估。视图返回已确认、变化、缺失、未确认和历史观察数量。原生 `fs.read` 的有效行范围和确认不存在的路径可随证据保留。原缺失路径后来出现时报告 `source_changed`。目录快照和未完成的字节复核保留待核对状态。源码修订和任务适用范围各有字段。
+
+同一模型决策前，笔记复用已完成的执行状态版本查询，再按笔记新旧顺序补查最多 32 个额外路径。遇到预算或读取时限时，未确认的来源保持待复核。按 ID 查询可在工具操作内补查该条笔记尚未核对的路径。版本结果只用于当前轮。笔记回执保留在工具协议和运行日志中，冷续跑从原任务检查点重新投影。
+
+## 项目级记忆
+
+使用共享工作区、同一规范项目路径和同一会话状态根的命名会话可以读取已发布的任务笔记。通过 `capability.manage` 搜索并加载 `project.memory`。在 `agent-session` 的操作者配置中设置 `"project_memory_write": true` 可以给当前命名共享项目授予发布和撤回权限。交互审批也可针对一次调用授权，项目身份由宿主绑定。
+
+`capability.manage` 支持一次查找并加载。可以调用 `{"op":"find_load","query":"project memory"}`，在下一次模型决策看到工具的可用状态。精确名字、唯一的大小写或分隔符变体，以及唯一搜索结果都可使用这一操作。未匹配或存在歧义时返回目录结果，不加载工具。普通 `search` 继续只查询目录，工具执行仍走原审批。
+
+当前用户消息提到项目记忆时，启用了该能力的命名共享会话可以在首个模型请求收到一条按需查找提示。提示使用剩余输入预算。实际加载由模型发起，随后按项目作用域检索。
+
+```json
+{"op":"publish","id":"parser-failure","expected_revision":1}
+```
+
+原发布任务可用 `{"op":"withdraw","id":"parser-failure","expected_revision":1}` 撤回已发布修订。撤回后同一修订不能重新发布。共享目录按项目、发布会话、任务和笔记 ID 保留稳定身份与最高修订。最近 128 条提供在线正文，目录保留最多 8,192 个修订身份。写入通过 Core 准入、暂存、提交和带效果身份的恢复。现有目录在首次写入时验证旧摘要并原子升级。
+
+另一个会话可以按词、源码路径或返回的 `memory_id` 检索。
+
+完整的 64 位十六进制记忆 ID 按记录精确查找。词语、路径、符号、配方和中文问题通过词项索引排序，索引按目录字节摘要复用。实际来源状态仍按查询时的观测复核。
+
+```json
+{"op":"search","query":"parser-failure","limit":3}
+```
+
+检索每页最多返回四条，`matching` 是文字匹配总数。结果开头的 `page` 报告当前页的覆盖。整页已失效且仍有候选时，`suggested_next_call` 提供原查询和服务端生成的下一页游标。若响应包含 `next_cursor`，可用原查询和该游标继续，位置按上一页实际显示的行数推进。目录候选或查询变化时，省略过期游标重新查询。
+
+默认检索返回完整证据。可用 `"view":"summary"` 先取带证据数、适用性和修订的摘要。需要详情时，用完整 `memory_id` 查询并核对返回的 `note_revision`。源文件的变化和缺失返回对应路径，封存制品单独报告完整性。`applicability` 同时保留按原任务适用、来源绑定、指令已变或历史依据未知等状态。当前任务的验证和验收仍走原接口。
+
+未命名运行和 `--isolated` 独立工作区继续使用各自的任务笔记。项目记忆保存在会话状态根的项目分区中，位于项目源码目录之外。检索只按宿主已经绑定的项目作用域访问。
+
+## 供应商缓存和维护边界
+
+支持标准 Responses 路由键的端点可以用 `OPENAI_API_PROTOCOL=responses` 和 `OPENAI_PROMPT_CACHE_MODE=responses_keyed`。它给自动前缀缓存提供稳定的短键，保持请求原有的消息、工具和顺序，不发送显式断点。默认兼容模式不发送扩展字段；原有 `chat_keyed` 和 `responses_explicit` 仍是独立能力选项。
+
+默认提示词布局 `protocol_before_context` 下，单独启用 `responses_explicit` 会发送显式模式和零断点。需要滚动写入前缀时，还要配置 `OPENAI_ADAPTIVE_CACHE_CONFIG`，并确认所选端点支持断点、有效期和用量报告。
+
+同一命名会话使用同一个工作区、状态目录、任务和供应商配置时，在两条原生入口间切换保持路由键。主模型与维护调用的键分开。共享端点的不同部署可以用非密钥 `AGENT_CACHE_NAMESPACE` 隔离，不将密钥、路径或任务正文放进线上键。未命名入口未配置新命名空间时沿用原路由键。实际缓存读写仍看供应商用量和请求观察；本机前缀重复不能换算成真实命中率或费用。
+
+最终请求诊断以 `routing_changed` 报告实际发送的 Magpie/OpenCode 会话头发生变化，
+也适用于请求体字节相同的两次调用。诊断回执只给出变化类别，供应商用量另外报告。
+
+### 逐次模型请求对账
+
+原生 Runtime 的 OpenAI 兼容主模型在每次 HTTP 发送前通过 Core 持久写入 `model_attempt` 的 `admitted` 事件。该事件表示请求已获准进入网络边界，宿主中断时用量仍待确认。尝试退出时写入 `settled`，并保留端点实际报告的用量。重试和自动协议回退各有自己的尝试序号，同一个逻辑决策只汇总一次输入、输出和已报告的缓存 token。
+
+有任一尝试缺少完整输入和输出回执时，`model_used` 的已知数字是下界。`/status` 显示获准尝试数、完整回执数、已退出但用量未知的尝试数，以及尚无退出回执的尝试数。可在原 run 的事件日志逐条核对用量。命名会话的持久自主预算要求事件日志。只有能确认原检查点及同一派发的终局对账记录时，才会在重启时补写该次预算回执。`usage_pending` 和 `earlier_usage_unknown` 阻止用原预算冷续跑。
+
+RuntimeActor 编排回合，Core 持有权限和恢复权威，Workspace 管理封存字节。模型工具的参数及副作用边界位于 `tool-runtime/src/native_tools.rs`。HTTP 请求和响应解析位于 `agent-compose/src/native_services/`。更换搜索或图像供应商可在平台层增加适配。`image.status` 只接受本会话可访问的 `image.start` 封存回执，并检查服务端点、模型及返回的作业身份。每次查询按原权限入口审批，作业状态查询和后续交付使用同一回执。
+
+## 本地回归
+
+```text
+cargo test --locked --offline -p agent-tui --test named_sessions
+cargo test --locked --offline -p agent-compose --lib native_services
+cargo test --locked --offline -p provider-openai --lib responses_keyed
+cargo test --locked --offline -p tool-runtime --lib tools::search::tests
+```
+
+会话回归使用本机 HTTP 模型和图像服务：等待外部调用批准，读取 PNG，重启后对照任务 ID、原预算和制品字节，并检查损坏检查点的搜索覆盖。供应商适配回归使用本地 HTTP 响应验证请求格式和解析；请求发送后取消的测试要求在重启时仍保留未确认状态。两组都不需要真实供应商密钥，也不验证实际模型质量、平台计费或供应商缓存命中率。

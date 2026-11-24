@@ -1,0 +1,11 @@
+category,quantity,unit_cny,fixed_cny,total_cny
+venue,1,4400.00,0.00,4400.00
+catering,36,50.00,240.00,2040.00
+insurance,30,19.00,0.00,570.00
+bikes,8,80.00,0.00,640.00
+helmets,5,20.00,0.00,100.00
+rental_delivery,1,0.00,100.00,100.00
+materials,1,0.00,350.00,350.00
+first_aid,1,0.00,240.00,240.00
+printing,1,0.00,180.00,180.00
+reserve,1,862.00,0.00,862.00

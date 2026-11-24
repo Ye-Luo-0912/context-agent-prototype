@@ -1,0 +1,160 @@
+{
+  "scope": "follow-up static review of actual producer->model surface, actor discovery admission, materialization/body rehydration/final packing, and immutable TB81 logs; no new runtime/provider/app calls or source edits",
+  "baseline_request_review": {
+    "request_rounds": 400,
+    "feedback_present_rounds": 55,
+    "packing_omitted_rounds": 271,
+    "body_visible_current_reads": 136,
+    "body_visible_current_matching_hint": 5,
+    "invalid_ranges": 6,
+    "missing_item_id": 5,
+    "missing_item_id_search_unavailable": 5,
+    "wrong_session_ids": 3,
+    "search_available_rounds": 80
+  },
+  "shared_discovery_searches": [
+    {
+      "round": 57,
+      "seq": 1285,
+      "tool": "capability.manage"
+    },
+    {
+      "round": 85,
+      "seq": 1977,
+      "tool": "capability.manage"
+    },
+    {
+      "round": 91,
+      "seq": 2128,
+      "tool": "capability.manage"
+    },
+    {
+      "round": 141,
+      "seq": 3163,
+      "tool": "context.manage"
+    },
+    {
+      "round": 175,
+      "seq": 3981,
+      "tool": "context.manage"
+    },
+    {
+      "round": 177,
+      "seq": 4020,
+      "tool": "context.manage"
+    },
+    {
+      "round": 177,
+      "seq": 4023,
+      "tool": "context.manage"
+    },
+    {
+      "round": 179,
+      "seq": 4065,
+      "tool": "context.manage"
+    }
+  ],
+  "review_facts": [
+    {
+      "source": "crates/agent-contracts/src/tool.rs:715",
+      "fact": "top description cut96 and recursive property annotation removal"
+    },
+    {
+      "source": "crates/agent-contracts/src/discovery.rs:276",
+      "fact": "global user-turn searches8; same fingerprint2; resets only start_turn; query fingerprint excludes context scope/task_id/filter roles and catalog generation"
+    },
+    {
+      "source": "crates/context-simple/src/materializer.rs:1962",
+      "fact": "already removes same-item_id/body copies; should not claim dedup absent"
+    },
+    {
+      "source": "crates/agent-runtime/src/execution/body_cache.rs:92",
+      "fact": "same-path cache insert overwrites prior window within aggregate32KiB/4entry bound; multiwindow retention needs separately measured improvement"
+    },
+    {
+      "source": "crates/agent-runtime/src/actor/model.rs:1421",
+      "fact": "advisory feedback removed before other final packing candidates"
+    },
+    {
+      "source": "crates/agent-runtime/src/prompt.rs:397",
+      "fact": "selected bodies consider visible windows but foreground renders with empty visible windows; cross-source exact window selection needs audit not unconditional hash collapse"
+    },
+    {
+      "source": "crates/agent-runtime/src/actor/tools.rs:290",
+      "fact": "admission counter checks search op before detailed argument validation; TB81 round91 role=inspect search failed schema yet occupied one of8 search-call slots; eight calls must not be called eight successful searches"
+    }
+  ],
+  "slices": [
+    {
+      "id": "A",
+      "objective": "Lossless essential tool-call semantics and clear identifier roles",
+      "keep": [
+        "executable validation keywords",
+        "units, absolute ranges, conditional required args, identifiers",
+        "round-immutable spec and Core authority"
+      ],
+      "compress": [
+        "narrative examples",
+        "duplicate descriptions",
+        "nonessential catalog detail"
+      ],
+      "acceptance": [
+        "actual ModelRequest retains fs.read absolute-inclusive semantics",
+        "context.inspect/fetch require exact item_id",
+        "process.session role distinction and start/poll constraints visible",
+        "unsupported schema keywords still fail closed, no runtime normalization bypass"
+      ]
+    },
+    {
+      "id": "B",
+      "objective": "Remove arbitrary long-user-turn search closure; bound cost without losing lawful discovery",
+      "policy": "available registered read-only discovery remains callable subject to Core/backend availability and total run budget; no automatic increase in run input/output/time/forward or grants",
+      "dedup": "full query filters+provider scope+validated revision; result reuse only when same current meaning proven, explicit reuse metadata; unknown revision means real query",
+      "acceptance": [
+        "more than8 different valid searches in one long turn",
+        "new evidence can be discovered after earlier searches",
+        "scope/task_id/kind/role changes never collapse as identical",
+        "unavailable operation never appears in repair next_arguments"
+      ]
+    },
+    {
+      "id": "C",
+      "objective": "Typed current-request body coverage and task-relevant working set convergence",
+      "scope": "extend existing Context materialization hints, Runtime body cache and final PromptAssembler; do not create new task/context authority or private tool store",
+      "policy": "single body copy per verified resource/revision/exposed range in actual request; preserve all provenance/attempt metadata and protocol tool-result pairing; different revisions and unknown ranges separate; retired working-set facts retain original durable evidence",
+      "acceptance": [
+        "same-version multiwindow retention under same byte cap",
+        "known changes invalidate exact targets, Unknown needs actual revalidation",
+        "partial/omitted bodies never claim full coverage",
+        "resolved/version-obsolete diagnostics leave active projection with evidence; unresolved keep bounded blocker",
+        "required evidence/tool semantics survive; no token cap increase"
+      ]
+    },
+    {
+      "id": "D",
+      "objective": "Budget actionable feedback with all evidence layers instead of first-deleting it",
+      "policy": "one unified bounded candidate view after duplicate elimination; necessary repair/current blockers get compact slots; required evidence still wins, omissions explicitly observable",
+      "acceptance": [
+        "read advice token charge matches final assembly",
+        "high-pressure fixture preserves critical repair without displacing required body",
+        "real same-path feedback coverage improves, not just text grew"
+      ]
+    },
+    {
+      "id": "E",
+      "objective": "Requirement x running-version x time-window verification coverage",
+      "policy": "preserve observed temporal failures; process exit0 and later endpoint tests cannot substitute for migration-period verification; original judge stays independent",
+      "acceptance": [
+        "advice distinguishes startup/steady-state/cutover validations",
+        "evidence matches version/range/time window before settling requirement",
+        "no benchmark-specific test hints or external grader injection"
+      ]
+    }
+  ],
+  "evaluation": [
+    "offline actual-request replay and final-assembly assertions first",
+    "direct behavior tests and affected-module integration",
+    "same fixed-budget fresh original full test only when authorized; no automated successor"
+  ],
+  "status": "DESIGN_REVIEW_ONLY_NOT_IMPLEMENTED"
+}

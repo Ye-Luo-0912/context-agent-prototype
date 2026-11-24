@@ -1,0 +1,224 @@
+{
+  "status": "STARTED_AWAITING_ORIGINAL_GRADE",
+  "preparation": {
+    "status": "PREPARED_VALIDATED_NOT_ADMITTED",
+    "identity": "tb120-autonomous-e2e-original-route-v6-20261020",
+    "source_files": 700,
+    "source_manifest_sha256": "e6689ea75321e3b703cce0a97d91d59b76f39a0c3d8c1047c1afaf2b2fa32284",
+    "source_zip_sha256": "c42b8ffa1c7a3877779519a977e53ddf07b9372a7626ab3c1d6b69dc4e8f886e",
+    "binary_sha256": "dddfdce553dcc399745c6b2760f17209848de142afe1e3d472221ed10746302e",
+    "plan_sha256": "a63e29bd6a33b6500953a8e3c4d485d783cb27d5b15e9dc3d71f43b3d204805e",
+    "policy_differences_from_tb116": {
+      "max_stream_retries_per_request": {
+        "old": 2,
+        "new": 5
+      },
+      "max_consecutive_unknown_attempts": {
+        "old": 3,
+        "new": 6
+      },
+      "stream_retry_base_delay_seconds": {
+        "old": null,
+        "new": 2
+      },
+      "transient_stream_error_policy": {
+        "old": "bounded_request_retry_unknown_breaker_v5",
+        "new": "bounded_request_retry_cooldown_v6"
+      }
+    },
+    "policy_equals_validated_tb119": true,
+    "tb116_harbor_prompt_permission_config_exact_normalized_match": true,
+    "original_grants_match_except_expiration": true,
+    "original_task_files": 40,
+    "task_commit": "452bf305c6daa62fc59061d22133a7cbc7c1572e",
+    "task_tree_sha1": "5821e6e3b25686e6460eaa46faa350ae7ec9dd19",
+    "images": {
+      "task": {
+        "id": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+        "match": true
+      },
+      "verifier": {
+        "id": "sha256:ef8c2eb446624c3e8a37f8487771b5b6dbe853e4b42cac856ef1f518b3a214ac",
+        "match": true
+      },
+      "main": {
+        "id": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+        "match": true
+      },
+      "mysql-db": {
+        "id": "sha256:d891e369a21f2c0f54ecaea012123bc8dfdad77ea20b7fce1aee6c708f608bde",
+        "match": true
+      },
+      "postgres-db": {
+        "id": "sha256:0cdda6e57d8d7b81973e00264b06b38fe3234b7c0f3cb3f0389f691891ce4e7a",
+        "match": true
+      },
+      "customer": {
+        "id": "sha256:1b727c68e903401912f6d3d0abdda91acea53c83d5726c74af8777dfaaa40d2a",
+        "match": true
+      },
+      "redis": {
+        "id": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499",
+        "match": true
+      }
+    },
+    "constructors": {
+      "agent": {
+        "real_harbor_constructor_passed": true,
+        "non_target_root": true,
+        "original_config_unchanged": true,
+        "environment_start_invoked": false,
+        "supplier_calls": 0
+      },
+      "verifier": {
+        "real_harbor_constructor_passed": true,
+        "non_target_root": true,
+        "original_config_unchanged": true,
+        "environment_start_invoked": false,
+        "supplier_calls": 0
+      }
+    },
+    "original_image_abi_passed": true,
+    "controller_files": 9,
+    "source_changes_since_tb119": 0,
+    "rust_source_changes": 0,
+    "exact_ELF_reused": true,
+    "gateway": {
+      "version": "8.0.34",
+      "binary_sha256": "32f0b9c9a4372e63853063b08b4f25a4f41134f514382a44dab15ae1445610ef",
+      "config_sha256": "88a97d4d476e2657a2789070a81fc308c3bf22caaaf2506c064c8dfd700ad906",
+      "gui_config_sha256": "08312d378015044fd6760ceee5dc4a4d2dbf6672924abf34b5afeb08267039bb",
+      "upstream": "http://127.0.0.1:8317/v1",
+      "logical_model": "gpt-6-luna",
+      "upstream_model": "gpt-6-luna",
+      "model_mapping": "none",
+      "proxy_uses_7890": true,
+      "proxy_uses_10808": false,
+      "request_retry": 3,
+      "bootstrap_retries": null,
+      "codex_bootstrap_buffering": false,
+      "request_log": false,
+      "logging_to_file": false,
+      "observed_at_utc": "2026-10-19T17:54:29.522643+00:00",
+      "shared_config_modified": false,
+      "invoice_verified": false,
+      "usage_correlation_limit": "Gateway accounting is not a vendor invoice; another client may share this model/credential."
+    },
+    "all_new_evidence_outside_target": true,
+    "evidence_relative": "experiment-evidence",
+    "supplier_calls": 0,
+    "free_validation_reference": "TB119_ORIGINAL_GATEWAY_RETRY_RECOVERY_20261020",
+    "free_validation": {
+      "windows": "167passed+1skipped/168",
+      "linux": "168passed/168",
+      "native_cases": 3,
+      "hard_timeout_checkpoint_limit": "Pre-turn only, not newly retained final checkpoint",
+      "full_workspace_CI": false
+    },
+    "budgets": {
+      "max_decisions": 400,
+      "max_attempts": 460,
+      "input_cap": 16000000,
+      "output_cap": 3276800,
+      "agent_wall_seconds": 28800,
+      "host_max_seconds": 32400
+    },
+    "retry_policy": {
+      "global_retries": 60,
+      "per_request_retries": 5,
+      "consecutive_unknown": 6,
+      "base_delay_seconds": 2,
+      "cooldown_floors": [
+        2,
+        4,
+        8,
+        16,
+        32
+      ],
+      "headroom_requests": 1
+    },
+    "historical_pre_tb107_raw_unavailable": true,
+    "legacy10808_clean_child_verified": true,
+    "source_manifest_matches_current_worktree": true,
+    "automatic_paid_successor": false,
+    "prepared_at_utc": "2026-10-19T17:54:30.137813+00:00"
+  },
+  "observation": {
+    "status": "REAL_RUNTIME_MODEL_AND_TOOLS_OBSERVED",
+    "identity": "tb120-autonomous-e2e-original-route-v6-20261020",
+    "observed_at_utc": "2026-10-19T18:12:17.540024+00:00",
+    "host_started": {
+      "identity": "tb120-autonomous-e2e-original-route-v6-20261020",
+      "pid": 1530,
+      "ppid": 1,
+      "uid": 1000,
+      "cgroup": "0::/system.slice/context-agent-e2e-e47352e05eb8d5fd602337c3.service",
+      "started_at_ms": 1792432595474
+    },
+    "trial": "live-database-cutover__mK5ywAE",
+    "task_id": "d0449f26-e462-47b8-b714-bda9356e84d2",
+    "run_id": "948574db-266c-42f7-8cc4-3367c0b0d5fe",
+    "first_model_started_at_ms": 1792432631124,
+    "observed_event_counts": {
+      "model_started": 19,
+      "model_used": 18,
+      "tool_started": 30,
+      "tool_finished": 30,
+      "failure": 0
+    },
+    "actual_relay_ledger_opened_limits": {
+      "input_cap": 16000000,
+      "max_consecutive_unknown_attempts": 6,
+      "max_requests": 460,
+      "max_retryable_stream_retries": 60,
+      "max_stream_retries_per_request": 5,
+      "output_cap": 3276800,
+      "reported_output_limit": 24576,
+      "reported_total_limit": 65536,
+      "requested_output": 16384,
+      "retry_headroom_requests": 1,
+      "stream_retry_base_delay_seconds": 2
+    },
+    "actual_config_sha256": "daaf33031db6ef2fe1a54baeb193e9b947cc7007327cc7f83d24e243effb896a",
+    "source_plan_ELF_locks_verified_at_admission": true,
+    "initial_checkpoint_valid": true,
+    "initial_task_completion_policy": "operator_closure_only",
+    "host_environment_snapshot": {
+      "observed_at_utc": "2026-10-19T17:57:19.823121+00:00",
+      "identity": "tb120-autonomous-e2e-original-route-v6-20261020",
+      "host_pid": 1530,
+      "host_proxy_environment": [],
+      "model_processes": [
+        {
+          "container_id": "9235c0e25975",
+          "pid": 3386,
+          "proxy_environment": []
+        }
+      ],
+      "legacy10808_found": false,
+      "read_only_process_metadata": true,
+      "candidate_commands_or_probes": 0
+    },
+    "original_grade": null,
+    "task_completed": false,
+    "no_completion_claim": true,
+    "observer_aggregate_may_lag": true,
+    "source": "Direct read of complete event/ledger lines; no writes to run artifacts",
+    "application_probes": 0,
+    "control_messages": 0
+  },
+  "monitor": {
+    "automation_id": "tb120",
+    "identity": "tb120-autonomous-e2e-original-route-v6-20261020",
+    "status": "ACTIVE",
+    "read_only": true,
+    "automatic_successor": false,
+    "windows_host_relative": "experiment-evidence/windows-host-e47352e05eb8d5fd602337c3",
+    "tool_acknowledgement": "Created automation in the app."
+  },
+  "recorded_at_utc": "2026-10-19T18:13:12.682535+00:00",
+  "original_grade": null,
+  "no_completion_or_repeat_improvement_claim": true,
+  "source_reverified_after_start": 700,
+  "final_report": "TB120_ORIGINAL_ROUTE_V6_RETEST_FINAL_20261020.md"
+}

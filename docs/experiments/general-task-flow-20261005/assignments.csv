@@ -1,0 +1,11 @@
+activity,role,staff_id
+checkin,registration,S1
+checkin,registration,S6
+workshop,mechanic,S4
+workshop,interpreter,S6
+ride,leader,S3
+ride,sweep,S5
+ride,medic,S2
+lunch,coordinator,S1
+feedback,coordinator,S1
+feedback,interpreter,S6

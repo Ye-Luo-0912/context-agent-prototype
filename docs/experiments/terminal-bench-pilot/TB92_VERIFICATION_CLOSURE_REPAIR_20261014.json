@@ -1,0 +1,744 @@
+{
+  "schema": "tb92.verification-closure-repair.v1",
+  "status": "LOCAL_REPAIR_VALIDATED_SUPPLIER_ZERO",
+  "created_at": "2026-10-14T12:13:32.546517+00:00",
+  "supplier_calls": 0,
+  "original_tb92_modified": false,
+  "protected_old_reports_verified": 384,
+  "source_count": 524,
+  "changed_source": {
+    "crates/agent-contracts/src/context.rs": {
+      "before": "2ea3c62a040795874a74ab663c10a6bde9bde43888b768ddf750c1afb372407e",
+      "after": "a34425afb841fb8ec0ef2d98052c8c130a0a6594fb2add7147bb2b047a2a55b6"
+    },
+    "crates/agent-contracts/src/execution_facts.rs": {
+      "before": "e31a7d78b1b1fac6b2b65054d4756f27db344e04b923adce987fb154d8c168c5",
+      "after": "75e2885b900aa422253c1552ab4d66f12d19bcda00526dc96d29303a46d6d697"
+    },
+    "crates/agent-contracts/src/validation.rs": {
+      "before": "6c8b904e57698c7e7d9fcb32d474b17bd36555a803f473c76b1c567fd7445b3e",
+      "after": "d7f5d7f65f7464a8ce099f28fde154c0230ba826896fc947307193d37c1da3dc"
+    },
+    "crates/agent-runtime/src/execution/freshness.rs": {
+      "before": "9bc386fad233f2f28721a124f31d46fb6a3852ffaed179f946d0e5675f078ae5",
+      "after": "c6c1cdd6e33d041cb8a09f6a34d2a3453fa0b84c14b762dd06c6999f675fbb18"
+    },
+    "crates/agent-runtime/src/execution/validation.rs": {
+      "before": "9b040ab844f47480a3619e1171e5bcd319bc0921ca381d73da5de657526ebc35",
+      "after": "9af913210d2476836d7c7e6588da4a1006bc00e62ad6a67bdc34c3bf0d73ea9b"
+    },
+    "crates/agent-runtime/src/process_session_feedback_tests.rs": {
+      "before": "87f4a52aa78d9b27e101300c974609568b55dda20a9a12d1b57ade28b97b344c",
+      "after": "a8b20545875e92fda49154db4b5315ca83d8bdbe58c601909b8dd8657891d49b"
+    },
+    "crates/agent-runtime/src/prompt.rs": {
+      "before": "e32eade8770eff40b18a7d4d4108c1b0e205ac41ff7810764f8e4f4730362d14",
+      "after": "30abdf76f54f933cbb738bac8ba24ea6a8a910cdaa176460acaad78c35dfb0fc"
+    },
+    "crates/agent-runtime/src/validation_projection_tests.rs": {
+      "before": "c6edfccfd5d0e460bc81f0e124c4097e030ecbb63679b320162bdfd7bff4f6ac",
+      "after": "ce0a31992f405c3a63e2e1c0db5a95061c021b3b9cfcd9e9b2cd84fec935bc76"
+    },
+    "crates/agent-tui/tests/native_fact_channel.rs": {
+      "before": "9d22bb9afc5465f78017234924ad3b00a2538884875c5115aea3a4ce7647a8b1",
+      "after": "01a2905c87630deff67bb4be570178880002af7a10f02e4b75344064aa682084"
+    },
+    "crates/tool-runtime/src/proof_runner.rs": {
+      "before": "d940b099c4f86ed279d00f418fa8701e4104118bf08db8f6556c125da49dd4e4",
+      "after": "08a2b436211617faa29af862427215d0dce6b557adc5451b9929e0f80bcb00f2"
+    },
+    "crates/tool-runtime/src/tools/process.rs": {
+      "before": "5f00b36a6fc9654195f55a22cd3c26becec7705787e5fccf78010cbd34b9cf32",
+      "after": "09616298f607c9292dced8c076f3fd55e7003ceeeffefff7e508fad1dbf84a0a"
+    },
+    "crates/tool-runtime/src/tools/session.rs": {
+      "before": "2ab0a50e67b0f02570d6515d4d7060e2ef3d5cb8ac1db95ede90fe481462a413",
+      "after": "1e3d6a19a10e32a8763b54df24b565a586a886c81eb91e4006354732f221c90f"
+    },
+    "crates/tool-runtime/src/tools/stream.rs": {
+      "before": "01221617b0addb43fa753d32ab8dac298d8230f078e2c9b2c4c4d1b6589a3ea4",
+      "after": "407bfde5a4a4ad4a1eafffb6df77ad11d4f0abcbb9e42dda52f4c35be2640297"
+    },
+    "crates/tool-runtime/src/tools/validation_report.rs": {
+      "before": "cc7e25f4d7b55de1cd1fe246cee104a367d1c0cae8e39b4fd8b9195b8286ee04",
+      "after": "8808e74b649f47dbc3740a47d3c3c51cbdf5ba83b896fffe8109512d024a618b"
+    },
+    "crates/tool-runtime/src/tools/verify.rs": {
+      "before": "ae8832bd31e5a4bb18eee1a70c9ab4f2a6d326099a3ecb575b7117bc8f144f8a",
+      "after": "64b4c523f3d4e51f1a9aaca1a9e6712b834c906e7da82ce9a59288e428ac45e9"
+    }
+  },
+  "original_tb92": {
+    "task_id": "fadbba87-63e7-40d4-a88c-7c7de13b8ec1",
+    "run_id": "07fafb68-e4d1-4637-8387-40099490c1f8",
+    "original_events_sha256": "16063576ca837d14bcccd032334df66ca83b13b1bfe94cf39b8d7ee495ce5f7f",
+    "reward": 0.0,
+    "tests": 18,
+    "passed": 13,
+    "failed": 5
+  },
+  "request_observations": {
+    "positive_gap_present": 316,
+    "sequence_terms_present": 227,
+    "raw_validation_block_present": 259,
+    "candidate_write_error_present": 226,
+    "prior_unresolved_present": 220
+  },
+  "original_request_count": 350,
+  "sequence_gate_evidence": {
+    "schema": "tb93.tb92-sequence-gate.v1",
+    "written_script_seq": 980,
+    "sync_function_gate": [
+      {
+        "line": 328,
+        "condition": "args.sync_sequences",
+        "direct_calls": [
+          "sync_sequences"
+        ]
+      }
+    ],
+    "declared_cli_flags": [
+      "--snapshot",
+      "--follow",
+      "--seconds",
+      "--sync-sequences",
+      "--verify-counts"
+    ],
+    "actual_sequence_invocations": [],
+    "invalid_report_counters": [
+      {
+        "seq": 3865,
+        "counters": {
+          "passed": 5,
+          "failed": 7,
+          "unknown": 0,
+          "positive_passed": 8,
+          "negative_passed": 4
+        },
+        "positive_plus_negative_exceeds_passed": true
+      },
+      {
+        "seq": 4089,
+        "counters": {
+          "passed": 17,
+          "failed": 1,
+          "unknown": 0,
+          "positive_passed": 8,
+          "negative_passed": 10
+        },
+        "positive_plus_negative_exceeds_passed": true
+      }
+    ],
+    "supplier_calls": 0,
+    "scope": "Original events; lexical execution scan includes all process argv and inline arguments, not a claim about every arbitrary descendant."
+  },
+  "linked_invocations": 14,
+  "accepted_check_definition_updates": 15,
+  "mechanisms": [
+    "explicit native-observed caller-declared reference/candidate/delivery scope",
+    "baseline or unknown scope cannot retire delivery followup or unresolved fault",
+    "missing report, stopped/unknown process and changed source continue followup",
+    "bounded next delivery-check advice prioritizes failures",
+    "explicit old call_id recheck after scope rewording, same delivery target, natural exit and positive valid report; no Core PASS",
+    "per-line invalid report partition diagnosis and exact counters rule in schema",
+    "generic final import/restart/allocator consumer verification guidance"
+  ],
+  "evidence": {
+    "trace-analysis.json": "38c9198a5f54849711bcebd017618ba67ebdcdae5921f40e671bbac28283cf0a",
+    "lifecycle-analysis.json": "e172cb86ff10483bc52f39b2606f6b8106c7a60e4f490b4b6afee9756f290712",
+    "sequence-gate-analysis.json": "6916c842bfe120c7365a0df1605b63cd80ea64cc74ce839ad4cf59df18a56fc3"
+  },
+  "checks": {
+    "compile-closure-receipt": {
+      "command": [
+        "cargo",
+        "check",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "tool-runtime",
+        "-p",
+        "agent-runtime",
+        "--tests"
+      ],
+      "exit_code": 101,
+      "elapsed_seconds": 21.767,
+      "log_sha256": "5305098f4994d86819592cc1c9c606eb14dda5662f2a734347bb725306870d18",
+      "log_bytes": 2362,
+      "summary": [
+        "error[E0063]: missing field `validation_scope` in initializer of `ProcessArgs`",
+        "error[E0063]: missing field `validation_scope` in initializer of `tools::process::ProcessArgs`",
+        "error[E0063]: missing field `validation_scope` in initializer of `ProcessArgs`",
+        "error: could not compile `tool-runtime` (lib) due to 2 previous errors",
+        "error[E0063]: missing field `validation_scope` in initializer of `tools::process::ProcessArgs`",
+        "error: could not compile `tool-runtime` (lib test) due to 2 previous errors"
+      ]
+    },
+    "compile-closure-v2-receipt": {
+      "command": [
+        "cargo",
+        "check",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "tool-runtime",
+        "-p",
+        "agent-runtime",
+        "--tests"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 15.872,
+      "log_sha256": "b1d7d31122ab32f3bd6e4165e948a392a5c362545ed8356967ae011e2531705b",
+      "log_bytes": 273,
+      "summary": [
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 15.77s"
+      ]
+    },
+    "final-elf-build-receipt": {
+      "command": [
+        "wsl",
+        "-d",
+        "Ubuntu",
+        "-u",
+        "ye_luo",
+        "--",
+        "/home/ye_luo/.venvs/harbor-0.23.0/bin/python",
+        "-B",
+        "-X",
+        "utf8",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/scripts/build_compact_agent.py",
+        "--output-dir",
+        "target/tb93-validation-closure-build-20261014/bin"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 37.147,
+      "log_sha256": "376a3b7c285eb4f0f226af41c038577c300a1e44b39041c68317d223d73c0cd1",
+      "log_bytes": 1141,
+      "summary": [
+        "    Finished `dev` profile [unoptimized] target(s) in 35.67s"
+      ]
+    },
+    "fmt-final-receipt": {
+      "command": [
+        "cargo",
+        "fmt",
+        "--all"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 3.155,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "log_bytes": 0,
+      "summary": []
+    },
+    "fmt-receipt": {
+      "command": [
+        "cargo",
+        "fmt",
+        "--all"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 3.259,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "log_bytes": 0,
+      "summary": []
+    },
+    "linux-closure-clippy-receipt": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "-v",
+        "/home/ye_luo/.rustup/toolchains/stable-x86_64-unknown-linux-gnu:/toolchain:ro",
+        "-e",
+        "RUSTC=/toolchain/bin/rustc",
+        "-e",
+        "PATH=/toolchain/bin:/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "/toolchain/bin/cargo-clippy",
+        "clippy",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "tool-runtime",
+        "-p",
+        "context-simple",
+        "-p",
+        "agent-tui",
+        "-p",
+        "provider-openai",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "supplier_requests": 0,
+      "network": "none",
+      "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+    },
+    "linux-closure-conformance-receipt": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-conformance"
+      ],
+      "exit_code": 0,
+      "supplier_requests": 0,
+      "network": "none",
+      "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+    },
+    "linux-closure-libraries-receipt": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "tool-runtime",
+        "-p",
+        "provider-openai",
+        "--lib"
+      ],
+      "exit_code": 101,
+      "supplier_requests": 0,
+      "network": "none",
+      "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+    },
+    "linux-closure-libraries-v2-receipt": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "tool-runtime",
+        "-p",
+        "provider-openai",
+        "--lib"
+      ],
+      "exit_code": 0,
+      "supplier_requests": 0,
+      "network": "none",
+      "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+    },
+    "linux-closure-native-receipt": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-tui",
+        "--test",
+        "native_fact_channel"
+      ],
+      "exit_code": 0,
+      "supplier_requests": 0,
+      "network": "none",
+      "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+    },
+    "red-exit0-followup-receipt": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-runtime",
+        "--lib",
+        "bounded_source_pair_keeps_exit0_without_report_in_followup_rotation",
+        "--",
+        "--exact"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 24.415,
+      "log_sha256": "fb32dbdf7654bfc94f8692d5bfc539796aa09a9ec8127e3633cd383b1a9f4f2f",
+      "log_bytes": 480,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 23.10s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 525 filtered out; finished in 0.00s"
+      ]
+    },
+    "red-exit0-followup-selected-receipt": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-runtime",
+        "--lib",
+        "bounded_source_pair_keeps_exit0_without_report_in_followup_rotation"
+      ],
+      "exit_code": 101,
+      "elapsed_seconds": 0.259,
+      "log_sha256": "98f3926b60eddf67c86916c160890764ea89ebe46daa50d1277cc06dbab419e0",
+      "log_bytes": 1080,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s",
+        "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 524 filtered out; finished in 0.00s",
+        "error: test failed, to rerun pass `-p agent-runtime --lib`"
+      ]
+    },
+    "windows-clippy-receipt": {
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "tool-runtime",
+        "-p",
+        "agent-tui",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 39.041,
+      "log_sha256": "ba44568b6fef45cf44aeec128fd23b5355fe0f2b065b833ab76d3444de574af3",
+      "log_bytes": 1648,
+      "summary": [
+        "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 38.75s"
+      ]
+    },
+    "windows-conformance-receipt": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-conformance"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 32.616,
+      "log_sha256": "425fdc6ef44cc47ad03966565e4f5dc6db1a255b95f2c3aa6713504a68763d20",
+      "log_bytes": 3941,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 26.09s",
+        "test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.65s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.62s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    "windows-libraries-receipt": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "tool-runtime",
+        "--lib"
+      ],
+      "exit_code": 101,
+      "elapsed_seconds": 45.12,
+      "log_sha256": "a569485f8f230925edfae3782cbf0b01395544a4f131497be17cbe4901599a5b",
+      "log_bytes": 18942,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 44.04s",
+        "test result: FAILED. 211 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s",
+        "error: test failed, to rerun pass `-p agent-contracts --lib`"
+      ]
+    },
+    "windows-libraries-v2-receipt": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "tool-runtime",
+        "--lib"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 61.289,
+      "log_sha256": "94c74409577e1678e037ad208001cccb51037e824ad3fdcd783fbf2be435257b",
+      "log_bytes": 111356,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.21s",
+        "test result: ok. 212 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s",
+        "test result: ok. 163 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s",
+        "test result: ok. 526 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.47s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 356 filtered out; finished in 0.00s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 356 filtered out; finished in 0.00s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 356 filtered out; finished in 0.00s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 356 filtered out; finished in 0.01s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 356 filtered out; finished in 0.00s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 356 filtered out; finished in 0.03s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 356 filtered out; finished in 0.00s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 356 filtered out; finished in 0.00s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 356 filtered out; finished in 0.01s",
+        "test result: ok. 356 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 46.02s"
+      ]
+    },
+    "windows-native-receipt": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-tui",
+        "--test",
+        "native_fact_channel"
+      ],
+      "exit_code": 101,
+      "elapsed_seconds": 112.808,
+      "log_sha256": "d51b65d912c507f2ee8127dca7239915d42f80bf374dcace4a45dfd39ce42388",
+      "log_bytes": 10550,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 52.55s",
+        "test result: FAILED. 3 passed; 7 failed; 0 ignored; 0 measured; 0 filtered out; finished in 60.07s",
+        "error: test failed, to rerun pass `-p agent-tui --test native_fact_channel`"
+      ]
+    },
+    "windows-native-v2-receipt": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-tui",
+        "--test",
+        "native_fact_channel"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 27.75,
+      "log_sha256": "80dd554faf3d9a13c74a15860a739db8c53ada72e1e3dd3fab99518c8d5c4dfd",
+      "log_bytes": 2788,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.15s",
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.44s"
+      ]
+    },
+    "windows-schema-profile-receipt": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "tool-runtime",
+        "--lib",
+        "every_builtin_schema_compiles_into_a_profile"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 24.94,
+      "log_sha256": "4321b498cab6179d33479150bb7f6037767731d3cfcc69238f8d03902c19195d",
+      "log_bytes": 881,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 22.41s",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 356 filtered out; finished in 1.14s"
+      ]
+    },
+    "windows-validation-receipt": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "tool-runtime",
+        "--lib",
+        "validation"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 58.88,
+      "log_sha256": "c8a944f9aa7a2c1e44c32e5340ec32dfbc04951fcfc6a603b725730bb52aea21",
+      "log_bytes": 5782,
+      "summary": [
+        "    Finished `test` profile [unoptimized + debuginfo] target(s) in 56.58s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 209 filtered out; finished in 0.00s",
+        "test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 496 filtered out; finished in 0.05s",
+        "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 353 filtered out; finished in 0.00s"
+      ]
+    }
+  },
+  "final_elf": {
+    "binary_relative": "target/tb93-validation-closure-build-20261014/bin/agent-tui",
+    "bytes": 76547416,
+    "sha256": "7569eb434e4d33558bc4e7f340ebb1a6d5092bd22b4b01159224f885c940ab98",
+    "shared_cache": "target/compact-debian12",
+    "debug_symbols": false,
+    "incremental": false,
+    "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+  },
+  "limitations": [
+    "scope is declared intention, not measured database/filesystem/deployment/code target",
+    "child counts are assertions, never host/Core/judge acceptance",
+    "model adoption and business quality require fresh paid original judge",
+    "unknown provider reservations preserved, no auto replay/budget/successor",
+    "Native external cancel ACK/final consistent capture not repaired by this slice"
+  ],
+  "fresh_test_authorized": true,
+  "fresh_paid_test_launched": false,
+  "no_old_candidate_runtime_database_feedback_import": true
+}

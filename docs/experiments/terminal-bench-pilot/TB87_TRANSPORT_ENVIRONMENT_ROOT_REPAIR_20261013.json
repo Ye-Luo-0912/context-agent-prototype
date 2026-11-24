@@ -1,0 +1,291 @@
+{
+  "schema": "tb87.post-audit-transport-environment-repair.v1",
+  "status": "IMPLEMENTED_WINDOWS_NATIVE_VALIDATED_LINUX_NOT_RUN",
+  "recorded_at_utc": "2026-10-12T19:42:43.898402+00:00",
+  "user_scope": "Find causes and repair repository agent mechanisms; no benchmark candidate rescue, new paid window or old unknown replay.",
+  "review_coverage": {
+    "production_code": "Relevant receiver/callers, process/session environment configuration, typed facts/dispatcher/broker/prompt boundaries and tests; not whole repository review.",
+    "full373_private_requests_local_checks": true,
+    "body_printed": false,
+    "hidden_reasoning_decrypted": false
+  },
+  "confirmed_causes": {
+    "transport": "8 MiB accumulated serialized SSE mixed model output with duplicate full snapshots and transport overhead. Existing regression explicitly expected identical 4 MiB done+terminal reasoning snapshots to fail. That independent defect is reproduced and repaired.",
+    "actual_TB87_big_field_limit": "Last complete 3703080-byte done line diagnostic did not identify any known large content field. Exact last-wire contents are unavailable; do not assert it was encrypted reasoning, padding, or a byte-identical duplicate.",
+    "cold_start": "Original judge saw candidate mysql startup -> os.environ[MYSQL_USER] KeyError -> 90s health failure -> exit before pytest. Local/live checks did not establish independently materialized startup.",
+    "native_environment_gap": "Native process/session exposed inherited environment plus overrides only; no direct clean/removal configuration or typed starting-environment scope. Explicit wrapper programs remained possible; this was not a permission impossibility.",
+    "instruction_not_GC_lost": {
+      "original_body_chars": 950,
+      "original_body_present_requests": 373,
+      "total_requests": 373,
+      "omitted64_character_line_is_canary_marker": true,
+      "acceptance_contract_empty": true,
+      "acceptance_is_host_owned_and_not_loosened": true
+    }
+  },
+  "implementation": {
+    "bounded_transport": "In fully buffered Responses envelope mode keep 8 MiB event/unfinished-line bounds, use 32 MiB retained wire envelope and 64 MiB raw-wire cap. Legacy strict/unbuffered limits remain. This changes transport resource bounds, not token/attempt permissions or old run budgets.",
+    "snapshot_normalization": "Remove exactly one earlier reasoning done snapshot only after full type-sensitive decoded JSON equality, same index/id and terminal snapshot confirm it. Preserve non-delta obfuscation/unknown event metadata, multiple/conflicting done versions, IDs/retry/comments, all public text/args and full final item.",
+    "padding": "Remove only documented typed delta string obfuscation from the already-buffered Native projection. Keep upstream obfuscation enabled; non-delta, non-string and unknown metadata stay intact. Diagnostic sizes expanded without values.",
+    "process_environment": "process.run and process.session start now accept inherit_env (default true) and bounded env_remove. Clear/remove first, explicit env overrides second, provider credential scrubbing last; resolved executable/approval raw arguments unchanged.",
+    "identity": "Session duplicate-launch identity includes inheritance/removal configuration. Invalid names checked before reservation; poll/stop cannot silently alter starting configuration.",
+    "trusted_projection": "environment_inherited is typed optional launch context; old checkpoints remain unknown. Immutable session launch context survives poll/stop, whose actual host invocation interval is stamped on the trusted native channel. No deployment identity, rematerialized-version, acceptance or PASS is minted."
+  },
+  "validation": {
+    "sse_wire_budget": {
+      "passed": 25,
+      "failed": 0,
+      "log": "sse-final-v2.log"
+    },
+    "real_relay_to_next_http": "4 MiB item retained through actual local relay and next real HTTP request; SHA identical, usage settled, reservations zero, provider0.",
+    "above8MiB_unknown_wire_metadata": "More than 9 MiB valid serialized metadata preserved; individual event remains below8MiB and transport bounded32MiB.",
+    "affected_ledger_stream_retry": {
+      "passed": 85,
+      "failed": 0,
+      "batches": [
+        {
+          "passed": 78,
+          "invocation_import_errors": 1,
+          "log": "relay-affected-v2.log"
+        },
+        {
+          "passed": 7,
+          "invocation_import_errors": 0,
+          "log": "stream-completion-final.log"
+        }
+      ],
+      "note": "Combined module-path invocation passed 78 real cases but could not import the seven stream cases. Their standard discovery invocation then passed all seven; import-error evidence retained."
+    },
+    "earlier_related_suite": {
+      "passed": 85,
+      "failed": 0,
+      "log": "relay-affected-final.log"
+    },
+    "contracts_lib": {
+      "passed": 210,
+      "failed": 0
+    },
+    "core_lib": {
+      "passed": 163,
+      "failed": 0
+    },
+    "conformance_lib": {
+      "passed": 16,
+      "failed": 0
+    },
+    "runtime_lib": {
+      "passed": 506,
+      "failed": 0,
+      "ignored": 1
+    },
+    "child_environment": {
+      "passed": 8,
+      "failed": 0
+    },
+    "changed_native_schema": {
+      "passed": 2,
+      "failed": 0
+    },
+    "session_prompt_projection": {
+      "passed": 6,
+      "failed": 0
+    },
+    "provider_responses_mapping": {
+      "passed": 31,
+      "failed": 0
+    },
+    "actual_headless_native": {
+      "passed": 7,
+      "failed": 0,
+      "log": "native-all-final.log"
+    },
+    "foreign_facts_core_broker": {
+      "passed": 4,
+      "failed": 0
+    },
+    "workspace_clippy_all_targets_deny_warnings": "passed",
+    "fmt_check": "passed",
+    "diff_check": "passed",
+    "document_consistency": "passed",
+    "cold_dependency_fixture": "Real child succeeds with inherited synthetic MYSQL_USER, fails when starting environment is replaced, and succeeds for the standalone fixture. No original candidate was changed.",
+    "native_environment_fact": "Actual Core+OutputBroker+Native inherited and clean process calls, clean nullable session start/poll, actual next-request typed environment scope passed; foreign forged false environment context stripped.",
+    "linux": "WSL /bin/true returned Wsl/Service/E_ACCESSDENIED in current restricted context; no Linux run/new Linux ELF claimed."
+  },
+  "initial_diagnostics_retained": [
+    "Initial SSE regression expected duplicate snapshots to fail; updated to correct transport semantics and retain genuine finite overflow tests.",
+    "Initial test assertion still expected last padding metadata; updated to verify omission and retain counts.",
+    "One fixture indentation typo and one next-request fixture body cap262144 mismatch were repaired; original local logs kept.",
+    "A new session scope assertion initially failed because native session facts had no observation interval; centralized measured interval and immutable start context now pass actual Native test.",
+    "A multiple-done-version conflict was caught during review; terminal de-duplication now requires exactly one done event for the index.",
+    "Final review retained non-delta obfuscation on done events and used type-sensitive JSON comparison; true/1, 1/1.0 and nested false/0 cannot authorize removal.",
+    "Final combined Python invocation had one module import error after 78 passing cases; the existing discovery entry point then executed all seven stream-completion cases successfully. No production code changed for that loader error."
+  ],
+  "sources": {
+    "scripts/terminal_bench_pilot/credential_relay.py": {
+      "before_sha256": "1c73eb4f9d9f11186da55461a29c9f5acc63f1d33240d667d0e25791fea5a69a",
+      "after_sha256": "550568bc251259f9797a210311b44825f9fd647dc150cfa6d19010581dce7294"
+    },
+    "scripts/tests/test_terminal_bench_sse_wire_budget.py": {
+      "before_sha256": "ce6e92d59926bc92cab0c49d5bffa0f7ba80ac65258887f54f736647aed8805b",
+      "after_sha256": "9ee4cb368eb9449f21f90f729de5fade1042c4df8355bfeee0fe5442ce9e2ba4"
+    },
+    "crates/tool-runtime/src/child_env.rs": {
+      "before_sha256": "c01cc6f4c3759375a3921fc4f11040603f7a622f5b5738e978e6a02ff5ebc63d",
+      "after_sha256": "77bd11186c3e7b7651d5fd91380c7c4fd823e19735009f88df81a9f15d172499"
+    },
+    "crates/tool-runtime/src/tools/process.rs": {
+      "before_sha256": "95e2387968a0e2d96aae48c64eec99158ce91ac0e697dbcb37cb16747e00fa57",
+      "after_sha256": "8cf85dfc2b0722f278a1ccf4cdf4eaedf45b1270627066cbdf23538f3e4740de"
+    },
+    "crates/tool-runtime/src/tools/session.rs": {
+      "before_sha256": "fcb8241bff19c2e8fb7124ac8e816fc4fba90e13a4d63ead92ae06479d8f90b7",
+      "after_sha256": "230d79c5fccb07c565d5bf61662e8e665506d17caeb535a31e2d9b2dd4bb9480"
+    },
+    "crates/agent-contracts/src/execution_facts.rs": {
+      "before_sha256": "02d368c5a33be2dbfbb1f9286ede969d7229acae8bde4db628ccefcf628c9c73",
+      "after_sha256": "79b980fc77f3889e60768419dbf91b2d6531335a443965df66864c611a57bbe1"
+    },
+    "crates/agent-runtime/src/prompt.rs": {
+      "before_sha256": "7730219add5256cc4f955fc341977033453417237f9bcfc43c4acef68d5d238c",
+      "after_sha256": "0084186a138a3c06acbfa1d0d152f7213a714f87ea4ad6cfeeedb2772e4ec55e"
+    },
+    "crates/agent-tui/tests/native_fact_channel.rs": {
+      "before_sha256": "4d911752eabcfe351d7fa99019f4382b06473eda5c53c547cdaeeaf688390c3d",
+      "after_sha256": "3ea91cc224300fbe4d6851c234f21776707314b506005aaa4bc98d98154f9aa8"
+    },
+    "crates/tool-runtime/src/proof_runner.rs": {
+      "before_sha256": "3016f492badf4ca5838d7f10cd885f2615f92ca1a034588dc29f9446444945a6",
+      "after_sha256": "60e859b1d7b5ccfd142ac31059605aedfd6b488f4785556d3316b60ef2ae657e"
+    },
+    "crates/tool-runtime/src/tools/verify.rs": {
+      "before_sha256": "2c27ab5552aea6924882c416e35c6fc1d4be62dfb957e1cc50f6a1c884459127",
+      "after_sha256": "70347c81fcf0275a5eb7fc5ce6e7b438072b5e8f45a0dd38d9098e25cc90c8a5"
+    },
+    "crates/agent-runtime/src/process_session_feedback_tests.rs": {
+      "before_sha256": "56016bf7771b50a9213a28536bd04f213a04991ffc4cc17315e56294b606fa5b",
+      "after_sha256": "1fa57f342cd47ee097438e382f9e256f34c4c11ac5d6e2172a4d27f9ca3f8654"
+    },
+    "crates/agent-compose/tests/native_fact_channel.rs": {
+      "before_sha256": "4d9f4b32693f2db0cd4dde53380a12bd06b0d0434e5b81df4212bd8e9c3266db",
+      "after_sha256": "63a9c626f4c1d04cb278ceb9a5756912472d1b6d022b2c54ba2543dfa029d047"
+    }
+  },
+  "implementation_diff_sha256": "227b5e0c89959870270a76f0f9f2c599bc1eed55bce2992df9091cf6d2efc45d",
+  "logs": {
+    "native-all-current.log": {
+      "bytes": 925,
+      "sha256": "0487d009d8afde3c310214474191bfb43c09244fa33b84690e0a2f15a782e1f9"
+    },
+    "native-all-final.log": {
+      "bytes": 1222,
+      "sha256": "c71856b94a9c4be0f752e62dd0b19079b1124f51d0cf48a953e8cb77677d5ce6"
+    },
+    "native-environment-current.log": {
+      "bytes": 2027,
+      "sha256": "5a1372f9d0cc9cd92aa0e66650fdc644768bc5264d81452568a72880020b9fe0"
+    },
+    "relay-affected-final.log": {
+      "bytes": 190,
+      "sha256": "c86fb6038e23c1e79fd5c35d3a3af2e0b57602631c5b1309998d5a04f4c05594"
+    },
+    "relay-affected-tests.log": {
+      "bytes": 190,
+      "sha256": "dc9c6960112ec367007fff186c6e1df24dcf51249908c1c83e8aa66690dbde29"
+    },
+    "relay-affected-v2.log": {
+      "bytes": 1002,
+      "sha256": "fb56f6cc289011e62e33c04ad3004d97ede108a52d407359dd6cca80268577f0"
+    },
+    "rust-final-checks.log": {
+      "bytes": 1911,
+      "sha256": "db884b8c4ccf21158e54748b4abd7390b8730f36818ea68dc7bfccd5d74822f8"
+    },
+    "sse-current-v2.log": {
+      "bytes": 1004,
+      "sha256": "d20737745b483dd1e2338cb17ce543931a50100ad360cdcbbf5a37286f48107c"
+    },
+    "sse-current-v3.log": {
+      "bytes": 933,
+      "sha256": "c1694b393f868bb75a2749f388474c3bfe66e15be9c5cb46d2b3fc1f263a208b"
+    },
+    "sse-current-v4.log": {
+      "bytes": 2750,
+      "sha256": "57c3b159613707214ad985fff2b1a7e408d2de8cdf8a700977ab4b6873fc579a"
+    },
+    "sse-current-v5.log": {
+      "bytes": 127,
+      "sha256": "0d0c86cdc242b401e9992a725e4bf2ca2540224ba29463f8b615f112a3d5526b"
+    },
+    "sse-current-v6.log": {
+      "bytes": 128,
+      "sha256": "a6271e362306b326d9db13ad9e23b8fc705c57c2654c906df3e75ca171160117"
+    },
+    "sse-current-v7.log": {
+      "bytes": 129,
+      "sha256": "e281e621c2b955377f553c600a6a8c5d5451d082ab7ff0eec84d7070a1357f4b"
+    },
+    "sse-current.log": {
+      "bytes": 1566,
+      "sha256": "5b6561fbb67b71d7b9a501ff76a13001400c468286a8d0f8998b4072d7b55c3d"
+    },
+    "sse-final-v2.log": {
+      "bytes": 130,
+      "sha256": "b312a2a7931deee9a6d0085499a816a6790aa1187b6aeef492a8a0627486f6f7"
+    },
+    "sse-final.log": {
+      "bytes": 129,
+      "sha256": "f6ddfce3ad077c803116048fec930c57d56f0094e87f40d36444bac72e008671"
+    },
+    "stream-completion-final.log": {
+      "bytes": 110,
+      "sha256": "a8621085bed3cb16c4ca846409774d36317022b225c2b57aa1965abf3caf3df5"
+    }
+  },
+  "immutable_final_reports": {
+    "TB87_FINAL_AUDIT_20261012.md": "d8c2c0e5449042cb167813868d45e1c3217ea1284e877d8dc43ee7e7cdb23e7d",
+    "TB87_FINAL_AUDIT_20261012.json": "1c5af687c9459afec6f9a62a5ce46169fb49df6accd1fc1aa289babcf4efcaad",
+    "TB87_AGENT_SEMANTICS_AUTONOMOUS_RETEST_20261012.md": "d8c2c0e5449042cb167813868d45e1c3217ea1284e877d8dc43ee7e7cdb23e7d",
+    "TB87_AGENT_SEMANTICS_AUTONOMOUS_RETEST_20261012.json": "2ccd0f03b8daa980ba1214a359aaca3264990170b485526ef9377f8a14332ce4",
+    "TB87_FINAL_INTERPRETATION_20261012.md": "4dc39abc6758c993425267624a15871dc805ec0ac99f61cbfafe4617c01ded37",
+    "TB87_FINAL_INTERPRETATION_20261012.json": "24354c65317eeaae9e1583329890f5f8617c1d60152646c20bd1e1a5f2f24394",
+    "TB87_SUPERVISION_STOPPED_20261012.json": "38e62b4bbeedc7e81533eaab3a111a4c4c7eeee1fcf80000cc13f21b9a3495d0"
+  },
+  "historical_reward": 0,
+  "historical_unknown_input": 196136,
+  "historical_unknown_output": 24576,
+  "old_unknown_refunded_or_replayed": false,
+  "old_frozen_evidence_overwritten": false,
+  "supplier_calls": 0,
+  "new_paid_test_or_automation": false,
+  "original_candidate_manually_repaired": false,
+  "limits": [
+    "These mechanism fixes have local Windows production-path evidence, not a new original-judge business PASS.",
+    "Environment replacement isolates starting variables only; shared files/databases, exported artifacts, loaded service version and deployment users require separately scoped validation.",
+    "Frozen candidate still fails MYSQL_USER cold startup; it is not silently edited or credited a PASS.",
+    "Linux/old-image ABI/new ELF and a new paid full task remain unverified under current WSL denial.",
+    "No provider invoice, account/router stability, remote CI or causal cost reduction claim."
+  ],
+  "final_verified_at_utc": "2026-10-12T19:43:02.987954+00:00",
+  "final_executed_commands": [
+    {
+      "command": "python -B -X utf8 -m unittest scripts.tests.test_terminal_bench_sse_wire_budget",
+      "result": "25 passed"
+    },
+    {
+      "command": "python -B -X utf8 -m unittest scripts.tests.test_terminal_bench_relay scripts.tests.test_terminal_bench_retry_http scripts.tests.test_terminal_bench_retry_gate scripts.tests.test_terminal_bench_inference_retry scripts.tests.test_terminal_bench_attempt_ledger scripts.tests.test_terminal_bench_stream_completion",
+      "result": "78 passed; stream module import error; corrected discovery command below"
+    },
+    {
+      "command": "python -B -X utf8 -m unittest discover -s scripts/tests -p test_terminal_bench_stream_completion.py",
+      "result": "7 passed"
+    },
+    {
+      "command": "python -B -X utf8 scripts/doc_consistency.py",
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed"
+    }
+  ]
+}

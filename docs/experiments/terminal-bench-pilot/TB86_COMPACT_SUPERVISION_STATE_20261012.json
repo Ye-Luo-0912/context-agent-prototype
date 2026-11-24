@@ -1,0 +1,387 @@
+{
+  "cursors": {
+    "jobs\\tb86-autonomous-e2e-envelope-source-resume-v2-20261012\\live-database-cutover__DYENnDZ\\agent\\context-agent\\events.jsonl": 1990482
+  },
+  "counts": {
+    "run_started": 1,
+    "runtime_commit_barrier": 1,
+    "runtime_restored": 1,
+    "user_message_accepted": 3,
+    "context_maintained": 86,
+    "task_resume_committed": 16,
+    "checkpoint_durable": 16,
+    "protocol_body_cache_stats": 67,
+    "context_prepared": 67,
+    "context_degraded": 33,
+    "tool_surface_planned": 67,
+    "model_started": 67,
+    "model_used": 67,
+    "context_consumed": 67,
+    "tool_leases_reconciled": 67,
+    "operation_accepted": 160,
+    "tool_started": 160,
+    "tool_finished": 160,
+    "execution_batch_settled": 66,
+    "execution_frontier": 156,
+    "lease_issued": 83,
+    "execution_obligation": 8,
+    "task_anchor_changed": 5,
+    "task_progress_updated": 5,
+    "context_gc": 3,
+    "assistant_message": 1,
+    "turn_completed": 1
+  },
+  "pending_tools": [],
+  "sessions": {
+    "94bf22ab-0157-49bd-a988-850509855f9d": {
+      "seq": 1183,
+      "timestamp_ms": 1791782663938,
+      "action": "poll",
+      "status": "exited",
+      "exit_code": 1,
+      "success": false,
+      "session_origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "online mysql-postgres snapshot CDC cutover",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "8cf74c01865ba21094ce1638b8db89367d05a2b0314528571e5d1260baa28885",
+        "start_call_id": "call_tuwqpizgsKTezxhogLwEfrjy",
+        "start_operation_id": "2d28e6dd-6764-4cf7-931a-e1d64d917746",
+        "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299"
+      },
+      "session_elapsed_ms": 8620,
+      "new_output_bytes": 1029,
+      "output_bytes": 1029,
+      "output_pending": false,
+      "stop_requested": null
+    },
+    "b1e2a814-71e1-4337-b084-1ba46346e449": {
+      "seq": 1270,
+      "timestamp_ms": 1791782760747,
+      "action": "poll",
+      "status": "exited",
+      "exit_code": 1,
+      "success": false,
+      "session_origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "retry live migration after MySQL source identifier fix",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "d80b2a09254cf73054611886d7453385432e3e5040aee9cd51d2e5317b1e37e2",
+        "start_call_id": "call_US8ZCeFJp2T6Yqz18oINDfgw",
+        "start_operation_id": "19ae6c0d-274a-48ef-8fb6-8e679c045ae2",
+        "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299"
+      },
+      "session_elapsed_ms": 65504,
+      "new_output_bytes": 667,
+      "output_bytes": 820,
+      "output_pending": false,
+      "stop_requested": null
+    },
+    "d2ed302d-91e2-4a7b-8e94-370acac90a56": {
+      "seq": 1412,
+      "timestamp_ms": 1791783009538,
+      "action": "poll",
+      "status": "exited",
+      "exit_code": 0,
+      "success": true,
+      "session_origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "continuous customer read availability during live migration",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "ec1b7445aa0b546a42bd8b2a5fd9c4cd409bdf9f8df08d1026e52fb5b6439ee2",
+        "start_call_id": "call_bsUnrdBnjWEDkVXtl3kbUvbF",
+        "start_operation_id": "fd5f56b9-d3ba-4977-a3df-06f9efe9d7dd",
+        "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299"
+      },
+      "session_elapsed_ms": 248761,
+      "new_output_bytes": 113,
+      "output_bytes": 113,
+      "output_pending": false,
+      "stop_requested": null
+    },
+    "b28d86bc-32b5-4e83-bae1-13c46262cdce": {
+      "seq": 1341,
+      "timestamp_ms": 1791782884059,
+      "action": "poll",
+      "status": "exited",
+      "exit_code": 1,
+      "success": false,
+      "session_origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "migration retry with brief consistent snapshot boundary",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "d0557550a381fd45e3b2fa77d986392a7ffb372e34f890ff323d4539ad984915",
+        "start_call_id": "call_0qN0ufhSMrwcu6xy6TYfY1fQ",
+        "start_operation_id": "6508d8df-421d-4109-a367-4ab86c331ed8",
+        "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299"
+      },
+      "session_elapsed_ms": 14433,
+      "new_output_bytes": 1800,
+      "output_bytes": 1800,
+      "output_pending": false,
+      "stop_requested": null
+    },
+    "d62cda88-452e-4742-b8b4-2ae305cc8307": {
+      "seq": 1406,
+      "timestamp_ms": 1791783009372,
+      "action": "start",
+      "status": null,
+      "exit_code": null,
+      "success": null,
+      "session_origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "migration retry with database-level snapshot locks",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "8ab89c71973caf894f2deef4b36420355a8720a123472112ec69bf710123b333",
+        "start_call_id": "call_Zm4mjpSEHFfqqk1NiVlqCQGF",
+        "start_operation_id": "64c35903-95bd-46b0-9291-e77551e864d0",
+        "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299"
+      },
+      "session_elapsed_ms": null,
+      "new_output_bytes": null,
+      "output_bytes": 0,
+      "output_pending": null,
+      "stop_requested": null
+    }
+  },
+  "last_progress_marker": [
+    1434,
+    136,
+    1791783034242,
+    1412
+  ],
+  "progress_observed_at_ms": 1791783327188,
+  "last_summary": {
+    "observed_at_ms": 1791783327188,
+    "identity": "tb86-autonomous-e2e-envelope-source-resume-v2-20261012",
+    "known_single_usage_warning_count": 0,
+    "status": "HOST_EXITED_AUDIT_REQUIRED",
+    "runtime": {
+      "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+      "run_id": "88ba50bb-7b61-4328-a117-7fe03f8db2f2",
+      "trial": "live-database-cutover__DYENnDZ",
+      "seq": 4,
+      "timestamp_ms": 1791780900412,
+      "identity_source": "typed runtime_restored + user_message_accepted"
+    },
+    "last_typed": {
+      "seq": 1434,
+      "timestamp_ms": 1791783034816,
+      "type": "turn_completed"
+    },
+    "runtime_restore": {
+      "seq": 3,
+      "timestamp_ms": 1791780895378,
+      "restored_run_id": "0529207c-1912-4d4a-accd-c38afc17ff22",
+      "current_run_id": "88ba50bb-7b61-4328-a117-7fe03f8db2f2",
+      "checkpoint_version": 4
+    },
+    "model_started": 67,
+    "model_used": 67,
+    "tool_started": 160,
+    "tool_finished": 160,
+    "pending_tools": 0,
+    "new_failed_tools": {
+      "task.manage:schema_mismatch": 1
+    },
+    "running_sessions": 0,
+    "new_session_transitions": [
+      {
+        "session_id": "d2ed302d-91e2-4a7b-8e94-370acac90a56",
+        "seq": 1412,
+        "timestamp_ms": 1791783009538,
+        "action": "poll",
+        "status": "exited",
+        "exit_code": 0,
+        "success": true,
+        "session_origin": {
+          "cwd": ".",
+          "cwd_truncated": false,
+          "intent_label": "continuous customer read availability during live migration",
+          "label_is_verification": false,
+          "program_basename": "python3",
+          "start_arguments_digest": "ec1b7445aa0b546a42bd8b2a5fd9c4cd409bdf9f8df08d1026e52fb5b6439ee2",
+          "start_call_id": "call_bsUnrdBnjWEDkVXtl3kbUvbF",
+          "start_operation_id": "fd5f56b9-d3ba-4977-a3df-06f9efe9d7dd",
+          "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299"
+        },
+        "session_elapsed_ms": 248761,
+        "new_output_bytes": 113,
+        "output_bytes": 113,
+        "output_pending": false,
+        "stop_requested": null
+      }
+    ],
+    "session_transitions_omitted": 0,
+    "active_calls": 0,
+    "attempts": 67,
+    "last_attempt": {
+      "attempt": 67,
+      "state": "completed",
+      "admitted_at_ms": 1791783010292,
+      "finished_at_ms": 1791783034248,
+      "last_stream_activity_ms": 1791783034242,
+      "last_sse_event_type": "response.completed",
+      "local_error_code": null,
+      "response_buffer_mode": "bounded_coalesced_responses_v2",
+      "response_bytes_seen": 102888,
+      "forwarded_response_bytes": 65131,
+      "normalized_response_bytes": 65131,
+      "coalesced_delta_events": 148,
+      "sse_storage_policy": "response_envelope",
+      "sse_effective_event_limit_bytes": 8388608,
+      "max_sse_line_bytes_seen": 37487
+    },
+    "unknown_input_reserved": 0,
+    "unknown_output_reserved": 0,
+    "retry_count": 0,
+    "ledger_records": 136,
+    "critical": [],
+    "critical_omitted": 0,
+    "anomalies": [],
+    "frozen_drift": [],
+    "stall_candidate_needs_second_confirmation": false,
+    "changed": true,
+    "backlog_or_partial_line": false,
+    "desired_interval_minutes": 5,
+    "decision_allowance_left_after_started": 0,
+    "near_authorized_decision_end": true,
+    "native_end": {
+      "approval_denied": false,
+      "cancellation_ack": null,
+      "cancellation_error": null,
+      "cancellation_requested": false,
+      "checkpoint_artifact": "checkpoint-1791783035015-c2822de7-fc04-4d2a-b952-dfe7bd157967.json",
+      "checkpoint_retention_error": null,
+      "checkpoint_saved": true,
+      "event_drain_complete": true,
+      "exit": 0,
+      "kind": "session_end",
+      "round_budget": false,
+      "runtime_actor_closed": false,
+      "schema": "agent.headless.v1",
+      "status": "completed",
+      "stop": "turn_completed",
+      "task_completed": false,
+      "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+      "task_id_at_start": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+      "task_id_observed": true,
+      "task_snapshot_error": null,
+      "task_state": "awaiting_operator_review"
+    },
+    "provider_receipt_present": true,
+    "host_exit": {
+      "identity": "tb86-autonomous-e2e-envelope-source-resume-v2-20261012",
+      "exit_code": 0,
+      "error_type": null,
+      "finished_at_ms": 1791783251359,
+      "official_grade_source": "original Harbor trial result; host exit is not a grade"
+    },
+    "run_result_present": true,
+    "request_logging": {
+      "current_run_files": 67,
+      "inherited_files": 334,
+      "explicitly_enabled": true,
+      "files": 401,
+      "bytes": 80698651,
+      "start_evidence": {
+        "path": "target/tb86-admission-20261012/request-log-start-evidence.json",
+        "files": 9,
+        "inherited_parent_files": 334,
+        "all_json_sha_task_run_verified": true,
+        "encrypted_reasoning_requested_in_actual_forward": true
+      },
+      "body_printed": false,
+      "latest_safe_metadata": {
+        "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+        "run_id": "88ba50bb-7b61-4328-a117-7fe03f8db2f2",
+        "model_round": 67,
+        "operation_id": "42b1a071-8e37-4b21-9645-05c18a3ce883",
+        "provider_continuation": {
+          "carriers": 19,
+          "items": 28,
+          "omitted_carriers": 13,
+          "serialized_item_bytes": 125188
+        }
+      }
+    }
+  },
+  "last_typed": {
+    "seq": 1434,
+    "timestamp_ms": 1791783034816,
+    "type": "turn_completed"
+  },
+  "runtime_restore": {
+    "seq": 3,
+    "timestamp_ms": 1791780895378,
+    "restored_run_id": "0529207c-1912-4d4a-accd-c38afc17ff22",
+    "current_run_id": "88ba50bb-7b61-4328-a117-7fe03f8db2f2",
+    "checkpoint_version": 4
+  },
+  "first_focus": {
+    "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+    "run_id": "88ba50bb-7b61-4328-a117-7fe03f8db2f2",
+    "trial": "live-database-cutover__DYENnDZ",
+    "seq": 4,
+    "timestamp_ms": 1791780900412,
+    "identity_source": "typed runtime_restored + user_message_accepted"
+  },
+  "last_anomaly_notified": {
+    "marker": "migration_exit1:1183,1270,1341",
+    "observed_at_ms": 1791783001283,
+    "kind": "repeated_same_task_migration_session_failure_near_decision_end",
+    "sessions": [
+      {
+        "session_id": "94bf22ab-0157-49bd-a988-850509855f9d",
+        "seq": 1183,
+        "exit_code": 1,
+        "output_pending": false
+      },
+      {
+        "session_id": "b1e2a814-71e1-4337-b084-1ba46346e449",
+        "seq": 1270,
+        "exit_code": 1,
+        "output_pending": false
+      },
+      {
+        "session_id": "b28d86bc-32b5-4e83-bae1-13c46262cdce",
+        "seq": 1341,
+        "exit_code": 1,
+        "output_pending": false
+      }
+    ]
+  },
+  "native_end": {
+    "approval_denied": false,
+    "cancellation_ack": null,
+    "cancellation_error": null,
+    "cancellation_requested": false,
+    "checkpoint_artifact": "checkpoint-1791783035015-c2822de7-fc04-4d2a-b952-dfe7bd157967.json",
+    "checkpoint_retention_error": null,
+    "checkpoint_saved": true,
+    "event_drain_complete": true,
+    "exit": 0,
+    "kind": "session_end",
+    "round_budget": false,
+    "runtime_actor_closed": false,
+    "schema": "agent.headless.v1",
+    "status": "completed",
+    "stop": "turn_completed",
+    "task_completed": false,
+    "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+    "task_id_at_start": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+    "task_id_observed": true,
+    "task_snapshot_error": null,
+    "task_state": "awaiting_operator_review"
+  }
+}

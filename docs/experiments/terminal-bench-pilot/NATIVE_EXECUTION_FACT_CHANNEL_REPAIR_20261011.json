@@ -1,0 +1,174 @@
+{
+  "schema": "native_fact_channel_repair.v1",
+  "status": "IMPLEMENTED_AND_LOCAL_PRODUCTION_CHAIN_VERIFIED",
+  "completed_at_ms": 1791728346603,
+  "selected_scope": "Remaining TB82 Core native facts channel gap; no new paid benchmark",
+  "changes": {
+    "core_kernel": "derive typed dispatcher facts only for exact accepted call_id/tool_name, before reserved-key normalization, all dispatched outcome variants",
+    "output_authority": "separate typed channel across producer-key stripping and broker clipping/spill; normalize failures through Core; empty/untrusted path cannot restore raw key",
+    "producer_sanitization": "unchanged; actual dynamic capability forgery regression",
+    "scope_honesty": "host interval is invocation observation; opaque success is not PASS; source/loaded version and continuous coverage not invented"
+  },
+  "source_files": {
+    "crates/agent-core/src/authority.rs": "db16a5b8e2b290eda1dfa2e97d5520b13b72b9fbc1c12e1b094ad6c4fe09bfcb",
+    "crates/agent-core/src/kernel/mod.rs": "03849dd03c7a3c4b9fd4db3787193bc5592477e404452d44f5e9ead35eadb7a7",
+    "crates/agent-core/src/kernel/tests.rs": "8c771c44e05a44ed837cf6426511574fb55f4d55fbe03aff9b607c3f7a74500b",
+    "crates/agent-compose/tests/native_fact_channel.rs": "a4a2e41b923260f56255ed8d6744ea694a635d08a240c59841cfc570ae05a194",
+    "crates/agent-tui/tests/native_fact_channel.rs": "1fb9fde5f01609e97cd6c29e8b3fb7376d8cc63ed105128a531b9d2c91a7b021"
+  },
+  "diff_sha256": "50df0f6c8fa5114299af95f993f98ae4c4a3a0215e449c5ecb902bb860bdcb5c",
+  "tests": {
+    "windows_core_lib": {
+      "passed": 163,
+      "failed": 0
+    },
+    "windows_runtime_lib": {
+      "passed": 500,
+      "ignored": 1,
+      "failed": 0
+    },
+    "windows_compose_lib": {
+      "passed": 55,
+      "failed": 0
+    },
+    "windows_existing_runtime_integration": {
+      "fs_read_feedback_budget": 3,
+      "verification_progress_visibility": 6,
+      "verification_source_affinity": 3
+    },
+    "windows_new_compose_regressions": 3,
+    "linux_new_compose_regressions": 3,
+    "windows_actual_headless_binary": 1,
+    "linux_actual_headless_binary": 1,
+    "local_native_requests_per_fixture": 3,
+    "supplier_requests": 0,
+    "broker_metadata_replacement_and_body_spill": true,
+    "legacy_full_checkpoint_restore": true,
+    "cross_call_tool_identity_cases": 3
+  },
+  "checks": {
+    "workspace_all_targets_offline": true,
+    "clippy_three_packages_all_targets_deny_warnings": true,
+    "fmt_check": true,
+    "doc_consistency": true,
+    "git_diff_check": true
+  },
+  "initial_failures_preserved": [
+    "compile: missing recovery_hint accessor corrected to Core normalized runtime metadata",
+    "test compile: TurnFailed field mismatch corrected",
+    "test assertion: JSON observation running_version vs verifier display key corrected",
+    "Clippy: fixture MutexGuard awaits and unnecessary conversions/loop corrected",
+    "Windows native fixture rerun: accepted socket inherited nonblocking mode; fixed explicit blocking bounded read"
+  ],
+  "logs": {
+    "linux-compose-test.log": {
+      "bytes": 1565,
+      "sha256": "919533e997cd7d608767ac5e7d72bf5f51ab3649f3aca778b09a2bf014fa6d5b"
+    },
+    "linux-final-elf-build.log": {
+      "bytes": 61,
+      "sha256": "75cbccd00dd49a66300a1ff2287ebfb48d392bef2da3d32fed50ec0b0d62d12d"
+    },
+    "linux-final-regressions-v2.log": {
+      "bytes": 929,
+      "sha256": "d2035c977a77cf60ddbb26808cd94b9163728da22af896e5ca741c5a16a357dd"
+    },
+    "linux-final-regressions.log": {
+      "bytes": 998,
+      "sha256": "bb6d715feda5b2d59960ddb7f787ae34e431f6a4eac8275de4df6c7098266a03"
+    },
+    "linux-native-test.log": {
+      "bytes": 645,
+      "sha256": "2f266a78b8a76f8dd18b5b59be1279b6ad2f039dd8afefb3b206d29f97792ffe"
+    },
+    "windows-affected-libs.log": {
+      "bytes": 49832,
+      "sha256": "0b426cce270196dc955df149c4fd9174c1b512a643833e46027a4cd2f84b2693"
+    },
+    "windows-clippy-final-v2.log": {
+      "bytes": 167,
+      "sha256": "05762bd2165540c715ccd95e88f64f53a0b6e4c13242434faecc06d0c7a7321c"
+    },
+    "windows-clippy-final.log": {
+      "bytes": 269,
+      "sha256": "88fc8e589b559ea766dd671dd9cdd63315e1f2adec55d1e147666cdab4deeead"
+    },
+    "windows-clippy.log": {
+      "bytes": 5884,
+      "sha256": "93d7c50b77ed531fb42e845976b6e5b31eeeba4935bdb2b82fe94438f9e73778"
+    },
+    "windows-compose-test-v2.log": {
+      "bytes": 1341,
+      "sha256": "5953bfb04496a925eeb10af04274ef0903e6f217f2e5761bcc83d8d3388b40e0"
+    },
+    "windows-compose-test-v3.log": {
+      "bytes": 647,
+      "sha256": "47307911252f01b07bf39819f6690b84df1d8b8870bdf14aadc4b36da9e575ca"
+    },
+    "windows-compose-test.log": {
+      "bytes": 3331,
+      "sha256": "9eacc022074ac1708125aceeca4906bae76c05294b597be1178b40fe0aad98c0"
+    },
+    "windows-core-final.log": {
+      "bytes": 13827,
+      "sha256": "9693bbcade49502554dc0c0540f7b3fd8d2d18a6c5717b29ffad59d2c4960d0e"
+    },
+    "windows-core-lib.log": {
+      "bytes": 13734,
+      "sha256": "bf9114489ccdca6b4436c9a00ba08eccd720c317c119cfd587ecd74ea04d058e"
+    },
+    "windows-final-regressions-v2.log": {
+      "bytes": 950,
+      "sha256": "f4751944e200dd50577ec88f645100be1fbfa8c00460aa2c619b6eb5506b1425"
+    },
+    "windows-final-regressions.log": {
+      "bytes": 1888,
+      "sha256": "3c9a4472f88f1a6fda8cc382982b61a3709c1be054361353793cf9ca984e798b"
+    },
+    "windows-native-test.log": {
+      "bytes": 4026,
+      "sha256": "db8382cd99f9f65baf1ba679b9b145e1de6bcca4fcb0728993253bea1d05caa0"
+    },
+    "windows-runtime-integrations.log": {
+      "bytes": 1893,
+      "sha256": "e0c015fcb1d00cf48143df6e54048e99820ea0ed2566447d988728ddb10cef4c"
+    },
+    "windows-workspace-check.log": {
+      "bytes": 1267,
+      "sha256": "ba915fe31aa1115bb58e843e42e1e81c3687e1446f5944e4eb28be982dcc4834"
+    }
+  },
+  "new_elf": {
+    "binary_relative": "target/tb82-native-fact-channel-repair-20261011/bin/agent-tui",
+    "bytes": 74589712,
+    "sha256": "61f4df91358f91bbceb27d641bf3bcd26c904f3bd2ac61b7bcc7631270ee4a54",
+    "shared_cache": "target/compact-debian12",
+    "debug_symbols": false,
+    "incremental": false,
+    "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+  },
+  "old_tb82_final_evidence_unchanged": true,
+  "protected_historical_reports_verified": 197,
+  "tb82_reference": {
+    "audit": "TB82_FINAL_AUDIT_20261011.json",
+    "reward": 0,
+    "ctrf": "not executed after fresh-start health gate; counts unknown",
+    "failure": "candidate config.py requires MYSQL_HOST in MySQL-less fresh container",
+    "native_fact_channel_in_frozen_run": "missing; preserved, not retroactively repaired",
+    "repeat_ratio": 0.3750943396226415,
+    "read_feedback_packing_omitted": 0
+  },
+  "supervision": {
+    "tb82": "DELETED; confirmed app result and no TOML",
+    "old_seven": "PAUSED",
+    "tb76_to_tb81": "deleted, not recreated"
+  },
+  "limits": [
+    "Local checks are not CI/main deployment proof",
+    "Repaired version has no new full paid business result",
+    "TB82 original candidate/Task/checkpoint/provider/judge evidence unchanged",
+    "No new budget/identity/restore/replay/success loop; all historical unknown costs retained",
+    "No manual repair of frozen benchmark candidate"
+  ],
+  "full_prompt_logging": "existing explicit local opt-in; default disabled; no body printed or uploaded"
+}

@@ -1241,6 +1241,16 @@ default or invalid hints preserve the full ordinary payload. The hint grants no
 authority and cannot replace evidence, its coverage ACK or current instructions.
 See [boundary implementation](reviews/2026-09-10-cache-live/BOUNDARY.md).
 
+For a confirmed Chat endpoint, `chat_keyed` independently maps the existing
+opaque task-routing key to the JSON body's `prompt_cache_key`. It requires
+pinned Chat and does not translate reuse-boundary or write-policy hints into
+breakpoints. Magpie's separately configured session header can carry the same
+identity. Neither field proves cache residency or grants tool/effect authority;
+the default mode still sends no body cache key. Null optional Chat `choices`
+and `tool_calls` collections are treated as absent, so otherwise valid content
+and reported cache usage survive compatible SSE responses. Wrong container or
+element types still fail parsing.
+
 #### Turn Frame wire checkpointing (the Protocol Working Set)
 
 The turn's own protocol history is a working set too, not an append-only

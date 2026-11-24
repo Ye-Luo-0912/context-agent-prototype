@@ -1,0 +1,561 @@
+{
+  "status": "FAST_SERVICE_TIER_IMPLEMENTED_AND_VALIDATED",
+  "source_files": 705,
+  "source_delta": {
+    "baseline_files": 703,
+    "final_files": 705,
+    "changed": [
+      "crates/agent-compose/src/lib.rs",
+      "crates/agent-compose/tests/kv_cache_walk.rs",
+      "crates/agent-tui/src/args.rs",
+      "crates/provider-openai/src/diagnostics.rs",
+      "crates/provider-openai/src/diagnostics/tests.rs",
+      "crates/provider-openai/src/lib.rs",
+      "scripts/terminal_bench_pilot/credential_relay.py",
+      "scripts/terminal_bench_pilot/harbor_agent.py",
+      "scripts/terminal_bench_pilot/run_autonomous_e2e.py"
+    ],
+    "added": [
+      "crates/provider-openai/src/service_tier.rs",
+      "scripts/tests/test_terminal_bench_service_tier.py"
+    ],
+    "readme_separately_recorded": true
+  },
+  "binary": {
+    "binary_relative": "experiment-evidence/tb126-retest-preparation-20261021/linux-agent-build/agent-tui",
+    "bytes": 78846904,
+    "sha256": "06d8cad1e75f79fdea9146b2b0cb9bf8bf4586e5b1cc6e7ce49fbe904106017d",
+    "shared_cache": "target/compact-debian12",
+    "debug_symbols": false,
+    "incremental": false,
+    "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+  },
+  "environment": "OPENAI_SERVICE_TIER=priority",
+  "default": "Unspecified/provider_default omits field; no implicit model/tier change",
+  "validation": {
+    "python": {
+      "windows": {
+        "platform": "windows",
+        "tests": 222,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 15,
+        "success": true,
+        "real_provider_calls": 0,
+        "modules": [
+          "test_terminal_bench_quota_suspension",
+          "test_terminal_bench_autonomous_e2e",
+          "test_terminal_bench_pilot",
+          "test_terminal_bench_relay",
+          "test_terminal_bench_attempt_ledger",
+          "test_terminal_bench_inference_retry",
+          "test_terminal_bench_retry_gate",
+          "test_terminal_bench_retry_http",
+          "test_terminal_bench_stream_completion",
+          "test_terminal_bench_cached_environment",
+          "test_terminal_bench_runtime_continuation",
+          "test_terminal_bench_artifact_capture",
+          "test_terminal_bench_service_tier"
+        ],
+        "log": "windows-python-final-052834.log"
+      },
+      "linux": {
+        "platform": "linux",
+        "tests": 222,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "success": true,
+        "real_provider_calls": 0,
+        "modules": [
+          "test_terminal_bench_quota_suspension",
+          "test_terminal_bench_autonomous_e2e",
+          "test_terminal_bench_pilot",
+          "test_terminal_bench_relay",
+          "test_terminal_bench_attempt_ledger",
+          "test_terminal_bench_inference_retry",
+          "test_terminal_bench_retry_gate",
+          "test_terminal_bench_retry_http",
+          "test_terminal_bench_stream_completion",
+          "test_terminal_bench_cached_environment",
+          "test_terminal_bench_runtime_continuation",
+          "test_terminal_bench_artifact_capture",
+          "test_terminal_bench_service_tier"
+        ],
+        "log": "linux-python-final-052008.log"
+      }
+    },
+    "rust_both_platforms": {
+      "provider": 201,
+      "compose": 56
+    },
+    "clippy": "provider-openai and agent-compose all targets on Linux passed",
+    "native_final_network_none": [
+      {
+        "case": "experiment-evidence/tb126-retest-preparation-20261021/persistent-normal-6e9b6dc33a",
+        "container": "2e6a9ab797b43790db17cbf1d62d0e81f954b95df701772bbe5b8f6061fa5178",
+        "exit": 0,
+        "result": {
+          "status": "PASSED",
+          "mode": "normal",
+          "checks": {
+            "no_host_error": true,
+            "no_fixture_error": true,
+            "single_native_execution": true,
+            "single_session_end": true,
+            "no_runtime_recreation": true,
+            "owned_service_alive_at_quota": true,
+            "owned_service_same_pid_during_wait": true,
+            "owned_service_ticks_during_wait": true,
+            "no_inference_during_metadata_wait": true,
+            "unknown_retained": true,
+            "ledger_valid": true,
+            "no_persistent_completion": true,
+            "original_model_budget": true,
+            "original_gateway_budget": true,
+            "final_checkpoint_consistent": true,
+            "exact_body_retried": true,
+            "quota_retry_charged": true,
+            "same_logical_model_request": true,
+            "native_completed": true,
+            "second_process_executed": true
+          },
+          "error_type": null,
+          "real_provider_calls": 0,
+          "synthetic_gateway_calls": 4,
+          "model_rounds": 3,
+          "observations": [
+            {
+              "account_fingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+              "observed_at_ms": 1792560642013,
+              "allowed": false,
+              "gateway_calls": 2,
+              "service": {
+                "pid": 49,
+                "alive": true,
+                "ticks": 5
+              }
+            },
+            {
+              "account_fingerprint": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+              "observed_at_ms": 1792560642091,
+              "allowed": true,
+              "gateway_calls": 2,
+              "service": {
+                "pid": 49,
+                "alive": true,
+                "ticks": 6
+              }
+            }
+          ],
+          "injected_control_failures": [],
+          "calls": [
+            {
+              "at_ms": 1792560641717,
+              "sha256": "00cd0821a1f17a3ca2f9a2d599e2430029414cbcbcd85d27ef8294ab9e581f4c",
+              "service": {
+                "pid": null,
+                "alive": false,
+                "ticks": null
+              }
+            },
+            {
+              "at_ms": 1792560641809,
+              "sha256": "8accbb745459ff6a39fdd2892c2fcd1e2b7733e5a4caedd9e3da3c198a3a1899",
+              "service": {
+                "pid": 49,
+                "alive": true,
+                "ticks": 1
+              }
+            },
+            {
+              "at_ms": 1792560644866,
+              "sha256": "8accbb745459ff6a39fdd2892c2fcd1e2b7733e5a4caedd9e3da3c198a3a1899",
+              "service": {
+                "pid": 49,
+                "alive": true,
+                "ticks": 57
+              }
+            },
+            {
+              "at_ms": 1792560645040,
+              "sha256": "92faa442440fafe2170fd53ddfbc32d57a5d5cc178a4cb79edd08a2eadaea1bd",
+              "service": {
+                "pid": 49,
+                "alive": true,
+                "ticks": 60
+              }
+            }
+          ],
+          "quota_sample": [
+            {
+              "pid": 49,
+              "alive": true,
+              "ticks": 1
+            }
+          ],
+          "session_ends": [
+            {
+              "approval_denied": false,
+              "cancellation_ack": null,
+              "cancellation_error": null,
+              "cancellation_requested": false,
+              "checkpoint_artifact": "checkpoint-1792560645087-b3ad5252-1b1a-46a7-a437-ce91f446e57d.json",
+              "checkpoint_retention_error": null,
+              "checkpoint_saved": true,
+              "event_drain_complete": true,
+              "exit": 0,
+              "interruption_requested": false,
+              "kind": "session_end",
+              "round_budget": false,
+              "runtime_actor_closed": false,
+              "schema": "agent.headless.v1",
+              "status": "completed",
+              "stop": "turn_completed",
+              "task_completed": false,
+              "task_id": "20b27a60-218a-4fc9-9ea6-1374a06ad0d3",
+              "task_id_at_start": "20b27a60-218a-4fc9-9ea6-1374a06ad0d3",
+              "task_id_observed": true,
+              "task_snapshot_error": null,
+              "task_state": "awaiting_operator_review"
+            }
+          ],
+          "ledger": {
+            "mode": "recovered_accounting_evidence",
+            "identity": "tb126-persistent-normal",
+            "may_resume": false,
+            "valid_records": 11,
+            "last_sha256": "f411bdf644ec28ef38102758860db405cfbbf39f47da651453869a5f89d94f4e",
+            "counts_cover_only_valid_prefix": true,
+            "attempt_count_complete": true,
+            "ledger_error": null,
+            "admission_closed": true,
+            "usage_complete": false,
+            "requires_review": true,
+            "attempts_admitted": 4,
+            "attempts_settled": 3,
+            "quota_resumes": 1,
+            "stream_retry_reissues": 1,
+            "input_tokens_committed": 39,
+            "cached_input_tokens_committed": 0,
+            "output_tokens_committed": 21,
+            "input_tokens_reserved": 25307,
+            "output_tokens_reserved": 16384,
+            "unresolved_attempts": [
+              {
+                "admitted_at_ms": 1792560641780,
+                "attempt": 2,
+                "input_tokens_reservation": 25307,
+                "logical_request_index": 2,
+                "output_tokens_reservation": 16384,
+                "request_sha256": "8accbb745459ff6a39fdd2892c2fcd1e2b7733e5a4caedd9e3da3c198a3a1899",
+                "retry_of_unknown_408": false,
+                "retry_of_unknown_stream": false,
+                "stream_retry_chain_index": 0,
+                "state": "usage_unknown",
+                "finished": true,
+                "consecutive_unknown_attempts": 1,
+                "finished_at_ms": 1792560641822,
+                "quota_reset_at_ms": 1792560642000,
+                "quota_wait_candidate": true,
+                "response_completed": false,
+                "response_terminal_event": null,
+                "upstream_error_code_hint": "other_or_absent",
+                "upstream_error_code_presence": "absent",
+                "upstream_error_type_hint": "usage_limit_reached",
+                "upstream_status_code": 429,
+                "quota_retry_authorized": true,
+                "retry_record_durable": true
+              }
+            ],
+            "limits": {
+              "input_cap": 2000000,
+              "max_consecutive_unknown_attempts": 6,
+              "max_requests": 12,
+              "max_retryable_stream_retries": 4,
+              "max_stream_retries_per_request": 5,
+              "output_cap": 200000,
+              "reported_output_limit": null,
+              "reported_total_limit": null,
+              "requested_output": 16384,
+              "required_service_tier": "priority",
+              "retry_headroom_requests": 1,
+              "stream_retry_base_delay_seconds": 2
+            }
+          },
+          "checkpoints": [
+            {
+              "name": "checkpoint-1792560641641-4c7a4cb4-eedf-490f-a9b6-e7e527b4e5bb.json",
+              "sha256": "3fe94a43b6b8b0ac9949cb6a3e3910c59bdd6320ffae4514657c6498915e4e46",
+              "checksum_valid": true,
+              "task_id": "20b27a60-218a-4fc9-9ea6-1374a06ad0d3",
+              "terminal_commit": false
+            },
+            {
+              "name": "checkpoint-1792560645087-b3ad5252-1b1a-46a7-a437-ce91f446e57d.json",
+              "sha256": "7374ae82dbe67c7e85706c9d27ca67c19e1faaf120b290fec06920b5f6c92515",
+              "checksum_valid": true,
+              "task_id": "20b27a60-218a-4fc9-9ea6-1374a06ad0d3",
+              "terminal_commit": false
+            }
+          ],
+          "checkpoint_mode": "final_retained",
+          "fixture_errors": [],
+          "limits": [
+            "Network-none actual ELF with an owned synthetic background service.",
+            "No original candidate/load generator, database, external model or official grader is executed.",
+            "Cancellation/expiry liveness excludes the final one-second cleanup boundary; all raw samples are retained."
+          ]
+        }
+      },
+      {
+        "case": "experiment-evidence/tb126-retest-preparation-20261021/persistent-host_cancel-ae887f02a3",
+        "container": "9e6d5ff1e0627d9397756b91feb68d7f23a73a9f16e42ec8b04210489e91a2d6",
+        "exit": 0,
+        "result": {
+          "status": "PASSED",
+          "mode": "host_cancel",
+          "checks": {
+            "no_host_error": true,
+            "no_fixture_error": true,
+            "single_native_execution": true,
+            "single_session_end": true,
+            "no_runtime_recreation": true,
+            "no_inference_during_metadata_wait": true,
+            "unknown_retained": true,
+            "ledger_valid": true,
+            "no_persistent_completion": true,
+            "original_model_budget": true,
+            "original_gateway_budget": true,
+            "owned_service_alive_at_stop_boundary": true,
+            "actual_signal_cancel_ack": true,
+            "stop_is_host_signal": true,
+            "owned_supervisor_exit_and_drains": true,
+            "owned_service_exited_after_cancel": true,
+            "host_exit_claim_has_actual_exit_proof": true,
+            "private_capture_after_real_exit": true,
+            "pre_turn_checkpoint_only": true,
+            "no_inference_after_cancel_or_deadline": true,
+            "quota_retry_not_granted": true
+          },
+          "error_type": "EXPECTED_HOST_CANCEL",
+          "real_provider_calls": 0,
+          "synthetic_gateway_calls": 2,
+          "model_rounds": 2,
+          "observations": [],
+          "injected_control_failures": [],
+          "calls": [
+            {
+              "at_ms": 1792560648557,
+              "sha256": "00cd0821a1f17a3ca2f9a2d599e2430029414cbcbcd85d27ef8294ab9e581f4c",
+              "service": {
+                "pid": null,
+                "alive": false,
+                "ticks": null
+              }
+            },
+            {
+              "at_ms": 1792560648647,
+              "sha256": "feb279558504ec8ccd0881bb1ae894b2ddd751c0dae71ca476f5ab3e88807eaa",
+              "service": {
+                "pid": 48,
+                "alive": true,
+                "ticks": 1
+              }
+            }
+          ],
+          "quota_sample": [
+            {
+              "pid": 48,
+              "alive": true,
+              "ticks": 1
+            }
+          ],
+          "session_ends": [
+            {
+              "approval_denied": false,
+              "cancellation_ack": {
+                "cancelled_generation": 5,
+                "effective_generation": 6,
+                "operation_id": "44ae7d19-146e-40b5-8eee-eda40b3e4186",
+                "status": "cancelled",
+                "task_id": "47c34284-c249-4eff-a975-188d988d1e77",
+                "turn_id": "97763bff-bc0c-43fb-8635-660a3283cdd1"
+              },
+              "cancellation_error": null,
+              "cancellation_requested": true,
+              "checkpoint_artifact": null,
+              "checkpoint_retention_error": null,
+              "checkpoint_saved": false,
+              "event_drain_complete": true,
+              "exit": 1,
+              "interruption_requested": true,
+              "kind": "session_end",
+              "round_budget": false,
+              "runtime_actor_closed": false,
+              "schema": "agent.headless.v1",
+              "status": "cancelled",
+              "stop": "host_signal",
+              "task_completed": false,
+              "task_id": "47c34284-c249-4eff-a975-188d988d1e77",
+              "task_id_at_start": "47c34284-c249-4eff-a975-188d988d1e77",
+              "task_id_observed": true,
+              "task_snapshot_error": null,
+              "task_state": "awaiting_operator_review"
+            }
+          ],
+          "ledger": {
+            "mode": "recovered_accounting_evidence",
+            "identity": "tb126-persistent-host-cancel",
+            "may_resume": false,
+            "valid_records": 6,
+            "last_sha256": "4e83cce5ff9c97349ac827fed239c6cce977e29064789e52dd8dc6f18cf18b69",
+            "counts_cover_only_valid_prefix": true,
+            "attempt_count_complete": true,
+            "ledger_error": null,
+            "admission_closed": true,
+            "usage_complete": false,
+            "requires_review": true,
+            "attempts_admitted": 2,
+            "attempts_settled": 1,
+            "quota_resumes": 0,
+            "stream_retry_reissues": 0,
+            "input_tokens_committed": 13,
+            "cached_input_tokens_committed": 0,
+            "output_tokens_committed": 7,
+            "input_tokens_reserved": 25307,
+            "output_tokens_reserved": 16384,
+            "unresolved_attempts": [
+              {
+                "admitted_at_ms": 1792560648619,
+                "attempt": 2,
+                "input_tokens_reservation": 25307,
+                "logical_request_index": 2,
+                "output_tokens_reservation": 16384,
+                "request_sha256": "feb279558504ec8ccd0881bb1ae894b2ddd751c0dae71ca476f5ab3e88807eaa",
+                "retry_of_unknown_408": false,
+                "retry_of_unknown_stream": false,
+                "stream_retry_chain_index": 0,
+                "state": "usage_unknown",
+                "finished": true,
+                "consecutive_unknown_attempts": 1,
+                "finished_at_ms": 1792560650394,
+                "response_completed": false,
+                "response_terminal_event": null,
+                "retry_after_seconds": 2,
+                "retry_record_durable": true,
+                "retry_stop_reason": null,
+                "retryable_unknown_stream": true,
+                "upstream_error_code_hint": "other_or_absent",
+                "upstream_error_code_presence": "absent",
+                "upstream_error_type_hint": "server_error",
+                "upstream_status_code": 500
+              }
+            ],
+            "limits": {
+              "input_cap": 2000000,
+              "max_consecutive_unknown_attempts": 6,
+              "max_requests": 12,
+              "max_retryable_stream_retries": 4,
+              "max_stream_retries_per_request": 5,
+              "output_cap": 200000,
+              "reported_output_limit": null,
+              "reported_total_limit": null,
+              "requested_output": 16384,
+              "required_service_tier": "priority",
+              "retry_headroom_requests": 1,
+              "stream_retry_base_delay_seconds": 2
+            }
+          },
+          "checkpoints": [
+            {
+              "name": "checkpoint-1792560648479-dd7e51fd-00be-466d-9fc2-a0a552bc394f.json",
+              "sha256": "6f2e7216c1a7a1b3fe6d34c74bebc588d020268f31b4ff57da03c6c0f7fa0d72",
+              "checksum_valid": true,
+              "task_id": "47c34284-c249-4eff-a975-188d988d1e77",
+              "terminal_commit": false
+            }
+          ],
+          "checkpoint_mode": "pre_turn_only_not_final_completion",
+          "fixture_errors": [],
+          "limits": [
+            "Network-none actual ELF with an owned synthetic background service.",
+            "No original candidate/load generator, database, external model or official grader is executed.",
+            "Cancellation/expiry liveness excludes the final one-second cleanup boundary; all raw samples are retained."
+          ]
+        }
+      }
+    ],
+    "full_workspace_CI": false
+  },
+  "prompts_and_budgets_ast": {
+    "build_prompt_pipeline": "unchanged",
+    "build_agent_argv": "unchanged",
+    "fixed_policy": "unchanged"
+  },
+  "free_mechanism_real_provider_calls": 0,
+  "one_forward_probe": {
+    "identity": "tb126-fast-mode-one-forward-20261021",
+    "status": "PASSED",
+    "tool_execution_count": 0,
+    "benchmark_started": false,
+    "automatic_relay_retry": false,
+    "start_ms": 1792560039946,
+    "http_status": 200,
+    "terminal_completed": true,
+    "expected_tool_call": true,
+    "event_counts": {
+      "response.created": 1,
+      "response.in_progress": 1,
+      "response.output_item.added": 1,
+      "response.function_call_arguments.delta": 1,
+      "response.metadata": 1,
+      "response.function_call_arguments.done": 1,
+      "response.output_item.done": 1,
+      "response.completed": 1
+    },
+    "response_body_bytes": 8232,
+    "response_sha256": "21b579a71a79b2da031814ecb3bb19df36ffee4c2c92e15935edbd498b16c3b1",
+    "finished_ms": 1792560043966,
+    "gateway_forward_attempts": 1,
+    "relay_closed": true,
+    "active_calls_after_close": 0,
+    "input_known": 388,
+    "cached_input_included": 0,
+    "output_known": 28,
+    "input_unknown_reserved": 0,
+    "output_unknown_reserved": 0,
+    "requested_service_tier": "priority",
+    "reported_service_tier": "default",
+    "requested_tier_observed": "priority",
+    "internal_tries_unknown": true,
+    "invoice_verified": false,
+    "old_evidence_or_candidate_modified": false,
+    "config_unchanged": true,
+    "speedup_not_measured": true,
+    "caveat": "One small synthetic forced function call; not the original benchmark, long-context reliability, recovery, business completion, or proof of EOF root-cause repair."
+  },
+  "route_verification_limits": {
+    "outbound_to_8317": "priority",
+    "reported_tier": "default",
+    "extra_metadata_get_status": 404,
+    "extra_metadata_get_model_calls": 0,
+    "internal_effective_tier_not_independently_captured": true,
+    "observed_speedup_not_measured": true,
+    "project_maintainer_explanation": "Codex default or auto response tier does not establish Fast disabled.",
+    "source_version": "v8.0.34",
+    "sources": [
+      "https://developers.openai.com/api/docs/guides/fast-mode",
+      "https://github.com/router-for-me/CLIProxyAPI/issues/6460",
+      "https://github.com/router-for-me/CLIProxyAPI/blob/v8.0.34/internal/translator/codex/openai/responses/codex_openai-responses_request.go"
+    ]
+  },
+  "initial_failures_preserved": [
+    "new fixture missing source lock and wrong ledger path",
+    "old absent-tier metadata compatibility assertion",
+    "minimal install fixtures missing _extra_env",
+    "all-target struct literal required new optional diagnostic field"
+  ],
+  "old_windows_and_evidence_not_replayed": true,
+  "at_utc": "2026-10-21T05:32:35.973715+00:00"
+}

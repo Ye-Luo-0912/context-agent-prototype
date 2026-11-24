@@ -1,0 +1,174 @@
+{
+  "status": "OFFLINE_BOUNDARIES_VERIFIED",
+  "date": "2026-10-04",
+  "timezone": "Asia/Shanghai",
+  "base_head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "branch": "main",
+  "scope": "Runtime preparation liveness, panic completion and rollback, bounded headless failure exit, relay wire schema, final evidence capture",
+  "paid_provider_calls": 0,
+  "new_paid_window_started": false,
+  "old_runtime_restore_performed": false,
+  "business_candidate_modified": false,
+  "tb69_root_cause_proven": false,
+  "benchmark_pass_claimed": false,
+  "operation_authority": "existing RuntimeActor InFlightOp and operation/turn/generation fence",
+  "effect_authority": "unchanged Core",
+  "bounds_seconds": {
+    "revalidation_batch": 5,
+    "materialization_preview": 30,
+    "context_rollback": 5,
+    "operation_cleanup": 5,
+    "headless_status_reply": 5,
+    "headless_cancel_reply": 10,
+    "headless_runtime_shutdown": 30,
+    "failed_executor_shutdown": 5,
+    "capture_exit_observation": 65
+  },
+  "diagnostic_stream_retention": {
+    "per_prefix_bytes": 262144,
+    "per_tail_bytes": 262144,
+    "streams": 2,
+    "total_retained_bytes_limit": 1048576,
+    "continues_draining_after_limit": true
+  },
+  "red_evidence": {
+    "runtime": {
+      "tests": 3,
+      "failed_before_fix": 3,
+      "real_runtime_core_simplecontext": true,
+      "real_fs_and_process_effect": true
+    },
+    "relay": {
+      "tests": 2,
+      "failed_before_fix": 2
+    },
+    "capture": {
+      "tests": 2,
+      "failed_before_fix": 2,
+      "real_process_cancellation_and_late_append": true
+    }
+  },
+  "validation": {
+    "windows_runtime": {
+      "harness_segments": 14,
+      "passed": 823,
+      "failed": 0,
+      "ignored": 1
+    },
+    "linux_runtime_preparation_and_pressure": {
+      "harness_segments": 2,
+      "passed": 13,
+      "failed": 0,
+      "ignored": 0
+    },
+    "windows_cli_unit": {
+      "passed": 115,
+      "failed": 0
+    },
+    "windows_cli_real_binary_integration": {
+      "passed": 10,
+      "failed": 0
+    },
+    "linux_cli_unit_and_real_binary_integration": {
+      "harness_segments": 4,
+      "passed": 125,
+      "failed": 0,
+      "ignored": 0
+    },
+    "windows_provider_openai_lib": {
+      "passed": 181,
+      "failed": 0
+    },
+    "python_relay": {
+      "run": 34,
+      "passed": 34,
+      "skipped": 0
+    },
+    "python_capture_related_windows": {
+      "run": 84,
+      "passed": 77,
+      "skipped": 7
+    },
+    "python_capture_related_wsl": {
+      "run": 84,
+      "passed": 84,
+      "skipped": 0
+    },
+    "python_final_capture_windows": {
+      "run": 17,
+      "passed": 12,
+      "skipped": 5
+    },
+    "python_final_capture_wsl": {
+      "run": 17,
+      "passed": 17,
+      "skipped": 0
+    },
+    "affected_clippy": {
+      "packages": [
+        "agent-runtime",
+        "agent-tui",
+        "provider-openai"
+      ],
+      "all_targets": true,
+      "warnings_denied": true,
+      "exit_code": 0
+    },
+    "fmt_all_check": true,
+    "git_diff_check": true,
+    "doc_consistency": {
+      "exit_code": 0,
+      "live_docs": 13
+    },
+    "remote_ci_run": false,
+    "whole_workspace_test_claimed": false
+  },
+  "original_evidence": {
+    "tb69_files_checked": 12,
+    "all_match": true,
+    "report_md_sha256": "f3bc90c470442fd164df123de94c91a4d25ed794129911175ca1a25e0539e017",
+    "automation_status": "PAUSED",
+    "unknown_reservations_unchanged": true
+  },
+  "limitations": [
+    "Candidate mechanisms reproduced offline; exact historical TB69 blocked await is not proven.",
+    "Tokio timeout cannot preempt non-yielding synchronous code; failed executor shutdown does not certify physical resource cleanup.",
+    "Panic completion scope is preparation and rollback, not all tool/model/idle-GC workers.",
+    "Relay schema shaping is not Core authorization or proof of provider/model compliance.",
+    "Capture is bounded byte evidence, not atomic snapshot, effect quiescence, or restoration permission.",
+    "Repeated reads and original migration business quality are not claimed solved by this slice."
+  ],
+  "preliminary_failures_retained": [
+    "Oracle fixture initially did not load process.run; no product RED was claimed from that attempt.",
+    "Initial CLI fixture incorrectly expected an arbitrary model future to be joined by cancellation ACK; corrected to cooperative token semantics.",
+    "Final runtime fixture argument omission caused one compile failure; final-green log is authoritative.",
+    "Initial WSL exec lacked cargo on PATH and ran no tests; corrected with existing absolute toolchain and explicit PATH."
+  ],
+  "source_sha256": {
+    "crates/agent-runtime/src/actor/revalidation.rs": "3ef4a12ede1c1b961e5a2661cf55f45fc847c195f395998aa7cbb40726a96133",
+    "crates/agent-runtime/src/actor/model.rs": "47f90c1f26ff1e73af738b8f753113546622abbfd3fd71d01b3e07ae90a25384",
+    "crates/agent-runtime/src/actor/tools.rs": "be64443c466f97cbd2f25a3ddd7ef15365bc43690ef0c12b2634f09476d2d02d",
+    "crates/agent-runtime/src/actor/turn.rs": "9d32abfcaef66e35910390b6f1982cbf153b21ff4efaa94936737b73796c9a9c",
+    "crates/agent-runtime/src/actor/mod.rs": "20db31362a57d635d3eb6e7097c5da5501fc7c2adc0ed640d53309236682a40e",
+    "crates/agent-runtime/src/actor/maintenance.rs": "9eb6f7075d5c152e0713d1abb883137160f4f3edba4d1fff343cde820d298704",
+    "crates/agent-runtime/src/actor/restore_tests.rs": "4fcaf92f514faf6488a1bd79705a472e06ba09aa18db24078187a654f6bf2c5b",
+    "crates/agent-runtime/src/services.rs": "d7363afae3e503383eea5ebe8f9c77a38dbfa8e62eacac7671faf6d162ef572e",
+    "crates/agent-runtime/tests/runtime_preparation_liveness.rs": "33ebb40b9ac03c0173320324e443c5e18ee7786336befda5e73a79a74b71cd3b",
+    "crates/agent-tui/src/cli.rs": "bd929195bbc30a0f5d5ec9549c4a61b5eb887e6520a23fad55769ba1386bac34",
+    "crates/agent-tui/src/main.rs": "5d26e49db690d037103bfda82daf6c1384fa28089b822edef53301c70a5594a9",
+    "crates/provider-openai/src/lib.rs": "6861bb24ac6d44f1c679f88ffd13b6851f8d76749c4232337082e71522c0b3e7",
+    "scripts/terminal_bench_pilot/credential_relay.py": "24aa67a34abf993a3b16582e343472e87b975404dcd2996f9f0fda4dec2f70ae",
+    "scripts/terminal_bench_pilot/harbor_agent.py": "412f8ca269642949267265811240386f7055d0ddf8b8fd2688528329792de914",
+    "scripts/tests/test_terminal_bench_relay.py": "7eba6dbaff7c04875d31fd13b3c011fd4ae841e8d663fc6a463b2b716397373c",
+    "scripts/tests/test_terminal_bench_artifact_capture.py": "3bb6ebccac745067d54b48ff8820acb8aa2880de6c887e4cf671e639fd6ec776",
+    "scripts/tests/fixtures/native_edit_patch_responses_wire.json": "189fb749dd6a328fbfed45f4b1ca3965860a1cc5db91c8cf96919f6e21b59c5f"
+  },
+  "validation_log_sha256": {
+    "target/runtime-preparation-windows-20261004-runtime-final-green.log": "8761bc52ecaa3b8ab5012211a36db348356104830fd243693a94ba111085b598",
+    "target/runtime-preparation-windows-20261004-runtime-clippy.log": "26d90f8f3c4212ddb5f44d07982862a680155ef3b728854798a9bbd5d159c88f",
+    "target/runtime-preparation-windows-20261004-cli-provider-clippy.log": "266219cbb22e4ee150e59ce2da4c5d3174e2c3d1b45ad460811e04fda84b320b",
+    "target/runtime-preparation-linux-20261004-tests-final.log": "8e4a307881ec74ea41618777b5ffc3790084cc75ccec6c42c1221bf7975159b7",
+    "target/runtime-preparation-linux-20261004-cli-tests.log": "8c7fac2beed965e7e5b8d52836acdeddf0f634b9beb9f2c28191b4f26d50533f"
+  },
+  "report_md_sha256": "1ed25cc4986e9125e636230dfca1e719339465729406db7d4f9e066bcab4bed1"
+}

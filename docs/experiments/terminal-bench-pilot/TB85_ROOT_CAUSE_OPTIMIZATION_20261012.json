@@ -1,0 +1,138 @@
+{
+  "schema": "tb85.root-cause-optimization.v1",
+  "recorded_at_ms": 1791779255620,
+  "status": "LOCAL_PRODUCTION_CHAIN_ACCEPTED_CONTINUATION_PREPARED",
+  "scope": "user-authorized same Task continuation from TB84 remaining original allowance",
+  "root_causes": {
+    "transport": "A legal single SSE event was rejected by an independent 2 MiB line cap despite a finite 8 MiB response storage budget.",
+    "validation_scope": "Successful process observations lacked launcher identity; root-host success did not cover the original verifier nobody deployment or rematerialized API.",
+    "source_continuity": "The old full Runtime restore refused a nonempty API patch, making checkpoint-only continuation insufficient for real agent-authored source continuity.",
+    "quality": "TB84 original reward0: /app/.database-control PermissionError under nobody blocked the health gate before pytest; no test failure count exists."
+  },
+  "production_changes": {
+    "relay": "response_envelope policy wires line parser, event evidence, and normalized receiver to one finite 8 MiB budget; strict old callers retain their policy.",
+    "facts": "Typed launcher platform/effective Linux UID traverses accepted dispatcher/Core/broker channel; producer authority keys remain scrubbed.",
+    "prompt": "Validation scope explicitly distinguishes launcher observations from unknown deployment user/materialized version; actionable recovery/budget/session packing priority is preserved.",
+    "source": "Original agent API patch is reconstructed on pristine source, byte-exact, bound to Task/Run/checkpoint/runtime/patch SHAs; complete Runtime restored through public Core.",
+    "feedback": "Current user explicitly selected old public failure facts as user-level DATA for agent self-repair; no human API source fix."
+  },
+  "validation": {
+    "windows_contracts_passed": 205,
+    "windows_runtime_passed": 502,
+    "windows_runtime_ignored": 1,
+    "linux_contracts_passed": 205,
+    "linux_runtime_passed": 504,
+    "linux_runtime_ignored": 1,
+    "compose_channel_each_platform_passed": 4,
+    "actual_native_each_platform_passed": 4,
+    "python_tests_run": 86,
+    "python_existing_optin_skipped": 1,
+    "python_result": "OK",
+    "windows_workspace_all_targets_clippy_deny_warnings": "passed",
+    "format_check": "passed",
+    "native_original_image_loopback": {
+      "schema": "tb85.native-envelope-source-restore-acceptance.v1",
+      "native_exit": 0,
+      "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+      "source_run_id": "0529207c-1912-4d4a-accd-c38afc17ff22",
+      "current_run_id": "2f3fb3fd-a885-4ec9-ba2c-0f8b9262be67",
+      "same_task_confirmed": true,
+      "runtime_restore_through_public_core": true,
+      "checkpoint_saved": true,
+      "prior_agent_api_file_count": 7,
+      "source_files_unchanged": true,
+      "supplier_calls": 0,
+      "local_http_calls": 2,
+      "tool_side_effects": 0,
+      "task_completed": false,
+      "private_prompt_printed": false,
+      "opaque_fixture_bytes": 2129947,
+      "opaque_fixture_sha256": "3110f63c6d0bf875f0f7ebe94f41971e0cecdfed74fe474313312dcc45f5ca16",
+      "opaque_fixture_exact_in_following_actual_http_request": true,
+      "sse_legacy_diagnostic_bytes": 2097152,
+      "sse_effective_event_limit_bytes": 8388608,
+      "actual_max_sse_line_bytes": 2130380,
+      "actual_response_bytes": 4260898,
+      "response_storage_limit_bytes": 8388608,
+      "unknown_reservations": 0,
+      "application_repaired_by_operator": false
+    },
+    "native_proof_file_sha256": "204b7420a5a73fc703b1388d9c569cb79b04c80a99cffdf403ed5128f710f124"
+  },
+  "observed_initial_failures_preserved": [
+    "Two SSE negative fixture expected-error names were incorrect; assertions aligned to actual malformed/normalized overflow classifications.",
+    "Windows CRLF source fixture detected byte conversion; disabled autocrlf in isolated patch materialization and used exact LF fixtures.",
+    "Installer test insertion had a NameError; test placement corrected.",
+    "Windows extended Git patch filename failed; patch now passed as exact stdin bytes.",
+    "Validation scope originally crowded actionable recovery advice; real Actor regression corrected to frontier priority.",
+    "First Linux build lacked cached registry mount with network disabled; mounted existing ordinary-user cache and all checks/build passed.",
+    "Local original-image fixture mount layout and tuple handling were corrected; old grant file had expired before any request. Actual proof used current continuation grants with identical scopes."
+  ],
+  "frozen": {
+    "source_count": 520,
+    "source_manifest_sha256": "f024732e8bac62fa828e1df36dd420f85476cc79d08d75edd71b4ecb5bcf3805",
+    "changed_rust_source_paths": [
+      "crates/agent-compose/tests/native_fact_channel.rs",
+      "crates/agent-contracts/src/context.rs",
+      "crates/agent-contracts/src/execution_facts.rs",
+      "crates/agent-runtime/src/execution/freshness.rs",
+      "crates/agent-runtime/src/process_session_feedback_tests.rs",
+      "crates/agent-runtime/src/prompt.rs",
+      "crates/agent-tui/tests/native_fact_channel.rs",
+      "crates/tool-runtime/src/tools/process.rs"
+    ],
+    "binary_bytes": 75122400,
+    "binary_sha256": "dd09294aec899f8ca2d9ecba28d62a3e906abb7dab96b9f6feab9a24ca2c89b9",
+    "plan_sha256": "eebed2830aaca1005548a8fa73bb2e8ce2405a1882d4f5058e9dda2ea3a259eb",
+    "task_files": 40,
+    "controllers": 7,
+    "grants": 10
+  },
+  "remaining_allowance": {
+    "max_decisions": 67,
+    "max_attempts": 127,
+    "input_cap": 5086300,
+    "output_cap": 2597085,
+    "agent_wall_seconds": 15812
+  },
+  "parent_accounting_debit": {
+    "decisions": 318,
+    "local_attempts": 319,
+    "input_including_unknown": 10711428,
+    "output_including_unknown": 643865,
+    "unknown_input_retained": 489745,
+    "unknown_output_retained": 49152,
+    "agent_execution_seconds_debited": 12278
+  },
+  "cumulative_before_child": {
+    "decisions": 333,
+    "attempts": 333,
+    "input_including_unknown": 10913700,
+    "output_including_unknown": 679715,
+    "active_seconds": 12988
+  },
+  "historical_observation_provenance": {
+    "selected_by_current_user_same_task_authorization": true,
+    "historical_source_files": {
+      "target/tb84-autonomous-e2e-long-task-resume-v2-20261012/jobs/tb84-autonomous-e2e-long-task-resume-v2-20261012/live-database-cutover__A95UVqU/verifier/test-stdout.txt": "f4f8be7a9a48a63e63115b198b0801a307b4978ec0b4edaeabdc8df18608e6d5",
+      "target/tb84-autonomous-e2e-long-task-resume-v2-20261012/jobs/tb84-autonomous-e2e-long-task-resume-v2-20261012/live-database-cutover__A95UVqU/verifier/api.log": "98d0b25ae2d7028b8559858c437e8f79d0bf6bcf997de833875feec2620bfd97",
+      "target/tb84-autonomous-e2e-long-task-resume-v2-20261012/task/live-database-cutover/tests/test.sh": "d56cdd393f0baf8c9f8d97e42a900912dde9bf641376656a9a24cd7c2fb2561b"
+    },
+    "observations_sha256": "3a33db4754c1ac59c8400e053bbffe8370a612d600dc58a329b217239ebe877b",
+    "human_application_repairs": 0,
+    "undisclosed_live_feedback": false,
+    "quality_scope": "same_task_with_public_historical_observations"
+  },
+  "limits": [
+    "local/loopback evidence is not paid provider or whole business acceptance",
+    "same Task and source continuation recreates databases/services; it is not physical old process continuity",
+    "launcher effective UID is not descendant/remote/deployment identity or permission authority",
+    "2 MiB is diagnostic in this buffered lane; incomplete/malformed/finite 8 MiB storage overflow remain fenced",
+    "old unknown fees/reservations retained, no refunds or automatic request/effect replay",
+    "same Task with historical public observations is not a fresh no-feedback baseline",
+    "ordinary final/native0/host0 do not prove durable completion or original business pass",
+    "no remote CI or causal cost reduction claim"
+  ],
+  "manual_application_repairs": 0,
+  "private_request_bodies_printed": false
+}

@@ -1,0 +1,391 @@
+{
+  "schema": "tb89.context-verification-repair.v1",
+  "status": "IMPLEMENTED_LOCAL_VALIDATED_SUPPLIER0",
+  "user_scope": "Analyze TB89 context/verification miss and repair repository agent; no new paid test.",
+  "original_audit_sha256": "45634490e67677c1f6f2b08a029c336269e57134f9f9751886155100182340d4",
+  "original_reward": 0.0,
+  "original_ctrf": {
+    "tests": 18,
+    "passed": 13,
+    "failed": 5,
+    "skipped": 0,
+    "pending": 0,
+    "other": 0,
+    "start": 1791887881154,
+    "stop": 1791887885672
+  },
+  "trace": {
+    "requests_verified": 344,
+    "setval_visible_requests": 226,
+    "map_omission_histogram": {
+      "1": 267,
+      "0": 58
+    },
+    "final_third_check_ever_shown": 0,
+    "visible_failed_check_rounds": [
+      337,
+      338,
+      339,
+      340,
+      341,
+      342,
+      343
+    ],
+    "same_session_basis_replacements_observed": 0
+  },
+  "changed_source_files": {
+    "crates/agent-contracts/src/context.rs": {
+      "before": "b4c24efb6d287b4efbe792015a7ca41a80c736fe5b3c729d06a24bad3409b875",
+      "after": "aa50eff0170b35dc6b90d126b9cc84747cbc51c5d9964342986147ebabf78dfe"
+    },
+    "crates/agent-runtime/src/actor/model.rs": {
+      "before": "2a50412ecf5a82c41612ae840ae1e2a24b721c99d9d389e54087c91a3479a4f0",
+      "after": "30c0dbd6ff992707c9e3561ab88e39c5a586874ccaa77dede06a7f588b3ec47b"
+    },
+    "crates/agent-runtime/src/actor/revalidation.rs": {
+      "before": "2f5b9967d34aa9a0970fc065ba9b2ac8ae441e50be583d0c9e900e7b1f3b594d",
+      "after": "92ffc00dbf2f6d58d4349e3a84da74f9c58ea655df47296089142774b24942a8"
+    },
+    "crates/agent-runtime/src/execution/validation.rs": {
+      "before": "7d0f03f3f7ed0b4434398cf4a3ba3d62a58b286a7cad730c1edff40c9ce87985",
+      "after": "59b94c0dd07e5a8525a33d930134c52728fbbfe562328d95deabdd8d2629b692"
+    },
+    "crates/agent-runtime/src/prompt.rs": {
+      "before": "e48b6153b89283eebf054dcceb5020729d58311958d9d77fa251905aa826bc37",
+      "after": "d488e519139fd66e6ab81e66996742db9032bcbadaf08c46aaad8d7f4875ae73"
+    },
+    "crates/agent-runtime/src/validation_projection_tests.rs": {
+      "before": "8ec7503e3ab65c8243c9d0969206d105bee043b4c18c4896dc21bae20697b935",
+      "after": "c9fd6805d6e41f9ec674dd5eca1c6ce9b0a33269414bada5415d4d64779bdedc"
+    },
+    "crates/agent-tui/tests/native_fact_channel.rs": {
+      "before": "c6677a2a4563ff1efdfd97ca272b5e691ca23f61f0ca1295019dfdd9666083c5",
+      "after": "03d61c0345eaed68359bb38cd56fd23f73ec532651bce451859593d03fa860b9"
+    }
+  },
+  "repairs": [
+    "All compact check identities/outcomes/partial scope hints before optional detail, same 1536-character cap.",
+    "Failed/unobserved/incomplete counts, world epoch and always-unknown external-state coverage.",
+    "Rotate one existing source pair through invocation follow-up checks; same choice in hash and materialization.",
+    "Keep session launch versions through polls, scope definition binding and checkpoint serialization.",
+    "Eight-sentence default policy: authorized final-state consumer writes/readback; repair/recheck or report unresolved."
+  ],
+  "validation": {
+    "windows-libraries-verified": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "--lib"
+      ],
+      "exit_code": 0,
+      "receipt_sha256": "7a1dfa3c6e23f724b8c753e5d4c340fb8e92469f6d83fd8ecc0494b317d8861e",
+      "log_sha256": "939e08092375bdd8a0d546bc8e16c3ce833b04e40e81142105d85a5f3e3a06ce",
+      "results": [
+        "test result: ok. 212 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s",
+        "test result: ok. 163 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s",
+        "test result: ok. 519 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.76s"
+      ]
+    },
+    "windows-native-verified": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-tui",
+        "--test",
+        "native_fact_channel"
+      ],
+      "exit_code": 0,
+      "receipt_sha256": "79f51df5474018c578e97f50064187ec169d7051c8bb350851f7d32ab27c705c",
+      "log_sha256": "45878dfd382ed01d33df8f9cf659e8eae799171262c0093477e7c33e81a688e8",
+      "results": [
+        "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.90s"
+      ]
+    },
+    "windows-conformance-verified": {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-conformance"
+      ],
+      "exit_code": 0,
+      "receipt_sha256": "06602e3b851fa95ae29c06d9418557f42a1017ecdc9c46e671b7e43ec74bbca3",
+      "log_sha256": "93d43281fe9ba2a9f123760007e9d875cdd6c3ebd168731fb3a9c5bbb4a19823",
+      "results": [
+        "test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.79s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.38s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    "windows-clippy-verified": {
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "agent-tui",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "receipt_sha256": "25791475b30067b175c3e5125d094cfaaaf25a2e35415f8e088484ca96f6fcaf",
+      "log_sha256": "1c94bed21572e0aa9a7182be77388ade5ab7ad8b3f1be9add6ec3db857ea6bc8",
+      "results": []
+    },
+    "linux-libraries-verified": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "--lib"
+      ],
+      "exit_code": 0,
+      "receipt_sha256": "284e918b95b12aa86cba5f29e247ed83dbcdfd84f98f5ceb7fc356dfe868971a",
+      "log_sha256": "482c3824a58844f83063ea3c1bc81dfccb3cecb52e19789d248cef19404a466d",
+      "results": [
+        "test result: ok. 212 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s",
+        "test result: ok. 163 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s",
+        "test result: ok. 521 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.63s"
+      ]
+    },
+    "linux-native-verified": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-tui",
+        "--test",
+        "native_fact_channel"
+      ],
+      "exit_code": 0,
+      "receipt_sha256": "3604ab0c20afdb9af3797c9b91b2ced6511773ce6580ac8a0266cf4a51618e53",
+      "log_sha256": "2ab7e8f263c3ca90dbcc1e5d1b8d3ab2cea75bd02683364e8244f62e0fa63d91",
+      "results": [
+        "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.66s"
+      ]
+    },
+    "linux-conformance-verified": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-conformance"
+      ],
+      "exit_code": 0,
+      "receipt_sha256": "9a370178d13d4147ca1faa1d815331fde98f36a864784e0258648b92c2a30e3a",
+      "log_sha256": "b0e06c84926876b4fb23d91b1136f166e16845ee53486ae2f95913d54323e1f7",
+      "results": [
+        "test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    "linux-clippy-verified": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "-v",
+        "/home/ye_luo/.rustup/toolchains/stable-x86_64-unknown-linux-gnu:/toolchain:ro",
+        "-e",
+        "RUSTC=/toolchain/bin/rustc",
+        "-e",
+        "PATH=/toolchain/bin:/usr/local/cargo/bin:/usr/local/bin:/usr/bin:/bin",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "/toolchain/bin/cargo-clippy",
+        "clippy",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-core",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "tool-runtime",
+        "-p",
+        "context-simple",
+        "-p",
+        "agent-tui",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "receipt_sha256": "fa1f985e52bcc71ab97d8d62a4c91940980f6226e79172dd2f52c5a5c0292db8",
+      "log_sha256": "dddfd8470b86845ec7878317f87767044ba790e9378f6c33af1385e28d3727e9",
+      "results": []
+    }
+  },
+  "fmt_exit_code": 0,
+  "protected_old_reports": 350,
+  "frozen_paid_source_copies_verified": 523,
+  "frozen_capture_files_and_sources_verified": 811,
+  "original_elf_plan_and_capture_preserved": true,
+  "new_supplier_requests": 0,
+  "original_task_restored_or_reissued": false,
+  "original_candidate_repaired_by_root": false,
+  "old_unknown_refunded_or_replayed": false,
+  "new_automation_or_budget": false,
+  "reading_scope": {
+    "requests_locally_json_sha_identity_verified": 344,
+    "migration_source": "initial typed fs.write AST, not every final version",
+    "production": "complete changed methods and selected direct contracts/callers/tests; no whole repository audit",
+    "private_request_bodies_printed": false,
+    "hidden_reasoning_decrypted": false
+  },
+  "preserved_initial_failures": [
+    "First exact-name filter matched zero tests; named tests then executed and failed.",
+    "Session fixture paths first mismatched its proposal; corrected fixture reproduced launch-basis loss.",
+    "Initial u32/usize model-round compile mismatch corrected to existing usize.",
+    "Initial Linux policy check rejected eleven sentences; compressed without relaxing eight-sentence guard.",
+    "Initial Clippy rejected test-only Default field reassignment; initializer corrected."
+  ],
+  "limits": [
+    "Known child failure stayed visible for seven final decisions; no hidden-reasoning inference.",
+    "Session rebinding is an independently reproduced risk, not an observed replacement in this paid trace.",
+    "Proposal labels/exit0/current sources do not prove external data, loaded deployment or business acceptance.",
+    "Native loopback scripts and simulated usage pressure are not paid autonomous quality or cost causality.",
+    "No post-repair original-task paid grade; TB89 remains reward0/13 passed/5 failed.",
+    "OperatorClosureOnly ordinary final remains distinct from durable Task completion."
+  ]
+}

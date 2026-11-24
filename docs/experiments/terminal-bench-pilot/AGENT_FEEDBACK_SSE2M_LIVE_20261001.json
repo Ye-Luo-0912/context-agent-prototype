@@ -1,0 +1,131 @@
+{
+  "schema": "agent.feedback-live-receipt.v1",
+  "identity": "agent-feedback-tb57-sse2m-live-20261001",
+  "source_directory": "target/agent-feedback-tb57-sse2m-live-20261001",
+  "supplier_calls": 4,
+  "model_decisions": 4,
+  "task_id": "7091d763-ede1-4662-ad88-2398dbf82df4",
+  "runtime_status": "failed",
+  "runtime_exit": 1,
+  "task_completed": false,
+  "approval_denied": false,
+  "feedback_stop": "failed_closed",
+  "post_turn_probe_executed": false,
+  "candidate_sha256": "daa4aa9119f6b0d204fcc5af8aaa2661e4ef78631492ba3ba451bfb7bbbf568b",
+  "candidate_matches_original": true,
+  "last_model_round": 4,
+  "last_surface_selected": 0,
+  "last_surface_omission_reasons": [
+    "decision_budget_finalization"
+  ],
+  "provider": {
+    "max_sse_line_bytes": 2097152,
+    "input_tokens_committed": 5782,
+    "cached_input_tokens_committed": 1536,
+    "output_tokens_committed": 319,
+    "input_tokens_reserved": 10523,
+    "output_tokens_reserved": 8192,
+    "budget_unknown": true,
+    "active_calls_after_close": 0,
+    "rejections": {
+      "usage_unknown": 1
+    },
+    "attempts": [
+      {
+        "attempt": 1,
+        "state": "completed",
+        "input_bytes": 7672,
+        "input_tokens": 1764,
+        "output_tokens": 141,
+        "response_terminal_event": "response.completed",
+        "observed_cyber_program": "standard",
+        "error_type": null,
+        "local_error_code": null,
+        "response_bytes_seen": null,
+        "max_sse_line_bytes_seen": null,
+        "context_marker_presence": {
+          "tb57_failure": false,
+          "startup_failure": false
+        }
+      },
+      {
+        "attempt": 2,
+        "state": "completed",
+        "input_bytes": 8328,
+        "input_tokens": 1917,
+        "output_tokens": 85,
+        "response_terminal_event": "response.completed",
+        "observed_cyber_program": "standard",
+        "error_type": null,
+        "local_error_code": null,
+        "response_bytes_seen": null,
+        "max_sse_line_bytes_seen": null,
+        "context_marker_presence": {
+          "tb57_failure": false,
+          "startup_failure": false
+        }
+      },
+      {
+        "attempt": 3,
+        "state": "completed",
+        "input_bytes": 9153,
+        "input_tokens": 2101,
+        "output_tokens": 93,
+        "response_terminal_event": "response.completed",
+        "observed_cyber_program": "standard",
+        "error_type": null,
+        "local_error_code": null,
+        "response_bytes_seen": null,
+        "max_sse_line_bytes_seen": null,
+        "context_marker_presence": {
+          "tb57_failure": false,
+          "startup_failure": false
+        }
+      },
+      {
+        "attempt": 4,
+        "state": "unknown",
+        "input_bytes": 6427,
+        "input_tokens": null,
+        "output_tokens": null,
+        "response_terminal_event": null,
+        "observed_cyber_program": null,
+        "error_type": "ValueError",
+        "local_error_code": "sse_line_bytes_limit",
+        "response_bytes_seen": 4729313,
+        "max_sse_line_bytes_seen": 2112871,
+        "context_marker_presence": {
+          "tb57_failure": false,
+          "startup_failure": false
+        }
+      }
+    ]
+  },
+  "tool_calls": [
+    {
+      "name": "capability.manage",
+      "op": "search",
+      "capability_name": ""
+    },
+    {
+      "name": "capability.manage",
+      "op": "load",
+      "capability_name": "process.run"
+    },
+    {
+      "name": "capability.manage",
+      "op": "load",
+      "capability_name": "fs.list"
+    }
+  ],
+  "source_sha256": {
+    "preflight.json": "e456966b15c919276c0e2502187b0fbe8acebbed095662f658f07b5d84facb31",
+    "provider-receipt.json": "d776cfc8dd9d67b00c4b2f0264f38181b65fd0662af179f033500aefc5705ee0",
+    "supervisor/feedback-loop.json": "206872a718eaa8382df26459b9322c82f1b12a767dce607c015731879a22054e",
+    "result.json": "d73dd24dabbba484e45876fc9ae8f230bbb9186b5130dbf0e7e6c13d5ce418b7",
+    "agent/context-agent/events.jsonl": "d50882615af39d4e247b379470111750bdffe4fa19cec3882ddf52cfae65cee1",
+    "baseline-probe.txt": "1a0bdd89605d9abd99a815cb206675cd07436a933595616be0c1bb6c5a21564e"
+  },
+  "official_benchmark_grade": false,
+  "response_body_persisted": false
+}

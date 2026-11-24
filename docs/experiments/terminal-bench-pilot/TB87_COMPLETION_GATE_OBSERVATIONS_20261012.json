@@ -1,0 +1,23 @@
+{
+  "schema": "tb87.completion-gate-observations.v1",
+  "task_id": "e63fd871-7005-473d-ba5f-3689fa426b53",
+  "run_id": "c15e9726-4374-48fb-85a2-0e4abd448544",
+  "refusal_sequences": [
+    6368,
+    6601
+  ],
+  "accepted": false,
+  "refused": "completion_gate",
+  "observed_blockers": [
+    "verification_not_current",
+    "acceptance_undeclared",
+    "operator_closure_only",
+    "open_loops",
+    "execution_obligations",
+    "failed_commands"
+  ],
+  "not_approval_denied_or_recovery_required": true,
+  "official_grade": null,
+  "root_override_or_budget_extension": false,
+  "body_printed": false
+}

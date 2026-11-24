@@ -1,0 +1,149 @@
+{
+  "schema": "tb85.install-failure-final-audit.v1",
+  "status": "FINAL_AUDITED_INSTALL_FAILED_SUPPLIER0",
+  "audited_at_ms": 1791779828325,
+  "expected_task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+  "source_run_id": "0529207c-1912-4d4a-accd-c38afc17ff22",
+  "actual_new_run_id": null,
+  "runtime_started": false,
+  "original_reward": null,
+  "ctrf_summary": null,
+  "ctrf_status": "not_executed_install_failed",
+  "native_end": null,
+  "final_task": null,
+  "snapshot_status": "no_new_Runtime_snapshot",
+  "same_task_parent_state_intact": true,
+  "suppliers": {
+    "attempts": 0,
+    "known_input": 0,
+    "known_output": 0,
+    "unknown_input": 0,
+    "unknown_output": 0
+  },
+  "parent_accounting_debit": {
+    "decisions": 318,
+    "local_attempts": 319,
+    "input_including_unknown": 10711428,
+    "output_including_unknown": 643865,
+    "unknown_input_retained": 489745,
+    "unknown_output_retained": 49152,
+    "agent_execution_seconds_debited": 12278
+  },
+  "remaining_allowance": {
+    "max_decisions": 67,
+    "max_attempts": 127,
+    "input_cap": 5086300,
+    "output_cap": 2597085,
+    "agent_wall_seconds": 15812
+  },
+  "copied_inherited_requests": 334,
+  "new_requests": 0,
+  "source_state_files_verified": 835,
+  "frozen": {
+    "source_count": 520,
+    "source_manifest_sha256": "f024732e8bac62fa828e1df36dd420f85476cc79d08d75edd71b4ecb5bcf3805",
+    "plan_sha256": "eebed2830aaca1005548a8fa73bb2e8ce2405a1882d4f5058e9dda2ea3a259eb",
+    "binary_sha256": "dd09294aec899f8ca2d9ecba28d62a3e906abb7dab96b9f6feab9a24ca2c89b9",
+    "controllers": 7,
+    "task_files": 40,
+    "protected_files": 285,
+    "all_sha_verified": true
+  },
+  "failure": {
+    "exception_type": "RuntimeError",
+    "message": "Agent install failed: [Errno 7] Argument list too long: 'docker'",
+    "root_cause": "Full Runtime file manifest encoded into one docker exec command exceeded Linux single-argument bytes bound.",
+    "complete_original_result_sha256": "d383be464ae5f7ee4d956a3a59c9fef1c3d96c889d4e50191e7f0d0d65769616"
+  },
+  "provider_receipt_sha256": "c0a93423ecd047bc16749907864955b0efc9e2d03073e191628d42e7a4cfd4b9",
+  "ledger": {
+    "mode": "recovered_accounting_evidence",
+    "identity": "tb85-autonomous-e2e-envelope-source-resume-20261012",
+    "may_resume": false,
+    "valid_records": 2,
+    "last_sha256": "e59c82046e72b57ca1167ebf4ec5ddbfe20292693257f4052e3c21e86e470757",
+    "counts_cover_only_valid_prefix": true,
+    "attempt_count_complete": true,
+    "ledger_error": null,
+    "admission_closed": true,
+    "usage_complete": true,
+    "requires_review": false,
+    "attempts_admitted": 0,
+    "attempts_settled": 0,
+    "input_tokens_committed": 0,
+    "cached_input_tokens_committed": 0,
+    "output_tokens_committed": 0,
+    "input_tokens_reserved": 0,
+    "output_tokens_reserved": 0,
+    "unresolved_attempts": [],
+    "limits": {
+      "input_cap": 5086300,
+      "max_requests": 127,
+      "output_cap": 2597085,
+      "reported_output_limit": 24576,
+      "reported_total_limit": 65536,
+      "requested_output": 16384
+    }
+  },
+  "host_exit": {
+    "identity": "tb85-autonomous-e2e-envelope-source-resume-20261012",
+    "exit_code": 0,
+    "error_type": null,
+    "finished_at_ms": 1791779623230,
+    "official_grade_source": "original Harbor trial result; host exit is not a grade"
+  },
+  "windows_exit": {
+    "is_official_grade": false,
+    "exit_code": 0,
+    "error_type": null,
+    "identity": "tb85-autonomous-e2e-envelope-source-resume-20261012",
+    "finished_at": "2026-10-12T04:33:43.8834470+00:00"
+  },
+  "docker": {
+    "comparison": {
+      "containers": {
+        "before": 70,
+        "after": 75,
+        "missing": [],
+        "added": [
+          "570bd1a3d42a03fcdf01c9e28eb53dddeb9e60b73c6a03f0b364579072104324",
+          "910eb778878fdd6b066070c868ab8940f218261a13577ee9fa941ebc8b13ff70",
+          "a018888d668badd631d775bb709503dfb4319bc4688c98f7b37da89e5f57cb96",
+          "a34074c94d40cd3631ccb2929db68bfb612ee40ee0bc62105f1446b93f28c223",
+          "aefa946fadf16fc463fdcbf71dcc1689132e747c829de81761bfa8a893df8ee2"
+        ]
+      },
+      "volumes": {
+        "before": 67,
+        "after": 70,
+        "missing": [],
+        "added": [
+          "092df9dda6e477a6649185fe3b112aff1a24c4ef30b0fc6e35d674a78a16d507",
+          "3710908f2beeb10a0453b9c30f3a76420dbd9136f97c544d39d0298ee9d66ba0",
+          "60f025cacc9c80c8c0c20d8fce71ed9add4a1f61f1fa6e934602322782f62287"
+        ]
+      },
+      "networks": {
+        "before": 17,
+        "after": 18,
+        "missing": [],
+        "added": [
+          "live-database-cutover__hzfbkb2__env_default"
+        ]
+      }
+    },
+    "root_deletions": 0
+  },
+  "private_bodies_printed": false,
+  "historical_unknown_refunded_or_replayed": false,
+  "supervision": {
+    "automation_id": "tb85",
+    "status": "AUDIT_SAVED_PENDING_TRIGGER_DELETE"
+  },
+  "limits": [
+    "Install and host0 are not Runtime or business completion.",
+    "Copied parent checkpoints are not a new Task run.",
+    "Native/source loopback proof did not exercise full Docker adapter install argument-size path.",
+    "No new total paid budget was consumed or granted."
+  ]
+}

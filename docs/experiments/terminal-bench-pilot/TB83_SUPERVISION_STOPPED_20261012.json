@@ -1,0 +1,62 @@
+{
+  "schema": "tb83.supervision_stopped.v1",
+  "status": "SUPERVISION_STOPPED_FAILED_NO_SUCCESSOR",
+  "observed_at_ms": 1791742260383,
+  "app_deletion_receipt": {
+    "automation_id": "tb83",
+    "mode": "delete",
+    "deleteStatus": "deleted",
+    "confirmed_tool_result": true
+  },
+  "automation_file_absent": true,
+  "historical_paused": {
+    "tb70": "PAUSED",
+    "tb71": "PAUSED",
+    "tb72": "PAUSED",
+    "tb72-coding": "PAUSED",
+    "tb73": "PAUSED",
+    "tb74": "PAUSED",
+    "tb75": "PAUSED"
+  },
+  "prior_deleted_still_absent": {
+    "tb76": true,
+    "tb77": true,
+    "tb78": true,
+    "tb79": true,
+    "tb80": true,
+    "tb81": true,
+    "tb82": true
+  },
+  "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+  "run_id": "48f24253-9e6b-4df7-abeb-3645bf35627d",
+  "trial": "live-database-cutover__Wi4euqw",
+  "business_reward": 0,
+  "ctrf_executed": false,
+  "native_exit": 1,
+  "host_exit": 0,
+  "windows_exit": 0,
+  "persistent_task_status": "active",
+  "terminal_commit": false,
+  "final_reports": {
+    "TB83_FINAL_AUDIT_20261012.json": "6191b1fef30e81ff31c4eeeab6ec17536bc715d2ed44fa72564cdcb1360224ac",
+    "TB83_FINAL_AUDIT_20261012.md": "c97f7568128ae511c0f287c2850c895a02347a976b8869b0843e5139819182f5",
+    "TB83_ROOT_STATE_REPAIR_AUTONOMOUS_RETEST_20261012.json": "a3b22afc7d85a9351a2761c5415ca98bfc683bc32d932371b23596d59153eb19",
+    "TB83_ROOT_STATE_REPAIR_AUTONOMOUS_RETEST_20261012.md": "c97f7568128ae511c0f287c2850c895a02347a976b8869b0843e5139819182f5",
+    "TB83_FINAL_INTERPRETATION_20261012.json": "6d52a49b4607b6dc675bffa90edf1c72fc7d3fc49f40f97fd5e8948fde6f83c5",
+    "TB83_FINAL_INTERPRETATION_20261012.md": "6cb7973e5d9836b5a07586f93f77e63bba3a0ae69493cab26045553d1b6d15b3"
+  },
+  "protected_reports_checked": 267,
+  "source_files_checked": 520,
+  "new_unknown_usage": {
+    "input": 0,
+    "output": 0
+  },
+  "past_unknown_fees_preserved": true,
+  "paid_successor_started": false,
+  "new_budget_or_identity": false,
+  "core_recovery_or_restore": false,
+  "root_resource_deletions": 0,
+  "may_restore": false,
+  "source_quiescence_proven": false,
+  "remaining_quality_acceptance": false
+}

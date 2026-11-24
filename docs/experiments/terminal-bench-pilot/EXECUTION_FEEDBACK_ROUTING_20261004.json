@@ -1,0 +1,146 @@
+{
+  "status": "OFFLINE_EXECUTION_FEEDBACK_VERIFIED",
+  "date": "2026-10-04",
+  "timezone": "Asia/Shanghai",
+  "base_head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "branch": "main",
+  "committed": false,
+  "scope": [
+    "ACK-visible successful read feedback to low-authority request layer",
+    "task.manage schema/parser consistency and explicit correct CAS",
+    "verification-source lease lookup on verification basis",
+    "optional feedback omission before required evidence and final input accounting"
+  ],
+  "read_feedback": {
+    "model_role": "user",
+    "max_rows": 2,
+    "max_chars": 1024,
+    "source": "runtime_stamped_BodyVisibleCurrent_from_retained_turn",
+    "current_body_guaranteed": false,
+    "suppresses_read": false,
+    "changes_tool_body": false,
+    "changes_core_authorization": false
+  },
+  "budget": {
+    "precharges_context_evidence_budget": false,
+    "optional_projection_origin": "assembler_owned_index",
+    "omitted_before_evidence_or_schema": true,
+    "minimal_retained_exchange_projection_includes_feedback": false,
+    "actual_and_counterfactual_omission_consistent": true,
+    "prompt_layers_from_final_input": true
+  },
+  "red": {
+    "schema": {
+      "passed": 0,
+      "failed": 1,
+      "actual_failure_class": "stale_revision",
+      "expected_failure_class": "schema_mismatch"
+    },
+    "source_affinity": {
+      "passed": 1,
+      "failed": 2
+    },
+    "budget": {
+      "passed": 0,
+      "failed": 2,
+      "query_baseline_budget": 5515,
+      "initial_feedback_tokens": 92,
+      "initial_charged_budget": 5423,
+      "required_tokens": 5515,
+      "final_send_baseline_input_tokens": 2405
+    },
+    "read_feedback_missing_from_real_request": true
+  },
+  "validation": {
+    "new_integration_linux": {
+      "harness_segments": 4,
+      "passed": 7,
+      "failed": 0,
+      "ignored": 0,
+      "unique_test_count_claimed": false
+    },
+    "new_integration_windows": {
+      "harness_segments": 4,
+      "passed": 7,
+      "failed": 0,
+      "ignored": 0,
+      "unique_test_count_claimed": false
+    },
+    "linux_two_packages_complete": {
+      "harness_segments": 21,
+      "passed": 1168,
+      "failed": 0,
+      "ignored": 2,
+      "unique_test_count_claimed": false
+    },
+    "prompt_unit_passed": 3,
+    "task_manage_existing_unit_passed": 5,
+    "clippy": {
+      "platforms": [
+        "Windows",
+        "Linux"
+      ],
+      "packages": [
+        "agent-runtime",
+        "tool-runtime"
+      ],
+      "all_targets": true,
+      "deny_warnings": true,
+      "exit_code": 0
+    },
+    "fmt_all_check": true,
+    "diff_check": true,
+    "doc_consistency": {
+      "exit_code": 0,
+      "live_docs": 13
+    },
+    "remote_ci": false,
+    "whole_workspace_test_claimed": false
+  },
+  "original_evidence": {
+    "tb69_files_checked": 12,
+    "all_sha256_match": true,
+    "official_reward": 0.0,
+    "automation_status": "PAUSED",
+    "unknown_reservations_unchanged": true
+  },
+  "paid_provider_calls": 0,
+  "new_paid_window": false,
+  "old_runtime_restore": false,
+  "original_candidate_modified": false,
+  "hidden_judge_loop_added": false,
+  "operator_closure_policy_changed": false,
+  "limitations": [
+    "No proof of real-model reread reduction or completed migration.",
+    "TB69 exact historical blocked await remains unproven.",
+    "typed_verifications=0 is expected without registered trusted recipe; ordinary process exit0 is not proof.",
+    "Schema fix does not rewrite generic free-text error classifier.",
+    "Source-affinity fixture is host-attributed TaskScoped, not a minted exact completion proof."
+  ],
+  "fixture_corrections_preserved": [
+    "Option borrow compile error before effective read RED.",
+    "Initial read fixture asserted in model.complete and then timed out; final assertions run after settled turn.",
+    "Source roots assertions initially inspected shutdown GC or pre-reload catalog; corrected to exact decision and separate reload.",
+    "Budget layer assertion initially mixed 27 tokens of WORKING SET STATE into historical context; corrected to actual layer."
+  ],
+  "source_sha256": {
+    "crates/agent-runtime/src/prompt.rs": "67c43a9ecd9657450538feb356d77b0e49e48a240d20e4ce90e4c2a1b5f8ae71",
+    "crates/agent-runtime/src/actor/model.rs": "9dc765557a31e37a4078fbebe6d976eb511aaa1eb2fd6e0932220107959ad3ee",
+    "crates/tool-runtime/src/tools/task_manage.rs": "d7c7d909242f711d4537c470c6008821a23b98a6711e12e5fbd05d8852d485e8",
+    "crates/agent-runtime/tests/fs_read_exposure_feedback.rs": "0f7d1a322652627e6723c3b9ced59f9232844604c9564eeda400e65ff1299595",
+    "crates/agent-runtime/tests/fs_read_feedback_budget.rs": "9b0504a6144cc041fbf622f80fa06616f7c71697712cf357c509733285db07cb",
+    "crates/agent-runtime/tests/task_manage_schema_feedback.rs": "6a0ef2625cc379fce6390cde0907a83c3303983dd4ba1bad0da37cc3ca6b22a7",
+    "crates/agent-runtime/tests/verification_source_affinity.rs": "bb788790c8bf3dedbbcef958871d5d04e02a2c53bd01cf40a92095cd114e52ea"
+  },
+  "validation_log_sha256": {
+    "target/execution-feedback-final-v2-green-20261004.log": "fa52d4e936d6512a4309c0c26e3af0275488d7e5ba9d43fcb24664a46332e851",
+    "target/execution-feedback-windows-tests-20261004.log": "fd8907f8161ec41cece215189e2f232b27a48f38a6cf6b539acd3c33aac0ec93",
+    "target/execution-feedback-linux-full-tests-20261004.log": "fa07f84788b41f83092e7deee7dcc57090c93e72a9bba6b7a4f57e0669da7b2f",
+    "target/execution-feedback-windows-clippy-20261004.log": "ac2358fa9bff911bf65b23d33d734b2fb8dfab66c595cfa4c98105bc9fc8e47d",
+    "target/execution-feedback-linux-clippy-20261004.log": "2daf1a17a317f1925dc2e9cb0785692c98e9ec96249f0309494bdd465606a03d",
+    "target/task-verification-red-20261004.log": "9e107f4d3c9d842bfc465f455d4872e30b9749bab0cc13903e6876a65e45781c",
+    "target/verification-source-affinity-red-20261004.log": "97e74865425be81a4193ca0b11049ca50aedac3ccf64809e39e4e77211acd75a",
+    "target/task-verification-final-v2-green-20261004.log": "685acf23d2d6ebcd1bd57c37d140c36cd3d25916d9d1184696ccfd9fa9290d47"
+  },
+  "report_md_sha256": "75721e655bdcc68347c6ea78f9868b324623dfff44b45c15b7eccba8fa28c570"
+}

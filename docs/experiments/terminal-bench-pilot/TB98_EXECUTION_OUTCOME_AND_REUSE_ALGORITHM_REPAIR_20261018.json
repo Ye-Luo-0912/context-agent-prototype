@@ -1,0 +1,106 @@
+{
+  "status": "LOCAL_EXECUTION_ALGORITHM_REPAIR_VALIDATED",
+  "paid_calls": 0,
+  "new_paid_identity": null,
+  "source_files_changed": [
+    "crates/agent-runtime/src/actor/mod.rs",
+    "crates/agent-runtime/src/execution/freshness.rs",
+    "crates/agent-runtime/src/execution/state.rs",
+    "crates/agent-runtime/src/execution/tests.rs",
+    "crates/agent-runtime/src/prompt.rs"
+  ],
+  "other_tb97_rust_sources_unchanged": 517,
+  "tests": {
+    "windows": {
+      "groups": 23,
+      "passed": 963,
+      "failed": 0,
+      "ignored": 2,
+      "log_sha256": "76ab17ee84c9db9bae2da661b79c622d87103758d73ac151c353bc9638cc1c16"
+    },
+    "linux": {
+      "groups": 23,
+      "passed": 965,
+      "failed": 0,
+      "ignored": 2,
+      "log_sha256": "73b9342ef7aaf7c2dfe81f1747341ade7c4bbab4e38b7a44c19feea086958527"
+    }
+  },
+  "checks": {
+    "runtime_all_targets_clippy": true,
+    "workspace_compile": true,
+    "fmt_all": true,
+    "windows_gnu_not_msvc": true,
+    "linux_network_none_source_readonly": true
+  },
+  "source_manifest": [
+    {
+      "path": "crates/agent-runtime/src/actor/mod.rs",
+      "sha256": "1aff0a457f40031daac2e3e34f412698c19930417c702785e7390914addca491"
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/freshness.rs",
+      "sha256": "ed41a34117f066372644f8636e85090a553cea12bb88e58216de599c390e5643"
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/state.rs",
+      "sha256": "eb92e7ea39d7b948dab1abc68722be61302878f5d3b435aab45fd34142bb14c9"
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/tests.rs",
+      "sha256": "b10012d8527aa4415232fbd966848e7782eb2e346ec6b4a83c6dfdcf6d209be1"
+    },
+    {
+      "path": "crates/agent-runtime/src/prompt.rs",
+      "sha256": "1fce605b78d45744e34343aabdf90595348ad5c758a8b33bc0e89dfa8f9e8044"
+    }
+  ],
+  "frozen_integrity": {
+    "capture_files_verified": 3008,
+    "old_manifests_and_receipts_unchanged": true,
+    "paid_calls": 0
+  },
+  "logs": {
+    "session-before.log": {
+      "path": "target\\tb98-execution-algorithm-repair-20261018\\session-before.log",
+      "sha256": "762880823a5c6a1631c67d3c045cce80eacbc7094066f2383e8ea9024d29d2c7"
+    },
+    "retention-before.log": {
+      "path": "target\\tb98-execution-algorithm-repair-20261018\\retention-before.log",
+      "sha256": "e21a11f3404bf3a0d9d502674a4244e56adb37de0eb7274a3677a2c083cf1547"
+    },
+    "runtime-all-windows.log": {
+      "path": "target\\tb98-execution-algorithm-repair-20261018\\runtime-all-windows.log",
+      "sha256": "76ab17ee84c9db9bae2da661b79c622d87103758d73ac151c353bc9638cc1c16"
+    },
+    "runtime-all-linux.log": {
+      "path": "target\\tb98-execution-algorithm-repair-20261018\\runtime-all-linux.log",
+      "sha256": "73b9342ef7aaf7c2dfe81f1747341ade7c4bbab4e38b7a44c19feea086958527"
+    },
+    "clippy.log": {
+      "path": "target\\tb98-execution-algorithm-repair-20261018\\clippy.log",
+      "sha256": "29175364b2d775cf9f082a7f36bd4048ad2984011fa8e42954aaf0a353184d04"
+    },
+    "workspace-check.log": {
+      "path": "target\\tb98-execution-algorithm-repair-20261018\\workspace-check.log",
+      "sha256": "ed1bd637d406608a8bacb1536ed2493bd501bbf0cf3d2f24d4c44ce1b370cafb"
+    },
+    "source-delta.patch": {
+      "path": "target\\tb98-execution-algorithm-repair-20261018\\source-delta.patch",
+      "sha256": "4f4a6804480a6ee02f73cc43151d7464a990fcbb59d8ee8bcadac282eaffbf8b"
+    }
+  },
+  "mechanisms": [
+    "tri-state native child outcome drives execution debt and verifier progression while preserving API observation truth",
+    "process.session terminal failures join the existing command failure ledger; running observations cannot resolve debt",
+    "mutation footprints invalidate or suspend cached bodies even after failed commands",
+    "recent exact-window reuse receives at most half of existing protocol-body slots after rooted validation sources; freshness/range/byte limits unchanged"
+  ],
+  "limits": [
+    "No paid or real-model rerun; no measured new benchmark repeat rate or business grade.",
+    "Does not claim every repeated model decision or original business defect is resolved.",
+    "OperatorClosureOnly, trusted-verification authority, approval and unknown-effect fences remain.",
+    "Full impacted Runtime package tests, not full-workspace test/remote CI/MSVC/all-feature certification.",
+    "Read relevant production functions/callers and tests, not a full repository source audit."
+  ]
+}

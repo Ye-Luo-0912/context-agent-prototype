@@ -1,0 +1,257 @@
+{
+  "status": "STREAM_COMPATIBILITY_AND_V7_RETRY_IMPLEMENTED_FREE_VALIDATED",
+  "at_utc": "2026-10-21T11:29:14.464463+00:00",
+  "source_files": 707,
+  "changed_existing": [
+    "scripts/terminal_bench_pilot/credential_relay.py",
+    "scripts/terminal_bench_pilot/run_autonomous_e2e.py",
+    "scripts/tests/test_terminal_bench_autonomous_e2e.py",
+    "scripts/tests/test_terminal_bench_responsive_timeout.py"
+  ],
+  "new_test": "scripts/tests/test_terminal_bench_stream_compat.py",
+  "unchanged_existing": 702,
+  "source_manifest_sha256": "d759b70f8d0b702c1af7cf764744940bac868241711a191fbd7e1f3cef19c6fa",
+  "source_zip_sha256": "41080cf8d3de788ba1d9058a43f448a0af0abeacd5399bee8eea988c50f913b5",
+  "validation": {
+    "windows": {
+      "platform": "windows",
+      "tests": 232,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 15,
+      "success": true,
+      "real_provider_calls": 0,
+      "modules": [
+        "test_terminal_bench_stream_compat",
+        "test_terminal_bench_responsive_timeout",
+        "test_terminal_bench_quota_suspension",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_pilot",
+        "test_terminal_bench_relay",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_stream_completion",
+        "test_terminal_bench_cached_environment",
+        "test_terminal_bench_runtime_continuation",
+        "test_terminal_bench_artifact_capture",
+        "test_terminal_bench_service_tier"
+      ],
+      "log": "windows-python-final-112451.log"
+    },
+    "linux": {
+      "platform": "linux",
+      "tests": 232,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "success": true,
+      "real_provider_calls": 0,
+      "modules": [
+        "test_terminal_bench_stream_compat",
+        "test_terminal_bench_responsive_timeout",
+        "test_terminal_bench_quota_suspension",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_pilot",
+        "test_terminal_bench_relay",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_stream_completion",
+        "test_terminal_bench_cached_environment",
+        "test_terminal_bench_runtime_continuation",
+        "test_terminal_bench_artifact_capture",
+        "test_terminal_bench_service_tier"
+      ],
+      "log": "linux-python-final-112524.log"
+    }
+  },
+  "narrow_tests_both_platforms": 7,
+  "native": {
+    "passed": true,
+    "cases": [
+      {
+        "name": "native-recovery-after-seven-failures",
+        "passed": true,
+        "native_exit": 0,
+        "elapsed_seconds": 183.117448833,
+        "model_rounds": 1,
+        "tools_started": 0,
+        "fake_upstream_calls": 8,
+        "same_wire_request": true,
+        "cooldown_floors_seconds": [
+          2,
+          4,
+          8,
+          16,
+          32,
+          60,
+          60
+        ],
+        "observed_gaps_seconds": [
+          2.035468985999998,
+          4.033686896999999,
+          8.035329636,
+          16.041181756,
+          32.037181374000006,
+          60.042516332999995,
+          60.03801969
+        ],
+        "unknown_attempts_retained": 7,
+        "unknown_input": 98336,
+        "unknown_output": 172032,
+        "session_end": {
+          "approval_denied": false,
+          "cancellation_ack": null,
+          "cancellation_error": null,
+          "cancellation_requested": false,
+          "checkpoint_artifact": "checkpoint-1792582084424-2b176b92-5f8a-427f-b91d-ecc2049287be.json",
+          "checkpoint_retention_error": null,
+          "checkpoint_saved": true,
+          "event_drain_complete": true,
+          "exit": 0,
+          "interruption_requested": false,
+          "kind": "session_end",
+          "round_budget": false,
+          "runtime_actor_closed": false,
+          "schema": "agent.headless.v1",
+          "status": "completed",
+          "stop": "turn_completed",
+          "task_completed": false,
+          "task_id": "33e357c0-5212-48b0-a83f-09a6022f0c00",
+          "task_id_at_start": "33e357c0-5212-48b0-a83f-09a6022f0c00",
+          "task_id_observed": true,
+          "task_snapshot_error": null,
+          "task_state": "awaiting_operator_review"
+        },
+        "checkpoint_valid": true,
+        "durable_task_completed": false,
+        "binary_sha256": "06d8cad1e75f79fdea9146b2b0cb9bf8bf4586e5b1cc6e7ce49fbe904106017d",
+        "supplier_calls": 0,
+        "production_relay_options_used": true,
+        "fixture_override_only": "loopback synthetic upstream URL"
+      },
+      {
+        "name": "native-cancel-during-retry",
+        "passed": true,
+        "native_exit": 1,
+        "elapsed_seconds": 1.3624218380000173,
+        "model_rounds": 1,
+        "tools_started": 0,
+        "fake_upstream_calls": 1,
+        "same_wire_request": true,
+        "cooldown_floors_seconds": [
+          2
+        ],
+        "observed_gaps_seconds": [],
+        "unknown_attempts_retained": 1,
+        "unknown_input": 14048,
+        "unknown_output": 24576,
+        "session_end": {
+          "approval_denied": false,
+          "cancellation_ack": {
+            "cancelled_generation": 4,
+            "effective_generation": 5,
+            "operation_id": "8820cea1-29e0-474c-b8a2-0a5d2cdde85e",
+            "status": "cancelled",
+            "task_id": "50fa28b1-1424-4bca-8f66-4fa95bf5aa12",
+            "turn_id": "25a52127-e7dc-455a-a186-3c7b2853f0a1"
+          },
+          "cancellation_error": null,
+          "cancellation_requested": true,
+          "checkpoint_artifact": null,
+          "checkpoint_retention_error": null,
+          "checkpoint_saved": false,
+          "event_drain_complete": true,
+          "exit": 1,
+          "interruption_requested": false,
+          "kind": "session_end",
+          "round_budget": false,
+          "runtime_actor_closed": false,
+          "schema": "agent.headless.v1",
+          "status": "timeout",
+          "stop": "timeout",
+          "task_completed": false,
+          "task_id": "50fa28b1-1424-4bca-8f66-4fa95bf5aa12",
+          "task_id_at_start": "50fa28b1-1424-4bca-8f66-4fa95bf5aa12",
+          "task_id_observed": true,
+          "task_snapshot_error": null,
+          "task_state": "awaiting_operator_review"
+        },
+        "checkpoint_valid": true,
+        "durable_task_completed": false,
+        "binary_sha256": "06d8cad1e75f79fdea9146b2b0cb9bf8bf4586e5b1cc6e7ce49fbe904106017d",
+        "supplier_calls": 0,
+        "production_relay_options_used": true,
+        "fixture_override_only": "loopback synthetic upstream URL",
+        "cancelled_while_waiting_for_retry": true,
+        "cancel_after_seconds": 1,
+        "checkpoint_kind": "pre_turn_only_no_final_checkpoint_claimed"
+      }
+    ],
+    "supplier_calls": 0,
+    "completed_at_utc": "2026-10-21T11:28:06.331735+00:00"
+  },
+  "real_model_calls": 0,
+  "rust_changes": 0,
+  "binary_reused_sha256": "06d8cad1e75f79fdea9146b2b0cb9bf8bf4586e5b1cc6e7ce49fbe904106017d",
+  "free_scope": "Targeted Python and actual Native loopback behavior; not full repository CI",
+  "retry_policy": {
+    "global_retries": 60,
+    "per_request_extra_retries": 10,
+    "consecutive_unknown": 11,
+    "delays": [
+      2,
+      4,
+      8,
+      16,
+      32,
+      60,
+      60,
+      60,
+      60,
+      60
+    ],
+    "headroom_requests": 1
+  },
+  "compatibility": [
+    "explicit status-completed response.done normalization",
+    "recognized SSE event field supplies absent JSON type",
+    "conflicting or ambiguous completion rejected"
+  ],
+  "diagnostics_scope": "Relay-to-8317 boundary, typed failure classes, elapsed/idle, allowlisted gateway version/commit; no internal gateway raw read cause or body logging",
+  "physical_upstream_disconnect_fixed": false,
+  "gateway_executable_or_config_modified": false,
+  "unknown_reservations_retained": true,
+  "paid_original_task_completed": false,
+  "automatic_paid_successor": false,
+  "old_evidence": [
+    {
+      "path": "experiment-evidence/tb129-stream-error-root-cause-20261021/frozen-evidence-manifest.json",
+      "files": 692,
+      "sha256": "eb824b1f3d6c93d389052fd80887c893ef5360ecfbbc10f5dcfda787af5eb119"
+    },
+    {
+      "path": "experiment-evidence/tb128-responsive-timeout-repair-20261021/promotion-evidence-manifest.json",
+      "files": 738,
+      "sha256": "491ea4d6da625dcda09a78b1d4a2f7256fa7e187fbdf6fc96680046278d426eb"
+    },
+    {
+      "path": "experiment-evidence/tb127-fast-quota-retest-preparation-20261021/terminal-evidence-manifest.json",
+      "files": 490,
+      "sha256": "05a91b2d776d163885be8ec0da8b480ec17a97df680739b7dda376400fd3a3de"
+    },
+    {
+      "path": "experiment-evidence/tb127-fast-quota-retest-preparation-20261021/preparation-terminal-manifest.json",
+      "files": 61,
+      "sha256": "4341bb1a1d40db512aafa9725036714a0e31706d081550eb40fdd74c5ec46fe4"
+    },
+    {
+      "path": "experiment-evidence/tb127-fast-quota-retest-preparation-20261021/supervision-closure-manifest.json",
+      "files": 6,
+      "sha256": "6e92f51ab39bbffaa9b199f7c42bb6c9af9b34e4f199711b0ac68f5e09bf6ae5"
+    }
+  ]
+}

@@ -1,0 +1,564 @@
+{
+  "checkpoints": [
+    {
+      "artifact": "checkpoint-1791365406620-6af20b3c-8ce3-4612-8adf-5e3c9e3fe634.json",
+      "payload_bytes": 15036,
+      "payload_sha256": "14657479cec41afba7c91b210345ae46d828ef8a94f52e86ebb6e98e92e80fce",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 9,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791367702763-cf2f364d-e696-489d-998b-10ee14299bf0.json",
+      "payload_bytes": 171511,
+      "payload_sha256": "55a7ee577ef48fc67422e8a0d6b931ff2e9c28571d7548c1f18ce655794ad3e2",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 439,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791367866723-56c0caa0-4002-4e7e-9a8d-71eda9cadeee.json",
+      "payload_bytes": 173033,
+      "payload_sha256": "97df3e557a8114ddb9b8af4af7023b9f1cf5601962753bc505544d02b0f61c3f",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 462,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791368571183-46c9d5e2-865b-4b9d-ab53-7ce949b786d9.json",
+      "payload_bytes": 244515,
+      "payload_sha256": "059690c8062dea7e1ad9f3ca4000ed987ee0defd8590984a930cdc6ed0616092",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 607,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791369575800-d3d394ee-8d21-4c67-87df-a6fe0a089c73.json",
+      "payload_bytes": 363307,
+      "payload_sha256": "3d6f448de282f742d1c93628332b097ab7ae9e3e4b0aad9e67358ca835f6993c",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 887,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791370321096-8eb4cddf-9a46-4d79-9e70-d1347194faac.json",
+      "payload_bytes": 439342,
+      "payload_sha256": "97ebe6345aea5c251e4854fcfa8f0345a8547de1e1bcd1399510f9919ef77bad",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 1039,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791370598127-d2606c7b-23f7-48dc-ac42-b32fe55a1adc.json",
+      "payload_bytes": 537195,
+      "payload_sha256": "6be8e3254b5e2c534a46c34dfbbdfcc5b2b7ee94cbe2e12feac3c7e7b88f3a23",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 1188,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791370694184-a0a598a2-75b0-4fcc-b587-e27db048a736.json",
+      "payload_bytes": 582506,
+      "payload_sha256": "f71c68a68d6d61ae27251a24fe790e3e9ed877e9b9592b1e32a40a6975e97a07",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 1240,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791371257189-a0598f39-450c-4a01-8f39-cab1ae3701e1.json",
+      "payload_bytes": 797565,
+      "payload_sha256": "94b57fa947363b6005e3f8024265cf45ae60d1ac3fcbc3caceb5bbf51ca6b3fd",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 1547,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791371327103-86ee7860-466c-4efd-bb17-959cfae5d0f0.json",
+      "payload_bytes": 807024,
+      "payload_sha256": "4eae59a192a26a0285f50fa14cfce81a0c8d7a03d6623c63a44679e63889afde",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 1610,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791372196996-8ff57dfe-99d2-4ff4-86e2-2c8559abb438.json",
+      "payload_bytes": 1144731,
+      "payload_sha256": "8529a39dedba620d7c14c320b6d7603d32017a0001e0d036d360dba6484d1e78",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 2184,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791372327563-ac1fcabc-f59f-466d-bb09-b959b4a4dfd7.json",
+      "payload_bytes": 1158179,
+      "payload_sha256": "c290b9e6445b79087aec1b522bc5f62bca3611f34444b55857e4843cfa738e8a",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 2229,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791372515802-f60467fe-b129-4a11-b005-47e45ec05043.json",
+      "payload_bytes": 1175769,
+      "payload_sha256": "68e71a63b93b9e30748da37055d65f766ab10af256029e80f78fb538da6abc43",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 2351,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791372965017-d1bb6531-6e85-4961-b63c-acd059dd2a32.json",
+      "payload_bytes": 1376208,
+      "payload_sha256": "f881c127ae4cf8cf6e2308b86ee3217e77ff41e7fb161e684b881ce21e99e1d3",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 2650,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791373072723-63964ecb-84bd-4a90-8f2b-c146bca63abd.json",
+      "payload_bytes": 1383409,
+      "payload_sha256": "4168ff60230b6c6c8b0c5f8f7811a301a608310d51ac6ad7b09f864dbb6e13bb",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 2683,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791373603147-eba6401f-fa57-4970-9ae8-788b0b572f7f.json",
+      "payload_bytes": 1573488,
+      "payload_sha256": "a18ab3af7c01f90f6b9f7835d1074ae746f2b06b6e82ee5f5faa846d03094db9",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 3065,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791373842700-8fa27216-d948-4fd7-80bd-066390aeef0c.json",
+      "payload_bytes": 1673265,
+      "payload_sha256": "bce7a39bc3f6e5d2efd6365773cd6758a98373a1c5d19eceb71c9816e767f4fd",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 3219,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791373971707-d46fbfc7-064e-4cf5-ab6a-4e5cd79417c7.json",
+      "payload_bytes": 1701998,
+      "payload_sha256": "bd4490bfa753ac0f35aad66b5da352124bc865b9d19245828ef788d60a1280a9",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 3300,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791375394612-3ac6f468-9dd3-4d1e-8028-f47fed539089.json",
+      "payload_bytes": 1972317,
+      "payload_sha256": "8919ed841e49f8d2f9aa304d52a66ad8ebc4ddcf0518c493dad6b4d11e24279d",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 3754,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791378425311-0860f514-a0b5-4f45-8410-8573a0c89b08.json",
+      "payload_bytes": 2624306,
+      "payload_sha256": "94632cdfb45bd96825cd09634d82a2a67ca44ffc76e58c1146bb60e188998c30",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 5709,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791381142557-77bad06c-3376-44ac-add9-59c982090083.json",
+      "payload_bytes": 3092257,
+      "payload_sha256": "b14573c89a0253a6ae33fa60fcced6c2d574b189919d90f4d733e05419d32179",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 7825,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791383447115-d3c230b1-cb9c-46b2-8800-1649958f7cfa.json",
+      "payload_bytes": 3740890,
+      "payload_sha256": "57296c6fc069f04d9512b20009d514286dad71e6cb024d7d1d9df947a468f03d",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 9521,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791384016324-9c633847-f613-41bd-bd48-02edc5dcb61c.json",
+      "payload_bytes": 3811292,
+      "payload_sha256": "11c14e905a66bac1cbb51d74bc574644b09cee3ad4bb01c796ab6d0935f1d7c5",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 9883,
+      "terminal_commit": false,
+      "contains_real_task": true
+    },
+    {
+      "artifact": "checkpoint-1791384532029-d497247f-a21a-40d9-bf58-8e26091a908c.json",
+      "payload_bytes": 3958085,
+      "payload_sha256": "95eeecdc91f1490b8e779953d97b942b700cd3c96733d29ffc252f3ac531fb15",
+      "verified": true,
+      "version": 4,
+      "current_task_id": "8dc189d4-e569-49de-bfe8-9544c007d81e",
+      "run_metadata": {
+        "run_id": "33970121-e23b-4342-93c6-93c3c6ee6e1a",
+        "id": null,
+        "started_at_ms": null,
+        "schema": null
+      },
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "event_cover_seq": 10217,
+      "terminal_commit": false,
+      "contains_real_task": true
+    }
+  ],
+  "errors": [],
+  "same_current_task_all": true,
+  "same_run_all": true,
+  "all_contain_real_task": true,
+  "journals": [
+    {
+      "path": "state\\authority\\broker-reservations.jsonl",
+      "sha256": "dc11e83656cd995a6f500167484df98d8e0b48fed1ea1af33192ad53d885ca2e",
+      "bytes": 19618,
+      "records": 57,
+      "checksums_verified": true,
+      "checksum_errors": [],
+      "sequence_contiguous": true,
+      "newline_complete": true,
+      "task_ids": [],
+      "run_ids": [
+        "33970121-e23b-4342-93c6-93c3c6ee6e1a"
+      ]
+    },
+    {
+      "path": "state\\authority\\operations.jsonl",
+      "sha256": "9c8aa813fd79d67e48d98e763457bcbca611dc8e3b1e347074ea0868d68e20fd",
+      "bytes": 2856956,
+      "records": 4383,
+      "checksums_verified": true,
+      "checksum_errors": [],
+      "sequence_contiguous": true,
+      "newline_complete": true,
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "run_ids": [
+        "33970121-e23b-4342-93c6-93c3c6ee6e1a"
+      ]
+    },
+    {
+      "path": "state\\authority\\process-effects.jsonl",
+      "sha256": "a5a9cc6464cf7ebc99dae555898d451b0723c824c673f9dae82c3c56c0939ec8",
+      "bytes": 378412,
+      "records": 856,
+      "checksums_verified": true,
+      "checksum_errors": [],
+      "sequence_contiguous": true,
+      "newline_complete": true,
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "run_ids": [
+        "33970121-e23b-4342-93c6-93c3c6ee6e1a"
+      ]
+    },
+    {
+      "path": "state\\authority\\remote-effects.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "records": 0,
+      "checksums_verified": true,
+      "checksum_errors": [],
+      "sequence_contiguous": true,
+      "newline_complete": true,
+      "task_ids": [],
+      "run_ids": []
+    },
+    {
+      "path": "state\\authority\\workspace-effects.jsonl",
+      "sha256": "3998c1fc2689b815685a3a2df4cc1bb5a567170107eaceb401048b7133ad603f",
+      "bytes": 22626,
+      "records": 38,
+      "checksums_verified": true,
+      "checksum_errors": [],
+      "sequence_contiguous": true,
+      "newline_complete": true,
+      "task_ids": [
+        "8dc189d4-e569-49de-bfe8-9544c007d81e"
+      ],
+      "run_ids": [
+        "33970121-e23b-4342-93c6-93c3c6ee6e1a"
+      ]
+    }
+  ]
+}

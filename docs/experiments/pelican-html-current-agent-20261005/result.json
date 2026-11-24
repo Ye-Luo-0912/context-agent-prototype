@@ -1,0 +1,156 @@
+{
+  "schema": "pelican-html-current-agent.v1",
+  "date_shanghai": "2026-10-05",
+  "status": "HTML_DELIVERED_AND_RENDER_CHECKED",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "max",
+  "current_general_policy_binary_sha256": "bfac38d25887a218a81ecc8562486ab0a490360d508ac95ab095e8535c695316",
+  "test": {
+    "wall_s": 246.0779999999795,
+    "exit_code": 0,
+    "model_started": 8,
+    "model_used": 8,
+    "tool_started": 11,
+    "tool_finished": 11,
+    "tools": [
+      "capability.manage",
+      "fs.list",
+      "fs.write",
+      "fs.read",
+      "git.status",
+      "search.grep",
+      "capability.manage",
+      "fs.read",
+      "capability.manage",
+      "process.run",
+      "fs.list"
+    ],
+    "failed_tools": [],
+    "session_end": {
+      "approval_denied": false,
+      "cancellation_ack": null,
+      "cancellation_error": null,
+      "cancellation_requested": false,
+      "checkpoint_artifact": "checkpoint-1791151168727-8f297a05-c26b-4193-8567-733c6dd5e3ff.json",
+      "checkpoint_retention_error": null,
+      "checkpoint_saved": true,
+      "event_drain_complete": true,
+      "exit": 0,
+      "kind": "session_end",
+      "round_budget": false,
+      "runtime_actor_closed": false,
+      "schema": "agent.headless.v1",
+      "status": "completed",
+      "stop": "turn_completed",
+      "task_completed": false,
+      "task_id": "7cf0edb4-0da7-4dde-880e-dce356959e6a",
+      "task_id_at_start": "7cf0edb4-0da7-4dde-880e-dce356959e6a",
+      "task_id_observed": true,
+      "task_snapshot_error": null,
+      "task_state": "awaiting_operator_review"
+    },
+    "artifact": {
+      "exists": true,
+      "bytes": 10813,
+      "sha256": "ab5fa2d0e1cbe64f1b671e7b2cb18d0a961fecf406ec49615f0a4e238baafbe1",
+      "html_tag": true,
+      "body_tag": true,
+      "graphic_tag": true,
+      "external_references": [],
+      "button_text": []
+    },
+    "wire_attempts": 8,
+    "reported_input": 75823,
+    "reported_output": 12578,
+    "reported_cached_input": 0,
+    "budget_unknown": false,
+    "input_reserved": 0,
+    "output_reserved": 0,
+    "active_calls": 0,
+    "model_compactions": 0,
+    "browser_validation_pending": false,
+    "host_did_not_edit_html": true,
+    "browser_validation": {
+      "browser": "Edge headless, isolated context",
+      "desktop": {
+        "title": "一只鹈鹕的骑行日",
+        "width": 1280,
+        "scrollWidth": 1280,
+        "svg": 1,
+        "canvas": 0,
+        "buttons": []
+      },
+      "mobile": {
+        "width": 390,
+        "scrollWidth": 390,
+        "bodyWidth": 390
+      },
+      "pause": {
+        "present": false
+      },
+      "external_requests_blocked": [],
+      "page_errors": [],
+      "html_unchanged": true,
+      "desktop_no_horizontal_overflow": true,
+      "mobile_no_horizontal_overflow": true,
+      "host_did_not_edit_html": true
+    }
+  },
+  "browser": {
+    "browser": "Edge headless, isolated context",
+    "desktop": {
+      "title": "一只鹈鹕的骑行日",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "svg": 1,
+      "canvas": 0,
+      "buttons": []
+    },
+    "mobile": {
+      "width": 390,
+      "scrollWidth": 390,
+      "bodyWidth": 390
+    },
+    "pause": {
+      "present": false
+    },
+    "external_requests_blocked": [],
+    "page_errors": [],
+    "html_unchanged": true,
+    "desktop_no_horizontal_overflow": true,
+    "mobile_no_horizontal_overflow": true,
+    "host_did_not_edit_html": true
+  },
+  "rendered_visual_review": {
+    "method": "Root viewed actual desktop and mobile screenshots",
+    "pelican_bicycle_bill_pouch_wing_webbed_feet_visible": true,
+    "static_scene": true,
+    "seat_contact": "body positioned above saddle; no rigorous anatomy or physical-model grade",
+    "no_claim_of_formal_art_quality_score": true
+  },
+  "all_8_provider_attempts_completed": true,
+  "reported_reasoning_tokens": 6930,
+  "provider_wait_s": 241.479,
+  "no_raw_html_edit_by_host": true,
+  "asset_sha256": {
+    "pelican-bike.html": "ab5fa2d0e1cbe64f1b671e7b2cb18d0a961fecf406ec49615f0a4e238baafbe1",
+    "preview.png": "07a88f2b41d200566f9d6fdc3177f10979cf4f0e609ed6d954e183ff10269a5a",
+    "mobile.png": "72a948bb873bf1ded6d33cb53dc1eb4fb28f79914b34725984a8d160ea6d01a2",
+    "prompt.txt": "28acc36cc573f152c024f11fbe8dbe22c10efd2ce33c05681b3e4cf2c8af63d5"
+  },
+  "limits": {
+    "model_decisions": 8,
+    "provider_forwards": 10,
+    "input_plus_reserved": 500000,
+    "output_plus_reserved": 196608,
+    "headless_wall_s": 3600,
+    "requested_output_tokens": 16384,
+    "model": "gpt-6-luna",
+    "reasoning_effort": "max",
+    "model_compactor_budget": 0
+  },
+  "not_a_compression_AB_test": true,
+  "not_a_controlled_before_after_policy_speed_test": true,
+  "ordinary_final_not_persistent_task_completion": true,
+  "evidence_root": "D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\pelican-html-current-agent-20261005"
+}

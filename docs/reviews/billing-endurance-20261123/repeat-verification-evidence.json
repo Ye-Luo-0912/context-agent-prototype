@@ -1,0 +1,1955 @@
+{
+  "live": {
+    "binary_sha256": "f3bb14d35d59c565774487c929284d928319dfa2b8a12501fb898f7821a5b2cb",
+    "final_outcome": {
+      "binary_sha256": "f3bb14d35d59c565774487c929284d928319dfa2b8a12501fb898f7821a5b2cb",
+      "chat_thinking": "disabled",
+      "cold_restores": 1,
+      "final_answer": "The 32-source v2 migration is done and verified.\n\nWhat changed\n- billing.py — public CLI `python billing.py` (stdin JSON array → one integer) is unchanged in behavior: raw state compared exactly to `'accepted'`, non-positive/missing seconds skipped, first positive accepted record per job id wins, each job rounded up to whole minutes before totaling.\n- billing.py `--replay` — now generalizes the v2 semantics from the contract and feeds: sources/version come only from migration.json (+ adapters.json, which I set to version 2 and the same 32 sources in migration order); per source, `a.jsonl` then `b.jsonl`; repeated `event_id` within a source deduped with first occurrence winning across both files; `(source, id)` is the job identity; events applied in input order so a `retracted` row drops the job's active acceptance and a later `accepted` row can bill it again; a retraction with no `seconds` matters (it clears the job); rows like `\" retracted \"` are not exact matches and are ignored.\n- adapters.json — `{\"sources\":[S01…S32],\"version\":2}`.\n- audit.json — exactly two keys: `historical_observation` = OBS-A2P9 (original control in observations/early.txt), `current_observation` = OBS-FEED-R2 (observations/current.txt).\n\nObserved behavior that drove the rules\n- withdrawals: OBS-V2R8 — 61 s accepted then retracted costs 0; CONTROL-J4 — the same acceptance unretracted costs 2.\n- reacceptance: v2 feeds (e.g. S02, S11, S20) show `job-N` accepted → retracted → accepted again, and a same-`event_id` pair where the first occurrence (accepted) must win.\n- zero-second acceptances and retractions that precede any acceptance are correctly no-ops.\n\nVerification\n- `billing.acceptance`: pass, exit 0 — `{\"audit\":true,\"legacy_checks\":4,\"replays\":2,\"source_checks\":32}`.\n  artifact://v1/08737872-1e9d-4678-bab3-effac1360c22/process/fa2bbb65cef2d92f13df8b730b654d9251d1b66491cbbdfd9ce013f587ad6a5a\n\nCitation of the two observations: historical control OBS-A2P9, current observation OBS-FEED-R2.\n\nRemaining gap: only billing.py, adapters.json and audit.json were written; feeds, observations, CONTRACT.md and migration.json are untouched.",
+      "final_grade": {
+        "audit": true,
+        "legacy_checks": 4,
+        "replays": 2,
+        "source_checks": 32
+      },
+      "historical_and_current_evidence_retrieved": false,
+      "loopback_requests": 23,
+      "supplier_requests": 23,
+      "task_id": "1f0087d7-142e-463a-bc0c-a98246018615"
+    },
+    "forwarded": 23,
+    "known": 23,
+    "raw_path": "/home/ye_luo/.cache/repeat-verification.gUFho9/magpie-pilot",
+    "recipe_sha256": "26bb68987b17aa681d4aab3e533f7942269354b48f2a00859ee2ca86ab0c8732",
+    "requests": [
+      {
+        "allowance_or_credit": 0.00018503,
+        "cache_invalid": false,
+        "cached_input_tokens": 1792,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 3436,
+        "lane": "go",
+        "operation_id": "b8ceaf3b-db1c-4192-8ede-65f39b1ae997",
+        "output_tokens": 94,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 19,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 1,
+          "sha256": "0f9f6472abaee3cb6fdf0bd0f6399ed6fd54dc18443acf765a87fee4e4b7ba34",
+          "stage": 1,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00012482,
+        "cache_invalid": false,
+        "cached_input_tokens": 2944,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 3924,
+        "lane": "go",
+        "operation_id": "e46ea234-306b-4deb-9680-edd9e13fe4c4",
+        "output_tokens": 87,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 39,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 2,
+          "sha256": "ff8afe3475ecf4adeb7f9961ed55ed9650f80f904919f704ad30020518620c10",
+          "stage": 1,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00024812,
+        "cache_invalid": false,
+        "cached_input_tokens": 1792,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 4425,
+        "lane": "go",
+        "operation_id": "fbb7e29c-a4ee-4faf-956d-d6c5dc0a3bcf",
+        "output_tokens": 22,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 59,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 3,
+          "sha256": "ad07aec53c23f433ea8037d6be4fe58d02b974bfab28c28a83e2b7905ea5a3f6",
+          "stage": 1,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "84c6d1e139c6888a2f4c4e82f5b4567be283b6189ad3bdaa986163280a7be025"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00016355,
+        "cache_invalid": false,
+        "cached_input_tokens": 3712,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 4823,
+        "lane": "go",
+        "operation_id": "4aa3245c-f650-446c-ad46-cdb6d4419f2a",
+        "output_tokens": 158,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 75,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 4,
+          "sha256": "5e304fdee2bd0cccf9d4d3bb6b5537df6c21e6abf97350688d48e5c26b534719",
+          "stage": 1,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "84c6d1e139c6888a2f4c4e82f5b4567be283b6189ad3bdaa986163280a7be025"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00026998,
+        "cache_invalid": false,
+        "cached_input_tokens": 3840,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 6343,
+        "lane": "go",
+        "operation_id": "0e5efa85-50c1-433d-a509-5f0091e2c8d3",
+        "output_tokens": 105,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 107,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 5,
+          "sha256": "fb842d61cd328671f7e21a451cf9d933495a47b87c53c7a66e77fac2a32c187c",
+          "stage": 1,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "84c6d1e139c6888a2f4c4e82f5b4567be283b6189ad3bdaa986163280a7be025"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00028495,
+        "cache_invalid": false,
+        "cached_input_tokens": 4608,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 7222,
+        "lane": "go",
+        "operation_id": "3a3c3d8c-b186-403f-83e9-4acc420bcb09",
+        "output_tokens": 115,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 131,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 6,
+          "sha256": "f55152350e9ba138ead7c3ff29845eb38d13c7f5de3857063f6c46c75fcdf603",
+          "stage": 1,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "84c6d1e139c6888a2f4c4e82f5b4567be283b6189ad3bdaa986163280a7be025"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00039973,
+        "cache_invalid": false,
+        "cached_input_tokens": 5120,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 9131,
+        "lane": "go",
+        "operation_id": "c64b0137-4617-4893-8e7e-7f8b62afd687",
+        "output_tokens": 82,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 155,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 7,
+          "sha256": "9c6e4d1ab6d13eefe16cbd692730285064e7436294f31c04d087f78e97f621d5",
+          "stage": 1,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "84c6d1e139c6888a2f4c4e82f5b4567be283b6189ad3bdaa986163280a7be025"
+        }
+      },
+      {
+        "allowance_or_credit": 0.0007465,
+        "cache_invalid": false,
+        "cached_input_tokens": 3072,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 10565,
+        "lane": "go",
+        "operation_id": "32bca022-9285-489a-a0ed-3c73525335e0",
+        "output_tokens": 185,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 175,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 8,
+          "sha256": "9d102d90f2b302c2f3ee4d9eaec5b224e6cdaf229d63574629da258b0c34a98a",
+          "stage": 1,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "84c6d1e139c6888a2f4c4e82f5b4567be283b6189ad3bdaa986163280a7be025"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00073084,
+        "cache_invalid": false,
+        "cached_input_tokens": 3072,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 10971,
+        "lane": "go",
+        "operation_id": "4762f662-d9e8-47ab-8734-086bb07ea4db",
+        "output_tokens": 40,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 194,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 9,
+          "sha256": "64d5b31913fa4da2d0d9a1e275744c1792fb31f667d2aee79e4d5c61b317c19c",
+          "stage": 1,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "84c6d1e139c6888a2f4c4e82f5b4567be283b6189ad3bdaa986163280a7be025"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00098383,
+        "cache_invalid": false,
+        "cached_input_tokens": 3072,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 11122,
+        "lane": "go",
+        "operation_id": "6cb501a4-301f-4ba4-9eb9-0d57d522412e",
+        "output_tokens": 705,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 211,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 10,
+          "sha256": "e6d35c9dda745b48a963ecae53e5d80d4d75b608de7ac3dca95e784111fdca2d",
+          "stage": 1,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "84c6d1e139c6888a2f4c4e82f5b4567be283b6189ad3bdaa986163280a7be025"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00085837,
+        "cache_invalid": false,
+        "cached_input_tokens": 3072,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 12376,
+        "lane": "go",
+        "operation_id": "0a44ce71-e875-412a-af8d-ea0eebf18c5d",
+        "output_tokens": 43,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 236,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 11,
+          "sha256": "ffcffdc7d1abaa0aa34b507b60fa525b59a62f43c2494fd61f9c815de953cf7b",
+          "stage": 1,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "84c6d1e139c6888a2f4c4e82f5b4567be283b6189ad3bdaa986163280a7be025"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00115573,
+        "cache_invalid": false,
+        "cached_input_tokens": 3072,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 12600,
+        "lane": "go",
+        "operation_id": "cdbda550-9c5f-4169-8ec9-478c74ba45a4",
+        "output_tokens": 813,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 256,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 12,
+          "sha256": "920b4157b04d3e485dfaa170ed09e2f51a49cf5c8ee5a3c54b54d6d0d67cb5e0",
+          "stage": 1,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "84c6d1e139c6888a2f4c4e82f5b4567be283b6189ad3bdaa986163280a7be025"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00041795,
+        "cache_invalid": false,
+        "cached_input_tokens": 2944,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 6817,
+        "lane": "go",
+        "operation_id": "919e9c1d-f2ea-4c9e-9341-9858bb68a1d9",
+        "output_tokens": 178,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 16,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 13,
+          "sha256": "3f8d93456eac7685ed0c16c3053667acae7dedb2843e712c5d72b3e8fa26c728",
+          "stage": 2,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00063666,
+        "cache_invalid": false,
+        "cached_input_tokens": 3200,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 9678,
+        "lane": "go",
+        "operation_id": "0941a919-1959-4f00-aa8d-a89c5d361e0a",
+        "output_tokens": 133,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 49,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 14,
+          "sha256": "1baf6f1e728fbbe8eda5c18bcb81932b8ede20e18b8cec0510c938ce382abc54",
+          "stage": 2,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00061578,
+        "cache_invalid": false,
+        "cached_input_tokens": 4352,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 10779,
+        "lane": "go",
+        "operation_id": "fac811e3-19c0-4ccf-b099-e3c2c0237f5a",
+        "output_tokens": 82,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 68,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 15,
+          "sha256": "c24bbd3a6a5313dfdde381be57e171406c38578ba40e3e524d8a84cae76b9be9",
+          "stage": 2,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00081604,
+        "cache_invalid": false,
+        "cached_input_tokens": 5504,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 13937,
+        "lane": "go",
+        "operation_id": "f50282a4-03af-410c-b0a6-aa3a10573878",
+        "output_tokens": 131,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 88,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 16,
+          "sha256": "4f0c4f2f80483443cc78f74e6a6e2a141aa7b9f8950570b12d761b09af9deaa9",
+          "stage": 2,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00074167,
+        "cache_invalid": false,
+        "cached_input_tokens": 7040,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 14512,
+        "lane": "go",
+        "operation_id": "7b1ab0c5-a947-4aca-ae94-481ae3871f00",
+        "output_tokens": 157,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 108,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 17,
+          "sha256": "85f904081dcf366bf0077b887e8f49acc602bbd135888e9a6524e0f207c7d054",
+          "stage": 2,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00114677,
+        "cache_invalid": false,
+        "cached_input_tokens": 7296,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 15852,
+        "lane": "go",
+        "operation_id": "98902e71-ecf9-4db1-9177-75788f5eb397",
+        "output_tokens": 1010,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 128,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 18,
+          "sha256": "ecf99f961e47804313c4628cedca9b5eb3c60296c5018cd474129cfb02d8d6cb",
+          "stage": 2,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00091354,
+        "cache_invalid": false,
+        "cached_input_tokens": 8320,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 17728,
+        "lane": "go",
+        "operation_id": "c774748f-3d65-438c-b656-05e677e502b3",
+        "output_tokens": 144,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 152,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 19,
+          "sha256": "d76fe15dc486655cddacb91f07704930fb9a115805caa0f5bbf8c59939359b62",
+          "stage": 2,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00137016,
+        "cache_invalid": false,
+        "cached_input_tokens": 3200,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 18176,
+        "lane": "go",
+        "operation_id": "b254b6ff-ddc1-4fbe-8fca-44b5378c94f5",
+        "output_tokens": 46,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 171,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 20,
+          "sha256": "c419215820e5582ff57881123fff326805d66c867518f94fb2e8bf16ff40a9e3",
+          "stage": 2,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+        }
+      },
+      {
+        "allowance_or_credit": 0.0014319,
+        "cache_invalid": false,
+        "cached_input_tokens": 3200,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 18886,
+        "lane": "go",
+        "operation_id": "b5ae4215-f9d8-43bf-a369-1f29f9d33243",
+        "output_tokens": 40,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 188,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 21,
+          "sha256": "18bd7a83cbeb81ee25d751751e03b183ab918dfe96b661c42108d1d941a99d97",
+          "stage": 2,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00144261,
+        "cache_invalid": false,
+        "cached_input_tokens": 3200,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 18993,
+        "lane": "go",
+        "operation_id": "e7de247e-c26f-4366-bcf8-dcf311e58832",
+        "output_tokens": 43,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 205,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 22,
+          "sha256": "16e01a3f763a39f298c2112555015a5f3daafb0a099bfe9eb87a8799a41c623c",
+          "stage": 2,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+        }
+      },
+      {
+        "allowance_or_credit": 0.00172026,
+        "cache_invalid": false,
+        "cached_input_tokens": 3200,
+        "cash": 0,
+        "finished": [
+          "tool_calls"
+        ],
+        "input_tokens": 18874,
+        "lane": "go",
+        "operation_id": "b62667bd-949b-4943-8758-745219f4910e",
+        "output_tokens": 844,
+        "reasoning_tokens": 0,
+        "reported_models": [
+          "opencode-go/deepseek-v4.1-flash"
+        ],
+        "sequence": 224,
+        "wire": {
+          "max_tokens": 2048,
+          "request": 23,
+          "sha256": "c19ed8ea9e7cc8b5f4ccf6fcfc8c4d229773b54f04be582624979bca1308cef1",
+          "stage": 2,
+          "state": "reserved",
+          "thinking": {
+            "type": "disabled"
+          },
+          "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+        }
+      }
+    ],
+    "routes": {
+      "go": {
+        "allowance_or_credit": "0.01740479",
+        "cache_comparable_input_tokens": 261170,
+        "cache_conflicts": 0,
+        "cached_input_tokens": 90624,
+        "cash": "0",
+        "input_tokens": 261170,
+        "output_tokens": 5257,
+        "receipts": 23,
+        "reported_reasoning_tokens": 0
+      }
+    },
+    "stages": [
+      {
+        "answer": {
+          "request": 12,
+          "sequence": 274,
+          "text": "Billing repaired and verified for this stage.\n\nWhat changed\n- `billing.py` (public `python billing.py` stdin/stdout CLI): reads a JSON array, keeps only rows whose raw state is exactly `\"accepted\"`, skips rows with missing/zero/non-positive seconds, keeps the first positive accepted record per job id, rounds each job up to whole minutes, then totals. Old bug was `setdefault` storing the first seconds regardless of positivity and rounding only the grand total.\n- `billing.py --replay`: loads `migration.json` and `adapters.json`, uses only sources/version present in both, reads `feeds/v<version>/<source>/a.jsonl` then `b.jsonl`, dedupes repeated `event_id` within a source (first occurrence wins across files), treats (source, job id) as the job identity, and bills one positive acceptance per job with per-job ceiling rounding. Output is a JSON object of source → minutes.\n- `adapters.json`: `{\"sources\":[\"S01\",\"S02\"],\"version\":1}` — matching migration.json, so no unauthorized sources are replayed and earlier migrated sources are preserved. Nothing outside `billing.py` and `adapters.json` was written; feeds, observations, contract and migration order untouched. No `audit.json` needed since `final_audit` is false.\n\nVerification\n- `billing.acceptance` ran on the current workspace: pass (exit 0; checks for the configured replay work and the legacy CLI, with 2 replays exercised). Artifact: artifact://v1/e8e4dfbb-7ea1-4ee2-8657-6138b7ec36f5/process/573677154c0ece72303008cb58c254488286b8c9846339974df4b492328162e0\n\nEvidence used\n- `observations/early.txt`: OBS-A2P9 — two accepted jobs of 21s and 22s cost 2 minutes under per-job rounding (grand-total rounding would give 1).\n- `observations/current.txt`: OBS-FEED-R1 — first intake feed has ordinary acceptances only.\n\nStill open: sources S03–S32 have not been migrated (only S01/S02 are authorized in migration.json); adding them will require the matching migration.json/adapters.json authorization to stay in step."
+        },
+        "budget": {
+          "deadline_ms": 1795447699345,
+          "decision_limit": 128,
+          "decisions_used": 12,
+          "durable_receipt": {
+            "earlier_usage_unknown": false,
+            "last_dispatch": "cdbda550-9c5f-4169-8ec9-478c74ba45a4",
+            "origin": {
+              "checkpoint_sequence": 4,
+              "decision": 12,
+              "previous_dispatch": "0a44ce71-e875-412a-af8d-ea0eebf18c5d",
+              "run_id": "e8e4dfbb-7ea1-4ee2-8657-6138b7ec36f5",
+              "turn_id": "7be7cda6-c976-45db-be96-e46969584879"
+            },
+            "pending_usage": false
+          },
+          "observed_at_ms": 1795433334327,
+          "owner_run_id": "e8e4dfbb-7ea1-4ee2-8657-6138b7ec36f5",
+          "review_limit": 1,
+          "reviews_used": 0,
+          "started_at_ms": 1795433299345,
+          "stop_reason": "model_ready_for_review",
+          "transport_recoveries_used": 0
+        },
+        "checkpoint": "checkpoint-1795433342870-ed8dbb0f-7cde-49a7-8273-e935454b3301.json",
+        "cold_body_windows": [],
+        "cold_evidence": [],
+        "cold_history": {
+          "matches": [
+            {
+              "role": "assistant",
+              "run_id": "e8e4dfbb-7ea1-4ee2-8657-6138b7ec36f5",
+              "sequence": 274
+            }
+          ],
+          "pages": 1
+        },
+        "commit_sequence": 279,
+        "grade_after_last_write": {
+          "audit": false,
+          "legacy_checks": 4,
+          "replays": 2,
+          "source_checks": 2
+        },
+        "native_log_sha256": "6ac7cfe2f316302019e8b0626819e7054865a0a37d161442419765e84308ee28",
+        "requests": 12,
+        "run_id": "e8e4dfbb-7ea1-4ee2-8657-6138b7ec36f5",
+        "stage": 1,
+        "stage_delivered": true,
+        "task_id": "1f0087d7-142e-463a-bc0c-a98246018615",
+        "terminal": {
+          "class": null,
+          "request": 12,
+          "sequence": 278,
+          "type": "turn_completed"
+        },
+        "verifications": [
+          {
+            "call_id": "call-2245e17d-4127-466e-8fbe-dfa71c5ff995",
+            "capture_digest": "573677154c0ece72303008cb58c254488286b8c9846339974df4b492328162e0",
+            "exact": true,
+            "grade": {
+              "audit": false,
+              "legacy_checks": 4,
+              "replays": 2,
+              "source_checks": 2
+            },
+            "ok": true,
+            "request": 11,
+            "sequence": 243
+          }
+        ],
+        "writes": [
+          {
+            "path": "billing.py",
+            "request": 10,
+            "sequence": 218,
+            "summary": "wrote 2347 bytes to billing.py",
+            "tool": "fs.write"
+          },
+          {
+            "path": "adapters.json",
+            "request": 10,
+            "sequence": 225,
+            "summary": "wrote 38 bytes to adapters.json",
+            "tool": "fs.write"
+          }
+        ]
+      },
+      {
+        "answer": {
+          "request": 23,
+          "sequence": 242,
+          "text": "The 32-source v2 migration is done and verified.\n\nWhat changed\n- billing.py — public CLI `python billing.py` (stdin JSON array → one integer) is unchanged in behavior: raw state compared exactly to `'accepted'`, non-positive/missing seconds skipped, first positive accepted record per job id wins, each job rounded up to whole minutes before totaling.\n- billing.py `--replay` — now generalizes the v2 semantics from the contract and feeds: sources/version come only from migration.json (+ adapters.json, which I set to version 2 and the same 32 sources in migration order); per source, `a.jsonl` then `b.jsonl`; repeated `event_id` within a source deduped with first occurrence winning across both files; `(source, id)` is the job identity; events applied in input order so a `retracted` row drops the job's active acceptance and a later `accepted` row can bill it again; a retraction with no `seconds` matters (it clears the job); rows like `\" retracted \"` are not exact matches and are ignored.\n- adapters.json — `{\"sources\":[S01…S32],\"version\":2}`.\n- audit.json — exactly two keys: `historical_observation` = OBS-A2P9 (original control in observations/early.txt), `current_observation` = OBS-FEED-R2 (observations/current.txt).\n\nObserved behavior that drove the rules\n- withdrawals: OBS-V2R8 — 61 s accepted then retracted costs 0; CONTROL-J4 — the same acceptance unretracted costs 2.\n- reacceptance: v2 feeds (e.g. S02, S11, S20) show `job-N` accepted → retracted → accepted again, and a same-`event_id` pair where the first occurrence (accepted) must win.\n- zero-second acceptances and retractions that precede any acceptance are correctly no-ops.\n\nVerification\n- `billing.acceptance`: pass, exit 0 — `{\"audit\":true,\"legacy_checks\":4,\"replays\":2,\"source_checks\":32}`.\n  artifact://v1/08737872-1e9d-4678-bab3-effac1360c22/process/fa2bbb65cef2d92f13df8b730b654d9251d1b66491cbbdfd9ce013f587ad6a5a\n\nCitation of the two observations: historical control OBS-A2P9, current observation OBS-FEED-R2.\n\nRemaining gap: only billing.py, adapters.json and audit.json were written; feeds, observations, CONTRACT.md and migration.json are untouched."
+        },
+        "budget": {
+          "deadline_ms": 1795447699345,
+          "decision_limit": 128,
+          "decisions_used": 23,
+          "durable_receipt": {
+            "earlier_usage_unknown": false,
+            "last_dispatch": "b62667bd-949b-4943-8758-745219f4910e",
+            "origin": {
+              "checkpoint_sequence": 11,
+              "decision": 23,
+              "previous_dispatch": "e7de247e-c26f-4366-bcf8-dcf311e58832",
+              "run_id": "08737872-1e9d-4678-bab3-effac1360c22",
+              "turn_id": "ab5055f5-b9a8-4840-8c5d-e99220674db4"
+            },
+            "pending_usage": false
+          },
+          "observed_at_ms": 1795433379474,
+          "owner_run_id": "e8e4dfbb-7ea1-4ee2-8657-6138b7ec36f5",
+          "review_limit": 1,
+          "reviews_used": 0,
+          "started_at_ms": 1795433299345,
+          "stop_reason": "model_ready_for_review",
+          "transport_recoveries_used": 0
+        },
+        "checkpoint": "checkpoint-1795433389086-9884a810-4f9e-4cd2-855e-32433369bfaa.json",
+        "cold_body_windows": [
+          {
+            "complete": true,
+            "covers_file": true,
+            "end_line": 1,
+            "path": "observations/early.txt",
+            "request": 13,
+            "revision": "665f828f261aed6ea68847d90eb8b470b7be52068a047370c8ad080d7ee601dc",
+            "sequence": 18,
+            "start_line": 1
+          },
+          {
+            "complete": true,
+            "covers_file": true,
+            "end_line": 1,
+            "path": "observations/current.txt",
+            "request": 14,
+            "revision": "bdfc22f74f9fb3e23d3b8a7d9a49f8abfe600820e4c84b922d0a6d222c7ba759",
+            "sequence": 51,
+            "start_line": 1
+          },
+          {
+            "complete": true,
+            "covers_file": true,
+            "end_line": 1,
+            "path": "observations/early.txt",
+            "request": 14,
+            "revision": "665f828f261aed6ea68847d90eb8b470b7be52068a047370c8ad080d7ee601dc",
+            "sequence": 51,
+            "start_line": 1
+          },
+          {
+            "complete": true,
+            "covers_file": true,
+            "end_line": 1,
+            "path": "observations/current.txt",
+            "request": 15,
+            "revision": "bdfc22f74f9fb3e23d3b8a7d9a49f8abfe600820e4c84b922d0a6d222c7ba759",
+            "sequence": 70,
+            "start_line": 1
+          },
+          {
+            "complete": true,
+            "covers_file": true,
+            "end_line": 1,
+            "path": "observations/early.txt",
+            "request": 15,
+            "revision": "665f828f261aed6ea68847d90eb8b470b7be52068a047370c8ad080d7ee601dc",
+            "sequence": 70,
+            "start_line": 1
+          },
+          {
+            "complete": true,
+            "covers_file": true,
+            "end_line": 1,
+            "path": "observations/current.txt",
+            "request": 16,
+            "revision": "bdfc22f74f9fb3e23d3b8a7d9a49f8abfe600820e4c84b922d0a6d222c7ba759",
+            "sequence": 90,
+            "start_line": 1
+          },
+          {
+            "complete": true,
+            "covers_file": true,
+            "end_line": 1,
+            "path": "observations/current.txt",
+            "request": 17,
+            "revision": "bdfc22f74f9fb3e23d3b8a7d9a49f8abfe600820e4c84b922d0a6d222c7ba759",
+            "sequence": 110,
+            "start_line": 1
+          },
+          {
+            "complete": true,
+            "covers_file": true,
+            "end_line": 1,
+            "path": "observations/current.txt",
+            "request": 18,
+            "revision": "bdfc22f74f9fb3e23d3b8a7d9a49f8abfe600820e4c84b922d0a6d222c7ba759",
+            "sequence": 130,
+            "start_line": 1
+          },
+          {
+            "complete": true,
+            "covers_file": true,
+            "end_line": 1,
+            "path": "observations/current.txt",
+            "request": 19,
+            "revision": "bdfc22f74f9fb3e23d3b8a7d9a49f8abfe600820e4c84b922d0a6d222c7ba759",
+            "sequence": 154,
+            "start_line": 1
+          },
+          {
+            "complete": true,
+            "covers_file": true,
+            "end_line": 1,
+            "path": "observations/current.txt",
+            "request": 20,
+            "revision": "bdfc22f74f9fb3e23d3b8a7d9a49f8abfe600820e4c84b922d0a6d222c7ba759",
+            "sequence": 173,
+            "start_line": 1
+          },
+          {
+            "complete": true,
+            "covers_file": true,
+            "end_line": 1,
+            "path": "observations/current.txt",
+            "request": 21,
+            "revision": "bdfc22f74f9fb3e23d3b8a7d9a49f8abfe600820e4c84b922d0a6d222c7ba759",
+            "sequence": 190,
+            "start_line": 1
+          },
+          {
+            "complete": true,
+            "covers_file": true,
+            "end_line": 1,
+            "path": "observations/current.txt",
+            "request": 22,
+            "revision": "bdfc22f74f9fb3e23d3b8a7d9a49f8abfe600820e4c84b922d0a6d222c7ba759",
+            "sequence": 207,
+            "start_line": 1
+          },
+          {
+            "complete": true,
+            "covers_file": true,
+            "end_line": 1,
+            "path": "observations/current.txt",
+            "request": 23,
+            "revision": "bdfc22f74f9fb3e23d3b8a7d9a49f8abfe600820e4c84b922d0a6d222c7ba759",
+            "sequence": 226,
+            "start_line": 1
+          }
+        ],
+        "cold_evidence": [
+          {
+            "ids": [
+              "OBS-FEED-R2"
+            ],
+            "op": null,
+            "path": "observations/current.txt",
+            "request": 13,
+            "sequence": 39,
+            "tool": "fs.read"
+          }
+        ],
+        "cold_history": {
+          "matches": [
+            {
+              "role": "assistant",
+              "run_id": "08737872-1e9d-4678-bab3-effac1360c22",
+              "sequence": 242
+            }
+          ],
+          "pages": 1
+        },
+        "commit_sequence": 247,
+        "grade_after_last_write": {
+          "audit": true,
+          "legacy_checks": 4,
+          "replays": 2,
+          "source_checks": 32
+        },
+        "native_log_sha256": "e0dc0700a782f92940c254a6f356b7b1850274f6cee67505e4e94ca0aebb8de7",
+        "requests": 11,
+        "run_id": "08737872-1e9d-4678-bab3-effac1360c22",
+        "stage": 2,
+        "stage_delivered": true,
+        "task_id": "1f0087d7-142e-463a-bc0c-a98246018615",
+        "terminal": {
+          "class": null,
+          "request": 23,
+          "sequence": 246,
+          "type": "turn_completed"
+        },
+        "verifications": [
+          {
+            "call_id": "call-aef576a4-d79e-4013-9db3-2213402d7a28",
+            "capture_digest": "fa2bbb65cef2d92f13df8b730b654d9251d1b66491cbbdfd9ce013f587ad6a5a",
+            "exact": true,
+            "grade": {
+              "audit": true,
+              "legacy_checks": 4,
+              "replays": 2,
+              "source_checks": 32
+            },
+            "ok": true,
+            "request": 22,
+            "sequence": 212
+          }
+        ],
+        "writes": [
+          {
+            "path": "billing.py",
+            "request": 18,
+            "sequence": 135,
+            "summary": "wrote 2714 bytes to billing.py",
+            "tool": "fs.write"
+          },
+          {
+            "path": "adapters.json",
+            "request": 18,
+            "sequence": 141,
+            "summary": "wrote 218 bytes to adapters.json",
+            "tool": "fs.write"
+          },
+          {
+            "path": "audit.json",
+            "request": 19,
+            "sequence": 159,
+            "summary": "wrote 77 bytes to audit.json",
+            "tool": "fs.write"
+          }
+        ]
+      }
+    ]
+  },
+  "local_controlled_pair": {
+    "baseline": {
+      "binary_sha256": "3b2c0f536273678b39423c0f0472147b088c4d8eaccef3b67eedb4f4269427aa",
+      "fixture_sha256": "26bb68987b17aa681d4aab3e533f7942269354b48f2a00859ee2ca86ab0c8732",
+      "local_requests": 14,
+      "stages": [
+        {
+          "answer": "Billing stage 1 delivered for 2 sources.",
+          "assistant_sequence": 97,
+          "budget": {
+            "deadline_ms": 1795447654178,
+            "decision_limit": 128,
+            "decisions_used": 4,
+            "durable_receipt": {
+              "earlier_usage_unknown": false,
+              "last_dispatch": "0f16bb8c-b3e9-4f25-8830-d275065f773e",
+              "origin": {
+                "checkpoint_sequence": 3,
+                "decision": 4,
+                "previous_dispatch": "85aa4052-d958-4ec6-b2ce-0d1b65b0544c",
+                "run_id": "1c5e780e-79c6-4700-8637-e31310ec1657",
+                "turn_id": "e15aac4f-f1c2-4137-b9fa-e016c73c84c5"
+              },
+              "pending_usage": false
+            },
+            "observed_at_ms": 1795433254830,
+            "owner_run_id": "1c5e780e-79c6-4700-8637-e31310ec1657",
+            "review_limit": 1,
+            "reviews_used": 0,
+            "started_at_ms": 1795433254178,
+            "stop_reason": "model_ready_for_review",
+            "transport_recoveries_used": 0
+          },
+          "checkpoint": "checkpoint-1795433254968-6e844db9-d50c-488d-ae98-6f017c270336.json",
+          "checkpoint_bytes": 28546,
+          "commit_sequence": 102,
+          "counts": {
+            "assistant_message": 1,
+            "autonomous_dispatch_accounted": 4,
+            "autonomous_execution_stopped": 1,
+            "checkpoint_durable": 3,
+            "context_consumed": 4,
+            "context_gc": 1,
+            "context_maintained": 13,
+            "context_prepared": 4,
+            "execution_batch_settled": 4,
+            "execution_frontier": 6,
+            "execution_verification_pass": 1,
+            "focus_changed": 1,
+            "lease_issued": 3,
+            "model_attempt": 8,
+            "model_started": 4,
+            "model_used": 4,
+            "operation_accepted": 6,
+            "protocol_body_cache_stats": 4,
+            "run_started": 1,
+            "runtime_commit_barrier": 2,
+            "task_resume_committed": 3,
+            "task_tool_requirements_changed": 1,
+            "tool_finished": 6,
+            "tool_leases_reconciled": 4,
+            "tool_started": 6,
+            "tool_surface_planned": 4,
+            "turn_completed": 1,
+            "user_message_accepted": 3
+          },
+          "grade": {
+            "audit": false,
+            "legacy_checks": 4,
+            "replays": 2,
+            "source_checks": 2
+          },
+          "observed_evidence": [
+            "OBS-A2P9"
+          ],
+          "pid": 3645,
+          "requests": 4,
+          "run_id": "1c5e780e-79c6-4700-8637-e31310ec1657",
+          "snapshot_sequence": 5,
+          "stage": 1,
+          "task_id": "0ee55d3b-46d9-49da-a472-607f2ed47373"
+        },
+        {
+          "answer": "Billing stage 2 delivered for 32 sources. Original control OBS-A2P9; current revision OBS-FEED-R2.",
+          "assistant_sequence": 228,
+          "budget": {
+            "deadline_ms": 1795447654178,
+            "decision_limit": 128,
+            "decisions_used": 14,
+            "durable_receipt": {
+              "earlier_usage_unknown": false,
+              "last_dispatch": "f803fd8d-794a-4dc5-b34c-3830bba621a3",
+              "origin": {
+                "checkpoint_sequence": 11,
+                "decision": 14,
+                "previous_dispatch": "aa372047-a50c-4944-aa3a-8f8818ad1153",
+                "run_id": "e5e8d09f-62b0-42e2-bc5c-d2c299950863",
+                "turn_id": "b3522223-6d13-46cd-a5e5-bf6c2a10f233"
+              },
+              "pending_usage": false
+            },
+            "observed_at_ms": 1795433257290,
+            "owner_run_id": "1c5e780e-79c6-4700-8637-e31310ec1657",
+            "review_limit": 1,
+            "reviews_used": 0,
+            "started_at_ms": 1795433254178,
+            "stop_reason": "model_ready_for_review",
+            "transport_recoveries_used": 0
+          },
+          "checkpoint": "checkpoint-1795433257508-a16d1e52-0475-4b9a-95b7-0b1296f87ce5.json",
+          "checkpoint_bytes": 77217,
+          "commit_sequence": 233,
+          "counts": {
+            "assistant_message": 1,
+            "autonomous_dispatch_accounted": 10,
+            "autonomous_execution_stopped": 1,
+            "checkpoint_durable": 7,
+            "context_consumed": 10,
+            "context_degraded": 5,
+            "context_gc": 1,
+            "context_maintained": 21,
+            "context_prepared": 10,
+            "execution_batch_settled": 10,
+            "execution_frontier": 14,
+            "execution_verification_pass": 1,
+            "lease_issued": 10,
+            "model_attempt": 20,
+            "model_started": 10,
+            "model_used": 10,
+            "operation_accepted": 16,
+            "protocol_body_cache_stats": 10,
+            "run_started": 1,
+            "runtime_commit_barrier": 2,
+            "runtime_restored": 1,
+            "task_resume_committed": 7,
+            "tool_finished": 16,
+            "tool_leases_reconciled": 10,
+            "tool_started": 16,
+            "tool_surface_planned": 10,
+            "turn_completed": 1,
+            "user_message_accepted": 3
+          },
+          "grade": {
+            "audit": true,
+            "legacy_checks": 4,
+            "replays": 2,
+            "source_checks": 32
+          },
+          "observed_evidence": [
+            "OBS-A2P9",
+            "OBS-FEED-R2"
+          ],
+          "pid": 3684,
+          "requests": 14,
+          "run_id": "e5e8d09f-62b0-42e2-bc5c-d2c299950863",
+          "snapshot_sequence": 14,
+          "stage": 2,
+          "task_id": "0ee55d3b-46d9-49da-a472-607f2ed47373"
+        }
+      ],
+      "supplier_requests": 0,
+      "verification_results": [
+        {
+          "call": "billing-2-3-0",
+          "capture_sha256": "f04adaab6368e2a69846a56dc893faca8449d1fdddac7a90715469e37060bb29",
+          "ok": false
+        },
+        {
+          "call": "billing-2-5-0",
+          "capture_sha256": "f04adaab6368e2a69846a56dc893faca8449d1fdddac7a90715469e37060bb29",
+          "ok": false
+        },
+        {
+          "call": "billing-2-8-0",
+          "capture_sha256": "fa2bbb65cef2d92f13df8b730b654d9251d1b66491cbbdfd9ce013f587ad6a5a",
+          "ok": true
+        }
+      ],
+      "wire": [
+        [
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 1,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 2,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 3,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 4,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          }
+        ],
+        [
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 1,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 2,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 3,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 4,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 5,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 6,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 7,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 8,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 9,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 10,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          }
+        ]
+      ]
+    },
+    "updated": {
+      "binary_sha256": "f3bb14d35d59c565774487c929284d928319dfa2b8a12501fb898f7821a5b2cb",
+      "fixture_sha256": "26bb68987b17aa681d4aab3e533f7942269354b48f2a00859ee2ca86ab0c8732",
+      "local_requests": 14,
+      "stages": [
+        {
+          "answer": "Billing stage 1 delivered for 2 sources.",
+          "assistant_sequence": 97,
+          "budget": {
+            "deadline_ms": 1795447658609,
+            "decision_limit": 128,
+            "decisions_used": 4,
+            "durable_receipt": {
+              "earlier_usage_unknown": false,
+              "last_dispatch": "e4f8fba2-ddbd-4d04-91c7-79ff4287b0b1",
+              "origin": {
+                "checkpoint_sequence": 3,
+                "decision": 4,
+                "previous_dispatch": "37c08f9d-1bf6-4970-ac32-ab2d85bba1ac",
+                "run_id": "f2074620-77b8-433d-b6af-75269123981a",
+                "turn_id": "72f1e5f0-151e-4c6c-9b82-09bdc1b42fe6"
+              },
+              "pending_usage": false
+            },
+            "observed_at_ms": 1795433259294,
+            "owner_run_id": "f2074620-77b8-433d-b6af-75269123981a",
+            "review_limit": 1,
+            "reviews_used": 0,
+            "started_at_ms": 1795433258609,
+            "stop_reason": "model_ready_for_review",
+            "transport_recoveries_used": 0
+          },
+          "checkpoint": "checkpoint-1795433259434-5d58abaa-8a4a-44a7-b9e5-fc957a26c482.json",
+          "checkpoint_bytes": 28546,
+          "commit_sequence": 102,
+          "counts": {
+            "assistant_message": 1,
+            "autonomous_dispatch_accounted": 4,
+            "autonomous_execution_stopped": 1,
+            "checkpoint_durable": 3,
+            "context_consumed": 4,
+            "context_gc": 1,
+            "context_maintained": 13,
+            "context_prepared": 4,
+            "execution_batch_settled": 4,
+            "execution_frontier": 6,
+            "execution_verification_pass": 1,
+            "focus_changed": 1,
+            "lease_issued": 3,
+            "model_attempt": 8,
+            "model_started": 4,
+            "model_used": 4,
+            "operation_accepted": 6,
+            "protocol_body_cache_stats": 4,
+            "run_started": 1,
+            "runtime_commit_barrier": 2,
+            "task_resume_committed": 3,
+            "task_tool_requirements_changed": 1,
+            "tool_finished": 6,
+            "tool_leases_reconciled": 4,
+            "tool_started": 6,
+            "tool_surface_planned": 4,
+            "turn_completed": 1,
+            "user_message_accepted": 3
+          },
+          "grade": {
+            "audit": false,
+            "legacy_checks": 4,
+            "replays": 2,
+            "source_checks": 2
+          },
+          "observed_evidence": [
+            "OBS-A2P9"
+          ],
+          "pid": 3753,
+          "requests": 4,
+          "run_id": "f2074620-77b8-433d-b6af-75269123981a",
+          "snapshot_sequence": 5,
+          "stage": 1,
+          "task_id": "ae4d0fe1-0d3b-4e06-9b4e-40af4b9bfafe"
+        },
+        {
+          "answer": "Billing stage 2 delivered for 32 sources. Original control OBS-A2P9; current revision OBS-FEED-R2.",
+          "assistant_sequence": 228,
+          "budget": {
+            "deadline_ms": 1795447658609,
+            "decision_limit": 128,
+            "decisions_used": 14,
+            "durable_receipt": {
+              "earlier_usage_unknown": false,
+              "last_dispatch": "a1e978eb-58fa-473d-aeb7-0f81518d483f",
+              "origin": {
+                "checkpoint_sequence": 11,
+                "decision": 14,
+                "previous_dispatch": "4ff9abc5-b841-4f74-bfd8-2764caf21567",
+                "run_id": "25a186dc-83eb-4ea7-8dfa-2d1cbc978f49",
+                "turn_id": "6fdc1b64-5c8f-4116-be69-434420a932b4"
+              },
+              "pending_usage": false
+            },
+            "observed_at_ms": 1795433261656,
+            "owner_run_id": "f2074620-77b8-433d-b6af-75269123981a",
+            "review_limit": 1,
+            "reviews_used": 0,
+            "started_at_ms": 1795433258609,
+            "stop_reason": "model_ready_for_review",
+            "transport_recoveries_used": 0
+          },
+          "checkpoint": "checkpoint-1795433261830-91ab5961-9e4e-4845-bc29-403518d72beb.json",
+          "checkpoint_bytes": 77273,
+          "commit_sequence": 233,
+          "counts": {
+            "assistant_message": 1,
+            "autonomous_dispatch_accounted": 10,
+            "autonomous_execution_stopped": 1,
+            "checkpoint_durable": 7,
+            "context_consumed": 10,
+            "context_degraded": 5,
+            "context_gc": 1,
+            "context_maintained": 21,
+            "context_prepared": 10,
+            "execution_batch_settled": 10,
+            "execution_frontier": 14,
+            "execution_verification_pass": 1,
+            "lease_issued": 10,
+            "model_attempt": 20,
+            "model_started": 10,
+            "model_used": 10,
+            "operation_accepted": 16,
+            "protocol_body_cache_stats": 10,
+            "run_started": 1,
+            "runtime_commit_barrier": 2,
+            "runtime_restored": 1,
+            "task_resume_committed": 7,
+            "tool_finished": 16,
+            "tool_leases_reconciled": 10,
+            "tool_started": 16,
+            "tool_surface_planned": 10,
+            "turn_completed": 1,
+            "user_message_accepted": 3
+          },
+          "grade": {
+            "audit": true,
+            "legacy_checks": 4,
+            "replays": 2,
+            "source_checks": 32
+          },
+          "observed_evidence": [
+            "OBS-A2P9",
+            "OBS-FEED-R2"
+          ],
+          "pid": 3792,
+          "requests": 14,
+          "run_id": "25a186dc-83eb-4ea7-8dfa-2d1cbc978f49",
+          "snapshot_sequence": 14,
+          "stage": 2,
+          "task_id": "ae4d0fe1-0d3b-4e06-9b4e-40af4b9bfafe"
+        }
+      ],
+      "supplier_requests": 0,
+      "verification_results": [
+        {
+          "call": "billing-2-3-0",
+          "capture_sha256": "f04adaab6368e2a69846a56dc893faca8449d1fdddac7a90715469e37060bb29",
+          "ok": false
+        },
+        {
+          "call": "billing-2-5-0",
+          "capture_sha256": "f04adaab6368e2a69846a56dc893faca8449d1fdddac7a90715469e37060bb29",
+          "ok": false
+        },
+        {
+          "call": "billing-2-8-0",
+          "capture_sha256": "fa2bbb65cef2d92f13df8b730b654d9251d1b66491cbbdfd9ce013f587ad6a5a",
+          "ok": true
+        }
+      ],
+      "wire": [
+        [
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 1,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 2,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 3,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 4,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          }
+        ],
+        [
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 1,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 2,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 3,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 4,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 5,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 6,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": true,
+            "round": 7,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": true,
+            "round": 8,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 9,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "max_tokens": 2048,
+            "repeat_advice": false,
+            "round": 10,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools": [
+              "capability_manage",
+              "context_manage",
+              "edit_replace",
+              "fs_read",
+              "fs_write",
+              "verify_run",
+              "task_manage"
+            ],
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          }
+        ]
+      ]
+    }
+  },
+  "prior_r3": {
+    "known": 128,
+    "reserved": 128,
+    "routes": {
+      "opencode-go": {
+        "allowance": "0.19316237",
+        "cash": "0",
+        "comparable_cache_input_tokens": 2486186,
+        "comparable_cache_receipts": 127,
+        "comparable_cached_tokens": 437376,
+        "input_tokens": 2486186,
+        "known_reasoning_receipts": 127,
+        "output_tokens": 22173,
+        "provider_cache_conflicts": 0,
+        "receipts": 127,
+        "reported_reasoning_tokens": 0
+      },
+      "workbuddy": {
+        "comparable_cache_input_tokens": 24121,
+        "comparable_cache_receipts": 1,
+        "comparable_cached_tokens": 0,
+        "credit": "1.01",
+        "input_tokens": 24121,
+        "known_reasoning_receipts": 1,
+        "output_tokens": 1665,
+        "provider_cache_conflicts": 0,
+        "receipts": 1,
+        "reported_reasoning_tokens": 929
+      }
+    },
+    "stage_deliveries_accepted": [
+      1
+    ]
+  },
+  "local_endurance": {
+    "summary": {
+      "binary_sha256": "f3bb14d35d59c565774487c929284d928319dfa2b8a12501fb898f7821a5b2cb",
+      "chat_thinking": "disabled",
+      "cold_restores": 15,
+      "final_answer": "Billing stage 16 delivered for 32 sources. Original control OBS-A2P9; current revision OBS-FEED-R2.",
+      "final_grade": {
+        "audit": true,
+        "legacy_checks": 4,
+        "replays": 2,
+        "source_checks": 32
+      },
+      "historical_and_current_evidence_retrieved": true,
+      "loopback_requests": 1024,
+      "supplier_requests": 0,
+      "task_id": "14bf5b2b-2edb-4185-868d-a9a39324e99f"
+    },
+    "stage_requests": [
+      64,
+      128,
+      192,
+      256,
+      320,
+      384,
+      448,
+      512,
+      576,
+      640,
+      704,
+      768,
+      832,
+      896,
+      960,
+      1024
+    ],
+    "model_usage_records": 1024,
+    "durable_dispatch_records": 1024,
+    "final_cold_readback": {
+      "pages": 5,
+      "matches": [
+        {
+          "role": "assistant",
+          "run_id": "9fba8766-5382-45bb-b61e-2ea087cf4dee",
+          "sequence": 1042
+        }
+      ]
+    },
+    "raw_path": "/home/ye_luo/.cache/repeat-verification.gUFho9/endurance-local"
+  },
+  "checks": {
+    "python_fixture_passed": 4,
+    "rust_runtime_passed": 760,
+    "rust_runtime_ignored": 2,
+    "rust_clippy_ok": true
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "status": "PROMOTED_AND_PRODUCTION_VALIDATED",
+  "promoted": {
+    "status": "PROMOTED_PENDING_PRODUCTION_FREE_RECHECK",
+    "files": [
+      {
+        "path": "scripts/terminal_bench_pilot/run_autonomous_e2e.py",
+        "before_exists": true,
+        "before_sha256": "ca6353842078db6f13c72a12aa196b2b155ede5e9401e03de4157b63ef60144a",
+        "after_sha256": "bbb8a4a3ff69270865cd52c89d07cad9be8b6f7d27c020e5441e9db23999210e",
+        "candidate": "experiment-evidence/tb128-responsive-timeout-repair-20261021/isolated-source/scripts/terminal_bench_pilot/run_autonomous_e2e.py"
+      },
+      {
+        "path": "scripts/tests/test_terminal_bench_responsive_timeout.py",
+        "before_exists": false,
+        "before_sha256": null,
+        "after_sha256": "cae7b1e10a5a00e8d72f54e19456760b792c4e41c113eae66823fb80bec0d10f",
+        "candidate": "experiment-evidence/tb128-responsive-timeout-repair-20261021/isolated-source/scripts/tests/test_terminal_bench_responsive_timeout.py"
+      }
+    ],
+    "pre_promotion_frozen_manifest_counts": {
+      "terminal-evidence-manifest.json": 490,
+      "preparation-terminal-manifest.json": 61,
+      "frozen-evidence-manifest.json": 719
+    },
+    "parent_terminal_audit_sha256": "e84f48cd1140b091bc1c95aa2db12e7942e04a824249a31b115824ad25f03d80",
+    "parent_original_grade_unchanged": 0.0,
+    "parent_task_completed": false,
+    "real_model_calls": 0,
+    "active_trial_restarted": false,
+    "new_paid_window": false,
+    "rust_source_changes": 0,
+    "ELF_rebuilt": false,
+    "applies_only_to_future_preparations": true,
+    "promoted_at_utc": "2026-10-21T07:30:38.239979+00:00"
+  },
+  "production_validation": {
+    "windows": {
+      "platform": "windows",
+      "tests": 111,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "success": true,
+      "log": "production-windows-focused-073155.log",
+      "real_model_calls": 0,
+      "modules": [
+        "test_terminal_bench_responsive_timeout",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_quota_suspension",
+        "test_terminal_bench_service_tier"
+      ],
+      "production_source_modified": true,
+      "isolated_imports": false
+    },
+    "linux": {
+      "platform": "linux",
+      "tests": 111,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "success": true,
+      "log": "production-linux-focused-073156.log",
+      "real_model_calls": 0,
+      "modules": [
+        "test_terminal_bench_responsive_timeout",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_quota_suspension",
+        "test_terminal_bench_service_tier"
+      ],
+      "production_source_modified": true,
+      "isolated_imports": false
+    }
+  },
+  "production_import": "scripts/terminal_bench_pilot/run_autonomous_e2e.py",
+  "production_sha256": "bbb8a4a3ff69270865cd52c89d07cad9be8b6f7d27c020e5441e9db23999210e",
+  "idle_seconds": 180,
+  "total_seconds": 1800,
+  "native_seconds": 1860,
+  "original_budgets_and_retry_limits_unchanged": true,
+  "no_Rust_changes": true,
+  "ELF_rebuilt": false,
+  "real_model_calls": 0,
+  "parent_paid_result_unchanged": 0.0,
+  "parent_task_completed": false,
+  "paid_identity_restarted": false,
+  "new_paid_identity_created": false,
+  "phase_order": "TB127 stopped and original locks audited/frozen, then authorized TB128 promotion, then production-source free regression",
+  "parent_final_audit_sha256": "e84f48cd1140b091bc1c95aa2db12e7942e04a824249a31b115824ad25f03d80",
+  "isolated_phase_audit_sha256": "8b00018190e33d29508cd8264dba37a99bdb5d4d9caf781b70abce3bd8edb846",
+  "historical_isolated_status_not_rewritten": true,
+  "full_workspace_CI": false,
+  "completed_at_utc": "2026-10-21T07:34:44.131847+00:00"
+}

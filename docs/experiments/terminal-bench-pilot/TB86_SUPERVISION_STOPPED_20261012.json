@@ -1,0 +1,16 @@
+{
+  "schema": "tb86.supervision-stopped.v1",
+  "automation_id": "tb86",
+  "app_delete_confirmed": true,
+  "supervision_stopped": true,
+  "status": "FINAL_AUDITED_GRADED_FAILED",
+  "reward": 0,
+  "tests": 18,
+  "passed": 12,
+  "failed": 6,
+  "stopped_at_ms": 1791783982685,
+  "new_unknown_input": 0,
+  "new_unknown_output": 0,
+  "old_unknown_refunded_or_replayed": false,
+  "next_authorized_work": "compact scope source repair and local supplier0 restored Native regression; no new paid window"
+}

@@ -1,0 +1,312 @@
+{
+  "status": "CONFIRMED_LOCAL_FAILURE_TERMINAL_AND_REASON_PROPAGATION_FIXED_EXTERNAL_EOF_CAUSE_UNRESOLVED",
+  "completed_at_utc": "2026-10-19T14:16:59.631828+00:00",
+  "source_changes": {
+    "changed": [
+      "crates/agent-tui/tests/transport_checkpoint.rs",
+      "crates/provider-openai/src/lib.rs",
+      "scripts/terminal_bench_pilot/credential_relay.py",
+      "scripts/tests/test_terminal_bench_inference_retry.py",
+      "scripts/tests/test_terminal_bench_sse_wire_budget.py",
+      "scripts/tests/test_terminal_bench_stream_completion.py"
+    ],
+    "unchanged": 694,
+    "prompt_config_budget_changes": 0
+  },
+  "source_files": 700,
+  "root_evidence": {
+    "identity": "tb111-autonomous-e2e-reliability-20261019",
+    "upstream_proxy_version": "8.0.32",
+    "proxy_usage_rows": [
+      {
+        "timestamp_ms": 1792416700760,
+        "latency_ms": 5510,
+        "ttft_ms": 5006,
+        "failed": 0,
+        "canceled": 0,
+        "failure_status": 200,
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "response_model": "gpt-6-luna",
+        "executor_type": "CodexExecutor",
+        "endpoint": "POST /v1/responses",
+        "auth_type": "oauth",
+        "input_tokens": 4332,
+        "output_tokens": 86,
+        "auth_index_sha256": "92b50550d6fc5be030bf76b95b54b22df1fd6bc7b7911a2e819a7eecc3429f6e",
+        "request_id_sha256": "c4dcb6e4ca474a2207cf7272a279ecf389456799bf222c05637b07a64d7ce833",
+        "failure_body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "timestamp_ms": 1792416706446,
+        "latency_ms": 3768,
+        "ttft_ms": 3456,
+        "failed": 0,
+        "canceled": 0,
+        "failure_status": 200,
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "response_model": "gpt-6-luna",
+        "executor_type": "CodexExecutor",
+        "endpoint": "POST /v1/responses",
+        "auth_type": "oauth",
+        "input_tokens": 4517,
+        "output_tokens": 35,
+        "auth_index_sha256": "92b50550d6fc5be030bf76b95b54b22df1fd6bc7b7911a2e819a7eecc3429f6e",
+        "request_id_sha256": "40f1be0df88983d5bd30772c37417c9138114a27f6a09f8c556b5de7f8627ffa",
+        "failure_body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "timestamp_ms": 1792416710369,
+        "latency_ms": 6624,
+        "ttft_ms": 6463,
+        "failed": 0,
+        "canceled": 0,
+        "failure_status": 200,
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "response_model": "gpt-6-luna",
+        "executor_type": "CodexExecutor",
+        "endpoint": "POST /v1/responses",
+        "auth_type": "oauth",
+        "input_tokens": 4840,
+        "output_tokens": 110,
+        "auth_index_sha256": "92b50550d6fc5be030bf76b95b54b22df1fd6bc7b7911a2e819a7eecc3429f6e",
+        "request_id_sha256": "8c207f23166b5ee9968b221ea415360bf6b0eb27c65673216c3cfa61bbb3b6e4",
+        "failure_body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "timestamp_ms": 1792416717157,
+        "latency_ms": 7198,
+        "ttft_ms": 7127,
+        "failed": 0,
+        "canceled": 0,
+        "failure_status": 200,
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "response_model": "gpt-6-luna",
+        "executor_type": "CodexExecutor",
+        "endpoint": "POST /v1/responses",
+        "auth_type": "oauth",
+        "input_tokens": 6366,
+        "output_tokens": 202,
+        "auth_index_sha256": "92b50550d6fc5be030bf76b95b54b22df1fd6bc7b7911a2e819a7eecc3429f6e",
+        "request_id_sha256": "6c59dc0efb4aafbbbd973509d6a9f903bf2bf9d779c305bee74e3e7f933c1dbf",
+        "failure_body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "timestamp_ms": 1792416724596,
+        "latency_ms": 9354,
+        "ttft_ms": 9279,
+        "failed": 0,
+        "canceled": 0,
+        "failure_status": 200,
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "response_model": "gpt-6-luna",
+        "executor_type": "CodexExecutor",
+        "endpoint": "POST /v1/responses",
+        "auth_type": "oauth",
+        "input_tokens": 12302,
+        "output_tokens": 280,
+        "auth_index_sha256": "92b50550d6fc5be030bf76b95b54b22df1fd6bc7b7911a2e819a7eecc3429f6e",
+        "request_id_sha256": "80eeb792e638aa55d14e69779425b396b3526f25d06e295b4c2be2f731c4e842",
+        "failure_body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "timestamp_ms": 1792416734172,
+        "latency_ms": 5198,
+        "ttft_ms": 3583,
+        "failed": 1,
+        "canceled": 0,
+        "failure_status": 408,
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "response_model": "gpt-6-luna",
+        "executor_type": "CodexExecutor",
+        "endpoint": "POST /v1/responses",
+        "auth_type": "oauth",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "auth_index_sha256": "92b50550d6fc5be030bf76b95b54b22df1fd6bc7b7911a2e819a7eecc3429f6e",
+        "request_id_sha256": "681e95e489f039e1c2b153a6e9e8bd3e285cc05529af740a3a0744dcb83403d5",
+        "failure_body_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198"
+      },
+      {
+        "timestamp_ms": 1792416739796,
+        "latency_ms": 5087,
+        "ttft_ms": 2538,
+        "failed": 1,
+        "canceled": 0,
+        "failure_status": 408,
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "response_model": "gpt-6-luna",
+        "executor_type": "CodexExecutor",
+        "endpoint": "POST /v1/responses",
+        "auth_type": "oauth",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "auth_index_sha256": "92b50550d6fc5be030bf76b95b54b22df1fd6bc7b7911a2e819a7eecc3429f6e",
+        "request_id_sha256": "36c94c2587b4a19352c825359ebd665409f597ca2533f5ac6c805fae71feb695",
+        "failure_body_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198"
+      },
+      {
+        "timestamp_ms": 1792416745501,
+        "latency_ms": 15802,
+        "ttft_ms": 3461,
+        "failed": 1,
+        "canceled": 0,
+        "failure_status": 408,
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "response_model": "gpt-6-luna",
+        "executor_type": "CodexExecutor",
+        "endpoint": "POST /v1/responses",
+        "auth_type": "oauth",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "auth_index_sha256": "92b50550d6fc5be030bf76b95b54b22df1fd6bc7b7911a2e819a7eecc3429f6e",
+        "request_id_sha256": "cc61829c6ee9c5757488d3722c9c05132df680e7f14a9c5b6eb1a0f5da35376f",
+        "failure_body_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198"
+      }
+    ],
+    "correlation_basis": "8 time-ordered rows within TB111 admission times; first5 reported usage values exactly equal relay receipts; matching errors/time intervals. Request-id hashes match only if present, not assumed.",
+    "proxy_request_id_hash_matches": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "observed_failure_boundary": "CodexExecutor scan ended before successful terminal; local proxy synthesized408/request_timeout delivered insideHTTP200 SSE",
+    "not_repo_timeout": true,
+    "partial_line_or_event_seen": false,
+    "failure_sse_counts": [
+      {
+        "response.created": 1,
+        "response.in_progress": 1,
+        "error": 1
+      },
+      {
+        "response.created": 1,
+        "response.in_progress": 1,
+        "error": 1
+      },
+      {
+        "response.created": 1,
+        "response.in_progress": 1,
+        "response.output_item.added": 1,
+        "error": 1
+      }
+    ],
+    "durations_ms": [
+      5256,
+      5137,
+      15846
+    ],
+    "idle_limit_ms": 1500000,
+    "absolute_limit_ms": 1800000,
+    "failed_reservations_retained": true,
+    "same_proxy_auth_index_hash_all8": true,
+    "deeper_external_root": "unresolved: raw upstream stream/error unavailable; proxy request/file logging disabled at inspection; cannot distinguish remoteEOF/network interruption/parser loss or claim vendor outage or request-shape cause",
+    "offline_request_pairing": "all16calls inrequest6 have exactly1subsequent output, no duplicate/orphan/call-order issue; no claim of full provider-specific request conformance",
+    "source_references": [
+      "https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/v8.0.32/internal/runtime/executor/codex_executor_stream.go",
+      "https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/v8.0.32/internal/runtime/executor/codex_executor_terminal.go"
+    ],
+    "supplier_calls_during_diagnosis": 0,
+    "shared_proxy_config_changed": false
+  },
+  "validation": {
+    "provider_windows": {
+      "passed": 195,
+      "log": "provider-after.log",
+      "log_sha256": "b50f21b4879283bd7ec3c10477f5c6045c6d0bab2267edffedc798861e9813a6"
+    },
+    "provider_linux": {
+      "passed": 195,
+      "log": "provider-linux.log",
+      "log_sha256": "c73c2c55b7cf702835fc0c956c40dc65ca22e5a47f079aa83661e3499687d5f3"
+    },
+    "real_binary_checkpoint_windows": {
+      "passed": 2,
+      "log": "closure-blocking-windows.log",
+      "log_sha256": "4ce7908ed7e21aa35b15bb1e43148167a5a338f2e7a1abe00206e0b5e90ea51b"
+    },
+    "real_binary_checkpoint_linux": {
+      "passed": 2,
+      "log": "closure-clippy-final-linux.log",
+      "log_sha256": "56bff7b481a73dc2b78aa0497f6db51be96aa5f83e56dee3d32d341509a8d1de"
+    },
+    "python_windows": {
+      "modules": [
+        "test_terminal_bench_relay",
+        "test_terminal_bench_stream_completion",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_sse_wire_budget",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_candidate_continuation",
+        "test_terminal_bench_runtime_continuation"
+      ],
+      "tests_run": 157,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 156,
+      "supplier_calls": 0,
+      "log_sha256": "cd582d2f846ba1a86e802b14437c15886d2dfd9b7d11427a2ae5c9eca6c67949"
+    },
+    "python_linux": {
+      "modules": [
+        "test_terminal_bench_relay",
+        "test_terminal_bench_stream_completion",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_sse_wire_budget",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_candidate_continuation",
+        "test_terminal_bench_runtime_continuation"
+      ],
+      "tests_run": 157,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 157,
+      "supplier_calls": 0,
+      "log_sha256": "2449ea8136e69348ea6498319d892f4e23819ce5c58bcfe86b29b8ca6bb9cbfa"
+    },
+    "clippy_windows": {
+      "exit_code": 0,
+      "log": "clippy-final-windows.log",
+      "log_sha256": "fa4172f004313816ad74d64bdb1ce269776b8e56730a702d67448a29e636188a"
+    },
+    "clippy_linux": {
+      "exit_code": 0,
+      "log": "closure-clippy-final-linux.log",
+      "log_sha256": "56bff7b481a73dc2b78aa0497f6db51be96aa5f83e56dee3d32d341509a8d1de"
+    },
+    "format": {
+      "exit_code": 0,
+      "log": "fmt-final.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "supplier_calls": 0,
+    "no_dotnet_tests": true,
+    "workspace_ci_executed": false,
+    "full_runtime_suite_executed": false
+  },
+  "no_prompt_model_permission_budget_retry_policy_changes": true,
+  "old_tb111_tb108_unknown_not_refunded_or_replayed": true,
+  "paid_retest_identity": "tb113-autonomous-e2e-terminal-stream-20261019",
+  "paid_retest_admitted": true,
+  "paid_retest_status": "RUNNING_UNGRADED"
+}

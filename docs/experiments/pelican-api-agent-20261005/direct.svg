@@ -1,0 +1,328 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1200" height="800" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#f8f5e9"/>
+      <stop offset="1" stop-color="#dceee8"/>
+    </linearGradient>
+    <linearGradient id="feather" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#fffdf3"/>
+      <stop offset="1" stop-color="#e7e2d3"/>
+    </linearGradient>
+    <linearGradient id="neck-shade" x1="0" y1="0" x2="1" y2="0.4">
+      <stop offset="0" stop-color="#e6dfce"/>
+      <stop offset="0.55" stop-color="#fffdf3"/>
+      <stop offset="1" stop-color="#e8e2d3"/>
+    </linearGradient>
+    <linearGradient id="wing-shade" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#f5f1e5"/>
+      <stop offset="1" stop-color="#c9c9bd"/>
+    </linearGradient>
+    <linearGradient id="bill-shade" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#ffc95e"/>
+      <stop offset="1" stop-color="#e98232"/>
+    </linearGradient>
+    <linearGradient id="pouch-shade" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0" stop-color="#f5a044"/>
+      <stop offset="1" stop-color="#df6735"/>
+    </linearGradient>
+    <g id="spoke-ray" fill="none" stroke="#9aaba5" stroke-width="2.2" stroke-linecap="round">
+      <path d="M0 0 L0 -132"/>
+    </g>
+  </defs>
+
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <circle cx="1010" cy="146" r="74" fill="#f5dba8" opacity="0.62"/>
+  <path d="M126 188
+           C136 171 159 169 171 182
+           C181 159 216 158 229 182
+           C252 177 269 192 268 209
+           L128 209
+           C119 204 119 195 126 188Z"
+        fill="#fffdf5" opacity="0.72"/>
+  <path d="M0 589
+           C128 548 230 566 353 601
+           C478 637 590 579 710 581
+           C843 582 914 627 1046 597
+           C1105 584 1154 575 1200 588
+           L1200 800 L0 800Z"
+        fill="#cfdfd1"/>
+  <path d="M0 653
+           C174 619 300 646 432 658
+           C594 674 719 633 871 643
+           C1009 652 1112 684 1200 657
+           L1200 800 L0 800Z"
+        fill="#b8d0c4"/>
+  <ellipse cx="603" cy="718" rx="470" ry="21" fill="#617d72" opacity="0.15"/>
+
+  <g aria-label="Bicycle wheels">
+    <g transform="translate(300 570)">
+      <circle r="143" fill="none" stroke="#34464a" stroke-width="17"/>
+      <circle r="143" fill="none" stroke="#718486" stroke-width="2.5" opacity="0.75"/>
+      <g>
+        <use xlink:href="#spoke-ray" transform="rotate(0)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(15)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(30)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(45)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(60)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(75)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(90)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(105)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(120)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(135)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(150)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(165)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(180)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(195)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(210)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(225)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(240)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(255)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(270)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(285)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(300)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(315)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(330)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(345)"/>
+      </g>
+      <circle r="133" fill="none" stroke="#e6e9dc" stroke-width="5"/>
+      <circle r="127" fill="none" stroke="#718b84" stroke-width="1.5" opacity="0.8"/>
+      <circle r="19" fill="#dfe7db" stroke="#3b5658" stroke-width="4"/>
+      <circle r="7" fill="#577b78" stroke="#f1f0e4" stroke-width="2"/>
+    </g>
+    <g transform="translate(900 570)">
+      <circle r="143" fill="none" stroke="#34464a" stroke-width="17"/>
+      <circle r="143" fill="none" stroke="#718486" stroke-width="2.5" opacity="0.75"/>
+      <g>
+        <use xlink:href="#spoke-ray" transform="rotate(0)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(15)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(30)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(45)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(60)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(75)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(90)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(105)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(120)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(135)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(150)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(165)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(180)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(195)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(210)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(225)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(240)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(255)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(270)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(285)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(300)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(315)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(330)"/>
+        <use xlink:href="#spoke-ray" transform="rotate(345)"/>
+      </g>
+      <circle r="133" fill="none" stroke="#e6e9dc" stroke-width="5"/>
+      <circle r="127" fill="none" stroke="#718b84" stroke-width="1.5" opacity="0.8"/>
+      <circle r="19" fill="#dfe7db" stroke="#3b5658" stroke-width="4"/>
+      <circle r="7" fill="#577b78" stroke="#f1f0e4" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M300 570 L552 405 L590 572 L765 405 L900 570
+             M552 405 L765 405
+             M590 572 L300 570"
+          stroke="#284e54" stroke-width="19"/>
+    <path d="M300 570 L552 405 L590 572 L765 405 L900 570
+             M552 405 L765 405
+             M590 572 L300 570"
+          stroke="#438f84" stroke-width="10"/>
+    <path d="M314 560 L563 560 M314 580 L563 580"
+          stroke="#586b69" stroke-width="2.5"/>
+    <circle cx="316" cy="570" r="18" stroke="#425a59" stroke-width="4"/>
+    <circle cx="590" cy="572" r="31" stroke="#28545a" stroke-width="5"/>
+    <circle cx="590" cy="572" r="24" stroke="#83b5a4" stroke-width="2"/>
+    <path d="M590 572 L625 537 M590 572 L555 607"
+          stroke="#28484f" stroke-width="9"/>
+    <path d="M590 572 L625 537 M590 572 L555 607"
+          stroke="#91b9a7" stroke-width="3"/>
+    <circle cx="590" cy="572" r="8" fill="#d8e3d6" stroke="#355b5b" stroke-width="4"/>
+
+    <path d="M765 405 L779 354" stroke="#284e54" stroke-width="18"/>
+    <path d="M765 405 L779 354" stroke="#438f84" stroke-width="9"/>
+    <path d="M552 405 L548 383" stroke="#284e54" stroke-width="12"/>
+    <path d="M552 405 L548 383" stroke="#438f84" stroke-width="6"/>
+
+    <path d="M779 354 L783 329" stroke="#284e54" stroke-width="12"/>
+    <path d="M779 354 L783 329" stroke="#74a99a" stroke-width="6"/>
+    <path d="M783 329
+             C777 318 768 317 758 320
+             L739 326
+             C729 329 732 339 742 341
+             L755 338
+             M783 329
+             C789 318 798 315 809 317
+             L830 322
+             C841 325 839 335 829 339
+             L814 343"
+          stroke="#284e54" stroke-width="11"/>
+    <path d="M783 329
+             C777 318 768 317 758 320
+             L739 326
+             C729 329 732 339 742 341
+             L755 338
+             M783 329
+             C789 318 798 315 809 317
+             L830 322
+             C841 325 839 335 829 339
+             L814 343"
+          stroke="#73a99a" stroke-width="5"/>
+    <path d="M736 326 L744 324 M833 322 L828 320"
+          stroke="#dce7d8" stroke-width="2.5"/>
+
+    <path d="M510 385 C529 378 561 379 578 385
+             C586 388 582 394 570 395 L521 394
+             C512 393 506 389 510 385Z"
+          fill="#314d52" stroke="#263f45" stroke-width="4"/>
+    <path d="M520 385 C538 382 559 383 572 387"
+          stroke="#83afa0" stroke-width="2"/>
+  </g>
+
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M625 537 L647 537" stroke="#344d52" stroke-width="8"/>
+    <path d="M537 608 L574 608" stroke="#344d52" stroke-width="8"/>
+    <path d="M625 537 L647 537 M537 608 L574 608"
+          stroke="#91a49c" stroke-width="2"/>
+  </g>
+
+  <g>
+    <path d="M579 323
+             C568 296 576 266 596 238
+             C618 208 644 190 650 165
+             C654 150 647 139 636 135
+             C649 119 672 121 684 137
+             C696 154 687 175 671 194
+             C650 220 630 240 624 268
+             C618 294 632 318 647 337
+             L615 357Z"
+          fill="url(#neck-shade)" stroke="#8c8576" stroke-width="4"
+          stroke-linejoin="round"/>
+    <path d="M590 307 C581 279 596 249 620 223
+             M632 222 C646 207 656 194 661 181"
+          fill="none" stroke="#fffdf2" stroke-width="4"
+          stroke-linecap="round" opacity="0.8"/>
+
+    <path d="M568 300
+             C582 279 609 275 631 291
+             C648 302 657 325 654 348
+             C631 340 612 328 594 326
+             C578 325 568 316 568 300Z"
+          fill="#d7d5ca" stroke="#918c80" stroke-width="3"/>
+
+    <path d="M559 323
+             C559 294 576 274 600 269
+             C624 261 653 273 670 296
+             C687 320 680 355 662 380
+             C647 400 616 408 588 396
+             C564 386 551 355 559 323Z"
+          fill="url(#feather)" stroke="#8c8576" stroke-width="4"
+          stroke-linejoin="round"/>
+    <path d="M577 347 C588 367 611 379 638 377
+             M584 357 C598 376 616 384 629 385"
+          fill="none" stroke="#d5cdbd" stroke-width="3"
+          stroke-linecap="round" opacity="0.82"/>
+
+    <path d="M600 293
+             C622 276 644 281 666 292
+             C691 304 711 321 739 327
+             C754 330 769 325 781 330
+             C788 334 786 341 779 344
+             L761 340
+             L769 351
+             L751 348
+             L756 359
+             L736 353
+             L740 365
+             L720 356
+             C700 347 681 332 660 321
+             C639 310 619 308 601 316Z"
+          fill="url(#wing-shade)" stroke="#8c8576" stroke-width="4"
+          stroke-linejoin="round"/>
+    <path d="M621 294 C644 297 662 310 680 324
+             M641 288 C663 297 683 313 700 329
+             M662 293 C682 305 700 321 717 337
+             M682 303 C701 314 716 328 733 343
+             M701 314 C718 324 731 337 746 350"
+          fill="none" stroke="#b4b3a8" stroke-width="2.6"
+          stroke-linecap="round" opacity="0.9"/>
+
+    <path d="M647 145
+             C646 131 657 122 671 123
+             C686 124 697 137 694 151
+             C692 165 680 174 666 170
+             C654 167 647 158 647 145Z"
+          fill="url(#feather)" stroke="#8c8576" stroke-width="4"/>
+    <circle cx="679" cy="140" r="4.8" fill="#263b3e"/>
+    <circle cx="680.5" cy="138.5" r="1.5" fill="#fffdf2"/>
+
+    <path d="M685 158
+             C726 170 795 185 875 177
+             C866 207 843 229 813 235
+             C774 235 727 208 701 181
+             C693 172 688 164 685 158Z"
+          fill="url(#pouch-shade)" stroke="#a74f2e" stroke-width="4"
+          stroke-linejoin="round"/>
+    <path d="M701 174 C721 198 749 217 778 225
+             M715 177 C735 199 755 211 769 216"
+          fill="none" stroke="#ffd080" stroke-width="3"
+          stroke-linecap="round" opacity="0.72"/>
+    <path d="M685 150
+             C738 138 817 144 892 170
+             C902 173 903 177 891 181
+             C822 198 743 179 684 165
+             C678 161 679 154 685 150Z"
+          fill="url(#bill-shade)" stroke="#a74f2e" stroke-width="4"
+          stroke-linejoin="round"/>
+    <path d="M701 151 C758 145 824 153 872 169"
+          fill="none" stroke="#ffe09a" stroke-width="3"
+          stroke-linecap="round" opacity="0.9"/>
+    <path d="M692 166 C748 183 815 192 867 181"
+          fill="none" stroke="#bd5b31" stroke-width="2.5"
+          stroke-linecap="round" opacity="0.8"/>
+  </g>
+
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M611 378 C614 410 648 443 650 477 L632 525"
+          stroke="#a94f2d" stroke-width="11"/>
+    <path d="M611 378 C614 410 648 443 650 477 L632 525"
+          stroke="#ed8b3e" stroke-width="6"/>
+    <path d="M638 379 C641 418 610 454 578 485 L556 596"
+          stroke="#a94f2d" stroke-width="11"/>
+    <path d="M638 379 C641 418 610 454 578 485 L556 596"
+          stroke="#ed8b3e" stroke-width="6"/>
+  </g>
+
+  <g stroke="#a74f2e" stroke-width="3" stroke-linejoin="round">
+    <path d="M626 526
+             C630 529 632 532 634 535
+             C641 532 647 533 652 537
+             L665 540
+             C670 542 668 546 663 546
+             L653 544
+             C658 548 655 552 650 550
+             L640 546
+             C635 549 629 546 627 542
+             L622 541Z"
+          fill="#ef9140"/>
+    <path d="M555 599
+             C561 601 564 603 566 606
+             C573 603 579 605 583 609
+             L594 613
+             C598 616 594 619 589 618
+             L579 616
+             C583 620 579 623 574 620
+             L564 617
+             C559 619 553 616 552 611
+             L549 607Z"
+          fill="#ef9140"/>
+  </g>
+</svg>

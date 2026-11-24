@@ -1,0 +1,85 @@
+{
+  "identity": "tb118-autonomous-e2e-magpie-route-20261019",
+  "status": "STARTUP_FACTS_RECORDED_AFTER_TERMINAL",
+  "observation": {
+    "identity": "tb118-autonomous-e2e-magpie-route-20261019",
+    "recorded_at_utc": "2026-10-19T16:25:11.618094+00:00",
+    "captured_after_terminal": true,
+    "host_start": {
+      "identity": "tb118-autonomous-e2e-magpie-route-20261019",
+      "pid": 1503,
+      "ppid": 1,
+      "uid": 1000,
+      "cgroup": "0::/system.slice/context-agent-e2e-df6d9b3407985ebb327c74e8.service",
+      "started_at_ms": 1792425597036
+    },
+    "host_environment_snapshot": {
+      "observed_at_utc": "2026-10-19T16:01:30.989428+00:00",
+      "identity": "tb118-autonomous-e2e-magpie-route-20261019",
+      "host_pid": 1503,
+      "host_proxy_environment": [],
+      "model_processes": [
+        {
+          "container_id": "18153570e22b",
+          "pid": 3363,
+          "proxy_environment": []
+        }
+      ],
+      "legacy10808_found": false,
+      "read_only_process_metadata": true,
+      "candidate_commands_or_probes": 0
+    },
+    "first_model_started_at_ms": 1792425632946,
+    "terminal_status": "finished",
+    "original_reward": 0,
+    "actual_config_sha256": "1c0bec6da395ce8aaa4aa1e327a4d479241a59e18a70ae9639e4c038f2c1ff77",
+    "source_plan_ELF_current_hash_verified": true,
+    "limitation": "Startup process report was completed late from retained host-start/model-event and the earlier 16:01:30Z process-environment snapshot; this is not a new observation of a running process."
+  },
+  "validation": {
+    "windows": {
+      "modules": [
+        "test_terminal_bench_relay",
+        "test_terminal_bench_stream_completion",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_sse_wire_budget",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_candidate_continuation",
+        "test_terminal_bench_runtime_continuation"
+      ],
+      "tests_run": 161,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 160,
+      "supplier_calls": 0,
+      "log_sha256": "a4c46c75c931805799dcf31c3e6f25051cefb19c72bd50affd1b4fb487a1991c"
+    },
+    "linux": {
+      "modules": [
+        "test_terminal_bench_relay",
+        "test_terminal_bench_stream_completion",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_sse_wire_budget",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_candidate_continuation",
+        "test_terminal_bench_runtime_continuation"
+      ],
+      "tests_run": 161,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 161,
+      "supplier_calls": 0,
+      "log_sha256": "83c71e85c1006c5730f5b63e3908bc65a7971098fef5acac942eff547bad0e7d"
+    }
+  },
+  "original_policy_locked": true,
+  "final_report": "TB118_MAGPIE_RETEST_FINAL_20261019.md"
+}

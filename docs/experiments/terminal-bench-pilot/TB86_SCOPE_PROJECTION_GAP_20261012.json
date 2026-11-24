@@ -1,0 +1,21 @@
+{
+  "schema": "tb86.scope-projection-gap.v1",
+  "recorded_at_ms": 1791781460741,
+  "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+  "run_id": "88ba50bb-7b61-4328-a117-7fe03f8db2f2",
+  "observed_requests": 9,
+  "actual_process_fact_outputs": 24,
+  "trusted_launcher_context_seen": true,
+  "actual_request_launch_context_mentions": 0,
+  "actual_request_validation_block_mentions": 0,
+  "status": "ACTUAL_TOOL_FACT_CHANNEL_CONFIRMED_MODEL_SCOPE_PROJECTION_NOT_ACCEPTED",
+  "static_finding": "progress_fixed_blocks builds a verbose whole validation block at PRIO_FRONTIER; whole optional packing can omit it under the existing progress budget.",
+  "causality": "Packing is a concrete possible omission path. Exact per-request selection/packing reason still requires the derived end audit; missing text alone does not prove it.",
+  "local_acceptance_scope": "Simple Native channel regression and loopback restoration do not establish saturated restored Task prompt packing.",
+  "next_authorized_repair": "After original run/audit/trigger deletion, compact current typed launcher identity and unknown deployment/materialized-version scope; retain actionable recovery, budget and active-session facts. Add restored long-context Core+broker+Native regression.",
+  "run_intervened": false,
+  "freeze_changed": false,
+  "new_paid_budget_authorized": false,
+  "private_request_body_printed": false,
+  "whole_business_grade": null
+}

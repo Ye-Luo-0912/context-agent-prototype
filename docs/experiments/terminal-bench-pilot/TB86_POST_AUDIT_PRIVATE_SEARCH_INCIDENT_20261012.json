@@ -1,0 +1,15 @@
+{
+  "schema": "tb86.post-audit-private-search-incident.v1",
+  "recorded_at_ms": 1791784607511,
+  "phase": "after FINAL_AUDITED and supervision stopped; authorized local source repair",
+  "incident": "Search for local build/restore scripts included .json recursively under a work folder containing copied private model-request logs. Tool output contained private logical request snippets.",
+  "search_root": "target/tb85-root-continuation-repair-20261012",
+  "private_subtree": "actual-source-preflight/runtime-state/state/debug/model-requests",
+  "printed_request_snippets": true,
+  "hidden_reasoning_decrypted": false,
+  "exact_full_disclosure_extent": "unknown; do not retrieve or repeat output to determine it",
+  "mitigation": "All further source search scoped to crates/scripts and exact named fixture scripts; no recursive JSON content searches in runtime/capture trees. Metadata/SHA read locally without body output.",
+  "source_private_logs_deleted_or_modified": false,
+  "final_audit_reports_overwritten": false,
+  "limitation": "Cannot retract already returned tool output; do not claim the whole chat never printed private bodies. Original audit describes the earlier audited run, not this later incident."
+}

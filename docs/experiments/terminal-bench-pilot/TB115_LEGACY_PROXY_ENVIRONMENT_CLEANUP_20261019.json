@@ -1,0 +1,109 @@
+{
+  "status": "OWNED_EXECUTION_CONTEXT_CLEAN_PERSISTENT_PROXY10808_ABSENT_PARENT_CODEX_RESTART_REQUIRED",
+  "at_utc": "2026-10-19T15:03:57.465192+00:00",
+  "before": {
+    "registry": [],
+    "process": [
+      {
+        "scope": "process",
+        "name": "ALL_PROXY",
+        "scheme": "http",
+        "host": "127.0.0.1",
+        "port": 10808,
+        "credentials_present": false
+      },
+      {
+        "scope": "process",
+        "name": "HTTPS_PROXY",
+        "scheme": "http",
+        "host": "127.0.0.1",
+        "port": 10808,
+        "credentials_present": false
+      },
+      {
+        "scope": "process",
+        "name": "HTTP_PROXY",
+        "scheme": "http",
+        "host": "127.0.0.1",
+        "port": 10808,
+        "credentials_present": false
+      }
+    ]
+  },
+  "cleanup": {
+    "at_utc": "2026-10-19T14:59:54.488481+00:00",
+    "removed": [
+      {
+        "scope": "owned_process",
+        "name": "ALL_PROXY",
+        "deleted": true
+      },
+      {
+        "scope": "owned_process",
+        "name": "HTTPS_PROXY",
+        "deleted": true
+      },
+      {
+        "scope": "owned_process",
+        "name": "HTTP_PROXY",
+        "deleted": true
+      }
+    ],
+    "registry_remaining_10808": [],
+    "owned_process_remaining_10808": [],
+    "environment_refresh_broadcast_delivered": true,
+    "other_proxy_ports_preserved": true,
+    "already_running_parent_environment_changed": false
+  },
+  "verification": {
+    "observed_at_utc": "2026-10-19T15:00:48.625174+00:00",
+    "clean_windows_child_proxy_environment": [],
+    "clean_wsl_child_proxy_environment": [
+      {
+        "name": "https_proxy",
+        "port": 7890
+      },
+      {
+        "name": "HTTPS_PROXY",
+        "port": 7890
+      },
+      {
+        "name": "HTTP_PROXY",
+        "port": 7890
+      },
+      {
+        "name": "http_proxy",
+        "port": 7890
+      }
+    ],
+    "gateway_models_http_status": 200,
+    "required_model_present": true,
+    "gateway_route_unchanged": true,
+    "model_inference_calls": 0,
+    "registry_proxy7890_preserved": true,
+    "parent_codex_restart_needed_for_old_memory_copy": true
+  },
+  "persistent_environment_entries_removed": 0,
+  "startup_and_repo_sources_with_proxy10808_found": 0,
+  "source_changes": 0,
+  "system_proxy7890_preserved": true,
+  "winhttp_direct_preserved": true,
+  "existing_codex_parent_memory_still_old_until_restart": true,
+  "future_trial_uses_explicit_clean_child_context": true,
+  "API_route": "same authorized original trial-scoped relay -> local8317 reverse API gateway -> existing7890 outbound proxy",
+  "new_remote_eval_env_route_used": false,
+  "credential_rotated_or_exported": false,
+  "new_paid_inference_during_cleanup": 0,
+  "regressions": {
+    "provider_windows_passed": 195,
+    "checkpoint_real_binary_windows_passed": 2,
+    "logs": {
+      "provider": "eef1b31a71406654264a0dcaa450b5f279ba5c4e52eb29170304cda5d43188be",
+      "checkpoint": "7222ba980804972f88d6f4ade3ec67a60b3365e7b967fa21ab6260c1fe4f9c9f"
+    }
+  },
+  "paid_retest_identity": "tb116-autonomous-e2e-proxy-clean-20261019",
+  "paid_retest_admitted": true,
+  "scope_limit": "Cannot rewrite an already running parent process environment from a child; current Codex app needs a normal reopen to discard its inherited in-memory copy. No process injection, forced restart, or unrelated registry/profile rewrite.",
+  "paid_retest_status": "RUNNING_UNGRADED"
+}

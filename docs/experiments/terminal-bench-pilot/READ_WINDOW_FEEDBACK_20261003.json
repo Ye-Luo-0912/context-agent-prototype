@@ -1,0 +1,122 @@
+{
+  "status": "OFFLINE_SLICE_IMPLEMENTED_WITH_BROAD_CHECK_ENVIRONMENT_LIMIT",
+  "selected_by": "human continue after TB68 ended",
+  "date": "2026-10-03",
+  "branch_at_start": "main",
+  "head_at_start": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "supplier_calls": 0,
+  "new_paid_window": false,
+  "old_unknown_replayed": false,
+  "scope": "fs.read line-window business-value refusal feedback and same-task explicit correction",
+  "source_sha256": {
+    "crates/tool-runtime/src/tools/fs.rs": "3b42a8ba24e481b345c821b44115554b71693b9a6a60a67ea0469c8dc02d2286",
+    "crates/agent-runtime/tests/range_repair_feedback.rs": "6c95fdfdc95ae84ec4c0d767e396f27998a6ef7143d6db2f987a11f1313fb519"
+  },
+  "old_tb68_report_sha256_before_and_after": "c660a1b917e75be8af2d1227bbd56de98d6d760a35c8a2ccea1b44cbfae0abc6",
+  "range_policy": {
+    "default_lines": 200,
+    "max_inclusive_lines": 400,
+    "max_suggested_path_bytes": 512,
+    "end_semantics": "absolute_inclusive",
+    "automatic_tool_retry": false,
+    "invalid_call_reads_file": false
+  },
+  "red": {
+    "command": "cargo test -p agent-runtime --test range_repair_feedback --offline -- --nocapture",
+    "exit_code": 1,
+    "failure": "next model request has only generic InvalidRequest advice; argument_value_repair missing; turn wait subsequently times out"
+  },
+  "focused_checks": [
+    {
+      "command": "cargo test -p tool-runtime --lib tools::fs::tests --offline -- --nocapture",
+      "passed": 29,
+      "failed": 0
+    },
+    {
+      "command": "cargo test -p agent-runtime --test range_repair_feedback --test schema_repair_feedback --offline -- --nocapture",
+      "passed": 2,
+      "failed": 0
+    },
+    {
+      "command": "cargo test -p agent-conformance --test builtin --offline",
+      "passed": 5,
+      "failed": 0
+    },
+    {
+      "command": "cargo clippy -p tool-runtime --all-targets -p agent-runtime --lib --test range_repair_feedback --test schema_repair_feedback --offline -- -D warnings",
+      "exit_code": 0
+    },
+    {
+      "command": "rustfmt --edition 2024 --check crates/tool-runtime/src/tools/fs.rs crates/agent-runtime/tests/range_repair_feedback.rs",
+      "exit_code": 0
+    },
+    {
+      "command": "git diff --check -- crates/tool-runtime/src/tools/fs.rs",
+      "exit_code": 0
+    },
+    {
+      "command": "python -B scripts/doc_consistency.py",
+      "exit_code": 0,
+      "scope": "13 live documents structure, links and toolchain only"
+    }
+  ],
+  "runtime_fixture": {
+    "real_builtin_dispatcher": true,
+    "real_core_gate": true,
+    "scripted_transport": true,
+    "same_task_count": 1,
+    "ordinary_final_task_closed": false,
+    "model_requests": 4,
+    "tool_finished": 3,
+    "failed_calls": 1,
+    "explicit_successful_windows": [
+      [
+        1,
+        400
+      ],
+      [
+        401,
+        620
+      ]
+    ],
+    "suggestion_decoded_from_next_request": true,
+    "source_bytes_unchanged": true,
+    "feedback_retained_after_explicit_gc": true
+  },
+  "broad_check": {
+    "command": "cargo test -p tool-runtime --lib --offline",
+    "passed": 317,
+    "failed": 3,
+    "ignored": 1,
+    "exit_code": 1
+  },
+  "serial_diagnostic": {
+    "command": "cargo test -p tool-runtime --lib supervision::tests --offline -- --test-threads 1",
+    "passed": 16,
+    "failed": 3,
+    "exit_code": 1
+  },
+  "failed_tests": [
+    "supervision::tests::a_forgotten_entry_stays_recorded_and_is_reconciled",
+    "supervision::tests::reconcile_kills_a_child_the_parent_abandoned",
+    "supervision::tests::reconcile_kills_a_recorded_leftover_and_clears_the_ledger"
+  ],
+  "cleanup_probe": {
+    "log": "target/read-window-feedback-20261003/process-cleanup-probe.log",
+    "source": "target/read-window-feedback-20261003/process_cleanup_probe.rs",
+    "log_sha256": "e10ebb803d6b164bcd01cafae298110686150dcb504e23e79b9586e9b4d6ca06",
+    "observed": "system taskkill ERROR: Access denied, exit1; library returns Unconfirmed; owned child handles killed and reaped",
+    "scope": "two diagnostic children only",
+    "production_cleanup_code_changed": false,
+    "other_environment_behavior_proven": false,
+    "initial_manual_link_without_native_windows_library_failed": true
+  },
+  "limits": {
+    "workspace_ci_run": false,
+    "real_model_quality_accepted": false,
+    "gc_algorithm_changed": false,
+    "gc_performance_accepted": false,
+    "original_benchmark_passed": false,
+    "staged_or_committed": false
+  }
+}

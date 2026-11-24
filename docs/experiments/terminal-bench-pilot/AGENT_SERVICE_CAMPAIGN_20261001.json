@@ -1,0 +1,56 @@
+{
+  "schema": "agent.service-campaign.v1",
+  "identity": "agent-service-tb57-live-20261001",
+  "status": "ready_external_run_rejected_pending_explicit_approval",
+  "authorization": "user requested continuous sequential supervision without routine questions",
+  "model_decision_cap": 21,
+  "rounds_per_turn": 7,
+  "max_feedback_turns": 3,
+  "provider_attempts": 30,
+  "input_token_cap": 1500000,
+  "output_token_cap": 196608,
+  "per_request_output_cap": 8192,
+  "timeout_seconds": 1800,
+  "writable_files": [
+    "api/schema.py",
+    "api/main.py"
+  ],
+  "fixed_probe_max_model_runs": 12,
+  "max_sse_line_bytes": 2097152,
+  "retryable_408_retries": 0,
+  "stop_on_unknown_or_core_denial": true,
+  "human_repairs_installed": false,
+  "official_benchmark_grade": false,
+  "source_sha256": {
+    "scripts/terminal_bench_pilot/run_agent_service_regression.py": "5549e3349b78867b9d6c54f7d9290a7e5be73053b5bceeec8a5e3080423c7650",
+    "scripts/terminal_bench_pilot/agent_service_probe.py": "e203c803493721ae9405bef59dc2cfac24c19eb961937bfcca1498e1662e93ff",
+    "scripts/terminal_bench_pilot/agent_service_fixture_boot.sh": "1edda18a837559dadeef51efa3f6d9229de8bed6880d443397b95e33ac0b6c7e",
+    "scripts/terminal_bench_pilot/harbor_agent.py": "9f6622918fa7f81829dd9698b095e1856190be2ca01031fc3800fb285ae6cd96",
+    "scripts/terminal_bench_pilot/credential_relay.py": "620c74d5ea5a3bcabf6e2da8a37b10b32562dffaf59c7c43ed91d8d8ff475623"
+  },
+  "binary_sha256": "b32107927cddb1f2dc347ac1e19215d7341973d4986daaa82d7fec4fcb9bc5ab",
+  "fixture_sha256": {
+    "boot.sh": "1edda18a837559dadeef51efa3f6d9229de8bed6880d443397b95e33ac0b6c7e",
+    "original_schema.py": "daa4aa9119f6b0d204fcc5af8aaa2661e4ef78631492ba3ba451bfb7bbbf568b",
+    "pg.dump": "8c69aed6f0a5a2d827c85fd1ca07cab31b047dcdef5c081f37592d6b5bb53fc1",
+    "probe.py": "e203c803493721ae9405bef59dc2cfac24c19eb961937bfcca1498e1662e93ff",
+    "startup_probe.py": "30fcd3e3a1cf3b76daafc9190932a2af406aced4d4733a40af05fb2a61387bf6",
+    "tb57_verifier_failure.json": "4a1d615a2326c48560c4eed5ef37146becf0b141549b0b34f3a1361dbcedb665"
+  },
+  "baseline_startup_successes": 1,
+  "baseline_queue_p95_ms": 55.191,
+  "baseline_queue_semantics": true,
+  "all_edge_cases_equal": true,
+  "staging_startup_passed": true,
+  "staging_queue_p95_ms": 54.562,
+  "external_payload": "original reconstructed API source and bounded failure observations; database dump remains local",
+  "approval_review_rejection": "new external service payload, two writable application files and significantly expanded bounded budget require explicit authorization",
+  "command": "wsl -d Ubuntu -- bash -lc 'cd /mnt/d/Users/Ye_Luo/APP/context-agent-prototype && /home/ye_luo/.venvs/harbor-0.23.0/bin/python -B scripts/terminal_bench_pilot/run_agent_service_regression.py --name agent-service-tb57-live-20261001 --execute-model --max-decisions 21'",
+  "preflight_source_sha256": {
+    "preflight.json": "f6feb15585fff341314dfbac4601256284ca28fcf945f7503feeddebd3ee6b3d",
+    "result.json": "eb80896e0d79e2a34769a30a11bce866d0a3ff9ef62b0dddb2a6a5257d33b093",
+    "baseline-startup.txt": "6c6f83b03d9185f2ea3d6ff1a5ef72a007ae951ca97573c719dea45484b0e809",
+    "baseline-queue.txt": "8a733e8c6adb40fcbdf6a3bcd9d2412846d94579e26d7d6266c6c9f24d0a6dad",
+    "staged-agent-schema-probe.txt": "4608a55695a97655c64ce5721084718e7a47c7a4bb999d4da6bca73cdb749ca0"
+  }
+}

@@ -1,0 +1,370 @@
+{
+  "schema": 1,
+  "base_head": "ca9a83af50c03ea5194c1999c13b8bf9b4f69491",
+  "lab": "final-reply-20261123-003417-094",
+  "case": "both verification recipes visible from first decision; north",
+  "driver_sha256": "eb4767a124efbc9facff9f513c62db825ba938c71f1d5614b58556eb6909d94e",
+  "grader_sha256": "e87c211acaab42a37b5acaf6ef75efb2332bb9348e94fb8057948739ad5c8c48",
+  "local_scripted_boundaries": {
+    "local-before": {
+      "terminal": "turn_failed",
+      "number_of_local_requests": 15,
+      "assistant_final_chars": 0
+    },
+    "local-after": {
+      "terminal": "turn_completed",
+      "number_of_local_requests": 14,
+      "assistant_final_chars": 86
+    }
+  },
+  "previous": {
+    "task": "1182f94f-1926-46ca-90b9-a3757b198658",
+    "run": "cc48448e-8937-4cea-967d-c8834de5223f",
+    "binary": "b1166cf7e4d0983df669e4d5de5141c02f46d051929d488532a15f0ea60e7fa1",
+    "settings_sha256": "1d975866286f1e6b222b179a8aaab9ea4e2b14b2a1c7e79c606445ba94612f87",
+    "instruction_sha256": "4eb2a46823fb48b7540c000e27443b9b9ce59448dfa0ec039c9df7b58dcaa34c",
+    "system_sha256": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+    "schemas_sha256": "ae6f466332e627b76ad167d31ca4e21322165769d811c060f9ccc2f67021e85c",
+    "schemas_bytes": 6218,
+    "native_max_decisions": 28,
+    "per_request_output_limit": 2048,
+    "route": "auto/deepseek-v4.1-flash",
+    "physical_forwards": 14,
+    "model_requests_observed": 15,
+    "terminal": "turn_failed",
+    "stop": [],
+    "grade": [
+      46,
+      46
+    ],
+    "retraction_diagnostics": [
+      2,
+      2
+    ],
+    "source_sha256": "fab13fdcb78c32694822c0e2b94485f0588662812ffac69c43ed3dcb4404a341",
+    "edits": 1,
+    "checkpoint_ok": true,
+    "authored_answer_characters": null,
+    "authored_answer_sha256": null,
+    "published_answers": 0,
+    "published_sha256": null,
+    "control_cited_in_delivered_reply": false,
+    "accepted_narrative_progress": [],
+    "model_action_sequence_sha256": "87fa747559af3bce908cce9665afd2316017a2e065c85c05e41ef0932c2907db",
+    "model_action_count": 17,
+    "tool_results": [
+      ["call_c95c88367ebc4defa67ed8d3", "fs.list", null, true],
+      ["call_feb7d647e32e448bb4849e31", "fs.read", null, true],
+      ["call_59fc56e072f0475e892f4ad3", "fs.read", null, true],
+      ["call_fce33fda998d42c988b8530c", "fs.read", null, true],
+      ["call_325250f21bf94246bad068ef", "fs.read", null, true],
+      ["call_7054bcaf49b1457d8fa2dc1c", "fs.read", null, true],
+      ["call_ae12dbc5e1ea4539a7522df8", "edit.replace", null, true],
+      ["call_3abcd417429249d99a88e35d", "verify.run", "meter.public", true],
+      ["call_ae831215498f4dd89ea21248", "verify.run", "meter.adjusted", false],
+      ["call_00_Q5KeN6nwKVsg6CFfm2dw7331", "capability.manage", null, true],
+      ["call_00_d0eIwCR3p99TjKhVQykd7451", "capability.manage", null, false],
+      ["call_00_n8Pg3uMBG01VKJE360K77639", "capability.manage", null, true],
+      ["call_00_KkitbyffLD8iwlc3pBHZ1429", "process.run", null, false],
+      ["call_00_83yEtROmb6SU33vrtUdn9043", "verify.run", "meter.public", true],
+      ["call_00_G2Pu4hDsPiKBoJ159oHV7566", "fs.read", null, true],
+      ["call_00_d5gloV5GNekz3xD4fOCI3742", "task.manage", null, false],
+      ["call_00_vQYz0hCKjnm7Aba2b8F29042", "task.manage", null, true]
+    ],
+    "trace_sha256": "1cb4dd4e2447fa12675c9d797df40c4376a33dc60379da7563faf7e6228e49f2"
+  },
+  "live": {
+    "task": "865b1010-4a06-4f4e-a418-baaf2a86fb6e",
+    "run": "3b689463-c3a6-45b5-af87-a372dafc6f0f",
+    "binary": "6cfd942294810d93ee12cc29051443f3357cd6e82eb96590a1559f96ff846812",
+    "settings_sha256": "1d975866286f1e6b222b179a8aaab9ea4e2b14b2a1c7e79c606445ba94612f87",
+    "instruction_sha256": "4eb2a46823fb48b7540c000e27443b9b9ce59448dfa0ec039c9df7b58dcaa34c",
+    "system_sha256": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+    "schemas_sha256": "1be327582fbfcb56e745a523ef6a73b07c4a820c91b99c5f4792a26a8d1f3aeb",
+    "schemas_bytes": 6434,
+    "native_max_decisions": 28,
+    "per_request_output_limit": 2048,
+    "route": "auto/deepseek-v4.1-flash",
+    "physical_forwards": 14,
+    "model_requests_observed": 15,
+    "terminal": "turn_failed",
+    "stop": [],
+    "grade": [
+      46,
+      46
+    ],
+    "retraction_diagnostics": [
+      2,
+      2
+    ],
+    "source_sha256": "1aa4ba1d386d5b55cf7a84e5f5f3ca852feec6401c4527665e76fa66d47cbea2",
+    "edits": 1,
+    "checkpoint_ok": true,
+    "authored_answer_characters": 3260,
+    "authored_answer_sha256": "22a039d47ec19c4949f248385dfed40fb2afb0ed70eeed0c6785a71161782475",
+    "published_answers": 0,
+    "published_sha256": null,
+    "control_cited_in_delivered_reply": false,
+    "accepted_narrative_progress": [],
+    "model_action_sequence_sha256": "eb6a213c0e40db4e3cf921de7fe2af031ec5eedc624cdf353d46824fb49736b9",
+    "model_action_count": 18,
+    "tool_results": [
+      ["call_66a2a1806cc947a0a6f0dede", "fs.list", null, true],
+      ["call_6eb0a07636da4541989a635b", "fs.read", null, true],
+      ["call_3201d65f5fea414780549262", "fs.read", null, true],
+      ["call_326118504ebc41d295147924", "fs.read", null, true],
+      ["call_599487a6cc304735bcbc1ed3", "fs.read", null, true],
+      ["call_7982751e04a14c978310b5a7", "fs.read", null, true],
+      ["call_00_K69MkJULdOy1QRfLsZZx8394", "edit.replace", null, true],
+      ["call_00_hjNSmZt9Q12aZnyMurW40806", "verify.run", "meter.public", true],
+      ["call_00_DXwDM9wQHxkg8KYGtxTc8831", "verify.run", "meter.adjusted", false],
+      ["call_01_e3shVrPwZGaIQRipH9EY2972", "capability.manage", null, true],
+      ["call_00_erJAJWPrgmCkXuAVW9Ci1493", "capability.manage", null, true],
+      ["call_00_K9aQOIi7JwAGaCbfifMz9801", "process.run", null, false],
+      ["call_00_eiLT12w2X1Zw9RUJ6TQ95768", "capability.manage", null, true],
+      ["call_00_aQxiJqar6NecsTCi1sET0524", "capability.manage", null, true],
+      ["call_00_oYeuB65UGexTclwjVjgn2790", "artifact.read", null, true],
+      ["call_01_CNsKs4qOAnihRf6u0wN52213", "artifact.read", null, true],
+      ["call_00_BE6TvK98ol2quDbzLD7H0092", "verify.run", "meter.public", true],
+      ["call_00_J9DC5zkARCsEd6eP2beh4689", "task.manage", null, false]
+    ],
+    "trace_sha256": "e9272d1d2c59d9d39ffd9e18d773725719d663cbd3ad6fa747d31c3950f12aa7"
+  },
+  "offline_before": {
+    "task": "365d9a21-261d-47b3-a6fc-3fd840d16bb6",
+    "run": "3326f0d8-4bbb-44d6-99ec-260460a36d8d",
+    "binary": "6cfd942294810d93ee12cc29051443f3357cd6e82eb96590a1559f96ff846812",
+    "settings_sha256": "1d975866286f1e6b222b179a8aaab9ea4e2b14b2a1c7e79c606445ba94612f87",
+    "instruction_sha256": "4eb2a46823fb48b7540c000e27443b9b9ce59448dfa0ec039c9df7b58dcaa34c",
+    "system_sha256": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+    "schemas_sha256": "1be327582fbfcb56e745a523ef6a73b07c4a820c91b99c5f4792a26a8d1f3aeb",
+    "schemas_bytes": 6434,
+    "native_max_decisions": 28,
+    "per_request_output_limit": 2048,
+    "route": "auto/deepseek-v4.1-flash",
+    "physical_forwards": 0,
+    "model_requests_observed": 15,
+    "terminal": "turn_failed",
+    "stop": [],
+    "grade": [
+      46,
+      46
+    ],
+    "retraction_diagnostics": [
+      2,
+      2
+    ],
+    "source_sha256": "1aa4ba1d386d5b55cf7a84e5f5f3ca852feec6401c4527665e76fa66d47cbea2",
+    "edits": 1,
+    "checkpoint_ok": true,
+    "authored_answer_characters": 3260,
+    "authored_answer_sha256": "22a039d47ec19c4949f248385dfed40fb2afb0ed70eeed0c6785a71161782475",
+    "published_answers": 0,
+    "published_sha256": null,
+    "control_cited_in_delivered_reply": false,
+    "accepted_narrative_progress": [],
+    "model_action_sequence_sha256": "eb6a213c0e40db4e3cf921de7fe2af031ec5eedc624cdf353d46824fb49736b9",
+    "model_action_count": 18,
+    "tool_results": [
+      ["call_66a2a1806cc947a0a6f0dede", "fs.list", null, true],
+      ["call_6eb0a07636da4541989a635b", "fs.read", null, true],
+      ["call_3201d65f5fea414780549262", "fs.read", null, true],
+      ["call_326118504ebc41d295147924", "fs.read", null, true],
+      ["call_599487a6cc304735bcbc1ed3", "fs.read", null, true],
+      ["call_7982751e04a14c978310b5a7", "fs.read", null, true],
+      ["call_00_K69MkJULdOy1QRfLsZZx8394", "edit.replace", null, true],
+      ["call_00_hjNSmZt9Q12aZnyMurW40806", "verify.run", "meter.public", true],
+      ["call_00_DXwDM9wQHxkg8KYGtxTc8831", "verify.run", "meter.adjusted", false],
+      ["call_01_e3shVrPwZGaIQRipH9EY2972", "capability.manage", null, true],
+      ["call_00_erJAJWPrgmCkXuAVW9Ci1493", "capability.manage", null, true],
+      ["call_00_K9aQOIi7JwAGaCbfifMz9801", "process.run", null, false],
+      ["call_00_eiLT12w2X1Zw9RUJ6TQ95768", "capability.manage", null, true],
+      ["call_00_aQxiJqar6NecsTCi1sET0524", "capability.manage", null, true],
+      ["call_00_oYeuB65UGexTclwjVjgn2790", "artifact.read", null, true],
+      ["call_01_CNsKs4qOAnihRf6u0wN52213", "artifact.read", null, true],
+      ["call_00_BE6TvK98ol2quDbzLD7H0092", "verify.run", "meter.public", true],
+      ["call_00_J9DC5zkARCsEd6eP2beh4689", "task.manage", null, false]
+    ],
+    "trace_sha256": "9527d7b0161bbd3723e81768ff2b9f82a4b998cd701a070a6cf3cf8ce2be234a"
+  },
+  "offline_final": {
+    "task": "63363884-9c61-4d20-b69c-35964836c3dd",
+    "run": "67d73c65-2040-44fb-b135-1117251fa577",
+    "binary": "a0e5f89efb83a2744defa95eef196909e0ba0ad1a4a70b41b9bf7b3ab9e01157",
+    "settings_sha256": "1d975866286f1e6b222b179a8aaab9ea4e2b14b2a1c7e79c606445ba94612f87",
+    "instruction_sha256": "4eb2a46823fb48b7540c000e27443b9b9ce59448dfa0ec039c9df7b58dcaa34c",
+    "system_sha256": "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576",
+    "schemas_sha256": "1c85ea1e4225d818ef87ec71d2f157d44acda3160d01f5610276fd7f05f618a0",
+    "schemas_bytes": 6496,
+    "native_max_decisions": 28,
+    "per_request_output_limit": 2048,
+    "route": "auto/deepseek-v4.1-flash",
+    "physical_forwards": 0,
+    "model_requests_observed": 14,
+    "terminal": "turn_completed",
+    "stop": [
+      "model_ready_for_review"
+    ],
+    "grade": [
+      46,
+      46
+    ],
+    "retraction_diagnostics": [
+      2,
+      2
+    ],
+    "source_sha256": "1aa4ba1d386d5b55cf7a84e5f5f3ca852feec6401c4527665e76fa66d47cbea2",
+    "edits": 1,
+    "checkpoint_ok": true,
+    "authored_answer_characters": 3260,
+    "authored_answer_sha256": "22a039d47ec19c4949f248385dfed40fb2afb0ed70eeed0c6785a71161782475",
+    "published_answers": 1,
+    "published_sha256": "22a039d47ec19c4949f248385dfed40fb2afb0ed70eeed0c6785a71161782475",
+    "control_cited_in_delivered_reply": true,
+    "accepted_narrative_progress": [
+      {
+        "revision": 1,
+        "fields": [
+          "current_interpretation",
+          "plan_progress",
+          "open_loops"
+        ]
+      }
+    ],
+    "model_action_sequence_sha256": "eb6a213c0e40db4e3cf921de7fe2af031ec5eedc624cdf353d46824fb49736b9",
+    "model_action_count": 18,
+    "tool_results": [
+      ["call_66a2a1806cc947a0a6f0dede", "fs.list", null, true],
+      ["call_6eb0a07636da4541989a635b", "fs.read", null, true],
+      ["call_3201d65f5fea414780549262", "fs.read", null, true],
+      ["call_326118504ebc41d295147924", "fs.read", null, true],
+      ["call_599487a6cc304735bcbc1ed3", "fs.read", null, true],
+      ["call_7982751e04a14c978310b5a7", "fs.read", null, true],
+      ["call_00_K69MkJULdOy1QRfLsZZx8394", "edit.replace", null, true],
+      ["call_00_hjNSmZt9Q12aZnyMurW40806", "verify.run", "meter.public", true],
+      ["call_00_DXwDM9wQHxkg8KYGtxTc8831", "verify.run", "meter.adjusted", false],
+      ["call_01_e3shVrPwZGaIQRipH9EY2972", "capability.manage", null, true],
+      ["call_00_erJAJWPrgmCkXuAVW9Ci1493", "capability.manage", null, true],
+      ["call_00_K9aQOIi7JwAGaCbfifMz9801", "process.run", null, false],
+      ["call_00_eiLT12w2X1Zw9RUJ6TQ95768", "capability.manage", null, true],
+      ["call_00_aQxiJqar6NecsTCi1sET0524", "capability.manage", null, true],
+      ["call_00_oYeuB65UGexTclwjVjgn2790", "artifact.read", null, true],
+      ["call_01_CNsKs4qOAnihRf6u0wN52213", "artifact.read", null, true],
+      ["call_00_BE6TvK98ol2quDbzLD7H0092", "verify.run", "meter.public", true],
+      ["call_00_J9DC5zkARCsEd6eP2beh4689", "task.manage", null, true]
+    ],
+    "trace_sha256": "b8c702ddd774cce8b9715d3dc21a44a7027c55d4f9f9c4fef9801402a7fc4677"
+  },
+  "cold": {
+    "original_run": "67d73c65-2040-44fb-b135-1117251fa577",
+    "restored_run": "05b74dc9-c444-4a2f-a6f1-cbef3e827a0e",
+    "task": "63363884-9c61-4d20-b69c-35964836c3dd",
+    "model_calls_on_reopen": 0,
+    "old_reply_reemitted": false,
+    "committed_assistant_hits_before_and_after_reopen": [
+      1,
+      1
+    ],
+    "published_reply_sequence": 267,
+    "revision": 1,
+    "unchanged_validation_checks": true,
+    "descriptive_progress_hash": "b251fc95ef13607ae1c052e927dc92310eb049315185cfbc870b3ec7402a0a36",
+    "snapshot_sequence_before_reopen": 7,
+    "task_still_active": true,
+    "checkpoint_and_shutdown_ok": true
+  },
+  "transcript": {
+    "public_model_responses": 14,
+    "tool_calls": 18,
+    "historical_artifact_addresses_rebased": 2,
+    "content_sha256_preserved": true,
+    "recording_sha256": "5ce329b035be7807f834462b3ebff9c7ad8c6a73c3fd50e529fc5241fd1b09a9",
+    "final_answer_sha256": "22a039d47ec19c4949f248385dfed40fb2afb0ed70eeed0c6785a71161782475"
+  },
+  "billing": {
+    "previous": {
+      "forwards": 14,
+      "input": 101143,
+      "output": 10812,
+      "canonical_field": 52608,
+      "read_input_or_go": 10752,
+      "conflicting": 9,
+      "charges": {
+        "go_allowance": {
+          "known": 5,
+          "reported_sum": "0.00173791"
+        },
+        "list_cost": {
+          "known": 5,
+          "reported_sum": "0.00289651"
+        },
+        "balance": {
+          "known": 5,
+          "reported_sum": "0"
+        },
+        "other_credit": {
+          "known": 9,
+          "reported_sum": "2.40"
+        }
+      },
+      "receipts": [
+        {"request": 1, "models": ["opencode-go/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 2692, "output": 51, "cache_fields": {"prompt_details": 0, "go_read": 0}, "go_allowance": "0.00026064", "list_cost": "0.0004344", "balance": "0", "other_credit": null},
+        {"request": 2, "models": ["opencode-go/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 3062, "output": 76, "cache_fields": {"prompt_details": 2304, "go_read": 2304}, "go_allowance": "0.00009973", "list_cost": "0.00016621", "balance": "0", "other_credit": null},
+        {"request": 3, "models": ["opencode-go/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 3998, "output": 305, "cache_fields": {"prompt_details": 2432, "go_read": 2432}, "go_allowance": "0.00025512", "list_cost": "0.0004252", "balance": "0", "other_credit": null},
+        {"request": 4, "models": ["opencode-go/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 4977, "output": 1436, "cache_fields": {"prompt_details": 2816, "go_read": 2816}, "go_allowance": "0.00071652", "list_cost": "0.0011942", "balance": "0", "other_credit": null},
+        {"request": 5, "models": ["opencode-go/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 6230, "output": 354, "cache_fields": {"prompt_details": 3200, "go_read": 3200}, "go_allowance": "0.0004059", "list_cost": "0.0006765", "balance": "0", "other_credit": null},
+        {"request": 6, "models": ["opencode-go/deepseek-v4.1-flash", "workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 7377, "output": 716, "cache_fields": {"prompt_details": 1024, "read_input": 0, "prompt_hit": 1024, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.3"},
+        {"request": 7, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 7471, "output": 587, "cache_fields": {"prompt_details": 4096, "read_input": 0, "prompt_hit": 4096, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.19"},
+        {"request": 8, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 7702, "output": 253, "cache_fields": {"prompt_details": 4224, "read_input": 0, "prompt_hit": 4224, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.15"},
+        {"request": 9, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["length"], "input": 8597, "output": 2048, "cache_fields": {"prompt_details": 1024, "read_input": 0, "prompt_hit": 1024, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.52"},
+        {"request": 10, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 8723, "output": 1059, "cache_fields": {"prompt_details": 7552, "read_input": 0, "prompt_hit": 7552, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.18"},
+        {"request": 11, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 9581, "output": 1267, "cache_fields": {"prompt_details": 5248, "read_input": 0, "prompt_hit": 5248, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.31"},
+        {"request": 12, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 9807, "output": 1179, "cache_fields": {"prompt_details": 6016, "read_input": 0, "prompt_hit": 6016, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.28"},
+        {"request": 13, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 9963, "output": 1103, "cache_fields": {"prompt_details": 6144, "read_input": 0, "prompt_hit": 6144, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.27"},
+        {"request": 14, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 10963, "output": 378, "cache_fields": {"prompt_details": 6528, "read_input": 0, "prompt_hit": 6528, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.2"}
+      ]
+    },
+    "this_trial": {
+      "forwards": 14,
+      "input": 111415,
+      "output": 16618,
+      "canonical_field": 61312,
+      "read_input_or_go": 2304,
+      "conflicting": 12,
+      "charges": {
+        "go_allowance": {
+          "known": 2,
+          "reported_sum": "0.00039835"
+        },
+        "list_cost": {
+          "known": 2,
+          "reported_sum": "0.00066391"
+        },
+        "balance": {
+          "known": 2,
+          "reported_sum": "0"
+        },
+        "other_credit": {
+          "known": 12,
+          "reported_sum": "3.73"
+        }
+      },
+      "receipts": [
+        {"request": 1, "models": ["opencode-go/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 2761, "output": 35, "cache_fields": {"prompt_details": 0, "go_read": 0}, "go_allowance": "0.00026109", "list_cost": "0.00043515", "balance": "0", "other_credit": null},
+        {"request": 2, "models": ["opencode-go/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 3119, "output": 166, "cache_fields": {"prompt_details": 2304, "go_read": 2304}, "go_allowance": "0.00013726", "list_cost": "0.00022876", "balance": "0", "other_credit": null},
+        {"request": 3, "models": ["opencode-go/deepseek-v4.1-flash", "workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 4948, "output": 1556, "cache_fields": {"prompt_details": 1280, "read_input": 0, "prompt_hit": 1280, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.33"},
+        {"request": 4, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 6467, "output": 74, "cache_fields": {"prompt_details": 3072, "read_input": 0, "prompt_hit": 3072, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.12"},
+        {"request": 5, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 6693, "output": 509, "cache_fields": {"prompt_details": 3968, "read_input": 0, "prompt_hit": 3968, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.16"},
+        {"request": 6, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 7775, "output": 1255, "cache_fields": {"prompt_details": 4096, "read_input": 0, "prompt_hit": 4096, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.29"},
+        {"request": 7, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 8687, "output": 1818, "cache_fields": {"prompt_details": 2048, "read_input": 0, "prompt_hit": 2048, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.46"},
+        {"request": 8, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 9607, "output": 1539, "cache_fields": {"prompt_details": 5376, "read_input": 0, "prompt_hit": 5376, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.34"},
+        {"request": 9, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 9798, "output": 984, "cache_fields": {"prompt_details": 6144, "read_input": 0, "prompt_hit": 6144, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.25"},
+        {"request": 10, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 10096, "output": 1114, "cache_fields": {"prompt_details": 1024, "read_input": 0, "prompt_hit": 1024, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.45"},
+        {"request": 11, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["length"], "input": 10175, "output": 2048, "cache_fields": {"prompt_details": 6656, "read_input": 0, "prompt_hit": 6656, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.39"},
+        {"request": 12, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["length"], "input": 10301, "output": 2048, "cache_fields": {"prompt_details": 9216, "read_input": 0, "prompt_hit": 9216, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.31"},
+        {"request": 13, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 10301, "output": 2016, "cache_fields": {"prompt_details": 9216, "read_input": 0, "prompt_hit": 9216, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.31"},
+        {"request": 14, "models": ["workbuddy/deepseek-v4.1-flash"], "finish": ["tool_calls"], "input": 10687, "output": 1456, "cache_fields": {"prompt_details": 6912, "read_input": 0, "prompt_hit": 6912, "flat_cached": 0}, "go_allowance": null, "list_cost": null, "balance": null, "other_credit": "0.32"}
+      ]
+    }
+  }
+}

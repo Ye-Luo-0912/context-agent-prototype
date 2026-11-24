@@ -1,0 +1,238 @@
+{
+  "schema": "tb72.postrun-resource-inventory.v1",
+  "observed_at_utc": "2026-10-05T10:08:41.207501+00:00",
+  "source": "Read-only Docker inspect; no application queries or mutations",
+  "context": "Ubuntu ye_luo default",
+  "containers": [
+    {
+      "id": "206d1470b2bf2f74463916572ec38351834e5c4def82286e44a817d4c3e0c285",
+      "name": "/live-database-cutover__brhdwre__env-main-1",
+      "created": "2026-09-23T20:39:22.013149296Z",
+      "project": "live-database-cutover__brhdwre__env",
+      "state": "exited"
+    },
+    {
+      "id": "b4b988a0b38d0fd159d04b67eeea7dd0320077a5ea3e0ce8286dc8a45f6df7af",
+      "name": "/live-database-cutover__brhdwre__env-customer-1",
+      "created": "2026-09-23T20:39:21.931915415Z",
+      "project": "live-database-cutover__brhdwre__env",
+      "state": "exited"
+    },
+    {
+      "id": "0155f0e3ed2ce2e80737daf6f7724e01289ac46ba379bdca87017ec86966f6b6",
+      "name": "/live-database-cutover__brhdwre__env-redis-1",
+      "created": "2026-09-23T20:39:20.014554935Z",
+      "project": "live-database-cutover__brhdwre__env",
+      "state": "exited"
+    },
+    {
+      "id": "d7a6b623cbfdd646cf380a19404d5c2d86720ae6c0ccfca3132578d65793f6ce",
+      "name": "/live-database-cutover__brhdwre__env-postgres-db-1",
+      "created": "2026-09-23T20:39:19.997321626Z",
+      "project": "live-database-cutover__brhdwre__env",
+      "state": "exited"
+    },
+    {
+      "id": "b2a22521381a06c76883ec8764e9c9d62909b7f657ad24a26867512e4ce3cd92",
+      "name": "/live-database-cutover__brhdwre__env-mysql-db-1",
+      "created": "2026-09-23T20:39:19.996926481Z",
+      "project": "live-database-cutover__brhdwre__env",
+      "state": "exited"
+    }
+  ],
+  "volumes": [
+    {
+      "Name": "1c618caf68c876b5f8921d7b02a22db8e908fb7e7e3cf02bc538501a680e7518",
+      "CreatedAt": "2026-10-02T16:11:09+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/1c618caf68c876b5f8921d7b02a22db8e908fb7e7e3cf02bc538501a680e7518/_data"
+    },
+    {
+      "Name": "2fb7fad2048e6e6c0f3d965f121c987d55a15516d5e611b8f6f7bd0f6629e0d8",
+      "CreatedAt": "2026-09-24T04:39:20+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/2fb7fad2048e6e6c0f3d965f121c987d55a15516d5e611b8f6f7bd0f6629e0d8/_data"
+    },
+    {
+      "Name": "4f31e77e238938cba50997b818c0ee0d59ab582e5fcd453c8bd67fff431e3ac3",
+      "CreatedAt": "2026-10-05T14:55:28+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/4f31e77e238938cba50997b818c0ee0d59ab582e5fcd453c8bd67fff431e3ac3/_data"
+    },
+    {
+      "Name": "7bd8f066b4f088e8a5a5b9f8414435513a6a512f063af116783799b94d1c189a",
+      "CreatedAt": "2026-10-05T14:55:28+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/7bd8f066b4f088e8a5a5b9f8414435513a6a512f063af116783799b94d1c189a/_data"
+    },
+    {
+      "Name": "8b21feebb577af1a21c4d80aee53a52b3639b75b37344c11a05d05d208e7374f",
+      "CreatedAt": "2026-10-05T17:46:46+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/8b21feebb577af1a21c4d80aee53a52b3639b75b37344c11a05d05d208e7374f/_data"
+    },
+    {
+      "Name": "8e07aef76b53bd2c8bb6fe67a5716ad33621a47dc164689e452480ffa896a5d4",
+      "CreatedAt": "2026-10-02T16:11:09+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/8e07aef76b53bd2c8bb6fe67a5716ad33621a47dc164689e452480ffa896a5d4/_data"
+    },
+    {
+      "Name": "29a7848ff40ea0fde129bab5c226703eb08b710065c9743ae012c372f0c91d89",
+      "CreatedAt": "2026-09-24T04:39:20+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/29a7848ff40ea0fde129bab5c226703eb08b710065c9743ae012c372f0c91d89/_data"
+    },
+    {
+      "Name": "50a35e017b0861db9993d54719653d6febc22469a590e12accd6749c906179f0",
+      "CreatedAt": "2026-09-30T12:36:10+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/50a35e017b0861db9993d54719653d6febc22469a590e12accd6749c906179f0/_data"
+    },
+    {
+      "Name": "300f0925c5e6133778a597d8af258f7aa4ba991115c9b0752fbccbf9e3720ce5",
+      "CreatedAt": "2026-09-30T12:03:34+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/300f0925c5e6133778a597d8af258f7aa4ba991115c9b0752fbccbf9e3720ce5/_data"
+    },
+    {
+      "Name": "75540ce0b38982002d283200f207688d02c9650f1b085411e6d801cfef662a61",
+      "CreatedAt": "2026-09-30T12:36:10+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/75540ce0b38982002d283200f207688d02c9650f1b085411e6d801cfef662a61/_data"
+    },
+    {
+      "Name": "a43d59e3ca0faf38d280becf74f270d6b9904b79946131239dc0bddda2f06613",
+      "CreatedAt": "2026-10-05T14:55:28+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/a43d59e3ca0faf38d280becf74f270d6b9904b79946131239dc0bddda2f06613/_data"
+    },
+    {
+      "Name": "a9276c9dab71deaa16fdce19891e72f58742d0820c229e3ee30275db1c3a8c86",
+      "CreatedAt": "2026-09-30T12:14:01+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/a9276c9dab71deaa16fdce19891e72f58742d0820c229e3ee30275db1c3a8c86/_data"
+    },
+    {
+      "Name": "b58ab2b7ac1bb4a1e73efea879968ef4b7be46236fa1e2abbae66fd408800840",
+      "CreatedAt": "2026-10-02T16:11:09+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/b58ab2b7ac1bb4a1e73efea879968ef4b7be46236fa1e2abbae66fd408800840/_data"
+    },
+    {
+      "Name": "b71aa67259868c0dab2a31928803d7bc846bbeedf46f805273353f257e347924",
+      "CreatedAt": "2026-10-01T09:04:27+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/b71aa67259868c0dab2a31928803d7bc846bbeedf46f805273353f257e347924/_data"
+    },
+    {
+      "Name": "cb808d36806a16ec8ccad2e177c91b991217bc9ce79179a9dedc859c8efc8d42",
+      "CreatedAt": "2026-09-24T04:39:20+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/cb808d36806a16ec8ccad2e177c91b991217bc9ce79179a9dedc859c8efc8d42/_data"
+    }
+  ],
+  "networks": [
+    {
+      "Id": "d18ab059a5af9a5c64e96dc7289ea3430c897011f08677af0237777160e9b6f9",
+      "Name": "bridge",
+      "Created": "2026-10-05T18:08:40.058278993+08:00",
+      "Labels": {}
+    },
+    {
+      "Id": "0e6929cb18dc114d123f1961bf16b3155a5839b3ce6137a374cabc387784ed31",
+      "Name": "host",
+      "Created": "2026-09-21T19:35:19.66716168+08:00",
+      "Labels": {}
+    },
+    {
+      "Id": "5b59088cb681754adc74d51863fdd750e6fbad9d74a35272db85807106eb6e17",
+      "Name": "live-database-cutover__brhdwre__env_default",
+      "Created": "2026-09-24T04:39:19.718710206+08:00",
+      "Labels": {
+        "com.docker.compose.config-hash": "718a8b531a3798754acf188355b0573b3bfbfa29877846f8b2388054d97398b9",
+        "com.docker.compose.network": "default",
+        "com.docker.compose.project": "live-database-cutover__brhdwre__env",
+        "com.docker.compose.version": "2.40.3"
+      }
+    },
+    {
+      "Id": "9428055811ff0dce75af5fe198a6f072ff93ab0844f2f48e84cff212832bdda3",
+      "Name": "none",
+      "Created": "2026-09-21T19:35:19.652086014+08:00",
+      "Labels": {}
+    }
+  ],
+  "current_trial_project": "live-database-cutover__ylxypej__env",
+  "configured_delete": false,
+  "current_trial_containers_retained": false,
+  "current_trial_network_retained": false,
+  "new_volumes": [
+    {
+      "Name": "4f31e77e238938cba50997b818c0ee0d59ab582e5fcd453c8bd67fff431e3ac3",
+      "CreatedAt": "2026-10-05T14:55:28+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/4f31e77e238938cba50997b818c0ee0d59ab582e5fcd453c8bd67fff431e3ac3/_data"
+    },
+    {
+      "Name": "7bd8f066b4f088e8a5a5b9f8414435513a6a512f063af116783799b94d1c189a",
+      "CreatedAt": "2026-10-05T14:55:28+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/7bd8f066b4f088e8a5a5b9f8414435513a6a512f063af116783799b94d1c189a/_data"
+    },
+    {
+      "Name": "8b21feebb577af1a21c4d80aee53a52b3639b75b37344c11a05d05d208e7374f",
+      "CreatedAt": "2026-10-05T17:46:46+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/8b21feebb577af1a21c4d80aee53a52b3639b75b37344c11a05d05d208e7374f/_data"
+    },
+    {
+      "Name": "a43d59e3ca0faf38d280becf74f270d6b9904b79946131239dc0bddda2f06613",
+      "CreatedAt": "2026-10-05T14:55:28+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/a43d59e3ca0faf38d280becf74f270d6b9904b79946131239dc0bddda2f06613/_data"
+    }
+  ],
+  "volume_roles_verified": false,
+  "source_world_resumable": false,
+  "root_cleanup_commands_issued": 0,
+  "sdk_cause": "Harbor 0.23 DockerEnvironment.stop(delete=False) calls docker compose down. keep_containers was not configured. Anonymous volumes remain, but the container/process/workspace scene was not preserved."
+}

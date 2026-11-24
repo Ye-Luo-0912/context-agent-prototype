@@ -1,0 +1,263 @@
+{
+  "status": "RUNNING_ORIGINAL_GRADE_NOT_YET_AVAILABLE",
+  "identity": "tb131-autonomous-e2e-stream-compat-retry-20261021",
+  "task_id": "43e25a9a-8eaa-492f-b2cf-eef0abd33f7a",
+  "run_id": "a7a2728b-5e0d-47da-935b-2cf55565531a",
+  "trial": "live-database-cutover__wDdZiQc",
+  "start": {
+    "status": "REAL_RUNTIME_MODEL_AND_TOOLS_OBSERVED",
+    "identity": "tb131-autonomous-e2e-stream-compat-retry-20261021",
+    "observed_at_utc": "2026-10-21T11:40:36.192922+00:00",
+    "host_started": {
+      "identity": "tb131-autonomous-e2e-stream-compat-retry-20261021",
+      "pid": 1010,
+      "ppid": 1,
+      "uid": 1000,
+      "cgroup": "0::/system.slice/context-agent-e2e-908a2fd82049eb5135a2c4a2.service",
+      "started_at_ms": 1792582739017
+    },
+    "trial": "live-database-cutover__wDdZiQc",
+    "task_id": "43e25a9a-8eaa-492f-b2cf-eef0abd33f7a",
+    "run_id": "a7a2728b-5e0d-47da-935b-2cf55565531a",
+    "first_model_started_at_ms": 1792582775857,
+    "observed_event_counts": {
+      "model_started": 8,
+      "model_used": 7,
+      "tool_started": 15,
+      "tool_finished": 15,
+      "failure": 0
+    },
+    "actual_relay_ledger_opened_limits": {
+      "input_cap": 16000000,
+      "max_consecutive_unknown_attempts": 11,
+      "max_requests": 460,
+      "max_retryable_stream_retries": 60,
+      "max_stream_retries_per_request": 10,
+      "output_cap": 3276800,
+      "reported_output_limit": 24576,
+      "reported_total_limit": 65536,
+      "requested_output": 16384,
+      "required_service_tier": "priority",
+      "retry_headroom_requests": 1,
+      "stream_retry_base_delay_seconds": 2
+    },
+    "actual_config_sha256": "ccb0b786326e5cfbc9b7adcf945338fe6380dbe40c965ddff025686f6ca0f912",
+    "source_plan_ELF_locks_verified_at_admission": true,
+    "initial_checkpoint_valid": true,
+    "initial_task_completion_policy": "operator_closure_only",
+    "host_environment_snapshot": {
+      "observed_at_utc": "2026-10-21T11:40:25.906481+00:00",
+      "identity": "tb131-autonomous-e2e-stream-compat-retry-20261021",
+      "host_pid": 1010,
+      "host_proxy_environment": [],
+      "model_processes": [
+        {
+          "container_id": "6f557eb59eb9",
+          "pid": 2926,
+          "proxy_environment": []
+        }
+      ],
+      "legacy10808_found": false,
+      "read_only_process_metadata": true,
+      "candidate_commands_or_probes": 0
+    },
+    "original_grade": null,
+    "task_completed": false,
+    "no_completion_claim": true,
+    "observer_aggregate_may_lag": true,
+    "source": "Direct read of complete event/ledger lines; no writes to run artifacts",
+    "application_probes": 0,
+    "control_messages": 0
+  },
+  "plan_sha256": "4def8f752332a5582321b33cd0f34dd0bdcf765608ad2cf1de797250878be06f",
+  "preparation": {
+    "status": "PREPARED_VALIDATED_NOT_ADMITTED",
+    "identity": "tb131-autonomous-e2e-stream-compat-retry-20261021",
+    "source_files": 707,
+    "source_manifest_sha256": "d759b70f8d0b702c1af7cf764744940bac868241711a191fbd7e1f3cef19c6fa",
+    "source_zip_sha256": "41080cf8d3de788ba1d9058a43f448a0af0abeacd5399bee8eea988c50f913b5",
+    "binary_sha256": "06d8cad1e75f79fdea9146b2b0cb9bf8bf4586e5b1cc6e7ce49fbe904106017d",
+    "plan_sha256": "4def8f752332a5582321b33cd0f34dd0bdcf765608ad2cf1de797250878be06f",
+    "policy_differences_from_tb120": {
+      "max_stream_retries_per_request": {
+        "old": 5,
+        "new": 10
+      },
+      "max_consecutive_unknown_attempts": {
+        "old": 6,
+        "new": 11
+      },
+      "transient_stream_error_policy": {
+        "old": "bounded_request_retry_cooldown_v6",
+        "new": "bounded_request_retry_cooldown_v7"
+      },
+      "relay_upstream_idle_seconds": {
+        "old": 1500,
+        "new": 180
+      }
+    },
+    "policy_equals_tb120": false,
+    "authorized_policy_differences_only": true,
+    "tb120_harbor_prompt_permission_config_exact_normalized_match": true,
+    "original_grants_match_except_expiration": true,
+    "original_task_files": 40,
+    "task_commit": "452bf305c6daa62fc59061d22133a7cbc7c1572e",
+    "task_tree_sha1": "5821e6e3b25686e6460eaa46faa350ae7ec9dd19",
+    "images": {
+      "task": {
+        "id": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+        "match": true
+      },
+      "verifier": {
+        "id": "sha256:ef8c2eb446624c3e8a37f8487771b5b6dbe853e4b42cac856ef1f518b3a214ac",
+        "match": true
+      },
+      "main": {
+        "id": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+        "match": true
+      },
+      "mysql-db": {
+        "id": "sha256:d891e369a21f2c0f54ecaea012123bc8dfdad77ea20b7fce1aee6c708f608bde",
+        "match": true
+      },
+      "postgres-db": {
+        "id": "sha256:0cdda6e57d8d7b81973e00264b06b38fe3234b7c0f3cb3f0389f691891ce4e7a",
+        "match": true
+      },
+      "customer": {
+        "id": "sha256:1b727c68e903401912f6d3d0abdda91acea53c83d5726c74af8777dfaaa40d2a",
+        "match": true
+      },
+      "redis": {
+        "id": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499",
+        "match": true
+      }
+    },
+    "constructors": {
+      "agent": {
+        "real_harbor_constructor_passed": true,
+        "non_target_root": true,
+        "original_config_unchanged": true,
+        "environment_start_invoked": false,
+        "supplier_calls": 0
+      },
+      "verifier": {
+        "real_harbor_constructor_passed": true,
+        "non_target_root": true,
+        "original_config_unchanged": true,
+        "environment_start_invoked": false,
+        "supplier_calls": 0
+      }
+    },
+    "original_image_abi_passed": true,
+    "controller_files": 10,
+    "source_matches_validated_tb130": true,
+    "newly_built_ELF": false,
+    "service_tier": "priority",
+    "actual_speedup_not_measured": true,
+    "quota_suspension_enabled": true,
+    "quota_probe": {
+      "schema": "cli-proxy-quota-probe.v1",
+      "config_path": "/mnt/d/Users/Ye_Luo/APP/EasyCLIProxyAPI/config.toml",
+      "config_sha256": "b0ba0fa9df75caf256ff8206009428e05e56e79e556ecbd96ba87c5cb51c05e6",
+      "account_fingerprint": "92b50550d6fc5be030bf76b95b54b22df1fd6bc7b7911a2e819a7eecc3429f6e"
+    },
+    "gateway": {
+      "version": "8.0.37",
+      "version_source": "live management HTTP headers",
+      "reported_commit": "ce07d189",
+      "legacy_marker": "8.0.36",
+      "binary_sha256": "9c0770b3444cef5748155c5c7ce4094257ddbc4ed5a76143191cf0350a12963d",
+      "config_sha256": "88a97d4d476e2657a2789070a81fc308c3bf22caaaf2506c064c8dfd700ad906",
+      "gui_config_sha256": "b0ba0fa9df75caf256ff8206009428e05e56e79e556ecbd96ba87c5cb51c05e6",
+      "upstream": "http://127.0.0.1:8317/v1",
+      "logical_model": "gpt-6-luna",
+      "upstream_model": "gpt-6-luna",
+      "model_mapping": "none",
+      "proxy_uses_7890": true,
+      "proxy_uses_10808": false,
+      "request_retry": 3,
+      "bootstrap_retries": null,
+      "codex_bootstrap_buffering": false,
+      "request_log": false,
+      "logging_to_file": false,
+      "observed_at_utc": "2026-10-21T11:34:52.874301+00:00",
+      "shared_config_modified": false,
+      "invoice_verified": false,
+      "usage_correlation_limit": "Gateway accounting is not a vendor invoice; another client may share this model/credential."
+    },
+    "all_new_evidence_outside_target": true,
+    "evidence_relative": "experiment-evidence",
+    "supplier_calls": 0,
+    "free_validation_reference": "TB130_STREAM_COMPATIBILITY_AND_RETRY_REPAIR_20261021",
+    "free_validation": {
+      "windows": "217passed+15skipped/232; final7/7",
+      "linux": "232passed/232; final7/7",
+      "native_cases": 2,
+      "provider_both_platforms": "201/201",
+      "compose_both_platforms": "56/56",
+      "hard_timeout_checkpoint_limit": "Pre-turn only, not newly retained final checkpoint",
+      "full_workspace_CI": false
+    },
+    "budgets": {
+      "max_decisions": 400,
+      "max_attempts": 460,
+      "input_cap": 16000000,
+      "output_cap": 3276800,
+      "agent_wall_seconds": 28800,
+      "host_max_seconds": 32400
+    },
+    "retry_policy": {
+      "global_retries": 60,
+      "per_request_retries": 10,
+      "consecutive_unknown": 11,
+      "base_delay_seconds": 2,
+      "cooldown_floors": [
+        2,
+        4,
+        8,
+        16,
+        32,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "headroom_requests": 1
+    },
+    "historical_pre_tb107_raw_unavailable": true,
+    "legacy10808_clean_child_verified": true,
+    "source_manifest_matches_current_worktree": true,
+    "automatic_paid_successor": false,
+    "prepared_at_utc": "2026-10-21T11:34:53.301989+00:00"
+  },
+  "repair": "TB130",
+  "prepared_observer_deviation": {
+    "at_utc": "2026-10-21T11:40:22.586682+00:00",
+    "mismatches": [
+      {
+        "path": "experiment-evidence/tb131-stream-compat-retry-retest-20261021/observe_progress.py",
+        "sealed_sha256": "621ddaeed61fedd40e0df834ca3bf8aaed6408cd01c54c969c20bd137eff005e",
+        "current_sha256": "8e7b828318fd7e84606315fb5543222fa5e99d3297e44081a47a1bab4930ff61"
+      }
+    ],
+    "source_files_707_verified": true,
+    "controller_10_verified": true,
+    "ELF_verified": true,
+    "model_or_candidate_or_runtime_configuration_changed": false,
+    "observer_only_field": "Read quota-control phase instead of nonexistent state field",
+    "launch_dependency_check_did_not_stop_on_native_python_exit": true,
+    "acknowledged_no_relaunch_or_replay": true,
+    "initial_process_environment_read_incomplete": "Non-root WSL observer cannot read root-owned Native environ; retained as unknown, followed by root read-only observer",
+    "observer_shell_quoting_failure": true
+  },
+  "source_files": 707,
+  "binary_rebuilt": false,
+  "original_grade": null,
+  "persistent_task_completed": false,
+  "automatic_paid_successor": false,
+  "all_evidence_outside_target": true,
+  "full_workspace_CI": false,
+  "at_utc": "2026-10-21T11:40:47.958329+00:00"
+}

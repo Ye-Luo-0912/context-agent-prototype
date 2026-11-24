@@ -112,6 +112,19 @@ $env:OPENAI_MODEL = "deepseek-chat"
 cargo run -p agent-tui -- .
 ```
 
+For endpoints that support OpenAI Fast mode, set
+`$env:OPENAI_SERVICE_TIER = "priority"` (or `"fast"`) before starting the Agent.
+This sends `service_tier` on every Responses or Chat Completions request and
+includes the requested tier in the provider profile. Unset the variable, or
+use `provider_default`, to preserve the endpoint's default behavior. Invalid
+values fail startup; an endpoint rejection is not silently retried without
+the tier. Availability and pricing depend on the provider. The response's
+reported tier can differ from the request; requesting Fast mode alone does
+not establish a particular speedup. See the [official Fast mode guide](https://developers.openai.com/api/docs/guides/fast-mode).
+For the CLIProxyAPI Codex route, its maintainer notes that responses may still
+report `default` or `auto` after a priority request; keep request selection and
+response metadata separate ([route-specific explanation](https://github.com/router-for-me/CLIProxyAPI/issues/6460)).
+
 The provider implements OpenAI-style Chat Completions and Responses streaming,
 but endpoint capabilities differ. Treat a provider/model/protocol tuple as
 supported only after its tool-calling and streaming preflight succeeds. Output

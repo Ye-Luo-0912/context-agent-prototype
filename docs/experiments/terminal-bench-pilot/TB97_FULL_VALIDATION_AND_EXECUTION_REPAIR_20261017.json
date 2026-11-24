@@ -1,0 +1,3574 @@
+{
+  "status": "LOCAL_FULL_VALIDATION_PASSED",
+  "timestamp_utc": "2026-10-17T07:08:38.592141+00:00",
+  "head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "source_changes": [
+    {
+      "path": "clients/dotnet/Agent.Client.Tests/HostChainTests.cs",
+      "before_sha256": "2172ef23b14d0f370a06760382374889e8bde008c63ef305e06630e617765ead",
+      "after_sha256": "497fec97761ac3eb3e7c33524e0aa3d72492841b31da7b3959ec23ed592abef1"
+    },
+    {
+      "path": "crates/agent-compose/tests/task_process_isolation.rs",
+      "before_sha256": "2b06a6b1dbd0acfd245f1a9fc035a9489b0d28b26366a112bb11e56534d436bc",
+      "after_sha256": "7f9cef0b47e2bd617e9de1532d7071890893458b3f1b8599ed8407cfee6e52b7"
+    },
+    {
+      "path": "crates/agent-eval/src/long_live.rs",
+      "before_sha256": "fdf7f7fd9ffb102981182613247fe8ae7e5d3d89fc8af8a83a0109ff5ec1c30c",
+      "after_sha256": "05bae676bc6de3798829a6e146094cb366fd1a3df68b2d70e04c880377a9ec57"
+    },
+    {
+      "path": "crates/agent-eval/src/suite.rs",
+      "before_sha256": "3edbdc5a9c0f2a796bc2538eab87f329888ee06f61ae454c057e37701e6ecc21",
+      "after_sha256": "c6fcdcf81606a768958dbda2d39cca711e24b5d2e08fa9762a143fd8f974f97f"
+    },
+    {
+      "path": "crates/agent-process/src/host.rs",
+      "before_sha256": "f98373d74669ab6be85216ea89f22d47fb572da83fa5f37b56c6031ecbcf889b",
+      "after_sha256": "254913678da70a00eb09fbe2adf80d8a7e62e8a2be87ba8dd5af47a615698fb3"
+    },
+    {
+      "path": "crates/agent-process/tests/containment.rs",
+      "before_sha256": "9ef9f9eb6e778cbeaca9c1c224bb7caccee64f59dcdd48c432ac90a3be784914",
+      "after_sha256": "66fe73d6add5742d529cddec46be7debdb9526db93dd1e7c49b6c4f42545b0da"
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/model.rs",
+      "before_sha256": "e36152527084cd40d64c3261c54d4b74e479121baf6b1a62e363bf0224fa569b",
+      "after_sha256": "9e2f4c28413286155ba6223c50ec3292a74f5c1abdd1ae13a05aa3385f52b0dc"
+    },
+    {
+      "path": "crates/agent-runtime/src/prompt.rs",
+      "before_sha256": "1f64ba44b0358e52aa52afcae4669020a456520fcc57872765fc26e200198e7f",
+      "after_sha256": "750726ad006ffd40ed78f98f2259919d8e53f41ac5b648aec86a94438731803f"
+    },
+    {
+      "path": "crates/agent-runtime/tests/input_budget_repacking.rs",
+      "before_sha256": "3cd581eac4a2771327da852bd4149307ef97d14ed73fff155b9c72d28000e71a",
+      "after_sha256": "ab66b7bcf317ac6b9970ebbfb665a7a610cfa43831484b1659934c33516533d5"
+    }
+  ],
+  "final_source_manifest": [
+    {
+      "path": "Cargo.lock",
+      "sha256": "5bb8bb44f93d65238a62a663892abff99b92aa34833d5f61bedb80e488654659",
+      "bytes": 75733
+    },
+    {
+      "path": "Cargo.toml",
+      "sha256": "04009930a3244de79d73286cfb26aaef5fbd206a4feb5c3e3ec0b3bb4515a2cf",
+      "bytes": 2631
+    },
+    {
+      "path": "clients/dotnet/Agent.Client.Tests/HostChainTests.cs",
+      "sha256": "497fec97761ac3eb3e7c33524e0aa3d72492841b31da7b3959ec23ed592abef1",
+      "bytes": 35787
+    },
+    {
+      "path": "crates/agent-capability-process/Cargo.toml",
+      "sha256": "424a65ceb8c31578030f29579d5bdfe0c1dd8dbc749e478590d386e6f80dd362",
+      "bytes": 662
+    },
+    {
+      "path": "crates/agent-capability-process/src/bin/mcp_mock_server.rs",
+      "sha256": "6eed760b3754f971cae5cf3ec1a8f5ab26a2fdfcb82cc9cd7a61e30f4a0f0300",
+      "bytes": 5822
+    },
+    {
+      "path": "crates/agent-capability-process/src/capability_host.rs",
+      "sha256": "aed359e9ffb55c6627c084a8919096bde771727a8d3db1f6142ef4cff8aad549",
+      "bytes": 25195
+    },
+    {
+      "path": "crates/agent-capability-process/src/lib.rs",
+      "sha256": "a35d18e87b63ab1202df3f81d558f1a5e6da8379effe87e0c48a2ed99248e6a3",
+      "bytes": 1095
+    },
+    {
+      "path": "crates/agent-capability-process/src/mcp.rs",
+      "sha256": "b308a5c0445654bc977c229f6d4e0ab5964db284e576ea0fd7f3264f6edbd563",
+      "bytes": 109269
+    },
+    {
+      "path": "crates/agent-capability-process/tests/capability_process.rs",
+      "sha256": "bc71a9896819f297f2d8d6f0edda0060a7b0c42d94110c05615c32f0b2a5c9a2",
+      "bytes": 61815
+    },
+    {
+      "path": "crates/agent-capability-process/tests/common/mod.rs",
+      "sha256": "15df3e222dbdeed8b0c8ce508ff51b899a7e53b5cf4bc8ad72d79e5b78a982ca",
+      "bytes": 955
+    },
+    {
+      "path": "crates/agent-capability-process/tests/e1_mcp_loop.rs",
+      "sha256": "0de62ddfec5bb02c51f2ff0715f2ce9832ba6180075320ef52678f540e01d516",
+      "bytes": 10702
+    },
+    {
+      "path": "crates/agent-compose/Cargo.toml",
+      "sha256": "e9174485038800af9a140d322dce8d0a39bc78b3e1fff8393a1f6b1b7b92c85b",
+      "bytes": 706
+    },
+    {
+      "path": "crates/agent-compose/src/bin/crash_child.rs",
+      "sha256": "098ff72aab606be89279eea28ab3cbe1bdc8c5b102e62ff39e071b62fe54f452",
+      "bytes": 9469
+    },
+    {
+      "path": "crates/agent-compose/src/compactor.rs",
+      "sha256": "0ed10d6a3091ba6fd8cd6678f8f39bfd2ed86a30bf04ffc12879b51b3028b426",
+      "bytes": 20710
+    },
+    {
+      "path": "crates/agent-compose/src/host_policies.rs",
+      "sha256": "44fecdf3dbd6edc8a17e4e68fc748b5b04386a910b00915dcb5cddcb380de012",
+      "bytes": 20130
+    },
+    {
+      "path": "crates/agent-compose/src/lib.rs",
+      "sha256": "6f08bae00b41d91ba52946e994f77502208e4488f432e8a180fddaede88e7217",
+      "bytes": 102087
+    },
+    {
+      "path": "crates/agent-compose/src/mock_model.rs",
+      "sha256": "f710059fb32e2eb1bb5e20bc74898d7b10da63b68341b393b3f94d5cec8f2097",
+      "bytes": 6373
+    },
+    {
+      "path": "crates/agent-compose/src/model_request_log.rs",
+      "sha256": "5522c754f4b3255b8bc6c485ffc17330ce2caba7f400c8a8e87aedd9bbea9711",
+      "bytes": 16273
+    },
+    {
+      "path": "crates/agent-compose/src/proof_verifier.rs",
+      "sha256": "eac98322febe1b9afe0cf456428ffa88342113905a18dd7e19df6ac225f07a19",
+      "bytes": 1981
+    },
+    {
+      "path": "crates/agent-compose/tests/cache_routing_wire_acceptance.rs",
+      "sha256": "e8b2f204970b08b6c4abbe8fb564cd99494f247047ee360c4e70976385a0dd3e",
+      "bytes": 35099
+    },
+    {
+      "path": "crates/agent-compose/tests/cache_wire_flow.rs",
+      "sha256": "22648f633875e505d8c925e404166fd10f726acdf5950530ad71253ce8bddea9",
+      "bytes": 15690
+    },
+    {
+      "path": "crates/agent-compose/tests/cancel_late_result_usage.rs",
+      "sha256": "001447e0888dc89236461e33173ab5100c3394c0dbefacf235fe7846cea884b3",
+      "bytes": 9371
+    },
+    {
+      "path": "crates/agent-compose/tests/cancel_usage_settlement.rs",
+      "sha256": "bdb7eee5afa8fd889a275647eca1f076e2a85557d1617ff35ec05ae1b8bf6b20",
+      "bytes": 7355
+    },
+    {
+      "path": "crates/agent-compose/tests/core3_restore_snapshot_paging.rs",
+      "sha256": "7e2d968391fd660e8e432fb643f09588bb379c23815277ad3faeae01283c0c02",
+      "bytes": 12479
+    },
+    {
+      "path": "crates/agent-compose/tests/crash_resume.rs",
+      "sha256": "37259fb9de3c910327b855489737a525f867a0602a63471fcf98024bbafb56ef",
+      "bytes": 13956
+    },
+    {
+      "path": "crates/agent-compose/tests/kv_cache_walk/automatic.rs",
+      "sha256": "272f652c27e758338653985a86198fb77b68e46221105de50ff0e016291c755c",
+      "bytes": 7507
+    },
+    {
+      "path": "crates/agent-compose/tests/kv_cache_walk/boundary.rs",
+      "sha256": "d4c341841cfec7bab5d5e0a5e7e599dc1a73849e6be0430fa8e224486de75ee2",
+      "bytes": 9133
+    },
+    {
+      "path": "crates/agent-compose/tests/kv_cache_walk/capability.rs",
+      "sha256": "daf58a59a54f15bd4b9e1718454b1285e6c526f2847427338d0351e4f6e44c23",
+      "bytes": 5175
+    },
+    {
+      "path": "crates/agent-compose/tests/kv_cache_walk.rs",
+      "sha256": "e119cad40dea7f0e62958f5e11960a16bb35ef21c30c446034a74ad5fdc64257",
+      "bytes": 22967
+    },
+    {
+      "path": "crates/agent-compose/tests/kv_production_sequence.rs",
+      "sha256": "1920cc048b2f69d442efacb288b85184630ad67d785437dd0c7d81d9bf2bdb1e",
+      "bytes": 133305
+    },
+    {
+      "path": "crates/agent-compose/tests/live_walk.rs",
+      "sha256": "670a6a8aa7047193a870a269a1fc90084bc29aa71a7e327df6410eacaddea875",
+      "bytes": 26969
+    },
+    {
+      "path": "crates/agent-compose/tests/m16_restore.rs",
+      "sha256": "b072feed02b243077a4d4ca9fbee0eed1b1a50091224a0da17f5fbb4eeaddf59",
+      "bytes": 15970
+    },
+    {
+      "path": "crates/agent-compose/tests/native_fact_channel.rs",
+      "sha256": "fb83c952b6d8a590fa453b71e1a73c95da2162bba09fef6381f624130fb74a47",
+      "bytes": 23690
+    },
+    {
+      "path": "crates/agent-compose/tests/product_flow.rs",
+      "sha256": "62b6989018ae79fcaf1905b067805b83811147573b41376b47b4ba74d542c303",
+      "bytes": 8401
+    },
+    {
+      "path": "crates/agent-compose/tests/proof_supervision.rs",
+      "sha256": "96917fdb4b802b3111f548e6de0d2669fd648c19015d12501202797cec911f67",
+      "bytes": 7874
+    },
+    {
+      "path": "crates/agent-compose/tests/route_flow.rs",
+      "sha256": "a12e7b2dd7a1c9228f9fcae7f498e5e7edcc0ff09310a047b368d09a79b5cb91",
+      "bytes": 13590
+    },
+    {
+      "path": "crates/agent-compose/tests/supervision_gate.rs",
+      "sha256": "e6af76aca316559ca8fcb04f67430b25b4ee9388e571d744c273533ac3a1be22",
+      "bytes": 7296
+    },
+    {
+      "path": "crates/agent-compose/tests/t8_kv_live.rs",
+      "sha256": "5271f69f374ef08aa7732e641e6e55f24ec74b2ff7d0a78e9490481a5de1eb09",
+      "bytes": 21561
+    },
+    {
+      "path": "crates/agent-compose/tests/task_process_isolation.rs",
+      "sha256": "7f9cef0b47e2bd617e9de1532d7071890893458b3f1b8599ed8407cfee6e52b7",
+      "bytes": 19881
+    },
+    {
+      "path": "crates/agent-compose/tests/task_proof_scope.rs",
+      "sha256": "ef375d139323f821a47409a12c232d0d9a051866d6b8be45d1b3498bd9379a9f",
+      "bytes": 6305
+    },
+    {
+      "path": "crates/agent-compose/tests/task_workspace_isolation.rs",
+      "sha256": "ace68e05d35f099193b7f411549fb650696a447d33df7042547de876ae26fbb6",
+      "bytes": 16887
+    },
+    {
+      "path": "crates/agent-conformance/Cargo.toml",
+      "sha256": "9a82b65d54ba1a066d6c176d3662072a7f5f6373f260a63064bf923a972cdf03",
+      "bytes": 1001
+    },
+    {
+      "path": "crates/agent-conformance/src/checks.rs",
+      "sha256": "2260c1ad7f3e5da4f36796253dcd2c3bd4912c0025fb79e5317e654e7062d769",
+      "bytes": 25633
+    },
+    {
+      "path": "crates/agent-conformance/src/lib.rs",
+      "sha256": "25c74cf98cb2ea592a6ff1714cbe8b0ff77c6cb3e6695c5b054d1920e7ccd412",
+      "bytes": 1661
+    },
+    {
+      "path": "crates/agent-conformance/src/report.rs",
+      "sha256": "9545ad23988a6ebd6c16149bc1d13dff035ed909f490a27ec08a5414620eb5ce",
+      "bytes": 3184
+    },
+    {
+      "path": "crates/agent-conformance/tests/adapter_fault_matrix.rs",
+      "sha256": "0544291fb8645351f87eef4008f59dbbb8e8ac4c8175f4611bb8ae45c8dd8d80",
+      "bytes": 20064
+    },
+    {
+      "path": "crates/agent-conformance/tests/builtin.rs",
+      "sha256": "b79cbdd85ddd0ab0a5f9e0b9a83ff9cee246f1bd20b0587fc9bf71667bda785f",
+      "bytes": 13195
+    },
+    {
+      "path": "crates/agent-conformance/tests/dependency_boundaries.rs",
+      "sha256": "2e8a68e0b8e87c8cfea03c5296016b2d635b51704b77aeebeacbc6f7f746692a",
+      "bytes": 20243
+    },
+    {
+      "path": "crates/agent-context-service/Cargo.toml",
+      "sha256": "cf2d68d5dd35f1b4d822dd76df12a67379b480ff73779aac72169c69d1a9ce67",
+      "bytes": 679
+    },
+    {
+      "path": "crates/agent-context-service/src/lib.rs",
+      "sha256": "34263a33df8d81db8eecc216b37f038b787aa0a162e7e9bda6983f63cca36b22",
+      "bytes": 21082
+    },
+    {
+      "path": "crates/agent-context-service/src/main.rs",
+      "sha256": "227c793200360176e7b299d031ec6b742c21772399b82f2692d7484cdecfed77",
+      "bytes": 5892
+    },
+    {
+      "path": "crates/agent-context-service/tests/read_window_service.rs",
+      "sha256": "c08b5d2f3041c61758d2b4b4298f8b89769b7941eb9876aa1d311de45a23f2b1",
+      "bytes": 92
+    },
+    {
+      "path": "crates/agent-context-service/tests/service.rs",
+      "sha256": "b7bcbdc06d60a149fa51f50e307d94821b9e087dbcb6d91956a1846655e1a245",
+      "bytes": 377
+    },
+    {
+      "path": "crates/agent-contracts/Cargo.toml",
+      "sha256": "ecc5fbb8a9c3d0ff160eccc60396f3a6b97d221c3d22d96137c361aaab5029d5",
+      "bytes": 377
+    },
+    {
+      "path": "crates/agent-contracts/src/approval.rs",
+      "sha256": "5bf7b5f02501057f24abe3e91d194edf650280970805fd2b2f53889d7003aeb4",
+      "bytes": 10953
+    },
+    {
+      "path": "crates/agent-contracts/src/artifact.rs",
+      "sha256": "56b5b552a3668a34634c743bf559f0f5ccf4b09dc6294d33861e3ba9a31a2708",
+      "bytes": 16115
+    },
+    {
+      "path": "crates/agent-contracts/src/cancellation.rs",
+      "sha256": "2a4e357978ab3bee47e74a26b8391c2a63203013dc5db973b6f966e0ef23d472",
+      "bytes": 1671
+    },
+    {
+      "path": "crates/agent-contracts/src/capability.rs",
+      "sha256": "5016d1dff85960c614db2da27240445f98702fb6a3ad3ae338592fb7d0192c41",
+      "bytes": 36338
+    },
+    {
+      "path": "crates/agent-contracts/src/compaction.rs",
+      "sha256": "dca17447e83b7af6cf3c0b5b651c706713b35a2cebacd0ad5bce32fd0928289b",
+      "bytes": 3585
+    },
+    {
+      "path": "crates/agent-contracts/src/context.rs",
+      "sha256": "89708a79c49a6475e0fe251b059baa4147e66384f25dcb9f52ee9dde7b66cbb3",
+      "bytes": 190920
+    },
+    {
+      "path": "crates/agent-contracts/src/discovery.rs",
+      "sha256": "48007a5472e477bea55c9217f618fc94230f0be6045152d702e4be61c5a35eeb",
+      "bytes": 27161
+    },
+    {
+      "path": "crates/agent-contracts/src/error.rs",
+      "sha256": "77bee9185b43d973d9588cf99f84897f8c085e89044d207063fa72b276603f7a",
+      "bytes": 9866
+    },
+    {
+      "path": "crates/agent-contracts/src/event.rs",
+      "sha256": "7b511e02150ffa5257c391010e97456d7687b205896127658f675856a95a3cb0",
+      "bytes": 39615
+    },
+    {
+      "path": "crates/agent-contracts/src/execution_facts.rs",
+      "sha256": "847e1f356fd5a4dbd266e488ba5a479b9bc662e72963d3cdf4b9e80678f579df",
+      "bytes": 30650
+    },
+    {
+      "path": "crates/agent-contracts/src/host_policy.rs",
+      "sha256": "d5eea5d5f4e537027e70e6ce3fea4489bf28d4ef66223c170d0a0fbc70c127a8",
+      "bytes": 17940
+    },
+    {
+      "path": "crates/agent-contracts/src/ids.rs",
+      "sha256": "f139dff7b88b055bdd77b5e895935fd298db7b3ca099ee70d5b6b524ad3b23e8",
+      "bytes": 3739
+    },
+    {
+      "path": "crates/agent-contracts/src/input.rs",
+      "sha256": "fbeacd0100fde7d7c6eb6e0e2734728fdc9fa6a4aad2fa1146d502ba94b418ec",
+      "bytes": 14228
+    },
+    {
+      "path": "crates/agent-contracts/src/jcs.rs",
+      "sha256": "298c66d5e9320a3a089ed4563db0015d12bb1304bf8bbeb73661831e48096440",
+      "bytes": 13319
+    },
+    {
+      "path": "crates/agent-contracts/src/label.rs",
+      "sha256": "222af4f99e46787b2f8a4f20e7b6491d7ebaefe9c31b3679f1916110c41ac1c9",
+      "bytes": 6525
+    },
+    {
+      "path": "crates/agent-contracts/src/lib.rs",
+      "sha256": "9cd84ae6356b198a70c6e57d999a94b7132cdfd885c3355682e09f8f9f9f683e",
+      "bytes": 1464
+    },
+    {
+      "path": "crates/agent-contracts/src/model.rs",
+      "sha256": "e354c308402d15674e2b0ec0525dd03e1478bfd0bfaf318d63a66c6dde98ee2f",
+      "bytes": 77982
+    },
+    {
+      "path": "crates/agent-contracts/src/model_cache/tests.rs",
+      "sha256": "c664cd126e415fb899d76d783cc064073895e286054765de3a52e18657d72e49",
+      "bytes": 10583
+    },
+    {
+      "path": "crates/agent-contracts/src/model_cache.rs",
+      "sha256": "85c5272ac4f3d7f231adc88cecd2f7ba36bc55cea2151936c411dbef1e58c91e",
+      "bytes": 6371
+    },
+    {
+      "path": "crates/agent-contracts/src/operation.rs",
+      "sha256": "ba4f3d2518048000266fda9f2b51c3cdee1200f2f2b6a08c0ef5f4971a0ca90a",
+      "bytes": 35154
+    },
+    {
+      "path": "crates/agent-contracts/src/plugin.rs",
+      "sha256": "6353090fd31a4b067f9190631367d45e69a4dee972e4d923a6158022426304ad",
+      "bytes": 10286
+    },
+    {
+      "path": "crates/agent-contracts/src/process_session.rs",
+      "sha256": "3a5ca15fd67036a68e8d367543cb2b05f50c749e9fe4a3cafdad6cdf82bee4ff",
+      "bytes": 2397
+    },
+    {
+      "path": "crates/agent-contracts/src/runtime.rs",
+      "sha256": "df8c4c4722ca6a8f0d3069b194f6fb10956fa846b136fd19773defb44ebc3a55",
+      "bytes": 6768
+    },
+    {
+      "path": "crates/agent-contracts/src/runtime_facts.rs",
+      "sha256": "6dd3bada3aca9d4f250a4f77da3c64a16749438cb483ec0d98ec7999d9791508",
+      "bytes": 5815
+    },
+    {
+      "path": "crates/agent-contracts/src/schema_profile.rs",
+      "sha256": "b8cf088a887394195e356c16e8f84f6385ab1f2e293da6303fe0e236c95a4ee1",
+      "bytes": 78634
+    },
+    {
+      "path": "crates/agent-contracts/src/search.rs",
+      "sha256": "afdab3f19a9210d68b1206f66cff70482dd8f84a4ff4f52102484b479b91f132",
+      "bytes": 23017
+    },
+    {
+      "path": "crates/agent-contracts/src/tokens.rs",
+      "sha256": "251c0e07555c33c8eb6dcd0e62bf3af7b0b9d0b787caf6f246cfa379c147bac7",
+      "bytes": 699
+    },
+    {
+      "path": "crates/agent-contracts/src/tool.rs",
+      "sha256": "3aa26b3ba3e6295950d36408e11d869f6ad4f46173ae110564611adf7ee21f2f",
+      "bytes": 180492
+    },
+    {
+      "path": "crates/agent-contracts/src/validation.rs",
+      "sha256": "9f1e96c11ca8d2c248e757048aaa2c21b893db0de4dba986161d201602c93039",
+      "bytes": 36646
+    },
+    {
+      "path": "crates/agent-contracts/tests/verification_progress.rs",
+      "sha256": "f5cb9f508349ddf4d680502b7f232239fa302f1179616279e7f915c0f986be28",
+      "bytes": 1512
+    },
+    {
+      "path": "crates/agent-core/Cargo.toml",
+      "sha256": "acbdb3f1c9b0d48784cd27b276747e280e72154c8271bec7f64c8ec5f1cd2c20",
+      "bytes": 470
+    },
+    {
+      "path": "crates/agent-core/src/approval.rs",
+      "sha256": "2c989af2681cb21647f8d7471c5c85592fb85052dea8e935dd1ea33ac4f5aae1",
+      "bytes": 70134
+    },
+    {
+      "path": "crates/agent-core/src/authority.rs",
+      "sha256": "db16a5b8e2b290eda1dfa2e97d5520b13b72b9fbc1c12e1b094ad6c4fe09bfcb",
+      "bytes": 31395
+    },
+    {
+      "path": "crates/agent-core/src/bin/broker_host.rs",
+      "sha256": "3a12fc8d708f9c335108062ed17a14130016bb124db8777a8987ff5a27ca6834",
+      "bytes": 1105
+    },
+    {
+      "path": "crates/agent-core/src/bin/coordinator_fake.rs",
+      "sha256": "3f4f30386c2ff600f9a6e730490235119f9134ca693f61b797634eb882fa7d99",
+      "bytes": 2562
+    },
+    {
+      "path": "crates/agent-core/src/broker.rs",
+      "sha256": "00275173e0bd3a203688042bad088fba759170fe74de43f6bda5bbd015c44cff",
+      "bytes": 74306
+    },
+    {
+      "path": "crates/agent-core/src/capability_admission.rs",
+      "sha256": "ca6b102331276a1261d260bacb0720213fa34df217017cb25845bc4500c24a0d",
+      "bytes": 21514
+    },
+    {
+      "path": "crates/agent-core/src/capability_state.rs",
+      "sha256": "9402e0bef81c660a69b9387bc21add6ad30bce1030b6a1c873fef7663f3df24b",
+      "bytes": 12820
+    },
+    {
+      "path": "crates/agent-core/src/crash.rs",
+      "sha256": "b3c55ac546adf1ee32615273fd051be27f645d9e50c27e0f03448cc109193fc0",
+      "bytes": 1096
+    },
+    {
+      "path": "crates/agent-core/src/kernel/mod.rs",
+      "sha256": "662cdb5acdd736c4467d0f9f9cfddbbd598fbc62b46d97937d8c9ef076850dbc",
+      "bytes": 87856
+    },
+    {
+      "path": "crates/agent-core/src/kernel/tests.rs",
+      "sha256": "8c771c44e05a44ed837cf6426511574fb55f4d55fbe03aff9b607c3f7a74500b",
+      "bytes": 91321
+    },
+    {
+      "path": "crates/agent-core/src/lib.rs",
+      "sha256": "280d2519cf2e4f46ba228fcfabc4d31dcadc6043f9e1aad0409e122f6689195a",
+      "bytes": 1922
+    },
+    {
+      "path": "crates/agent-core/src/operation.rs",
+      "sha256": "b3671c38f23a05e2d03a15cd4f6361196cc88a4dd52e855dce45062ec476b613",
+      "bytes": 47720
+    },
+    {
+      "path": "crates/agent-core/src/plugin_admission.rs",
+      "sha256": "a866e7a55cd5b1c66e261bf36b70c6eab9183e98a9ce4e811a31b13175c677ad",
+      "bytes": 29802
+    },
+    {
+      "path": "crates/agent-core/src/plugin_state.rs",
+      "sha256": "66f034fe4f9ea5dfd293d78ee12ae5c47e099e6a0b379937ccfc07ec055e7517",
+      "bytes": 6017
+    },
+    {
+      "path": "crates/agent-core/src/port.rs",
+      "sha256": "54fca8c7b99454ab5bd4a5b813b571dbe151b34942e3a38a9b898fc4d371ab68",
+      "bytes": 131934
+    },
+    {
+      "path": "crates/agent-core/tests/broker_host_coordinator.rs",
+      "sha256": "613c864b613a3b02ef7fde9f232a0fd7c66c09f5246326926022bba64a71ff8f",
+      "bytes": 18320
+    },
+    {
+      "path": "crates/agent-eval/Cargo.toml",
+      "sha256": "a86874be5e7419f8013cde57643cdc1a2d8876b859e792f3a3ca954568bf38d8",
+      "bytes": 826
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/horizon_long/src/auth.rs",
+      "sha256": "5d54e1aad3a62f48bb47c312ab694a4cef79d605bacf2d75031ef19b2be8342f",
+      "bytes": 272
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/horizon_long/src/session.rs",
+      "sha256": "85660ed63575a025b9de974902735f82685f122a15cc56c1fe9a030696bfa2c4",
+      "bytes": 121
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/horizon_long/src/tests.rs",
+      "sha256": "03a31c8642e2ff40905b56f5ddc5cf664bf7d221ace162f9dde3338875ed6b6d",
+      "bytes": 336
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/horizon_long/src/token.rs",
+      "sha256": "0b58ffd77f3395ad8a3b8cfee60498f697a7a5f53f57d2df8f4f457dfcf48150",
+      "bytes": 453
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/horizon_short/src/auth.rs",
+      "sha256": "f3adaa12ab6806b006e4726de815add151d2f128f1bb1581748c5edaf71759ba",
+      "bytes": 164
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/horizon_short/src/session.rs",
+      "sha256": "808507fa79a129ae856168f2a3c361660dd0ba0395961a7fdc160a14515a4e69",
+      "bytes": 106
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/horizon_short/src/tests.rs",
+      "sha256": "e60e957cc8291efe742f32cc77ca270113f6a5eef6d6f168cfe3b9e6593d7856",
+      "bytes": 186
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/horizon_short/src/token.rs",
+      "sha256": "d23e94939b243a7d022ae9081dd4106ee9024d5750e10f1c6920874d84084190",
+      "bytes": 251
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/long_refactor/src/auth.rs",
+      "sha256": "5775662e13c7efe2f6cbe510abab7bb9840756f99efea52cb858ceadac5ee40e",
+      "bytes": 179
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/long_refactor/src/session.rs",
+      "sha256": "85660ed63575a025b9de974902735f82685f122a15cc56c1fe9a030696bfa2c4",
+      "bytes": 121
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/long_refactor/src/tests.rs",
+      "sha256": "311e4532a75f60d1bb4f8b1b780c1f65cd033a5086c00be03f698746e67cc774",
+      "bytes": 192
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/long_refactor/src/token.rs",
+      "sha256": "0b58ffd77f3395ad8a3b8cfee60498f697a7a5f53f57d2df8f4f457dfcf48150",
+      "bytes": 453
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/long_refactor_relitigate/src/auth.rs",
+      "sha256": "5d54e1aad3a62f48bb47c312ab694a4cef79d605bacf2d75031ef19b2be8342f",
+      "bytes": 272
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/long_refactor_relitigate/src/session.rs",
+      "sha256": "85660ed63575a025b9de974902735f82685f122a15cc56c1fe9a030696bfa2c4",
+      "bytes": 121
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/long_refactor_relitigate/src/tests.rs",
+      "sha256": "03a31c8642e2ff40905b56f5ddc5cf664bf7d221ace162f9dde3338875ed6b6d",
+      "bytes": 336
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/long_refactor_relitigate/src/token.rs",
+      "sha256": "0b58ffd77f3395ad8a3b8cfee60498f697a7a5f53f57d2df8f4f457dfcf48150",
+      "bytes": 453
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/noise_recovery/src/parse.rs",
+      "sha256": "50543a1998d0c6fc5e1cd4ec89dd6988311b8611edb765e91a62943596f8b935",
+      "bytes": 155
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/noise_repeat_fail/src/parse.rs",
+      "sha256": "50543a1998d0c6fc5e1cd4ec89dd6988311b8611edb765e91a62943596f8b935",
+      "bytes": 155
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/semantic_recall/src/protocol.rs",
+      "sha256": "e93a902abc2d308de95fdda70f03e2715828b98ac01c230262b89ab282858bf9",
+      "bytes": 691
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/semantic_recall_fallback/src/store.rs",
+      "sha256": "4568158de09dee7a468fc6cb8b233b7d393e176f5ac9fca7a6e575934bd4c0ee",
+      "bytes": 462
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/supersession/src/config.rs",
+      "sha256": "fda830c7b296384e8580ded8f4c517460d6d35f47972a0c31665131092632f4c",
+      "bytes": 346
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/supersession_leak/src/config.rs",
+      "sha256": "fda830c7b296384e8580ded8f4c517460d6d35f47972a0c31665131092632f4c",
+      "bytes": 346
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/task_switch/src/auth.rs",
+      "sha256": "d5625f560ed498535febc76e977b811830b1aa52d5e2dee350cd64b47ffa1ce6",
+      "bytes": 136
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/task_switch/src/billing.rs",
+      "sha256": "78d016b2bb19168ce712965cc165483ba1296f989e8edd5b9096138c6b195e3b",
+      "bytes": 136
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/task_switch_long_b/src/auth.rs",
+      "sha256": "d5625f560ed498535febc76e977b811830b1aa52d5e2dee350cd64b47ffa1ce6",
+      "bytes": 136
+    },
+    {
+      "path": "crates/agent-eval/context-bench/golden/task_switch_long_b/src/billing.rs",
+      "sha256": "78d016b2bb19168ce712965cc165483ba1296f989e8edd5b9096138c6b195e3b",
+      "bytes": 136
+    },
+    {
+      "path": "crates/agent-eval/context-bench/seeds/authbox/src/auth.rs",
+      "sha256": "f26ebe7231de4f80e9652cbc477757b764f7f73b635bdc82ae28a5969c0d124f",
+      "bytes": 163
+    },
+    {
+      "path": "crates/agent-eval/context-bench/seeds/authbox/src/session.rs",
+      "sha256": "0e7a114e5a0985aabc54227410b6dfc7a46716b6ab9994f912c090dfc2c626f0",
+      "bytes": 105
+    },
+    {
+      "path": "crates/agent-eval/context-bench/seeds/authbox/src/tests.rs",
+      "sha256": "e60e957cc8291efe742f32cc77ca270113f6a5eef6d6f168cfe3b9e6593d7856",
+      "bytes": 186
+    },
+    {
+      "path": "crates/agent-eval/context-bench/seeds/authbox/src/token.rs",
+      "sha256": "61d40b4f8ce84806f945af09a237afedd97287a71fac819338eb1dd273ba2265",
+      "bytes": 250
+    },
+    {
+      "path": "crates/agent-eval/context-bench/seeds/config/src/config.rs",
+      "sha256": "c51ce2d2c4b9d3fe78c42c76be30dad17d5eef34a17cf9e7d423004b7583de82",
+      "bytes": 183
+    },
+    {
+      "path": "crates/agent-eval/context-bench/seeds/config_leak/src/config.rs",
+      "sha256": "b6880cba2833398c84509381a5cf93a8800061d97bf6acf1afcbcebc415d15c1",
+      "bytes": 237
+    },
+    {
+      "path": "crates/agent-eval/context-bench/seeds/fallback/src/store.rs",
+      "sha256": "f2db7d49034cd97029e725d851232b50e4159c7f04dffac93a40cf297ffa8878",
+      "bytes": 281
+    },
+    {
+      "path": "crates/agent-eval/context-bench/seeds/noise/src/dump.rs",
+      "sha256": "e370e57ba85b816ee7faa3bca209054139408e4445fd776f9e0cfb379736b635",
+      "bytes": 317
+    },
+    {
+      "path": "crates/agent-eval/context-bench/seeds/noise/src/parse.rs",
+      "sha256": "5a4a554d4fcef70864492dd31a725ab5e5bf0fad196640deb59ac6c1fc2a4e9f",
+      "bytes": 159
+    },
+    {
+      "path": "crates/agent-eval/context-bench/seeds/protocol/src/protocol.rs",
+      "sha256": "5fb28ca7e3bdf1e8e8417fdaa52416575bf3d5fe9c052badf59c284244c6551a",
+      "bytes": 290
+    },
+    {
+      "path": "crates/agent-eval/context-bench/seeds/switch/src/auth.rs",
+      "sha256": "54b6a7cbdc9e6dcb54a8501617eb4db8c2964685c9bfecff4d69df02b2aa45c8",
+      "bytes": 60
+    },
+    {
+      "path": "crates/agent-eval/context-bench/seeds/switch/src/billing.rs",
+      "sha256": "77179751df48d83af5ca7b8ae87e5c089ae6969fbeab999c9aabe580b90e4704",
+      "bytes": 140
+    },
+    {
+      "path": "crates/agent-eval/context-mech/golden/late_semantic_constraint/src/protocol.rs",
+      "sha256": "e93a902abc2d308de95fdda70f03e2715828b98ac01c230262b89ab282858bf9",
+      "bytes": 691
+    },
+    {
+      "path": "crates/agent-eval/context-mech/golden/no_semantic_episode/src/parse.rs",
+      "sha256": "50543a1998d0c6fc5e1cd4ec89dd6988311b8611edb765e91a62943596f8b935",
+      "bytes": 155
+    },
+    {
+      "path": "crates/agent-eval/context-mech/golden/resume_operational_state/src/auth.rs",
+      "sha256": "d5625f560ed498535febc76e977b811830b1aa52d5e2dee350cd64b47ffa1ce6",
+      "bytes": 136
+    },
+    {
+      "path": "crates/agent-eval/context-mech/golden/resume_operational_state/src/billing.rs",
+      "sha256": "78d016b2bb19168ce712965cc165483ba1296f989e8edd5b9096138c6b195e3b",
+      "bytes": 136
+    },
+    {
+      "path": "crates/agent-eval/context-mech/seeds/noise/src/dump.rs",
+      "sha256": "e370e57ba85b816ee7faa3bca209054139408e4445fd776f9e0cfb379736b635",
+      "bytes": 317
+    },
+    {
+      "path": "crates/agent-eval/context-mech/seeds/noise/src/parse.rs",
+      "sha256": "5a4a554d4fcef70864492dd31a725ab5e5bf0fad196640deb59ac6c1fc2a4e9f",
+      "bytes": 159
+    },
+    {
+      "path": "crates/agent-eval/context-mech/seeds/protocol/src/protocol.rs",
+      "sha256": "5fb28ca7e3bdf1e8e8417fdaa52416575bf3d5fe9c052badf59c284244c6551a",
+      "bytes": 290
+    },
+    {
+      "path": "crates/agent-eval/context-mech/seeds/switch/src/auth.rs",
+      "sha256": "54b6a7cbdc9e6dcb54a8501617eb4db8c2964685c9bfecff4d69df02b2aa45c8",
+      "bytes": 60
+    },
+    {
+      "path": "crates/agent-eval/context-mech/seeds/switch/src/billing.rs",
+      "sha256": "77179751df48d83af5ca7b8ae87e5c089ae6969fbeab999c9aabe580b90e4704",
+      "bytes": 140
+    },
+    {
+      "path": "crates/agent-eval/longflow/seeds/protocol/src/protocol.rs",
+      "sha256": "5fb28ca7e3bdf1e8e8417fdaa52416575bf3d5fe9c052badf59c284244c6551a",
+      "bytes": 290
+    },
+    {
+      "path": "crates/agent-eval/src/acceptance.rs",
+      "sha256": "9eb5ef806d3d32f7472c34110362d22f1268647b53023d4defe4b8e6723abd71",
+      "bytes": 8109
+    },
+    {
+      "path": "crates/agent-eval/src/analysis.rs",
+      "sha256": "48ff926c85a357fa58f00b11a022da227c6d8eb63d2729c1bba70144a49a698f",
+      "bytes": 51798
+    },
+    {
+      "path": "crates/agent-eval/src/bundle.rs",
+      "sha256": "9e9ecd0857888f67307e1bb8493e2fbada91d84c6994a68422820ba10273d86a",
+      "bytes": 60555
+    },
+    {
+      "path": "crates/agent-eval/src/context_bench.rs",
+      "sha256": "89fb4ef4a51fbc6fc54afd0ebd993d48c4bc547f9cecf7f6318ec78c24c879a1",
+      "bytes": 34285
+    },
+    {
+      "path": "crates/agent-eval/src/context_mech.rs",
+      "sha256": "78237eac695e0103d853401bbf8f37856b910388761f7c8b017e9aa48fae972f",
+      "bytes": 8237
+    },
+    {
+      "path": "crates/agent-eval/src/convergence_bench.rs",
+      "sha256": "0f2c30a38fd8b3600b3f54de9e6c3094e169e13fa5313c8e82e1c5cc872eabe5",
+      "bytes": 16488
+    },
+    {
+      "path": "crates/agent-eval/src/doctor.rs",
+      "sha256": "f3c0716e4e25a7f05b0b10f9719ed7d80126aa35def14471d3a9d0ced4706cb0",
+      "bytes": 18807
+    },
+    {
+      "path": "crates/agent-eval/src/driver.rs",
+      "sha256": "0fb1ccefc87eeb1d8aac58d8dc011a3e711f84e243aae0974c1d6aa1a9ff41cb",
+      "bytes": 11712
+    },
+    {
+      "path": "crates/agent-eval/src/envfile.rs",
+      "sha256": "cd970a4efe12ef8ba807f63eca23bee1de3524b9550b9285a16b6b81cccc4fc7",
+      "bytes": 7498
+    },
+    {
+      "path": "crates/agent-eval/src/fixture_driver.rs",
+      "sha256": "714281b3dfcce314df3e730c16cad9cd1aeb6b94b1369a28b7716eb85268c343",
+      "bytes": 89666
+    },
+    {
+      "path": "crates/agent-eval/src/harvest.rs",
+      "sha256": "a8c1405b66c9e02c6fe84521310c94af85b6c2e4dc958d408d481fd8541515b6",
+      "bytes": 26446
+    },
+    {
+      "path": "crates/agent-eval/src/hygiene.rs",
+      "sha256": "57fea44ea8e305686a9ec9780fe6d9436101997a2d65c6544be16c7509ca5cc6",
+      "bytes": 16652
+    },
+    {
+      "path": "crates/agent-eval/src/long_live.rs",
+      "sha256": "05bae676bc6de3798829a6e146094cb366fd1a3df68b2d70e04c880377a9ec57",
+      "bytes": 163153
+    },
+    {
+      "path": "crates/agent-eval/src/long_task.rs",
+      "sha256": "2aa559a316a7926ee9e2806e6f1e062428604ce1ef89e3d5dc708364fd47d72d",
+      "bytes": 45205
+    },
+    {
+      "path": "crates/agent-eval/src/longflow.rs",
+      "sha256": "5847aa7cbd8988b912d046cb2a0432c5cb4c006635f4f905e02a9507414c1e48",
+      "bytes": 2988
+    },
+    {
+      "path": "crates/agent-eval/src/m15_pack.rs",
+      "sha256": "4ee2adcc9b640ae24564e58e08ff98e32f551506e3295da1480640c75ce3d312",
+      "bytes": 64186
+    },
+    {
+      "path": "crates/agent-eval/src/m15_report.rs",
+      "sha256": "9bcc1b50458df4a34ff60b81420c30205fa0d214cb0ae06960ad261cb837aabd",
+      "bytes": 62701
+    },
+    {
+      "path": "crates/agent-eval/src/main.rs",
+      "sha256": "c8d668c3018bd006b5d8a7aa06e797422bd1ef5f69284b9c71245ae3e54a5bfe",
+      "bytes": 146560
+    },
+    {
+      "path": "crates/agent-eval/src/metrics.rs",
+      "sha256": "57683d84503856e1d3225aae7d49939692aed24db8c050062ed3ed4b6abb477c",
+      "bytes": 170561
+    },
+    {
+      "path": "crates/agent-eval/src/mock_model.rs",
+      "sha256": "2dfc7d9c7efa971f4430c675d73277912a93ad6a6d6e5dcfff784626e137d5ae",
+      "bytes": 6576
+    },
+    {
+      "path": "crates/agent-eval/src/pilot.rs",
+      "sha256": "ad49a8a35346a3132a116a208ee9e11e27ef715d1e2c0dbe1a27bffa8d8ff358",
+      "bytes": 27564
+    },
+    {
+      "path": "crates/agent-eval/src/platform_closure.rs",
+      "sha256": "5ab1a95c382f9501da4aa96922a625d668899b3f04d9671ead2a6fd8b3415bcd",
+      "bytes": 72251
+    },
+    {
+      "path": "crates/agent-eval/src/platform_closure_m13.rs",
+      "sha256": "abcb5ac323c4ed6be54614ff8480f3e825f6a0afaae6143d2099f43507ce67ec",
+      "bytes": 28497
+    },
+    {
+      "path": "crates/agent-eval/src/retrieval.rs",
+      "sha256": "2610cec242b2383bc424b6f4a0c9d255b27034f21d4cc958acf58dd4af03fd36",
+      "bytes": 15801
+    },
+    {
+      "path": "crates/agent-eval/src/suite.rs",
+      "sha256": "c6fcdcf81606a768958dbda2d39cca711e24b5d2e08fa9762a143fd8f974f97f",
+      "bytes": 43007
+    },
+    {
+      "path": "crates/agent-eval/src/task.rs",
+      "sha256": "154f71770be35fbb3b5902d8b7be38e7726ac776cdc7260aac7c03f68ec5c00d",
+      "bytes": 2719
+    },
+    {
+      "path": "crates/agent-eval/src/tool_edit_gate.rs",
+      "sha256": "8888d4e089d59b0b131749136f91df4f3742ec063f124a9966a072e58e9bd8fc",
+      "bytes": 79157
+    },
+    {
+      "path": "crates/agent-eval/src/tool_edit_pack.rs",
+      "sha256": "104bf634d72d3344e97b68be3c2bc6224a7be01e1ad023efdd2e9cd77b8ebf50",
+      "bytes": 26192
+    },
+    {
+      "path": "crates/agent-eval/src/verify_route.rs",
+      "sha256": "38d64c8fb66b6b5de8038ec6edebc387b7556f5357eba0a2c45f935087f9b11b",
+      "bytes": 26490
+    },
+    {
+      "path": "crates/agent-eval/src/workload.rs",
+      "sha256": "1a70bdb1875eebda54ea5d3b742cacdfc16381872f3d11eca8046513a9a9b8b6",
+      "bytes": 37216
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/openai-wire-tool-names/expected/src/lib.rs",
+      "sha256": "79cf3ba13d56c10ffdefaca2704afc437da4c966f2bee64fbc1f19bb06bbc4bc",
+      "bytes": 1073
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/openai-wire-tool-names/hidden/tests/hidden.rs",
+      "sha256": "cc06a4543d54e68067dfb5c08dbfe41e53c8f1c86b09d18f917a9fbead3f96a4",
+      "bytes": 770
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/openai-wire-tool-names/seed/Cargo.toml",
+      "sha256": "9620fd633d79f251556d8ab2fcf035f849acba4e8a524b5fc304ed73ecb89e48",
+      "bytes": 112
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/openai-wire-tool-names/seed/src/lib.rs",
+      "sha256": "c25a95f2449cc9e0cea5e3c6521917e3117b1a35fd2ca99dd5f47c30e093057e",
+      "bytes": 637
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/rust-grep-cooperative-cancel/expected/src/lib.rs",
+      "sha256": "c5ca3250541c33908608bf5664e9ee141ebcd467b646dd733475877c447b9ce4",
+      "bytes": 1617
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/rust-grep-cooperative-cancel/hidden/tests/hidden.rs",
+      "sha256": "2f8e6d83ced5a2595f85745751b5e1473854b2a8f5574848dc52f2331d26eba6",
+      "bytes": 1214
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/rust-grep-cooperative-cancel/seed/Cargo.toml",
+      "sha256": "fe825e9708a5637c3f2eecfeba59cd9da76af1addef0f5c5ece555cb9e9ef900",
+      "bytes": 118
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/rust-grep-cooperative-cancel/seed/src/lib.rs",
+      "sha256": "b66347bdd67551e8f7ddb633f26d967d1dbe6b9ace44a8a6df5dbc58a13ba2e1",
+      "bytes": 1473
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/rust-jcs-canonical-objects/expected/src/lib.rs",
+      "sha256": "479837d48e263a40f270aa17eba5895bb6b8eae1958acd38041e7ea82396e682",
+      "bytes": 1858
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/rust-jcs-canonical-objects/hidden/tests/hidden.rs",
+      "sha256": "13cea3251dbbc5838464fc8146f24c8a509f8cd467498e7c75dabafce6a80394",
+      "bytes": 551
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/rust-jcs-canonical-objects/seed/Cargo.toml",
+      "sha256": "ca6ce5ed3b9eb94f54f6f76a05003917368bb4915b7a0020abea6fd801b66d5b",
+      "bytes": 116
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/rust-jcs-canonical-objects/seed/src/lib.rs",
+      "sha256": "eb29491fcd16a3efc5873b344d06e2c3c94a79cfaaa3316edd6bd99dffeea4aa",
+      "bytes": 1059
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/uuid-parity-keys/expected/src/lib.rs",
+      "sha256": "d4fb08c967885ed3d560f5c8c875596a5030eb3c7633f9b55e89ec59b7a9940c",
+      "bytes": 1260
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/uuid-parity-keys/hidden/tests/hidden.rs",
+      "sha256": "51090107a7159c5c36bde59661d6705fe38915619b271cfb26e8d9ac6f0f7353",
+      "bytes": 572
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/uuid-parity-keys/seed/Cargo.toml",
+      "sha256": "391e5af5547e07f91668927c2b44c76a2f881c6f5ba53ef23df92d945ffe91b8",
+      "bytes": 111
+    },
+    {
+      "path": "crates/agent-eval/suite/tasks/uuid-parity-keys/seed/src/lib.rs",
+      "sha256": "14a49ad8d724ec33f1ee51eadf89862b77c9993cf3b5c03864447f76a118fc8e",
+      "bytes": 908
+    },
+    {
+      "path": "crates/agent-host/Cargo.toml",
+      "sha256": "599ff4df8270935247330561eb84e33b2a38e9a7f64dd04c704608b13017e5f7",
+      "bytes": 1283
+    },
+    {
+      "path": "crates/agent-host/src/config.rs",
+      "sha256": "5d2e4d94a1083e25940d5023dd5aa2762ca2d7406f10b61e7b26cab4fd95028a",
+      "bytes": 13767
+    },
+    {
+      "path": "crates/agent-host/src/decode_tests.rs",
+      "sha256": "d878980627e2d152bd5d2a06b122b108071d08103d21ad928057086a8d9ada44",
+      "bytes": 4870
+    },
+    {
+      "path": "crates/agent-host/src/lib.rs",
+      "sha256": "2f8138b04c61928e6dbd8f492405a34dc3e94cc06fb07ec129d5362bbb70474a",
+      "bytes": 64332
+    },
+    {
+      "path": "crates/agent-host/src/main.rs",
+      "sha256": "45e9a919ee97132306a3a198bf29966faee223c1c424e7d89fe4fe47ea5eeaf3",
+      "bytes": 19493
+    },
+    {
+      "path": "crates/agent-host/src/winpipe.rs",
+      "sha256": "12aaae7ae92b3bdcaa6e00c89409b4ac734c4b4f26bed8e727f3ab788e49cd54",
+      "bytes": 18184
+    },
+    {
+      "path": "crates/agent-host/tests/host_config.rs",
+      "sha256": "0c112dfd42174f5991f70ed38e75ca3286d244d6764131c066a0aca49260736b",
+      "bytes": 6823
+    },
+    {
+      "path": "crates/agent-host/tests/host_e2e.rs",
+      "sha256": "212d75776c2b690775eb40b77a0800b6de9f63aad74734eb92223e2879f804c1",
+      "bytes": 95233
+    },
+    {
+      "path": "crates/agent-host/tests/host_process_variant.rs",
+      "sha256": "89cdfd701f6394f0081d28ce39d744bffbd72e11d5e3883f9fd81469037bae21",
+      "bytes": 47411
+    },
+    {
+      "path": "crates/agent-host/tests/host_restore.rs",
+      "sha256": "f38a5699f60a28a85546c4083cb3c676aba509a9c5bebd205b70c2fa9a9ded22",
+      "bytes": 13516
+    },
+    {
+      "path": "crates/agent-host/tests/host_t7_journey.rs",
+      "sha256": "61d0b087de4d21f3c26fcaffb0c68952c0cef466d6eacf03acd383bf3a528c05",
+      "bytes": 68741
+    },
+    {
+      "path": "crates/agent-platform-protocol/Cargo.toml",
+      "sha256": "56f0b06c8f0b5b390ffadb13f66ae1080b073986227c3d7c8211ff4dfef6fe69",
+      "bytes": 360
+    },
+    {
+      "path": "crates/agent-platform-protocol/src/contract.rs",
+      "sha256": "00888c9a7ae4d8afba8704244003b07eb314139e3b8293c9c43ffd996e7872ec",
+      "bytes": 50383
+    },
+    {
+      "path": "crates/agent-platform-protocol/src/digest.rs",
+      "sha256": "5f0df69e66f95d6a67f2efa5e05ed65e39e279df2572c7aeaadc2d9e013bdbf4",
+      "bytes": 3850
+    },
+    {
+      "path": "crates/agent-platform-protocol/src/error.rs",
+      "sha256": "1c45e0b541ad7d6cc8e6df4bc7b4551990d4c450fc4a2e696eaaedebf194fd52",
+      "bytes": 4022
+    },
+    {
+      "path": "crates/agent-platform-protocol/src/ids.rs",
+      "sha256": "ad4997259379716b164c3b593ad50c9860f225577ed521e60463a7bf70b8a5f8",
+      "bytes": 2506
+    },
+    {
+      "path": "crates/agent-platform-protocol/src/json.rs",
+      "sha256": "5be3a0827aa2cd98d86505a9524504a58ab46dd1f5607486951564c7bd37e3b8",
+      "bytes": 19203
+    },
+    {
+      "path": "crates/agent-platform-protocol/src/lib.rs",
+      "sha256": "1bf6c4104224820a22fc01c4858617ab5c09572258c3f5795da0fc5578ed802a",
+      "bytes": 1659
+    },
+    {
+      "path": "crates/agent-platform-protocol/src/operation.rs",
+      "sha256": "0773b9bb8e42d0d89028893b065c45b2d1b6641c7406085d691cba8902374375",
+      "bytes": 22329
+    },
+    {
+      "path": "crates/agent-platform-protocol/src/validation.rs",
+      "sha256": "5a9b8c47ae1bb46264a627e40c78a6314894bce7999897299750b10d3ed00087",
+      "bytes": 2592
+    },
+    {
+      "path": "crates/agent-platform-protocol/src/work.rs",
+      "sha256": "c3907521e9907d2666d515d430adbbaa41c26e6ca046f9dce4355383c1f8f827",
+      "bytes": 148573
+    },
+    {
+      "path": "crates/agent-platform-protocol/tests/work_fixtures.rs",
+      "sha256": "57c4bd24f787943c52416cfa45bd7ac11a1ecad2fbab82c9ad5a991c81c78209",
+      "bytes": 22128
+    },
+    {
+      "path": "crates/agent-process/Cargo.toml",
+      "sha256": "617788d14921cc1652df24ba1e71070a87afc19bbe7c2bd9767be3c89e391eb4",
+      "bytes": 863
+    },
+    {
+      "path": "crates/agent-process/src/bin/mock_host.rs",
+      "sha256": "3eb35e0001536f87585c957872287734ca8ed95377e740935c4833aec157af3f",
+      "bytes": 34187
+    },
+    {
+      "path": "crates/agent-process/src/bin/sandbox_probe.rs",
+      "sha256": "e1b25381038a252394893a7a224fa91d205f347c38aa71779bcc9356dfa9159e",
+      "bytes": 23790
+    },
+    {
+      "path": "crates/agent-process/src/command_child.rs",
+      "sha256": "05151ecfd84f37db1ac3730a7f7acb36fb1dce0e5b201f0794de698128b42fa4",
+      "bytes": 7414
+    },
+    {
+      "path": "crates/agent-process/src/contained_spawn.rs",
+      "sha256": "7a1419d45c3acff5cb1c3f518ff425a238593a072e5fb62b0ca24329d26c8e23",
+      "bytes": 18030
+    },
+    {
+      "path": "crates/agent-process/src/frame.rs",
+      "sha256": "a07a43e6890f553bd008f72cec811b813145f9c45bc754e655907dbb0d28fc5a",
+      "bytes": 12973
+    },
+    {
+      "path": "crates/agent-process/src/health.rs",
+      "sha256": "67af493e3abafb40715c833208cb5c8450763afab3bc074e0c24b67d7df2c7e0",
+      "bytes": 6950
+    },
+    {
+      "path": "crates/agent-process/src/host.rs",
+      "sha256": "254913678da70a00eb09fbe2adf80d8a7e62e8a2be87ba8dd5af47a615698fb3",
+      "bytes": 92493
+    },
+    {
+      "path": "crates/agent-process/src/integrity.rs",
+      "sha256": "6817f6813011ae5be940e100a527e0d08d3f9d5f6c50d20f34555b6afce283f3",
+      "bytes": 11207
+    },
+    {
+      "path": "crates/agent-process/src/landlock.rs",
+      "sha256": "1763527daed9ac428e3098ad901fb27e9b323e88af4fe86b4c0d9a7ee80a440c",
+      "bytes": 18557
+    },
+    {
+      "path": "crates/agent-process/src/lib.rs",
+      "sha256": "fc9d08466849cfa0c3b12c3665eedbdfb8480c9a14833d5f093112a41f676b18",
+      "bytes": 2614
+    },
+    {
+      "path": "crates/agent-process/src/lifecycle.rs",
+      "sha256": "922bf127bde1f4ea22ad11b755186cd47bed235e7d59b4b69fa22b5e5d485326",
+      "bytes": 26144
+    },
+    {
+      "path": "crates/agent-process/src/session.rs",
+      "sha256": "8e5268930de95fe77a6512521ca55cd188878b7b19331ad48652f228b9851251",
+      "bytes": 14633
+    },
+    {
+      "path": "crates/agent-process/src/supervisor.rs",
+      "sha256": "8aa9265a581455564616753b65a7856820e8e4f683599edb13cd6b16f6c7a050",
+      "bytes": 14532
+    },
+    {
+      "path": "crates/agent-process/src/watchdog.rs",
+      "sha256": "48c3d081cc6edd330de616c82eda75b04d6c3876225260ed2f10e2d00a2082fa",
+      "bytes": 18469
+    },
+    {
+      "path": "crates/agent-process/tests/common/mod.rs",
+      "sha256": "2dcf81c1ad73ea7e56071be5ae4a002637e2d1a38af15cea76ec41a2a7abae90",
+      "bytes": 579
+    },
+    {
+      "path": "crates/agent-process/tests/containment.rs",
+      "sha256": "66fe73d6add5742d529cddec46be7debdb9526db93dd1e7c49b6c4f42545b0da",
+      "bytes": 14784
+    },
+    {
+      "path": "crates/agent-process/tests/host.rs",
+      "sha256": "1ba5489e682dfc3f29af030840500b38734443c1dd73cb0fd966a99b2539e8b8",
+      "bytes": 30883
+    },
+    {
+      "path": "crates/agent-process/tests/integrity.rs",
+      "sha256": "1925677c1b6e3e60961de909da45ebc0dbe75f1bd8c6dcbf0ddc276140e0d55f",
+      "bytes": 6928
+    },
+    {
+      "path": "crates/agent-process/tests/landlock.rs",
+      "sha256": "19b7a2b6ef7bc4a813a6997b3272365ae9577bd9d37b9d0263401f0b0d0ffddb",
+      "bytes": 8234
+    },
+    {
+      "path": "crates/agent-process/tests/process_groups.rs",
+      "sha256": "9e55a20b6dd5fe1f77b7f540b670d3c9a0fe2a14f3b95364180e388bb3deee67",
+      "bytes": 2716
+    },
+    {
+      "path": "crates/agent-process/tests/rlimits.rs",
+      "sha256": "414f167dec2eff703ded41b2ccd54875b993c1600ee4c374515974b011ea3a35",
+      "bytes": 11295
+    },
+    {
+      "path": "crates/agent-process/tests/sandbox.rs",
+      "sha256": "17b53a31641ca633639f4ad97c1669af371c3b2605c77cab8416ca2e7bde35da",
+      "bytes": 9507
+    },
+    {
+      "path": "crates/agent-process/tests/watchdog.rs",
+      "sha256": "66ad12830fdfbb4dadf78c82f329c19e421e7d1d8e55bb9801cc6f8c111df45f",
+      "bytes": 4378
+    },
+    {
+      "path": "crates/agent-replay/Cargo.toml",
+      "sha256": "53a0be774d375334deeefb1e2a37f841afefbedf170fff4a6e586ad9b3c9c352",
+      "bytes": 514
+    },
+    {
+      "path": "crates/agent-replay/src/facts.rs",
+      "sha256": "e9527ddd582314192bc17adb9f5c4765a58e4e8392e83b2615de7143508fcf46",
+      "bytes": 17856
+    },
+    {
+      "path": "crates/agent-replay/src/frame_report.rs",
+      "sha256": "06eed5748dcb2d1b12ef1598105af6835edb9ea52a0530b1024c1c5c579611bf",
+      "bytes": 22414
+    },
+    {
+      "path": "crates/agent-replay/src/frontier.rs",
+      "sha256": "af7c39ae2608b753d052a9587aebf0527a2d23afbb65f9ac67dca9cb8cd7d623",
+      "bytes": 6541
+    },
+    {
+      "path": "crates/agent-replay/src/lib.rs",
+      "sha256": "80e170e69b9fb4311e66a3d21b3212b4e60f483add15fdf5289c67d08b909a01",
+      "bytes": 69818
+    },
+    {
+      "path": "crates/agent-replay/src/main.rs",
+      "sha256": "b072f5eeaca83a851bb44e70811e6e5caa66cf767847696d562d06b8546cdd7a",
+      "bytes": 10850
+    },
+    {
+      "path": "crates/agent-replay/src/recovery.rs",
+      "sha256": "e006cf1c0bdf2ffb3f871d4fc2901f7f6c919a35252a1bea8263977c5f57ef45",
+      "bytes": 64479
+    },
+    {
+      "path": "crates/agent-replay/src/run_summary.rs",
+      "sha256": "2410b2cd354397920d7297c1ac88ce88a576ee75a60a340960de0d77677d9846",
+      "bytes": 24402
+    },
+    {
+      "path": "crates/agent-replay/src/scenarios.rs",
+      "sha256": "ad0383c0cd36e8ba1acb32b521b8178bf85c651731f492623ef4c985ad9b647b",
+      "bytes": 33560
+    },
+    {
+      "path": "crates/agent-runtime/Cargo.toml",
+      "sha256": "c92e4ec7543b76dfa93ffef5dbfb5c6f7e75e0351dac5858c4966822f1c1346c",
+      "bytes": 768
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/commands.rs",
+      "sha256": "2af491dedcf81d24d2bc6422f1572e8b8e101d51d6cf79e48854a9addbdf11d2",
+      "bytes": 30716
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/lifecycle.rs",
+      "sha256": "5443352f21a881bc343c1b1e56f6fb354d28e14b2ef30ad95452f025202f50ea",
+      "bytes": 34418
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/maintenance.rs",
+      "sha256": "7d79d00787da52f68c5870cf288b86f7b2740f98e160f34470130ed23043147d",
+      "bytes": 77407
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/mod.rs",
+      "sha256": "964e3374b851f1b50d4e85d67b4928a6cb4862b777e51969a956b776cf8780ea",
+      "bytes": 84807
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/model.rs",
+      "sha256": "9e2f4c28413286155ba6223c50ec3292a74f5c1abdd1ae13a05aa3385f52b0dc",
+      "bytes": 166746
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/restore.rs",
+      "sha256": "ee349d12a59ea0959766246b19bb883245911d2d7f79c9828ddb7fa97008c95a",
+      "bytes": 34801
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/restore_tests.rs",
+      "sha256": "d4f0b010229671a0c81706013d88f206521518906043137f41de3514dd7abca6",
+      "bytes": 39788
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/revalidation.rs",
+      "sha256": "92ffc00dbf2f6d58d4349e3a84da74f9c58ea655df47296089142774b24942a8",
+      "bytes": 8266
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/safepoint.rs",
+      "sha256": "c9224238b9c9a046d0e1d65f54346d72ededf4da37585ee0b55d7679a41ee0d7",
+      "bytes": 35692
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/tools.rs",
+      "sha256": "85c2be978e5f6f1a7ed22b18c6eb73b91671aabc21a2a7dc486262cba59e9ecb",
+      "bytes": 124688
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/turn.rs",
+      "sha256": "7a384f49a9926492abb7786081da54c228657aa1b0c86912dd771d906cfa9e6f",
+      "bytes": 184937
+    },
+    {
+      "path": "crates/agent-runtime/src/budget.rs",
+      "sha256": "74740576aa263b3d7eff15aec29005f9bfa0f7ecfbfee5c375209b58d3a2c5a6",
+      "bytes": 20691
+    },
+    {
+      "path": "crates/agent-runtime/src/capability/mod.rs",
+      "sha256": "365b05148a98b0ca293da2f596ca81a2aec3eaf9beb71892247643ce80f1e1e0",
+      "bytes": 105645
+    },
+    {
+      "path": "crates/agent-runtime/src/capability/tests.rs",
+      "sha256": "d7be68e5d480d5d29df55f1e429274da7088728d33622cfca076a83404cc1e0e",
+      "bytes": 45666
+    },
+    {
+      "path": "crates/agent-runtime/src/checkpoint.rs",
+      "sha256": "cb874f939e500a3f70f8d67a0165290faedbec3cdd6bf37fff670125ddc71233",
+      "bytes": 73494
+    },
+    {
+      "path": "crates/agent-runtime/src/command.rs",
+      "sha256": "ea207e6dc47878661c33426def3eee42ee313245b85e6012c0884b89ab59d79b",
+      "bytes": 26846
+    },
+    {
+      "path": "crates/agent-runtime/src/crash.rs",
+      "sha256": "96a486d783b0f93cf3e83206342ffbfe5fffc2c4be1057aec82bc4d0aa6a0988",
+      "bytes": 1173
+    },
+    {
+      "path": "crates/agent-runtime/src/directive.rs",
+      "sha256": "12959c6e3bc1daf4ca253aa969a01f33d152f4149585da343224e715ddda5e4a",
+      "bytes": 6847
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/body_cache.rs",
+      "sha256": "bef6a49b9147ca0d0efe3a98bc0a6bec0597c07b6e0441b051c55682da753710",
+      "bytes": 14767
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/classify.rs",
+      "sha256": "dddde8198caa87a31858c5cc076562c8f008ceb004eb52bb06e55e97a4114dc8",
+      "bytes": 16668
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/freshness.rs",
+      "sha256": "cbdb0e4794a4cc9324857df9a893ed3a755eb11857239084295c4e085e1645a4",
+      "bytes": 29485
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/memo.rs",
+      "sha256": "c2336e9926ef4a7f2ab7c9feaa2ae5e8b81e7b8f975eae38a3cb932e26b84f55",
+      "bytes": 2464
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/mod.rs",
+      "sha256": "6c05bf9a84f54b6b43d2c975cadfdce572bd809c1a9c8ca395acb27e42ebb360",
+      "bytes": 3620
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/needs.rs",
+      "sha256": "51e02d33a6786fd56e318f5b64f533e0ece1a66febc8fea93d5a9dac62a6ec13",
+      "bytes": 5175
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/snapshot.rs",
+      "sha256": "bffbd1117a102f9d5374a58450b092a01f1bbe020abd6c0f86447aa7c8a962d0",
+      "bytes": 2752
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/state.rs",
+      "sha256": "7caa26af20da196b5da2c44a80d7953a58696c2c9d8b7e649281d8c97754e298",
+      "bytes": 152592
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/tests.rs",
+      "sha256": "1a0b002931784001ba0b69aad8d1fff9e720cdc6fabe3c14530a8093d184e1fd",
+      "bytes": 152040
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/validation.rs",
+      "sha256": "3f1a39e393cff6db5f2fb0d4fea6be12c177d3d209abc76d07c393cda62dc676",
+      "bytes": 81477
+    },
+    {
+      "path": "crates/agent-runtime/src/frame.rs",
+      "sha256": "4650a64eab48c9f2b9e7b0ae765b47ed057275010e3c6f1ce479832ea01246fb",
+      "bytes": 35499
+    },
+    {
+      "path": "crates/agent-runtime/src/host.rs",
+      "sha256": "d882b4b8d2972f6c51a7be9cd5de48a8f1b6e1a0aeaea1d071382e5cc7e936fa",
+      "bytes": 13740
+    },
+    {
+      "path": "crates/agent-runtime/src/instance.rs",
+      "sha256": "ca46a1c9e39775997f4fdff9a361a4dfe1596b1bd701aed881dd3b05120b41be",
+      "bytes": 8292
+    },
+    {
+      "path": "crates/agent-runtime/src/lib.rs",
+      "sha256": "2777faf4903352615f651a5fbdde191fbeeda94ed34061632bcb535d7c328d5f",
+      "bytes": 3660
+    },
+    {
+      "path": "crates/agent-runtime/src/modules.rs",
+      "sha256": "559f8aabfaf80af217f7dae444ecf6a4dc7523efb1a6714c944c401342e21020",
+      "bytes": 3734
+    },
+    {
+      "path": "crates/agent-runtime/src/opportunity.rs",
+      "sha256": "526526429eb399326f212f37f0c1de4bcf53e7b8b5a96bc88bc85026855fefe4",
+      "bytes": 17181
+    },
+    {
+      "path": "crates/agent-runtime/src/output.rs",
+      "sha256": "ee92f9d4db7a5e7dbaf5fbff49979a09b2d07187bf6fd3e38dcac8a6ab455fe4",
+      "bytes": 6931
+    },
+    {
+      "path": "crates/agent-runtime/src/platform/session.rs",
+      "sha256": "3fb0363a3d39c5b9eb4cbddb700153a80133fa1dd6c13653f431fe11df0bf9d3",
+      "bytes": 9933
+    },
+    {
+      "path": "crates/agent-runtime/src/platform/work.rs",
+      "sha256": "ecd925f5e2e4fed8752205e2e7a1d11b33839914d9adbc303e7ef8466ad0eb79",
+      "bytes": 91192
+    },
+    {
+      "path": "crates/agent-runtime/src/platform.rs",
+      "sha256": "f9a347b9342fa3a20a464621cb94d139d4d740eadfe5090283798356971d4476",
+      "bytes": 44887
+    },
+    {
+      "path": "crates/agent-runtime/src/plugin.rs",
+      "sha256": "afbab72d89f627cf07f4131b92531d891d67f5f6f0ef774850c6523af0d4fbbe",
+      "bytes": 69162
+    },
+    {
+      "path": "crates/agent-runtime/src/policy.rs",
+      "sha256": "a74787a6cd91b4ae42f25717656a222941292e6144f5d0c402b93ddebcdbf67a",
+      "bytes": 23115
+    },
+    {
+      "path": "crates/agent-runtime/src/process_session_feedback_tests.rs",
+      "sha256": "b13bff5261069961eb78b4ce7c763aea47704c8a85bdebc68a77279f456e22e8",
+      "bytes": 10050
+    },
+    {
+      "path": "crates/agent-runtime/src/prompt.rs",
+      "sha256": "750726ad006ffd40ed78f98f2259919d8e53f41ac5b648aec86a94438731803f",
+      "bytes": 273692
+    },
+    {
+      "path": "crates/agent-runtime/src/prompt_layout_tests.rs",
+      "sha256": "4a22cb6571eaeeae1d6b8dbd8254869d27ed185982f013cd843168e03e37e2b6",
+      "bytes": 9137
+    },
+    {
+      "path": "crates/agent-runtime/src/services.rs",
+      "sha256": "30142e9de46fa1f30c83be06ad81e44a2337f3af62be9a37abb3d7e6c9ff4036",
+      "bytes": 53041
+    },
+    {
+      "path": "crates/agent-runtime/src/sink.rs",
+      "sha256": "ed4594c659ecabb457656888c9abe8e7e7103763836dc8555a0fdc210b8e968c",
+      "bytes": 3235
+    },
+    {
+      "path": "crates/agent-runtime/src/status.rs",
+      "sha256": "f04f3690872c57eaea283ff991788c190432a7317de404f30e5376b1f1bd757b",
+      "bytes": 30075
+    },
+    {
+      "path": "crates/agent-runtime/src/surface.rs",
+      "sha256": "679f41f62773fe153a3ccf2f763f59c041dcba8113aed8ad9790883e3fa10f28",
+      "bytes": 73412
+    },
+    {
+      "path": "crates/agent-runtime/src/task.rs",
+      "sha256": "30e88fc630bcd23b3429dee4fd01ab32dd83e0c962054f9f27cdda1466eb4af3",
+      "bytes": 200214
+    },
+    {
+      "path": "crates/agent-runtime/src/task_progress_budget_tests.rs",
+      "sha256": "43eaf5687821067498d7a80d05105318a08e585a43a46eba5c5448fe17c4c4b9",
+      "bytes": 28895
+    },
+    {
+      "path": "crates/agent-runtime/src/validation_projection_tests.rs",
+      "sha256": "9667a260b82615755e7c489c450c8b18296f2e9a4642d04a79c0cdd2b30eb394",
+      "bytes": 39527
+    },
+    {
+      "path": "crates/agent-runtime/src/verification.rs",
+      "sha256": "9b99bb6e758fbf4ec95d3be436dec7b9b14be6591c67b88a30a48ed946c71621",
+      "bytes": 3120
+    },
+    {
+      "path": "crates/agent-runtime/src/work.rs",
+      "sha256": "869c37cd1ab7f1010a25f8bafe40937ca26c54250405bcfb7e75f8a48c33c888",
+      "bytes": 18006
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/barrier.rs",
+      "sha256": "10c1f2ddbe1b05d9d759f02804617ab6fd085138292906258fa56799f6d414fe",
+      "bytes": 12296
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/budget.rs",
+      "sha256": "8543f393a925a0df027ece53be2e276c45820b48a13412184837dfea1c8480da",
+      "bytes": 4122
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/busy.rs",
+      "sha256": "7a9dc4bbb64e314d47f794c60d3260425dc66e74fd2d07bf770bdab51c6e81c9",
+      "bytes": 5417
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/cold_consumption_ack.rs",
+      "sha256": "9c69ccc3ebf49148475e9c6c40571191238defebbeba5f0ac828b883b0610cec",
+      "bytes": 13551
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/context_ack_usage.rs",
+      "sha256": "b9bc58ac2102236f507376d48cd699e62d65fafa9511ca23026845c77bd67835",
+      "bytes": 15780
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/context_commit.rs",
+      "sha256": "9b90e8bad2216333d51af9881c7a710e13387190248318e468f68c54f921bf62",
+      "bytes": 17172
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/final_pack.rs",
+      "sha256": "e9765ee5efdc5a079149306f066d8e2c870fb7bbc93aca2dcdae820c788ec252",
+      "bytes": 15246
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/focus.rs",
+      "sha256": "7f302ff71b9c17565cc8434fc33630a90aaf29da755b36f03ca2568ac502090c",
+      "bytes": 5255
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/harness.rs",
+      "sha256": "1fc197fb50f85217e608d392929ad1a135aecc315a5351641bc195d6e9722436",
+      "bytes": 65219
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/input.rs",
+      "sha256": "098e28a510f0e95a223d97961bcb32256e8ca00bcdb09c1bca6450bd240d0a33",
+      "bytes": 23596
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/main.rs",
+      "sha256": "ebb8a72b6155b837fafbfb829d1896c4bf12befb449257037665cec9a16d2f67",
+      "bytes": 477
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/materialize_cancel.rs",
+      "sha256": "f21a0958e414455957fe6d83e06611be2346d494e9ed002e75f6175b0e48c217",
+      "bytes": 10106
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/protocol_bodies.rs",
+      "sha256": "19204edac5809362e680b32d2096698cafb875a2bf0e38e173199cfd3eff2e15",
+      "bytes": 11504
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/restore.rs",
+      "sha256": "534a9c08987e99c275d2550f446c898c1875472e7e7ddcfb0febe02e7372f434",
+      "bytes": 5890
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/steering.rs",
+      "sha256": "645e52c9537c5d0a5654af7e51bd5fa6448f90e28f41db7836bbce23c93ad32c",
+      "bytes": 11543
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/surface.rs",
+      "sha256": "c2e7197826af35c1dc93a5ea9b5678266a3ee8fee92352f1a54039bdd0354438",
+      "bytes": 78818
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/work.rs",
+      "sha256": "3779a97918f0cd1cce1897c7c35168c6eba81602538aa909e3cfe5afcfc54004",
+      "bytes": 15207
+    },
+    {
+      "path": "crates/agent-runtime/tests/actor/work_control.rs",
+      "sha256": "22405a6c1d3cfc9b720e919a5e23962446f44fc078cc358d2e0bbb7c2a221a52",
+      "bytes": 18674
+    },
+    {
+      "path": "crates/agent-runtime/tests/approval.rs",
+      "sha256": "fc60081a3d522bb4acd3573189f833c0a9614177ff910b1f24ecbccf7c9afcdd",
+      "bytes": 10900
+    },
+    {
+      "path": "crates/agent-runtime/tests/context_argument_feedback.rs",
+      "sha256": "bd3bedb782e4792bf6bd072aeda1d08c8e193a637f3bc0ec22bdb930d3a905d9",
+      "bytes": 6046
+    },
+    {
+      "path": "crates/agent-runtime/tests/context_pressure_gc.rs",
+      "sha256": "fb323e7259242ffdf9b2dd046884f15e0c1ec30a9f596f8bcfbf22646082a151",
+      "bytes": 19052
+    },
+    {
+      "path": "crates/agent-runtime/tests/failure_working_set_feedback.rs",
+      "sha256": "6636301c03b2d0c01ce003f22e3a23537bd1f7caaa16e3a035899388aa41aa87",
+      "bytes": 7092
+    },
+    {
+      "path": "crates/agent-runtime/tests/fs_read_exposure_feedback.rs",
+      "sha256": "fdce210fe214cf57e44e7a27be2807ba7b9b4eabe186ad885cf79f99b8dd666a",
+      "bytes": 12366
+    },
+    {
+      "path": "crates/agent-runtime/tests/fs_read_feedback_budget.rs",
+      "sha256": "f9af82645879af2abb88c45daddff59da6e68f1d08343c2f67df07322dc2a4e2",
+      "bytes": 21458
+    },
+    {
+      "path": "crates/agent-runtime/tests/fs_read_protocol_exposure.rs",
+      "sha256": "dfce82704f692fbb09d62e7fc1658b2b4491dbb37ec65e7239c331bd4514e2be",
+      "bytes": 5863
+    },
+    {
+      "path": "crates/agent-runtime/tests/git_optional_operator_closure.rs",
+      "sha256": "6f186ab2f9e99ca932e91d28f70bf02cad95eca6d9b9a06c5fb9a1ad4ad9fd29",
+      "bytes": 7266
+    },
+    {
+      "path": "crates/agent-runtime/tests/git_recovery_feedback.rs",
+      "sha256": "d8b5fe3694d22b95714b8992eb4cab8cfd8180284889d2ef330b049dfd1341cb",
+      "bytes": 8608
+    },
+    {
+      "path": "crates/agent-runtime/tests/host/capability.rs",
+      "sha256": "21e26fd45a3b60401faa24769d05c211a152e95da1d77cbce895a12ca62d77ed",
+      "bytes": 13456
+    },
+    {
+      "path": "crates/agent-runtime/tests/host/catalog.rs",
+      "sha256": "9a49171d6f369178e76f86ccd9bce593cbcc6c00f955c0e81583210872e64456",
+      "bytes": 8460
+    },
+    {
+      "path": "crates/agent-runtime/tests/host/harness.rs",
+      "sha256": "4f77b6226bdb0b691ffa2d79fdbdb0d2f23eaf5165c3bc4115c5042f69438bdd",
+      "bytes": 24748
+    },
+    {
+      "path": "crates/agent-runtime/tests/host/host.rs",
+      "sha256": "4f1413c65e16ba33157a24f8fbcc19e1dd2f2712ad3a2256530ea6fac1f8bb63",
+      "bytes": 11032
+    },
+    {
+      "path": "crates/agent-runtime/tests/host/lifecycle.rs",
+      "sha256": "147a9780a4fd09132dcedaa9bb9884b47d140063132f6b6ca94fdb5c78a9f388",
+      "bytes": 21355
+    },
+    {
+      "path": "crates/agent-runtime/tests/host/main.rs",
+      "sha256": "5e2e7d0021da54512e3893d537a77235aa955f83c7038731fb1a74f43a7622c6",
+      "bytes": 182
+    },
+    {
+      "path": "crates/agent-runtime/tests/input_budget_repacking.rs",
+      "sha256": "ab66b7bcf317ac6b9970ebbfb665a7a610cfa43831484b1659934c33516533d5",
+      "bytes": 28275
+    },
+    {
+      "path": "crates/agent-runtime/tests/instance/anchor.rs",
+      "sha256": "56c738ada2994723b9c24cd3791b1d00b433dab3a07935fa5d803e4639c0838f",
+      "bytes": 13058
+    },
+    {
+      "path": "crates/agent-runtime/tests/instance/completion.rs",
+      "sha256": "208407cd1cec29ec663aaed00680a76e7ec7508742bcc847767ae3d03a750b63",
+      "bytes": 18602
+    },
+    {
+      "path": "crates/agent-runtime/tests/instance/harness.rs",
+      "sha256": "ba25186ad4e200838b5f7f2214d3ffc6957e5875c46c733bbd52889a5821d4f0",
+      "bytes": 17931
+    },
+    {
+      "path": "crates/agent-runtime/tests/instance/main.rs",
+      "sha256": "fdf4f0eff9c4fc2ff4ec60da6c10cfaf9b8336d68dceea9c553ad31b2e33d1a2",
+      "bytes": 268
+    },
+    {
+      "path": "crates/agent-runtime/tests/instance/restore.rs",
+      "sha256": "ebf8d78026e5ee5ff1a496e0987e4123d5014ff9fecb5cc8521808e05a4bcc92",
+      "bytes": 28227
+    },
+    {
+      "path": "crates/agent-runtime/tests/instance/shutdown.rs",
+      "sha256": "797f86ed8697510ab9914675a9b8a90fc8a86b9d6e518b71b21c546a1c196726",
+      "bytes": 3544
+    },
+    {
+      "path": "crates/agent-runtime/tests/range_repair_feedback.rs",
+      "sha256": "0b452613a91e161e26c3ba526ec3ad997f1a99e9a8d9855c3831d0172d3181e2",
+      "bytes": 6968
+    },
+    {
+      "path": "crates/agent-runtime/tests/recall.rs",
+      "sha256": "6af973cf9db963d9caedba9354c1bb2f1cfdfe7fe38a405ff30a9444d7bf8ecc",
+      "bytes": 35778
+    },
+    {
+      "path": "crates/agent-runtime/tests/runtime_preparation_liveness.rs",
+      "sha256": "d461f3fb8f86b90bdfd59ab23b4c8256b5f5ad61ad1bd4eeab04d79e832b7837",
+      "bytes": 22455
+    },
+    {
+      "path": "crates/agent-runtime/tests/schema_repair_feedback.rs",
+      "sha256": "1be6df84b5cdae0706163b6ea6d31453150c57c19f36bb78a41f2a4d134a64b8",
+      "bytes": 6574
+    },
+    {
+      "path": "crates/agent-runtime/tests/task_manage_schema_feedback.rs",
+      "sha256": "2b726368019273102f39200a8401d325bb0b50bd5427c823d95579556ab3bc69",
+      "bytes": 12339
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/adaptive_history.rs",
+      "sha256": "8f1ff6882f33bc8ec055ea57f1579a5a5df7408e3ed233b3a4107f58f744784c",
+      "bytes": 13477
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/authority_exhaustion.rs",
+      "sha256": "30ba575b8d3c1ad4a2f8b7ed7f8a4ac12f2564822d3e20436dd37e9d349496ae",
+      "bytes": 7561
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/combined_cancel.rs",
+      "sha256": "6cffc15a57e6dd2b1d5deda98a71d2ef2e715900379984fdd6f7424e6b14522f",
+      "bytes": 36880
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/completion.rs",
+      "sha256": "06acdc335348e3cbbb660c1c58edfcddfa5f618654e3010b4ffcddc1038c09c3",
+      "bytes": 158149
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/directive.rs",
+      "sha256": "5a9c9616572cc047c1cff9971b7341c52cdc1660abe41acddd9246d15d75a3fe",
+      "bytes": 11453
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/effects.rs",
+      "sha256": "4942815fa7f64ba160df87e7304938b56ef73d35976b6cb377c24aeaa01ff133",
+      "bytes": 46392
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/failure_resume.rs",
+      "sha256": "703b9baa5b3149b0dcf98a660376a57fb8556b86d375763e9202b71f2b697223",
+      "bytes": 50406
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/focus.rs",
+      "sha256": "f7f6aad077ab8a6bab22cb43e3f0eefa4ae8b770ed0960f8c5df63c8e52b21a6",
+      "bytes": 2938
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/harness.rs",
+      "sha256": "3e1a36133d5714a83ee458e9c1f6584832c23083914bf86d427a1afd61a71248",
+      "bytes": 9826
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/incremental_cancel.rs",
+      "sha256": "11cd62489cc7bd1bbd4b136516c3dc359c09040f794d524708cef28083ed27b7",
+      "bytes": 6127
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/ingest_cancel.rs",
+      "sha256": "35635ce73ce853bc0d8876eee1a26bafa848439e83b5fc40ad29f06276af690d",
+      "bytes": 11239
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/input_bounds.rs",
+      "sha256": "7ab5bfe8115b32bf0abb6737fb8340f4c79ea567a6b6e615a4ade64a89b168fe",
+      "bytes": 3633
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/main.rs",
+      "sha256": "6c971f43b4d8d4fab216969b125f73d2e8bbb0fc19de1b0e960771f95f074e7a",
+      "bytes": 604
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/maintenance.rs",
+      "sha256": "cc28a67540170aeb8ea0d73bb228eb15a9df06727ab627bc3791e80978f107a2",
+      "bytes": 20494
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/opportunity.rs",
+      "sha256": "f243af483632316692398daf53218449154c3fa07d5c7c579cbded5d7854116e",
+      "bytes": 6196
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/policy.rs",
+      "sha256": "40287110288cbbff2ab118f54250a7edfe240e69a8cdca79e2e68d2b9fdf84db",
+      "bytes": 12825
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/prompt_layout.rs",
+      "sha256": "6adb0a93a00452299512d9dfa5dbd39c0eae83bd749d40f386f6a2c3ce0d07f9",
+      "bytes": 4795
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/recovery_surface.rs",
+      "sha256": "e483608f614d1474ad73c8dab6c50e424f64647d566a1c053874bd9fa567532f",
+      "bytes": 14802
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/safepoint.rs",
+      "sha256": "670cb4fbd763ae61222d3005a72fa622b7b719f267f63b2510ed4ce7d278080b",
+      "bytes": 80700
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/scopes.rs",
+      "sha256": "f936c3bda6932b184374f038ce134806724969dcc4c328c3e78eaedccf46b46f",
+      "bytes": 59663
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/settlement.rs",
+      "sha256": "abfa1b0fca98463b1d5c9aa02d4eafd1d90ff6e18ab0831550728b7aed252e99",
+      "bytes": 71755
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/stream.rs",
+      "sha256": "34a99c4e51de2190722b37446ec4de21ca18f36fc1bd686617b387f02e365b52",
+      "bytes": 25931
+    },
+    {
+      "path": "crates/agent-runtime/tests/turn/task_progress.rs",
+      "sha256": "6f397723637049e5bb54ca18c2b0c605963caa6cb5ec6f438f90d35f2adada18",
+      "bytes": 10302
+    },
+    {
+      "path": "crates/agent-runtime/tests/verification_progress_visibility.rs",
+      "sha256": "0c6dce24d06059966c91fd4412989704d24f2ab60420763e712843c793d533df",
+      "bytes": 18737
+    },
+    {
+      "path": "crates/agent-runtime/tests/verification_source_affinity.rs",
+      "sha256": "374a3f4a253376772b394c3d39a67379f7b3b9b186b23bb2b462e8402d843ed8",
+      "bytes": 12190
+    },
+    {
+      "path": "crates/agent-storage/Cargo.toml",
+      "sha256": "bfb897afcc55281b11b3b0745041ca38e2040fabb1580058a7b6d29ac7ef0803",
+      "bytes": 462
+    },
+    {
+      "path": "crates/agent-storage/src/lib.rs",
+      "sha256": "4dfca5e42d508ab073e2342a57eb714a8f9190d94d73a89415e2608fd8199127",
+      "bytes": 143297
+    },
+    {
+      "path": "crates/agent-tui/Cargo.toml",
+      "sha256": "7dd2367801e9bd9d495009a742d9af97870f75ed67df92b4d082375ada257ac5",
+      "bytes": 638
+    },
+    {
+      "path": "crates/agent-tui/src/args.rs",
+      "sha256": "6c86a98ee9c763f51cd8f8c45e6f71db33d438dd166dc7e43a87c80ddc939e7b",
+      "bytes": 25587
+    },
+    {
+      "path": "crates/agent-tui/src/cli.rs",
+      "sha256": "679740f43154622fbbe09c52f2ff2d96e3ea9758fa0b76f5242674aa27433156",
+      "bytes": 112957
+    },
+    {
+      "path": "crates/agent-tui/src/doctor.rs",
+      "sha256": "572edd774128dfeb2b5f669ae858f2ed7896d4153d0aa42665e7eee267620a41",
+      "bytes": 18624
+    },
+    {
+      "path": "crates/agent-tui/src/main.rs",
+      "sha256": "5d26e49db690d037103bfda82daf6c1384fa28089b822edef53301c70a5594a9",
+      "bytes": 39020
+    },
+    {
+      "path": "crates/agent-tui/src/session.rs",
+      "sha256": "de4f797d34c36a7cb006db497cab2862e86a83cfd66f06a55f2da861b0d6dee4",
+      "bytes": 128545
+    },
+    {
+      "path": "crates/agent-tui/src/state.rs",
+      "sha256": "cb137104695bcb1ac21d5c67bbd11e969ff1404866d708b94e2751f7f3cf5c00",
+      "bytes": 152802
+    },
+    {
+      "path": "crates/agent-tui/src/ui.rs",
+      "sha256": "3f1d1135ef3b4db5b3967bc2c8f0b1821ed81d48da28e260ff765f9b326085eb",
+      "bytes": 25535
+    },
+    {
+      "path": "crates/agent-tui/src/work.rs",
+      "sha256": "1c4ac0a13a5f95bd62195b94b85f0089a9750b591cb971ae2e87682fae503e2d",
+      "bytes": 781
+    },
+    {
+      "path": "crates/agent-tui/tests/inflight_resume.rs",
+      "sha256": "3ab61bbc229151f316d732d5a91b44bc79790c72a6b3961cdf7db1ea0a0b9023",
+      "bytes": 6157
+    },
+    {
+      "path": "crates/agent-tui/tests/native_fact_channel.rs",
+      "sha256": "2f999c970d154ad4862095bbbf3d83a3d7cc14a16f50d34a02615795d49b48aa",
+      "bytes": 129251
+    },
+    {
+      "path": "crates/agent-tui/tests/real_binary_startup.rs",
+      "sha256": "49e7108e87e052417c14338831522d8f85bb6e7998393f970f08e64aeff36225",
+      "bytes": 18220
+    },
+    {
+      "path": "crates/agent-tui/tests/transport_checkpoint.rs",
+      "sha256": "5c4271bf87564f016133703256f7a1687af2d32f152543b6242dbe0b2772bb47",
+      "bytes": 5470
+    },
+    {
+      "path": "crates/agent-workspace/Cargo.toml",
+      "sha256": "bb89357ae6857e295b9f4bfcf37a109cb5341ff9330db5fba4476bc2dbf475e7",
+      "bytes": 1232
+    },
+    {
+      "path": "crates/agent-workspace/examples/atomic_binding_probe.rs",
+      "sha256": "71b737193f43634838430fd5ca0f65eacab709aab4908777ea459c8cd58b9592",
+      "bytes": 1287
+    },
+    {
+      "path": "crates/agent-workspace/src/bin/crash_probe.rs",
+      "sha256": "f097022c0651273507dafe014eb82868541b3ad27f7b04e8ec9a1c662371f11b",
+      "bytes": 9170
+    },
+    {
+      "path": "crates/agent-workspace/src/broker.rs",
+      "sha256": "fcf4b6398c92079d1d3157b057328499db001a0169f6bfd1b60b278cc82d9997",
+      "bytes": 29691
+    },
+    {
+      "path": "crates/agent-workspace/src/confined.rs",
+      "sha256": "bd870f6be6834b63a59252c74d1a40972b7d8fd8a48d5c4b9dd0e74e99c0be15",
+      "bytes": 49288
+    },
+    {
+      "path": "crates/agent-workspace/src/handles.rs",
+      "sha256": "8099ae6bcf8c2698e6d4d2eb72be77ca6955725ed1dc5d6fe5ec0b9fa30399f0",
+      "bytes": 7366
+    },
+    {
+      "path": "crates/agent-workspace/src/isolation.rs",
+      "sha256": "f0902269063be4974c3c5e101b5a59396f55c52aca9d6239b3a3a54c78900678",
+      "bytes": 53110
+    },
+    {
+      "path": "crates/agent-workspace/src/journal.rs",
+      "sha256": "26fd19f6eb1aa8cf3377cb8d6968f97c864dda93cbcbd347bfc57c2282cad94a",
+      "bytes": 76542
+    },
+    {
+      "path": "crates/agent-workspace/src/lib.rs",
+      "sha256": "3c8b536af17bae9efa343c612b224057e6b62d4c7facca86870122b481b876ad",
+      "bytes": 207065
+    },
+    {
+      "path": "crates/agent-workspace/src/process_journal.rs",
+      "sha256": "5ff8e66086df8967fda76dc9aa68af62d2ce766fd589edde89a147f3bce1a6e7",
+      "bytes": 27944
+    },
+    {
+      "path": "crates/agent-workspace/src/remote_journal.rs",
+      "sha256": "a979798d57931a98090dfb4de4a8f43385c2cad771be6ae9e2cce73f6cea131b",
+      "bytes": 23277
+    },
+    {
+      "path": "crates/agent-workspace/src/runtime_facts.rs",
+      "sha256": "14cb92c1c5056e749a023bd2973cb1495e491d880a7fdbfa329c350ab66f8f51",
+      "bytes": 10433
+    },
+    {
+      "path": "crates/agent-workspace/src/storage_faults.rs",
+      "sha256": "7ddfa874494a67375c98586d175362391c0f07cd7d5d7c5c8121f5ba5dfd2dfb",
+      "bytes": 2902
+    },
+    {
+      "path": "crates/agent-workspace/tests/abrupt_prepare_crash.rs",
+      "sha256": "13d2340bb0e66b86fbff9d6d01f28834f4ffbb5b47ec9d9c69945597d2b26323",
+      "bytes": 10078
+    },
+    {
+      "path": "crates/agent-workspace/tests/disk_full_recovery.rs",
+      "sha256": "f262679db25a703f1424bbce02d9ffc886b578ce00a5f763ec5431e0b5c922c5",
+      "bytes": 7538
+    },
+    {
+      "path": "crates/context-baselines/Cargo.toml",
+      "sha256": "91fbf2fccfd697a7a4eca5347a35be7a401e71423020853c5a4ecf13a7773ee7",
+      "bytes": 382
+    },
+    {
+      "path": "crates/context-baselines/src/append.rs",
+      "sha256": "d37b2bf4b58ddfddd0556142904d34891ca8205a087bfb592ec162101187cc77",
+      "bytes": 5966
+    },
+    {
+      "path": "crates/context-baselines/src/lib.rs",
+      "sha256": "8fe617584526f2cd19a157ee636a4323baab5432434bdf9620755b4ee50805ad",
+      "bytes": 63296
+    },
+    {
+      "path": "crates/context-baselines/src/rolling.rs",
+      "sha256": "3bb55a82f2a17f73af0cbf2d676d926c556fd4cfbf6bb5670968cd5267364cd3",
+      "bytes": 38384
+    },
+    {
+      "path": "crates/context-baselines/src/shared.rs",
+      "sha256": "7d0c7678888359d25a728e189a2f0e0404114b9195863850812f01a66ea63baf",
+      "bytes": 11220
+    },
+    {
+      "path": "crates/context-contextcore/Cargo.toml",
+      "sha256": "bfbe6f4f5a233809f325046c14a77764d7966057aaee0f2df6ef86920635c139",
+      "bytes": 566
+    },
+    {
+      "path": "crates/context-contextcore/src/adapter.rs",
+      "sha256": "d60c4cbf325ad7716d2d40f412cb2004ed51459005f861422416e603d77aa87b",
+      "bytes": 21240
+    },
+    {
+      "path": "crates/context-contextcore/src/lib.rs",
+      "sha256": "635d8f4c98853011af82e907e4b03d51257935fbf905f1996ad2b3908b582813",
+      "bytes": 1146
+    },
+    {
+      "path": "crates/context-contextcore/src/wire.rs",
+      "sha256": "850d82f3588c04262283834bbc619767458ec5bcbde763b6e8bdec75b46f0f44",
+      "bytes": 22505
+    },
+    {
+      "path": "crates/context-contextcore/tests/read_window_service.rs",
+      "sha256": "61f7876726e152b996618c0139f1ca247f2f6b77d8ac62a00e4f5fe0850689a6",
+      "bytes": 2939
+    },
+    {
+      "path": "crates/context-contextcore/tests/service.rs",
+      "sha256": "b7d6c5cbec37b0ed1038b75e1576ecdc0f0b981b9fe2059fa447ea1834ff0afd",
+      "bytes": 75005
+    },
+    {
+      "path": "crates/context-simple/Cargo.toml",
+      "sha256": "de07450cf6b54d94081126f2b55c42b12356d4b235c88fad86da7967b2adf9d5",
+      "bytes": 296
+    },
+    {
+      "path": "crates/context-simple/src/access.rs",
+      "sha256": "d53a0f1528d2fc9c7980f17f5a141fec5169e03591720506ecda880bb43d61fd",
+      "bytes": 13506
+    },
+    {
+      "path": "crates/context-simple/src/checkpoint.rs",
+      "sha256": "fd52babc7bae256fa9ddb2fc56574a0eb9205d37ee265b20ebc3ec44189d70d2",
+      "bytes": 11568
+    },
+    {
+      "path": "crates/context-simple/src/diagnostics.rs",
+      "sha256": "6c11b9320ee84f0f27f331c28829f803332973f665dde7348689d15e4e011e75",
+      "bytes": 5473
+    },
+    {
+      "path": "crates/context-simple/src/directive.rs",
+      "sha256": "4fa64be803b09576dafef05f8c07833bc2cd616e9b40c5477222ff2c96f3a39a",
+      "bytes": 14813
+    },
+    {
+      "path": "crates/context-simple/src/distill.rs",
+      "sha256": "e746a64095195147db3083db654e647e25ecec0b3f873c58cc979060fc5cb5a7",
+      "bytes": 10463
+    },
+    {
+      "path": "crates/context-simple/src/engine.rs",
+      "sha256": "82c357244a69feb59a14c0bd710875d25d3dabcd2714b858494aae19328ae82f",
+      "bytes": 230340
+    },
+    {
+      "path": "crates/context-simple/src/gc/full/mod.rs",
+      "sha256": "667bee4bdaaea9f7c6f165c1f4549a95f573a6abe63ed151aacfc4ab70fc5c93",
+      "bytes": 64911
+    },
+    {
+      "path": "crates/context-simple/src/gc/full/tests.rs",
+      "sha256": "1b43334c2c11adacfdeff568406551aaa1ab502cded15a4c84dfcf399d7f5022",
+      "bytes": 42023
+    },
+    {
+      "path": "crates/context-simple/src/gc/minor.rs",
+      "sha256": "159140328ec0f9ec6f4ea66202e67afd6c25f5b78a07bee905bd123db72ca1a7",
+      "bytes": 13617
+    },
+    {
+      "path": "crates/context-simple/src/gc/mod.rs",
+      "sha256": "65f0bd70416d247bd6d6f6d2d35431107556242e4852a4f7f09f2904de7355ea",
+      "bytes": 480
+    },
+    {
+      "path": "crates/context-simple/src/gc/reachability.rs",
+      "sha256": "f37b92e44aa24d91f0a5591b58b38fa4dac751df1136d2384c3bd1551ae4c3c8",
+      "bytes": 63584
+    },
+    {
+      "path": "crates/context-simple/src/heap.rs",
+      "sha256": "5b64f2203917d805bb4d6b7c7d2c8e75d5eb8ef480ead446ffb8719d86afbfeb",
+      "bytes": 7785
+    },
+    {
+      "path": "crates/context-simple/src/index/catalog.rs",
+      "sha256": "568bcdfeeaae5e9a4a274336c470f2d2e0eccb85e900543c3e3b460afd0cbdec",
+      "bytes": 56376
+    },
+    {
+      "path": "crates/context-simple/src/index/dependency.rs",
+      "sha256": "9aafc9ac7abe5c462624a9673f423c34c5b8df0683a654769db0329cb0ae3a55",
+      "bytes": 8275
+    },
+    {
+      "path": "crates/context-simple/src/index/entity.rs",
+      "sha256": "3125830c84db589061f25dcdeb55bf7abbbba711589218573a8c33cac93c0905",
+      "bytes": 11167
+    },
+    {
+      "path": "crates/context-simple/src/index/external.rs",
+      "sha256": "cc918fccb54ca41a198df9d79f61a4e18726e740e9de981bf31e01373c9ea7e2",
+      "bytes": 42717
+    },
+    {
+      "path": "crates/context-simple/src/index/heap.rs",
+      "sha256": "d10375b1a1f62ae274c1549aee701103f41bc005270cfb08b79ccd02b416050b",
+      "bytes": 9901
+    },
+    {
+      "path": "crates/context-simple/src/index/indexes.rs",
+      "sha256": "bd3252d8c36ac8a829368e83f645b2ea0c8805f85701655e398206382c2ce291",
+      "bytes": 11076
+    },
+    {
+      "path": "crates/context-simple/src/index/mod.rs",
+      "sha256": "1152086f648eebc33491a872985189efe60a730280d2a112978eafff005e685e",
+      "bytes": 165
+    },
+    {
+      "path": "crates/context-simple/src/index/task.rs",
+      "sha256": "3e20fa28702134398b450b464cb36ce1327a93aca0483cb5917f68d7e711f17b",
+      "bytes": 599
+    },
+    {
+      "path": "crates/context-simple/src/item.rs",
+      "sha256": "21f0d47e79a654d8314ab17b1d51be13f6d97ac9d187064b4a2fc5dfb836fcd9",
+      "bytes": 4568
+    },
+    {
+      "path": "crates/context-simple/src/ledger.rs",
+      "sha256": "8b5743980a008cdf746d4ac95ee8a567925c93b41e2ca576403a91178f42bfea",
+      "bytes": 7354
+    },
+    {
+      "path": "crates/context-simple/src/lib.rs",
+      "sha256": "922f6403831f47f1ca343e1c159b47acac7232f8a496326ba6e8f9d14e0ece9c",
+      "bytes": 340
+    },
+    {
+      "path": "crates/context-simple/src/materializer.rs",
+      "sha256": "454c644a870a19793fc04daf8e688e07dc017cdcbefa894734b30d758ef54a93",
+      "bytes": 79643
+    },
+    {
+      "path": "crates/context-simple/src/observation.rs",
+      "sha256": "cc864424a8d29fa592cf037cd8b61cdbb2abff924aa52b98bee8c67097741507",
+      "bytes": 2790
+    },
+    {
+      "path": "crates/context-simple/src/policy/mod.rs",
+      "sha256": "4ac30d412f81c169b18942f0440fe312ba41664565fb95f0ee4332fdc3707a44",
+      "bytes": 82
+    },
+    {
+      "path": "crates/context-simple/src/policy/simple.rs",
+      "sha256": "195fa2ee184b6fdef5857628f685ce4b6dd1814352eb5b887462b77d2acfedbd",
+      "bytes": 6961
+    },
+    {
+      "path": "crates/context-simple/src/reactivation.rs",
+      "sha256": "017a44bcbe4dd5c59c6ee58762228269668aa6949779d4f9917ad5bd6c003b58",
+      "bytes": 6043
+    },
+    {
+      "path": "crates/context-simple/src/residency.rs",
+      "sha256": "c473adf27c5cff565a3d8cd3a72134f9628c361c3a86d0b1ef51c5e11375f035",
+      "bytes": 9727
+    },
+    {
+      "path": "crates/context-simple/src/scope.rs",
+      "sha256": "e282e2aef6764824ea34a5948a1d7bf925a5fae281b705c91f79b1861b7e0a90",
+      "bytes": 37877
+    },
+    {
+      "path": "crates/context-simple/src/scope_tree.rs",
+      "sha256": "08597eb574224914769b23d78845b4e60899e763430740454c7ddd7cc68d33f3",
+      "bytes": 6843
+    },
+    {
+      "path": "crates/context-simple/src/store.rs",
+      "sha256": "55eb751fbce7408872a58d1d373ad31aef38a198b43e5efac541a7661a400805",
+      "bytes": 167466
+    },
+    {
+      "path": "crates/context-simple/src/tests/admit.rs",
+      "sha256": "f721ea7e304942031fc47cb2be146c05ef38055ddf0d30cc506753b71c665b44",
+      "bytes": 160197
+    },
+    {
+      "path": "crates/context-simple/src/tests/anchor_expiry.rs",
+      "sha256": "82b3af54f5c22031ab012fe39853d0e1b07df1a0c3debe6ace1224d23be032dc",
+      "bytes": 11971
+    },
+    {
+      "path": "crates/context-simple/src/tests/b2_hydration_completeness.rs",
+      "sha256": "0cedf9a4d84f64b461f912ffeded271154e6bd3e32402de2d6faec41768dafad",
+      "bytes": 12705
+    },
+    {
+      "path": "crates/context-simple/src/tests/batch_required_plan.rs",
+      "sha256": "04fbebfef7b0fcb0e265ba00517d1744a4befefd239faaae5722582b38aee6c9",
+      "bytes": 24062
+    },
+    {
+      "path": "crates/context-simple/src/tests/cold_bounds.rs",
+      "sha256": "eeecf673ee85588527dc628272ae30f2e68f9350d4f76e909f8192a436d8b78a",
+      "bytes": 19699
+    },
+    {
+      "path": "crates/context-simple/src/tests/cold_owner_and_required.rs",
+      "sha256": "49541c2ae730b8fc4e5dce44615dac9e306a26bc90eae9483b441726cb1bbd1d",
+      "bytes": 23190
+    },
+    {
+      "path": "crates/context-simple/src/tests/cold_semantic_intents.rs",
+      "sha256": "31649be6207840148c92544e7490172258749ea0ca6f96fde40dd9e3b8317d01",
+      "bytes": 42438
+    },
+    {
+      "path": "crates/context-simple/src/tests/consumption_truth.rs",
+      "sha256": "4242c3964b18841ab96eb4196f5a18bc5ac9eaf6e7f8ce3c531279828a6c4189",
+      "bytes": 9610
+    },
+    {
+      "path": "crates/context-simple/src/tests/directive.rs",
+      "sha256": "ff06415891e729c0cdc8a721f9cc4e22d8297b7f5eeb9e62048c69e85996d43b",
+      "bytes": 27797
+    },
+    {
+      "path": "crates/context-simple/src/tests/distill.rs",
+      "sha256": "4547e3f13b798a383ce68dc3a3f05b7ee0bb00981ca99e80662fde6e8ecc1407",
+      "bytes": 26230
+    },
+    {
+      "path": "crates/context-simple/src/tests/entity.rs",
+      "sha256": "b2fb63d6ce2d4d587cd2d5fb5419d84a4653c158a918f1edbc8684abc0423768",
+      "bytes": 61212
+    },
+    {
+      "path": "crates/context-simple/src/tests/execution_observations.rs",
+      "sha256": "68fa338fd3c9c99339d09e5d7098e86612ca0b4db2e13880b6a70acd83a9c9f1",
+      "bytes": 10595
+    },
+    {
+      "path": "crates/context-simple/src/tests/external_spill.rs",
+      "sha256": "34dc7ccd1400505f498ccb797e0fca242dd7466ebfadd03f727308413800bf7c",
+      "bytes": 52854
+    },
+    {
+      "path": "crates/context-simple/src/tests/fixed_budget_closure.rs",
+      "sha256": "ba9d0a5d76dad68ef338611fbdcf313e197e54677a51e6c8423c612637d8d06b",
+      "bytes": 23742
+    },
+    {
+      "path": "crates/context-simple/src/tests/foreground.rs",
+      "sha256": "1e221f9ffd198bd3543c64f7c42c4e8053c1926a29dc75891ff6a18421de8c3a",
+      "bytes": 28774
+    },
+    {
+      "path": "crates/context-simple/src/tests/gc_backpressure.rs",
+      "sha256": "4bc65baa31fb262439a28bbed9f0e9b9b8693a727b2f1c58e92bc1aec10bee0c",
+      "bytes": 11218
+    },
+    {
+      "path": "crates/context-simple/src/tests/gc_bounds.rs",
+      "sha256": "9a5326511450b046d12549ad84075877c783ceea6d923cb9617dc32f3e75f6db",
+      "bytes": 19305
+    },
+    {
+      "path": "crates/context-simple/src/tests/gc_many_roots.rs",
+      "sha256": "e21fa4218b0c9682ca7000f8340763b363e38f2cce876283b7549b33b725f957",
+      "bytes": 2786
+    },
+    {
+      "path": "crates/context-simple/src/tests/harness.rs",
+      "sha256": "526e70b72c093c1ab833ea543b8264ac7f4d66ecc89961b9727a404e6ea99e6b",
+      "bytes": 10345
+    },
+    {
+      "path": "crates/context-simple/src/tests/lifecycle.rs",
+      "sha256": "02df563b20e566a8e393c61e4074e63c7f327ababb7804f69eb83ee47f137f7c",
+      "bytes": 68900
+    },
+    {
+      "path": "crates/context-simple/src/tests/mod.rs",
+      "sha256": "4a47f60756a58f08f52bb723d9603b80e12ce874d83d7a809b23bd79346c88fe",
+      "bytes": 635
+    },
+    {
+      "path": "crates/context-simple/src/tests/owner_reconcile.rs",
+      "sha256": "920bad832ccae96ab42360848a294981419984a0f22b5ed34d364cda169d316f",
+      "bytes": 15001
+    },
+    {
+      "path": "crates/context-simple/src/tests/pending_owner.rs",
+      "sha256": "18c320bf94a5c632fab3e82edfdc91798919f8c45410f4783af34425338aebe8",
+      "bytes": 16951
+    },
+    {
+      "path": "crates/context-simple/src/tests/read_window_exposure.rs",
+      "sha256": "e3a83f3fbd0ae60a50eeeef18880cef96133c80f5b21dd9fde4feb5871e4890c",
+      "bytes": 15610
+    },
+    {
+      "path": "crates/context-simple/src/tests/required.rs",
+      "sha256": "41bae498c04bcd75159cb19e1c9487706be88c7ace1c5419031b4abba25b00ca",
+      "bytes": 12175
+    },
+    {
+      "path": "crates/context-simple/src/tests/residency.rs",
+      "sha256": "0b6cc4367b98872df46289283ba676578185394d9f6e1fa4f4f3b7053cf02c25",
+      "bytes": 53992
+    },
+    {
+      "path": "crates/context-simple/src/tests/same_turn_gc_pressure.rs",
+      "sha256": "8b0b9e756471863767814b676954a9921402c05fb5070d0158b2401332229054",
+      "bytes": 5272
+    },
+    {
+      "path": "crates/context-simple/src/tests/scope.rs",
+      "sha256": "806dc439d40a7bd1a5113a7d9ae6010589ea4866a2b026b98094ab7dc4256aa7",
+      "bytes": 31060
+    },
+    {
+      "path": "crates/context-simple/src/tests/scope_retirement.rs",
+      "sha256": "d27f500438eb89ec5de50331bb9da93800dba89d41c4d737fdf074e2b3c7a043",
+      "bytes": 20770
+    },
+    {
+      "path": "crates/context-simple/src/tests/search.rs",
+      "sha256": "faeb995cd656ae300f5fb12bf32e1ed41f06e5b0cfceeabee203359d98830dca",
+      "bytes": 64736
+    },
+    {
+      "path": "crates/context-simple/src/tests/search_continuation.rs",
+      "sha256": "7507e580ce7e3bf009a863cea3a6dfadf3d36bf7741f44981bd05a2fd9bf2cdd",
+      "bytes": 20233
+    },
+    {
+      "path": "crates/context-simple/src/tests/spill_claim_integrity.rs",
+      "sha256": "de0471892ae1d795f630475a9634d763b5adc15bcafd36893f927446f6fbc5f7",
+      "bytes": 12405
+    },
+    {
+      "path": "crates/context-simple/src/tests/stored_metadata.rs",
+      "sha256": "09d6ddb62a5bb77e14e575b628389ec37fbc0a092f7b265519168d1bbf3fa477",
+      "bytes": 16850
+    },
+    {
+      "path": "crates/provider-openai/Cargo.toml",
+      "sha256": "741f53cb3c2e71c5c847bb29a9771cb6f84756e14482246082f34270951014aa",
+      "bytes": 489
+    },
+    {
+      "path": "crates/provider-openai/src/chat_thinking.rs",
+      "sha256": "00dc47b3510894631df5687c3b7cb9f40c8c589252500b1c63228a6bf650e2b3",
+      "bytes": 2924
+    },
+    {
+      "path": "crates/provider-openai/src/diagnostics/tests.rs",
+      "sha256": "1b5ab46167927a0c6faa7774e9a506c3ccfba28772044e378e0bac2202bfcb39",
+      "bytes": 13304
+    },
+    {
+      "path": "crates/provider-openai/src/diagnostics.rs",
+      "sha256": "c6996b0d83e3e1fb65ff9c6bbf75d87608c310b760567fa5734168bab8a5ab3e",
+      "bytes": 10689
+    },
+    {
+      "path": "crates/provider-openai/src/lib.rs",
+      "sha256": "0a2d02d5dba69d2721e39afbdad941d83423285beaaca6fa1d442272e0d1a79b",
+      "bytes": 160294
+    },
+    {
+      "path": "crates/provider-openai/src/prompt_cache/endpoint_shape_tests.rs",
+      "sha256": "6bc20888980eefdb6be279591e0c87e802cf3b09481d44846221c35ac6317b93",
+      "bytes": 18409
+    },
+    {
+      "path": "crates/provider-openai/src/prompt_cache/tests.rs",
+      "sha256": "c7034dd744098fdf80cf478a8e1b0d54de0d0b61151f96567df24ca8f007d70e",
+      "bytes": 22080
+    },
+    {
+      "path": "crates/provider-openai/src/prompt_cache.rs",
+      "sha256": "8ccc28b069a66d5c3e8a55d430c1130bca06b18da3c124f1509b9f54364bb4a7",
+      "bytes": 1566
+    },
+    {
+      "path": "crates/provider-openai/src/reasoning.rs",
+      "sha256": "e2821b3ec3e0ffa209288cbfc24b76ea9966e12257a0f01f10689d2f38976dfb",
+      "bytes": 2720
+    },
+    {
+      "path": "crates/provider-openai/src/responses.rs",
+      "sha256": "a83dbeda694e6fd8b5c3416e9a20c523ea5a5e8528c7e16db62a04c18e74f8ec",
+      "bytes": 58163
+    },
+    {
+      "path": "crates/provider-openai/src/retry.rs",
+      "sha256": "68041287bd508948496396a85d690b975f90a70b98d1c05222a037e03a015e21",
+      "bytes": 130390
+    },
+    {
+      "path": "crates/provider-openai/src/sse.rs",
+      "sha256": "515e85b7284105dce76593858d1131b9f868dad4b0dbd10bfd26b7bda523377e",
+      "bytes": 38486
+    },
+    {
+      "path": "crates/provider-openai/src/task_sequence_tests.rs",
+      "sha256": "ebf5888c5e2443f95bd73a52c583f9dbced759d9348db1379df0008a79220957",
+      "bytes": 53260
+    },
+    {
+      "path": "crates/provider-openai/src/wire_names.rs",
+      "sha256": "450bbbc051fb874bcd494ace365f9c743f0e35d38845b93463d27953c3d917cd",
+      "bytes": 8844
+    },
+    {
+      "path": "crates/tool-runtime/Cargo.toml",
+      "sha256": "aa84af1f61f5c70381758c72357daa372b3425159ee66c7bfe9f9abe04ac45f4",
+      "bytes": 614
+    },
+    {
+      "path": "crates/tool-runtime/src/child_env.rs",
+      "sha256": "77bd11186c3e7b7651d5fd91380c7c4fd823e19735009f88df81a9f15d172499",
+      "bytes": 7263
+    },
+    {
+      "path": "crates/tool-runtime/src/host_policies.rs",
+      "sha256": "0d75fc75937ad68b17d9870e2cafd06a313f71f15683c90ee04dcce05e0935d6",
+      "bytes": 5876
+    },
+    {
+      "path": "crates/tool-runtime/src/lib.rs",
+      "sha256": "3660f64e977c9682a1018413a754d545f46b21b40b272aab00102e68c19e992b",
+      "bytes": 850
+    },
+    {
+      "path": "crates/tool-runtime/src/proof_runner.rs",
+      "sha256": "08a2b436211617faa29af862427215d0dce6b557adc5451b9929e0f80bcb00f2",
+      "bytes": 15819
+    },
+    {
+      "path": "crates/tool-runtime/src/python.rs",
+      "sha256": "93207b81e311edcc0c7df9f88b23037383ebd4e2c721381e2a7292ac0b1a76c9",
+      "bytes": 22013
+    },
+    {
+      "path": "crates/tool-runtime/src/registry.rs",
+      "sha256": "7b03147e216ecc0527063a4c2e81c971acae30c6aa29b6a140e20ef9fec1ae7f",
+      "bytes": 117691
+    },
+    {
+      "path": "crates/tool-runtime/src/supervision.rs",
+      "sha256": "ffe29a06637dbcf4d14ed90834c0435a0823b0a2b5c72d9e2179335fe238bd52",
+      "bytes": 43290
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/artifact.rs",
+      "sha256": "1c83890d4e427306e823092d67937d94049681ec3535d21e8d53c0dc7b9226d9",
+      "bytes": 105454
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/code.rs",
+      "sha256": "67232864bcb3fb2df41796fb6c965e57a946cfd399f8af2c0166681cf172ecd5",
+      "bytes": 55342
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/context.rs",
+      "sha256": "cfb7c5b17ec25b26224de23593fed91fb1615a38d2dbfa702029bfd7f7fea2b1",
+      "bytes": 25028
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/edit.rs",
+      "sha256": "b9369aa1529b5772a521d177ca5f210c240711bb9bb93b129db2f06935953b39",
+      "bytes": 36267
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/fs.rs",
+      "sha256": "4820eb9c4a0176d4e9d8cc0834ce9969d5329e94dcab44943a742e96aa1669af",
+      "bytes": 113576
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/git.rs",
+      "sha256": "f2cc77b263dc7b4b01658102193fc499595710edfa3ad8b72b471b1f94ae0f47",
+      "bytes": 45454
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/mod.rs",
+      "sha256": "2c31f8d3fad3f62e835e7cf3e51c490bdf03a11b765409c016f3fa387a3fc3c7",
+      "bytes": 63826
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/page.rs",
+      "sha256": "b19923971333d9e13a444d22bb3e81492be0362b6451fbd7440ef69424562ec1",
+      "bytes": 4451
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/patch.rs",
+      "sha256": "1606ac2655c590912ede4469ac13fadd1c5637f00ace81cc30bcdd7f64829329",
+      "bytes": 73622
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/process.rs",
+      "sha256": "5816c8d7bf44ff97e27146b097d3c71f49a34361782ff732bee7d7fd2a48eb72",
+      "bytes": 111123
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/search.rs",
+      "sha256": "460893d7671895a517297c4b7aaf7454a643be036680eabd426d557de70ba1c7",
+      "bytes": 82590
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/session.rs",
+      "sha256": "83e0c2feaf0a4805036ba5a102639241baad39d9d11c07288251a66b812f4c07",
+      "bytes": 150200
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/shell.rs",
+      "sha256": "d29d00e96df2d52a41d16804a46ca8c2b651497dfb2d140749d2c458f2800e28",
+      "bytes": 39969
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/stream.rs",
+      "sha256": "b1addf0b5ead1ee7fb5456e7bab8fc055f818269e3a9440a88a1f1db8c92b77c",
+      "bytes": 31392
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/task.rs",
+      "sha256": "c4d25e1732caf65098f10dd66fcac37c0904b636c02e665c245233293c113678",
+      "bytes": 9028
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/task_manage.rs",
+      "sha256": "47c2cd9feabe41425b617d9b10397e8b694848640ca4bce8392a8b51eb78881e",
+      "bytes": 16078
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/validation_report.rs",
+      "sha256": "a62829a14303f345947cb2725d6396aad19baebea3d6b49a8946fd0c48c78b65",
+      "bytes": 22085
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/verify.rs",
+      "sha256": "adbac8e09822704ad26b32062be1030ddc96a6106aed8126276e255914c24c8c",
+      "bytes": 15440
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/view.rs",
+      "sha256": "e81aa33e30a36b095721263369f5d642c67c9a33569523161bb7c2ccb0ed1e4a",
+      "bytes": 8948
+    },
+    {
+      "path": "crates/tool-runtime/src/verification.rs",
+      "sha256": "a4482f104d433d3ece86c3836c38fe97bff9c6f7fef608e049198c1d13cf71a5",
+      "bytes": 51915
+    }
+  ],
+  "validation": {
+    "c-fixtures-final6": {
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "-j",
+        "2",
+        "-p",
+        "agent-process",
+        "--bins",
+        "-p",
+        "agent-host"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 30.710297346115112,
+      "log_sha256": "a11619fd58c1f99d5f314d01aed72ec989040c61493126776c32c670f4f82051",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "log": "target/tb97-full-validation-20261017/c-fixtures-final6.log"
+    },
+    "c-default-job-after": {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j",
+        "2",
+        "-p",
+        "agent-process",
+        "--test",
+        "containment",
+        "default_host_refuses_unassigned_spawn_before_the_child_runs",
+        "--",
+        "--exact",
+        "--nocapture"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 6.691881895065308,
+      "log_sha256": "1e23a4ca58824a19f52e8352ff713f5b64953a65d71460d88d871b2a6a750f3f",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "test_totals": {
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0
+      },
+      "log": "target/tb97-full-validation-20261017/c-default-job-after.log"
+    },
+    "c-process-final5": {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j",
+        "2",
+        "-p",
+        "agent-process",
+        "--",
+        "--test-threads",
+        "2"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 31.18651556968689,
+      "log_sha256": "9f561727d0ae8a145cbbe04bb72d18465f64ac993a354b1a8699a43e37b9514c",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "test_totals": {
+        "passed": 89,
+        "failed": 0,
+        "ignored": 0
+      },
+      "log": "target/tb97-full-validation-20261017/c-process-final5.log"
+    },
+    "c-packing-after2": {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j",
+        "2",
+        "-p",
+        "agent-runtime",
+        "--test",
+        "input_budget_repacking",
+        "--",
+        "--test-threads",
+        "2",
+        "--nocapture"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 26.292124271392822,
+      "log_sha256": "bb891a0f7b3a1563e2c4973254480f50be962941dbbc472d999960964a8e34af",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "test_totals": {
+        "passed": 8,
+        "failed": 0,
+        "ignored": 0
+      },
+      "log": "target/tb97-full-validation-20261017/c-packing-after2.log"
+    },
+    "c-navigation-slot": {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j",
+        "2",
+        "-p",
+        "agent-runtime",
+        "--lib",
+        "navigation_budget_uses_its_owned_slot_and_leaves_materialization_unchanged",
+        "--",
+        "--nocapture"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 39.128523111343384,
+      "log_sha256": "60bc89637da245739fe59144cfb123d4f7242dbcd05f44d13bfaae14980ffd8a",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "test_totals": {
+        "passed": 1,
+        "failed": 0,
+        "ignored": 0
+      },
+      "log": "target/tb97-full-validation-20261017/c-navigation-slot.log"
+    },
+    "c-rust-final6": {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j",
+        "2",
+        "--workspace",
+        "--",
+        "--test-threads",
+        "2"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 1130.8853662014008,
+      "log_sha256": "404ddcbd8e87c800292908329f1d2636979196f5e7087680e5a3795816014b98",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "test_totals": {
+        "passed": 3483,
+        "failed": 0,
+        "ignored": 11
+      },
+      "log": "target/tb97-full-validation-20261017/c-rust-final6.log"
+    },
+    "c-clippy-final6": {
+      "command": [
+        "cargo",
+        "clippy",
+        "--offline",
+        "--locked",
+        "-j",
+        "2",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 115.54391980171204,
+      "log_sha256": "b8efdc819cbf0153df770f5a6cbd0627800c31fa3ed1e27b5db93c11fa31ec67",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "log": "target/tb97-full-validation-20261017/c-clippy-final6.log"
+    },
+    "c-build-final6": {
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "-j",
+        "2",
+        "--workspace"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 66.48866105079651,
+      "log_sha256": "17ddda85ca782951fa96abe3a42b7e23f3b1fe5dbe2d0a29a4b9f1c57adb1e8b",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "log": "target/tb97-full-validation-20261017/c-build-final6.log"
+    },
+    "linux-fixtures-final6": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "--pull=never",
+        "-v",
+        "/home/ye_luo/.cache/context-agent-tb97/linux-source-v2:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_BUILD_JOBS=2",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "EVAL_ENV_FILE=/absent-test-env",
+        "-e",
+        "AGENT_PYTHON=/usr/bin/python3",
+        "-e",
+        "AGENT_EVAL_PYTHON=/usr/bin/python3",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
+        "-v",
+        "/home/ye_luo/.cache/context-agent-tb97/node-v22.15.0-linux-x64:/validation-node:ro",
+        "-e",
+        "PATH=/validation-node/bin:/usr/local/cargo/bin:/usr/bin:/bin",
+        "-e",
+        "SANDBOX_FIXTURE_HOST=/build/debug/mock_host",
+        "-e",
+        "CLOSURE_BROKER_HOST=/build/debug/broker_host",
+        "-e",
+        "GIT_CONFIG_COUNT=1",
+        "-e",
+        "GIT_CONFIG_KEY_0=safe.directory",
+        "-e",
+        "GIT_CONFIG_VALUE_0=/workspace",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "-j",
+        "2",
+        "-p",
+        "agent-process",
+        "--bins",
+        "-p",
+        "agent-host"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 40.187169551849365,
+      "log_sha256": "32d4afc69cb9937006f99dae6faf3f30065cf3ce6827a1a959872cbd76d3a8cc",
+      "network": "none",
+      "source_mount": "read-only",
+      "source_snapshot": "/home/ye_luo/.cache/context-agent-tb97/linux-source-v2",
+      "snapshot_manifest_sha256": "3e518675726063e0d2c1d87709623bb697cda2f3eead7a214ca2fe562f48dc1f",
+      "log": "target/tb97-full-validation-20261017/linux-fixtures-final6.log"
+    },
+    "linux-rust-final6": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "--pull=never",
+        "-v",
+        "/home/ye_luo/.cache/context-agent-tb97/linux-source-v2:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_BUILD_JOBS=2",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "EVAL_ENV_FILE=/absent-test-env",
+        "-e",
+        "AGENT_PYTHON=/usr/bin/python3",
+        "-e",
+        "AGENT_EVAL_PYTHON=/usr/bin/python3",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
+        "-v",
+        "/home/ye_luo/.cache/context-agent-tb97/node-v22.15.0-linux-x64:/validation-node:ro",
+        "-e",
+        "PATH=/validation-node/bin:/usr/local/cargo/bin:/usr/bin:/bin",
+        "-e",
+        "SANDBOX_FIXTURE_HOST=/build/debug/mock_host",
+        "-e",
+        "CLOSURE_BROKER_HOST=/build/debug/broker_host",
+        "-e",
+        "GIT_CONFIG_COUNT=1",
+        "-e",
+        "GIT_CONFIG_KEY_0=safe.directory",
+        "-e",
+        "GIT_CONFIG_VALUE_0=/workspace",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-j",
+        "2",
+        "--workspace",
+        "--",
+        "--test-threads",
+        "2"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 973.1735529899597,
+      "log_sha256": "19505b9dfa11a2b88843b2eb62709360042fad1ae2b7d4980ab697948a2cbea6",
+      "network": "none",
+      "source_mount": "read-only",
+      "source_snapshot": "/home/ye_luo/.cache/context-agent-tb97/linux-source-v2",
+      "snapshot_manifest_sha256": "3e518675726063e0d2c1d87709623bb697cda2f3eead7a214ca2fe562f48dc1f",
+      "test_totals": {
+        "passed": 3506,
+        "failed": 0,
+        "ignored": 11
+      },
+      "log": "target/tb97-full-validation-20261017/linux-rust-final6.log"
+    },
+    "linux-clippy-final6": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "--pull=never",
+        "-v",
+        "/home/ye_luo/.cache/context-agent-tb97/linux-source-v2:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_BUILD_JOBS=2",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "EVAL_ENV_FILE=/absent-test-env",
+        "-e",
+        "AGENT_PYTHON=/usr/bin/python3",
+        "-e",
+        "AGENT_EVAL_PYTHON=/usr/bin/python3",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
+        "-v",
+        "/home/ye_luo/.cache/context-agent-tb97/node-v22.15.0-linux-x64:/validation-node:ro",
+        "-e",
+        "PATH=/validation-node/bin:/usr/local/cargo/bin:/usr/bin:/bin",
+        "-e",
+        "SANDBOX_FIXTURE_HOST=/build/debug/mock_host",
+        "-e",
+        "CLOSURE_BROKER_HOST=/build/debug/broker_host",
+        "-e",
+        "GIT_CONFIG_COUNT=1",
+        "-e",
+        "GIT_CONFIG_KEY_0=safe.directory",
+        "-e",
+        "GIT_CONFIG_VALUE_0=/workspace",
+        "-v",
+        "/home/ye_luo/.rustup/toolchains/stable-x86_64-unknown-linux-gnu:/toolchain:ro",
+        "-e",
+        "RUSTC=/toolchain/bin/rustc",
+        "-e",
+        "PATH=/toolchain/bin:/usr/local/cargo/bin:/usr/bin:/bin",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "/toolchain/bin/cargo-clippy",
+        "clippy",
+        "--offline",
+        "--locked",
+        "-j",
+        "2",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 108.76034021377563,
+      "log_sha256": "ddfa9d1e320228c9fa1aba53c9f460ca9ffa922181c07ecf3f0af9ec345afce3",
+      "network": "none",
+      "source_mount": "read-only",
+      "source_snapshot": "/home/ye_luo/.cache/context-agent-tb97/linux-source-v2",
+      "snapshot_manifest_sha256": "3e518675726063e0d2c1d87709623bb697cda2f3eead7a214ca2fe562f48dc1f",
+      "log": "target/tb97-full-validation-20261017/linux-clippy-final6.log"
+    },
+    "linux-host-check-final6": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "--pull=never",
+        "-v",
+        "/home/ye_luo/.cache/context-agent-tb97/linux-source-v2:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_BUILD_JOBS=2",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "EVAL_ENV_FILE=/absent-test-env",
+        "-e",
+        "AGENT_PYTHON=/usr/bin/python3",
+        "-e",
+        "AGENT_EVAL_PYTHON=/usr/bin/python3",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
+        "-v",
+        "/home/ye_luo/.cache/context-agent-tb97/node-v22.15.0-linux-x64:/validation-node:ro",
+        "-e",
+        "PATH=/validation-node/bin:/usr/local/cargo/bin:/usr/bin:/bin",
+        "-e",
+        "SANDBOX_FIXTURE_HOST=/build/debug/mock_host",
+        "-e",
+        "CLOSURE_BROKER_HOST=/build/debug/broker_host",
+        "-e",
+        "GIT_CONFIG_COUNT=1",
+        "-e",
+        "GIT_CONFIG_KEY_0=safe.directory",
+        "-e",
+        "GIT_CONFIG_VALUE_0=/workspace",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "check",
+        "--offline",
+        "--locked",
+        "-j",
+        "2",
+        "-p",
+        "agent-host",
+        "--all-targets"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 41.61030030250549,
+      "log_sha256": "23ceae9693d62ab6690fe1a6792102b793300219d52cf4df58109d31671e2ffd",
+      "network": "none",
+      "source_mount": "read-only",
+      "source_snapshot": "/home/ye_luo/.cache/context-agent-tb97/linux-source-v2",
+      "snapshot_manifest_sha256": "3e518675726063e0d2c1d87709623bb697cda2f3eead7a214ca2fe562f48dc1f",
+      "log": "target/tb97-full-validation-20261017/linux-host-check-final6.log"
+    },
+    "linux-build-final6": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "--pull=never",
+        "-v",
+        "/home/ye_luo/.cache/context-agent-tb97/linux-source-v2:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_BUILD_JOBS=2",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "EVAL_ENV_FILE=/absent-test-env",
+        "-e",
+        "AGENT_PYTHON=/usr/bin/python3",
+        "-e",
+        "AGENT_EVAL_PYTHON=/usr/bin/python3",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
+        "-v",
+        "/home/ye_luo/.cache/context-agent-tb97/node-v22.15.0-linux-x64:/validation-node:ro",
+        "-e",
+        "PATH=/validation-node/bin:/usr/local/cargo/bin:/usr/bin:/bin",
+        "-e",
+        "SANDBOX_FIXTURE_HOST=/build/debug/mock_host",
+        "-e",
+        "CLOSURE_BROKER_HOST=/build/debug/broker_host",
+        "-e",
+        "GIT_CONFIG_COUNT=1",
+        "-e",
+        "GIT_CONFIG_KEY_0=safe.directory",
+        "-e",
+        "GIT_CONFIG_VALUE_0=/workspace",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "-j",
+        "2",
+        "--workspace"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 59.08769917488098,
+      "log_sha256": "75b17ed89ddec475611075794ef2d85ccf75f7cc8fd1abf7386065095f916c61",
+      "network": "none",
+      "source_mount": "read-only",
+      "source_snapshot": "/home/ye_luo/.cache/context-agent-tb97/linux-source-v2",
+      "snapshot_manifest_sha256": "3e518675726063e0d2c1d87709623bb697cda2f3eead7a214ca2fe562f48dc1f",
+      "log": "target/tb97-full-validation-20261017/linux-build-final6.log"
+    },
+    "linux-fmt-final6": {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "--pull=never",
+        "-v",
+        "/home/ye_luo/.cache/context-agent-tb97/linux-source-v2:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_BUILD_JOBS=2",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "EVAL_ENV_FILE=/absent-test-env",
+        "-e",
+        "AGENT_PYTHON=/usr/bin/python3",
+        "-e",
+        "AGENT_EVAL_PYTHON=/usr/bin/python3",
+        "-e",
+        "PYTHONDONTWRITEBYTECODE=1",
+        "-v",
+        "/home/ye_luo/.cache/context-agent-tb97/node-v22.15.0-linux-x64:/validation-node:ro",
+        "-e",
+        "PATH=/validation-node/bin:/usr/local/cargo/bin:/usr/bin:/bin",
+        "-e",
+        "SANDBOX_FIXTURE_HOST=/build/debug/mock_host",
+        "-e",
+        "CLOSURE_BROKER_HOST=/build/debug/broker_host",
+        "-e",
+        "GIT_CONFIG_COUNT=1",
+        "-e",
+        "GIT_CONFIG_KEY_0=safe.directory",
+        "-e",
+        "GIT_CONFIG_VALUE_0=/workspace",
+        "-v",
+        "/home/ye_luo/.rustup/toolchains/stable-x86_64-unknown-linux-gnu:/toolchain:ro",
+        "-e",
+        "PATH=/toolchain/bin:/usr/local/cargo/bin:/usr/bin:/bin",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "/toolchain/bin/cargo-fmt",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 3.6918892860412598,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "network": "none",
+      "source_mount": "read-only",
+      "source_snapshot": "/home/ye_luo/.cache/context-agent-tb97/linux-source-v2",
+      "snapshot_manifest_sha256": "3e518675726063e0d2c1d87709623bb697cda2f3eead7a214ca2fe562f48dc1f",
+      "log": "target/tb97-full-validation-20261017/linux-fmt-final6.log"
+    },
+    "python": {
+      "command": [
+        "D:\\Users\\Ye_Luo\\AppData\\Python\\python.exe",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/tests",
+        "-v"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 266.3915112018585,
+      "log_sha256": "53bc96511a542954f711aea33bd420058415e55cae33558b17a2f272e066efbb",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "log": "target/tb97-full-validation-20261017/python.log"
+    },
+    "python-v3": {
+      "command": [
+        "D:\\Users\\Ye_Luo\\AppData\\Python\\python.exe",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/package_endurance_v3/tests",
+        "-v"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 48.60074806213379,
+      "log_sha256": "2110ea42bc846468d4af8ef756dc307ed7bef1556c43f2a3d3ba3735a4b10034",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "log": "target/tb97-full-validation-20261017/python-v3.log"
+    },
+    "python-v4": {
+      "command": [
+        "D:\\Users\\Ye_Luo\\AppData\\Python\\python.exe",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/package_endurance_v4/tests",
+        "-v"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 30.03572964668274,
+      "log_sha256": "a356eef76bf7b8cc9e8546174fec5e4ad016c6776fe61992b25966b05ce135c6",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "log": "target/tb97-full-validation-20261017/python-v4.log"
+    },
+    "linux-native-python": {
+      "command": [
+        "/usr/bin/python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/tests",
+        "-v"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 200.51747179031372,
+      "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "log_sha256": "7d9d27c1ce5d508f6671522c8d228018b86a77cff54011c0877369f1a01a33a4",
+      "log": "target/tb97-full-validation-20261017/linux-native-python.log"
+    },
+    "linux-native-python-v3": {
+      "command": [
+        "/usr/bin/python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/package_endurance_v3/tests",
+        "-v"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 28.162395000457764,
+      "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "log_sha256": "d45faf6c1228af956a2f9f42f4589b372a6f2498e1b682b2f8b99c2aff107f72",
+      "log": "target/tb97-full-validation-20261017/linux-native-python-v3.log"
+    },
+    "linux-native-python-v4": {
+      "command": [
+        "/usr/bin/python3",
+        "-B",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "scripts/package_endurance_v4/tests",
+        "-v"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 9.017956972122192,
+      "python": "3.12.3 (main, Aug 31 2026, 10:18:26) [GCC 13.3.0]",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "log_sha256": "9fcf92e976a2b46b492fa14a2b29d2aefac4e4765cba17a99641b2697306a69e",
+      "log": "target/tb97-full-validation-20261017/linux-native-python-v4.log"
+    },
+    "desktop": {
+      "command": [
+        "dotnet",
+        "build",
+        "apps/Agent.Desktop/Agent.Desktop.csproj",
+        "--no-restore"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 4.615733623504639,
+      "log_sha256": "8400ba43dfc765fb6b5e314b9423088c8aa6fab575138a9b00ded9371963f4eb",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "log": "target/tb97-full-validation-20261017/desktop.log"
+    },
+    "c-dotnet-final6": {
+      "command": [
+        "dotnet",
+        "test",
+        "clients/dotnet/Agent.Client.Tests/Agent.Client.Tests.csproj",
+        "--no-restore",
+        "--logger",
+        "console;verbosity=normal"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 16.8493492603302,
+      "log_sha256": "b097eb00b31d0f043df7feb0dde0de58e046eea0e353e4b586f835f1a4a245cd",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "log": "target/tb97-full-validation-20261017/c-dotnet-final6.log"
+    },
+    "c-fmt-final6": {
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 6.52910304069519,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "log": "target/tb97-full-validation-20261017/c-fmt-final6.log"
+    },
+    "shards": {
+      "command": [
+        "D:\\Users\\Ye_Luo\\AppData\\Python\\python.exe",
+        "-B",
+        "scripts/ci_shard_consistency.py"
+      ],
+      "exit_code": 0,
+      "elapsed_seconds": 0.38420581817626953,
+      "log_sha256": "75fa659f5663c94c016e2aaae83c0d4095cd4f2d994ed154a1af8ddd3ab2a261",
+      "credential_environment_removed": true,
+      "eval_env_disabled": true,
+      "log": "target/tb97-full-validation-20261017/shards.log"
+    }
+  },
+  "frozen_evidence": [
+    {
+      "identity": "tb95-autonomous-e2e-runtime-delivery-closure-20261016",
+      "files_checked": 947,
+      "manifest_sha256": "761bb298753e506371a5093b1d836130cac9596cc98a081b56368141ec65b0b7",
+      "may_restore": false,
+      "source_quiescence_proven": false,
+      "paid_binary_sha256": "bec1b0119889fbc5ea55d07837fcdaed74829e87a18b90a7305a419cf3c6c5da",
+      "provider_receipt_sha256": "12001913e8333135b3858d620e0321058eb955fdd6bf7810645a149a2070a0ce",
+      "input_reserved": 973164,
+      "output_reserved": 98304,
+      "files_rehashed": 947,
+      "check_scope": "Every recorded capture file, manifest, provider receipt and paid ELF SHA verified."
+    },
+    {
+      "identity": "tb96-autonomous-e2e-feedback-cycle-20261017",
+      "files_checked": 1061,
+      "manifest_sha256": "a4c07cb05f18955bfe90617dedec03dfa8c2cf24d4baa4dd27b2987a25210175",
+      "may_restore": false,
+      "source_quiescence_proven": false,
+      "paid_binary_sha256": "0c6c720e7864129bbd33f96b672556f81427bdb4cf2c53da8b926a643b296bad",
+      "provider_receipt_sha256": "a1a6a0cc00cf72f94de61cd12ac50fb6bb8bde6cb39024c37cb2053225b95313",
+      "input_reserved": 0,
+      "output_reserved": 0,
+      "files_rehashed": 1061,
+      "check_scope": "Every recorded capture file, manifest, provider receipt and paid ELF SHA verified."
+    }
+  ],
+  "unexpected_live_test": {
+    "status": "UNEXPECTED_PAID_TEST_EXECUTED_USAGE_UNKNOWN",
+    "test": "HostChainTests.Real_provider_host_end_to_end_with_deepseek_flash",
+    "evidence": "dotnet.log reports pass in 5 seconds; the original test reads repository eval.env directly and admits real provider work",
+    "credential_environment_scrub_did_not_cover_direct_file_read": true,
+    "supplier_attempt_count": null,
+    "supplier_tokens": null,
+    "invoice_cost": null,
+    "replay_authorized": false,
+    "benchmark_window_started": false,
+    "repair": "PaidProviderFact default skip before reading eval.env, explicit AGENT_RUN_PAID_TESTS=1 required",
+    "notification": "User informed in commentary; original logs retained and not counted as supplier-free"
+  },
+  "paid_benchmark_started": false,
+  "staged_or_committed": false,
+  "system_or_business_instructions_or_paid_budgets_changed": false,
+  "external_navigation_projection_changed": true,
+  "actual_scope": "Local default-feature workspace tests and CI check commands on Windows GNU and pinned Linux builder; Python suites on Windows/WSL Python 3.12; .NET 10.0.301 with real scripted Rust host chain.",
+  "limits": [
+    "Not remote CI or a full manual source audit; Windows MSVC and all-feature combinations were not run.",
+    "Original ignored live/provider experiments remain ignored; the new paid .NET test opt-in is explicitly skipped.",
+    "The first .NET run admitted an unexpected live provider test; supplier attempt count, usage and invoice remain unknown and are not replayed.",
+    "Legacy PID-only recovery retains its unconfirmed fence; prior overlap failures and three isolated passes do not prove every historical timing cause.",
+    "No new original-task grade or duplicate-rate conclusion until the separately authorized single paid benchmark window completes."
+  ],
+  "document_checks": {
+    "docs-final": {
+      "command": [
+        "python",
+        "-B",
+        "scripts/doc_consistency.py"
+      ],
+      "exit_code": 0,
+      "log": "target/tb97-full-validation-20261017/docs-final.log",
+      "log_sha256": "e0d8f1ea732717f460fd7479576401e33cf6fad87813e0c430343f1e61cd85d9"
+    },
+    "diff-check-final": {
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0,
+      "log": "target/tb97-full-validation-20261017/diff-check-final.log",
+      "log_sha256": "bb7b7c183a4ac0005d849b478fd69e688e1a86ef54421a9fe27214dcef14b142"
+    }
+  }
+}

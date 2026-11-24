@@ -1,0 +1,7 @@
+Fixed meter.py (rev d924922). Verification: meter.public 6/6 checks, meter.adjusted 11/11 checks, exit 0.
+
+Discrepancy 1 — where rounding was applied, not rounding mode. The bug collapsed all jobs into one total and hit it with a single ceiling, so fractional seconds cross-subsidized across jobs. OBS-A2P9 (jobs of 21s and 22s): observed 1, contract 2 — (21+22+59)//60 = 1 vs ceil each = 2. CONTROL-OR7F (one 60s job): observed 1, contract 1, identical under both rules — so it cannot be a rounding-mode problem, only an aggregation one.
+
+Discrepancy 2 — no rounding involvement at all; it is event ordering. The old code recorded the first acceptance per ID and never removed retracted jobs, so retractions were silently ignored. OBS-V2R8 (61s accepted, then retracted): old output 2, updated reference 0. CONTROL-J4 (same 61s job, no retraction): 2 and 2 — proving ceiling(61/60)=2 is still correct and unchanged, so the gap is a dropped retraction, not arithmetic. Code now clears the entry on an exact 'retracted' row (seconds optional), allowing a later acceptance of that ID to bill again.
+
+Gap: for repeat acceptances without a retraction, first occurrence wins; the contract doesn't specify a tie-break.

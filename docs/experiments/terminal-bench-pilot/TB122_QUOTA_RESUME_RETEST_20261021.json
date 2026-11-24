@@ -1,0 +1,59 @@
+{
+  "status": "STARTED_RUNTIME_MODEL_AND_TOOLS_OBSERVED_NOT_GRADED",
+  "identity": "tb122-autonomous-e2e-quota-resume-20261021",
+  "observed_at_utc": "2026-10-21T01:09:32.614691+00:00",
+  "task_id": "496cc0cd-d5e1-4977-8baf-b4cbfb52556d",
+  "run_id": "c3802c8a-593a-458c-825a-2f33fb98c324",
+  "source_files": 703,
+  "source_manifest_sha256": "39fdc0750b21d991b14f4c7338cd818ec4d3389170873e155b7f65f80fd30f65",
+  "binary_sha256": "eebc324fa917328df85e47e43664d99b21efea12a7ed6dbcd7f094c6662c505e",
+  "plan_sha256": "290b0bd98f791268fce786c59b048b2908b47774811ab858d9a4e9376348933f",
+  "model": "gpt-6-luna",
+  "protocol": "responses",
+  "reasoning": "max",
+  "budgets": {
+    "max_decisions": 400,
+    "max_attempts": 460,
+    "input_cap": 16000000,
+    "output_cap": 3276800,
+    "agent_wall_seconds": 28800
+  },
+  "quota_suspension_enabled": true,
+  "quota_max_resumes": 8,
+  "control_deadline_ms": 1792573624652,
+  "grant_expiration_ms": 1792577033374,
+  "quota_native_alive": true,
+  "quota_waits_observed": 0,
+  "real_quota_resume_proven": false,
+  "original_task_files": 40,
+  "official_grade": null,
+  "task_completed": false,
+  "automatic_paid_successor": false,
+  "all_evidence_outside_target": true,
+  "free_quota_regressions": {
+    "fresh_quota_regressions": {
+      "tests": 16,
+      "passed": 16,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0
+    },
+    "reused_tb121": {
+      "source_identical": true,
+      "windows_python": "200passed+13skipped/213",
+      "linux_python": "213/213",
+      "provider_both": "199/199",
+      "native_network_none_cases": 4,
+      "clippy_passed": true,
+      "full_workspace_CI": false
+    },
+    "real_model_calls": 0
+  },
+  "startup_observation": "started-observation.json",
+  "monitor": "tb122",
+  "limits": [
+    "Running is not completion; original judge and persistent Task will be audited separately.",
+    "Enabled quota wait is not proof it will be encountered; original wall/grant limits still apply.",
+    "One trial per version does not establish repeat-reduction causality; old pre-TB107 raw evidence is missing."
+  ]
+}

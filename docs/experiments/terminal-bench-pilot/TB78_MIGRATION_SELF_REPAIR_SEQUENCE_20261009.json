@@ -1,0 +1,88 @@
+{
+  "schema": "tb78.migration_self_repair_sequence.v1",
+  "observed_at_ms": 1791526400620,
+  "source": "original typed tool arguments, patch receipt, session metadata and bounded output",
+  "root_feedback": false,
+  "root_application_probe": false,
+  "first_failure_evidence": "TB78_MIGRATION_SESSION_FAILURE_20261009.json",
+  "agent_patch_seq": 4685,
+  "agent_patch_arguments": {
+    "files": [
+      {
+        "base_revision": "a79d4ae066b6b1b3638e8a93f5a176d78c24f4d3f4def06e4ba68da8e4d371c7",
+        "hunks": [
+          {
+            "new": "                            elif table == \"users\" and col == \"is_active\":\n                                values[ix] = bool(values[ix])",
+            "old": "                            elif table == \"users\" and col == \"is_active\":\n                                values[ix] = bool(value)",
+            "op": "replace"
+          }
+        ],
+        "path": "migrate.py"
+      }
+    ]
+  },
+  "agent_patch_receipt": {
+    "changed": true,
+    "files": [
+      {
+        "bytes_after": 21797,
+        "bytes_before": 21792,
+        "changed": true,
+        "hunks": 1,
+        "line_ending": "lf",
+        "line_ending_before": "lf",
+        "line_endings_normalized": false,
+        "path": "migrate.py",
+        "revision": "21b186278f324b79adb2b0ad006d59ae28de1f12a81c3078741bc2113cc4f3fa"
+      }
+    ]
+  },
+  "second_start_seq": 4781,
+  "second_start_result_seq": 4783,
+  "second_poll_seq": 4798,
+  "second_argv": [
+    "python3",
+    "/app/migrate.py"
+  ],
+  "second_session_metadata": {
+    "action": "poll",
+    "artifact_bytes": 1017,
+    "artifact_limit_bytes": 8388608,
+    "artifact_truncated": false,
+    "consecutive_quiet_polls": 0,
+    "exit_code": 1,
+    "new_lines": 20,
+    "new_output_bytes": 1017,
+    "no_output_observed_ms": 5,
+    "output_bytes": 1017,
+    "output_pending": false,
+    "progress_verified": false,
+    "session_elapsed_ms": 12157,
+    "session_id": "4e423193-2cfd-4a52-a747-b161f3d8174f",
+    "session_origin": {
+      "cwd": ".",
+      "cwd_truncated": false,
+      "intent_label": "resume-clean-online-migration",
+      "label_is_verification": false,
+      "program_basename": "python3",
+      "start_arguments_digest": "7ceae112ccdbc4e108d9f3da9f95cbee49ee96c83e06dc55f76c3b6f7d5af309",
+      "start_call_id": "call_AL8x2bkvuFw6Ys0VDoBVV4Hf",
+      "start_operation_id": "be9b9a8b-aa21-404f-aefa-cd75c040cbf5",
+      "task_id": "7cca8980-b429-4381-a419-d808d88c0eb5"
+    },
+    "signal": null,
+    "status": "exited",
+    "success": false,
+    "total_lines": 20,
+    "wait_cancelled": false,
+    "wait_ms": 120000,
+    "waited_ms": 6
+  },
+  "second_output_sha256": "3b42386051fe3c1ea3d30004c617c595b6158ba8e4003d9aefe4cd62adcb1dbd",
+  "second_exception": "JSONDecodeError",
+  "reported_location": "migrate.py:268 copy_snapshot json.loads(value)",
+  "business_grade": null,
+  "source_quiescence_verified": false,
+  "same_task": true,
+  "same_session": false
+}

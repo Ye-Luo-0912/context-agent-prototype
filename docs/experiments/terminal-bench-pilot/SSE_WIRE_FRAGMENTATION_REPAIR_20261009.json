@@ -1,0 +1,323 @@
+{
+  "schema": "sse_wire_fragmentation.repair.v1",
+  "saved_at_utc": "2026-10-08T20:11:34.347573+00:00",
+  "status": "LOCAL_REPAIR_AND_DUAL_PLATFORM_NATIVE_VALIDATION_PASSED",
+  "new_paid_benchmark_window": false,
+  "real_supplier_requests": 0,
+  "original_unknown_request_replayed": false,
+  "original_failure": {
+    "attempt": 160,
+    "request_sha256": "c926379106bc9530fec2df052b2a743313ef7c9f5437fa3aef00ee3792cdfb14",
+    "state": "usage_unknown",
+    "response_bytes_seen": 8388795,
+    "max_sse_line_bytes_seen": 6590,
+    "sse_events_dispatched": 32689,
+    "sse_event_type_counts": {
+      "response.created": 1,
+      "response.in_progress": 1,
+      "response.output_item.added": 8,
+      "response.output_item.done": 7,
+      "response.function_call_arguments.delta": 32672
+    },
+    "response_completed": false,
+    "response_terminal_event": null,
+    "forwarded_response_bytes": 0,
+    "local_error_code": "response_bytes_limit",
+    "request_shape": {
+      "tool_count": 12,
+      "function_strict_false_count": 11,
+      "function_strict_absent_count": 0,
+      "tool_choice_kind": "other_or_absent",
+      "reasoning_effort": "max",
+      "encrypted_reasoning_requested": false,
+      "store": false
+    },
+    "input_tokens_reservation": 142325,
+    "output_tokens_reservation": 24576
+  },
+  "root_cause": {
+    "location": "scripts/terminal_bench_pilot/credential_relay.py",
+    "mechanism": "8 MiB counted raw SSE framing before parsing and normalization; repeated tiny typed deltas consumed the aggregate cap before terminal usage",
+    "original_body_available": false,
+    "exact_original_delta_payload_size": "unknown",
+    "synthetic_old_code_http_status": 502,
+    "synthetic_old_code_log": "target/tb78-sse-wire-repair-20261009/regression-before-r3.log"
+  },
+  "repair": {
+    "buffered_responses_mode": "bounded_coalesced_responses_v1",
+    "retained_normalized_and_delivered_response_cap_bytes": 8388608,
+    "pending_delta_cap_bytes": 16384,
+    "unfinished_raw_line_hard_cap_bytes": 8388608,
+    "routing_and_extra_metadata_preserved": true,
+    "terminal_and_usage_required_before_settlement": true,
+    "unknown_reservations_preserved": true,
+    "unbuffered_and_chat_raw_wire_cap_unchanged": true,
+    "no_new_retry_classification": true
+  },
+  "tests": [
+    {
+      "log": "target/tb78-sse-wire-repair-20261009/wire-budget-tests-final-windows.log",
+      "sha256": "a810b4812e2289104ea477729bec8deebbeeb0a8150e443f4816372332b93bfd",
+      "discovered": 11,
+      "passed": 11,
+      "skipped": 0
+    },
+    {
+      "log": "target/tb78-sse-wire-repair-20261009/wire-budget-tests-final-linux.log",
+      "sha256": "5ebd19cae8aaeaafbcb59870fba321f09bd23a0d6d12ecfb7ff9df2d2f59269c",
+      "discovered": 11,
+      "passed": 11,
+      "skipped": 0
+    },
+    {
+      "log": "target/tb78-sse-wire-repair-20261009/relay-tests-final-windows-rerun.log",
+      "sha256": "e33dbaa8bc3d9b854dfc34b64e619bb5e61aa1af416bca0f7a4bd02c6799ead0",
+      "discovered": 34,
+      "passed": 34,
+      "skipped": 0
+    },
+    {
+      "log": "target/tb78-sse-wire-repair-20261009/relay-tests-final-linux.log",
+      "sha256": "95b350729b4149bd84f1dbd78fb7c802f40a2c79a47b8dc0c63c422d4e593804",
+      "discovered": 34,
+      "passed": 34,
+      "skipped": 0
+    },
+    {
+      "log": "target/tb78-sse-wire-repair-20261009/stream-completion-tests.log",
+      "sha256": "b1ae2a62204c17e45b7e35ea1687ed065b0f116ca498ec8aee1179e7e2187b9d",
+      "discovered": 7,
+      "passed": 7,
+      "skipped": 0
+    },
+    {
+      "log": "target/tb78-sse-wire-repair-20261009/retry-gate-tests.log",
+      "sha256": "bc2a276a445418186bab957b2214d15abe34c3b16ec28a5aa6f28d6c71469404",
+      "discovered": 17,
+      "passed": 17,
+      "skipped": 0
+    },
+    {
+      "log": "target/tb78-sse-wire-repair-20261009/attempt-ledger-tests.log",
+      "sha256": "fa35e7e4b85c5fd79c2dbd729ad85e9ec34fe9aa41670d3caaa792541d77d850",
+      "discovered": 7,
+      "passed": 7,
+      "skipped": 0
+    },
+    {
+      "log": "target/tb78-sse-wire-repair-20261009/inference-retry-tests.log",
+      "sha256": "cce032d549f64a2bf243faf9a42a02285081b6ed2db6a0a66370fc048ea718c3",
+      "discovered": 11,
+      "passed": 11,
+      "skipped": 0
+    },
+    {
+      "log": "target/tb78-sse-wire-repair-20261009/runner-tests.log",
+      "sha256": "980929605516b928c2cd087d718ad4ebc50fa12f52f9a8abc7af0db28493e82e",
+      "discovered": 22,
+      "passed": 21,
+      "skipped": 1
+    },
+    {
+      "log": "target/tb78-sse-wire-repair-20261009/native-responses-tests.log",
+      "sha256": "2e160ad70342d77c3cde89d37954c32ca9a3f924a6863c1fe026a5d72952d846",
+      "discovered": 28,
+      "passed": 28,
+      "skipped": 0
+    },
+    {
+      "log": "target/tb78-sse-wire-repair-20261009/pacing-isolated-rerun.log",
+      "sha256": "97eb6134b4d52acaae95095c04eb9384a96b6a303480b9b167415f5540b636f6",
+      "discovered": 1,
+      "passed": 1,
+      "skipped": 0
+    }
+  ],
+  "native_fixtures": [
+    {
+      "platform": "windows",
+      "native_sha256": "43232bcf69336c217b401581efa7f6f84427e6bd8bdc32b576192aae00b259e9",
+      "native_exit": 0,
+      "upstream_calls": 2,
+      "raw_first_response_bytes": 9544503,
+      "arguments_utf8_bytes": 32721,
+      "expected_content_bytes": 32672,
+      "file_matches": true,
+      "file_sha256": "007f7259aea79aefa4068917b801e8b9cb63b35f06aa8c2a1bfe49d2426a0823",
+      "event_counts": {
+        "run_started": 1,
+        "runtime_commit_barrier": 1,
+        "focus_changed": 1,
+        "context_maintained": 8,
+        "task_tool_requirements_changed": 1,
+        "user_message_accepted": 3,
+        "task_resume_committed": 2,
+        "checkpoint_durable": 2,
+        "protocol_body_cache_stats": 2,
+        "context_prepared": 2,
+        "tool_surface_planned": 2,
+        "model_started": 2,
+        "model_used": 2,
+        "context_consumed": 2,
+        "operation_accepted": 1,
+        "tool_started": 1,
+        "lease_issued": 1,
+        "tool_finished": 1,
+        "execution_frontier": 1,
+        "execution_batch_settled": 1,
+        "assistant_message": 1,
+        "context_gc": 1,
+        "turn_completed": 1
+      },
+      "session_end": {
+        "approval_denied": false,
+        "cancellation_ack": null,
+        "cancellation_error": null,
+        "cancellation_requested": false,
+        "checkpoint_artifact": "checkpoint-1791490167025-3afb4aa1-fe90-4305-83ba-8f63e10236a8.json",
+        "checkpoint_retention_error": null,
+        "checkpoint_saved": true,
+        "event_drain_complete": true,
+        "exit": 0,
+        "kind": "session_end",
+        "round_budget": false,
+        "runtime_actor_closed": false,
+        "schema": "agent.headless.v1",
+        "status": "completed",
+        "stop": "turn_completed",
+        "task_completed": false,
+        "task_id": "c3594b11-a330-4959-951b-24fe93b26ae9",
+        "task_id_at_start": "c3594b11-a330-4959-951b-24fe93b26ae9",
+        "task_id_observed": true,
+        "task_snapshot_error": null,
+        "task_state": "awaiting_operator_review"
+      },
+      "first_attempt_metrics": {
+        "state": "completed",
+        "response_bytes_seen": 9544503,
+        "normalized_response_bytes": 99814,
+        "forwarded_response_bytes": 99804,
+        "coalesced_delta_events": 32719,
+        "sse_delta_field_sizes": {
+          "response.function_call_arguments.delta": {
+            "count": 32721,
+            "total_utf8_bytes": 32721,
+            "max_utf8_bytes": 1
+          }
+        }
+      }
+    },
+    {
+      "platform": "linux",
+      "native_sha256": "5e6df12c7a74070dd9334f96e6741b2d6b8e6dddc8e476332a6bc4553d173c02",
+      "native_exit": 0,
+      "upstream_calls": 2,
+      "raw_first_response_bytes": 9544503,
+      "arguments_utf8_bytes": 32721,
+      "expected_content_bytes": 32672,
+      "file_matches": true,
+      "file_sha256": "007f7259aea79aefa4068917b801e8b9cb63b35f06aa8c2a1bfe49d2426a0823",
+      "event_counts": {
+        "run_started": 1,
+        "runtime_commit_barrier": 1,
+        "focus_changed": 1,
+        "context_maintained": 8,
+        "task_tool_requirements_changed": 1,
+        "user_message_accepted": 3,
+        "task_resume_committed": 2,
+        "checkpoint_durable": 2,
+        "protocol_body_cache_stats": 2,
+        "context_prepared": 2,
+        "tool_surface_planned": 2,
+        "model_started": 2,
+        "model_used": 2,
+        "context_consumed": 2,
+        "operation_accepted": 1,
+        "tool_started": 1,
+        "lease_issued": 1,
+        "tool_finished": 1,
+        "execution_frontier": 1,
+        "execution_batch_settled": 1,
+        "assistant_message": 1,
+        "context_gc": 1,
+        "turn_completed": 1
+      },
+      "session_end": {
+        "approval_denied": false,
+        "cancellation_ack": null,
+        "cancellation_error": null,
+        "cancellation_requested": false,
+        "checkpoint_artifact": "checkpoint-1791490190881-144ece62-3835-496d-befb-e1d6b9c58b24.json",
+        "checkpoint_retention_error": null,
+        "checkpoint_saved": true,
+        "event_drain_complete": true,
+        "exit": 0,
+        "kind": "session_end",
+        "round_budget": false,
+        "runtime_actor_closed": false,
+        "schema": "agent.headless.v1",
+        "status": "completed",
+        "stop": "turn_completed",
+        "task_completed": false,
+        "task_id": "94ee29af-ab07-4e32-b68c-971cce885848",
+        "task_id_at_start": "94ee29af-ab07-4e32-b68c-971cce885848",
+        "task_id_observed": true,
+        "task_snapshot_error": null,
+        "task_state": "awaiting_operator_review"
+      },
+      "first_attempt_metrics": {
+        "state": "completed",
+        "response_bytes_seen": 9544503,
+        "normalized_response_bytes": 99814,
+        "forwarded_response_bytes": 99804,
+        "coalesced_delta_events": 32719,
+        "sse_delta_field_sizes": {
+          "response.function_call_arguments.delta": {
+            "count": 32721,
+            "total_utf8_bytes": 32721,
+            "max_utf8_bytes": 1
+          }
+        }
+      }
+    }
+  ],
+  "repair_file_sha256": {
+    "scripts/terminal_bench_pilot/credential_relay.py": "4efee7c520f1439938fe797c7ae83bec7f45eed886f2dac2b07919fef9ad16fb",
+    "scripts/tests/test_terminal_bench_sse_wire_budget.py": "a79f195bb6f82c36577fcf9ab7f2d351cc3e0561a2074318d46bbef5281df655"
+  },
+  "pacing_timing_observation": {
+    "initial_full_windows_rerun": "33 of 34 passed; unrelated serial pacing arrival interval 46 ms below 60 ms assertion",
+    "isolated_rerun": "1 passed",
+    "subsequent_serial_full_rerun": "34 passed",
+    "production_pacing_and_existing_test_unchanged": true,
+    "log": "target/tb78-sse-wire-repair-20261009/relay-tests-final-windows.log"
+  },
+  "protected_artifacts": {
+    "target/tb77-autonomous-e2e-session-observation-20261009/provider-receipt.json": "9c49b2e64bae5a30ecc553b37190b23393326a285e7464909410585e01e75d40",
+    "target/tb77-autonomous-e2e-session-observation-20261009/provider-attempt-ledger.jsonl": "7081f17b966ac963fca57eb16bed90167c7c22c5ec7231248b3eee4f1ebe81c4",
+    "target/tb77-autonomous-e2e-session-observation-20261009/provider-retry-evidence.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "target/tb77-autonomous-e2e-session-observation-20261009/run-result.json": "1b8ee3a28d492c91d59df17cee34efe71fe850c874285050eed0be0781ffe61d",
+    "target/tb77-autonomous-e2e-session-observation-20261009/plan.json": "8adf873bb72e2653c2cb5c43f32a9a6ba889129a1421ba6016185e906cc5fe7e",
+    "target/tb77-autonomous-e2e-session-observation-20261009/grants.json": "80be6f5f7605ac8e91a8b31f4223fc9e5d0d0b4b48722390296decd9b984cb00",
+    "docs/experiments/terminal-bench-pilot/TB77_FINAL_AUDIT_20261009.json": "b58993321e80dd89d8798e380883a0a5d65baf04eaa51d921d336bf472971358",
+    "docs/experiments/terminal-bench-pilot/TB77_SESSION_DIAGNOSTICS_AND_RETEST_20261009.json": "b15b30bd7719cdd9d83e730c1a02faee647a3aa1d28a676ce8fd7198a64da20c",
+    "docs/experiments/terminal-bench-pilot/TB77_SESSION_DIAGNOSTICS_AND_RETEST_20261009.md": "788c44c643eae99d6bf134aa4334b3c8f975c05ba9eb9d373d69fb98a8faf7a6"
+  },
+  "frozen_original_checks": {
+    "source_count": 514,
+    "source_drift": [],
+    "expected_sha256_matches": {
+      "target/tb77-admission-20261009/source-frozen.json": "3c0a902a064bd960d75e949b761d1263a539a87d2050cb8071e4a4f025d7f167",
+      "target/tb77-autonomous-e2e-session-observation-20261009/plan.json": "8adf873bb72e2653c2cb5c43f32a9a6ba889129a1421ba6016185e906cc5fe7e",
+      "target/tb77-autonomous-e2e-session-observation-20261009/grants.json": "80be6f5f7605ac8e91a8b31f4223fc9e5d0d0b4b48722390296decd9b984cb00",
+      "target/tb77-native-session-observation-20261009/bin/agent-tui": "5e6df12c7a74070dd9334f96e6741b2d6b8e6dddc8e476332a6bc4553d173c02"
+    }
+  },
+  "limitations": [
+    "No raw original attempt 160 response was retained; exact semantic content and eventual terminal cannot be reconstructed.",
+    "No real gateway or paid supplier retest in this repair slice; loopback fixtures exercise HTTP, relay, Native and Core.",
+    "No full workspace CI, long autonomy campaign, benchmark business acceptance or durable Task completion claim.",
+    "TB77 reward 0, 12 passed / 6 failed and 142325 input / 24576 output unknown reservation remain unchanged."
+  ],
+  "protocol_source": "https://developers.openai.com/api/reference/resources/responses/streaming-events"
+}

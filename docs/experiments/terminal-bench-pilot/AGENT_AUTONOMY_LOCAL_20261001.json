@@ -1,0 +1,85 @@
+{
+  "schema": "agent.autonomy-local-evidence.v1",
+  "supplier_calls_added": 0,
+  "full_autonomy_accepted": false,
+  "old_unknown_effect_settled": false,
+  "old_usage_unknown_replayed": false,
+  "candidate_readonly_verification": {
+    "identity": "agent-feedback-tb57-candidate-verify-20261001",
+    "supplier_calls": 0,
+    "candidate_source": "target/agent-feedback-tb57-resume-20261001/agent-schema.py",
+    "candidate_sha256": "4e9830f70838e72c3fe36c49cee116304078469de147c7b50b414a195193c4b3",
+    "candidate_mounted_readonly": true,
+    "original_task_state_mounted": false,
+    "official_benchmark_grade": false,
+    "image_id": "sha256:ef8c2eb446624c3e8a37f8487771b5b6dbe853e4b42cac856ef1f518b3a214ac",
+    "status": "public_probe_passed",
+    "verification_sha256": {
+      "boot.sh": "0d041078dd12a11765857fc73f5add194a96674b54db79c7640304b16e5570a7",
+      "original_schema.py": "daa4aa9119f6b0d204fcc5af8aaa2661e4ef78631492ba3ba451bfb7bbbf568b",
+      "probe.py": "30fcd3e3a1cf3b76daafc9190932a2af406aced4d4733a40af05fb2a61387bf6",
+      "tb57_verifier_failure.json": "4a1d615a2326c48560c4eed5ef37146becf0b141549b0b34f3a1361dbcedb665"
+    },
+    "probe": {
+      "schema": "agent.public-startup-probe.v1",
+      "passed": true,
+      "worker_results": [
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        },
+        {
+          "ok": true
+        }
+      ],
+      "index_definition": "CREATE INDEX idx_items_order ON public.order_items USING btree (order_id)",
+      "candidate_sha256": "4e9830f70838e72c3fe36c49cee116304078469de147c7b50b414a195193c4b3"
+    },
+    "probe_exit_code": 0,
+    "cleanup_exit_code": 0,
+    "source_unchanged": true
+  },
+  "latest_zero_supplier_preflight": {
+    "identity": "agent-feedback-tb57-shape-preflight-20261001",
+    "binary_sha256": "16da093712217a865aeac23473935f6364c7d926702eaf16697eba964613fbff",
+    "input_sha256": {
+      "boot.sh": "0d041078dd12a11765857fc73f5add194a96674b54db79c7640304b16e5570a7",
+      "original_schema.py": "daa4aa9119f6b0d204fcc5af8aaa2661e4ef78631492ba3ba451bfb7bbbf568b",
+      "probe.py": "30fcd3e3a1cf3b76daafc9190932a2af406aced4d4733a40af05fb2a61387bf6",
+      "tb57_verifier_failure.json": "4a1d615a2326c48560c4eed5ef37146becf0b141549b0b34f3a1361dbcedb665"
+    },
+    "max_sse_line_bytes": 2097152,
+    "baseline_passed": false,
+    "worker_successes": 1,
+    "worker_sqlstates": [
+      "23505",
+      "23505",
+      "23505"
+    ]
+  },
+  "current_source_sha256": {
+    "scripts/terminal_bench_pilot/credential_relay.py": "620c74d5ea5a3bcabf6e2da8a37b10b32562dffaf59c7c43ed91d8d8ff475623",
+    "scripts/terminal_bench_pilot/harbor_agent.py": "a3ebcc273220cbeb69ae3b46f0fe846ec2e9250bc4c6b773c4a89d5cba0e9326",
+    "scripts/terminal_bench_pilot/run_agent_feedback_regression.py": "b78aa9a08f49c138a5d3eb38f7d5a64117ba44b0a945e8f7d1a3291e701ba0b6",
+    "scripts/terminal_bench_pilot/verify_agent_feedback_candidate.py": "1f973ddb83b16d93ebc46ceb8ac2b41b283eeefb0389c1fd1ec153385b002f36"
+  },
+  "validation": {
+    "windows_python": {
+      "tests": 63,
+      "passed": 62,
+      "skipped": 1
+    },
+    "wsl_python": {
+      "tests": 63,
+      "passed": 63,
+      "skipped": 0
+    },
+    "command": "python -B -m unittest scripts.tests.test_terminal_bench_relay scripts.tests.test_terminal_bench_pilot scripts.tests.test_terminal_bench_feedback_loop",
+    "full_workspace_ci": false
+  }
+}

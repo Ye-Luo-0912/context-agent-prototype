@@ -1,0 +1,142 @@
+{
+  "schema": "tb77.second-session-observation.v1",
+  "source": "original typed events; no application/control calls",
+  "runtime_task_id": "361e550c-fad8-4e59-af81-921e25e249c6",
+  "session_id": "3438141f-c4be-4467-8910-1399a806a4e0",
+  "start": {
+    "seq": 1762,
+    "timestamp_ms": 1791483337913,
+    "argv": [
+      "python3",
+      "migrate.py",
+      "run"
+    ],
+    "full_arguments_sha256": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+    "core_identity": {
+      "run_id": "fcea641b-28ea-4fe1-b6b8-ecee2de92660",
+      "task_id": "361e550c-fad8-4e59-af81-921e25e249c6",
+      "turn_id": "5488e56a-0c8c-48bb-98ed-9f1b610c1897",
+      "scope_id": "174c1ded-b470-47cf-9649-dfbd0128ffdb",
+      "operation_id": "59baeb65-856b-48f4-b3c3-d503f99fb6c8",
+      "generation": 5,
+      "call_id": "call_mcEtrx2UBCgVFqbFa4vxEgfY",
+      "tool_name": "process.session",
+      "argument_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14"
+    }
+  },
+  "full_core_origin_matches": true,
+  "label_is_verification": false,
+  "reports": [
+    {
+      "seq": 1764,
+      "timestamp_ms": 1791483337929,
+      "tool_ok": true,
+      "metadata": {
+        "action": "start",
+        "artifact_bytes": 0,
+        "artifact_limit_bytes": 8388608,
+        "artifact_truncated": false,
+        "output_bytes": 0,
+        "pid": 12359,
+        "session_id": "3438141f-c4be-4467-8910-1399a806a4e0",
+        "session_origin": {
+          "cwd": ".",
+          "cwd_truncated": false,
+          "intent_label": "mysql-to-postgres-replication",
+          "label_is_verification": false,
+          "program_basename": "python3",
+          "start_arguments_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+          "start_call_id": "call_mcEtrx2UBCgVFqbFa4vxEgfY",
+          "start_operation_id": "59baeb65-856b-48f4-b3c3-d503f99fb6c8",
+          "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+        }
+      }
+    },
+    {
+      "seq": 1779,
+      "timestamp_ms": 1791483342971,
+      "tool_ok": true,
+      "metadata": {
+        "action": "poll",
+        "artifact_bytes": 345,
+        "artifact_limit_bytes": 8388608,
+        "artifact_truncated": false,
+        "consecutive_quiet_polls": 0,
+        "exit_code": 1,
+        "new_lines": 8,
+        "new_output_bytes": 345,
+        "no_output_observed_ms": 3,
+        "output_bytes": 345,
+        "output_pending": false,
+        "progress_verified": false,
+        "session_elapsed_ms": 5031,
+        "session_id": "3438141f-c4be-4467-8910-1399a806a4e0",
+        "session_origin": {
+          "cwd": ".",
+          "cwd_truncated": false,
+          "intent_label": "mysql-to-postgres-replication",
+          "label_is_verification": false,
+          "program_basename": "python3",
+          "start_arguments_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+          "start_call_id": "call_mcEtrx2UBCgVFqbFa4vxEgfY",
+          "start_operation_id": "59baeb65-856b-48f4-b3c3-d503f99fb6c8",
+          "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+        },
+        "signal": null,
+        "status": "exited",
+        "success": false,
+        "total_lines": 8,
+        "wait_cancelled": false,
+        "wait_ms": 120000,
+        "waited_ms": 3
+      }
+    },
+    {
+      "seq": 1917,
+      "timestamp_ms": 1791483441148,
+      "tool_ok": true,
+      "metadata": {
+        "action": "poll",
+        "artifact_bytes": 345,
+        "artifact_limit_bytes": 8388608,
+        "artifact_truncated": false,
+        "consecutive_quiet_polls": 1,
+        "exit_code": 1,
+        "new_lines": 0,
+        "new_output_bytes": 0,
+        "no_output_observed_ms": 98190,
+        "output_bytes": 345,
+        "output_pending": false,
+        "progress_verified": false,
+        "session_elapsed_ms": 103219,
+        "session_id": "3438141f-c4be-4467-8910-1399a806a4e0",
+        "session_origin": {
+          "cwd": ".",
+          "cwd_truncated": false,
+          "intent_label": "mysql-to-postgres-replication",
+          "label_is_verification": false,
+          "program_basename": "python3",
+          "start_arguments_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+          "start_call_id": "call_mcEtrx2UBCgVFqbFa4vxEgfY",
+          "start_operation_id": "59baeb65-856b-48f4-b3c3-d503f99fb6c8",
+          "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+        },
+        "signal": null,
+        "status": "exited",
+        "success": false,
+        "total_lines": 8,
+        "wait_cancelled": false,
+        "wait_ms": 0,
+        "waited_ms": 0
+      }
+    }
+  ],
+  "safe_error": "RuntimeError: unexpected migration progress state: failed",
+  "error_is_application_program_not_core": true,
+  "same_full_arguments_as_first_session": true,
+  "different_session_and_core_operation": true,
+  "source_version_equality_not_inferred_from_arguments": true,
+  "formal_grade": null,
+  "durable_task_completion": null,
+  "root_interventions": 0
+}

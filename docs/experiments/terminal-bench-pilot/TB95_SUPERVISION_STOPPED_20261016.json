@@ -1,0 +1,153 @@
+{
+  "schema": "tb95.supervision-stopped.v1",
+  "status": "SUPERVISION_STOPPED_NO_AUTOMATIC_SUCCESSOR",
+  "app_deletion_receipt": {
+    "automationId": "tb95",
+    "deleteStatus": "deleted",
+    "confirmed_tool_result": true,
+    "tool_result": {
+      "automationId": "tb95",
+      "mode": "delete",
+      "deleteStatus": "deleted",
+      "snapshot": {
+        "kind": "heartbeat",
+        "name": "TB95",
+        "interval_minutes": 10
+      }
+    }
+  },
+  "historical_paused": {
+    "tb70": "PAUSED",
+    "tb71": "PAUSED",
+    "tb72": "PAUSED",
+    "tb72-coding": "PAUSED",
+    "tb73": "PAUSED",
+    "tb74": "PAUSED",
+    "tb75": "PAUSED"
+  },
+  "historical_deleted": {
+    "tb76": true,
+    "tb77": true,
+    "tb78": true,
+    "tb79": true,
+    "tb80": true,
+    "tb81": true,
+    "tb82": true,
+    "tb83": true,
+    "tb84": true,
+    "tb85": true,
+    "tb86": true,
+    "tb87": true,
+    "tb88": true,
+    "tb89": true,
+    "tb90": true,
+    "tb91": true,
+    "tb92": true,
+    "tb93": true,
+    "tb94": true
+  },
+  "task_id": "175aad5e-ed29-4747-9aaa-689d92aab7d3",
+  "run_id": "d2f05414-00ea-4a43-9b7c-afd535d33168",
+  "trial": "live-database-cutover__c2fGuJQ",
+  "original_reward": 0.0,
+  "ctrf_summary": {
+    "tests": 18,
+    "passed": 12,
+    "failed": 6,
+    "skipped": 0,
+    "pending": 0,
+    "other": 0,
+    "start": 1792111655973,
+    "stop": 1792111675357
+  },
+  "persistent_task": {
+    "status": "active",
+    "completion_policy": "operator_closure_only",
+    "terminal_commit": false,
+    "completed_records": 0,
+    "snapshot_sequence": 77,
+    "event_cover_seq": 7098,
+    "authority": {
+      "journal_id": "cd2c88cd-1831-4066-850b-cfd0f0ffcc76",
+      "generation": 1,
+      "authority_epoch": 36,
+      "last_seq": 2226,
+      "state_digest": "6d279f8cf62d726b92f28794467ceee39a6948cc32c1ef15bdd2f71f4f1699d1"
+    },
+    "checkpoint": "checkpoint-1792111556433-5cbebb68-c37d-4b39-8480-bf1f8b3f8738.json",
+    "decision_state": {
+      "reported_plan_round": 395,
+      "reported_plan_world": 224,
+      "observation_round": 399,
+      "last_result": {
+        "call_id": "call_lLYGdtosdodhbOYQQst6V9ck",
+        "tool": "fs.read",
+        "ok": true,
+        "failure": null,
+        "targets": [
+          "entrypoint.sh"
+        ],
+        "observed_round": 399,
+        "observed_world": 225,
+        "evidence_ref": null
+      },
+      "unapplied_edits": []
+    }
+  },
+  "native": {
+    "approval_denied": false,
+    "cancellation_ack": null,
+    "cancellation_error": null,
+    "cancellation_requested": false,
+    "checkpoint_artifact": "checkpoint-1792111556433-5cbebb68-c37d-4b39-8480-bf1f8b3f8738.json",
+    "checkpoint_retention_error": null,
+    "checkpoint_saved": true,
+    "event_drain_complete": true,
+    "exit": 0,
+    "kind": "session_end",
+    "round_budget": false,
+    "runtime_actor_closed": false,
+    "schema": "agent.headless.v1",
+    "status": "completed",
+    "stop": "turn_completed",
+    "task_completed": false,
+    "task_id": "175aad5e-ed29-4747-9aaa-689d92aab7d3",
+    "task_id_at_start": "175aad5e-ed29-4747-9aaa-689d92aab7d3",
+    "task_id_observed": true,
+    "task_snapshot_error": null,
+    "task_state": "awaiting_operator_review"
+  },
+  "host_exit": {
+    "identity": "tb95-autonomous-e2e-root-cause-actionability-linux-20261016",
+    "exit_code": 0,
+    "error_type": null,
+    "finished_at_ms": 1792111707923,
+    "official_grade_source": "original Harbor trial result; host exit is not a grade"
+  },
+  "windows_exit": {
+    "error_type": null,
+    "exit_code": 0,
+    "is_official_grade": false,
+    "finished_at": "2026-10-16T00:48:28.6853266+00:00",
+    "identity": "tb95-autonomous-e2e-root-cause-actionability-linux-20261016"
+  },
+  "final_reports_sha256": {
+    "TB95_FINAL_AUDIT_20261016.md": "896eff75a8d2c7c87a824542b65ee527104d68e34845959fd4e7f88f28cfa466",
+    "TB95_FINAL_AUDIT_20261016.json": "6531a78efc8b4ad593ff6d9cebc30d268af9acf87238d891503f34e27b1454a0",
+    "TB95_ROOT_CAUSE_REPAIR_AUTONOMOUS_RETEST_20261016.md": "896eff75a8d2c7c87a824542b65ee527104d68e34845959fd4e7f88f28cfa466",
+    "TB95_ROOT_CAUSE_REPAIR_AUTONOMOUS_RETEST_20261016.json": "47f1ab687a9cebd21ff44cb8947cd6afeee8bb17f771b38d7556a19e2c76d9e8",
+    "TB95_FINAL_INTERPRETATION_20261016.md": "6ba5649942e3fcc47504abd50b5e29d5ad6aada9d16716b7873f3ba89d371327",
+    "TB95_FINAL_INTERPRETATION_20261016.json": "a298d8abeacaf119a23bf43c0546caf8aee1bf316ee3141f7fecaed0015f0a12",
+    "TB95_FINAL_FAILURE_CHAIN_20261016.md": "39c9d3c45a2e23a8e941cd5e1d9b39ca3a0bc9ff3c3bc3e7044d08284c907faa",
+    "TB95_FINAL_FAILURE_CHAIN_20261016.json": "c4dc4715b77ca990e5cbcdaf5558a9746bc13d9b86ea359b959ff99f97384779",
+    "TB95_OPTIMIZATION_EFFECT_COMPARISON_20261016.md": "ae3b289ee7df309c71b37139e545ffdcbff486a4e2372deabee7e8063dc1b5c9",
+    "TB95_OPTIMIZATION_EFFECT_COMPARISON_20261016.json": "8d9823b658bd549f6bee0174eb4c7131e22af7f57a29377ad6e30fd6ce1ab4d3"
+  },
+  "source_files_verified": 524,
+  "protected_reports_verified": 422,
+  "old_unknown_refunded_or_replayed": false,
+  "root_resource_deletions": 0,
+  "new_paid_successor_or_budget": false,
+  "may_restore": false,
+  "source_quiescence_proven": false
+}

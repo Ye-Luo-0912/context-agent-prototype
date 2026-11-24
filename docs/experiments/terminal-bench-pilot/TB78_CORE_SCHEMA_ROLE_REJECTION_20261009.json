@@ -1,0 +1,164 @@
+{
+  "schema": "tb78.core_schema_role_refusal.v1",
+  "observed_at_ms": 1791516183190,
+  "runtime_task_id": "7cca8980-b429-4381-a419-d808d88c0eb5",
+  "original_refusal_seq": 1430,
+  "original_refusal": {
+    "executed": false,
+    "failure_class": "schema_mismatch",
+    "recovery_hint": "Fix the arguments to match the tool schema exactly: keys, types, enums and bounds.",
+    "schema": {
+      "actual": "string \"inspect\"",
+      "expected": "one of [string \"read_resource\", string \"search\", string \"inspect_diff\", string \"verify\", string \"mutate\", string \"escape_hatch\"]",
+      "pointer": "/role",
+      "repair_shape": {
+        "enum": [
+          "read_resource",
+          "search",
+          "inspect_diff",
+          "verify",
+          "mutate",
+          "escape_hatch"
+        ],
+        "enum_values_omitted": 0,
+        "required_fields": [],
+        "type": "string"
+      }
+    }
+  },
+  "calls": [
+    {
+      "start_seq": 1429,
+      "timestamp_ms": 1791515952610,
+      "call_id": "call_1yc58XCTD2JNfdAAk1rz3X0h",
+      "arguments": {
+        "limit": 10,
+        "op": "search",
+        "query": "task progress get task progress requirements verification history",
+        "role": "inspect"
+      },
+      "finish_seq": 1430,
+      "ok": false,
+      "metadata": {
+        "executed": false,
+        "failure_class": "schema_mismatch",
+        "recovery_hint": "Fix the arguments to match the tool schema exactly: keys, types, enums and bounds.",
+        "schema": {
+          "actual": "string \"inspect\"",
+          "expected": "one of [string \"read_resource\", string \"search\", string \"inspect_diff\", string \"verify\", string \"mutate\", string \"escape_hatch\"]",
+          "pointer": "/role",
+          "repair_shape": {
+            "enum": [
+              "read_resource",
+              "search",
+              "inspect_diff",
+              "verify",
+              "mutate",
+              "escape_hatch"
+            ],
+            "enum_values_omitted": 0,
+            "required_fields": [],
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "start_seq": 1443,
+      "timestamp_ms": 1791515976926,
+      "call_id": "call_80XoRzjzb6xGqROM1VuqGk1e",
+      "arguments": {
+        "limit": 10,
+        "op": "search",
+        "query": "task.manage current progress update task requirements milestones acceptance evidence",
+        "role": "mutate"
+      },
+      "finish_seq": 1444,
+      "ok": true,
+      "metadata": {
+        "active": 0,
+        "descriptors": [],
+        "has_more": false,
+        "kind": "tool",
+        "op": "search",
+        "returned": 0,
+        "total": 0
+      }
+    },
+    {
+      "start_seq": 1446,
+      "timestamp_ms": 1791515976938,
+      "call_id": "call_nmdkIn61lUrpA7S5RmixOL2u",
+      "arguments": {
+        "limit": 10,
+        "op": "search",
+        "query": "schema capability tool for process session python run files write",
+        "role": "search"
+      },
+      "finish_seq": 1447,
+      "ok": true,
+      "metadata": {
+        "active": 2,
+        "descriptors": [
+          {
+            "lifecycle": "available",
+            "load_cost": 0,
+            "owner": "builtin",
+            "ref": {
+              "id": "code.symbols",
+              "kind": "tool",
+              "version": 1
+            },
+            "summary": "Language-aware symbol-definition scan over workspace source files (pure local lexical scan; no language server, no index). Returns `file:line:col  kind name` rows for definitions like fn/struct/class/def/func; comments and ignored dirs are…",
+            "title": "code.symbols"
+          },
+          {
+            "lifecycle": "available",
+            "load_cost": 0,
+            "owner": "builtin",
+            "ref": {
+              "id": "context.manage",
+              "kind": "tool",
+              "version": 1
+            },
+            "summary": "Runtime context control and catalog retrieval. Directive ops: tag, lease, admit, derive. Query ops: search, inspect, fetch. search covers the whole catalog (Resident/Warm/Stored), not only the selected working context. Hits include id, sou…",
+            "title": "context.manage"
+          },
+          {
+            "lifecycle": "loaded",
+            "load_cost": 0,
+            "owner": "builtin",
+            "ref": {
+              "id": "fs.list",
+              "kind": "tool",
+              "version": 1
+            },
+            "summary": "List workspace files (hides .focus-agent and .git). Overflow returns an artifact_ref; read further lines with artifact.read.",
+            "title": "fs.list"
+          },
+          {
+            "lifecycle": "loaded",
+            "load_cost": 0,
+            "owner": "builtin",
+            "ref": {
+              "id": "search.grep",
+              "kind": "tool",
+              "version": 1
+            },
+            "summary": "Regex search workspace files (rg-style, bounded). Overflow returns an artifact_ref; read further lines with artifact.read. When a result reports a PARTIAL scan, its coverage line carries a scan_continuation handle: pass it back verbatim wi…",
+            "title": "search.grep"
+          }
+        ],
+        "has_more": false,
+        "kind": "tool",
+        "op": "search",
+        "returned": 4,
+        "total": 4
+      }
+    }
+  ],
+  "root_argument_repair": false,
+  "root_feedback": false,
+  "source_authority": "frozen Core kernel schema validation before approval/effect execution",
+  "not_official_business_grade": true
+}

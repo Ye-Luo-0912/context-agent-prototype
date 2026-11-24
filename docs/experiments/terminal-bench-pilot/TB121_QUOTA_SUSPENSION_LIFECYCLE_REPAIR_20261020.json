@@ -1,0 +1,615 @@
+{
+  "schema": "tb121-quota-suspension-repair.v1",
+  "status": "IMPLEMENTED_FREE_VALIDATION_PASSED",
+  "recorded_at": "2026-10-20T05:17:28.391291+00:00",
+  "real_provider_calls": 0,
+  "paid_benchmark_started": false,
+  "old_task_completed": false,
+  "old_automation_deleted": true,
+  "mechanism": "same live Native Runtime Core and owned services; bounded authenticated quota metadata wait; exact-body retry",
+  "default_enabled": false,
+  "explicit_opt_in": [
+    "--quota-management-config",
+    "--quota-account-fingerprint"
+  ],
+  "python": [
+    {
+      "result": "experiment-evidence/tb121-quota-suspension-repair-20261020/windows-python-final-051451.json",
+      "platform": "windows",
+      "tests": 213,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 13,
+      "success": true,
+      "real_provider_calls": 0,
+      "modules": [
+        "test_terminal_bench_quota_suspension",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_pilot",
+        "test_terminal_bench_relay",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_stream_completion",
+        "test_terminal_bench_cached_environment",
+        "test_terminal_bench_runtime_continuation",
+        "test_terminal_bench_artifact_capture"
+      ],
+      "log": "windows-python-final-051451.log"
+    },
+    {
+      "result": "experiment-evidence/tb121-quota-suspension-repair-20261020/linux-python-final-051458.json",
+      "platform": "linux",
+      "tests": 213,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "success": true,
+      "real_provider_calls": 0,
+      "modules": [
+        "test_terminal_bench_quota_suspension",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_pilot",
+        "test_terminal_bench_relay",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_stream_completion",
+        "test_terminal_bench_cached_environment",
+        "test_terminal_bench_runtime_continuation",
+        "test_terminal_bench_artifact_capture"
+      ],
+      "log": "linux-python-final-051458.log"
+    }
+  ],
+  "rust_provider": {
+    "windows_passed": 199,
+    "linux_passed": 199,
+    "new_quota_tests": 4
+  },
+  "clippy": "provider-openai + agent-tui --all-targets -- -D warnings, Linux offline",
+  "cargo_fmt": "passed",
+  "validation_scope": "Affected modules and isolated real Native; not workspace CI or business-quality proof",
+  "source_files": 703,
+  "source_manifest": "final-source-manifest-v3.json",
+  "source_zip_sha256": "d5494b4a0f231924eda2812d1eabcec79d2d831eefa79fcdbb8cd92e22f0a0be",
+  "binary": {
+    "binary_relative": "experiment-evidence/tb121-quota-suspension-repair-20261020/final-native-bin/agent-tui",
+    "bytes": 78822120,
+    "sha256": "eebc324fa917328df85e47e43664d99b21efea12a7ed6dbcd7f094c6662c505e",
+    "shared_cache": "target/compact-debian12",
+    "debug_symbols": false,
+    "incremental": false,
+    "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97"
+  },
+  "rust_build_inputs_unchanged": 533,
+  "production_changed": [
+    "scripts/terminal_bench_pilot/credential_relay.py",
+    "scripts/terminal_bench_pilot/harbor_agent.py",
+    "scripts/terminal_bench_pilot/run_autonomous_e2e.py",
+    "scripts/terminal_bench_pilot/cached_original_environment.py",
+    "crates/provider-openai/src/lib.rs",
+    "crates/agent-tui/src/args.rs",
+    "crates/provider-openai/src/quota.rs",
+    "scripts/terminal_bench_pilot/quota_suspension.py"
+  ],
+  "new_test": "scripts/tests/test_terminal_bench_quota_suspension.py",
+  "historical_frozen_bytes": [
+    {
+      "manifest": "experiment-evidence/tb120-original-route-v6-retest-20261020/terminal-evidence-manifest.json",
+      "sha256": "8fa17a9be77c9958aeef0e0f42e224272bd2607c51514ef38d1692b002064293",
+      "files": 855,
+      "mismatches": []
+    },
+    {
+      "manifest": "experiment-evidence/tb120-original-route-v6-retest-20261020/preparation-terminal-manifest.json",
+      "sha256": "98e91a28e4d699d56a90a7e2792dec30a680228745ac5a5d1cd3efa7d28b0e9a",
+      "files": 71,
+      "mismatches": []
+    },
+    {
+      "manifest": "experiment-evidence/tb120-quota-continuation-preparation-20261020/preparation-stage-manifest.json",
+      "sha256": "9e5262c6bcbc456a36299621cc9f0c8bfd5ea32e4e4f3e6484027b81f7f4774b",
+      "files": 28,
+      "mismatches": []
+    },
+    {
+      "manifest": "experiment-evidence/tb120-quota-continuation-preparation-20261020/post-reset-evidence-final-manifest.json",
+      "sha256": "6e95b350408a89ae807b750293a65edfc303738de513b46a113fe3399d49c768",
+      "files": 21,
+      "mismatches": []
+    }
+  ],
+  "proofs": [
+    {
+      "case": "experiment-evidence/tb121-quota-suspension-repair-20261020/persistent-normal-8ffc7afd88",
+      "mode": "normal",
+      "status": "PASSED",
+      "isolation": {
+        "container": "8605f8d22ca75482f22e939bede2f6d64770707d5c93fed245f2ef216826cc36",
+        "network": "none",
+        "image": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+        "binary_sha256": "eebc324fa917328df85e47e43664d99b21efea12a7ed6dbcd7f094c6662c505e",
+        "driver_sha256": "23ad2658db7a5c4e14f7c1ad7945c7ca59b3b59a79190c1893491a5aceb9082f",
+        "source": {
+          "credential_relay.py": "5a09170fdecc4467dbe49814f6cc7440af46fed8e7b42e0568190ba3f52ef81f",
+          "harbor_agent.py": "03fd6abc564bd7db6528bf1da177642db66b8f963fe4e4962f4c386566fe0dd9",
+          "quota_suspension.py": "c26cfadc61be45e1244d3a1c7f689fc20369be0ae3155a559faa34bde8a22fee",
+          "__init__.py": "b15943e95059a3af58b154f46e6045b11ca399172b0c7de0b1348f87c3092ea0"
+        }
+      },
+      "checks": {
+        "no_host_error": true,
+        "no_fixture_error": true,
+        "single_native_execution": true,
+        "single_session_end": true,
+        "no_runtime_recreation": true,
+        "owned_service_alive_at_quota": true,
+        "owned_service_same_pid_during_wait": true,
+        "owned_service_ticks_during_wait": true,
+        "no_inference_during_metadata_wait": true,
+        "unknown_retained": true,
+        "ledger_valid": true,
+        "no_persistent_completion": true,
+        "original_model_budget": true,
+        "original_gateway_budget": true,
+        "final_checkpoint_consistent": true,
+        "exact_body_retried": true,
+        "quota_retry_charged": true,
+        "same_logical_model_request": true,
+        "native_completed": true,
+        "second_process_executed": true
+      },
+      "checkpoint_mode": "final_retained",
+      "synthetic_gateway_calls": 4,
+      "model_rounds": 3,
+      "ledger": {
+        "mode": "recovered_accounting_evidence",
+        "identity": "tb121-persistent-normal",
+        "may_resume": false,
+        "valid_records": 11,
+        "last_sha256": "8177fae03f46c1c49cb2487a7421a0f25e9bb4d030f71a077dcce0f48bc21c8f",
+        "counts_cover_only_valid_prefix": true,
+        "attempt_count_complete": true,
+        "ledger_error": null,
+        "admission_closed": true,
+        "usage_complete": false,
+        "requires_review": true,
+        "attempts_admitted": 4,
+        "attempts_settled": 3,
+        "quota_resumes": 1,
+        "stream_retry_reissues": 1,
+        "input_tokens_committed": 39,
+        "cached_input_tokens_committed": 0,
+        "output_tokens_committed": 21,
+        "input_tokens_reserved": 25281,
+        "output_tokens_reserved": 16384,
+        "unresolved_attempts": [
+          {
+            "admitted_at_ms": 1792473135761,
+            "attempt": 2,
+            "input_tokens_reservation": 25281,
+            "logical_request_index": 2,
+            "output_tokens_reservation": 16384,
+            "request_sha256": "eb387874aa9488ea0605f1a8eb721a84f92e4bfbdacd3417d91eed281a3c45e8",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": false,
+            "stream_retry_chain_index": 0,
+            "state": "usage_unknown",
+            "finished": true,
+            "consecutive_unknown_attempts": 1,
+            "finished_at_ms": 1792473135807,
+            "quota_reset_at_ms": 1792473136000,
+            "quota_wait_candidate": true,
+            "response_completed": false,
+            "response_terminal_event": null,
+            "upstream_error_code_hint": "other_or_absent",
+            "upstream_error_code_presence": "absent",
+            "upstream_error_type_hint": "usage_limit_reached",
+            "upstream_status_code": 429,
+            "quota_retry_authorized": true,
+            "retry_record_durable": true
+          }
+        ],
+        "limits": {
+          "input_cap": 2000000,
+          "max_consecutive_unknown_attempts": 6,
+          "max_requests": 12,
+          "max_retryable_stream_retries": 4,
+          "max_stream_retries_per_request": 5,
+          "output_cap": 200000,
+          "reported_output_limit": null,
+          "reported_total_limit": null,
+          "requested_output": 16384,
+          "retry_headroom_requests": 1,
+          "stream_retry_base_delay_seconds": 2
+        }
+      },
+      "checkpoints": [
+        {
+          "name": "checkpoint-1792473135603-ce696039-0c8d-4a6f-8f2f-2efdfa0d50c0.json",
+          "sha256": "c57a2d035afc9211061f1fcb2ef405650d7795d47ed51dd75fd848fb91fbfdb2",
+          "checksum_valid": true,
+          "task_id": "bcd39fac-fa47-44a6-8df7-7a9fd9529f8a",
+          "terminal_commit": false
+        },
+        {
+          "name": "checkpoint-1792473139081-dfe961ab-f25a-401c-aed1-113895f213a7.json",
+          "sha256": "6eac98089a25288d21e933f375db9a84efc656649e8bd474e123ce031e3407fe",
+          "checksum_valid": true,
+          "task_id": "bcd39fac-fa47-44a6-8df7-7a9fd9529f8a",
+          "terminal_commit": false
+        }
+      ]
+    },
+    {
+      "case": "experiment-evidence/tb121-quota-suspension-repair-20261020/persistent-exhausted-4d93ff9f63",
+      "mode": "exhausted",
+      "status": "PASSED",
+      "isolation": {
+        "container": "33e7d8f3991b96b665038020b57823cb0814c19923470b0486fac965c3eadbea",
+        "network": "none",
+        "image": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+        "binary_sha256": "eebc324fa917328df85e47e43664d99b21efea12a7ed6dbcd7f094c6662c505e",
+        "driver_sha256": "23ad2658db7a5c4e14f7c1ad7945c7ca59b3b59a79190c1893491a5aceb9082f",
+        "source": {
+          "credential_relay.py": "5a09170fdecc4467dbe49814f6cc7440af46fed8e7b42e0568190ba3f52ef81f",
+          "harbor_agent.py": "03fd6abc564bd7db6528bf1da177642db66b8f963fe4e4962f4c386566fe0dd9",
+          "quota_suspension.py": "c26cfadc61be45e1244d3a1c7f689fc20369be0ae3155a559faa34bde8a22fee",
+          "__init__.py": "b15943e95059a3af58b154f46e6045b11ca399172b0c7de0b1348f87c3092ea0"
+        }
+      },
+      "checks": {
+        "no_host_error": true,
+        "no_fixture_error": true,
+        "single_native_execution": true,
+        "single_session_end": true,
+        "no_runtime_recreation": true,
+        "owned_service_alive_at_quota": true,
+        "owned_service_same_pid_during_wait": true,
+        "owned_service_ticks_during_wait": true,
+        "no_inference_during_metadata_wait": true,
+        "unknown_retained": true,
+        "ledger_valid": true,
+        "no_persistent_completion": true,
+        "original_model_budget": true,
+        "original_gateway_budget": true,
+        "pre_turn_checkpoint_only": true,
+        "exact_body_retried": true,
+        "quota_retry_charged": true,
+        "same_logical_model_request": true,
+        "exhausted_grant_not_renewed": true
+      },
+      "checkpoint_mode": "pre_turn_only_not_final_completion",
+      "synthetic_gateway_calls": 4,
+      "model_rounds": 3,
+      "ledger": {
+        "mode": "recovered_accounting_evidence",
+        "identity": "tb121-persistent-exhausted",
+        "may_resume": false,
+        "valid_records": 11,
+        "last_sha256": "87aca9c6022194dbb5422804a41f6d38e46726fed2f3b289b0db3e603142e02b",
+        "counts_cover_only_valid_prefix": true,
+        "attempt_count_complete": true,
+        "ledger_error": null,
+        "admission_closed": true,
+        "usage_complete": false,
+        "requires_review": true,
+        "attempts_admitted": 4,
+        "attempts_settled": 3,
+        "quota_resumes": 1,
+        "stream_retry_reissues": 1,
+        "input_tokens_committed": 39,
+        "cached_input_tokens_committed": 0,
+        "output_tokens_committed": 21,
+        "input_tokens_reserved": 25281,
+        "output_tokens_reserved": 16384,
+        "unresolved_attempts": [
+          {
+            "admitted_at_ms": 1792473142304,
+            "attempt": 2,
+            "input_tokens_reservation": 25281,
+            "logical_request_index": 2,
+            "output_tokens_reservation": 16384,
+            "request_sha256": "709aea6ada28a133251106ccffe82c7ebbabcdc1ce3f8ca4efc0b6bf867fac82",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": false,
+            "stream_retry_chain_index": 0,
+            "state": "usage_unknown",
+            "finished": true,
+            "consecutive_unknown_attempts": 1,
+            "finished_at_ms": 1792473142352,
+            "quota_reset_at_ms": 1792473143000,
+            "quota_wait_candidate": true,
+            "response_completed": false,
+            "response_terminal_event": null,
+            "upstream_error_code_hint": "other_or_absent",
+            "upstream_error_code_presence": "absent",
+            "upstream_error_type_hint": "usage_limit_reached",
+            "upstream_status_code": 429,
+            "quota_retry_authorized": true,
+            "retry_record_durable": true
+          }
+        ],
+        "limits": {
+          "input_cap": 2000000,
+          "max_consecutive_unknown_attempts": 6,
+          "max_requests": 12,
+          "max_retryable_stream_retries": 4,
+          "max_stream_retries_per_request": 5,
+          "output_cap": 200000,
+          "reported_output_limit": null,
+          "reported_total_limit": null,
+          "requested_output": 16384,
+          "retry_headroom_requests": 1,
+          "stream_retry_base_delay_seconds": 2
+        }
+      },
+      "checkpoints": [
+        {
+          "name": "checkpoint-1792473142154-cceef925-c09f-4be2-be8b-bed9283c5b14.json",
+          "sha256": "eed8341468a7e767a868067fc311289a41e87b9fc017240a05cd5931d2ac6bf3",
+          "checksum_valid": true,
+          "task_id": "90ec85b5-b615-4ed2-85b8-4c627c07089a",
+          "terminal_commit": false
+        }
+      ]
+    },
+    {
+      "case": "experiment-evidence/tb121-quota-suspension-repair-20261020/persistent-cancel-bd4b57308c",
+      "mode": "cancel",
+      "status": "PASSED",
+      "isolation": {
+        "container": "c21758b3206039bf8810cbae5f786f4489730dba559384993c620fb691d15332",
+        "network": "none",
+        "image": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+        "binary_sha256": "eebc324fa917328df85e47e43664d99b21efea12a7ed6dbcd7f094c6662c505e",
+        "driver_sha256": "23ad2658db7a5c4e14f7c1ad7945c7ca59b3b59a79190c1893491a5aceb9082f",
+        "source": {
+          "credential_relay.py": "5a09170fdecc4467dbe49814f6cc7440af46fed8e7b42e0568190ba3f52ef81f",
+          "harbor_agent.py": "03fd6abc564bd7db6528bf1da177642db66b8f963fe4e4962f4c386566fe0dd9",
+          "quota_suspension.py": "c26cfadc61be45e1244d3a1c7f689fc20369be0ae3155a559faa34bde8a22fee",
+          "__init__.py": "b15943e95059a3af58b154f46e6045b11ca399172b0c7de0b1348f87c3092ea0"
+        }
+      },
+      "checks": {
+        "no_host_error": true,
+        "no_fixture_error": true,
+        "single_native_execution": true,
+        "single_session_end": true,
+        "no_runtime_recreation": true,
+        "owned_service_alive_at_quota": true,
+        "owned_service_same_pid_during_wait": true,
+        "owned_service_ticks_during_wait": true,
+        "no_inference_during_metadata_wait": true,
+        "unknown_retained": true,
+        "ledger_valid": true,
+        "no_persistent_completion": true,
+        "original_model_budget": true,
+        "original_gateway_budget": true,
+        "pre_turn_checkpoint_only": true,
+        "no_inference_after_cancel_or_deadline": true,
+        "quota_retry_not_granted": true,
+        "cancel_acknowledged": true
+      },
+      "checkpoint_mode": "pre_turn_only_not_final_completion",
+      "synthetic_gateway_calls": 2,
+      "model_rounds": 2,
+      "ledger": {
+        "mode": "recovered_accounting_evidence",
+        "identity": "tb121-persistent-cancel",
+        "may_resume": false,
+        "valid_records": 6,
+        "last_sha256": "9fcd2b712cf5adc345d3ef8562d33d51d6ca3049b76bd951b116fb5705fa0715",
+        "counts_cover_only_valid_prefix": true,
+        "attempt_count_complete": true,
+        "ledger_error": null,
+        "admission_closed": true,
+        "usage_complete": false,
+        "requires_review": true,
+        "attempts_admitted": 2,
+        "attempts_settled": 1,
+        "quota_resumes": 0,
+        "stream_retry_reissues": 0,
+        "input_tokens_committed": 13,
+        "cached_input_tokens_committed": 0,
+        "output_tokens_committed": 7,
+        "input_tokens_reserved": 25281,
+        "output_tokens_reserved": 16384,
+        "unresolved_attempts": [
+          {
+            "admitted_at_ms": 1792473149818,
+            "attempt": 2,
+            "input_tokens_reservation": 25281,
+            "logical_request_index": 2,
+            "output_tokens_reservation": 16384,
+            "request_sha256": "ea510276a459ca4dd0da7f3b42d1145d182b6055169f05f8e11c409261ae83cf",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": false,
+            "stream_retry_chain_index": 0,
+            "state": "usage_unknown",
+            "finished": true,
+            "consecutive_unknown_attempts": 1,
+            "finished_at_ms": 1792473149863,
+            "quota_reset_at_ms": 1792473150000,
+            "quota_wait_candidate": true,
+            "response_completed": false,
+            "response_terminal_event": null,
+            "upstream_error_code_hint": "other_or_absent",
+            "upstream_error_code_presence": "absent",
+            "upstream_error_type_hint": "usage_limit_reached",
+            "upstream_status_code": 429
+          }
+        ],
+        "limits": {
+          "input_cap": 2000000,
+          "max_consecutive_unknown_attempts": 6,
+          "max_requests": 12,
+          "max_retryable_stream_retries": 4,
+          "max_stream_retries_per_request": 5,
+          "output_cap": 200000,
+          "reported_output_limit": null,
+          "reported_total_limit": null,
+          "requested_output": 16384,
+          "retry_headroom_requests": 1,
+          "stream_retry_base_delay_seconds": 2
+        }
+      },
+      "checkpoints": [
+        {
+          "name": "checkpoint-1792473149667-7e7f8b4c-d3eb-4951-946d-6cdbc92c9de0.json",
+          "sha256": "010fb9ec3cc029f17f9521c7e79830d067ff89aea65e3c4ce9b894e259ceaebb",
+          "checksum_valid": true,
+          "task_id": "ae1c2e7d-2415-4133-9ce5-d00a0113cbb2",
+          "terminal_commit": false
+        }
+      ]
+    },
+    {
+      "case": "experiment-evidence/tb121-quota-suspension-repair-20261020/persistent-deadline-f06a88ecff",
+      "mode": "deadline",
+      "status": "PASSED",
+      "isolation": {
+        "container": "1678a9152f9b71b8923f3f22328549e906a1805ce6b07a67fb1c1e766daef695",
+        "network": "none",
+        "image": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+        "binary_sha256": "eebc324fa917328df85e47e43664d99b21efea12a7ed6dbcd7f094c6662c505e",
+        "driver_sha256": "23ad2658db7a5c4e14f7c1ad7945c7ca59b3b59a79190c1893491a5aceb9082f",
+        "source": {
+          "credential_relay.py": "5a09170fdecc4467dbe49814f6cc7440af46fed8e7b42e0568190ba3f52ef81f",
+          "harbor_agent.py": "03fd6abc564bd7db6528bf1da177642db66b8f963fe4e4962f4c386566fe0dd9",
+          "quota_suspension.py": "c26cfadc61be45e1244d3a1c7f689fc20369be0ae3155a559faa34bde8a22fee",
+          "__init__.py": "b15943e95059a3af58b154f46e6045b11ca399172b0c7de0b1348f87c3092ea0"
+        }
+      },
+      "checks": {
+        "no_host_error": true,
+        "no_fixture_error": true,
+        "single_native_execution": true,
+        "single_session_end": true,
+        "no_runtime_recreation": true,
+        "owned_service_alive_at_quota": true,
+        "owned_service_same_pid_during_wait": true,
+        "owned_service_ticks_during_wait": true,
+        "no_inference_during_metadata_wait": true,
+        "unknown_retained": true,
+        "ledger_valid": true,
+        "no_persistent_completion": true,
+        "original_model_budget": true,
+        "original_gateway_budget": true,
+        "final_checkpoint_consistent": true,
+        "no_inference_after_cancel_or_deadline": true,
+        "quota_retry_not_granted": true
+      },
+      "checkpoint_mode": "final_retained",
+      "synthetic_gateway_calls": 2,
+      "model_rounds": 2,
+      "ledger": {
+        "mode": "recovered_accounting_evidence",
+        "identity": "tb121-persistent-deadline",
+        "may_resume": false,
+        "valid_records": 6,
+        "last_sha256": "4e20c1f90331248b4896d5cd6991f763be7ab4417cba48c763793f77d3d42e9e",
+        "counts_cover_only_valid_prefix": true,
+        "attempt_count_complete": true,
+        "ledger_error": null,
+        "admission_closed": true,
+        "usage_complete": false,
+        "requires_review": true,
+        "attempts_admitted": 2,
+        "attempts_settled": 1,
+        "quota_resumes": 0,
+        "stream_retry_reissues": 0,
+        "input_tokens_committed": 13,
+        "cached_input_tokens_committed": 0,
+        "output_tokens_committed": 7,
+        "input_tokens_reserved": 25281,
+        "output_tokens_reserved": 16384,
+        "unresolved_attempts": [
+          {
+            "admitted_at_ms": 1792473156986,
+            "attempt": 2,
+            "input_tokens_reservation": 25281,
+            "logical_request_index": 2,
+            "output_tokens_reservation": 16384,
+            "request_sha256": "e486a6f69b407a1cadd746387637b32e865826ad41e2e806898fe96e23b54171",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": false,
+            "stream_retry_chain_index": 0,
+            "state": "usage_unknown",
+            "finished": true,
+            "consecutive_unknown_attempts": 1,
+            "finished_at_ms": 1792473157040,
+            "quota_reset_at_ms": 1792473158000,
+            "quota_wait_candidate": true,
+            "response_completed": false,
+            "response_terminal_event": null,
+            "upstream_error_code_hint": "other_or_absent",
+            "upstream_error_code_presence": "absent",
+            "upstream_error_type_hint": "usage_limit_reached",
+            "upstream_status_code": 429
+          }
+        ],
+        "limits": {
+          "input_cap": 2000000,
+          "max_consecutive_unknown_attempts": 6,
+          "max_requests": 12,
+          "max_retryable_stream_retries": 4,
+          "max_stream_retries_per_request": 5,
+          "output_cap": 200000,
+          "reported_output_limit": null,
+          "reported_total_limit": null,
+          "requested_output": 16384,
+          "retry_headroom_requests": 1,
+          "stream_retry_base_delay_seconds": 2
+        }
+      },
+      "checkpoints": [
+        {
+          "name": "checkpoint-1792473156817-23621ae6-7ee5-4f3c-b99e-a000e042ba60.json",
+          "sha256": "0ff43045d2b4fb166434e15ee5048af6ea6de45eb57d3aad1685f318f96b2617",
+          "checksum_valid": true,
+          "task_id": "8cd91d01-0965-4d5a-9127-c19c44907677",
+          "terminal_commit": false
+        },
+        {
+          "name": "checkpoint-1792473160169-24433519-21d8-44c6-8b2d-27970213d12e.json",
+          "sha256": "c601cad003e4665dab32db98557c7bd22494fdb3028a3e8c7e312998936e63bc",
+          "checksum_valid": true,
+          "task_id": "8cd91d01-0965-4d5a-9127-c19c44907677",
+          "terminal_commit": false
+        },
+        {
+          "name": "checkpoint-1792473160215-8866627d-eace-435d-b1dc-8a8f3087ace3.json",
+          "sha256": "b6be70c491ae4025df7227f0ff3d561e0fa57bd05931f2f7e1e3f80afd9ef55c",
+          "checksum_valid": true,
+          "task_id": "8cd91d01-0965-4d5a-9127-c19c44907677",
+          "terminal_commit": false
+        }
+      ]
+    }
+  ],
+  "old_trial": {
+    "identity": "tb120-autonomous-e2e-original-route-v6-20261020",
+    "task_id": "d0449f26-e462-47b8-b714-bda9356e84d2",
+    "reward": 0,
+    "passed": 12,
+    "total": 18,
+    "task_completed": false,
+    "continuation_started": false,
+    "grants_extended": false,
+    "unknown_attempts": 22,
+    "reserved_input": 3942745,
+    "reserved_output": 540672
+  },
+  "limitations": [
+    "Typed HTTP429 usage_limit_reached with resets_at only; EOF root cause remains unproven.",
+    "Existing finalized TB120 workload cannot be resumed by this repair.",
+    "No cold host/process-crash recovery; cancellation and original deadlines still terminate execution.",
+    "Read-only quota source must bind the single eligible original account; ambiguity fences.",
+    "No prompt/model/budget expansion; unknown reservations are never refunded or replayed.",
+    "Synthetic metadata and local inference only; no live management quota GET or paid inference in TB121."
+  ]
+}

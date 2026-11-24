@@ -1,0 +1,131 @@
+{
+  "schema": "tb87.paid-retest-readiness.v1",
+  "recorded_at_utc": "2026-10-12T11:35:40.767459+00:00",
+  "status": "AUTHORIZED_NOT_STARTED_RUNTIME_ACCESS_BLOCKED",
+  "paid_test_started": false,
+  "supplier_calls": 0,
+  "production_changes": {
+    "crates/agent-contracts/src/schema_profile.rs": {
+      "before_sha256": "64cd201287c6c2fae2915c2db415e45d3509b49b658ceed941a9ad49e7a95a2b",
+      "current_sha256": "b8cf088a887394195e356c16e8f84f6385ab1f2e293da6303fe0e236c95a4ee1"
+    },
+    "crates/tool-runtime/src/tools/process.rs": {
+      "before_sha256": "68cb89a616bd426a88c11a27b2f271d604cfc262b7e7bc8fd0d30d09a09eb063",
+      "current_sha256": "95e2387968a0e2d96aae48c64eec99158ce91ac0e697dbcb37cb16747e00fa57"
+    },
+    "crates/tool-runtime/src/tools/session.rs": {
+      "before_sha256": "4110425aa0a15e90250769d6aa74ca90e08f910ca14840ed67179ad90c0209dc",
+      "current_sha256": "fcb8241bff19c2e8fb7124ac8e816fc4fba90e13a4d63ead92ae06479d8f90b7"
+    },
+    "crates/agent-runtime/src/prompt.rs": {
+      "before_sha256": "c378bca9a1d26bd16660644c168734a8967bde3642f770079908e552e6361c11",
+      "current_sha256": "7730219add5256cc4f955fc341977033453417237f9bcfc43c4acef68d5d238c"
+    },
+    "crates/agent-runtime/src/process_session_feedback_tests.rs": {
+      "before_sha256": "04c1ded6531e151740ed52dd821e5adfd59dc373c69957606cfabe372dbb8086",
+      "current_sha256": "56016bf7771b50a9213a28536bd04f213a04991ffc4cc17315e56294b606fa5b"
+    },
+    "crates/agent-tui/tests/native_fact_channel.rs": {
+      "before_sha256": "3aa6525bb43f9f977947e8714cb31d071e35e0cae42644279f126b1b2a621c6c",
+      "current_sha256": "6cb7d051972c4028c1414fdc9f56d2ec693c9ded7d4b2c0c9184944aa52304e7"
+    }
+  },
+  "source_snapshot": {
+    "files": 516,
+    "sha256": "8755089513b34f237dfa0c84efcf3178ca23a30a777e2593942266a89c4ca58e",
+    "not_a_frozen_paid_build": true,
+    "scope": "crates/clients/apps Rust and Cargo.toml plus root Cargo.toml/Cargo.lock; a preparation snapshot, not paid admission freeze"
+  },
+  "direct_checks_from_completed_review": {
+    "contracts": {
+      "passed": 209,
+      "failed": 0
+    },
+    "core": {
+      "passed": 163,
+      "failed": 0
+    },
+    "conformance": {
+      "passed": 16,
+      "failed": 0
+    },
+    "session_projection": {
+      "passed": 5,
+      "failed": 0
+    },
+    "changed_native_schema_tests": {
+      "passed": 2,
+      "failed": 0
+    },
+    "workspace_all_targets_clippy_deny_warnings": "passed",
+    "fmt_and_diff_check": "passed",
+    "evidence": "TB86_TRAJECTORY_AGENT_OPTIMIZATION_20261012.json"
+  },
+  "current_access_observations": [
+    {
+      "command": "wsl.exe -d Ubuntu -u ye_luo --exec /bin/true",
+      "exit_code": 1,
+      "diagnostic": "Wsl/E_ACCESSDENIED",
+      "linux_agent_started": false
+    },
+    {
+      "command": "cargo test -p agent-workspace --lib tests::draft_locator_reads_before_seal_and_identity_after -- --exact",
+      "workspace_contained_temp": true,
+      "exit_code": 1,
+      "tests_run": 1,
+      "passed": 0,
+      "failed": 1,
+      "failure_at": "Workspace::seal_artifact",
+      "diagnostic": "NTSTATUS 0xc0000008",
+      "model_http_requests": 0,
+      "production_artifact_code_modified_for_environment": false
+    }
+  ],
+  "native_validation": "New actual Native regression compiled but failed before model HTTP; existing artifact test now reproduces failure independently of nullable tool calls.",
+  "linux_validation": "Not run; Linux entry point unavailable in current restricted environment.",
+  "pending_native_test": "headless_native_accepts_nullable_session_strings_and_reports_process_failure",
+  "pending_checks_in_available_runtime": [
+    "cargo test -p agent-contracts --lib",
+    "cargo test -p agent-core --lib",
+    "cargo test -p agent-conformance --lib",
+    "cargo test -p tool-runtime --lib process_schema",
+    "cargo test -p tool-runtime --lib session_schema",
+    "cargo test -p agent-runtime --lib process_session_feedback",
+    "cargo test -p agent-tui --test native_fact_channel",
+    "cargo clippy --workspace --all-targets -- -D warnings",
+    "cargo fmt --all -- --check",
+    "Build the current Linux ELF with the existing pinned original-image-compatible builder.",
+    "Prepare exactly one fresh original-task window; verify binary, original files, current controller/grant/source SHA and live Docker baseline before admission.",
+    "Launch the independently owned host and confirm first typed focus Task/Run/trial; then enable quiet read-only supervision until original judge and final audit."
+  ],
+  "unadmitted_draft_sha256": "8e927d9c25b38613f6cd83cd4b3d9c86fc373e7b2e28ffb9197c02ef01651f3f",
+  "old_reports_preserved": {
+    "protected_count": 293,
+    "changed_count": 0,
+    "final_tb86_sha256": {
+      "TB86_FINAL_AUDIT_20261012.md": "045f05c48b727c05b8cc52df2a65811488c69735412dee02d47397b5ba28f4f6",
+      "TB86_FINAL_AUDIT_20261012.json": "f568e479056d5df4d783ec99a3aef417db661172d8500beb76c64b9ee7b44a9e",
+      "TB86_ENVELOPE_SOURCE_CONTINUATION_20261012.md": "045f05c48b727c05b8cc52df2a65811488c69735412dee02d47397b5ba28f4f6",
+      "TB86_ENVELOPE_SOURCE_CONTINUATION_20261012.json": "e8dac4bb4e55e134f317e30e6ec8b4f65c93f8f5610c464015b01e2137af6743",
+      "TB86_SUPERVISION_STOPPED_20261012.json": "e485ccd988614e52b0cf7adb4b0cb4ea35ff8ce7b94ca39cb0ba277b76a9d9c5"
+    }
+  },
+  "old_business_result_unchanged": {
+    "reward": 0,
+    "tests": 18,
+    "passed": 12,
+    "failed": 6
+  },
+  "sse_policy": "Existing finite 8 MiB response envelope remains; 2 MiB is diagnostic only. These optimizations do not reinstate a 2 MiB rejection fence.",
+  "limits": [
+    "No complete Native/Linux validation, no new actual ELF or new paid grade.",
+    "No sandbox bypass, artifact-integrity downgrade or launch through another application.",
+    "No old unknown usage refund or replay; no automatic unbounded successor loop."
+  ],
+  "readiness_validation": {
+    "document_consistency": "passed: 13 live docs structure/links/toolchain",
+    "git_diff_check": "passed with existing CRLF notices",
+    "selected_current_source_hashes_match": true,
+    "draft_has_no_actual_identity_or_current_binary": true
+  }
+}

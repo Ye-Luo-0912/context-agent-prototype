@@ -1,0 +1,440 @@
+{
+  "current": {
+    "observed_at_ms": 1791958949493,
+    "identity": "tb91-autonomous-e2e-validation-evidence-20261014",
+    "host_admitted": true,
+    "host_started": true,
+    "host_launch_accepted": true,
+    "windows": {
+      "scheduler_status": {
+        "last_result": 0,
+        "task_name": "ContextAgent-E2E-44022ce5c601bb808f8e5e4d",
+        "state": "Ready"
+      },
+      "started": {
+        "identity": "tb91-autonomous-e2e-validation-evidence-20261014",
+        "started_at": "2026-10-14T05:54:38.8159068+00:00",
+        "pid": 50376,
+        "owner": "TaskScheduler"
+      },
+      "exit": {
+        "identity": "tb91-autonomous-e2e-validation-evidence-20261014",
+        "exit_code": 0,
+        "finished_at": "2026-10-14T06:22:23.1820396+00:00",
+        "error_type": null,
+        "is_official_grade": false
+      }
+    },
+    "known_single_usage_warning_count": 0,
+    "status": "HOST_EXITED_AUDIT_REQUIRED",
+    "runtime": {
+      "task_id": "0d885f19-e51c-47d7-8093-6ca349aeb831",
+      "run_id": "902ebf30-f676-4767-b3c6-b30992a8fd36",
+      "trial": "live-database-cutover__nhNkGqs",
+      "seq": 3,
+      "timestamp_ms": 1791957324810
+    },
+    "last_typed": {
+      "seq": 836,
+      "timestamp_ms": 1791958898013,
+      "type": "model_started"
+    },
+    "runtime_restore": null,
+    "model_started": 39,
+    "model_used": 38,
+    "tool_started": 98,
+    "tool_finished": 98,
+    "pending_tools": 0,
+    "new_failed_tools": {},
+    "running_sessions": 0,
+    "new_session_transitions": [],
+    "session_transitions_omitted": 0,
+    "active_calls": 0,
+    "attempts": 39,
+    "last_attempt": {
+      "attempt": 39,
+      "state": "completed",
+      "admitted_at_ms": 1791958898067,
+      "finished_at_ms": 1791958917591,
+      "last_stream_activity_ms": 1791958917584,
+      "last_sse_event_type": "response.completed",
+      "local_error_code": null,
+      "response_buffer_mode": "bounded_coalesced_responses_v3",
+      "response_bytes_seen": 102210,
+      "forwarded_response_bytes": 82591,
+      "normalized_response_bytes": 82606,
+      "coalesced_delta_events": 16,
+      "sse_storage_policy": "response_envelope",
+      "sse_effective_event_limit_bytes": 33554432,
+      "max_sse_line_bytes_seen": 45839
+    },
+    "unknown_input_reserved": 0,
+    "unknown_output_reserved": 0,
+    "retry_count": 0,
+    "ledger_records": 80,
+    "critical": [],
+    "critical_omitted": 0,
+    "anomalies": [],
+    "frozen_drift": [],
+    "stall_candidate_needs_second_confirmation": false,
+    "changed": true,
+    "backlog_or_partial_line": false,
+    "desired_interval_minutes": 5,
+    "decision_allowance_left_after_started": 361,
+    "near_authorized_decision_end": false,
+    "native_end": null,
+    "provider_receipt_present": true,
+    "host_exit": {
+      "identity": "tb91-autonomous-e2e-validation-evidence-20261014",
+      "exit_code": 0,
+      "error_type": null,
+      "finished_at_ms": 1791958942948,
+      "official_grade_source": "original Harbor trial result; host exit is not a grade"
+    },
+    "run_result_present": true,
+    "request_logging": {
+      "current_run_files": 39,
+      "inherited_files": 0,
+      "explicitly_enabled": true,
+      "files": 39,
+      "bytes": 7977450,
+      "start_evidence": {
+        "path": "target/tb91-admission-20261014/request-log-start-evidence.json",
+        "files": 8,
+        "inherited_parent_files": 0,
+        "all_json_sha_task_run_verified": true,
+        "encrypted_reasoning_requested_in_actual_forward": true
+      },
+      "body_printed": false,
+      "latest_safe_metadata": {
+        "task_id": "0d885f19-e51c-47d7-8093-6ca349aeb831",
+        "run_id": "902ebf30-f676-4767-b3c6-b30992a8fd36",
+        "model_round": 39,
+        "operation_id": "1e3f2366-093e-45a6-9147-75b70f0ea755",
+        "provider_continuation": {
+          "carriers": 10,
+          "items": 22,
+          "omitted_carriers": 4,
+          "serialized_item_bytes": 66042
+        }
+      }
+    }
+  },
+  "status": "FINAL_AUDITED_OPERATOR_STOPPED_UNGRADED",
+  "schema": "tb91.original-fresh-retest.v1",
+  "actual_start_saved": true,
+  "runtime": {
+    "task_id": "0d885f19-e51c-47d7-8093-6ca349aeb831",
+    "run_id": "902ebf30-f676-4767-b3c6-b30992a8fd36",
+    "trial": "live-database-cutover__nhNkGqs",
+    "seq": 3,
+    "timestamp_ms": 1791957324810
+  },
+  "observed_at_ms": 1791957446436,
+  "identity": "tb91-autonomous-e2e-validation-evidence-20261014",
+  "user_authorization": "One complete original-task original-judge paid test using repaired agent, fresh environment and no old feedback.",
+  "original_environment": true,
+  "imported_candidate_runtime_checkpoint_database_or_feedback": false,
+  "root_manual_api_repair": false,
+  "source_count": 524,
+  "source_manifest_sha256": "9fc43342a5175ad53749c8e3b550dbf8ffea41f112b428ac1a20588479e7f65f",
+  "elf_bytes": 76312624,
+  "elf_sha256": "433177293a2778d9b2e697fee86ed49383c594a0c5cef14736e59e0f7889e495",
+  "plan_sha256": "9eb2587b8a0a37af3790a8bd0dc681027d9fb95193cb5c39f637ef7e0ffb45bd",
+  "budgets": {
+    "max_decisions": 400,
+    "max_attempts": 460,
+    "input_cap": 16000000,
+    "output_cap": 3276800,
+    "agent_wall_seconds": 28800
+  },
+  "quality_scope": "paging_context_pressure_gc_range_exposure_decision_recovery",
+  "initial_actual_projection_counts": {
+    "requests": 8,
+    "scope": 5,
+    "launcher": 5,
+    "process_failure": 0,
+    "nullable_session_cwd_schema": 8,
+    "with_continuation_items": 7,
+    "environment_policy_schema": 8,
+    "environment_scope": 5,
+    "validation_check_schema": 0,
+    "validation_check_id_schema": 8,
+    "validation_check_map": 0,
+    "argument_bound_repair": 0,
+    "api_child_separation": 5,
+    "world_epoch_explicit": 5,
+    "compact_check_summaries": 0,
+    "all_check_rows_visible": 0,
+    "scope_hints": 0,
+    "validation_gaps": 0,
+    "final_state_policy": 8,
+    "validation_report_guidance": 0,
+    "original_validation_output": 0,
+    "reported_failed": 0,
+    "prior_unresolved": 0,
+    "positive_witness_gap": 0
+  },
+  "actual_first_forward_encrypted_reasoning_requested": true,
+  "docker_baseline": {
+    "containers": 100,
+    "volumes": 90,
+    "networks": 23
+  },
+  "old_reports_verified": 364,
+  "private_body_printed": false,
+  "hidden_reasoning_decrypted": false,
+  "logical_capture_is_not_final_wire_or_invoice_proof": true,
+  "old_unknown_refunded_or_replayed": false,
+  "automatic_successor": false,
+  "ordinary_final_is_not_durable_completion": true,
+  "final_audit": "TB91_FINAL_AUDIT_20261014.json",
+  "original_reward": null,
+  "ctrf": null,
+  "native_end": null,
+  "final_task": null,
+  "behavior": {
+    "model_started": 39,
+    "model_used": 38,
+    "tool_started": 98,
+    "tool_finished": 98,
+    "pending_started_tools": [],
+    "failed_tool_results": 3,
+    "failures_by_tool_class": {
+      "git.status:process_exit": 2,
+      "edit.patch:ambiguous_match": 1
+    },
+    "full_arguments_extra_repeats": 7,
+    "extra_repeat_ratio": 0.07142857142857142,
+    "call_counts_by_tool": {
+      "capability.manage": {
+        "calls": 4,
+        "extra_repeats": 0
+      },
+      "context.manage": {
+        "calls": 1,
+        "extra_repeats": 0
+      },
+      "edit.patch": {
+        "calls": 8,
+        "extra_repeats": 0
+      },
+      "fs.list": {
+        "calls": 4,
+        "extra_repeats": 0
+      },
+      "fs.read": {
+        "calls": 45,
+        "extra_repeats": 6
+      },
+      "fs.write": {
+        "calls": 3,
+        "extra_repeats": 0
+      },
+      "git.status": {
+        "calls": 2,
+        "extra_repeats": 1
+      },
+      "process.run": {
+        "calls": 30,
+        "extra_repeats": 0
+      },
+      "task.manage": {
+        "calls": 1,
+        "extra_repeats": 0
+      }
+    },
+    "successful_reads": 45,
+    "same_revision_range_read_extra_repeats": 20,
+    "read_motives": {
+      "first": 8,
+      "descriptor-only": 10,
+      "checked-fresh": 9,
+      "body-visible-current": 13,
+      "needs-revalidation": 3,
+      "protocol-checkpoint-body-missing": 2
+    },
+    "context_manage_ops": {
+      "search": 1
+    },
+    "sessions": {},
+    "process_spawn_exit_pairs": {
+      "spawned": 30,
+      "paired_exits": 30,
+      "unmatched_pids": [],
+      "source_quiescence_proof": false
+    },
+    "validation_check_adoption": {
+      "accepted_updates": [
+        {
+          "seq": 715,
+          "timestamp_ms": 1791958787959,
+          "anchor_revision": 1
+        }
+      ],
+      "linked_native_starts_by_tool": {},
+      "adoption_and_invocation_are_not_requirement_pass": true
+    },
+    "typed_span_seconds": 1573.203
+  },
+  "request_log_summary": {
+    "files": 39,
+    "bytes": 7977450,
+    "all_json_sha_and_task_run_verified": true,
+    "model_rounds": {
+      "1": 1,
+      "2": 1,
+      "3": 1,
+      "4": 1,
+      "5": 1,
+      "6": 1,
+      "7": 1,
+      "8": 1,
+      "9": 1,
+      "10": 1,
+      "11": 1,
+      "12": 1,
+      "13": 1,
+      "14": 1,
+      "15": 1,
+      "16": 1,
+      "17": 1,
+      "18": 1,
+      "19": 1,
+      "20": 1,
+      "21": 1,
+      "22": 1,
+      "23": 1,
+      "24": 1,
+      "25": 1,
+      "26": 1,
+      "27": 1,
+      "28": 1,
+      "29": 1,
+      "30": 1,
+      "31": 1,
+      "32": 1,
+      "33": 1,
+      "34": 1,
+      "35": 1,
+      "36": 1,
+      "37": 1,
+      "38": 1,
+      "39": 1
+    },
+    "continuation": {
+      "requests_with_items": 38,
+      "requests_with_omission": 18,
+      "max_items": 44,
+      "max_serialized_item_bytes": 265833
+    },
+    "phase_counts": {},
+    "actual_projection_counts": {
+      "requests": 39,
+      "scope": 36,
+      "launcher": 36,
+      "session_failure": 0,
+      "nullable_session_cwd_schema": 39,
+      "environment_policy_schema": 39,
+      "environment_scope": 36,
+      "validation_check_schema": 8,
+      "validation_check_id_schema": 39,
+      "validation_check_map": 7,
+      "argument_bound_repair": 0,
+      "api_child_separation": 36,
+      "world_epoch_explicit": 36,
+      "all_check_rows_visible": 7,
+      "scope_hints": 7,
+      "validation_gaps": 7,
+      "final_state_policy": 39
+    },
+    "decision_projection_requests": 27,
+    "unapplied_exact_edit_projection_requests": 1,
+    "private_bodies_printed": false,
+    "final_wire_or_fee_proof": false
+  },
+  "supplier": {
+    "input_tokens_committed": 1103609,
+    "input_tokens_reserved": 0,
+    "output_tokens_committed": 79469,
+    "output_tokens_reserved": 0,
+    "cached_input_tokens_committed": 20992,
+    "non_retryable_unknown": false,
+    "budget_exceeded": false,
+    "ledger_write_failed": false,
+    "retry_record_write_failed": false,
+    "rejections": {}
+  },
+  "docker_comparison": {
+    "containers": {
+      "before": 100,
+      "after": 105,
+      "missing": [],
+      "added": [
+        "03ed1d1306f72bb55fed9d04062d704f3a2ad5af3ceb6edf787ede2cde88be7c",
+        "04310f0cbb38df6caf76b24ff70b8cba545d45ee50d7ebae9a76fcd80a869538",
+        "905ed2db2a1b3e8872379c8741f5e3d13a093762569b37ac17c95625a2b41daa",
+        "d8c0024670b80e0eccb2098c9f17e95c9905108bee587be0e2a80f23da36296b",
+        "eb28fdfde751c46ab52a404a3ded323351252f012c40863d2f2114fbdbd03779"
+      ]
+    },
+    "volumes": {
+      "before": 90,
+      "after": 93,
+      "missing": [],
+      "added": [
+        "2637b741691c6fe1c4dbb9e48f4e15fdad34dc030bc33f255f60c6c5b9b79300",
+        "b4ab5b5089859add7456e2db613d0cd4bd39fb94814b7f909998727d7458ec92",
+        "c6683a3eeda29dfd2338db47d85af006f51d4d90afe5082cde920fd2b29a62c4"
+      ]
+    },
+    "networks": {
+      "before": 23,
+      "after": 24,
+      "missing": [],
+      "added": [
+        "live-database-cutover__nhnkgqs__env_default"
+      ]
+    }
+  },
+  "supervision": {
+    "automation_id": "tb91",
+    "status": "AUDIT_SAVED_PENDING_TRIGGER_DELETE"
+  },
+  "operator_stop": {
+    "request": {
+      "schema": "tb91.operator_stop_request.v1",
+      "identity": "tb91-autonomous-e2e-validation-evidence-20261014",
+      "task_id": "0d885f19-e51c-47d7-8093-6ca349aeb831",
+      "run_id": "902ebf30-f676-4767-b3c6-b30992a8fd36",
+      "trial": "live-database-cutover__nhNkGqs",
+      "at_ms": 1791958825774,
+      "user_instruction": "提前安全收尾，先补齐接线",
+      "target_role": "Harbor local run",
+      "pid": 1454,
+      "linux_start_ticks": "1633",
+      "unit": "context-agent-e2e-44022ce5c601bb808f8e5e4d.service",
+      "signal": "SIGTERM",
+      "installed_handler": "harbor.cli.jobs._handle_sigterm raises KeyboardInterrupt; trial CancelledError recovers and finalizes",
+      "scope": "exact local TB91 Harbor only; outer runner and Windows waiter kept alive",
+      "runtime_cancel_ack": false,
+      "cleanup_completed": false,
+      "inflight_usage_preserved": true,
+      "automatic_successor": false
+    },
+    "signal_receipt": {
+      "signal_sent": true,
+      "sent_at_ms": 1791958825779,
+      "pid": 1454,
+      "signal": "SIGTERM",
+      "request_sha256": "a7ffbd1e2e255884216f55674f41b8a3bca463426209b640816b49286cc2ace4",
+      "runtime_cancel_ack": false,
+      "cleanup_completed": false
+    },
+    "signal_request_not_runtime_ack": true,
+    "new_paid_successor": false,
+    "attempts_admitted_after_signal": 6,
+    "typed_model_starts_after_signal": 6,
+    "signal_to_host_exit_seconds": 117.169
+  }
+}

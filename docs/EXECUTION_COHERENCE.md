@@ -820,6 +820,15 @@ declaration authority. The deterministic verify-route gate
   keeps completion refused. The integration and restore/recomposition matrix is
   locally green; promotion still waits for the recorded-source and CI gates.
 
+Runtime projects native verification results by recipe. A new result updates
+the evidence for that recipe on the current directive and workspace basis.
+An acceptance criterion resolves its own exact receipt and fails when the
+current required domain has conflicting evidence. A settled read-only failure
+in a different host-declared domain remains available as an observation after
+the required criteria have current receipts. An unbound recipe result remains
+evidence for the model to compare with the current request. The latest tool
+invocation is displayed independently of criterion coverage.
+
 `InputKind::TaskContinuation` rebuilds a turn from the stored directive and
 resume state without calling `on_user_turn`; a real new dialogue alone advances
 `directive_revision`. Every continuation re-materializes required Context

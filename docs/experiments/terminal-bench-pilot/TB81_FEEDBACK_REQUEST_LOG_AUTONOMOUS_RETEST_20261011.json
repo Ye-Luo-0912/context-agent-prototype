@@ -1,0 +1,315 @@
+{
+  "current": {
+    "observed_at_ms": 1791674449887,
+    "identity": "tb81-autonomous-e2e-feedback-request-log-20261011",
+    "status": "HOST_EXITED_AUDIT_REQUIRED",
+    "runtime": {
+      "task_id": "ef60dda1-d69c-48cd-ace3-ae3f316fc7c6",
+      "run_id": "62ac1ed5-0118-4e19-ad14-df38c3024495",
+      "trial": "live-database-cutover__gj5aDCq",
+      "seq": 3,
+      "timestamp_ms": 1791654757951
+    },
+    "last_typed": {
+      "seq": 9242,
+      "timestamp_ms": 1791674057011,
+      "type": "turn_completed"
+    },
+    "model_started": 400,
+    "model_used": 400,
+    "tool_started": 1159,
+    "tool_finished": 1160,
+    "pending_tools": 0,
+    "new_failed_tools": {},
+    "running_sessions": 0,
+    "new_session_transitions": [],
+    "session_transitions_omitted": 0,
+    "active_calls": 0,
+    "attempts": 402,
+    "last_attempt": {
+      "attempt": 402,
+      "state": "completed",
+      "admitted_at_ms": 1791674001344,
+      "finished_at_ms": 1791674056553,
+      "last_stream_activity_ms": 1791674056546,
+      "last_sse_event_type": "response.completed",
+      "local_error_code": null,
+      "response_buffer_mode": "bounded_coalesced_responses_v2",
+      "response_bytes_seen": 229754,
+      "forwarded_response_bytes": 122801,
+      "normalized_response_bytes": 122801,
+      "coalesced_delta_events": 418
+    },
+    "unknown_input_reserved": 254551,
+    "unknown_output_reserved": 49152,
+    "retry_count": 2,
+    "ledger_records": 806,
+    "critical": [],
+    "critical_omitted": 0,
+    "anomalies": [],
+    "frozen_drift": [],
+    "stall_candidate_needs_second_confirmation": false,
+    "changed": true,
+    "backlog_or_partial_line": false,
+    "desired_interval_minutes": 5,
+    "native_end": {
+      "approval_denied": false,
+      "cancellation_ack": null,
+      "cancellation_error": null,
+      "cancellation_requested": false,
+      "checkpoint_artifact": "checkpoint-1791674057236-a3a01770-7b8f-482b-97a4-483b6db3b5ee.json",
+      "checkpoint_retention_error": null,
+      "checkpoint_saved": true,
+      "event_drain_complete": true,
+      "exit": 0,
+      "kind": "session_end",
+      "round_budget": false,
+      "runtime_actor_closed": false,
+      "schema": "agent.headless.v1",
+      "status": "completed",
+      "stop": "turn_completed",
+      "task_completed": false,
+      "task_id": "ef60dda1-d69c-48cd-ace3-ae3f316fc7c6",
+      "task_id_at_start": "ef60dda1-d69c-48cd-ace3-ae3f316fc7c6",
+      "task_id_observed": true,
+      "task_snapshot_error": null,
+      "task_state": "awaiting_operator_review"
+    },
+    "provider_receipt_present": true,
+    "host_exit": {
+      "identity": "tb81-autonomous-e2e-feedback-request-log-20261011",
+      "exit_code": 0,
+      "error_type": null,
+      "finished_at_ms": 1791674228466,
+      "official_grade_source": "original Harbor trial result; host exit is not a grade"
+    },
+    "run_result_present": true,
+    "request_logging": {
+      "explicitly_enabled": true,
+      "files": 402,
+      "bytes": 53811214,
+      "start_evidence": {
+        "relative_path": "target/tb81-autonomous-e2e-feedback-request-log-20261011/jobs/tb81-autonomous-e2e-feedback-request-log-20261011/live-database-cutover__gj5aDCq/agent/context-agent/state/debug/model-requests/model-request-16db4c13-8b77-46b4-8261-e85857b1b24e-000001.json",
+        "file_sha256": "a48ff315099dc37b719affcdd40103eaf4111d88aa1897f41976f7beebd118f5",
+        "request_sha256": "00fa159115617e0dd99116847238c72963b68cdc7d2db35e4785ca74f1a021d0",
+        "schema": "model_request_debug.v1",
+        "metadata": {
+          "context_approx_tokens": 0,
+          "context_materialization_id": 1,
+          "context_selected": 0,
+          "generation": 5,
+          "model_round": 1,
+          "operation_id": "e83ad980-a770-4be5-8425-d22953b5612f",
+          "prompt_layout": "current_state_last",
+          "prompt_reuse_boundary": {
+            "message_count": 2,
+            "prefix_digest": "013eacd918f7e3b3d727781eb440227135243138917a05bd51151ec5765f521a",
+            "version": 1
+          },
+          "run_id": "62ac1ed5-0118-4e19-ad14-df38c3024495",
+          "task_id": "ef60dda1-d69c-48cd-ace3-ae3f316fc7c6",
+          "tool_surface_revision": 1,
+          "turn_id": "f64d38cf-8bb9-4da2-b58d-17c609f8f299"
+        },
+        "body_printed": false
+      },
+      "body_printed": false
+    }
+  },
+  "status": "FINAL_AUDITED_GRADED_FAILED",
+  "startup": {
+    "prepared_at": "2026-10-10T17:51:49.930067+00:00",
+    "identity": "tb81-autonomous-e2e-feedback-request-log-20261011",
+    "source_count": 518,
+    "source_manifest_sha256": "782fea7890d32fedc9393727e49de8d41c8a37d4a29b184875024f8cfc3655fb",
+    "plan_sha256": "7a91324dec626c1ca8d067fc50df7ca8e9322a8bf52829f46efd032371fbcc91",
+    "elf_sha256": "08011bc8827139f18afd3d92c20b22f31c1f0385775f311d22e31bc49350e5f9",
+    "windows_task_name": "ContextAgent-E2E-f0d6c1b720f8d07ac5284172",
+    "windows_host_root": "target/windows-host-f0d6c1b720f8d07ac5284172",
+    "linux_unit": "context-agent-e2e-f0d6c1b720f8d07ac5284172.service",
+    "supplier_calls_so_far": 0,
+    "metadata_tcp_check_only": true,
+    "harbor_schema_validated": true,
+    "original_source_files": 40,
+    "controllers": 7,
+    "grants": 10,
+    "old_resources_preserved": true,
+    "restored_candidate": false,
+    "external_application_probe": false,
+    "budgets": {
+      "max_decisions": 400,
+      "max_attempts": 460,
+      "input_cap": 16000000,
+      "output_cap": 3276800,
+      "agent_wall_seconds": 28800
+    },
+    "runtime": {
+      "task_id": "ef60dda1-d69c-48cd-ace3-ae3f316fc7c6",
+      "run_id": "62ac1ed5-0118-4e19-ad14-df38c3024495",
+      "trial": "live-database-cutover__gj5aDCq",
+      "seq": 3,
+      "timestamp_ms": 1791654757951
+    },
+    "runtime_started_shanghai": "2026-10-11T01:52:37.951000+08:00",
+    "status": "RUNTIME_STARTED_UNGRADED",
+    "request_logging_start": {
+      "relative_path": "target/tb81-autonomous-e2e-feedback-request-log-20261011/jobs/tb81-autonomous-e2e-feedback-request-log-20261011/live-database-cutover__gj5aDCq/agent/context-agent/state/debug/model-requests/model-request-16db4c13-8b77-46b4-8261-e85857b1b24e-000001.json",
+      "file_sha256": "a48ff315099dc37b719affcdd40103eaf4111d88aa1897f41976f7beebd118f5",
+      "request_sha256": "00fa159115617e0dd99116847238c72963b68cdc7d2db35e4785ca74f1a021d0",
+      "schema": "model_request_debug.v1",
+      "metadata": {
+        "context_approx_tokens": 0,
+        "context_materialization_id": 1,
+        "context_selected": 0,
+        "generation": 5,
+        "model_round": 1,
+        "operation_id": "e83ad980-a770-4be5-8425-d22953b5612f",
+        "prompt_layout": "current_state_last",
+        "prompt_reuse_boundary": {
+          "message_count": 2,
+          "prefix_digest": "013eacd918f7e3b3d727781eb440227135243138917a05bd51151ec5765f521a",
+          "version": 1
+        },
+        "run_id": "62ac1ed5-0118-4e19-ad14-df38c3024495",
+        "task_id": "ef60dda1-d69c-48cd-ace3-ae3f316fc7c6",
+        "tool_surface_revision": 1,
+        "turn_id": "f64d38cf-8bb9-4da2-b58d-17c609f8f299"
+      },
+      "body_printed": false
+    },
+    "docker_before": {
+      "containers": 50,
+      "volumes": 51,
+      "networks": 13
+    },
+    "protected_history_files": 188,
+    "prelaunch_checks": {
+      "source_unchanged": true,
+      "history_unchanged": true,
+      "runner_tests": "23 tests OK, 1 skipped",
+      "actual_gateway_harbor_schema": true,
+      "preview_placeholder_schema_failure_corrected": true
+    },
+    "supervision": {
+      "automation_id": "tb81",
+      "status": "ACTIVE",
+      "initial_minutes": 10,
+      "long_task_minutes": 15,
+      "anomaly_minutes": 5
+    },
+    "doc_consistency": "OK 13 live docs"
+  },
+  "final_audit": "TB81_FINAL_AUDIT_20261011.json",
+  "original_reward": 0.0,
+  "ctrf": {
+    "tests": 18,
+    "passed": 17,
+    "failed": 1,
+    "skipped": 0,
+    "pending": 0,
+    "other": 0,
+    "start": 1791674179599,
+    "stop": 1791674184834
+  },
+  "comparison_tb80": {
+    "tb80": {
+      "model_started": 393,
+      "tool_started": 1474,
+      "failed_tool_results": 124,
+      "full_arguments_extra_repeats": 514,
+      "extra_repeat_ratio": 0.3487109905020353,
+      "successful_reads": 521,
+      "same_revision_range_read_extra_repeats": 293,
+      "read_motives": {
+        "first": 8,
+        "checked-fresh": 153,
+        "body-visible-current": 189,
+        "needs-revalidation": 117,
+        "descriptor-only": 16,
+        "protocol-checkpoint-body-missing": 38
+      },
+      "typed_span_seconds": 21437.916,
+      "non_session_repeat_ratio": 0.2729393468118196
+    },
+    "tb81": {
+      "model_started": 400,
+      "tool_started": 1159,
+      "failed_tool_results": 89,
+      "full_arguments_extra_repeats": 331,
+      "extra_repeat_ratio": 0.28559102674719583,
+      "non_session_repeat_ratio": 0.23902894491129786,
+      "successful_reads": 445,
+      "same_revision_range_read_extra_repeats": 233,
+      "read_motives": {
+        "first": 9,
+        "descriptor-only": 19,
+        "body-visible-current": 136,
+        "checked-fresh": 84,
+        "needs-revalidation": 168,
+        "protocol-checkpoint-body-missing": 29
+      },
+      "typed_span_seconds": 19299.06
+    },
+    "original_grades": {
+      "tb80": {
+        "tests": 18,
+        "passed": 15,
+        "failed": 3,
+        "skipped": 0,
+        "pending": 0,
+        "other": 0,
+        "start": 1791615000250,
+        "stop": 1791615006830
+      },
+      "tb81": {
+        "tests": 18,
+        "passed": 17,
+        "failed": 1,
+        "skipped": 0,
+        "pending": 0,
+        "other": 0,
+        "start": 1791674179599,
+        "stop": 1791674184834
+      }
+    },
+    "interpretation": "single fresh runs with different autonomous trajectories; no causal cost or token saving claim"
+  },
+  "request_log_summary": {
+    "files": 402,
+    "bytes": 53811214,
+    "all_json_and_request_sha_verified": true,
+    "all_task_run_metadata_matched": true,
+    "unique_model_rounds": 400,
+    "unique_operations": 400,
+    "repeated_logical_rounds": {
+      "17": 2,
+      "80": 2
+    },
+    "body_printed": false,
+    "wire_request_or_admission_proof": false
+  },
+  "read_feedback_statistics": {
+    "candidate_reads": 1172,
+    "rendered_rows": 103,
+    "rendered_reads": 126,
+    "revalidated_after_unknown": 118,
+    "withheld_unrevalidated": 36,
+    "withheld_changed": 425,
+    "packing_omitted_rounds": 271
+  },
+  "supervision": {
+    "automation_id": "tb81",
+    "status": "DELETED_SUPERVISION_STOPPED",
+    "delete_confirmed_by_app": true,
+    "paused_predecessors": {
+      "tb70": "PAUSED",
+      "tb71": "PAUSED",
+      "tb72": "PAUSED",
+      "tb72-coding": "PAUSED",
+      "tb73": "PAUSED",
+      "tb74": "PAUSED",
+      "tb75": "PAUSED"
+    },
+    "no_automatic_successor": true
+  }
+}

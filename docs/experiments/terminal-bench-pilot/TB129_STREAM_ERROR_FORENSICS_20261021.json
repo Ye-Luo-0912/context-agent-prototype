@@ -1,0 +1,287 @@
+{
+  "status": "PROXIMAL_ORIGIN_CONFIRMED_UNDERLYING_TERMINATION_CAUSE_NOT_RETAINED",
+  "identity": "TB129",
+  "scope": "TB127 final six stream failures and earlier gateway resets; read-only forensic investigation",
+  "last_six": [
+    {
+      "attempt": 117,
+      "logical_request_index": 95,
+      "relay_duration_ms": 29312,
+      "gateway_duration_ms": 29272,
+      "error_sha_matches": true,
+      "sse_counts": {
+        "response.created": 1,
+        "response.in_progress": 1,
+        "response.output_item.added": 4,
+        "response.output_item.done": 3,
+        "error": 1
+      }
+    },
+    {
+      "attempt": 118,
+      "logical_request_index": 95,
+      "relay_duration_ms": 11048,
+      "gateway_duration_ms": 11006,
+      "error_sha_matches": true,
+      "sse_counts": {
+        "response.created": 1,
+        "response.in_progress": 1,
+        "response.output_item.added": 1,
+        "error": 1
+      }
+    },
+    {
+      "attempt": 119,
+      "logical_request_index": 95,
+      "relay_duration_ms": 17459,
+      "gateway_duration_ms": 17416,
+      "error_sha_matches": true,
+      "sse_counts": {
+        "response.created": 1,
+        "response.in_progress": 1,
+        "response.output_item.added": 2,
+        "response.output_item.done": 1,
+        "error": 1
+      }
+    },
+    {
+      "attempt": 120,
+      "logical_request_index": 95,
+      "relay_duration_ms": 10306,
+      "gateway_duration_ms": 10265,
+      "error_sha_matches": true,
+      "sse_counts": {
+        "response.created": 1,
+        "response.in_progress": 1,
+        "response.output_item.added": 1,
+        "error": 1
+      }
+    },
+    {
+      "attempt": 121,
+      "logical_request_index": 95,
+      "relay_duration_ms": 16594,
+      "gateway_duration_ms": 16548,
+      "error_sha_matches": true,
+      "sse_counts": {
+        "response.created": 1,
+        "response.in_progress": 1,
+        "response.output_item.added": 2,
+        "response.output_item.done": 1,
+        "error": 1
+      }
+    },
+    {
+      "attempt": 122,
+      "logical_request_index": 95,
+      "relay_duration_ms": 17067,
+      "gateway_duration_ms": 17031,
+      "error_sha_matches": true,
+      "sse_counts": {
+        "response.created": 1,
+        "response.in_progress": 1,
+        "response.output_item.added": 2,
+        "response.output_item.done": 1,
+        "error": 1
+      }
+    }
+  ],
+  "normalized_error_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198",
+  "known_message": "stream error: stream disconnected before completion: stream closed before response.completed",
+  "direct_failure_layer": "8317 CodexExecutor HTTP/SSE upstream scan terminates without recognized completion; gateway emits normalized408 as SSE error after downstream HTTP200",
+  "confirmed_diagnostic_gap": "Original scanner read error is only passed to request-log gated RecordAPIResponseError, then replaced by generic incomplete-stream status without a retained cause",
+  "actual_gateway_version": "8.0.36",
+  "stale_version_marker": "8.0.34",
+  "gateway_base_commit": "20c9095cac089c6a8e40554debe4dd8a19d4c14f",
+  "gateway_binary_vcs_modified": true,
+  "last_six_quota": {
+    "primary_used_percent": [
+      12,
+      12,
+      12,
+      12,
+      13,
+      13
+    ],
+    "secondary_used_percent": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ]
+  },
+  "early_reset_evidence": {
+    "early_errors": [
+      {
+        "attempt": 7,
+        "logical_request_index": 7,
+        "error_type": "ConnectionResetError",
+        "local_error_code": "upstream_transport_timeout_or_disconnect",
+        "upstream_status_code": 200,
+        "response_terminal_event": null,
+        "stream_end_reason": "transport_exception",
+        "admitted_at_ms": 1792561204654,
+        "finished_at_ms": 1792561212625,
+        "last_stream_activity_ms": 1792561208279,
+        "start": "2026-10-21T13:40:04.654000+08:00",
+        "finish": "2026-10-21T13:40:12.625000+08:00"
+      },
+      {
+        "attempt": 10,
+        "logical_request_index": 9,
+        "error_type": "ConnectionResetError",
+        "local_error_code": "upstream_transport_timeout_or_disconnect",
+        "upstream_status_code": 200,
+        "response_terminal_event": null,
+        "stream_end_reason": "transport_exception",
+        "admitted_at_ms": 1792561270251,
+        "finished_at_ms": 1792561333432,
+        "last_stream_activity_ms": 1792561330915,
+        "start": "2026-10-21T13:41:10.251000+08:00",
+        "finish": "2026-10-21T13:42:13.432000+08:00"
+      }
+    ],
+    "core_install_at": "2026-10-21T13:40:12+08:00",
+    "core_exe_mtime": "2026-10-21T13:40:12.517901+08:00",
+    "core_install_asset": "CLIProxyAPI_8.0.36_windows_amd64.zip",
+    "last_failed_input_bytes": 158795,
+    "max_successful_input_bytes": 304754,
+    "last_failed_response_bytes": 47889,
+    "gateway_process": {
+      "process_continuity_proven": false,
+      "scope": "Read-only Windows process metadata for the existing 8317 gateway",
+      "restarted_by_supervision": false,
+      "observed_at_utc": "2026-10-21T07:19:04.0398535+00:00",
+      "processes": [
+        {
+          "executable_path": "D:\\Users\\Ye_Luo\\APP\\EasyCLIProxyAPI\\cpa-core\\cli-proxy-api.exe",
+          "pid": 64356,
+          "created_at_utc": "2026-10-21T05:42:19.6936480Z"
+        }
+      ]
+    },
+    "no_physical_disconnect_cause_for_last_six_in_retained_metadata": true
+  },
+  "old_binary": {
+    "sha256": "32f0b9c9a4372e63853063b08b4f25a4f41134f514382a44dab15ae1445610ef",
+    "go_version": "go1.26.4",
+    "settings": {
+      "CGO_ENABLED": "1",
+      "GOARCH": "amd64",
+      "GOOS": "windows",
+      "vcs.revision": "e7d4c7316fca3fe0e852866f4e611cb4f2fa0764",
+      "vcs.time": "2026-10-19T11:00:41Z",
+      "vcs.modified": "true"
+    },
+    "release_fields": [
+      [
+        "Version",
+        "8.0.34"
+      ],
+      [
+        "Commit",
+        "e7d4c731"
+      ],
+      [
+        "BuildDate",
+        "2026-10-19T11:11:50Z"
+      ]
+    ],
+    "matches_original_tb127_lock": true
+  },
+  "new_binary": {
+    "binary_sha256": "86dbf8656bf8532dc4bfc33b4475d5a4bbaa78f148d0b66a7a039d65075784ec",
+    "go_buildinfo_found": true,
+    "go_version": "go1.26.4",
+    "build_settings": {
+      "-buildmode": "exe",
+      "CGO_ENABLED": "1",
+      "GOARCH": "amd64",
+      "GOOS": "windows",
+      "GOAMD64": "v1",
+      "vcs": "git",
+      "vcs.revision": "20c9095cac089c6a8e40554debe4dd8a19d4c14f",
+      "vcs.time": "2026-10-20T17:11:27Z",
+      "vcs.modified": "true"
+    }
+  },
+  "release": {
+    "management_headers": {
+      "X-Cpa-Build-Date": "2026-10-20T17:19:21Z",
+      "X-Cpa-Commit": "20c9095c",
+      "X-Cpa-Support-Plugin": "1",
+      "X-Cpa-Version": "8.0.36"
+    },
+    "embedded_release_fields": [
+      [
+        "Version",
+        "8.0.36"
+      ],
+      [
+        "Commit",
+        "20c9095c"
+      ],
+      [
+        "BuildDate",
+        "2026-10-20T17:19:21Z"
+      ]
+    ],
+    "installer_metadata": {
+      "version": "v8.0.36",
+      "assetName": "CLIProxyAPI_8.0.36_windows_amd64.zip",
+      "installedAtUnix": 1792561212
+    },
+    "legacy_version_marker": "8.0.34",
+    "read_only_management_gets": 1,
+    "real_model_calls": 0
+  },
+  "root_cause_candidates_not_resolved": [
+    "Clean upstream EOF without terminal event",
+    "Upstream transport read/reset/TLS/HTTP2 error hidden by normalization",
+    "Unrecognized or lost upstream terminal event"
+  ],
+  "exclusions": {
+    "repo_idle_or_total_timeout_triggered": false,
+    "native_or_host_cancellation": false,
+    "local_response_size_limit_triggered": false,
+    "quota_exhaustion_supported_by_observed_headers": false
+  },
+  "limitations": [
+    "Base-source control flow is static analysis, not live Go path instrumentation; binary reports vcs.modified=true.",
+    "No original read-error or raw upstream terminal sequence was retained; generic408 is not evidence of a timer.",
+    "Earlier resets tightly correlate with gateway upgrade/restart, but no old process-exit or packet trace establishes exclusive causality.",
+    "No new model requests, replay, upstream route/account/proxy/config changes or application restart were performed.",
+    "SQLite matching is model+pinned account+start/end timing+identical error hash; not a complete vendor invoice or packet trace."
+  ],
+  "read_scope": {
+    "primary_go_files_searched": 670,
+    "source_read": "Selected Codex stream, terminal-error constructor and logging branches; not a complete upstream code audit",
+    "go_tests_executed": false,
+    "offline_data_and_hash_assertions_passed": true
+  },
+  "next_diagnostic": {
+    "fields": [
+      "request/attempt correlation hash",
+      "read_error_class from closed vocabulary",
+      "last raw upstream event type and valid-json flag",
+      "event/byte count",
+      "terminal seen/recognized/forwarded flags",
+      "idle and total milliseconds",
+      "caller/context cancellation",
+      "active version/EXE SHA/PID"
+    ],
+    "body_logging": false,
+    "credential_logging": false,
+    "extra_paid_benchmark_required": false,
+    "upstream_reference": "https://github.com/router-for-me/CLIProxyAPI/pull/6497",
+    "deployed": false
+  },
+  "real_model_calls": 0,
+  "production_source_modified": false,
+  "gateway_modified": false,
+  "closed_paid_ledger_modified": false,
+  "old_unknowns_preserved": true,
+  "at_utc": "2026-10-21T08:38:03.670515+00:00"
+}

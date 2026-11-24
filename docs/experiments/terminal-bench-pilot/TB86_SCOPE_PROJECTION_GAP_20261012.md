@@ -1,0 +1,7 @@
+# TB86 实际请求 scope 投影缺口（2026-10-12）
+
+新实际process.run工具回执已保留受信_execution_facts.launch_context，观察到Linux effective UID0。所查前9份当前Run逻辑请求JSON/SHA已核，其中launch_context、VALIDATION OBSERVATIONS及rematerialized_artifact均无呈现。新启动宿主事实不能据此宣称已进入本次模型决策，更不能变成部署用户、运行版本或原业务PASS。
+
+静态生产代码progress_fixed_blocks把验证scope做成较大的整块PRIO_FRONTIER可选说明，现有预算下整块投放存在省略路径；确切每轮选择/packing原因仍需结束后的派生审计。简单Native链和0供应商同Task恢复fixture未覆盖恢复后的饱和长期上下文，不能替代该验收。
+
+当前TB86冻结段继续原余额自主执行，Root不修改源码/配置/候选或干预在飞请求。历史公开PermissionError/部署nobody数据已实际进入请求，原裁判仍负责真实成绩。原run收尾、最终审计保存及app删除监督后，在本聊天继续用户授权的紧凑scope投影修复：保留当前kernel launcher及deployment/materialized/coverage unknown语义，压缩重复非必要说明，不挤掉行动修复、预算和活动session；补真正恢复长任务的Core+OutputBroker+Native实际请求回归。没有自动新付费窗或总额度。基本执行链和2MiB障碍已修，但不能称全部关键投影优化完成。

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6ed">
+  <title>一只鹈鹕的骑行日</title>
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      display: grid;
+      place-items: center;
+      padding: clamp(12px, 3vw, 36px);
+      background: #f4f6ed;
+      color: #244b4a;
+      font-family: ui-rounded, "Trebuchet MS", system-ui, sans-serif;
+    }
+    main { width: min(100%, 1200px); }
+    .scene {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: hidden;
+      border-radius: clamp(16px, 3vw, 30px);
+      box-shadow: 0 24px 70px rgba(48, 76, 63, .12), 0 3px 12px rgba(48, 76, 63, .06);
+    }
+    @media (max-width: 560px) { body { padding: 10px; } }
+  </style>
+</head>
+<body>
+<main>
+  <svg class="scene" viewBox="0 0 1200 800" role="img" aria-labelledby="title description" xmlns="http://www.w3.org/2000/svg">
+    <title id="title">一只鹈鹕骑着自行车</title>
+    <desc id="description">浅绿色晴日里，一只长脖子、大喙带喉囊的白色鹈鹕，张开翅膀扶着车把，用橙色蹼足踩着一辆有辐条的青绿色自行车。</desc>
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f9f8ec"/><stop offset="1" stop-color="#eaf2df"/>
+      </linearGradient>
+      <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
+        <stop stop-color="#348f83"/><stop offset="1" stop-color="#236a68"/>
+      </linearGradient>
+      <linearGradient id="feather" x1="0" y1="0" x2="1" y2="1">
+        <stop stop-color="#fffdf5"/><stop offset="1" stop-color="#e8e8d8"/>
+      </linearGradient>
+      <linearGradient id="bill" x1="0" y1="0" x2="1" y2="1">
+        <stop stop-color="#ffc85b"/><stop offset="1" stop-color="#e99337"/>
+      </linearGradient>
+      <filter id="softShadow" x="-30%" y="-30%" width="160%" height="180%">
+        <feGaussianBlur stdDeviation="13"/>
+      </filter>
+      <g id="wheel">
+        <circle r="137" fill="#f7f6eb" stroke="#365c59" stroke-width="18"/>
+        <circle r="124" fill="none" stroke="#8da7a0" stroke-width="2.5"/>
+        <g stroke="#9eafa6" stroke-width="2" opacity=".92">
+          <path d="M0-121V121"/><path d="M0-121V121" transform="rotate(20)"/>
+          <path d="M0-121V121" transform="rotate(40)"/><path d="M0-121V121" transform="rotate(60)"/>
+          <path d="M0-121V121" transform="rotate(80)"/><path d="M0-121V121" transform="rotate(100)"/>
+          <path d="M0-121V121" transform="rotate(120)"/><path d="M0-121V121" transform="rotate(140)"/>
+          <path d="M0-121V121" transform="rotate(160)"/>
+        </g>
+        <circle r="8" fill="#e5a64c" stroke="#fff9e8" stroke-width="3"/>
+        <circle r="3" fill="#426c68"/>
+      </g>
+    </defs>
+
+    <!-- A quiet, sunny backdrop -->
+    <rect width="1200" height="800" fill="url(#sky)"/>
+    <circle cx="1010" cy="150" r="77" fill="#f5d995" opacity=".64"/>
+    <circle cx="1010" cy="150" r="98" fill="none" stroke="#f3dda8" stroke-width="2" opacity=".75"/>
+    <g fill="#fffdf3" opacity=".85">
+      <path d="M181 194c0-13 10-23 23-23 8-19 36-18 42 2 15-2 26 7 26 20 0 12-10 20-24 20h-43c-14 0-24-7-24-19z"/>
+      <path d="M896 300c0-9 8-17 17-17 6-14 27-13 32 2 11-2 20 5 20 15 0 9-8 15-18 15h-34c-10 0-17-6-17-15z" opacity=".65"/>
+    </g>
+    <path d="M0 696c159-32 270-15 418 2 159 18 274-19 423-8 149 11 240 29 359 3v107H0z" fill="#e2edd7"/>
+    <ellipse cx="604" cy="731" rx="425" ry="24" fill="#607b65" opacity=".14" filter="url(#softShadow)"/>
+    <path d="M0 728c164-13 298-4 433 2 195 10 325-8 470-9 125-1 204 7 297 1" fill="none" stroke="#bacda9" stroke-width="3" opacity=".72"/>
+
+    <!-- Little grass marks -->
+    <g fill="none" stroke="#9bb68c" stroke-linecap="round" stroke-width="3" opacity=".75">
+      <path d="M116 709l-7-19m7 19 9-16m-9 16v-22"/><path d="M1038 715l-8-19m8 19 10-17m-10 17v-24"/>
+      <path d="M955 708l-5-13m5 13 8-12"/><path d="M214 713l-6-14m6 14 8-12"/>
+    </g>
+
+    <!-- Bicycle wheels and fine spokes -->
+    <g transform="translate(340 610)"><use href="#wheel"/></g>
+    <g transform="translate(850 610)"><use href="#wheel"/></g>
+
+    <!-- Bicycle frame -->
+    <g fill="none" stroke="url(#frame)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M340 610L520 440L590 610L340 610"/>
+      <path d="M520 440L735 480L590 610"/>
+      <path d="M735 480L755 423L850 610"/>
+    </g>
+    <g fill="none" stroke="#b5ddd0" stroke-width="3" stroke-linecap="round" opacity=".75">
+      <path d="M348 603L520 446L584 601"/><path d="M528 444L729 477"/>
+    </g>
+    <!-- seat post, saddle, headset and bars -->
+    <path d="M590 610L520 428" stroke="#547c75" stroke-width="10" stroke-linecap="round"/>
+    <path d="M491 417c17-8 43-8 65-1 8 3 11 8 5 12-18 8-49 8-68 2-10-3-11-9-2-13z" fill="#385957"/>
+    <path d="M735 480l20-57" stroke="#315f5c" stroke-width="17" stroke-linecap="round"/>
+    <path d="M755 423l9-69" stroke="#527670" stroke-width="9" stroke-linecap="round"/>
+    <path d="M760 354c-16-12-29-8-31 1-2 9 9 13 22 9l37-4c14-2 22-10 18-16-4-6-13-4-19 1l-9 8" fill="none" stroke="#365c59" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M751 354c-8 1-15 1-21-1" fill="none" stroke="#d7c698" stroke-width="3" stroke-linecap="round"/>
+
+    <!-- Crank, pedals and chain -->
+    <path d="M340 610L590 610" fill="none" stroke="#89a49a" stroke-width="3" stroke-dasharray="5 6" opacity=".8"/>
+    <circle cx="590" cy="610" r="18" fill="#f4f1df" stroke="#3f716b" stroke-width="7"/>
+    <circle cx="590" cy="610" r="5" fill="#e8a54b"/>
+    <path d="M590 610l68 40M590 610l-68-40" stroke="#526f6a" stroke-width="8" stroke-linecap="round"/>
+    <path d="M642 654h38M506 566h38" stroke="#354e4b" stroke-width="9" stroke-linecap="round"/>
+
+    <!-- Pelican's long neck, behind the body -->
+    <path d="M605 365c18-19 20-43 13-67-9-31-4-56 15-77 10-12 23-20 37-24l13 18c-17 15-27 32-28 54-1 29 14 57-1 84-9 17-24 28-42 35z" fill="url(#feather)" stroke="#dddccf" stroke-width="2"/>
+    <path d="M633 281c-2-21 5-39 17-53" fill="none" stroke="#d4d8cc" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+
+    <!-- Pelican's orange legs, bent down to the pedals -->
+    <path d="M559 380c24 15 49 39 68 70l-1 31 34 142" fill="none" stroke="#e6943d" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M594 381c-2 31-22 59-43 83l-4 24-25 73" fill="none" stroke="#f0a84a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="626" cy="481" r="8" fill="#f2ad50"/>
+    <circle cx="547" cy="488" r="7" fill="#e69a43"/>
+
+    <!-- Plump body and tail -->
+    <path d="M526 354l-34-11 20 28-19 13 38 1z" fill="#e8e9dc" stroke="#d5d8cc" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M510 358c5-26 31-43 61-42 31 1 55 17 67 40 12 23 2 43-22 49-25 7-75 1-92-12-12-9-17-21-14-35z" fill="url(#feather)" stroke="#dddccf" stroke-width="2"/>
+    <path d="M533 357c11-18 32-25 51-23 15 1 27 8 37 18-20 6-29 21-48 27-15 5-31 2-40-7" fill="#e6e7d9" stroke="#d2d5c8" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M536 358c14 4 24 5 38 2m-28 12c16 3 29 1 42-7" fill="none" stroke="#cbd2c6" stroke-width="3" stroke-linecap="round"/>
+
+    <!-- The long reaching wing rests on the handlebar -->
+    <path d="M548 342c22-16 47-20 70-12 26 9 53 9 79 14 20 4 38 6 57 14l12 8c-9 9-20 10-32 6-22-6-38-8-59-9-28-1-49-10-68-9-17 1-34 13-53 15l-20-8z" fill="url(#feather)" stroke="#d7d9cd" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M578 338c18 13 38 18 59 19m-42-26c16 14 37 21 59 23m-35-24c16 13 38 20 61 22m-39-20c16 10 34 16 54 18" fill="none" stroke="#c9d1c6" stroke-width="3" stroke-linecap="round"/>
+    <path d="M750 354c5 3 8 7 7 12-1 5-6 7-12 5" fill="none" stroke="#d2d5c9" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- Head, bill and distinctive stretchy throat pouch -->
+    <path d="M677 197c18 7 34 22 47 38 14 17 30 29 49 39 13 7 18 17 14 28-4 11-16 15-29 9-30-13-57-37-76-62-13-17-21-34-18-48z" fill="#ef9b50" stroke="#d97d38" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M678 187c44-8 124-1 184 17 13 4 17 10 6 16-42 20-127 13-184-6-16-5-21-21-6-27z" fill="url(#bill)" stroke="#d88936" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M692 190c47-3 105 3 151 15" fill="none" stroke="#ffe08a" stroke-width="4" stroke-linecap="round" opacity=".9"/>
+    <path d="M689 211c45 14 105 21 158 11" fill="none" stroke="#b96b3e" stroke-width="3" stroke-linecap="round" opacity=".75"/>
+    <path d="M687 213c15 29 36 53 62 71" fill="none" stroke="#ffd08a" stroke-width="3" stroke-linecap="round" opacity=".72"/>
+    <path d="M642 177c2-21 17-35 37-33 20 2 32 19 28 39-3 19-18 32-35 29-20-3-32-17-30-35z" fill="url(#feather)" stroke="#dddccf" stroke-width="2"/>
+    <path d="M651 151c9-11 21-14 32-10" fill="none" stroke="#fffef8" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="675" cy="166" r="8" fill="#fffdf4"/>
+    <circle cx="678" cy="167" r="4.8" fill="#263e3a"/>
+    <circle cx="679" cy="165" r="1.4" fill="#fff"/>
+    <path d="M685 183c4 3 8 4 12 4" fill="none" stroke="#c8bca4" stroke-width="2.5" stroke-linecap="round"/>
+
+    <!-- Webbed feet wrapped over each pedal -->
+    <path d="M652 638c5-8 12-7 17-2l8 8 9-1c5 0 7 4 3 7l-11 7c-8 4-19 3-28-2-7-4-7-12 2-17z" fill="#ed8b37" stroke="#cf7130" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M658 645l-2 10m10-7-1 11m9-11 3 9" fill="none" stroke="#ffc06b" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M526 558c-7-6-14-5-18 1l-7 8-10-2c-5-1-7 3-3 7l10 8c8 5 19 5 28 1 8-4 9-12 0-18z" fill="#ed8b37" stroke="#cf7130" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M520 566l1 10m-10-7-1 10m-8-13-4 9" fill="none" stroke="#ffc06b" stroke-width="2.5" stroke-linecap="round"/>
+
+    <!-- Small editorial label -->
+    <g transform="translate(77 88)">
+      <circle cx="10" cy="8" r="8" fill="#e5a64c"/>
+      <text x="30" y="13" fill="#52736a" font-size="14" font-weight="700" letter-spacing="3">THE DAILY WADDLE</text>
+      <text x="0" y="67" fill="#244b4a" font-size="39" font-weight="750" letter-spacing="-1.5">A breezy ride.</text>
+      <text x="2" y="95" fill="#71877a" font-size="16" font-weight="500" letter-spacing=".4">One pelican, two wheels, plenty of sunshine.</text>
+    </g>
+    <g transform="translate(1001 684)">
+      <path d="M0 0h117" stroke="#aac09e" stroke-width="2"/>
+      <text x="117" y="24" text-anchor="end" fill="#78917f" font-size="12" font-weight="700" letter-spacing="2">RIDE SLOW · SMILE OFTEN</text>
+    </g>
+  </svg>
+</main>
+</body>
+</html>

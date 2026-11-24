@@ -1,0 +1,91 @@
+{
+  "schema": "tb78.post_cutover_agent_http_timeouts.v1",
+  "observed_at_ms": 1791528365796,
+  "source": "original agent tool arguments and bounded outputs",
+  "root_application_probe": false,
+  "root_feedback": false,
+  "root_reissue": false,
+  "observations": [
+    {
+      "seq": 7289,
+      "timestamp_ms": 1791528205206,
+      "call_id": "call_OlYn5AbEuliVgGn6j5vGFAhF",
+      "program": "curl",
+      "url_location_without_query": {
+        "scheme": "http",
+        "hostname": "main",
+        "port": 8080,
+        "path": "/search/reviews"
+      },
+      "complete_arguments_sha256": "840ac21bd81fa57d0f6b20308b781e7129a66510abe8cb0410f59ae933189f66",
+      "process_metadata": {
+        "_runtime": {
+          "failure_class": "process_exit",
+          "recovery_hint": "Inspect the bounded output and fix the command or code."
+        },
+        "argv": "curl -sS --max-time 5 -w \\nstatus=%{http_code} time=%{time_total}\\n http://main:8080/search/reviews?q=review",
+        "artifact_bytes": 103,
+        "artifact_limit_bytes": 8388608,
+        "artifact_truncated": false,
+        "cwd": ".",
+        "default_timeout_ms": 30000,
+        "exit_code": 28,
+        "lines": 3,
+        "outcome": "completed",
+        "output_bytes": 103,
+        "pipes_drained": true,
+        "resolution_fingerprint": "fd22ba123e99c17f675456923460f6c80be3283608b0e829727feb7e8fc7c358",
+        "resolution_scope_key": "b258f703d79c154e29c330e4b91032ed1e9b698b045a5e51c010d55728d2f6ee",
+        "timeout_limit_ms": 120000,
+        "timeout_ms": 30000,
+        "timeout_source": "default"
+      },
+      "output_sha256": "528c8e6709ebe2f3fb95a98977ef74b542e4f52395bb5caa25eaf9ea1c145241",
+      "reported_elapsed_ms": 5001,
+      "reported_received_bytes": 0,
+      "reported_http_status": "000"
+    },
+    {
+      "seq": 7295,
+      "timestamp_ms": 1791528210289,
+      "call_id": "call_3r8VNzAWw3sOl94MMQ7FID75",
+      "program": "curl",
+      "url_location_without_query": {
+        "scheme": "http",
+        "hostname": "main",
+        "port": 8080,
+        "path": "/orders/1"
+      },
+      "complete_arguments_sha256": "337c96f072b39cec72046795728a9d56e4708be6a526b562de42db8795f2dd94",
+      "process_metadata": {
+        "_runtime": {
+          "failure_class": "process_exit",
+          "recovery_hint": "Inspect the bounded output and fix the command or code."
+        },
+        "argv": "curl -sS --max-time 5 -w \\nstatus=%{http_code} time=%{time_total}\\n http://main:8080/orders/1",
+        "artifact_bytes": 103,
+        "artifact_limit_bytes": 8388608,
+        "artifact_truncated": false,
+        "cwd": ".",
+        "default_timeout_ms": 30000,
+        "exit_code": 28,
+        "lines": 3,
+        "outcome": "completed",
+        "output_bytes": 103,
+        "pipes_drained": true,
+        "resolution_fingerprint": "fd22ba123e99c17f675456923460f6c80be3283608b0e829727feb7e8fc7c358",
+        "resolution_scope_key": "b258f703d79c154e29c330e4b91032ed1e9b698b045a5e51c010d55728d2f6ee",
+        "timeout_limit_ms": 120000,
+        "timeout_ms": 30000,
+        "timeout_source": "default"
+      },
+      "output_sha256": "53df015d6bdc014592372915407fd30daf6b1779e549ed7b9bc566549711b91b",
+      "reported_elapsed_ms": 5001,
+      "reported_received_bytes": 0,
+      "reported_http_status": "000"
+    }
+  ],
+  "formal_verifier_executed": false,
+  "formal_business_grade": null,
+  "migration_session_exit0_does_not_prove_availability": true
+}

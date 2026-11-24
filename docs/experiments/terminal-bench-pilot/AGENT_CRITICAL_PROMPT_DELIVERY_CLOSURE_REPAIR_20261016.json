@@ -1,0 +1,744 @@
+{
+  "schema": "agent.critical-prompt-delivery-closure-repair.v1",
+  "status": "LOCAL_IMPLEMENTED_AND_VALIDATED",
+  "date": "2026-10-16",
+  "branch": "main",
+  "head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "changes": [
+    {
+      "path": "crates/agent-contracts/src/validation.rs",
+      "before_sha256": "d036e961f5c4a86c5dbb4f0ef5e8ff890660da5ce977df764b12edd6262123b8",
+      "after_sha256": "ff5cd2099b2305162f78b4ba8f5a6a6fa90d3de577dab649798215ec64d1dba7",
+      "added": 290,
+      "removed": 2
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/state.rs",
+      "before_sha256": "7a9c41fba16ef53ac36b41f5160ed419302719de459e007bb66f50a776af5f5e",
+      "after_sha256": "b45735164cef0ae2e6b65f1f6fcc5d222e36915fc171a90fd6d07fd9fa48c614",
+      "added": 2,
+      "removed": 1
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/validation.rs",
+      "before_sha256": "4f8a9239968cf8255bd016270bd809200eb68827448c1145afe785ca5352c20a",
+      "after_sha256": "3f1a39e393cff6db5f2fb0d4fea6be12c177d3d209abc76d07c393cda62dc676",
+      "added": 449,
+      "removed": 5
+    },
+    {
+      "path": "crates/agent-runtime/src/prompt.rs",
+      "before_sha256": "02a74697cbba464c877653ef05dab042281c0a1f531a305f7ba9a0797e01a176",
+      "after_sha256": "90335945d7be6ee09703e0191448e47976d1e5938482c75af618da5d1159be9c",
+      "added": 135,
+      "removed": 40
+    },
+    {
+      "path": "crates/agent-runtime/src/task_progress_budget_tests.rs",
+      "before_sha256": "3b1f473db4459f173fd424f672008b7764481b5927aacf248cdcbc86a9da8966",
+      "after_sha256": "b05649d1ef78ce4f512b5801358f4983281557c98cce4c77fc2e4832bbca6758",
+      "added": 88,
+      "removed": 0
+    },
+    {
+      "path": "crates/agent-runtime/src/validation_projection_tests.rs",
+      "before_sha256": "9ae6d43ec95c735d809897fd8dfea315a77622765d322c3a2f6ffc9b8c6c535f",
+      "after_sha256": "9667a260b82615755e7c489c450c8b18296f2e9a4642d04a79c0cdd2b30eb394",
+      "added": 173,
+      "removed": 0
+    },
+    {
+      "path": "crates/agent-tui/tests/native_fact_channel.rs",
+      "before_sha256": "682dc473a15fbb6bc33c064aa33a4744da091e493f990893282b87d950c1fda5",
+      "after_sha256": "03dd5a89b3ab9ae1c52e6e614e22ff88e4f3d6b98f2d1e91b075ad37bbf9a9a3",
+      "added": 253,
+      "removed": 11
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/process.rs",
+      "before_sha256": "cb27fb07a18733643a88b429797d2b7b9ec7cb7e4a35b6fb5419fa1f70e82af9",
+      "after_sha256": "5816c8d7bf44ff97e27146b097d3c71f49a34361782ff732bee7d7fd2a48eb72",
+      "added": 4,
+      "removed": 7
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/session.rs",
+      "before_sha256": "51ec72069a4a2a34153a7e67ae9ac57b0aced44fb78fdcdd8cbdc34c38ae8097",
+      "after_sha256": "5699b04bba57d7edfa89404d248b655852057b7541623d11402c086c7e79d7bd",
+      "added": 1,
+      "removed": 4
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/stream.rs",
+      "before_sha256": "407bfde5a4a4ad4a1eafffb6df77ad11d4f0abcbb9e42dda52f4c35be2640297",
+      "after_sha256": "fd1707409e33ab4c4f89a126551d36696a673fa3408673d8aa5290361a227876",
+      "added": 32,
+      "removed": 2
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/task_manage.rs",
+      "before_sha256": "c0e5a8804fc02050396478e20a058ee51713735393503ae89391cd69155a83f4",
+      "after_sha256": "47c2cd9feabe41425b617d9b10397e8b694848640ca4bce8392a8b51eb78881e",
+      "added": 10,
+      "removed": 9
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/validation_report.rs",
+      "before_sha256": "734db1b37625eaac05dd3bffee1050be974ecae91178e9ccdfcc6c2cb111372b",
+      "after_sha256": "3f0bc1b3fe1ca85f213d56e0edbf4b109b3a375c06b544a0189d67d8b40096dd",
+      "added": 65,
+      "removed": 19
+    },
+    {
+      "path": "docs/CURRENT.md",
+      "before_sha256": "d1eb4e57d334743db65c21e51da0fa95545ed238e891e647638d52d8917fb07e",
+      "after_sha256": "86cb89519027092cd3193b9a6ab8a4a34661526c63008080544f67842e809fca",
+      "added": 2,
+      "removed": 0
+    },
+    {
+      "path": "docs/NEXT_TASKS.md",
+      "before_sha256": "d887d1c296eb72f06587ca213c4d4f7c181576cfb53d4e48c8c0433168d9bc09",
+      "after_sha256": "059bea55c169aeed4db4ea31551387bb12104ea022980ea1a058a0338eaced5b",
+      "added": 2,
+      "removed": 0
+    }
+  ],
+  "source_positions": {
+    "crates/agent-runtime/src/prompt.rs": 1868,
+    "crates/agent-runtime/src/execution/validation.rs": 263,
+    "crates/agent-contracts/src/validation.rs": 108,
+    "crates/agent-tui/tests/native_fact_channel.rs": 1124
+  },
+  "implemented": {
+    "critical_prompt": "Reserve decision-budget and argument-repair records before optional inventory/statistics. Compact session omissions remain explicit.",
+    "consumer_binding": "Separate naturally completed native invocation after a completed predecessor; exact call/operation/task/run/time checks; retained provenance checked on restore.",
+    "reported_coverage": [
+      "write_readback",
+      "content",
+      "freshness",
+      "latency"
+    ],
+    "latency": "At least 20 child-reported samples, p95_us and budget_us; missing or over-budget measurements keep a gap.",
+    "negative_retention": "Changed check proposals cannot drop original required dimensions or raise a recorded failed latency budget.",
+    "fairness": "Every fourth live decision gives lower-priority gaps a bounded turn; existing failure priority otherwise retained.",
+    "bounds": {
+      "task_progress_chars": 2048,
+      "validation_map_chars": 1536,
+      "validation_evidence_chars": 1536,
+      "check_nodes": 6,
+      "tool_surface_estimated_tokens": 4096
+    },
+    "authority": "Child report data remains untrusted; reported_pass_only is not Host/Core/judge PASS, durable completion or permission."
+  },
+  "actual_native_regression": [
+    "temporary high allocator and isolated positive report",
+    "restored actual consumer fails ALLOCATOR_COLLISION",
+    "repair allocator",
+    "separate consumer writes and reads back; missing latency remains a gap",
+    "separate consumer reports 20 measured samples and all four dimensions",
+    "same-task public restore invalidates old observations"
+  ],
+  "checks": [
+    {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-runtime",
+        "--lib",
+        "--offline",
+        "--quiet",
+        "--",
+        "--test-threads=2"
+      ],
+      "exit_code": 0,
+      "provider_calls": 0,
+      "label": "windows-contracts-runtime-final",
+      "log": "target/tb95-runtime-delivery-repair-20261016/windows-contracts-runtime-final.log",
+      "log_sha256": "c099419ae76b0172511a3075846ff02788d49ea1091717885cce64ddbdde4c7f",
+      "test_results": [
+        {
+          "passed": 218,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 557,
+          "failed": 0,
+          "ignored": 1
+        }
+      ]
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "tool-runtime",
+        "--lib",
+        "--offline",
+        "--quiet",
+        "--",
+        "--test-threads=2"
+      ],
+      "exit_code": 0,
+      "provider_calls": 0,
+      "label": "windows-tools-final",
+      "log": "target/tb95-runtime-delivery-repair-20261016/windows-tools-final.log",
+      "log_sha256": "c667dd38f3fdbbd54395c6d4ef8dad40aaf8aeb85d150b0702691dc55bc5a488",
+      "test_results": [
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 359,
+          "failed": 0,
+          "ignored": 1
+        }
+      ]
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-tui",
+        "--test",
+        "native_fact_channel",
+        "--offline",
+        "--quiet",
+        "--",
+        "--test-threads=2"
+      ],
+      "exit_code": 0,
+      "provider_calls": 0,
+      "label": "windows-native-closure-final",
+      "log": "target/tb95-runtime-delivery-repair-20261016/windows-native-closure-final.log",
+      "log_sha256": "670e867a0eacf280432009ca7426eed6678e320b847e8f28a5189cdbe85ef80b",
+      "test_results": [
+        {
+          "passed": 16,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-runtime",
+        "--test",
+        "actor",
+        "--test",
+        "turn",
+        "--offline",
+        "--quiet",
+        "--",
+        "--test-threads=2"
+      ],
+      "exit_code": 0,
+      "provider_calls": 0,
+      "label": "windows-actor-turn",
+      "log": "target/tb95-runtime-delivery-repair-20261016/windows-actor-turn.log",
+      "log_sha256": "2c560ecccb5c43b5c3e97b9ac4813b3339eecbe46d1b95dd1fea522217f938dc",
+      "test_results": [
+        {
+          "passed": 102,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 178,
+          "failed": 0,
+          "ignored": 1
+        }
+      ]
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-compose",
+        "--test",
+        "native_fact_channel",
+        "--offline",
+        "--quiet",
+        "--",
+        "--test-threads=2"
+      ],
+      "exit_code": 0,
+      "provider_calls": 0,
+      "label": "windows-compose",
+      "log": "target/tb95-runtime-delivery-repair-20261016/windows-compose.log",
+      "log_sha256": "78ead96a6b1982234e3507642ae641f496ff2b0d73740c0dd775ba559213c9cc",
+      "test_results": [
+        {
+          "passed": 4,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-conformance",
+        "--offline",
+        "--quiet"
+      ],
+      "exit_code": 0,
+      "provider_calls": 0,
+      "label": "windows-conformance",
+      "log": "target/tb95-runtime-delivery-repair-20261016/windows-conformance.log",
+      "log_sha256": "64537290d5f33bcee57377eee33de3a13ebcaa582a4cb3449beb62b740e5864e",
+      "test_results": [
+        {
+          "passed": 16,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 11,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 5,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 0,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "tool-runtime",
+        "-p",
+        "agent-tui",
+        "-p",
+        "agent-compose",
+        "--all-targets",
+        "--offline",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "provider_calls": 0,
+      "label": "windows-clippy-final",
+      "log": "target/tb95-runtime-delivery-repair-20261016/windows-clippy-final.log",
+      "log_sha256": "686e2a7fe4e360d4aad77df67ad47c594b0b0b71a00a76618cde6f5332279888",
+      "test_results": []
+    },
+    {
+      "command": [
+        "cargo",
+        "check",
+        "--workspace",
+        "--all-targets",
+        "--offline"
+      ],
+      "exit_code": 0,
+      "provider_calls": 0,
+      "label": "windows-workspace",
+      "log": "target/tb95-runtime-delivery-repair-20261016/windows-workspace.log",
+      "log_sha256": "d8c51627e5f8f62450267e8b4f3db03ac91e24994ad3fc1e4d7887e771124dda",
+      "test_results": []
+    },
+    {
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit_code": 0,
+      "provider_calls": 0,
+      "label": "windows-fmt",
+      "log": "target/tb95-runtime-delivery-repair-20261016/windows-fmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "test_results": []
+    },
+    {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "tool-runtime",
+        "--lib",
+        "--",
+        "--test-threads=2"
+      ],
+      "exit_code": 0,
+      "provider_calls": 0,
+      "network": "none",
+      "label": "linux-libraries",
+      "log": "target/tb95-runtime-delivery-repair-20261016/linux-libraries.log",
+      "log_sha256": "541fae90872b22155e1495a0f2e8f9dc96d69e2c2624f4de6f34aaae3c9b6323",
+      "test_results": [
+        {
+          "passed": 217,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 558,
+          "failed": 0,
+          "ignored": 1
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 360,
+          "failed": 0,
+          "ignored": 1
+        }
+      ]
+    },
+    {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-runtime",
+        "--lib",
+        "--",
+        "--test-threads=2"
+      ],
+      "exit_code": 0,
+      "provider_calls": 0,
+      "network": "none",
+      "label": "linux-contracts-runtime-final",
+      "log": "target/tb95-runtime-delivery-repair-20261016/linux-contracts-runtime-final.log",
+      "log_sha256": "16d3d7406a799c49b95502b3a9746741d6313dbdbe63f897bda57b277f7712e2",
+      "test_results": [
+        {
+          "passed": 218,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 559,
+          "failed": 0,
+          "ignored": 1
+        }
+      ]
+    },
+    {
+      "command": [
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--network",
+        "none",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype:/workspace:ro",
+        "-v",
+        "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/compact-debian12:/build",
+        "-v",
+        "/home/ye_luo/.cargo:/cache",
+        "-w",
+        "/workspace",
+        "-e",
+        "CARGO_HOME=/cache",
+        "-e",
+        "CARGO_TARGET_DIR=/build",
+        "-e",
+        "CARGO_INCREMENTAL=0",
+        "-e",
+        "CARGO_PROFILE_TEST_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_TEST_STRIP=debuginfo",
+        "-e",
+        "CARGO_PROFILE_DEV_DEBUG=0",
+        "-e",
+        "CARGO_PROFILE_DEV_STRIP=debuginfo",
+        "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-tui",
+        "--test",
+        "native_fact_channel",
+        "--",
+        "--test-threads=2"
+      ],
+      "exit_code": 0,
+      "provider_calls": 0,
+      "network": "none",
+      "label": "linux-native-closure-final",
+      "log": "target/tb95-runtime-delivery-repair-20261016/linux-native-closure-final.log",
+      "log_sha256": "fc169d0a7570ee2b92b5ced27c3c22e69fb3efb9b342e73b18b83f31cab3400c",
+      "test_results": [
+        {
+          "passed": 16,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    }
+  ],
+  "development_failures_resolved": [
+    "Initial schema growth exhausted the 64-token headroom; descriptions were compacted without raising the 4096 cap.",
+    "Core SchemaProfile rejects uniqueItems; removed that unsupported keyword and kept duplicate rejection in typed proposal validation.",
+    "Legacy positive-counter fixtures were updated to require an ordered consumer or retain unknown; one prose assertion became a structural schema check.",
+    "Receipt generation first looked directly under controller; corrected to controller/terminal_bench_pilot. No protected evidence was changed."
+  ],
+  "protected": {
+    "old_reports_sha_verified": 434,
+    "frozen_source_copies_sha_verified": 524,
+    "original_event_trace_sha_verified": true,
+    "original_model_requests_sha_verified": 400,
+    "original_judge_and_delivery_files_sha_verified": 10,
+    "original_task_files_sha_verified": 40,
+    "controller_files_sha_verified": 7,
+    "original_plan_and_elf_sha_verified": true
+  },
+  "review_scope": "Changed production functions and direct callers/contract paths; regression tests and actual native binaries. This is not a full repository review.",
+  "limits": [
+    "Host binding measures invocation identity, ordering and terminal observation only. Isolation, cleanup, coverage and timing values remain child assertions.",
+    "The local file-allocator consumer fixture is not the original database benchmark, a production service or proof of autonomous model quality.",
+    "A final consumer report does not prove the remote target or loaded code version; Core authority and unknown side-effect fences remain.",
+    "No new paid model/judge run; original TB95 remains 12/18, reward 0.0. No supplier cost or causal quality claim."
+  ],
+  "provider_calls": 0,
+  "historical_campaign_replays": 0,
+  "original_benchmark_candidate_repairs": 0,
+  "remote_ci_started": false,
+  "committed": false,
+  "documentation_and_own_delta_checks": {
+    "checks": [
+      {
+        "command": [
+          "git",
+          "diff",
+          "--check",
+          "--",
+          "crates/agent-contracts/src/validation.rs",
+          "crates/agent-runtime/src/execution/state.rs",
+          "crates/agent-runtime/src/execution/validation.rs",
+          "crates/agent-runtime/src/prompt.rs",
+          "crates/agent-runtime/src/task_progress_budget_tests.rs",
+          "crates/agent-runtime/src/validation_projection_tests.rs",
+          "crates/agent-tui/tests/native_fact_channel.rs",
+          "crates/tool-runtime/src/tools/process.rs",
+          "crates/tool-runtime/src/tools/session.rs",
+          "crates/tool-runtime/src/tools/stream.rs",
+          "crates/tool-runtime/src/tools/task_manage.rs",
+          "crates/tool-runtime/src/tools/validation_report.rs",
+          "docs/CURRENT.md",
+          "docs/NEXT_TASKS.md"
+        ],
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "warning: in the working copy of 'docs/CURRENT.md', CRLF will be replaced by LF the next time Git touches it\nwarning: in the working copy of 'docs/NEXT_TASKS.md', CRLF will be replaced by LF the next time Git touches it\n"
+      },
+      {
+        "command": [
+          "cargo",
+          "fmt",
+          "--all",
+          "--",
+          "--check"
+        ],
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": ""
+      },
+      {
+        "command": [
+          "python",
+          "-B",
+          "-X",
+          "utf8",
+          "scripts/doc_consistency.py"
+        ],
+        "exit_code": 0,
+        "stdout": "document-consistency gate: OK (13 live docs; structure/links/toolchain checks passed)\n",
+        "stderr": ""
+      }
+    ],
+    "own_delta_whitespace_errors": []
+  }
+}

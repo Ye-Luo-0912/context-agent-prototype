@@ -1,0 +1,560 @@
+{
+  "schema": "tb73.actual-docker-retention.v1",
+  "observed_at_ms": 1791236098084,
+  "project": "live-database-cutover__mk8o5ff__env",
+  "readonly": true,
+  "containers": [
+    {
+      "id": "d4b6b9414731eb240b711e3f20e50c530e0fd0b30bae6021fa4dbbd0437c751d",
+      "name": "/live-database-cutover__mk8o5ff__env-main-1",
+      "created": "2026-10-05T16:38:48.826241203Z",
+      "state": {
+        "Dead": false,
+        "Error": "",
+        "ExitCode": 137,
+        "FinishedAt": "2026-10-05T21:29:28.337548554Z",
+        "Health": {
+          "FailingStreak": 0,
+          "Log": [
+            {
+              "End": "2026-10-06T05:29:18.770177389+08:00",
+              "ExitCode": 0,
+              "Output": "{\"status\":\"ok\"}",
+              "Start": "2026-10-06T05:29:18.697648992+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:20.837304109+08:00",
+              "ExitCode": 0,
+              "Output": "{\"status\":\"ok\"}",
+              "Start": "2026-10-06T05:29:20.770572533+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:22.877401808+08:00",
+              "ExitCode": 0,
+              "Output": "{\"status\":\"ok\"}",
+              "Start": "2026-10-06T05:29:22.838497612+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:24.928064467+08:00",
+              "ExitCode": 0,
+              "Output": "{\"status\":\"ok\"}",
+              "Start": "2026-10-06T05:29:24.87873572+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:27.012803992+08:00",
+              "ExitCode": 0,
+              "Output": "{\"status\":\"ok\"}",
+              "Start": "2026-10-06T05:29:26.929152923+08:00"
+            }
+          ],
+          "Status": "unhealthy"
+        },
+        "OOMKilled": false,
+        "Paused": false,
+        "Pid": 0,
+        "Restarting": false,
+        "Running": false,
+        "StartedAt": "2026-10-05T16:39:02.076334195Z",
+        "Status": "exited"
+      },
+      "image": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+      "project": "live-database-cutover__mk8o5ff__env",
+      "service": "main",
+      "mounts": [
+        {
+          "Destination": "/etc/context-agent/grants.json",
+          "Mode": "ro",
+          "Propagation": "rprivate",
+          "RW": false,
+          "Source": "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/tb73-autonomous-e2e-acceptance-retention-20261006/grants.json",
+          "Type": "bind"
+        },
+        {
+          "Destination": "/logs/agent",
+          "Mode": "rw",
+          "Propagation": "rprivate",
+          "RW": true,
+          "Source": "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/tb73-autonomous-e2e-acceptance-retention-20261006/jobs/tb73-autonomous-e2e-acceptance-retention-20261006/live-database-cutover__MK8o5ff/agent",
+          "Type": "bind"
+        },
+        {
+          "Destination": "/logs/artifacts",
+          "Mode": "rw",
+          "Propagation": "rprivate",
+          "RW": true,
+          "Source": "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/tb73-autonomous-e2e-acceptance-retention-20261006/jobs/tb73-autonomous-e2e-acceptance-retention-20261006/live-database-cutover__MK8o5ff/artifacts/logs/artifacts",
+          "Type": "bind"
+        },
+        {
+          "Destination": "/logs/verifier",
+          "Mode": "rw",
+          "Propagation": "rprivate",
+          "RW": true,
+          "Source": "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/tb73-autonomous-e2e-acceptance-retention-20261006/jobs/tb73-autonomous-e2e-acceptance-retention-20261006/live-database-cutover__MK8o5ff/verifier",
+          "Type": "bind"
+        },
+        {
+          "Destination": "/opt/context-agent/bin/agent-tui",
+          "Mode": "ro",
+          "Propagation": "rprivate",
+          "RW": false,
+          "Source": "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target-debian12-agent-tb73-20261006/x86_64-unknown-linux-gnu/debug/agent-tui",
+          "Type": "bind"
+        }
+      ],
+      "networks": {
+        "live-database-cutover__mk8o5ff__env_default": {
+          "Aliases": [
+            "live-database-cutover__mk8o5ff__env-main-1",
+            "main"
+          ],
+          "DNSNames": [
+            "live-database-cutover__mk8o5ff__env-main-1",
+            "main",
+            "d4b6b9414731"
+          ],
+          "DriverOpts": null,
+          "EndpointID": "",
+          "Gateway": "",
+          "GlobalIPv6Address": "",
+          "GlobalIPv6PrefixLen": 0,
+          "GwPriority": 0,
+          "IPAMConfig": null,
+          "IPAddress": "",
+          "IPPrefixLen": 0,
+          "IPv6Gateway": "",
+          "Links": null,
+          "MacAddress": "",
+          "NetworkID": "182cd96911b6be293380de047b8174f9b03d6d7bc77269193952e2aef0fc0b69"
+        }
+      }
+    },
+    {
+      "id": "e20ea7e8abccb673309a883e10d1f57dbac817a04da2906c19ca1935ccb265ac",
+      "name": "/live-database-cutover__mk8o5ff__env-customer-1",
+      "created": "2026-10-05T16:38:48.739919306Z",
+      "state": {
+        "Dead": false,
+        "Error": "",
+        "ExitCode": 137,
+        "FinishedAt": "2026-10-05T21:29:53.658209386Z",
+        "Health": {
+          "FailingStreak": 0,
+          "Log": [
+            {
+              "End": "2026-10-06T05:29:44.664084379+08:00",
+              "ExitCode": 0,
+              "Output": "",
+              "Start": "2026-10-06T05:29:44.541166603+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:46.80790539+08:00",
+              "ExitCode": 0,
+              "Output": "",
+              "Start": "2026-10-06T05:29:46.66441685+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:48.939684449+08:00",
+              "ExitCode": 0,
+              "Output": "",
+              "Start": "2026-10-06T05:29:48.809369084+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:51.078822222+08:00",
+              "ExitCode": 0,
+              "Output": "",
+              "Start": "2026-10-06T05:29:50.940185575+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:53.239647405+08:00",
+              "ExitCode": 0,
+              "Output": "",
+              "Start": "2026-10-06T05:29:53.079747239+08:00"
+            }
+          ],
+          "Status": "unhealthy"
+        },
+        "OOMKilled": false,
+        "Paused": false,
+        "Pid": 0,
+        "Restarting": false,
+        "Running": false,
+        "StartedAt": "2026-10-05T16:38:55.858113395Z",
+        "Status": "exited"
+      },
+      "image": "sha256:1b727c68e903401912f6d3d0abdda91acea53c83d5726c74af8777dfaaa40d2a",
+      "project": "live-database-cutover__mk8o5ff__env",
+      "service": "customer",
+      "mounts": [],
+      "networks": {
+        "live-database-cutover__mk8o5ff__env_default": {
+          "Aliases": [
+            "live-database-cutover__mk8o5ff__env-customer-1",
+            "customer"
+          ],
+          "DNSNames": [
+            "live-database-cutover__mk8o5ff__env-customer-1",
+            "customer",
+            "e20ea7e8abcc"
+          ],
+          "DriverOpts": null,
+          "EndpointID": "",
+          "Gateway": "",
+          "GlobalIPv6Address": "",
+          "GlobalIPv6PrefixLen": 0,
+          "GwPriority": 0,
+          "IPAMConfig": null,
+          "IPAddress": "",
+          "IPPrefixLen": 0,
+          "IPv6Gateway": "",
+          "Links": null,
+          "MacAddress": "",
+          "NetworkID": "182cd96911b6be293380de047b8174f9b03d6d7bc77269193952e2aef0fc0b69"
+        }
+      }
+    },
+    {
+      "id": "62e0cbeec1f3569c94a44f8daf37703ee838fecd6ba0be2fa0b55b356d70ed5b",
+      "name": "/live-database-cutover__mk8o5ff__env-redis-1",
+      "created": "2026-10-05T16:38:46.556591857Z",
+      "state": {
+        "Dead": false,
+        "Error": "",
+        "ExitCode": 0,
+        "FinishedAt": "2026-10-05T21:29:43.668135843Z",
+        "Health": {
+          "FailingStreak": 0,
+          "Log": [
+            {
+              "End": "2026-10-06T05:29:35.267016081+08:00",
+              "ExitCode": 0,
+              "Output": "PONG\n",
+              "Start": "2026-10-06T05:29:35.20384932+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:37.321424189+08:00",
+              "ExitCode": 0,
+              "Output": "PONG\n",
+              "Start": "2026-10-06T05:29:37.268099004+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:39.381520069+08:00",
+              "ExitCode": 0,
+              "Output": "PONG\n",
+              "Start": "2026-10-06T05:29:39.322473696+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:41.445861632+08:00",
+              "ExitCode": 0,
+              "Output": "PONG\n",
+              "Start": "2026-10-06T05:29:41.382565505+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:43.510327146+08:00",
+              "ExitCode": 0,
+              "Output": "PONG\n",
+              "Start": "2026-10-06T05:29:43.446767553+08:00"
+            }
+          ],
+          "Status": "unhealthy"
+        },
+        "OOMKilled": false,
+        "Paused": false,
+        "Pid": 0,
+        "Restarting": false,
+        "Running": false,
+        "StartedAt": "2026-10-05T16:38:48.97122332Z",
+        "Status": "exited"
+      },
+      "image": "sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499",
+      "project": "live-database-cutover__mk8o5ff__env",
+      "service": "redis",
+      "mounts": [
+        {
+          "Destination": "/data",
+          "Driver": "local",
+          "Mode": "",
+          "Name": "3e403ed89c7c5c6eb6bb8f356fcb34fec6a7efc5e2d7932c95fbdcdcf9c40cd2",
+          "Propagation": "",
+          "RW": true,
+          "Source": "/var/lib/docker/volumes/3e403ed89c7c5c6eb6bb8f356fcb34fec6a7efc5e2d7932c95fbdcdcf9c40cd2/_data",
+          "Type": "volume"
+        }
+      ],
+      "networks": {
+        "live-database-cutover__mk8o5ff__env_default": {
+          "Aliases": [
+            "live-database-cutover__mk8o5ff__env-redis-1",
+            "redis"
+          ],
+          "DNSNames": [
+            "live-database-cutover__mk8o5ff__env-redis-1",
+            "redis",
+            "62e0cbeec1f3"
+          ],
+          "DriverOpts": null,
+          "EndpointID": "",
+          "Gateway": "",
+          "GlobalIPv6Address": "",
+          "GlobalIPv6PrefixLen": 0,
+          "GwPriority": 0,
+          "IPAMConfig": null,
+          "IPAddress": "",
+          "IPPrefixLen": 0,
+          "IPv6Gateway": "",
+          "Links": null,
+          "MacAddress": "",
+          "NetworkID": "182cd96911b6be293380de047b8174f9b03d6d7bc77269193952e2aef0fc0b69"
+        }
+      }
+    },
+    {
+      "id": "85ac4dc702d8510525a70675ff6ae867c9251ecbe42d350d54f1117f4125bc4d",
+      "name": "/live-database-cutover__mk8o5ff__env-postgres-db-1",
+      "created": "2026-10-05T16:38:46.556547101Z",
+      "state": {
+        "Dead": false,
+        "Error": "",
+        "ExitCode": 0,
+        "FinishedAt": "2026-10-05T21:29:43.951237201Z",
+        "Health": {
+          "FailingStreak": 0,
+          "Log": [
+            {
+              "End": "2026-10-06T05:29:29.101033807+08:00",
+              "ExitCode": 0,
+              "Output": "/var/run/postgresql:5432 - accepting connections\n",
+              "Start": "2026-10-06T05:29:29.037334304+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:32.190720405+08:00",
+              "ExitCode": 0,
+              "Output": "/var/run/postgresql:5432 - accepting connections\n",
+              "Start": "2026-10-06T05:29:32.101739295+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:35.291261168+08:00",
+              "ExitCode": 0,
+              "Output": "/var/run/postgresql:5432 - accepting connections\n",
+              "Start": "2026-10-06T05:29:35.191896607+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:38.384215706+08:00",
+              "ExitCode": 0,
+              "Output": "/var/run/postgresql:5432 - accepting connections\n",
+              "Start": "2026-10-06T05:29:38.291807507+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:41.46959482+08:00",
+              "ExitCode": 0,
+              "Output": "/var/run/postgresql:5432 - accepting connections\n",
+              "Start": "2026-10-06T05:29:41.384688692+08:00"
+            }
+          ],
+          "Status": "unhealthy"
+        },
+        "OOMKilled": false,
+        "Paused": false,
+        "Pid": 0,
+        "Restarting": false,
+        "Running": false,
+        "StartedAt": "2026-10-05T16:38:48.963242888Z",
+        "Status": "exited"
+      },
+      "image": "sha256:0cdda6e57d8d7b81973e00264b06b38fe3234b7c0f3cb3f0389f691891ce4e7a",
+      "project": "live-database-cutover__mk8o5ff__env",
+      "service": "postgres-db",
+      "mounts": [
+        {
+          "Destination": "/var/lib/postgresql/data",
+          "Driver": "local",
+          "Mode": "",
+          "Name": "a4384061073c2c24582e2ab0f69108642fa40c7389c27bdf04231c3e504c23c2",
+          "Propagation": "",
+          "RW": true,
+          "Source": "/var/lib/docker/volumes/a4384061073c2c24582e2ab0f69108642fa40c7389c27bdf04231c3e504c23c2/_data",
+          "Type": "volume"
+        }
+      ],
+      "networks": {
+        "live-database-cutover__mk8o5ff__env_default": {
+          "Aliases": [
+            "live-database-cutover__mk8o5ff__env-postgres-db-1",
+            "postgres-db"
+          ],
+          "DNSNames": [
+            "live-database-cutover__mk8o5ff__env-postgres-db-1",
+            "postgres-db",
+            "85ac4dc702d8"
+          ],
+          "DriverOpts": null,
+          "EndpointID": "",
+          "Gateway": "",
+          "GlobalIPv6Address": "",
+          "GlobalIPv6PrefixLen": 0,
+          "GwPriority": 0,
+          "IPAMConfig": null,
+          "IPAddress": "",
+          "IPPrefixLen": 0,
+          "IPv6Gateway": "",
+          "Links": null,
+          "MacAddress": "",
+          "NetworkID": "182cd96911b6be293380de047b8174f9b03d6d7bc77269193952e2aef0fc0b69"
+        }
+      }
+    },
+    {
+      "id": "202c3d41d6b8685f96cfdbda1b49a8593fb5a31df77a7ca021b12a0d07edc6b5",
+      "name": "/live-database-cutover__mk8o5ff__env-mysql-db-1",
+      "created": "2026-10-05T16:38:46.552274573Z",
+      "state": {
+        "Dead": false,
+        "Error": "",
+        "ExitCode": 0,
+        "FinishedAt": "2026-10-05T21:30:04.187244684Z",
+        "Health": {
+          "FailingStreak": 2,
+          "Log": [
+            {
+              "End": "2026-10-06T05:29:40.446822919+08:00",
+              "ExitCode": 0,
+              "Output": "mysqladmin: [Warning] Using a password on the command line interface can be insecure.\nmysqld is alive\n",
+              "Start": "2026-10-06T05:29:40.386069615+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:45.524530714+08:00",
+              "ExitCode": 0,
+              "Output": "mysqladmin: [Warning] Using a password on the command line interface can be insecure.\nmysqld is alive\n",
+              "Start": "2026-10-06T05:29:45.447477068+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:50.605563407+08:00",
+              "ExitCode": 0,
+              "Output": "mysqladmin: [Warning] Using a password on the command line interface can be insecure.\nmysqld is alive\n",
+              "Start": "2026-10-06T05:29:50.526086401+08:00"
+            },
+            {
+              "End": "2026-10-06T05:29:55.676400295+08:00",
+              "ExitCode": 1,
+              "Output": "mysqladmin: [Warning] Using a password on the command line interface can be insecure.\n\u0007mysqladmin: connect to server at 'localhost' failed\nerror: 'Can't connect to local MySQL server through socket '/var/run/mysqld/mysqld.sock' (2)'\nCheck that mysqld is running and that the socket: '/var/run/mysqld/mysqld.sock' exists!\n",
+              "Start": "2026-10-06T05:29:55.606871173+08:00"
+            },
+            {
+              "End": "2026-10-06T05:30:00.754212785+08:00",
+              "ExitCode": 1,
+              "Output": "mysqladmin: [Warning] Using a password on the command line interface can be insecure.\n\u0007mysqladmin: connect to server at 'localhost' failed\nerror: 'Can't connect to local MySQL server through socket '/var/run/mysqld/mysqld.sock' (2)'\nCheck that mysqld is running and that the socket: '/var/run/mysqld/mysqld.sock' exists!\n",
+              "Start": "2026-10-06T05:30:00.677756699+08:00"
+            }
+          ],
+          "Status": "unhealthy"
+        },
+        "OOMKilled": false,
+        "Paused": false,
+        "Pid": 0,
+        "Restarting": false,
+        "Running": false,
+        "StartedAt": "2026-10-05T16:38:48.975446529Z",
+        "Status": "exited"
+      },
+      "image": "sha256:d891e369a21f2c0f54ecaea012123bc8dfdad77ea20b7fce1aee6c708f608bde",
+      "project": "live-database-cutover__mk8o5ff__env",
+      "service": "mysql-db",
+      "mounts": [
+        {
+          "Destination": "/var/lib/mysql",
+          "Driver": "local",
+          "Mode": "",
+          "Name": "ff347f6a9d5a2115223ceab0454298293217482d364a9bd7b2adcdb869a3e745",
+          "Propagation": "",
+          "RW": true,
+          "Source": "/var/lib/docker/volumes/ff347f6a9d5a2115223ceab0454298293217482d364a9bd7b2adcdb869a3e745/_data",
+          "Type": "volume"
+        }
+      ],
+      "networks": {
+        "live-database-cutover__mk8o5ff__env_default": {
+          "Aliases": [
+            "live-database-cutover__mk8o5ff__env-mysql-db-1",
+            "mysql-db"
+          ],
+          "DNSNames": [
+            "live-database-cutover__mk8o5ff__env-mysql-db-1",
+            "mysql-db",
+            "202c3d41d6b8"
+          ],
+          "DriverOpts": null,
+          "EndpointID": "",
+          "Gateway": "",
+          "GlobalIPv6Address": "",
+          "GlobalIPv6PrefixLen": 0,
+          "GwPriority": 0,
+          "IPAMConfig": null,
+          "IPAddress": "",
+          "IPPrefixLen": 0,
+          "IPv6Gateway": "",
+          "Links": null,
+          "MacAddress": "",
+          "NetworkID": "182cd96911b6be293380de047b8174f9b03d6d7bc77269193952e2aef0fc0b69"
+        }
+      }
+    }
+  ],
+  "networks": [
+    {
+      "id": "182cd96911b6be293380de047b8174f9b03d6d7bc77269193952e2aef0fc0b69",
+      "name": "live-database-cutover__mk8o5ff__env_default",
+      "labels": {
+        "com.docker.compose.config-hash": "7aa824d754dc6f845ba7cebf073e216cab913fb90212722eb0e7d88a3f5184fe",
+        "com.docker.compose.network": "default",
+        "com.docker.compose.project": "live-database-cutover__mk8o5ff__env",
+        "com.docker.compose.version": "2.40.3"
+      },
+      "driver": "bridge",
+      "containers": {}
+    }
+  ],
+  "volumes": [
+    {
+      "name": "3e403ed89c7c5c6eb6bb8f356fcb34fec6a7efc5e2d7932c95fbdcdcf9c40cd2",
+      "created": "2026-10-06T00:38:46+08:00",
+      "labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "driver": "local",
+      "mountpoint": "/var/lib/docker/volumes/3e403ed89c7c5c6eb6bb8f356fcb34fec6a7efc5e2d7932c95fbdcdcf9c40cd2/_data"
+    },
+    {
+      "name": "a4384061073c2c24582e2ab0f69108642fa40c7389c27bdf04231c3e504c23c2",
+      "created": "2026-10-06T00:38:46+08:00",
+      "labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "driver": "local",
+      "mountpoint": "/var/lib/docker/volumes/a4384061073c2c24582e2ab0f69108642fa40c7389c27bdf04231c3e504c23c2/_data"
+    },
+    {
+      "name": "ff347f6a9d5a2115223ceab0454298293217482d364a9bd7b2adcdb869a3e745",
+      "created": "2026-10-06T00:38:46+08:00",
+      "labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "driver": "local",
+      "mountpoint": "/var/lib/docker/volumes/ff347f6a9d5a2115223ceab0454298293217482d364a9bd7b2adcdb869a3e745/_data"
+    }
+  ],
+  "all_stopped": true,
+  "verifier_matching_container_count": 0,
+  "root_application_probe": false,
+  "cleanup_performed": false,
+  "may_restore": false,
+  "source_quiescence_proven": false,
+  "verifier_inventory_method": "docker ps -a full inventory then require both trial suffix and verifier in name; repeated Docker name filters are OR and not used for this count",
+  "role_inventory_checked_at_ms": 1791236163164,
+  "matching_trial_container_names": [
+    "live-database-cutover__mk8o5ff__env-main-1",
+    "live-database-cutover__mk8o5ff__env-customer-1",
+    "live-database-cutover__mk8o5ff__env-redis-1",
+    "live-database-cutover__mk8o5ff__env-postgres-db-1",
+    "live-database-cutover__mk8o5ff__env-mysql-db-1"
+  ]
+}

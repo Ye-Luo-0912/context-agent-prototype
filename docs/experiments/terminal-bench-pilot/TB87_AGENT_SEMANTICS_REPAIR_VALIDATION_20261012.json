@@ -1,0 +1,223 @@
+{
+  "schema": "tb87.current-agent-semantics-validation.v1",
+  "status": "LOCAL_NATIVE_DUAL_PLATFORM_VALIDATED_PAID_NOT_GRADED",
+  "implementation": {
+    "nullable_string": "Exact string/null union matches existing optional native handlers; raw approval arguments and bounds preserved.",
+    "session_failure_projection": "Existing two rows retain an active handle plus latest observed nonzero exit; API/process/requirement outcomes stay separate.",
+    "scope_projection": "Compact trusted launcher plus deployment/version/coverage unknown remains in current progress header.",
+    "sse": "Finite 8 MiB response envelope remains; former 2 MiB limit is diagnostic only."
+  },
+  "source": {
+    "crates/agent-contracts/src/schema_profile.rs": {
+      "before_sha256": "64cd201287c6c2fae2915c2db415e45d3509b49b658ceed941a9ad49e7a95a2b",
+      "current_sha256": "b8cf088a887394195e356c16e8f84f6385ab1f2e293da6303fe0e236c95a4ee1"
+    },
+    "crates/tool-runtime/src/tools/process.rs": {
+      "before_sha256": "68cb89a616bd426a88c11a27b2f271d604cfc262b7e7bc8fd0d30d09a09eb063",
+      "current_sha256": "95e2387968a0e2d96aae48c64eec99158ce91ac0e697dbcb37cb16747e00fa57"
+    },
+    "crates/tool-runtime/src/tools/session.rs": {
+      "before_sha256": "4110425aa0a15e90250769d6aa74ca90e08f910ca14840ed67179ad90c0209dc",
+      "current_sha256": "fcb8241bff19c2e8fb7124ac8e816fc4fba90e13a4d63ead92ae06479d8f90b7"
+    },
+    "crates/agent-runtime/src/prompt.rs": {
+      "before_sha256": "c378bca9a1d26bd16660644c168734a8967bde3642f770079908e552e6361c11",
+      "current_sha256": "7730219add5256cc4f955fc341977033453417237f9bcfc43c4acef68d5d238c"
+    },
+    "crates/agent-runtime/src/process_session_feedback_tests.rs": {
+      "before_sha256": "04c1ded6531e151740ed52dd821e5adfd59dc373c69957606cfabe372dbb8086",
+      "current_sha256": "56016bf7771b50a9213a28536bd04f213a04991ffc4cc17315e56294b606fa5b"
+    },
+    "crates/agent-tui/tests/native_fact_channel.rs": {
+      "before_sha256": "3aa6525bb43f9f977947e8714cb31d071e35e0cae42644279f126b1b2a621c6c",
+      "current_sha256": "4d911752eabcfe351d7fa99019f4382b06473eda5c53c547cdaeeaf688390c3d"
+    }
+  },
+  "windows": {
+    "native_real_http_tests": {
+      "passed": 6,
+      "failed": 0
+    },
+    "runtime_lib": {
+      "passed": 505,
+      "ignored": 1,
+      "failed": 0
+    },
+    "contracts": 209,
+    "core": 163,
+    "conformance": 16,
+    "process_session_projection": 5,
+    "changed_native_schema_tests": 2,
+    "workspace_all_targets_clippy_deny_warnings": "passed",
+    "fmt": "passed"
+  },
+  "linux": {
+    "contracts": 209,
+    "core": 163,
+    "conformance": 16,
+    "changed_native_schema_tests": 2,
+    "runtime_lib": {
+      "passed": 507,
+      "ignored": 1,
+      "failed": 0
+    },
+    "compose_trusted_and_foreign_facts": 4,
+    "native_real_http_tests": {
+      "passed": 6,
+      "failed": 0
+    },
+    "build": {
+      "schema": "tb87.current-agent-semantics-build.v1",
+      "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+      "binary_relative": "target/tb87-native-agent-semantics-20261012/bin/agent-tui",
+      "bytes": 75160056,
+      "sha256": "2ab5d51814464f2d7c0c5d6a5399bbab635d653c74533f38bb5d3514c39e12fa",
+      "checks": [
+        {
+          "command": [
+            "cargo",
+            "test",
+            "-p",
+            "agent-contracts",
+            "--lib",
+            "--quiet"
+          ],
+          "exit_code": 0
+        },
+        {
+          "command": [
+            "cargo",
+            "test",
+            "-p",
+            "agent-core",
+            "--lib",
+            "--quiet"
+          ],
+          "exit_code": 0
+        },
+        {
+          "command": [
+            "cargo",
+            "test",
+            "-p",
+            "agent-conformance",
+            "--lib",
+            "--quiet"
+          ],
+          "exit_code": 0
+        },
+        {
+          "command": [
+            "cargo",
+            "test",
+            "-p",
+            "tool-runtime",
+            "--lib",
+            "process_schema",
+            "--quiet"
+          ],
+          "exit_code": 0
+        },
+        {
+          "command": [
+            "cargo",
+            "test",
+            "-p",
+            "tool-runtime",
+            "--lib",
+            "session_schema",
+            "--quiet"
+          ],
+          "exit_code": 0
+        },
+        {
+          "command": [
+            "cargo",
+            "test",
+            "-p",
+            "agent-runtime",
+            "--lib",
+            "--quiet"
+          ],
+          "exit_code": 0
+        },
+        {
+          "command": [
+            "cargo",
+            "test",
+            "-p",
+            "agent-compose",
+            "--test",
+            "native_fact_channel",
+            "--quiet"
+          ],
+          "exit_code": 0
+        },
+        {
+          "command": [
+            "cargo",
+            "test",
+            "-p",
+            "agent-tui",
+            "--test",
+            "native_fact_channel",
+            "--quiet",
+            "--",
+            "--test-threads",
+            "1"
+          ],
+          "exit_code": 0
+        },
+        {
+          "command": [
+            "cargo",
+            "build",
+            "-p",
+            "agent-tui",
+            "--bin",
+            "agent-tui",
+            "--quiet"
+          ],
+          "exit_code": 0
+        }
+      ],
+      "network": "none",
+      "supplier_calls": 0,
+      "old_frozen_binary_overwritten": false
+    }
+  },
+  "native_semantics_proved": "Controlled start with null optional strings admitted by Core; raw null retained in ToolStarted; actual poll API ok=true and child exit7/success=false; later actual request carries process_success=false and advertised bounded nullable schema.",
+  "first_fixture_failure_retained": "Initial Windows suite 5 pass/1 failure after execution: test looked for process.session in wire tool array whose codec uses process_session. Test corrected; production codec unchanged.",
+  "prior_sandbox_access_issue": "WSL now accessible, full native artifact path executed without weakening confinement or integrity.",
+  "validation_supplier_calls": 0,
+  "paid_grade": null,
+  "remote_ci_ran": false,
+  "causal_cost_claim": false,
+  "fresh_original_task_paid_window": {
+    "identity": "tb87-autonomous-e2e-agent-semantics-20261012",
+    "task_files": 40,
+    "controllers": 7,
+    "grants": 10,
+    "source_manifest_sha256": "f177ac8f8d28f4ac927acc9ad198d69c32637d95d05a63aa9c6b8f8969672387",
+    "plan_sha256": "4f2cb2e932eeb0ff1220416df21a7690ce5a8bf91d296031f0da912e1da3ad45",
+    "source_count": 520,
+    "actual_task_id": null,
+    "actual_run_id": null
+  },
+  "logs": {
+    "windows-native-current.log": {
+      "bytes": 3013,
+      "sha256": "b96decbe823dde0a72e57becec75d0712bf14e07935bfec49c075883bdb77513"
+    },
+    "windows-native-current-v2.log": {
+      "bytes": 937,
+      "sha256": "6c3774f3b31377234d2fd65052ae2f6cfdf7e1e86c936b44c7e17eaf6d1492a9"
+    },
+    "linux-current-checks.log": {
+      "bytes": 1897,
+      "sha256": "9f45fcc5785aea6706118652d2f9812f525c4f843e918d5a6beadf70db8e2a8e"
+    }
+  },
+  "old_final_evidence_overwritten": false,
+  "private_request_body_printed": false
+}

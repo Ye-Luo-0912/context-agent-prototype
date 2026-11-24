@@ -1,0 +1,754 @@
+{
+  "task": "31f87ef7-23c7-4e44-911c-89a1dc214a98",
+  "workspace_head_at_audit": "ca9a83af50c03ea5194c1999c13b8bf9b4f69491",
+  "reconstructed_candidate": {
+    "schema_version": 1,
+    "task_id": "31f87ef7-23c7-4e44-911c-89a1dc214a98",
+    "snapshot_digest": "abed08959c2c656421c514acb25c8ac2a75992521416bd1dd48ed1556fd9ecb7",
+    "delivery_sha256": "e0a274c94bc7ff958a6d131203a83b91da0d9a0f781bc161011a321efbbc36f6",
+    "resulting_tree_sha256": "887a836be549cfbb348e85842b2fcc24b9e7b8e3b70a6eb15473517d42f70b7c",
+    "changed_entries": 6
+  },
+  "new_external_model_requests": 0,
+  "trace_sources": [
+    {
+      "file": "session-run.jsonl",
+      "rounds": [
+        1,
+        69
+      ],
+      "sha256": "3c336c051d0aab87e85e339088f1746989be42fae93f7c0d36c945e90ea66b73",
+      "observed_usage": 63,
+      "unknown_usage": 6,
+      "first_restored_protocol_tokens": 0,
+      "first_observed_file_write_round": 35,
+      "automatic_recoveries_used_on_exit": 6
+    },
+    {
+      "file": "resumed-live-effective.jsonl",
+      "rounds": [
+        70,
+        94
+      ],
+      "sha256": "4531cd6c5d6bdc883e79a6c1c82473b99cc2e014cb5e84e0d1aa7be1154504dc",
+      "observed_usage": 22,
+      "unknown_usage": 3,
+      "first_restored_protocol_tokens": 2883,
+      "first_observed_file_write_round": null,
+      "automatic_recoveries_used_on_exit": 8
+    },
+    {
+      "file": "resumed-after-terminal.jsonl",
+      "rounds": [
+        95,
+        100
+      ],
+      "sha256": "8f1468d4883fc1f78c1c577042ec8b1a04d2881e28d7032c1c338f4d42e78a8c",
+      "observed_usage": 5,
+      "unknown_usage": 1,
+      "first_restored_protocol_tokens": 7628,
+      "first_observed_file_write_round": null,
+      "automatic_recoveries_used_on_exit": 8
+    },
+    {
+      "file": "resumed-with-transport-wait.jsonl",
+      "rounds": [
+        101,
+        155
+      ],
+      "sha256": "9c9eaeea06f55f85e680c7c81bfd3f86eafeda5d7560c22846a02f802a01836a",
+      "observed_usage": 54,
+      "unknown_usage": 1,
+      "first_restored_protocol_tokens": 7586,
+      "first_observed_file_write_round": 113,
+      "automatic_recoveries_used_on_exit": 8
+    },
+    {
+      "file": "resumed-after-history-wiring.jsonl",
+      "rounds": [
+        156,
+        251
+      ],
+      "sha256": "8be0c3dd280d6ceccf3d460a061c45e37beaf04ccd9c51dfc7d267b0ec095169",
+      "observed_usage": 95,
+      "unknown_usage": 1,
+      "first_restored_protocol_tokens": 7112,
+      "first_observed_file_write_round": 191,
+      "automatic_recoveries_used_on_exit": 8
+    },
+    {
+      "file": "resumed-after-integration-tests.jsonl",
+      "rounds": [
+        252,
+        269
+      ],
+      "sha256": "040b7e8c854d334a26cb7d3ae5b6f319639e85641a5d66a47a278ecd985d10d2",
+      "observed_usage": 17,
+      "unknown_usage": 1,
+      "first_restored_protocol_tokens": 7003,
+      "first_observed_file_write_round": null,
+      "automatic_recoveries_used_on_exit": 8
+    }
+  ],
+  "search": {
+    "positive_controls_passed": true,
+    "counts": [
+      {
+        "N": 7,
+        "sealed_count_host_first": 7,
+        "sealed_count_session_first": 7,
+        "sealed_last_complete_both": true,
+        "direct_cursor_finds_last": true,
+        "variant_both_exact": true
+      },
+      {
+        "N": 8,
+        "sealed_count_host_first": 8,
+        "sealed_count_session_first": 8,
+        "sealed_last_complete_both": true,
+        "direct_cursor_finds_last": true,
+        "variant_both_exact": true
+      },
+      {
+        "N": 9,
+        "sealed_count_host_first": 8,
+        "sealed_count_session_first": 8,
+        "sealed_last_complete_both": true,
+        "direct_cursor_finds_last": true,
+        "variant_both_exact": true
+      },
+      {
+        "N": 10,
+        "sealed_count_host_first": 10,
+        "sealed_count_session_first": 10,
+        "sealed_last_complete_both": true,
+        "direct_cursor_finds_last": true,
+        "variant_both_exact": true
+      },
+      {
+        "N": 16,
+        "sealed_count_host_first": 16,
+        "sealed_count_session_first": 16,
+        "sealed_last_complete_both": true,
+        "direct_cursor_finds_last": true,
+        "variant_both_exact": true
+      },
+      {
+        "N": 17,
+        "sealed_count_host_first": 16,
+        "sealed_count_session_first": 16,
+        "sealed_last_complete_both": true,
+        "direct_cursor_finds_last": true,
+        "variant_both_exact": true
+      },
+      {
+        "N": 18,
+        "sealed_count_host_first": 18,
+        "sealed_count_session_first": 18,
+        "sealed_last_complete_both": true,
+        "direct_cursor_finds_last": true,
+        "variant_both_exact": true
+      }
+    ],
+    "cursor_states": [
+      {
+        "case": "checkpoint-deleted",
+        "intact_control": 3,
+        "sealed_complete": false,
+        "sealed_gaps": [
+          "missing_run"
+        ],
+        "variant_gaps": [
+          "missing_run"
+        ],
+        "variant_complete": false,
+        "survivors_exact_both": true
+      },
+      {
+        "case": "cursor-deleted",
+        "intact_control": 3,
+        "sealed_complete": true,
+        "sealed_gaps": [],
+        "variant_gaps": [
+          "cursor_run_unavailable"
+        ],
+        "variant_complete": false,
+        "survivors_exact_both": true
+      },
+      {
+        "case": "directory-removed",
+        "intact_control": 3,
+        "sealed_complete": true,
+        "sealed_gaps": [],
+        "variant_gaps": [
+          "cursor_run_unavailable"
+        ],
+        "variant_complete": false,
+        "survivors_exact_both": true
+      },
+      {
+        "case": "cursor-truncated",
+        "intact_control": 3,
+        "sealed_complete": true,
+        "sealed_gaps": [],
+        "variant_gaps": [
+          "cursor_offset_unavailable"
+        ],
+        "variant_complete": false,
+        "survivors_exact_both": true
+      }
+    ],
+    "original_independent_checks": {
+      "sealed_passed": 5,
+      "variant_passed": 7,
+      "total": 7
+    },
+    "variant_original_integration_suite": {
+      "passed": 8,
+      "failed": 0
+    },
+    "listing_boundary": {
+      "entries_before": 4100,
+      "entries_after": 4096,
+      "inside_found": 1,
+      "beyond_found": 0,
+      "target_present_after_probe": true,
+      "cap_complete": false,
+      "cap_next": null,
+      "cap_incomplete_sessions": [
+        "history"
+      ],
+      "checkpoint_in_first_4096": true,
+      "after_removing_unrelated_files_found": 1
+    },
+    "timing": [
+      {
+        "size": "small",
+        "journal_files": 17,
+        "fixture_bytes": 1171303,
+        "reported_bytes_per_traversal": 1171303,
+        "pages": 1,
+        "first_processes_ms": 24.741,
+        "seven_repeats_ms": [
+          23.797,
+          24.083,
+          23.438,
+          23.558,
+          24.175,
+          24.4,
+          23.327
+        ],
+        "repeat_median_ms": 23.797
+      },
+      {
+        "size": "grown",
+        "journal_files": 17,
+        "fixture_bytes": 9364903,
+        "reported_bytes_per_traversal": 9364903,
+        "pages": 2,
+        "first_processes_ms": 103.34,
+        "seven_repeats_ms": [
+          104.261,
+          103.848,
+          103.405,
+          107.138,
+          113.315,
+          112.39,
+          103.845
+        ],
+        "repeat_median_ms": 104.261
+      }
+    ],
+    "original_benchmark_run_count_control": {
+      "reported_first_runs": 21,
+      "reported_grown_runs": 21,
+      "first_unique": 21,
+      "growth_batch_unique": 21,
+      "shared_between_batches": 1,
+      "distinct_files_total": 41,
+      "append_opens": 42,
+      "original_test_passed": true
+    }
+  },
+  "mcp": {
+    "original_failures": [
+      {
+        "round": 249,
+        "artifact_ref": "artifact://v1/a93fe2ff-8c31-4eed-aa04-1b024abc70bc/process/1e8ab4fb8109d1a3a96d8cb68572638f9c1dda24b620d3d1d43959c18e169c30",
+        "missing_fixture_panics": 7,
+        "eperm_panics": 2
+      },
+      {
+        "round": 263,
+        "artifact_ref": "artifact://v1/d0f380b9-9bb0-4bbd-b382-0dc3dec4aefb/process/2314f1f970e184214b2e97d27024d794a13ed34df44ecbb16f26f418a21dd357",
+        "missing_fixture_panics": 7,
+        "eperm_panics": 2
+      }
+    ],
+    "controls": {
+      "mcp.no-helper": {
+        "status": "failed",
+        "cli_exit": 2,
+        "test_exit": 101,
+        "timed_out": false,
+        "suite_counts": [
+          24,
+          9
+        ],
+        "missing_fixture_panic_visible": true,
+        "eperm_message_visible": true
+      },
+      "mcp.helper": {
+        "status": "failed",
+        "cli_exit": 2,
+        "test_exit": 101,
+        "timed_out": false,
+        "suite_counts": [
+          25,
+          8
+        ],
+        "missing_fixture_panic_visible": false,
+        "eperm_message_visible": true
+      },
+      "mcp.cancel": {
+        "status": "failed",
+        "cli_exit": 2,
+        "test_exit": 101,
+        "timed_out": false,
+        "suite_counts": [
+          0,
+          1
+        ],
+        "missing_fixture_panic_visible": false,
+        "eperm_message_visible": true,
+        "setpgid_eperm": 1
+      },
+      "mcp.python": {
+        "status": "failed",
+        "cli_exit": 2,
+        "test_exit": 101,
+        "timed_out": false,
+        "suite_counts": [
+          0,
+          1
+        ],
+        "missing_fixture_panic_visible": false,
+        "eperm_message_visible": true,
+        "setpgid_eperm": 3
+      },
+      "process.pair": {
+        "status": "passed",
+        "cli_exit": 0,
+        "test_exit": 0,
+        "timed_out": false,
+        "suite_counts": null,
+        "missing_fixture_panic_visible": false,
+        "eperm_message_visible": false,
+        "setpgid_eperm": 1,
+        "pair": {
+          "plain_exit": 0,
+          "new_group_exit": null,
+          "new_group_errno": 1
+        }
+      },
+      "native_without_helper": [
+        26,
+        7
+      ],
+      "native_with_helper": [
+        33,
+        0
+      ],
+      "expected_observations_confirmed": true
+    },
+    "targeted_recipe": {
+      "cases": {
+        "original-output": {
+          "status": "failed",
+          "cli_exit": 2,
+          "elapsed_ms": 46912,
+          "test_exit": 101,
+          "timed_out": false,
+          "counts": [
+            7,
+            1
+          ],
+          "output_path_error": true,
+          "bundle_changes": 0
+        },
+        "scratch-output": {
+          "status": "passed",
+          "cli_exit": 0,
+          "elapsed_ms": 50810,
+          "test_exit": 0,
+          "timed_out": false,
+          "counts": [
+            8,
+            0
+          ],
+          "output_path_error": false,
+          "bundle_changes": 1
+        }
+      },
+      "expected_comparison": true
+    }
+  },
+  "provider_controls": {
+    "explicit-length": {
+      "calls": 1,
+      "failure_events": [
+        [
+          "model_output_limit",
+          false
+        ]
+      ],
+      "usage": [
+        "observed"
+      ],
+      "fixture_output_accepted": false,
+      "tool_dispatches": 0,
+      "expected_class_observed": true
+    },
+    "gateway-error-message": {
+      "calls": 1,
+      "failure_events": [
+        [
+          "provider_transport",
+          true
+        ]
+      ],
+      "usage": [
+        "unknown"
+      ],
+      "fixture_output_accepted": false,
+      "tool_dispatches": 0,
+      "expected_class_observed": true
+    },
+    "missing-done": {
+      "calls": 1,
+      "failure_events": [
+        [
+          "provider_transport",
+          true
+        ]
+      ],
+      "usage": [
+        "observed"
+      ],
+      "fixture_output_accepted": false,
+      "tool_dispatches": 0,
+      "expected_class_observed": true
+    },
+    "valid": {
+      "calls": 1,
+      "failure_events": [],
+      "usage": [
+        "observed"
+      ],
+      "fixture_output_accepted": true,
+      "tool_dispatches": 0,
+      "expected_class_observed": true
+    }
+  },
+  "whole_task": {
+    "decisions": 269,
+    "physical_attempts": 269,
+    "known_usage_rounds": 256,
+    "unknown_usage_rounds": 13,
+    "failures": {
+      "gateway_reports_reasoning_exhaustion": 6,
+      "response_body_read_error": 4,
+      "http_502": 2,
+      "stream_missing_done": 1
+    },
+    "fs_reads": {
+      "keyed": 186,
+      "reported_line_positions": 18342,
+      "previously_reported_line_positions": 7044,
+      "fully_previously_reported_windows": 51,
+      "same_page_and_body": 8,
+      "cross_run": 8
+    },
+    "read_motives": {
+      "first": 30,
+      "checked-fresh": 67,
+      "descriptor-only": 73,
+      "body-visible-current": 8,
+      "warm": 4,
+      "protocol-checkpoint-body-missing": 4
+    },
+    "read_io": {
+      "content_read_performed": 186,
+      "rendered_page_reused": 0
+    },
+    "schema_failures": {
+      "edit.patch": 14,
+      "capability.manage": 1
+    },
+    "failed_patch_shapes": {
+      "omitted_path": 14
+    },
+    "known_usage": {
+      "input_tokens": 20920769,
+      "output_tokens": 602112
+    },
+    "cache": {
+      "reported_rounds": 256,
+      "input_denominator": 20920769,
+      "cached_input_tokens": 16190976,
+      "positive_rounds": 251
+    },
+    "known_cache_token_share_percent": 77.392
+  },
+  "resumed_only": {
+    "decisions": 200,
+    "physical_attempts": 200,
+    "known_usage_rounds": 193,
+    "unknown_usage_rounds": 7,
+    "failures": {
+      "gateway_reports_reasoning_exhaustion": 4,
+      "response_body_read_error": 2,
+      "stream_missing_done": 1
+    },
+    "fs_reads": {
+      "keyed": 150,
+      "reported_line_positions": 15540,
+      "previously_reported_line_positions": 5533,
+      "fully_previously_reported_windows": 38,
+      "same_page_and_body": 6,
+      "cross_run": 6
+    },
+    "read_motives": {
+      "descriptor-only": 66,
+      "first": 16,
+      "body-visible-current": 6,
+      "checked-fresh": 54,
+      "warm": 4,
+      "protocol-checkpoint-body-missing": 4
+    },
+    "read_io": {
+      "content_read_performed": 150,
+      "rendered_page_reused": 0
+    },
+    "schema_failures": {
+      "edit.patch": 10,
+      "capability.manage": 1
+    },
+    "failed_patch_shapes": {
+      "omitted_path": 10
+    },
+    "known_usage": {
+      "input_tokens": 16151338,
+      "output_tokens": 442001
+    },
+    "cache": {
+      "reported_rounds": 193,
+      "input_denominator": 16151338,
+      "cached_input_tokens": 12176896,
+      "positive_rounds": 189
+    },
+    "known_cache_token_share_percent": 75.392
+  },
+  "verified_checkpoints": [
+    {
+      "trace": "resumed-with-transport-wait",
+      "seq": 38,
+      "checksum": "6b82783a0b4bed667e2fbaad9730764f2b2313aadfd7544ce574a7610131ec47",
+      "anchor_revision": 3,
+      "world": 24,
+      "next_action": "Read envelope/journal/checkpoint fixture APIs, then rewrite history.rs (cursor with pending assistant, shared budget) and wire sessions.rs"
+    },
+    {
+      "trace": "resumed-after-history-wiring",
+      "seq": 61,
+      "checksum": "aeee8cd0f59bf5a06123c158547a535d43099d007f7c798a7bd4e09f9f7ed187",
+      "anchor_revision": 3,
+      "world": 40,
+      "next_action": "Read envelope/journal/checkpoint fixture APIs, then rewrite history.rs (cursor with pending assistant, shared budget) and wire sessions.rs"
+    },
+    {
+      "trace": "resumed-after-integration-tests",
+      "seq": 64,
+      "checksum": "d4f1c3d4d8de14ceb550323836a70026d282b9413e53742ea48993add0656e8d",
+      "anchor_revision": 3,
+      "world": 40,
+      "next_action": "Read envelope/journal/checkpoint fixture APIs, then rewrite history.rs (cursor with pending assistant, shared budget) and wire sessions.rs"
+    }
+  ],
+  "accepted_progress_updates": [
+    [
+      13,
+      1
+    ],
+    [
+      30,
+      2
+    ],
+    [
+      111,
+      3
+    ]
+  ],
+  "compaction_samples": [
+    {
+      "round": 225,
+      "estimated_layers": 118922,
+      "frame": 113831,
+      "system": 282,
+      "restored_protocol": 0,
+      "compacted": 0,
+      "recovery_read_candidates": 0,
+      "usage_identity": "observed",
+      "observed_input": 135190
+    },
+    {
+      "round": 226,
+      "estimated_layers": 98514,
+      "frame": 81323,
+      "system": 282,
+      "restored_protocol": 0,
+      "compacted": 15,
+      "recovery_read_candidates": 0,
+      "usage_identity": "observed",
+      "observed_input": 113991
+    }
+  ],
+  "resumed_verifier_rounds": [
+    {
+      "round": 71,
+      "recipe": "rust.workspace-check",
+      "exit": 0,
+      "source_write_calls_seen": 0,
+      "process_state": "exited"
+    },
+    {
+      "round": 96,
+      "recipe": "rust.workspace-check",
+      "exit": 0,
+      "source_write_calls_seen": 0,
+      "process_state": "exited"
+    },
+    {
+      "round": 101,
+      "recipe": "rust.workspace-check",
+      "exit": 0,
+      "source_write_calls_seen": 0,
+      "process_state": "exited"
+    },
+    {
+      "round": 126,
+      "recipe": "rust.workspace-check",
+      "exit": 101,
+      "source_write_calls_seen": 4,
+      "process_state": "exited"
+    },
+    {
+      "round": 134,
+      "recipe": "rust.workspace-check",
+      "exit": 101,
+      "source_write_calls_seen": 6,
+      "process_state": "exited"
+    },
+    {
+      "round": 138,
+      "recipe": "rust.workspace-check",
+      "exit": 0,
+      "source_write_calls_seen": 7,
+      "process_state": "exited"
+    },
+    {
+      "round": 154,
+      "recipe": "rust.workspace-check",
+      "exit": 0,
+      "source_write_calls_seen": 8,
+      "process_state": "exited"
+    },
+    {
+      "round": 158,
+      "recipe": "rust.workspace-check",
+      "exit": 0,
+      "source_write_calls_seen": 8,
+      "process_state": "exited"
+    },
+    {
+      "round": 198,
+      "recipe": "rust.workspace-check",
+      "exit": 101,
+      "source_write_calls_seen": 10,
+      "process_state": "exited"
+    },
+    {
+      "round": 202,
+      "recipe": "rust.workspace-check",
+      "exit": 0,
+      "source_write_calls_seen": 11,
+      "process_state": "exited"
+    },
+    {
+      "round": 218,
+      "recipe": "rust.workspace-check",
+      "exit": 0,
+      "source_write_calls_seen": 15,
+      "process_state": "exited"
+    },
+    {
+      "round": 220,
+      "recipe": "rust.workspace-check",
+      "exit": 0,
+      "source_write_calls_seen": 16,
+      "process_state": "exited"
+    },
+    {
+      "round": 235,
+      "recipe": "rust.workspace-check",
+      "exit": 0,
+      "source_write_calls_seen": 20,
+      "process_state": "exited"
+    },
+    {
+      "round": 249,
+      "recipe": "rust.workspace-test",
+      "exit": 101,
+      "source_write_calls_seen": 24,
+      "process_state": "exited"
+    },
+    {
+      "round": 258,
+      "recipe": "rust.workspace-check",
+      "exit": 0,
+      "source_write_calls_seen": 24,
+      "process_state": "exited"
+    },
+    {
+      "round": 263,
+      "recipe": "rust.workspace-test",
+      "exit": 101,
+      "source_write_calls_seen": 24,
+      "process_state": "exited"
+    }
+  ],
+  "schema_omission_rounds": [
+    119,
+    121,
+    122,
+    132,
+    136,
+    188,
+    195,
+    209,
+    213,
+    223
+  ],
+  "local_evidence_directory": "C:/Users/Ye_Luo/.cache/codex-tb287-audit-20261120231632203",
+  "local_supplement_sha256": {
+    "trace-final.json": "b34ebff4a757b3e79cd89cbc027a222fb03b680e245854ff2d030919521c3ea2",
+    "task-progress.json": "f73af654cf5b734510d86f49a3ec9bc72605c60d2a18f22b67730cadc5c6cb0f",
+    "history-sealed-repeat.json": "4d7850860ffbcad4bd1169f3194e11d9c9a62218cd996c06a2368873d789aa33",
+    "history-variant.json": "ecbae0e9da30aa26892ba07240962acb30012518906d99b2e63593b187bb99e4",
+    "targeted-recipe.json": "63794c8b711827cb5b15f8ed410275dc9d4dd86f2367c92a0bb61e72182ef329",
+    "mcp-comparison.json": "740472b074f075770d4ea024786713efd6c1ac23fc37b0a5bfbc9ee57d69352f",
+    "benchmark-file-counts.json": "13d730b36ae3c47ec3263b3042a8fd694adc83277ff996265c3796c9607eb9cf",
+    "wire-controls.json": "c0b97007041bba6a849215868aeab9cbc4faa825e929d115e0b835128d6dc3a8",
+    "diagnostic-only.patch": "10e34953d8d0b4b04b7e23c89015d198014510e9d37c1b792411da9b20cfe577"
+  }
+}

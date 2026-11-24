@@ -1,0 +1,545 @@
+{
+  "status": "ORIGINAL_GATEWAY_SELECTED_BOUNDED_RETRY_RECOVERY_VALIDATED_SUPPLIER_ZERO",
+  "completed_at_utc": "2026-10-19T17:34:10.128399+00:00",
+  "route": {
+    "status": "REPOSITORY_DEFAULT_ORIGINAL_GATEWAY_SELECTED_NO_NEW_PAID_WINDOW",
+    "gateway_profile": "cli-proxy-api",
+    "upstream": "http://127.0.0.1:8317/v1",
+    "upstream_model_override": null,
+    "logical_model": "gpt-6-luna",
+    "api_protocol": "responses",
+    "reasoning_effort": "max",
+    "repository_default": "http://127.0.0.1:8317/v1",
+    "configured_cli_proxy_version": "8.0.34",
+    "user_instruction": "Return to original running gateway; investigate and allow more retries if needed",
+    "prepared_or_started_new_paid_benchmark": false,
+    "supplier_calls": 0,
+    "config_modified": false,
+    "retry_policy": {
+      "protocol": "TB69_AUTONOMOUS_E2E_OPTIMIZED_400_20261003",
+      "model": "gpt-6-luna",
+      "api_protocol": "responses",
+      "reasoning_effort": "max",
+      "max_decisions": 400,
+      "max_attempts": 460,
+      "input_cap": 16000000,
+      "output_cap": 3276800,
+      "per_request_requested_output_tokens": 16384,
+      "per_request_output_usage_limit": 24576,
+      "per_request_reported_total_limit": 65536,
+      "input_budget_margin_percent": 30,
+      "reported_usage_policy": "aggregate_budget",
+      "max_request_body_bytes": 9437184,
+      "send_budget_window": 50790,
+      "estimated_input_budget": 34406,
+      "retry_requires_reported_usage": false,
+      "buffered_inference_only": true,
+      "max_retryable_stream_retries": 60,
+      "max_stream_retries_per_request": 5,
+      "max_consecutive_unknown_attempts": 6,
+      "retry_headroom_requests": 1,
+      "stream_retry_base_delay_seconds": 2,
+      "transient_stream_error_policy": "bounded_request_retry_cooldown_v6",
+      "retry_record_required_before_reissue": true,
+      "unknown_usage_reservations_retained": true,
+      "responses_function_strict": false,
+      "agent_wall_seconds": 28800,
+      "context_window": 65536,
+      "maintenance_calls": 0,
+      "external_application_probe": false,
+      "external_failure_feedback": false,
+      "sse_storage_policy": "response_envelope",
+      "human_candidate_installed": false,
+      "restore_prior_task": false,
+      "original_verifier_only_after_agent_exit": true,
+      "official_original_package": true,
+      "host_max_seconds": 32400,
+      "host_restart": "no",
+      "windows_host_owner": "TaskScheduler",
+      "attempt_ledger_before_forward": true,
+      "ledger_recovery_is_evidence_only": true,
+      "task_image_id": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+      "verifier_image_id": "sha256:ef8c2eb446624c3e8a37f8487771b5b6dbe853e4b42cac856ef1f518b3a214ac",
+      "input_reference_milli_usd_per_million": 400,
+      "cached_input_reference_milli_usd_per_million": 40,
+      "output_reference_milli_usd_per_million": 2000,
+      "pricing_basis": "user_supplied_reference_not_plus_invoice",
+      "cached_original_environment": true,
+      "local_cached_service_images": {
+        "main": "harborframework/terminal-bench@sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+        "mysql-db": "live-database-cutover__eqxhqxg__env-mysql-db@sha256:d891e369a21f2c0f54ecaea012123bc8dfdad77ea20b7fce1aee6c708f608bde",
+        "postgres-db": "live-database-cutover__eqxhqxg__env-postgres-db@sha256:0cdda6e57d8d7b81973e00264b06b38fe3234b7c0f3cb3f0389f691891ce4e7a",
+        "customer": "live-database-cutover__eqxhqxg__env-customer@sha256:1b727c68e903401912f6d3d0abdda91acea53c83d5726c74af8777dfaaa40d2a",
+        "redis": "redis@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499"
+      },
+      "preserve_agent_environment": true,
+      "agent_environment_stop_policy": "harbor_keep_containers",
+      "require_relay_retry_authorization": true,
+      "relay_serial_admission": true,
+      "relay_buffers_complete_response": true,
+      "relay_upstream_idle_seconds": 1500,
+      "relay_upstream_total_seconds": 1800,
+      "native_request_timeout_seconds": 1860,
+      "runtime_workspace_mode": "original_app_in_fresh_harbor_trial",
+      "task_workspace_binding_opt_in": false,
+      "original_collect_path_preserved": "/app/api",
+      "quality_scope": "paging_context_pressure_gc_range_exposure_decision_recovery",
+      "task_isolation_acceptance": "separate_zero_supplier_behavior_validation"
+    },
+    "selected_at_utc": "2026-10-19T17:31:41.828379+00:00"
+  },
+  "cause_findings": {
+    "confirmed": [
+      "The original8317gateway is reachable directly from Windows and WSL and advertises gpt-6-luna.",
+      "Current CLIProxyAPI8.0.34 active configuration uses7890; Magpie also used7890. Switching gateway did not isolate the egress path.",
+      "TB118relay received HTTP200 explicit response.failed/server_error while Magpie reported mid-reply EOF; two additional internal tries failed502 before a usable response.",
+      "TB118failed reply transport had established TLS and HTTP200; gateway timings87.010/8.663/20.603seconds are far below host idle/total/native deadlines1500/1800/1860seconds.",
+      "The v5per-request ceiling2and unknown streak3both stop the task after three failed attempts. A higher single limit alone cannot extend recovery.",
+      "The active upstream gateway has request-retry3but bootstrap-retries0and no Codex bootstrap buffering. That setting is not a guarantee of retrying already-started SSE replies."
+    ],
+    "unresolved": [
+      "Historical TCP/TLS/HTTP2close details and upstream server diagnostics are missing; no definitive assignment to proxy node vs network vs remote server.",
+      "No new model inference or isolated route/account/protocol causal experiment was run. Real task completion and paid repeat-rate improvement are unproven."
+    ]
+  },
+  "policy_differences": {
+    "max_stream_retries_per_request": {
+      "before": 2,
+      "after": 5
+    },
+    "max_consecutive_unknown_attempts": {
+      "before": 3,
+      "after": 6
+    },
+    "stream_retry_base_delay_seconds": {
+      "before": null,
+      "after": 2
+    },
+    "transient_stream_error_policy": {
+      "before": "bounded_request_retry_unknown_breaker_v5",
+      "after": "bounded_request_retry_cooldown_v6"
+    }
+  },
+  "protection": {
+    "per_request_retries": 5,
+    "max_attempts_per_logical_request": 6,
+    "consecutive_unknown_limit": 6,
+    "cooldown_floors_seconds": [
+      2,
+      4,
+      8,
+      16,
+      32
+    ],
+    "cooldown_cap_seconds": 60,
+    "run_retry_credits": 60,
+    "gateway_attempt_cap": 460,
+    "decisions": 400,
+    "input_cap": 16000000,
+    "output_cap": 3276800,
+    "wall_seconds": 28800,
+    "next_request_headroom": 1,
+    "unknown_refunds": false,
+    "non_inference_replay_authorized": false,
+    "permanent_errors_receive_no_retry_permission": true,
+    "durable_retry_record_before_reissue": true
+  },
+  "production_wiring": "runner.run -> relay_options -> CredentialRelay -> durable retry record/Retry-After -> Native cancellable RetrySchedule",
+  "source_changes": {
+    "changed": [
+      "scripts/terminal_bench_pilot/credential_relay.py",
+      "scripts/terminal_bench_pilot/run_autonomous_e2e.py",
+      "scripts/tests/test_terminal_bench_autonomous_e2e.py",
+      "scripts/tests/test_terminal_bench_retry_gate.py"
+    ],
+    "unchanged": 696,
+    "rust_changed": 0,
+    "source_count": 700
+  },
+  "source_manifest_sha256": "e6689ea75321e3b703cce0a97d91d59b76f39a0c3d8c1047c1afaf2b2fa32284",
+  "source_zip_sha256": "c42b8ffa1c7a3877779519a977e53ddf07b9372a7626ab3c1d6b69dc4e8f886e",
+  "rust_changed": 0,
+  "tests": {
+    "windows": {
+      "modules": [
+        "test_terminal_bench_relay",
+        "test_terminal_bench_stream_completion",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_sse_wire_budget",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_candidate_continuation",
+        "test_terminal_bench_runtime_continuation"
+      ],
+      "tests_run": 168,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 167,
+      "log_sha256": "97b72c06f1644601f683f2793f83127039b38addccc249c368769b0485ba933b",
+      "supplier_calls": 0
+    },
+    "linux": {
+      "modules": [
+        "test_terminal_bench_relay",
+        "test_terminal_bench_stream_completion",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_sse_wire_budget",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_candidate_continuation",
+        "test_terminal_bench_runtime_continuation"
+      ],
+      "tests_run": 168,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 168,
+      "log_sha256": "1b5db24bb27dbea7d60e3a08c105028321e76b209aa2a038d0eccb396448926c",
+      "supplier_calls": 0
+    }
+  },
+  "native_behavior": {
+    "passed": true,
+    "cases": [
+      {
+        "name": "native-recovery-after-three-failures",
+        "passed": true,
+        "native_exit": 0,
+        "elapsed_seconds": 14.963155701000005,
+        "model_rounds": 1,
+        "tools_started": 0,
+        "fake_upstream_calls": 4,
+        "same_wire_request": true,
+        "cooldown_floors_seconds": [
+          2,
+          4,
+          8
+        ],
+        "observed_gaps_seconds": [
+          2.034603503000085,
+          4.035138413999903,
+          8.034208880000051
+        ],
+        "unknown_attempts_retained": 3,
+        "unknown_input": 42066,
+        "unknown_output": 73728,
+        "session_end": {
+          "approval_denied": false,
+          "cancellation_ack": null,
+          "cancellation_error": null,
+          "cancellation_requested": false,
+          "checkpoint_artifact": "checkpoint-1792430757033-9841d284-93f3-4c07-a79f-f9ce1e4b05f1.json",
+          "checkpoint_retention_error": null,
+          "checkpoint_saved": true,
+          "event_drain_complete": true,
+          "exit": 0,
+          "kind": "session_end",
+          "round_budget": false,
+          "runtime_actor_closed": false,
+          "schema": "agent.headless.v1",
+          "status": "completed",
+          "stop": "turn_completed",
+          "task_completed": false,
+          "task_id": "e88dc53b-3242-489b-9473-108a8a4a0da1",
+          "task_id_at_start": "e88dc53b-3242-489b-9473-108a8a4a0da1",
+          "task_id_observed": true,
+          "task_snapshot_error": null,
+          "task_state": "awaiting_operator_review"
+        },
+        "checkpoint_valid": true,
+        "durable_task_completed": false,
+        "binary_sha256": "dddfdce553dcc399745c6b2760f17209848de142afe1e3d472221ed10746302e",
+        "supplier_calls": 0,
+        "production_relay_options_used": true,
+        "fixture_override_only": "loopback synthetic upstream URL"
+      },
+      {
+        "name": "native-bounded-six-failures",
+        "passed": true,
+        "native_exit": 1,
+        "elapsed_seconds": 62.97873942499996,
+        "model_rounds": 1,
+        "tools_started": 0,
+        "fake_upstream_calls": 6,
+        "same_wire_request": true,
+        "cooldown_floors_seconds": [
+          2,
+          4,
+          8,
+          16,
+          32
+        ],
+        "observed_gaps_seconds": [
+          2.0312482690000024,
+          4.031679996999969,
+          8.028323383000043,
+          16.03073029799998,
+          32.035478634000015
+        ],
+        "unknown_attempts_retained": 6,
+        "unknown_input": 84132,
+        "unknown_output": 147456,
+        "session_end": {
+          "approval_denied": false,
+          "cancellation_ack": {
+            "status": "no_active_turn"
+          },
+          "cancellation_error": null,
+          "cancellation_requested": true,
+          "checkpoint_artifact": "checkpoint-1792430820034-17e0f0b9-1114-4b47-9d02-c8302fd04b31.json",
+          "checkpoint_retention_error": null,
+          "checkpoint_saved": true,
+          "event_drain_complete": true,
+          "exit": 1,
+          "kind": "session_end",
+          "round_budget": false,
+          "runtime_actor_closed": false,
+          "schema": "agent.headless.v1",
+          "status": "failed",
+          "stop": "provider_transport",
+          "task_completed": false,
+          "task_id": "5239a40e-c691-4ba8-8cd2-955993bb4701",
+          "task_id_at_start": "5239a40e-c691-4ba8-8cd2-955993bb4701",
+          "task_id_observed": true,
+          "task_snapshot_error": null,
+          "task_state": "awaiting_operator_review"
+        },
+        "checkpoint_valid": true,
+        "durable_task_completed": false,
+        "binary_sha256": "dddfdce553dcc399745c6b2760f17209848de142afe1e3d472221ed10746302e",
+        "supplier_calls": 0,
+        "production_relay_options_used": true,
+        "fixture_override_only": "loopback synthetic upstream URL"
+      }
+    ],
+    "supplier_calls": 0,
+    "completed_at_utc": "2026-10-19T17:27:00.510392+00:00"
+  },
+  "cancellation_behavior": {
+    "name": "native-cancel-during-retry-wait-contract",
+    "passed": true,
+    "native_exit": 1,
+    "elapsed_seconds": 1.4490473120001752,
+    "model_rounds": 1,
+    "tools_started": 0,
+    "fake_upstream_calls": 1,
+    "same_wire_request": true,
+    "cooldown_floors_seconds": [
+      2
+    ],
+    "observed_gaps_seconds": [],
+    "unknown_attempts_retained": 1,
+    "unknown_input": 14022,
+    "unknown_output": 24576,
+    "session_end": {
+      "approval_denied": false,
+      "cancellation_ack": {
+        "cancelled_generation": 4,
+        "effective_generation": 5,
+        "operation_id": "b9e21e68-2b91-43a1-9c5a-ac67badc6c7b",
+        "status": "cancelled",
+        "task_id": "86ec3ddf-afcc-4221-84d1-bcce389f5fd4",
+        "turn_id": "f59ce91d-6910-4fb4-9a88-b533c4392631"
+      },
+      "cancellation_error": null,
+      "cancellation_requested": true,
+      "checkpoint_artifact": null,
+      "checkpoint_retention_error": null,
+      "checkpoint_saved": false,
+      "event_drain_complete": true,
+      "exit": 1,
+      "kind": "session_end",
+      "round_budget": false,
+      "runtime_actor_closed": false,
+      "schema": "agent.headless.v1",
+      "status": "timeout",
+      "stop": "timeout",
+      "task_completed": false,
+      "task_id": "86ec3ddf-afcc-4221-84d1-bcce389f5fd4",
+      "task_id_at_start": "86ec3ddf-afcc-4221-84d1-bcce389f5fd4",
+      "task_id_observed": true,
+      "task_snapshot_error": null,
+      "task_state": "awaiting_operator_review"
+    },
+    "checkpoint_valid": true,
+    "durable_task_completed": false,
+    "binary_sha256": "dddfdce553dcc399745c6b2760f17209848de142afe1e3d472221ed10746302e",
+    "supplier_calls": 0,
+    "production_relay_options_used": true,
+    "fixture_override_only": "loopback synthetic upstream URL",
+    "cancelled_while_waiting_for_retry": true,
+    "cancel_after_seconds": 1,
+    "checkpoint_kind": "pre_turn_only_no_final_checkpoint_claimed"
+  },
+  "initial_cancellation_probe_assessment": {
+    "fixture": "native-cancel-during-retry-wait",
+    "verification_command_exit": 1,
+    "verification_failure": "AssertionError: expected a final checkpoint on hard timeout",
+    "native_exit": 1,
+    "actual_stop": "timeout",
+    "actual_cancellation_ack": "cancelled",
+    "actual_fake_upstream_calls": 1,
+    "actual_final_checkpoint_saved": false,
+    "pre_turn_checkpoint_present": true,
+    "assessment": "The initial probe incorrectly applied settled transport-failure retention to a hard timeout. Existing cli.rs excludes outcome.timed_out from settled_failed_turn and has a regression expecting checkpoint_saved=false on hard timeout. Preserve the original failed probe; validate cancellation and pre-turn checkpoint separately without claiming final retention.",
+    "contract_source": "crates/agent-tui/src/cli.rs:657 and 2484",
+    "supplier_calls": 0,
+    "production_source_changed_for_this_probe": false
+  },
+  "source_coverage": "Targeted reads of host policy/wiring, relay admission/error/ledger/receipt paths, Native retry scheduling and headless retention contracts; not a whole-repository code review.",
+  "original_upstream_software_modified": false,
+  "original_upstream_config_and_binary_hashes_unchanged": true,
+  "magpie_or_proxy_restarted_or_modified": false,
+  "supplier_calls": 0,
+  "new_paid_benchmark": false,
+  "old_paid_unknowns": {
+    "tb95": {
+      "attempts": [
+        147,
+        364,
+        393,
+        394
+      ],
+      "input_reserved": 973164,
+      "output_reserved": 98304
+    },
+    "tb97": {
+      "attempts": [
+        190
+      ],
+      "input_reserved": 167146,
+      "output_reserved": 24576
+    },
+    "tb100": {
+      "attempts": [
+        74,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        234
+      ],
+      "input_reserved": 1635097,
+      "output_reserved": 245760
+    },
+    "dotnet": "actual calls/tokens/invoice unknown; separate; no replay/refund",
+    "basis": "existing retained experiment reports; underlying original ledgers are presently missing"
+  },
+  "older_paid_unknowns": {
+    "tb108_usage_unknown": {
+      "attempts": 82,
+      "input_reserved": 15600370,
+      "output_reserved": 2015232
+    },
+    "tb111_usage_unknown": {
+      "attempts": 3,
+      "input_reserved": 234768,
+      "output_reserved": 73728
+    },
+    "tb113_usage_unknown": {
+      "attempts": 4,
+      "input_reserved": 585649,
+      "output_reserved": 98304
+    },
+    "tb116_usage_unknown": {
+      "attempts": 3,
+      "input_reserved": 264813,
+      "output_reserved": 73728
+    }
+  },
+  "tb118_paid_unknowns": {
+    "input": 477666,
+    "output": 73728,
+    "terminal": true,
+    "kept_reserved": true
+  },
+  "old_paid_evidence_unchanged": true,
+  "old_evidence_verified_at_entry": [
+    {
+      "manifest": "experiment-evidence/tb118-magpie-retest-preparation-20261019/terminal-evidence-manifest.json",
+      "sha256": "0287ff9b1c8cf74a206111289000c7403af4195613b1dbc7e77a367b6a8a27fe",
+      "files": 172
+    },
+    {
+      "manifest": "experiment-evidence/tb118-magpie-retest-preparation-20261019/preparation-terminal-manifest.json",
+      "sha256": "d891a824ad536b0dbab951d61be73376a41a3a512c16f67df302300a272c74c6",
+      "files": 48
+    }
+  ],
+  "references": {
+    "openai_errors": "https://developers.openai.com/api/docs/guides/error-codes",
+    "cli_stream": "https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/v8.0.34/internal/runtime/executor/codex_executor_stream.go",
+    "cli_transport": "https://raw.githubusercontent.com/router-for-me/CLIProxyAPI/v8.0.34/internal/runtime/executor/helps/utls_client.go"
+  },
+  "limits": [
+    "No new paid original-task/judge result, actual upper-stream connection repair or causal proxy attribution is claimed.",
+    "168targeted Python tests per platform and3native behavioral scenarios are not full repository CI; no Rust or.NETfull suite/build was run.",
+    "Native fixtures used the exact previously locked ELF and a synthetic loopback provider with no tools executed. Their unknown counters are synthetic, separate from real paid unknown reservations.",
+    "The initial hard-timeout cancellation probe had an incorrect final-checkpoint assertion; raw failure evidence is retained and the existing cancellation contract is validated separately.",
+    "Hard timeout/cancellation does not claim a newly retained final checkpoint; only the existing pre-turn checkpoint was checked.",
+    "The original gateway was already the source default; TB118was an explicit Magpie-only window. No active paid window, frozen plan or other application global configuration was retargeted."
+  ],
+  "delivery_checks": {
+    "completed_at_utc": "2026-10-19T17:35:26.651185+00:00",
+    "checks": [
+      {
+        "command": [
+          "python3",
+          "-B",
+          "scripts/doc_consistency.py"
+        ],
+        "exit_code": 0,
+        "log_sha256": "fd29e7e22a72b1fe3950d2ec91cb903624a94a36b69df944cb7f9213d1b214ae"
+      },
+      {
+        "command": [
+          "/mnt/c/Program Files/Git/cmd/git.exe",
+          "diff",
+          "--check"
+        ],
+        "exit_code": 0,
+        "log_sha256": "c0fcce43672dac2620d7ffde2ab24ee6301fbf94b7264d6f1da6e7bde51c0fa3"
+      }
+    ],
+    "current_sources_verified": 700,
+    "source_zip_verified": true,
+    "old_manifests_reverified": [
+      {
+        "path": "experiment-evidence/tb118-magpie-retest-preparation-20261019/terminal-evidence-manifest.json",
+        "files": 172,
+        "sha256": "0287ff9b1c8cf74a206111289000c7403af4195613b1dbc7e77a367b6a8a27fe"
+      },
+      {
+        "path": "experiment-evidence/tb118-magpie-retest-preparation-20261019/preparation-terminal-manifest.json",
+        "files": 48,
+        "sha256": "d891a824ad536b0dbab951d61be73376a41a3a512c16f67df302300a272c74c6"
+      },
+      {
+        "path": "experiment-evidence/tb117-magpie-route-validation-20261019/delivery-evidence-manifest.json",
+        "files": 33,
+        "sha256": "e11bf3f52f9ff346212b38b8b2cb8ba3c43c0298a05bb88f414d3e919896f1c4"
+      }
+    ],
+    "original_gateway_at_delivery": {
+      "status": 200,
+      "model_present": true,
+      "model_count": 21,
+      "inference_calls": 0
+    },
+    "original_upstream_binary_config_unchanged": true,
+    "supplier_calls": 0,
+    "new_paid_window": false,
+    "old_unknown_reservations_preserved": true,
+    "rust_changed": 0,
+    "no_staging_or_commit": true
+  }
+}

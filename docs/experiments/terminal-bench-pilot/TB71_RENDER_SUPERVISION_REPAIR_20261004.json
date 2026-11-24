@@ -1,0 +1,211 @@
+{
+  "schema": "tb71.render.supervision.repair.v1",
+  "status": "VALIDATED_AND_SINGLE_PAID_TB71_LAUNCHED",
+  "user_authorization": "找到底层原因并解决优化再次重试",
+  "baseline_branch": "main",
+  "baseline_head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "prior_run": "tb70-autonomous-e2e-feedback-liveness-400-20261004",
+  "prior_reward_preserved": 0,
+  "prior_evidence_sha256_set_verified_unchanged": 15,
+  "source_owners": {
+    "renderer": "prompt.rs and dedicated task_progress_budget_tests.rs",
+    "headless": "agent-tui cli.rs tests",
+    "runtime_handle": "command.rs and existing instance shutdown regression"
+  },
+  "mechanisms": {
+    "prompt_aggregate": {
+      "source_stall_chars": 1227,
+      "source_delivery_chars": 1503,
+      "source_frontier_chars": 283,
+      "unremovable_after_optional_drop_chars_approx": 2856,
+      "cap_chars": 2048,
+      "debug_panics": true,
+      "release_overcap_risk": true,
+      "legacy_output_only_projection_not_runtime_restore": true
+    },
+    "headless_event_sender_retention": {
+      "true_actor_panic_reproduced": true,
+      "configured_wall_seconds": 300,
+      "red_did_not_return_in_seconds": 2,
+      "existing_handle_retains_event_sender": true,
+      "closure_observer_is_only_existing_command_receiver": true,
+      "observer_not_cleanup_ack_or_durable_completion": true
+    }
+  },
+  "known_green": {
+    "ordered_runtime_stop_observer": {
+      "passed": 1,
+      "log": "target/tb71-runtime-handle-close-20261004.log"
+    },
+    "headless_actor_stop_focused": {
+      "passed": 22,
+      "log": "target/tb71-headless-actor-close-tests-20261004.log"
+    },
+    "headless_bin_and_integrations_windows": {
+      "bin": 122,
+      "inflight_resume": 1,
+      "real_binary_startup": 8,
+      "transport_checkpoint": 1,
+      "total_passed": 132,
+      "log": "target/tb71-headless-final-tests-20261004.log"
+    },
+    "real_sdk_nonzero_exit_synthetic": {
+      "elapsed_seconds": 0.97542,
+      "suppliers": 0,
+      "real_rust_runtime": false,
+      "receipt": "target/tb71-quality-preflight-20261004/native-exit-sdk-receipt.json"
+    },
+    "capture_windows": {
+      "tests": 17,
+      "passed": 12,
+      "skipped": 5
+    },
+    "capture_linux": {
+      "tests": 17,
+      "passed": 17,
+      "skipped": 0
+    },
+    "renderer": {
+      "new_behavior_tests": 6,
+      "full_prompt_passed": 67,
+      "full_prompt_ignored": 1,
+      "frozen_tb70_projection_explicit_passed": 1,
+      "tb70_render_chars": 2026,
+      "real_actor_decisions": 11,
+      "real_actor_tools": 10,
+      "real_actor_final_progress_chars": 1995,
+      "ordinary_final_keeps_same_task_active": true,
+      "typed_state_and_source_unchanged": true,
+      "release_profile_executed": false,
+      "no_debug_conditional_in_production_renderer": true
+    },
+    "headless_clippy_windows": {
+      "exit_code": 0,
+      "log": "target/tb71-headless-clippy-20261004.log"
+    },
+    "workspace_fmt_check": {
+      "exit_code": 0
+    },
+    "full_runtime_windows": {
+      "result_segments": 18,
+      "passed": 839,
+      "failed": 0,
+      "ignored": 2
+    },
+    "conformance_windows": {
+      "result_segments": 5,
+      "passed": 35,
+      "failed": 0,
+      "ignored": 0
+    },
+    "workspace_all_target_clippy_windows": {
+      "exit_code": 0,
+      "elapsed_seconds": 50.031999999890104
+    },
+    "full_runtime_and_cli_linux": {
+      "passed": 973,
+      "ignored": 2,
+      "result_segments": 22,
+      "scope": "two affected packages, not whole workspace or remote CI"
+    },
+    "affected_all_targets_clippy_linux": {
+      "exit_code": 0
+    }
+  },
+  "planned_fresh_test": {
+    "identity": "tb71-autonomous-e2e-progress-supervision-400-20261004",
+    "binary_relative": "target-debian12-agent-progress-supervision-20261004/x86_64-unknown-linux-gnu/debug/agent-tui",
+    "single_window": true,
+    "decision_cap": 400,
+    "local_forward_cap": 460,
+    "reported_input_plus_reservation_cap": 16000000,
+    "reported_output_plus_reservation_cap": 3276800,
+    "wall_seconds": 28800,
+    "original_task_judge_candidate_grants_unchanged": true,
+    "reuse_authorized_route_credentials": true,
+    "launched": true,
+    "runtime_task_id": "d99becc6-6d43-4b77-a7ee-7d6a5175f0bf",
+    "plan_sha256": "cd202580c47a16e2a53c1c8eb07881f32a485d3e32505d35feda6e6045dfe29c",
+    "grade_pending": true
+  },
+  "supplier_calls_during_repair": 0,
+  "application_probes_run": 0,
+  "old_restore_replay_or_unknown_clear": false,
+  "headless_source_changes": {
+    "native_status_on_unexpected_actor_stop": "failed/runtime_stopped",
+    "event_tail_drain_limit": 4096,
+    "queued_terminal_and_usage_preserved": true,
+    "unknown_usage_not_cleared": true,
+    "last_status_unavailable_is_unknown": true,
+    "no_false_cancel_ack_or_final_checkpoint": true,
+    "unchanged_shutdown_bounds_seconds": {
+      "ordered_runtime": 30,
+      "executor_failure": 5,
+      "capture_grace": 65
+    }
+  },
+  "source_freeze": {
+    "inputs": 504,
+    "file": "target/tb71-validation-20261004/source-frozen.json",
+    "sha256": "8b7bbc077cc600d44e0fe20c3db3dd1d9e66ed21b680316ac6a8df585ec6409b",
+    "changed_files_from_tb70": [
+      "crates/agent-runtime/src/command.rs",
+      "crates/agent-runtime/src/prompt.rs",
+      "crates/agent-runtime/src/task_progress_budget_tests.rs",
+      "crates/agent-runtime/tests/instance/shutdown.rs",
+      "crates/agent-tui/src/cli.rs"
+    ],
+    "build_manifest_sha256": "efab17d0eade829c0b32d7cc51d6194010844f219eecff67f4eb30e6c1ae3fa3",
+    "root_and_build_serialization_diff": "CRLF/LF only; parsed mappings and normalized bytes identical"
+  },
+  "build": {
+    "binary_absolute": "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target-debian12-agent-progress-supervision-20261004/x86_64-unknown-linux-gnu/debug/agent-tui",
+    "binary_bytes": 287343992,
+    "binary_relative": "target-debian12-agent-progress-supervision-20261004/x86_64-unknown-linux-gnu/debug/agent-tui",
+    "binary_sha256": "4463010359b48495bb45e9480e0eee35695a5fe882b9a88604546568429cb6f3",
+    "build_image": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+    "build_output_ext4": "/home/ye_luo/context-agent-builds/tb71-progress-supervision-20261004",
+    "frozen_elf_unchanged": true,
+    "max_required_glibc": "GLIBC_2.34",
+    "missing_source_files": [],
+    "native_event_drain_complete": true,
+    "native_fixture_supplier_calls": 0,
+    "native_headless_terminal_verified": true,
+    "native_isolation_retry_result": "target/tb71-build-20261004/native-relay-integration/result.json",
+    "native_isolation_retry_result_sha256": "849dfa2c3bd9ab2b657eb3e15c5a9ecc051f56591ee17aebdfb4de41ef411af5",
+    "native_isolation_retry_verified": true,
+    "native_runtime_actor_closed": false,
+    "new_source_files": [],
+    "only_binary_exported": true,
+    "paid_window_started": false,
+    "root_frozen_exact_match_after": true,
+    "root_frozen_exact_match_before": true,
+    "root_frozen_manifest_sha256": "8b7bbc077cc600d44e0fe20c3db3dd1d9e66ed21b680316ac6a8df585ec6409b",
+    "root_manifest_normalized_bytes_equal": true,
+    "root_manifest_serialization_difference": "Root CRLF versus build LF",
+    "source_after_manifest_sha256": "efab17d0eade829c0b32d7cc51d6194010844f219eecff67f4eb30e6c1ae3fa3",
+    "source_changes": {},
+    "source_file_count": 504,
+    "source_manifest_sha256": "efab17d0eade829c0b32d7cc51d6194010844f219eecff67f4eb30e6c1ae3fa3",
+    "status": "OFFLINE_ELF_ABI_READY",
+    "strict_banner_verified": true,
+    "supplier_calls": 0,
+    "task_image": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054"
+  },
+  "native_fake_integration": "target/tb71-build-20261004/native-relay-integration/result.json",
+  "evidence_sha256": {
+    "target/tb71-progress-renderer-repair-20261004/red-combination.log": "86bf1e98c15544c645d6918bbf02d7f86cbb187e880c650ce90c83f802a64f3b",
+    "target/tb71-progress-renderer-repair-20261004/red-tb70-projection.log": "bce436a2a21f836e7ab85358b9794d7fb75a0a2da0e298c53daafbaf5d12a83d",
+    "target/tb71-progress-renderer-repair-20261004/green-full-prompt.log": "4297adf6c287fb0e5131db19e4b49893fcbd04a5c52159890767ae0d19ab1af6",
+    "target/tb71-progress-renderer-repair-20261004/green-tb70-projection.log": "ddccec7a3b706ac3c3504b7ebb388957172431237218becfab3ed175d14d5b6a",
+    "target/tb71-headless-final-tests-20261004.log": "217b5b9e7aadd9425f2a6a98c0ad1017c8b15cca611588e14fe059d7213b86b7",
+    "target/tb71-headless-clippy-20261004.log": "2fff81e1cdec438ef95c176a5486ba5ed82136defc9772996a831098a6125b20",
+    "target/tb71-validation-20261004/runtime-windows.log": "a8ed838afe34266b8a407926d88735e22bd423f66980f49547d1b84b74868d1b",
+    "target/tb71-validation-20261004/clippy-windows.log": "9d039599a5a4527d5a22fd960c5c6c54b555d0c71e9bcb575201caf2d5d2a054",
+    "target/tb71-validation-20261004/conformance-windows.log": "afedd91455c24bd1e97e5b592b97c6fb51aaa46a699594822993f8c18c8196a1",
+    "target/tb71-validation-20261004/linux-affected-tests.log": "ab8286b7f89272f03321f654dbe1edabd08249d475706a3ddd9d45e1b1efa7a5",
+    "target/tb71-validation-20261004/linux-affected-clippy.log": "ce65d29576cbb3a774739528192053ea14b52090428f86d8867427001511c4ff",
+    "target/tb71-build-20261004/build-receipt.json": "2fa81842864f545f1694e39af94269752fe0a6491973414cbafa76c6fbd4d6ed",
+    "target/tb71-build-20261004/native-relay-integration/result.json": "849dfa2c3bd9ab2b657eb3e15c5a9ecc051f56591ee17aebdfb4de41ef411af5"
+  }
+}

@@ -1,0 +1,128 @@
+{
+  "schema": "tb86.trajectory-repository-agent-optimization.v1",
+  "status": "IMPLEMENTED_DIRECT_CHECKS_PASSED_NATIVE_AND_LINUX_VALIDATION_BLOCKED",
+  "recorded_at_ms": 1791794994360,
+  "scope": "Current human request to review trajectory and optimize repository agent; supplier0, no candidate rescue.",
+  "review_coverage": {
+    "full_typed_stream": true,
+    "tool_calls": 160,
+    "full67_logical_requests_local_metadata_and_feedback_checks": true,
+    "original_current_task_checkpoint_and_CTRF_checked": true,
+    "production_code_review": "related functions/callers/contracts, not whole repository",
+    "private_body_printed_this_review": false,
+    "hidden_reasoning_decrypted": false
+  },
+  "observations": {
+    "long_session_first_attempt_round": 52,
+    "first_successful_session_start_round": 53,
+    "first_source_edit_round": 18,
+    "migration_script_operation_first_round": 36,
+    "all67_decision_budget_projections_present": true,
+    "migration_terminal_nonzero_sessions": 3,
+    "full_business_still_failed": true,
+    "process_session_schema_refusal": {
+      "seq": 1154,
+      "pointer": "/cwd",
+      "value_kind": "null",
+      "cause": "Core schema string-only disagreed with native Option<String> accepting null as omitted"
+    },
+    "task_manage_schema_refusal": {
+      "seq": 1416,
+      "pointer": "/plan_progress/3",
+      "characters": 208,
+      "advertised_max": 200,
+      "role_was_correct": true,
+      "precise_diagnostic_was_present": true,
+      "limit_not_relaxed": true
+    },
+    "actual_request_latest_failure_hidden_rounds": [
+      63,
+      67
+    ],
+    "late_execution_is_timing_observation_not_proof_of_one_cause": true,
+    "unknown_mutation_delivery_counter_review": "Already classifies unknown mutation as invalidation rather than proven delivery; no change necessary"
+  },
+  "implementation": {
+    "nullable_strings": "SchemaProfile supports only exact string/null type union. String constraints and enum remain enforced, required presence unchanged, old variants deserialize. No normalization of original arguments.",
+    "native_optional_parameters": "process.run cwd and process.session cwd/label/session_id advertise existing Option<String> null semantics. Null poll handle still refused by handler; action/env/wait/boolean constraints unchanged.",
+    "argv_constraint_visibility": "Existing per-argument 16384 Unicode-character bound now advertised in both native process schemas. Handler limit not increased.",
+    "failed_session_projection": "Within existing two-row/2048-character projection choose one active handle plus latest observed nonzero exited process. Omitted count remains explicit; complete registry unchanged.",
+    "outcome_semantics": "API poll success remains true; process_success false for observed nonzero exit, null when no natural result. No verification PASS, completion debt, replay or restart authority generated."
+  },
+  "source_changes": {
+    "crates/agent-contracts/src/schema_profile.rs": {
+      "before_sha256": "64cd201287c6c2fae2915c2db415e45d3509b49b658ceed941a9ad49e7a95a2b",
+      "after_sha256": "b8cf088a887394195e356c16e8f84f6385ab1f2e293da6303fe0e236c95a4ee1"
+    },
+    "crates/tool-runtime/src/tools/process.rs": {
+      "before_sha256": "68cb89a616bd426a88c11a27b2f271d604cfc262b7e7bc8fd0d30d09a09eb063",
+      "after_sha256": "95e2387968a0e2d96aae48c64eec99158ce91ac0e697dbcb37cb16747e00fa57"
+    },
+    "crates/tool-runtime/src/tools/session.rs": {
+      "before_sha256": "4110425aa0a15e90250769d6aa74ca90e08f910ca14840ed67179ad90c0209dc",
+      "after_sha256": "fcb8241bff19c2e8fb7124ac8e816fc4fba90e13a4d63ead92ae06479d8f90b7"
+    },
+    "crates/agent-runtime/src/prompt.rs": {
+      "before_sha256": "c378bca9a1d26bd16660644c168734a8967bde3642f770079908e552e6361c11",
+      "after_sha256": "7730219add5256cc4f955fc341977033453417237f9bcfc43c4acef68d5d238c"
+    },
+    "crates/agent-runtime/src/process_session_feedback_tests.rs": {
+      "before_sha256": "04c1ded6531e151740ed52dd821e5adfd59dc373c69957606cfabe372dbb8086",
+      "after_sha256": "56016bf7771b50a9213a28536bd04f213a04991ffc4cc17315e56294b606fa5b"
+    },
+    "crates/agent-tui/tests/native_fact_channel.rs": {
+      "before_sha256": "3aa6525bb43f9f977947e8714cb31d071e35e0cae42644279f126b1b2a621c6c",
+      "after_sha256": "6cb7d051972c4028c1414fdc9f56d2ec693c9ded7d4b2c0c9184944aa52304e7"
+    }
+  },
+  "validation": {
+    "contracts_lib": {
+      "passed": 209,
+      "failed": 0
+    },
+    "core_lib": {
+      "passed": 163,
+      "failed": 0
+    },
+    "conformance_lib": {
+      "passed": 16,
+      "failed": 0
+    },
+    "process_session_feedback": {
+      "passed": 5,
+      "failed": 0
+    },
+    "native_process_schema_direct_checks": {
+      "passed": 2,
+      "failed": 0
+    },
+    "workspace_all_targets_clippy_deny_warnings": "passed after collapsible-if fix; sandbox cache hardlink warnings recorded",
+    "fmt_check": "passed",
+    "diff_check": "passed",
+    "new_actual_native_regression": "compiled and attempted twice; blocked before any model HTTP request during user-input artifact seal, not passed",
+    "linux": "WSL probe returned Wsl/E_ACCESSDENIED under current workspace-write sandbox; not run",
+    "unrelated_broad_schema_filter_test_failure": "search artifact sealing NTSTATUS0xc0000022; preserved, narrowed changed-tool tests passed",
+    "native_blocked_diagnostics": [
+      "original temp: artifact sealing permission issue, no HTTP request",
+      "workspace-contained TEMP retry: headless turn admission artifact seal NTSTATUS0xc0000008, no HTTP request"
+    ]
+  },
+  "frozen_evidence": {
+    "original_final_audit_sha256": "f568e479056d5df4d783ec99a3aef417db661172d8500beb76c64b9ee7b44a9e",
+    "original_events_sha256": "09a9c1f6da38b5b9af6acb66b66e80bab5e8a53022fb449a7dea2f092884b5b8",
+    "reward": 0,
+    "tests": 18,
+    "passed": 12,
+    "failed": 6,
+    "original_reports_overwritten": false,
+    "old_provider_unknown_refunded_or_replayed": false
+  },
+  "supplier_calls": 0,
+  "new_paid_window_or_automation_created": false,
+  "limitations": [
+    "Complete Native Core+broker execution and new Linux checks remain unverified under this restricted environment.",
+    "Migration data/PG write business problems not manually repaired; original grade unchanged.",
+    "No remote CI, causal quality/cost reduction or complete autonomous convergence claim.",
+    "Earlier post-audit privacy incident remains recorded; this review printed only metadata/counts."
+  ]
+}

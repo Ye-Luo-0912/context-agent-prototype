@@ -1,0 +1,218 @@
+{
+  "schema": "tb79.agent-operation-repeat-optimization.v1",
+  "date": "2026-10-10",
+  "status": "IMPLEMENTED_LOCAL_SCOPED_VALIDATION",
+  "scope": "Task-scoped live handle inventory, equivalent launch guard, revalidated Git absence reuse, exact no-effect argument-route repair, historical fetch currency",
+  "branch": "main",
+  "head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "committed": false,
+  "paid_model_calls": 0,
+  "new_benchmark_windows": 0,
+  "production_resource_cleanup": false,
+  "verification": {
+    "windows-libraries-r2.log": {
+      "sha256": "1e3da7bf527e54ae5dc56bf764e8cf015dd55cb7d3049121e7d838d0a39d75c7",
+      "results": [
+        "test result: ok. 201 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s\r",
+        "test result: ok. 162 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s\r",
+        "test result: ok. 492 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.86s\r",
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 342 filtered out; finished in 0.00s\r",
+        "test result: ok. 342 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 84.66s\r"
+      ],
+      "compile_finished": true
+    },
+    "runtime-library-final.log": {
+      "sha256": "23955af4bab510743764092f5507aeadb7217e2d59641951ffc898187aa54acc",
+      "results": [
+        "test result: ok. 493 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 3.14s\r"
+      ],
+      "compile_finished": true
+    },
+    "core-final.log": {
+      "sha256": "19a6f928bff12e149e21b243e0bbf4965a0d66f7c58aabd3c8a31a7b1f0407d6",
+      "results": [
+        "test result: ok. 162 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s\r"
+      ],
+      "compile_finished": true
+    },
+    "role-advisory-verified.log": {
+      "sha256": "96205c667ff3b71fc5b38b6770343c8cff503ebfc6022903bb10c702f80401cd",
+      "results": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.06s\r"
+      ],
+      "compile_finished": true
+    },
+    "compose-final.log": {
+      "sha256": "1d025145be01e6d33a814db1d8bb8891c9859739cb4be46ecc46a316ccf8ab07",
+      "results": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.61s\r"
+      ],
+      "compile_finished": true
+    },
+    "repetition-final.log": {
+      "sha256": "c7e9196062a4b4353c1d3e04522ad7727eab9586ca762159e2087a4b672d2b90",
+      "results": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 340 filtered out; finished in 2.51s\r"
+      ],
+      "compile_finished": true
+    },
+    "linux-repetition.log": {
+      "sha256": "0f894fafb2be56e514ae1cae87a8fc53c0f2f34bcca797f1dcac55ebdc1c415c",
+      "results": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 342 filtered out; finished in 0.18s"
+      ],
+      "compile_finished": true
+    },
+    "linux-inventory.log": {
+      "sha256": "dfcbc6a8283c79ed400e5c5caabbedc01e1a6069b012dee67e36b0bc7f94906d",
+      "results": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 344 filtered out; finished in 0.06s"
+      ],
+      "compile_finished": true
+    },
+    "linux-prompt.log": {
+      "sha256": "5f50f66cedce7aa4cc9a26f8a3191da283a585a0cad4c160b6f1bf807a571d12",
+      "results": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 493 filtered out; finished in 0.00s"
+      ],
+      "compile_finished": true
+    },
+    "linux-recovery.log": {
+      "sha256": "afda647cacacf3352fabb321d7472e20400473e117e277b9bead509bdad5eac7",
+      "results": [
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s"
+      ],
+      "compile_finished": true
+    },
+    "linux-compose-sessions.log": {
+      "sha256": "cf082359d03594fb56522c20495bbc35307c3025f1247d41b72a918c497b7f03",
+      "results": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.19s"
+      ],
+      "compile_finished": true
+    },
+    "workspace-check.log": {
+      "sha256": "7e9112a0d235972b60ea5435008d8ca55bfb08d3e89ce4c5905de46410667aba",
+      "results": [],
+      "compile_finished": true
+    },
+    "clippy-verified.log": {
+      "sha256": "bd49afd5a9496e65705848bd25dc34495655cf71dbf51be28013e57e318654c5",
+      "results": [],
+      "compile_finished": true
+    },
+    "artifact_links": {
+      "checked": 7,
+      "passed": true
+    },
+    "docs_and_format": {
+      "doc_consistency": "passed",
+      "cargo_fmt": "passed",
+      "git_diff_check": "passed"
+    }
+  },
+  "limits": [
+    "No proof of real-model token savings or long-task business convergence.",
+    "Equivalent launch guard excludes labels but does not interpret arbitrary commands as semantically equivalent.",
+    "Inventory is live host handle state with last authorized observations, never checkpoint-restored process liveness.",
+    "Git absence reuse requires both prior exact Git diagnosis and current canonical ancestor marker absence; uncertainty dispatches normally.",
+    "Argument advice is separate from business failure and acceptance debt; stale CAS and mismatched payload keep advice.",
+    "Requirement-to-deployed-version coverage and phase-wide repetition remain follow-up work."
+  ],
+  "original_trace_preserved": true,
+  "original_checkpoint_preserved": true,
+  "sources": [
+    {
+      "path": "crates/agent-contracts/src/process_session.rs",
+      "sha256": "10fd769397b224b8ee2995ee51bf67c861857530bce30cfb3956647a0e4daddf"
+    },
+    {
+      "path": "crates/agent-contracts/src/runtime.rs",
+      "sha256": "1166c429f4e135232a7296c0482b617939ca83ae67fe9dabc91af9ea3fc7a012"
+    },
+    {
+      "path": "crates/agent-contracts/src/context.rs",
+      "sha256": "932a036dbe912c82862ea58173fab3cf5a30922d20a973478d05d25ece87de9e"
+    },
+    {
+      "path": "crates/agent-contracts/src/tool.rs",
+      "sha256": "f9f9d61605493de583ba9edd5b027ffb89d390ecc6fad5a638a920abcba8b2a8"
+    },
+    {
+      "path": "crates/agent-contracts/src/lib.rs",
+      "sha256": "e25fd0ed246d7dcaa13b6d714d09125726381fa5b1e893104acc76e6358bdd18"
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/session.rs",
+      "sha256": "6ff667b5745750879b0a2ec8d4bc2ece7b9ed83f82f885b01eb94285ce9d88de"
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/git.rs",
+      "sha256": "f2cc77b263dc7b4b01658102193fc499595710edfa3ad8b72b471b1f94ae0f47"
+    },
+    {
+      "path": "crates/tool-runtime/src/tools/mod.rs",
+      "sha256": "7f7c59e8a8f663b1bfce65f26832247283ec7dd991fc5bc0521115fd7afdd61c"
+    },
+    {
+      "path": "crates/tool-runtime/src/registry.rs",
+      "sha256": "56c073cb4a945fb8acf520637f2193c6c7c0b5c01b28b8f3eba27c1b107f6036"
+    },
+    {
+      "path": "crates/agent-core/src/kernel/mod.rs",
+      "sha256": "c5c21776b26ae666482af7166adc0e4d808209987f44b895fc09238049c54799"
+    },
+    {
+      "path": "crates/agent-core/src/kernel/tests.rs",
+      "sha256": "6f0839adf187668ecec3721ddb5b0c6434e493e123da1431eda1d2729aeb0842"
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/model.rs",
+      "sha256": "a8eaffbf1c8bfa51bab781e82262bde559537ccb35d3a0ae419fa142316a26d2"
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/mod.rs",
+      "sha256": "345112865f0c4c49a10f9446653bb608d94e242f8c708a841c6ff9e7f200c924"
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/tools.rs",
+      "sha256": "0c5bbbe1b29ea12b419025cc5a3137fe695559115edb0016778143a6aae322fc"
+    },
+    {
+      "path": "crates/agent-runtime/src/actor/turn.rs",
+      "sha256": "5a804ce3fa3da3f78e7732f473aaf0e001992c3292b9afafe21d4362e7e5c64a"
+    },
+    {
+      "path": "crates/agent-runtime/src/capability/mod.rs",
+      "sha256": "73277a39cf997e03269871a3f688e7812f5188648dc8d72ef9444cf4a9d568d8"
+    },
+    {
+      "path": "crates/agent-runtime/src/execution/state.rs",
+      "sha256": "802f2bc6e2b5d7f5ae1fd5ddfc3fd1de1e9517d77b2ea2462c5369ae39098da8"
+    },
+    {
+      "path": "crates/agent-runtime/src/prompt.rs",
+      "sha256": "06cf88aaecfd43732e57fcc3238c27241c1569e809c112fbdbfb382da9bd1fc6"
+    },
+    {
+      "path": "crates/agent-runtime/src/process_session_feedback_tests.rs",
+      "sha256": "37817831bc57779674526745a48608f186461b595b745a13197f070552ad3ee5"
+    },
+    {
+      "path": "crates/agent-runtime/tests/task_manage_schema_feedback.rs",
+      "sha256": "6af2f4ca7c25ca7e4ec37812268e1ddec86d103b29827ea9e906d952f53cb108"
+    },
+    {
+      "path": "crates/agent-compose/tests/task_process_isolation.rs",
+      "sha256": "c19f470bd1dcf4f644667dbc0babfe94d9650364d0c36e1d5a07b583300d11f3"
+    }
+  ],
+  "development_failures_retained": [
+    "Optional TaskId/enum and byte-counter compile corrections.",
+    "Role fixture initially omitted context.manage from its captured surface.",
+    "Git reuse initially changed the origin evidence field and broke existing classification; origin/currentness were separated.",
+    "A proposed repair marker in the business failure table was rejected by the stale-CAS test; moved to a bounded independent advisory and fed through the actor protocol-result lane.",
+    "Initial non-login WSL invocation lacked cargo PATH; toolchain environment was loaded."
+  ]
+}

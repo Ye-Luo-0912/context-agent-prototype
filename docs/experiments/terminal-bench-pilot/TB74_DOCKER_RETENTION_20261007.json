@@ -1,0 +1,190 @@
+{
+  "observed_at_ms": 1791385305396,
+  "command_scope": "read-only docker ps/inspect/volume ls/network ls; no start/stop/delete",
+  "counts": {
+    "containers": 15,
+    "volumes": 23,
+    "networks": 6
+  },
+  "trial_containers": [
+    {
+      "id": "5d26e8a91834324ae171ef2a789e8fbd16ef1e9990d5d587667890f3ce05f0db",
+      "name": "/live-database-cutover__72vmkcz__env-main-1",
+      "state": {
+        "Status": "exited",
+        "Running": false,
+        "ExitCode": 137,
+        "FinishedAt": "2026-10-07T14:53:46.804639915Z",
+        "OOMKilled": false
+      },
+      "mounts": [
+        {
+          "type": "bind",
+          "name": null,
+          "source": "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/tb74-autonomous-e2e-code-repair-20261007/grants.json",
+          "destination": "/etc/context-agent/grants.json",
+          "rw": false
+        },
+        {
+          "type": "bind",
+          "name": null,
+          "source": "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/tb74-autonomous-e2e-code-repair-20261007/jobs/tb74-autonomous-e2e-code-repair-20261007/live-database-cutover__72vmkcz/agent",
+          "destination": "/logs/agent",
+          "rw": true
+        },
+        {
+          "type": "bind",
+          "name": null,
+          "source": "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/tb74-autonomous-e2e-code-repair-20261007/jobs/tb74-autonomous-e2e-code-repair-20261007/live-database-cutover__72vmkcz/artifacts/logs/artifacts",
+          "destination": "/logs/artifacts",
+          "rw": true
+        },
+        {
+          "type": "bind",
+          "name": null,
+          "source": "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target/tb74-autonomous-e2e-code-repair-20261007/jobs/tb74-autonomous-e2e-code-repair-20261007/live-database-cutover__72vmkcz/verifier",
+          "destination": "/logs/verifier",
+          "rw": true
+        },
+        {
+          "type": "bind",
+          "name": null,
+          "source": "/mnt/d/Users/Ye_Luo/APP/context-agent-prototype/target-debian12-agent-tb74-repair-20261007/x86_64-unknown-linux-gnu/debug/agent-tui",
+          "destination": "/opt/context-agent/bin/agent-tui",
+          "rw": false
+        }
+      ],
+      "networks": [
+        "live-database-cutover__72vmkcz__env_default"
+      ],
+      "restart_policy": {
+        "Name": "no",
+        "MaximumRetryCount": 0
+      }
+    },
+    {
+      "id": "abb51513213649c025ed7386323ff4f40bc88ac3647514268ab6ce4d219723c9",
+      "name": "/live-database-cutover__72vmkcz__env-customer-1",
+      "state": {
+        "Status": "exited",
+        "Running": false,
+        "ExitCode": 137,
+        "FinishedAt": "2026-10-07T14:54:12.205706561Z",
+        "OOMKilled": false
+      },
+      "mounts": [],
+      "networks": [
+        "live-database-cutover__72vmkcz__env_default"
+      ],
+      "restart_policy": {
+        "Name": "no",
+        "MaximumRetryCount": 0
+      }
+    },
+    {
+      "id": "53d1950903c19c2f4b5ce979e355ab7635f13a41eb8072e52156ba0ae6f3b38d",
+      "name": "/live-database-cutover__72vmkcz__env-redis-1",
+      "state": {
+        "Status": "exited",
+        "Running": false,
+        "ExitCode": 0,
+        "FinishedAt": "2026-10-07T14:54:02.312540538Z",
+        "OOMKilled": false
+      },
+      "mounts": [
+        {
+          "type": "volume",
+          "name": "5d18585d93ae9c29fecd818639cc03b71bbe0c1eda497a6cf081a63f44e810b9",
+          "source": "/var/lib/docker/volumes/5d18585d93ae9c29fecd818639cc03b71bbe0c1eda497a6cf081a63f44e810b9/_data",
+          "destination": "/data",
+          "rw": true
+        }
+      ],
+      "networks": [
+        "live-database-cutover__72vmkcz__env_default"
+      ],
+      "restart_policy": {
+        "Name": "no",
+        "MaximumRetryCount": 0
+      }
+    },
+    {
+      "id": "1eaea7510450449a3837b3bfbace6d4076777c268b30a0700c4d80ce464a6520",
+      "name": "/live-database-cutover__72vmkcz__env-postgres-db-1",
+      "state": {
+        "Status": "exited",
+        "Running": false,
+        "ExitCode": 0,
+        "FinishedAt": "2026-10-07T14:54:02.52173579Z",
+        "OOMKilled": false
+      },
+      "mounts": [
+        {
+          "type": "volume",
+          "name": "a140363fdf33de2d6a53f78a24a3ffde7371b61a1bb6c9f9c512bd042a331e52",
+          "source": "/var/lib/docker/volumes/a140363fdf33de2d6a53f78a24a3ffde7371b61a1bb6c9f9c512bd042a331e52/_data",
+          "destination": "/var/lib/postgresql/data",
+          "rw": true
+        }
+      ],
+      "networks": [
+        "live-database-cutover__72vmkcz__env_default"
+      ],
+      "restart_policy": {
+        "Name": "no",
+        "MaximumRetryCount": 0
+      }
+    },
+    {
+      "id": "24db5fdb268e9e02e1c431d907d681f4d82dd6d6950bfbe419f81af631517bb5",
+      "name": "/live-database-cutover__72vmkcz__env-mysql-db-1",
+      "state": {
+        "Status": "exited",
+        "Running": false,
+        "ExitCode": 137,
+        "FinishedAt": "2026-10-07T14:54:22.896987261Z",
+        "OOMKilled": false
+      },
+      "mounts": [
+        {
+          "type": "volume",
+          "name": "12d30f61741255749842da0cc4ee5ed9f3497d1f118c4344c7d95bce6f6e32ff",
+          "source": "/var/lib/docker/volumes/12d30f61741255749842da0cc4ee5ed9f3497d1f118c4344c7d95bce6f6e32ff/_data",
+          "destination": "/var/lib/mysql",
+          "rw": true
+        }
+      ],
+      "networks": [
+        "live-database-cutover__72vmkcz__env_default"
+      ],
+      "restart_policy": {
+        "Name": "no",
+        "MaximumRetryCount": 0
+      }
+    }
+  ],
+  "trial_volumes": [
+    "12d30f61741255749842da0cc4ee5ed9f3497d1f118c4344c7d95bce6f6e32ff",
+    "5d18585d93ae9c29fecd818639cc03b71bbe0c1eda497a6cf081a63f44e810b9",
+    "a140363fdf33de2d6a53f78a24a3ffde7371b61a1bb6c9f9c512bd042a331e52"
+  ],
+  "trial_volumes_present": true,
+  "trial_network": "live-database-cutover__72vmkcz__env_default",
+  "trial_network_present": true,
+  "trial_verifier_container_names": [],
+  "old_missing_containers": [],
+  "old_missing_volumes": [],
+  "old_missing_paid_networks": [],
+  "other_new_volumes_not_deleted": [
+    {
+      "Name": "cb141251bab3b0977cd1a18a54ffea00c3f07e5eefaffbbe1bf5f5a4081930bb",
+      "CreatedAt": "2026-10-07T22:54:25+08:00",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Driver": "local",
+      "Scope": "local"
+    }
+  ],
+  "verifier_resource_ownership_limit": "no trial verifier container currently present; one extra new anonymous volume retained, exact owner not proven"
+}

@@ -1,0 +1,874 @@
+{
+  "schema": "tb78.provider_retry_observations.v1",
+  "observed_at_ms": 1791531857086,
+  "runtime_task_id": "7cca8980-b429-4381-a419-d808d88c0eb5",
+  "root_reissue": false,
+  "pairs": [
+    {
+      "failed": {
+        "attempt": 12,
+        "state": "usage_unknown",
+        "admitted_at_ms": 1791508674113,
+        "finished_at_ms": 1791508724347,
+        "request_sha256": "376d2623104c1678015deac7c3da9a2b328e744c2bfb0496a38be731c0f6dcd5",
+        "upstream_status_code": 200,
+        "last_sse_event_type": "error",
+        "local_error_code": "responses_terminal_missing",
+        "upstream_error_code_hint": "request_timeout",
+        "upstream_error_type_hint": "server_error",
+        "upstream_error_message_class": "stream_incomplete",
+        "retryable_unknown_stream": true,
+        "retry_record_durable": true,
+        "retry_of_unknown_stream": false,
+        "response_bytes_seen": 41717,
+        "forwarded_response_bytes": 0,
+        "response_completed": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cached_input_tokens": null,
+        "input_tokens_reservation": 93826,
+        "output_tokens_reservation": 24576
+      },
+      "successors": [
+        {
+          "attempt": 13,
+          "state": "completed",
+          "admitted_at_ms": 1791508724720,
+          "finished_at_ms": 1791508827200,
+          "request_sha256": "376d2623104c1678015deac7c3da9a2b328e744c2bfb0496a38be731c0f6dcd5",
+          "upstream_status_code": 200,
+          "last_sse_event_type": "response.completed",
+          "local_error_code": null,
+          "upstream_error_code_hint": null,
+          "upstream_error_type_hint": null,
+          "upstream_error_message_class": null,
+          "retryable_unknown_stream": null,
+          "retry_record_durable": null,
+          "retry_of_unknown_stream": true,
+          "response_bytes_seen": 171106,
+          "forwarded_response_bytes": 156214,
+          "response_completed": true,
+          "input_tokens": 24872,
+          "output_tokens": 5572,
+          "cached_input_tokens": 24064,
+          "input_tokens_reservation": 93826,
+          "output_tokens_reservation": 24576
+        }
+      ],
+      "durable_evidence": [
+        {
+          "attempt": 12,
+          "admitted_at_ms": 1791508674113,
+          "state": "usage_unknown",
+          "input_bytes": 89730,
+          "input_tokens_reservation": 93826,
+          "output_tokens_reservation": 24576,
+          "upstream_status_code": 200,
+          "last_sse_event_type": "error",
+          "local_error_code": "responses_terminal_missing",
+          "upstream_error_code_hint": "request_timeout",
+          "upstream_error_code_presence": "recognized",
+          "upstream_error_type_hint": "server_error",
+          "upstream_error_message_class": "stream_incomplete",
+          "upstream_error_message_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198",
+          "response_id_sha256": "f1bfd0bd13829b594f3f746985e93d0278107c7d8440665feb3085e2125439f4",
+          "response_bytes_seen": 41717,
+          "max_sse_line_bytes_seen": 6590,
+          "stream_retry_chain_index": 0,
+          "retry_boundary": "buffered_function_inference",
+          "recorded_at_ms": 1791508724344
+        }
+      ],
+      "ledger_rows": [
+        {
+          "data": {
+            "admitted_at_ms": 1791508674113,
+            "attempt": 12,
+            "input_tokens_reservation": 93826,
+            "output_tokens_reservation": 24576,
+            "request_sha256": "376d2623104c1678015deac7c3da9a2b328e744c2bfb0496a38be731c0f6dcd5",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": false,
+            "stream_retry_chain_index": 0
+          },
+          "kind": "admitted",
+          "previous_sha256": "954ead0e3a938d3ac6e4e469a0163a64db8ba70638feec4686a216d48a5e8857",
+          "recorded_at_ms": 1791508674114,
+          "sequence": 24,
+          "sha256": "cea2e25129ef094e5ca662ecb5b79396ed434df09dbd82e427c9a7b0daf8d402",
+          "version": 1
+        },
+        {
+          "data": {
+            "attempt": 12,
+            "finished_at_ms": 1791508724347,
+            "local_error_code": "responses_terminal_missing",
+            "response_completed": false,
+            "response_terminal_event": null,
+            "retry_record_durable": true,
+            "retryable_unknown_stream": true,
+            "state": "usage_unknown",
+            "upstream_error_code_hint": "request_timeout",
+            "upstream_error_code_presence": "recognized",
+            "upstream_error_message_class": "stream_incomplete",
+            "upstream_error_message_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198",
+            "upstream_error_type_hint": "server_error",
+            "upstream_status_code": 200
+          },
+          "kind": "finished",
+          "previous_sha256": "cea2e25129ef094e5ca662ecb5b79396ed434df09dbd82e427c9a7b0daf8d402",
+          "recorded_at_ms": 1791508724347,
+          "sequence": 25,
+          "sha256": "fa1b1554031fb7a6af94e06dc5fa25671b7b94ff71beb73ac8e18f97d4167b59",
+          "version": 1
+        },
+        {
+          "data": {
+            "admitted_at_ms": 1791508724720,
+            "attempt": 13,
+            "input_tokens_reservation": 93826,
+            "output_tokens_reservation": 24576,
+            "request_sha256": "376d2623104c1678015deac7c3da9a2b328e744c2bfb0496a38be731c0f6dcd5",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": true,
+            "stream_retry_chain_index": 1
+          },
+          "kind": "admitted",
+          "previous_sha256": "fa1b1554031fb7a6af94e06dc5fa25671b7b94ff71beb73ac8e18f97d4167b59",
+          "recorded_at_ms": 1791508724720,
+          "sequence": 26,
+          "sha256": "40d7705105c4634097b063738f2099e3bfc7bbc84d3e8dc436c19d29a61cd2da",
+          "version": 1
+        },
+        {
+          "data": {
+            "attempt": 13,
+            "cached_input_tokens": 24064,
+            "finished_at_ms": 1791508827196,
+            "input_tokens": 24872,
+            "output_tokens": 5572,
+            "response_completed": true,
+            "response_terminal_event": "response.completed",
+            "state": "completed",
+            "upstream_status_code": 200
+          },
+          "kind": "finished",
+          "previous_sha256": "40d7705105c4634097b063738f2099e3bfc7bbc84d3e8dc436c19d29a61cd2da",
+          "recorded_at_ms": 1791508827196,
+          "sequence": 27,
+          "sha256": "8ddee3f92b747c301088095431938fb4862e30bc4f7ffa0154bbd428a46428d1",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "failed": {
+        "attempt": 32,
+        "state": "usage_unknown",
+        "admitted_at_ms": 1791511975170,
+        "finished_at_ms": 1791512105608,
+        "request_sha256": "f220a676520873443ae52c3b28ca603781591cc29a35766a5757afc67661fad6",
+        "upstream_status_code": 200,
+        "last_sse_event_type": "error",
+        "local_error_code": "responses_terminal_missing",
+        "upstream_error_code_hint": "request_timeout",
+        "upstream_error_type_hint": "server_error",
+        "upstream_error_message_class": "stream_incomplete",
+        "retryable_unknown_stream": true,
+        "retry_record_durable": true,
+        "retry_of_unknown_stream": false,
+        "response_bytes_seen": 132912,
+        "forwarded_response_bytes": 0,
+        "response_completed": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cached_input_tokens": null,
+        "input_tokens_reservation": 140475,
+        "output_tokens_reservation": 24576
+      },
+      "successors": [
+        {
+          "attempt": 33,
+          "state": "completed",
+          "admitted_at_ms": 1791512106030,
+          "finished_at_ms": 1791512285937,
+          "request_sha256": "f220a676520873443ae52c3b28ca603781591cc29a35766a5757afc67661fad6",
+          "upstream_status_code": 200,
+          "last_sse_event_type": "response.completed",
+          "local_error_code": null,
+          "upstream_error_code_hint": null,
+          "upstream_error_type_hint": null,
+          "upstream_error_message_class": null,
+          "retryable_unknown_stream": null,
+          "retry_record_durable": null,
+          "retry_of_unknown_stream": true,
+          "response_bytes_seen": 254401,
+          "forwarded_response_bytes": 254329,
+          "response_completed": true,
+          "input_tokens": 40064,
+          "output_tokens": 9852,
+          "cached_input_tokens": 39424,
+          "input_tokens_reservation": 140475,
+          "output_tokens_reservation": 24576
+        }
+      ],
+      "durable_evidence": [
+        {
+          "attempt": 32,
+          "admitted_at_ms": 1791511975170,
+          "state": "usage_unknown",
+          "input_bytes": 136379,
+          "input_tokens_reservation": 140475,
+          "output_tokens_reservation": 24576,
+          "upstream_status_code": 200,
+          "last_sse_event_type": "error",
+          "local_error_code": "responses_terminal_missing",
+          "upstream_error_code_hint": "request_timeout",
+          "upstream_error_code_presence": "recognized",
+          "upstream_error_type_hint": "server_error",
+          "upstream_error_message_class": "stream_incomplete",
+          "upstream_error_message_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198",
+          "response_id_sha256": "f29c19a6290cd24c9d39e5e2a794e14d57007eeff52f55112abca56d154a8269",
+          "response_bytes_seen": 132912,
+          "max_sse_line_bytes_seen": 6590,
+          "stream_retry_chain_index": 0,
+          "retry_boundary": "buffered_function_inference",
+          "recorded_at_ms": 1791512105604
+        }
+      ],
+      "ledger_rows": [
+        {
+          "data": {
+            "admitted_at_ms": 1791511975170,
+            "attempt": 32,
+            "input_tokens_reservation": 140475,
+            "output_tokens_reservation": 24576,
+            "request_sha256": "f220a676520873443ae52c3b28ca603781591cc29a35766a5757afc67661fad6",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": false,
+            "stream_retry_chain_index": 0
+          },
+          "kind": "admitted",
+          "previous_sha256": "3b59803968f98c7a0edb895023d2885587f0ac1fcf3d3314baa4e83ed34a370c",
+          "recorded_at_ms": 1791511975170,
+          "sequence": 64,
+          "sha256": "fa3cb2db60d35961476c2ab4d5baaf3e9a1943cd670a9c3f1dbfd582188443f8",
+          "version": 1
+        },
+        {
+          "data": {
+            "attempt": 32,
+            "finished_at_ms": 1791512105608,
+            "local_error_code": "responses_terminal_missing",
+            "response_completed": false,
+            "response_terminal_event": null,
+            "retry_record_durable": true,
+            "retryable_unknown_stream": true,
+            "state": "usage_unknown",
+            "upstream_error_code_hint": "request_timeout",
+            "upstream_error_code_presence": "recognized",
+            "upstream_error_message_class": "stream_incomplete",
+            "upstream_error_message_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198",
+            "upstream_error_type_hint": "server_error",
+            "upstream_status_code": 200
+          },
+          "kind": "finished",
+          "previous_sha256": "fa3cb2db60d35961476c2ab4d5baaf3e9a1943cd670a9c3f1dbfd582188443f8",
+          "recorded_at_ms": 1791512105608,
+          "sequence": 65,
+          "sha256": "e7e0defa2793c745a2f1c43052ce3f805cdf6cbba54d89fa4792a19e860d6bd1",
+          "version": 1
+        },
+        {
+          "data": {
+            "admitted_at_ms": 1791512106030,
+            "attempt": 33,
+            "input_tokens_reservation": 140475,
+            "output_tokens_reservation": 24576,
+            "request_sha256": "f220a676520873443ae52c3b28ca603781591cc29a35766a5757afc67661fad6",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": true,
+            "stream_retry_chain_index": 1
+          },
+          "kind": "admitted",
+          "previous_sha256": "e7e0defa2793c745a2f1c43052ce3f805cdf6cbba54d89fa4792a19e860d6bd1",
+          "recorded_at_ms": 1791512106030,
+          "sequence": 66,
+          "sha256": "b017737f2bc330799060715018b82c41eb00ca182f2e078f447994d074bcad05",
+          "version": 1
+        },
+        {
+          "data": {
+            "attempt": 33,
+            "cached_input_tokens": 39424,
+            "finished_at_ms": 1791512285932,
+            "input_tokens": 40064,
+            "output_tokens": 9852,
+            "response_completed": true,
+            "response_terminal_event": "response.completed",
+            "state": "completed",
+            "upstream_status_code": 200
+          },
+          "kind": "finished",
+          "previous_sha256": "b017737f2bc330799060715018b82c41eb00ca182f2e078f447994d074bcad05",
+          "recorded_at_ms": 1791512285932,
+          "sequence": 67,
+          "sha256": "c8096857f2a61a2f57aad7203b9e1046675cb6f4074ceb28348257c4cd05ee8a",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "failed": {
+        "attempt": 100,
+        "state": "usage_unknown",
+        "admitted_at_ms": 1791518922015,
+        "finished_at_ms": 1791518954595,
+        "request_sha256": "e55d877d5587dfda4bdc50d1fc6b650e221a4a6d90eb900a595b066efdc93811",
+        "upstream_status_code": 200,
+        "last_sse_event_type": "error",
+        "local_error_code": "responses_terminal_missing",
+        "upstream_error_code_hint": "request_timeout",
+        "upstream_error_type_hint": "server_error",
+        "upstream_error_message_class": "stream_incomplete",
+        "retryable_unknown_stream": true,
+        "retry_record_durable": true,
+        "retry_of_unknown_stream": false,
+        "response_bytes_seen": 18147,
+        "forwarded_response_bytes": 0,
+        "response_completed": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cached_input_tokens": null,
+        "input_tokens_reservation": 142334,
+        "output_tokens_reservation": 24576
+      },
+      "successors": [
+        {
+          "attempt": 101,
+          "state": "completed",
+          "admitted_at_ms": 1791518954917,
+          "finished_at_ms": 1791519132358,
+          "request_sha256": "e55d877d5587dfda4bdc50d1fc6b650e221a4a6d90eb900a595b066efdc93811",
+          "upstream_status_code": 200,
+          "last_sse_event_type": "response.completed",
+          "local_error_code": null,
+          "upstream_error_code_hint": null,
+          "upstream_error_type_hint": null,
+          "upstream_error_message_class": null,
+          "retryable_unknown_stream": null,
+          "retry_record_durable": null,
+          "retry_of_unknown_stream": true,
+          "response_bytes_seen": 57036,
+          "forwarded_response_bytes": 56970,
+          "response_completed": true,
+          "input_tokens": 37388,
+          "output_tokens": 820,
+          "cached_input_tokens": 36352,
+          "input_tokens_reservation": 142334,
+          "output_tokens_reservation": 24576
+        }
+      ],
+      "durable_evidence": [
+        {
+          "attempt": 100,
+          "admitted_at_ms": 1791518922015,
+          "state": "usage_unknown",
+          "input_bytes": 138238,
+          "input_tokens_reservation": 142334,
+          "output_tokens_reservation": 24576,
+          "upstream_status_code": 200,
+          "last_sse_event_type": "error",
+          "local_error_code": "responses_terminal_missing",
+          "upstream_error_code_hint": "request_timeout",
+          "upstream_error_code_presence": "recognized",
+          "upstream_error_type_hint": "server_error",
+          "upstream_error_message_class": "stream_incomplete",
+          "upstream_error_message_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198",
+          "response_id_sha256": "fd3111c32eaad19e1078cbcd0189a13ebbe56f25f44ae4e8d1b551e1f9d667f6",
+          "response_bytes_seen": 18147,
+          "max_sse_line_bytes_seen": 8158,
+          "stream_retry_chain_index": 0,
+          "retry_boundary": "buffered_function_inference",
+          "recorded_at_ms": 1791518954588
+        }
+      ],
+      "ledger_rows": [
+        {
+          "data": {
+            "admitted_at_ms": 1791518922015,
+            "attempt": 100,
+            "input_tokens_reservation": 142334,
+            "output_tokens_reservation": 24576,
+            "request_sha256": "e55d877d5587dfda4bdc50d1fc6b650e221a4a6d90eb900a595b066efdc93811",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": false,
+            "stream_retry_chain_index": 0
+          },
+          "kind": "admitted",
+          "previous_sha256": "ff78074fd97339dbf5c7324897acadea50655cbbf35f01fa00c751b778208a57",
+          "recorded_at_ms": 1791518922015,
+          "sequence": 200,
+          "sha256": "c62935c6ca299b566949a523e41dbca4779a51e397604e7d1eb66e4b0300783b",
+          "version": 1
+        },
+        {
+          "data": {
+            "attempt": 100,
+            "finished_at_ms": 1791518954595,
+            "local_error_code": "responses_terminal_missing",
+            "response_completed": false,
+            "response_terminal_event": null,
+            "retry_record_durable": true,
+            "retryable_unknown_stream": true,
+            "state": "usage_unknown",
+            "upstream_error_code_hint": "request_timeout",
+            "upstream_error_code_presence": "recognized",
+            "upstream_error_message_class": "stream_incomplete",
+            "upstream_error_message_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198",
+            "upstream_error_type_hint": "server_error",
+            "upstream_status_code": 200
+          },
+          "kind": "finished",
+          "previous_sha256": "c62935c6ca299b566949a523e41dbca4779a51e397604e7d1eb66e4b0300783b",
+          "recorded_at_ms": 1791518954595,
+          "sequence": 201,
+          "sha256": "807b2a75ca6b54bfb326383077e6c4d6b61284315c099688f0fd9229e799fb63",
+          "version": 1
+        },
+        {
+          "data": {
+            "admitted_at_ms": 1791518954917,
+            "attempt": 101,
+            "input_tokens_reservation": 142334,
+            "output_tokens_reservation": 24576,
+            "request_sha256": "e55d877d5587dfda4bdc50d1fc6b650e221a4a6d90eb900a595b066efdc93811",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": true,
+            "stream_retry_chain_index": 1
+          },
+          "kind": "admitted",
+          "previous_sha256": "807b2a75ca6b54bfb326383077e6c4d6b61284315c099688f0fd9229e799fb63",
+          "recorded_at_ms": 1791518954917,
+          "sequence": 202,
+          "sha256": "63c1010b5e858872c22cc6b0ab8024bc61766095a0f19b022192e8565b50fa01",
+          "version": 1
+        },
+        {
+          "data": {
+            "attempt": 101,
+            "cached_input_tokens": 36352,
+            "finished_at_ms": 1791519132355,
+            "input_tokens": 37388,
+            "output_tokens": 820,
+            "response_completed": true,
+            "response_terminal_event": "response.completed",
+            "state": "completed",
+            "upstream_status_code": 200
+          },
+          "kind": "finished",
+          "previous_sha256": "63c1010b5e858872c22cc6b0ab8024bc61766095a0f19b022192e8565b50fa01",
+          "recorded_at_ms": 1791519132355,
+          "sequence": 203,
+          "sha256": "085807cf0ccd54eb0ad32316f344b49edb961653821121faa54a4e900d07621a",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "failed": {
+        "attempt": 172,
+        "state": "usage_unknown",
+        "admitted_at_ms": 1791524454369,
+        "finished_at_ms": 1791524500401,
+        "request_sha256": "bb2c910bb2652114d718bdde0e039591e3f37ed4b0aa77dd8602e58b3e262031",
+        "upstream_status_code": 200,
+        "last_sse_event_type": "error",
+        "local_error_code": "responses_terminal_missing",
+        "upstream_error_code_hint": "request_timeout",
+        "upstream_error_type_hint": "server_error",
+        "upstream_error_message_class": "stream_incomplete",
+        "retryable_unknown_stream": true,
+        "retry_record_durable": true,
+        "retry_of_unknown_stream": false,
+        "response_bytes_seen": 45483,
+        "forwarded_response_bytes": 0,
+        "response_completed": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cached_input_tokens": null,
+        "input_tokens_reservation": 142330,
+        "output_tokens_reservation": 24576
+      },
+      "successors": [
+        {
+          "attempt": 173,
+          "state": "completed",
+          "admitted_at_ms": 1791524500751,
+          "finished_at_ms": 1791524673190,
+          "request_sha256": "bb2c910bb2652114d718bdde0e039591e3f37ed4b0aa77dd8602e58b3e262031",
+          "upstream_status_code": 200,
+          "last_sse_event_type": "response.completed",
+          "local_error_code": null,
+          "upstream_error_code_hint": null,
+          "upstream_error_type_hint": null,
+          "upstream_error_message_class": null,
+          "retryable_unknown_stream": null,
+          "retry_record_durable": null,
+          "retry_of_unknown_stream": true,
+          "response_bytes_seen": 248519,
+          "forwarded_response_bytes": 248465,
+          "response_completed": true,
+          "input_tokens": 39437,
+          "output_tokens": 9433,
+          "cached_input_tokens": 38400,
+          "input_tokens_reservation": 142330,
+          "output_tokens_reservation": 24576
+        }
+      ],
+      "durable_evidence": [
+        {
+          "attempt": 172,
+          "admitted_at_ms": 1791524454369,
+          "state": "usage_unknown",
+          "input_bytes": 138234,
+          "input_tokens_reservation": 142330,
+          "output_tokens_reservation": 24576,
+          "upstream_status_code": 200,
+          "last_sse_event_type": "error",
+          "local_error_code": "responses_terminal_missing",
+          "upstream_error_code_hint": "request_timeout",
+          "upstream_error_code_presence": "recognized",
+          "upstream_error_type_hint": "server_error",
+          "upstream_error_message_class": "stream_incomplete",
+          "upstream_error_message_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198",
+          "response_id_sha256": "18ebd646c800e73f8e79437c5e6f3dc72c4359c457f2b4573cabc5ea2fad5ac2",
+          "response_bytes_seen": 45483,
+          "max_sse_line_bytes_seen": 8601,
+          "stream_retry_chain_index": 0,
+          "retry_boundary": "buffered_function_inference",
+          "recorded_at_ms": 1791524500398
+        }
+      ],
+      "ledger_rows": [
+        {
+          "data": {
+            "admitted_at_ms": 1791524454369,
+            "attempt": 172,
+            "input_tokens_reservation": 142330,
+            "output_tokens_reservation": 24576,
+            "request_sha256": "bb2c910bb2652114d718bdde0e039591e3f37ed4b0aa77dd8602e58b3e262031",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": false,
+            "stream_retry_chain_index": 0
+          },
+          "kind": "admitted",
+          "previous_sha256": "673da0e3cd7f2b8ea65f426e9ff041a511a6de9812c03958e9e524bca1cd8185",
+          "recorded_at_ms": 1791524454369,
+          "sequence": 344,
+          "sha256": "a8fb843b77907a7e00ebd7276f460fbac4f256ede6af0b2ad23490e78da4dc79",
+          "version": 1
+        },
+        {
+          "data": {
+            "attempt": 172,
+            "finished_at_ms": 1791524500401,
+            "local_error_code": "responses_terminal_missing",
+            "response_completed": false,
+            "response_terminal_event": null,
+            "retry_record_durable": true,
+            "retryable_unknown_stream": true,
+            "state": "usage_unknown",
+            "upstream_error_code_hint": "request_timeout",
+            "upstream_error_code_presence": "recognized",
+            "upstream_error_message_class": "stream_incomplete",
+            "upstream_error_message_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198",
+            "upstream_error_type_hint": "server_error",
+            "upstream_status_code": 200
+          },
+          "kind": "finished",
+          "previous_sha256": "a8fb843b77907a7e00ebd7276f460fbac4f256ede6af0b2ad23490e78da4dc79",
+          "recorded_at_ms": 1791524500401,
+          "sequence": 345,
+          "sha256": "5e3f79788a475956b135e03796a03736496eaa127eb92245c38432f0596fb753",
+          "version": 1
+        },
+        {
+          "data": {
+            "admitted_at_ms": 1791524500751,
+            "attempt": 173,
+            "input_tokens_reservation": 142330,
+            "output_tokens_reservation": 24576,
+            "request_sha256": "bb2c910bb2652114d718bdde0e039591e3f37ed4b0aa77dd8602e58b3e262031",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": true,
+            "stream_retry_chain_index": 1
+          },
+          "kind": "admitted",
+          "previous_sha256": "5e3f79788a475956b135e03796a03736496eaa127eb92245c38432f0596fb753",
+          "recorded_at_ms": 1791524500751,
+          "sequence": 346,
+          "sha256": "ab8803ea6e84caa3c05f8bc430b051cf5a1b80f099cd037da3a6ef1e75b5cadf",
+          "version": 1
+        },
+        {
+          "data": {
+            "attempt": 173,
+            "cached_input_tokens": 38400,
+            "finished_at_ms": 1791524673182,
+            "input_tokens": 39437,
+            "output_tokens": 9433,
+            "response_completed": true,
+            "response_terminal_event": "response.completed",
+            "state": "completed",
+            "upstream_status_code": 200
+          },
+          "kind": "finished",
+          "previous_sha256": "ab8803ea6e84caa3c05f8bc430b051cf5a1b80f099cd037da3a6ef1e75b5cadf",
+          "recorded_at_ms": 1791524673182,
+          "sequence": 347,
+          "sha256": "70e600533145cf1eebf160eaea645b0cef9e5c2c8342b96bf72d9227a2c49a60",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "failed": {
+        "attempt": 392,
+        "state": "usage_unknown",
+        "admitted_at_ms": 1791531391518,
+        "finished_at_ms": 1791531513433,
+        "request_sha256": "92679f90e2ceee51b8cbc8c2dfac4d3952969acc10b04a797fe707f5bc05003b",
+        "upstream_status_code": 200,
+        "last_sse_event_type": "error",
+        "local_error_code": "responses_terminal_missing",
+        "upstream_error_code_hint": "request_timeout",
+        "upstream_error_type_hint": "server_error",
+        "upstream_error_message_class": "stream_incomplete",
+        "retryable_unknown_stream": true,
+        "retry_record_durable": true,
+        "retry_of_unknown_stream": false,
+        "response_bytes_seen": 95212,
+        "forwarded_response_bytes": 0,
+        "response_completed": false,
+        "input_tokens": null,
+        "output_tokens": null,
+        "cached_input_tokens": null,
+        "input_tokens_reservation": 134210,
+        "output_tokens_reservation": 24576
+      },
+      "successors": [
+        {
+          "attempt": 393,
+          "state": "completed",
+          "admitted_at_ms": 1791531513791,
+          "finished_at_ms": 1791531589767,
+          "request_sha256": "92679f90e2ceee51b8cbc8c2dfac4d3952969acc10b04a797fe707f5bc05003b",
+          "upstream_status_code": 200,
+          "last_sse_event_type": "response.completed",
+          "local_error_code": null,
+          "upstream_error_code_hint": null,
+          "upstream_error_type_hint": null,
+          "upstream_error_message_class": null,
+          "retryable_unknown_stream": null,
+          "retry_record_durable": null,
+          "retry_of_unknown_stream": true,
+          "response_bytes_seen": 304133,
+          "forwarded_response_bytes": 124429,
+          "response_completed": true,
+          "input_tokens": 35643,
+          "output_tokens": 4009,
+          "cached_input_tokens": 35328,
+          "input_tokens_reservation": 134210,
+          "output_tokens_reservation": 24576
+        }
+      ],
+      "durable_evidence": [
+        {
+          "attempt": 392,
+          "admitted_at_ms": 1791531391518,
+          "state": "usage_unknown",
+          "input_bytes": 130114,
+          "input_tokens_reservation": 134210,
+          "output_tokens_reservation": 24576,
+          "upstream_status_code": 200,
+          "last_sse_event_type": "error",
+          "local_error_code": "responses_terminal_missing",
+          "upstream_error_code_hint": "request_timeout",
+          "upstream_error_code_presence": "recognized",
+          "upstream_error_type_hint": "server_error",
+          "upstream_error_message_class": "stream_incomplete",
+          "upstream_error_message_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198",
+          "response_id_sha256": "e7dd366f2568a7815128e08c850c5c24bf278fbf9b5296dc8772e26bffe47a1a",
+          "response_bytes_seen": 95212,
+          "max_sse_line_bytes_seen": 8601,
+          "stream_retry_chain_index": 0,
+          "retry_boundary": "buffered_function_inference",
+          "recorded_at_ms": 1791531513429
+        }
+      ],
+      "ledger_rows": [
+        {
+          "data": {
+            "admitted_at_ms": 1791531391518,
+            "attempt": 392,
+            "input_tokens_reservation": 134210,
+            "output_tokens_reservation": 24576,
+            "request_sha256": "92679f90e2ceee51b8cbc8c2dfac4d3952969acc10b04a797fe707f5bc05003b",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": false,
+            "stream_retry_chain_index": 0
+          },
+          "kind": "admitted",
+          "previous_sha256": "8a5fffc795614d370eb79814a2dcd36a6e56228b8dc03d670df40b70975ac3a1",
+          "recorded_at_ms": 1791531391518,
+          "sequence": 784,
+          "sha256": "2ac3e50f8a8b43387b197616b6fb30bd099ae1dc238142711501ae020b97b4c4",
+          "version": 1
+        },
+        {
+          "data": {
+            "attempt": 392,
+            "finished_at_ms": 1791531513433,
+            "local_error_code": "responses_terminal_missing",
+            "response_completed": false,
+            "response_terminal_event": null,
+            "retry_record_durable": true,
+            "retryable_unknown_stream": true,
+            "state": "usage_unknown",
+            "upstream_error_code_hint": "request_timeout",
+            "upstream_error_code_presence": "recognized",
+            "upstream_error_message_class": "stream_incomplete",
+            "upstream_error_message_sha256": "97a222816560ad9ae8ec865fc44320cda0dc3299a28baea08a12dac259fd4198",
+            "upstream_error_type_hint": "server_error",
+            "upstream_status_code": 200
+          },
+          "kind": "finished",
+          "previous_sha256": "2ac3e50f8a8b43387b197616b6fb30bd099ae1dc238142711501ae020b97b4c4",
+          "recorded_at_ms": 1791531513433,
+          "sequence": 785,
+          "sha256": "5a4aade4c10bcfa0a4b10ae6658aec4d00040bf9312c516428d25eee771fb304",
+          "version": 1
+        },
+        {
+          "data": {
+            "admitted_at_ms": 1791531513791,
+            "attempt": 393,
+            "input_tokens_reservation": 134210,
+            "output_tokens_reservation": 24576,
+            "request_sha256": "92679f90e2ceee51b8cbc8c2dfac4d3952969acc10b04a797fe707f5bc05003b",
+            "retry_of_unknown_408": false,
+            "retry_of_unknown_stream": true,
+            "stream_retry_chain_index": 1
+          },
+          "kind": "admitted",
+          "previous_sha256": "5a4aade4c10bcfa0a4b10ae6658aec4d00040bf9312c516428d25eee771fb304",
+          "recorded_at_ms": 1791531513791,
+          "sequence": 786,
+          "sha256": "71eb50d3a55c7de099e79646666a5c61aa6ddd39981551052aca6a4fdff9849c",
+          "version": 1
+        },
+        {
+          "data": {
+            "attempt": 393,
+            "cached_input_tokens": 35328,
+            "finished_at_ms": 1791531589763,
+            "input_tokens": 35643,
+            "output_tokens": 4009,
+            "response_completed": true,
+            "response_terminal_event": "response.completed",
+            "state": "completed",
+            "upstream_status_code": 200
+          },
+          "kind": "finished",
+          "previous_sha256": "71eb50d3a55c7de099e79646666a5c61aa6ddd39981551052aca6a4fdff9849c",
+          "recorded_at_ms": 1791531589763,
+          "sequence": 787,
+          "sha256": "da6a97b4fbe76cd05136b734ed3d5b591f5cbec881c2cf563b0319d11db42001",
+          "version": 1
+        }
+      ]
+    }
+  ],
+  "retained_finished_unknown_input": 653175,
+  "retained_finished_unknown_output": 122880,
+  "retry_count": 5,
+  "non_retryable_unknown": false,
+  "budget_exceeded": false,
+  "native_recovered_stages": [
+    {
+      "kind": "stage",
+      "record": {
+        "attempts": 2,
+        "call_seq": 11,
+        "format_retries": 0,
+        "outcome": "Recovered",
+        "transport_retries": 1
+      },
+      "transport": 0
+    },
+    {
+      "kind": "stage",
+      "record": {
+        "attempts": 2,
+        "call_seq": 30,
+        "format_retries": 0,
+        "outcome": "Recovered",
+        "transport_retries": 1
+      },
+      "transport": 0
+    },
+    {
+      "kind": "stage",
+      "record": {
+        "attempts": 2,
+        "call_seq": 97,
+        "format_retries": 0,
+        "outcome": "Recovered",
+        "transport_retries": 1
+      },
+      "transport": 0
+    },
+    {
+      "kind": "stage",
+      "record": {
+        "attempts": 2,
+        "call_seq": 168,
+        "format_retries": 0,
+        "outcome": "Recovered",
+        "transport_retries": 1
+      },
+      "transport": 0
+    },
+    {
+      "kind": "stage",
+      "record": {
+        "attempts": 2,
+        "call_seq": 289,
+        "format_retries": 1,
+        "known_usage": {
+          "attempts": 0,
+          "cache_write_input_tokens": 0,
+          "cached_input_tokens": 1536,
+          "input_tokens": 38026,
+          "output_tokens": 1013,
+          "retries": 0
+        },
+        "outcome": "Recovered",
+        "transport_retries": 0
+      },
+      "transport": 0
+    },
+    {
+      "kind": "stage",
+      "record": {
+        "attempts": 2,
+        "call_seq": 386,
+        "format_retries": 0,
+        "outcome": "Recovered",
+        "transport_retries": 1
+      },
+      "transport": 0
+    }
+  ]
+}

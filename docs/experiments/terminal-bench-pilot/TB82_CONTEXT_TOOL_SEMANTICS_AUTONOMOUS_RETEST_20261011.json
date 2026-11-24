@@ -1,0 +1,294 @@
+{
+  "current": {
+    "observed_at_ms": 1791726701355,
+    "identity": "tb82-autonomous-e2e-context-tool-semantics-20261011",
+    "status": "HOST_EXITED_AUDIT_REQUIRED",
+    "runtime": {
+      "task_id": "a7e850f5-137d-4397-8ef2-6804c31d8d73",
+      "run_id": "5663ef99-01fb-4b14-b7b6-5f4f009303cc",
+      "trial": "live-database-cutover__CTQueC4",
+      "seq": 3,
+      "timestamp_ms": 1791710273978
+    },
+    "last_typed": {
+      "seq": 9832,
+      "timestamp_ms": 1791725884507,
+      "type": "turn_completed"
+    },
+    "model_started": 400,
+    "model_used": 400,
+    "tool_started": 1325,
+    "tool_finished": 1325,
+    "pending_tools": 0,
+    "new_failed_tools": {},
+    "running_sessions": 0,
+    "new_session_transitions": [],
+    "session_transitions_omitted": 0,
+    "active_calls": 0,
+    "attempts": 401,
+    "last_attempt": {
+      "attempt": 401,
+      "state": "completed",
+      "admitted_at_ms": 1791725869935,
+      "finished_at_ms": 1791725883987,
+      "last_stream_activity_ms": 1791725883977,
+      "last_sse_event_type": "response.completed",
+      "local_error_code": null,
+      "response_buffer_mode": "bounded_coalesced_responses_v2",
+      "response_bytes_seen": 73443,
+      "forwarded_response_bytes": 45095,
+      "normalized_response_bytes": 45095,
+      "coalesced_delta_events": 111
+    },
+    "unknown_input_reserved": 142349,
+    "unknown_output_reserved": 24576,
+    "retry_count": 1,
+    "ledger_records": 804,
+    "critical": [],
+    "critical_omitted": 0,
+    "anomalies": [],
+    "frozen_drift": [],
+    "stall_candidate_needs_second_confirmation": false,
+    "changed": false,
+    "backlog_or_partial_line": false,
+    "desired_interval_minutes": 5,
+    "native_end": {
+      "approval_denied": false,
+      "cancellation_ack": null,
+      "cancellation_error": null,
+      "cancellation_requested": false,
+      "checkpoint_artifact": "checkpoint-1791725884727-f2b67661-189f-4b72-be2b-5cbee0b99c49.json",
+      "checkpoint_retention_error": null,
+      "checkpoint_saved": true,
+      "event_drain_complete": true,
+      "exit": 0,
+      "kind": "session_end",
+      "round_budget": false,
+      "runtime_actor_closed": false,
+      "schema": "agent.headless.v1",
+      "status": "completed",
+      "stop": "turn_completed",
+      "task_completed": false,
+      "task_id": "a7e850f5-137d-4397-8ef2-6804c31d8d73",
+      "task_id_at_start": "a7e850f5-137d-4397-8ef2-6804c31d8d73",
+      "task_id_observed": true,
+      "task_snapshot_error": null,
+      "task_state": "awaiting_operator_review"
+    },
+    "provider_receipt_present": true,
+    "host_exit": {
+      "identity": "tb82-autonomous-e2e-context-tool-semantics-20261011",
+      "exit_code": 0,
+      "error_type": null,
+      "finished_at_ms": 1791726156672,
+      "official_grade_source": "original Harbor trial result; host exit is not a grade"
+    },
+    "run_result_present": true,
+    "request_logging": {
+      "explicitly_enabled": true,
+      "files": 401,
+      "bytes": 53069121,
+      "start_evidence": {
+        "relative_path": "target/tb82-autonomous-e2e-context-tool-semantics-20261011/jobs/tb82-autonomous-e2e-context-tool-semantics-20261011/live-database-cutover__CTQueC4/agent/context-agent/state/debug/model-requests/model-request-e1deeb55-d0b8-4888-b2e2-b30f4ed9f0ad-000001.json",
+        "file_sha256": "ad0044646b41d7457cfa1e70eea02292de4b5b76085db63fa626ed2b9ad49147",
+        "request_sha256": "ad5a28d1591eb0d11c968a7a6eb787a76179d2a24476a54d8951d4f5dd7a6d7e",
+        "schema": "model_request_debug.v1",
+        "metadata": {
+          "context_approx_tokens": 0,
+          "context_materialization_id": 1,
+          "context_selected": 0,
+          "generation": 5,
+          "model_round": 1,
+          "operation_id": "ae5051a4-b8c8-47c1-8bd5-dd2f76809d8b",
+          "prompt_layout": "current_state_last",
+          "prompt_reuse_boundary": {
+            "message_count": 2,
+            "prefix_digest": "740edced00cacd65ec65a4f6da4beb65f1e6f6a6188f44010416db4aabc28938",
+            "version": 1
+          },
+          "run_id": "5663ef99-01fb-4b14-b7b6-5f4f009303cc",
+          "task_id": "a7e850f5-137d-4397-8ef2-6804c31d8d73",
+          "tool_surface_revision": 1,
+          "turn_id": "7a7517f6-c70e-4aac-a863-61755663757a"
+        },
+        "body_printed": false,
+        "actual_tool_semantics_preserved": true,
+        "initial_probe_assertion_corrected": "poll only in property annotation vs poll-only in root; both verified"
+      },
+      "body_printed": false
+    }
+  },
+  "status": "FINAL_AUDITED_GRADED_FAILED",
+  "startup": {
+    "prepared_at": "2026-10-11T09:15:26.026278+00:00",
+    "identity": "tb82-autonomous-e2e-context-tool-semantics-20261011",
+    "source_count": 518,
+    "source_manifest_sha256": "07785faec895b4972a581749bc27f46db2c281e36aae2f10d329967335df996e",
+    "plan_sha256": "c90f996f92385a86674ced148b33d3983b46281b221f0985aed5de803c4c17ac",
+    "elf_sha256": "cf76be2b413b6507da7d5b0834eee6d45682bc8c70821efaabe6f66b4a9f3191",
+    "windows_task_name": "ContextAgent-E2E-24db1499a7b1667c7c28f92a",
+    "windows_host_root": "target/windows-host-24db1499a7b1667c7c28f92a",
+    "linux_unit": "context-agent-e2e-24db1499a7b1667c7c28f92a.service",
+    "supplier_calls_so_far": 0,
+    "metadata_tcp_check_only": true,
+    "harbor_schema_validated": true,
+    "original_source_files": 40,
+    "controllers": 7,
+    "grants": 10,
+    "old_resources_preserved": true,
+    "restored_candidate": false,
+    "external_application_probe": false,
+    "budgets": {
+      "max_decisions": 400,
+      "max_attempts": 460,
+      "input_cap": 16000000,
+      "output_cap": 3276800,
+      "agent_wall_seconds": 28800
+    },
+    "runtime": {
+      "task_id": "a7e850f5-137d-4397-8ef2-6804c31d8d73",
+      "run_id": "5663ef99-01fb-4b14-b7b6-5f4f009303cc",
+      "trial": "live-database-cutover__CTQueC4",
+      "seq": 3,
+      "timestamp_ms": 1791710273978
+    },
+    "runtime_started_shanghai": "2026-10-11T17:17:53.978000+08:00",
+    "status": "RUNTIME_STARTED_UNGRADED",
+    "request_log_start": {
+      "relative_path": "target/tb82-autonomous-e2e-context-tool-semantics-20261011/jobs/tb82-autonomous-e2e-context-tool-semantics-20261011/live-database-cutover__CTQueC4/agent/context-agent/state/debug/model-requests/model-request-e1deeb55-d0b8-4888-b2e2-b30f4ed9f0ad-000001.json",
+      "file_sha256": "ad0044646b41d7457cfa1e70eea02292de4b5b76085db63fa626ed2b9ad49147",
+      "request_sha256": "ad5a28d1591eb0d11c968a7a6eb787a76179d2a24476a54d8951d4f5dd7a6d7e",
+      "schema": "model_request_debug.v1",
+      "metadata": {
+        "context_approx_tokens": 0,
+        "context_materialization_id": 1,
+        "context_selected": 0,
+        "generation": 5,
+        "model_round": 1,
+        "operation_id": "ae5051a4-b8c8-47c1-8bd5-dd2f76809d8b",
+        "prompt_layout": "current_state_last",
+        "prompt_reuse_boundary": {
+          "message_count": 2,
+          "prefix_digest": "740edced00cacd65ec65a4f6da4beb65f1e6f6a6188f44010416db4aabc28938",
+          "version": 1
+        },
+        "run_id": "5663ef99-01fb-4b14-b7b6-5f4f009303cc",
+        "task_id": "a7e850f5-137d-4397-8ef2-6804c31d8d73",
+        "tool_surface_revision": 1,
+        "turn_id": "7a7517f6-c70e-4aac-a863-61755663757a"
+      },
+      "body_printed": false,
+      "actual_tool_semantics_preserved": true,
+      "initial_probe_assertion_corrected": "poll only in property annotation vs poll-only in root; both verified"
+    },
+    "supervision": {
+      "automation_id": "tb82",
+      "status": "ACTIVE",
+      "normal_minutes": 10,
+      "long_task_minutes": 15,
+      "anomaly_minutes": 5
+    },
+    "actual_validation_observation_projected": false,
+    "docker_before": {
+      "containers": 55,
+      "volumes": 55,
+      "networks": 14
+    },
+    "protected_history_files": 197
+  },
+  "remaining_repair": "native invocation observation facts stripped at Core output normalization; scheduled authorized follow-up after frozen run audit",
+  "final_audit": "TB82_FINAL_AUDIT_20261011.json",
+  "original_reward": 0.0,
+  "ctrf": null,
+  "comparison_prior": {
+    "prior": {
+      "model_started": 400,
+      "tool_started": 1159,
+      "failed_tool_results": 89,
+      "full_arguments_extra_repeats": 331,
+      "extra_repeat_ratio": 0.28559102674719583,
+      "successful_reads": 445,
+      "same_revision_range_read_extra_repeats": 233,
+      "read_motives": {
+        "first": 9,
+        "descriptor-only": 19,
+        "body-visible-current": 136,
+        "checked-fresh": 84,
+        "needs-revalidation": 168,
+        "protocol-checkpoint-body-missing": 29
+      },
+      "typed_span_seconds": 19299.06
+    },
+    "tb82": {
+      "model_started": 400,
+      "tool_started": 1325,
+      "failed_tool_results": 56,
+      "full_arguments_extra_repeats": 497,
+      "extra_repeat_ratio": 0.3750943396226415,
+      "non_session_repeat_ratio": 0.33574007220216606,
+      "successful_reads": 418,
+      "same_revision_range_read_extra_repeats": 287,
+      "read_motives": {
+        "first": 8,
+        "descriptor-only": 12,
+        "needs-revalidation": 240,
+        "body-visible-current": 103,
+        "checked-fresh": 43,
+        "protocol-checkpoint-body-missing": 12
+      },
+      "typed_span_seconds": 15610.529
+    },
+    "original_grades": {
+      "prior": {
+        "tests": 18,
+        "passed": 17,
+        "failed": 1,
+        "skipped": 0,
+        "pending": 0,
+        "other": 0,
+        "start": 1791674179599,
+        "stop": 1791674184834
+      },
+      "tb82": null
+    },
+    "interpretation": "single fresh runs with different autonomous trajectories; no causal cost or token saving claim"
+  },
+  "request_log_summary": {
+    "files": 401,
+    "bytes": 53069121,
+    "all_json_and_request_sha_verified": true,
+    "all_task_run_metadata_matched": true,
+    "unique_model_rounds": 400,
+    "unique_operations": 400,
+    "repeated_logical_rounds": {
+      "26": 2
+    },
+    "body_printed": false,
+    "wire_request_or_admission_proof": false
+  },
+  "read_feedback_statistics": {
+    "candidate_reads": 820,
+    "rendered_rows": 423,
+    "rendered_reads": 503,
+    "revalidated_after_unknown": 468,
+    "withheld_unrevalidated": 67,
+    "withheld_changed": 146,
+    "packing_omitted_rounds": 0
+  },
+  "supervision": {
+    "automation_id": "tb82",
+    "status": "DELETED",
+    "audit_json_saved_before_deletion": true,
+    "markdown_backfilled_after_deletion": "first MD writer hit Windows long path; final JSON had already been saved; corrected absolute long path"
+  },
+  "native_fact_channel": {
+    "actual_native_output_stamps": 0,
+    "actual_typed_fact_envelopes": 0,
+    "logical_request_presence": {
+      "validation_observations": 0,
+      "coverage_boundary": 401
+    },
+    "gap": "Core take_runtime_diagnosis strips reserved native facts; frozen run cannot prove repaired chain"
+  },
+  "ctrf_status": "not_executed_fresh_start_health_gate"
+}

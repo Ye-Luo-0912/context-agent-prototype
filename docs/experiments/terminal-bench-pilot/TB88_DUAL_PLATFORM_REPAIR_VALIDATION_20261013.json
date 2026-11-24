@@ -1,0 +1,511 @@
+{
+  "schema": "tb88.current-dual-platform-validation.v1",
+  "status": "DUAL_PLATFORM_NATIVE_AND_ORIGINAL_IMAGE_ABI_VALIDATED_PAID_NOT_GRADED",
+  "user_scope": "Continue the requested repairs, complete Linux validation and one authorized fresh original-task paid retest.",
+  "windows_current_repair_report_sha256": "98342cc80ecd5994bb169a612beaed66f315c580ffe520ee58c3cd17a0779956",
+  "windows_checks": {
+    "sse_wire_budget": {
+      "passed": 25,
+      "failed": 0,
+      "log": "sse-final-v2.log"
+    },
+    "real_relay_to_next_http": "4 MiB item retained through actual local relay and next real HTTP request; SHA identical, usage settled, reservations zero, provider0.",
+    "above8MiB_unknown_wire_metadata": "More than 9 MiB valid serialized metadata preserved; individual event remains below8MiB and transport bounded32MiB.",
+    "affected_ledger_stream_retry": {
+      "passed": 85,
+      "failed": 0,
+      "batches": [
+        {
+          "passed": 78,
+          "invocation_import_errors": 1,
+          "log": "relay-affected-v2.log"
+        },
+        {
+          "passed": 7,
+          "invocation_import_errors": 0,
+          "log": "stream-completion-final.log"
+        }
+      ],
+      "note": "Combined module-path invocation passed 78 real cases but could not import the seven stream cases. Their standard discovery invocation then passed all seven; import-error evidence retained."
+    },
+    "earlier_related_suite": {
+      "passed": 85,
+      "failed": 0,
+      "log": "relay-affected-final.log"
+    },
+    "contracts_lib": {
+      "passed": 210,
+      "failed": 0
+    },
+    "core_lib": {
+      "passed": 163,
+      "failed": 0
+    },
+    "conformance_lib": {
+      "passed": 16,
+      "failed": 0
+    },
+    "runtime_lib": {
+      "passed": 506,
+      "failed": 0,
+      "ignored": 1
+    },
+    "child_environment": {
+      "passed": 8,
+      "failed": 0
+    },
+    "changed_native_schema": {
+      "passed": 2,
+      "failed": 0
+    },
+    "session_prompt_projection": {
+      "passed": 6,
+      "failed": 0
+    },
+    "provider_responses_mapping": {
+      "passed": 31,
+      "failed": 0
+    },
+    "actual_headless_native": {
+      "passed": 7,
+      "failed": 0,
+      "log": "native-all-final.log"
+    },
+    "foreign_facts_core_broker": {
+      "passed": 4,
+      "failed": 0
+    },
+    "workspace_clippy_all_targets_deny_warnings": "passed",
+    "fmt_check": "passed",
+    "diff_check": "passed",
+    "document_consistency": "passed",
+    "cold_dependency_fixture": "Real child succeeds with inherited synthetic MYSQL_USER, fails when starting environment is replaced, and succeeds for the standalone fixture. No original candidate was changed.",
+    "native_environment_fact": "Actual Core+OutputBroker+Native inherited and clean process calls, clean nullable session start/poll, actual next-request typed environment scope passed; foreign forged false environment context stripped.",
+    "linux": "WSL /bin/true returned Wsl/Service/E_ACCESSDENIED in current restricted context; no Linux run/new Linux ELF claimed."
+  },
+  "linux_checks": {
+    "contracts": {
+      "passed": 210,
+      "failed": 0,
+      "ignored": 0
+    },
+    "core": {
+      "passed": 163,
+      "failed": 0,
+      "ignored": 0
+    },
+    "conformance": {
+      "passed": 16,
+      "failed": 0,
+      "ignored": 0
+    },
+    "child_environment": {
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    "process_schema": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "session_schema": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "runtime": {
+      "passed": 508,
+      "failed": 0,
+      "ignored": 1
+    },
+    "foreign_facts_core_broker": {
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    "actual_native": {
+      "passed": 7,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "nested_environment_fixture_results": [
+    {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "validation_recorder_initial_assumption": "Initial recorder expected only nine result lines, but real nested child fixtures also emitted summaries. Recorder adapted; no test or production behavior changed.",
+  "linux_commands": [
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-contracts",
+        "--lib",
+        "--quiet"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-core",
+        "--lib",
+        "--quiet"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-conformance",
+        "--lib",
+        "--quiet"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "tool-runtime",
+        "--lib",
+        "child_env",
+        "--quiet"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "tool-runtime",
+        "--lib",
+        "process_schema",
+        "--quiet"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "tool-runtime",
+        "--lib",
+        "session_schema",
+        "--quiet"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-runtime",
+        "--lib",
+        "--quiet"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-compose",
+        "--test",
+        "native_fact_channel",
+        "--quiet"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "cargo",
+        "test",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-tui",
+        "--test",
+        "native_fact_channel",
+        "--quiet",
+        "--",
+        "--test-threads",
+        "1"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "cargo",
+        "build",
+        "--offline",
+        "--locked",
+        "-p",
+        "agent-tui",
+        "--bin",
+        "agent-tui",
+        "--quiet"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "build": {
+    "schema": "tb88.current-transport-environment-build.v1",
+    "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+    "binary_relative": "target/tb88-native-transport-environment-20261013/bin/agent-tui",
+    "bytes": 75197224,
+    "sha256": "a48836904a6e979880de12f955748f5b358a76e963e97a24785b196eb3a5c611",
+    "source_files": 520,
+    "source_manifest_sha256": "9853a93a477336d2982dcd31b1365ea1f8d8cc6b16a12684b3696aae9d90bdfb",
+    "checks": [
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--offline",
+          "--locked",
+          "-p",
+          "agent-contracts",
+          "--lib",
+          "--quiet"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--offline",
+          "--locked",
+          "-p",
+          "agent-core",
+          "--lib",
+          "--quiet"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--offline",
+          "--locked",
+          "-p",
+          "agent-conformance",
+          "--lib",
+          "--quiet"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--offline",
+          "--locked",
+          "-p",
+          "tool-runtime",
+          "--lib",
+          "child_env",
+          "--quiet"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--offline",
+          "--locked",
+          "-p",
+          "tool-runtime",
+          "--lib",
+          "process_schema",
+          "--quiet"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--offline",
+          "--locked",
+          "-p",
+          "tool-runtime",
+          "--lib",
+          "session_schema",
+          "--quiet"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--offline",
+          "--locked",
+          "-p",
+          "agent-runtime",
+          "--lib",
+          "--quiet"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--offline",
+          "--locked",
+          "-p",
+          "agent-compose",
+          "--test",
+          "native_fact_channel",
+          "--quiet"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "--offline",
+          "--locked",
+          "-p",
+          "agent-tui",
+          "--test",
+          "native_fact_channel",
+          "--quiet",
+          "--",
+          "--test-threads",
+          "1"
+        ],
+        "exit_code": 0
+      },
+      {
+        "command": [
+          "cargo",
+          "build",
+          "--offline",
+          "--locked",
+          "-p",
+          "agent-tui",
+          "--bin",
+          "agent-tui",
+          "--quiet"
+        ],
+        "exit_code": 0
+      }
+    ],
+    "original_image_abi_exit_code": 0,
+    "original_image_id": "sha256:dbd2997e95d6bdde237f94cefb8cdc45ef5c7bbd44ecde02052a6dffcde14054",
+    "network": "none",
+    "supplier_calls": 0,
+    "old_frozen_binary_overwritten": false
+  },
+  "source_files_verified": 520,
+  "source_manifest_sha256": "99967ebb20302de7a6187273987906970b99379214fcae73dbf7efb3cbb04a97",
+  "old_reports_verified": 328,
+  "frozen_plan_sha256": "4327e6faec3fb7fdf4e1b148d5bd72c333b7e7e058dafd33c28989c6acf616ed",
+  "identity": "tb88-autonomous-e2e-transport-environment-20261013",
+  "new_test_budgets": {
+    "max_decisions": 400,
+    "max_attempts": 460,
+    "input_cap": 16000000,
+    "output_cap": 3276800,
+    "agent_wall_seconds": 28800
+  },
+  "supplier_calls_during_validation": 0,
+  "paid_grade": null,
+  "actual_runtime_identity": null,
+  "fresh_original_environment": true,
+  "prior_candidate_or_feedback_imported": false,
+  "old_unknown_refunded_or_replayed": false,
+  "remote_ci_ran": false,
+  "logs": {
+    "linux-current-checks.log": {
+      "bytes": 3617,
+      "sha256": "13b06b53a6838a3deefe5282cc50d3e243202e8c9c27567e78f3ab941a107070"
+    },
+    "original-image-abi.log": {
+      "bytes": 2344,
+      "sha256": "09c5479bc2e37dd49b282f6f1db22a50d395ed13b9740a91dee376ac1090c397"
+    }
+  },
+  "limits": [
+    "Local loopback and Native tests are not original-task business quality proof.",
+    "Clear environment does not rebuild a filesystem/database or establish deployment version/coverage.",
+    "No supplier invoice, stable account route or causal cost-savings claim."
+  ]
+}

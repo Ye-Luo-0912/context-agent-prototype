@@ -1,0 +1,363 @@
+{
+  "schema": "tb91.report-guidance-projection-gap.v1",
+  "status": "ACTUAL_LOGICAL_PROJECTION_GAP_CONFIRMED_FROZEN_WINDOW_UNCHANGED",
+  "runtime": {
+    "task_id": "0d885f19-e51c-47d7-8093-6ca349aeb831",
+    "run_id": "902ebf30-f676-4767-b3c6-b30992a8fd36",
+    "trial": "live-database-cutover__nhNkGqs",
+    "seq": 3,
+    "timestamp_ms": 1791957324810
+  },
+  "observed_at_ms": 1791957855906,
+  "requests": [
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000001.json",
+      "file_sha256": "b9202c792d3d37d5d262ee4c5a73c4b3270819e0736503ee6d78ffcbd9ab279f",
+      "request_sha256": "832e16d804fea081cea248938186496e94e224df120aacc5e15dc0141011e434",
+      "model_round": 1,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000002.json",
+      "file_sha256": "14e119f4f1511e40cba528736d8aa29b506b5087ce694e09169253c2c07b1579",
+      "request_sha256": "04c7ad5d2c5e826701c9f3d7af1bb9e434a5c5bc813b6f3328395e732f7b4bad",
+      "model_round": 2,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000003.json",
+      "file_sha256": "16a61dd14ba194d8372853fcfc1543987e72b1ebe0f3131b3fb91d65ca07dd84",
+      "request_sha256": "9525d6fa0694b6a12e170c8569d5766b73a543be4ddb709d819182cfb3a1424e",
+      "model_round": 3,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000004.json",
+      "file_sha256": "0221cbfada837e8115b2a166066ef375710f8ad9598c7526a52fe94013515b39",
+      "request_sha256": "2a7af90bce80795ae926c03b35843106e46b7ea4a0bd7db787b3998eaeb27608",
+      "model_round": 4,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000005.json",
+      "file_sha256": "4a74ec0c4e8e6c183231a81ec837fc6e34b379bac6d402a25712cd95ab996c47",
+      "request_sha256": "b30f5872ad3f9f31ef69d4af10d37fea1288a3e3dca0cced0446cfbd57730641",
+      "model_round": 5,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000006.json",
+      "file_sha256": "054086c63db826d956c60d52b85dfc9c2549403b61d3b5c3fd641e2b754b549e",
+      "request_sha256": "2ac487aad67ff44048b253047970467813be46392e2ff2155aac0f22abadc918",
+      "model_round": 6,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000007.json",
+      "file_sha256": "ca65cd081f5ee111c38d32a9a21434a148b11c60d22f7a6eb432657056dea02f",
+      "request_sha256": "131cc0ab6f41c2ad3201a32d6505e184b841805655768148365a59e2a8bcb3f0",
+      "model_round": 7,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000008.json",
+      "file_sha256": "6a0515b34b36888c077aa2c567375b9d40b5e5fc3c285860407dc57a02ea86ce",
+      "request_sha256": "fe403e659eaf9ad4920eab5dabf9cf4e4058c16e3b49133c6b50dd2d248bba06",
+      "model_round": 8,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000009.json",
+      "file_sha256": "73b3d68e5903fc0b30aef808bc213894946e01fb849d0ae5ca4f9067b6eb6e3b",
+      "request_sha256": "9435f85363fbeec5bf2732a11e9c88a418786d6ddcd694ac441c28c19e0dc874",
+      "model_round": 9,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000010.json",
+      "file_sha256": "b74a77062931459ece2b5c6f6a5e21466b6d5bc666ad6ed13261a2b17bf1b924",
+      "request_sha256": "3f1660ce781b19fa5b67373a1ac1f5352e2cfe3e5eb6e408fe9e3410abf6fffb",
+      "model_round": 10,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000011.json",
+      "file_sha256": "6b9530baf48c1eaa6fbc351b67bb9507d77a8ca768aef2be614cdb7a6ef112f2",
+      "request_sha256": "d98c82c11013f168fabb7c5bb6695ff9c0d31a75c07949911d74c74e0a32f010",
+      "model_round": 11,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000012.json",
+      "file_sha256": "5628c7c14d422a180b4bc7967643f00329b0db9cfc9407b16467f1661156a811",
+      "request_sha256": "efbd8b109dd8e2338395ace91d38d34b1a21ff492cc9fc37f316e8770de53aa1",
+      "model_round": 12,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000013.json",
+      "file_sha256": "0ea1ba95e9f01ae0c1dfd013e1935a258a77dc7f0c884d6e217fc0bffbddc8d5",
+      "request_sha256": "ad48819ac800fac7a7a13a7413579413b93560b7058975ab523558b536bbbd85",
+      "model_round": 13,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000014.json",
+      "file_sha256": "fe35c623d541f52ef3fa8a93ecfa1dbac4dff3bc08bb86e89e9e84c6507386fa",
+      "request_sha256": "58f55b67c5176aa3ac0c19a15f6a6412b7002546d5852fdb1fa80b962610c04e",
+      "model_round": 14,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000015.json",
+      "file_sha256": "6f498e704de5947e689d785835236412c5a8bc946db53d2ff3e9d54821d9a437",
+      "request_sha256": "dd48ede08df1e511a7deb09efb0aae78a0763bafcc9712c7e5cf281dd8ea53c3",
+      "model_round": 15,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    },
+    {
+      "file": "model-request-63a9ed08-bac8-42f6-b508-207f4b260508-000016.json",
+      "file_sha256": "fef60de3e8ff5277d8e66a7f0db08602c66bdbe135f8cebc4e361c0aaf11e4eb",
+      "request_sha256": "bf2978fa55902330c653d8d65597c7bd75462ca095aba856a15630e68676a7cb",
+      "model_round": 16,
+      "specs": [
+        {
+          "name": "process.run",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 0
+        },
+        {
+          "name": "process.session",
+          "description_chars": 96,
+          "report_token_in_spec": false,
+          "root_schema_description_chars": 278
+        }
+      ],
+      "report_token_in_public_messages": false
+    }
+  ],
+  "all_json_sha_task_run_verified": true,
+  "cause": "ToolSpec.compact_for_model_surface truncates narrative description to96 chars; call-semantic rules must be in preserved root input_schema.description",
+  "code_refs": [
+    "crates/agent-contracts/src/tool.rs:715",
+    "crates/tool-runtime/src/tools/process.rs:729",
+    "crates/tool-runtime/src/tools/session.rs:463"
+  ],
+  "native_functionality_fixture_pass_does_not_prove_model_saw_protocol": true,
+  "paid_window_source_or_controls_changed": false,
+  "bodies_printed": false,
+  "ciphertext_decrypted": false,
+  "final_wire_or_bill_proof": false,
+  "required_fix": "Move report guidance to root schema descriptions and assert its presence in actual Native HTTP tool parameters after surface compaction."
+}

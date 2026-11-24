@@ -1,0 +1,275 @@
+{
+  "schema": "tb82.root_reassessment.v1",
+  "status": "LOWER_LAYER_DEFECTS_REPRODUCED_BUSINESS_CAUSAL_WEIGHTS_UNPROVEN",
+  "client_date": "2026-10-12",
+  "observed_at_ms": 1791735149831,
+  "previous_conclusion_revised": "EOF no_exact_match is a terminal incident, not a demonstrated unique cause of the earlier global stall; durable failure reminders alone are insufficient",
+  "confirmed_findings": [
+    {
+      "priority": "P0",
+      "issue": "Post-spawn output text becomes no-execution classification and stale Fresh knowledge",
+      "original_trial_evidence": {
+        "round": 302,
+        "output_seq": 7465,
+        "frontier_seq": 7467,
+        "process_exit": 1,
+        "actual_error": "statistics.StatisticsError",
+        "nested_output": "HTTP 404 Not Found",
+        "classified": "command_unavailable"
+      },
+      "code_chain": [
+        "tools/mod.rs classify_process_outcome -> looks_unavailable scans arbitrary tail",
+        "ToolFailureClass::CommandUnavailable.nothing_executed=true",
+        "ToolOutput::mutation_footprint -> None",
+        "freshness/revalidation does not invalidate or hash-check the actually changed source"
+      ],
+      "native_case": {
+        "schema": "native.process_classification_diagnosis.v1",
+        "native_exit": 0,
+        "requests": 3,
+        "supplier_requests": 0,
+        "only_disposable_fixture_modified": true,
+        "process_spawned_and_exited": true,
+        "process_exit": 1,
+        "host_reported_outcome": "completed",
+        "core_failure_class": "command_unavailable",
+        "core_recovery_hint": "The command is not available in this shell; pick another command or process.run.",
+        "workspace_file_really_changed": true,
+        "original_digest": "1bb5a8073ce0186314d13831617ed697b913df1d1fec5d8fee8e516a010a038f",
+        "actual_new_digest": "340ae1d09ebb267787136cf49adb218a32dc284ac9394633e827111ca906937f",
+        "retained_digest": "1bb5a8073ce0186314d13831617ed697b913df1d1fec5d8fee8e516a010a038f",
+        "retained_freshness": "fresh",
+        "workspace_revision": 0,
+        "last_frontier": {
+          "type": "execution_frontier",
+          "delta": "no_progress",
+          "actions_since_frontier_advance": 1,
+          "actions_since_delivery_advance": 2,
+          "evidence_revision": 1,
+          "invalidated": 0,
+          "settlement": null
+        },
+        "false_fresh_fact_after_executed_mutation": true,
+        "limitations": [
+          "Mechanism reproduction; no original application or paid provider operation"
+        ]
+      },
+      "native_control": {
+        "schema": "native.process_classification_diagnosis.v1",
+        "variant": "control_without_not_found",
+        "native_exit": 0,
+        "requests": 3,
+        "supplier_requests": 0,
+        "only_disposable_fixture_modified": true,
+        "process_spawned_and_exited": true,
+        "process_exit": 1,
+        "host_reported_outcome": "completed",
+        "core_failure_class": "process_exit",
+        "core_recovery_hint": "Inspect the bounded output and fix the command or code.",
+        "workspace_file_really_changed": true,
+        "original_digest": "1bb5a8073ce0186314d13831617ed697b913df1d1fec5d8fee8e516a010a038f",
+        "actual_new_digest": "340ae1d09ebb267787136cf49adb218a32dc284ac9394633e827111ca906937f",
+        "retained_digest": "340ae1d09ebb267787136cf49adb218a32dc284ac9394633e827111ca906937f",
+        "retained_freshness": "fresh",
+        "workspace_revision": 1,
+        "last_frontier": {
+          "type": "execution_frontier",
+          "delta": "world_invalidated_unknown",
+          "actions_since_frontier_advance": 1,
+          "actions_since_delivery_advance": 2,
+          "evidence_revision": 2,
+          "invalidated": 1,
+          "settlement": null
+        },
+        "false_fresh_fact_after_executed_mutation": false,
+        "limitations": [
+          "Mechanism reproduction; no original application or paid provider operation"
+        ]
+      },
+      "counterfactual": "same local file write/exit1; only printed diagnostic phrase changes. Not Found case retains old digest Fresh/world0; control ProcessExit invalidates world1 and retains actual new digest. Core permission bypass/unknown replay not claimed"
+    },
+    {
+      "priority": "P1",
+      "issue": "Model protocol continuation and public decision commentary are not retained across tool calls",
+      "code_chain": [
+        "ResponsesAccumulator keeps text/function calls/usage, ignores reasoning items and phase",
+        "ModelOutput has only content/tool_calls/usage",
+        "Actor tools path stores only calls; returned public commentary content is discarded",
+        "TurnFrame rebuilds empty assistant tool-call messages",
+        "Responses wire uses store=false with no reasoning replay/previous_response_id"
+      ],
+      "native_reproduction": {
+        "schema": "native.continuation_diagnosis.v1",
+        "native_exit": 0,
+        "requests": 2,
+        "supplier_requests": 0,
+        "original_benchmark_executed": false,
+        "synthetic_reasoning_item_and_commentary_sent": true,
+        "second_request_store": false,
+        "second_request_previous_response_id_present": false,
+        "second_input_types": [
+          "role_message",
+          "role_message",
+          "role_message",
+          "role_message",
+          "function_call",
+          "function_call_output",
+          "role_message",
+          "role_message",
+          "role_message"
+        ],
+        "reasoning_item_replayed": false,
+        "opaque_fixture_marker_replayed": false,
+        "public_commentary_marker_replayed_anywhere": false,
+        "public_commentary_as_assistant_message": false,
+        "assistant_phase_replayed": false,
+        "function_call_replayed": true,
+        "function_output_replayed": true,
+        "limits": [
+          "Mechanism reproduction only; no business-quality A/B or hidden-reasoning inspection"
+        ],
+        "private_log_bodies_printed": false
+      },
+      "original_trial_metadata": {
+        "attempts_with_opaque_reasoning_observed_in_largest_line": 397,
+        "opaque_bytes_lower_bound": 9254656,
+        "known_reasoning_tokens": 550578,
+        "known_output_tokens": 671114,
+        "known_reasoning_fraction": 0.8203941506212059,
+        "public_text_attempts": [
+          401
+        ],
+        "assistant_history_rows_summed_across_requests": 3752,
+        "nonempty_assistant_history_rows": 0
+      },
+      "limits": "TB82 supplied public text only at final attempt401, so public commentary loss is a reproduced general path defect, not an observed loss on every TB82 response. Logical logs are not original HTTP wire capture. Frozen suspect components match the tested current code. No decryption/inspection of hidden reasoning. Compatible endpoint semantics and repaired business-quality effects still need bounded verification"
+    },
+    {
+      "priority": "P1",
+      "issue": "Decision-facing task projection remains stale and poorly related to latest observations",
+      "evidence": {
+        "distinct_next_actions_after_update": 1,
+        "stale_next_action_request_count": 287,
+        "stale_next_action_from_round": 114,
+        "stale_next_action_to_round": 400,
+        "task_progress_update_round": 113,
+        "plan_says_current_mysql_while_some_tool_observations_report_postgres": true,
+        "same_request_examples": [
+          240,
+          241,
+          242,
+          250
+        ],
+        "historical_failed_module_probes_retained_at_end": true,
+        "later_successful_python_psycopg_import_commands": 15,
+        "original_goal_preserved": true,
+        "acceptance_criteria_count": 0,
+        "trusted_verification_count": 0
+      },
+      "limits": "Plan is a proposal, tool stdout is an observation; neither is authority to replace task truth or grant PASS. Contradictory observations must be dated/versioned rather than auto-flipped"
+    },
+    {
+      "priority": "P2",
+      "issue": "Context packing preserves mostly execution traces rather than a refreshed decision state",
+      "evidence": {
+        "median_total_message_chars_including_call_args": 118356,
+        "median_recent_protocol_character_fraction": 0.6552955343533949,
+        "role_message_count_median": 48,
+        "restored_body_requests": 367,
+        "median_nonempty_restored_body_chars": 23244,
+        "requests_with_exact_complete_body_duplicated_in_restore_and_retained_tool": 1,
+        "read_feedback_present_requests": 239,
+        "read_feedback_packing_omitted_rounds": 0,
+        "full_arguments_repeat_ratio": 0.3750943396226415
+      },
+      "limits": "Character metrics are not token/cost estimates. Most restored cache bodies are not exact duplicates of retained complete tool results. More cache or blanket tool bans are not demonstrated solutions"
+    }
+  ],
+  "trajectory_phases": [
+    {
+      "start_round": 1,
+      "end_round": 37,
+      "calls": 94,
+      "runtime_outcome_advances": 1,
+      "no_runtime_outcome_results": 93,
+      "unknown_invalidations": 56
+    },
+    {
+      "start_round": 38,
+      "end_round": 54,
+      "calls": 55,
+      "runtime_outcome_advances": 6,
+      "no_runtime_outcome_results": 49,
+      "unknown_invalidations": 20
+    },
+    {
+      "start_round": 55,
+      "end_round": 112,
+      "calls": 153,
+      "runtime_outcome_advances": 4,
+      "no_runtime_outcome_results": 149,
+      "unknown_invalidations": 74
+    },
+    {
+      "start_round": 113,
+      "end_round": 239,
+      "calls": 500,
+      "runtime_outcome_advances": 1,
+      "no_runtime_outcome_results": 499,
+      "unknown_invalidations": 254
+    },
+    {
+      "start_round": 240,
+      "end_round": 264,
+      "calls": 97,
+      "runtime_outcome_advances": 0,
+      "no_runtime_outcome_results": 97,
+      "unknown_invalidations": 30
+    },
+    {
+      "start_round": 265,
+      "end_round": 399,
+      "calls": 426,
+      "runtime_outcome_advances": 1,
+      "no_runtime_outcome_results": 425,
+      "unknown_invalidations": 248
+    }
+  ],
+  "fix_order": [
+    "Separate trusted pre-dispatch refusal from started-process failure. stdout text may offer diagnostic hints, never prove no effect. Test executed mutation plus printed misleading phrases and timeout/stop cases.",
+    "Add provider-scoped bounded typed continuation and retain returned public assistant commentary/phase in the Actor turn frame. Preserve Task/Run/turn/profile and cancellation/restore boundaries; never elevate opaque/provider data into Core authority. Maintain actual budget and request caps; no unbounded history replay.",
+    "Refresh decision state: current declared goal, pending action intent, actual result, unresolved conditions, evidence validity/version/time and a next experiment. Historical failures remain retrievable, do not compete forever as undated current blockers.",
+    "Then evaluate selective body/history packing and complete business quality with an explicitly authorized fresh bounded window."
+  ],
+  "official_sources": [
+    {
+      "title": "Reasoning models: Keeping reasoning items in context / Preserve reasoning without stored responses",
+      "url": "https://developers.openai.com/api/docs/guides/reasoning",
+      "guidance": "For stateless reasoning/tool continuations, preserve returned reasoning items; preserve public assistant phase/output when managing response items. General API guidance, not proof of actual gpt-6-luna gateway quality effect."
+    }
+  ],
+  "read_scope": "All401 logical requests machine-scanned; complete typed trajectory parsed. Selected message layers and actual actions inspected. Full relevant small functions/contracts read and larger caller sections locally read, not all repository. Current suspect components hash-match original TB82 freeze.",
+  "local_diagnostic_native_runs": 3,
+  "local_loopback_model_requests": 8,
+  "paid_provider_requests": 0,
+  "new_paid_trials": 0,
+  "original_runtime_control_commands": 0,
+  "source_changes": 0,
+  "original_evidence_and_reports_preserved": true,
+  "new_fixes_implemented": false,
+  "evidence_manifests": {
+    "component_hashes": "ae56035b40dd2a57cefe0b73acbf33d9d862182c37c5e75d10a47707b99daae9",
+    "message_map": "2c9b3ac6eb025b1aa9fbb7891daa41151751bcfb7d45ab75012480e88d801a43",
+    "round_actions": "c1672d92a385cf44d98225ce89f175b8efc8cb980496bf16c761413ecf94da8b",
+    "body_duplication": "41e3b21d4ba407e2c0fa87183739d3ba3ad73e2361b2bc9926068a2d613df353",
+    "continuation_case": "aba470032227e10a0d73575518d68444609af3e49ff09cf1577bc365a5c5abe6",
+    "classification_case": "fcebb4a058445e47fc9e1082a8f761c71ffa71cbf76da70d2eded43930889b09",
+    "classification_control": "35c15f534ee864862f176d89aa17f4a9c13ce7a265459d0bbd9b6541c156db76"
+  },
+  "local_case_paths": [
+    "target/tb82-root-reassessment-20261011/local-continuation-1791733715190248724/diagnosis.json",
+    "target/tb82-root-reassessment-20261011/local-classification-1791734132016613418/diagnosis.json",
+    "target/tb82-root-reassessment-20261011/local-classification-1791734658598666862/diagnosis.json"
+  ],
+  "private_full_request_bodies_printed_or_uploaded": false
+}

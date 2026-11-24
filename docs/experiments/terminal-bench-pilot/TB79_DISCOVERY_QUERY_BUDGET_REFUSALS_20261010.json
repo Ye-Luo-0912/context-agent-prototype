@@ -1,0 +1,73 @@
+{
+  "schema": "tb79.discovery_budget_refusal.v1",
+  "original_refusals": [
+    {
+      "run_id": "dc4f6e0f-d209-490a-be1d-d7d9df0489c7",
+      "seq": 6776,
+      "timestamp_ms": 1791564303163,
+      "event": {
+        "type": "tool_finished",
+        "output": {
+          "call_id": "call_hSobxz29hYZlW8BvT5DHXarh",
+          "tool_name": "context.manage",
+          "ok": false,
+          "summary": "discovery search refused: per-turn query budget exhausted",
+          "model_content": "at most 8 discovery searches are allowed in one user turn. Model decisions do not reset this user-turn limit. context.manage supports inspect/admit/fetch; use its own schema for required arguments. Use operations from that tool's current schema or already available tools. A refusal grants no new authority.",
+          "metadata": {
+            "code": "discovery.query_budget",
+            "executed": false,
+            "op": "search"
+          }
+        },
+        "facts": null
+      }
+    },
+    {
+      "run_id": "dc4f6e0f-d209-490a-be1d-d7d9df0489c7",
+      "seq": 6777,
+      "timestamp_ms": 1791564303163,
+      "event": {
+        "type": "tool_finished",
+        "output": {
+          "call_id": "call_nclLyJEVAt4UmGX7Kcr1Uzun",
+          "tool_name": "context.manage",
+          "ok": false,
+          "summary": "discovery search refused: per-turn query budget exhausted",
+          "model_content": "at most 8 discovery searches are allowed in one user turn. Model decisions do not reset this user-turn limit. context.manage supports inspect/admit/fetch; use its own schema for required arguments. Use operations from that tool's current schema or already available tools. A refusal grants no new authority.",
+          "metadata": {
+            "code": "discovery.query_budget",
+            "executed": false,
+            "op": "search"
+          }
+        },
+        "facts": null
+      }
+    },
+    {
+      "run_id": "dc4f6e0f-d209-490a-be1d-d7d9df0489c7",
+      "seq": 6778,
+      "timestamp_ms": 1791564303163,
+      "event": {
+        "type": "tool_finished",
+        "output": {
+          "call_id": "call_o634XqOMCoByiBsD2EwqjqhY",
+          "tool_name": "context.manage",
+          "ok": false,
+          "summary": "discovery search refused: per-turn query budget exhausted",
+          "model_content": "at most 8 discovery searches are allowed in one user turn. Model decisions do not reset this user-turn limit. context.manage supports inspect/admit/fetch; use its own schema for required arguments. Use operations from that tool's current schema or already available tools. A refusal grants no new authority.",
+          "metadata": {
+            "code": "discovery.query_budget",
+            "executed": false,
+            "op": "search"
+          }
+        },
+        "facts": null
+      }
+    }
+  ],
+  "tool_started_absent_for_refusals": true,
+  "query_not_executed": true,
+  "overall_token_budget_exceeded": false,
+  "root_budget_change": false,
+  "root_feedback": false
+}

@@ -1,0 +1,90 @@
+{
+  "status": "VALIDATED_ISOLATED_NOT_PROMOTED",
+  "scope": "Lower frozen future idle policy from1500 to180 seconds; wire relay values from locked plan instead of independent constants",
+  "idle_before_seconds": 1500,
+  "idle_after_seconds": 180,
+  "total_timeout_seconds": 1800,
+  "native_timeout_seconds": 1860,
+  "original_budgets_and_retries_unchanged": true,
+  "mechanism": "Socket read idle deadline; incoming bytes reset idle, absolute deadline remains independent",
+  "validation": {
+    "windows": {
+      "platform": "windows",
+      "tests": 111,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "success": true,
+      "log": "windows-focused-064438.log",
+      "real_model_calls": 0,
+      "modules": [
+        "test_terminal_bench_responsive_timeout",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_quota_suspension",
+        "test_terminal_bench_service_tier"
+      ],
+      "production_source_modified": false
+    },
+    "linux": {
+      "platform": "linux",
+      "tests": 111,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "success": true,
+      "log": "linux-focused-064441.log",
+      "real_model_calls": 0,
+      "modules": [
+        "test_terminal_bench_responsive_timeout",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_quota_suspension",
+        "test_terminal_bench_service_tier"
+      ],
+      "production_source_modified": false
+    }
+  },
+  "new_behavior_tests": 4,
+  "seconds_scaled_in_synthetic_tests": true,
+  "real_model_calls": 0,
+  "full_workspace_CI": false,
+  "production_source_modified": false,
+  "active_tb127_config_or_runtime_modified": false,
+  "original_source_files_sha_verified": 705,
+  "original_static_preparation_sha_verified": 36,
+  "production_prompt_and_argv_ast": {
+    "build_prompt_pipeline": "unchanged",
+    "build_agent_argv": "unchanged",
+    "make_config": "unchanged"
+  },
+  "promotion_candidate": [
+    {
+      "path": "scripts/terminal_bench_pilot/run_autonomous_e2e.py",
+      "before_exists": true,
+      "before_sha256": "ca6353842078db6f13c72a12aa196b2b155ede5e9401e03de4157b63ef60144a",
+      "after_sha256": "bbb8a4a3ff69270865cd52c89d07cad9be8b6f7d27c020e5441e9db23999210e",
+      "candidate": "experiment-evidence/tb128-responsive-timeout-repair-20261021/isolated-source/scripts/terminal_bench_pilot/run_autonomous_e2e.py"
+    },
+    {
+      "path": "scripts/tests/test_terminal_bench_responsive_timeout.py",
+      "before_exists": false,
+      "before_sha256": null,
+      "after_sha256": "cae7b1e10a5a00e8d72f54e19456760b792c4e41c113eae66823fb80bec0d10f",
+      "candidate": "experiment-evidence/tb128-responsive-timeout-repair-20261021/isolated-source/scripts/tests/test_terminal_bench_responsive_timeout.py"
+    }
+  ],
+  "limits": [
+    "This does not isolate the upstream EOF root cause.",
+    "No change to the already running TB127 timeout; it has no timeout hot reload.",
+    "Any incoming bytes reset idle, including SSE heartbeat comments; useful-progress watchdog was not added.",
+    "Unknown reservations and retry credits remain charged; shorter idle detection is not free retries."
+  ],
+  "at_utc": "2026-10-21T06:48:52.620517+00:00"
+}

@@ -1,0 +1,32 @@
+{
+  "model": "gpt-6-luna",
+  "reasoning_effort": "max",
+  "protocol": "responses",
+  "upstream": "http://127.0.0.1:8317/v1",
+  "upstream_is_local_gateway": true,
+  "prompt_sha256": "abbda26d16bbb84d537e755d2fc4d5e23e1818892d154599beb1603d67113e17",
+  "agent_binary_sha256": "cddf0bd46644bfdd3a9a4b633d75f8163fc67d303b480e01f69f71972d624da6",
+  "request_max_output_tokens": 16384,
+  "direct_attempt_limit": 1,
+  "agent_logical_limit": 4,
+  "agent_wire_attempt_limit": 6,
+  "order": [
+    "direct",
+    "agent"
+  ],
+  "samples_per_arm": 1,
+  "delivery_modes": {
+    "direct": "return SVG source, mechanical host extraction",
+    "agent": "native fs.write SVG then ordinary final"
+  },
+  "unchanged_system_prompts": false,
+  "direct_system_prompt": "omitted",
+  "agent_system_prompt": "production Runtime prompt and native tool schemas",
+  "sampling": "provider default; no explicit temperature",
+  "store": false,
+  "background": false,
+  "relay_idle_s": 1500,
+  "relay_absolute_s": 1800,
+  "native_request_s": 1860,
+  "note": "same model/effort/user prompt; framework/tool envelope differs; one sequential sample, not controlled population latency estimate"
+}

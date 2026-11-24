@@ -1,0 +1,193 @@
+{
+  "status": "MAGPIE_SINGLE_STREAM_PASSED_FULL_RETEST_FINAL_AUDITED_FAILED",
+  "recorded_at_utc": "2026-10-19T15:54:08.693685+00:00",
+  "magpie_version": "0.1.1293",
+  "magpie_binary_sha256": "de4c747c44319c5fd8f5ab925cada5a48e75ecb89bec39d5ed73bd29c93e9837",
+  "gateway": "http://127.0.0.1:3425/v1",
+  "model_route": "codex/gpt-6-luna",
+  "logical_model": "gpt-6-luna",
+  "reasoning_effort": "max",
+  "probe": {
+    "identity": "tb117-magpie-one-forward-20261019",
+    "status": "PASSED",
+    "gateway_forwards_limit": 1,
+    "automatic_retry": false,
+    "tool_execution_count": 0,
+    "original_benchmark_run": false,
+    "start_ms": 1792424549812,
+    "http_status": 200,
+    "terminal_completed": true,
+    "expected_tool_call": true,
+    "response_model": "gpt-6-luna",
+    "event_type_counts": {
+      "response.created": 1,
+      "response.in_progress": 1,
+      "response.output_item.added": 1,
+      "response.function_call_arguments.delta": 1,
+      "response.function_call_arguments.done": 1,
+      "response.output_item.done": 1,
+      "response.metadata": 1,
+      "response.completed": 1
+    },
+    "response_body_bytes": 61771,
+    "finished_ms": 1792424553416,
+    "gateway_forward_attempts": 1,
+    "relay_closed": true,
+    "active_calls_after_close": 0,
+    "input_known": 3694,
+    "cached_input_included": 0,
+    "output_known": 28,
+    "input_unknown_reserved": 0,
+    "output_unknown_reserved": 0,
+    "settings_unchanged": true,
+    "providers_unchanged": true,
+    "invoice_verified": false,
+    "matching_magpie_route_rows": 0
+  },
+  "route_correlation": [
+    {
+      "time": "2026-10-19T23:42:29.8892736+08:00",
+      "agent": "other",
+      "model": "codex/gpt-6-luna",
+      "effort": "max",
+      "provider": "codex",
+      "status": 200,
+      "ms": 3353,
+      "tokens": 3722,
+      "out": 28,
+      "done": true,
+      "ttft": 3256,
+      "time_ms": 1792424549889,
+      "tries_type": "list",
+      "tries_count": 1,
+      "tries": [
+        {
+          "model": "gpt-6-luna",
+          "status": 200,
+          "ms": 3340,
+          "done": true
+        }
+      ],
+      "flow_type": "int",
+      "flow_keys": null,
+      "request_id_sha256": "579f855913530ee58a0a4969ba9998d3861e7d07ac41b86473271fe817c9110b"
+    }
+  ],
+  "local_ledger": {
+    "mode": "recovered_accounting_evidence",
+    "identity": "tb117-magpie-one-forward-20261019",
+    "may_resume": false,
+    "valid_records": 4,
+    "last_sha256": "3c9c929d93953a8f35ce0ee696647ddd53849822e5e79a1e507fc25797030a91",
+    "counts_cover_only_valid_prefix": true,
+    "attempt_count_complete": true,
+    "ledger_error": null,
+    "admission_closed": true,
+    "usage_complete": true,
+    "requires_review": false,
+    "attempts_admitted": 1,
+    "attempts_settled": 1,
+    "stream_retry_reissues": 0,
+    "input_tokens_committed": 3694,
+    "cached_input_tokens_committed": 0,
+    "output_tokens_committed": 28,
+    "input_tokens_reserved": 0,
+    "output_tokens_reserved": 0,
+    "unresolved_attempts": [],
+    "limits": {
+      "input_cap": 24000,
+      "max_consecutive_unknown_attempts": 3,
+      "max_requests": 1,
+      "max_retryable_stream_retries": 0,
+      "max_stream_retries_per_request": 2,
+      "output_cap": 2048,
+      "reported_output_limit": 2048,
+      "reported_total_limit": 26048,
+      "requested_output": 512,
+      "retry_headroom_requests": 1
+    }
+  },
+  "wsl_preflight_observed": {
+    "http_status": 200,
+    "models_count": 42,
+    "qualified_original_model_available": true,
+    "model_inference_calls": 0,
+    "recorded_from_tool_result": true
+  },
+  "zero_forward_initializations": [
+    {
+      "directory": "experiment-evidence/tb117-magpie-route-validation-20261019",
+      "reason": "missing anonymous loopback requirement for strict relay",
+      "inference_calls": 0
+    },
+    {
+      "directory": "experiment-evidence/tb117-magpie-stream-check-20261019",
+      "reason": "anonymous relay disallows nonempty upstream credential",
+      "inference_calls": 0
+    }
+  ],
+  "initialization_failures_replayed_paid": false,
+  "invoice_verified": false,
+  "full_paid_retest_user_explicitly_authorized": true,
+  "full_paid_retest_identity": "tb118-autonomous-e2e-magpie-route-20261019",
+  "full_paid_retest_started": true,
+  "shared_magpie_config_changes": 0,
+  "proxy_node_changes": 0,
+  "old_unknown_replay_or_refund": false,
+  "limitations": [
+    "One small synthetic tool-only response is not an original-task quality or long-stream acceptance test.",
+    "Gateway1 and Magpie loggedtry1 are observed accounting boundaries, not a verified supplier invoice.",
+    "Magpie and oldgateway may use different credential/provider implementations; a single-window comparison cannot prove causal attribution."
+  ],
+  "delivery_recorded_at_utc": "2026-10-19T16:26:57.884917+00:00",
+  "free_validation": {
+    "windows": {
+      "modules": [
+        "test_terminal_bench_relay",
+        "test_terminal_bench_stream_completion",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_sse_wire_budget",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_candidate_continuation",
+        "test_terminal_bench_runtime_continuation"
+      ],
+      "tests_run": 161,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "passed": 160,
+      "supplier_calls": 0,
+      "log_sha256": "a4c46c75c931805799dcf31c3e6f25051cefb19c72bd50affd1b4fb487a1991c"
+    },
+    "linux": {
+      "modules": [
+        "test_terminal_bench_relay",
+        "test_terminal_bench_stream_completion",
+        "test_terminal_bench_inference_retry",
+        "test_terminal_bench_retry_gate",
+        "test_terminal_bench_retry_http",
+        "test_terminal_bench_attempt_ledger",
+        "test_terminal_bench_sse_wire_budget",
+        "test_terminal_bench_autonomous_e2e",
+        "test_terminal_bench_candidate_continuation",
+        "test_terminal_bench_runtime_continuation"
+      ],
+      "tests_run": 161,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "passed": 161,
+      "supplier_calls": 0,
+      "log_sha256": "83c71e85c1006c5730f5b63e3908bc65a7971098fef5acac942eff547bad0e7d"
+    }
+  },
+  "full_paid_retest": {
+    "identity": "tb118-autonomous-e2e-magpie-route-20261019",
+    "original_reward": 0,
+    "task_completed": false,
+    "final_report": "TB118_MAGPIE_RETEST_FINAL_20261019.md"
+  }
+}

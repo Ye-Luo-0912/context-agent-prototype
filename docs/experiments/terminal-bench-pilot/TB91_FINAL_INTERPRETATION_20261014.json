@@ -1,0 +1,214 @@
+{
+  "schema": "tb91.independent-final-interpretation.v2",
+  "status": "FINAL_INTERPRETATION_RECORDED",
+  "final_audit_sha256": "a34274c5843e1844cb50c1c420a19bb44af35cc14ed0074a62aef5a198f68e50",
+  "original_reward": null,
+  "ctrf_summary": null,
+  "failed_tests": [],
+  "ctrf_test_status_counts": {},
+  "original_ctrf_executed": false,
+  "original_pytest_executed": false,
+  "operator_cancelled_before_verifier": true,
+  "operator_stop": {
+    "request": {
+      "schema": "tb91.operator_stop_request.v1",
+      "identity": "tb91-autonomous-e2e-validation-evidence-20261014",
+      "task_id": "0d885f19-e51c-47d7-8093-6ca349aeb831",
+      "run_id": "902ebf30-f676-4767-b3c6-b30992a8fd36",
+      "trial": "live-database-cutover__nhNkGqs",
+      "at_ms": 1791958825774,
+      "user_instruction": "提前安全收尾，先补齐接线",
+      "target_role": "Harbor local run",
+      "pid": 1454,
+      "linux_start_ticks": "1633",
+      "unit": "context-agent-e2e-44022ce5c601bb808f8e5e4d.service",
+      "signal": "SIGTERM",
+      "installed_handler": "harbor.cli.jobs._handle_sigterm raises KeyboardInterrupt; trial CancelledError recovers and finalizes",
+      "scope": "exact local TB91 Harbor only; outer runner and Windows waiter kept alive",
+      "runtime_cancel_ack": false,
+      "cleanup_completed": false,
+      "inflight_usage_preserved": true,
+      "automatic_successor": false
+    },
+    "signal_receipt": {
+      "signal_sent": true,
+      "sent_at_ms": 1791958825779,
+      "pid": 1454,
+      "signal": "SIGTERM",
+      "request_sha256": "a7ffbd1e2e255884216f55674f41b8a3bca463426209b640816b49286cc2ace4",
+      "runtime_cancel_ack": false,
+      "cleanup_completed": false
+    },
+    "signal_request_not_runtime_ack": true,
+    "new_paid_successor": false,
+    "attempts_admitted_after_signal": 6,
+    "typed_model_starts_after_signal": 6,
+    "signal_to_host_exit_seconds": 117.169
+  },
+  "test_stdout": {
+    "present": false,
+    "bytes": null,
+    "sha256": null
+  },
+  "original_stage_facts": {
+    "original_verifier_script_fully_read": true,
+    "health_guard_precedes_pytest_in_original_verifier": true,
+    "test_stdout_present": false,
+    "cold_health_gate_crossed": null,
+    "agent_failure_marker": false,
+    "verifier_infrastructure_failure_marker": false,
+    "cold_health_failure_marker": false,
+    "patch_apply_failure_marker": false,
+    "dependency_install_failure_marker": false,
+    "patch_bytes_reported_in_stdout": null,
+    "patch_bytes_match_collected_file": null,
+    "postgres_row_counts_reported": null
+  },
+  "safe_diagnostic_markers": {
+    "exception_classes": [],
+    "keyerror_identifiers": [],
+    "postgres_error_line_count": 0,
+    "postgres_sqlstates": [],
+    "post_users_500_marker": false,
+    "zero_of_60_probes_marker": false
+  },
+  "diagnostic_markers_are_not_whole_failure_chain_proof": true,
+  "detailed_failure_chain_requires_separate_original_evidence_review": false,
+  "source_evidence": {
+    "jobs\\tb91-autonomous-e2e-validation-evidence-20261014\\live-database-cutover__nhNkGqs\\verifier\\test-stdout.txt": {
+      "present": false,
+      "bytes": null,
+      "sha256": null
+    },
+    "jobs\\tb91-autonomous-e2e-validation-evidence-20261014\\live-database-cutover__nhNkGqs\\verifier\\ctrf.json": {
+      "present": false,
+      "bytes": null,
+      "sha256": null
+    },
+    "jobs\\tb91-autonomous-e2e-validation-evidence-20261014\\live-database-cutover__nhNkGqs\\verifier\\pg.log": {
+      "present": false,
+      "bytes": null,
+      "sha256": null
+    },
+    "jobs\\tb91-autonomous-e2e-validation-evidence-20261014\\live-database-cutover__nhNkGqs\\verifier\\api.log": {
+      "present": false,
+      "bytes": null,
+      "sha256": null
+    },
+    "jobs\\tb91-autonomous-e2e-validation-evidence-20261014\\live-database-cutover__nhNkGqs\\verifier\\restore.log": {
+      "present": false,
+      "bytes": null,
+      "sha256": null
+    },
+    "jobs\\tb91-autonomous-e2e-validation-evidence-20261014\\live-database-cutover__nhNkGqs\\artifacts\\tmp\\agent.patch": {
+      "present": true,
+      "bytes": 8885,
+      "sha256": "088c890a0e2e8e44c901144ad2ef40f2324b796b43a33d5021eb68d1cac2b149"
+    },
+    "task\\live-database-cutover\\tests\\test.sh": {
+      "present": true,
+      "bytes": 6817,
+      "sha256": "d56cdd393f0baf8c9f8d97e42a900912dde9bf641376656a9a24cd7c2fb2561b"
+    },
+    "task\\live-database-cutover\\tests\\test_outputs.py": {
+      "present": true,
+      "bytes": 25447,
+      "sha256": "147cd65a1006e5a9e2a8957d8f072663a0581616f7115fd68f6c477e493bb770"
+    },
+    "task\\live-database-cutover\\environment\\api\\main.py": {
+      "present": true,
+      "bytes": 14339,
+      "sha256": "01c0cd709bd877a7829e24d742518dc48d9451264116efb1cf560061f49e04c2"
+    }
+  },
+  "native_environment_mode_requests": {
+    "native_process_calls": 30,
+    "native_session_starts": 0,
+    "explicit_inherit_env_false_requests": 0,
+    "native_env_remove_requests": 0,
+    "explicit_migration_bridge_enabled_requests": 0,
+    "validation_check_linked_starts": 0
+  },
+  "environment_mode_limit": "Request parameters and invocation labels do not prove nested-child environment, deployed version, independent state or continuous business verification.",
+  "transport_paid_observation": {
+    "forward_attempts": 39,
+    "states": {
+      "completed": 39
+    },
+    "maximum_sse_line_bytes": 235363,
+    "natural_paid_line_above2MiB_observed": false,
+    "size_limit_error_attempts": [],
+    "unknown_attempts": [],
+    "unknown_input_retained": 0,
+    "unknown_output_retained": 0,
+    "durable_zero_delivery_retry_pairs": [],
+    "local_big_response_proof_not_natural_paid_big_line_proof": true
+  },
+  "remaining_authorized_aggregate_budget": {
+    "model_decisions_left": 361,
+    "upstream_attempts_left": 421,
+    "input_left_including_unknown": 14896391,
+    "output_left_including_unknown": 3197331
+  },
+  "native_end": null,
+  "persistent_task": null,
+  "no_previous_failure_diagnosis_assumed": true,
+  "business_pass_not_inferred_from_native_or_host_exit": true,
+  "private_prompt_or_reasoning_printed_by_this_script": false,
+  "prior_unknown_replayed_or_refunded": false,
+  "verified_failure_chain": {
+    "kind": "user_requested_early_stop_not_business_failure",
+    "actual_stage_facts": {
+      "cancelled_in_agent_phase": true,
+      "native_adapter_run_on_stack": true,
+      "agent_execution_started": "2026-10-14T05:55:24.397746Z",
+      "agent_execution_finished": "2026-10-14T06:21:31.779858Z",
+      "verifier_execution": null,
+      "verifier_result": null,
+      "test_stdout_exists": false,
+      "ctrf_exists": false,
+      "reward_exists": false
+    },
+    "operator_stop": {
+      "request": {
+        "schema": "tb91.operator_stop_request.v1",
+        "identity": "tb91-autonomous-e2e-validation-evidence-20261014",
+        "task_id": "0d885f19-e51c-47d7-8093-6ca349aeb831",
+        "run_id": "902ebf30-f676-4767-b3c6-b30992a8fd36",
+        "trial": "live-database-cutover__nhNkGqs",
+        "at_ms": 1791958825774,
+        "user_instruction": "提前安全收尾，先补齐接线",
+        "target_role": "Harbor local run",
+        "pid": 1454,
+        "linux_start_ticks": "1633",
+        "unit": "context-agent-e2e-44022ce5c601bb808f8e5e4d.service",
+        "signal": "SIGTERM",
+        "installed_handler": "harbor.cli.jobs._handle_sigterm raises KeyboardInterrupt; trial CancelledError recovers and finalizes",
+        "scope": "exact local TB91 Harbor only; outer runner and Windows waiter kept alive",
+        "runtime_cancel_ack": false,
+        "cleanup_completed": false,
+        "inflight_usage_preserved": true,
+        "automatic_successor": false
+      },
+      "signal_receipt": {
+        "signal_sent": true,
+        "sent_at_ms": 1791958825779,
+        "pid": 1454,
+        "signal": "SIGTERM",
+        "request_sha256": "a7ffbd1e2e255884216f55674f41b8a3bca463426209b640816b49286cc2ace4",
+        "runtime_cancel_ack": false,
+        "cleanup_completed": false
+      },
+      "signal_request_not_runtime_ack": true,
+      "new_paid_successor": false,
+      "attempts_admitted_after_signal": 6,
+      "typed_model_starts_after_signal": 6,
+      "signal_to_host_exit_seconds": 117.169
+    },
+    "capture_status": "FAILED",
+    "runtime_cancel_ack_observed": false,
+    "final_checkpoint_present": false,
+    "no_old_business_diagnosis_imported": true
+  },
+  "original_failure_review_sha256": "7093ad25536eff4215cf3f3ba224c371481a5dad459c04ca6f9e497f3b2883dc"
+}

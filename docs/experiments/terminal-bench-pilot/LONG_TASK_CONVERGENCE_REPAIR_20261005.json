@@ -1,0 +1,278 @@
+{
+  "schema": "long-task-convergence-repair/v1",
+  "date": "2026-10-05",
+  "status": "COMPLETE_OFFLINE",
+  "user_request": "找到根本问题并优化解决",
+  "additional_user_request": "顺便清理一下磁盘",
+  "supplier_generation_calls": 0,
+  "new_paid_window_started": false,
+  "git_branch": "main",
+  "git_head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "shared_dirty_tree_preserved": true,
+  "staged_or_committed": false,
+  "original_tb71_reward": 0,
+  "original_tb71_assertions": {
+    "tests": 18,
+    "passed": 13,
+    "failed": 5
+  },
+  "root_causes": {
+    "input_packing": {
+      "old_fixed_render_margin_tokens": 512,
+      "original_tb71_historical_layer_tokens": 873,
+      "original_tb71_restored_layer_tokens": 5352,
+      "original_tb71_turn_frame_tokens": 24227,
+      "original_tb71_estimate": 34410,
+      "original_tb71_limit": 34406,
+      "original_request_full_wire_replay_claimed": false,
+      "root": "Empty-context pre-trim was not revisited after actual Context auxiliary content changed render cost. Final packing only removed bodies and optional schemas, though whole settled old exchanges remained.",
+      "implementation": "At most three local preparation re-materializations shrink complete settled exchange tail, recompute Context budget and exact visible-body hints, and ACK only the final frame. The original directive/audit TurnFrame and Core effect/recovery authority stay unchanged.",
+      "max_local_preview_backoff_passes": 3,
+      "normal_input_extra_previews": 0,
+      "irreducible_input_fails_closed": true,
+      "model_or_tool_retry_added": false,
+      "real_regression": {
+        "engine": "Real Runtime/Core/SimpleContext, real GC external refs",
+        "external_refs": 30,
+        "external_catalog_estimated_tokens": 1230,
+        "context_window": 8192,
+        "output_reserve": 1024,
+        "old_completed_requests": 3,
+        "new_completed_decisions": 16,
+        "budget_unchanged": true,
+        "fixtures_passed": 7,
+        "required_body_cancel_join_no_replay_failure_fence_ack_checked": true
+      },
+      "missing_or_invalid_required_body_does_not_trigger_repack_on_its_own": true
+    },
+    "read_classification": {
+      "root": "Path/digest plus descriptor residency did not prove that the requested interval existed in previous complete protocol results.",
+      "real_regression": "Builtin/Core/SimpleContext first reads1-10 then reads5-20; new11-20 was falsely called protocol-checkpoint-body-missing.",
+      "implementation": "Same-version complete historical result-window union, excluding the current unACKed action batch, bounded to16 unique windows; lack of proof remains descriptor/needs-revalidation.",
+      "proof_scope": "Historical result-range provenance, not an independent historical model-consumption ACK. Current body visibility still uses actual Context ACK.",
+      "tool_io_or_authority_changed": false,
+      "reads_hard_banned": false,
+      "body_cache_supply_changed": false,
+      "real_integration_cases": 2,
+      "classifier_tests_passed": 15,
+      "original_tb71_missing_motive_total": 41,
+      "original_tb71_prior_complete_union_covered": 8,
+      "original_tb71_unproven_range_candidates": 33,
+      "original_45_visible_repeats_reduced_proven": false,
+      "gc_corruption_proven": false
+    },
+    "verification_visibility": {
+      "root": "Existing NotRun/Pending/Current/Stale/Failed validity was projected only through filtered verification rows, so an empty list erased distinct states.",
+      "implementation": "Optional serde-compatible read-only VerificationProgressView projects current validity and current_exact_pass; bounded Runtime-owned header is priced within the existing2048Unicode budget.",
+      "legacy_absence_remains_unknown": true,
+      "completion_or_recipe_or_approval_authority_changed": false,
+      "auto_probe_added": false,
+      "ordinary_process_or_forged_metadata_mints_proof": false,
+      "integration_cases": 4,
+      "pending_empty_rows_extreme_budget_and_serde_checked": true,
+      "caused_tb71_cold_write_failure_proven": false
+    },
+    "retry_diagnostics": {
+      "root": "Label matched outer FailedWithUsage rather than its inner typed error.",
+      "implementation": "Read-only iterative unwrap for display labels; retry_class/usage_policy/attempt budgets/relay gate unchanged.",
+      "effective_red": {
+        "passed": 1,
+        "failed": 2
+      },
+      "green_targeted": 3,
+      "windows_provider_full_lib_passed": 183,
+      "nested_unqualified_retries_remain_unqualified": true
+    }
+  },
+  "validation": {
+    "windows": {
+      "log": "target/long-task-convergence-repair-20261005/windows-affected-tests-complete-retry.log",
+      "sha256": "988fe13b1afb6483c196a0e2c55ccf125433c6b14483dc12c73761d2a09c41fc",
+      "harness_result_segments": 33,
+      "passed": 1227,
+      "failed": 0,
+      "ignored": 2,
+      "counts_are_harness_sum_not_unique_tests": true,
+      "exit_code": 0
+    },
+    "linux": {
+      "log": "target/long-task-convergence-repair-20261005/linux-affected-tests-final.log",
+      "sha256": "f682db0375936bcc3fc4ce9b62fc831ff5a5b0b22045f5524dedeefdb7d64844",
+      "harness_result_segments": 35,
+      "passed": 1412,
+      "failed": 0,
+      "ignored": 2,
+      "counts_are_harness_sum_not_unique_tests": true,
+      "exit_code": 0
+    },
+    "windows_provider_separate_full_lib": {
+      "passed": 183,
+      "failed": 0,
+      "source": "child verified provider full lib before overall integration; counts separate"
+    },
+    "windows_workspace_clippy": {
+      "exit_code": 0,
+      "log": "target/long-task-convergence-repair-20261005/windows-workspace-clippy-complete.log",
+      "sha256": "e028b3bc74d698a607d33562ed6d9589564a68d53f42a11224fa65b26ffba7c6",
+      "all_targets": true,
+      "deny_warnings": true
+    },
+    "linux_affected_clippy": {
+      "exit_code": 0,
+      "log": "target/long-task-convergence-repair-20261005/linux-affected-clippy-final.log",
+      "sha256": "c07f0f76f1420cbf76e0734906b6d419ba58095e646143c39a71869a68504576",
+      "all_targets": true,
+      "deny_warnings": true
+    },
+    "workspace_fmt_check_exit": 0,
+    "documentation_gate": {
+      "status": "passed",
+      "live_docs": 13,
+      "check": "python -B scripts/doc_consistency.py",
+      "fmt_exit": 0,
+      "diff_exit": 0,
+      "report_assertions_passed": true,
+      "checked_at_ms": 1791137760537
+    },
+    "remote_ci_run": false,
+    "new_elf_build": false,
+    "paid_benchmark_rerun": false,
+    "new_behavior_tests": 23,
+    "first_failures_and_repairs": [
+      {
+        "kind": "stale expected initial progress frame",
+        "target": "actor::budget::engine_receives_only_the_context_frame_budget",
+        "left": 21694,
+        "right": 21708,
+        "repair": "Include actual initial NotRun verification projection in expected frame; original budget/no-double-charge assertions retained."
+      },
+      {
+        "kind": "old fixture materialization==decision assumption",
+        "target": "turn::settlement_projection_revocation_republishes_counts_from_the_final_request",
+        "repair": "Keep required body and stable item ID across all final-round previews; retain original degradation/revocation/count assertions and add4..6 preview/3model-call separation."
+      },
+      {
+        "kind": "test-only iterator lint",
+        "repair": "Use rfind for latest matching preview; no allow-warning override."
+      },
+      {
+        "kind": "host disk exhausted during compile",
+        "log": "target/long-task-convergence-repair-20261005/windows-affected-tests-complete.log",
+        "repair": "Preserved and relocated compiler incremental cache, disabled incremental for this validation command, then repeated checks."
+      },
+      {
+        "kind": "WSL unexpected stop/environment interruption",
+        "incomplete_log": "target/long-task-convergence-repair-20261005/linux-affected-tests-complete-retry.log",
+        "counted_as_pass": false,
+        "repair": "Completed a fresh single-job Linux run after Windows tests."
+      }
+    ],
+    "actual_final_commands": [
+      "cargo test --locked --offline --config profile.dev.incremental=false --config profile.test.incremental=false -p agent-runtime -p agent-contracts -p agent-conformance -p agent-tui -j 2 -- --test-threads=1",
+      "/home/ye_luo/.cargo/bin/cargo test --locked --offline --target-dir /home/ye_luo/.cache/context-agent/runtime-preparation-20261004 -p agent-runtime -p agent-contracts -p agent-conformance -p provider-openai -p agent-tui -j 1 -- --test-threads=1",
+      "cargo clippy --locked --offline --config profile.dev.incremental=false --config profile.test.incremental=false --workspace --all-targets -j 2 -- -D warnings",
+      "/home/ye_luo/.cargo/bin/cargo clippy --locked --offline --target-dir /home/ye_luo/.cache/context-agent/runtime-preparation-20261004 -p agent-runtime -p agent-contracts -p provider-openai -p agent-tui --all-targets -j 1 -- -D warnings",
+      "cargo fmt --all -- --check",
+      "git diff --check",
+      "python -B scripts/doc_consistency.py"
+    ]
+  },
+  "disk_handling": {
+    "user_authorized_cleanup": true,
+    "recursive_cache_delete_review_rejected": true,
+    "review_result": "blocked by policy; no more specific reason supplied",
+    "delete_bypassed_with_other_tool": false,
+    "files_deleted": 0,
+    "safer_method": "Native PowerShell validated cache-only move followed by NTFS compression preserving file contents",
+    "moved_cache": {
+      "from": "D:/Users/Ye_Luo/APP/context-agent-prototype/target/debug/incremental",
+      "to": "C:/Users/Ye_Luo/.codex/tmp/context-agent-compiler-cache-20261005",
+      "ordinary_files": 64341,
+      "logical_bytes": 24750451436,
+      "stored_after_compression": 13724739077,
+      "file_data_space_saved": 11025712359,
+      "reparse_points": 0
+    },
+    "compressed_generated_executables": {
+      "scope": "D:/Users/Ye_Luo/APP/context-agent-prototype/target/debug/deps/*.exe",
+      "file_names_compact_summary": 220,
+      "logical_bytes": 40513907700,
+      "stored_bytes": 16626397184,
+      "file_data_space_saved": 23887510516,
+      "byte_contents_preserved": true,
+      "reparse_points": 0,
+      "external_hardlink_entries": 10
+    },
+    "combined_file_data_space_saved_bytes": 34913222875,
+    "combined_file_data_space_saved_decimal_gb": 34.913222875,
+    "does_not_claim_exact_volume_free_delta": true,
+    "last_observed_volume_free_bytes": {
+      "C": 153588076544,
+      "D": 36583682048
+    },
+    "protected_scope_untouched": [
+      "original benchmark artifacts",
+      "frozen ELF/controller/plan/grants",
+      "attempt ledger and old unknown accounting",
+      "checkpoints/journals/private forensic copies",
+      "SDK dependencies",
+      "user downloads and other projects"
+    ]
+  },
+  "preservation": {
+    "tb71_original_artifact_sha_checks": 29,
+    "mismatches": [],
+    "supervisor_states": {
+      "tb70": "PAUSED",
+      "tb71": "PAUSED"
+    },
+    "old_unknown_restored_or_cleared": false,
+    "original_task_or_judge_or_candidate_modified": false
+  },
+  "source_sha256": {
+    "crates/agent-contracts/src/context.rs": "8ad8faff67a890da397d6cde94ec6d5fe7a1562d4db7d68a00d2c1e293bada62",
+    "crates/agent-contracts/tests/verification_progress.rs": "f5cb9f508349ddf4d680502b7f232239fa302f1179616279e7f915c0f986be28",
+    "crates/agent-runtime/src/actor/model.rs": "fd465dbc107715c420a089cff6f8c4e61a4778e33db0ff7cb328c281ddf7fcc6",
+    "crates/agent-runtime/src/actor/tools.rs": "7ec5de00505c5937fbe6e5565a316a16cba59ed1948f2e41546d13242ceb3f2e",
+    "crates/agent-runtime/src/execution/classify.rs": "dddde8198caa87a31858c5cc076562c8f008ceb004eb52bb06e55e97a4114dc8",
+    "crates/agent-runtime/src/execution/mod.rs": "6499307994c421beb02d3ded47b63574c54e131bc69e188b86576519352888b0",
+    "crates/agent-runtime/src/execution/state.rs": "f6c1733abd1d31b227d8dda697a612e4096dc08aadba5b5cded9c1679e7b3c90",
+    "crates/agent-runtime/src/prompt.rs": "1f79b5c79beb47f38db1289695cfd8c8a66107c69589fd54129f4e69a59842be",
+    "crates/agent-runtime/src/task_progress_budget_tests.rs": "48c4c37f99dc8104ee1d4c144dc5cde6378f77332fd4476eb373a8492119af1c",
+    "crates/agent-runtime/tests/input_budget_repacking.rs": "f309adf316635b706ebc8019066d0271085f74c6d4e7cb776151b58444ae3c95",
+    "crates/agent-runtime/tests/fs_read_protocol_exposure.rs": "3e358baa8f2f9f747cffa0b1d63afd6f73558405dd49623fecc60488f2456461",
+    "crates/agent-runtime/tests/verification_progress_visibility.rs": "2ba96a34637de246e5feff0c24fa56d1b4f0663ceb591ea38b568c4c22c25eac",
+    "crates/agent-runtime/tests/actor/budget.rs": "6cb555227fe404f41068980f0c1e4953d2ed2920b12ce3309b897be2a074da40",
+    "crates/agent-runtime/tests/turn/settlement.rs": "223f4711e8139f14d7202c0531f847c687582ba3683bbd6be9f290fead3e0a75",
+    "crates/provider-openai/src/retry.rs": "510895352bc17bccd44caa4aaca2b30efbd82be67893807214a0f8ac0d8a37b4"
+  },
+  "limits": [
+    "No new original paid benchmark: these are local behavioral and package validation results, not improved benchmark score.",
+    "Original cold-restore sequence-reset path/version/dump-capture cause and complete business quality remain unproven; no human-written benchmark answer.",
+    "Read range attribution is repaired; fewer model-chosen ACK-visible duplicate reads are not yet proven.",
+    "Verification visibility does not add acceptance authority or attest a cold write test.",
+    "NTFS compression retains caches; recursive deletion was rejected and not bypassed.",
+    "Shared checkout remains dirty; no commit or remote CI proof."
+  ],
+  "evidence_log_sha256": {
+    "target/long-task-convergence-repair-20261005/compiler-cache-compression.log": "7fb499983bc24cc6f0ac56a81f7ac4707831d60d39aa5a9d6fd2d6de66bccdb7",
+    "target/long-task-convergence-repair-20261005/compiler-exe-compression.log": "b59f9f8c13788c90e5277d998304f9c54d2623cc78ba94178af42f094853542d",
+    "target/long-task-convergence-repair-20261005/linux-affected-clippy-final.log": "c07f0f76f1420cbf76e0734906b6d419ba58095e646143c39a71869a68504576",
+    "target/long-task-convergence-repair-20261005/linux-affected-clippy.log": "fbc33b3af292c9590498499c45118f394578dae4e74fff97039ebdf3606273ea",
+    "target/long-task-convergence-repair-20261005/linux-affected-tests-complete-retry.log": "9f65286afd91adb322984a9749422faaee36cdd4dd6735dc0d4ad6a04a1df293",
+    "target/long-task-convergence-repair-20261005/linux-affected-tests-final.log": "f682db0375936bcc3fc4ce9b62fc831ff5a5b0b22045f5524dedeefdb7d64844",
+    "target/long-task-convergence-repair-20261005/linux-affected-tests.log": "ab11339845cebfbd14d016f64f5eaec3c2db999961dd8a14156aeff9f8d5bd37",
+    "target/long-task-convergence-repair-20261005/linux-settlement-fixed.log": "8e04889f05ff598e509d2c28b29c8e9b1687ef9c7dd74b2a45aa5f1e8de6102a",
+    "target/long-task-convergence-repair-20261005/windows-actor-budget-fixed.log": "4ecb7e6c06b352a700ae4122297274ca571b97f2e5c79158a3a9adcdc29ab55d",
+    "target/long-task-convergence-repair-20261005/windows-affected-tests-complete-retry.log": "988fe13b1afb6483c196a0e2c55ccf125433c6b14483dc12c73761d2a09c41fc",
+    "target/long-task-convergence-repair-20261005/windows-affected-tests-complete.log": "f04248cba209e4fae7317290c06089bc7ad0c1021f2500e0247ba1c2ecd8f2ef",
+    "target/long-task-convergence-repair-20261005/windows-affected-tests-final.log": "3cd829e434340091ef690477e3f5e10303a130c2871379542a9123bd992fd6ce",
+    "target/long-task-convergence-repair-20261005/windows-input-budget-final.log": "95233e91ff46ee684574dc574b464f100deb3f2021f4bec21ba2ac55e90734bd",
+    "target/long-task-convergence-repair-20261005/windows-runtime-contracts-conformance.log": "c2e021604cc19931532166ba13ba85c8cda779d7c4e1bc8da9bd404aae914cb7",
+    "target/long-task-convergence-repair-20261005/windows-settlement-fixed.log": "1b236661d7011ae87688f6ef612c0c7eedc5f8d62f34ff214f772b1975a56f19",
+    "target/long-task-convergence-repair-20261005/windows-workspace-clippy-complete.log": "e028b3bc74d698a607d33562ed6d9589564a68d53f42a11224fa65b26ffba7c6",
+    "target/long-task-convergence-repair-20261005/windows-workspace-clippy-final.log": "1d6a34b0e9e5a84a5b1e3746f64f78d479673dfea5af63f9fa78eb8cacdd37e8",
+    "target/long-task-convergence-repair-20261005/windows-workspace-clippy.log": "50d080ba08f5c13ff569ceff726ef1025fe7ddcabcce5eaff1855350d5778bb0"
+  },
+  "completed_at_ms": 1791137760551
+}

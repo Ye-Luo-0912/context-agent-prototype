@@ -1,0 +1,248 @@
+{
+  "status": "CAUSE_REVIEW_COMPLETE_IMPLEMENTATION_NOT_CHANGED",
+  "reads": {
+    "unique_model_requests": 800,
+    "event_streams": 2
+  },
+  "direct_cause": "CDC timeout prevents cutover; final migration_control is mysql",
+  "migration_control_dump_row": {
+    "id": 1,
+    "mode": "mysql"
+  },
+  "prompt_diagnostics": {
+    "migrator_file_sha256": "e42cffd3b3c72540a311c5252a575172664a50ff2589f8e5b6febf7ae28d843b",
+    "full_revisit_line_count": 131,
+    "revisit_target_present": 29,
+    "revisit_action_present": 29,
+    "revisit_omitted_detail": 111,
+    "last_round_warning": {
+      "round": 399,
+      "read": "READ REVISIT: … (advisory detail omitted)",
+      "delivery": "EXECUTION DEL … (advisory detail omitted)",
+      "target_present": false,
+      "action_present": false
+    },
+    "first_900_second_timeout": {
+      "round": 297,
+      "tool": "process.session",
+      "call_id": "call_qrqGGtvOUgLN7sqYZuSfoyo3",
+      "ok": true,
+      "summary": "session f3466b5e-6125-45d8-8546-1dfea1ec580a exited (6 new line(s), 41 total; process failure (exit code 1))",
+      "matches": [
+        [
+          1,
+          "{\"session_origin\":{\"cwd\":\".\",\"cwd_truncated\":false,\"intent_label\":\"online PostgreSQL migration with live writes\",\"label_is_verification\":false,\"program_basename\":\"python3\",\"start_arguments_digest\":\"7d7bcdcba584cf9f3103c06b6f56880e00b5c1e793d0a5372f69a0b6cde243da\",\"start_call_id\":\"call_TGq361zflpyTUVGxeLL1E1Du\",\"start_operation_id\":\"83c48128-71a9-42a2-bc3f-32d888512bb0\",\"task_id\":\"5a4e6c3f-c2d5-4918-a315-e0865ed051fd\",\"validation_check_id\":\"online-cutover\",\"validation_scope\":{\"phase\":\"candidate\",\"recheck_of\":\"call_wUCgAxupcs1FYOoNyA0pOg05\",\"target\":\"main:8080 API routing during live PostgreSQL migration\"}}}"
+        ],
+        [
+          5,
+          "snapshot orders: 100000"
+        ],
+        [
+          6,
+          "snapshot orders: 200000"
+        ],
+        [
+          7,
+          "snapshot orders: 300000"
+        ],
+        [
+          8,
+          "snapshot orders: 400000"
+        ],
+        [
+          9,
+          "snapshot orders: 500000"
+        ],
+        [
+          10,
+          "snapshot orders: 600000"
+        ],
+        [
+          11,
+          "snapshot orders: 700000"
+        ]
+      ],
+      "content_tail": ": 71549\nsnapshot orders: 100000\nsnapshot orders: 200000\nsnapshot orders: 300000\nsnapshot orders: 400000\nsnapshot orders: 500000\nsnapshot orders: 600000\nsnapshot orders: 700000\nsnapshot orders: 800000\nsnapshot orders: 900000\nsnapshot orders: 1000000\nsnapshot orders: 1100000\nsnapshot complete orders: 1172954\nsnapshot order_items: 100000\nsnapshot order_items: 200000\nsnapshot order_items: 300000\nsnapshot order_items: 400000\nsnapshot order_items: 500000\nsnapshot order_items: 600000\nsnapshot order_items: 700000\nsnapshot order_items: 800000\nsnapshot order_items: 900000\nsnapshot order_items: 1000000\nsnapshot order_items: 1100000\nsnapshot order_items: 1200000\nsnapshot order_items: 1300000\nsnapshot order_items: 1400000\nsnapshot order_items: 1500000\nsnapshot order_items: 1600000\nsnapshot order_items: 1700000\nsnapshot complete order_items: 1712577\nsnapshot reviews: 100000\nsnapshot complete reviews: 117201\nTraceback (most recent call last):\n  File \"/app/migrate.py\", line 578, in <module>\n    migrate()\n  File \"/app/migrate.py\", line 544, in migrate\n    raise TimeoutError(\"CDC did not catch up after snapshot within 900 seconds\")\nTimeoutError: CDC did not catch up after snapshot within 900 seconds"
+    }
+  },
+  "segments": {
+    "tb95": [
+      {
+        "rounds": [
+          1,
+          100
+        ],
+        "calls": 202,
+        "tools": {
+          "fs.list": 13,
+          "fs.read": 96,
+          "process.run": 47,
+          "git.status": 1,
+          "fs.write": 2,
+          "edit.patch": 9,
+          "artifact.read": 4,
+          "process.session": 14,
+          "capability.manage": 4,
+          "task.manage": 11,
+          "search.grep": 1
+        }
+      },
+      {
+        "rounds": [
+          101,
+          200
+        ],
+        "calls": 197,
+        "tools": {
+          "process.run": 40,
+          "fs.read": 78,
+          "fs.list": 13,
+          "search.grep": 1,
+          "artifact.read": 17,
+          "git.status": 3,
+          "context.manage": 9,
+          "task.manage": 19,
+          "process.session": 15,
+          "edit.patch": 2
+        }
+      },
+      {
+        "rounds": [
+          201,
+          300
+        ],
+        "calls": 170,
+        "tools": {
+          "fs.list": 8,
+          "fs.read": 60,
+          "process.run": 33,
+          "process.session": 15,
+          "context.manage": 14,
+          "artifact.read": 21,
+          "search.grep": 2,
+          "edit.patch": 1,
+          "task.manage": 15,
+          "capability.manage": 1
+        }
+      },
+      {
+        "rounds": [
+          301,
+          400
+        ],
+        "calls": 217,
+        "tools": {
+          "fs.write": 1,
+          "process.run": 44,
+          "task.manage": 5,
+          "artifact.read": 28,
+          "fs.read": 99,
+          "process.session": 21,
+          "fs.list": 13,
+          "context.manage": 4,
+          "search.grep": 1,
+          "edit.patch": 1
+        }
+      }
+    ],
+    "tb96": [
+      {
+        "rounds": [
+          1,
+          100
+        ],
+        "calls": 220,
+        "tools": {
+          "fs.list": 17,
+          "fs.read": 103,
+          "artifact.read": 2,
+          "git.status": 3,
+          "process.run": 63,
+          "edit.patch": 15,
+          "capability.manage": 1,
+          "task.manage": 11,
+          "fs.write": 1,
+          "search.grep": 2,
+          "context.manage": 2
+        }
+      },
+      {
+        "rounds": [
+          101,
+          200
+        ],
+        "calls": 237,
+        "tools": {
+          "fs.read": 105,
+          "process.run": 38,
+          "fs.list": 14,
+          "task.manage": 16,
+          "artifact.read": 14,
+          "process.session": 35,
+          "edit.patch": 2,
+          "fs.write": 1,
+          "git.status": 3,
+          "git.diff": 1,
+          "context.manage": 7,
+          "capability.manage": 1
+        }
+      },
+      {
+        "rounds": [
+          201,
+          300
+        ],
+        "calls": 354,
+        "tools": {
+          "artifact.read": 15,
+          "fs.read": 170,
+          "process.run": 35,
+          "process.session": 79,
+          "edit.patch": 2,
+          "git.status": 4,
+          "fs.list": 18,
+          "task.manage": 2,
+          "git.diff": 1,
+          "search.grep": 1,
+          "context.manage": 27
+        }
+      },
+      {
+        "rounds": [
+          301,
+          400
+        ],
+        "calls": 444,
+        "tools": {
+          "fs.read": 173,
+          "capability.manage": 1,
+          "context.manage": 150,
+          "process.session": 25,
+          "git.status": 7,
+          "fs.list": 23,
+          "artifact.read": 37,
+          "process.run": 25,
+          "git.diff": 1,
+          "search.grep": 2
+        }
+      }
+    ]
+  },
+  "last_edit_round": {
+    "tb95": 367,
+    "tb96": 209
+  },
+  "limitations": [
+    "CDC throughput/lock/binlog root not isolated",
+    "Single independent run is not causal A/B proof",
+    "Final api.log does not contain request traceback"
+  ],
+  "new_provider_calls": 0,
+  "new_application_probes": 0,
+  "production_code_changed": false,
+  "offline_dump_extract": {
+    "path": "target\\tb96-regression-cause-review-20261017\\migration-control-dump.sql",
+    "sha256": "4ae1e942c53de2c59e014f05bfaecde1b1aaf314dbbc5b04491681a61d13338a",
+    "execution": "network none; read-only mount; pg_restore output only; no database connection"
+  }
+}

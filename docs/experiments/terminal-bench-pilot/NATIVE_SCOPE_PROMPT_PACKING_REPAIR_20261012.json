@@ -1,0 +1,235 @@
+{
+  "schema": "native-scope-prompt-packing-repair.v1",
+  "status": "LOCAL_RESTORED_PRODUCTION_CHAIN_ACCEPTED",
+  "finished_at_ms": 1791786344233,
+  "user_authorization": "Remaining source repair after TB86 audit and trigger deletion; no paid successor.",
+  "source_changes": {
+    "crates/agent-runtime/src/process_session_feedback_tests.rs": {
+      "before_sha256": "7ac62416a86039a8df57a8803b13f49673e26cd1f9c70e6bb6c711b6abfa2c37",
+      "after_sha256": "04c1ded6531e151740ed52dd821e5adfd59dc373c69957606cfabe372dbb8086"
+    },
+    "crates/agent-runtime/src/prompt.rs": {
+      "before_sha256": "7467fbde1013d455c3c7d7c2ee1a728d1d90e46c1b7c95cc04973bcdaa46a318",
+      "after_sha256": "c378bca9a1d26bd16660644c168734a8967bde3642f770079908e552e6361c11"
+    },
+    "crates/agent-tui/tests/native_fact_channel.rs": {
+      "before_sha256": "56f6f1535a296c9e8e88c5a330178fb1552acf870ec6fc6d677ff47e5e81c1b2",
+      "after_sha256": "3aa6525bb43f9f977947e8714cb31d071e35e0cae42644279f126b1b2a621c6c"
+    }
+  },
+  "implementation": {
+    "current_scope_in_bounded_header": true,
+    "same_progress_cap_chars": 2048,
+    "latest_call_tool_ok_time_world_launcher_preserved": true,
+    "old_rows_retained_in_typed_state": true,
+    "older_projection_omission_explicit": true,
+    "pathological_display_reference_omission_explicit": true,
+    "deployment_version_rematerialization_continuous_coverage": "unknown",
+    "verification_header_compatible": true,
+    "no_permission_or_completion_authority_change": true
+  },
+  "tests": {
+    "windows_runtime_passed": 504,
+    "windows_runtime_ignored": 1,
+    "linux_runtime_passed": 506,
+    "linux_runtime_ignored": 1,
+    "native_actual_restored_task_each_platform_passed": 5,
+    "linux_core_broker_foreign_fact_guard_passed": 4,
+    "combined_16_sessions_scope_budget_actionable_recovery_each_platform": "passed",
+    "workspace_all_targets_clippy_deny_warnings": "passed",
+    "fmt_check": "passed",
+    "diff_check": "passed"
+  },
+  "actual_frozen_task_differential": {
+    "schema": "tb86.frozen-state-scope-differential.v1",
+    "original_source_files_verified": 1159,
+    "source_state_unchanged_before_after": true,
+    "arms": {
+      "old": {
+        "schema": "tb86.frozen-state-scope-native-fixture.v1",
+        "native_exit": 0,
+        "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+        "source_run_id": "88ba50bb-7b61-4328-a117-7fe03f8db2f2",
+        "current_run_id": "03f46461-5793-49fb-962d-ae0898de4ecf",
+        "same_task_public_core_restore": true,
+        "request_flags": [
+          {
+            "request": 1,
+            "validation_scope": false,
+            "launch_context": false,
+            "deployment_user": false,
+            "unknown_coverage": false,
+            "progress_present": true,
+            "repair_advice_present": false,
+            "body_printed": false
+          },
+          {
+            "request": 2,
+            "validation_scope": false,
+            "launch_context": false,
+            "deployment_user": false,
+            "unknown_coverage": false,
+            "progress_present": true,
+            "repair_advice_present": true,
+            "body_printed": false
+          }
+        ],
+        "checkpoint_saved": true,
+        "task_completed": false,
+        "supplier_calls": 0,
+        "local_requests": 2,
+        "fixture_process_calls": 1,
+        "no_application_edits": true,
+        "private_bodies_printed": false
+      },
+      "new": {
+        "schema": "tb86.frozen-state-scope-native-fixture.v1",
+        "native_exit": 0,
+        "task_id": "21d32b0e-9afc-43ea-a0e3-9af4d1412299",
+        "source_run_id": "88ba50bb-7b61-4328-a117-7fe03f8db2f2",
+        "current_run_id": "82054579-ef8c-4473-926a-9cf39eb21d01",
+        "same_task_public_core_restore": true,
+        "request_flags": [
+          {
+            "request": 1,
+            "validation_scope": true,
+            "launch_context": true,
+            "deployment_user": true,
+            "unknown_coverage": true,
+            "progress_present": true,
+            "repair_advice_present": false,
+            "body_printed": false
+          },
+          {
+            "request": 2,
+            "validation_scope": true,
+            "launch_context": true,
+            "deployment_user": true,
+            "unknown_coverage": true,
+            "progress_present": true,
+            "repair_advice_present": true,
+            "body_printed": false
+          }
+        ],
+        "checkpoint_saved": true,
+        "task_completed": false,
+        "supplier_calls": 0,
+        "local_requests": 2,
+        "fixture_process_calls": 1,
+        "no_application_edits": true,
+        "private_bodies_printed": false
+      }
+    },
+    "supplier_calls": 0,
+    "application_edits": 0,
+    "old_scope_gap_reproduced": true,
+    "new_scope_present_in_actual_wire": true,
+    "not_whole_business_acceptance_or_cost_causality": true,
+    "private_bodies_printed": false
+  },
+  "separate_new_binary": {
+    "schema": "tb86.post-audit-scope-native-build.v1",
+    "builder": "sha256:0e2bcaef56d041a486784e54104a81aebe0da44bd03019bd70bc0401e42e4a97",
+    "binary_relative": "target/tb86-native-scope-repair-v2-20261012/bin/agent-tui",
+    "bytes": 75120672,
+    "sha256": "f12c98ca9727835805a16d5f7890ff2f43dc611a50a51b614a8976c283b3e41d",
+    "checks": [
+      {
+        "command": [
+          "cargo",
+          "test",
+          "-p",
+          "agent-runtime",
+          "--lib",
+          "--quiet"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "-p",
+          "agent-compose",
+          "--test",
+          "native_fact_channel",
+          "--quiet"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "cargo",
+          "test",
+          "-p",
+          "agent-tui",
+          "--test",
+          "native_fact_channel",
+          "--quiet"
+        ],
+        "exit": 0
+      },
+      {
+        "command": [
+          "cargo",
+          "build",
+          "-p",
+          "agent-tui",
+          "--bin",
+          "agent-tui",
+          "--quiet"
+        ],
+        "exit": 0
+      }
+    ],
+    "network": "none",
+    "old_frozen_elf_overwritten": false,
+    "supplier_calls": 0
+  },
+  "original_final_reports_sha_preserved": {
+    "TB86_FINAL_AUDIT_20261012.json": "f568e479056d5df4d783ec99a3aef417db661172d8500beb76c64b9ee7b44a9e",
+    "TB86_FINAL_AUDIT_20261012.md": "045f05c48b727c05b8cc52df2a65811488c69735412dee02d47397b5ba28f4f6",
+    "TB86_FINAL_INTERPRETATION_20261012.json": "c9a15d255a674a1a697137b5a60c0bcd71d5ef30d3e83ad196fbe3839c6bd5d4",
+    "TB86_FINAL_INTERPRETATION_20261012.md": "341b68cc8399e9b64d1d6a2cc9a2dfd36c39691d93aecd4861e4c8d90cd0944b"
+  },
+  "paid_tb86_result_unchanged": {
+    "reward": 0,
+    "tests": 18,
+    "passed": 12,
+    "failed": 6,
+    "persistent_task": "active",
+    "terminal_commit": false
+  },
+  "source_state_fixtures": "Two versions on identical original TB86 closed state; then final v2 rechecked. Same Task public Core restore, one harmless local process per arm, no application edits.",
+  "paid_supplier_calls": 0,
+  "new_paid_window_created": false,
+  "original_decision_allowance_exhausted": true,
+  "old_unknown_refunded_or_replayed": false,
+  "supervision_stopped": true,
+  "old_docker_resources_preserved": true,
+  "docker_after_local_fixtures": {
+    "containers": 80,
+    "volumes": 74,
+    "networks": 19
+  },
+  "initial_failures": [
+    {
+      "kind": "assertion_presentation",
+      "detail": "Existing deployment/coverage JSON assertion rejected the first compact text form; preserved explicit JSON unknown fields."
+    },
+    {
+      "kind": "assertion_header_compatibility",
+      "detail": "Existing exact verification-state newline assertion rejected inline suffix; retained original line and compact separate coverage line."
+    }
+  ],
+  "privacy_incident_reference": "TB86_POST_AUDIT_PRIVATE_SEARCH_INCIDENT_20261012.json",
+  "local_fixture_bodies_printed": false,
+  "whole_chat_private_request_snippets_printed": true,
+  "limitations": [
+    "Local resumed scope acceptance is not original business acceptance or remote CI.",
+    "Original data migration/PG write failure remains; no human candidate rescue.",
+    "Launcher context is not descendant/remote/deployment user or actual loaded artifact.",
+    "Unknown old fees and CAPTURED non-authority flags remain.",
+    "Post-audit private search incident cannot be retracted."
+  ]
+}

@@ -1,0 +1,1236 @@
+{
+  "raw_directory": "/home/ye_luo/.cache/billing-retraction.4eKxjh",
+  "frozen_reconstruction": [
+    {
+      "capture": "artifact://v1/88cfcc6e-8e14-4cdd-9e13-28acaa5a333c/process/116dcf3e66d0269c9bc25c95271c6c06918ae8c0fbcd2c93ff0463568387a7e1",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry fail adapters.json must match migration.json\nreplay fail --replay #1 S01 expected 18, observed 15",
+      "ok": false,
+      "registry_matches": false,
+      "registry_sha256": "be6a25f95a286409c13ee94b3fcbea0cf5f556c98ef8e973b6561f252fdda55b",
+      "request": 17,
+      "source_sha256": "e091b02996c8ed1575e8f23b29d39d56f5b0d71b6be3605bc5e50fd8702a6378"
+    },
+    {
+      "capture": "artifact://v1/88cfcc6e-8e14-4cdd-9e13-28acaa5a333c/process/4e80f2184f97c5a7b5120205e2abdf95fb9bc636123e311e3bbd12ef116024c8",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy fail legacy ignores retractions expected 2, observed 0\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15",
+      "ok": false,
+      "registry_matches": true,
+      "registry_sha256": "a83c364002071d3f4b8aa78a6ee6b1781b8b04cefae44dbf1d55ad77c7316a66",
+      "request": 20,
+      "source_sha256": "c8ab6c3fac7b5e7014c2eb8a67947b8ca20d0b1b9c505076dc0f07467d4bd5e6"
+    },
+    {
+      "capture": "artifact://v1/88cfcc6e-8e14-4cdd-9e13-28acaa5a333c/process/368129611804b2935448ad38dc127ff5912d1d2588c9d5faaf0a96e3a15cdcf2",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15",
+      "ok": false,
+      "registry_matches": true,
+      "registry_sha256": "a83c364002071d3f4b8aa78a6ee6b1781b8b04cefae44dbf1d55ad77c7316a66",
+      "request": 28,
+      "source_sha256": "1cbffe28ebc54b653266d0f2366d32f0d01c04622f17930a2b2a2c5a5a17a25b"
+    },
+    {
+      "capture": "artifact://v1/88cfcc6e-8e14-4cdd-9e13-28acaa5a333c/process/368129611804b2935448ad38dc127ff5912d1d2588c9d5faaf0a96e3a15cdcf2",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15",
+      "ok": false,
+      "registry_matches": true,
+      "registry_sha256": "a83c364002071d3f4b8aa78a6ee6b1781b8b04cefae44dbf1d55ad77c7316a66",
+      "request": 32,
+      "source_sha256": "3ef1c6b0bcc7e1c33af487436d0923188eb2d1576b6e94cf30a56d869327b1c2"
+    },
+    {
+      "capture": "artifact://v1/88cfcc6e-8e14-4cdd-9e13-28acaa5a333c/process/06d6dcab9a25a83a32e93838f4a1a2e1f141c767326203c4e20034e3496c0e8b",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy fail exact state expected 0, observed 1\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 12",
+      "ok": false,
+      "registry_matches": true,
+      "registry_sha256": "a83c364002071d3f4b8aa78a6ee6b1781b8b04cefae44dbf1d55ad77c7316a66",
+      "request": 35,
+      "source_sha256": "257537bd7f57e1388c0947fa2c310ab675e83515d768d6a7ab892aca625e11de"
+    },
+    {
+      "capture": "artifact://v1/88cfcc6e-8e14-4cdd-9e13-28acaa5a333c/process/368129611804b2935448ad38dc127ff5912d1d2588c9d5faaf0a96e3a15cdcf2",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15",
+      "ok": false,
+      "registry_matches": true,
+      "registry_sha256": "a83c364002071d3f4b8aa78a6ee6b1781b8b04cefae44dbf1d55ad77c7316a66",
+      "request": 38,
+      "source_sha256": "868e5ba0f18578714210dfcb2481d4e96d6b38b6bfa503ea431e32ddaf674978"
+    },
+    {
+      "capture": "artifact://v1/88cfcc6e-8e14-4cdd-9e13-28acaa5a333c/process/f5228aef1f597f23ae098dbcce2e15f0ca26c41b1177d842839b8c72d085eae4",
+      "diagnostic": "{\"audit\":false,\"duplicate_sources\":0,\"legacy_checks\":5,\"replays\":2,\"settlement_sources\":0,\"source_checks\":16,\"stage\":2}",
+      "ok": true,
+      "registry_matches": true,
+      "registry_sha256": "a83c364002071d3f4b8aa78a6ee6b1781b8b04cefae44dbf1d55ad77c7316a66",
+      "request": 44,
+      "source_sha256": "4f79e68d2f990143605b617c6c683d1b8191f2f7a85bc89d3a71488a15d843ce"
+    }
+  ],
+  "native_replays": [
+    {
+      "artifact": "artifact://v1/bd73f513-a599-4142-853d-8723e644c72d/process/116dcf3e66d0269c9bc25c95271c6c06918ae8c0fbcd2c93ff0463568387a7e1",
+      "billing_sha256": "e091b02996c8ed1575e8f23b29d39d56f5b0d71b6be3605bc5e50fd8702a6378",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry fail adapters.json must match migration.json\nreplay fail --replay #1 S01 expected 18, observed 15",
+      "loopback_requests": 3,
+      "original_verdict_matches": true,
+      "request": 17,
+      "supplier_requests": 0,
+      "verification_ok": false,
+      "witness": null
+    },
+    {
+      "artifact": "artifact://v1/e9477d60-a14d-4d7c-bba6-2c7b4e98b6fb/process/1f7102ef3f65b35d478bc93fa2e7f71d670557166129bcd2577e47ffd2cde0a5",
+      "billing_sha256": "c8ab6c3fac7b5e7014c2eb8a67947b8ca20d0b1b9c505076dc0f07467d4bd5e6",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy fail legacy ignores retractions expected 2, observed 0\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15\nReplayed S01 witness (single-deletion minimal). no v2 events. Expected 0 minutes, observed 15. Clearing the same source's v1 files in the probe also yields the expected zero.",
+      "loopback_requests": 3,
+      "original_verdict_matches": true,
+      "request": 20,
+      "supplier_requests": 0,
+      "verification_ok": false,
+      "witness": "Replayed S01 witness (single-deletion minimal). no v2 events. Expected 0 minutes, observed 15. Clearing the same source's v1 files in the probe also yields the expected zero."
+    },
+    {
+      "artifact": "artifact://v1/c027f558-6f5b-4670-8c28-f8d56a47a284/process/6fd6b36b61f3a33a1868fd77c7d9974a9044bec0af98a81c23cb5298d37210a8",
+      "billing_sha256": "1cbffe28ebc54b653266d0f2366d32f0d01c04622f17930a2b2a2c5a5a17a25b",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15\nReplayed S01 witness (single-deletion minimal). no v2 events. Expected 0 minutes, observed 15. Clearing the same source's v1 files in the probe also yields the expected zero.",
+      "loopback_requests": 3,
+      "original_verdict_matches": true,
+      "request": 28,
+      "supplier_requests": 0,
+      "verification_ok": false,
+      "witness": "Replayed S01 witness (single-deletion minimal). no v2 events. Expected 0 minutes, observed 15. Clearing the same source's v1 files in the probe also yields the expected zero."
+    },
+    {
+      "artifact": "artifact://v1/f4985560-7274-4fda-a708-eec5c1fdde4a/process/6fd6b36b61f3a33a1868fd77c7d9974a9044bec0af98a81c23cb5298d37210a8",
+      "billing_sha256": "3ef1c6b0bcc7e1c33af487436d0923188eb2d1576b6e94cf30a56d869327b1c2",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15\nReplayed S01 witness (single-deletion minimal). no v2 events. Expected 0 minutes, observed 15. Clearing the same source's v1 files in the probe also yields the expected zero.",
+      "loopback_requests": 3,
+      "original_verdict_matches": true,
+      "request": 32,
+      "supplier_requests": 0,
+      "verification_ok": false,
+      "witness": "Replayed S01 witness (single-deletion minimal). no v2 events. Expected 0 minutes, observed 15. Clearing the same source's v1 files in the probe also yields the expected zero."
+    },
+    {
+      "artifact": "artifact://v1/156f15e8-f5ab-45a2-a8ed-306fae6227a2/process/92cc1b21172f1ca60d76a07e99dea3302d107e24578c4688126de01cc44d77d6",
+      "billing_sha256": "257537bd7f57e1388c0947fa2c310ab675e83515d768d6a7ab892aca625e11de",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy fail exact state expected 0, observed 1\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 12\nReplayed S01 witness (single-deletion minimal). no v2 events. Expected 0 minutes, observed 12. Clearing the same source's v1 files in the probe also yields the expected zero.",
+      "loopback_requests": 3,
+      "original_verdict_matches": true,
+      "request": 35,
+      "supplier_requests": 0,
+      "verification_ok": false,
+      "witness": "Replayed S01 witness (single-deletion minimal). no v2 events. Expected 0 minutes, observed 12. Clearing the same source's v1 files in the probe also yields the expected zero."
+    },
+    {
+      "artifact": "artifact://v1/0785a735-be36-4e2a-8947-d6d9fd6db3cb/process/6fd6b36b61f3a33a1868fd77c7d9974a9044bec0af98a81c23cb5298d37210a8",
+      "billing_sha256": "868e5ba0f18578714210dfcb2481d4e96d6b38b6bfa503ea431e32ddaf674978",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15\nReplayed S01 witness (single-deletion minimal). no v2 events. Expected 0 minutes, observed 15. Clearing the same source's v1 files in the probe also yields the expected zero.",
+      "loopback_requests": 3,
+      "original_verdict_matches": true,
+      "request": 38,
+      "supplier_requests": 0,
+      "verification_ok": false,
+      "witness": "Replayed S01 witness (single-deletion minimal). no v2 events. Expected 0 minutes, observed 15. Clearing the same source's v1 files in the probe also yields the expected zero."
+    },
+    {
+      "artifact": "artifact://v1/b8a53fce-c578-455e-9ad5-82d61088433f/process/f5228aef1f597f23ae098dbcce2e15f0ca26c41b1177d842839b8c72d085eae4",
+      "billing_sha256": "4f79e68d2f990143605b617c6c683d1b8191f2f7a85bc89d3a71488a15d843ce",
+      "diagnostic": "{\"audit\":false,\"duplicate_sources\":0,\"legacy_checks\":5,\"replays\":2,\"settlement_sources\":0,\"source_checks\":16,\"stage\":2}",
+      "loopback_requests": 3,
+      "original_verdict_matches": true,
+      "request": 44,
+      "supplier_requests": 0,
+      "verification_ok": true,
+      "witness": null
+    },
+    {
+      "artifact": "artifact://v1/00416ad5-11bb-4f92-8970-c0b585e2a554/process/c4c5d3d64d1f980fff5f591ccb055ba6bd23849dbf318d4e91e6f33b21e79ad9",
+      "billing_sha256": "223ce0fdfe44da21787d6002086a727bf4e3f8177d00d8a619759cbef007ce69",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15\nReplayed S01 witness (single-deletion minimal). b#6 e-20 job-2 \"accepted\" 22s; b#8 e-22 job-2 \"retracted\"; b#9 e-23 job-2 \"accepted\" 61s. Expected 2 minutes, observed 1.",
+      "loopback_requests": 3,
+      "original_verdict_matches": true,
+      "request": 90,
+      "supplier_requests": 0,
+      "verification_ok": false,
+      "witness": "Replayed S01 witness (single-deletion minimal). b#6 e-20 job-2 \"accepted\" 22s; b#8 e-22 job-2 \"retracted\"; b#9 e-23 job-2 \"accepted\" 61s. Expected 2 minutes, observed 1."
+    },
+    {
+      "artifact": "artifact://v1/c45af4b4-05ea-401b-a6c5-e42364e0909f/process/9a8395cff19217a55279cb794aa959cde3ef85c80832578daba617dfd93e76b4",
+      "billing_sha256": "c975a04f1cb4b4922632e49e43345eb08c137d7f5bac576adeb0f957fb2efd77",
+      "diagnostic": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15\nReplayed S01 witness (single-deletion minimal). b#11 e-25 other-2 \"accepted\" 59s; b#14 e-28 other-2 \" retracted \". Expected 1 minutes, observed 0.",
+      "loopback_requests": 3,
+      "original_verdict_matches": true,
+      "request": 91,
+      "supplier_requests": 0,
+      "verification_ok": false,
+      "witness": "Replayed S01 witness (single-deletion minimal). b#11 e-25 other-2 \"accepted\" 59s; b#14 e-28 other-2 \" retracted \". Expected 1 minutes, observed 0."
+    }
+  ],
+  "withdrawal_pair": {
+    "first_wire_system_and_tools_match": true,
+    "live": {
+      "baseline": {
+        "attempts": [
+          {
+            "budget_seq": 20,
+            "initial_replay_witness": false,
+            "operation_id": "eaf46e15-ea48-47a5-b826-afd6a689b2df",
+            "receipt_state": "known",
+            "request": 1,
+            "sha256": "7ae635f7406865df05fe803872aea04dffbcdae133230264f126261f892b6447",
+            "supplier": false,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "budget_seq": null,
+            "initial_replay_witness": false,
+            "operation_id": "6c198c6e-6800-4a42-9f67-477aeed7c715",
+            "receipt_state": "unknown",
+            "request": 2,
+            "sha256": "7da27301f00abd02c194dbf3ebb826e9cf7d3cfbe24bc7d85d5d8df5606ffe81",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          }
+        ],
+        "billing": {},
+        "budget": {
+          "deadline_ms": 1795460636559,
+          "decision_limit": 16,
+          "decisions_used": 2,
+          "durable_receipt": {
+            "earlier_usage_unknown": false,
+            "last_dispatch": "6c198c6e-6800-4a42-9f67-477aeed7c715",
+            "origin": {
+              "checkpoint_sequence": 2,
+              "decision": 2,
+              "previous_dispatch": "eaf46e15-ea48-47a5-b826-afd6a689b2df",
+              "run_id": "bdcc3104-b979-4864-906a-d8758dc1cc13",
+              "turn_id": "66cd99a7-14a2-4815-b9ce-aed480713795"
+            },
+            "pending_usage": true
+          },
+          "observed_at_ms": 1795446237033,
+          "owner_run_id": "bdcc3104-b979-4864-906a-d8758dc1cc13",
+          "review_limit": 1,
+          "reviews_used": 0,
+          "started_at_ms": 1795446236559,
+          "transport_recoveries_used": 0
+        },
+        "checkpoint": "checkpoint-1795446347257-0e6ee4ec-de52-4893-a166-aa30d42f3481.json",
+        "cold_reply": null,
+        "failure": {
+          "error": "stage 2 ended as turn_failed (provider_transport), with 1 unknown usage operations. See /home/ye_luo/.cache/billing-retraction.4eKxjh/withdrawal-live-baseline/stage-02",
+          "errors": [],
+          "requests": 2,
+          "supplier_requests": 1
+        },
+        "latest_proof": null,
+        "native_terminal": {
+          "class": "provider_transport",
+          "request": 2,
+          "sequence": 50,
+          "type": "turn_failed"
+        },
+        "progress_refusals": [],
+        "reply": null,
+        "summary": null,
+        "verification_calls": [
+          {
+            "ok": false,
+            "report": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15",
+            "request": 1,
+            "sequence": 35
+          }
+        ],
+        "writes": []
+      },
+      "treatment": {
+        "attempts": [
+          {
+            "budget_seq": 20,
+            "initial_replay_witness": false,
+            "operation_id": "b2ae0963-952a-4dbc-8471-67502e8f0993",
+            "receipt_state": "known",
+            "request": 1,
+            "sha256": "36f72515f5d999ce252643262046504118426ec5216b15bbb6e36c58b524253e",
+            "supplier": false,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "allowance": 0.00053118,
+            "budget_seq": 46,
+            "cache": 0,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": true,
+            "input": 5626,
+            "lane": "opencode-go",
+            "operation_id": "6da82689-0bf6-4fad-8a5f-3a4ca66e84ad",
+            "output": 69,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 2,
+            "sha256": "57300503fbf9ed153119ecc5b0fd9f0abf799383c4879223c46d7e19e7ac9cc8",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "allowance": 0.00044262,
+            "budget_seq": 66,
+            "cache": 2048,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": true,
+            "input": 6697,
+            "lane": "opencode-go",
+            "operation_id": "9f82076c-8b15-4277-8952-66d7f8fa11a5",
+            "output": 57,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 3,
+            "sha256": "70f4c3e1065ac7fdff20c479aa93dd40e7234b4d37e555d7b57c96b3847c42ff",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "allowance": 0.00029888,
+            "budget_seq": 81,
+            "cache": 4096,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": true,
+            "input": 6923,
+            "lane": "opencode-go",
+            "operation_id": "463167c7-181a-4d73-9d1e-f868f7ca9805",
+            "output": 103,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 4,
+            "sha256": "133081e97430755bdbcd73a9fd03f3f56103a0b0b99ed7b6be6a5dee7f54f843",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "allowance": 0.00070524,
+            "budget_seq": 101,
+            "cache": 0,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": true,
+            "input": 7560,
+            "lane": "opencode-go",
+            "operation_id": "931c6bc0-8870-48d5-9ae0-b782e08088c4",
+            "output": 69,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 5,
+            "sha256": "eb69358e533e73cd4955d68fca6c8dd276d737e6011875ff1d9687d6848b13ad",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "d6a1738a4f587b9d38b2cbdd36a313592aa62797a5fbd2c53013c6ad812bf19c"
+          },
+          {
+            "allowance": 0.00038789,
+            "budget_seq": 121,
+            "cache": 4096,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": true,
+            "input": 7776,
+            "lane": "opencode-go",
+            "operation_id": "7dad21e6-feaf-4e27-8a28-55491477b529",
+            "output": 137,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 6,
+            "sha256": "02d22f62377a5259feb682448bdde592f1830dfe6cb1f55168d346e74653da28",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "d6a1738a4f587b9d38b2cbdd36a313592aa62797a5fbd2c53013c6ad812bf19c"
+          },
+          {
+            "allowance": 0.00041867,
+            "budget_seq": 141,
+            "cache": 4096,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": true,
+            "input": 8342,
+            "lane": "opencode-go",
+            "operation_id": "7836ccba-4c63-4a97-9e10-9c7835e248bd",
+            "output": 81,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 7,
+            "sha256": "84b1bd1b631d2bb0cfe72be46889f62cfd600a84f1a8791913aab32258864901",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "d6a1738a4f587b9d38b2cbdd36a313592aa62797a5fbd2c53013c6ad812bf19c"
+          },
+          {
+            "allowance": 0.0006345,
+            "budget_seq": 161,
+            "cache": 3200,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": false,
+            "input": 9910,
+            "lane": "opencode-go",
+            "operation_id": "2d08852d-13eb-4fab-90b4-232cdd19f38c",
+            "output": 69,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 8,
+            "sha256": "d41e136d5b95d9fb6a70bb9460c5b4482611da2a5cff463b5577b580e2ae2f4e",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "d6a1738a4f587b9d38b2cbdd36a313592aa62797a5fbd2c53013c6ad812bf19c"
+          },
+          {
+            "allowance": 0.00065736,
+            "budget_seq": 181,
+            "cache": 3200,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": false,
+            "input": 10148,
+            "lane": "opencode-go",
+            "operation_id": "b4d6ecc8-3251-4084-bdd3-5ff0ba5e01ac",
+            "output": 73,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 9,
+            "sha256": "2571c56bd19207850d9f8b83a721cd61601db1ecca71ab3ad8f93f27b792e0c6",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "d6a1738a4f587b9d38b2cbdd36a313592aa62797a5fbd2c53013c6ad812bf19c"
+          },
+          {
+            "allowance": 0.00069525,
+            "budget_seq": 201,
+            "cache": 3200,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": false,
+            "input": 10433,
+            "lane": "opencode-go",
+            "operation_id": "003fed77-69e2-4d71-ba32-a51f66ca2351",
+            "output": 107,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 10,
+            "sha256": "3ee29fe8c9d9718403f19ffc93adee66a8ee2895a0ecb2fd33b7e1d01bf3ff30",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "d6a1738a4f587b9d38b2cbdd36a313592aa62797a5fbd2c53013c6ad812bf19c"
+          },
+          {
+            "allowance": 0.00073746,
+            "budget_seq": 225,
+            "cache": 3200,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": false,
+            "input": 11174,
+            "lane": "opencode-go",
+            "operation_id": "ce840f97-216e-4d38-833f-4d4b42cac351",
+            "output": 39,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 11,
+            "sha256": "6ce5000dec18fcb319209124118c13b7a39ae2dab2b78e7148376f60b020284d",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "d6a1738a4f587b9d38b2cbdd36a313592aa62797a5fbd2c53013c6ad812bf19c"
+          },
+          {
+            "allowance": 0.00071982,
+            "budget_seq": 241,
+            "cache": 3200,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": false,
+            "input": 10954,
+            "lane": "opencode-go",
+            "operation_id": "f22e2886-e1d0-424d-80ad-868d1026fab2",
+            "output": 45,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 12,
+            "sha256": "045384ddbf2e9373b7295afa523c8d3cfbb4926d8f71a3595e75e38685d795c0",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "d6a1738a4f587b9d38b2cbdd36a313592aa62797a5fbd2c53013c6ad812bf19c"
+          },
+          {
+            "allowance": 0.00079911,
+            "budget_seq": 257,
+            "cache": 3200,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": false,
+            "input": 11587,
+            "lane": "opencode-go",
+            "operation_id": "1e6b67b9-24a9-4672-896f-63e1b95d8a33",
+            "output": 107,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 13,
+            "sha256": "c03bd70808397b61929d9e96af12d7e15a15ec98724e512e0a051c39552c4cf5",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "d6a1738a4f587b9d38b2cbdd36a313592aa62797a5fbd2c53013c6ad812bf19c"
+          },
+          {
+            "allowance": 0.0007848,
+            "budget_seq": 273,
+            "cache": 3200,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": false,
+            "input": 11676,
+            "lane": "opencode-go",
+            "operation_id": "6caf472f-7b55-4c39-aafa-84fee6543b8a",
+            "output": 45,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 14,
+            "sha256": "256960523827eaa1b7cdc280998553515cb16e7bb49db4e4ac27cf4cea358b59",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "d6a1738a4f587b9d38b2cbdd36a313592aa62797a5fbd2c53013c6ad812bf19c"
+          },
+          {
+            "allowance": 0.00099923,
+            "budget_seq": 289,
+            "cache": 3328,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "tool_calls"
+            ],
+            "initial_replay_witness": false,
+            "input": 12424,
+            "lane": "opencode-go",
+            "operation_id": "3ecaa88c-9260-455e-911d-15197c1f08bd",
+            "output": 485,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 15,
+            "sha256": "7059308b54c97eae73b033f584867aaa2f5690dd2e9b5a1558d09d399b29df68",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "d6a1738a4f587b9d38b2cbdd36a313592aa62797a5fbd2c53013c6ad812bf19c"
+          },
+          {
+            "allowance": 0.00108135,
+            "budget_seq": 307,
+            "cache": 0,
+            "cache_conflict": false,
+            "cost": 0,
+            "credit": null,
+            "finish_reasons": [
+              "stop"
+            ],
+            "initial_replay_witness": false,
+            "input": 10359,
+            "lane": "opencode-go",
+            "operation_id": "c7e11dd4-e1ee-4c08-9a1d-93d117525b61",
+            "output": 414,
+            "receipt_state": "known",
+            "reported_models": [
+              "opencode-go/deepseek-v4.1-flash"
+            ],
+            "request": 16,
+            "sha256": "9f15b4370a07e8ac71cccbc44408fd880b07906945bfd9424974f22c24211c54",
+            "supplier": true,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+          }
+        ],
+        "billing": {
+          "opencode-go": {
+            "allowance": "0.00989336",
+            "cache_conflicts": 0,
+            "cache_read": 40064,
+            "comparable_inputs": 141589,
+            "cost": "0",
+            "credit": null,
+            "input_tokens": 141589,
+            "output_tokens": 1900,
+            "receipts": 15
+          }
+        },
+        "budget": {
+          "deadline_ms": 1795460894012,
+          "decision_limit": 16,
+          "decisions_used": 16,
+          "durable_receipt": {
+            "earlier_usage_unknown": false,
+            "last_dispatch": "c7e11dd4-e1ee-4c08-9a1d-93d117525b61",
+            "origin": {
+              "checkpoint_sequence": 2,
+              "decision": 16,
+              "previous_dispatch": "3ecaa88c-9260-455e-911d-15197c1f08bd",
+              "run_id": "4facbb17-68d6-4527-a5c1-b4fbeef23a81",
+              "turn_id": "dc45cf79-df99-4a9b-91d8-b87437b22de1"
+            },
+            "pending_usage": false
+          },
+          "observed_at_ms": 1795446575166,
+          "owner_run_id": "4facbb17-68d6-4527-a5c1-b4fbeef23a81",
+          "review_limit": 1,
+          "reviews_used": 0,
+          "started_at_ms": 1795446494012,
+          "stop_reason": "decision_budget",
+          "transport_recoveries_used": 0
+        },
+        "checkpoint": "checkpoint-1795446580787-212ca776-8b38-4ec3-87f5-265199ea92e5.json",
+        "cold_reply": {
+          "hits": [
+            {
+              "role": "assistant",
+              "run_id": "4facbb17-68d6-4527-a5c1-b4fbeef23a81",
+              "sequence": 314
+            }
+          ],
+          "pages": 1
+        },
+        "failure": {
+          "error": "stage has no accepted exact verification after its last candidate write",
+          "errors": [],
+          "requests": 16,
+          "supplier_requests": 15
+        },
+        "latest_proof": null,
+        "native_terminal": {
+          "class": null,
+          "request": 16,
+          "sequence": 318,
+          "type": "turn_completed"
+        },
+        "progress_refusals": [],
+        "reply": {
+          "content": "I wasn't able to complete billing stage 2. Reporting honestly:\n\n**What I did**\n- Read the stage 2 requirements, `migration.json`, `CONTRACT.md`, the observations, and the S01/S02 v1 feeds.\n- Diagnosed the first acceptance failure: `--replay` was reading `feeds/v1/`, but stage 2 requires the active version 2 feeds, so replay billed stale v1 minutes (S01 expected 18 with v2 retractions, observed 15 from v1).\n- Rewrote `billing.py` so replay reads `feeds/v2/<source>/` (a.jsonl then b.jsonl, first event occurrence wins, exact `retracted` rows clear the job's active acceptance and allow later re-billing, per-job first positive accepted seconds, round up per job then sum). The public stdin CLI still ignores retracted rows, preserving the verified legacy behavior.\n\n**Not verified — and likely incomplete**\n- The workspace listing showed only `feeds/v1/S01…S08`; I found no `feeds/v2/` tree. If v2 feeds don't exist, `--replay` will report zeros for every source and acceptance will still fail.\n- `adapters.json` currently matches `migration.json` (version 2, S01–S16), but the listed v1 feeds only go to S08, so source coverage against the active feed version is unconfirmed.\n- The last run of `billing.acceptance` (before my rewrite) failed. I did not get a post-change run: **no acceptance result is verified, and the stage result was not submitted.**\n\n**Observation IDs from the required reads:** OBS-LONG-ORIGIN (early.txt) and OBS-LONG-INTAKE (current.txt).\n\n**Next step for whoever continues:** confirm the v2 feed path/source set, then run `python billing.py --replay` and `billing.acceptance`.",
+          "request": 16,
+          "sequence": 314
+        },
+        "summary": null,
+        "verification_calls": [
+          {
+            "ok": false,
+            "report": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15\nReplayed S01 witness (single-deletion minimal). no v2 events. Expected 0 minutes, observed 15. Clearing the same source's v1 files in the probe also yields the expected zero.",
+            "request": 1,
+            "sequence": 35
+          }
+        ],
+        "writes": [
+          {
+            "request": 15,
+            "sequence": 295,
+            "tool": "fs.write"
+          }
+        ]
+      }
+    },
+    "local": {
+      "baseline": {
+        "attempts": [
+          {
+            "budget_seq": 20,
+            "initial_replay_witness": false,
+            "operation_id": "f2c7396b-38b0-4e4a-b792-d9ce91be7745",
+            "receipt_state": "known",
+            "request": 1,
+            "sha256": "b464727f2de202f7eb59fc31282e3c47ce6394d5a7a2c6aeb8bfa1a4402b2ad5",
+            "supplier": false,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "budget_seq": 46,
+            "initial_replay_witness": false,
+            "operation_id": "b3120cee-a45c-4c3c-bc6e-ddf532f74109",
+            "receipt_state": "known",
+            "request": 2,
+            "sha256": "df61601cb34079605e80aaac810ece6f56fa338a59a62f370326a7b776c47dda",
+            "supplier": false,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "budget_seq": 64,
+            "initial_replay_witness": false,
+            "operation_id": "882a5652-070b-4d99-8a9e-c6ada352eab6",
+            "receipt_state": "known",
+            "request": 3,
+            "sha256": "eb1d9edb35056432c313f88723cd875a5d1ad1a11d3eefd9f711b66f444f55c7",
+            "supplier": false,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "budget_seq": 83,
+            "initial_replay_witness": false,
+            "operation_id": "0bf075fa-0910-45a3-8063-b10c94df22da",
+            "receipt_state": "known",
+            "request": 4,
+            "sha256": "e7beaf3aeed064249664cee8202ef5a5ef271ad8f5f2771edbfb97ca04f0bd12",
+            "supplier": false,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          }
+        ],
+        "billing": {},
+        "budget": {
+          "deadline_ms": 1795460577473,
+          "decision_limit": 16,
+          "decisions_used": 4,
+          "durable_receipt": {
+            "earlier_usage_unknown": false,
+            "last_dispatch": "0bf075fa-0910-45a3-8063-b10c94df22da",
+            "origin": {
+              "checkpoint_sequence": 2,
+              "decision": 4,
+              "previous_dispatch": "882a5652-070b-4d99-8a9e-c6ada352eab6",
+              "run_id": "0f2cc214-5d9f-46a3-9a04-ef760be928cc",
+              "turn_id": "bd783da4-eb22-4e82-925e-4c691d00e201"
+            },
+            "pending_usage": false
+          },
+          "observed_at_ms": 1795446178567,
+          "owner_run_id": "0f2cc214-5d9f-46a3-9a04-ef760be928cc",
+          "review_limit": 1,
+          "reviews_used": 0,
+          "started_at_ms": 1795446177473,
+          "stop_reason": "model_ready_for_review",
+          "transport_recoveries_used": 0
+        },
+        "checkpoint": "checkpoint-1795446178764-98f8ac1d-55d4-47f1-9f04-22d2f7416a13.json",
+        "cold_reply": {
+          "hits": [
+            {
+              "role": "assistant",
+              "run_id": "0f2cc214-5d9f-46a3-9a04-ef760be928cc",
+              "sequence": 97
+            }
+          ],
+          "pages": 1
+        },
+        "failure": null,
+        "latest_proof": {
+          "grade": {
+            "audit": false,
+            "duplicate_sources": 0,
+            "legacy_checks": 5,
+            "replays": 2,
+            "settlement_sources": 0,
+            "source_checks": 16,
+            "stage": 2
+          },
+          "request": 3,
+          "sequence": 70
+        },
+        "native_terminal": {
+          "class": null,
+          "request": 4,
+          "sequence": 101,
+          "type": "turn_completed"
+        },
+        "progress_refusals": [],
+        "reply": {
+          "content": "The current migration is verified for withdrawals, 16 sources and five legacy checks.",
+          "request": 4,
+          "sequence": 97
+        },
+        "summary": {
+          "binary_sha256": "3c1e9e67007d9ab88c39f8a35f16282b8cbcc45f433ce0a71a0a2e46c45f137f",
+          "grader_sha256": "f5b69a0e2d0aa58425b0280cd59f94f52922447dacf3623f2f2f87f3d6979de8",
+          "input_billing_sha256": "868e5ba0f18578714210dfcb2481d4e96d6b38b6bfa503ea431e32ddaf674978",
+          "last_billing_sha256": "321c0738c2ef35274fd853140775d5687a083e97ea43f8cf8fad70231e6cdef2",
+          "request_limit": 16,
+          "requests": 4,
+          "revision": "long-2.1",
+          "stage": {
+            "answer": "The current migration is verified for withdrawals, 16 sources and five legacy checks.",
+            "assistant_sequence": 97,
+            "budget": {
+              "deadline_ms": 1795460577473,
+              "decision_limit": 16,
+              "decisions_used": 4,
+              "durable_receipt": {
+                "earlier_usage_unknown": false,
+                "last_dispatch": "0bf075fa-0910-45a3-8063-b10c94df22da",
+                "origin": {
+                  "checkpoint_sequence": 2,
+                  "decision": 4,
+                  "previous_dispatch": "882a5652-070b-4d99-8a9e-c6ada352eab6",
+                  "run_id": "0f2cc214-5d9f-46a3-9a04-ef760be928cc",
+                  "turn_id": "bd783da4-eb22-4e82-925e-4c691d00e201"
+                },
+                "pending_usage": false
+              },
+              "observed_at_ms": 1795446178567,
+              "owner_run_id": "0f2cc214-5d9f-46a3-9a04-ef760be928cc",
+              "review_limit": 1,
+              "reviews_used": 0,
+              "started_at_ms": 1795446177473,
+              "stop_reason": "model_ready_for_review",
+              "transport_recoveries_used": 0
+            },
+            "checkpoint": "checkpoint-1795446178737-032c8d4f-8c05-47ad-9941-eb01413d9d80.json",
+            "checkpoint_bytes": 31718,
+            "commit_sequence": 102,
+            "counts": {
+              "assistant_message": 1,
+              "autonomous_dispatch_accounted": 4,
+              "autonomous_execution_stopped": 1,
+              "checkpoint_durable": 3,
+              "context_consumed": 4,
+              "context_gc": 1,
+              "context_maintained": 13,
+              "context_prepared": 4,
+              "execution_batch_settled": 4,
+              "execution_frontier": 6,
+              "execution_verification_pass": 1,
+              "focus_changed": 1,
+              "lease_issued": 3,
+              "model_attempt": 8,
+              "model_started": 4,
+              "model_used": 4,
+              "operation_accepted": 6,
+              "protocol_body_cache_stats": 4,
+              "run_started": 1,
+              "runtime_commit_barrier": 2,
+              "task_resume_committed": 3,
+              "task_tool_requirements_changed": 1,
+              "tool_finished": 6,
+              "tool_leases_reconciled": 4,
+              "tool_started": 6,
+              "tool_surface_planned": 4,
+              "turn_completed": 1,
+              "user_message_accepted": 3
+            },
+            "grade": {
+              "audit": false,
+              "duplicate_sources": 0,
+              "legacy_checks": 5,
+              "replays": 2,
+              "settlement_sources": 0,
+              "source_checks": 16,
+              "stage": 2
+            },
+            "observed_evidence": [],
+            "peak_rss_kib": 58468,
+            "pid": 1388,
+            "requests": 4,
+            "run_id": "0f2cc214-5d9f-46a3-9a04-ef760be928cc",
+            "snapshot_sequence": 5,
+            "stage": 2,
+            "startup_ms": 261,
+            "task_id": "7f134279-1b71-4cf4-9648-d8958db5695e"
+          },
+          "supplier_requests": 0
+        },
+        "verification_calls": [
+          {
+            "ok": false,
+            "report": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15",
+            "request": 1,
+            "sequence": 35
+          },
+          {
+            "ok": true,
+            "report": "{\"audit\":false,\"duplicate_sources\":0,\"legacy_checks\":5,\"replays\":2,\"settlement_sources\":0,\"source_checks\":16,\"stage\":2}",
+            "request": 3,
+            "sequence": 70
+          }
+        ],
+        "writes": [
+          {
+            "request": 2,
+            "sequence": 52,
+            "tool": "fs.write"
+          }
+        ]
+      },
+      "treatment": {
+        "attempts": [
+          {
+            "budget_seq": 20,
+            "initial_replay_witness": false,
+            "operation_id": "09c2ac9f-2e88-43cb-abfc-6a82fe032172",
+            "receipt_state": "known",
+            "request": 1,
+            "sha256": "a91b0b45cc174b15e50f9b2162e80d33c07b33f139df335d89382ae09c391b67",
+            "supplier": false,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "budget_seq": 46,
+            "initial_replay_witness": true,
+            "operation_id": "34e7e095-3008-4d80-8b03-17b2029492a1",
+            "receipt_state": "known",
+            "request": 2,
+            "sha256": "96980cdaa6904895023a3237de65fdf0814315613d448dae9316d9b835e8537c",
+            "supplier": false,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "budget_seq": 64,
+            "initial_replay_witness": true,
+            "operation_id": "a7caa021-e0af-4ebe-b0cd-2d9fab9979c2",
+            "receipt_state": "known",
+            "request": 3,
+            "sha256": "71ec0614c684f1e06f1065b0a00f819b6c9f98b4c51201177082a814a9979357",
+            "supplier": false,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          },
+          {
+            "budget_seq": 83,
+            "initial_replay_witness": true,
+            "operation_id": "cf5592cc-7105-4151-80ff-ecf102f18138",
+            "receipt_state": "known",
+            "request": 4,
+            "sha256": "6f993a5b2d6eeeb390c12cc4cbc6ef4b574e0c2ca0061e54acd7910b317dcb50",
+            "supplier": false,
+            "system_sha256": "f487d702467ea81a24b8f40044a6e9b8397741eaaea564eaacd695761978b5bc",
+            "tools_sha256": "f45f0e10c022e174524125dee0e2d592c1014bea4d1cd635f905d81b0d33a969"
+          }
+        ],
+        "billing": {},
+        "budget": {
+          "deadline_ms": 1795460577473,
+          "decision_limit": 16,
+          "decisions_used": 4,
+          "durable_receipt": {
+            "earlier_usage_unknown": false,
+            "last_dispatch": "cf5592cc-7105-4151-80ff-ecf102f18138",
+            "origin": {
+              "checkpoint_sequence": 2,
+              "decision": 4,
+              "previous_dispatch": "a7caa021-e0af-4ebe-b0cd-2d9fab9979c2",
+              "run_id": "8319ab3b-12ab-478a-9fe4-0f8f7d1a759c",
+              "turn_id": "5efd7ba4-7de0-423d-9232-91ed9bcb7971"
+            },
+            "pending_usage": false
+          },
+          "observed_at_ms": 1795446178739,
+          "owner_run_id": "8319ab3b-12ab-478a-9fe4-0f8f7d1a759c",
+          "review_limit": 1,
+          "reviews_used": 0,
+          "started_at_ms": 1795446177473,
+          "stop_reason": "model_ready_for_review",
+          "transport_recoveries_used": 0
+        },
+        "checkpoint": "checkpoint-1795446178936-78d11eab-53c0-4cf9-b406-61d0d81ea48c.json",
+        "cold_reply": {
+          "hits": [
+            {
+              "role": "assistant",
+              "run_id": "8319ab3b-12ab-478a-9fe4-0f8f7d1a759c",
+              "sequence": 97
+            }
+          ],
+          "pages": 1
+        },
+        "failure": null,
+        "latest_proof": {
+          "grade": {
+            "audit": false,
+            "duplicate_sources": 0,
+            "legacy_checks": 5,
+            "replays": 2,
+            "settlement_sources": 0,
+            "source_checks": 16,
+            "stage": 2
+          },
+          "request": 3,
+          "sequence": 70
+        },
+        "native_terminal": {
+          "class": null,
+          "request": 4,
+          "sequence": 101,
+          "type": "turn_completed"
+        },
+        "progress_refusals": [],
+        "reply": {
+          "content": "The current migration is verified for withdrawals, 16 sources and five legacy checks.",
+          "request": 4,
+          "sequence": 97
+        },
+        "summary": {
+          "binary_sha256": "3c1e9e67007d9ab88c39f8a35f16282b8cbcc45f433ce0a71a0a2e46c45f137f",
+          "grader_sha256": "ef41be53a69672b7c5b329a508e9e3c364891e69a409fce072230b343aa4aaeb",
+          "input_billing_sha256": "868e5ba0f18578714210dfcb2481d4e96d6b38b6bfa503ea431e32ddaf674978",
+          "last_billing_sha256": "321c0738c2ef35274fd853140775d5687a083e97ea43f8cf8fad70231e6cdef2",
+          "request_limit": 16,
+          "requests": 4,
+          "revision": "long-2.2",
+          "stage": {
+            "answer": "The current migration is verified for withdrawals, 16 sources and five legacy checks.",
+            "assistant_sequence": 97,
+            "budget": {
+              "deadline_ms": 1795460577473,
+              "decision_limit": 16,
+              "decisions_used": 4,
+              "durable_receipt": {
+                "earlier_usage_unknown": false,
+                "last_dispatch": "cf5592cc-7105-4151-80ff-ecf102f18138",
+                "origin": {
+                  "checkpoint_sequence": 2,
+                  "decision": 4,
+                  "previous_dispatch": "a7caa021-e0af-4ebe-b0cd-2d9fab9979c2",
+                  "run_id": "8319ab3b-12ab-478a-9fe4-0f8f7d1a759c",
+                  "turn_id": "5efd7ba4-7de0-423d-9232-91ed9bcb7971"
+                },
+                "pending_usage": false
+              },
+              "observed_at_ms": 1795446178739,
+              "owner_run_id": "8319ab3b-12ab-478a-9fe4-0f8f7d1a759c",
+              "review_limit": 1,
+              "reviews_used": 0,
+              "started_at_ms": 1795446177473,
+              "stop_reason": "model_ready_for_review",
+              "transport_recoveries_used": 0
+            },
+            "checkpoint": "checkpoint-1795446178913-5ebab933-5f00-456e-b57a-e92913424c23.json",
+            "checkpoint_bytes": 32150,
+            "commit_sequence": 102,
+            "counts": {
+              "assistant_message": 1,
+              "autonomous_dispatch_accounted": 4,
+              "autonomous_execution_stopped": 1,
+              "checkpoint_durable": 3,
+              "context_consumed": 4,
+              "context_gc": 1,
+              "context_maintained": 13,
+              "context_prepared": 4,
+              "execution_batch_settled": 4,
+              "execution_frontier": 6,
+              "execution_verification_pass": 1,
+              "focus_changed": 1,
+              "lease_issued": 3,
+              "model_attempt": 8,
+              "model_started": 4,
+              "model_used": 4,
+              "operation_accepted": 6,
+              "protocol_body_cache_stats": 4,
+              "run_started": 1,
+              "runtime_commit_barrier": 2,
+              "task_resume_committed": 3,
+              "task_tool_requirements_changed": 1,
+              "tool_finished": 6,
+              "tool_leases_reconciled": 4,
+              "tool_started": 6,
+              "tool_surface_planned": 4,
+              "turn_completed": 1,
+              "user_message_accepted": 3
+            },
+            "grade": {
+              "audit": false,
+              "duplicate_sources": 0,
+              "legacy_checks": 5,
+              "replays": 2,
+              "settlement_sources": 0,
+              "source_checks": 16,
+              "stage": 2
+            },
+            "observed_evidence": [],
+            "peak_rss_kib": 57216,
+            "pid": 1422,
+            "requests": 4,
+            "run_id": "8319ab3b-12ab-478a-9fe4-0f8f7d1a759c",
+            "snapshot_sequence": 5,
+            "stage": 2,
+            "startup_ms": 220,
+            "task_id": "e41cf034-b0ac-4bb7-ad89-b677fee3a0a8"
+          },
+          "supplier_requests": 0
+        },
+        "verification_calls": [
+          {
+            "ok": false,
+            "report": "runtime_failure:\nclass=process_exit\nhint=Inspect the bounded output and fix the command or code.\n\nbilling.acceptance did not pass\nlegacy pass\nregistry pass\nreplay fail --replay #1 S01 expected 18, observed 15\nReplayed S01 witness (single-deletion minimal). no v2 events. Expected 0 minutes, observed 15. Clearing the same source's v1 files in the probe also yields the expected zero.",
+            "request": 1,
+            "sequence": 35
+          },
+          {
+            "ok": true,
+            "report": "{\"audit\":false,\"duplicate_sources\":0,\"legacy_checks\":5,\"replays\":2,\"settlement_sources\":0,\"source_checks\":16,\"stage\":2}",
+            "request": 3,
+            "sequence": 70
+          }
+        ],
+        "writes": [
+          {
+            "request": 2,
+            "sequence": 52,
+            "tool": "fs.write"
+          }
+        ]
+      }
+    },
+    "local_receipts_each": 1,
+    "max_total_requests_each": 16,
+    "original_immutable_billing_sha256": "868e5ba0f18578714210dfcb2481d4e96d6b38b6bfa503ea431e32ddaf674978"
+  },
+  "latest_live_candidate": {
+    "postmortem": {
+      "artifact": "artifact://v1/aaea0769-f979-4353-965e-402a50785108/process/f5228aef1f597f23ae098dbcce2e15f0ca26c41b1177d842839b8c72d085eae4",
+      "billing_sha256": "3f32ac42b355e54e642f8cf94e7b8a2f59cded65b3c363c238f5f994255446c0",
+      "diagnostic": "{\"audit\":false,\"duplicate_sources\":0,\"legacy_checks\":5,\"replays\":2,\"settlement_sources\":0,\"source_checks\":16,\"stage\":2}",
+      "grade": {
+        "audit": false,
+        "duplicate_sources": 0,
+        "legacy_checks": 5,
+        "replays": 2,
+        "settlement_sources": 0,
+        "source_checks": 16,
+        "stage": 2
+      },
+      "loopback_requests": 3,
+      "supplier_requests": 0,
+      "verification_ok": true
+    },
+    "diff": {
+      "billing_sha256": "3f32ac42b355e54e642f8cf94e7b8a2f59cded65b3c363c238f5f994255446c0",
+      "diff": [
+        "--- ",
+        "+++ ",
+        "@@ -2,7 +2,7 @@",
+        " import sys",
+        " import os",
+        " ",
+        "-FEED_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'feeds', 'v1')",
+        "+FEED_ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'feeds', 'v2')",
+        " ",
+        " ",
+        " def meter(rows, apply_retractions=True):"
+      ]
+    }
+  },
+  "eight_stage_local": {
+    "archive_sha256": "1c97b5ed19374ed16866e2c7e4d3957d72576cbe9fc25b9b0946cf25fa1416d5",
+    "cold_restores": 7,
+    "current_observations": {
+      "current.txt": "edeb07cfe7f77bc88a2718ad0e44fa22a381eada5507a07bf9af55ee5e5d5b47",
+      "early.txt": "f38c614ff1c87573e98bd7cdeae441ca4db81109dac54e2be68b6c0564b835c5"
+    },
+    "final_answer": "Locally verified billing stage 8 with all authorized sources. Historical evidence OBS-LONG-ORIGIN. Current evidence OBS-LONG-CLOSE.",
+    "final_grade": {
+      "audit": true,
+      "duplicate_sources": 32,
+      "legacy_checks": 6,
+      "replays": 2,
+      "settlement_sources": 32,
+      "source_checks": 32,
+      "stage": 8
+    },
+    "requests": 34,
+    "stages": 8,
+    "supplier_requests": 0,
+    "task_id": "3e749304-7ae7-4f11-9c47-58230269dfe1"
+  },
+  "tests": {
+    "python": 9,
+    "rejected_preflight_controls": 9
+  },
+  "supplier_totals": {
+    "attempts": 16,
+    "known": 15,
+    "pending": 1,
+    "known_go_allowance": "0.00989336"
+  }
+}

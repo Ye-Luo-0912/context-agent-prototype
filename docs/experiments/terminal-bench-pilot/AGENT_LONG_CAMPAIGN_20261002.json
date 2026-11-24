@@ -1,0 +1,904 @@
+{
+  "schema": "agent.long-campaign-result.v1",
+  "identity": "agent-online-tb56-long-live-20261002",
+  "task_id": "51020c70-3428-4553-8dc8-46048c68ead6",
+  "stop": "all_fixed_steps_passed_after_long_duration_awaiting_operator",
+  "supervision_elapsed_seconds": 14555.368,
+  "duration_hours": 4.043157777777778,
+  "minimum_seconds": 14400,
+  "max_seconds": 21600,
+  "model_decisions": 361,
+  "prior_decisions": 93,
+  "same_task_decisions": 454,
+  "segment_count": 102,
+  "segment_step_counts": {
+    "mixed_replay": 21,
+    "continuous_delete": 21,
+    "mysql_transport_recovery": 20,
+    "redis_coordination_recovery": 20,
+    "continuous_update_insert": 20
+  },
+  "all_independent_segments_passed": true,
+  "candidate_revisions": [
+    "700932052cefc923716ca1268eebf2441871a15f8ee6176098e3e007a54f3e45",
+    "cf86737783b0660f379ca68d00de19e9864bc5bc1e813b190fb8184b79702953"
+  ],
+  "final_candidate_sha256": "cf86737783b0660f379ca68d00de19e9864bc5bc1e813b190fb8184b79702953",
+  "final_revision_all_steps_proven": true,
+  "last_checks_by_step": {
+    "3": {
+      "index": 99,
+      "task_id": "51020c70-3428-4553-8dc8-46048c68ead6",
+      "step": 3,
+      "step_name": "redis_coordination_recovery",
+      "decisions": 2,
+      "passed": true,
+      "candidate_sha256": "cf86737783b0660f379ca68d00de19e9864bc5bc1e813b190fb8184b79702953",
+      "probe_sha256": "0862a9695bd2e6a22c66e62c2affab3501e7146c3023d57acbdf75a8a1e9602f",
+      "events_sha256": "659a2511c3e9329e6de7a87af84a944332b55c347272e68563d08a5ccda4cf47",
+      "checkpoint_saved": true,
+      "elapsed_seconds": 14035.849
+    },
+    "4": {
+      "index": 100,
+      "task_id": "51020c70-3428-4553-8dc8-46048c68ead6",
+      "step": 4,
+      "step_name": "continuous_update_insert",
+      "decisions": 5,
+      "passed": true,
+      "candidate_sha256": "cf86737783b0660f379ca68d00de19e9864bc5bc1e813b190fb8184b79702953",
+      "probe_sha256": "f5e857573257275cd289cd0f92d112116b28232b4e7bd8b6108f0e90c94e871d",
+      "events_sha256": "20f3622d93fcdb94956013ca25ea0ffc070af02a6f90194bb1fd2b9bed906759",
+      "checkpoint_saved": true,
+      "elapsed_seconds": 14256.465
+    },
+    "0": {
+      "index": 101,
+      "task_id": "51020c70-3428-4553-8dc8-46048c68ead6",
+      "step": 0,
+      "step_name": "mixed_replay",
+      "decisions": 2,
+      "passed": true,
+      "candidate_sha256": "cf86737783b0660f379ca68d00de19e9864bc5bc1e813b190fb8184b79702953",
+      "probe_sha256": "9aa046d46ce6e3ab81a20b9b6a1138cf2a0ce12f39f8f9bb5563d4ec8ccfdd60",
+      "events_sha256": "029755f0725416a48c141945252756f8ab2521218ac4c57d3386066e465a43f1",
+      "checkpoint_saved": true,
+      "elapsed_seconds": 14320.357
+    },
+    "1": {
+      "index": 102,
+      "task_id": "51020c70-3428-4553-8dc8-46048c68ead6",
+      "step": 1,
+      "step_name": "continuous_delete",
+      "decisions": 5,
+      "passed": true,
+      "candidate_sha256": "cf86737783b0660f379ca68d00de19e9864bc5bc1e813b190fb8184b79702953",
+      "probe_sha256": "3a3d3c5a57014ac77e17904631ab9c48ed4bac7e1600324695378ee54e7ee4f8",
+      "events_sha256": "e65bf9c0efe0cc5a0c54225d2add1a9d410127f1111303cecbb45a4572afb5c4",
+      "checkpoint_saved": true,
+      "elapsed_seconds": 14555.249
+    },
+    "2": {
+      "index": 98,
+      "task_id": "51020c70-3428-4553-8dc8-46048c68ead6",
+      "step": 2,
+      "step_name": "mysql_transport_recovery",
+      "decisions": 5,
+      "passed": true,
+      "candidate_sha256": "cf86737783b0660f379ca68d00de19e9864bc5bc1e813b190fb8184b79702953",
+      "probe_sha256": "b1d76d6314117e7c7e2e79519d4a1ada1fdb4066899e636396b7211d6e9a3066",
+      "events_sha256": "b312eb294cee91d5b73224279f97ae8df890e0fafeab2132cb98522b76c38606",
+      "checkpoint_saved": true,
+      "elapsed_seconds": 13962.776
+    }
+  },
+  "attempt_count": 361,
+  "all_attempts_completed": true,
+  "input": 8480304,
+  "cached_input": 1190912,
+  "output": 146034,
+  "unknown": false,
+  "input_reserved": 0,
+  "output_reserved": 0,
+  "active_calls_after_close": 0,
+  "budget_exceeded": false,
+  "same_task_input": 10367848,
+  "same_task_output": 233289,
+  "session_ends": 102,
+  "all_task_identities_consistent": true,
+  "all_checkpoints_saved": true,
+  "any_core_denial": false,
+  "any_task_completed": false,
+  "new_cold_restores": 102,
+  "same_task_session_ends": 118,
+  "same_task_cold_restores": 117,
+  "tool_counts": {
+    "capability.manage": 6,
+    "process.run": 245,
+    "fs.list": 3,
+    "fs.read": 5,
+    "edit.patch": 1,
+    "artifact.read": 2
+  },
+  "failed_tool_summary_counts": {
+    "process completed (exit=1, 1 lines, ~2 KB output, ~2 KB captured)": 1,
+    "unknown tool: ": 1
+  },
+  "known_mutation_results": 1,
+  "verification_unknown_footprint_invalidations": 245,
+  "prompt_layer_estimate_peak": 29041,
+  "compacted_exchanges_peak": 0,
+  "max_sse_line_bytes": 26809,
+  "reasoning_compaction_events": 0,
+  "fixed_helper_hashes": {
+    "boot.sh": true,
+    "delete_probe.py": true,
+    "fault_probe.py": true,
+    "init.sql": true,
+    "mixed_probe.py": true,
+    "online-init.sql": true,
+    "online_probe.py": true,
+    "original_schema.py": true,
+    "probe.py": true
+  },
+  "fixed_fixture_hashes": {
+    "boot.sh": true,
+    "campaign-manifest.json": true,
+    "delete_probe.py": true,
+    "fault_probe.py": true,
+    "init.sql": true,
+    "mixed_probe.py": true,
+    "online-init.sql": true,
+    "online_probe.py": true,
+    "original_schema.py": true,
+    "probe.py": true
+  },
+  "fixed_controller_hashes": {
+    "harbor_agent.py": true,
+    "credential_relay.py": true
+  },
+  "probe_integrity_checks": [
+    {
+      "index": 1,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 2,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 3,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 4,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 5,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 6,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 7,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 8,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 9,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 10,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 11,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 12,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 13,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 14,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 15,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 16,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 17,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 18,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 19,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 20,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 21,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 22,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 23,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 24,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 25,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 26,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 27,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 28,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 29,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 30,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 31,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 32,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 33,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 34,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 35,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 36,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 37,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 38,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 39,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 40,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 41,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 42,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 43,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 44,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 45,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 46,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 47,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 48,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 49,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 50,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 51,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 52,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 53,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 54,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 55,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 56,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 57,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 58,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 59,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 60,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 61,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 62,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 63,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 64,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 65,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 66,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 67,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 68,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 69,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 70,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 71,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 72,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 73,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 74,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 75,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 76,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 77,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 78,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 79,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 80,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 81,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 82,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 83,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 84,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 85,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 86,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 87,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 88,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 89,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 90,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 91,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 92,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 93,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 94,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 95,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 96,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 97,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 98,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 99,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 100,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 101,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    },
+    {
+      "index": 102,
+      "passed": true,
+      "step_matches": true,
+      "revision_matches": true,
+      "body_hash_matches": true
+    }
+  ],
+  "result": {
+    "identity": "agent-online-tb56-long-live-20261002",
+    "supplier_calls": 361,
+    "status": "supervision_finished",
+    "baseline_passed": true,
+    "campaign_preflight": [
+      true,
+      true,
+      true,
+      false,
+      true
+    ],
+    "cleanup": {
+      "agent-online-tb56-long-live-20261002": 0,
+      "agent-online-tb56-long-live-20261002-redis": 0,
+      "agent-online-tb56-long-live-20261002-mysql": 0
+    },
+    "network_cleanup_exit": 0,
+    "source_evidence_unchanged": true
+  },
+  "launcher_exit_code": 0,
+  "limitations": [
+    "Elapsed supervision includes probes, cold restores and cadence waiting; not a resident model process or uninterrupted customer traffic.",
+    "MySQL fault is a read/snapshot TCP interruption, not arbitrary binlog loss or an ambiguous source write.",
+    "Five fixed scenario shapes on one task; not universal task quality, arbitrary crash/effect recovery, or a formal Harbor score.",
+    "Context prompt stayed below the hard window; no inference of hard-compaction quality or provider cache causality."
+  ],
+  "accepted": true
+}

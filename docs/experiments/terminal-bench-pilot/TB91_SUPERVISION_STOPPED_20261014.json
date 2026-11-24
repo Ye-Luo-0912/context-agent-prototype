@@ -1,0 +1,117 @@
+{
+  "schema": "tb91.supervision-stopped.v1",
+  "status": "SUPERVISION_STOPPED_NO_AUTOMATIC_SUCCESSOR",
+  "app_deletion_receipt": {
+    "automationId": "tb91",
+    "deleteStatus": "deleted",
+    "confirmed_tool_result": true,
+    "mode": "delete",
+    "snapshot": {
+      "kind": "heartbeat",
+      "name": "TB91",
+      "rrule": "FREQ=MINUTELY;INTERVAL=5"
+    }
+  },
+  "automation_file_absent": true,
+  "historical_paused": {
+    "tb70": "PAUSED",
+    "tb71": "PAUSED",
+    "tb72": "PAUSED",
+    "tb72-coding": "PAUSED",
+    "tb73": "PAUSED",
+    "tb74": "PAUSED",
+    "tb75": "PAUSED"
+  },
+  "historical_deleted": {
+    "tb76": true,
+    "tb77": true,
+    "tb78": true,
+    "tb79": true,
+    "tb80": true,
+    "tb81": true,
+    "tb82": true,
+    "tb83": true,
+    "tb84": true,
+    "tb85": true,
+    "tb86": true,
+    "tb87": true,
+    "tb88": true,
+    "tb89": true,
+    "tb90": true
+  },
+  "task_id": "0d885f19-e51c-47d7-8093-6ca349aeb831",
+  "run_id": "902ebf30-f676-4767-b3c6-b30992a8fd36",
+  "trial": "live-database-cutover__nhNkGqs",
+  "original_reward": null,
+  "ctrf_summary": null,
+  "persistent_task": null,
+  "native": null,
+  "operator_stop": {
+    "request": {
+      "schema": "tb91.operator_stop_request.v1",
+      "identity": "tb91-autonomous-e2e-validation-evidence-20261014",
+      "task_id": "0d885f19-e51c-47d7-8093-6ca349aeb831",
+      "run_id": "902ebf30-f676-4767-b3c6-b30992a8fd36",
+      "trial": "live-database-cutover__nhNkGqs",
+      "at_ms": 1791958825774,
+      "user_instruction": "提前安全收尾，先补齐接线",
+      "target_role": "Harbor local run",
+      "pid": 1454,
+      "linux_start_ticks": "1633",
+      "unit": "context-agent-e2e-44022ce5c601bb808f8e5e4d.service",
+      "signal": "SIGTERM",
+      "installed_handler": "harbor.cli.jobs._handle_sigterm raises KeyboardInterrupt; trial CancelledError recovers and finalizes",
+      "scope": "exact local TB91 Harbor only; outer runner and Windows waiter kept alive",
+      "runtime_cancel_ack": false,
+      "cleanup_completed": false,
+      "inflight_usage_preserved": true,
+      "automatic_successor": false
+    },
+    "signal_receipt": {
+      "signal_sent": true,
+      "sent_at_ms": 1791958825779,
+      "pid": 1454,
+      "signal": "SIGTERM",
+      "request_sha256": "a7ffbd1e2e255884216f55674f41b8a3bca463426209b640816b49286cc2ace4",
+      "runtime_cancel_ack": false,
+      "cleanup_completed": false
+    },
+    "signal_request_not_runtime_ack": true,
+    "new_paid_successor": false,
+    "attempts_admitted_after_signal": 6,
+    "typed_model_starts_after_signal": 6,
+    "signal_to_host_exit_seconds": 117.169
+  },
+  "early_stopped_not_full_test": true,
+  "original_pytest_executed": false,
+  "original_ctrf_executed": false,
+  "host_exit": {
+    "identity": "tb91-autonomous-e2e-validation-evidence-20261014",
+    "exit_code": 0,
+    "error_type": null,
+    "finished_at_ms": 1791958942948,
+    "official_grade_source": "original Harbor trial result; host exit is not a grade"
+  },
+  "windows_exit": {
+    "identity": "tb91-autonomous-e2e-validation-evidence-20261014",
+    "exit_code": 0,
+    "finished_at": "2026-10-14T06:22:23.1820396+00:00",
+    "error_type": null,
+    "is_official_grade": false
+  },
+  "final_reports_sha256": {
+    "TB91_FINAL_AUDIT_20261014.md": "c602f02fcb2c4859774113910a01464bc20bded4ca3b5a7f4f30f6708c27b2e0",
+    "TB91_FINAL_AUDIT_20261014.json": "a34274c5843e1844cb50c1c420a19bb44af35cc14ed0074a62aef5a198f68e50",
+    "TB91_VALIDATION_EVIDENCE_AUTONOMOUS_RETEST_20261014.md": "c602f02fcb2c4859774113910a01464bc20bded4ca3b5a7f4f30f6708c27b2e0",
+    "TB91_VALIDATION_EVIDENCE_AUTONOMOUS_RETEST_20261014.json": "d7a204bb92ea2af9f0531f74fbc3d7b4a74b2f27047411245d1648c28881e7c2",
+    "TB91_FINAL_INTERPRETATION_20261014.md": "2bcf5b411dc26cb5bfedf5155856b3392fcd9aec37097144a23d3b4924a7cb42",
+    "TB91_FINAL_INTERPRETATION_20261014.json": "fc65581ff0803f3f4fdb302ecb6e90aacaf1d1171a611ec80f74758916e3a1bd"
+  },
+  "old_reports_verified": 364,
+  "source_files_verified": 524,
+  "past_unknown_refunded_or_replayed": false,
+  "root_resource_deletions": 0,
+  "new_paid_successor_or_budget": false,
+  "may_restore": false,
+  "source_quiescence_proven": false
+}

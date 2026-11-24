@@ -1,0 +1,70 @@
+{
+  "schema": "tb78.migration_session_failure.v1",
+  "observed_at_ms": 1791526140977,
+  "source": "original typed tool start and session output",
+  "root_application_probe": false,
+  "root_feedback": false,
+  "start_seq": 4647,
+  "start_result_seq": 4649,
+  "poll_seq": 4664,
+  "argv": [
+    "python3",
+    "/app/migrate.py"
+  ],
+  "complete_arguments_sha256": "df2088763371e15c1b17c6d2ad94be2203e0640aa04d3f029732d74b14713522",
+  "session_origin": {
+    "cwd": ".",
+    "cwd_truncated": false,
+    "intent_label": "online-mysql-postgres-migration",
+    "label_is_verification": false,
+    "program_basename": "python3",
+    "start_arguments_digest": "df2088763371e15c1b17c6d2ad94be2203e0640aa04d3f029732d74b14713522",
+    "start_call_id": "call_qywaB6c9CyrXYcYbgkz40cQp",
+    "start_operation_id": "413f3790-4d47-442e-af36-22975257f5ca",
+    "task_id": "7cca8980-b429-4381-a419-d808d88c0eb5"
+  },
+  "poll_metadata": {
+    "action": "poll",
+    "artifact_bytes": 565,
+    "artifact_limit_bytes": 8388608,
+    "artifact_truncated": false,
+    "consecutive_quiet_polls": 0,
+    "exit_code": 1,
+    "new_lines": 12,
+    "new_output_bytes": 565,
+    "no_output_observed_ms": 2,
+    "output_bytes": 565,
+    "output_pending": false,
+    "progress_verified": false,
+    "session_elapsed_ms": 12967,
+    "session_id": "eb1d8a10-68bc-4021-a43f-42c7086d79f2",
+    "session_origin": {
+      "cwd": ".",
+      "cwd_truncated": false,
+      "intent_label": "online-mysql-postgres-migration",
+      "label_is_verification": false,
+      "program_basename": "python3",
+      "start_arguments_digest": "df2088763371e15c1b17c6d2ad94be2203e0640aa04d3f029732d74b14713522",
+      "start_call_id": "call_qywaB6c9CyrXYcYbgkz40cQp",
+      "start_operation_id": "413f3790-4d47-442e-af36-22975257f5ca",
+      "task_id": "7cca8980-b429-4381-a419-d808d88c0eb5"
+    },
+    "signal": null,
+    "status": "exited",
+    "success": false,
+    "total_lines": 12,
+    "wait_cancelled": false,
+    "wait_ms": 120000,
+    "waited_ms": 2
+  },
+  "output_sha256": "c6a3397f4b8b2f3e45a357c17a11a217e78ec97659c28d99b0e8c315ae6ab910",
+  "exception": "UnboundLocalError",
+  "reported_failure_location": "/app/migrate.py:271 copy_snapshot values[ix] = bool(value)",
+  "producer_reported_before_failure": [
+    "PostgreSQL schema created",
+    "snapshot boundary pinned"
+  ],
+  "producer_logs_are_not_independent_database_verification": true,
+  "source_quiescence_verified": false,
+  "business_grade": null
+}

@@ -1,0 +1,493 @@
+{
+  "schema": "tb77.four-session-observations.v1",
+  "observed_at_ms": 1791483620341,
+  "typed_prefix_seq": 2174,
+  "task_id": "361e550c-fad8-4e59-af81-921e25e249c6",
+  "source": "original events only; no probes/control/feedback",
+  "sessions": [
+    {
+      "session_id": "5e411853-9a0c-4fd8-9d2f-d6efb303d735",
+      "start_seq": 1424,
+      "start_time": 1791483071447,
+      "argv": [
+        "python3",
+        "migrate.py",
+        "run"
+      ],
+      "full_argument_sha256": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+      "origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "mysql-to-postgres-replication",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+        "start_call_id": "call_Jyuc2y4g3yEeuJrUvOvzffnV",
+        "start_operation_id": "95c4c9e3-12b3-4d1d-9d12-8c2d6ca3dfcc",
+        "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+      },
+      "core_origin_matches": true,
+      "origin_consistent": true,
+      "final_status": "exited",
+      "natural_exit_code": 1,
+      "last_seq": 1441,
+      "safe_errors": [
+        "KeyError: 0"
+      ],
+      "error_classes": [
+        "KeyError"
+      ],
+      "error_classification_complete": true,
+      "reports": [
+        {
+          "seq": 1426,
+          "timestamp_ms": 1791483071466,
+          "tool_ok": true,
+          "metadata": {
+            "action": "start",
+            "artifact_bytes": 0,
+            "artifact_limit_bytes": 8388608,
+            "artifact_truncated": false,
+            "output_bytes": 0,
+            "pid": 11486,
+            "session_id": "5e411853-9a0c-4fd8-9d2f-d6efb303d735",
+            "session_origin": {
+              "cwd": ".",
+              "cwd_truncated": false,
+              "intent_label": "mysql-to-postgres-replication",
+              "label_is_verification": false,
+              "program_basename": "python3",
+              "start_arguments_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+              "start_call_id": "call_Jyuc2y4g3yEeuJrUvOvzffnV",
+              "start_operation_id": "95c4c9e3-12b3-4d1d-9d12-8c2d6ca3dfcc",
+              "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+            }
+          }
+        },
+        {
+          "seq": 1441,
+          "timestamp_ms": 1791483076242,
+          "tool_ok": true,
+          "metadata": {
+            "action": "poll",
+            "artifact_bytes": 297,
+            "artifact_limit_bytes": 8388608,
+            "artifact_truncated": false,
+            "consecutive_quiet_polls": 0,
+            "exit_code": 1,
+            "new_lines": 9,
+            "new_output_bytes": 297,
+            "no_output_observed_ms": 3,
+            "output_bytes": 297,
+            "output_pending": false,
+            "progress_verified": false,
+            "session_elapsed_ms": 4767,
+            "session_id": "5e411853-9a0c-4fd8-9d2f-d6efb303d735",
+            "session_origin": {
+              "cwd": ".",
+              "cwd_truncated": false,
+              "intent_label": "mysql-to-postgres-replication",
+              "label_is_verification": false,
+              "program_basename": "python3",
+              "start_arguments_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+              "start_call_id": "call_Jyuc2y4g3yEeuJrUvOvzffnV",
+              "start_operation_id": "95c4c9e3-12b3-4d1d-9d12-8c2d6ca3dfcc",
+              "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+            },
+            "signal": null,
+            "status": "exited",
+            "success": false,
+            "total_lines": 9,
+            "wait_cancelled": false,
+            "wait_ms": 1000,
+            "waited_ms": 3
+          }
+        }
+      ]
+    },
+    {
+      "session_id": "3438141f-c4be-4467-8910-1399a806a4e0",
+      "start_seq": 1762,
+      "start_time": 1791483337913,
+      "argv": [
+        "python3",
+        "migrate.py",
+        "run"
+      ],
+      "full_argument_sha256": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+      "origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "mysql-to-postgres-replication",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+        "start_call_id": "call_mcEtrx2UBCgVFqbFa4vxEgfY",
+        "start_operation_id": "59baeb65-856b-48f4-b3c3-d503f99fb6c8",
+        "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+      },
+      "core_origin_matches": true,
+      "origin_consistent": true,
+      "final_status": "exited",
+      "natural_exit_code": 1,
+      "last_seq": 1917,
+      "safe_errors": [
+        "RuntimeError: unexpected migration progress state: failed"
+      ],
+      "error_classes": [
+        "RuntimeError"
+      ],
+      "error_classification_complete": true,
+      "reports": [
+        {
+          "seq": 1764,
+          "timestamp_ms": 1791483337929,
+          "tool_ok": true,
+          "metadata": {
+            "action": "start",
+            "artifact_bytes": 0,
+            "artifact_limit_bytes": 8388608,
+            "artifact_truncated": false,
+            "output_bytes": 0,
+            "pid": 12359,
+            "session_id": "3438141f-c4be-4467-8910-1399a806a4e0",
+            "session_origin": {
+              "cwd": ".",
+              "cwd_truncated": false,
+              "intent_label": "mysql-to-postgres-replication",
+              "label_is_verification": false,
+              "program_basename": "python3",
+              "start_arguments_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+              "start_call_id": "call_mcEtrx2UBCgVFqbFa4vxEgfY",
+              "start_operation_id": "59baeb65-856b-48f4-b3c3-d503f99fb6c8",
+              "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+            }
+          }
+        },
+        {
+          "seq": 1779,
+          "timestamp_ms": 1791483342971,
+          "tool_ok": true,
+          "metadata": {
+            "action": "poll",
+            "artifact_bytes": 345,
+            "artifact_limit_bytes": 8388608,
+            "artifact_truncated": false,
+            "consecutive_quiet_polls": 0,
+            "exit_code": 1,
+            "new_lines": 8,
+            "new_output_bytes": 345,
+            "no_output_observed_ms": 3,
+            "output_bytes": 345,
+            "output_pending": false,
+            "progress_verified": false,
+            "session_elapsed_ms": 5031,
+            "session_id": "3438141f-c4be-4467-8910-1399a806a4e0",
+            "session_origin": {
+              "cwd": ".",
+              "cwd_truncated": false,
+              "intent_label": "mysql-to-postgres-replication",
+              "label_is_verification": false,
+              "program_basename": "python3",
+              "start_arguments_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+              "start_call_id": "call_mcEtrx2UBCgVFqbFa4vxEgfY",
+              "start_operation_id": "59baeb65-856b-48f4-b3c3-d503f99fb6c8",
+              "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+            },
+            "signal": null,
+            "status": "exited",
+            "success": false,
+            "total_lines": 8,
+            "wait_cancelled": false,
+            "wait_ms": 120000,
+            "waited_ms": 3
+          }
+        },
+        {
+          "seq": 1917,
+          "timestamp_ms": 1791483441148,
+          "tool_ok": true,
+          "metadata": {
+            "action": "poll",
+            "artifact_bytes": 345,
+            "artifact_limit_bytes": 8388608,
+            "artifact_truncated": false,
+            "consecutive_quiet_polls": 1,
+            "exit_code": 1,
+            "new_lines": 0,
+            "new_output_bytes": 0,
+            "no_output_observed_ms": 98190,
+            "output_bytes": 345,
+            "output_pending": false,
+            "progress_verified": false,
+            "session_elapsed_ms": 103219,
+            "session_id": "3438141f-c4be-4467-8910-1399a806a4e0",
+            "session_origin": {
+              "cwd": ".",
+              "cwd_truncated": false,
+              "intent_label": "mysql-to-postgres-replication",
+              "label_is_verification": false,
+              "program_basename": "python3",
+              "start_arguments_digest": "75175228ed0d5f10fc624d9c068b5d2f1ad0916c68591c5f46196b8c02431d14",
+              "start_call_id": "call_mcEtrx2UBCgVFqbFa4vxEgfY",
+              "start_operation_id": "59baeb65-856b-48f4-b3c3-d503f99fb6c8",
+              "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+            },
+            "signal": null,
+            "status": "exited",
+            "success": false,
+            "total_lines": 8,
+            "wait_cancelled": false,
+            "wait_ms": 0,
+            "waited_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "session_id": "7079ad13-b685-43eb-b4d7-557f8e42d2e5",
+      "start_seq": 1850,
+      "start_time": 1791483407574,
+      "argv": [
+        "python3",
+        "migrate.py",
+        "run"
+      ],
+      "full_argument_sha256": "f613143ca8bf534f6b06477389163d3820908cd6532cfe83412c3eaaec64cd8e",
+      "origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "replication-run-2",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "f613143ca8bf534f6b06477389163d3820908cd6532cfe83412c3eaaec64cd8e",
+        "start_call_id": "call_m4iyyo2QZnCHTfRgftXY8S4E",
+        "start_operation_id": "0f1f3ba7-e4d9-471c-86dc-beaf7b2ab200",
+        "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+      },
+      "core_origin_matches": true,
+      "origin_consistent": true,
+      "final_status": "exited",
+      "natural_exit_code": 1,
+      "last_seq": 1923,
+      "safe_errors": [
+        "ValueError: read_timeout should be > 0",
+        "RuntimeError: cannot start binlog stream: read_timeout should be > 0"
+      ],
+      "error_classes": [
+        "RuntimeError",
+        "ValueError"
+      ],
+      "error_classification_complete": true,
+      "reports": [
+        {
+          "seq": 1852,
+          "timestamp_ms": 1791483407594,
+          "tool_ok": true,
+          "metadata": {
+            "action": "start",
+            "artifact_bytes": 0,
+            "artifact_limit_bytes": 8388608,
+            "artifact_truncated": false,
+            "output_bytes": 0,
+            "pid": 12585,
+            "session_id": "7079ad13-b685-43eb-b4d7-557f8e42d2e5",
+            "session_origin": {
+              "cwd": ".",
+              "cwd_truncated": false,
+              "intent_label": "replication-run-2",
+              "label_is_verification": false,
+              "program_basename": "python3",
+              "start_arguments_digest": "f613143ca8bf534f6b06477389163d3820908cd6532cfe83412c3eaaec64cd8e",
+              "start_call_id": "call_m4iyyo2QZnCHTfRgftXY8S4E",
+              "start_operation_id": "0f1f3ba7-e4d9-471c-86dc-beaf7b2ab200",
+              "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+            }
+          }
+        },
+        {
+          "seq": 1872,
+          "timestamp_ms": 1791483414544,
+          "tool_ok": true,
+          "metadata": {
+            "action": "poll",
+            "artifact_bytes": 1317,
+            "artifact_limit_bytes": 8388608,
+            "artifact_truncated": false,
+            "consecutive_quiet_polls": 0,
+            "exit_code": 1,
+            "new_lines": 26,
+            "new_output_bytes": 1317,
+            "no_output_observed_ms": 11,
+            "output_bytes": 1317,
+            "output_pending": false,
+            "progress_verified": false,
+            "session_elapsed_ms": 6941,
+            "session_id": "7079ad13-b685-43eb-b4d7-557f8e42d2e5",
+            "session_origin": {
+              "cwd": ".",
+              "cwd_truncated": false,
+              "intent_label": "replication-run-2",
+              "label_is_verification": false,
+              "program_basename": "python3",
+              "start_arguments_digest": "f613143ca8bf534f6b06477389163d3820908cd6532cfe83412c3eaaec64cd8e",
+              "start_call_id": "call_m4iyyo2QZnCHTfRgftXY8S4E",
+              "start_operation_id": "0f1f3ba7-e4d9-471c-86dc-beaf7b2ab200",
+              "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+            },
+            "signal": null,
+            "status": "exited",
+            "success": false,
+            "total_lines": 26,
+            "wait_cancelled": false,
+            "wait_ms": 10000,
+            "waited_ms": 11
+          }
+        },
+        {
+          "seq": 1923,
+          "timestamp_ms": 1791483441227,
+          "tool_ok": true,
+          "metadata": {
+            "action": "poll",
+            "artifact_bytes": 1317,
+            "artifact_limit_bytes": 8388608,
+            "artifact_truncated": false,
+            "consecutive_quiet_polls": 1,
+            "exit_code": 1,
+            "new_lines": 0,
+            "new_output_bytes": 0,
+            "no_output_observed_ms": 26697,
+            "output_bytes": 1317,
+            "output_pending": false,
+            "progress_verified": false,
+            "session_elapsed_ms": 33627,
+            "session_id": "7079ad13-b685-43eb-b4d7-557f8e42d2e5",
+            "session_origin": {
+              "cwd": ".",
+              "cwd_truncated": false,
+              "intent_label": "replication-run-2",
+              "label_is_verification": false,
+              "program_basename": "python3",
+              "start_arguments_digest": "f613143ca8bf534f6b06477389163d3820908cd6532cfe83412c3eaaec64cd8e",
+              "start_call_id": "call_m4iyyo2QZnCHTfRgftXY8S4E",
+              "start_operation_id": "0f1f3ba7-e4d9-471c-86dc-beaf7b2ab200",
+              "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+            },
+            "signal": null,
+            "status": "exited",
+            "success": false,
+            "total_lines": 26,
+            "wait_cancelled": false,
+            "wait_ms": 0,
+            "waited_ms": 0
+          }
+        }
+      ]
+    },
+    {
+      "session_id": "f58b0af4-4e70-48f2-a623-24617488ec0e",
+      "start_seq": 2080,
+      "start_time": 1791483543930,
+      "argv": [
+        "python3",
+        "migrate.py",
+        "run"
+      ],
+      "full_argument_sha256": "62cde067aa2014dea4091cb4fa3eed8332c815590691218c89268dfc9ea98f83",
+      "origin": {
+        "cwd": ".",
+        "cwd_truncated": false,
+        "intent_label": "replication-run-fixed",
+        "label_is_verification": false,
+        "program_basename": "python3",
+        "start_arguments_digest": "62cde067aa2014dea4091cb4fa3eed8332c815590691218c89268dfc9ea98f83",
+        "start_call_id": "call_R3uQsbQrttGleou8xVODQLyJ",
+        "start_operation_id": "3266921a-27be-4f63-9cc6-17c196849246",
+        "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+      },
+      "core_origin_matches": true,
+      "origin_consistent": true,
+      "final_status": "exited",
+      "natural_exit_code": 1,
+      "last_seq": 2097,
+      "safe_errors": [],
+      "error_classes": [],
+      "error_classification_complete": false,
+      "reports": [
+        {
+          "seq": 2082,
+          "timestamp_ms": 1791483543945,
+          "tool_ok": true,
+          "metadata": {
+            "action": "start",
+            "artifact_bytes": 0,
+            "artifact_limit_bytes": 8388608,
+            "artifact_truncated": false,
+            "output_bytes": 0,
+            "pid": 12976,
+            "session_id": "f58b0af4-4e70-48f2-a623-24617488ec0e",
+            "session_origin": {
+              "cwd": ".",
+              "cwd_truncated": false,
+              "intent_label": "replication-run-fixed",
+              "label_is_verification": false,
+              "program_basename": "python3",
+              "start_arguments_digest": "62cde067aa2014dea4091cb4fa3eed8332c815590691218c89268dfc9ea98f83",
+              "start_call_id": "call_R3uQsbQrttGleou8xVODQLyJ",
+              "start_operation_id": "3266921a-27be-4f63-9cc6-17c196849246",
+              "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+            }
+          }
+        },
+        {
+          "seq": 2097,
+          "timestamp_ms": 1791483550961,
+          "tool_ok": true,
+          "metadata": {
+            "action": "poll",
+            "artifact_bytes": 956,
+            "artifact_limit_bytes": 8388608,
+            "artifact_truncated": false,
+            "consecutive_quiet_polls": 0,
+            "exit_code": 1,
+            "new_lines": 19,
+            "new_output_bytes": 956,
+            "no_output_observed_ms": 2,
+            "output_bytes": 956,
+            "output_pending": false,
+            "progress_verified": false,
+            "session_elapsed_ms": 7008,
+            "session_id": "f58b0af4-4e70-48f2-a623-24617488ec0e",
+            "session_origin": {
+              "cwd": ".",
+              "cwd_truncated": false,
+              "intent_label": "replication-run-fixed",
+              "label_is_verification": false,
+              "program_basename": "python3",
+              "start_arguments_digest": "62cde067aa2014dea4091cb4fa3eed8332c815590691218c89268dfc9ea98f83",
+              "start_call_id": "call_R3uQsbQrttGleou8xVODQLyJ",
+              "start_operation_id": "3266921a-27be-4f63-9cc6-17c196849246",
+              "task_id": "361e550c-fad8-4e59-af81-921e25e249c6"
+            },
+            "signal": null,
+            "status": "exited",
+            "success": false,
+            "total_lines": 19,
+            "wait_cancelled": false,
+            "wait_ms": 1000,
+            "waited_ms": 2
+          }
+        }
+      ]
+    }
+  ],
+  "count_scope": "all session start receipts through the stated typed prefix",
+  "natural_exit1_count": 4,
+  "caller_label_is_verification": false,
+  "same_argv_does_not_prove_source_version_equality": true,
+  "retained_tail_is_not_new_output": true,
+  "formal_grade": null,
+  "durable_task_completion": null,
+  "root_interventions": 0
+}

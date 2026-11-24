@@ -1,0 +1,84 @@
+{
+  "schema": "tb92.information-priority-review.v1",
+  "status": "OBSERVED_TRAJECTORY_REVIEW",
+  "source_sha256": "5b85d050c82218baac3c7a57c9c19b782b2c6f5aa640b8b088f3bcbc8b43cc89",
+  "structural_observations": {
+    "schema": "tb92.information-pressure-analysis.v1",
+    "all": {
+      "requests": 350,
+      "request_bytes_median": 179309.0,
+      "request_bytes_p95": 272116,
+      "total_request_bytes": 65769169,
+      "response_state_serialized_bytes": 30346307,
+      "tool_schema_serialized_bytes": 5408680,
+      "public_content_bytes": {
+        "System": 2900048,
+        "User": 9318323,
+        "Tool": 13679769
+      },
+      "requests_with_blocks": {
+        "CURRENT FOCUS": 350,
+        "WORKING SET": 148,
+        "EXECUTION": 279,
+        "VALIDATION CHECK MAP": 316,
+        "VALIDATION GAPS": 316,
+        "ORIGINAL VALIDATION OUTPUT": 259
+      }
+    },
+    "last50_logical_requests": {
+      "requests": 50,
+      "request_bytes_median": 181840.5,
+      "request_bytes_p95": 202817,
+      "total_request_bytes": 8876942,
+      "response_state_serialized_bytes": 3402455,
+      "tool_schema_serialized_bytes": 789755,
+      "public_content_bytes": {
+        "System": 441219,
+        "User": 1600315,
+        "Tool": 2068673
+      },
+      "requests_with_blocks": {
+        "VALIDATION CHECK MAP": 50,
+        "VALIDATION GAPS": 50,
+        "ORIGINAL VALIDATION OUTPUT": 50,
+        "EXECUTION": 38,
+        "CURRENT FOCUS": 50,
+        "WORKING SET": 20
+      }
+    },
+    "last50_model_rounds": {
+      "first_seq": 5573,
+      "tool_started": 121,
+      "tool_counts": {
+        "edit.patch": 3,
+        "artifact.read": 7,
+        "process.run": 33,
+        "fs.read": 52,
+        "task.manage": 5,
+        "process.session": 13,
+        "fs.list": 4,
+        "git.diff": 1,
+        "context.manage": 3
+      },
+      "full_arguments_duplicate_extra": 12,
+      "repeat_fraction": 0.09917355371900827,
+      "session_poll_calls": 9
+    },
+    "ledger": {
+      "attempts": 349,
+      "budget_snapshot": null,
+      "budget": null,
+      "provider_usage": null
+    },
+    "supplier_calls": 0,
+    "bytes_not_tokens_or_invoice": true,
+    "opaque_measured_only_no_decryption_or_printing": true,
+    "causal_model_intent_not_observable": true
+  },
+  "largest_observed_problem": "Failure/subject/final state/recheck relations did not reliably converge into final consumer verification",
+  "largest_challenge": "Maintain evidence scope under moving DB/runtime state, background replication, artifact export/restore, and unknown provider usage holds",
+  "model_internal_reasoning_or_optimal_path_not_inferred": true,
+  "original_evidence_modified": false,
+  "supplier_calls": 0,
+  "fresh_window_authorization_preserved": true
+}

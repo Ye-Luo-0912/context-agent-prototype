@@ -1,0 +1,142 @@
+{
+  "schema": "tb89.supervision-stopped.v1",
+  "status": "SUPERVISION_STOPPED_NO_AUTOMATIC_SUCCESSOR",
+  "app_deletion_receipt": {
+    "automationId": "tb89",
+    "mode": "delete",
+    "deleteStatus": "deleted",
+    "snapshot": {
+      "kind": "heartbeat",
+      "name": "TB89 原题付费复测只读监督",
+      "rrule": "FREQ=MINUTELY;INTERVAL=15"
+    },
+    "confirmed_tool_result": true
+  },
+  "automation_file_absent": true,
+  "historical_paused": {
+    "tb70": "PAUSED",
+    "tb71": "PAUSED",
+    "tb72": "PAUSED",
+    "tb72-coding": "PAUSED",
+    "tb73": "PAUSED",
+    "tb74": "PAUSED",
+    "tb75": "PAUSED"
+  },
+  "historical_deleted": {
+    "tb76": true,
+    "tb77": true,
+    "tb78": true,
+    "tb79": true,
+    "tb80": true,
+    "tb81": true,
+    "tb82": true,
+    "tb83": true,
+    "tb84": true,
+    "tb85": true,
+    "tb86": true,
+    "tb87": true,
+    "tb88": true
+  },
+  "task_id": "1efee4c7-02ec-417e-8b65-1cb8ae157a44",
+  "run_id": "21ba0846-5d83-48a2-b1a7-685a406999ae",
+  "trial": "live-database-cutover__4uz3mA2",
+  "original_reward": 0.0,
+  "ctrf_summary": {
+    "tests": 18,
+    "passed": 13,
+    "failed": 5,
+    "skipped": 0,
+    "pending": 0,
+    "other": 0,
+    "start": 1791887881154,
+    "stop": 1791887885672
+  },
+  "persistent_task": {
+    "status": "active",
+    "completion_policy": "operator_closure_only",
+    "terminal_commit": false,
+    "completed_records": 0,
+    "snapshot_sequence": 89,
+    "event_cover_seq": 6367,
+    "authority": {
+      "journal_id": "421adf4b-8709-49d5-8e6d-e47148567536",
+      "generation": 1,
+      "authority_epoch": 54,
+      "last_seq": 2013,
+      "state_digest": "508bcd4c400e3fc0ecae833b28938c59eff5d14f35266f9c725a6d4609b3a99e"
+    },
+    "checkpoint": "checkpoint-1791887784017-ffd97ebb-dc4a-4359-8969-2f047b262e4c.json",
+    "decision_state": {
+      "reported_plan_round": 335,
+      "reported_plan_world": 249,
+      "observation_round": 340,
+      "last_result": {
+        "call_id": "call_7GamGfKXiT86uFqwlXueNTYH",
+        "tool": "fs.read",
+        "ok": true,
+        "failure": null,
+        "targets": [
+          "api/main.py"
+        ],
+        "observed_round": 340,
+        "observed_world": 250,
+        "evidence_ref": null
+      },
+      "unapplied_edits": []
+    }
+  },
+  "native": {
+    "approval_denied": false,
+    "cancellation_ack": null,
+    "cancellation_error": null,
+    "cancellation_requested": false,
+    "checkpoint_artifact": "checkpoint-1791887784017-ffd97ebb-dc4a-4359-8969-2f047b262e4c.json",
+    "checkpoint_retention_error": null,
+    "checkpoint_saved": true,
+    "event_drain_complete": true,
+    "exit": 0,
+    "kind": "session_end",
+    "round_budget": false,
+    "runtime_actor_closed": false,
+    "schema": "agent.headless.v1",
+    "status": "completed",
+    "stop": "turn_completed",
+    "task_completed": false,
+    "task_id": "1efee4c7-02ec-417e-8b65-1cb8ae157a44",
+    "task_id_at_start": "1efee4c7-02ec-417e-8b65-1cb8ae157a44",
+    "task_id_observed": true,
+    "task_snapshot_error": null,
+    "task_state": "awaiting_operator_review"
+  },
+  "original_pytest_executed": true,
+  "original_ctrf_executed": true,
+  "host_exit": {
+    "identity": "tb89-autonomous-e2e-context-coverage-20261013",
+    "exit_code": 0,
+    "error_type": null,
+    "finished_at_ms": 1791887918150,
+    "official_grade_source": "original Harbor trial result; host exit is not a grade"
+  },
+  "windows_exit": {
+    "error_type": null,
+    "exit_code": 0,
+    "is_official_grade": false,
+    "finished_at": "2026-10-13T10:38:38.8166430+00:00",
+    "identity": "tb89-autonomous-e2e-context-coverage-20261013"
+  },
+  "final_reports_sha256": {
+    "TB89_FINAL_AUDIT_20261013.md": "919621f7fde0f45197451022a3fc6f165b51d52f66b958e123d9c74b9ae43d74",
+    "TB89_FINAL_AUDIT_20261013.json": "45634490e67677c1f6f2b08a029c336269e57134f9f9751886155100182340d4",
+    "TB89_CONTEXT_COVERAGE_AUTONOMOUS_RETEST_20261013.md": "919621f7fde0f45197451022a3fc6f165b51d52f66b958e123d9c74b9ae43d74",
+    "TB89_CONTEXT_COVERAGE_AUTONOMOUS_RETEST_20261013.json": "b318257e710754f866f258e7f884be3a9ad5f793192bdbca916d6cdf2c3be926",
+    "TB89_FINAL_INTERPRETATION_20261013.md": "dc698637c94bb6d911a75ff772de64eb8f5a7f9c67423c0537451c6b5ade8ee5",
+    "TB89_FINAL_INTERPRETATION_20261013.json": "1f8b710acb5db4c6b9c915ca28b0ae74d9839cbfcf7f7f9421ae90b6680d625d"
+  },
+  "old_reports_verified": 342,
+  "source_files_verified": 523,
+  "past_unknown_refunded_or_replayed": false,
+  "root_resource_deletions": 0,
+  "new_paid_successor_or_budget": false,
+  "may_restore": false,
+  "source_quiescence_proven": false
+}

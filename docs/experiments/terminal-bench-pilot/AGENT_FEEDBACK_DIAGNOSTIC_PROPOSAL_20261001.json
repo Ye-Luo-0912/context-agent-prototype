@@ -1,0 +1,59 @@
+{
+  "schema": "agent.feedback-proposal.v1",
+  "identity": "agent-feedback-tb57-diagnostic-live-20261001",
+  "status": "prepared_not_authorized_not_started",
+  "source_sha256": {
+    "scripts/terminal_bench_pilot/credential_relay.py": "620c74d5ea5a3bcabf6e2da8a37b10b32562dffaf59c7c43ed91d8d8ff475623",
+    "scripts/terminal_bench_pilot/harbor_agent.py": "a3ebcc273220cbeb69ae3b46f0fe846ec2e9250bc4c6b773c4a89d5cba0e9326",
+    "scripts/terminal_bench_pilot/run_agent_feedback_regression.py": "b78aa9a08f49c138a5d3eb38f7d5a64117ba44b0a945e8f7d1a3291e701ba0b6",
+    "scripts/terminal_bench_pilot/verify_agent_feedback_candidate.py": "1f973ddb83b16d93ebc46ceb8ac2b41b283eeefb0389c1fd1ec153385b002f36"
+  },
+  "binary_sha256": "16da093712217a865aeac23473935f6364c7d926702eaf16697eba964613fbff",
+  "fixture_sha256": {
+    "boot.sh": "0d041078dd12a11765857fc73f5add194a96674b54db79c7640304b16e5570a7",
+    "original_schema.py": "daa4aa9119f6b0d204fcc5af8aaa2661e4ef78631492ba3ba451bfb7bbbf568b",
+    "probe.py": "30fcd3e3a1cf3b76daafc9190932a2af406aced4d4733a40af05fb2a61387bf6",
+    "tb57_verifier_failure.json": "4a1d615a2326c48560c4eed5ef37146becf0b141549b0b34f3a1361dbcedb665"
+  },
+  "max_decisions": 7,
+  "rounds_per_turn": 7,
+  "provider_attempts": 10,
+  "input_token_cap": 500000,
+  "output_token_cap": 65536,
+  "per_request_output_cap": 8192,
+  "model_timeout_seconds": 1800,
+  "fixture_readiness_timeout_seconds": 900,
+  "max_sse_line_bytes": 2097152,
+  "total_response_bytes_limit": 8388608,
+  "retryable_408_retries": 0,
+  "provider": "existing anonymous loopback EasyCLI Codex Plus OAuth, gpt-6-luna Responses/max/standard",
+  "core_grants": [
+    {
+      "risk": "WorkspaceWrite",
+      "path": "api/schema.py",
+      "max_content_bytes": 65536
+    },
+    {
+      "risk": "ProcessExecution",
+      "argv_prefix": [
+        "python3",
+        "/opt/context-agent/verification/probe.py"
+      ],
+      "max_runs": 8
+    }
+  ],
+  "grant_lifetime_seconds_from_creation": 1800,
+  "fresh_task_and_workspace": true,
+  "preserve_task_id_across_feedback": true,
+  "old_unknown_imported_or_replayed": false,
+  "human_repairs_installed": false,
+  "baseline_failure_in_first_model_input": true,
+  "stops": [
+    "any_usage_unknown_or_unsettled_reservation",
+    "core_denial_or_recovery_required",
+    "public_probe_passed_awaiting_operator",
+    "existing_window_budget_exhausted"
+  ],
+  "official_benchmark_grade": false,
+  "command": "wsl -d Ubuntu -- bash -lc 'cd /mnt/d/Users/Ye_Luo/APP/context-agent-prototype && /home/ye_luo/.venvs/harbor-0.23.0/bin/python -B scripts/terminal_bench_pilot/run_agent_feedback_regression.py --name agent-feedback-tb57-diagnostic-live-20261001 --execute-model --max-decisions 7 --rounds-per-turn 7 --max-sse-line-bytes 2097152'"
+}

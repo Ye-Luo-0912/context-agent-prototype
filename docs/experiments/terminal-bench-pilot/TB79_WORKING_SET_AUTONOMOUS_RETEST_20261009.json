@@ -1,0 +1,236 @@
+{
+  "current": {
+    "observed_at_ms": 1791566470797,
+    "identity": "tb79-autonomous-e2e-working-set-20261009",
+    "status": "HOST_EXITED_AUDIT_REQUIRED",
+    "runtime": {
+      "task_id": "db2ba09b-9cbe-4f5b-8af9-9ab0d68f30a8",
+      "run_id": "dc4f6e0f-d209-490a-be1d-d7d9df0489c7",
+      "trial": "live-database-cutover__AhqDyFL",
+      "seq": 3,
+      "timestamp_ms": 1791549609605
+    },
+    "last_typed": {
+      "seq": 7995,
+      "timestamp_ms": 1791566136589,
+      "type": "turn_completed"
+    },
+    "model_started": 321,
+    "model_used": 321,
+    "tool_started": 1052,
+    "tool_finished": 1055,
+    "pending_tools": 0,
+    "new_failed_tools": {
+      "process.run:process_exit": 1,
+      "git.diff:process_exit": 1,
+      "process.session:invalid_request": 2,
+      "task.manage:invalid_request": 1
+    },
+    "running_sessions": 2,
+    "new_session_transitions": [],
+    "session_transitions_omitted": 0,
+    "active_calls": 0,
+    "attempts": 323,
+    "last_attempt": {
+      "attempt": 323,
+      "state": "completed",
+      "admitted_at_ms": 1791565963514,
+      "finished_at_ms": 1791566136153,
+      "last_stream_activity_ms": 1791566136146,
+      "last_sse_event_type": "response.completed",
+      "local_error_code": null,
+      "response_buffer_mode": "bounded_coalesced_responses_v2",
+      "response_bytes_seen": 315028,
+      "forwarded_response_bytes": 250844,
+      "normalized_response_bytes": 250844,
+      "coalesced_delta_events": 250
+    },
+    "unknown_input_reserved": 263084,
+    "unknown_output_reserved": 49152,
+    "retry_count": 2,
+    "ledger_records": 648,
+    "critical": [],
+    "critical_omitted": 0,
+    "anomalies": [],
+    "frozen_drift": [],
+    "stall_candidate_needs_second_confirmation": false,
+    "changed": true,
+    "backlog_or_partial_line": false,
+    "desired_interval_minutes": 5,
+    "native_end": {
+      "approval_denied": false,
+      "cancellation_ack": null,
+      "cancellation_error": null,
+      "cancellation_requested": false,
+      "checkpoint_artifact": "checkpoint-1791566136766-ceaeb52e-3ca7-4ad2-a0f4-e26a335fce23.json",
+      "checkpoint_retention_error": null,
+      "checkpoint_saved": true,
+      "event_drain_complete": true,
+      "exit": 0,
+      "kind": "session_end",
+      "round_budget": false,
+      "runtime_actor_closed": false,
+      "schema": "agent.headless.v1",
+      "status": "completed",
+      "stop": "turn_completed",
+      "task_completed": false,
+      "task_id": "db2ba09b-9cbe-4f5b-8af9-9ab0d68f30a8",
+      "task_id_at_start": "db2ba09b-9cbe-4f5b-8af9-9ab0d68f30a8",
+      "task_id_observed": true,
+      "task_snapshot_error": null,
+      "task_state": "awaiting_operator_review"
+    },
+    "provider_receipt_present": true,
+    "host_exit": {
+      "identity": "tb79-autonomous-e2e-working-set-20261009",
+      "exit_code": 0,
+      "error_type": null,
+      "finished_at_ms": 1791566301806,
+      "official_grade_source": "original Harbor trial result; host exit is not a grade"
+    },
+    "run_result_present": true
+  },
+  "status": "FINAL_AUDITED_GRADED_FAILED",
+  "schema": "tb79.autonomous_retest.v1",
+  "identity": "tb79-autonomous-e2e-working-set-20261009",
+  "plan_sha256": "1364383501699f84f9f6ff3ce9042ad2cc0992b7193e36779abe9f475462f6d1",
+  "source_frozen_manifest_sha256": "9d557e8274796ce319aafbeeb860dd0978a21041c44aa137ce77c947c578f9f2",
+  "native_sha256": "3289e4b71cca739ca27301f9278cc27ee5a78ccb62412ed6b6ca0b7a56ab7d30",
+  "budgets": {
+    "max_decisions": 400,
+    "max_attempts": 460,
+    "input_cap": 16000000,
+    "output_cap": 3276800,
+    "agent_wall_seconds": 28800
+  },
+  "starting_docker": {
+    "containers": 40,
+    "volumes": 43,
+    "networks": 11
+  },
+  "supervision": {
+    "automation": "tb79",
+    "normal_minutes": 10,
+    "long_task_minutes": 15,
+    "anomaly_or_final_minutes": 5,
+    "compact_incremental_helper": true,
+    "helper_sha256": "5b1123a9f0c733935fc3a83eff410a8c5ff479aac8cff1619b2b6af3f59ba265",
+    "cursor_checks": "full line, partial line and truncation fence passed",
+    "current_interval_minutes": null,
+    "interval_updated_at_ms": 1791557466141,
+    "status": "DELETED",
+    "final_interval_minutes": 5,
+    "automation_deleted_at_ms": 1791567662466
+  },
+  "restored_candidate": false,
+  "root_application_probe": false,
+  "historical_unknown_preserved": {
+    "TB78": [
+      653175,
+      122880
+    ],
+    "TB78_independent400": [
+      4847,
+      4096
+    ],
+    "TB77": [
+      142325,
+      24576
+    ],
+    "TB76": [
+      1834466,
+      319488
+    ],
+    "TB72": [
+      945217,
+      196608
+    ],
+    "TB74": [
+      142549,
+      24576
+    ],
+    "TB75": [
+      424599,
+      73728
+    ]
+  },
+  "first_runtime_focus": {
+    "task_id": "db2ba09b-9cbe-4f5b-8af9-9ab0d68f30a8",
+    "run_id": "dc4f6e0f-d209-490a-be1d-d7d9df0489c7",
+    "trial": "live-database-cutover__AhqDyFL",
+    "seq": 3,
+    "timestamp_ms": 1791549609605
+  },
+  "runtime_started_shanghai": "2026-10-09T20:40:09.605+08:00",
+  "startup_nonretryable_unknown_observed": false,
+  "notifications": [
+    {
+      "key": "provider_retry_21_to_22_recovered",
+      "observed_at_ms": 1791552608525,
+      "retained_unknown": [
+        120597,
+        24576
+      ]
+    },
+    {
+      "key": "migration_sessions_1_2_ddl_then_dict_adapter_and_retry65_recovered",
+      "observed_at_ms": 1791555631802,
+      "session_exit_codes": [
+        1,
+        1
+      ],
+      "agent_patch_seq": 1200,
+      "retained_unknown": [
+        263084,
+        49152
+      ]
+    },
+    {
+      "key": "migration3_bytes_keys_failure_agent_patch_session4_running",
+      "observed_at_ms": 1791555780034,
+      "failure_seq": 1509,
+      "agent_patch_seqs": [
+        1549
+      ],
+      "running_session_seq": 1690
+    },
+    {
+      "key": "agent_cutover_reported_and_session4_exit0_seq2288",
+      "observed_at_ms": 1791556770941,
+      "cutover_finish_seq": 2211,
+      "session_exit_seq": 2288,
+      "elapsed_ms": 998163,
+      "formal_grade_unknown": true
+    },
+    {
+      "key": "discovery_query_budget_refusals_seq6776_6778",
+      "observed_at_ms": 1791564814307,
+      "refusal_seqs": [
+        6776,
+        6777,
+        6778
+      ],
+      "executed": false
+    }
+  ],
+  "last_anomaly_notified": {
+    "key": "discovery_query_budget_refusals_seq6776_6778",
+    "observed_at_ms": 1791564814307
+  },
+  "final_audit": "TB79_FINAL_AUDIT_20261010.json",
+  "final_summary": {
+    "reward": 0,
+    "tests": 18,
+    "passed": 16,
+    "failed": 2,
+    "span_seconds": 16526.984,
+    "models": 321,
+    "forwards": 323,
+    "task_completed": false,
+    "unknown_retained": [
+      263084,
+      49152
+    ],
+    "all_old_docker_resources_preserved": true
+  }
+}

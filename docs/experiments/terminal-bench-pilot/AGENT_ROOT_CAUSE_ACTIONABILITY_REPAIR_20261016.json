@@ -1,0 +1,368 @@
+{
+  "schema": "agent.root_cause_actionability_repair.v1",
+  "status": "LOCAL_IMPLEMENTATION_ACCEPTED_MODEL_QUALITY_UNMEASURED",
+  "date": "2026-10-16",
+  "branch": "main",
+  "head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "scope": "TB79-TB94 two reproduced runtime root causes: bounded tool-surface starvation and stale same-node failure primacy; no benchmark candidate patch or new paid run.",
+  "implementation": [
+    "Production process schemas compact narrative descriptions only; JSON parameter constraints and self-test/report/consumer semantics retained.",
+    "Actor pending_loaded_tools has a separate optional tier above task preferences; exact-call/result leases and provider-budget ordering preserved; Core remains execution authority.",
+    "Latest failed or running same-node observation can become primary; original unresolved failure is retained and paired or rotated.",
+    "Running successors project pending before old unresolved followups; original failed count and durable completion boundaries remain."
+  ],
+  "reproduction": {
+    "benchmark_candidate_modified": false,
+    "captured_round32_selected_tokens": 4085,
+    "captured_round32_selection_reproduced": true,
+    "latest_failure_selected_of_100": 100,
+    "model_quality_measured": false,
+    "only_production_process_description_changes": true,
+    "original_failure_selected_of_100": 50,
+    "production_process_specs": [
+      {
+        "approx_tokens": 622,
+        "name": "process.run"
+      },
+      {
+        "approx_tokens": 751,
+        "name": "process.session"
+      }
+    ],
+    "repaired_all_candidates_tokens": 4030,
+    "repaired_selected_tokens": 4030,
+    "repaired_selected_tools": [
+      "artifact.read",
+      "capability.manage",
+      "context.manage",
+      "edit.patch",
+      "fs.list",
+      "fs.read",
+      "fs.write",
+      "git.diff",
+      "git.status",
+      "process.run",
+      "process.session",
+      "search.grep",
+      "task.complete",
+      "task.manage"
+    ],
+    "running_successor_followup": "pending",
+    "same_task_state_and_budget": true,
+    "schema": "agent.root-cause-repair.reproduction.v1",
+    "supplier_calls": 0
+  },
+  "reproduction_command": {
+    "command": [
+      "cargo",
+      "run",
+      "--manifest-path",
+      "target\\agent-root-cause-repair-20261016\\repro\\Cargo.toml",
+      "--target-dir",
+      "target",
+      "--offline",
+      "--quiet"
+    ],
+    "exit_code": 0,
+    "seconds": 6.234,
+    "build_log": "target\\agent-root-cause-repair-20261016\\reproduction-build.log",
+    "initial_fixture_errors": [
+      "BuiltinToolDispatcher::new returns Result",
+      "compact_for_model_surface consumes ToolSpec; clone fixtures first"
+    ],
+    "production_source_changed_for_fixture_errors": false,
+    "first_and_second_logs_preserved": true
+  },
+  "reproduction_source_receipt": {
+    "prompt_source_sha256": "02a74697cbba464c877653ef05dab042281c0a1f531a305f7ba9a0797e01a176",
+    "surface_source_sha256": "679f41f62773fe153a3ccf2f763f59c041dcba8113aed8ad9790883e3fa10f28",
+    "function_fragments_unmodified": true,
+    "function_ranges": [
+      [
+        2028,
+        2064
+      ],
+      [
+        2313,
+        2630
+      ]
+    ],
+    "fixture_sha256": "2652f39bd5f9d2e8d7cdf4f6b95f47a3f50dc2c3ff382469e8b7ce46a4ddef84",
+    "supplier_calls": 0
+  },
+  "affected_libraries": {
+    "command": [
+      "cargo",
+      "test",
+      "-p",
+      "agent-contracts",
+      "-p",
+      "agent-runtime",
+      "-p",
+      "tool-runtime",
+      "--lib",
+      "--offline",
+      "--quiet"
+    ],
+    "exit_code": 0,
+    "log": "target\\agent-root-cause-repair-20261016\\affected-libraries.log",
+    "log_sha256": "2eace022b5596e3b8ad4607929c133dea8798fbc6a90af53ea6f6d7448b88d2c",
+    "test_summaries": [
+      "test result: ok. 215 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s",
+      "test result: ok. 551 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.09s",
+      "test result: ok. 357 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 47.69s"
+    ]
+  },
+  "checks": [
+    {
+      "name": "actor",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-runtime",
+        "--test",
+        "actor",
+        "--offline",
+        "--quiet",
+        "--",
+        "--test-threads=2"
+      ],
+      "exit_code": 0,
+      "seconds": 4.844,
+      "log": "target\\agent-root-cause-repair-20261016\\actor.log",
+      "log_sha256": "f15d9e94df87ddafe221f3a3b4567d7b3a094711e5c6a1ffd2fda91c2febc75f",
+      "test_summaries": [
+        "test result: ok. 102 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.53s"
+      ]
+    },
+    {
+      "name": "turn",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-runtime",
+        "--test",
+        "turn",
+        "--offline",
+        "--quiet",
+        "--",
+        "--test-threads=2"
+      ],
+      "exit_code": 0,
+      "seconds": 94.719,
+      "log": "target\\agent-root-cause-repair-20261016\\turn.log",
+      "log_sha256": "91bda8a923ed49ffde4b52a077c2a83a0db5114436ab1d8aaf35db4555851029",
+      "test_summaries": [
+        "test result: ok. 178 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 83.59s"
+      ]
+    },
+    {
+      "name": "native-compose",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-compose",
+        "--test",
+        "native_fact_channel",
+        "--offline",
+        "--quiet",
+        "--",
+        "--test-threads=2"
+      ],
+      "exit_code": 0,
+      "seconds": 21.0,
+      "log": "target\\agent-root-cause-repair-20261016\\native-compose.log",
+      "log_sha256": "b79122fb7b2c330d298a1bd9802ca669eaaf36ac0995003b6769e92295cbd69c",
+      "test_summaries": [
+        "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.24s"
+      ]
+    },
+    {
+      "name": "conformance",
+      "command": [
+        "cargo",
+        "test",
+        "-p",
+        "agent-conformance",
+        "--offline",
+        "--quiet"
+      ],
+      "exit_code": 0,
+      "seconds": 9.875,
+      "log": "target\\agent-root-cause-repair-20261016\\conformance.log",
+      "log_sha256": "27d423cfb676731abbdd2d8c707e9b005c0f849e818c5bab92f3279490407de7",
+      "test_summaries": [
+        "test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.73s",
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.39s",
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s",
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    {
+      "name": "clippy",
+      "command": [
+        "cargo",
+        "clippy",
+        "-p",
+        "agent-contracts",
+        "-p",
+        "agent-runtime",
+        "-p",
+        "tool-runtime",
+        "-p",
+        "agent-compose",
+        "--all-targets",
+        "--offline",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "exit_code": 0,
+      "seconds": 9.297,
+      "log": "target\\agent-root-cause-repair-20261016\\clippy.log",
+      "log_sha256": "e611a9e52fd7beac88e650627319a9aeebcf1299ef10b2e84391a0d79ce5400d",
+      "test_summaries": []
+    },
+    {
+      "name": "workspace-check",
+      "command": [
+        "cargo",
+        "check",
+        "--workspace",
+        "--all-targets",
+        "--offline"
+      ],
+      "exit_code": 0,
+      "seconds": 17.406,
+      "log": "target\\agent-root-cause-repair-20261016\\workspace-check.log",
+      "log_sha256": "70c7f370d951ba33dac694231af595161e5f3925bafd05088d466be9e54d4432",
+      "test_summaries": []
+    },
+    {
+      "name": "fmt",
+      "command": [
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit_code": 0,
+      "seconds": 3.625,
+      "log": "target\\agent-root-cause-repair-20261016\\fmt.log",
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "test_summaries": []
+    }
+  ],
+  "preservation": {
+    "source_manifest_total": 524,
+    "changed_source_count": 10,
+    "changed_source": [
+      {
+        "path": "crates/agent-contracts/src/validation.rs",
+        "before_sha256": "4f1c9a82016f7134c5a4611863659fff497eb531908624a35b3927d90b46b596",
+        "after_sha256": "d036e961f5c4a86c5dbb4f0ef5e8ff890660da5ce977df764b12edd6262123b8"
+      },
+      {
+        "path": "crates/agent-runtime/src/actor/model.rs",
+        "before_sha256": "45043f412e273998a9d9bc5a3c55fae63f64d4b49b9c03a267cb74ef3c1e1567",
+        "after_sha256": "e36152527084cd40d64c3261c54d4b74e479121baf6b1a62e363bf0224fa569b"
+      },
+      {
+        "path": "crates/agent-runtime/src/capability/mod.rs",
+        "before_sha256": "73277a39cf997e03269871a3f688e7812f5188648dc8d72ef9444cf4a9d568d8",
+        "after_sha256": "365b05148a98b0ca293da2f596ca81a2aec3eaf9beb71892247643ce80f1e1e0"
+      },
+      {
+        "path": "crates/agent-runtime/src/prompt.rs",
+        "before_sha256": "5447b942fea9d32cb62585fdd7ca470a8808b3fa114b25d3996892f23ab67973",
+        "after_sha256": "02a74697cbba464c877653ef05dab042281c0a1f531a305f7ba9a0797e01a176"
+      },
+      {
+        "path": "crates/agent-runtime/src/surface.rs",
+        "before_sha256": "019f0c682212770d45c8c89d0c8984c071a2ebd0888ac458832be3841ad2b598",
+        "after_sha256": "679f41f62773fe153a3ccf2f763f59c041dcba8113aed8ad9790883e3fa10f28"
+      },
+      {
+        "path": "crates/agent-runtime/src/validation_projection_tests.rs",
+        "before_sha256": "604ea644827a8fcab6688cdf252dadb3f2fe4307a08c78042f7ed780bcaa846b",
+        "after_sha256": "9ae6d43ec95c735d809897fd8dfea315a77622765d322c3a2f6ffc9b8c6c535f"
+      },
+      {
+        "path": "crates/agent-runtime/tests/actor/surface.rs",
+        "before_sha256": "359c75a83af146e05dc749ee3d261795a7cfd9fed3fb2943711b25ce942be30b",
+        "after_sha256": "c2e7197826af35c1dc93a5ea9b5678266a3ee8fee92352f1a54039bdd0354438"
+      },
+      {
+        "path": "crates/tool-runtime/src/tools/process.rs",
+        "before_sha256": "c23448801382cff8981fa8b487a570e52748ee1be4cec0c54870ba39f3ca2304",
+        "after_sha256": "cb27fb07a18733643a88b429797d2b7b9ec7cb7e4a35b6fb5419fa1f70e82af9"
+      },
+      {
+        "path": "crates/tool-runtime/src/tools/session.rs",
+        "before_sha256": "9eadbabc0bc3d261ef8004e9ffe7609ea61a8af897dde7cfc36d3cb7278f925a",
+        "after_sha256": "51ec72069a4a2a34153a7e67ae9ac57b0aced44fb78fdcdd8cbdc34c38ae8097"
+      },
+      {
+        "path": "crates/tool-runtime/src/tools/validation_report.rs",
+        "before_sha256": "8808e74b649f47dbc3740a47d3c3c51cbdf5ba83b896fffe8109512d024a618b",
+        "after_sha256": "734db1b37625eaac05dd3bffee1050be974ecae91178e9ccdfcc6c2cb111372b"
+      }
+    ],
+    "missing_source": [],
+    "frozen_source_copy_mismatches": [],
+    "protected_old_reports": 406,
+    "protected_old_reports_mismatched": [],
+    "review_sources_total": 18,
+    "review_sources_mismatched": [],
+    "review_report_sha256": "b300a8f36eb2cf964efdb2234f02911bc050fb49ca9ac23a6ab0b903b548bfd7",
+    "supplier_calls": 0,
+    "new_paid_window": false,
+    "tb94_final_reports_verified": 8,
+    "tb94_final_reports_mismatched": [],
+    "tb94_stopped_receipt_sha256": "0da7336a3f53a53c2837f317201bb2d5170d3b1acd171da8b5eabedeede141d7"
+  },
+  "initial_fixture_compile_errors_retained": true,
+  "review_scope": "Complete reads of modified selector, load feedback and validation evidence functions and regression tests; partial Actor/caller/lifetime reads. Not a whole-repository audit.",
+  "limits": [
+    "Windows local supplier0 verification; no new dual-platform remote CI claim.",
+    "No new frozen release ELF or autonomous original-judge model run; business score and provider cost changes unmeasured.",
+    "4030 is the existing local serialized schema estimate, not exact provider billing tokens.",
+    "Accepted loads remain optional when mandatory demand plus their schema cannot fit; omission stays typed.",
+    "Existing durable task completion authority and six-check/budget bounds are preserved."
+  ],
+  "supplier_calls": 0,
+  "benchmark_candidate_repairs": 0,
+  "new_paid_window": false,
+  "remote_ci_started": false,
+  "commit_created": false,
+  "receipt_files_sha256": {
+    "target\\agent-root-cause-repair-20261016\\preservation.json": "c05788ccf787ea80ce1433f48be9a21511067cd00ad12b13f09a9abc167581ff",
+    "target\\agent-root-cause-repair-20261016\\checks.json": "e58da47d6712984dbb00736799df1a0ab53581898afb61b73a4de3d5e72de376",
+    "target\\agent-root-cause-repair-20261016\\reproduction.json": "033b058ac8540462b2fe8272ea417b3e0a7a296fd9ed1da603c3bca87af0ce37",
+    "target\\agent-root-cause-repair-20261016\\reproduction-command.json": "044ead683f5c8b490e21edc6de5530b500fceee64248af4671163114bbcbe69b",
+    "target\\agent-root-cause-repair-20261016\\repro-source-receipt.json": "3d9abd4dc44388a402eb66e5e73f85658746124bc21ce43a53b4cbf1bdfcbab9",
+    "target\\agent-root-cause-repair-20261016\\repro\\src\\main.rs": "9c166008df5ca06850eea03c3a6faa4b6adea0a6d01ab3dc948ee7ef73af439f",
+    "target\\agent-root-cause-repair-20261016\\repro\\src\\evidence_projection.rs": "57bbee05bf5bec00108b3bf461424694532aa1485d51347beeb078554d1d402d",
+    "target\\agent-root-cause-repair-20261016\\reproduction-build-first.log": "9e2cbe6c4eac77d2434f0b451a567ede7b75dc06a8857fae025a47d00c0c925c",
+    "target\\agent-root-cause-repair-20261016\\reproduction-build-second.log": "c53b2e52fbaa9d5cfcdae092e1a80a2aa08dd2ac1b4025962cb83ce29a099ff3"
+  },
+  "documentation_checks": {
+    "command": [
+      "python",
+      "-B",
+      "-X",
+      "utf8",
+      "scripts/doc_consistency.py"
+    ],
+    "exit_code": 0,
+    "result": "document-consistency gate: OK (13 live docs; structure/links/toolchain checks passed)",
+    "selected_diff_whitespace_exit_code": 0,
+    "new_report_relative_links_checked": 12,
+    "missing_links": []
+  }
+}

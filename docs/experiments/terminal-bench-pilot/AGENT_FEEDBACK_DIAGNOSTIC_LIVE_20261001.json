@@ -1,0 +1,460 @@
+{
+  "schema": "agent.feedback-live-receipt.v2",
+  "identity": "agent-feedback-tb57-diagnostic-live-20261001",
+  "source_directory": "target/agent-feedback-tb57-diagnostic-live-20261001",
+  "approved_proposal_sha256": "b9e6c964cc2bf7c97ec5c48eae228649e7bd8ff752b83b4623d5853bc0a2a080",
+  "source_hashes_still_match": true,
+  "supplier_calls": 7,
+  "model_decisions": 7,
+  "task_id": "2a80453d-acc7-49c4-9b87-97cf1c56d12c",
+  "session_end": {
+    "approval_denied": false,
+    "exit": 0,
+    "kind": "session_end",
+    "round_budget": false,
+    "schema": "agent.headless.v1",
+    "status": "completed",
+    "stop": "turn_completed",
+    "task_completed": false,
+    "task_id": "2a80453d-acc7-49c4-9b87-97cf1c56d12c",
+    "task_id_at_start": "2a80453d-acc7-49c4-9b87-97cf1c56d12c",
+    "task_id_observed": true,
+    "task_state": "awaiting_operator_review"
+  },
+  "feedback_stop": "public_probe_passed_awaiting_operator",
+  "minimal_failure_repair_probe_passed": true,
+  "multiple_failed_turns_observed": false,
+  "real_cold_restore_observed": false,
+  "long_term_autonomy_accepted": false,
+  "official_benchmark_grade": false,
+  "human_repairs_installed": false,
+  "original_schema_sha256": "daa4aa9119f6b0d204fcc5af8aaa2661e4ef78631492ba3ba451bfb7bbbf568b",
+  "candidate_sha256": "04b01633668d49d007da54d10f820c82affd60fed1b7d7dfd21eddafb054f055",
+  "baseline": {
+    "worker_successes": 1,
+    "worker_sqlstates": [
+      "23505",
+      "23505",
+      "23505"
+    ]
+  },
+  "tool_calls": [
+    {
+      "name": "capability.manage",
+      "op": "search",
+      "capability_name": "fs.read"
+    },
+    {
+      "name": "fs.read",
+      "path": "api/schema.py"
+    },
+    {
+      "name": "fs.list",
+      "path": "api"
+    },
+    {
+      "name": "capability.manage",
+      "op": "load",
+      "capability_name": "process.run"
+    },
+    {
+      "name": "edit.patch",
+      "files_count": 1
+    },
+    {
+      "name": "process.run",
+      "argv_prefix": [
+        "python3",
+        "/opt/context-agent/verification/probe.py"
+      ]
+    }
+  ],
+  "tool_outcomes": [
+    {
+      "name": "capability.manage",
+      "ok": true
+    },
+    {
+      "name": "fs.read",
+      "ok": true
+    },
+    {
+      "name": "fs.list",
+      "ok": true
+    },
+    {
+      "name": "capability.manage",
+      "ok": true,
+      "already_loaded": false
+    },
+    {
+      "name": "edit.patch",
+      "ok": true
+    },
+    {
+      "name": "process.run",
+      "ok": true,
+      "exit_code": 0,
+      "outcome": "completed",
+      "pipes_drained": true,
+      "artifact_truncated": false
+    }
+  ],
+  "core": {
+    "operation_count": 6,
+    "final_phases": {
+      "terminal": 6
+    },
+    "terminal_outcomes": {
+      "completed_value": 5,
+      "applied_Durable": 1
+    },
+    "workspace_transitions": [
+      "prepared",
+      "committed"
+    ]
+  },
+  "independent_probe": {
+    "schema": "agent.public-startup-probe.v1",
+    "passed": true,
+    "worker_results": [
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      },
+      {
+        "ok": true
+      }
+    ],
+    "index_definition": "CREATE INDEX idx_items_order ON public.order_items USING btree (order_id)",
+    "candidate_sha256": "04b01633668d49d007da54d10f820c82affd60fed1b7d7dfd21eddafb054f055"
+  },
+  "provider": {
+    "max_sse_line_bytes": 2097152,
+    "input_tokens_committed": 56283,
+    "cached_input_tokens_committed": 2560,
+    "output_tokens_committed": 1877,
+    "input_tokens_reserved": 0,
+    "output_tokens_reserved": 0,
+    "budget_unknown": false,
+    "active_calls_after_close": 0,
+    "rejections": {},
+    "attempts": [
+      {
+        "attempt": 1,
+        "state": "completed",
+        "input_bytes": 23126,
+        "input_tokens": 5834,
+        "cached_input_tokens": 0,
+        "output_tokens": 113,
+        "response_terminal_event": "response.completed",
+        "observed_cyber_program": "standard",
+        "context_marker_presence": {
+          "tb57_failure": true,
+          "startup_failure": true
+        },
+        "request_shape": {
+          "tool_count": 10,
+          "tool_choice_kind": "other_or_absent",
+          "reasoning_effort": "max",
+          "encrypted_reasoning_requested": false,
+          "store": false
+        },
+        "largest_sse_data_line": {
+          "line_bytes": 9734,
+          "newline_terminated": true,
+          "line_kind": "data",
+          "event_type_hint": "response.completed",
+          "json_state": "parsed_object",
+          "event_type": "response.completed",
+          "known_string_field_sizes": {
+            "response.output[].encrypted_content": {
+              "count": 1,
+              "total_utf8_bytes": 1592,
+              "max_utf8_bytes": 1592
+            },
+            "response.output[].arguments": {
+              "count": 1,
+              "total_utf8_bytes": 140,
+              "max_utf8_bytes": 140
+            }
+          },
+          "field_scan_truncated": false
+        }
+      },
+      {
+        "attempt": 2,
+        "state": "completed",
+        "input_bytes": 23776,
+        "input_tokens": 5988,
+        "cached_input_tokens": 2560,
+        "output_tokens": 192,
+        "response_terminal_event": "response.completed",
+        "observed_cyber_program": "standard",
+        "context_marker_presence": {
+          "tb57_failure": true,
+          "startup_failure": true
+        },
+        "request_shape": {
+          "tool_count": 10,
+          "tool_choice_kind": "other_or_absent",
+          "reasoning_effort": "max",
+          "encrypted_reasoning_requested": false,
+          "store": false
+        },
+        "largest_sse_data_line": {
+          "line_bytes": 10642,
+          "newline_terminated": true,
+          "line_kind": "data",
+          "event_type_hint": "response.completed",
+          "json_state": "parsed_object",
+          "event_type": "response.completed",
+          "known_string_field_sizes": {
+            "response.output[].encrypted_content": {
+              "count": 1,
+              "total_utf8_bytes": 2232,
+              "max_utf8_bytes": 2232
+            },
+            "response.output[].arguments": {
+              "count": 1,
+              "total_utf8_bytes": 54,
+              "max_utf8_bytes": 54
+            }
+          },
+          "field_scan_truncated": false
+        }
+      },
+      {
+        "attempt": 3,
+        "state": "completed",
+        "input_bytes": 32572,
+        "input_tokens": 8302,
+        "cached_input_tokens": 0,
+        "output_tokens": 310,
+        "response_terminal_event": "response.completed",
+        "observed_cyber_program": "standard",
+        "context_marker_presence": {
+          "tb57_failure": true,
+          "startup_failure": true
+        },
+        "request_shape": {
+          "tool_count": 10,
+          "tool_choice_kind": "other_or_absent",
+          "reasoning_effort": "max",
+          "encrypted_reasoning_requested": false,
+          "store": false
+        },
+        "largest_sse_data_line": {
+          "line_bytes": 12393,
+          "newline_terminated": true,
+          "line_kind": "data",
+          "event_type_hint": "response.completed",
+          "json_state": "parsed_object",
+          "event_type": "response.completed",
+          "known_string_field_sizes": {
+            "response.output[].encrypted_content": {
+              "count": 1,
+              "total_utf8_bytes": 3212,
+              "max_utf8_bytes": 3212
+            },
+            "response.output[].arguments": {
+              "count": 1,
+              "total_utf8_bytes": 26,
+              "max_utf8_bytes": 26
+            }
+          },
+          "field_scan_truncated": false
+        }
+      },
+      {
+        "attempt": 4,
+        "state": "completed",
+        "input_bytes": 33480,
+        "input_tokens": 8637,
+        "cached_input_tokens": 0,
+        "output_tokens": 453,
+        "response_terminal_event": "response.completed",
+        "observed_cyber_program": "standard",
+        "context_marker_presence": {
+          "tb57_failure": true,
+          "startup_failure": true
+        },
+        "request_shape": {
+          "tool_count": 10,
+          "tool_choice_kind": "other_or_absent",
+          "reasoning_effort": "max",
+          "encrypted_reasoning_requested": false,
+          "store": false
+        },
+        "largest_sse_data_line": {
+          "line_bytes": 13401,
+          "newline_terminated": true,
+          "line_kind": "data",
+          "event_type_hint": "response.completed",
+          "json_state": "parsed_object",
+          "event_type": "response.completed",
+          "known_string_field_sizes": {
+            "response.output[].encrypted_content": {
+              "count": 1,
+              "total_utf8_bytes": 3704,
+              "max_utf8_bytes": 3704
+            },
+            "response.output[].arguments": {
+              "count": 1,
+              "total_utf8_bytes": 148,
+              "max_utf8_bytes": 148
+            }
+          },
+          "field_scan_truncated": false
+        }
+      },
+      {
+        "attempt": 5,
+        "state": "completed",
+        "input_bytes": 34369,
+        "input_tokens": 8832,
+        "cached_input_tokens": 0,
+        "output_tokens": 447,
+        "response_terminal_event": "response.completed",
+        "observed_cyber_program": "standard",
+        "context_marker_presence": {
+          "tb57_failure": true,
+          "startup_failure": true
+        },
+        "request_shape": {
+          "tool_count": 11,
+          "tool_choice_kind": "other_or_absent",
+          "reasoning_effort": "max",
+          "encrypted_reasoning_requested": false,
+          "store": false
+        },
+        "largest_sse_data_line": {
+          "line_bytes": 14077,
+          "newline_terminated": true,
+          "line_kind": "data",
+          "event_type_hint": "response.completed",
+          "json_state": "parsed_object",
+          "event_type": "response.completed",
+          "known_string_field_sizes": {
+            "response.output[].encrypted_content": {
+              "count": 1,
+              "total_utf8_bytes": 3172,
+              "max_utf8_bytes": 3172
+            },
+            "response.output[].arguments": {
+              "count": 1,
+              "total_utf8_bytes": 537,
+              "max_utf8_bytes": 537
+            }
+          },
+          "field_scan_truncated": false
+        }
+      },
+      {
+        "attempt": 6,
+        "state": "completed",
+        "input_bytes": 37185,
+        "input_tokens": 9596,
+        "cached_input_tokens": 0,
+        "output_tokens": 136,
+        "response_terminal_event": "response.completed",
+        "observed_cyber_program": "standard",
+        "context_marker_presence": {
+          "tb57_failure": true,
+          "startup_failure": true
+        },
+        "request_shape": {
+          "tool_count": 11,
+          "tool_choice_kind": "other_or_absent",
+          "reasoning_effort": "max",
+          "encrypted_reasoning_requested": false,
+          "store": false
+        },
+        "largest_sse_data_line": {
+          "line_bytes": 12697,
+          "newline_terminated": true,
+          "line_kind": "data",
+          "event_type_hint": "response.completed",
+          "json_state": "parsed_object",
+          "event_type": "response.completed",
+          "known_string_field_sizes": {
+            "response.output[].encrypted_content": {
+              "count": 1,
+              "total_utf8_bytes": 1912,
+              "max_utf8_bytes": 1912
+            },
+            "response.output[].arguments": {
+              "count": 1,
+              "total_utf8_bytes": 83,
+              "max_utf8_bytes": 83
+            }
+          },
+          "field_scan_truncated": false
+        }
+      },
+      {
+        "attempt": 7,
+        "state": "completed",
+        "input_bytes": 34546,
+        "input_tokens": 9094,
+        "cached_input_tokens": 0,
+        "output_tokens": 226,
+        "response_terminal_event": "response.completed",
+        "observed_cyber_program": "standard",
+        "context_marker_presence": {
+          "tb57_failure": true,
+          "startup_failure": true
+        },
+        "request_shape": {
+          "tool_count": 0,
+          "tool_choice_kind": "other_or_absent",
+          "reasoning_effort": "max",
+          "encrypted_reasoning_requested": false,
+          "store": false
+        },
+        "largest_sse_data_line": {
+          "line_bytes": 8962,
+          "newline_terminated": true,
+          "line_kind": "data",
+          "event_type_hint": "response.completed",
+          "json_state": "parsed_object",
+          "event_type": "response.completed",
+          "known_string_field_sizes": {
+            "response.output[].encrypted_content": {
+              "count": 1,
+              "total_utf8_bytes": 2340,
+              "max_utf8_bytes": 2340
+            },
+            "response.output[].content[].text": {
+              "count": 1,
+              "total_utf8_bytes": 411,
+              "max_utf8_bytes": 411
+            }
+          },
+          "field_scan_truncated": false
+        }
+      }
+    ],
+    "largest_observed_data_line_bytes": 14077,
+    "largest_observed_encrypted_content_utf8_bytes": 3704
+  },
+  "container_absent_after_runner": true,
+  "source_sha256": {
+    "preflight.json": "77ca05b4fe6d7c23de8ca082e1ae1aff25aa83ea5e455514014c3d8e7b6205ba",
+    "provider-receipt.json": "0d8ba2ecb4b4aab5b8e9486face1947da3c4acab0b01ff7c6910bd5e7bdbce48",
+    "supervisor/feedback-loop.json": "6460e395cb4fee71ef902058ebeb6d76e9acd66569fd31b215cd40b28b268861",
+    "result.json": "b4864000676e196d958176fd1955ba4494e4817ba7971eb279ebd80fcc46f937",
+    "agent/context-agent/events.jsonl": "d61c8a6361e35c71db440b1c440d52f585204dff3d5c55db0544f38a5e23a002",
+    "baseline-probe.txt": "1a0bdd89605d9abd99a815cb206675cd07436a933595616be0c1bb6c5a21564e",
+    "supervisor/probe-01.txt": "2e0aba32529a5f380e13ba301f3d1fe40da94f98ada083761e3a7d00c7ccd919",
+    "agent-schema.py": "04b01633668d49d007da54d10f820c82affd60fed1b7d7dfd21eddafb054f055",
+    "runtime-state/authority/operations.jsonl": "32235b917d4451205055e180637c34fdd76764eb16bd2d5da5cdcc97e2962cb3",
+    "runtime-state/authority/workspace-effects.jsonl": "1eb4ad4c5f0d8050fb04c544404913f6f9000832e3306abf24be0f8a4ed14e99",
+    "runtime-state/authority/process-effects.jsonl": "99f33ca52627aefb854618d373af6ff9ff1188aa4827186f606f14f398f2b8b8"
+  }
+}

@@ -1,0 +1,250 @@
+{
+  "schema": "tb72.overload-retry-repair.v1",
+  "status": "COMPLETE_OFFLINE",
+  "observed_at_ms": 1791178643970,
+  "gateway_cause": {
+    "records": [
+      {
+        "gateway_request_id": "db84fb66",
+        "timestamp_local": "2026-10-05 10:40:44",
+        "provider": "codex",
+        "model": "gpt-6-luna",
+        "http_status": 502,
+        "upstream_type": "service_unavailable_error",
+        "upstream_code": "server_is_overloaded",
+        "plain_message_sha256": "b4ae2cef08093d6dfb2f2f27945cd86da0a9fee6b615a6cfbdd3ea6968560473",
+        "raw_error_json_sha256": "5585748aae687b2f55c6f3ed782bd226da2826497b1ec363639575a158b3f9d6",
+        "raw_error_json_hash_matches_tb72": false,
+        "plain_message_hash_matches_tb72": true,
+        "sequence_number": 2,
+        "message_class": "server_overloaded"
+      }
+    ],
+    "original_message_sha256": "b4ae2cef08093d6dfb2f2f27945cd86da0a9fee6b615a6cfbdd3ea6968560473",
+    "source_log": "D:\\Users\\Ye_Luo\\APP\\EasyCLIProxyAPI\\cpa-core\\oauth\\logs\\core-start-output.log",
+    "credentials_and_auth_filenames_retained": false
+  },
+  "original_integrity": {
+    "original_evidence_hash_errors": [],
+    "original_unknown_attempt": 238,
+    "original_non_retryable_unknown_unchanged": true,
+    "original_reservations": [
+      142094,
+      24576
+    ],
+    "current_windows_binary_sha256": "974c2417ba2400801227e3fbb2209693172bd1cce1c0b4883fc8637a9cbe0e70",
+    "current_windows_binary_bytes": 357852505,
+    "original_linux_elf_sha256": "a8a3c827daf5d386e4d5f4bc9181adc946ebe5bff317238d33b0e35959b67862",
+    "source_sha256": {
+      "scripts/terminal_bench_pilot/credential_relay.py": "e62ee33947b2cdfc864994c649c57d53988f44d97510a9620120e093be844699",
+      "crates/provider-openai/src/responses.rs": "eddbf81f93e4eb3908c41d3f20a03b5e836c1d4dd5f955ec498ca1655229e277",
+      "scripts/terminal_bench_pilot/run_autonomous_e2e.py": "51937be7ed4252791a8453bc1639bda552a3976441b5ced6a52a18caaddc7820"
+    }
+  },
+  "implementation": {
+    "python_diagnostic_and_qualification": "scripts/terminal_bench_pilot/credential_relay.py",
+    "rust_responses_classification": "crates/provider-openai/src/responses.rs",
+    "future_frozen_policy": "scripts/terminal_bench_pilot/run_autonomous_e2e.py",
+    "policy": "typed_overload_and_transport_v2",
+    "max_extra_per_window": 8,
+    "max_retry_chain": 2,
+    "same_body_required": true,
+    "buffered_function_inference_only": true,
+    "stateful_and_hosted_requests_rejected": true,
+    "partial_results_delivered_before_retry": false,
+    "retry_evidence_and_terminal_ledger_required": true,
+    "unknown_reservations_retained": true,
+    "auth_quota_and_request_errors_not_retried": true,
+    "arbitrary_unknown_retry_enabled": false
+  },
+  "validation": [
+    {
+      "platform": "Windows",
+      "command": "python -B -c \"import sys,unittest; sys.path.insert(0,'scripts/tests'); names=['test_terminal_bench_retry_gate','test_terminal_bench_inference_retry','test_terminal_bench_stream_completion','test_terminal_bench_attempt_ledger','test_terminal_bench_retry_http','test_terminal_bench_autonomous_e2e']; r=unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromNames(names)); sys.exit(not r.wasSuccessful())\"",
+      "ran": 64,
+      "passed": 63,
+      "skipped": 1,
+      "failed": 0,
+      "exit_code": 0,
+      "log": "windows-python-tests-final.log"
+    },
+    {
+      "platform": "Windows",
+      "command": "cargo test --offline --locked -j2 -p provider-openai --lib -- --test-threads=2",
+      "passed": 184,
+      "failed": 0,
+      "exit_code": 0,
+      "log": "windows-provider-tests.log"
+    },
+    {
+      "platform": "Linux",
+      "command": "cargo test -p provider-openai --lib --offline --locked -j2 --config profile.dev.debug=0 --config profile.test.debug=0 --config profile.dev.incremental=false --config profile.test.incremental=false -- --test-threads=2",
+      "passed": 184,
+      "failed": 0,
+      "exit_code": 0
+    },
+    {
+      "platform": "Windows",
+      "command": "cargo clippy --offline --locked -j2 -p provider-openai --all-targets -- -D warnings",
+      "exit_code": 0,
+      "log": "windows-clippy.log"
+    },
+    {
+      "platform": "Linux",
+      "command": "cargo clippy -p provider-openai --all-targets --offline --locked -j2 --config profile.dev.debug=0 --config profile.test.debug=0 --config profile.dev.incremental=false --config profile.test.incremental=false -- -D warnings",
+      "exit_code": 0
+    },
+    {
+      "command": "cargo build --offline --locked -j2 -p agent-tui",
+      "exit_code": 0,
+      "log": "windows-build.log"
+    },
+    {
+      "command": "python -B target/tb72-overload-retry-repair-20261005/native_overload_integration.py",
+      "exit_code": 0,
+      "supplier_calls": 0,
+      "fake_upstream_calls": 2
+    },
+    {
+      "command": "cargo fmt --all --check",
+      "exit_code": 0
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0
+    },
+    {
+      "command": "python -B scripts/doc_consistency.py",
+      "exit_code": 0
+    }
+  ],
+  "native_fixture": {
+    "status": "ACTUAL_NATIVE_OVERLOAD_RETRY_PASSED",
+    "supplier_calls": 0,
+    "fake_upstream_calls": 2,
+    "same_body": true,
+    "native_exit": 0,
+    "task_id": "529eb877-9835-4262-a9d4-01a683dfd5e5",
+    "headless_terminal_observed": true,
+    "headless_control_errors": false,
+    "durable_failure_precedes_retry": true,
+    "functions_only_store_false": true,
+    "cancellation_requested": false,
+    "checkpoint_saved": true,
+    "task_completed": false,
+    "retryable_stream_retries_used": 1,
+    "known_usage": [
+      5,
+      2
+    ],
+    "held_unknown": [
+      10532,
+      128
+    ],
+    "isolation_binding": {
+      "task_id": "529eb877-9835-4262-a9d4-01a683dfd5e5",
+      "directory": "D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\tb72-overload-retry-repair-20261005\\native-relay-integration\\task-pool\\529eb877-9835-4262-a9d4-01a683dfd5e5",
+      "source_root": "D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\tb72-overload-retry-repair-20261005\\native-relay-integration\\source",
+      "workspace_root": "D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\tb72-overload-retry-repair-20261005\\native-relay-integration\\task-pool\\529eb877-9835-4262-a9d4-01a683dfd5e5\\workspace",
+      "state_root": "D:\\Users\\Ye_Luo\\APP\\context-agent-prototype\\target\\tb72-overload-retry-repair-20261005\\native-relay-integration\\task-pool\\529eb877-9835-4262-a9d4-01a683dfd5e5\\state",
+      "snapshot_digest": "63984eb3f47adb711a2cb032e2ff19cd0f5959c43775cdfb159bf45ee3061e87"
+    },
+    "typed_ids_match": true,
+    "checkpoint_bindings_verified": 2,
+    "source_unchanged": true,
+    "strict_banner_verified": true,
+    "ledger": {
+      "mode": "recovered_accounting_evidence",
+      "identity": "tb72-overload-native-isolation-relay-integration",
+      "may_resume": false,
+      "valid_records": 6,
+      "last_sha256": "0b1aa46d2050cbf579d8af296ea2790bce7dba9effd847a70ece9b846289a8d3",
+      "counts_cover_only_valid_prefix": true,
+      "attempt_count_complete": true,
+      "ledger_error": null,
+      "admission_closed": true,
+      "usage_complete": false,
+      "requires_review": true,
+      "attempts_admitted": 2,
+      "attempts_settled": 1,
+      "input_tokens_committed": 5,
+      "cached_input_tokens_committed": 0,
+      "output_tokens_committed": 2,
+      "input_tokens_reserved": 10532,
+      "output_tokens_reserved": 128,
+      "unresolved_attempts": [
+        {
+          "admitted_at_ms": 1791178279224,
+          "attempt": 1,
+          "input_tokens_reservation": 10532,
+          "output_tokens_reservation": 128,
+          "request_sha256": "2a582f24792bd3006857da6f5a697c295a8b05e146f1d776443a12057935cf7d",
+          "retry_of_unknown_408": false,
+          "retry_of_unknown_stream": false,
+          "stream_retry_chain_index": 0,
+          "state": "usage_unknown",
+          "finished": true,
+          "finished_at_ms": 1791178279264,
+          "local_error_code": "responses_terminal_missing",
+          "response_completed": false,
+          "response_terminal_event": null,
+          "retry_record_durable": true,
+          "retryable_unknown_stream": true,
+          "upstream_error_code_hint": "server_is_overloaded",
+          "upstream_error_code_presence": "recognized",
+          "upstream_error_message_class": "server_overloaded",
+          "upstream_error_message_sha256": "b4ae2cef08093d6dfb2f2f27945cd86da0a9fee6b615a6cfbdd3ea6968560473",
+          "upstream_error_type_hint": "other_or_absent",
+          "upstream_status_code": 200
+        }
+      ],
+      "limits": {
+        "input_cap": null,
+        "max_requests": 4,
+        "output_cap": null,
+        "reported_output_limit": null,
+        "reported_total_limit": null,
+        "requested_output": 128
+      }
+    },
+    "binary_sha256": "974c2417ba2400801227e3fbb2209693172bd1cce1c0b4883fc8637a9cbe0e70"
+  },
+  "initial_results": [
+    {
+      "test": "Python overload durable retry",
+      "expected_prechange_failure": "502 instead of503"
+    },
+    {
+      "test": "Rust overload classification",
+      "expected_prechange_failure": "retryable=false"
+    },
+    {
+      "check": "Python module invocation",
+      "error": "scripts/tests relative import; fixed invocation path"
+    },
+    {
+      "check": "new unsafe inference subcases",
+      "failed_subcases": 4,
+      "reason": "test expected423; actual stricter pre-admission400/upstream0; assertion corrected"
+    }
+  ],
+  "test_log_sha256": {
+    "native-integration.log": "bd5c2f86e266df40805c5992420911fa03ecd67d698191e8360fe04447b3fd10",
+    "windows-build.log": "25da2be313545d9aba113a8ff13aa19e3c7a594575c767395e21709bf3087b2c",
+    "windows-clippy.log": "4118cc5aad068f0dd8b1286f92cf8bd280d5bab4a3ec094b5ed02383981c1e2c",
+    "windows-provider-tests.log": "a2c237a97faf4bf273465fba2be765e522f88730cc8ee5ac249fa957b594bfcd",
+    "windows-python-tests-final.log": "a7dc0129ce7c6ea49d79e2bfcf4a83bd17dc2b9e6719ce611e6bb49c68d5dac9",
+    "windows-python-tests.log": "b158774a0502a7fd9b21dd32cb49669b509f24980707bbf33475bd79e5e6538e"
+  },
+  "supplier_calls": 0,
+  "original_run_restarted": false,
+  "tb72_monitor_status": "PAUSED",
+  "original_grade_rewritten": false,
+  "original_unknown_cleared": false,
+  "original_sse_error_frame_replayed": false,
+  "diagnosis_correlation_basis": "same time/model and exact error-message hash; original full SSE error frame was not retained",
+  "official_references": [
+    "https://developers.openai.com/api/docs/guides/error-codes",
+    "https://developers.openai.com/api/reference/resources/responses/streaming-events"
+  ]
+}

@@ -49,7 +49,7 @@ compatibility declaration; each section names the owning artifact.
 - Two runs compare operating points by comparing digests; a digest
   change means the measured object changed.
 - The digest intentionally excludes the API key and retry/timeout knobs.
-- Explicit `responses_explicit` caching adds `prompt_cache_mode` to this identity;
+- Explicit `responses_explicit` or `chat_keyed` caching adds `prompt_cache_mode` to this identity;
   `provider_default` omits it and preserves the historical digest. The capability
   must be configured, never inferred from a model alias or compatible base URL.
 - A pinned `OPENAI_RESPONSES_REASONING_EFFORT` similarly adds

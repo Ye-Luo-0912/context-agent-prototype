@@ -1,0 +1,1262 @@
+{
+  "date": "2026-11-23",
+  "worktree_base_head": "ca9a83af50c03ea5194c1999c13b8bf9b4f69491",
+  "session_binary_sha256": "fb1fce8c2383d0e2447d6cc5d9e22b1f895802d7a6450065d118b73177406946",
+  "local": [
+    {
+      "fixture": "scope-dynamic-base",
+      "context": "dynamic",
+      "recipe_order": [
+        "meter.public",
+        "meter.adjusted"
+      ],
+      "scope_after_both": [
+        "TASK VERIFICATION coverage=unbound. Match each recipe to the current request.",
+        "Recipe \"meter.adjusted\" @\"1\" fail scope=\"unbound\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" pass scope=\"unbound\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "scope_after_read": [
+        "TASK VERIFICATION coverage=unbound. Match each recipe to the current request.",
+        "Recipe \"meter.adjusted\" @\"1\" fail scope=\"unbound\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" pass scope=\"unbound\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "stable_system_and_tools_against_local_baseline": true,
+      "progress_and_decision_text_chars": [
+        {
+          "request": 5,
+          "before": 3593,
+          "after": 3108
+        },
+        {
+          "request": 6,
+          "before": 2728,
+          "after": 2770
+        }
+      ],
+      "grade": [
+        46,
+        46
+      ]
+    },
+    {
+      "fixture": "scope-dynamic-extra",
+      "context": "dynamic",
+      "recipe_order": [
+        "meter.adjusted",
+        "meter.public"
+      ],
+      "scope_after_both": [
+        "TASK VERIFICATION coverage=unbound. Match each recipe to the current request.",
+        "Recipe \"meter.adjusted\" @\"1\" fail scope=\"unbound\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" pass scope=\"unbound\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "scope_after_read": [
+        "TASK VERIFICATION coverage=unbound. Match each recipe to the current request.",
+        "Recipe \"meter.adjusted\" @\"1\" fail scope=\"unbound\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" pass scope=\"unbound\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "stable_system_and_tools_against_local_baseline": true,
+      "progress_and_decision_text_chars": [
+        {
+          "request": 5,
+          "before": 3694,
+          "after": 3200
+        },
+        {
+          "request": 6,
+          "before": 2691,
+          "after": 2732
+        }
+      ],
+      "grade": [
+        46,
+        46
+      ]
+    },
+    {
+      "fixture": "scope-rolling-base",
+      "context": "rolling",
+      "recipe_order": [
+        "meter.public",
+        "meter.adjusted"
+      ],
+      "scope_after_both": [
+        "TASK VERIFICATION coverage=unbound. Match each recipe to the current request.",
+        "Recipe \"meter.adjusted\" @\"1\" fail scope=\"unbound\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" pass scope=\"unbound\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "scope_after_read": [
+        "TASK VERIFICATION coverage=unbound. Match each recipe to the current request.",
+        "Recipe \"meter.adjusted\" @\"1\" fail scope=\"unbound\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" pass scope=\"unbound\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "stable_system_and_tools_against_local_baseline": true,
+      "progress_and_decision_text_chars": [
+        {
+          "request": 5,
+          "before": 3593,
+          "after": 3108
+        },
+        {
+          "request": 6,
+          "before": 2728,
+          "after": 2770
+        }
+      ],
+      "grade": [
+        46,
+        46
+      ]
+    },
+    {
+      "fixture": "scope-rolling-extra",
+      "context": "rolling",
+      "recipe_order": [
+        "meter.adjusted",
+        "meter.public"
+      ],
+      "scope_after_both": [
+        "TASK VERIFICATION coverage=unbound. Match each recipe to the current request.",
+        "Recipe \"meter.adjusted\" @\"1\" fail scope=\"unbound\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" pass scope=\"unbound\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "scope_after_read": [
+        "TASK VERIFICATION coverage=unbound. Match each recipe to the current request.",
+        "Recipe \"meter.adjusted\" @\"1\" fail scope=\"unbound\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" pass scope=\"unbound\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "stable_system_and_tools_against_local_baseline": true,
+      "progress_and_decision_text_chars": [
+        {
+          "request": 5,
+          "before": 3694,
+          "after": 3200
+        },
+        {
+          "request": 6,
+          "before": 2691,
+          "after": 2732
+        }
+      ],
+      "grade": [
+        46,
+        46
+      ]
+    },
+    {
+      "fixture": "scope-bound-base",
+      "graded": [
+        46,
+        46
+      ],
+      "task": "f66b1083-7368-4346-99f6-07c3a3a4264a",
+      "run": "17086f5c-151d-40ac-8566-2ed9a81247e0",
+      "durable_task_status": "completed",
+      "scope": [
+        "TASK VERIFICATION required_covered=1/1 required_failed=0",
+        "Required #0 \"billing-cli\"=pass",
+        "Recipe \"meter.adjusted\" @\"1\" fail scope=\"retractions\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" pass scope=\"billing-cli\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "task_complete_admitted": true,
+      "completion_record": {
+        "verification_status": "current",
+        "verification_refs": 1,
+        "disposition": "verified"
+      },
+      "resumed": false
+    },
+    {
+      "fixture": "scope-bound-extra",
+      "graded": [
+        46,
+        46
+      ],
+      "task": "9b8b406a-ef45-4079-ac22-eb3f1746b057",
+      "run": "a272a9bb-d3e7-4fb8-87c2-89366cfb821d",
+      "durable_task_status": "completed",
+      "scope": [
+        "TASK VERIFICATION required_covered=1/1 required_failed=0",
+        "Required #0 \"billing-cli\"=pass",
+        "Recipe \"meter.adjusted\" @\"1\" fail scope=\"retractions\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" pass scope=\"billing-cli\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "task_complete_admitted": true,
+      "completion_record": {
+        "verification_status": "current",
+        "verification_refs": 1,
+        "disposition": "verified"
+      },
+      "resumed": false
+    },
+    {
+      "fixture": "scope-required-fails",
+      "graded": [
+        46,
+        46
+      ],
+      "task": "9db13445-0065-4a2f-923f-e0cf13b910c2",
+      "run": "21766a0f-0230-4695-91d7-40cdcb3204a2",
+      "durable_task_status": "active",
+      "scope": [
+        "TASK VERIFICATION required_covered=0/1 required_failed=1",
+        "Required #0 \"retractions\"=fail",
+        "Recipe \"meter.adjusted\" @\"1\" fail scope=\"retractions\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" pass scope=\"billing-cli\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "task_complete_admitted": false,
+      "completion_record": null,
+      "resumed": false
+    },
+    {
+      "fixture": "scope-after-edit",
+      "graded": [
+        46,
+        46
+      ],
+      "task": "82fb6ed6-1d22-475a-a02a-07a75b5c1051",
+      "run": "8ab6fb51-a0d0-48f0-b084-e05398235a3a",
+      "durable_task_status": "active",
+      "scope": [
+        "TASK VERIFICATION required_covered=0/1 required_failed=0",
+        "Required #0 \"billing-cli\"=stale",
+        "Recipe \"meter.adjusted\" @\"1\" stale scope=\"retractions\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" stale scope=\"billing-cli\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "task_complete_admitted": false,
+      "completion_record": null,
+      "resumed": false
+    },
+    {
+      "fixture": "scope-required-cold-reopened",
+      "graded": [
+        46,
+        46
+      ],
+      "task": "902511d2-ec12-4d88-8168-7e110a890724",
+      "run": "c35d99c6-e588-4b21-98fd-73c0ab2ca2dd",
+      "durable_task_status": "completed",
+      "scope": [
+        "TASK VERIFICATION required_covered=1/1 required_failed=0",
+        "Required #0 \"billing-cli\"=pass",
+        "Recipe \"meter.adjusted\" @\"1\" fail scope=\"retractions\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" pass scope=\"billing-cli\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "task_complete_admitted": true,
+      "completion_record": {
+        "verification_status": "current",
+        "verification_refs": 1,
+        "disposition": "verified"
+      },
+      "resumed": true
+    },
+    {
+      "fixture": "scope-required-cold-edit-reopened",
+      "graded": [
+        46,
+        46
+      ],
+      "task": "759f71db-23c9-45c7-b9b5-2f867c6d9a7e",
+      "run": "9b1a145d-a32c-4b48-9119-3ab71f9fb8ab",
+      "durable_task_status": "active",
+      "scope": [
+        "TASK VERIFICATION required_covered=0/1 required_failed=0",
+        "Required #0 \"billing-cli\"=stale",
+        "Recipe \"meter.adjusted\" @\"1\" stale scope=\"retractions\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" stale scope=\"billing-cli\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "task_complete_admitted": false,
+      "completion_record": null,
+      "resumed": true
+    },
+    {
+      "fixture": "scope-dynamic-base-reopened",
+      "graded": [
+        46,
+        46
+      ],
+      "task": "899c91b3-3d19-4353-b3d4-abe143c01a9d",
+      "run": "12fb3b5d-21fc-4e6f-a929-85d562336971",
+      "durable_task_status": "active",
+      "scope": [
+        "TASK VERIFICATION coverage=unbound. Match each recipe to the current request.",
+        "Recipe \"meter.adjusted\" @\"1\" fail scope=\"unbound\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" pass scope=\"unbound\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "task_complete_admitted": null,
+      "completion_record": null,
+      "resumed": true
+    },
+    {
+      "fixture": "scope-cold-source-reopened",
+      "graded": [
+        46,
+        46
+      ],
+      "task": "5c9e3a97-b004-415e-bb9b-2987e8ed4669",
+      "run": "ef2a41aa-cf56-4f22-a993-45528019f350",
+      "durable_task_status": "active",
+      "scope": [
+        "TASK VERIFICATION coverage=unbound. Match each recipe to the current request.",
+        "Recipe \"meter.adjusted\" @\"1\" stale scope=\"unbound\" \"Check the base public CLI and the retraction-event extension.\"",
+        "Recipe \"meter.public\" @\"1\" stale scope=\"unbound\" \"Check the meter.py stdin/stdout public command.\""
+      ],
+      "task_complete_admitted": null,
+      "completion_record": null,
+      "resumed": true
+    }
+  ],
+  "gateway_request_limit": 14,
+  "runtime_decision_limit": 14,
+  "runs": {
+    "original_failed": {
+      "requested_route": "auto/deepseek-v4.1-flash",
+      "goal_message_sha256": "4eb2a46823fb48b7540c000e27443b9b9ce59448dfa0ec039c9df7b58dcaa34c",
+      "openai_stream_limit": 2048,
+      "physical_gateway_requests": 14,
+      "terminal": "turn_failed",
+      "grade": [
+        46,
+        46
+      ],
+      "system_sections_sha256": [
+        "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576"
+      ],
+      "tool_sections_sha256": [
+        "7d2637801e80c66f13fe2b53a1b82152880a9488b101d18d1849d002f04e2c2a",
+        "ae6f466332e627b76ad167d31ca4e21322165769d811c060f9ccc2f67021e85c"
+      ],
+      "go_receipts": 5,
+      "workbuddy_receipts": 9,
+      "go_allowance_total": "0.00173791",
+      "go_balance_charge_total": "0",
+      "workbuddy_credit_total": "2.40",
+      "tokens": {
+        "input": 101143,
+        "output": 10812,
+        "cache_conflicts": 9,
+        "cache_using_nested": 52608,
+        "cache_using_read_field_when_present": 10752,
+        "go_input": 20959,
+        "go_cached": 10752
+      },
+      "receipts": [
+        {
+          "request": 1,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 2692,
+          "output_tokens": 51,
+          "nested_cached_tokens": 0,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.00026064",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 2,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 3062,
+          "output_tokens": 76,
+          "nested_cached_tokens": 2304,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.00009973",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 3,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 3998,
+          "output_tokens": 305,
+          "nested_cached_tokens": 2432,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.00025512",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 4,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 4977,
+          "output_tokens": 1436,
+          "nested_cached_tokens": 2816,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.00071652",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 5,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 6230,
+          "output_tokens": 354,
+          "nested_cached_tokens": 3200,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.0004059",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 6,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash",
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 7377,
+          "output_tokens": 716,
+          "nested_cached_tokens": 1024,
+          "reported_hit_tokens": 1024,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.3"
+        },
+        {
+          "request": 7,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 7471,
+          "output_tokens": 587,
+          "nested_cached_tokens": 4096,
+          "reported_hit_tokens": 4096,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.19"
+        },
+        {
+          "request": 8,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 7702,
+          "output_tokens": 253,
+          "nested_cached_tokens": 4224,
+          "reported_hit_tokens": 4224,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.15"
+        },
+        {
+          "request": 9,
+          "http": 200,
+          "finish": [
+            "length"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 8597,
+          "output_tokens": 2048,
+          "nested_cached_tokens": 1024,
+          "reported_hit_tokens": 1024,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.52"
+        },
+        {
+          "request": 10,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 8723,
+          "output_tokens": 1059,
+          "nested_cached_tokens": 7552,
+          "reported_hit_tokens": 7552,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.18"
+        },
+        {
+          "request": 11,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 9581,
+          "output_tokens": 1267,
+          "nested_cached_tokens": 5248,
+          "reported_hit_tokens": 5248,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.31"
+        },
+        {
+          "request": 12,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 9807,
+          "output_tokens": 1179,
+          "nested_cached_tokens": 6016,
+          "reported_hit_tokens": 6016,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.28"
+        },
+        {
+          "request": 13,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 9963,
+          "output_tokens": 1103,
+          "nested_cached_tokens": 6144,
+          "reported_hit_tokens": 6144,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.27"
+        },
+        {
+          "request": 14,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 10963,
+          "output_tokens": 378,
+          "nested_cached_tokens": 6528,
+          "reported_hit_tokens": 6528,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.2"
+        }
+      ],
+      "initial_meter_source_revision": "928038631b47c4df2656886dfdca0121e0c529ad8c83f73531df01224025ee43",
+      "initial_meter_tool_body_sha256": "75f584059930f1ccbeeefd46a48e4d51bc49dcb927cd3e759721cfa2d4ee0d9c"
+    },
+    "failed_at_reply": {
+      "requested_route": "auto/deepseek-v4.1-flash",
+      "goal_message_sha256": "4eb2a46823fb48b7540c000e27443b9b9ce59448dfa0ec039c9df7b58dcaa34c",
+      "openai_stream_limit": 2048,
+      "physical_gateway_requests": 14,
+      "terminal": "turn_failed",
+      "grade": [
+        46,
+        46
+      ],
+      "system_sections_sha256": [
+        "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576"
+      ],
+      "tool_sections_sha256": [
+        "1be327582fbfcb56e745a523ef6a73b07c4a820c91b99c5f4792a26a8d1f3aeb",
+        "37ac1ec72239f5ffcb9fb49d85770db02cf8a4c65f7290c4401560e1ca7206b5",
+        "a9c51f1bb18821f78d4e0e4d5aaab837c7639c9599b1a6c549231b38f3d24632"
+      ],
+      "go_receipts": 2,
+      "workbuddy_receipts": 12,
+      "go_allowance_total": "0.00039835",
+      "go_balance_charge_total": "0",
+      "workbuddy_credit_total": "3.73",
+      "tokens": {
+        "input": 111415,
+        "output": 16618,
+        "cache_conflicts": 12,
+        "cache_using_nested": 61312,
+        "cache_using_read_field_when_present": 2304,
+        "go_input": 5880,
+        "go_cached": 2304
+      },
+      "receipts": [
+        {
+          "request": 1,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 2761,
+          "output_tokens": 35,
+          "nested_cached_tokens": 0,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.00026109",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 2,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 3119,
+          "output_tokens": 166,
+          "nested_cached_tokens": 2304,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.00013726",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 3,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash",
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 4948,
+          "output_tokens": 1556,
+          "nested_cached_tokens": 1280,
+          "reported_hit_tokens": 1280,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.33"
+        },
+        {
+          "request": 4,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 6467,
+          "output_tokens": 74,
+          "nested_cached_tokens": 3072,
+          "reported_hit_tokens": 3072,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.12"
+        },
+        {
+          "request": 5,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 6693,
+          "output_tokens": 509,
+          "nested_cached_tokens": 3968,
+          "reported_hit_tokens": 3968,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.16"
+        },
+        {
+          "request": 6,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 7775,
+          "output_tokens": 1255,
+          "nested_cached_tokens": 4096,
+          "reported_hit_tokens": 4096,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.29"
+        },
+        {
+          "request": 7,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 8687,
+          "output_tokens": 1818,
+          "nested_cached_tokens": 2048,
+          "reported_hit_tokens": 2048,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.46"
+        },
+        {
+          "request": 8,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 9607,
+          "output_tokens": 1539,
+          "nested_cached_tokens": 5376,
+          "reported_hit_tokens": 5376,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.34"
+        },
+        {
+          "request": 9,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 9798,
+          "output_tokens": 984,
+          "nested_cached_tokens": 6144,
+          "reported_hit_tokens": 6144,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.25"
+        },
+        {
+          "request": 10,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 10096,
+          "output_tokens": 1114,
+          "nested_cached_tokens": 1024,
+          "reported_hit_tokens": 1024,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.45"
+        },
+        {
+          "request": 11,
+          "http": 200,
+          "finish": [
+            "length"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 10175,
+          "output_tokens": 2048,
+          "nested_cached_tokens": 6656,
+          "reported_hit_tokens": 6656,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.39"
+        },
+        {
+          "request": 12,
+          "http": 200,
+          "finish": [
+            "length"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 10301,
+          "output_tokens": 2048,
+          "nested_cached_tokens": 9216,
+          "reported_hit_tokens": 9216,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.31"
+        },
+        {
+          "request": 13,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 10301,
+          "output_tokens": 2016,
+          "nested_cached_tokens": 9216,
+          "reported_hit_tokens": 9216,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.31"
+        },
+        {
+          "request": 14,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 10687,
+          "output_tokens": 1456,
+          "nested_cached_tokens": 6912,
+          "reported_hit_tokens": 6912,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.32"
+        }
+      ],
+      "initial_meter_source_revision": "928038631b47c4df2656886dfdca0121e0c529ad8c83f73531df01224025ee43",
+      "initial_meter_tool_body_sha256": "75f584059930f1ccbeeefd46a48e4d51bc49dcb927cd3e759721cfa2d4ee0d9c"
+    },
+    "new": {
+      "requested_route": "auto/deepseek-v4.1-flash",
+      "goal_message_sha256": "4eb2a46823fb48b7540c000e27443b9b9ce59448dfa0ec039c9df7b58dcaa34c",
+      "openai_stream_limit": 2048,
+      "physical_gateway_requests": 8,
+      "terminal": "turn_completed",
+      "grade": [
+        46,
+        46
+      ],
+      "system_sections_sha256": [
+        "12c6169056039a88fe27e1ff6a114ac348b1af9ee5728c020784e909b7fc1576"
+      ],
+      "tool_sections_sha256": [
+        "1c85ea1e4225d818ef87ec71d2f157d44acda3160d01f5610276fd7f05f618a0"
+      ],
+      "go_receipts": 7,
+      "workbuddy_receipts": 1,
+      "go_allowance_total": "0.00664918",
+      "go_balance_charge_total": "0",
+      "workbuddy_credit_total": "0.89",
+      "tokens": {
+        "input": 44518,
+        "output": 6451,
+        "cache_conflicts": 1,
+        "cache_using_nested": 20224,
+        "cache_using_read_field_when_present": 18944,
+        "go_input": 36277,
+        "go_cached": 18944
+      },
+      "receipts": [
+        {
+          "request": 1,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 2769,
+          "output_tokens": 46,
+          "nested_cached_tokens": 0,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.00053154",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 2,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 3134,
+          "output_tokens": 75,
+          "nested_cached_tokens": 2304,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.00021169",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 3,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 4060,
+          "output_tokens": 115,
+          "nested_cached_tokens": 2432,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.0003846",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 4,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 5031,
+          "output_tokens": 1288,
+          "nested_cached_tokens": 2816,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.0013362",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 5,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 6201,
+          "output_tokens": 745,
+          "nested_cached_tokens": 3328,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.00106552",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 6,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 7378,
+          "output_tokens": 1012,
+          "nested_cached_tokens": 3840,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.0013793",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 7,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 7704,
+          "output_tokens": 1526,
+          "nested_cached_tokens": 4224,
+          "reported_hit_tokens": null,
+          "reported_flat_cached_tokens": null,
+          "cache_read_input_tokens_if_reported": null,
+          "cache_fields_disagree": false,
+          "go_allowance": "0.00174033",
+          "go_balance_charge": "0",
+          "workbuddy_credit": null
+        },
+        {
+          "request": 8,
+          "http": 200,
+          "finish": [
+            "tool_calls"
+          ],
+          "reported_models": [
+            "opencode-go/deepseek-v4.1-flash",
+            "workbuddy/deepseek-v4.1-flash"
+          ],
+          "input_tokens": 8241,
+          "output_tokens": 1644,
+          "nested_cached_tokens": 1280,
+          "reported_hit_tokens": 1280,
+          "reported_flat_cached_tokens": 0,
+          "cache_read_input_tokens_if_reported": 0,
+          "cache_fields_disagree": true,
+          "go_allowance": null,
+          "go_balance_charge": null,
+          "workbuddy_credit": "0.89"
+        }
+      ],
+      "initial_meter_source_revision": "928038631b47c4df2656886dfdca0121e0c529ad8c83f73531df01224025ee43",
+      "initial_meter_tool_body_sha256": "75f584059930f1ccbeeefd46a48e4d51bc49dcb927cd3e759721cfa2d4ee0d9c"
+    }
+  },
+  "live_actions": [
+    {
+      "round": 1,
+      "sequence": 26,
+      "tool": "fs.list",
+      "ok": true,
+      "recipe": null
+    },
+    {
+      "round": 2,
+      "sequence": 42,
+      "tool": "fs.read",
+      "ok": true,
+      "recipe": null
+    },
+    {
+      "round": 2,
+      "sequence": 46,
+      "tool": "fs.read",
+      "ok": true,
+      "recipe": null
+    },
+    {
+      "round": 3,
+      "sequence": 62,
+      "tool": "fs.read",
+      "ok": true,
+      "recipe": null
+    },
+    {
+      "round": 3,
+      "sequence": 66,
+      "tool": "fs.read",
+      "ok": true,
+      "recipe": null
+    },
+    {
+      "round": 3,
+      "sequence": 70,
+      "tool": "fs.read",
+      "ok": true,
+      "recipe": null
+    },
+    {
+      "round": 4,
+      "sequence": 87,
+      "tool": "edit.replace",
+      "ok": true,
+      "recipe": null
+    },
+    {
+      "round": 5,
+      "sequence": 105,
+      "tool": "verify.run",
+      "ok": true,
+      "recipe": "meter.public"
+    },
+    {
+      "round": 5,
+      "sequence": 111,
+      "tool": "verify.run",
+      "ok": false,
+      "recipe": "meter.adjusted"
+    },
+    {
+      "round": 6,
+      "sequence": 129,
+      "tool": "capability.manage",
+      "ok": true,
+      "recipe": null
+    },
+    {
+      "round": 7,
+      "sequence": 145,
+      "tool": "fs.read",
+      "ok": true,
+      "recipe": null
+    },
+    {
+      "round": 7,
+      "sequence": 151,
+      "tool": "verify.run",
+      "ok": true,
+      "recipe": "meter.public"
+    },
+    {
+      "round": 8,
+      "sequence": 168,
+      "tool": "task.manage",
+      "ok": true,
+      "recipe": null
+    }
+  ],
+  "live_delivery": {
+    "source_sha256": "b62549b46642f189493a3811d79ac822779a3546edb5a6d6a7d2e8a13d09e43b",
+    "cold_reopen": {
+      "task_id": "6a544abf-33ff-45ea-8654-bbf230b01b5c",
+      "initial_run": "8cc52312-7a5f-47a6-b5c3-5599ea4ef2af",
+      "cold_run": "a05e36c2-3995-44df-9a6f-b60fededb4f0",
+      "documented_answer_utf8_sha256": "806417f37e093f757bc2cc6fd6325241c8260ffe61aef1c62fca41a7f5710252",
+      "answer_characters": 2453,
+      "assistant_sequence_before_and_after_cold_reopen": 175,
+      "same_durable_answer_count": 1,
+      "new_model_requests_to_reopen": 0,
+      "independent_grade": {
+        "passed": 46,
+        "total": 46,
+        "failed_cases": []
+      },
+      "task_status": "active"
+    },
+    "commit_barrier_sequence": 180,
+    "future_extension_checks": [
+      25,
+      45
+    ]
+  },
+  "recipe_settings_sha256": "a16718c201956caaa5b50d9ccaf684a7de3e6d6b30f76bdb0d5e08d561ae49ff"
+}

@@ -1,0 +1,621 @@
+{
+  "schema": "tb73.postrun-core-optimization.v1",
+  "date": "2026-10-07",
+  "status": "IMPLEMENTED_OFFLINE_VALIDATED",
+  "user_selected_scope": "find core problems after TB73 and optimize generic Runtime/Core/tool feedback",
+  "supplier_calls": 0,
+  "base": {
+    "branch": "main",
+    "head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+    "preexisting_worktree_changes_preserved": true,
+    "baseline_artifact": "target\\tb73-postrun-core-20261007\\baseline.json"
+  },
+  "findings": [
+    {
+      "id": "search_schema_after_quota",
+      "evidence": "real Core/Actor/SimpleContext scripted model request still offered search after eight slots were used; baseline regression failed at the wire-schema assertion",
+      "change": "derive the ephemeral schema from the one round snapshot before compiling the immutable execution surface; remove search only from current capability.manage/context.manage schemas when spent; direct bypass remains guarded; a new user turn restores search"
+    },
+    {
+      "id": "scalar_repair_constraints",
+      "evidence": "real Core refusal at /op returned type=string and no enum choices; /limit also lacked compiled numeric bounds",
+      "change": "bounded compiled-node enum/number/string/pattern constraints; at most eight short choices with explicit omitted count and 2048-byte total cap; approval/effect authority unchanged"
+    },
+    {
+      "id": "recovery_fact_packing",
+      "evidence": "long stall and delivery prose could consume all remaining prompt budget and omit complete recovery JSON; two selected task-failure rows also starved known Git prerequisite names",
+      "change": "reserve complete actionable records ahead of prose within the same 2048-character task-progress cap; retain at most two compact optional prerequisite names; retain failure ledger, exact resolution and unknown-effect fence"
+    },
+    {
+      "id": "process_deadline_visibility",
+      "evidence": "8 original process.run calls timed out at 30000ms; 8 omitted timeout_ms; the original schema disclosed bounds but not the default.",
+      "change": "advertise actual 30000ms default and 120000ms cap, report default/explicit source, route bounded hint through the supported producer diagnosis field so Core exposes it; argv remains verbatim and no automatic timeout extension or replay"
+    }
+  ],
+  "ruled_out": {
+    "original_instruction_lost": false,
+    "original_instruction_bytes": 2512,
+    "current_query_chars_final": 2512,
+    "task_directive_artifact_retained": true,
+    "ordinary_final_miscommitted_as_persistent_completion": false,
+    "provider_unknown_as_tb73_stop_reason": false
+  },
+  "validation": {
+    "windows_library_counts": {
+      "agent-contracts": {
+        "passed": 201,
+        "ignored": 0
+      },
+      "agent-core": {
+        "passed": 162,
+        "ignored": 0
+      },
+      "agent-runtime": {
+        "passed": 480,
+        "ignored": 1
+      },
+      "tool-runtime": {
+        "passed": 332,
+        "ignored": 1
+      }
+    },
+    "library_total_passed": 1175,
+    "library_total_ignored": 2,
+    "visibility_integrations_passed": 6,
+    "git_schema_operator_integrations_passed": 4,
+    "after_followup_changes_runtime_library_rerun_passed": 480,
+    "after_followup_changes_core_normalized_timeout_test_passed": 1,
+    "affected_all_targets_clippy_exit": 0,
+    "format_check_exit": 0,
+    "diff_check_exit": 0,
+    "full_workspace_ci_verified": false,
+    "linux_validation_executed_this_slice": false,
+    "command_receipts": [
+      {
+        "artifact": "target\\tb73-postrun-core-20261007\\baseline-regressions.json",
+        "results": [
+          {
+            "name": "schema_repair",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-core",
+              "--lib",
+              "scalar_schema_refusal_exposes_constraints_without_authorizing_a_repair"
+            ],
+            "exit_code": 101,
+            "seconds": 28.984,
+            "log": "target\\tb73-postrun-core-20261007\\baseline-schema_repair.log"
+          },
+          {
+            "name": "prerequisite_feedback",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-runtime",
+              "--lib",
+              "task_failures_keep_a_compact_missing_prerequisite_fact"
+            ],
+            "exit_code": 101,
+            "seconds": 14.268,
+            "log": "target\\tb73-postrun-core-20261007\\baseline-prerequisite_feedback.log"
+          },
+          {
+            "name": "recovery_packing",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-runtime",
+              "--lib",
+              "large_warning_prose_does_not_evict_actionable_recovery_facts"
+            ],
+            "exit_code": 101,
+            "seconds": 0.346,
+            "log": "target\\tb73-postrun-core-20261007\\baseline-recovery_packing.log"
+          },
+          {
+            "name": "discovery_surface",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-runtime",
+              "--test",
+              "verification_progress_visibility",
+              "discovery_usage_reaches_next_request_and_exhaustion_never_dispatches"
+            ],
+            "exit_code": 101,
+            "seconds": 13.803,
+            "log": "target\\tb73-postrun-core-20261007\\baseline-discovery_surface.log"
+          }
+        ]
+      },
+      {
+        "artifact": "target\\tb73-postrun-core-20261007\\fixed-regressions.json",
+        "results": [
+          {
+            "name": "schema_repair",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-core",
+              "--lib",
+              "scalar_schema_refusal_exposes_constraints_without_authorizing_a_repair"
+            ],
+            "exit_code": 0,
+            "seconds": 18.638,
+            "log": "target\\tb73-postrun-core-20261007\\fixed-schema_repair.log"
+          },
+          {
+            "name": "prerequisite_feedback",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-runtime",
+              "--lib",
+              "task_failures_keep_a_compact_missing_prerequisite_fact"
+            ],
+            "exit_code": 0,
+            "seconds": 33.416,
+            "log": "target\\tb73-postrun-core-20261007\\fixed-prerequisite_feedback.log"
+          },
+          {
+            "name": "recovery_packing",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-runtime",
+              "--lib",
+              "large_warning_prose_does_not_evict_actionable_recovery_facts"
+            ],
+            "exit_code": 0,
+            "seconds": 0.348,
+            "log": "target\\tb73-postrun-core-20261007\\fixed-recovery_packing.log"
+          },
+          {
+            "name": "discovery_surface",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-runtime",
+              "--test",
+              "verification_progress_visibility",
+              "discovery_usage_reaches_next_request_and_exhaustion_never_dispatches"
+            ],
+            "exit_code": 0,
+            "seconds": 19.56,
+            "log": "target\\tb73-postrun-core-20261007\\fixed-discovery_surface.log"
+          }
+        ]
+      },
+      {
+        "artifact": "target\\tb73-postrun-core-20261007\\visibility-full.json",
+        "results": {
+          "command": [
+            "cargo",
+            "test",
+            "--offline",
+            "--locked",
+            "-p",
+            "agent-runtime",
+            "--test",
+            "verification_progress_visibility",
+            "--",
+            "--test-threads=1"
+          ],
+          "exit_code": 101,
+          "seconds": 8.694,
+          "log": "target\\tb73-postrun-core-20261007\\visibility-full.log"
+        }
+      },
+      {
+        "artifact": "target\\tb73-postrun-core-20261007\\visibility-fixed-fixture.json",
+        "results": {
+          "name": "visibility-fixed-fixture",
+          "command": [
+            "cargo",
+            "test",
+            "--offline",
+            "--locked",
+            "-p",
+            "agent-runtime",
+            "--test",
+            "verification_progress_visibility",
+            "--",
+            "--test-threads=1"
+          ],
+          "exit_code": 0,
+          "seconds": 15.802,
+          "log": "target\\tb73-postrun-core-20261007\\visibility-fixed-fixture.log"
+        }
+      },
+      {
+        "artifact": "target\\tb73-postrun-core-20261007\\validation-current.json",
+        "results": [
+          {
+            "name": "visibility-fixed-fixture",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-runtime",
+              "--test",
+              "verification_progress_visibility",
+              "--",
+              "--test-threads=1"
+            ],
+            "exit_code": 0,
+            "seconds": 15.802,
+            "log": "target\\tb73-postrun-core-20261007\\visibility-fixed-fixture.log"
+          },
+          {
+            "name": "affected-libraries",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-contracts",
+              "-p",
+              "agent-core",
+              "-p",
+              "agent-runtime",
+              "-p",
+              "tool-runtime",
+              "--lib",
+              "--",
+              "--test-threads=1"
+            ],
+            "exit_code": 0,
+            "seconds": 334.418,
+            "log": "target\\tb73-postrun-core-20261007\\affected-libraries.log"
+          },
+          {
+            "name": "authority-feedback-integrations",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-runtime",
+              "--test",
+              "schema_repair_feedback",
+              "--test",
+              "git_recovery_feedback",
+              "--test",
+              "git_optional_operator_closure",
+              "--",
+              "--test-threads=1"
+            ],
+            "exit_code": 101,
+            "seconds": 46.098,
+            "log": "target\\tb73-postrun-core-20261007\\authority-feedback-integrations.log"
+          }
+        ]
+      },
+      {
+        "artifact": "target\\tb73-postrun-core-20261007\\validation-r2.json",
+        "results": [
+          {
+            "name": "feedback-integrations-r2",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-runtime",
+              "--test",
+              "schema_repair_feedback",
+              "--test",
+              "git_recovery_feedback",
+              "--test",
+              "git_optional_operator_closure",
+              "--",
+              "--test-threads=1"
+            ],
+            "exit_code": 0,
+            "seconds": 16.724,
+            "log": "target\\tb73-postrun-core-20261007\\feedback-integrations-r2.log"
+          },
+          {
+            "name": "prompt-execution-r2",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-runtime",
+              "--lib",
+              "--",
+              "--test-threads=1"
+            ],
+            "exit_code": 0,
+            "seconds": 23.268,
+            "log": "target\\tb73-postrun-core-20261007\\prompt-execution-r2.log"
+          },
+          {
+            "name": "process-deadline-normalization",
+            "command": [
+              "cargo",
+              "test",
+              "--offline",
+              "--locked",
+              "-p",
+              "tool-runtime",
+              "--lib",
+              "process_run_output_eof_before_exit_still_times_out",
+              "--",
+              "--test-threads=1"
+            ],
+            "exit_code": 0,
+            "seconds": 23.887,
+            "log": "target\\tb73-postrun-core-20261007\\process-deadline-normalization.log"
+          }
+        ]
+      },
+      {
+        "artifact": "target\\tb73-postrun-core-20261007\\delivery-checks.json",
+        "results": [
+          {
+            "name": "affected-clippy",
+            "command": [
+              "cargo",
+              "clippy",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-contracts",
+              "-p",
+              "agent-core",
+              "-p",
+              "agent-runtime",
+              "-p",
+              "tool-runtime",
+              "--all-targets",
+              "--",
+              "-D",
+              "warnings"
+            ],
+            "exit_code": 0,
+            "seconds": 31.775,
+            "log": "target\\tb73-postrun-core-20261007\\affected-clippy.log"
+          },
+          {
+            "name": "windows-build",
+            "command": [
+              "cargo",
+              "build",
+              "--offline",
+              "--locked",
+              "-p",
+              "agent-tui"
+            ],
+            "exit_code": 0,
+            "seconds": 51.475,
+            "log": "target\\tb73-postrun-core-20261007\\windows-build.log",
+            "binary_path": "target\\debug\\agent-tui.exe",
+            "binary_sha256": "df1b282013054062de343a4c1132303cc93177537fbf13f116a09eaf57585a12",
+            "binary_bytes": 358388145,
+            "help_exit_code": 0
+          }
+        ]
+      }
+    ]
+  },
+  "intermediate_failures": {
+    "four_baseline_regressions": "intentional red assertions, not compile/environment errors",
+    "visibility_fixture": "first new inspect fixture omitted required item_id; production correctly rejected it. Fixed fixture and six cases passed. Initial log retained.",
+    "recovery_projection": "half-budget reservation dropped a complete Git recovery route; real integrations caught this. Changed reservation to retain facts before prose; both Git cases and schema/operator integration passed. Initial log retained.",
+    "producer_diagnosis_namespace": "code review caught producer hint written to reserved _runtime; corrected to TOOL_RECOVERY_HINT_KEY and tested through Core take/apply normalization"
+  },
+  "modified_files": {
+    "crates/agent-contracts/src/schema_profile.rs": {
+      "before_sha256": "7e923ad209875b0fdd543b74c5fcb69e0b3f1e5f84be3be247eb331c2deec9a3",
+      "after_sha256": "2ec7fc10ec9a3e49ee68ff13fffec63963afca84808342fd359b12a16d0eb6a0"
+    },
+    "crates/agent-core/src/kernel/tests.rs": {
+      "before_sha256": "ad2d8559be52da1e356f7805ee05c80c3323f5ad7c0fe54bd521bf472d554243",
+      "after_sha256": "4de9bd3a539cac661febaaeaf0d4014235f3840f7adc894d1e99575f7f1b7924"
+    },
+    "crates/agent-runtime/src/actor/model.rs": {
+      "before_sha256": "7021fe75d8d0e7b87aa5814fe09cc52987388f7e4e03937da46432057ff8fa7c",
+      "after_sha256": "b72c571d950542848d7ea8e69ae3b34d5d182e74ffb0cdf5abb44d16f77a83fb"
+    },
+    "crates/agent-runtime/src/execution/state.rs": {
+      "before_sha256": "9529368c2a4ed65988d58351dcc4b2b72c624bc0f3066a6ae626db289f575b3c",
+      "after_sha256": "60d6799b1baf8744b0c4fe30d0bc379af8575c1954eb3368d51286a6b5491672"
+    },
+    "crates/agent-runtime/src/execution/tests.rs": {
+      "before_sha256": "ce4b683fb6179c1378f43dc728a154e9e11ed127411693d42c4c01da637cdcfc",
+      "after_sha256": "75c1ad68e789b327c4fd511f53587a8b862094d079d0e9c005b19ec1d383c33c"
+    },
+    "crates/agent-runtime/src/prompt.rs": {
+      "before_sha256": "3fcd4e7b5c8b8032c0a0c2ecc3d0ba965b1668f795031449b0542f796e98229c",
+      "after_sha256": "e02017e50d338002fee7e3e92f03bc0001a54290d088a82d46dff70167e2a1f4"
+    },
+    "crates/agent-runtime/tests/verification_progress_visibility.rs": {
+      "before_sha256": "ebae94cf08693739ef198e5300389a0a18cb13c1e31ce536ee946099bcec52f5",
+      "after_sha256": "9afe34d57f6e58a8417a349365a687d51557a0c6356739bac5334aecb4bd0da1"
+    },
+    "crates/tool-runtime/src/tools/process.rs": {
+      "before_sha256": "1c4762f20825153e4553fa2ba5de02aef9309dde15d022cb31c24668ffaa19f8",
+      "after_sha256": "b81e04a1109b206d0e6c5ff19af3bbd02f04e9e83376c17ffaa631cd7d6ed6ed"
+    },
+    "crates/agent-runtime/src/actor/mod.rs": {
+      "before_sha256": "46cb70beceea69e663e97c945c79dbf96e8c4c49c293741f4f1b7fc078a583e7",
+      "after_sha256": "25bd27c20ce7b85835e099adf596c0e9f7863e2a66e80ec2488ab102f5a13332"
+    }
+  },
+  "source_positions": {
+    "crates/agent-contracts/src/schema_profile.rs": {
+      "pub fn repair_shape": 183,
+      "fn constraints": 207,
+      "scalar_repair_choices_are_bounded": 1361
+    },
+    "crates/agent-runtime/src/actor/model.rs": {
+      "fn restrict_exhausted_discovery_searches": 8,
+      "let mut candidates = self.services.tool_snapshot": 825
+    },
+    "crates/agent-runtime/src/actor/mod.rs": {
+      "fn discovery_budget_refusal": 117
+    },
+    "crates/agent-runtime/src/execution/state.rs": {
+      "fn recovery_advice": 1554,
+      "missing_optional_prerequisite_tools": 1642
+    },
+    "crates/agent-runtime/src/prompt.rs": {
+      "let advice_share = critical_remaining": 1847,
+      "fn large_warning_prose": 5155
+    },
+    "crates/tool-runtime/src/tools/process.rs": {
+      "let timeout_source =": 1302,
+      "TOOL_RECOVERY_HINT_KEY": 1339,
+      "process_run_output_eof_before_exit_still_times_out": 2482
+    }
+  },
+  "binary": {
+    "name": "windows-build",
+    "command": [
+      "cargo",
+      "build",
+      "--offline",
+      "--locked",
+      "-p",
+      "agent-tui"
+    ],
+    "exit_code": 0,
+    "seconds": 51.475,
+    "log": "target\\tb73-postrun-core-20261007\\windows-build.log",
+    "binary_path": "target\\debug\\agent-tui.exe",
+    "binary_sha256": "df1b282013054062de343a4c1132303cc93177537fbf13f116a09eaf57585a12",
+    "binary_bytes": 358388145,
+    "help_exit_code": 0
+  },
+  "previous_binary_preserved": {
+    "path": "target\\tb73-postrun-core-20261007\\previous-agent-tui.exe",
+    "sha256": "fcdbd7c43cfc0b41d35ca349f61d83689ca275099ef3396d2431a2699b75fd38",
+    "bytes": 357862719
+  },
+  "old_evidence": {
+    "tb73_reward": 0,
+    "tb73_ctrf_passed": 16,
+    "tb73_ctrf_failed": 2,
+    "plan_sha256": "0d85fb9d0b43526145e05dedbff93efcfc821366f7f73e32427761059b91c43b",
+    "elf_sha256": "a20a95d6b27eae5700332a6d2b4c2f54ae983b380940c4984fee8b35893dcaa5",
+    "source_frozen_manifest_sha256": "e704340ea93519c6cb7ecb486ae61199daeb5cfa2e9560923022c4f86f63ffd6",
+    "original_unknown_input_retained": 945217,
+    "original_unknown_output_retained": 196608,
+    "new_paid_window_started": false,
+    "retained_environment_started_or_cleaned_by_this_slice": false,
+    "automation_statuses": {
+      "tb73": "PAUSED",
+      "tb70": "PAUSED",
+      "tb71": "PAUSED",
+      "tb72": "PAUSED",
+      "tb72-coding": "PAUSED"
+    }
+  },
+  "limits": [
+    "Actual business fault causality for all 3816 hard failures is not established by these interface regressions.",
+    "Offline checks do not prove future autonomous quality, original-task acceptance, full workspace CI, Linux behavior in this slice, or billing savings.",
+    "OperatorClosureOnly and ordinary partial final semantics remain unchanged; no automatic all-requirements-complete assertion."
+  ],
+  "committed": false,
+  "original_timeout_argument_audit": [
+    {
+      "seq": 3681,
+      "timeout_explicit": false,
+      "requested_timeout_ms": null,
+      "actual_timeout_ms": 30000
+    },
+    {
+      "seq": 4284,
+      "timeout_explicit": false,
+      "requested_timeout_ms": null,
+      "actual_timeout_ms": 30000
+    },
+    {
+      "seq": 5377,
+      "timeout_explicit": false,
+      "requested_timeout_ms": null,
+      "actual_timeout_ms": 30000
+    },
+    {
+      "seq": 5770,
+      "timeout_explicit": false,
+      "requested_timeout_ms": null,
+      "actual_timeout_ms": 30000
+    },
+    {
+      "seq": 5981,
+      "timeout_explicit": false,
+      "requested_timeout_ms": null,
+      "actual_timeout_ms": 30000
+    },
+    {
+      "seq": 6001,
+      "timeout_explicit": false,
+      "requested_timeout_ms": null,
+      "actual_timeout_ms": 30000
+    },
+    {
+      "seq": 6022,
+      "timeout_explicit": false,
+      "requested_timeout_ms": null,
+      "actual_timeout_ms": 30000
+    },
+    {
+      "seq": 6027,
+      "timeout_explicit": false,
+      "requested_timeout_ms": null,
+      "actual_timeout_ms": 30000
+    }
+  ],
+  "source_review_scope": {
+    "complete_function_reads": [
+      "SchemaProfile::repair_shape",
+      "ExecutionState::recovery_advice",
+      "progress_fixed_blocks",
+      "PromptAssembler::assemble_with_catalog_stats_keep"
+    ],
+    "partial_production_reads": [
+      "RuntimeActor model preparation and schema compilation callers",
+      "Core schema-refusal caller and output constructor",
+      "ProcessRunTool execute_invocation deadline/capture/diagnosis seams",
+      "TaskDirective and CLI admission/continuation ownership"
+    ],
+    "not_a_full_repository_audit": true,
+    "snapshot_reads": "original final checkpoint full JSON decoded; only task/directive/focus and failure-state fields inspected semantically",
+    "root_causes_reproduced_by_executed_regressions": 4,
+    "business_fault_full_causality_proven": false
+  }
+}

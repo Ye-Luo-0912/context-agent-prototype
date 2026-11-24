@@ -1,0 +1,432 @@
+{
+  "status": "READ_ONLY_AUDIT_COMPLETE",
+  "date": "2026-10-03",
+  "branch": "main",
+  "head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "supplier_calls": 0,
+  "production_code_modified": false,
+  "originals_rewritten": false,
+  "old_state_restored": false,
+  "workspace_ci_run": false,
+  "source_sha256": {
+    "crates/tool-runtime/src/tools/fs.rs": "3b42a8ba24e481b345c821b44115554b71693b9a6a60a67ea0469c8dc02d2286",
+    "crates/tool-runtime/src/tools/page.rs": "b19923971333d9e13a444d22bb3e81492be0362b6451fbd7440ef69424562ec1",
+    "crates/context-simple/src/engine.rs": "c9db4ba843e2dcd06f40455bd1bcd79d0248ec24f0f86fa9b4e531e090265eee",
+    "crates/context-simple/src/materializer.rs": "3de189081810d4b2eea7d506281ba9af7ec8c1323c65aec8b39edc845f4ac286",
+    "crates/context-simple/src/policy/simple.rs": "195fa2ee184b6fdef5857628f685ce4b6dd1814352eb5b887462b77d2acfedbd",
+    "crates/agent-runtime/src/actor/model.rs": "53a2540e5988ff7c03184e1098824df3077351c1b27e7b62b417932b3651e560",
+    "crates/agent-runtime/src/execution/classify.rs": "14fffe814e5871c6c443a6d5735f430c53e28cbadb35cbba74e0106f3534c44a",
+    "crates/agent-runtime/src/execution/state.rs": "e260b292534592179fb3bcde432d355d531a535778c241909e1c40fe1fa59ccf",
+    "crates/tool-runtime/src/tools/git.rs": "ca40f99550743cfadc8fee06a536abd54708eb1da52b1b745b8316240c5635c4"
+  },
+  "audit_artifacts_sha256": {
+    "target\\read-context-audit-20261003\\inspect_trace.py": "88d0b77b59d3ec02cf6753725f43c903ac24e140e7584a4f74255c3ceccf3fb4",
+    "target\\read-context-audit-20261003\\trajectory-numeric-audit.json": "2fe211ab4ef4e591da33414ee32063a8e104a67311d3756843d3afb4d479b8e0",
+    "target\\read-context-audit-20261003\\context-budget-audit.json": "0d54f921238bb25d3b1ad3ddac485e1d7391f82f9885b2f9eb5252a5f855e246",
+    "target\\read-context-audit-20261003\\tool-surface-audit.json": "3f5280648c7637b5f4569fc9f3e943f31705ae36dd8e6f7ec399f2cdb6db4f01",
+    "target\\read-context-audit-20261003\\read-windows\\results.json": "9159013b93af3be8228a6180c1d09c5fa95fa94f1536b4f2991c6c0536fa49d0",
+    "target\\read-context-audit-20261003\\read-windows\\src\\main.rs": "a219f0f796585c9f27390801a94b2964a1b23adba51e6fc1c8132aa4a305dc65",
+    "target\\read-context-audit-20261003\\context-shape\\result.json": "86993d4c9d633bf3432a334a35f9558a1419728223a34543cd7b376b2c1639b6",
+    "target\\read-context-audit-20261003\\context-shape\\src\\main.rs": "afaccd33e9bef34c350f151b1cf7f2013079060b0cce6eb6a23e924e61b3b85a"
+  },
+  "old_tb68_report_sha256_unchanged": "c660a1b917e75be8af2d1227bbd56de98d6d760a35c8a2ccea1b44cbfae0abc6",
+  "provenance": "Numeric tokens reconstructed in memory under prior verified receipt; strings remain tainted; no authority/restore claim.",
+  "old_events_sha256_unchanged": "a75dbf25d6b3ce402a4a3d661b254bc757018ab9332427d2826e42eb6287d70a",
+  "numeric_derivative": {
+    "raw_lines": 9359,
+    "raw_invalid": 9358,
+    "numeric_view_invalid": 0,
+    "fs_read": {
+      "requests": {
+        "count": 452,
+        "min": 1,
+        "p50": 140,
+        "p90": 246,
+        "p95": 300,
+        "max": 638
+      },
+      "successful_delivered_lines": {
+        "count": 416,
+        "min": 1,
+        "p50": 95,
+        "p90": 201,
+        "p95": 246,
+        "max": 346
+      },
+      "outputs": 459,
+      "success": 416,
+      "failed": 43,
+      "over_400_requested": 17,
+      "reverse_requested": 7
+    },
+    "call_counts": {
+      "fs.list": 42,
+      "fs.read": 459,
+      "git.status": 18,
+      "process.run": 507,
+      "fs.write": 4,
+      "capability.manage": 17,
+      "edit.patch": 25,
+      "search.grep": 21,
+      "task.manage": 6,
+      "process.session": 50,
+      "artifact.read": 2,
+      "git.diff": 8,
+      "context.manage": 2,
+      "edit.replace": 3
+    },
+    "repeated_arguments_by_tool": {
+      "fs.read": 138,
+      "fs.list": 22,
+      "git.status": 17,
+      "process.session": 16,
+      "process.run": 2,
+      "git.diff": 6
+    },
+    "model_usage": {
+      "input_tokens": {
+        "count": 400,
+        "min": 2582,
+        "p50": 37674,
+        "p90": 39614,
+        "p95": 40014,
+        "max": 42838
+      },
+      "output_tokens": {
+        "count": 400,
+        "min": 27,
+        "p50": 1501,
+        "p90": 4771,
+        "p95": 6566,
+        "max": 18016
+      },
+      "cached_input_tokens": {
+        "count": 400,
+        "min": 0,
+        "p50": 1536,
+        "p90": 1536,
+        "p95": 6656,
+        "max": 10752
+      }
+    },
+    "last_context_numeric": {
+      "total_items": 1156,
+      "active_items": 117,
+      "cooling_items": 574,
+      "archived_items": 465,
+      "tombstoned_items": 0,
+      "approx_active_tokens": 58183,
+      "focus_generation": 2,
+      "turn": 1,
+      "event_seq": 3631,
+      "tool_round": 1155,
+      "open_scopes": 0,
+      "active_scopes": 3,
+      "suspended_scopes": 0,
+      "closed_scopes": 1164,
+      "resident_items": 1156,
+      "resident_bytes": 2860696,
+      "warm_items": 0,
+      "pending_items": 0,
+      "pending_bytes": 0,
+      "retired_scope_notes": 0,
+      "cold_items": 0,
+      "external_items": 0,
+      "gc_evicted_total": 0,
+      "gc_reactivated_total": 0,
+      "gc_externalized_total": 0,
+      "gc_storage_deleted_total": 0,
+      "access_search_hits": 0,
+      "access_inspects": 0,
+      "access_fetches": 0,
+      "access_admits": 0,
+      "access_consumption_acks": 4805,
+      "foreground_consumed_acks": 215,
+      "reactivation_selected": 0,
+      "reactivation_consumed": 0,
+      "reactivation_selected_tokens": 0,
+      "reactivation_consumed_tokens": 0,
+      "reactivation_events": 0,
+      "unique_reactivated": 0,
+      "reactivated_tokens": 0,
+      "reactivation_tool_observation_selected": 0,
+      "reactivation_tool_observation_consumed": 0,
+      "reactivation_file_observation_selected": 0,
+      "reactivation_file_observation_consumed": 0,
+      "compaction_input_tokens": 0,
+      "compaction_output_tokens": 0,
+      "reread_previously_selected": 162,
+      "reread_selected_descriptor": 80,
+      "reread_external_descriptor": 0,
+      "reread_resident_unselected": 173,
+      "reread_warm": 0,
+      "reread_stored": 0,
+      "reread_first_read": 15
+    }
+  },
+  "frame_budget": {
+    "planned_rounds": 400,
+    "surface_selected_count_hist": {
+      "12": 32,
+      "13": 19,
+      "14": 110,
+      "15": 238,
+      "0": 1
+    },
+    "zero_surface_rounds": [
+      400
+    ],
+    "omission_reasons": {
+      "\"decision_budget_finalization\"": 15
+    },
+    "omission_examples": [
+      {
+        "tool_name": "artifact.read",
+        "demand": "must_surface",
+        "origin": "dispatcher_required",
+        "reason": "decision_budget_finalization",
+        "approx_tokens": 102
+      },
+      {
+        "tool_name": "capability.manage",
+        "demand": "must_surface",
+        "origin": "dispatcher_required",
+        "reason": "decision_budget_finalization",
+        "approx_tokens": 141
+      }
+    ],
+    "actual_over_estimated_ratio": {
+      "count": 400,
+      "min": 0.8696530818457393,
+      "p50": 1.1084589858531757,
+      "p90": 1.1595553856558944,
+      "p95": 1.1817519577490438,
+      "max": 1.2462326176761507
+    },
+    "last_rounds": [
+      {
+        "round": 389,
+        "selected": 15,
+        "omitted": 0,
+        "estimated": 34327,
+        "calls": {
+          "fs.read": 3,
+          "process.run": 1
+        },
+        "failures": {
+          "process.run": 1
+        }
+      },
+      {
+        "round": 390,
+        "selected": 15,
+        "omitted": 0,
+        "estimated": 33416,
+        "calls": {
+          "process.run": 1
+        },
+        "failures": {}
+      },
+      {
+        "round": 391,
+        "selected": 15,
+        "omitted": 0,
+        "estimated": 32273,
+        "calls": {
+          "fs.read": 3,
+          "process.run": 2
+        },
+        "failures": {}
+      },
+      {
+        "round": 392,
+        "selected": 15,
+        "omitted": 0,
+        "estimated": 32447,
+        "calls": {
+          "fs.read": 6
+        },
+        "failures": {
+          "fs.read": 1
+        }
+      },
+      {
+        "round": 393,
+        "selected": 15,
+        "omitted": 0,
+        "estimated": 33733,
+        "calls": {
+          "fs.read": 2,
+          "git.diff": 1,
+          "process.run": 2
+        },
+        "failures": {
+          "fs.read": 2,
+          "git.diff": 1
+        }
+      },
+      {
+        "round": 394,
+        "selected": 15,
+        "omitted": 0,
+        "estimated": 34386,
+        "calls": {
+          "fs.read": 1
+        },
+        "failures": {}
+      },
+      {
+        "round": 395,
+        "selected": 15,
+        "omitted": 0,
+        "estimated": 33286,
+        "calls": {
+          "process.session": 1
+        },
+        "failures": {
+          "process.session": 1
+        }
+      },
+      {
+        "round": 396,
+        "selected": 15,
+        "omitted": 0,
+        "estimated": 33469,
+        "calls": {
+          "process.session": 1
+        },
+        "failures": {}
+      },
+      {
+        "round": 397,
+        "selected": 15,
+        "omitted": 0,
+        "estimated": 33620,
+        "calls": {
+          "process.session": 1
+        },
+        "failures": {}
+      },
+      {
+        "round": 398,
+        "selected": 15,
+        "omitted": 0,
+        "estimated": 32847,
+        "calls": {
+          "fs.read": 4,
+          "process.run": 1,
+          "process.session": 1
+        },
+        "failures": {
+          "fs.read": 1,
+          "process.run": 1
+        }
+      },
+      {
+        "round": 399,
+        "selected": 15,
+        "omitted": 0,
+        "estimated": 34309,
+        "calls": {
+          "process.run": 2,
+          "process.session": 1,
+          "fs.read": 2
+        },
+        "failures": {}
+      },
+      {
+        "round": 400,
+        "selected": 0,
+        "omitted": 15,
+        "estimated": 34261,
+        "calls": {},
+        "failures": {}
+      }
+    ]
+  },
+  "line_recommendation": {
+    "default": 200,
+    "current_explicit_cap": 400,
+    "optional_future_admission_cap_candidate": 800,
+    "candidate_quality_gain_proven": false,
+    "output_character_cap": 16000,
+    "raise_line_cap_alone_is_primary_fix": false
+  },
+  "findings": [
+    {
+      "priority": 1,
+      "finding": "near-budget single line can return zero delivered lines with identical continuation",
+      "evidence": "real_builtin_to_broker_probe",
+      "observed_in_tb68": false,
+      "source_line_chars": 15696,
+      "reserved_content_budget": 15697,
+      "identical_second_body": true
+    },
+    {
+      "priority": 2,
+      "finding": "successful continuation uses ambiguous unquoted path; unreadable content and readable next page share has_more",
+      "evidence": "real_builtin_to_broker_probe",
+      "real_model_failure_proven": false
+    },
+    {
+      "priority": 2,
+      "finding": "reread attribution matches path, not newly requested same-revision interval",
+      "evidence": "public_ContextEngine_API_probe",
+      "new_disjoint_range": {
+        "end": 2,
+        "path": "src/a.rs",
+        "revision": "rev-1",
+        "start": 2
+      },
+      "reread_count_incremented": 1,
+      "descriptor_ack_is_body_loss_bug": false,
+      "runtime_digest_change_check_exists": true,
+      "automatic_skip_or_refusal_by_motive_found": false
+    },
+    {
+      "priority": 2,
+      "finding": "git nonrepository failures return generic InvalidRequest advice and repeatedly recur",
+      "evidence": "current_static_code_plus_DERIVED_trajectory",
+      "global_repeat_suppression_recommended": false
+    },
+    {
+      "priority": 3,
+      "finding": "long one-user-turn resident growth and selection pressure; age/TTL do not advance per model decision",
+      "evidence": "current_static_code_plus_DERIVED_trajectory",
+      "ram_exhaustion_proven": false,
+      "gc_body_loss_root_cause_proven": false
+    },
+    {
+      "priority": 3,
+      "finding": "input estimate under provider reported usage and prolonged delivery debt warrant calibration/obligation feedback",
+      "evidence": "DERIVED_paired_frame_and_usage",
+      "provider_hard_window_violation_proven": false
+    }
+  ],
+  "checks": [
+    {
+      "command": "python -B target/read-context-audit-20261003/inspect_trace.py",
+      "exit_code": 0,
+      "authority_log_repaired": false
+    },
+    {
+      "command": "cargo run --offline --manifest-path target/read-context-audit-20261003/read-windows/Cargo.toml --target-dir target/read-context-audit-20261003/read-windows/build",
+      "exit_code": 0,
+      "density_variants": 14,
+      "exact_620_line_walks": true
+    },
+    {
+      "command": "cargo run --offline --manifest-path target/read-context-audit-20261003/context-shape/Cargo.toml --target-dir target/context-shape-audit-build",
+      "exit_code": 0,
+      "public_engine_api_only": true,
+      "build_subsequently_moved_to": "target/read-context-audit-20261003/context-shape/build"
+    }
+  ],
+  "limits": [
+    "final TB68 events/checkpoints remain scrub damaged; numeric-only derivative cannot restore strings or task authority",
+    "new pagination counterexample not seen in the TB68 successful-read numeric spans",
+    "no paid rerun or real model quality acceptance",
+    "no algorithm or budget change",
+    "prior restricted Windows taskkill Access denied limitation remains separate"
+  ]
+}

@@ -1,0 +1,9 @@
+# TB87 当前 agent 修复与本地验收（2026-10-12）
+
+当前可选参数与会话失败反馈修复已完成生产接线和本地真实Native双平台验收。Core编译器仅支持精确string/null，原审批参数、enum和长度限制保持；process/session公布已有argv16384字符限制。两行句柄摘要保留活动句柄及最近已观察非零退出，不把poll成功或计划勾选当进程/业务通过。较早紧凑scope投影和8MiB响应封套继续保留，2MiB阈值只作诊断。
+
+Windows真实Native6通过，Runtime505通过/1忽略；Linux Contracts209/Core163/Conformance16、两个改动schema检查、Runtime507通过/1忽略、compose受信/伪造事实4及真实Native6均通过。Windows workspace Clippy -D warnings和fmt通过。新增Native真实HTTP收到null参数并经Core执行，poll API ok=true而子进程exit7/success=false，后继实际请求带process_success=false。Windows首次回归5通过/1失败来自测试误用Core点名查实际wire下划线名，已修fixture；原失败日志保留，生产wire codec未改。
+
+原受限环境WSL/artifact问题已在当前环境中跨过，没有放宽生产artifact封存或权限规则。最终ELF75160056字节，SHA `2ab5d51814464f2d7c0c5d6a5399bbab635d653c74533f38bb5d3514c39e12fa`；520当前源码/锁文件冻结manifest `f177ac8f8d28f4ac927acc9ad198d69c32637d95d05a63aa9c6b8f8969672387`，原40文件7controller10grants及固定400/460/16M/3276800/8小时新窗已supplier0准备。实际Task/Run/trial仍由首次typed focus核定，不凭Host/PID推断。
+
+这些本地受控验证供应商0，没有原题业务成绩或远端CI证明；之后单次原题原裁判付费结果另外保存。此前所有FINAL_AUDITED报告和未知账本保留，不导入旧candidate/Runtime/checkpoint/裁判反馈，不做人为bench修复、不自动重复付费循环。

@@ -1,0 +1,12 @@
+{
+  "schema": "tb85.supervision-stopped.v1",
+  "automation_id": "tb85",
+  "app_delete_confirmed": true,
+  "supervision_stopped": true,
+  "status": "FINAL_AUDITED_INSTALL_FAILED_SUPPLIER0",
+  "supplier_calls": 0,
+  "new_runtime_started": false,
+  "stopped_at_ms": 1791779880502,
+  "same_task_user_authorization_remains_active": true,
+  "old_unknown_refunded_or_replayed": false
+}

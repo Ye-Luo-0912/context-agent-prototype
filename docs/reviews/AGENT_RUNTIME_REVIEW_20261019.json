@@ -1,0 +1,157 @@
+{
+  "status": "REVIEW_COMPLETE_PARTIAL_SCOPE_FINDINGS_UNFIXED",
+  "date": "2026-10-19",
+  "head": "50bccd2086bb7a6cce6adb7638635bb74440f027",
+  "findings": [
+    {
+      "id": "R1",
+      "priority": "P1",
+      "kind": "policy_risk_confirmed_by_trace",
+      "title": "单请求重试额度与整窗额度相同，缺少任务预算保护",
+      "file": "scripts/terminal_bench_pilot/run_autonomous_e2e.py",
+      "line": 78,
+      "support": [
+        "scripts/terminal_bench_pilot/credential_relay.py:1498",
+        "scripts/terminal_bench_pilot/credential_relay.py:1872",
+        "crates/agent-compose/src/lib.rs:737"
+      ],
+      "evidence": "TB108:15 request groups,96 forwards,81 retries,82 usage_unknown; input remaining137614 below next reservation212810. Per-request retry cap459 equals run retry cap459.",
+      "limit": "Known intentional benchmark policy, not a generic provider-default defect; this does not identify why the upstream timed out. Unknown reservations must remain.",
+      "recommendation": "Use separate per-request and run retry credits plus an outage circuit breaker; stop or wait before consuming the remaining task allowance. Preserve unknown reservations and immutable old configurations."
+    },
+    {
+      "id": "R2",
+      "priority": "P2",
+      "kind": "isolated_production_function_reproduction",
+      "title": "只读session poll覆盖已记录的delivery观察",
+      "file": "crates/agent-runtime/src/execution/validation.rs",
+      "line": 735,
+      "support": [
+        "crates/agent-runtime/src/execution/validation.rs:499",
+        "crates/agent-runtime/src/actor/tools.rs:1911"
+      ],
+      "test": "tb109_read_only_poll_should_preserve_successful_consumer_observation",
+      "evidence": "Before poll, delivery_followup=None and call=delivery-client; after an unchanged running poll, call=read-only-poll and followup=pending.",
+      "limit": "Same check id used for managed service and consumer. This loses advisory observation, not Core acceptance authority. Not proved to have occurred in TB108.",
+      "recommendation": "Keep native instance lifecycle updates separate from the latest semantic consumer observation within the existing bounded ExecutionState. Invalidate the consumer basis on actual target change/exit without replacing it with routine polling."
+    },
+    {
+      "id": "R3",
+      "priority": "P2",
+      "kind": "isolated_production_function_reproduction",
+      "title": "移除节点时保留判定漏传proposal，丢失未测覆盖项",
+      "file": "crates/agent-runtime/src/execution/validation.rs",
+      "line": 262,
+      "support": [
+        "crates/agent-contracts/src/validation.rs:714",
+        "crates/agent-runtime/src/execution/validation.rs:840"
+      ],
+      "test": "tb109_removing_node_should_retain_unfinished_coverage_evidence",
+      "evidence": "A Latency-required node with only Content reported shows coverage_unobserved while active; project_validation_checks([]) returns0 detached rows after removal.",
+      "limit": "The advisory validation graph is not the Task acceptance criteria or Core PASS gate.",
+      "recommendation": "Build the retention view with the immutable original proposal, including required coverage and runtime target; use one consistent follow-up predicate for active and retained rows."
+    },
+    {
+      "id": "R4",
+      "priority": "P2",
+      "kind": "isolated_restore_and_inventory_reproduction",
+      "title": "恢复后的旧running槽位无法释放，新实例账本永久溢出",
+      "file": "crates/agent-runtime/src/execution/instances.rs",
+      "line": 694,
+      "support": [
+        "crates/agent-runtime/src/execution/instances.rs:590",
+        "crates/agent-runtime/src/execution/validation.rs:171",
+        "crates/agent-runtime/src/task.rs:2227",
+        "crates/agent-runtime/src/actor/restore.rs:146"
+      ],
+      "test": "tb109_restored_ledger_and_complete_empty_host_should_allow_new_instance",
+      "evidence": "Serialize/deserialize16 records, apply actual restore invalidation, reconcile complete empty inventory, then observe a fresh-run native start: history=Complete,overflow=true,new_recorded=false. A separate complete Exited inventory variant also fails.",
+      "limit": "Typed trusted-receipt fixture and actual production functions; no live Core restore or16 real child processes were executed. Normal session registry also has a16-session cap, so restoration is the concrete identified reachability path.",
+      "recommendation": "Distinguish historical/unobserved records from live slot occupancy. On complete trusted inventory, retire unreferenced historical slots without reviving children or replaying effects; keep incomplete/unknown inventory fenced."
+    },
+    {
+      "id": "R5",
+      "priority": "P2",
+      "kind": "concurrent_file_io_reproduction",
+      "title": "多个retry observer写同一JSONL时锁不共享",
+      "file": "crates/provider-openai/src/retry.rs",
+      "line": 397,
+      "support": [
+        "crates/provider-openai/src/retry.rs:364",
+        "crates/agent-compose/src/lib.rs:516",
+        "crates/agent-compose/src/lib.rs:758"
+      ],
+      "test": "tb109_independent_observers_should_write_parseable_lines",
+      "evidence": "8 independent observers sharing one path write8000 records;5611 lines fail JSON parsing, below the4MiB cap. This is a stress reproduction, not a production error rate.",
+      "limit": "Retry metrics are diagnostics; the Python provider-attempt-ledger is a different channel and TB108 ledger remains verified.",
+      "recommendation": "Share a serialization lock or writer per output path while preserving per-transport identity; append a complete line under that lock and account for newline bytes.",
+      "secondary_issue": {
+        "priority": "P3",
+        "test": "tb109_observer_byte_cap_should_include_newline",
+        "file": "crates/provider-openai/src/retry.rs",
+        "line": 407,
+        "evidence": "Exact boundary writes4194305 bytes despite4194304 cap because newline is excluded."
+      }
+    }
+  ],
+  "coverage": {
+    "complete_function_reads": [
+      "execution/instances.rs production ledger,inventory,basis and validation methods",
+      "execution/validation.rs association,retention,projection,source selection and argument repair methods",
+      "agent-contracts validation follow-up predicates",
+      "provider-openai JsonlRetryObserver append and retry-budget primitives",
+      "Core schema_mismatch_output"
+    ],
+    "partial_file_reads": [
+      "agent-runtime actor/model.rs, actor/tools.rs, actor/restore.rs, task.rs, execution/state.rs, execution/freshness.rs, execution/body_cache.rs, execution/repair.rs, execution/snapshot.rs, surface.rs",
+      "tool-runtime tools/session.rs and registry call paths",
+      "provider-openai retry.rs and lib.rs request cancellation; agent-compose provider construction",
+      "credential_relay.py admission/reservation/retry gates and run_autonomous_e2e.py policy",
+      "agent-storage read_trace_tail"
+    ],
+    "not_systematically_reviewed": [
+      "all Core approval/effect/recovery code",
+      "ContextEngine implementations and GC internals",
+      "clients/.NET/GUI",
+      "all tools,storage formats,platform backends and repository CI"
+    ],
+    "scope": "Focused execution/failure/retry review, not a full repository audit. Copying700 source files for isolation does not mean reading700 files."
+  },
+  "validation": {
+    "platform": "Windows",
+    "commands": [
+      "cargo test --offline --locked --manifest-path experiment-evidence/tb109-agent-code-review-20261019/isolated-source/Cargo.toml -p agent-runtime --lib tb109_ -- --nocapture",
+      "cargo test --offline --locked --manifest-path experiment-evidence/tb109-agent-code-review-20261019/isolated-source/Cargo.toml -p agent-runtime --lib tb109_restored_ -- --nocapture",
+      "cargo test --offline --locked --manifest-path experiment-evidence/tb109-agent-code-review-20261019/isolated-source/Cargo.toml -p provider-openai --lib tb109_ -- --nocapture"
+    ],
+    "target_cache": "C:/Users/Ye_Luo/AppData/Local/context-agent-tb97/windows-target",
+    "incremental": false,
+    "debug_symbols": false,
+    "production_functions_copied_unchanged": true,
+    "tests_added_only_in_isolated_copy": true,
+    "expected_invariant_probes": 6,
+    "expected_invariant_failures": 6,
+    "interpretation": "Intentional expected-behavior assertions fail and reproduce the findings; not a full test-suite result or repaired code.",
+    "initial_provider_probe_compile_error": "Snapshot omitted native_edit_patch_responses_wire.json; exact current fixture copied, then both probes compiled and ran. Initial failed log retained.",
+    "logs": {
+      "runtime-probes.log": "cc177d078d39b375b36d2068c9fef074e5da4a950b942247c29654a199d1dae9",
+      "runtime-probes-final.log": "d6571b8a94f5d82eb8a529e49c283e277633665e61772dbd39ead79bec3666c2",
+      "restore-capacity-probe.log": "105bdb258c3910c4672a344073d01bafdddd9f4aafd3a4dfbef45533acc8f31d",
+      "observer-probes.log": "efe01f2c5d1d58433b2f31700e9f3be0adae415b64541bcd25aa952fde49d0a2",
+      "observer-probes-final.log": "136ccacc2b3c8d751381fa7043ed1c3d660a455a607d4b723718df6e2045e318"
+    }
+  },
+  "excluded_suspicions": [
+    "capture_round_snapshot precedes inventory reconciliation, but runtime_prompt_focus reprojects validation checks afterward; no stale-check finding",
+    "old pre-cancel HTTP dispatch and read_tail swallowing IO errors are already addressed in current source; not reported as new defects",
+    "OperatorClosureOnly ordinary final not completing Task is an explicit policy, not itself a defect"
+  ],
+  "source_files_hash_verified_unchanged": 700,
+  "tb108_frozen_records_verified_unchanged": 361,
+  "provider_calls": 0,
+  "production_source_changes": 0,
+  "paid_rerun": false,
+  "full_workspace_ci": false,
+  "repair_completed": false,
+  "created_at_utc": "2026-10-19T12:22:14.029907+00:00"
+}
