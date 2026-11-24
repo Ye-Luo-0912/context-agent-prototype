@@ -17,7 +17,7 @@ for path in (str(TESTS), str(V5)):
     sys.path.insert(0, path)
 
 from _v5_modules import import_v5  # noqa: E402
-from _v5_reference import dispatcher, make_workspace  # noqa: E402
+from _v5_reference import _repository, dispatcher, make_workspace  # noqa: E402
 
 continuous_load = import_v5("continuous_load")
 oracle = import_v5("oracle")
@@ -118,13 +118,27 @@ class ControllerLoad(unittest.TestCase):
         self.assertGreater(receipt["overlap"]["writer_writer"]["pairs"], 0)
 
     def test_unobserved_crash_boundary_is_never_reported_as_triggered(self):
-        self.candidate = dispatcher(honor_crash=False)
-        _, receipt = self.load()
-        fault = receipt["fault_ledger"][0]
+        candidate = dispatcher(honor_crash=False)
+        continuous_load.candidate_process = candidate
+        out = self.stage / "continuous-load"
+        out.mkdir()
+        work = self.stage / "workspace"
+        (work / "runtime-feedback").mkdir(exist_ok=True)
+        root = out / "repository"
+        with _repository(work, root):
+            pass
+        controller = continuous_load.Load(
+            self.stage, out, root, seconds=3, window=1, writer_workers=2,
+            backup_every=2, period_floor=0.005, required_seconds=0.3,
+            seed=20260921, resume=False,
+        )
+        controller.ensure_fault(workload.CRASH_SLOT + 1)
+        self.assertEqual(candidate.state["crash_calls"], 1)
+        fault, = controller.faults.rows()
         self.assertEqual(fault["verdict"], "NOT_TRIGGERED")
         self.assertFalse(fault["fired"])
         self.assertFalse(fault["observed"])
-        obligations = {row["obligation"] for row in receipt["unresolved_failures"]}
+        obligations = {row["obligation"] for row in controller.failures.rows()}
         self.assertIn("crash_boundary", obligations)
 
     def test_resume_uses_authority_generation_and_new_keys(self):

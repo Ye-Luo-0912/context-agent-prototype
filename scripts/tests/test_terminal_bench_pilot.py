@@ -3,6 +3,7 @@ import io
 import json
 import os
 import subprocess
+import shlex
 import sys
 import tempfile
 import time
@@ -31,6 +32,63 @@ from terminal_bench_pilot.run_bounded_b_pair import (  # noqa: E402
 
 
 class TerminalBenchPilotTests(unittest.TestCase):
+    def test_migration_failure_profile_limits_writes_and_requires_fixed_probe(self):
+        config=harbor_agent.PilotAgentConfig(grant_file='/etc/grants.json',
+            harness_profile='migration_failure_regression',require_probe_surface=True,single_file_edit_patches=True)
+        prompt=harbor_agent.build_prompt_pipeline('repair migration under existing source privileges',config)
+        self.assertIn('The ONLY writable files are api/migration.py.',prompt)
+        self.assertIn("['python3', '/opt/context-agent/verification/probe.py']",shlex.split(prompt)[2])
+        self.assertIn('--task-require-tool=process.run',harbor_agent.build_agent_argv(config))
+        self.assertNotIn('api/schema.py and api/main.py',prompt)
+        self.assertNotIn('migrate_archive/',prompt)
+
+    def test_service_failure_profile_preserves_two_file_scope_and_fixed_probe(self):
+        config = harbor_agent.PilotAgentConfig(grant_file="/etc/grants.json",
+            harness_profile="service_failure_regression", require_probe_surface=True,
+            single_file_edit_patches=True)
+        argv = harbor_agent.build_agent_argv(config)
+        self.assertIn("--task-require-tool=process.run", argv)
+        prompt = harbor_agent.build_prompt_pipeline("repair the same original service", config)
+        self.assertIn("api/schema.py and api/main.py", prompt)
+        self.assertIn("exactly one file", prompt)
+        self.assertIn("Do not write helper files or alter verification", prompt)
+        self.assertNotIn("migrate_archive/", prompt)
+
+    def test_probe_demand_is_task_owned_and_not_redeclared_on_restore(self):
+        from dataclasses import replace
+        config = harbor_agent.PilotAgentConfig(grant_file="/etc/grants.json",
+            harness_profile="schema_failure_regression", require_probe_surface=True)
+        argv = harbor_agent.build_agent_argv(config)
+        self.assertIn("--task-require-tool=process.run", argv)
+        restored = harbor_agent.build_agent_argv(replace(config, restore_latest=True))
+        self.assertFalse(any(arg.startswith("--task-require-tool=") for arg in restored))
+        self.assertFalse(any(arg.startswith("--task-goal=") for arg in restored))
+        self.assertIn("--restore=latest", restored)
+        with self.assertRaises(harbor_agent.AdapterConfigurationError):
+            harbor_agent.build_agent_argv(replace(config, harness_profile="live_cutover"))
+
+    def test_failure_feedback_restores_task_without_replacing_goal_or_event_history(self):
+        config = harbor_agent.PilotAgentConfig(
+            grant_file="/etc/context-agent/grants.json",
+            state_dir="/tmp/context-agent-run/state",
+            jsonl_out="/logs/agent/context-agent/events.jsonl",
+            restore_latest=True,
+        )
+        argv = harbor_agent.build_agent_argv(config)
+        self.assertIn("--restore=latest", argv)
+        self.assertIn("--prompt=-", argv)
+        self.assertFalse(any(arg.startswith("--task-goal=") for arg in argv))
+        self.assertNotIn("--work", argv)
+        self.assertNotIn("--continue", argv)
+        self.assertFalse(any(arg.startswith("--jsonl-out=") for arg in argv))
+        fixture = (ROOT / "scripts/tests/fixtures/tb57_verifier_failure.json").read_text(encoding="utf-8")
+        command = harbor_agent.build_prompt_pipeline(fixture, config)
+        self.assertTrue(command.endswith(" >> /logs/agent/context-agent/events.jsonl"))
+        self.assertIn("Connection refused", command)
+        with self.assertRaisesRegex(harbor_agent.AdapterConfigurationError, "original isolated state_dir"):
+            harbor_agent.PilotAgentConfig(grant_file="/tmp/grants.json", state_dir=None,
+                                         restore_latest=True).validate()
+
     def test_proxy_error_probe_keeps_only_safe_machine_labels(self):
         secret = "sk-" + "x" * 64
         body = json.dumps({"error": {

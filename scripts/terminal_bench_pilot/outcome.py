@@ -44,6 +44,9 @@ def summarize_trial(path: Path) -> dict:
                         if row.get("status") == "completed" and finalization_model_used
                         else None
                     )
+                    for key in ('autonomous_stop_reason', 'simulated_user_inputs'):
+                        if key in row:
+                            summary['runtime'][key] = row[key]
     ctrf = path / "verifier/ctrf.json"
     if ctrf.exists():
         report = json.loads(ctrf.read_text(encoding="utf-8"))

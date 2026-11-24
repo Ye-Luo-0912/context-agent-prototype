@@ -1,4 +1,5 @@
 import asyncio
+import http.client
 import json
 import os
 from pathlib import Path
@@ -14,12 +15,463 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from terminal_bench_pilot.credential_relay import (
-    CredentialRelay, _repair_missing_tool_ids, _tool_alias,
+    CredentialRelay, _repair_missing_tool_ids, _tool_alias, _sse_line_diagnostic,
+    _request_shape_diagnostic, _BoundedSseLines, _rewrite_request_tools, inspect_attempt_ledger,
 )
 from terminal_bench_pilot.harbor_agent import ContextAgentTerminalBench, AdapterConfigurationError
 
 
 class RelayTests(unittest.TestCase):
+    def test_fresh_chat_context_can_continue_with_unknown_reservations_without_replay(self):
+        self._fresh_chat_context_fixture(True)
+
+    def test_default_chat_unknown_policy_still_stops_new_contexts(self):
+        self._fresh_chat_context_fixture(False)
+
+    def test_fresh_chat_does_not_release_unknown_budget_headroom(self):
+        self._fresh_chat_context_fixture(True,True)
+
+    def test_fresh_chat_transient_status_keeps_unknown_but_permanent_refusal_stays_closed(self):
+        self._fresh_chat_context_fixture(True,False,503)
+        self._fresh_chat_context_fixture(True,False,403)
+
+    def _fresh_chat_context_fixture(self,enabled,budget_blocked=False,first_status=200):
+        from terminal_bench_pilot.credential_relay import inspect_attempt_ledger
+        received=[]
+        class Provider(BaseHTTPRequestHandler):
+            def log_message(self,*_):pass
+            def do_POST(self):
+                received.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+                if len(received)==1:
+                    body=b'data: {"choices":[{"index":0,"delta":{"role":"assistant"}}]}\n\n'
+                else:
+                    body=b'data: {"choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":1,"prompt_cache_hit_tokens":0}}\n\ndata: [DONE]\n\n'
+                self.send_response(first_status if len(received)==1 else 200);self.send_header('Content-Type','text/event-stream');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
+        provider=ThreadingHTTPServer(('127.0.0.1',0),Provider);threading.Thread(target=provider.serve_forever,daemon=True).start()
+        relay=None
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                ledger=Path(directory)/'ledger.jsonl'
+                relay=CredentialRelay(upstream=f'http://127.0.0.1:{provider.server_port}/v1',credential='fixture-only',model='test',
+                    api_protocol='chat',max_requests=4,max_output_tokens=16,max_input_tokens_total=8000 if budget_blocked else 50000,max_output_tokens_total=1000,
+                    max_consecutive_unknown_attempts=3,allow_fresh_chat_decisions_after_unknown=enabled,
+                    attempt_ledger_path=ledger,ledger_identity='fresh-chat-fixture')
+                def post(message,**extra):
+                    value=dict(model='test',stream=True,max_tokens=16,messages=[dict(role='user',content=message)],tools=[]);value.update(extra)
+                    request=urllib.request.Request(relay.base_url+'/chat/completions',data=json.dumps(value).encode(),headers={'Authorization':'Bearer '+relay.token})
+                    try:
+                        with urllib.request.urlopen(request,timeout=5) as response:return response.status,response.read()
+                    except urllib.error.HTTPError as error:return error.code,error.read()
+                post('first');self.assertEqual(len(received),1)
+                with relay.idle:self.assertTrue(relay.idle.wait_for(lambda:relay.active_calls==0,timeout=5))
+                before=(relay.input_tokens_reserved,relay.output_tokens_reserved);self.assertGreater(before[0],0);self.assertEqual(before[1],16)
+                self.assertEqual(post('first')[0],423)
+                self.assertEqual(post('first',max_tokens=8)[0],423,'settings-only changes are not a fresh context')
+                if enabled and first_status==403:
+                    self.assertTrue(relay.cumulative_budget_snapshot()['admission_closed'])
+                    self.assertEqual(post('fresh context')[0],423)
+                    self.assertEqual(len(received),1)
+                elif enabled and budget_blocked:
+                    self.assertEqual(post('fresh context')[0],429)
+                    self.assertEqual(len(received),1)
+                    self.assertEqual((relay.input_tokens_reserved,relay.output_tokens_reserved),before)
+                elif enabled:
+                    self.assertEqual(post('fresh context',tools=[dict(type='web_search')])[0],400)
+                    self.assertEqual(post('fresh context',store=True)[0],400)
+                    self.assertFalse(relay.cumulative_budget_snapshot()['admission_closed'])
+                    self.assertEqual(post('fresh context')[0],200)
+                    with relay.idle:self.assertTrue(relay.idle.wait_for(lambda:relay.active_calls==0,timeout=5))
+                    self.assertEqual(len(received),2);self.assertEqual((relay.input_tokens_reserved,relay.output_tokens_reserved),before)
+                    self.assertEqual(relay.input_tokens_committed,3);self.assertTrue(relay.attempts[1]['fresh_decision_after_unknown'])
+                    self.assertNotEqual(relay.attempts[0]['request_input_sha256'],relay.attempts[1]['request_input_sha256'])
+                    self.assertEqual(relay.cumulative_budget_snapshot()['unknown_requests'],1)
+                else:
+                    self.assertEqual(post('fresh context')[0],423);self.assertEqual(len(received),1)
+                relay.close();audit=inspect_attempt_ledger(ledger);self.assertIsNone(audit['ledger_error']);self.assertEqual(len(audit['unresolved_attempts']),1)
+                self.assertEqual(audit['input_tokens_reserved'],before[0]);self.assertEqual(audit['output_tokens_reserved'],before[1])
+        finally:
+            if relay:relay.close()
+            provider.shutdown();provider.server_close()
+
+    def test_explicit_upstream_model_mapping_keeps_native_model_gate_and_ledger(self):
+        received = []
+        class Provider(BaseHTTPRequestHandler):
+            def log_message(self, *_): pass
+            def do_POST(self):
+                received.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+                body=b'data: {"type":"response.completed","response":{"usage":{"input_tokens":3,"output_tokens":1}}}\n\n'
+                self.send_response(200);self.send_header('Content-Type','text/event-stream')
+                self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
+        provider=ThreadingHTTPServer(('127.0.0.1',0),Provider)
+        threading.Thread(target=provider.serve_forever,daemon=True).start()
+        relay=None
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                relay=CredentialRelay(upstream=f'http://127.0.0.1:{provider.server_port}/v1',
+                    credential='',allow_unauthenticated_loopback=True,model='gpt-6-luna',
+                    upstream_model='codex/gpt-6-luna',api_protocol='responses',api_safe_tool_names=True,
+                    require_retry_authorization=True,buffered_inference_only=True,upstream_total_timeout_secs=2,
+                    max_requests=1,max_output_tokens=16,retry_record_path=Path(temp)/'retry.jsonl',
+                    attempt_ledger_path=Path(temp)/'ledger.jsonl',ledger_identity='model-route-local')
+                def request(model):
+                    return urllib.request.Request(relay.base_url+'/responses',data=json.dumps({
+                        'model':model,'stream':True,'store':False,'max_output_tokens':16,
+                        'input':'unchanged synthetic input','tools':[]}).encode(),
+                        headers={'Authorization':'Bearer '+relay.token})
+                with self.assertRaises(urllib.error.HTTPError) as invalid:
+                    urllib.request.urlopen(request('group/automatic'),timeout=5)
+                self.assertEqual(invalid.exception.code,400);self.assertEqual(received,[])
+                with urllib.request.urlopen(request('gpt-6-luna'),timeout=5) as response:
+                    self.assertIn(b'response.completed',response.read())
+                self.assertEqual(received[0]['model'],'codex/gpt-6-luna')
+                self.assertEqual(received[0]['input'],'unchanged synthetic input')
+                self.assertEqual(relay.input_tokens_committed,3)
+                relay.close();relay.save_receipt(Path(temp)/'receipt.json')
+                receipt=json.loads((Path(temp)/'receipt.json').read_text())
+                self.assertEqual(receipt['logical_model'],'gpt-6-luna')
+                self.assertEqual(receipt['upstream_model'],'codex/gpt-6-luna')
+                opened=json.loads((Path(temp)/'ledger.jsonl').read_text().splitlines()[0])
+                self.assertEqual(opened['data']['limits']['upstream_model'],'codex/gpt-6-luna')
+        finally:
+            if relay is not None:relay.close()
+            provider.shutdown();provider.server_close()
+
+    def test_upstream_model_mapping_requires_an_explicit_bounded_local_route(self):
+        for value in ('', 'x'*129, 'bad\nmodel'):
+            with self.assertRaises(ValueError):
+                CredentialRelay(upstream='http://127.0.0.1:1/v1',credential='',
+                    allow_unauthenticated_loopback=True,api_protocol='responses',
+                    model='gpt-6-luna',upstream_model=value)
+        with self.assertRaises(ValueError):
+            CredentialRelay(upstream='https://example.invalid/v1',credential='synthetic',
+                api_protocol='responses',model='gpt-6-luna',upstream_model='codex/gpt-6-luna')
+        with self.assertRaises(ValueError):
+            CredentialRelay(upstream='http://127.0.0.1:1/v1',credential='',
+                allow_unauthenticated_loopback=True,api_protocol='chat',
+                model='deepseek-v4-flash',upstream_model='opencode-go/deepseek-v4.1-flash')
+
+    def test_chat_mapping_uses_the_pinned_loopback_model_and_preserves_usage(self):
+        received = []
+
+        class Provider(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                received.append((self.path, json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
+                usage = {"prompt_tokens": 3, "completion_tokens": 1,
+                         "prompt_tokens_details": {"cached_tokens": 1}, "cost": 0,
+                         "opencode": {"billing_source": "go", "allowance": 0.000003}}
+                body = ("data: " + json.dumps({"choices": [], "usage": usage}) + "\n\ndata: [DONE]\n\n").encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        provider = ThreadingHTTPServer(("127.0.0.1", 0), Provider)
+        threading.Thread(target=provider.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as temp:
+                ledger = Path(temp) / "attempts.jsonl"
+                relay = CredentialRelay(
+                    upstream=f"http://127.0.0.1:{provider.server_port}/v1", credential="",
+                    allow_unauthenticated_loopback=True, api_protocol="chat", model="deepseek-v4-flash",
+                    upstream_model="opencode-go/deepseek-v4.1-flash", max_requests=1,
+                    max_output_tokens=16, attempt_ledger_path=ledger, ledger_identity="chat-pinning",
+                )
+                query = {"model": "deepseek-v4-flash", "messages": [{"role":"user","content":"fixture"}],
+                         "stream": True, "max_tokens": 16}
+                try:
+                    request = urllib.request.Request(
+                        relay.base_url + "/chat/completions", data=json.dumps(query).encode(),
+                        headers={"Authorization": "Bearer " + relay.token},
+                    )
+                    with urllib.request.urlopen(request, timeout=5) as response:
+                        self.assertIn(b'"allowance"', response.read())
+                finally:
+                    relay.close()
+                self.assertEqual(received, [("/v1/chat/completions", {
+                    **query, "model": "opencode-go/deepseek-v4.1-flash",
+                })])
+                self.assertEqual(relay.input_tokens_committed, 3)
+                self.assertEqual(relay.cached_input_tokens_committed, 1)
+                self.assertFalse(relay.budget_unknown)
+        finally:
+            provider.shutdown()
+            provider.server_close()
+
+    def _exercise_sse_bound(self, payload, *, max_sse_line_bytes=None, request_fields=None,
+                            compact_reasoning=False):
+        calls = []
+
+        class Provider(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                calls.append(self.rfile.read(int(self.headers["Content-Length"])))
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                try:
+                    self.wfile.write(payload)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass  # Expected when the relay stops reading at a bound.
+
+        provider = ThreadingHTTPServer(("127.0.0.1", 0), Provider)
+        thread = threading.Thread(target=provider.serve_forever, daemon=True)
+        thread.start()
+        relay = None
+        try:
+            options = {} if max_sse_line_bytes is None else {"max_sse_line_bytes": max_sse_line_bytes}
+            relay = CredentialRelay(upstream=f"http://127.0.0.1:{provider.server_port}/v1",
+                credential="", model="gpt-6-luna", api_protocol="responses",
+                api_safe_tool_names=True, allow_unauthenticated_loopback=True,
+                discard_unrequested_encrypted_reasoning=compact_reasoning,
+                max_requests=2, max_output_tokens=16, **options)
+
+            def request():
+                return urllib.request.Request(relay.base_url + "/responses",
+                    data=json.dumps({"model": "gpt-6-luna", "stream": True,
+                                     "max_output_tokens": 16, "input": "synthetic",
+                                     **(request_fields or {})}).encode(),
+                    headers={"Authorization": "Bearer " + relay.token})
+
+            with urllib.request.urlopen(request(), timeout=5) as response:
+                try:
+                    body = response.read()
+                except (ConnectionResetError,http.client.IncompleteRead):
+                    # A refused malformed/oversized stream may reset TCP on
+                    # Linux. It remains a failure only if the authoritative
+                    # relay ledger has frozen the unknown reservation.
+                    with relay.idle:
+                        self.assertTrue(relay.idle.wait_for(lambda:relay.active_calls==0,timeout=5))
+                    if not relay.budget_unknown:
+                        raise
+                    body = b''
+            if relay.budget_unknown:
+                with self.assertRaises(urllib.error.HTTPError) as blocked:
+                    urllib.request.urlopen(request(), timeout=5)
+                self.assertEqual(blocked.exception.code, 423)
+                self.assertEqual(len(calls), 1)
+                self.assertGreater(relay.input_tokens_reserved, 0)
+                self.assertEqual(relay.output_tokens_reserved, 16)
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory, "receipt.json")
+                relay.save_receipt(path)
+                receipt = json.loads(path.read_text())
+            return body, receipt
+        finally:
+            if relay is not None:
+                relay.close()
+            provider.shutdown()
+            provider.server_close()
+            thread.join()
+
+    def test_large_sse_line_requires_explicit_bounded_opt_in(self):
+        # Match the observed pending line size without claiming to reconstruct
+        # the original response, which was deliberately never persisted.
+        secret = "synthetic-response-text-do-not-save"
+        event = {"type": "response.completed", "response": {
+            "output": [{"type": "message", "content": [{"type": "output_text", "text": secret}]}],
+            "usage": {"input_tokens": 3, "output_tokens": 1}}}
+        line = b"data: " + json.dumps(event).encode()
+        line += b" " * (1057511 - len(line))
+        payload = line + b"\n\n"
+        _, original = self._exercise_sse_bound(payload)
+        self.assertTrue(original["budget_unknown"])
+        self.assertEqual(original["attempts"][0]["local_error_code"], "sse_line_bytes_limit")
+        body, configured = self._exercise_sse_bound(payload, max_sse_line_bytes=2 * 1024 * 1024)
+        self.assertIn(secret.encode(), body)
+        self.assertFalse(configured["budget_unknown"])
+        self.assertEqual(configured["max_sse_line_bytes"], 2 * 1024 * 1024)
+        self.assertEqual(configured["attempts"][0]["state"], "completed")
+        self.assertEqual(configured["input_tokens_committed"], 3)
+        self.assertEqual(configured["input_tokens_reserved"], 0)
+        self.assertNotIn(secret, json.dumps(configured))
+
+    def test_configured_line_and_aggregate_bounds_still_freeze(self):
+        cap = 2 * 1024 * 1024
+        for suffix in (b"\n\n", b""):
+            with self.subTest(terminated=bool(suffix)):
+                _, receipt = self._exercise_sse_bound(b":" + b"x" * cap + suffix,
+                                                      max_sse_line_bytes=cap)
+                self.assertEqual(receipt["attempts"][0]["local_error_code"], "sse_line_bytes_limit")
+                self.assertTrue(receipt["budget_unknown"])
+        _, receipt = self._exercise_sse_bound((b":" + b"x" * 16382 + b"\n") * 513,
+                                              max_sse_line_bytes=cap)
+        self.assertEqual(receipt["attempts"][0]["local_error_code"], "response_bytes_limit")
+        self.assertTrue(receipt["budget_unknown"])
+
+    def test_sse_line_configuration_has_a_finite_integer_bound(self):
+        for invalid in (0, -1, True, 1.5, 8 * 1024 * 1024 + 1):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "SSE line"):
+                CredentialRelay(upstream="http://127.0.0.1:8317/v1", credential="", model="fixture",
+                                allow_unauthenticated_loopback=True, max_sse_line_bytes=invalid)
+
+    def test_oversized_opaque_reasoning_compacts_but_preserves_text_calls_and_usage(self):
+        opaque = "synthetic-opaque-secret-" * 100000  # > the live 2 MiB cap
+        reasoning = {"type": "reasoning", "id": "reason-1", "encrypted_content": opaque}
+        tool = {"type": "function_call", "call_id": "call-1", "name": _tool_alias("fs.read"),
+                "arguments": '{"path":"api/schema.py"}'}
+        events = [
+            {"type": "response.output_item.done", "output_index": 0, "item": reasoning},
+            {"type": "response.output_text.delta", "output_index": 1, "delta": "final answer"},
+            {"type": "response.output_item.done", "output_index": 2, "item": tool},
+            {"type": "response.completed", "response": {"output": [reasoning, tool],
+                "usage": {"input_tokens": 3, "output_tokens": 1},
+                "access_programs": {"cyber": "standard"}}},
+        ]
+        payload = b"".join(b"data: " + json.dumps(e).encode() + b"\n\n" for e in events)
+        cap = 2 * 1024 * 1024
+        _, old = self._exercise_sse_bound(payload, max_sse_line_bytes=cap)
+        self.assertTrue(old["budget_unknown"])
+        body, fixed = self._exercise_sse_bound(payload, max_sse_line_bytes=cap, compact_reasoning=True,
+            request_fields={"tools": [{"type": "function", "name": "fs.read", "parameters": {"type": "object"}}]})
+        received = [json.loads(line[6:]) for line in body.splitlines() if line.startswith(b"data: ")]
+        self.assertEqual(received[0]["item"], {"type": "reasoning", "id": "reason-1"})
+        self.assertEqual(received[1], events[1])
+        self.assertEqual(received[2]["item"], {**tool, "name": "fs.read"})
+        self.assertEqual(received[3]["response"]["usage"], events[3]["response"]["usage"])
+        self.assertEqual(received[3]["response"]["output"][0], received[0]["item"])
+        attempt = fixed["attempts"][0]
+        self.assertEqual(attempt["compacted_reasoning_events"], 2)
+        self.assertEqual(attempt["discarded_unrequested_encrypted_bytes"], len(opaque) * 2)
+        self.assertGreater(attempt["max_sse_line_bytes_seen"], cap)
+        self.assertEqual(attempt["response_terminal_event"], "response.completed")
+        self.assertEqual(attempt["observed_cyber_program"], "standard")
+        self.assertFalse(fixed["budget_unknown"])
+        self.assertEqual(fixed["input_tokens_reserved"], 0)
+        self.assertNotIn("synthetic-opaque-secret", body.decode())
+        self.assertNotIn("synthetic-opaque-secret", json.dumps(fixed))
+
+    def test_reasoning_compaction_does_not_relax_other_fields_or_requested_reasoning(self):
+        cap = 1024
+        for item in (
+            {"type": "message", "content": [{"text": "x" * 2048}]},
+            {"type": "function_call", "arguments": "x" * 2048},
+            {"type": "function_call", "encrypted_content": "x" * 2048},
+            {"type": "reasoning", "encrypted_content": "x" * 2048, "summary": "y" * 2048},
+        ):
+            with self.subTest(item_type=item["type"]):
+                payload = b'data: ' + json.dumps({"type": "response.output_item.done", "item": item}).encode() + b'\n\n'
+                _, receipt = self._exercise_sse_bound(payload, max_sse_line_bytes=cap, compact_reasoning=True)
+                self.assertTrue(receipt["budget_unknown"])
+                self.assertEqual(receipt["attempts"][0]["local_error_code"], "sse_line_bytes_limit")
+        payload = b'data: ' + json.dumps({"type": "response.output_item.done", "item": {
+            "type": "reasoning", "encrypted_content": "x" * 2048}}).encode() + b'\n\n'
+        _, requested = self._exercise_sse_bound(payload, max_sse_line_bytes=cap, compact_reasoning=True,
+            request_fields={"include": ["reasoning.encrypted_content"]})
+        self.assertTrue(requested["budget_unknown"])
+        self.assertNotIn("compacted_reasoning_events", requested["attempts"][0])
+
+    def test_reasoning_compaction_still_freezes_malformed_truncated_and_aggregate_limit(self):
+        cap = 1024
+        prefix = b'data: {"type":"response.output_item.done","item":{"type":"reasoning","encrypted_content":"'
+        for payload, expected in (
+            (prefix + b'x' * 2048 + b'" BROKEN}}\n\n', "malformed_sse_json"),
+            (prefix + b'x' * 2048, "unterminated_sse_line"),
+            (prefix + b'x' * (8 * 1024 * 1024) + b'"}}\n\n', "response_bytes_limit"),
+        ):
+            with self.subTest(expected=expected):
+                _, receipt = self._exercise_sse_bound(payload, max_sse_line_bytes=cap, compact_reasoning=True)
+                self.assertTrue(receipt["budget_unknown"])
+                self.assertEqual(receipt["attempts"][0]["local_error_code"], expected)
+
+    def test_reasoning_compaction_handles_every_byte_boundary_and_crlf(self):
+        event = {"type": "response.output_item.done", "item": {"type": "reasoning", "encrypted_content": "x" * 2048}}
+        payload = b'data: ' + json.dumps(event).encode() + b'\r\n\r\n'
+        framer = _BoundedSseLines(1024, True, {})
+        output = []
+        for byte in payload:
+            output.extend(framer.feed(bytes([byte])))
+        framer.finish()
+        self.assertEqual(json.loads(output[0][6:]), {"type": "response.output_item.done", "item": {"type": "reasoning"}})
+        self.assertEqual(output[1], b'\r')
+
+    def test_large_reasoning_event_records_sizes_without_content(self):
+        secret = "synthetic-encrypted-content-must-not-be-saved-"
+        encrypted = secret * 26000
+        event = {"type": "response.output_item.done", "item": {
+            "type": "reasoning", "encrypted_content": encrypted}}
+        line = b"data: " + json.dumps(event).encode()
+        terminal = b'data: {"type":"response.completed","response":{"usage":{"input_tokens":3,"output_tokens":1}}}\n\n'
+        payload = line + b"\n\n" + terminal
+        _, stopped = self._exercise_sse_bound(payload)
+        observation = stopped["attempts"][0]["sse_line_limit_observation"]
+        self.assertEqual(observation["json_state"], "not_parsed_at_limit")
+        self.assertEqual(observation["event_type_hint"], "response.output_item.done")
+        self.assertNotIn("known_string_field_sizes", observation)
+        _, accepted = self._exercise_sse_bound(payload, max_sse_line_bytes=2 * 1024 * 1024)
+        diagnostic = accepted["attempts"][0]["largest_sse_data_line"]
+        self.assertEqual(diagnostic["line_bytes"], len(line))
+        self.assertTrue(diagnostic["newline_terminated"])
+        self.assertEqual(diagnostic["event_type"], "response.output_item.done")
+        self.assertEqual(diagnostic["known_string_field_sizes"]["item.encrypted_content"], {
+            "count": 1, "total_utf8_bytes": len(encrypted.encode()),
+            "max_utf8_bytes": len(encrypted.encode())})
+        self.assertFalse(accepted["budget_unknown"])
+        self.assertNotIn(secret, json.dumps(accepted))
+        self.assertNotIn(secret, json.dumps(stopped))
+
+    def test_sse_diagnostics_do_not_treat_missing_separator_as_a_valid_event(self):
+        payload = (b'data: {"type":"response.output_item.done","item":{}}'
+                   b'data: {"type":"response.completed","response":{"usage":{"input_tokens":3,"output_tokens":1}}}\n\n')
+        _, receipt = self._exercise_sse_bound(payload)
+        attempt = receipt["attempts"][0]
+        self.assertEqual(attempt["largest_sse_data_line"]["json_state"], "invalid_json")
+        self.assertEqual(attempt["local_error_code"], "malformed_sse_json")
+        self.assertTrue(receipt["budget_unknown"])
+
+    def test_sse_diagnostic_types_and_fields_are_allowlisted_and_bounded(self):
+        secret = "secret-provider-value"
+        event = {"type": secret, secret: secret, "response": {"output": [
+            {"encrypted_content": "中文", "arguments": secret,
+             "content": [{"text": secret}] * 100}
+        ] * 100}}
+        diagnostic = _sse_line_diagnostic(b"data: " + json.dumps(event).encode(),
+                                         newline_terminated=True)
+        self.assertEqual(diagnostic["event_type"], "other_or_absent")
+        self.assertTrue(diagnostic["field_scan_truncated"])
+        self.assertEqual(diagnostic["known_string_field_sizes"][
+            "response.output[].encrypted_content"]["max_utf8_bytes"], 6)
+        self.assertLessEqual(sum(field["count"] for field in
+                                diagnostic["known_string_field_sizes"].values()), 128)
+        self.assertNotIn(secret, json.dumps(diagnostic))
+        for terminated in (False, True):
+            observation = _sse_line_diagnostic(
+                b'data: {"type":"response.completed","response":',
+                newline_terminated=terminated, parse_json=False)
+            self.assertEqual(observation["newline_terminated"], terminated)
+            self.assertEqual(observation["json_state"], "not_parsed_at_limit")
+            self.assertNotIn("event_type", observation)
+        nested = _sse_line_diagnostic(
+            b'data: {"item":{"type":"response.completed"}}',
+            newline_terminated=False, parse_json=False)
+        self.assertNotIn("event_type_hint", nested)
+
+    def test_finalization_request_shape_is_recorded_without_prompt_or_tool_values(self):
+        secret = "private-prompt-and-tool-name"
+        fields = {"tools": [], "tool_choice": "none", "store": False,
+                  "reasoning": {"effort": "max"},
+                  "include": ["reasoning.encrypted_content", secret], "input": secret}
+        payload = b'data: {"type":"response.completed","response":{"usage":{"input_tokens":3,"output_tokens":1}}}\n\n'
+        _, receipt = self._exercise_sse_bound(payload, request_fields=fields)
+        self.assertEqual(receipt["attempts"][0]["request_shape"], {
+            "tool_count": 0, "function_strict_false_count": 0,
+            "function_strict_absent_count": 0, "tool_choice_kind": "none", "reasoning_effort": "max",
+            "encrypted_reasoning_requested": True, "store": False})
+        self.assertNotIn(secret, json.dumps(receipt))
+        malformed = _request_shape_diagnostic({
+            "tools": [{"name": secret}], "tool_choice": {"type": secret, "name": secret},
+            "reasoning": {"effort": secret}, "store": secret, "include": {secret: secret}})
+        self.assertEqual(malformed["tool_choice_kind"], "other_or_absent")
+        self.assertEqual(malformed["reasoning_effort"], "other_or_absent")
+        self.assertIsNone(malformed["store"])
+        self.assertNotIn(secret, json.dumps(malformed))
+
     def test_single_file_edit_patch_schema_is_strictly_narrowed_on_responses_wire(self):
         received = []
 
@@ -45,10 +497,11 @@ class RelayTests(unittest.TestCase):
             credential="", model="gpt-6-luna", api_protocol="responses",
             api_safe_tool_names=True, allow_unauthenticated_loopback=True,
             single_file_edit_patch=True,
+            request_context_markers={"fixture_failure": "httpx.ConnectError"},
         )
         request_body = {
             "model": "gpt-6-luna", "stream": True,
-            "max_output_tokens": 16, "input": "synthetic",
+            "max_output_tokens": 16, "input": "synthetic httpx.ConnectError",
             "tools": [{
                 "type": "function", "name": "edit.patch",
                 "description": "Patch files.",
@@ -84,11 +537,109 @@ class RelayTests(unittest.TestCase):
             )
             self.assertNotIn("strict", received[0]["tools"][1])
             self.assertEqual(relay.attempts[0]["state"], "completed")
+            self.assertEqual(relay.attempts[0]["context_marker_presence"], {"fixture_failure": True})
+            self.assertNotIn("httpx.ConnectError", json.dumps(relay.attempts))
+            request_body["input"] = "control without the failure"
+            control = urllib.request.Request(relay.base_url + "/responses",
+                data=json.dumps(request_body).encode(),
+                headers={"Authorization": "Bearer " + relay.token, "Content-Type": "application/json"})
+            with urllib.request.urlopen(control, timeout=5) as response:
+                response.read()
+            self.assertEqual(relay.attempts[1]["context_marker_presence"], {"fixture_failure": False})
         finally:
             relay.close()
             provider.shutdown()
             provider.server_close()
             thread.join()
+
+    def test_native_responses_patch_wire_is_narrowed_and_round_trips(self):
+        # The provider-openai request-builder regression verifies these exact
+        # tools/input fields from canonical edit.patch/fs.read ToolSpec names.
+        fixture = json.loads((Path(__file__).parent / "fixtures" /
+                              "native_edit_patch_responses_wire.json").read_text())
+        original_fixture = json.loads(json.dumps(fixture))
+        received = []
+
+        class Provider(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                received.append(body)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                events = [
+                    {"type": "response.output_item.done", "output_index": 0,
+                     "item": {"type": "function_call", "id": "fc-patch",
+                              "call_id": "call-patch", "name": body["tools"][0]["name"],
+                              "arguments": '{"files":[{"path":"a.py"}]}'}},
+                    {"type": "response.completed", "response": {"usage": {
+                        "input_tokens": 3, "output_tokens": 1, "total_tokens": 4,
+                    }}},
+                ]
+                for event in events:
+                    self.wfile.write(b"data: " + json.dumps(event).encode() + b"\n\n")
+
+        provider = ThreadingHTTPServer(("127.0.0.1", 0), Provider)
+        thread = threading.Thread(target=provider.serve_forever, daemon=True)
+        thread.start()
+        relay = CredentialRelay(
+            upstream=f"http://127.0.0.1:{provider.server_port}/v1",
+            credential="", model="fixture", api_protocol="responses",
+            api_safe_tool_names=True, allow_unauthenticated_loopback=True,
+            single_file_edit_patch=True,
+        )
+        body = {**fixture, "model": "fixture", "stream": True, "store": False,
+                "max_output_tokens": 16,
+                "tool_choice": {"type": "function", "name": "edit_patch"}}
+        try:
+            with urllib.request.urlopen(urllib.request.Request(
+                relay.base_url + "/responses", data=json.dumps(body).encode(),
+                headers={"Authorization": "Bearer " + relay.token},
+            ), timeout=5) as response:
+                events = [json.loads(line[6:]) for line in response.read().splitlines()
+                          if line.startswith(b"data: {")]
+            sent = received[0]
+            patch_tool = sent["tools"][0]
+            self.assertEqual(patch_tool["parameters"]["properties"]["files"]["maxItems"], 1)
+            self.assertEqual(patch_tool["parameters"]["properties"]["files"]["minItems"], 1)
+            self.assertIs(patch_tool["strict"], True)
+            self.assertNotIn("function", patch_tool)
+            self.assertEqual(patch_tool["name"], _tool_alias("edit_patch"))
+            self.assertEqual(sent["input"][0]["name"], patch_tool["name"])
+            self.assertEqual(sent["tool_choice"]["name"], patch_tool["name"])
+            # Native decodes its original wire name back to Core edit.patch;
+            # the relay must not skip that layer by returning the Core name.
+            self.assertEqual(events[0]["item"]["name"], "edit_patch")
+            self.assertEqual(events[0]["item"]["call_id"], "call-patch")
+            self.assertIs(sent["tools"][1]["strict"], False)
+            self.assertEqual(sent["tools"][1]["parameters"], fixture["tools"][1]["parameters"])
+            self.assertEqual(fixture, original_fixture)
+            self.assertEqual(relay.attempts[0]["state"], "completed")
+        finally:
+            relay.close()
+            provider.shutdown()
+            provider.server_close()
+            thread.join()
+
+    def test_native_patch_schema_narrowing_is_opt_in_and_validates_shape(self):
+        fixture_path = Path(__file__).parent / "fixtures" / "native_edit_patch_responses_wire.json"
+        fixture = json.loads(fixture_path.read_text())
+        wire, aliases = _rewrite_request_tools(fixture, api_protocol="responses")
+        tool = json.loads(wire)["tools"][0]
+        self.assertEqual(tool["parameters"]["properties"]["files"]["maxItems"], 16)
+        self.assertIs(tool["strict"], False)
+        self.assertEqual(aliases[tool["name"]], "edit_patch")
+        for name in ("edit.patch", "edit_patch"):
+            with self.subTest(name=name):
+                malformed = json.loads(fixture_path.read_text())
+                malformed["tools"][0]["name"] = name
+                malformed["tools"][0]["parameters"]["properties"]["files"]["type"] = "object"
+                with self.assertRaisesRegex(ValueError, "requires a files array schema"):
+                    _rewrite_request_tools(malformed, api_protocol="responses",
+                                           single_file_edit_patch=True)
 
     def test_responses_relay_forces_standard_cyber_program(self):
         received = []
@@ -801,6 +1352,14 @@ class RelayTests(unittest.TestCase):
             credential="synthetic-account-secret", model="test-model",
             max_requests=2, min_request_interval_ms=80,
         )
+        record_ledger = relay._record_ledger
+
+        def delayed_first_admission(kind, record):
+            if kind == "admitted" and record["attempt"] == 1:
+                time.sleep(0.12)
+            return record_ledger(kind, record)
+
+        relay._record_ledger = delayed_first_admission
         body = json.dumps({"model": "test-model", "stream": True,
                            "max_tokens": 1}).encode()
         request = urllib.request.Request(
@@ -817,6 +1376,64 @@ class RelayTests(unittest.TestCase):
             provider.shutdown()
             provider.server_close()
             thread.join()
+
+    def test_close_stops_admitted_request_waiting_for_provider_dispatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "attempts.jsonl"
+            relay = CredentialRelay(
+                upstream="http://127.0.0.1:1", credential="fixture-only", model="test-model",
+                max_requests=1, min_request_interval_ms=60_000, attempt_ledger_path=ledger,
+                ledger_identity="close-before-dispatch",
+            )
+            request = urllib.request.Request(
+                relay.base_url + "/chat/completions",
+                data=json.dumps({"model": "test-model", "stream": True, "max_tokens": 1}).encode(),
+                headers={"Authorization": "Bearer " + relay.token},
+            )
+            waiting = threading.Event()
+            outcomes = []
+            original_wait = relay.upstream_pacing.wait
+
+            def observe_wait(timeout):
+                waiting.set()
+                return original_wait(timeout)
+
+            def send():
+                try:
+                    with urllib.request.urlopen(request, timeout=10) as response:
+                        outcomes.append((response.status, None))
+                except urllib.error.HTTPError as error:
+                    with error:
+                        outcomes.append((error.code, error.headers.get("X-Relay-Stop-Reason")))
+
+            relay.next_upstream_at = time.monotonic() + 60
+            sender = threading.Thread(target=send, daemon=True)
+            try:
+                with patch.object(relay.upstream_pacing, "wait", side_effect=observe_wait), \
+                        patch("terminal_bench_pilot.credential_relay.urllib.request.OpenerDirector.open",
+                              autospec=True, side_effect=urllib.request.OpenerDirector.open) as opener:
+                    sender.start()
+                    self.assertTrue(waiting.wait(5), "request did not reach dispatch wait")
+                    relay.close()
+                    sender.join(5)
+                    self.assertEqual(outcomes, [(429, "closed")])
+                    self.assertEqual(opener.call_count, 1, "only the client may open a connection")
+                self.assertEqual(relay.active_calls, 0)
+                self.assertEqual(relay.attempts[0]["local_error_code"], "closed_before_dispatch")
+                self.assertEqual(relay.attempts[0]["state"], "usage_unknown")
+                self.assertGreater(relay.input_tokens_reserved, 0)
+                accounting = inspect_attempt_ledger(ledger)
+                self.assertIsNone(accounting["ledger_error"])
+                self.assertTrue(accounting["admission_closed"])
+                self.assertEqual(len(accounting["unresolved_attempts"]), 1)
+            finally:
+                if not relay.closed:
+                    relay.close()
+                with relay.upstream_pacing:
+                    relay.next_upstream_at = 0
+                    relay.upstream_pacing.notify_all()
+                if sender.ident is not None:
+                    sender.join(5)
 
     def test_mimo_tool_aliases_round_trip_without_changing_text_or_core_names(self):
         received = []

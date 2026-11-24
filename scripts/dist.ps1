@@ -1,10 +1,7 @@
-# Build release binaries for the local agent and write SHA-256 checksums.
-# Usage: powershell -File scripts/dist.ps1 [TargetDir]
-# The bash counterpart is dist.sh; both must stay behaviorally identical.
+# Build and stage the native agent and optional desktop client.
+# Usage: powershell -File scripts/dist.ps1 [TargetDir] [OutputDir]
 $ErrorActionPreference = "Stop"
 
-# PACKAGE-01: a native command's non-zero exit is a failure here — cargo
-# build must never be followed by "package whatever was already there".
 function Invoke-Native {
     param([Parameter(Mandatory)][scriptblock]$Command)
     & $Command
@@ -13,57 +10,109 @@ function Invoke-Native {
     }
 }
 
-$TargetDir = if ($args.Count -gt 0) { $args[0] } else { "target" }
-$VersionLine = Select-String -Path "Cargo.toml" -Pattern '^version\s*=\s*"(.*)"' |
+$targetDir = if ($args.Count -gt 0) { $args[0] } else { "target" }
+$versionLine = Select-String -Path "Cargo.toml" -Pattern '^version\s*=\s*"([^"]+)"' |
     Select-Object -First 1
-$Version = $VersionLine.Matches[0].Groups[1].Value
-$Out = "dist/$Version"
+if (-not $versionLine -or $versionLine.Matches[0].Groups[1].Value -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.+-]+)?$') {
+    throw "Cargo.toml does not declare a package version"
+}
+$version = $versionLine.Matches[0].Groups[1].Value
+$out = if ($args.Count -gt 1) { $args[1] } else { "dist/$version" }
+$out = if ([IO.Path]::IsPathRooted($out)) {
+    [IO.Path]::GetFullPath($out)
+} else {
+    [IO.Path]::GetFullPath((Join-Path (Get-Location).ProviderPath $out))
+}
+$leaf = [IO.Path]::GetFileName($out.TrimEnd('\', '/'))
+if ([string]::IsNullOrEmpty($leaf) -or $leaf.Contains(':')) { throw "invalid package output directory" }
+$parent = [IO.Path]::GetDirectoryName($out.TrimEnd('\', '/'))
+[IO.Directory]::CreateDirectory($parent) | Out-Null
+$parent = (Resolve-Path -LiteralPath $parent).ProviderPath
+$out = Join-Path $parent $leaf
 
-# PACKAGE-01: build INTO the same directory the artifacts are copied from
-# (--target-dir), so a custom target can never mix stale artifacts from an
-# older default-target build into this package.
-Invoke-Native { cargo build --release --bin agent-tui --target-dir $TargetDir }
-Invoke-Native { cargo build --release --bin agent-host --target-dir $TargetDir }
-
-# PACKAGE-01: clean staging — stale files from a previous run (an old
-# context-service binary, an old desktop publish) must never ride along.
-Remove-Item -Recurse -Force $Out -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force -Path $Out | Out-Null
-Copy-Item "$TargetDir/release/agent-tui.exe" "$Out/agent-tui.exe"
-Copy-Item "$TargetDir/release/agent-host.exe" "$Out/agent-host.exe"
-if (Test-Path "$TargetDir/release/agent-context-service.exe") {
-    Invoke-Native { cargo build --release --bin agent-context-service --target-dir $TargetDir }
-    Copy-Item "$TargetDir/release/agent-context-service.exe" "$Out/"
+$sourceSha = "unknown (no git checkout)"
+$sourceStatus = 'unknown'
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    $head = git rev-parse HEAD 2>$null
+    if ($LASTEXITCODE -eq 0 -and $head) { $sourceSha = $head }
+    $worktree = git status --porcelain --untracked-files=normal 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        $sourceStatus = if ($worktree) { 'dirty' } else { 'clean' }
+    }
 }
 
-# Source identity (R1): what this package is built from, when, and by which
-# toolchain. Checksums tie each artifact to this exact build.
-$SourceSha = git rev-parse HEAD 2>$null
-if (-not $SourceSha) { $SourceSha = "unknown (no git checkout)" }
-$SourceLines = @(
+$binaries = @('agent-tui', 'agent-session', 'agent-host', 'agent-context-service')
+$build = @('build', '--locked', '--release', '--target-dir', $targetDir)
+foreach ($name in $binaries) { $build += @('--bin', $name) }
+Invoke-Native { cargo @build }
+
+# Finish a fresh package before moving a prior version out of its way.
+$stage = Join-Path $parent ('.focus-agent-dist-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $stage | Out-Null
+foreach ($name in $binaries) {
+    $binary = "$name.exe"
+    Copy-Item -LiteralPath (Join-Path $targetDir "release/$binary") -Destination (Join-Path $stage $binary)
+}
+$sourceLines = @(
     "repository: context-agent-prototype",
-    "rust_source_sha: $SourceSha",
-    "cargo_version: $Version",
+    "rust_source_sha: $sourceSha",
+    "worktree: $sourceStatus",
+    "cargo_version: $version",
     "built_at: $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
 )
-Set-Content -Path "$Out/SOURCE.txt" -Value $SourceLines
+$source = Join-Path $stage 'SOURCE.txt'
+Set-Content -LiteralPath $source -Value $sourceLines -Encoding ascii
 
-# The desktop app when the .NET SDK is present; otherwise the package says
-# so and the native binaries above remain the deliverable.
+$sdkVersion = $null
 if (Get-Command dotnet -ErrorAction SilentlyContinue) {
-    Invoke-Native { dotnet publish apps/Agent.Desktop/Agent.Desktop.csproj -c Release -o "$Out/desktop" }
-    Add-Content -Path "$Out/SOURCE.txt" -Value "dotnet_sdk: $(& dotnet --version)"
+    $sdkVersion = & dotnet --version 2>$null
+    if ($LASTEXITCODE -ne 0) { $sdkVersion = $null }
+}
+if ($sdkVersion) {
+    $desktop = Join-Path $stage 'desktop'
+    $dotnetArtifacts = Join-Path $targetDir 'dotnet-artifacts'
+    Invoke-Native { dotnet publish apps/Agent.Desktop/Agent.Desktop.csproj -c Release --artifacts-path $dotnetArtifacts -o $desktop }
+    Add-Content -LiteralPath $source -Value "dotnet_sdk: $sdkVersion" -Encoding ascii
 } else {
-    Add-Content -Path "$Out/SOURCE.txt" -Value "desktop: NOT_RUN (no .NET SDK available)"
+    Add-Content -LiteralPath $source -Value "desktop: NOT_RUN (no compatible .NET SDK)" -Encoding ascii
 }
 
-$Checksums = Join-Path $Out "SHA256SUMS"
-Remove-Item $Checksums -ErrorAction SilentlyContinue
-$OutRoot = (Resolve-Path $Out).Path
-Get-ChildItem $Out -Recurse -File | Where-Object { $_.Name -ne "SHA256SUMS" } | ForEach-Object {
-    $Hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
-    $Relative = $_.FullName.Substring($OutRoot.Length + 1).Replace("\", "/")
-    Add-Content $Checksums "$Hash  $Relative"
+$checksums = Join-Path $stage 'SHA256SUMS'
+$sha256 = [Security.Cryptography.SHA256]::Create()
+try {
+    $checksumLines = Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object FullName | ForEach-Object {
+        $stream = [IO.File]::OpenRead($_.FullName)
+        try {
+            $hash = [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace("-", "").ToLowerInvariant()
+        } finally {
+            $stream.Dispose()
+        }
+        $relative = $_.FullName.Substring($stage.Length + 1).Replace("\", "/")
+        "$hash  $relative"
+    }
+} finally {
+    $sha256.Dispose()
 }
-Write-Output "dist ready: $Out"
-Get-Content $Checksums
+[IO.File]::WriteAllLines($checksums, [string[]]$checksumLines, [Text.UTF8Encoding]::new($false))
+
+$backup = $null
+if (Test-Path -LiteralPath $out) {
+    $prior = Get-Item -LiteralPath $out -Force
+    $priorSource = Join-Path $out 'SOURCE.txt'
+    if (-not $prior.PSIsContainer -or ($prior.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        $prior.FullName -ne $out -or -not (Test-Path -LiteralPath $priorSource -PathType Leaf) -or
+        -not (Select-String -LiteralPath $priorSource -Pattern '^repository: context-agent-prototype$' -Quiet)) {
+        throw "existing destination is not a local agent package: $out (new staging: $stage)"
+    }
+    $backup = Join-Path $parent (".$leaf.previous-" + [Guid]::NewGuid().ToString('N'))
+    [IO.Directory]::Move($out, $backup)
+}
+try {
+    [IO.Directory]::Move($stage, $out)
+} catch {
+    if ($backup -and -not (Test-Path -LiteralPath $out)) { [IO.Directory]::Move($backup, $out) }
+    throw
+}
+if ($backup) { Write-Output "previous dist: $backup" }
+Write-Output "dist ready: $out"
+Get-Content -LiteralPath (Join-Path $out 'SHA256SUMS')

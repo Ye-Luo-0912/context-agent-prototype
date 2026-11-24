@@ -733,6 +733,9 @@ def main(argv: list[str] | None = None) -> int:
             repair_missing_tool_call_ids=
                 provider_profile.get("repair_missing_tool_call_ids", False),
             api_protocol=api_protocol,
+            discard_unrequested_encrypted_reasoning=(
+                api_protocol == "responses" and provider_profile["api_safe_tool_names"]
+            ),
             allow_unauthenticated_loopback=(
                 provider_profile.get("auth_mode") == "unauthenticated_loopback"
             ),

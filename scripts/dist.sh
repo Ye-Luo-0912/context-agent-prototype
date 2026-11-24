@@ -1,62 +1,86 @@
 #!/usr/bin/env bash
-# Build release binaries for the local agent and write SHA-256 checksums.
-# Usage: scripts/dist.sh [target-dir]
-# Produces dist/<version>/ with agent-tui, agent-host (+ the context
-# service binary when present), the published desktop app when the .NET SDK
-# is available, SOURCE.txt (source identity) and SHA256SUMS. The Windows
-# counterpart is dist.ps1; both must stay behaviorally identical.
+# Build and stage the native agent and optional desktop client.
+# Usage: scripts/dist.sh [target-dir] [output-dir]
 set -euo pipefail
 
 target_dir="${1:-target}"
-version="$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')"
-out="dist/${version}"
+version="$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.+-]+)?$ ]]; then
+    echo "Cargo.toml does not declare a package version" >&2
+    exit 1
+fi
+output="${2:-dist/$version}"
+leaf="$(basename -- "$output")"
+case "$leaf" in ''|.|..|/) echo "invalid package output directory" >&2; exit 1;; esac
+parent="$(dirname -- "$output")"
+mkdir -p -- "$parent"
+parent="$(cd -- "$parent" && pwd -P)"
+out="$parent/$leaf"
 
-# PACKAGE-01: build INTO the same directory the artifacts are copied from
-# (--target-dir), so a custom target can never mix stale artifacts from an
-# older default-target build into this package.
-cargo build --release --bin agent-tui --target-dir "${target_dir}"
-cargo build --release --bin agent-host --target-dir "${target_dir}"
-
-# PACKAGE-01: clean staging — a stale file from a previous run (an old
-# context-service binary, an old desktop publish) must never ride along.
-rm -rf "${out}"
-mkdir -p "${out}"
-cp "${target_dir}/release/agent-tui" "${out}/agent-tui" 2>/dev/null ||
-    cp "${target_dir}/release/agent-tui.exe" "${out}/agent-tui.exe"
-cp "${target_dir}/release/agent-host" "${out}/agent-host" 2>/dev/null ||
-    cp "${target_dir}/release/agent-host.exe" "${out}/agent-host.exe"
-if [ -f "${target_dir}/release/agent-context-service" ] ||
-    [ -f "${target_dir}/release/agent-context-service.exe" ]; then
-    cargo build --release --bin agent-context-service --target-dir "${target_dir}"
-    cp "${target_dir}/release/agent-context-service"* "${out}/" 2>/dev/null || true
+source_sha="$(git rev-parse HEAD 2>/dev/null || echo "unknown (no git checkout)")"
+if worktree="$(git status --porcelain --untracked-files=normal 2>/dev/null)"; then
+    if [ -n "$worktree" ]; then source_status=dirty; else source_status=clean; fi
+else
+    source_status=unknown
 fi
 
-# Source identity (R1): what this package is built from, when, and by which
-# toolchain. Checksums tie each artifact to this exact build.
-source_sha="$(git rev-parse HEAD 2>/dev/null || echo "unknown (no git checkout)")"
-cat > "${out}/SOURCE.txt" <<EOF
+binaries=(agent-tui agent-session agent-host agent-context-service)
+build=(build --locked --release --target-dir "$target_dir")
+for name in "${binaries[@]}"; do build+=(--bin "$name"); done
+cargo "${build[@]}"
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) suffix=.exe ;;
+    *) suffix= ;;
+esac
+
+# Finish a fresh package before moving a prior version out of its way.
+stage="$(mktemp -d "$parent/.focus-agent-dist-XXXXXXXX")"
+for name in "${binaries[@]}"; do
+    binary="$name$suffix"
+    cp -- "$target_dir/release/$binary" "$stage/$binary"
+done
+cat > "$stage/SOURCE.txt" <<EOF
 repository: context-agent-prototype
 rust_source_sha: ${source_sha}
+worktree: ${source_status}
 cargo_version: ${version}
 built_at: $(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF
 
-# The desktop app when the .NET SDK is present; otherwise the package says
-# so and the native binaries above remain the deliverable.
-if command -v dotnet >/dev/null 2>&1; then
-    dotnet publish apps/Agent.Desktop/Agent.Desktop.csproj -c Release -o "${out}/desktop"
-    echo "dotnet_sdk: $(dotnet --version)" >> "${out}/SOURCE.txt"
+if command -v dotnet >/dev/null 2>&1 &&
+    sdk_version="$(dotnet --version 2>/dev/null)" && [ -n "$sdk_version" ]; then
+    dotnet publish apps/Agent.Desktop/Agent.Desktop.csproj -c Release --artifacts-path "$target_dir/dotnet-artifacts" -o "$stage/desktop"
+    echo "dotnet_sdk: $sdk_version" >> "$stage/SOURCE.txt"
 else
-    echo "desktop: NOT_RUN (no .NET SDK available)" >> "${out}/SOURCE.txt"
+    echo "desktop: NOT_RUN (no compatible .NET SDK)" >> "$stage/SOURCE.txt"
 fi
 
 (
-    cd "${out}"
+    cd -- "$stage"
     if command -v sha256sum >/dev/null 2>&1; then
-        find . -type f ! -name SHA256SUMS -exec sha256sum {} \; > SHA256SUMS
+        find . -type f ! -path ./SHA256SUMS -exec sha256sum {} + > SHA256SUMS
     else
-        find . -type f ! -name SHA256SUMS -exec shasum -a 256 {} \; > SHA256SUMS
+        find . -type f ! -path ./SHA256SUMS -exec shasum -a 256 {} + > SHA256SUMS
     fi
 )
-echo "dist ready: ${out}"
-cat "${out}/SHA256SUMS"
+
+backup=
+if [ -e "$out" ] || [ -L "$out" ]; then
+    if [ -L "$out" ] || [ ! -d "$out" ] ||
+        ! grep -q '^repository: context-agent-prototype[[:space:]]*$' "$out/SOURCE.txt"; then
+        echo "existing destination is not a local agent package: $out (new staging: $stage)" >&2
+        exit 1
+    fi
+    backup="$(mktemp -d "$parent/.$leaf.previous-XXXXXXXX")"
+    rmdir -- "$backup"
+    mv -T -- "$out" "$backup"
+fi
+if ! mv -T -- "$stage" "$out"; then
+    if [ -n "$backup" ] && [ ! -e "$out" ] && [ ! -L "$out" ]; then
+        mv -T -- "$backup" "$out"
+    fi
+    exit 1
+fi
+if [ -n "$backup" ]; then echo "previous dist: $backup"; fi
+echo "dist ready: $out"
+cat "$out/SHA256SUMS"

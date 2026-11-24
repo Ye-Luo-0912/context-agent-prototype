@@ -1,0 +1,39 @@
+{
+  "tools": [
+    {
+      "type": "function",
+      "name": "edit_patch",
+      "description": "Patch files.",
+      "parameters": {
+        "type": "object",
+        "required": ["files"],
+        "additionalProperties": false,
+        "properties": {
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "object",
+              "required": ["path"],
+              "additionalProperties": false,
+              "properties": {"path": {"type": "string"}}
+            }
+          }
+        }
+      },
+      "strict": false
+    },
+    {
+      "type": "function",
+      "name": "fs_read",
+      "description": "Read.",
+      "parameters": {"type": "object", "properties": {}},
+      "strict": false
+    }
+  ],
+  "input": [
+    {"type": "function_call", "call_id": "call-old", "name": "edit_patch", "arguments": "{}"},
+    {"type": "function_call_output", "call_id": "call-old", "output": "ok"}
+  ]
+}
