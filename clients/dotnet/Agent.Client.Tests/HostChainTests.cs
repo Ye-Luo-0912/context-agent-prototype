@@ -9,6 +9,18 @@ using Xunit;
 
 namespace FocusAgent.Client.Tests;
 
+/// <summary>Paid provider tests require an explicit opt-in, even with local credentials.</summary>
+public sealed class PaidProviderFactAttribute : FactAttribute
+{
+    public PaidProviderFactAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("AGENT_RUN_PAID_TESTS") != "1")
+        {
+            Skip = "Paid provider test: explicitly set AGENT_RUN_PAID_TESTS=1 to enable.";
+        }
+    }
+}
+
 /// <summary>
 /// N8: the real cross-binary chain — a real .NET <see cref="ResumableSession"/>
 /// (and the desktop workbench wired exactly like production) against the
@@ -23,6 +35,26 @@ namespace FocusAgent.Client.Tests;
 /// </summary>
 public class HostChainTests
 {
+    [Fact]
+    public void Packaged_desktop_resolves_its_bundled_host()
+    {
+        var root = Directory.CreateTempSubdirectory("agent-desktop-package-");
+        var desktop = root.CreateSubdirectory("desktop");
+        var name = OperatingSystem.IsWindows() ? "agent-host.exe" : "agent-host";
+        var host = Path.Combine(root.FullName, name);
+        try
+        {
+            File.WriteAllText(host, "fixture");
+            Assert.Equal(host, AgentHostLauncher.ResolveHostPath(desktop.FullName, null));
+        }
+        finally
+        {
+            File.Delete(host);
+            desktop.Delete();
+            root.Delete();
+        }
+    }
+
     private static string? FindHostBinary()
     {
         var fromEnv = Environment.GetEnvironmentVariable("AGENT_HOST_BIN");
@@ -178,7 +210,7 @@ public class HostChainTests
             var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(90);
             while (DateTimeOffset.UtcNow < deadline)
             {
-                if (viewModel.LogText.Contains("工具事件")
+                if (viewModel.LogText.Contains("tool_finished", StringComparison.Ordinal)
                     && viewModel.Tasks.Any(task => task.Goal == "demo: list files"))
                 {
                     break;
@@ -187,8 +219,10 @@ public class HostChainTests
             }
 
             Assert.True(
-                viewModel.LogText.Contains("工具事件"),
+                viewModel.LogText.Contains("tool_finished", StringComparison.Ordinal),
                 $"the tool event never reached the GUI; output:\n{viewModel.OutputText}");
+            Assert.Contains(viewModel.Transcript.OfType<ToolGroupRow>().SelectMany(group => group.Children),
+                tool => tool.Name == "fs.list" && !tool.IsRunning && !tool.IsFailed);
             Assert.Contains(viewModel.Tasks, task => task.Goal == "demo: list files");
         }
         finally
@@ -301,6 +335,21 @@ public class HostChainTests
             Assert.Equal(12u, config.MaxModelRounds);
             Assert.Equal("cli", config.MaxModelRoundsSource);
             Assert.False(config.ReadOnly);
+
+            var input = new WorkInputRequest {
+                TaskId = taskA, InputId = Guid.NewGuid().ToString(),
+                Action = new TaskInputAction { Op = InputAction.Deliver, Instruction = "Use the retained timeout." },
+            };
+            var queued = await session.WorkInputAsync(input);
+            Assert.Equal(input.InputId, queued.InputId);
+            await SettledAsync("the input receipt");
+            var applied = await session.WorkInputAsync(input with { Action = new TaskInputAction { Op = InputAction.Query } });
+            Assert.Equal(InputDelivery.Applied, applied.State);
+            Assert.Equal(queued.Sequence, applied.Sequence);
+            var repeated = await session.WorkInputAsync(input);
+            Assert.Equal(applied.Sequence, repeated.Sequence);
+            var inputs = await session.TaskInputsAsync(taskA);
+            Assert.Contains(inputs.Receipts, receipt => receipt.InputId == applied.InputId && receipt.State == InputDelivery.Applied);
 
             // 2. steer: an in-task correction lands on the named task and does
             //    not create a second one.
@@ -640,9 +689,10 @@ public class HostChainTests
 /// 二进制（无 AGENT_DEMO，OPENAI_* 来自 eval.env 注入的进程环境）＋生产
 /// SDK 面（ResumableSession）：提交真实小任务 → 工具落盘 → TurnCompleted →
 /// 工件断言 → PLATFORM-1 精确收据查询（Accepted/Unknown 双臂）。密钥不进
-/// 仓库：eval.env 缺失或无 OPENAI_API_KEY 时 NOT_RUN（不失败）。
+/// 仓库：默认跳过；须显式设置 AGENT_RUN_PAID_TESTS=1 后才读取 eval.env。
 /// </summary>
-[Fact]
+[PaidProviderFact]
+[Trait("Category", "PaidProvider")]
 public async Task Real_provider_host_end_to_end_with_deepseek_flash()
 {
     // 1. eval.env：只从仓库根读（gitignored），密钥不进代码/报告。

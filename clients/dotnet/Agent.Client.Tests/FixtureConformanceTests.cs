@@ -12,6 +12,25 @@ namespace FocusAgent.Client.Tests;
 /// </summary>
 public class FixtureConformanceTests
 {
+    [Fact]
+    public void Restore_omitted_runs_distinguishes_unknown_from_a_reported_count()
+    {
+        var legacy = JsonSerializer.Deserialize<WorkRestoreResponse>("{}", AgentJson.Options)!;
+        Assert.Null(legacy.EvidenceOmittedRuns);
+        var response = new WorkRestoreResponse
+        {
+            Artifact = "checkpoint-1-00000000-0000-4000-8000-000000000009.json",
+            CheckpointVersion = 4,
+            RestoredRunId = "00000000-0000-4000-8000-000000000009",
+            EvidenceOmittedRuns = 6,
+        };
+        response.Validate();
+        var roundTrip = JsonSerializer.Deserialize<WorkRestoreResponse>(
+            JsonSerializer.Serialize(response, AgentJson.Options), AgentJson.Options)!;
+        Assert.Empty(roundTrip.EvidenceDegraded);
+        Assert.Equal((ulong?)6, roundTrip.EvidenceOmittedRuns);
+    }
+
     private static string FixturesDir() => ContractFixtures.Dir();
 
     /// <summary>The negotiated identity the fixtures were written against.</summary>
@@ -124,9 +143,16 @@ public class FixtureConformanceTests
         Assert.False(snapshot.ResyncRequired);
         // EXEC-6 (R2-02): the restore-evidence degradation is a typed,
         // re-obtainable snapshot fact. The shared fixture carries an empty
-        // list (nothing degraded); a populated list survives the round trip
+        // named list (coverage unreported); a populated list survives the round trip
         // and an over-cap list fails validation closed.
         Assert.Empty(snapshot.RestoreEvidenceDegraded);
+        Assert.Null(snapshot.RestoreEvidenceOmittedRuns);
+        var omitted = snapshot with { RestoreEvidenceOmittedRuns = 6 };
+        omitted.Validate();
+        var roundTripOmitted = JsonSerializer.Deserialize<WorkSnapshotResponse>(
+            JsonSerializer.Serialize(omitted, AgentJson.Options), AgentJson.Options)!;
+        Assert.Empty(roundTripOmitted.RestoreEvidenceDegraded);
+        Assert.Equal((ulong)6, roundTripOmitted.RestoreEvidenceOmittedRuns);
         var degraded = snapshot with
         {
             RestoreEvidenceDegraded = Enumerable.Range(0, WorkSnapshotResponse.MaxDegradedRuns + 1)
@@ -390,6 +416,17 @@ public class FixtureConformanceTests
 
         var garbage = full with { ContentBase64 = "not base64!" };
         Assert.Throws<AgentContractViolationException>(() => garbage.Validate());
+        var nullBody = full with { ContentBase64 = null! };
+        Assert.Throws<AgentContractViolationException>(() => nullBody.Validate());
+
+        var wrapped = full with
+        {
+            SizeBytes = ulong.MaxValue,
+            Offset = ulong.MaxValue,
+            Truncated = true,
+            NextOffset = (ulong)body.LongLength - 1,
+        };
+        Assert.Throws<AgentContractViolationException>(() => wrapped.Validate());
     }
 
     [Fact]

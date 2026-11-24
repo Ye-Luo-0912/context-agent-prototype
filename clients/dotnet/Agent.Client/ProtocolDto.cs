@@ -8,6 +8,13 @@ public sealed class AgentProtocolException : Exception
 {
     public PlatformError Error { get; }
 
+    /// <summary>The host declined cancellation while the turn's commit was active.</summary>
+    public bool IsTurnCommitInProgress =>
+        Error.Class == ProtocolErrorClass.Domain
+        && Error.Code == "work.turn_commit_in_progress"
+        && Error.Retry == RetryDisposition.Never
+        && Error.EffectState == EffectStateDisposition.NotApplied;
+
     public AgentProtocolException(PlatformError error)
         : base($"{error.Class}:{error.Code}: {error.Message}")
     {

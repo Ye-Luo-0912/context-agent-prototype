@@ -65,7 +65,7 @@ public sealed class AgentUnknownOutcomeException : Exception
 /// handshake snapshot has been applied, and a superseded pump's check and
 /// enqueue are one atomic step that cannot cross an install boundary.
 /// </summary>
-public sealed class ResumableSession : IAgentConnection, IAsyncDisposable
+public sealed class ResumableSession : IAgentConnection, ITaskInputControl, IAsyncDisposable
 {
     private readonly AgentConnectionOptions _options;
     private readonly Func<Task<Stream>> _connect;
@@ -421,8 +421,9 @@ public sealed class ResumableSession : IAgentConnection, IAsyncDisposable
     /// the server-side outcome would be unknowable — and the caller gets
     /// <see cref="AgentUnknownOutcomeException"/> instead. Reconnecting is
     /// left to the next operation. A structured error answer
-    /// (<see cref="AgentProtocolException"/>) is a definitive server fact and
-    /// propagates unchanged; a local wait cancellation says nothing about the
+    /// (<see cref="AgentProtocolException"/>) carries typed retry/effect facts
+    /// and propagates unchanged, including OutcomeUnknown. It does not itself
+    /// establish rejection or admission. A local wait cancellation says nothing about the
     /// server side (a cancelled wait is not a cancelled turn) and propagates
     /// unchanged too.
     /// </summary>
@@ -498,6 +499,14 @@ public sealed class ResumableSession : IAgentConnection, IAsyncDisposable
     /// steering ledger to deduplicate one. The caller re-reads a snapshot and
     /// decides.
     /// </summary>
+    public Task<TaskInputsResponse> TaskInputsAsync(string taskId, CancellationToken cancellationToken = default) =>
+        RunQueryAsync((connection, token) => connection.TaskInputsAsync(taskId, token), cancellationToken);
+
+    public Task<WorkInputReceipt> WorkInputAsync(WorkInputRequest request, CancellationToken cancellationToken = default) =>
+        request.Action.Op == InputAction.Query
+            ? RunQueryAsync((connection, token) => connection.WorkInputAsync(request, token), cancellationToken)
+            : RunMutationAsync((connection, token) => connection.WorkInputAsync(request, token), cancellationToken);
+
     public Task<WorkSteerResponse> SteerAsync(
         string instruction, string? expectedTaskId = null, CancellationToken cancellationToken = default) =>
         RunMutationAsync(

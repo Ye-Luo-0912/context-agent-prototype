@@ -250,7 +250,8 @@ public class WorkbenchIntegrationTests
         };
 
         await using var connection = new AgentConnection(await ConnectAsync(host.Port));
-        var viewModel = new MainWindowViewModel(new InlineUiDispatcher());
+        var viewModel = new MainWindowViewModel(new InlineUiDispatcher(), new UiPreferences.State(false, 0));
+        var baseCommandCount = viewModel.RegisteredCommandCount;
         try
         {
             await viewModel.ConnectForTestsAsync(connection);
@@ -272,7 +273,7 @@ public class WorkbenchIntegrationTests
             await WaitUntilAsync(() => viewModel.Approvals.Count == 1, "approval row");
             var row = viewModel.Approvals[0];
             Assert.Equal(ApprovalRequestId, row.RequestId);
-            Assert.Equal("shell.exec · " + ApprovalRequestId, row.Title);
+            Assert.Equal("shell.exec", row.CallName);
             Assert.Contains("进程执行", row.RiskLine);
             Assert.Contains("cargo test --workspace", row.TargetLine);
 
@@ -295,7 +296,7 @@ public class WorkbenchIntegrationTests
                 "terminal event line");
 
             // The answered approval's commands were released with the row.
-            Assert.Equal(11, viewModel.RegisteredCommandCount);
+            Assert.Equal(baseCommandCount, viewModel.RegisteredCommandCount);
             Assert.Equal(42ul, viewModel.Watermark);
         }
         finally

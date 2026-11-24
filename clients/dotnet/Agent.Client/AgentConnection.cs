@@ -76,7 +76,7 @@ public sealed class AgentConnectionFaultedException : Exception
 /// so a contract-violating request never reaches the wire and nothing is
 /// re-sent for it.
 /// </summary>
-public sealed class AgentConnection : IAgentConnection
+public sealed class AgentConnection : IAgentConnection, ITaskInputControl
 {
     /// <summary>
     /// The profile the Rust host (<c>agent-host</c>) negotiates. The schema
@@ -279,6 +279,23 @@ public sealed class AgentConnection : IAgentConnection
     // F5: in-task steering, task lifecycle and the formal checkpoint plane.
     // Each is a mutation, so the resumable session sends it exactly once.
     // -----------------------------------------------------------------------
+
+    public async Task<TaskInputsResponse> TaskInputsAsync(string taskId, CancellationToken cancellationToken = default)
+    {
+        var response = await SendAsync<TaskInputsRequest, TaskInputsResponse>(
+            new Route { Namespace = "work", Operation = "inputs" }, new TaskInputsRequest { TaskId = taskId }, cancellationToken).ConfigureAwait(false);
+        if (response.TaskId != taskId) throw new AgentContractViolationException("work.inputs", "response targets another task");
+        return response;
+    }
+
+    public async Task<WorkInputReceipt> WorkInputAsync(WorkInputRequest request, CancellationToken cancellationToken = default)
+    {
+        var receipt = await SendAsync<WorkInputRequest, WorkInputReceipt>(
+            new Route { Namespace = "work", Operation = "input" }, request, cancellationToken).ConfigureAwait(false);
+        if (receipt.TaskId != request.TaskId || receipt.InputId != request.InputId)
+            throw new AgentContractViolationException("work.input", "receipt belongs to another input");
+        return receipt;
+    }
 
     public Task<WorkSteerResponse> SteerAsync(
         string instruction, string? expectedTaskId = null, CancellationToken cancellationToken = default) =>

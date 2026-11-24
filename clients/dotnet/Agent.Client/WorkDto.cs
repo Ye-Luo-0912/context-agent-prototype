@@ -665,6 +665,11 @@ public sealed record WorkRestoreResponse : IProtocolPayload
     [JsonPropertyName("evidence_degraded")]
     public IReadOnlyList<string> EvidenceDegraded { get; init; } = [];
 
+    /// <summary>Omitted sealed runs; null means the report is unavailable.</summary>
+    [JsonPropertyName("evidence_omitted_runs")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ulong? EvidenceOmittedRuns { get; init; }
+
     public void Validate()
     {
         WorkCheckpointResponse.ValidateCheckpointArtifactName("work.restore.artifact", Artifact);
@@ -876,6 +881,7 @@ public enum ApprovalRisk
     ReadOnly,
     WorkspaceWrite,
     ProcessExecution,
+    ExternalRequest,
 }
 
 /// <summary>
@@ -981,10 +987,17 @@ public sealed record WorkSnapshotResponse : IProtocolPayload
 
     /// <summary>EXEC-6 (R2-02): the predecessor runs whose sealed references
     /// the last restore could not admit into this run's lineage. A
-    /// re-obtainable, bounded fact; empty means nothing is degraded. Absent
-    /// on older servers — decodes as empty.</summary>
+    /// re-obtainable, bounded named sample. Empty alone does not establish
+    /// coverage; inspect the optional omitted-run count. Absent on older
+    /// servers — decodes as empty.</summary>
     [JsonPropertyName("restore_evidence_degraded")]
     public IReadOnlyList<string> RestoreEvidenceDegraded { get; init; } = [];
+
+    /// <summary>Typed restore roots omitted beyond the bounded candidate set.
+    /// A null value means an older server does not report this coverage fact.</summary>
+    [JsonPropertyName("restore_evidence_omitted_runs")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ulong? RestoreEvidenceOmittedRuns { get; init; }
 
     /// <summary>F5: the run configuration actually in effect, so a headless
     /// client can answer "what is this host configured to do?" without a GUI.
@@ -1908,17 +1921,18 @@ public sealed record WorkArtifactResponse : IProtocolPayload
         {
             decoded = Convert.FromBase64String(ContentBase64);
         }
-        catch (FormatException)
+        catch (Exception error) when (error is FormatException or ArgumentNullException)
         {
             throw new AgentContractViolationException("work.artifact.content_base64", "is not valid base64");
         }
-        var end = Offset + (ulong)decoded.LongLength;
-        if (Offset > SizeBytes || end > SizeBytes)
+        var decodedLength = (ulong)decoded.LongLength;
+        if (Offset > SizeBytes || decodedLength > SizeBytes - Offset)
         {
             throw new AgentContractViolationException(
                 "work.artifact.size_bytes",
-                $"window [{Offset},{end}) does not fit the artifact of {SizeBytes} bytes");
+                $"window of {decodedLength} bytes at offset {Offset} does not fit the artifact of {SizeBytes} bytes");
         }
+        var end = Offset + decodedLength;
         if (Truncated != (NextOffset is not null))
         {
             throw new AgentContractViolationException(

@@ -57,13 +57,16 @@ public class WorkbenchContinueCancelTests
         public Func<CancellationToken, Task<WorkCancelResponse>> CancelHandler { get; set; } =
             _ => Task.FromException<WorkCancelResponse>(new NotSupportedException("drill sets CancelHandler"));
 
+        public Func<CancellationToken, Task<WorkSnapshotResponse>> SnapshotHandler { get; set; } =
+            _ => Task.FromResult(SnapshotWithTasks());
+
         public bool IsConnected { get; private set; } = true;
 
         public ChannelReader<WorkEventNotification> Events { get; } =
             Channel.CreateUnbounded<WorkEventNotification>().Reader;
 
         public Task<WorkSnapshotResponse> SnapshotAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(SnapshotWithTasks());
+            SnapshotHandler(cancellationToken);
 
         public Task<WorkSubmitResponse> SubmitWorkAsync(string goal, string clientRequestId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException("drills do not submit");
@@ -224,6 +227,41 @@ public class WorkbenchContinueCancelTests
         {
             await viewModel.DisposeAsync();
         }
+    }
+
+    [Fact]
+    public async Task Cancel_declined_during_commit_keeps_a_refresh_queued_behind_an_older_snapshot()
+    {
+        await using var viewModel = new MainWindowViewModel(new InlineUiDispatcher());
+        var firstSnapshot = new TaskCompletionSource<WorkSnapshotResponse>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = 0;
+        var stub = new ContinueCancelStub
+        {
+            SnapshotHandler = _ => Interlocked.Increment(ref reads) == 1
+                ? firstSnapshot.Task
+                : Task.FromResult(SnapshotWithTasks() with { Watermark = 42 }),
+            CancelHandler = _ => Task.FromException<WorkCancelResponse>(
+                new AgentProtocolException(new PlatformError
+                {
+                    Class = ProtocolErrorClass.Domain,
+                    Code = "work.turn_commit_in_progress",
+                    Message = "The host is committing",
+                    Retry = RetryDisposition.Never,
+                    EffectState = EffectStateDisposition.NotApplied,
+                })),
+        };
+        await viewModel.ConnectForTestsAsync(stub);
+        var olderRefresh = viewModel.RefreshOnceForTestsAsync();
+        Assert.Equal(1, Volatile.Read(ref reads));
+        await viewModel.CancelForTestsAsync();
+        Assert.Equal(CancelRequestPhase.CommitInProgress, viewModel.CancelPhase);
+        Assert.Contains("拒绝了取消", viewModel.CancelStateText);
+        Assert.Equal(1, Volatile.Read(ref reads));
+        firstSnapshot.SetResult(SnapshotWithTasks() with { Watermark = 40 });
+        await olderRefresh;
+        await WaitUntilAsync(() => viewModel.Watermark == 42, "the post-cancel snapshot");
+        Assert.Equal(2, Volatile.Read(ref reads));
     }
 
     [Fact]

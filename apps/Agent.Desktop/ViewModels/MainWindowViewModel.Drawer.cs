@@ -854,28 +854,29 @@ public sealed partial class MainWindowViewModel
         string artifactRef = "",
         string editStat = "")
     {
-        if (_activeToolRow is null)
+        var row = _activeToolRow;
+        if (row is null)
         {
             return;
         }
-        _activeToolRow.State = ok ? "完成" : "失败";
-        _activeToolRow.IsFailed = !ok;
+        row.State = ok ? "完成" : "失败";
+        row.IsFailed = !ok;
         if (detail.Length > 0)
         {
-            _activeToolRow.Detail = detail;
+            row.Detail = detail;
         }
         // 正文/工件/增量都来自 host 的类型化输出，缺失就保持空，不补造。
         if (modelContent.Length > 0)
         {
-            _activeToolRow.ModelContent = modelContent;
+            row.ModelContent = modelContent;
         }
         if (artifactRef.Length > 0)
         {
-            _activeToolRow.ArtifactRef = artifactRef;
+            row.ArtifactRef = artifactRef;
         }
         if (editStat.Length > 0)
         {
-            _activeToolRow.EditStat = editStat;
+            row.EditStat = editStat;
         }
         _activeToolRow = null;
         _activeToolGroup?.Refresh();
@@ -1074,8 +1075,9 @@ public sealed partial class MainWindowViewModel
     private int _pumpRunning;
 
 
-    private async Task PumpEventsAsync(IAgentConnection connection, CancellationToken token)
+    private async Task PumpEventsAsync(IAgentConnection connection, DeltaCoalescer coalescer, CancellationToken token)
     {
+        var cursor = new StreamCursor();
         Interlocked.Exchange(ref _pumpRunning, 1);
         try
         {
@@ -1096,7 +1098,7 @@ public sealed partial class MainWindowViewModel
                                 return;
                             }
                             Interlocked.Increment(ref SelfCheckPumpConsumed);
-                            RelayToUi(connection, notification);
+                            RelayToUi(connection, notification, coalescer, cursor);
                         }
                     }
                 }
@@ -1167,7 +1169,7 @@ public sealed partial class MainWindowViewModel
     }
 
 
-    private void RelayToUi(IAgentConnection connection, WorkEventNotification notification)
+    private void RelayToUi(IAgentConnection connection, WorkEventNotification notification, DeltaCoalescer coalescer, StreamCursor cursor)
     {
         Interlocked.Increment(ref SelfCheckRelayed);
         if (!notification.IsLiveOnlyProgress)
@@ -1175,17 +1177,36 @@ public sealed partial class MainWindowViewModel
             // State is recovered by the snapshot, decoupled from the render.
             ScheduleSnapshotRefresh();
         }
+        if (!ReferenceEquals(connection, _connection)) return;
+        var data = notification.Envelope.Event;
+        if (notification.EventType == "model_started")
+        {
+            cursor.Current = Identity(notification);
+            cursor.Typed |= cursor.Current is not null;
+        }
+        if (notification.EventType == "turn_cancelled")
+        {
+            if (TryEventString(data, "turn_id", out var cancelled)
+                && cursor.Current is { } live && live.Turn != cancelled) return;
+            cursor.Current = null;
+        }
+        if (notification.EventType is "turn_completed" or "turn_failed")
+            cursor.Current = null;
         if (notification.EventType == "model_delta")
         {
+            var identity = Identity(notification);
+            if ((cursor.Typed || identity is not null) && (identity is null || identity != cursor.Current)) return;
             if (TryEventString(notification.Envelope.Event, "delta", out var delta) && delta.Length > 0)
             {
-                _deltaCoalescer?.Append(delta);
+                coalescer.Append(delta);
             }
             return;
         }
+        coalescer.Flush();
         var shedCostFact = false;
         lock (_handoffGate)
         {
+            if (!ReferenceEquals(connection, _connection)) return;
             if (_pendingUiEvents.Count >= MaxPendingUiItems)
             {
                 // COST-9 (R3-14): a shed render row's COST FACTS are
@@ -1194,12 +1215,16 @@ public sealed partial class MainWindowViewModel
                 // Rendering is a read-only projection of these accumulators,
                 // never their authority.
                 var shed = _pendingUiEvents[0].Item;
+                _queuedDeltaChars -= _pendingUiEvents[0].Before.Length;
                 _pendingUiEvents.RemoveAt(0);
                 _costRenderRowsShed++;
                 AccumulateCostFactFromShedRow(shed);
                 shedCostFact = true;
             }
-            _pendingUiEvents.Add((connection, notification));
+            var before = _pendingUiDelta.ToString();
+            _pendingUiDelta.Clear();
+            _queuedDeltaChars += before.Length;
+            _pendingUiEvents.Add(new UiEvent(connection, notification, before));
             if (!_uiDrainPosted)
             {
                 _uiDrainPosted = true;
@@ -1222,16 +1247,28 @@ public sealed partial class MainWindowViewModel
     /// re-posts only if new work arrived while draining (otherwise it clears
     /// the posted flag). At most one such callback exists at a time.
     /// </summary>
+    private static StreamIdentity? Identity(WorkEventNotification notification)
+    {
+        var data = notification.Envelope.Event;
+        return TryEventString(data, "turn_id", out var turn)
+            && TryEventString(data, "operation_id", out var op)
+            && data.TryGetProperty("generation", out var value) && value.TryGetUInt64(out var generation)
+            ? new StreamIdentity(notification.Envelope.RunId, turn, op, generation) : null;
+    }
+
     private void DrainPendingUiEvents()
     {
         string deltaText;
-        List<(IAgentConnection Connection, WorkEventNotification Item)> batch;
+        List<UiEvent> batch;
+        IAgentConnection? deltaEra;
         lock (_handoffGate)
         {
             deltaText = _pendingUiDelta.ToString();
             _pendingUiDelta = new StringBuilder();
             batch = _pendingUiEvents;
-            _pendingUiEvents = new List<(IAgentConnection Connection, WorkEventNotification Item)>();
+            deltaEra = _deltaEraConnection;
+            _queuedDeltaChars = 0;
+            _pendingUiEvents = new List<UiEvent>();
         }
         // F07: the pending buffered work is ERA-SCOPED. DisconnectCoreAsync
         // clears both buffers, so anything captured here belongs to a live
@@ -1241,14 +1278,14 @@ public sealed partial class MainWindowViewModel
         // new session's output panel.
         try
         {
-            if (deltaText.Length > 0 && _deltaEraConnection is { } deltaEra
-                && ReferenceEquals(_connection, deltaEra))
+            foreach (var (connection, notification, before) in batch)
             {
-                AppendOutput(deltaText);
-                AppendAssistantDelta(deltaText);
-            }
-            foreach (var (connection, notification) in batch)
-            {
+                if (!ReferenceEquals(connection, _connection)) continue;
+                if (before.Length > 0)
+                {
+                    AppendOutput(before);
+                    AppendAssistantDelta(before);
+                }
                 // 单条事件渲染失败不能杀死整条排空链：以前这里没有 try，
                 // 一次异常就让 _uiDrainPosted 永远停在 true，之后所有事件都不再上屏
                 // ——界面看起来「已连接」但完全冻结。
@@ -1260,6 +1297,11 @@ public sealed partial class MainWindowViewModel
                 {
                     AppendLog($"[{notification.Envelope.Seq}] 事件渲染失败：{failure.Message}");
                 }
+            }
+            if (deltaText.Length > 0 && ReferenceEquals(deltaEra, _connection) && deltaEra is not null)
+            {
+                AppendOutput(deltaText);
+                AppendAssistantDelta(deltaText);
             }
         }
         finally
@@ -1296,14 +1338,7 @@ public sealed partial class MainWindowViewModel
         var envelope = notification.Envelope;
         switch (notification.EventType)
         {
-            case "model_delta":
-                if (TryEventString(envelope.Event, "delta", out var delta) && delta.Length > 0)
-                {
-                    _deltaCoalescer?.Append(delta);
-                }
-                break;
             case "assistant_message":
-                _deltaCoalescer?.Flush();
                 // 同一回合内相邻的助手文本合并成一条，只在工具调用或回合结束时断开，
                 // 避免长回合被拆成一串只带时间头的碎片。
                 AppendLog($"[{envelope.Seq}] assistant 消息已入账。");
@@ -1898,7 +1933,9 @@ public sealed partial class MainWindowViewModel
     private void ApplySnapshot(WorkSnapshotResponse snapshot)
     {
         var focusId = snapshot.Focus?.TaskId;
-        if (!_composingNewConversation && _replayOnlyTaskId is null)
+        // Tool events can arrive before the submit reply. That reply owns
+        // the task-to-thread binding for a local submission.
+        if (!_outstandingSubmitAwaitingReceipt && !_composingNewConversation && _replayOnlyTaskId is null)
         {
             SwitchTranscriptTask(focusId, snapshot.Focus?.Goal);
         }
@@ -2143,7 +2180,8 @@ public sealed partial class MainWindowViewModel
         {
             return;
         }
-        if (TurnRunning)
+        if (await TryTaskInputCommandAsync(connection, goal)) return;
+        if (TurnRunning || HasUnconfirmedInput)
         {
             // 运行中提交会永远新建任务并顶到「忙」；这里改成插入指令，
             // 与正常 agent 的输入框行为一致（同一句话进当前回合）。
@@ -2215,7 +2253,7 @@ public sealed partial class MainWindowViewModel
             _ = ResolveOutstandingSubmitByQueryAsync();
             return;
         }
-        ClearOutstandingSubmit();        AppendLog($"已受理：task {receipt.TaskId}（{receipt.Disposition}）。受理 ≠ 完成，完成以快照与事件为准。");
+        AppendLog($"已受理：task {receipt.TaskId}（{receipt.Disposition}）。受理 ≠ 完成，完成以快照与事件为准。");
         // 只有新受理才追加用户行；幂等重试（AlreadyAccepted）不能重复渲染同一目标。
         if (receipt.Disposition == WorkSubmitDisposition.Accepted)
         {
@@ -2238,6 +2276,7 @@ public sealed partial class MainWindowViewModel
             RaiseCurrentTask();
             AppendUserRow(goal);
         }
+        ClearOutstandingSubmit();
         GoalInput = string.Empty;
         await RefreshSnapshotCoreAsync(silent: true);
     }
@@ -2248,51 +2287,6 @@ public sealed partial class MainWindowViewModel
     /// operator's selection and any difference is stated plainly. Nothing
     /// here starts another task or switches the selection behind the
     /// operator's back.</summary>
-    /// <summary>
-    /// 把一句话插进正在运行的回合。契约的 steer 有一个「纠偏槽」：
-    /// Applied=已由新回合承接，Queued=进入当前回合的槽位待执行，Rejected=没被采纳。
-    /// 三种都如实显示，不把「已提交」说成「已生效」。
-    /// </summary>
-    private async Task SteerAsync(IAgentConnection connection, string instruction)
-    {
-        var era = CaptureRequestEra();
-        WorkSteerResponse receipt;
-        try
-        {
-            receipt = await connection.SteerAsync(instruction, _focusTaskId, _lifetime.Token);
-        }
-        catch (Exception failure)
-        {
-            if (IsRequestCurrent(era, connection) && !_lifetime.IsCancellationRequested)
-            {
-                AppendLog($"插入指令失败：{failure.Message}");
-                AppendNotice($"指令没有送达：{failure.Message}", NoticeKind.Failed);
-            }
-            return;
-        }
-        if (!IsRequestCurrent(era, connection))
-        {
-            return;
-        }
-        switch (receipt.Disposition)
-        {
-            case WorkSteerDisposition.Applied:
-            case WorkSteerDisposition.Queued:
-                AppendUserRow(instruction);
-                GoalInput = string.Empty;
-                // 状态提示交给 user_message_accepted 的 lifecycle 事件驱动：
-                // 回执这里再写一条就会和事件行重复，且回执不携带后续状态。
-                AppendLog($"steer {receipt.Disposition} task={receipt.TaskId}");
-                break;
-            default:
-                AppendNotice(
-                    $"指令未被采纳：{DescribeSteerRejection(receipt.Rejection)}。内容是空的，没有产生任何效果。",
-                    NoticeKind.Failed);
-                break;
-        }
-    }
-
-
     private async Task ContinueAsync()
     {
         var connection = _connection;
@@ -2982,6 +2976,7 @@ public sealed partial class MainWindowViewModel
             _pendingUiEvents.Clear();
             _pendingUiDelta.Clear();
             _deltaEraConnection = null;
+            _queuedDeltaChars = 0;
             // C4: the cost account belongs to the connected era. A retired
             // connection's round counters are dropped with its buffers —
             // they are re-accumulated from typed facts on the live era.

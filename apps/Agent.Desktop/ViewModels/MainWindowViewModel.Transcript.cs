@@ -14,7 +14,15 @@ public sealed partial class MainWindowViewModel
 {
     private DeltaCoalescer? _deltaCoalescer;
 
-    private List<(IAgentConnection Connection, WorkEventNotification Item)> _pendingUiEvents = new();
+    private sealed record UiEvent(IAgentConnection Connection, WorkEventNotification Item, string Before);
+    private sealed record StreamIdentity(string Run, string Turn, string Operation, ulong Generation);
+    private sealed class StreamCursor
+    {
+        public StreamIdentity? Current { get; set; }
+        public bool Typed { get; set; }
+    }
+    private int _queuedDeltaChars;
+    private List<UiEvent> _pendingUiEvents = new();
 
     private StringBuilder _pendingUiDelta = new();
 
@@ -51,6 +59,7 @@ public sealed partial class MainWindowViewModel
         ExitReplayOnly();
         _activeAssistantRow = null;
         _activeToolRow = null;
+        _activeToolGroup = null;
         Transcript.Clear();
         GoalInput = string.Empty;
         AfterTranscriptAppend();
@@ -164,6 +173,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
         FlushTranscriptSave();
+        _activeToolGroup = null;
         Transcript.Clear();
         _activeAssistantRow = null;
         _activeToolRow = null;
@@ -218,7 +228,7 @@ public sealed partial class MainWindowViewModel
     public ObservableCollection<TranscriptRow> TranscriptView { get; } = new();
 
     /// <summary>界面最多渲染多少行；超出部分收进「更早的历史」。</summary>
-    public const int MaxRenderedRows = 300;
+    public const int MaxRenderedRows = 4000;
 
     private int _collapsedRowCount;
 
@@ -400,6 +410,7 @@ public sealed partial class MainWindowViewModel
         _transcriptTaskId = key;
         _focusGoal = focusGoal;
         RaiseCurrentTask();
+        _activeToolGroup = null;
         Transcript.Clear();
         _activeAssistantRow = null;
         _activeToolRow = null;
@@ -651,10 +662,11 @@ public sealed partial class MainWindowViewModel
         var kind = ToolGroupRow.Classify(callName, target);
 
         // 连续同类调用并入同一组；种类变化或中途有正文就新起一组。
-        if (_activeToolGroup is null || _activeToolGroup.Kind != kind)
+        var group = _activeToolGroup;
+        if (group is null || group.Kind != kind)
         {
-            _activeToolGroup = new ToolGroupRow { Kind = kind };
-            AddTranscriptRow(_activeToolGroup);
+            group = _activeToolGroup = new ToolGroupRow { Kind = kind };
+            AddTranscriptRow(group);
         }
 
         var row = new ToolCallRow
@@ -662,8 +674,8 @@ public sealed partial class MainWindowViewModel
             Name = callName,
             Target = target,
         };
-        _activeToolGroup.Children.Add(row);
-        _activeToolGroup.Refresh();
+        group.Children.Add(row);
+        group.Refresh();
         _activeToolRow = row;
         AfterTranscriptAppend();
     }
@@ -683,14 +695,14 @@ public sealed partial class MainWindowViewModel
         // R14: the coalescer's flush feeds the SINGLE bounded UI drain (below)
         // instead of a fresh Post per flush, so a stalled UI cannot build an
         // unbounded callback backlog over time.
-        _deltaCoalescer = new DeltaCoalescer(
-            EnqueueDeltaForUi,
+        var coalescer = _deltaCoalescer = new DeltaCoalescer(
+            text => EnqueueDeltaForUi(connection, text),
             flushCharBudget: 256);
         _eventPump = Task.Run(async () =>
         {
             try
             {
-                await PumpEventsAsync(connection, _lifetime.Token).ConfigureAwait(false);
+                await PumpEventsAsync(connection, coalescer, _lifetime.Token).ConfigureAwait(false);
             }
             finally
             {
@@ -709,7 +721,7 @@ public sealed partial class MainWindowViewModel
     /// at the source by the output budget — a paused UI accumulates at most
     /// <see cref="MaxPendingDeltaChars"/> of text (drop-oldest) behind one
     /// pending callback.</summary>
-    private void EnqueueDeltaForUi(string text)
+    private void EnqueueDeltaForUi(IAgentConnection connection, string text)
     {
         if (text.Length == 0)
         {
@@ -720,8 +732,16 @@ public sealed partial class MainWindowViewModel
             // F07: stamp the buffer with the connection that produced it, so
             // a drain that runs after a disconnect/rebuild cannot flush a
             // retired era's prose into the new session's panel.
-            _deltaEraConnection = _connection;
+            if (!ReferenceEquals(connection, _connection)) return;
+            _deltaEraConnection = connection;
             _pendingUiDelta.Append(text);
+            for (var i = 0; _queuedDeltaChars + _pendingUiDelta.Length > MaxPendingDeltaChars
+                && _queuedDeltaChars > 0 && i < _pendingUiEvents.Count; i++)
+            {
+                var item = _pendingUiEvents[i];
+                _queuedDeltaChars -= item.Before.Length;
+                _pendingUiEvents[i] = item with { Before = string.Empty };
+            }
             if (_pendingUiDelta.Length > MaxPendingDeltaChars)
             {
                 // Source cap: keep the newest text in budget (progress is

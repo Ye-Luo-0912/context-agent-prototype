@@ -19,7 +19,8 @@ namespace FocusAgent.Client.Tests;
 /// </summary>
 public class WorkbenchLifecycleTests
 {
-    private const int BaseCommandCount = 11; // connect/disconnect/submit/continue/cancel/refresh + C3 review reads (changes/artifact/context) + C2 paging (next-page/tail)
+    private static MainWindowViewModel CreateWorkbench() =>
+        new(new InlineUiDispatcher(), new UiPreferences.State(false, 0));
 
     private static WorkSnapshotResponse SnapshotWith(params PendingApprovalSnapshot[] approvals) => new()
     {
@@ -113,10 +114,9 @@ public class WorkbenchLifecycleTests
     [Fact]
     public void Same_request_id_across_200_refreshes_keeps_command_registrations_constant()
     {
-        var viewModel = new MainWindowViewModel(new InlineUiDispatcher());
+        var viewModel = CreateWorkbench();
         var snapshot = SnapshotWith(Approval("req-1"));
-
-        Assert.Equal(BaseCommandCount, viewModel.RegisteredCommandCount);
+        var baseCommandCount = viewModel.RegisteredCommandCount;
 
         viewModel.ApplySnapshotForTests(snapshot);
         var row = viewModel.Approvals.Single();
@@ -128,11 +128,12 @@ public class WorkbenchLifecycleTests
 
         // Exactly the row's two commands registered, no accumulation: the
         // row is REUSED per request id, never rebuilt per refresh.
-        Assert.Equal(BaseCommandCount + 2, viewModel.RegisteredCommandCount);
+        Assert.Equal(baseCommandCount + 2, viewModel.RegisteredCommandCount);
         Assert.Equal(["req-1"], viewModel.PendingApprovalRequestIdsForTests);
 
         // The row renders the typed facts from the snapshot.
-        Assert.Equal("shell.exec · req-1", row.Title);
+        Assert.Equal("req-1", row.RequestId);
+        Assert.Equal("shell.exec", row.CallName);
         Assert.Contains("进程执行", row.RiskLine);
         Assert.Contains("cargo test --workspace", row.TargetLine);
     }
@@ -140,27 +141,29 @@ public class WorkbenchLifecycleTests
     [Fact]
     public void Removing_an_approval_releases_its_commands()
     {
-        var viewModel = new MainWindowViewModel(new InlineUiDispatcher());
+        var viewModel = CreateWorkbench();
+        var baseCommandCount = viewModel.RegisteredCommandCount;
 
         viewModel.ApplySnapshotForTests(SnapshotWith(Approval("req-1"), Approval("req-2")));
-        Assert.Equal(BaseCommandCount + 4, viewModel.RegisteredCommandCount);
+        Assert.Equal(baseCommandCount + 4, viewModel.RegisteredCommandCount);
         Assert.Equal(2, viewModel.Approvals.Count);
 
         // One of the two is answered server-side and vanishes from the
         // snapshot: its row AND its two command registrations go with it.
         viewModel.ApplySnapshotForTests(SnapshotWith(Approval("req-2")));
-        Assert.Equal(BaseCommandCount + 2, viewModel.RegisteredCommandCount);
+        Assert.Equal(baseCommandCount + 2, viewModel.RegisteredCommandCount);
         Assert.Equal(["req-2"], viewModel.PendingApprovalRequestIdsForTests);
 
         viewModel.ApplySnapshotForTests(SnapshotWith());
-        Assert.Equal(BaseCommandCount, viewModel.RegisteredCommandCount);
+        Assert.Equal(baseCommandCount, viewModel.RegisteredCommandCount);
         Assert.Empty(viewModel.Approvals);
     }
 
     [Fact]
     public async Task Stale_connection_era_refresh_results_are_dropped()
     {
-        var viewModel = new MainWindowViewModel(new InlineUiDispatcher());
+        var viewModel = CreateWorkbench();
+        var baseCommandCount = viewModel.RegisteredCommandCount;
         var stub = new StubConnection();
         await viewModel.ConnectForTestsAsync(stub);
 
@@ -170,7 +173,7 @@ public class WorkbenchLifecycleTests
 
         // The connection era moves on while the refresh is in flight.
         await viewModel.DisconnectAsync();
-        Assert.Equal(BaseCommandCount, viewModel.RegisteredCommandCount);
+        Assert.Equal(baseCommandCount, viewModel.RegisteredCommandCount);
 
         gate.SetResult(SnapshotWith(Approval("late-req")));
         await refresh;
@@ -178,14 +181,14 @@ public class WorkbenchLifecycleTests
         // The stale-era result was dropped, never applied: no row, no
         // registrations, no watermark from a connection that is gone.
         Assert.Empty(viewModel.Approvals);
-        Assert.Equal(BaseCommandCount, viewModel.RegisteredCommandCount);
+        Assert.Equal(baseCommandCount, viewModel.RegisteredCommandCount);
         Assert.Equal(0ul, viewModel.Watermark);
 
         // A current-era result applies normally (the veto is not sticky).
         await viewModel.ConnectForTestsAsync(new StubConnection());
         viewModel.ApplySnapshotForTests(SnapshotWith(Approval("live-req")));
         Assert.Single(viewModel.Approvals);
-        Assert.Equal(BaseCommandCount + 2, viewModel.RegisteredCommandCount);
+        Assert.Equal(baseCommandCount + 2, viewModel.RegisteredCommandCount);
 
         await viewModel.DisposeAsync();
     }

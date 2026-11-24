@@ -1448,8 +1448,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         _outstandingSubmitId = null;
         _outstandingSubmitGoal = null;
         _outstandingSubmitAwaitingReceipt = false;
-        // 受理后清空输入框：否则下一次输入会接在旧文本后面。
-        GoalInput = string.Empty;
         _outstandingSubmitResolutionReported = false;
     }
 

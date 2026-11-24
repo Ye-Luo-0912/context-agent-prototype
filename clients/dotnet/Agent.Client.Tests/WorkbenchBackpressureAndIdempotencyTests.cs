@@ -216,6 +216,7 @@ public class WorkbenchBackpressureAndIdempotencyTests
     /// id — so the resolution path's identity handling is observable.</summary>
     private sealed class LostReceiptConnection : LongFlowControlsNotExercised, IAgentConnection
     {
+        public Exception SubmitFailure { get; init; } = new TaskCanceledException("receipt lost after the frame was sent");
         public Task<WorkTaskCompletionResponse> TaskCompletionAsync(string taskId, CancellationToken cancellationToken = default) =>
             Task.FromResult(new WorkTaskCompletionResponse { TaskId = taskId, Fact = new WorkCompletionFactBeyondJournalWindow() });
 
@@ -239,7 +240,7 @@ public class WorkbenchBackpressureAndIdempotencyTests
         {
             SubmittedIds.Add(clientRequestId);
             return Task.FromException<WorkSubmitResponse>(
-                new TaskCanceledException("receipt lost after the frame was sent"));
+                SubmitFailure);
         }
 
         public Task<WorkSubmitResultResponse> SubmitResultAsync(string clientRequestId, string? payloadDigest = null, CancellationToken cancellationToken = default)
@@ -307,6 +308,60 @@ public class WorkbenchBackpressureAndIdempotencyTests
             Assert.True(DateTimeOffset.UtcNow < deadline, $"timed out waiting for {what}");
             await Task.Delay(20);
         }
+    }
+
+    [Theory]
+    [InlineData(RetryDisposition.QueryBeforeRetry, EffectStateDisposition.OutcomeUnknown)]
+    [InlineData(RetryDisposition.Never, EffectStateDisposition.OutcomeUnknown)]
+    [InlineData(RetryDisposition.Never, EffectStateDisposition.Applied)]
+    public async Task Typed_nonnegative_submit_errors_keep_identity_and_query_the_exact_ledger(
+        RetryDisposition retry, EffectStateDisposition effect)
+    {
+        const string goal = "typed unknown submission keeps one admission identity";
+        var viewModel = new MainWindowViewModel(new InlineUiDispatcher());
+        var stub = new LostReceiptConnection { SubmitFailure = new AgentProtocolException(new PlatformError {
+            Class = ProtocolErrorClass.Domain, Code = "work.deadline_exceeded", Message = "result is not a rejection",
+            Retry = retry, EffectState = effect,
+        }) };
+        await viewModel.ConnectForTestsAsync(stub);
+        try
+        {
+            viewModel.GoalInput = goal;
+            await viewModel.SubmitForTestsAsync();
+            var id = Assert.Single(stub.SubmittedIds);
+            await WaitUntilAsync(() => stub.LedgerQueries.Count >= 1, "the exact ledger query");
+            Assert.Equal(id, viewModel.OutstandingSubmitIdForTests);
+            Assert.Equal((id, SubmitPayloadDigest.Compute(goal)), stub.LedgerQueries[0]);
+            Assert.DoesNotContain("提交被拒绝", viewModel.LogText);
+            viewModel.GoalInput = goal;
+            await viewModel.SubmitForTestsAsync();
+            Assert.Equal(new[] { id, id }, stub.SubmittedIds);
+            stub.LedgerAnswer = _ => (WorkSubmitResultDisposition.Accepted, "00000000-0000-4000-8000-00000000007a", null);
+            viewModel.ApplySnapshotForTests(EmptySnapshot());
+            await WaitUntilAsync(() => viewModel.OutstandingSubmitIdForTests is null, "verified admission");
+        }
+        finally { await viewModel.DisposeAsync(); }
+    }
+
+    [Fact]
+    public async Task Typed_not_applied_releases_a_rejected_submission_identity()
+    {
+        var viewModel = new MainWindowViewModel(new InlineUiDispatcher());
+        var stub = new LostReceiptConnection { SubmitFailure = new AgentProtocolException(new PlatformError {
+            Class = ProtocolErrorClass.Domain, Code = "work.invalid_request", Message = "not admitted",
+            Retry = RetryDisposition.Never, EffectState = EffectStateDisposition.NotApplied,
+        }) };
+        await viewModel.ConnectForTestsAsync(stub);
+        try
+        {
+            viewModel.GoalInput = "known rejection";
+            await viewModel.SubmitForTestsAsync();
+            Assert.Null(viewModel.OutstandingSubmitIdForTests);
+            Assert.Empty(stub.LedgerQueries);
+            await viewModel.SubmitForTestsAsync();
+            Assert.NotEqual(stub.SubmittedIds[0], stub.SubmittedIds[1]);
+        }
+        finally { await viewModel.DisposeAsync(); }
     }
 
     /// <summary>R07: neither a concurrent snapshot during a PENDING submit nor
@@ -537,5 +592,42 @@ public class WorkbenchBackpressureAndIdempotencyTests
         Assert.Equal(string.Empty, viewModel.OutputText); // nothing rendered while paused
 
         await viewModel.DisposeAsync();
+    }
+    [Fact]
+    public async Task Stale_generation_cannot_join_current_message()
+    {
+        var viewModel = new MainWindowViewModel(new InlineUiDispatcher());
+        var stub = new WritableEventConnection();
+        await viewModel.ConnectForTestsAsync(stub);
+        var a = Guid.NewGuid().ToString();
+        var b = Guid.NewGuid().ToString();
+        var oa = Guid.NewGuid().ToString();
+        var ob = Guid.NewGuid().ToString();
+        var ta = Guid.NewGuid().ToString();
+        WorkEventNotification Event(ulong seq, object payload) => new()
+        {
+            Envelope = new RuntimeEventEnvelope
+            {
+                RunId = RunId, Seq = seq, TimestampMs = seq,
+                Event = JsonSerializer.SerializeToElement(payload),
+            },
+        };
+        try
+        {
+            await stub.EventWriter.WriteAsync(Event(1, new { type="model_started", turn_id=a, operation_id=oa, generation=1, model_round=1, surface_revision=1 }));
+            await stub.EventWriter.WriteAsync(Event(1, new { type="model_delta", turn_id=a, operation_id=oa, generation=1, delta="OLD_SEGMENT" }));
+            await WaitUntilAsync(() => viewModel.OutputText.Contains("OLD_SEGMENT"), "first output");
+            await stub.EventWriter.WriteAsync(Event(2, new { type="turn_cancelled", turn_id=a, task_id=ta, operation_id=oa, cancelled_generation=1, effective_generation=2, reason="requested" }));
+            await WaitUntilAsync(() => viewModel.Transcript.OfType<AssistantMessageRow>().Any(row => row.IsInterrupted), "interrupted row");
+            await stub.EventWriter.WriteAsync(Event(3, new { type="model_started", turn_id=b, operation_id=ob, generation=3, model_round=1, surface_revision=2 }));
+            await stub.EventWriter.WriteAsync(Event(3, new { type="model_delta", turn_id=b, operation_id=ob, generation=3, delta="CURRENT_SEGMENT" }));
+            await WaitUntilAsync(() => viewModel.OutputText.Contains("CURRENT_SEGMENT"), "new output");
+            await stub.EventWriter.WriteAsync(Event(1, new { type="model_delta", turn_id=a, operation_id=oa, generation=1, delta="LATE_OLD_FRAGMENT" }));
+            await stub.EventWriter.WriteAsync(Event(3, new { type="model_delta", turn_id=b, operation_id=ob, generation=3, delta="CURRENT_TAIL" }));
+            await WaitUntilAsync(() => viewModel.OutputText.Contains("CURRENT_TAIL"), "tail after late old fragment");
+            var current = viewModel.Transcript.OfType<AssistantMessageRow>().Single(row => row.Text.Contains("CURRENT_SEGMENT"));
+            Assert.DoesNotContain("LATE_OLD_FRAGMENT", current.Text);
+        }
+        finally { await viewModel.DisposeAsync(); }
     }
 }

@@ -1,12 +1,13 @@
 using FocusAgent.Client;
 
-// G2 interop smoke: the real .NET client against the real Rust host's
-// default named pipe. Exits 0 only when the full work plane answers.
-var pipe = args.Length > 0 ? args[0] : AgentTransports.DefaultPipeName;
-var transport = new NamedPipeTransport(pipe);
+// Interop smoke for the real .NET client and Rust host work plane.
+var endpoint = args.Length > 0 ? args[0] : AgentTransports.DefaultEndpoint();
+IAgentTransport transport = OperatingSystem.IsWindows()
+    ? new NamedPipeTransport(endpoint)
+    : new UnixDomainSocketTransport(endpoint);
 var stream = await transport.ConnectAsync(CancellationToken.None);
 await using var connection = new AgentConnection(stream);
-Console.WriteLine($"connected: {pipe}");
+Console.WriteLine($"connected: {endpoint}");
 
 var snapshot = await connection.SnapshotAsync();
 Console.WriteLine($"snapshot: run_started={snapshot.RunStarted} watermark={snapshot.Watermark}");
@@ -31,8 +32,15 @@ if (retry.Disposition != WorkSubmitDisposition.AlreadyAccepted || retry.TaskId !
     return 1;
 }
 
-var cancel = await connection.CancelCurrentTurnAsync();
-Console.WriteLine($"cancel: {cancel.Ack.Status}");
+try
+{
+    var cancel = await connection.CancelCurrentTurnAsync();
+    Console.WriteLine($"cancel: {cancel.Ack.Status}");
+}
+catch (AgentProtocolException error) when (error.IsTurnCommitInProgress)
+{
+    Console.WriteLine("cancel: CommitInProgress");
+}
 
 Console.WriteLine("interop smoke OK");
 return 0;

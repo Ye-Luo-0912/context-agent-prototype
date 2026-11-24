@@ -444,9 +444,7 @@ public class ClientSafetyTests
         {
             Interlocked.Increment(ref connectCalls);
             await release.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            var client = new TcpClient();
-            await client.ConnectAsync(IPAddress.Loopback, 1); // port 1: refused fast
-            return client.GetStream();
+            throw new SocketException((int)SocketError.ConnectionRefused);
         });
         try
         {
@@ -460,7 +458,7 @@ public class ClientSafetyTests
             await Task.Delay(100); // let every caller pile onto the single in-flight attempt
             release.TrySetResult();
 
-            await Task.WhenAll(tasks.Select(task => Assert.ThrowsAnyAsync<Exception>(() => task)))
+            await Task.WhenAll(tasks.Select(task => Assert.ThrowsAsync<SocketException>(() => task)))
                 .WaitAsync(TimeSpan.FromSeconds(15));
             Assert.Equal(1, Volatile.Read(ref connectCalls));
         }

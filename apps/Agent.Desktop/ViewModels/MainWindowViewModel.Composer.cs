@@ -181,7 +181,7 @@ public sealed partial class MainWindowViewModel
         switch (name)
         {
             case "/help":
-                AppendLog($"可用命令：{SlashCommands.Describe()}");
+                AppendLog($"可用命令：{SlashCommands.Describe()}，/status，/inputs，/steer 内容，/interrupt 内容，/pause，/resume 暂停ID，/receipt 输入ID，/withdraw 输入ID");
                 break;
             case "/continue":
                 if (!ContinueCommand.CanExecute(null))

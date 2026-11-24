@@ -251,10 +251,14 @@ public class MetricsSessionTests
     public async Task Tracked_process_produces_finite_samples_with_honest_coverage()
     {
         var path = NewPath();
-        var session = new MetricsSession("self", path);
+        await using var session = new MetricsSession("self", path);
         session.TrackProcessTree(Environment.ProcessId);
         session.Start(TimeSpan.FromMilliseconds(50));
-        await Task.Delay(180);
+        using var samplingDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (session.RingCount == 0)
+        {
+            await Task.Delay(25, samplingDeadline.Token);
+        }
         var report = await session.CompleteAsync();
         Assert.True(report.SampleCount >= 1);
         Assert.True(report.PeakTreeWorkingSetBytes > 0);
