@@ -76,10 +76,15 @@ async fn receipt_pages_keep_dedup_pause_and_checkpoint_evidence_after_interrupte
         ),
     )?);
     let task = submitted.task_id;
-    drive_turn_to_idle(&mut control, "starting receipt task").await?;
+    let initial = drive_turn_to_idle(&mut control, 0, "starting receipt task").await?;
     let applied_id = RuntimeInputId::new();
     duplex::input(&mut control, task, applied_id, deliver(CORRECTED))?;
-    drive_turn_to_idle(&mut control, "application of the archived correction").await?;
+    drive_turn_to_idle(
+        &mut control,
+        initial.watermark,
+        "application of the archived correction",
+    )
+    .await?;
     let applied = duplex::input(&mut control, task, applied_id, WorkInputAction::Query)?;
     assert_eq!(applied.state, InputDelivery::Applied);
     assert!(applied.prepared_operation.is_some());
@@ -215,11 +220,18 @@ async fn receipt_pages_keep_dedup_pause_and_checkpoint_evidence_after_interrupte
                 duplex::input(&mut control, task, committed_id, deliver(PUBLISHED))?.sequence,
                 Some(129)
             );
+            let before_resume: WorkSnapshotResponse =
+                expect_value(exchange(&mut control, &snapshot_request())?);
             assert_eq!(
                 duplex::input(&mut control, task, pause, WorkInputAction::Resume)?.state,
                 InputDelivery::Resumed
             );
-            drive_turn_to_idle(&mut control, "run the recovered correction").await?;
+            drive_turn_to_idle(
+                &mut control,
+                before_resume.watermark,
+                "run the recovered correction",
+            )
+            .await?;
             let adopted = duplex::input(&mut control, task, committed_id, WorkInputAction::Query)?;
             assert_eq!(adopted.state, InputDelivery::Applied);
             assert!(adopted.prepared_operation.is_some());

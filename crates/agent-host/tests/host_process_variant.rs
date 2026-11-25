@@ -62,7 +62,7 @@ use agent_platform_protocol::{
     WorkContinueResponse, WorkRestoreRequest, WorkRestoreResponse, WorkSnapshotRequest,
     WorkSnapshotResponse, WorkSteerDisposition, WorkSteerRequest, WorkSteerResponse,
     WorkSubmitDisposition, WorkSubmitRequest, WorkSubmitResponse, WorkTaskDetailRequest,
-    WorkTaskDetailResponse,
+    WorkTaskDetailResponse, WorkTurnOutcome, WorkTurnResult,
 };
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -762,7 +762,7 @@ async fn answer_pending_approval<S: Read + Write>(
 ) -> anyhow::Result<Option<WorkSnapshotResponse>> {
     let snapshot = expect_value(exchange::<_, _, WorkSnapshotResponse>(
         stream,
-        &snapshot_request(),
+        &request("work", "snapshot_with_turn_result", WorkSnapshotRequest {}),
     )?);
     if let Some(pending) = snapshot.pending_approvals.first() {
         let answered = expect_value(exchange::<_, _, ApprovalRespondResponse>(
@@ -786,18 +786,23 @@ async fn answer_pending_approval<S: Read + Write>(
 /// GUI's real loop, against a host that is a different OS process.
 async fn drive_turn_to_idle<S: Read + Write>(
     stream: &mut S,
+    after_sequence: u64,
     what: &str,
 ) -> anyhow::Result<WorkSnapshotResponse> {
     let deadline = std::time::Instant::now() + Duration::from_secs(180);
     loop {
         if let Some(snapshot) = answer_pending_approval(stream).await?
-            && readiness_of(&snapshot) != WorkContinueReason::TurnRunning
+            && readiness_of(&snapshot) == WorkContinueReason::Ready
+            && matches!(snapshot.last_turn_result, Some(WorkTurnResult::Known {
+                run_id, task_id, sequence, outcome: WorkTurnOutcome::Completed, ..
+            }) if run_id == snapshot.run_id && sequence > after_sequence
+                && snapshot.focus.as_ref().is_some_and(|focus| focus.task_id == task_id))
         {
             return Ok(snapshot);
         }
         anyhow::ensure!(
             std::time::Instant::now() < deadline,
-            "the runtime never left the running state while waiting for {what}"
+            "no ready snapshot with a new committed turn result while waiting for {what}"
         );
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
@@ -925,6 +930,11 @@ async fn procvar_journey() -> anyhow::Result<()> {
     // 3. MID-TURN CORRECTION with a one-time marker. The provider holds the
     //    running turn's second request open, so the turn cannot end by
     //    itself: the steer rides the running turn's correction slot.
+    wait_model_rounds(&log, 2, "the pre-correction request held by the provider").await?;
+    let before_steer = expect_value(exchange::<_, _, WorkSnapshotResponse>(
+        &mut stream,
+        &snapshot_request(),
+    )?);
     let steered = expect_value(exchange::<_, _, WorkSteerResponse>(
         &mut stream,
         &request(
@@ -960,8 +970,8 @@ async fn procvar_journey() -> anyhow::Result<()> {
     //    queued correction drains into turn 2, whose request the provider
     //    checks for the marker.
     hold_tx.send(true).expect("hold receiver alive");
-    drive_turn_to_idle(&mut stream, "the corrected turn").await?;
     wait_model_rounds(&log, 3, "the post-correction request").await?;
+    drive_turn_to_idle(&mut stream, before_steer.watermark, "the corrected turn").await?;
     let after_steer = expect_value(exchange::<_, _, WorkSnapshotResponse>(
         &mut stream,
         &snapshot_request(),
@@ -1090,7 +1100,12 @@ async fn procvar_journey() -> anyhow::Result<()> {
     )?);
     assert_eq!(resumed.disposition, WorkContinueDisposition::Continued);
     assert_eq!(resumed.task_id, Some(task_id));
-    drive_turn_to_idle(&mut stream, "the post-restore continuation").await?;
+    drive_turn_to_idle(
+        &mut stream,
+        verified.watermark,
+        "the post-restore continuation",
+    )
+    .await?;
     let summary = std::fs::read_to_string(root.join("summary.md"))?;
     assert_eq!(
         summary,

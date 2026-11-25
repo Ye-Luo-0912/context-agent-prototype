@@ -248,7 +248,7 @@ async fn run_journey(policy: Option<&str>) -> anyhow::Result<()> {
     let mut stream = connect(&endpoint).await;
     let result = submit(&mut stream, "context-main", format!("{TASK} {CONSTRAINT}."))?;
     assert_eq!(result.disposition, WorkSubmitDisposition::Accepted);
-    let initial = drive_turn_to_idle(&mut stream, "initial collection").await?;
+    let initial = drive_turn_to_idle(&mut stream, 0, "initial collection").await?;
     assert_eq!(
         initial.effective_config.as_ref().unwrap().context_policy,
         policy.unwrap_or("rolling")
@@ -318,7 +318,7 @@ async fn run_journey(policy: Option<&str>) -> anyhow::Result<()> {
     let mut stream = connect(&endpoint).await;
     let submitted = submit(&mut stream, "sibling", SIBLING.into())?;
     assert_eq!(submitted.disposition, WorkSubmitDisposition::Accepted);
-    drive_turn_to_idle(&mut stream, "sibling edit").await?;
+    drive_turn_to_idle(&mut stream, 0, "sibling edit").await?;
     assert_eq!(
         std::fs::read_to_string(root.join(SOURCES[0].0))?,
         changed_source
@@ -344,7 +344,7 @@ async fn run_journey(policy: Option<&str>) -> anyhow::Result<()> {
         ),
     )?);
     assert_eq!(continued.disposition, WorkContinueDisposition::Continued);
-    drive_turn_to_idle(&mut stream, "repair after cold restore").await?;
+    drive_turn_to_idle(&mut stream, cold.watermark, "repair after cold restore").await?;
     drop(stream);
     kill_and_confirm_exit(main, "restored context host").await?;
     provider.abort();

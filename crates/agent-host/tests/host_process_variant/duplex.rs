@@ -191,7 +191,7 @@ async fn probe(scenario: Scenario) -> anyhow::Result<Option<[f64; 3]>> {
             if let RuntimeEvent::ModelDelta { delta, .. } = env.event
                 && delta.contains(DRAFT.trim())
             {
-                return Ok((env.run_id, events));
+                return Ok((env.run_id, env.seq, events));
             }
         }
     });
@@ -207,7 +207,8 @@ async fn probe(scenario: Scenario) -> anyhow::Result<Option<[f64; 3]>> {
             },
         ),
     )?);
-    let (run, mut events) = tokio::time::timeout(Duration::from_secs(12), delta_seen).await???;
+    let (run, first_delta_sequence, mut events) =
+        tokio::time::timeout(Duration::from_secs(12), delta_seen).await???;
     let id = RuntimeInputId::new();
     let deliver = || WorkInputAction::Deliver {
         instruction: CORRECTION.into(),
@@ -322,47 +323,51 @@ async fn probe(scenario: Scenario) -> anyhow::Result<Option<[f64; 3]>> {
             input(&mut control, work.task_id, pause, WorkInputAction::Resume)?.state,
             InputDelivery::Resumed
         );
-    } else {
-        if scenario != Scenario::Immediate {
-            release.send_replace(true);
-        }
-        let wait = tokio::time::timeout(Duration::from_secs(15), async {
-            loop {
-                // A stale write would still be detected even if approved.
-                answer_pending_approval(&mut control).await?;
-                if observed.lock().unwrap().iter().any(|seen| *seen) {
-                    break;
-                }
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
-            anyhow::Ok(())
-        })
-        .await;
-        if wait.is_err() {
-            let session =
-                agent_compose::sessions::NamedSession::inspect(&root, &home, "alpha").await?;
-            let journal =
-                agent_storage::FileEventJournal::open(session.state_dir().join("traces")).await?;
-            let (rows, _) = journal.read_tail(run, 128).await?.unwrap_or_default();
-            for row in rows {
-                match row.event {
-                    RuntimeEvent::RecoveryRequired
-                    | RuntimeEvent::Warning { .. }
-                    | RuntimeEvent::Error { .. }
-                    | RuntimeEvent::TurnCommitFailed { .. }
-                    | RuntimeEvent::UserMessageAccepted { .. } => eprintln!("{:?}", row.event),
-                    _ => {}
-                }
-            }
-            anyhow::bail!(
-                "{scenario:?}: timed out waiting for corrected request; wire={:?}",
-                observed.lock().unwrap()
-            );
-        }
-        wait??;
+    } else if scenario != Scenario::Immediate {
         release.send_replace(true);
     }
-    drive_turn_to_idle(&mut control, "corrected task").await?;
+    // Resume can acknowledge an existing queue before the corrected turn
+    // reaches the provider. Observe the same handoff after a cold restart.
+    let wait = tokio::time::timeout(Duration::from_secs(15), async {
+        loop {
+            // A stale write would still be detected even if approved.
+            answer_pending_approval(&mut control).await?;
+            if observed.lock().unwrap().iter().any(|seen| *seen) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        anyhow::Ok(())
+    })
+    .await;
+    if wait.is_err() {
+        let session = agent_compose::sessions::NamedSession::inspect(&root, &home, "alpha").await?;
+        let journal =
+            agent_storage::FileEventJournal::open(session.state_dir().join("traces")).await?;
+        let (rows, _) = journal.read_tail(run, 128).await?.unwrap_or_default();
+        for row in rows {
+            match row.event {
+                RuntimeEvent::RecoveryRequired
+                | RuntimeEvent::Warning { .. }
+                | RuntimeEvent::Error { .. }
+                | RuntimeEvent::TurnCommitFailed { .. }
+                | RuntimeEvent::UserMessageAccepted { .. } => eprintln!("{:?}", row.event),
+                _ => {}
+            }
+        }
+        anyhow::bail!(
+            "{scenario:?}: timed out waiting for corrected request; wire={:?}",
+            observed.lock().unwrap()
+        );
+    }
+    wait??;
+    release.send_replace(true);
+    let after_sequence = if reopened_run.is_some() {
+        0
+    } else {
+        first_delta_sequence
+    };
+    drive_turn_to_idle(&mut control, after_sequence, "corrected task").await?;
     let applied = input(&mut control, work.task_id, id, WorkInputAction::Query)?;
     assert_eq!(applied.state, InputDelivery::Applied);
     assert!(applied.directive_revision.is_some());
