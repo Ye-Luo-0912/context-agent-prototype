@@ -910,7 +910,9 @@ impl RuntimeActor {
         {
             return;
         }
-        if self.review_autonomous_batch(batch_progress, op_tx).await {
+        if let Some(batch) = batch_progress
+            && self.review_autonomous_batch(batch, op_tx).await
+        {
             return;
         }
         if over_budget {

@@ -1132,8 +1132,7 @@ impl RuntimeActor {
             };
             completion = completed;
         }
-        let execution_recovery = completion.recovery_required.clone();
-        if let Some(reason) = execution_recovery.clone() {
+        if let Some(reason) = completion.recovery_required.clone() {
             let boundary = match completion.kind {
                 OpKind::Model => "provider attempt accounting",
                 OpKind::Tool
@@ -1405,8 +1404,6 @@ impl RuntimeActor {
             }));
             return;
         }
-        let op_scope_id = completion.operation.scope_id;
-        let context_ack = completion.context_ack;
         if let Some(turn) = self.state.turn.as_mut() {
             turn.op = None;
         }
@@ -1443,6 +1440,31 @@ impl RuntimeActor {
             }
             return;
         }
+        // GC and maintenance can resume a turn immediately on this stack.
+        // Keep the much larger model/tool settlement frame off those paths.
+        self.boxed_operation_outcome(completion, settled_effect, op_tx, proof_tx)
+            .await;
+    }
+
+    fn boxed_operation_outcome<'a>(
+        &'a mut self,
+        completion: OperationCompletion,
+        settled_effect: Option<EffectCommitDisposition>,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+        proof_tx: &'a mpsc::Sender<turn::DeferredProofRefresh>,
+    ) -> std::pin::Pin<Box<impl std::future::Future<Output = ()> + Send + 'a>> {
+        Box::pin(self.settle_operation_outcome(completion, settled_effect, op_tx, proof_tx))
+    }
+
+    async fn settle_operation_outcome(
+        &mut self,
+        completion: OperationCompletion,
+        settled_effect: Option<EffectCommitDisposition>,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+        proof_tx: &mpsc::Sender<turn::DeferredProofRefresh>,
+    ) {
+        let op_scope_id = completion.operation.scope_id;
+        let context_ack = completion.context_ack;
         match completion.operation.outcome {
             OperationOutcome::ModelOutput {
                 content,
@@ -1644,7 +1666,7 @@ impl RuntimeActor {
                 // that generic error with the same conservative settlement
                 // envelope used by commit failures before it enters the turn
                 // frame or ToolFinished event.
-                let output = match execution_recovery.as_deref() {
+                let output = match completion.recovery_required.as_deref() {
                     Some(reason) => execution_cleanup_recovery_output(output, reason),
                     None => output,
                 };

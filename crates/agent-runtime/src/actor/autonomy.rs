@@ -827,11 +827,10 @@ impl RuntimeActor {
     /// synthesized, no permission is expanded, and no debit is refunded.
     pub(super) fn review_autonomous_batch<'a>(
         &'a mut self,
-        batch: Option<AutonomousBatchProgress>,
+        batch: AutonomousBatchProgress,
         op_tx: &'a mpsc::Sender<OperationCompletion>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send + 'a>> {
         Box::pin(async move {
-            let Some(batch) = batch else { return false };
             let Some(turn) = self.state.turn.as_mut() else {
                 return false;
             };

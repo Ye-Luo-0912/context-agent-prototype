@@ -818,6 +818,7 @@ fn declared_prefix_change_allowed(
     end: usize,
     evidence_index: Option<usize>,
     evidence_refresh: bool,
+    turn_start: bool,
 ) -> bool {
     let previous_items = wire_input_items(previous);
     let current_items = wire_input_items(current);
@@ -829,7 +830,28 @@ fn declared_prefix_change_allowed(
             || (Some(index) == evidence_index
                 && evidence_refresh
                 && item_text(&current_items[index]).starts_with("SELECTED WORKING CONTEXT"))
+            || (turn_start
+                && index == end
+                && item_text(&previous_items[index]).starts_with("SELECTED WORKING CONTEXT")
+                && newly_retained_user_source(previous, &current_items[index]))
     })
+}
+
+fn newly_retained_user_source(previous: &Value, item: &Value) -> bool {
+    if item["role"] != "user" {
+        return false;
+    }
+    let text = item_text(item);
+    let Some((id, body)) = text
+        .strip_prefix("[user input ")
+        .and_then(|s| s.split_once("]\n"))
+    else {
+        return false;
+    };
+    serde_json::from_value::<agent_contracts::RuntimeInputId>(json!(id)).is_ok()
+        && wire_input_items(previous)
+            .iter()
+            .any(|source| source["role"] == "user" && item_text(source) == body)
 }
 
 #[test]
@@ -846,6 +868,7 @@ fn evidence_refresh_preserves_every_other_declared_prefix_item() {
         &current,
         2,
         Some(1),
+        false,
         false
     ));
     assert!(declared_prefix_change_allowed(
@@ -853,7 +876,8 @@ fn evidence_refresh_preserves_every_other_declared_prefix_item() {
         &current,
         2,
         Some(1),
-        true
+        true,
+        false
     ));
     for index in [0, 2] {
         let mut drift = current.clone();
@@ -863,7 +887,8 @@ fn evidence_refresh_preserves_every_other_declared_prefix_item() {
             &drift,
             2,
             Some(1),
-            true
+            true,
+            false
         ));
     }
     current["input"][1]["content"][0]["text"] = json!("unstructured replacement");
@@ -872,7 +897,8 @@ fn evidence_refresh_preserves_every_other_declared_prefix_item() {
         &current,
         2,
         Some(1),
-        true
+        true,
+        false
     ));
     current["input"].as_array_mut().unwrap().pop();
     assert!(!declared_prefix_change_allowed(
@@ -880,7 +906,30 @@ fn evidence_refresh_preserves_every_other_declared_prefix_item() {
         &current,
         2,
         Some(1),
-        true
+        true,
+        false
+    ));
+}
+
+#[test]
+fn turn_boundary_may_retain_the_previous_user_input_at_the_evidence_breakpoint() {
+    let previous = json!({"input": [
+        {"role":"system","content":"policy"},
+        {"role":"user","content":"SELECTED WORKING CONTEXT old"},
+        {"role":"user","content":"compare the rows"}
+    ]});
+    let mut current = previous.clone();
+    let id = agent_contracts::RuntimeInputId::new();
+    current["input"][1]["content"] = json!(format!("[user input {id}]\ncompare the rows"));
+    assert!(declared_prefix_change_allowed(
+        &previous, &current, 1, None, false, true
+    ));
+    assert!(!declared_prefix_change_allowed(
+        &previous, &current, 1, None, true, false
+    ));
+    current["input"][1]["content"] = json!(format!("[user input {id}]\ndifferent request"));
+    assert!(!declared_prefix_change_allowed(
+        &previous, &current, 1, None, false, true
     ));
 }
 
@@ -1758,6 +1807,7 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
             common_end,
             evidence_index,
             current_is_turn_start || settled_observation,
+            current_is_turn_start,
         );
         if !current_is_turn_start
             && divergence.is_some()
