@@ -1,0 +1,1546 @@
+{
+  "schema": "core-verification-audit-20261125.v1",
+  "audit_date": "2026-11-25",
+  "source": {
+    "base_head": "358116e32891b8608ef3bd01667f89a1feba1c42",
+    "working_tree_manifest_sha256": "aa32aaee3c174d16cfa2f3c2cd29f7e6ec41a2a4d6b1803fb209fcc0488afb23",
+    "manifest_algorithm": "SHA-256 of sorted UTF-8 rows: raw Git mode in octal, SHA-256 of the checked-out file bytes, relative path, newline; fields separated by one space",
+    "files": 8927,
+    "backend_and_test_bytes_rechecked_before_report": true,
+    "core_material_sha256": "f1a311b4d578973deda96e390c2e4ab2adb28fca3f80376d7aa8349e2ef2a055",
+    "desktop_update": {
+      "head": "5a4b377d02f5eb49b8c939ada0aac0b498d3ae5c",
+      "prior_head": "358116e32891b8608ef3bd01667f89a1feba1c42",
+      "snapshot_id": "8cec4cbe95c6e1479561b0f63b21c99b6ba6e5c12808f84b21b2d5f70841b612",
+      "prior_snapshot_id": "aa32aaee3c174d16cfa2f3c2cd29f7e6ec41a2a4d6b1803fb209fcc0488afb23",
+      "changed": [
+        "apps/Agent.Desktop/Infrastructure/SlashCommands.cs",
+        "apps/Agent.Desktop/MainWindow.axaml",
+        "apps/Agent.Desktop/MainWindow.axaml.cs",
+        "apps/Agent.Desktop/SelfCheck/SelfCheckRunner.cs",
+        "apps/Agent.Desktop/ViewModels/MainWindowViewModel.Composer.cs",
+        "apps/Agent.Desktop/ViewModels/MainWindowViewModel.Connection.cs",
+        "apps/Agent.Desktop/ViewModels/MainWindowViewModel.Diagnostics.cs",
+        "apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs",
+        "apps/Agent.Desktop/scripts/README.md"
+      ],
+      "core_and_test_inputs_equal": true
+    },
+    "desktop_cutoff": {
+      "head": "5a4b377d02f5eb49b8c939ada0aac0b498d3ae5c",
+      "snapshot_id": "c21eedc72407b581f66c4ffbaae9991beb66434c88541c88eae1188072629bc9",
+      "prior_snapshot_id": "8cec4cbe95c6e1479561b0f63b21c99b6ba6e5c12808f84b21b2d5f70841b612",
+      "changed": [
+        "apps/Agent.Desktop/MainWindow.axaml",
+        "apps/Agent.Desktop/MainWindow.axaml.cs",
+        "apps/Agent.Desktop/SelfCheck/SelfCheckRunner.cs",
+        "apps/Agent.Desktop/ViewModels/MainWindowViewModel.Composer.cs",
+        "apps/Agent.Desktop/scripts/README.md"
+      ],
+      "captured_files": 8928,
+      "core_and_test_inputs_equal": true
+    },
+    "head_at_evidence_publication": "7a967ef1ad350048ec8cc69fea4fd959356c6f7b",
+    "desktop_changes_observed_after_cutoff": [
+      "apps/Agent.Desktop/docs/UI-ROADMAP.md"
+    ],
+    "static_scope": {
+      "dotnet_files": 70,
+      "dotnet_lines": 30362,
+      "rust_audited_tree_files": 623,
+      "rust_audited_tree_lines": 477936,
+      "script_tree_files": 214,
+      "script_tree_lines": 47036
+    },
+    "rust_workspace_members": 20,
+    "registered_integration_targets": 111,
+    "literal_rust_include_paths_absent_from_checkout": [
+      {
+        "path": "crates/agent-compose/tests/apk_reverse_long_task.rs",
+        "line": 25,
+        "include": "../../../experiment-evidence/tb213-apk-long-task-20261107/task.md"
+      },
+      {
+        "path": "crates/agent-compose/tests/apk_reverse_long_task.rs",
+        "line": 27,
+        "include": "../../../experiment-evidence/tb213-apk-long-task-20261107/review-task.md"
+      }
+    ]
+  },
+  "remote_ci": {
+    "run_id": 45536361942,
+    "head": "358116e32891b8608ef3bd01667f89a1feba1c42",
+    "conclusion": "failure",
+    "jobs": [
+      {
+        "id": 138943814248,
+        "name": "fmt / clippy / build (windows-latest)",
+        "conclusion": "failure",
+        "failed_steps": [
+          "cargo clippy --workspace --all-targets -- -D warnings"
+        ]
+      },
+      {
+        "id": 138943814596,
+        "name": "Python regressions (ubuntu-latest, scripts/tests)",
+        "conclusion": "success",
+        "failed_steps": []
+      },
+      {
+        "id": 138943814606,
+        "name": "Python regressions (windows-latest, scripts/package_endurance_v4/tests)",
+        "conclusion": "success",
+        "failed_steps": []
+      },
+      {
+        "id": 138943814624,
+        "name": "Python regressions (windows-latest, scripts/tests)",
+        "conclusion": "failure",
+        "failed_steps": [
+          "Run local runner and package regressions"
+        ]
+      },
+      {
+        "id": 138943814631,
+        "name": "Python regressions (windows-latest, scripts/package_endurance_v3/tests)",
+        "conclusion": "success",
+        "failed_steps": []
+      },
+      {
+        "id": 138943814639,
+        "name": "fmt / clippy / build (ubuntu-latest)",
+        "conclusion": "failure",
+        "failed_steps": [
+          "cargo clippy --workspace --all-targets -- -D warnings"
+        ]
+      },
+      {
+        "id": 138943814725,
+        "name": "Python regressions (ubuntu-latest, scripts/package_endurance_v4/tests)",
+        "conclusion": "success",
+        "failed_steps": []
+      },
+      {
+        "id": 138943814758,
+        "name": "dotnet (desktop build, client tests)",
+        "conclusion": "success",
+        "failed_steps": []
+      },
+      {
+        "id": 138943814771,
+        "name": "Python regressions (ubuntu-latest, scripts/package_endurance_v3/tests)",
+        "conclusion": "success",
+        "failed_steps": []
+      },
+      {
+        "id": 138943814793,
+        "name": "document consistency",
+        "conclusion": "success",
+        "failed_steps": []
+      },
+      {
+        "id": 138944787739,
+        "name": "test (${{ matrix.os }}, part ${{ matrix.part }})",
+        "conclusion": "skipped",
+        "failed_steps": []
+      }
+    ],
+    "windows_python_summary": [
+      "Ran 601 tests in 316.383s",
+      "FAILED (failures=5, errors=14, skipped=21)"
+    ],
+    "remote_main_at_check": "358116e32891b8608ef3bd01667f89a1feba1c42",
+    "local_desktop_head_checked": "7a967ef1ad350048ec8cc69fea4fd959356c6f7b",
+    "local_desktop_head_run_count_at_check": 0
+  },
+  "windows": {
+    "build_platform": "Windows native",
+    "rust_resource_settings": {
+      "compiler": "1.97.1",
+      "test_threads": 2,
+      "cargo_test_jobs": 2,
+      "min_stack_bytes": 8388608,
+      "profile_debug": 0,
+      "incremental": false
+    },
+    "gates": {
+      "rust-fmt": 0,
+      "shard-coverage": 0,
+      "docs-consistency": 0,
+      "workspace-build": 0,
+      "clippy-all-targets": 101,
+      "workspace-tests": 101,
+      "supplement-clippy": 0,
+      "supplement-optional-target": 0,
+      "dotnet-desktop": 0,
+      "dotnet-client": 0,
+      "extra-tb160_ordinary_control_obeys_failed_management_atomic_write": 3221225725,
+      "extra-variants_cargo_check": 0,
+      "extra-endurance_free_completion_lane_keeps_failed_turn_controls_responsive": 0
+    },
+    "pristine_runnable_remainder": {
+      "passed": 4301,
+      "failed": 12,
+      "ignored": 32
+    },
+    "all_registered_targets_with_two_local_compile_inputs": {
+      "passed": 4302,
+      "failed": 12,
+      "ignored": 33
+    },
+    "crate_test_results": {
+      "agent-capability-process": {
+        "passed": 60,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-conformance": {
+        "passed": 35,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-context-service": {
+        "passed": 34,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-contracts": {
+        "passed": 312,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-core": {
+        "passed": 194,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-eval": {
+        "passed": 232,
+        "failed": 3,
+        "ignored": 1,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-host": {
+        "passed": 42,
+        "failed": 0,
+        "ignored": 1,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-platform-protocol": {
+        "passed": 69,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-process": {
+        "passed": 103,
+        "failed": 0,
+        "ignored": 1,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-replay": {
+        "passed": 63,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-runtime": {
+        "passed": 1338,
+        "failed": 4,
+        "ignored": 3,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-storage": {
+        "passed": 42,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-tui": {
+        "passed": 203,
+        "failed": 3,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-workspace": {
+        "passed": 165,
+        "failed": 0,
+        "ignored": 1,
+        "measured": 0,
+        "filtered": 0
+      },
+      "context-baselines": {
+        "passed": 26,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "context-contextcore": {
+        "passed": 10,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "context-simple": {
+        "passed": 547,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "provider-openai": {
+        "passed": 249,
+        "failed": 0,
+        "ignored": 3,
+        "measured": 0,
+        "filtered": 0
+      },
+      "tool-runtime": {
+        "passed": 423,
+        "failed": 0,
+        "ignored": 6,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-compose": {
+        "passed": 155,
+        "failed": 2,
+        "ignored": 17,
+        "measured": 0,
+        "filtered": 0
+      }
+    },
+    "integration_targets": 111,
+    "withheld_on_pristine": 1,
+    "repo_include_files_in_supplement": {
+      "task.md": {
+        "bytes": 5991,
+        "sha256": "f11420117ec471a403d4e327f69f5ffac47a4c72f1d111b351ae01f0dc0ed424"
+      },
+      "review-task.md": {
+        "bytes": 2286,
+        "sha256": "698aa18ec461fa09f65b6abfb0d0afb3338ffc077667a909eeae48d271aa90a7"
+      }
+    },
+    "failed_initial_cases": [
+      {
+        "case": "hygiene::tests::hygiene_ablation_one_file_body_moves_reread_onto_gc",
+        "target": "agent_eval",
+        "package": "agent-eval",
+        "source_assertion": "crates/agent-eval/src/hygiene.rs:360",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "suite::tests::review_hidden_parent_exit_does_not_leave_pipe_holding_descendants",
+        "target": "agent_eval",
+        "package": "agent-eval",
+        "source_assertion": "crates/agent-eval/src/suite.rs:1001",
+        "isolated_exit": 0,
+        "isolated_one_test": true
+      },
+      {
+        "case": "suite::tests::review_hidden_timeout_ends_the_tree_and_the_pipe_drains",
+        "target": "agent_eval",
+        "package": "agent-eval",
+        "source_assertion": "crates/agent-eval/src/suite.rs:980",
+        "isolated_exit": 0,
+        "isolated_one_test": true
+      },
+      {
+        "case": "a_different_revision_still_reports_the_required_budget_exclusion",
+        "target": "final_pack_body_coverage",
+        "package": "agent-runtime",
+        "source_assertion": "crates/agent-runtime/tests/final_pack_body_coverage.rs:416",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "trimming_a_required_descriptor_keeps_actual_protocol_coverage_without_repacking",
+        "target": "final_pack_body_coverage",
+        "package": "agent-runtime",
+        "source_assertion": "crates/agent-runtime/tests/final_pack_body_coverage.rs:308",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "trimming_a_required_descriptor_preserves_actual_restored_body_coverage",
+        "target": "final_pack_body_coverage",
+        "package": "agent-runtime",
+        "source_assertion": "crates/agent-runtime/tests/final_pack_body_coverage.rs:377",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "complete_snapshots_remove_false_recheck_debt_without_suppressing_real_reads_or_stale_errors",
+        "target": "read_reuse_feedback",
+        "package": "agent-runtime",
+        "source_assertion": "crates/agent-runtime/tests/read_reuse_feedback.rs:61",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "session::tui_e2e::tui_e2e_busy_input_is_queued_named_and_applied",
+        "target": "agent_tui",
+        "package": "agent-tui",
+        "source_assertion": "crates/agent-tui/src/session.rs:1918",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "headless_native_shares_original_failure_fragments_and_fetches_sealed_evidence_after_restore",
+        "target": "native_fact_channel",
+        "package": "agent-tui",
+        "source_assertion": "crates/agent-tui/tests/native_fact_channel.rs:2613",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "direct_chat_goal_regenerates_duplicate_key_arguments_only_with_configured_format_credit",
+        "target": "operator_session",
+        "package": "agent-tui",
+        "source_assertion": "crates/agent-tui/tests/operator_session.rs:642",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "production_trajectory_of_one_task_over_the_local_capture_server",
+        "target": "kv_production_sequence",
+        "package": "agent-compose",
+        "source_assertion": "crates/agent-compose/tests/kv_production_sequence.rs:1537",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "exact_recipe_intervals_and_legacy_absence_cross_real_compose_checkpoint",
+        "target": "native_fact_channel",
+        "package": "agent-compose",
+        "source_assertion": "crates/agent-compose/tests/native_fact_channel.rs:460",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      }
+    ],
+    "python_suites": {
+      "python-runner": {
+        "ran": 601,
+        "status": "FAILED (failures=5, errors=10, skipped=22)"
+      },
+      "python-v3": {
+        "ran": 40,
+        "status": "OK"
+      },
+      "python-v4": {
+        "ran": 31,
+        "status": "OK"
+      },
+      "python-billing": {
+        "ran": 19,
+        "status": "OK"
+      }
+    },
+    "native_quota_opt_ins": [
+      {
+        "case": "native_quota_refuses_other_explicitly_writable_low_integrity_directory",
+        "exit": 0,
+        "passed_one": true
+      },
+      {
+        "case": "windows_quota_is_enforced_by_tool_proof_and_delivery",
+        "exit": 0,
+        "passed_one": true
+      },
+      {
+        "case": "windows_quota_host_crash_reclaims_only_the_dead_mount",
+        "exit": 0,
+        "passed_one": true
+      }
+    ],
+    "package_hashes_checked": 81,
+    "package_smoke_exits": {
+      "no_key": 1,
+      "tui-doctor": 0,
+      "session-help": 0,
+      "host-help": 0,
+      "host-list": 0,
+      "context-eof": 0,
+      "desktop-self-check": 0
+    },
+    "no_key_workspace_files_created": 0,
+    "dotnet": {
+      "sdk": "10.0.301",
+      "passed": 146,
+      "skipped_explicit_live_case": 1,
+      "desktop_headless_assertions_passed": 60
+    },
+    "python_controls": {
+      "pristine_root_and_short_temp": {
+        "win-pristine-no-target": {
+          "code": 1,
+          "tail": [
+            "Ran 7 tests in 0.017s",
+            "",
+            "FAILED (errors=14)"
+          ],
+          "missing_parent": true
+        },
+        "win-pristine-with-target": {
+          "code": 1,
+          "tail": [
+            "Ran 7 tests in 10.842s",
+            "",
+            "FAILED (failures=5)"
+          ],
+          "missing_parent": false
+        },
+        "win-long-temp": {
+          "code": 0,
+          "tail": [
+            "Ran 5 tests in 0.620s",
+            "",
+            "OK"
+          ],
+          "missing_parent": false
+        },
+        "win-short-temp": {
+          "code": 1,
+          "tail": [
+            "Ran 5 tests in 0.675s",
+            "",
+            "FAILED (failures=5)"
+          ],
+          "missing_parent": false
+        },
+        "has_short_alias": true
+      },
+      "d_drive_direct_cli": 1,
+      "explicit_child_environment_on_d_drive": {
+        "tests": 601,
+        "failures": 0,
+        "errors": 0,
+        "skips": 22,
+        "git_with_explicit_env": 36,
+        "seconds": 313.14
+      },
+      "inherited_empty_git_setting": {
+        "before": {
+          "code": 0,
+          "stderr": ""
+        },
+        "after_patch_dict": {
+          "code": 128,
+          "stderr": "error: missing config value GIT_CONFIG_VALUE_0\nfatal: unable to parse command-line config\n"
+        },
+        "after_with_explicit_environment": {
+          "code": 0,
+          "stderr": ""
+        }
+      }
+    },
+    "packaged_endurance": {
+      "read_confined": {
+        "phase": 1,
+        "forwarded_to_supplier": 0,
+        "completed_stages": 0,
+        "loopback_requests": 62,
+        "exit_signed": -1073741790,
+        "hex": "0xC0000022"
+      },
+      "host_control": {
+        "binary_sha256": "b6e2c36ecfbb56466f4b74fdfbb0734d1b3566c9609bf19bf94f5a0edbcbaae1",
+        "loopback_requests": 1024,
+        "cold_restores": 15,
+        "cold_readbacks": 16,
+        "supplier_requests": 0,
+        "historical_and_current_evidence_retrieved": true
+      }
+    },
+    "interpreter_controls": {
+      "identical_grader_outside": 0,
+      "cases": [
+        {
+          "case": "python-version",
+          "limits": true,
+          "ok": false,
+          "exit": -1073741790,
+          "bytes": 0,
+          "sandbox": "windows_offline_read_confined"
+        },
+        {
+          "case": "python-version-no-limits",
+          "limits": false,
+          "ok": false,
+          "exit": -1073741790,
+          "bytes": 0,
+          "sandbox": "windows_offline_read_confined"
+        },
+        {
+          "case": "system-cmd",
+          "limits": true,
+          "ok": false,
+          "exit": 1,
+          "bytes": 478,
+          "sandbox": "windows_offline_read_confined"
+        },
+        {
+          "case": "system-help",
+          "limits": true,
+          "ok": true,
+          "exit": 0,
+          "bytes": 1673,
+          "sandbox": "windows_offline_read_confined"
+        }
+      ]
+    },
+    "desktop_supplement": {
+      "exits": {
+        "updated-desktop-build": 0,
+        "updated-client-tests": 0,
+        "updated-desktop-publish": 0,
+        "updated-desktop-self-check": 0
+      },
+      "host_sha256": "0455139f5898a8fadbc5cff76121a180737145fdd1b2ea8039b4ff173f09c3e4",
+      "self_check_summary": [
+        "合计 66 项断言：通过 66，失败 0。"
+      ]
+    },
+    "desktop_cutoff_supplement": {
+      "exits": {
+        "debug": 0,
+        "tests": 0,
+        "release": 0,
+        "publish": 0,
+        "self-check": 0
+      },
+      "host_sha256": "0455139f5898a8fadbc5cff76121a180737145fdd1b2ea8039b4ff173f09c3e4",
+      "incremental": false,
+      "self_check_summary": [
+        "合计 68 项断言：通过 68，失败 0。"
+      ]
+    },
+    "desktop_cutoff_test_counters": {
+      "total": "147",
+      "executed": "146",
+      "passed": "146",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    }
+  },
+  "linux": {
+    "build_platform": "Ubuntu WSL2 native Linux processes",
+    "rust_resource_settings": {
+      "compiler": "1.97.1",
+      "test_threads": 2,
+      "cargo_test_jobs": 2,
+      "min_stack_bytes": 8388608,
+      "profile_debug": 0,
+      "incremental": false
+    },
+    "gates": {
+      "rust-fmt": 0,
+      "shard-coverage": 0,
+      "docs-consistency": 0,
+      "workspace-build": 0,
+      "clippy-all-targets": 101,
+      "workspace-tests": 101,
+      "supplement-clippy": 0,
+      "supplement-optional-target": 0,
+      "dotnet-desktop": 0,
+      "dotnet-client": 0,
+      "extra-tb160_ordinary_control_obeys_failed_management_atomic_write": 0,
+      "extra-variants_cargo_check": 0,
+      "extra-endurance_free_completion_lane_keeps_failed_turn_controls_responsive": 0
+    },
+    "pristine_runnable_remainder": {
+      "passed": 4334,
+      "failed": 13,
+      "ignored": 30
+    },
+    "all_registered_targets_with_two_local_compile_inputs": {
+      "passed": 4335,
+      "failed": 13,
+      "ignored": 31
+    },
+    "crate_test_results": {
+      "agent-capability-process": {
+        "passed": 60,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-conformance": {
+        "passed": 35,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-context-service": {
+        "passed": 34,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-contracts": {
+        "passed": 312,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-core": {
+        "passed": 194,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-eval": {
+        "passed": 233,
+        "failed": 2,
+        "ignored": 1,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-host": {
+        "passed": 48,
+        "failed": 1,
+        "ignored": 1,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-platform-protocol": {
+        "passed": 69,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-process": {
+        "passed": 121,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-replay": {
+        "passed": 63,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-runtime": {
+        "passed": 1340,
+        "failed": 4,
+        "ignored": 3,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-storage": {
+        "passed": 41,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-tui": {
+        "passed": 203,
+        "failed": 3,
+        "ignored": 1,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-workspace": {
+        "passed": 165,
+        "failed": 0,
+        "ignored": 1,
+        "measured": 0,
+        "filtered": 0
+      },
+      "context-baselines": {
+        "passed": 26,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "context-contextcore": {
+        "passed": 10,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "context-simple": {
+        "passed": 549,
+        "failed": 0,
+        "ignored": 0,
+        "measured": 0,
+        "filtered": 0
+      },
+      "provider-openai": {
+        "passed": 249,
+        "failed": 0,
+        "ignored": 3,
+        "measured": 0,
+        "filtered": 0
+      },
+      "tool-runtime": {
+        "passed": 428,
+        "failed": 0,
+        "ignored": 3,
+        "measured": 0,
+        "filtered": 0
+      },
+      "agent-compose": {
+        "passed": 155,
+        "failed": 3,
+        "ignored": 18,
+        "measured": 0,
+        "filtered": 0
+      }
+    },
+    "integration_targets": 111,
+    "withheld_on_pristine": 1,
+    "repo_include_files_in_supplement": {
+      "task.md": {
+        "bytes": 5991,
+        "sha256": "f11420117ec471a403d4e327f69f5ffac47a4c72f1d111b351ae01f0dc0ed424"
+      },
+      "review-task.md": {
+        "bytes": 2286,
+        "sha256": "698aa18ec461fa09f65b6abfb0d0afb3338ffc077667a909eeae48d271aa90a7"
+      }
+    },
+    "failed_initial_cases": [
+      {
+        "case": "hygiene::tests::hygiene_ablation_one_file_body_moves_reread_onto_gc",
+        "target": "agent_eval",
+        "package": "agent-eval",
+        "source_assertion": "crates/agent-eval/src/hygiene.rs:360",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "suite::tests::harvested_seed_fails_and_expected_passes",
+        "target": "agent_eval",
+        "package": "agent-eval",
+        "source_assertion": "crates/agent-eval/src/suite.rs:1270",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "unix_socket_procvar_two_real_host_processes_restore_one_task",
+        "target": "host_process_variant",
+        "package": "agent-host",
+        "source_assertion": "crates/agent-host/tests/host_process_variant.rs:1279",
+        "isolated_exit": 0,
+        "isolated_one_test": true
+      },
+      {
+        "case": "trimming_a_required_descriptor_keeps_actual_protocol_coverage_without_repacking",
+        "target": "final_pack_body_coverage",
+        "package": "agent-runtime",
+        "source_assertion": "crates/agent-runtime/tests/final_pack_body_coverage.rs:308",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "a_different_revision_still_reports_the_required_budget_exclusion",
+        "target": "final_pack_body_coverage",
+        "package": "agent-runtime",
+        "source_assertion": "crates/agent-runtime/tests/final_pack_body_coverage.rs:416",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "trimming_a_required_descriptor_preserves_actual_restored_body_coverage",
+        "target": "final_pack_body_coverage",
+        "package": "agent-runtime",
+        "source_assertion": "crates/agent-runtime/tests/final_pack_body_coverage.rs:377",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "complete_snapshots_remove_false_recheck_debt_without_suppressing_real_reads_or_stale_errors",
+        "target": "read_reuse_feedback",
+        "package": "agent-runtime",
+        "source_assertion": "crates/agent-runtime/tests/read_reuse_feedback.rs:61",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "session::tui_e2e::tui_e2e_busy_input_is_queued_named_and_applied",
+        "target": "agent_tui",
+        "package": "agent-tui",
+        "source_assertion": "crates/agent-tui/src/session.rs:1918",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "headless_native_shares_original_failure_fragments_and_fetches_sealed_evidence_after_restore",
+        "target": "native_fact_channel",
+        "package": "agent-tui",
+        "source_assertion": "crates/agent-tui/tests/native_fact_channel.rs:2613",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "direct_chat_goal_regenerates_duplicate_key_arguments_only_with_configured_format_credit",
+        "target": "operator_session",
+        "package": "agent-tui",
+        "source_assertion": "crates/agent-tui/tests/operator_session.rs:642",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "project_memory::explicit_project_memory_request_finds_and_uses_evidence_after_a_stale_first_page",
+        "target": "coding_revision_completion",
+        "package": "agent-compose",
+        "source_assertion": "crates/agent-compose/tests/coding_revision/project_memory.rs:430",
+        "isolated_exit": 0,
+        "isolated_one_test": true
+      },
+      {
+        "case": "production_trajectory_of_one_task_over_the_local_capture_server",
+        "target": "kv_production_sequence",
+        "package": "agent-compose",
+        "source_assertion": "crates/agent-compose/tests/kv_production_sequence.rs:1537",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      },
+      {
+        "case": "exact_recipe_intervals_and_legacy_absence_cross_real_compose_checkpoint",
+        "target": "native_fact_channel",
+        "package": "agent-compose",
+        "source_assertion": "crates/agent-compose/tests/native_fact_channel.rs:460",
+        "isolated_exit": 101,
+        "isolated_one_test": true
+      }
+    ],
+    "python_suites": {
+      "python-runner": {
+        "ran": 601,
+        "status": "OK (skipped=36)"
+      },
+      "python-v3": {
+        "ran": 40,
+        "status": "OK (skipped=1)"
+      },
+      "python-v4": {
+        "ran": 31,
+        "status": "OK"
+      },
+      "python-billing": {
+        "ran": 19,
+        "status": "OK"
+      }
+    },
+    "native_quota_opt_ins": [
+      {
+        "case": "verification_scratch_quota_caps_multiple_files_and_cleans_up",
+        "exit": 0,
+        "passed_one": true
+      },
+      {
+        "case": "delegated_cgroup_applies_resource_limits_to_all_verification_paths",
+        "exit": 0,
+        "passed_one": true
+      },
+      {
+        "case": "verification_host_crash_recovers_only_the_dead_sessions_resources",
+        "exit": 0,
+        "passed_one": true
+      }
+    ],
+    "package_hashes_checked": 81,
+    "package_smoke_exits": {
+      "no_key": 1,
+      "tui-doctor": 0,
+      "session-help": 0,
+      "host-help": 0,
+      "host-list": 0,
+      "context-eof": 0,
+      "desktop-self-check": 0
+    },
+    "no_key_workspace_files_created": 0,
+    "dotnet": {
+      "sdk": "10.0.301",
+      "passed": 146,
+      "skipped_explicit_live_case": 1,
+      "desktop_headless_assertions_passed": 60
+    },
+    "node_path_control": {
+      "version": "v22.22.1",
+      "exit": 0
+    },
+    "packaged_endurance": {
+      "read_confined": {
+        "binary_sha256": "c56152d30675db37884cf5893a7d671681108203a26dfe98e53811d021a23abb",
+        "loopback_requests": 1024,
+        "cold_restores": 15,
+        "cold_readbacks": 16,
+        "supplier_requests": 0,
+        "historical_and_current_evidence_retrieved": true
+      }
+    },
+    "desktop_supplement": {
+      "exits": {
+        "updated-desktop-build": 0,
+        "updated-client-tests": 0,
+        "updated-desktop-publish": 0,
+        "updated-desktop-self-check": 0
+      },
+      "host_sha256": "ac129472664aa85c4c19fd659ceaf24995239a294af21a7449f12c5918dfcd10",
+      "self_check_summary": [
+        "合计 66 项断言：通过 66，失败 0。"
+      ]
+    },
+    "desktop_cutoff_supplement": {
+      "exits": {
+        "debug": 0,
+        "tests": 0,
+        "release": 0,
+        "publish": 0,
+        "self-check": 0
+      },
+      "host_sha256": "ac129472664aa85c4c19fd659ceaf24995239a294af21a7449f12c5918dfcd10",
+      "incremental": false,
+      "self_check_summary": [
+        "合计 68 项断言：通过 68，失败 0。"
+      ]
+    },
+    "desktop_cutoff_test_counters": {
+      "total": "147",
+      "executed": "146",
+      "passed": "146",
+      "failed": "0",
+      "error": "0",
+      "timeout": "0",
+      "aborted": "0",
+      "inconclusive": "0",
+      "passedButRunAborted": "0",
+      "notRunnable": "0",
+      "notExecuted": "0",
+      "disconnected": "0",
+      "warning": "0",
+      "completed": "0",
+      "inProgress": "0",
+      "pending": "0"
+    }
+  },
+  "probes": {
+    "final_pack": [
+      {
+        "rows": 1,
+        "historical_revision_different": false,
+        "window_delta": 0,
+        "input_allowance": 1231,
+        "actual_sent_estimate": 920,
+        "wide_frame_estimate": 1153,
+        "body_complete_line_visible": false,
+        "ack_covers_current_file": false,
+        "required_misses": [
+          "BudgetExcluded"
+        ],
+        "repacks": 0
+      },
+      {
+        "rows": 1,
+        "historical_revision_different": true,
+        "window_delta": 0,
+        "input_allowance": 1231,
+        "actual_sent_estimate": 920,
+        "wide_frame_estimate": 1153,
+        "body_complete_line_visible": false,
+        "ack_covers_current_file": false,
+        "required_misses": [
+          "BudgetExcluded"
+        ],
+        "repacks": 0
+      },
+      {
+        "rows": 1,
+        "historical_revision_different": false,
+        "window_delta": 256,
+        "input_allowance": 1487,
+        "actual_sent_estimate": 1235,
+        "wide_frame_estimate": 1153,
+        "body_complete_line_visible": true,
+        "ack_covers_current_file": true,
+        "required_misses": [],
+        "repacks": 0
+      },
+      {
+        "rows": 1,
+        "historical_revision_different": false,
+        "window_delta": -200,
+        "input_allowance": 1031,
+        "actual_sent_estimate": 920,
+        "wide_frame_estimate": 1153,
+        "body_complete_line_visible": false,
+        "ack_covers_current_file": false,
+        "required_misses": [
+          "BudgetExcluded"
+        ],
+        "repacks": 0
+      },
+      {
+        "rows": 1,
+        "historical_revision_different": false,
+        "window_delta": 2048,
+        "input_allowance": 3279,
+        "actual_sent_estimate": 1153,
+        "wide_frame_estimate": 1153,
+        "body_complete_line_visible": true,
+        "ack_covers_current_file": true,
+        "required_misses": [],
+        "repacks": 0
+      },
+      {
+        "rows": 8,
+        "historical_revision_different": false,
+        "window_delta": 0,
+        "input_allowance": 1542,
+        "actual_sent_estimate": 920,
+        "wide_frame_estimate": 1592,
+        "body_complete_line_visible": false,
+        "ack_covers_current_file": false,
+        "required_misses": [
+          "BudgetExcluded"
+        ],
+        "repacks": 0
+      },
+      {
+        "rows": 8,
+        "historical_revision_different": true,
+        "window_delta": 0,
+        "input_allowance": 1542,
+        "actual_sent_estimate": 920,
+        "wide_frame_estimate": 1592,
+        "body_complete_line_visible": false,
+        "ack_covers_current_file": false,
+        "required_misses": [
+          "BudgetExcluded"
+        ],
+        "repacks": 0
+      },
+      {
+        "rows": 8,
+        "historical_revision_different": false,
+        "window_delta": 256,
+        "input_allowance": 1798,
+        "actual_sent_estimate": 1592,
+        "wide_frame_estimate": 1592,
+        "body_complete_line_visible": true,
+        "ack_covers_current_file": true,
+        "required_misses": [],
+        "repacks": 0
+      },
+      {
+        "rows": 8,
+        "historical_revision_different": false,
+        "window_delta": -200,
+        "input_allowance": 1342,
+        "actual_sent_estimate": 920,
+        "wide_frame_estimate": 1592,
+        "body_complete_line_visible": false,
+        "ack_covers_current_file": false,
+        "required_misses": [
+          "BudgetExcluded"
+        ],
+        "repacks": 0
+      },
+      {
+        "rows": 8,
+        "historical_revision_different": false,
+        "window_delta": 2048,
+        "input_allowance": 3590,
+        "actual_sent_estimate": 1592,
+        "wide_frame_estimate": 1592,
+        "body_complete_line_visible": true,
+        "ack_covers_current_file": true,
+        "required_misses": [],
+        "repacks": 0
+      }
+    ],
+    "cache_wire_R4": {
+      "evidence_index": 5,
+      "old_body_anywhere": false,
+      "items_with_old_body": [],
+      "path_in_external_ref_block": true
+    },
+    "zero_ack_replay": {
+      "fixture": "zero-ack.ndjson",
+      "fixture_sha256": "5db3e4036f9f110cad34aad8ca0d030b3787c05a92e917a476c8cee8d9e1fbde",
+      "cases": [
+        {
+          "mode": "rejected",
+          "terminals": [
+            "turn_failed",
+            "turn_failed"
+          ],
+          "prepared": 2,
+          "acks": 0,
+          "selected_counts": [
+            0,
+            0
+          ],
+          "explicit_markers": 1,
+          "model_starts": 2,
+          "replay_code": 0,
+          "replay_consumption": [
+            "replay: consumed 46 events | 2 turns | 0 tool rounds | 2 snapshot builds",
+            "  consumed by turns: 2"
+          ],
+          "recover_code": 0,
+          "recover_notes": [
+            "recovery replay: run aabc17ee-0738-4d45-9e1e-ab72642e9af3 | 46 events | seq contiguous: yes",
+            "durability barrier: last committed seq = 2",
+            "  no turn-commit failure in this trace",
+            "action batches: every started batch settled",
+            "rebuilt context: total=0 active=0 cooling=0 archived=0 resident=0 bytes=0 warm=0 cold=0 external=0 | turn=0 event_seq=0"
+          ],
+          "supplier_calls": 0
+        },
+        {
+          "mode": "accepted",
+          "terminals": [
+            "turn_completed",
+            "turn_completed"
+          ],
+          "prepared": 3,
+          "acks": 3,
+          "selected_counts": [
+            0,
+            0,
+            1
+          ],
+          "explicit_markers": 3,
+          "model_starts": 3,
+          "replay_code": 0,
+          "replay_consumption": [
+            "replay: consumed 68 events | 2 turns | 0 tool rounds | 3 snapshot builds",
+            "  consumed by turns: 2"
+          ],
+          "recover_code": 0,
+          "recover_notes": [
+            "recovery replay: run af1c0b83-a828-4c47-9651-d122d321c2e5 | 68 events | seq contiguous: yes",
+            "durability barrier: last committed seq = 66",
+            "  no turn-commit failure in this trace",
+            "action batches: every started batch settled",
+            "rebuilt context: total=4 active=2 cooling=2 archived=0 resident=4 bytes=177 warm=0 cold=0 external=0 | turn=2 event_seq=19"
+          ],
+          "supplier_calls": 0
+        }
+      ]
+    },
+    "mixed_failure_scope": [
+      {
+        "case": "required-first",
+        "checks": [
+          [
+            "audit.required",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ]
+        ],
+        "durable_status": [
+          "active"
+        ],
+        "points_at_optional_as_delivery_blocker": true,
+        "supplier_requests": 0
+      },
+      {
+        "case": "required-last",
+        "checks": [
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.required",
+            false
+          ]
+        ],
+        "durable_status": [
+          "active"
+        ],
+        "points_at_optional_as_delivery_blocker": false,
+        "supplier_requests": 0
+      },
+      {
+        "case": "required-covered",
+        "checks": [
+          [
+            "audit.required",
+            true
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ],
+          [
+            "audit.optional",
+            false
+          ]
+        ],
+        "durable_status": [
+          "completed"
+        ],
+        "points_at_optional_as_delivery_blocker": false,
+        "supplier_requests": 0
+      }
+    ],
+    "path_only_residency": [
+      {
+        "in_process": {
+          "matched_window": "previously-selected",
+          "other_window": "first-read",
+          "path_only": "previously-selected"
+        },
+        "sidecar": {
+          "matched_window": "previously-selected",
+          "other_window": "first-read",
+          "path_only": "first-read"
+        }
+      }
+    ],
+    "format_credit": [
+      {
+        "provider_format_credit": false,
+        "completed": true,
+        "physical_loopback_calls": 4,
+        "runtime_decisions": 4,
+        "transport_recoveries": 0,
+        "fully_reported_attempts": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "result_file_correct": true
+      },
+      {
+        "provider_format_credit": true,
+        "completed": true,
+        "physical_loopback_calls": 4,
+        "runtime_decisions": 3,
+        "transport_recoveries": 0,
+        "fully_reported_attempts": [
+          2,
+          1,
+          1
+        ],
+        "result_file_correct": true
+      }
+    ],
+    "real_recipe_pass_projection": {
+      "tool_ok": true,
+      "stable": true,
+      "old_literal_present": false,
+      "new_current_recipe_line": [
+        "Recipe \"native.pass\" @\"v1\" pass scope=\"unbound\" \"native successful fixture\""
+      ]
+    },
+    "tui_busy_input": {
+      "second_request_has_correction": true,
+      "same_task": true,
+      "terminals": [
+        "turn_cancelled",
+        "turn_completed"
+      ]
+    },
+    "fragment_control": {
+      "verified_slices": [
+        {
+          "full": 1997,
+          "part": "tail",
+          "remaining": 124,
+          "start": 1803,
+          "stop": 1873,
+          "verified_original_slice": true
+        },
+        {
+          "full": 1997,
+          "part": "tail",
+          "remaining": 124,
+          "start": 1803,
+          "stop": 1873,
+          "verified_original_slice": true
+        }
+      ],
+      "slice_checked_restore_test_exit": 0
+    },
+    "read_feedback_without_old_wording": {
+      "remaining_original_assertions_exit": 0
+    }
+  },
+  "supplier": {
+    "fresh_paid_calls": 0,
+    "prior_csv_matched_arms": {
+      "baseline": {
+        "correct_deliveries": 2,
+        "samples": 2,
+        "requests": 12,
+        "to_trusted_pass": [
+          5,
+          4
+        ],
+        "first_relevant_read": [
+          {
+            "decision": 1,
+            "path": "billing.py"
+          },
+          {
+            "decision": 1,
+            "path": "adapters.json"
+          }
+        ],
+        "repeated_exact_reads": 0,
+        "post_seed_failed_checks": 0,
+        "lanes": {
+          "opencode-go": {
+            "allowance": "0.00532708",
+            "cache_eligible_input": 112443,
+            "cache_read_tokens": 65536,
+            "input_tokens": 112443,
+            "list_cost": "0.00887844",
+            "output_tokens": 2743,
+            "requests": 12,
+            "cache_percent": 58.28
+          }
+        }
+      },
+      "scoped": {
+        "correct_deliveries": 2,
+        "samples": 2,
+        "requests": 14,
+        "to_trusted_pass": [
+          6,
+          4
+        ],
+        "first_relevant_read": [
+          {
+            "decision": 1,
+            "path": "billing.py"
+          },
+          {
+            "decision": 1,
+            "path": "billing.py"
+          }
+        ],
+        "repeated_exact_reads": 0,
+        "post_seed_failed_checks": 0,
+        "lanes": {
+          "opencode-go": {
+            "allowance": "0.00647124",
+            "cache_eligible_input": 130573,
+            "cache_read_tokens": 73088,
+            "input_tokens": 130573,
+            "list_cost": "0.01078540",
+            "output_tokens": 3239,
+            "requests": 14,
+            "cache_percent": 55.97
+          }
+        }
+      }
+    }
+  },
+  "logs": {
+    "windows": "C:\\Users\\Ye_Luo\\.cache\\context-agent-core-audit-cqwaisfg",
+    "wsl": "/home/ye_luo/.cache/context-agent-core-audit-cqwaisfg"
+  }
+}

@@ -5,6 +5,20 @@ use super::ExecutionState;
 const MAX_CONSECUTIVE: u8 = 3;
 const MAX_WINDOW_ATTEMPTS: usize = 8;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ModelOutputRejection {
+    #[default]
+    OutputLimit,
+    MalformedToolCall,
+}
+
+impl ModelOutputRejection {
+    fn is_output_limit(&self) -> bool {
+        *self == Self::OutputLimit
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VerifiedRecoveryWindow {
@@ -17,6 +31,8 @@ struct VerifiedRecoveryWindow {
 pub struct ModelOutputRecovery {
     attempts: usize,
     consecutive: u8,
+    #[serde(default, skip_serializing_if = "ModelOutputRejection::is_output_limit")]
+    last_rejection: ModelOutputRejection,
     /// High-water mark even when an older workspace is restored.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     verified_window: Option<VerifiedRecoveryWindow>,
@@ -35,13 +51,17 @@ impl ExecutionState {
         .then_some(self.workspace_revision)
     }
 
-    pub(crate) fn reserve_output_limit_recovery(&mut self) -> bool {
+    pub(crate) fn reserve_model_output_recovery(
+        &mut self,
+        rejection: ModelOutputRejection,
+    ) -> bool {
         let verified = self.verified_output_workspace();
         let state = self
             .model_output_recovery
             .get_or_insert_with(Default::default);
         if state.attempts >= crate::autonomy::MAX_AUTONOMOUS_DECISIONS
             || state.consecutive >= MAX_CONSECUTIVE
+            || (rejection == ModelOutputRejection::MalformedToolCall && state.consecutive != 0)
         {
             return false;
         }
@@ -67,12 +87,14 @@ impl ExecutionState {
         }
         state.attempts += 1;
         state.consecutive += 1;
+        state.last_rejection = rejection;
         true
     }
 
     pub(crate) fn settle_output_limit_recovery(&mut self) {
         if let Some(state) = self.model_output_recovery.as_mut() {
             state.consecutive = 0;
+            state.last_rejection = ModelOutputRejection::OutputLimit;
         }
     }
 
@@ -81,6 +103,13 @@ impl ExecutionState {
             let state = self
                 .model_output_recovery
                 .get_or_insert_with(Default::default);
+            if current.consecutive > state.consecutive
+                || (current.consecutive > 0
+                    && current.consecutive == state.consecutive
+                    && current.attempts >= state.attempts)
+            {
+                state.last_rejection = current.last_rejection;
+            }
             state.attempts = state.attempts.max(current.attempts);
             state.consecutive = state.consecutive.max(current.consecutive);
             if let Some(live_window) = &current.verified_window {
@@ -107,6 +136,11 @@ impl ExecutionState {
             .model_output_recovery
             .as_ref()
             .filter(|state| state.consecutive > 0)?;
+        if state.last_rejection == ModelOutputRejection::MalformedToolCall {
+            return Some(
+                "MODEL TOOL CALL RECOVERY: The previous response had malformed tool arguments. No tool calls from that response were executed. Continue from the accepted observations and original directive. If using tools, send complete JSON objects with unique keys.".into(),
+            );
+        }
         let next = report_chars.map_or(
             "Continue from the accepted observations. Use a complete small response or scoped patch. Split long edits into bounded parts.".into(),
             |chars| format!(
@@ -128,6 +162,8 @@ impl ExecutionState {
                 || state.attempts > crate::autonomy::MAX_AUTONOMOUS_DECISIONS
                 || state.consecutive > MAX_CONSECUTIVE
                 || usize::from(state.consecutive) > state.attempts
+                || (state.last_rejection == ModelOutputRejection::MalformedToolCall
+                    && state.consecutive != 1)
                 || state.verified_window.as_ref().map_or(
                     state.attempts > MAX_WINDOW_ATTEMPTS,
                     |window| {
@@ -154,6 +190,7 @@ impl ModelOutputRecovery {
 mod tests {
     use super::*;
     use crate::execution::state::{VerificationFact, VerificationRecipeObservation};
+    use ModelOutputRejection::{MalformedToolCall, OutputLimit};
     use agent_contracts::{ContentDigest, VerificationProbe};
 
     fn set_verified_workspace(state: &mut ExecutionState, workspace_revision: u64) {
@@ -193,19 +230,19 @@ mod tests {
     fn output_recovery_streak_and_total_survive_roundtrip_without_new_credit() {
         let mut state = ExecutionState::default();
         for _ in 0..3 {
-            assert!(state.reserve_output_limit_recovery());
+            assert!(state.reserve_model_output_recovery(OutputLimit));
         }
-        assert!(!state.reserve_output_limit_recovery());
+        assert!(!state.reserve_model_output_recovery(OutputLimit));
         let mut state: ExecutionState =
             serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
-        assert!(!state.reserve_output_limit_recovery());
+        assert!(!state.reserve_model_output_recovery(OutputLimit));
         for _ in 3..8 {
             state.settle_output_limit_recovery();
             assert!(state.output_limit_recovery_note(None).is_none());
-            assert!(state.reserve_output_limit_recovery());
+            assert!(state.reserve_model_output_recovery(OutputLimit));
         }
         state.settle_output_limit_recovery();
-        assert!(!state.reserve_output_limit_recovery());
+        assert!(!state.reserve_model_output_recovery(OutputLimit));
         state.validate_output_limit_recovery().unwrap();
     }
 
@@ -227,7 +264,7 @@ mod tests {
     #[test]
     fn a_short_recipe_report_is_optional_after_a_rejected_response() {
         let mut state = ExecutionState::default();
-        assert!(state.reserve_output_limit_recovery());
+        assert!(state.reserve_model_output_recovery(OutputLimit));
         let note = state.output_limit_recovery_note(Some(512)).unwrap();
         assert!(note.contains("If the current recipe results cover the request"));
         assert!(note.contains("512 characters"));
@@ -243,23 +280,45 @@ mod tests {
     }
 
     #[test]
+    fn malformed_tool_arguments_share_the_bounded_recovery_window_after_restore() {
+        let mut state = ExecutionState::default();
+        assert!(state.reserve_model_output_recovery(MalformedToolCall));
+        let mut restored: ExecutionState =
+            serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
+        restored.validate_output_limit_recovery().unwrap();
+        assert!(!restored.reserve_model_output_recovery(MalformedToolCall));
+        assert!(
+            restored
+                .output_limit_recovery_note(Some(512))
+                .unwrap()
+                .contains("MODEL TOOL CALL RECOVERY")
+        );
+        restored.settle_output_limit_recovery();
+        for _ in 1..MAX_WINDOW_ATTEMPTS {
+            assert!(restored.reserve_model_output_recovery(OutputLimit));
+            restored.settle_output_limit_recovery();
+        }
+        assert!(!restored.reserve_model_output_recovery(MalformedToolCall));
+    }
+
+    #[test]
     fn verified_workspace_advances_recovery_without_refunding_lifetime_spend() {
         let mut state = ExecutionState::default();
         set_verified_workspace(&mut state, 1);
         for _ in 0..MAX_WINDOW_ATTEMPTS {
-            assert!(state.reserve_output_limit_recovery());
+            assert!(state.reserve_model_output_recovery(OutputLimit));
             state.settle_output_limit_recovery();
         }
         let mut older = state.clone();
-        assert!(!state.reserve_output_limit_recovery());
+        assert!(!state.reserve_model_output_recovery(OutputLimit));
         state.workspace_revision = 2;
         assert!(
-            !state.reserve_output_limit_recovery(),
+            !state.reserve_model_output_recovery(OutputLimit),
             "an unverified write"
         );
 
         set_verified_workspace(&mut state, 2);
-        assert!(state.reserve_output_limit_recovery());
+        assert!(state.reserve_model_output_recovery(OutputLimit));
         let state: ExecutionState =
             serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
         assert!(
@@ -272,17 +331,17 @@ mod tests {
 
         older.merge_live_output_recovery(&state);
         assert!(
-            !older.reserve_output_limit_recovery(),
+            !older.reserve_model_output_recovery(OutputLimit),
             "an older checkpoint"
         );
         older.settle_output_limit_recovery();
         set_verified_workspace(&mut older, 2);
         for _ in 1..MAX_WINDOW_ATTEMPTS {
-            assert!(older.reserve_output_limit_recovery());
+            assert!(older.reserve_model_output_recovery(OutputLimit));
             older.settle_output_limit_recovery();
         }
         assert!(
-            !older.reserve_output_limit_recovery(),
+            !older.reserve_model_output_recovery(OutputLimit),
             "rechecking the same workspace"
         );
     }

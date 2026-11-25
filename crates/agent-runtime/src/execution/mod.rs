@@ -56,6 +56,7 @@ pub mod memo;
 mod needs;
 mod output_limit;
 pub use output_limit::ModelOutputRecovery;
+pub(crate) use output_limit::ModelOutputRejection;
 mod repair;
 pub use repair::RepairFocus;
 #[cfg(test)]

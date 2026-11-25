@@ -744,6 +744,7 @@ impl RuntimeActor {
                         outcome: OperationOutcome::Completed,
                     },
                     kind: OpKind::Gc,
+                    malformed_model_tool_call: false,
                     effect: None,
                     lease: None,
                     effect_id: None,

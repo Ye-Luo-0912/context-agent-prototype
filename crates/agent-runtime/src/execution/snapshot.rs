@@ -32,6 +32,7 @@ pub struct RoundExecutionSnapshot {
     pub foreground_resources: Vec<ResourceKey>,
     pub verification: VerificationProjection,
     pub needs: RoundNeeds,
+    pub(crate) failed_recipe: Option<RecipeFailureFollowUp>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +43,22 @@ pub(crate) struct RecipeFailureFollowUp {
     pub current_world: u64,
     pub excerpt: Option<String>,
     pub artifact: String,
+    pub matching_captures: usize,
+    pub first_checked_world: u64,
+}
+
+impl RecipeFailureFollowUp {
+    pub(super) fn repetition_warning(&self) -> Option<String> {
+        (self.matching_captures >= 2 && self.excerpt.is_some()).then(|| {
+            format!(
+                "REPEATED RECIPE FAILURE {}: {} independent captures returned the same counterexample at checked workspace revisions {} through {}. The open question is what produced that result. Use the captured failure and choose an observation whose outcome would distinguish plausible explanations. After a relevant change, rerun the applicable check to measure what changed. Preserve behavior covered by passing checks.",
+                serde_json::json!(agent_contracts::bounded_preview(&self.recipe_id, 48)),
+                self.matching_captures,
+                self.first_checked_world,
+                self.observed_world,
+            )
+        })
+    }
 }
 
 impl RoundExecutionSnapshot {
@@ -76,7 +93,14 @@ impl RoundExecutionSnapshot {
             working_set.push(&anchor.next_action);
             working_set.extend(anchor.open_loops.iter().map(String::as_str));
         }
-        let mut progress = state.view_for_working_set(&working_set);
+        let failed_recipe = task_verification
+            .as_deref()
+            .and_then(|scope| scoped_recipe_failure(state, scope));
+        let mut progress = state.view_for_working_set(
+            &working_set,
+            failed_recipe.as_ref(),
+            task_verification.as_deref(),
+        );
         progress.task_verification = task_verification;
         Self {
             // The round snapshot is the model frame's progress source. The
@@ -99,23 +123,28 @@ impl RoundExecutionSnapshot {
                 state.has_failures(),
                 has_external_context,
             ),
+            failed_recipe,
         }
     }
+}
 
-    pub(crate) fn failed_recipe(&self, state: &ExecutionState) -> Option<RecipeFailureFollowUp> {
-        use VerificationProgressState as State;
-        let scope = self.progress.task_verification.as_ref()?;
-        state.recipe_failure_follow_up().filter(|failure| {
-            if scope.criteria.is_empty() {
-                return !scope.recipes.iter().any(|row| row.state == State::Current);
-            }
-            scope.recipes.iter().any(|recipe| {
-                recipe.recipe_id == failure.recipe_id
-                    && scope.criteria.iter().any(|criterion| {
+fn scoped_recipe_failure(
+    state: &ExecutionState,
+    scope: &TaskVerificationView,
+) -> Option<RecipeFailureFollowUp> {
+    use VerificationProgressState as State;
+    if scope.criteria.is_empty() && scope.recipes.iter().any(|row| row.state == State::Current) {
+        return None;
+    }
+    state.recipe_failure_follow_up(|probe| {
+        scope.recipes.iter().any(|recipe| {
+            recipe.recipe_id == probe.recipe_id
+                && recipe.revision == probe.recipe_revision
+                && (scope.criteria.is_empty()
+                    || scope.criteria.iter().any(|criterion| {
                         recipe.domain.as_deref() == Some(criterion.domain.as_str())
                             && criterion.state != State::Current
-                    })
-            })
+                    }))
         })
-    }
+    })
 }

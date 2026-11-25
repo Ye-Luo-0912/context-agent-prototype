@@ -5,9 +5,9 @@ use std::path::Path;
 use agent_contracts::{
     ArtifactLocator, ContentDigest, EvidenceValidity, ExecutionEvidence, FileBodyWindow,
     FrontierDelta, MAX_FOREGROUND_RESOURCES, MAX_TASK_ANCHOR_ITEM_CHARS, NegativeFactEventKind,
-    ResourceFreshness, ResourceKey, TaskProgressView, ToolExecutionAttribution,
-    ToolExecutionPurpose, ToolFailureClass, ToolFailureDomain, ToolOutput,
-    VerificationPassEventKind, path_exactly_in_directive,
+    ResourceFreshness, ResourceKey, TaskProgressView, TaskVerificationView,
+    ToolExecutionAttribution, ToolExecutionPurpose, ToolFailureClass, ToolFailureDomain,
+    ToolOutput, VerificationPassEventKind, VerificationProbe, path_exactly_in_directive,
 };
 #[cfg(test)]
 use agent_contracts::{ToolResultDisposition, TurnFrame, TurnFrameStep};
@@ -1152,16 +1152,9 @@ impl ExecutionState {
                     "process.run" | "shell.exec" => {
                         !retain_settled_probes || row.turn > verified_step
                     }
-                    "verify.run" => !self.verifications.iter().any(|fact| {
-                        !fact.ok
-                            && fact.recipe_observation.as_ref().is_some_and(|observation| {
-                                observation.read_only_failure_witness == Some(witness)
-                            })
-                            && fact
-                                .recipe_provenance
-                                .as_ref()
-                                .is_some_and(&outside_required_domains)
-                    }),
+                    "verify.run" => {
+                        !self.read_only_recipe_witness_matches(witness, &outside_required_domains)
+                    }
                     _ => true,
                 }
             })
@@ -1252,34 +1245,75 @@ impl ExecutionState {
         })
     }
 
-    pub(super) fn recipe_failure_follow_up(&self) -> Option<super::RecipeFailureFollowUp> {
-        self.verifications.iter().rev().find_map(|fact| {
-            let (observed, _, _) = fact.comparable_failure()?;
-            if fact.anchor_revision != self.verification.spec_revision
-                || fact.directive_revision != self.directive_revision
-                || !self.is_latest_recipe_result(fact)
-            {
-                return None;
-            }
-            let excerpt = if fact.workspace_revision == self.workspace_revision {
-                if !self.verification_fact_basis_is_current(fact) {
+    pub(super) fn recipe_failure_follow_up(
+        &self,
+        in_scope: impl Fn(&VerificationProbe) -> bool,
+    ) -> Option<super::RecipeFailureFollowUp> {
+        self.verifications
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(index, fact)| {
+                let (observed, exit, digest) = fact.comparable_failure()?;
+                if !in_scope(&observed.probe)
+                    || fact.anchor_revision != self.verification.spec_revision
+                    || fact.directive_revision != self.directive_revision
+                    || !self.is_latest_recipe_result(fact)
+                {
                     return None;
                 }
-                Some(observed.failure_excerpt.clone()?)
-            } else if fact.workspace_revision < self.workspace_revision {
-                None
-            } else {
-                return None;
-            };
-            Some(super::RecipeFailureFollowUp {
-                recipe_id: observed.probe.recipe_id.clone(),
-                recipe_revision: observed.probe.recipe_revision.clone(),
-                observed_world: fact.workspace_revision,
-                current_world: self.workspace_revision,
-                excerpt,
-                artifact: fact.evidence_ref.clone()?,
+                let excerpt = if fact.workspace_revision == self.workspace_revision {
+                    if !self.verification_fact_basis_is_current(fact) {
+                        return None;
+                    }
+                    Some(observed.failure_excerpt.clone()?)
+                } else if fact.workspace_revision < self.workspace_revision {
+                    None
+                } else {
+                    return None;
+                };
+                let mut witnesses = vec![observed.read_only_failure_witness.as_ref()?];
+                let mut first_checked_world = fact.workspace_revision;
+                // Only consecutive, independently captured results of this
+                // recipe count. Reads and other recipes cannot hide a repeat.
+                if excerpt.is_some() {
+                    for prior in self.verifications[..index]
+                        .iter()
+                        .rev()
+                        .filter(|row| row.recipe_id() == Some(observed.probe.recipe_id.as_str()))
+                    {
+                        let Some((observation, prior_exit, prior_digest)) =
+                            prior.comparable_failure()
+                        else {
+                            break;
+                        };
+                        let Some(witness) = observation.read_only_failure_witness.as_ref() else {
+                            break;
+                        };
+                        if prior.anchor_revision != fact.anchor_revision
+                            || prior.directive_revision != fact.directive_revision
+                            || prior.workspace_revision > first_checked_world
+                            || observation.probe != observed.probe
+                            || (prior_exit, prior_digest) != (exit, digest)
+                            || witnesses.contains(&witness)
+                        {
+                            break;
+                        }
+                        witnesses.push(witness);
+                        first_checked_world = prior.workspace_revision;
+                    }
+                }
+                Some(super::RecipeFailureFollowUp {
+                    recipe_id: observed.probe.recipe_id.clone(),
+                    recipe_revision: observed.probe.recipe_revision.clone(),
+                    observed_world: fact.workspace_revision,
+                    current_world: self.workspace_revision,
+                    excerpt,
+                    artifact: fact.evidence_ref.clone()?,
+                    matching_captures: witnesses.len(),
+                    first_checked_world,
+                })
             })
-        })
     }
 
     pub(crate) fn is_current_exact_evidence(&self, fact: &VerificationFact) -> bool {
@@ -1774,7 +1808,8 @@ impl ExecutionState {
     }
 
     pub fn view(&self) -> TaskProgressView {
-        self.view_for_working_set(&[])
+        let failed_recipe = self.recipe_failure_follow_up(|_| true);
+        self.view_for_working_set(&[], failed_recipe.as_ref(), None)
     }
 
     pub(crate) fn retire_progress_role_diagnostic(&mut self, key: &str) {
@@ -1817,7 +1852,12 @@ impl ExecutionState {
 
     /// Current directive/anchor scope changes presentation, never failure
     /// validity. Exact resource mentions are relevance, not resolution proof.
-    pub(crate) fn view_for_working_set(&self, working_set: &[&str]) -> TaskProgressView {
+    pub(super) fn view_for_working_set(
+        &self,
+        working_set: &[&str],
+        failed_recipe: Option<&super::RecipeFailureFollowUp>,
+        scope: Option<&TaskVerificationView>,
+    ) -> TaskProgressView {
         let mut failed_commands: Vec<String> = self
             .failed_commands
             .iter()
@@ -1923,9 +1963,9 @@ impl ExecutionState {
             completion_repair: None,
             operational_evidence: self.evidence_rows(),
             unresolved_blockers: self.obligation_warnings_for_working_set(working_set),
-            stall_warning: self.stall_warning_for_working_set(working_set),
+            stall_warning: self.stall_warning_for_working_set(working_set, failed_recipe, scope),
             frontier_warning: self.frontier_warning(),
-            delivery_warning: self.delivery_warning_for_working_set(working_set),
+            delivery_warning: self.delivery_warning_for_working_set(working_set, scope),
             completion_opportunity: None,
             // The task-aware settlement fact is filled by the actor only
             // when the projection switch is on and the joined label rises
@@ -2003,11 +2043,26 @@ impl ExecutionState {
     /// 软提示：模型仍自主选择下一步；它不是验收，也不是权限来源。
     #[cfg(test)]
     pub(super) fn delivery_warning(&self) -> Option<String> {
-        self.delivery_warning_for_working_set(&[])
+        self.delivery_warning_for_working_set(&[], None)
     }
 
-    fn delivery_warning_for_working_set(&self, working_set: &[&str]) -> Option<String> {
+    fn delivery_warning_for_working_set(
+        &self,
+        working_set: &[&str],
+        scope: Option<&TaskVerificationView>,
+    ) -> Option<String> {
         if self.convergence.actions_since_delivery_advance < DELIVERY_ADVISORY_THRESHOLD {
+            return None;
+        }
+        if self.open_obligation_count() == 0
+            && !self.verification.unknown_pending
+            && self.failure_overflow.omitted_failed_commands == 0
+            && !self.failed_commands.is_empty()
+            && self
+                .failed_commands
+                .iter()
+                .all(|row| self.settled_exploratory_recipe_failure(row, scope))
+        {
             return None;
         }
         if self.unresolved_failed_command_count() == 0
@@ -2172,14 +2227,29 @@ impl ExecutionState {
     /// 聚类，先触发者生效。仅建议，模型仍自主选择。
     #[cfg(test)]
     pub(super) fn stall_warning(&self) -> Option<String> {
-        self.stall_warning_for_working_set(&[])
+        self.view().stall_warning
     }
 
-    fn stall_warning_for_working_set(&self, working_set: &[&str]) -> Option<String> {
-        if let Some(warning) = self.repeated_recipe_failure_warning() {
-            return Some(format!("{warning}\n{}", self.recovery_advice(working_set)));
+    fn stall_warning_for_working_set(
+        &self,
+        working_set: &[&str],
+        failed_recipe: Option<&super::RecipeFailureFollowUp>,
+        scope: Option<&TaskVerificationView>,
+    ) -> Option<String> {
+        if let Some(warning) =
+            failed_recipe.and_then(super::RecipeFailureFollowUp::repetition_warning)
+        {
+            return Some(warning);
         }
-        if self.stall.consecutive_no_progress >= STALL_THRESHOLD && self.stall.failure.is_some() {
+        if self.stall.consecutive_no_progress >= STALL_THRESHOLD
+            && self.stall.failure.is_some()
+            && !self.settled_exploratory_recipe_target(
+                &self.stall.tool,
+                self.stall.failure,
+                &self.stall.target,
+                scope,
+            )
+        {
             let target = if self.stall.target.is_empty() {
                 "unknown target"
             } else {
@@ -2202,6 +2272,14 @@ impl ExecutionState {
         if self.stall.consecutive_no_progress > 0
             && let Some(failure) = self.failure_cluster.failure
             && self.failure_cluster.tried_targets.len() >= STALL_CLUSTER_DISTINCT_TARGETS as usize
+            && !self.failure_cluster.tried_targets.iter().all(|target| {
+                self.settled_exploratory_recipe_target(
+                    &self.failure_cluster.tool,
+                    Some(failure),
+                    target,
+                    scope,
+                )
+            })
         {
             return Some(format!(
                 "EXECUTION STALL: {} hit {} across {} different targets in a row without world progress. Locate the actual target or correct the shared precondition before retrying the matching check. For unavailable prerequisites, follow their handling advice; do not repeat an unchanged unavailable check just to clear this advisory.\n{}",
@@ -2224,28 +2302,68 @@ impl ExecutionState {
         self.repeated_read_warning()
     }
 
-    fn repeated_recipe_failure_warning(&self) -> Option<String> {
-        self.verifications.iter().enumerate().rev().find_map(|(index, latest)| {
-            let (observation, exit, digest) = latest.comparable_failure()?;
-            if !self.is_latest_recipe_result(latest) || !self.verification_fact_basis_is_current(latest) {
-                return None;
-            }
-            let recipe_id = &observation.probe.recipe_id;
-            let previous = self.verifications[..index].iter().rev()
-                .find(|fact| fact.recipe_id() == Some(recipe_id.as_str()))?;
-            let (prior, prior_exit, prior_digest) = previous.comparable_failure()?;
-            (previous.anchor_revision == latest.anchor_revision
-                && previous.directive_revision == latest.directive_revision
-                && prior.probe == observation.probe
-                && prior.read_only_failure_witness != observation.read_only_failure_witness
-                && (prior_exit, prior_digest) == (exit, digest))
-                .then(|| format!(
-                    "REPEATED RECIPE FAILURE {} previous_checked_world={} last_checked_world={}. Both completed checks captured the same failure. Compare the failing output with the current requirement. Choose a check that can distinguish explanations or a focused change that addresses the counterexample. Preserve behavior covered by passing checks.",
-                    serde_json::json!(agent_contracts::bounded_preview(recipe_id, 48)),
-                    previous.workspace_revision,
-                    latest.workspace_revision,
-                ))
+    fn read_only_recipe_witness_matches(
+        &self,
+        witness: ContentDigest,
+        matches: impl Fn(&agent_contracts::VerificationRecipeProvenance) -> bool,
+    ) -> bool {
+        self.verifications.iter().any(|fact| {
+            !fact.ok
+                && fact.recipe_observation.as_ref().is_some_and(|observation| {
+                    observation.read_only_failure_witness == Some(witness)
+                })
+                && fact.recipe_provenance.as_ref().is_some_and(&matches)
         })
+    }
+
+    fn settled_exploratory_recipe_failure(
+        &self,
+        row: &FailedCommandFact,
+        scope: Option<&TaskVerificationView>,
+    ) -> bool {
+        let Some(scope) = scope.filter(|scope| !scope.criteria.is_empty()) else {
+            return false;
+        };
+        row.tool_name == "verify.run"
+            && row.native_completed_process
+            && row.failure_class == Some(ToolFailureClass::ProcessExit)
+            && row.domain == ToolFailureDomain::NonDeterministic
+            && row.validation_scope.is_none()
+            && row.native_observation_digest.is_some_and(|witness| {
+                self.read_only_recipe_witness_matches(witness, |provenance| {
+                    provenance.coverage_domain.as_ref().is_some_and(|domain| {
+                        scope
+                            .criteria
+                            .iter()
+                            .all(|criterion| criterion.domain != *domain)
+                    })
+                })
+            })
+    }
+
+    fn settled_exploratory_recipe_target(
+        &self,
+        tool: &str,
+        failure: Option<ToolFailureClass>,
+        target: &str,
+        scope: Option<&TaskVerificationView>,
+    ) -> bool {
+        if tool != "verify.run"
+            || failure != Some(ToolFailureClass::ProcessExit)
+            || self.failure_overflow.omitted_failed_commands != 0
+            || scope.is_none_or(|scope| scope.criteria.is_empty())
+        {
+            return false;
+        }
+        // The display target locates possible incidents. Their sealed
+        // observation digest establishes the read-only recipe and scope.
+        let target = bound_item(target);
+        let mut incidents = self
+            .failed_commands
+            .iter()
+            .filter(|row| row.tool_name == tool && row.target == target);
+        let outside = |row: &FailedCommandFact| self.settled_exploratory_recipe_failure(row, scope);
+        incidents.next().is_some_and(outside) && incidents.all(outside)
     }
 
     fn repeated_read_warning(&self) -> Option<String> {

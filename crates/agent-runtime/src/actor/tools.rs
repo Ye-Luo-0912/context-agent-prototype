@@ -919,6 +919,7 @@ impl RuntimeActor {
                 .send(OperationCompletion {
                     operation,
                     kind: OpKind::Tool,
+                    malformed_model_tool_call: false,
                     effect,
                     lease,
                     effect_id,
@@ -2131,9 +2132,24 @@ impl RuntimeActor {
                 usage,
                 ..
             } => {
-                let output_limit = completion.kind == OpKind::Model
-                    && class == RuntimeFailureClass::ModelOutputLimit;
-                if !output_limit {
+                use crate::execution::ModelOutputRejection;
+                let rejected_output = if completion.kind == OpKind::Model
+                    && class == RuntimeFailureClass::ModelOutputLimit
+                {
+                    Some(ModelOutputRejection::OutputLimit)
+                } else if completion.malformed_model_tool_call
+                    && usage.as_ref().is_some_and(|usage| {
+                        usage.covers_dispatch()
+                            && usage.attempt_accounting.as_ref().is_none_or(|trace| {
+                                trace.operation_id == completion.operation.operation_id
+                            })
+                    })
+                {
+                    Some(ModelOutputRejection::MalformedToolCall)
+                } else {
+                    None
+                };
+                if rejected_output.is_none() {
                     let _ = self
                         .core
                         .emit_event(RuntimeEvent::Failure {
@@ -2196,30 +2212,44 @@ impl RuntimeActor {
                     self.drain_queued_user_input(op_tx).await;
                     return;
                 }
-                if output_limit {
+                if let Some(rejection) = rejected_output {
                     let limit = self.decision_round_limit();
-                    let allowed =
-                        !self.state.recovery_required && self.state.pending_tool_cleanup.is_none();
-                    let recovered = allowed
-                        && self.state.turn.as_mut().is_some_and(|turn| {
-                            turn.model_round < limit
-                                && turn.pending_tools.is_empty()
-                                && turn
-                                    .execution
-                                    .autonomous_budget
-                                    .as_ref()
-                                    .is_none_or(|budget| now_ms() < budget.deadline_ms)
-                                && turn.execution.reserve_output_limit_recovery()
-                        });
+                    let allowed = !self.state.recovery_required
+                        && self.state.pending_tool_cleanup.is_none()
+                        && self.state.unresolved_ack_debts.is_empty()
+                        && matches!(
+                            self.core.recovery_status(),
+                            agent_contracts::AuthorityRecoveryStatus::Ready
+                        );
+                    let recovered =
+                        allowed
+                            && self.state.turn.as_mut().is_some_and(|turn| {
+                                turn.model_round < limit
+                                    && turn.pending_tools.is_empty()
+                                    && turn.execution.autonomous_budget.as_ref().is_none_or(
+                                        |budget| {
+                                            now_ms() < budget.deadline_ms
+                                                && budget.decisions_used < budget.decision_limit
+                                        },
+                                    )
+                                    && turn.execution.reserve_model_output_recovery(rejection)
+                            });
                     if recovered {
                         self.sync_model_output_recovery();
                         // The failed response was not accepted as a decision;
                         // its tool deltas never enter the dispatch queue. Make
                         // a fresh, budgeted model decision with host feedback.
-                        if let Err(error) = self.core.emit_event(RuntimeEvent::Warning {
-                            message:"Model output allowance exhausted; Runtime continues with bounded smaller-output guidance in the same task. Prior usage and unknown reservations remain charged.".into(),
-                        }).await {
-                            self.fail_round_preparation("model_output_limit_recovery",error).await;
+                        let warning = match rejection {
+                            ModelOutputRejection::OutputLimit => {
+                                "Model output allowance exhausted; Runtime continues with bounded smaller-output guidance in the same task. Prior usage and unknown reservations remain charged."
+                            }
+                            ModelOutputRejection::MalformedToolCall => {
+                                "Malformed model tool arguments were rejected before dispatch. Usage is settled. Runtime continues with one fresh decision in the same task."
+                            }
+                        };
+                        if let Err(error) = self.core.emit_warning(warning.into()).await {
+                            self.fail_round_preparation("model_output_recovery", error)
+                                .await;
                         } else {
                             self.advance_turn(op_tx).await;
                         }

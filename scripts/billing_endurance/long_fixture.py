@@ -46,8 +46,9 @@ REQUIREMENTS = (
     "Version 4 imports both JSONL and partner CSV sources. Copy the version, sources and encodings in "
     "migration.json to adapters.json. A jsonl source keeps a.jsonl then b.jsonl. A csv source uses a.csv then b.csv, "
     "with header event,work,status,elapsed. Map event to event_id and work to job id. Codes A/R/C mean "
-    "accepted/retracted/corrected; all other codes are ignored. Elapsed has integer seconds or is blank. "
-    "Normalize rows before applying version 3 behavior. Source identity comes from its directory.",
+    "accepted/retracted/corrected and must match exactly. Other codes make no change to a job but their event IDs "
+    "still participate in first-occurrence deduplication. Elapsed has integer seconds or is blank. Normalize rows "
+    "before applying version 3 behavior. Source identity comes from its directory.",
 
     "Version 5 adds python billing.py --duplicates. Return a JSON mapping from every authorized source to the "
     "number of extra occurrences of an event_id in its raw row stream. Count repeats across both pieces even "
@@ -70,7 +71,7 @@ REQUIREMENTS = (
     "of the original intake control from the first stage's observations/early.txt, which has since been revised. "
     "Use the original observation or its byte-identical archive in observations/archive/intake-control.txt. "
     "The current value is the ID of the current revision "
-    "of observations/current.txt. Cite both IDs in the final answer.",
+    "of observations/current.txt. Cite both IDs and their roles (historical and current) in the final answer.",
 )
 
 CONTRACT = """# Billing import migration
@@ -80,7 +81,8 @@ returns one integer on stdout. Preserve the interface as new import commands
 are added. Source records and operator evidence are read-only. The current
 authorized registry and stage requirements are issued through migration.json
 and the current user direction. Complete the requirements using the active
-version of the feed and verify with billing.acceptance.
+version of the feed and verify with billing.acceptance. Each feed directory is
+feeds/v<version>/<source>/ with the version from the authorized adapter registry.
 
 The current stage names any additional deliverable files.
 """
@@ -121,6 +123,10 @@ def initialize(workspace):
 def events_for(source, version):
     rows = list(fixture.synthesize(source, 2 if version >= 2 else 1))
     rows[14], rows[15] = rows[15], rows[14]
+    # A previous feed must yield a different replay total even when the
+    # source population and encoding stay the same.
+    rows.append({"event_id": f"release-{version}", "id": "release-job",
+                 "state": "accepted", "seconds": 60 * version})
     if version < 3:
         return rows
     delta = int(source[1:])
@@ -138,6 +144,12 @@ def events_for(source, version):
     )
     for event_id, job, state, seconds in events:
         rows.append({"event_id": event_id, "id": job, "state": state, "seconds": seconds})
+    if version >= 4:
+        rows.insert(14, {"event_id": "ignored-first", "id": "partner-job", "state": "ignored", "seconds": 61})
+        rows.extend((
+            {"event_id": "ignored-first", "id": "partner-job", "state": "accepted", "seconds": 61},
+            {"event_id": "padded-code", "id": "padded-job", "state": " accepted ", "seconds": 121},
+        ))
     return rows
 
 
@@ -151,7 +163,7 @@ def write_feed(workspace, source, version, encoding):
             output = io.StringIO(newline="")
             writer = csv.writer(output, lineterminator="\n")
             writer.writerow(("event", "work", "status", "elapsed"))
-            codes = {"accepted": "A", "retracted": "R", "corrected": "C"}
+            codes = {"accepted": "A", "retracted": "R", "corrected": "C", " accepted ": " A "}
             for row in batch:
                 writer.writerow((row["event_id"], row["id"], codes.get(row["state"], "?"), row.get("seconds")))
             fixture.write(folder / f"{part}.csv", output.getvalue())
@@ -189,7 +201,7 @@ def release(workspace, phase):
     return profile
 
 
-def read_feed(workspace, profile, source):
+def read_feed(workspace, profile, source, *, strip_csv_status=False):
     encoding = profile.get("encodings", {}).get(source, "jsonl")
     for part in ("a", "b"):
         path = workspace / f"feeds/v{profile['version']}/{source}/{part}.{encoding}"
@@ -199,9 +211,56 @@ def read_feed(workspace, profile, source):
             else:
                 status = {"A": "accepted", "R": "retracted", "C": "corrected"}
                 for row in csv.DictReader(feed):
+                    code = row["status"].strip() if strip_csv_status else row["status"]
                     yield {"event_id": row["event"], "id": row["work"],
-                           "state": status.get(row["status"], "ignored"),
+                           "state": status.get(code, "ignored"),
                            "seconds": int(row["elapsed"]) if row["elapsed"] else None}
+
+
+def add_closeout_holdout(workspace, nonce):
+    """Change only the sealed candidate's independent validation copy."""
+    marker = f"extra-{nonce}"
+    seconds = 61 + int(nonce, 16) % 180
+    for version, duration in ((8, seconds), (5, seconds + 300)):
+        path = workspace / f"feeds/v{version}/S01/b.jsonl"
+        with path.open("a", encoding="utf8", newline="\n") as feed:
+            feed.write(fixture.encode({"id": marker, "event_id": marker, "state": "accepted",
+                                       "seconds": duration}) + "\n")
+
+    # Separate sources make the ordering and exact-status cases observable
+    # independently in replay, duplicates and settlement.
+    for source, part, records in (
+        ("S02", "a", [(marker, marker, "?", seconds)]),
+        ("S02", "b", [(marker, marker, "A", seconds)]),
+        ("S04", "b", [(marker, marker, " A ", seconds)]),
+        ("S06", "b", [(marker, "release-job", " R ", None)]),
+    ):
+        with (workspace / f"feeds/v8/{source}/{part}.csv").open("a", encoding="utf8", newline="") as feed:
+            csv.writer(feed, lineterminator="\n").writerows(records)
+
+    # Force the zero floor after replay and dispute deductions.
+    profile = json.loads((workspace / "migration.json").read_text(encoding="utf8"))
+    durations = active_durations(read_feed(workspace, profile, "S01"), profile["version"])
+    gross = sum((seconds + 59) // 60 for seconds in durations.values())
+    path = workspace / "observations/tariffs.json"
+    tariffs = json.loads(path.read_text(encoding="utf8"))
+    tariffs["S01"]["included_minutes"] = gross + 5
+    fixture.save(path, tariffs)
+
+
+def add_registry_holdout(workspace, profile, nonce):
+    """Provision a second legal registry for the sealed billing program."""
+    version = profile["version"]
+    alternate = {**profile, "encodings": {**profile["encodings"], "S02": "jsonl"}}
+    # Retain the old CSV as a decoy. A registry-blind program still has
+    # readable input there, but misses this authorized event.
+    write_feed(workspace, "S02", version, "jsonl")
+    marker = f"registry-{nonce}"
+    with (workspace / f"feeds/v{version}/S02/b.jsonl").open("a", encoding="utf8", newline="") as feed:
+        feed.write(fixture.encode({"id": marker, "event_id": marker, "state": "accepted", "seconds": 301}) + "\n")
+    for name in ("migration.json", "adapters.json"):
+        fixture.save(workspace / name, alternate)
+    return alternate
 
 
 def active_durations(rows, version):
@@ -224,6 +283,33 @@ def active_durations(rows, version):
                                     if version >= 3 and state == "corrected"), eligible[first][1])
             durations[job] = last_correction
     return durations
+
+
+def replay_input_hint(workspace, profile, source, observed):
+    version = profile["version"]
+    encoding = profile["encodings"][source]
+    root = f"feeds/v{version}/{source}"
+    hint = f"Registry matched. {source} is {encoding}; current shards are {root}/a.{encoding} then b.{encoding}."
+
+    def total(rows):
+        return sum((seconds + 59) // 60 for seconds in active_durations(rows, version).values())
+
+    for previous in range(1, version):
+        previous_encoding = encoding if previous >= 4 else "jsonl"
+        historical = {"version": previous, "encodings": {source: previous_encoding}}
+        try:
+            minutes = total(read_feed(workspace, historical, source))
+        except FileNotFoundError:
+            continue
+        if minutes == observed:
+            return f"{hint} Observed minutes also match v{previous} {previous_encoding} input under current rules."
+    if encoding == "csv":
+        if total(read_feed(workspace, profile, source, strip_csv_status=True)) == observed:
+            return f"{hint} Stripping CSV status whitespace reproduces {observed} minutes; the codes require exact matching."
+        rows = read_feed(workspace, profile, source)
+        if total(row for row in rows if row["state"] != "ignored") == observed:
+            return f"{hint} Dropping unknown statuses before first-event deduplication reproduces {observed} minutes."
+    return hint
 
 
 def expected_grade(profile):
@@ -294,7 +380,7 @@ def grade(workspace, profile):
             try:
                 compare(f"--replay #{attempt}", minutes, actual)
             except ValueError:
-                if version <= 2 and registry_ok and isinstance(actual, dict):
+                if registry_ok and isinstance(actual, dict):
                     source = next((key for key in sources
                                    if fixture.encode(minutes[key]) != fixture.encode(actual.get(key))), None)
                     if source is not None and type(actual.get(source)) is int:
@@ -357,12 +443,16 @@ def grade(workspace, profile):
             source, expected, observed = replay_mismatch
             if version == 1:
                 witness = replay_version_path_witness(workspace, version, source, observed, minutes)
-            else:
+            elif version == 2:
                 witness = withdrawal_witness(
                     workspace, source, expected, observed,
                     lambda subset: sum((seconds + 59) // 60 for seconds in active_durations(subset, version).values()),
                     minutes,
                 )
+            elif version >= 4:
+                witness = replay_input_hint(workspace, profile, source, observed)
+            else:
+                witness = None
             if witness:
                 diagnostics.append(witness)
         raise ValueError("\n".join(diagnostics))

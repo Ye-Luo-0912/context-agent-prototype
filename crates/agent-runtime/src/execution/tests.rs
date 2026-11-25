@@ -1083,7 +1083,7 @@ fn current_working_set_prioritizes_open_failures_without_erasing_other_debt() {
         state.observe_tool_with_digest(&old_diagnostic, 1, turn, "old-probe");
     }
     let before = serde_json::to_value(&state).unwrap();
-    let view = state.view_for_working_set(&["inspect src/current.rs"]);
+    let view = state.view_for_working_set(&["inspect src/current.rs"], None, None);
     let advice: serde_json::Value = serde_json::from_str(
         view.delivery_warning
             .as_ref()
@@ -3745,7 +3745,7 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
         .with_verification_identity_material(source),
         ..Default::default()
     };
-    let receipt = |id: &str, text: &str, definition: &[u8]| {
+    let receipt = |recipe: &str, id: &str, text: &str, definition: &[u8]| {
         let mut row = output("verify.run", false, text);
         row.call_id = id.into();
         row.artifact_ref = Some(
@@ -3770,7 +3770,7 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
                     output_pending: false,
                 })
                 .with_verification_probe(VerificationProbe {
-                    recipe_id: "billing.acceptance".into(),
+                    recipe_id: recipe.into(),
                     recipe_revision: "4".into(),
                     definition_digest: format!(
                         "sha256-{}",
@@ -3787,11 +3787,17 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
     let mut state = ExecutionState::default();
     state.on_user_turn("verify the current billing stage");
     let failed = "exact accepted state expected 0, observed 1";
-    let first = receipt("check-a", failed, b"current definition");
+    let first = receipt(
+        "billing.acceptance",
+        "check-a",
+        failed,
+        b"current definition",
+    );
     state.observe_tool_attributed(&first, 0, 1, "recipe", &exact("world1"));
     assert!(!repeated(&state));
-    let current = state.recipe_failure_follow_up().unwrap();
+    let current = state.recipe_failure_follow_up(|_| true).unwrap();
     assert_eq!(current.excerpt.as_deref(), Some(failed));
+    assert_eq!(current.matching_captures, 1);
     let mut input = agent_contracts::ModelInput {
         tool_schemas: vec![agent_contracts::ToolSpec {
             name: "verify.run".into(),
@@ -3826,17 +3832,167 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
         false,
         Some(Box::new(completed_scope)),
     );
-    assert!(snapshot.failed_recipe(&state).is_none());
+    assert!(snapshot.failed_recipe.is_none());
+
+    // Both arrival orders must surface the required failure, including when
+    // the observation stream is read back from a checkpoint.
+    use agent_contracts::{
+        CriterionVerificationView, RecipeVerificationView, TaskVerificationView,
+        VerificationProgressState::Failed,
+    };
+    let scope = TaskVerificationView {
+        criteria: vec![CriterionVerificationView {
+            index: 0,
+            domain: "billing".into(),
+            state: Failed,
+        }],
+        recipes: [("billing.acceptance", "billing"), ("optional", "explore")]
+            .into_iter()
+            .map(|(recipe, domain)| RecipeVerificationView {
+                recipe_id: recipe.into(),
+                revision: "4".into(),
+                purpose: None,
+                domain: Some(domain.into()),
+                state: Failed,
+            })
+            .collect(),
+    };
+    let required_again = receipt(
+        "billing.acceptance",
+        "check-a2",
+        failed,
+        b"current definition",
+    );
+    let optional = receipt("optional", "explore", "unrelated check failed", b"optional");
+    let optional_again = receipt(
+        "optional",
+        "explore-2",
+        "unrelated check failed",
+        b"optional",
+    );
+    let mut covered = scope.clone();
+    covered.criteria[0].state = agent_contracts::VerificationProgressState::Current;
+    covered.recipes[0].state = agent_contracts::VerificationProgressState::Current;
+    for rows in [
+        [&first, &required_again, &optional, &optional_again],
+        [&optional, &optional_again, &first, &required_again],
+    ] {
+        let mut ordered = ExecutionState::default();
+        ordered.on_user_turn("verify the current billing stage");
+        for (index, row) in rows.into_iter().enumerate() {
+            ordered.observe_tool_attributed(row, 0, (index + 1) as u64, "recipe", &exact("world1"));
+        }
+        let mut restored: ExecutionState =
+            serde_json::from_slice(&serde_json::to_vec(&ordered).unwrap()).unwrap();
+        super::state::validate_execution_state(&restored).unwrap();
+        let snapshot = super::RoundExecutionSnapshot::capture(
+            &mut restored,
+            "verify the current billing stage",
+            None,
+            None,
+            false,
+            Some(Box::new(scope.clone())),
+        );
+        let selected = snapshot.failed_recipe.unwrap();
+        assert_eq!(selected.recipe_id, "billing.acceptance");
+        assert_eq!(selected.excerpt.as_deref(), Some(failed));
+        assert_eq!(selected.matching_captures, 2);
+        let warning = snapshot.progress.stall_warning.unwrap();
+        assert!(warning.starts_with("REPEATED RECIPE FAILURE \"billing.acceptance\""));
+        assert!(warning.contains("2 independent captures"));
+
+        let snapshot = super::RoundExecutionSnapshot::capture(
+            &mut restored,
+            "verify the current billing stage",
+            None,
+            None,
+            false,
+            Some(Box::new(covered.clone())),
+        );
+        assert!(snapshot.failed_recipe.is_none());
+        assert!(
+            !snapshot
+                .progress
+                .stall_warning
+                .unwrap_or_default()
+                .contains("REPEATED RECIPE FAILURE")
+        );
+    }
+
+    let mut exploratory = ExecutionState::default();
+    exploratory.on_user_turn("verify the current billing stage");
+    let mut attribution = exact("world1");
+    attribution.host =
+        attribution
+            .host
+            .with_verification_recipe(agent_contracts::VerificationRecipeProvenance {
+                recipe_id: "optional".into(),
+                recipe_revision: "4".into(),
+                coverage_domain: Some("explore".into()),
+                domain_declaration_revision: Some(1),
+                domain_source_digest: ContentDigest::sha256_bytes(b"explore").to_string(),
+                class_identity_digest: ContentDigest::sha256_bytes(b"optional").to_string(),
+            });
+    for turn in 1..=6 {
+        let mut check = optional.clone();
+        check.call_id = format!("explore-{turn}");
+        exploratory.observe_tool_attributed(&check, 0, turn, "recipe", &attribution);
+    }
+    let scoped = |state: &mut ExecutionState| {
+        super::RoundExecutionSnapshot::capture(
+            state,
+            "verify the current billing stage",
+            None,
+            None,
+            false,
+            Some(Box::new(covered.clone())),
+        )
+        .progress
+    };
+    let progress = scoped(&mut exploratory);
+    assert!(progress.delivery_warning.is_none());
+    assert!(
+        !progress
+            .stall_warning
+            .unwrap_or_default()
+            .starts_with("EXECUTION STALL:")
+    );
+    assert!(!exploratory.failed_commands.is_empty());
+    for row in &mut exploratory.failed_commands {
+        row.native_observation_digest = None;
+    }
+    let progress = scoped(&mut exploratory);
+    assert!(
+        progress.delivery_warning.is_some(),
+        "unbound failure stays visible"
+    );
+    assert!(
+        progress
+            .stall_warning
+            .unwrap()
+            .starts_with("EXECUTION STALL:")
+    );
 
     for next in [
         receipt(
+            "billing.acceptance",
             "new-output",
             "another failed assertion",
             b"current definition",
         ),
-        receipt("new-definition", failed, b"replaced definition"),
+        receipt(
+            "billing.acceptance",
+            "new-definition",
+            failed,
+            b"replaced definition",
+        ),
         {
-            let mut clipped = receipt("truncated", failed, b"current definition");
+            let mut clipped = receipt(
+                "billing.acceptance",
+                "truncated",
+                failed,
+                b"current definition",
+            );
             clipped.metadata["artifact_truncated"] = json!(true);
             clipped
         },
@@ -3849,16 +4005,27 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
 
     state.workspace_revision += 1;
     state.mark_source_changed("billing.py");
-    let prior = state.recipe_failure_follow_up().unwrap();
+    let prior = state.recipe_failure_follow_up(|_| true).unwrap();
     assert!(prior.excerpt.is_none());
     let note = crate::prompt::recipe_failure_note(&prior, &input).unwrap();
     assert!(note.content.contains("Recipe recheck after source change"));
     assert!(!note.content.contains(failed));
     input.tool_schemas.clear();
     assert!(crate::prompt::recipe_failure_note(&prior, &input).is_none());
-    let second = receipt("check-b", failed, b"current definition");
+    let second = receipt(
+        "billing.acceptance",
+        "check-b",
+        failed,
+        b"current definition",
+    );
     state.observe_tool_attributed(&second, 0, 2, "recipe", &exact("world2"));
     assert!(repeated(&state));
+    let multiple = state.recipe_failure_follow_up(|_| true).unwrap();
+    assert_eq!(multiple.matching_captures, 2);
+    assert_eq!(
+        (multiple.first_checked_world, multiple.observed_world),
+        (0, 1)
+    );
     assert!(state.trusted_verification_identity().is_none());
 
     let encoded = serde_json::to_vec(&state).unwrap();
@@ -3867,7 +4034,7 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
     assert!(repeated(&restored));
     assert_eq!(
         restored
-            .recipe_failure_follow_up()
+            .recipe_failure_follow_up(|_| true)
             .unwrap()
             .excerpt
             .as_deref(),
@@ -3877,7 +4044,7 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
     assert!(!repeated(&restored));
     state.on_user_turn("now verify a different requirement");
     assert!(!repeated(&state));
-    assert!(state.recipe_failure_follow_up().is_none());
+    assert!(state.recipe_failure_follow_up(|_| true).is_none());
 }
 
 #[test]

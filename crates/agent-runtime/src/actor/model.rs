@@ -2029,7 +2029,7 @@ impl RuntimeActor {
             .turn
             .as_ref()
             .and_then(|turn| turn.round_snapshot.as_ref())
-            .and_then(|(_, failure)| failure.as_ref())
+            .and_then(|snapshot| snapshot.failed_recipe.as_ref())
             .and_then(|failure| {
                 crate::prompt::recipe_failure_note(failure, &final_inputs.actual.input)
             })
@@ -2523,6 +2523,15 @@ impl RuntimeActor {
                 usage.runtime_timing = Some(Box::new(timing));
                 Some(usage)
             };
+            let malformed_model_tool_call = result.as_ref().is_err_and(|error| {
+                matches!(
+                    error.failure_source(),
+                    AgentError::ModelProtocol {
+                        kind: agent_contracts::ModelProtocolErrorKind::MalformedToolCall,
+                        ..
+                    }
+                )
+            });
             let outcome = match result {
                 Ok(output) => OperationOutcome::ModelOutput {
                     content: output.content,
@@ -2567,6 +2576,7 @@ impl RuntimeActor {
                         outcome,
                     },
                     kind: OpKind::Model,
+                    malformed_model_tool_call,
                     effect: None,
                     lease: None,
                     effect_id: None,
@@ -3203,8 +3213,7 @@ impl RuntimeActor {
             });
         turn.execution
             .reconcile_runtime_inventory(snapshot.progress.process_sessions.as_ref());
-        let failed_recipe = snapshot.failed_recipe(&turn.execution);
-        turn.round_snapshot = Some((snapshot, failed_recipe));
+        turn.round_snapshot = Some(snapshot);
     }
 
     fn round_snapshot(&self) -> Option<&crate::execution::RoundExecutionSnapshot> {
@@ -3212,7 +3221,6 @@ impl RuntimeActor {
             .turn
             .as_ref()
             .and_then(|turn| turn.round_snapshot.as_ref())
-            .map(|(snapshot, _)| snapshot)
     }
 
     fn round_verification(&self) -> Option<&crate::execution::VerificationProjection> {

@@ -360,6 +360,15 @@ async fn restore_case(model: Arc<FailingModel>) {
             // One accepted turn, then the rejected response and three
             // bounded new decisions. No rejected tool call is executed.
             5
+        } else if matches!(
+            (model.error)(),
+            AgentError::ModelProtocol {
+                kind: ModelProtocolErrorKind::MalformedToolCall,
+                ..
+            }
+        ) {
+            // The initial turn, the rejected response, and one fresh decision.
+            3
         } else {
             2
         }

@@ -207,6 +207,8 @@ class Relay:
         self.model = MAGPIE_MODEL if magpie else "billing-loopback"
         self.thinking = {"type": "disabled"} if disable_chat_thinking else None
         self.calls = 0
+        self.supplier_requests = 0
+        self.previous_wire = b""
         self.index = 0
         self.script = None
         self.errors = []
@@ -243,6 +245,9 @@ class Relay:
                         index = relay.index
                         relay.index += 1
                         script = relay.script
+                        previous = relay.previous_wire
+                        relay.previous_wire = raw
+                        common_bytes = len(os.path.commonprefix((previous, raw)))
                         messages = wire.get("messages", [])
                         system = [m for m in messages if m.get("role") == "system"]
                         exact_recipe_cue = any(
@@ -254,6 +259,7 @@ class Relay:
                         relay.record({"state": "reserved", "request": request, "stage": script.phase,
                                       "sha256": hashlib.sha256(raw).hexdigest(),
                                       "wire_bytes": len(raw),
+                                      "lcp_previous_bytes": common_bytes,
                                       "tools_sha256": hashlib.sha256(fixture.encode(wire["tools"]).encode()).hexdigest(),
                                       "system_sha256": hashlib.sha256(fixture.encode(system).encode()).hexdigest(),
                                       "exact_recipe_cue": exact_recipe_cue,
@@ -261,21 +267,25 @@ class Relay:
                     if relay.magpie:
                         forwarded = Request(MAGPIE_CHAT, data=raw, headers={"Content-Type": "application/json"})
                         try:
+                            with relay.lock:
+                                relay.supplier_requests += 1
                             with opener.open(forwarded, timeout=110) as response:
                                 payload = response.read()
                             usage, models, finishes = magpie_usage(payload)
                             relay.record({"state": "known" if usage is not None else "unknown",
-                                          "request": request, "usage": usage, "reported_models": models,
+                                          "request": request, "forwarded": True,
+                                          "usage": usage, "reported_models": models,
                                           "finish_reasons": finishes})
                         except HTTPError as error:
-                            relay.record({"state": "unknown", "request": request, "http_status": error.code})
+                            relay.record({"state": "unknown", "request": request, "forwarded": True,
+                                          "http_status": error.code})
                             return self.reply(error.read(), error.code, "application/json")
                         except Exception:
-                            relay.record({"state": "unknown", "request": request})
+                            relay.record({"state": "unknown", "request": request, "forwarded": True})
                             raise
                     else:
                         payload, usage = script.stream(index, wire)
-                        relay.record({"state": "known", "request": request, "usage": usage})
+                        relay.record({"state": "known", "request": request, "forwarded": False, "usage": usage})
                     self.reply(payload, 200, "text/event-stream")
                 except Exception as error:
                     relay.errors.append(str(error))
@@ -421,6 +431,7 @@ class PreparedStage:
     answer_refs: tuple = ()
     watched_refs: tuple = (fixture.EARLY, fixture.LATE_CURRENT)
     writable_paths: tuple = ("billing.py", "adapters.json", "audit.json")
+    scripted_requests: int | None = None
 
 
 def prepare_billing_stage(workspace, phase, final_audit, task, magpie):
@@ -432,7 +443,8 @@ def prepare_billing_stage(workspace, phase, final_audit, task, magpie):
     profile = fixture.declare(workspace, sources, version=1 if phase == 1 else 2, final=final_audit)
     grade = {"legacy_checks": 4, "source_checks": len(sources), "replays": 2, "audit": final_audit}
     return PreparedStage(instruction(phase, profile), grade, Script(phase, profile, task),
-                         (fixture.EARLY, fixture.LATE_CURRENT) if final_audit else ())
+                         (fixture.EARLY, fixture.LATE_CURRENT) if final_audit else (),
+                         scripted_requests=None if magpie else ROUNDS_PER_STAGE)
 
 
 def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, prepare=prepare_billing_stage):
@@ -445,6 +457,7 @@ def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, pre
     started = set()
     accounted = set()
     unknown_usage = set()
+    unattributed_usage = []
     first_request = relay.calls
     committed = -1
     answer_seq = -1
@@ -493,6 +506,8 @@ def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, pre
                     assert task is None or snap["focus_task_id"] == task
                     run_id = snap["run_id"]
                     prepared = prepare(workspace, phase, final_audit, task, relay.magpie)
+                    if not relay.magpie and not callable(getattr(prepared.script, "stream", None)):
+                        raise ValueError("offline stage requires a local stream fixture")
                     protected = fixture.protected_hashes(workspace)
                     relay.script = prepared.script
                     relay.index = 0
@@ -534,13 +549,15 @@ def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, pre
                     if typ == "model_started":
                         started.add(event["operation_id"])
                     if typ == "model_used":
-                        attempts = event["usage"]["attempt_accounting"]
-                        assert attempts["admitted"] == attempts["settled"] == 1
+                        attempts = (event.get("usage") or {}).get("attempt_accounting")
+                        if attempts is None:
+                            unattributed_usage.append(envelope["seq"])
+                            continue
                         operation = attempts["operation_id"]
                         assert operation not in operations
                         operations.add(operation)
-                        if attempts["fully_reported"] != 1:
-                            assert relay.magpie and attempts["fully_reported"] == 0
+                        if (attempts["admitted"] != 1 or attempts["settled"] != 1
+                                or attempts["fully_reported"] != 1 or attempts.get("audit_incomplete")):
                             unknown_usage.add(operation)
                     if typ == "autonomous_dispatch_accounted":
                         assert event["task_id"] == task
@@ -578,31 +595,30 @@ def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, pre
                 proc.wait()
             thread.join(timeout=3)
 
-    if terminal != "turn_completed" or not checkpoint or not answers or unknown_usage:
+    if terminal != "turn_completed" or not checkpoint or not answers or unknown_usage or unattributed_usage:
         fixture.save(stage / "terminal.json", {
             "task_id": task, "run_id": run_id, "terminal": terminal, "failure_class": terminal_class,
             "checkpoint": checkpoint, "unknown_usage_operations": sorted(unknown_usage),
+            "unattributed_usage_sequences": unattributed_usage,
             "requests": relay.calls - first_request, "answers": answers, "relay_errors": relay.errors,
         })
         raise RuntimeError(f"stage {phase} ended as {terminal} ({terminal_class}), "
-                           f"with {len(unknown_usage)} unknown usage operations. See {stage}")
+                           f"with {len(unknown_usage)} incomplete and {len(unattributed_usage)} unattributed "
+                           f"native usage records. See {stage}")
     assert committed > answer_seq and len(answers) == 1
     assert fixture.protected_hashes(workspace) == protected
     assert counts["model_started"] == len(operations) == relay.calls - first_request
     assert started == operations == accounted
-    if relay.magpie:
-        assert counts["execution_verification_pass"] > 0 and verified_at > last_write, (
-            "stage has no accepted exact verification after its last candidate write"
-        )
-        grade = verified_grade
-        assert grade == prepared.grade
-        assert all(ref in answers[0] for ref in prepared.answer_refs), (
-            "stage answer omits a required observation ID"
-        )
-    else:
-        assert relay.calls - first_request == ROUNDS_PER_STAGE
+    assert counts["execution_verification_pass"] > 0 and last_write < verified_at < answer_seq, (
+        "stage has no accepted exact verification between its last candidate write and its answer"
+    )
+    assert verified_grade == prepared.grade
+    assert all(ref in answers[0] for ref in prepared.answer_refs), (
+        "stage answer omits a required observation ID"
+    )
+    if prepared.scripted_requests is not None:
+        assert relay.calls - first_request == prepared.scripted_requests
         assert counts["execution_verification_pass"] == 1
-        grade = fixture.grade(workspace, prepared.script.profile)
     budget = next(row["autonomous_budget"] for row in checkpoint["budget_observations"] if row["task_id"] == task)
     assert budget["decisions_used"] == relay.calls and budget["decision_limit"] == relay.limit
     return {
@@ -612,7 +628,7 @@ def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, pre
         "startup_ms": startup_ms,
         "peak_rss_kib": peak_rss_kib,
         "answer": answers[0], "assistant_sequence": answer_seq, "commit_sequence": committed,
-        "counts": counts, "grade": grade, "observed_evidence": sorted(observed_evidence),
+        "counts": counts, "grade": verified_grade, "observed_evidence": sorted(observed_evidence),
     }
 
 
@@ -664,7 +680,7 @@ def main():
     fixture.save(output / "summary.json", {"task_id": results[-1]["task_id"],
                  "binary_sha256": fixture.digest(binary), "loopback_requests": relay.calls,
                  "chat_thinking": relay.thinking["type"] if relay.thinking else "provider_default",
-                 "supplier_requests": relay.calls if relay.magpie else 0, "cold_restores": len(results) - 1,
+                 "supplier_requests": relay.supplier_requests, "cold_restores": len(results) - 1,
                  "historical_and_current_evidence_retrieved": all(id in evidence for id in (fixture.EARLY, fixture.LATE_CURRENT)),
                  "final_grade": results[-1]["grade"], "final_answer": results[-1]["answer"]})
 
