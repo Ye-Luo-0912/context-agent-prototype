@@ -3955,6 +3955,9 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
                 mixed.observe_tool_attributed(&check, 0, round, "optional", &attribution);
             }
         }
+        // Compare the advisory at the same delivery-activity threshold in
+        // both orders. A new failure can otherwise reset that counter.
+        mixed.convergence.actions_since_delivery_advance = DELIVERY_ADVISORY_THRESHOLD;
         let mut restored: ExecutionState =
             serde_json::from_slice(&serde_json::to_vec(&mixed).unwrap()).unwrap();
         super::state::validate_execution_state(&restored).unwrap();

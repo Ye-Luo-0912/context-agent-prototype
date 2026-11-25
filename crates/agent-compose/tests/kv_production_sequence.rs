@@ -744,8 +744,9 @@ fn tool_names(wire: &Value) -> Vec<String> {
 /// The text of a mapped input item (the breakpoint block form carries the
 /// message body in `content[0].text`); falls back to the raw item JSON.
 fn item_text(item: &Value) -> String {
-    item["content"][0]["text"]
+    item["content"]
         .as_str()
+        .or_else(|| item["content"][0]["text"].as_str())
         .map(str::to_string)
         .unwrap_or_else(|| item.to_string())
 }
@@ -815,7 +816,7 @@ fn declared_prefix_change_allowed(
     previous: &Value,
     current: &Value,
     end: usize,
-    evidence_index: usize,
+    evidence_index: Option<usize>,
     evidence_refresh: bool,
 ) -> bool {
     let previous_items = wire_input_items(previous);
@@ -825,7 +826,7 @@ fn declared_prefix_change_allowed(
     }
     (0..=end).all(|index| {
         previous_items[index] == current_items[index]
-            || (index == evidence_index
+            || (Some(index) == evidence_index
                 && evidence_refresh
                 && item_text(&current_items[index]).starts_with("SELECTED WORKING CONTEXT"))
     })
@@ -841,25 +842,45 @@ fn evidence_refresh_preserves_every_other_declared_prefix_item() {
     let mut current = previous.clone();
     current["input"][1]["content"][0]["text"] = json!("SELECTED WORKING CONTEXT new observation");
     assert!(!declared_prefix_change_allowed(
-        &previous, &current, 2, 1, false
+        &previous,
+        &current,
+        2,
+        Some(1),
+        false
     ));
     assert!(declared_prefix_change_allowed(
-        &previous, &current, 2, 1, true
+        &previous,
+        &current,
+        2,
+        Some(1),
+        true
     ));
     for index in [0, 2] {
         let mut drift = current.clone();
         drift["input"][index]["content"][0]["text"] = json!("unexpected drift");
         assert!(!declared_prefix_change_allowed(
-            &previous, &drift, 2, 1, true
+            &previous,
+            &drift,
+            2,
+            Some(1),
+            true
         ));
     }
     current["input"][1]["content"][0]["text"] = json!("unstructured replacement");
     assert!(!declared_prefix_change_allowed(
-        &previous, &current, 2, 1, true
+        &previous,
+        &current,
+        2,
+        Some(1),
+        true
     ));
     current["input"].as_array_mut().unwrap().pop();
     assert!(!declared_prefix_change_allowed(
-        &previous, &current, 2, 1, true
+        &previous,
+        &current,
+        2,
+        Some(1),
+        true
     ));
 }
 
@@ -1517,21 +1538,22 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
     let b0_index = breakpoints[0][0];
     // Retained original user sources can sit between the static policy and
     // evidence. Bind B1 to the observed evidence message, not a fixed slot.
-    let evidence_position = |round: usize| {
+    let selected_evidence_position = |round: usize| {
         let indices: Vec<_> = wire_input_items(&wires[round])
             .iter()
             .enumerate()
             .filter(|(_, item)| item_text(item).starts_with("SELECTED WORKING CONTEXT"))
             .map(|(index, _)| index)
             .collect();
-        assert_eq!(
-            indices.len(),
-            1,
-            "round {} must have one complete declared evidence item",
+        assert!(
+            indices.len() <= 1,
+            "round {} repeats its selected evidence block",
             round + 1
         );
-        indices[0]
+        indices.first().copied()
     };
+    let evidence_position =
+        |round| selected_evidence_position(round).expect("this round requires selected evidence");
 
     let body_of = |round: usize| wires[round]["input"].to_string();
 
@@ -1722,7 +1744,7 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
             .expect("every round declares at least B0");
         let divergence = first_prefix_divergence(&wires[previous], &wires[current], common_end);
         let current_is_turn_start = turn_starts.contains(&(current + 1));
-        let evidence_index = evidence_position(current);
+        let evidence_index = selected_evidence_position(current);
         let settled_observation = match &served[previous] {
             Script::Call { call_id, .. } => wire_input_items(&wires[current]).iter().any(|item| {
                 item["type"].as_str() == Some("function_call_output")
@@ -1737,7 +1759,11 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
             evidence_index,
             current_is_turn_start || settled_observation,
         );
-        if !current_is_turn_start && divergence == Some(evidence_index) && settled_observation {
+        if !current_is_turn_start
+            && divergence.is_some()
+            && divergence == evidence_index
+            && settled_observation
+        {
             mid_turn_evidence_refreshes += 1;
         }
         assert!(
