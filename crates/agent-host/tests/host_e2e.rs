@@ -711,9 +711,8 @@ async fn run_e2e(endpoint: LocalEndpoint, label: &str) -> anyhow::Result<()> {
 // a second, racy query.
 // ---------------------------------------------------------------------------
 
-/// Waits until the runtime reports it is not mid-turn, using the snapshot's own
-/// typed continuation reason. Polling a typed fact is the honest way to observe
-/// idleness; sleeping a fixed time would only hide a race.
+/// These active-task scenarios can proceed when the host reports Ready.
+/// A cleanup fence can also occupy the interval between operations.
 async fn wait_until_not_running<S: Read + Write>(
     stream: &mut S,
     what: &str,
@@ -727,7 +726,7 @@ async fn wait_until_not_running<S: Read + Write>(
         let readiness = snapshot
             .continue_readiness
             .expect("F5: the snapshot reports why continuation is or is not available");
-        if readiness.reason != WorkContinueReason::TurnRunning {
+        if readiness.reason == WorkContinueReason::Ready {
             return Ok(snapshot);
         }
         anyhow::ensure!(

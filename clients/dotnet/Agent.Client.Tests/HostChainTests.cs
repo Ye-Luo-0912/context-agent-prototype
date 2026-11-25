@@ -302,7 +302,7 @@ public class HostChainTests
 
             // The snapshot's typed continuation reason is how a headless client
             // observes idleness; polling a fact beats sleeping a guess.
-            async Task<WorkSnapshotResponse> SettledAsync(string what)
+            async Task<WorkSnapshotResponse> SettledAsync(string what, Func<Task<bool>>? observed = null)
             {
                 var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(120);
                 while (DateTimeOffset.UtcNow < deadline)
@@ -311,7 +311,8 @@ public class HostChainTests
                         .WaitAsync(TimeSpan.FromSeconds(30));
                     var readiness = snapshot.ContinueReadiness;
                     Assert.NotNull(readiness);
-                    if (readiness!.Reason != WorkContinueReason.TurnRunning)
+                    if (readiness!.Reason == WorkContinueReason.Ready
+                        && (observed is null || await observed()))
                     {
                         return snapshot;
                     }
@@ -342,8 +343,10 @@ public class HostChainTests
             };
             var queued = await session.WorkInputAsync(input);
             Assert.Equal(input.InputId, queued.InputId);
-            await SettledAsync("the input receipt");
-            var applied = await session.WorkInputAsync(input with { Action = new TaskInputAction { Op = InputAction.Query } });
+            var queryInput = input with { Action = new TaskInputAction { Op = InputAction.Query } };
+            await SettledAsync("the input receipt", async () =>
+                (await session.WorkInputAsync(queryInput)).State == InputDelivery.Applied);
+            var applied = await session.WorkInputAsync(queryInput);
             Assert.Equal(InputDelivery.Applied, applied.State);
             Assert.Equal(queued.Sequence, applied.Sequence);
             var repeated = await session.WorkInputAsync(input);

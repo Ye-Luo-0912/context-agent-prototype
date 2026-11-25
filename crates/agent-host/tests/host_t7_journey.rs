@@ -71,7 +71,7 @@ use agent_platform_protocol::{
     WorkSnapshotRequest, WorkSnapshotResponse, WorkSteerDisposition, WorkSteerRequest,
     WorkSteerResponse, WorkSubmitDisposition, WorkSubmitRequest, WorkSubmitResponse,
     WorkTaskCompletionRequest, WorkTaskCompletionResponse, WorkTaskDetailRequest,
-    WorkTaskDetailResponse,
+    WorkTaskDetailResponse, WorkTurnOutcome, WorkTurnResult,
 };
 use agent_runtime::{RuntimeHandle, WorkControlSessionRegistry};
 use agent_workspace::Workspace;
@@ -847,13 +847,17 @@ async fn drive_turn_to_idle<S: Read + Write>(
     stream: &mut S,
     what: &str,
     trace: &JourneyTrace,
+    model_step: &AtomicUsize,
+    expected_requests: usize,
+    expected_outcome: WorkTurnOutcome,
 ) -> anyhow::Result<WorkSnapshotResponse> {
     let deadline = std::time::Instant::now() + Duration::from_secs(120);
     let mut answered = 0usize;
     loop {
+        let observed = model_step.load(Ordering::SeqCst) >= expected_requests;
         let snapshot = expect_value(exchange::<_, _, WorkSnapshotResponse>(
             stream,
-            &snapshot_request(),
+            &request("work", "snapshot_with_turn_result", WorkSnapshotRequest {}),
         )?);
         if let Some(pending) = snapshot.pending_approvals.first() {
             let answered_wire = expect_value(exchange::<_, _, ApprovalRespondResponse>(
@@ -875,7 +879,12 @@ async fn drive_turn_to_idle<S: Read + Write>(
             ));
             continue;
         }
-        if readiness_of(&snapshot) != WorkContinueReason::TurnRunning {
+        if observed
+            && readiness_of(&snapshot) == WorkContinueReason::Ready
+            && matches!(snapshot.last_turn_result, Some(WorkTurnResult::Known { run_id, task_id, outcome, .. })
+                if outcome == expected_outcome && run_id == snapshot.run_id
+                    && snapshot.focus.as_ref().is_some_and(|focus| focus.task_id == task_id))
+        {
             trace.record(format!(
                 "wire: {what} idle after {answered} approval(s) answered"
             ));
@@ -891,9 +900,8 @@ async fn drive_turn_to_idle<S: Read + Write>(
 }
 
 /// Waits for a committed fs.write artifact. The approval decision is
-/// `Delivered` before the effect commit is observed, so the two quiet
-/// snapshots `wait_turn_parked` needs can both land inside that gap on a
-/// loaded runner; poll for the durable artifact instead of racing it.
+/// `Delivered` before the effect commit is observed. Poll for the actual
+/// file contents on the same workspace as the host.
 /// The wall-clock budget is fixture-only headroom: a loaded CI Windows
 /// runner can run an order of magnitude slower (run 35278745998 attempt 1
 /// expired 30s here; attempt 2 and local runs are single-digit seconds),
@@ -1031,18 +1039,15 @@ fn wait_failure_evidence(
     lines.join("\n")
 }
 
-/// Waits until the turn is RUNNING with nothing pending approval — twice in
-/// a row — which means the scripted model holds the turn open in its parked
-/// round. From this point the turn cannot end by itself, so a mid-turn
-/// steer (Queued) and a mid-turn cancel are deterministic. Answered
-/// approvals are recorded into the trace; this is where the part_a write's
-/// approval is released, so its request id and outcome land in the chain.
+/// Drive approvals until the model has actually entered its specified
+/// held request and the public snapshot confirms that the turn is running.
 async fn wait_turn_parked<S: Read + Write>(
     stream: &mut S,
     trace: &JourneyTrace,
+    model_step: &AtomicUsize,
+    expected_requests: usize,
 ) -> anyhow::Result<()> {
     let deadline = std::time::Instant::now() + Duration::from_secs(60);
-    let mut quiet = 0usize;
     let mut answered = 0usize;
     loop {
         let snapshot = expect_value(exchange::<_, _, WorkSnapshotResponse>(
@@ -1063,21 +1068,17 @@ async fn wait_turn_parked<S: Read + Write>(
             )?);
             assert_eq!(answered_wire.outcome, ApprovalRespondOutcome::Delivered);
             answered += 1;
-            quiet = 0;
             trace.record(format!(
                 "wire: approval #{answered} request_id={} answered Allow -> {:?} (parking wait)",
                 pending.request_id, answered_wire.outcome
             ));
-        } else if readiness_of(&snapshot) == WorkContinueReason::TurnRunning {
-            quiet += 1;
-            if quiet >= 2 {
-                trace.record(format!(
-                    "wire: turn parked (2 quiet snapshots) after {answered} approval(s) answered"
-                ));
-                return Ok(());
-            }
-        } else {
-            quiet = 0;
+        } else if model_step.load(Ordering::SeqCst) == expected_requests
+            && readiness_of(&snapshot) == WorkContinueReason::TurnRunning
+        {
+            trace.record(format!(
+                "wire: model request {expected_requests} parked after {answered} approval(s)"
+            ));
+            return Ok(());
         }
         anyhow::ensure!(
             std::time::Instant::now() < deadline,
@@ -1142,7 +1143,7 @@ async fn same_task_journey(endpoint: LocalEndpoint) -> anyhow::Result<()> {
     let run_id_1;
     {
         let model = JourneyModel::new(0, vec![steer_hold, cancel_hold], Arc::clone(&trace));
-        let fixture = journey_workspace(&root, model).await?;
+        let fixture = journey_workspace(&root, model.clone()).await?;
         let mut events = fixture.composed.subscribe();
         let _recorder = spawn_event_recorder(fixture.composed.subscribe(), Arc::clone(&trace));
         let handle: RuntimeHandle = fixture.composed.handle().clone();
@@ -1188,7 +1189,7 @@ async fn same_task_journey(endpoint: LocalEndpoint) -> anyhow::Result<()> {
         // 2. The turn runs with REAL tools. Round 0 emits fs.write part_a.md;
         //    the write parks in the interactive approval gate until this client
         //    answers on the wire; then the model reaches its parked round.
-        wait_turn_parked(&mut stream, &trace).await?;
+        wait_turn_parked(&mut stream, &trace, &model.step, 2).await?;
         wait_file_content(
             &root,
             &root.join("part_a.md"),
@@ -1229,7 +1230,15 @@ async fn same_task_journey(endpoint: LocalEndpoint) -> anyhow::Result<()> {
         // The held turn ends with its final; the queued correction is drained
         // into turn 2, which READS part_a.md for real and writes part_b.md with
         // the corrected `Q: ` prefix.
-        let after_steer = drive_turn_to_idle(&mut stream, "the corrected turn", &trace).await?;
+        let after_steer = drive_turn_to_idle(
+            &mut stream,
+            "the corrected turn",
+            &trace,
+            &model.step,
+            5,
+            WorkTurnOutcome::Completed,
+        )
+        .await?;
         assert_eq!(
             after_steer.tasks.len(),
             1,
@@ -1258,7 +1267,7 @@ async fn same_task_journey(endpoint: LocalEndpoint) -> anyhow::Result<()> {
         )?);
         assert_eq!(continued.disposition, WorkContinueDisposition::Continued);
         assert_eq!(continued.task_id, Some(task_id));
-        wait_turn_parked(&mut stream, &trace).await?;
+        wait_turn_parked(&mut stream, &trace, &model.step, 6).await?;
 
         let cancelled = expect_value(exchange::<_, _, WorkCancelResponse>(
             &mut stream,
@@ -1289,7 +1298,17 @@ async fn same_task_journey(endpoint: LocalEndpoint) -> anyhow::Result<()> {
         // before this release fires; a gone receiver is that happy race.
         let _ = cancel_release.send(true);
         trace.record("wire: cancel acked with the durable Cancelled barrier".into());
-        let after_cancel = drive_turn_to_idle(&mut stream, "the cancel settle", &trace).await?;
+        let after_cancel = drive_turn_to_idle(
+            &mut stream,
+            "the cancel settle",
+            &trace,
+            &model.step,
+            6,
+            WorkTurnOutcome::Cancelled {
+                reason: agent_contracts::TurnCancellationReason::Requested,
+            },
+        )
+        .await?;
         assert_eq!(
             readiness_of(&after_cancel),
             WorkContinueReason::Ready,
@@ -1348,7 +1367,7 @@ async fn same_task_journey(endpoint: LocalEndpoint) -> anyhow::Result<()> {
     //    workspace. The scripted model continues at round 6 (the remaining
     //    work), like the established restore harnesses.
     let model = JourneyModel::new(6, Vec::new(), Arc::clone(&trace));
-    let fixture = journey_workspace(&root, model).await?;
+    let fixture = journey_workspace(&root, model.clone()).await?;
     let mut events = fixture.composed.subscribe();
     let _recorder = spawn_event_recorder(fixture.composed.subscribe(), Arc::clone(&trace));
     let handle: RuntimeHandle = fixture.composed.handle().clone();
@@ -1442,7 +1461,15 @@ async fn same_task_journey(endpoint: LocalEndpoint) -> anyhow::Result<()> {
     )?);
     assert_eq!(resumed.disposition, WorkContinueDisposition::Continued);
     assert_eq!(resumed.task_id, Some(task_id));
-    drive_turn_to_idle(&mut stream, "the post-restore continuation", &trace).await?;
+    drive_turn_to_idle(
+        &mut stream,
+        "the post-restore continuation",
+        &trace,
+        &model.step,
+        9,
+        WorkTurnOutcome::Completed,
+    )
+    .await?;
     let summary = std::fs::read_to_string(root.join("summary.md"))?;
     assert_eq!(
         summary,
@@ -1556,7 +1583,8 @@ async fn transient_failure_after_restore(endpoint: LocalEndpoint) -> anyhow::Res
     let artifact_name;
     let run_id_1;
     {
-        let fixture = journey_workspace(&root, FailureModel::new(0)).await?;
+        let model = FailureModel::new(0);
+        let fixture = journey_workspace(&root, model.clone()).await?;
         let _events = fixture.composed.subscribe();
         let handle: RuntimeHandle = fixture.composed.handle().clone();
         fixture.composed.instance.start().await?;
@@ -1577,7 +1605,15 @@ async fn transient_failure_after_restore(endpoint: LocalEndpoint) -> anyhow::Res
         )?);
         assert_eq!(submitted.disposition, WorkSubmitDisposition::Accepted);
         task_id = submitted.task_id;
-        drive_turn_to_idle(&mut stream, "the staging turn", &trace).await?;
+        drive_turn_to_idle(
+            &mut stream,
+            "the staging turn",
+            &trace,
+            &model.step,
+            2,
+            WorkTurnOutcome::Completed,
+        )
+        .await?;
         assert_eq!(
             std::fs::read_to_string(root.join("part_a.md"))?,
             FAILURE_PART_A
@@ -1599,7 +1635,8 @@ async fn transient_failure_after_restore(endpoint: LocalEndpoint) -> anyhow::Res
     // ---- Session 2: cold restore; the FIRST continuation fails on a real
     // tool condition (archive/ has no parent yet); the task state survives;
     // resolving the condition and continuing again completes the write. ----
-    let fixture = journey_workspace(&root, FailureModel::new(2)).await?;
+    let model = FailureModel::new(2);
+    let fixture = journey_workspace(&root, model.clone()).await?;
     let mut events = fixture.composed.subscribe();
     fixture.composed.instance.start().await?;
     let server = start_server(&fixture, endpoint).await?;
@@ -1652,7 +1689,15 @@ async fn transient_failure_after_restore(endpoint: LocalEndpoint) -> anyhow::Res
         ),
     )?);
     assert_eq!(resumed.disposition, WorkContinueDisposition::Continued);
-    drive_turn_to_idle(&mut stream, "the failing attempt", &trace).await?;
+    drive_turn_to_idle(
+        &mut stream,
+        "the failing attempt",
+        &trace,
+        &model.step,
+        4,
+        WorkTurnOutcome::Completed,
+    )
+    .await?;
     assert!(
         !root.join("archive").exists() && !root.join("archive/summary.md").exists(),
         "the refused write must not have created anything"
@@ -1691,7 +1736,15 @@ async fn transient_failure_after_restore(endpoint: LocalEndpoint) -> anyhow::Res
         ),
     )?);
     assert_eq!(retried.disposition, WorkContinueDisposition::Continued);
-    drive_turn_to_idle(&mut stream, "the retry", &trace).await?;
+    drive_turn_to_idle(
+        &mut stream,
+        "the retry",
+        &trace,
+        &model.step,
+        6,
+        WorkTurnOutcome::Completed,
+    )
+    .await?;
     assert_eq!(
         std::fs::read_to_string(root.join("archive").join("summary.md"))?,
         FAILURE_PART_A,
