@@ -630,6 +630,24 @@ public class WorkbenchReviewTests
     }
 
     [Fact]
+    public async Task Concurrent_log_updates_keep_all_visible_rows()
+    {
+        var viewModel = new MainWindowViewModel(new InlineUiDispatcher());
+        try
+        {
+            var lines = Enumerable.Range(0, 32).Select(number => $"local log entry {number:D2}").ToArray();
+            await Task.WhenAll(lines.Select(line => Task.Run(() => viewModel.AppendLogForTests(line))));
+
+            Assert.Equal(lines, viewModel.LogLines.Select(row => row.Text).Order().ToArray());
+            Assert.All(lines, line => Assert.Contains(line, viewModel.LogText));
+        }
+        finally
+        {
+            await viewModel.DisposeAsync();
+        }
+    }
+
+    [Fact]
     public async Task Artifact_read_without_reference_stays_honest()
     {
         var viewModel = new MainWindowViewModel(new InlineUiDispatcher());

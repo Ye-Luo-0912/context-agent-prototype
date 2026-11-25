@@ -486,7 +486,7 @@ struct PreparedProjectMemory {
     stage: StagedFile,
     target: ProjectMemoryWrite,
     memory_id: ContentDigest,
-    _lock: File,
+    _lock: ProjectMemoryWriteLock,
 }
 
 impl PreparedProjectMemory {
@@ -632,13 +632,34 @@ impl Drop for StagedFile {
     }
 }
 
-fn writer_lock(dir: &ConfinedDir) -> AgentResult<File> {
+struct ProjectMemoryWriteLock(File);
+
+impl Drop for ProjectMemoryWriteLock {
+    fn drop(&mut self) {
+        // Release even when a concurrent fork still has a descriptor copy.
+        let _ = self.0.unlock();
+    }
+}
+
+fn writer_lock(dir: &ConfinedDir) -> AgentResult<ProjectMemoryWriteLock> {
     let lock = dir
         .open_or_create_regular_file(OsStr::new(LOCK))
         .map_err(|error| storage("open writer lock", error))?;
     lock.try_lock()
         .map_err(|error| storage("acquire writer lock", error))?;
-    Ok(lock)
+    Ok(ProjectMemoryWriteLock(lock))
+}
+
+#[test]
+fn project_memory_writer_releases_lock_with_a_live_descriptor_copy() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = ConfinedDir::open_root(temp.path()).unwrap();
+    let owner = writer_lock(&dir).unwrap();
+    let copied = owner.0.try_clone().unwrap();
+    assert!(writer_lock(&dir).is_err());
+    drop(owner);
+    let _next = writer_lock(&dir).unwrap();
+    drop(copied);
 }
 
 fn clear_stage(dir: &ConfinedDir, name: &OsStr) -> AgentResult<()> {

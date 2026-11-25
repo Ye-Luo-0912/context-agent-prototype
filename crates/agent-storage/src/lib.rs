@@ -68,6 +68,12 @@ struct OperationWriterState {
     failed: Option<String>,
 }
 
+impl Drop for OperationWriterState {
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
+}
+
 /// Crash-recoverable authority journal. Unlike `FileEventJournal`, every
 /// successful append crosses an OS stable-storage barrier (`sync_all`) before
 /// returning. The checksum detects torn/corrupt frames; it is not an
@@ -99,11 +105,19 @@ struct OperationWriterState {
 /// ownership.
 pub struct FileOperationJournal {
     path: PathBuf,
-    /// The journal lifecycle lock: taken before the first metadata read and
-    /// held until drop. Underscored because it is never read — its purpose
-    /// is ownership, and closing the handle releases the lock.
-    _journal_lock: File,
     writer: Mutex<OperationWriterState>,
+    /// Taken before the first metadata read and released after the writer.
+    _journal_lock: JournalOwnershipLock,
+}
+
+struct JournalOwnershipLock(File);
+
+impl Drop for JournalOwnershipLock {
+    fn drop(&mut self) {
+        // Closing alone leaves the lock held by any descriptor temporarily
+        // inherited by an unrelated child during fork/exec.
+        let _ = self.0.unlock();
+    }
 }
 
 impl FileOperationJournal {
@@ -255,7 +269,7 @@ impl FileOperationJournal {
 /// the journal metadata: it carries no data, is never unlinked or replaced
 /// while a journal lives, and a failure to take it means another writer —
 /// in this process or another — owns the journal.
-fn open_journal_lock(path: &Path) -> AgentResult<File> {
+fn open_journal_lock(path: &Path) -> AgentResult<JournalOwnershipLock> {
     let file = OpenOptions::new()
         .create(true)
         .truncate(false)
@@ -276,7 +290,7 @@ fn open_journal_lock(path: &Path) -> AgentResult<File> {
             path.display()
         ))
     })?;
-    Ok(file)
+    Ok(JournalOwnershipLock(file))
 }
 
 fn authority_wal_path(base: &Path, generation: u64) -> PathBuf {
@@ -943,7 +957,9 @@ fn compact_locked(
     }
 
     let old_wal = authority_wal_path(base_path, writer.metadata.generation);
-    writer.file = new_file;
+    let old_file = std::mem::replace(&mut writer.file, new_file);
+    let _ = old_file.unlock();
+    drop(old_file);
     writer.next_seq = next_seq;
     writer.recovery = recovery;
     writer.operation_indexes = operation_indexes;
@@ -2130,6 +2146,20 @@ mod tests {
         assert_eq!(recovery.authority_epoch, 2);
         assert_eq!(recovery.operations, vec![accepted]);
         assert!(!recovery.truncated_tail);
+    }
+
+    #[test]
+    fn operation_journal_owner_releases_both_locks_with_live_descriptor_copies() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("operations.jsonl");
+        let (journal, _) = FileOperationJournal::open(&path).unwrap();
+        let lifecycle_copy = journal._journal_lock.0.try_clone().unwrap();
+        let wal_copy = journal.writer.lock().unwrap().file.try_clone().unwrap();
+        assert!(FileOperationJournal::open(&path).is_err());
+        drop(journal);
+
+        let (_reopened, _) = FileOperationJournal::open(&path).unwrap();
+        drop((lifecycle_copy, wal_copy));
     }
 
     #[test]
