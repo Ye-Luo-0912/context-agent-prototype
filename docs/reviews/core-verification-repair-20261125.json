@@ -1,0 +1,317 @@
+{
+  "date": "2026-11-25",
+  "verification_commit": "6d24036e3f8df3d7598c2bffe2e300e72a8e83e7",
+  "runtime_changes_through": "0ebda5161b1dd0f938333237c028255cecd4de68",
+  "prior_worktree_snapshot": "ddc2dd4159cfb82cb5449a288d5b1fafaa412c46",
+  "previous_audit": "CORE_WORKSPACE_VERIFICATION_20261125.md",
+  "environment": "Windows native and Ubuntu WSL2, independent local workspaces",
+  "evidence_directory": "~/.cache/context-agent-core-repair-x7ovvj_p",
+  "windows_sandbox": {
+    "sandbox": "windows_offline_read_confined",
+    "policy_revision": 2,
+    "added_capability": "registryRead",
+    "loader_status_before_fix": "0xC0000022",
+    "activation_registry_key": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\SideBySide"
+  },
+  "windows": {
+    "source_commit": "6d24036e3f8df3d7598c2bffe2e300e72a8e83e7",
+    "rust": {
+      "workspace_members": 20,
+      "registered_integration_targets": 111,
+      "executed_integration_targets": 111,
+      "test_program_summaries": 161,
+      "passed": 4318,
+      "failed": 0,
+      "ignored": 33,
+      "strict_clippy": "passed",
+      "format": "passed",
+      "workspace_build": "passed"
+    },
+    "python": {
+      "runner": {
+        "total": 601,
+        "skipped": 22
+      },
+      "v3": {
+        "total": 40,
+        "skipped": 0
+      },
+      "v4": {
+        "total": 31,
+        "skipped": 0
+      },
+      "billing": {
+        "total": 19,
+        "skipped": 0
+      }
+    },
+    "dotnet": {
+      "sdk": "10.0.301",
+      "passed": 147,
+      "failed": 0,
+      "skipped": 1
+    },
+    "release": {
+      "hashes_checked": 81,
+      "manifest_sha256": "e9261d07351affb38b3b844a5389b76f082ee7a9e98d1fe2a59b8b2010c56bf8",
+      "entrypoint_exit_codes": {
+        "no_key": 1,
+        "tui-doctor": 0,
+        "session-help": 0,
+        "host-help": 0,
+        "host-list": 0,
+        "context-eof": 0,
+        "desktop-self-check": 0
+      },
+      "desktop_assertions_passed": 68
+    },
+    "tested_release_binary": {
+      "tested_commit": "0ebda5161b1dd0f938333237c028255cecd4de68",
+      "final_package_commit": "6d24036e3f8df3d7598c2bffe2e300e72a8e83e7",
+      "tested_binary_sha256": "20973e705485644f2707600dc74d68338d0049279708a846586d2c9c1c0930ba",
+      "rebuilt_binary_sha256": "20973e705485644f2707600dc74d68338d0049279708a846586d2c9c1c0930ba",
+      "reused_identical_binary_result": true
+    },
+    "endurance": {
+      "binary_sha256": "20973e705485644f2707600dc74d68338d0049279708a846586d2c9c1c0930ba",
+      "loopback_requests": 1024,
+      "supplier_requests": 0,
+      "cold_restores": 15,
+      "cold_readbacks": 16,
+      "historical_and_current_evidence_retrieved": true,
+      "final_grade": {
+        "audit": true,
+        "legacy_checks": 4,
+        "replays": 2,
+        "source_checks": 32
+      },
+      "task_id": "64cc6c91-e1d8-4a2b-b5bc-b5f41b8d6ac1",
+      "stages": 16,
+      "cumulative_requests_after_stage": [
+        64,
+        128,
+        192,
+        256,
+        320,
+        384,
+        448,
+        512,
+        576,
+        640,
+        704,
+        768,
+        832,
+        896,
+        960,
+        1024
+      ],
+      "final_answer": "Billing stage 16 delivered for 32 sources. Original control OBS-A2P9; current revision OBS-FEED-R2."
+    },
+    "scope": [
+      {
+        "case": "required-first",
+        "required_passed": false,
+        "recorded_checks": 7,
+        "task_status": "active",
+        "optional_named_as_delivery_blocker": false
+      },
+      {
+        "case": "required-last",
+        "required_passed": false,
+        "recorded_checks": 7,
+        "task_status": "active",
+        "optional_named_as_delivery_blocker": false
+      },
+      {
+        "case": "required-covered",
+        "required_passed": true,
+        "recorded_checks": 7,
+        "task_status": "completed",
+        "optional_named_as_delivery_blocker": false
+      }
+    ],
+    "replay": {
+      "prepared": 2,
+      "consumed_acknowledgements": 0,
+      "failed_turns": 2,
+      "items_reported_consumed": 0,
+      "recovered_committed_seq": 2
+    },
+    "extra_quota_cases": [
+      "native_quota_refuses_other_explicitly_writable_low_integrity_directory",
+      "windows_quota_is_enforced_by_tool_proof_and_delivery",
+      "windows_quota_host_crash_reclaims_only_the_dead_mount"
+    ],
+    "source_log_sha256": {
+      "logs-verified/clippy-all-targets.log": "cbde0d792d8862d1aa26b4160afee8be28477d533407e381e033c4db4eb56a82",
+      "logs-verified/workspace-tests.log": "690ae675f196501458b883a95e0b002707b9719170d31f0ebb48ed40430d0b47",
+      "logs-verified/desktop-self-check.txt": "961a4b8021b9d629555a38cef0c462fb3566fdf2d62a31fae57568c62bab6a69",
+      "logs-verified/endurance-binding.json": "667aedb0fc993de1b0c9b57b7f6b98aea7bd948f4524ad1c49168d26e668e28b",
+      "logs-accept/scope-mixed.json": "8d6e1373e5090b70bf267eb5b3d96ebdb560ea810a36229c5bbc7ff6047fd875",
+      "logs-accept/zero-ack.txt": "8872f5d8dd7bdab47aa665cc01f773f3b14b55b9da2f83356141883b1918346c",
+      "logs-accept/zero-ack-recover.txt": "0cf3ed8d1eabdd0c2858bd1d69eccac0c1038d889298b4d48ea08df531d1d84d",
+      "logs-accept/endurance-proof.json": "62c27e196cc742e0dbea9ef6dfbfc907f8a4243a3029a732a346a3e657d99732"
+    },
+    "stage_manifest_sha256": "078d31a49e251fb06564506afef298924da36fdf8c8d033214bb131c291da0ab",
+    "default_stack_regressions": [
+      "project_memory::a_wire_bounded_page_resumes_at_the_first_unreported_match",
+      "control_durability::tb160_ordinary_control_obeys_failed_management_atomic_write",
+      "directive::tb156_explicit_edits_use_core_cas_and_survive_restore",
+      "cli::delegated_input_tests::delegated_reply_reaches_same_task_and_budget_as_user_data",
+      "execution::tests::repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directive"
+    ]
+  },
+  "ubuntu_wsl2": {
+    "source_commit": "6d24036e3f8df3d7598c2bffe2e300e72a8e83e7",
+    "rust": {
+      "workspace_members": 20,
+      "registered_integration_targets": 111,
+      "executed_integration_targets": 111,
+      "test_program_summaries": 161,
+      "passed": 4352,
+      "failed": 0,
+      "ignored": 31,
+      "strict_clippy": "passed",
+      "format": "passed",
+      "workspace_build": "passed"
+    },
+    "python": {
+      "runner": {
+        "total": 601,
+        "skipped": 36
+      },
+      "v3": {
+        "total": 40,
+        "skipped": 1
+      },
+      "v4": {
+        "total": 31,
+        "skipped": 0
+      },
+      "billing": {
+        "total": 19,
+        "skipped": 0
+      }
+    },
+    "dotnet": {
+      "sdk": "10.0.301",
+      "passed": 147,
+      "failed": 0,
+      "skipped": 1
+    },
+    "release": {
+      "hashes_checked": 81,
+      "manifest_sha256": "b13650d8dba0fb8f103817283c377f760c4bc673490668f0fb5d9e0797e7832a",
+      "entrypoint_exit_codes": {
+        "no_key": 1,
+        "tui-doctor": 0,
+        "session-help": 0,
+        "host-help": 0,
+        "host-list": 0,
+        "context-eof": 0,
+        "desktop-self-check": 0
+      },
+      "desktop_assertions_passed": 68
+    },
+    "tested_release_binary": {
+      "tested_commit": "0ebda5161b1dd0f938333237c028255cecd4de68",
+      "final_package_commit": "6d24036e3f8df3d7598c2bffe2e300e72a8e83e7",
+      "tested_binary_sha256": "80b3e76e1004fa27df867150b859a9ff5e36bc03f246cb76df38c22868745128",
+      "rebuilt_binary_sha256": "80b3e76e1004fa27df867150b859a9ff5e36bc03f246cb76df38c22868745128",
+      "reused_identical_binary_result": true
+    },
+    "endurance": {
+      "binary_sha256": "80b3e76e1004fa27df867150b859a9ff5e36bc03f246cb76df38c22868745128",
+      "loopback_requests": 1024,
+      "supplier_requests": 0,
+      "cold_restores": 15,
+      "cold_readbacks": 16,
+      "historical_and_current_evidence_retrieved": true,
+      "final_grade": {
+        "audit": true,
+        "legacy_checks": 4,
+        "replays": 2,
+        "source_checks": 32
+      },
+      "task_id": "6e36efce-9b9b-4ad2-9e56-226b52299ec0",
+      "stages": 16,
+      "cumulative_requests_after_stage": [
+        64,
+        128,
+        192,
+        256,
+        320,
+        384,
+        448,
+        512,
+        576,
+        640,
+        704,
+        768,
+        832,
+        896,
+        960,
+        1024
+      ],
+      "final_answer": "Billing stage 16 delivered for 32 sources. Original control OBS-A2P9; current revision OBS-FEED-R2."
+    },
+    "scope": [
+      {
+        "case": "required-first",
+        "required_passed": false,
+        "recorded_checks": 7,
+        "task_status": "active",
+        "optional_named_as_delivery_blocker": false
+      },
+      {
+        "case": "required-last",
+        "required_passed": false,
+        "recorded_checks": 7,
+        "task_status": "active",
+        "optional_named_as_delivery_blocker": false
+      },
+      {
+        "case": "required-covered",
+        "required_passed": true,
+        "recorded_checks": 7,
+        "task_status": "completed",
+        "optional_named_as_delivery_blocker": false
+      }
+    ],
+    "replay": {
+      "prepared": 2,
+      "consumed_acknowledgements": 0,
+      "failed_turns": 2,
+      "items_reported_consumed": 0,
+      "recovered_committed_seq": 2
+    },
+    "extra_quota_cases": [
+      "verification_scratch_quota_caps_multiple_files_and_cleans_up",
+      "delegated_cgroup_applies_resource_limits_to_all_verification_paths",
+      "verification_host_crash_recovers_only_the_dead_sessions_resources"
+    ],
+    "source_log_sha256": {
+      "logs-verified/clippy-all-targets.log": "3ee75cdfe3340c06462352cb6301ec2391860597f49bcfdda4ea96c71154fca2",
+      "logs-verified/workspace-tests.log": "81a28a684b787996b9e413b9f656fcb8720fc3d376b94e6d6d0616f4ec1417cf",
+      "logs-verified/desktop-self-check.txt": "ce7f61a1f6e4b20d07f579c6ea2f09aa5fbbc090eb0b4b967780a9a2b41bba22",
+      "logs-verified/endurance-binding.json": "3ec8d0d91169f27f5a11b8783fa3d30d4f3ecc9b76cb6a01a9255383e64c5a99",
+      "logs-accept/scope-mixed.json": "bf7ea608c66557fe78bca1b0354dd6cb1101161f4c49d52943b8cc36bfe910fa",
+      "logs-accept/zero-ack.txt": "4027834bf549d4799388dd7b6c6048e7463e654bf3f0c47cd239adbd8d2ad58a",
+      "logs-accept/zero-ack-recover.txt": "0cf3ed8d1eabdd0c2858bd1d69eccac0c1038d889298b4d48ea08df531d1d84d",
+      "logs-accept/endurance-proof.json": "ede6b85415c6082333e42ad059b80078878c2f8d58690b80e4ecd0e57c239480"
+    },
+    "stage_manifest_sha256": "67e4555f7640c7f83e7a0d69bec884e037c253ff802ea37ad0977f81cb6883a6",
+    "ci_shards": {
+      "1": {
+        "passed": 1618,
+        "failed": 0,
+        "ignored": 6
+      },
+      "2": {
+        "passed": 2734,
+        "failed": 0,
+        "ignored": 25
+      }
+    }
+  }
+}
