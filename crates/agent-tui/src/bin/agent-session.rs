@@ -1305,9 +1305,13 @@ fn main() -> anyhow::Result<()> {
     for (key, value) in environment {
         unsafe { std::env::set_var(key, value) };
     }
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()?;
+    let mut runtime_builder = tokio::runtime::Builder::new_multi_thread();
+    if cfg!(all(windows, debug_assertions)) {
+        // Unoptimized native verification and model preparation require more
+        // worker stack than the Windows default.
+        runtime_builder.thread_stack_size(8 * 1024 * 1024);
+    }
+    let runtime = runtime_builder.enable_all().build()?;
     let result = runtime.block_on(run(settings, options, scope, system_policy));
     runtime.shutdown_timeout(Duration::from_secs(5));
     if result? == Some(false) {
