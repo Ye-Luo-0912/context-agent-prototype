@@ -901,6 +901,25 @@ internal static class SelfCheckRunner
             "工作区未知时按外部路径说明，不得声称在工作区内",
             $"输入=\"{viewModel.GoalInput}\", 说明=\"{viewModel.ComposerNote}\"");
 
+        // 多文件：都要插入，且顺序稳定。
+        viewModel.GoalInput = string.Empty;
+        viewModel.InsertLocalFilePaths([@"C:\a\one.txt", @"C:\b\two.txt"]);
+        report.Expect(
+            "拖入-多文件都插入",
+            viewModel.GoalInput.Contains("@C:\\a\\one.txt", StringComparison.Ordinal)
+            && viewModel.GoalInput.Contains("@C:\\b\\two.txt", StringComparison.Ordinal),
+            "多个文件应各自插入一条 @路径",
+            $"输入=\"{viewModel.GoalInput}\"");
+
+        // 重复拖入：不重复插入，并说明没有新增。
+        viewModel.InsertLocalFilePaths([@"C:\a\one.txt"]);
+        var occurrences = viewModel.GoalInput.Split("@C:\\a\\one.txt").Length - 1;
+        report.Expect(
+            "拖入-去重且说明",
+            occurrences == 1 && viewModel.ComposerNote.Contains("未重复插入", StringComparison.Ordinal),
+            "同一路径不应重复插入，并如实说明",
+            $"出现次数={occurrences}, 说明=\"{viewModel.ComposerNote}\"");
+
         viewModel.GoalInput = string.Empty;
         viewModel.InsertLocalFilePaths([@"C:\Windows\notepad.exe"]);
         report.Expect(

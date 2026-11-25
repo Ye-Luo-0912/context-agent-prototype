@@ -1567,7 +1567,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1741,6 +1741,28 @@ public partial class MainWindow : Window
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
                 }
+            }
+            else if (probe == "slash-suggest-select")
+            {
+                // 打开 / 候选并移动两格，用于核对键盘选中态。
+                viewModel.GoalInput = "/";
+                viewModel.OnComposerTextChanged(viewModel.GoalInput.Length);
+                await Task.Delay(300).ConfigureAwait(true);
+                var box = this.FindControl<TextBox>("ComposerInput");
+                if (box is not null)
+                {
+                    box.CaretIndex = box.Text?.Length ?? 0;
+                    viewModel.OnComposerTextChanged(box.CaretIndex);
+                }
+                viewModel.MoveSlashSuggest(1);
+                viewModel.MoveSlashSuggest(1);
+                await Task.Delay(300).ConfigureAwait(true);
+                var current = viewModel.SlashCandidates.Count(row => row.IsCurrent);
+                var selected = viewModel.SlashCandidates.FirstOrDefault(row => row.IsCurrent);
+                result = viewModel.IsSlashSuggestOpen && current == 1
+                    ? $"PASS 选中 1 项（{selected?.Name}，共 {viewModel.SlashCandidates.Count} 项）"
+                    : $"FAIL 选中数={current}，面板打开={viewModel.IsSlashSuggestOpen}";
+                code = viewModel.IsSlashSuggestOpen && current == 1 ? 0 : 1;
             }
             else if (probe == "slash-suggest-open")
             {

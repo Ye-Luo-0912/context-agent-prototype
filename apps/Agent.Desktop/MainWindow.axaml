@@ -1038,10 +1038,11 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:SlashCommandRow">
                         <Button Classes="ghost" HorizontalAlignment="Stretch" Padding="6,2"
-                                HorizontalContentAlignment="Left" Click="OnPickSlashCandidateClick">
+                                HorizontalContentAlignment="Left" Click="OnPickSlashCandidateClick"
+                                Background="{Binding Surface}">
                           <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock Text="{Binding Name}" FontFamily="Consolas,monospace" FontSize="10.5"
-                                       Foreground="{StaticResource TextPrimary}" />
+                                       Foreground="{Binding Brush}" />
                             <TextBlock Text="{Binding Description}" FontSize="9.5"
                                        Foreground="{StaticResource TextMuted}" />
                           </StackPanel>
@@ -1061,9 +1062,10 @@
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:FileCandidateViewModel">
                         <Button Classes="ghost" HorizontalAlignment="Stretch" Padding="6,2"
-                                HorizontalContentAlignment="Left" Click="OnPickFileCandidateClick">
+                                HorizontalContentAlignment="Left" Click="OnPickFileCandidateClick"
+                                Background="{Binding Surface}">
                           <TextBlock Text="{Binding Display}" FontFamily="Consolas,monospace"
-                                     FontSize="10.5" Foreground="{StaticResource TextPrimary}"
+                                     FontSize="10.5" Foreground="{Binding Brush}"
                                      TextTrimming="CharacterEllipsis" />
                         </Button>
                       </DataTemplate>

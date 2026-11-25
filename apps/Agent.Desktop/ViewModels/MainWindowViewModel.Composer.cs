@@ -87,6 +87,7 @@ public sealed partial class MainWindowViewModel
             FileCandidates.Add(new FileCandidateViewModel(FileSuggestion.NormalizeRelative(relative)));
         }
         FileSuggestIndex = 0;
+        SyncFileCandidateSelection();
         IsFileSuggestOpen = FileCandidates.Count > 0;
         Raise(nameof(HasFileCandidates));
         Raise(nameof(FileSuggestHint));
@@ -130,6 +131,7 @@ public sealed partial class MainWindowViewModel
             SlashCandidates.Add(new SlashCommandRow(command.Name, command.Description));
         }
         SlashSuggestIndex = 0;
+        SyncSlashCandidateSelection();
         IsSlashSuggestOpen = SlashCandidates.Count > 0;
         Raise(nameof(HasSlashCandidates));
     }
@@ -146,6 +148,15 @@ public sealed partial class MainWindowViewModel
             next += SlashCandidates.Count;
         }
         SlashSuggestIndex = next;
+        SyncSlashCandidateSelection();
+    }
+
+    private void SyncSlashCandidateSelection()
+    {
+        for (var i = 0; i < SlashCandidates.Count; i++)
+        {
+            SlashCandidates[i].IsCurrent = i == _slashSuggestIndex;
+        }
     }
 
     /// <summary>采纳候选：把输入替换成该命令（仍由用户按 Enter 执行）。</summary>
@@ -231,10 +242,19 @@ public sealed partial class MainWindowViewModel
                     hasOutside = true;
                 }
             }
-            inserted.Add("@" + relative);
+            var token = "@" + relative;
+            // 同一路径重复拖入不应插入两次。
+            if (GoalInput.Contains(token, StringComparison.Ordinal)
+                || inserted.Contains(token, StringComparer.Ordinal))
+            {
+                continue;
+            }
+            inserted.Add(token);
         }
         if (inserted.Count == 0)
         {
+            // 全部已存在：如实说明没有新增，而不是假装插入成功。
+            ComposerNote = "这些路径已经在目标里，未重复插入。";
             return;
         }
 
@@ -305,6 +325,16 @@ public sealed partial class MainWindowViewModel
             next += FileCandidates.Count;
         }
         FileSuggestIndex = next;
+        SyncFileCandidateSelection();
+    }
+
+    /// <summary>把「当前选中」同步到行模型，键盘移动才有视觉反馈。</summary>
+    private void SyncFileCandidateSelection()
+    {
+        for (var i = 0; i < FileCandidates.Count; i++)
+        {
+            FileCandidates[i].IsCurrent = i == _fileSuggestIndex;
+        }
     }
 
     /// <summary>
@@ -388,13 +418,66 @@ public sealed partial class MainWindowViewModel
 }
 
 /// <summary>一条文件候选。</summary>
-public sealed record FileCandidateViewModel(string RelativePath)
+public sealed class FileCandidateViewModel(string relativePath) : ObservableObject
 {
+    public string RelativePath { get; } = relativePath;
+
     public string Display => RelativePath;
+
+    private bool _isCurrent;
+
+    /// <summary>键盘选中的那一项：面板里需要有可见的选中态。</summary>
+    public bool IsCurrent
+    {
+        get => _isCurrent;
+        set
+        {
+            if (Set(ref _isCurrent, value))
+            {
+                Raise(nameof(Brush));
+                Raise(nameof(Surface));
+            }
+        }
+    }
+
+    public Avalonia.Media.IBrush Brush => IsCurrent
+        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#EDEEF2"))
+        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8"));
+
+    public Avalonia.Media.IBrush Surface => IsCurrent
+        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2A2E36"))
+        : Avalonia.Media.Brushes.Transparent;
 }
 
 /// <summary>一条斜杠命令候选。</summary>
-public sealed record SlashCommandRow(string Name, string Description)
+public sealed class SlashCommandRow(string name, string description) : ObservableObject
 {
+    public string Name { get; } = name;
+
+    public string Description { get; } = description;
+
     public string Display => $"{Name}   {Description}";
+
+    private bool _isCurrent;
+
+    public bool IsCurrent
+    {
+        get => _isCurrent;
+        set
+        {
+            if (Set(ref _isCurrent, value))
+            {
+                Raise(nameof(Brush));
+                Raise(nameof(Surface));
+            }
+        }
+    }
+
+    public Avalonia.Media.IBrush Brush => IsCurrent
+        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#EDEEF2"))
+        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8"));
+
+    public Avalonia.Media.IBrush Surface => IsCurrent
+        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2A2E36"))
+        : Avalonia.Media.Brushes.Transparent;
 }
