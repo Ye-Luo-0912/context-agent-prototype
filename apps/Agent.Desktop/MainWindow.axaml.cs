@@ -200,6 +200,34 @@ public partial class MainWindow : Window
     {
         var viewModel = DataContext as MainWindowViewModel;
 
+        // 斜杠候选打开时：方向键选择、Tab 采纳、Esc 关闭；Enter 交给执行。
+        if (viewModel is { IsSlashSuggestOpen: true })
+        {
+            switch (e.Key)
+            {
+                case Key.Down:
+                    e.Handled = true;
+                    viewModel.MoveSlashSuggest(1);
+                    return;
+                case Key.Up:
+                    e.Handled = true;
+                    viewModel.MoveSlashSuggest(-1);
+                    return;
+                case Key.Tab:
+                    e.Handled = true;
+                    var adoptCaret = viewModel.AcceptSlashSuggest();
+                    if (sender is TextBox adoptBox && adoptCaret >= 0)
+                    {
+                        adoptBox.CaretIndex = Math.Min(adoptCaret, adoptBox.Text?.Length ?? 0);
+                    }
+                    return;
+                case Key.Escape:
+                    e.Handled = true;
+                    viewModel.CloseSlashSuggest();
+                    return;
+            }
+        }
+
         // 候选面板打开时先吃掉方向键/回车/取消，避免误提交。
         if (viewModel is { IsFileSuggestOpen: true })
         {
@@ -278,6 +306,30 @@ public partial class MainWindow : Window
             }
         }
         ApplyFileSuggest(this.FindControl<TextBox>("ComposerInput"), viewModel);
+    }
+
+    /// <summary>点击斜杠候选：先定位到它再采纳。</summary>
+    private void OnPickSlashCandidateClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        if ((sender as Control)?.DataContext is SlashCommandRow candidate)
+        {
+            var index = viewModel.SlashCandidates.IndexOf(candidate);
+            if (index >= 0)
+            {
+                viewModel.MoveSlashSuggest(index - viewModel.SlashSuggestIndex);
+            }
+        }
+        var caret = viewModel.AcceptSlashSuggest();
+        var box = this.FindControl<TextBox>("ComposerInput");
+        if (box is not null && caret >= 0)
+        {
+            box.CaretIndex = Math.Min(caret, box.Text?.Length ?? 0);
+            box.Focus();
+        }
     }
 
     /// <summary>把候选写回输入框，并把光标放到插入内容之后。</summary>
@@ -1515,7 +1567,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1689,6 +1741,23 @@ public partial class MainWindow : Window
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
                 }
+            }
+            else if (probe == "slash-suggest-open")
+            {
+                // 只打开 / 候选面板，配 --probe-hold 截图。
+                viewModel.GoalInput = "/";
+                viewModel.OnComposerTextChanged(viewModel.GoalInput.Length);
+                await Task.Delay(300).ConfigureAwait(true);
+                var box = this.FindControl<TextBox>("ComposerInput");
+                if (box is not null)
+                {
+                    box.CaretIndex = box.Text?.Length ?? 0;
+                    viewModel.OnComposerTextChanged(box.CaretIndex);
+                }
+                result = viewModel.IsSlashSuggestOpen
+                    ? $"PASS / 候选面板打开，{viewModel.SlashCandidates.Count} 项"
+                    : "FAIL / 候选面板未打开";
+                code = viewModel.IsSlashSuggestOpen ? 0 : 1;
             }
             else if (probe == "approval-layout")
             {

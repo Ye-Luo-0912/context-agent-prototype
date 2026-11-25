@@ -52,6 +52,7 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `transcript-bench` | 注入 1500 行量重排/滚动与实例化数量 | 不需要宿主 |
 | `transcript-host-diag` | 诊断对话区控件能否被找到（名字作用域 vs 可视树） | 不需要宿主 |
 | `approval-layout` | 造一条内存待审批项，核对「停靠底部」布局 | 不需要宿主 |
+| `slash-suggest-open` | 只打开 `/` 命令候选面板（配 `--probe-hold` 截图） | 不需要宿主 |
 | `expand-change-diff` | 展开一条变更的逐行 diff | 变更日志里有带 `old_content_artifact` 且有路径的条目 |
 | `load-tool-artifact` | 把工具行的完整输出读到卡片内 | 会话里存在带 `artifact_ref` 的工具行（自动化下常返回 SKIP，改由自检覆盖） |
 

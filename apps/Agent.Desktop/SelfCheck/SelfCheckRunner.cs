@@ -859,6 +859,25 @@ internal static class SelfCheckRunner
             "带正文、非命令、未知命令都不应命中",
             "已覆盖三种反例");
 
+        // 输入 / 时应给出候选：命令是可发现的，不靠记忆。
+        report.Expect(
+            "斜杠-输入斜杠即出候选",
+            Infrastructure.SlashCommands.TryExtractQuery("/", out var emptyQuery)
+            && Infrastructure.SlashCommands.Rank(emptyQuery).Count == Infrastructure.SlashCommands.All.Count,
+            "空片段应列出全部命令",
+            $"候选数={Infrastructure.SlashCommands.Rank("/").Count}");
+        report.Expect(
+            "斜杠-前缀筛选",
+            Infrastructure.SlashCommands.Rank("/re").Count == 1
+            && Infrastructure.SlashCommands.Rank("/re")[0].Name == "/refresh",
+            "/re 只应命中 /refresh",
+            string.Join(",", Infrastructure.SlashCommands.Rank("/re").Select(command => command.Name)));
+        report.Expect(
+            "斜杠-带正文不出候选",
+            !Infrastructure.SlashCommands.TryExtractQuery("/refresh 顺便看看", out _),
+            "命令后面跟正文时不应再弹候选",
+            "已覆盖");
+
         var dispatcher = new QueuedUiDispatcher();
         var viewModel = new MainWindowViewModel(dispatcher);
         viewModel.GoalInput = "/help";

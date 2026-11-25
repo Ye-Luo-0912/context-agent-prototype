@@ -65,8 +65,11 @@ public sealed partial class MainWindowViewModel
         if (!FileSuggestion.TryExtractQuery(GoalInput, caretIndex, out var atIndex, out var query))
         {
             CloseFileSuggest();
+            // 没有 @ 片段时再看是不是在输入斜杠命令。
+            RefreshSlashSuggest(caretIndex);
             return;
         }
+        CloseSlashSuggest();
 
         // 太长的片段不可能是文件名，直接关掉，避免每次输入都扫目录。
         if (query.Length > 60)
@@ -87,6 +90,82 @@ public sealed partial class MainWindowViewModel
         IsFileSuggestOpen = FileCandidates.Count > 0;
         Raise(nameof(HasFileCandidates));
         Raise(nameof(FileSuggestHint));
+    }
+
+    private bool _isSlashSuggestOpen;
+    private int _slashSuggestIndex;
+
+    /// <summary>斜杠命令候选是否可见（输入以 / 开头且未出现空白时打开）。</summary>
+    public bool IsSlashSuggestOpen
+    {
+        get => _isSlashSuggestOpen;
+        private set => Set(ref _isSlashSuggestOpen, value);
+    }
+
+    public int SlashSuggestIndex
+    {
+        get => _slashSuggestIndex;
+        private set => Set(ref _slashSuggestIndex, value);
+    }
+
+    public ObservableCollection<SlashCommandRow> SlashCandidates { get; } = [];
+
+    public bool HasSlashCandidates => SlashCandidates.Count > 0;
+
+    /// <summary>候选底部说明：命令只映射到已有动作。</summary>
+    public string SlashSuggestHint => "命令只等价于已有按钮；不新增任何授权或任务语义";
+
+    /// <summary>维护斜杠候选；与 @ 候选互斥，避免两个面板同时出现。</summary>
+    private void RefreshSlashSuggest(int caretIndex)
+    {
+        if (!SlashCommands.TryExtractQuery(GoalInput, out var query))
+        {
+            CloseSlashSuggest();
+            return;
+        }
+        var matches = SlashCommands.Rank(query);
+        SlashCandidates.Clear();
+        foreach (var command in matches)
+        {
+            SlashCandidates.Add(new SlashCommandRow(command.Name, command.Description));
+        }
+        SlashSuggestIndex = 0;
+        IsSlashSuggestOpen = SlashCandidates.Count > 0;
+        Raise(nameof(HasSlashCandidates));
+    }
+
+    public void MoveSlashSuggest(int delta)
+    {
+        if (SlashCandidates.Count == 0)
+        {
+            return;
+        }
+        var next = (_slashSuggestIndex + delta) % SlashCandidates.Count;
+        if (next < 0)
+        {
+            next += SlashCandidates.Count;
+        }
+        SlashSuggestIndex = next;
+    }
+
+    /// <summary>采纳候选：把输入替换成该命令（仍由用户按 Enter 执行）。</summary>
+    public int AcceptSlashSuggest()
+    {
+        if (SlashCandidates.Count == 0)
+        {
+            return -1;
+        }
+        var chosen = SlashCandidates[Math.Clamp(_slashSuggestIndex, 0, SlashCandidates.Count - 1)];
+        GoalInput = chosen.Name;
+        CloseSlashSuggest();
+        return GoalInput.Length;
+    }
+
+    public void CloseSlashSuggest()
+    {
+        IsSlashSuggestOpen = false;
+        SlashCandidates.Clear();
+        Raise(nameof(HasSlashCandidates));
     }
 
     private string _composerNote = string.Empty;
@@ -312,4 +391,10 @@ public sealed partial class MainWindowViewModel
 public sealed record FileCandidateViewModel(string RelativePath)
 {
     public string Display => RelativePath;
+}
+
+/// <summary>一条斜杠命令候选。</summary>
+public sealed record SlashCommandRow(string Name, string Description)
+{
+    public string Display => $"{Name}   {Description}";
 }

@@ -1014,6 +1014,29 @@
                   BorderThickness="1" CornerRadius="16" Padding="12,10">
             <StackPanel Spacing="4">
               <!-- @ 文件候选：只插本机工作区相对路径，不代表宿主已读取 -->
+              <Border IsVisible="{Binding IsSlashSuggestOpen}" Background="{StaticResource SurfaceInset}"
+                      BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="8"
+                      Padding="6,4" Margin="0,0,0,4">
+                <StackPanel Spacing="2">
+                  <ItemsControl ItemsSource="{Binding SlashCandidates}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:SlashCommandRow">
+                        <Button Classes="ghost" HorizontalAlignment="Stretch" Padding="6,2"
+                                HorizontalContentAlignment="Left" Click="OnPickSlashCandidateClick">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding Name}" FontFamily="Consolas,monospace" FontSize="10.5"
+                                       Foreground="{StaticResource TextPrimary}" />
+                            <TextBlock Text="{Binding Description}" FontSize="9.5"
+                                       Foreground="{StaticResource TextMuted}" />
+                          </StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Text="{Binding SlashSuggestHint}" FontSize="8.5"
+                             Foreground="{StaticResource TextMuted}" Margin="6,0,0,0" />
+                </StackPanel>
+              </Border>
               <Border IsVisible="{Binding IsFileSuggestOpen}" Background="{StaticResource SurfaceInset}"
                       BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="8"
                       Padding="6,4" Margin="0,0,0,4">

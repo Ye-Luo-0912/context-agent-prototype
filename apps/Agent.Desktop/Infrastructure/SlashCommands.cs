@@ -58,6 +58,52 @@ public static class SlashCommands
         return false;
     }
 
+    /// <summary>
+    /// 从输入里认出「正在输入的 /片段」：整段以 / 开头且还没有空白。
+    /// 返回 false 表示当前不该给候选。
+    /// </summary>
+    public static bool TryExtractQuery(string? text, out string query)
+    {
+        query = string.Empty;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+        var trimmed = text.TrimStart();
+        if (!trimmed.StartsWith('/') || trimmed.Length < 1)
+        {
+            return false;
+        }
+        foreach (var ch in trimmed)
+        {
+            if (char.IsWhiteSpace(ch))
+            {
+                return false;
+            }
+        }
+        query = trimmed;
+        return true;
+    }
+
+    /// <summary>按前缀筛命令；空片段返回全部（顺序固定）。</summary>
+    public static IReadOnlyList<SlashCommand> Rank(string query)
+    {
+        var trimmed = query.Trim();
+        if (trimmed.Length <= 1)
+        {
+            return All;
+        }
+        var result = new List<SlashCommand>();
+        foreach (var command in All)
+        {
+            if (command.Name.StartsWith(trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                result.Add(command);
+            }
+        }
+        return result;
+    }
+
     /// <summary>命令帮助文本，一行一条。</summary>
     public static string Describe() =>
         string.Join("　", All.Select(command => $"{command.Name} {command.Description}"));
