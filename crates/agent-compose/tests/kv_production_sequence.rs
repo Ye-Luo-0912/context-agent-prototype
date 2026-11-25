@@ -341,6 +341,27 @@ async fn spawn_sequence_server(state: Arc<ServerState>) -> u16 {
                                 "arguments": arguments.to_string(),
                             }
                         });
+                        let recovered_read = if call_id == "r4-read-beta" {
+                            let reference = external_file_reference(&wire, "notes/alpha.txt")
+                                .expect("the previous read is visible as an external reference");
+                            let path = reference
+                                .split_whitespace()
+                                .find_map(|part| part.strip_prefix("path="))
+                                .expect("the previous read reference names its source");
+                            let read = json!({
+                                "type":"response.output_item.done",
+                                "output_index":1,
+                                "item":{
+                                    "type":"function_call",
+                                    "call_id":"r4-recheck-alpha",
+                                    "name":"fs_read",
+                                    "arguments":json!({"path":path}).to_string(),
+                                },
+                            });
+                            format!("event: response.output_item.done\r\ndata: {read}\r\n\r\n")
+                        } else {
+                            String::new()
+                        };
                         let completed = json!({
                             "type": "response.completed",
                             "response": {"usage": {
@@ -349,7 +370,7 @@ async fn spawn_sequence_server(state: Arc<ServerState>) -> u16 {
                             }}
                         });
                         format!(
-                            "event: response.output_item.done\r\ndata: {call}\r\n\r\n\
+                            "event: response.output_item.done\r\ndata: {call}\r\n\r\n{recovered_read}\
                              event: response.completed\r\ndata: {completed}\r\n\r\n"
                         )
                     }
@@ -881,6 +902,22 @@ fn function_call_output_text(item: &Value) -> Option<String> {
     })
 }
 
+fn external_file_reference(wire: &Value, path: &str) -> Option<String> {
+    wire_input_items(wire)
+        .iter()
+        .map(item_text)
+        .find_map(|text| {
+            text.starts_with("EXTERNAL CONTEXT (refs only)")
+                .then_some(())?;
+            text.lines()
+                .find(|line| {
+                    line.split_whitespace()
+                        .any(|part| part.strip_prefix("path=") == Some(path))
+                })
+                .map(str::to_owned)
+        })
+}
+
 /// The `lines=S-E/TOTAL` coverage claim of an fs.read result body, when
 /// parseable.
 fn parse_claimed_lines(text: &str) -> Option<(u64, u64, u64)> {
@@ -1226,9 +1263,10 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
         "the scripted fs.write must have really produced evidence.txt"
     );
 
-    // Turn 2: the new comparison needs the settled alpha evidence too.
+    // Turn 2: new beta evidence arrives. The scripted model chooses to
+    // look up the archived alpha source from its visible locator.
     handle
-        .user_message("T2 compare the beta row with the prior read of notes/alpha.txt".into())
+        .user_message("T2 also take in the beta row".into())
         .await
         .unwrap();
     wait_turn_completed(&mut events).await;
@@ -1521,8 +1559,8 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
     // the artifact (the write itself is proven by disk, not by wire text).
     assert_write_receipt_path(&wires[2], "r2-write-evidence", "evidence.txt");
 
-    // R3 -> R4: the new comparison explicitly names the prior read.
-    // Its actual body must join the declared evidence again.
+    // R3 -> R4: the old alpha read leaves the inline working set.
+    // Its locator remains visible and drives an actual source reread.
     let diff = first_input_diff(&wires[2], &wires[3]).expect("R4 differs from R3");
     assert!(
         diff > b0_index,
@@ -1533,16 +1571,23 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
         vec![b0_index, evidence_position(3)],
         "R4: B1 follows the retained user sources and names the complete evidence item"
     );
-    let r4_evidence = item_text(&wires[3]["input"][evidence_position(3)]);
-    assert!(
-        r4_evidence.starts_with("SELECTED WORKING CONTEXT")
-            && r4_evidence.contains("ALPHA-REV1-SENTINEL"),
-        "R4: the declared evidence item must carry the turn-1 read observation: {r4_evidence}"
-    );
+    assert!(external_file_reference(&wires[3], "notes/alpha.txt").is_some());
+    assert!(!body_of(3).contains("ALPHA-REV1-SENTINEL"));
 
     // R4 -> R5: the beta read exchange joined the turn — the NEW evidence
     // body is really present (body integrity for the new evidence).
     assert_sentinels(&body_of(4), &["BETA-NEW-EVIDENCE-SENTINEL"], 5);
+    let recovered_alpha = wire_input_items(&wires[4])
+        .iter()
+        .find(|item| {
+            item["call_id"] == "r4-recheck-alpha" && item["type"] == "function_call_output"
+        })
+        .and_then(function_call_output_text)
+        .expect("R5 carries the result of rereading the alpha locator");
+    assert!(
+        recovered_alpha.contains(ALPHA_REV1.trim()),
+        "{recovered_alpha}"
+    );
 
     // R5 -> R6: the steering turn. The new directive is on the wire; the
     // stable policy stays put.
@@ -1568,19 +1613,22 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
     // read (the read result is rev2).
     assert_sentinels(&body_of(8), &[ALPHA_REV2.trim()], 9);
 
-    // R9 -> R10: turn 5 begins; turn 4's observations were ingested at its
-    // commit, so the DECLARED EVIDENCE now reflects the file version
-    // change: the rev2 body is what the evidence item carries.
+    // R9 -> R10: turn 5 begins. Any carried alpha body or locator must
+    // describe the revised file observed at R9.
     let diff = first_input_diff(&wires[8], &wires[9]).expect("R10 differs from R9");
     assert!(
         diff > b0_index,
         "R9->R10: the first difference must sit after the stable policy (got index {diff})"
     );
     let r10_evidence = item_text(&wires[9]["input"][evidence_position(9)]);
+    let revised = agent_contracts::ContentDigest::sha256_bytes(ALPHA_REV2.as_bytes()).to_string();
     assert!(
-        r10_evidence.contains(ALPHA_REV2.trim()),
-        "R10: the declared evidence must carry the rewritten (rev2) file body: {r10_evidence}"
+        r10_evidence.contains(ALPHA_REV2.trim())
+            || external_file_reference(&wires[9], "notes/alpha.txt")
+                .is_some_and(|reference| reference.contains(&revised)),
+        "R10: the revised file must be visible as evidence or as an exact reference: {r10_evidence}"
     );
+    assert!(!body_of(9).contains("ALPHA-REV1-SENTINEL"));
 
     // R10 -> R11 / R11 -> R12: the tool surface changed between these
     // rounds (asserted above); the messages keep carrying the exchange

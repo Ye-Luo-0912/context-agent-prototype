@@ -3757,8 +3757,12 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
             .unwrap()
             .to_string(),
         );
-        row.metadata =
-            json!({"artifact_truncated":false,"pipes_drained":true,"failure_class":"process_exit"});
+        row.metadata = json!({
+            "artifact_truncated":false,
+            "pipes_drained":true,
+            "failure_class":"process_exit",
+            "command":format!("{recipe} fixture"),
+        });
         row.with_native_execution_facts(
             ToolExecutionFacts::empty()
                 .with_mutation_bound(false)
@@ -3944,11 +3948,11 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
         let required_round = if required_first { 1 } else { 7 };
         for round in 1..=7 {
             if round == required_round {
-                mixed.observe_tool_attributed(&first, 0, round, "required gate", &exact("world1"));
+                mixed.observe_tool_attributed(&first, 0, round, "required", &exact("world1"));
             } else {
                 let mut check = optional.clone();
                 check.call_id = format!("mixed-explore-{round}");
-                mixed.observe_tool_attributed(&check, 0, round, "optional probe", &attribution);
+                mixed.observe_tool_attributed(&check, 0, round, "optional", &attribution);
             }
         }
         let mut restored: ExecutionState =
@@ -3970,10 +3974,10 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
                 "{delivery}"
             );
             assert!(
-                delivery.contains("last blocker: process_exit on required gate"),
+                delivery.contains("last blocker: process_exit on billing.acceptance fixture"),
                 "{delivery}"
             );
-            assert!(!delivery.contains("optional probe"), "{delivery}");
+            assert!(!delivery.contains("optional fixture"), "{delivery}");
         }
     }
     let scoped = |state: &mut ExecutionState| {

@@ -674,7 +674,8 @@ impl VerificationRecipes {
             .coverage_domain
             .as_deref()
             .and_then(|id| self.coverage_declaration(id));
-        let value = serde_json::json!({"schema": "verification-fault-probe/v1", "recipe": recipe, "coverage": domain});
+        let mut value = serde_json::json!({"schema": "verification-fault-probe/v1", "recipe": recipe, "coverage": domain});
+        recipe.sandbox.bind_policy_revision(&mut value);
         let canonical = agent_contracts::jcs_serialize(&value)
             .expect("validated recipe contains canonical JSON values");
         agent_contracts::VerificationProbe {
@@ -934,7 +935,7 @@ impl VerificationRecipes {
             .coverage_domain
             .as_deref()
             .and_then(|domain| self.coverage_declaration(domain));
-        let value = serde_json::json!({
+        let mut value = serde_json::json!({
             "schema": "verification-recipe-identity/v2",
             "recipe": recipe_digest,
             "platform": runtime_facts.platform,
@@ -946,6 +947,7 @@ impl VerificationRecipes {
             "coverage_domain_declaration_revision": domain_declaration.map(|row| row.declaration_revision),
             "coverage_domain_source_digest": domain_declaration.map(|row| row.source_digest.as_str()),
         });
+        recipe.sandbox.bind_policy_revision(&mut value);
         agent_contracts::jcs_serialize(&value).ok()
     }
 
@@ -989,6 +991,7 @@ impl VerificationRecipes {
         if let Some(resources) = recipe.resources {
             value["resources"] = serde_json::json!(resources);
         }
+        recipe.sandbox.bind_policy_revision(&mut value);
         agent_contracts::jcs_serialize(&value).ok()
     }
 }

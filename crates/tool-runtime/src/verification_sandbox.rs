@@ -102,6 +102,12 @@ impl VerificationSandbox {
         *self == Self::Host
     }
 
+    pub(crate) fn bind_policy_revision(self, identity: &mut serde_json::Value) {
+        if self == Self::WindowsOfflineReadConfined {
+            identity["sandbox_policy_revision"] = serde_json::json!(2);
+        }
+    }
+
     pub(crate) fn validate_platform(self) -> Result<(), String> {
         if self == Self::WindowsOfflineReadConfined {
             return if cfg!(windows) {

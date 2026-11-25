@@ -932,17 +932,21 @@ public sealed partial class MainWindowViewModel
 
     private void AppendLog(string line)
     {
-        LogText = AppendBoundedLine(_logBuilder, line);
-        // 结构化日志行：只做等级着色与过滤，文本本身仍是本机日志原文。
-        _allLogLines.Add(line);
-        if (_allLogLines.Count > MaxOutputLines)
+        lock (_logGate)
         {
-            _allLogLines.RemoveRange(0, _allLogLines.Count - MaxOutputLines);
+            LogText = AppendBoundedLine(_logBuilder, line);
+            // 结构化日志行：只做等级着色与过滤，文本本身仍是本机日志原文。
+            _allLogLines.Add(line);
+            if (_allLogLines.Count > MaxOutputLines)
+            {
+                _allLogLines.RemoveRange(0, _allLogLines.Count - MaxOutputLines);
+            }
+            RebuildVisibleLog();
         }
-        RebuildVisibleLog();
     }
 
 
+    private readonly object _logGate = new();
     private readonly List<string> _allLogLines = [];
 
 
@@ -959,9 +963,12 @@ public sealed partial class MainWindowViewModel
         get => _logErrorsOnly;
         set
         {
-            if (Set(ref _logErrorsOnly, value))
+            lock (_logGate)
             {
-                RebuildVisibleLog();
+                if (Set(ref _logErrorsOnly, value))
+                {
+                    RebuildVisibleLog();
+                }
             }
         }
     }

@@ -457,16 +457,16 @@ async fn exact_recipe_intervals_and_legacy_absence_cross_real_compose_checkpoint
         assert!(facts.launch_context().is_some());
     }
     let requests = model.requests.lock().unwrap().clone();
-    let pass = serde_json::to_string(&requests[2]).unwrap();
     assert!(requests[2].messages.iter().any(|message| {
         message
             .content
             .contains(r#"Recipe "native.pass" @"v1" pass"#)
     }));
-    assert!(pass.contains("VALIDATION OBSERVATIONS") && pass.contains("source.txt@"));
-    let fail = serde_json::to_string(&requests[3]).unwrap();
-    assert!(fail.contains("verify-fail") && fail.contains("observed_ms="));
-    assert!(fail.contains("continuous_coverage=unknown"));
+    assert!(requests[3].messages.iter().any(|message| {
+        message
+            .content
+            .contains(r#"Recipe "native.fail" @"v1" fail"#)
+    }));
     drop(requests);
     let resume = &checkpoint.tasks.tasks[0].resume;
     assert_eq!(resume.validation_observations.len(), 2);

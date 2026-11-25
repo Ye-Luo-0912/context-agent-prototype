@@ -776,6 +776,35 @@ print('offline-verification-ok')
     #[ignore = "re-executed as the isolated Windows recipe"]
     fn windows_recipe_child() {
         use std::io::ErrorKind;
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SUCCESS};
+        use windows_sys::Win32::System::Registry::{
+            HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, RegCloseKey, RegOpenKeyExW,
+        };
+
+        let side_by_side: Vec<u16> =
+            std::ffi::OsStr::new(r"SOFTWARE\Microsoft\Windows\CurrentVersion\SideBySide")
+                .encode_wide()
+                .chain([0])
+                .collect();
+        let open_side_by_side = |access| {
+            let mut key = std::ptr::null_mut();
+            let status = unsafe {
+                RegOpenKeyExW(
+                    HKEY_LOCAL_MACHINE,
+                    side_by_side.as_ptr(),
+                    0,
+                    access,
+                    &mut key,
+                )
+            };
+            if status == ERROR_SUCCESS {
+                unsafe { RegCloseKey(key) };
+            }
+            status
+        };
+        assert_eq!(open_side_by_side(KEY_READ), ERROR_SUCCESS);
+        assert_eq!(open_side_by_side(KEY_WRITE), ERROR_ACCESS_DENIED);
 
         assert_eq!(std::fs::read_to_string("source.txt").unwrap(), "source");
         assert_eq!(

@@ -27,11 +27,11 @@ use windows_sys::Win32::Security::Isolation::{
     DeriveAppContainerSidFromAppContainerName, GetAppContainerFolderPath,
 };
 use windows_sys::Win32::Security::{
-    ACL, CONTAINER_INHERIT_ACE, DACL_SECURITY_INFORMATION, FreeSid, GetLengthSid,
-    GetSecurityDescriptorSacl, GetTokenInformation, LABEL_SECURITY_INFORMATION, OBJECT_INHERIT_ACE,
-    PSECURITY_DESCRIPTOR, PSID, SECURITY_CAPABILITIES, SID_AND_ATTRIBUTES, SetTokenInformation,
-    TOKEN_ADJUST_DEFAULT, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TOKEN_USER, TokenIntegrityLevel,
-    TokenUser,
+    ACL, CONTAINER_INHERIT_ACE, DACL_SECURITY_INFORMATION, DeriveCapabilitySidsFromName, FreeSid,
+    GetLengthSid, GetSecurityDescriptorSacl, GetTokenInformation, LABEL_SECURITY_INFORMATION,
+    OBJECT_INHERIT_ACE, PSECURITY_DESCRIPTOR, PSID, SECURITY_CAPABILITIES, SID_AND_ATTRIBUTES,
+    SetTokenInformation, TOKEN_ADJUST_DEFAULT, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TOKEN_USER,
+    TokenIntegrityLevel, TokenUser,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, DELETE, FILE_DELETE_CHILD, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED,
@@ -48,7 +48,9 @@ use windows_sys::Win32::System::JobObjects::{
     QueryInformationJobObject, SetInformationJobObject,
 };
 use windows_sys::Win32::System::Pipes::{CreateNamedPipeW, PIPE_REJECT_REMOTE_CLIENTS};
-use windows_sys::Win32::System::SystemServices::{JOB_OBJECT_QUERY, SE_GROUP_INTEGRITY};
+use windows_sys::Win32::System::SystemServices::{
+    JOB_OBJECT_QUERY, SE_GROUP_ENABLED, SE_GROUP_INTEGRITY,
+};
 use windows_sys::Win32::System::Threading::{
     CREATE_NO_WINDOW, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT, CreateProcessW,
     DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT, GetActiveProcessorCount,
@@ -427,6 +429,46 @@ impl Drop for LocalMemory {
     }
 }
 
+#[derive(Default)]
+struct CapabilitySids {
+    entries: *mut PSID,
+    count: u32,
+}
+
+impl Drop for CapabilitySids {
+    fn drop(&mut self) {
+        if !self.entries.is_null() {
+            unsafe {
+                for index in 0..self.count as usize {
+                    LocalFree(*self.entries.add(index));
+                }
+                LocalFree(self.entries.cast());
+            }
+        }
+    }
+}
+
+impl CapabilitySids {
+    fn registry_read() -> io::Result<Self> {
+        let name = wide(OsStr::new("registryRead"))?;
+        let mut groups = Self::default();
+        let mut capabilities = Self::default();
+        check(unsafe {
+            DeriveCapabilitySidsFromName(
+                name.as_ptr(),
+                &mut groups.entries,
+                &mut groups.count,
+                &mut capabilities.entries,
+                &mut capabilities.count,
+            )
+        })?;
+        if capabilities.count != 1 || capabilities.entries.is_null() {
+            return Err(io::Error::other("Windows did not resolve registryRead"));
+        }
+        Ok(capabilities)
+    }
+}
+
 struct AttributeList {
     _storage: Vec<usize>,
     list: LPPROC_THREAD_ATTRIBUTE_LIST,
@@ -664,10 +706,18 @@ impl OfflineProcess {
             err_write.as_raw_handle(),
         ];
         let jobs = [job];
+        // DLL activation reads the Windows SideBySide settings under HKLM
+        // (including for CPython). Use the system's read-only registry
+        // capability and keep the process in the less-privileged container.
+        let registry_read = CapabilitySids::registry_read()?;
+        let mut capability = SID_AND_ATTRIBUTES {
+            Sid: unsafe { *registry_read.entries },
+            Attributes: SE_GROUP_ENABLED as u32,
+        };
         let caps = SECURITY_CAPABILITIES {
             AppContainerSid: container.sid,
-            Capabilities: null_mut(),
-            CapabilityCount: 0,
+            Capabilities: &mut capability,
+            CapabilityCount: 1,
             Reserved: 0,
         };
         let package_policy = PROCESS_CREATION_ALL_APPLICATION_PACKAGES_OPT_OUT;
