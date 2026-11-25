@@ -307,7 +307,55 @@ public sealed partial class MainWindowViewModel
 
 
     /// <summary>G2 banner: resync / connection-loss state, never silently hidden.</summary>
-    public string BannerText { get => _bannerText; private set => Set(ref _bannerText, value); }
+    public string BannerText
+    {
+        get => _bannerText;
+        private set
+        {
+            if (Set(ref _bannerText, value))
+            {
+                Raise(nameof(HasBannerText));
+            }
+        }
+    }
+
+    /// <summary>横幅是否有内容：没有内容时不占垂直空间。</summary>
+    public bool HasBannerText => _bannerText.Length > 0;
+
+    private string _authorityFenceText = string.Empty;
+
+    /// <summary>
+    /// 快照 continue_readiness 里的「为什么不能提交/继续」。宿主明确拒过的原因才写在这里，
+    /// 免得上层把它当成普通提示而误以为可以提交。
+    /// </summary>
+    public string AuthorityFenceText
+    {
+        get => _authorityFenceText;
+        private set
+        {
+            if (Set(ref _authorityFenceText, value))
+            {
+                Raise(nameof(HasAuthorityFenceText));
+            }
+        }
+    }
+
+    public bool HasAuthorityFenceText => _authorityFenceText.Length > 0;
+
+    /// <summary>
+    /// 把宿主给的 continue_readiness 原因翻成一句人话。只描述宿主已声明的事实，
+    /// 不推断恢复进度。返回空串表示没有阻挡。
+    /// </summary>
+    internal static string DescribeContinueBlock(WorkContinueReason? reason) => reason switch
+    {
+        WorkContinueReason.RecoveryRequired =>
+            "工作区授权处于恢复栅栏：新的提交会被宿主拒绝，需要先完成恢复。",
+        WorkContinueReason.CleanupInFlight =>
+            "宿主正在清理上一轮：提交会等待清理结束后再处理。",
+        WorkContinueReason.DirectiveMayBeTruncated =>
+            "保留的指令可能被截断：宿主拒绝继续，避免重放半个指令。",
+        _ => string.Empty,
+    };
 
 
     /// <summary>

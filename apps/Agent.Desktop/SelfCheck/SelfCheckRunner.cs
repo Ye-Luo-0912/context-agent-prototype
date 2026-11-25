@@ -61,6 +61,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "@ 文件候选解析", () => CheckFileSuggestionAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "斜杠命令与拖入路径", () => CheckComposerCommandsAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "长会话有界保留", () => CheckBoundedTranscriptAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "提交受阻说明", () => CheckContinueBlockAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
         output.WriteLine();
@@ -913,6 +914,35 @@ internal static class SelfCheckRunner
     }
 
     /// <summary>
+    /// <summary>
+    /// 快照声明「不能提交/继续」时必须翻成人话显示出来；
+    /// 正常原因不能凭空报警，否则横幅会被忽略。
+    /// </summary>
+    private static async Task CheckContinueBlockAsync(SelfCheckReport report)
+    {
+        report.Expect(
+            "栅栏-恢复必需有说明",
+            MainWindowViewModel.DescribeContinueBlock(WorkContinueReason.RecoveryRequired).Length > 0,
+            "宿主说需要恢复时必须给出说明",
+            MainWindowViewModel.DescribeContinueBlock(WorkContinueReason.RecoveryRequired));
+
+        report.Expect(
+            "栅栏-清理中有说明",
+            MainWindowViewModel.DescribeContinueBlock(WorkContinueReason.CleanupInFlight).Length > 0
+            && MainWindowViewModel.DescribeContinueBlock(WorkContinueReason.DirectiveMayBeTruncated).Length > 0,
+            "清理中与指令可能截断都要说明",
+            "已覆盖");
+
+        report.Expect(
+            "栅栏-正常运行不报警",
+            MainWindowViewModel.DescribeContinueBlock(WorkContinueReason.Ready).Length == 0
+            && MainWindowViewModel.DescribeContinueBlock(WorkContinueReason.TurnRunning).Length == 0
+            && MainWindowViewModel.DescribeContinueBlock(null).Length == 0,
+            "正常状态不应显示警告横幅",
+            "已覆盖");
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
     /// 长会话的有界保留：界面只渲染最近 N 行，但完整历史一条不能丢
     /// （搜索、导出、回放都依赖全量）。
     /// </summary>

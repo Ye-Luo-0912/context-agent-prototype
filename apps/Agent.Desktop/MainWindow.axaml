@@ -756,6 +756,22 @@
           <!-- 对话区：审批卡停靠底部、「已收起」提示停靠顶部，列表填满剩余空间。
                列表用 ListBox：自带 ScrollViewer + 虚拟化面板。 -->
           <DockPanel>
+              <!-- 状态横幅：重连/事件流缺口/布局预览等由宿主或连接层声明的事实，
+                   以前只写进属性、界面上看不到 -->
+              <Border DockPanel.Dock="Top" IsVisible="{Binding HasBannerText}"
+                      Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource Stroke}"
+                      BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,8">
+                <TextBlock Text="{Binding BannerText}" FontSize="9.5"
+                           Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+              </Border>
+              <!-- 快照声明「不能提交/继续」的原因：必须显式告诉用户，否则会以为只是慢 -->
+              <Border DockPanel.Dock="Top" IsVisible="{Binding HasAuthorityFenceText}"
+                      Background="{StaticResource StateWarningSurface}"
+                      BorderBrush="{StaticResource StateWarningStroke}"
+                      BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,8">
+                <TextBlock Text="{Binding AuthorityFenceText}" FontSize="10"
+                           Foreground="{StaticResource StateWarningBright}" TextWrapping="Wrap" />
+              </Border>
               <Border DockPanel.Dock="Top" IsVisible="{Binding HasCollapsedRows}" Background="{StaticResource SurfaceInset}"
                       BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="8"
                       Padding="10,6" Margin="0,0,0,8">

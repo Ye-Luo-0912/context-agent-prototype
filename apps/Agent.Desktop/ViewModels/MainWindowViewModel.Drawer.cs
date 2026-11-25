@@ -1954,6 +1954,7 @@ public sealed partial class MainWindowViewModel
         FocusTitle = snapshot.Focus is null ? "新对话" : snapshot.Focus.Goal;
         // 运行态只认快照的 continue_readiness：reason=turn_running 才是「本轮在跑」。
         TurnRunning = snapshot.ContinueReadiness is { Reason: WorkContinueReason.TurnRunning };
+        AuthorityFenceText = DescribeContinueBlock(snapshot.ContinueReadiness?.Reason);
         RunConfigText = snapshot.EffectiveConfig is { } config
             ? $"上下文策略 {config.ContextPolicy} · 模型轮次上限 {config.MaxModelRounds}" +
               $"（{DescribeRoundsSource(config.MaxModelRoundsSource)}）" +
