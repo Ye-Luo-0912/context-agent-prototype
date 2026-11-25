@@ -338,15 +338,32 @@ async fn failed_edit_then_control(durable_admission: bool, failure: Failure) {
     recovered.shutdown().await.unwrap();
 }
 
-#[tokio::test]
-async fn tb160_ordinary_control_obeys_failed_management_checkpoint_maintenance() {
-    for durable in [false, true] {
-        Box::pin(failed_edit_then_control(durable, Failure::Maintain)).await;
-    }
+fn check_failed_management_then_control(failure: Failure) {
+    // The fixture restores complete actor checkpoints on the test thread.
+    std::thread::Builder::new()
+        .stack_size(8 * 1024 * 1024)
+        .spawn(move || {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    for durable in [false, true] {
+                        failed_edit_then_control(durable, failure).await;
+                    }
+                });
+        })
+        .unwrap()
+        .join()
+        .unwrap();
 }
-#[tokio::test]
-async fn tb160_ordinary_control_obeys_failed_management_atomic_write() {
-    for durable in [false, true] {
-        Box::pin(failed_edit_then_control(durable, Failure::AtomicWrite)).await;
-    }
+
+#[test]
+fn tb160_ordinary_control_obeys_failed_management_checkpoint_maintenance() {
+    check_failed_management_then_control(Failure::Maintain);
+}
+
+#[test]
+fn tb160_ordinary_control_obeys_failed_management_atomic_write() {
+    check_failed_management_then_control(Failure::AtomicWrite);
 }
