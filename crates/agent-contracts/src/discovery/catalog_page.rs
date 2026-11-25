@@ -44,6 +44,63 @@ impl ToolCatalogSearchPage {
         Ok(())
     }
 
+    /// Report the argument error and offer a direct `load` call when the
+    /// caller supplied one exact catalog name in place of a query.
+    pub fn find_load_argument_feedback(
+        call_id: &str,
+        catalog: &[ToolCatalogEntry],
+        query: Option<&str>,
+        cursor: Option<&str>,
+        name: Option<&str>,
+        role: Option<ToolSemanticRole>,
+    ) -> AgentResult<Option<ToolOutput>> {
+        let Err(error) = Self::validate_find_load(query, cursor) else {
+            return Ok(None);
+        };
+        let Some(name) = name.filter(|name| {
+            cursor.is_none()
+                && query.is_none_or(|query| query.trim().is_empty())
+                && !name.is_empty()
+                && name.len() <= crate::MAX_TOOL_REQUIREMENT_NAME_CHARS
+                && !name.chars().any(char::is_control)
+        }) else {
+            return Err(error);
+        };
+        let mut matching = catalog.iter().filter(|entry| entry.name == name);
+        let Some(entry) = matching.next() else {
+            return Err(error);
+        };
+        if matching.next().is_some()
+            || role.is_some_and(|role| !entry.effective_roles().contains(&role))
+        {
+            return Err(error);
+        }
+        let arguments = json!({"op":"load", "name":entry.name});
+        let hint = format!("Call capability.manage {arguments} if this tool is still needed.");
+        let class = ToolFailureClass::InvalidRequest;
+        let output = tool_failure_output(
+            call_id,
+            CAPABILITY_MANAGE,
+            class,
+            "capability.manage find_load refused: missing query",
+            format!("find_load needs a query. {hint}"),
+            json!({
+                "op":"find_load",
+                "load_status":"invalid_arguments",
+                "suggested_call":{"tool":CAPABILITY_MANAGE,"arguments":arguments},
+                "recovery_hint":hint,
+            }),
+        );
+        Ok(Some(
+            output.with_native_execution_facts(
+                crate::ToolExecutionFacts::empty()
+                    .with_verification(false)
+                    .with_mutation_bound(false)
+                    .with_failure(crate::RuntimeDiagnosis { class, hint }),
+            ),
+        ))
+    }
+
     /// Prefer an unambiguous exact name, then a case/separator variant,
     /// then a sole search result. The display limit never decides uniqueness.
     pub fn find_load_target(&self, query: &str) -> Option<String> {
@@ -194,9 +251,13 @@ impl ToolCatalogSearchPage {
         let mut output = self.into_output(call_id, artifact_ref);
         output.metadata["requested_op"] = json!("find_load");
         output.metadata["load_status"] = json!(reason);
-        const NOTICE: &str = "No unique tool loaded.\n";
-        if output.model_content.chars().count() + NOTICE.len() <= DISCOVERY_MAX_RESULT_CHARS {
-            output.model_content.insert_str(0, NOTICE);
+        let notice = if reason == "ambiguous" {
+            "No unique tool loaded. Choose an exact listed tool and use capability.manage with op=load and its name.\n"
+        } else {
+            "No unique tool loaded.\n"
+        };
+        if output.model_content.chars().count() + notice.len() <= DISCOVERY_MAX_RESULT_CHARS {
+            output.model_content.insert_str(0, notice);
         }
         output.summary = format!("no unique tool loaded; {}", output.summary);
         output
@@ -322,6 +383,67 @@ mod tests {
     use super::*;
     use crate::{ToolLifecycle, ToolRisk};
 
+    #[test]
+    fn exact_name_repair_respects_catalog_role_and_cursor() {
+        let row = entry("fs.list", "List workspace files");
+        let catalog = std::slice::from_ref(&row);
+        let output = ToolCatalogSearchPage::find_load_argument_feedback(
+            "x",
+            catalog,
+            None,
+            None,
+            Some("fs.list"),
+            None,
+        )
+        .unwrap()
+        .unwrap();
+        assert!(!output.ok);
+        assert_eq!(
+            output.metadata["suggested_call"]["arguments"],
+            json!({"op":"load","name":"fs.list"}),
+        );
+        assert!(
+            ToolCatalogSearchPage::find_load_argument_feedback(
+                "x",
+                catalog,
+                Some("list"),
+                None,
+                Some("fs.list"),
+                None,
+            )
+            .unwrap()
+            .is_none()
+        );
+        for (name, cursor, role) in [
+            ("fs.unknown", None, None),
+            ("fs.list", Some("cursor"), None),
+            ("fs.list", None, Some(ToolSemanticRole::Verify)),
+        ] {
+            assert!(
+                ToolCatalogSearchPage::find_load_argument_feedback(
+                    "x",
+                    catalog,
+                    None,
+                    cursor,
+                    Some(name),
+                    role,
+                )
+                .is_err()
+            );
+        }
+        let ambiguous = [row.clone(), row];
+        assert!(
+            ToolCatalogSearchPage::find_load_argument_feedback(
+                "x",
+                &ambiguous,
+                None,
+                None,
+                Some("fs.list"),
+                None,
+            )
+            .is_err()
+        );
+    }
     fn entry(name: &str, description: &str) -> ToolCatalogEntry {
         ToolCatalogEntry {
             name: name.into(),

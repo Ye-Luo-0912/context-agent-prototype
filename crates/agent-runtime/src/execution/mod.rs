@@ -72,6 +72,7 @@ pub use needs::{
     ExecutionNeeds, RoundNeeds, catalog_has_external_context, derive_execution_needs,
     derive_round_needs,
 };
+pub(crate) use snapshot::RecipeFailureFollowUp;
 pub use snapshot::RoundExecutionSnapshot;
 pub use snapshot::VerificationProjection;
 pub use state::{

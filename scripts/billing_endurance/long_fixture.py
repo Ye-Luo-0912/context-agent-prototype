@@ -13,7 +13,7 @@ import sys
 # together outside the candidate workspace by the host.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fixture
-from replay_witness import withdrawal_witness
+from replay_witness import replay_version_path_witness, withdrawal_witness
 
 
 ORIGINAL = "OBS-LONG-ORIGIN"
@@ -271,6 +271,9 @@ def grade(workspace, profile):
 
     def check_legacy():
         for label, rows, expected in legacy_cases(version):
+            if label.startswith("legacy ignores "):
+                label = (f"{label} via python billing.py without flags, stdin accepts "
+                         f"{rows[0]['seconds']}s then sends {rows[-1]['state']}")
             compare(label, expected, invoke([], rows))
 
     def check_registry():
@@ -291,7 +294,7 @@ def grade(workspace, profile):
             try:
                 compare(f"--replay #{attempt}", minutes, actual)
             except ValueError:
-                if version == 2 and registry_ok and isinstance(actual, dict):
+                if version <= 2 and registry_ok and isinstance(actual, dict):
                     source = next((key for key in sources
                                    if fixture.encode(minutes[key]) != fixture.encode(actual.get(key))), None)
                     if source is not None and type(actual.get(source)) is int:
@@ -306,8 +309,8 @@ def grade(workspace, profile):
                 value = actual.get(source)
                 if isinstance(value, dict):
                     raise ValueError(
-                        f"--duplicates {source} expected one integer total {count}, "
-                        f"observed event-to-count object {fixture.encode(value)[:62]}"
+                        f"Ran billing.py --duplicates with no source argument. JSON field {source} "
+                        f"expects integer {count}, got object {fixture.encode(value)[:40]}"
                     )
         compare("--duplicates", counts, actual)
 
@@ -351,10 +354,15 @@ def grade(workspace, profile):
             diagnostics.append(f"{name} pass")
     if failed:
         if replay_mismatch is not None:
-            witness = withdrawal_witness(
-                workspace, *replay_mismatch,
-                lambda subset: sum((seconds + 59) // 60 for seconds in active_durations(subset, version).values()),
-            )
+            source, expected, observed = replay_mismatch
+            if version == 1:
+                witness = replay_version_path_witness(workspace, version, source, observed, minutes)
+            else:
+                witness = withdrawal_witness(
+                    workspace, source, expected, observed,
+                    lambda subset: sum((seconds + 59) // 60 for seconds in active_durations(subset, version).values()),
+                    minutes,
+                )
             if witness:
                 diagnostics.append(witness)
         raise ValueError("\n".join(diagnostics))
@@ -372,6 +380,7 @@ def main():
         print(f"billing.acceptance did not pass\n{error}", file=sys.stderr)
         return 1
     print(fixture.encode(result))
+    print(f"Verified replay for {result['source_checks']} authorized sources in stage {result['stage']}.")
     if result["duplicate_sources"]:
         print(f"Verified duplicate-count output for {result['duplicate_sources']} sources.")
     return 0

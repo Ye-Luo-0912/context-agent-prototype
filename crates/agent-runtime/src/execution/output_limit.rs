@@ -183,6 +183,7 @@ mod tests {
                 source_read_only: true,
                 source_changed: false,
                 read_only_failure_witness: None,
+                failure_excerpt: None,
                 comparable_failure_exit: None,
             })),
         }];

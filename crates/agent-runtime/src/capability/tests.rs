@@ -1581,6 +1581,11 @@ async fn find_load_uses_the_full_catalog_and_loads_only_one_unambiguous_tool() {
     assert_eq!(ambiguous.metadata["load_status"], "ambiguous");
     assert_eq!(ambiguous.metadata["op"], "search");
     assert_eq!(ambiguous.metadata["returned"], 1);
+    assert!(
+        ambiguous
+            .model_content
+            .contains("with op=load and its name")
+    );
     assert_eq!(
         registry.tool_state("demo.one"),
         Some(ToolLifecycle::Available)
@@ -1589,6 +1594,36 @@ async fn find_load_uses_the_full_catalog_and_loads_only_one_unambiguous_tool() {
         registry.tool_state("demo.two"),
         Some(ToolLifecycle::Available)
     );
+
+    let ToolOutcome::Value(rejected) = dispatcher
+        .execute(request(
+            "name-only",
+            json!({"op":"find_load","name":"demo.one"}),
+        ))
+        .await
+        .unwrap()
+    else {
+        panic!("argument feedback returns a value")
+    };
+    assert_eq!(
+        rejected.failure_class(),
+        Some(agent_contracts::ToolFailureClass::InvalidRequest)
+    );
+    assert_eq!(
+        registry.tool_state("demo.one"),
+        Some(ToolLifecycle::Available)
+    );
+    let follow_up = rejected.metadata["suggested_call"]["arguments"].clone();
+    let ToolOutcome::Value(retried) = dispatcher
+        .execute(request("explicit-load", follow_up))
+        .await
+        .unwrap()
+    else {
+        panic!("explicit load returns a value")
+    };
+    assert!(retried.ok);
+    assert_eq!(registry.tool_state("demo.one"), Some(ToolLifecycle::Loaded));
+    assert_eq!(dispatcher.reconcile_leases(&[]).released_to_warm, 1);
 
     let ToolOutcome::Value(loaded) = dispatcher
         .execute(request(

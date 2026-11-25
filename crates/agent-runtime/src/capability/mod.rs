@@ -2089,14 +2089,21 @@ impl CapabilityAwareDispatcher {
         let role = ToolSemanticRole::parse_search_arg(args.role.as_deref())
             .map_err(AgentError::InvalidRequest)?;
         let find_load = args.op == "find_load";
-        if find_load {
-            ToolCatalogSearchPage::validate_find_load(
+        let catalog = self.unified_catalog();
+        if find_load
+            && let Some(output) = ToolCatalogSearchPage::find_load_argument_feedback(
+                &request.call.id,
+                &catalog,
                 args.query.as_deref(),
                 args.cursor.as_deref(),
-            )?;
+                args.name.as_deref(),
+                role,
+            )?
+        {
+            return Ok(output);
         }
         let page = match ToolCatalogSearchPage::new(
-            &self.unified_catalog(),
+            &catalog,
             args.query.as_deref(),
             role,
             args.limit,

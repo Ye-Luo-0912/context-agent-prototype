@@ -533,6 +533,31 @@ fn refused_read_window(call_id: &str, args: &ReadArgs, message: &str) -> ToolOut
         json!({"read_performed": false, "argument_value_repair": repair}),
     ))
 }
+
+fn directory_read_output(call_id: &str, relative: &str) -> ToolOutcome {
+    let hint = r#"Inspect the directory with fs.list. If needed, load it with capability.manage {"op":"load","name":"fs.list"}."#;
+    let arguments = (relative.len() <= MAX_READ_HINT_PATH_BYTES).then(|| json!({"path": relative}));
+    let listing = json!({"tool": "fs.list", "arguments": arguments});
+    let mut output = agent_contracts::tool_failure_output(
+        call_id,
+        "fs.read",
+        agent_contracts::ToolFailureClass::InvalidRequest,
+        "fs.read refused: target is a directory",
+        format!("The workspace entry is a directory. {hint}\nSuggested call {listing}"),
+        json!({
+            "target_kind": "directory",
+            "read_performed": false,
+            "recovery_hint": hint,
+            "suggested_call": listing,
+        }),
+    );
+    output.set_native_execution_facts(
+        ToolExecutionFacts::empty()
+            .with_verification(false)
+            .with_mutation_bound(false),
+    );
+    ToolOutcome::Value(output)
+}
 /// A continuation is explicit call data, not an automatic retry or approval.
 /// Long paths are omitted rather than truncated into a different target.
 fn read_next_arguments(path: &str, start: usize, end: usize) -> Value {
@@ -702,6 +727,12 @@ impl Tool for FsReadTool {
         let metadata = confined.metadata().map_err(|e| {
             AgentError::Io(format!("metadata {}: {e}", confined.display().display()))
         })?;
+        if metadata.is_dir() {
+            return Ok(directory_read_output(
+                call_id,
+                &display_relative(&self.workspace, confined.display()),
+            ));
+        }
         if metadata.len() > MAX_READ_BYTES {
             return Err(AgentError::InvalidRequest(format!(
                 "file is {} bytes; use a narrower/specialized tool for files above {} bytes",
@@ -2433,6 +2464,53 @@ mod tests {
                 Some(ToolFailureClass::PathNotFound)
             );
         }
+    }
+
+    #[tokio::test]
+    async fn fs_read_returns_an_explicit_listing_suggestion_for_a_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("feeds")).unwrap();
+        std::fs::write(dir.path().join("feeds/input.txt"), "content").unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let ToolOutcome::Value(read) = FsReadTool::new(workspace.clone())
+            .execute(
+                RunId::new(),
+                "read-dir",
+                json!({"path": "feeds", "start_line": 1, "end_line": 1}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap()
+        else {
+            panic!("fs.read returns an observation");
+        };
+        assert_eq!(read.failure_class(), Some(ToolFailureClass::InvalidRequest));
+        assert_eq!(read.metadata["target_kind"], "directory");
+        assert_eq!(read.metadata["read_performed"], false);
+        assert!(read.file_revision().is_none());
+        assert!(read.file_line_range().is_none());
+        assert!(
+            read.model_content
+                .contains(r#"{"op":"load","name":"fs.list"}"#)
+        );
+        assert!(!read.model_content.contains("input.txt"));
+        let suggestion = &read.metadata["suggested_call"];
+        assert_eq!(suggestion["tool"], "fs.list");
+        let ToolOutcome::Value(list) = FsListTool::new(workspace)
+            .execute(
+                RunId::new(),
+                "list-dir",
+                suggestion["arguments"].clone(),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap()
+        else {
+            panic!("fs.list returns an observation");
+        };
+        assert!(list.ok && list.model_content.contains("input.txt"));
     }
 
     #[tokio::test]

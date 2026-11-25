@@ -21,6 +21,7 @@ pub(super) const MAX_RESUME_FAILURES: usize = 32;
 /// identity instead of draining the oldest rows blindly.
 pub(super) const MAX_VERIFICATION_FACTS: usize =
     agent_contracts::MAX_VERIFICATION_COVERAGE_DECLARATIONS;
+const MAX_FAILED_RECIPE_EXCERPT_CHARS: usize = 640;
 pub(super) const MAX_REVALIDATE_PER_ROUND: usize = 8;
 pub(super) const MAX_COVERAGE_PATHS: usize = 8;
 /// Consecutive identical no-progress rounds before the runtime tells the
@@ -696,6 +697,9 @@ pub(crate) struct VerificationRecipeObservation {
     /// Set only for an exact, completed process with a full sealed capture.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) comparable_failure_exit: Option<i32>,
+    /// Bounded model-visible excerpt of the completed captured output.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) failure_excerpt: Option<String>,
 }
 
 impl VerificationRecipeObservation {
@@ -716,6 +720,11 @@ impl VerificationRecipeObservation {
             && self
                 .comparable_failure_exit
                 .is_none_or(|code| code != 0 && self.read_only_failure_witness.is_some())
+            && self.failure_excerpt.as_ref().is_none_or(|excerpt| {
+                self.comparable_failure_exit.is_some()
+                    && !excerpt.is_empty()
+                    && excerpt.chars().count() <= MAX_FAILED_RECIPE_EXCERPT_CHARS
+            })
     }
 }
 
@@ -1240,6 +1249,36 @@ impl ExecutionState {
         fact.recipe_id().is_none_or(|id| {
             self.latest_recipe_fact(id)
                 .is_some_and(|latest| std::ptr::eq(fact, latest))
+        })
+    }
+
+    pub(super) fn recipe_failure_follow_up(&self) -> Option<super::RecipeFailureFollowUp> {
+        self.verifications.iter().rev().find_map(|fact| {
+            let (observed, _, _) = fact.comparable_failure()?;
+            if fact.anchor_revision != self.verification.spec_revision
+                || fact.directive_revision != self.directive_revision
+                || !self.is_latest_recipe_result(fact)
+            {
+                return None;
+            }
+            let excerpt = if fact.workspace_revision == self.workspace_revision {
+                if !self.verification_fact_basis_is_current(fact) {
+                    return None;
+                }
+                Some(observed.failure_excerpt.clone()?)
+            } else if fact.workspace_revision < self.workspace_revision {
+                None
+            } else {
+                return None;
+            };
+            Some(super::RecipeFailureFollowUp {
+                recipe_id: observed.probe.recipe_id.clone(),
+                recipe_revision: observed.probe.recipe_revision.clone(),
+                observed_world: fact.workspace_revision,
+                current_world: self.workspace_revision,
+                excerpt,
+                artifact: fact.evidence_ref.clone()?,
+            })
         })
     }
 
@@ -3178,6 +3217,29 @@ impl ExecutionState {
                 } else {
                     None
                 };
+                let comparable_failure_exit = if read_only_failure_witness.is_some()
+                    && !verification_identity.is_empty()
+                    && output.metadata["artifact_truncated"] == false
+                    && output.metadata["pipes_drained"] == true
+                    && output
+                        .artifact_ref
+                        .as_deref()
+                        .and_then(process_capture_digest)
+                        .is_some()
+                {
+                    facts.process_outcome()?.exit_code
+                } else {
+                    None
+                };
+                let failure_excerpt = comparable_failure_exit.and_then(|_| {
+                    let text = output
+                        .model_content
+                        .split("\n\nFull output:")
+                        .next()?
+                        .trim();
+                    (!text.is_empty())
+                        .then(|| text.chars().take(MAX_FAILED_RECIPE_EXCERPT_CHARS).collect())
+                });
                 let row = VerificationRecipeObservation {
                     probe,
                     purpose: facts.verification_purpose().map(str::to_string),
@@ -3185,20 +3247,8 @@ impl ExecutionState {
                     source_read_only: facts.may_mutate_workspace() == Some(false),
                     source_changed: false,
                     read_only_failure_witness,
-                    comparable_failure_exit: if read_only_failure_witness.is_some()
-                        && !verification_identity.is_empty()
-                        && output.metadata["artifact_truncated"] == false
-                        && output.metadata["pipes_drained"] == true
-                        && output
-                            .artifact_ref
-                            .as_deref()
-                            .and_then(process_capture_digest)
-                            .is_some()
-                    {
-                        facts.process_outcome()?.exit_code
-                    } else {
-                        None
-                    },
+                    comparable_failure_exit,
+                    failure_excerpt,
                 };
                 row.is_valid().then(|| Box::new(row))
             })

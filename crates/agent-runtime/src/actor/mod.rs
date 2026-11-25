@@ -473,7 +473,10 @@ struct ActiveTurn {
     load_carried_reads: bool,
     /// Captured once per BeforeModel after revalidate. Prompt, ContextHints,
     /// and tool-surface policy all read this — not per-consumer clones.
-    round_snapshot: Option<RoundExecutionSnapshot>,
+    round_snapshot: Option<(
+        RoundExecutionSnapshot,
+        Option<crate::execution::RecipeFailureFollowUp>,
+    )>,
     /// A structured completion proposal the model attached to a tool call
     /// (`task.complete`). Committed at the turn's safe point — after the
     /// turn commits — through the shared commit transaction, so completion

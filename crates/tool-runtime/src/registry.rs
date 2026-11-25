@@ -1036,14 +1036,21 @@ impl BuiltinToolDispatcher {
         let role = ToolSemanticRole::parse_search_arg(args.role.as_deref())
             .map_err(AgentError::InvalidRequest)?;
         let find_load = args.op == "find_load";
-        if find_load {
-            ToolCatalogSearchPage::validate_find_load(
+        let catalog = self.catalog();
+        if find_load
+            && let Some(output) = ToolCatalogSearchPage::find_load_argument_feedback(
+                &request.call.id,
+                &catalog,
                 args.query.as_deref(),
                 args.cursor.as_deref(),
-            )?;
+                args.name.as_deref(),
+                role,
+            )?
+        {
+            return Ok(output);
         }
         let page = match ToolCatalogSearchPage::new(
-            &self.catalog(),
+            &catalog,
             args.query.as_deref(),
             role,
             args.limit,
@@ -2728,6 +2735,33 @@ mod tests {
         assert!(!unknown.ok);
         assert_eq!(unknown.metadata["miss"], "not_found");
         assert_eq!(unknown.metadata["op"], "inspect");
+    }
+
+    #[tokio::test]
+    async fn name_only_find_load_proposes_an_explicit_builtin_load() {
+        let dispatcher = dispatcher().await;
+        let original = surface(&dispatcher);
+        let rejected = value(
+            dispatcher
+                .execute(request(
+                    CAPABILITY_MANAGE,
+                    json!({"op":"find_load","name":"fs.list"}),
+                ))
+                .await
+                .unwrap(),
+        );
+        assert!(!rejected.ok);
+        assert_eq!(surface(&dispatcher), original);
+        let arguments = rejected.metadata["suggested_call"]["arguments"].clone();
+        assert_eq!(arguments, json!({"op":"load","name":"fs.list"}));
+        let applied = value(
+            dispatcher
+                .execute(request(CAPABILITY_MANAGE, arguments))
+                .await
+                .unwrap(),
+        );
+        assert!(applied.ok);
+        assert!(surface(&dispatcher).iter().any(|name| name == "fs.list"));
     }
 
     #[tokio::test]

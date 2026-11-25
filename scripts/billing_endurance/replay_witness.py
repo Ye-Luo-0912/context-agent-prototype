@@ -76,7 +76,61 @@ def render_witness(source, events, expected, observed, minimal):
     return f"Replayed {source} witness ({level}). {sequence}. Expected {expected} minutes, observed {observed}."
 
 
-def withdrawal_witness(workspace, source, expected, observed, oracle):
+def replay_probe(base, inputs, overlay, deadline):
+    for name, raw in (inputs | overlay).items():
+        target = base / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(raw)
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return None
+    try:
+        child = subprocess.run([sys.executable, "-I", "-S", "-B", "billing.py", "--replay"],
+                               cwd=base, capture_output=True, text=True, encoding="utf8",
+                               timeout=remaining, check=False)
+        actual = json.loads(child.stdout) if child.returncode == 0 else None
+        return actual if isinstance(actual, dict) else None
+    except (ValueError, OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def matches_replay(actual, expected):
+    return actual is not None and actual.keys() == expected.keys() and all(
+        type(actual[source]) is int and actual[source] == total for source, total in expected.items()
+    )
+
+
+def replay_version_path_witness(workspace, version, source, observed, expected_replay):
+    scratch = os.environ.get("TMPDIR")
+    if not scratch or type(observed) is not int or observed == expected_replay.get(source):
+        return None
+    deadline = time.monotonic() + MAX_SECONDS
+    try:
+        workspace = workspace.resolve(strict=True)
+        scratch = Path(scratch).resolve(strict=True)
+        if scratch.is_relative_to(workspace) or not scratch.is_dir():
+            return None
+        inputs = snapshot_inputs(workspace)
+        expected_dir = f"v{version}"
+        alternate = {Path("feeds", str(version), *path.parts[2:]): raw for path, raw in inputs.items()
+                     if path.parts[:2] == ("feeds", expected_dir)}
+        if not alternate:
+            return None
+        with TemporaryDirectory(prefix="billing-path-witness-", dir=scratch) as root:
+            baseline = replay_probe(Path(root) / "original", inputs, {}, deadline)
+            if baseline is None or type(baseline.get(source)) is not int or baseline[source] != observed:
+                return None
+            different_path = replay_probe(Path(root) / "alternate", inputs, alternate, deadline)
+            if matches_replay(different_path, expected_replay):
+                return (f"With billing.py unchanged, copying the authorized feeds/{expected_dir} data to "
+                        f"feeds/{version} in scratch made --replay match all {len(expected_replay)} source totals. "
+                        f"The authorized input path remains feeds/{expected_dir}/<source>/.")
+    except (ValueError, OSError):
+        return None
+    return None
+
+
+def withdrawal_witness(workspace, source, expected, observed, oracle, expected_replay):
     # The verifier provisions TMPDIR separately from the read-only workspace.
     # Without that scratch location the original verdict still suffices.
     scratch = os.environ.get("TMPDIR")
@@ -90,7 +144,7 @@ def withdrawal_witness(workspace, source, expected, observed, oracle):
             return None
         inputs = snapshot_inputs(workspace)
         files = {part: Path("feeds") / "v2" / source / f"{part}.jsonl" for part in ("a", "b")}
-        v1_files = [Path("feeds") / "v1" / source / f"{part}.jsonl" for part in files]
+        v1_files = {part: Path("feeds") / "v1" / source / f"{part}.jsonl" for part in files}
         events = [FeedEvent(part, n, raw, json.loads(raw))
                   for part, path in files.items()
                   for n, raw in enumerate(inputs[path].splitlines(keepends=True), 1)]
@@ -98,8 +152,8 @@ def withdrawal_witness(workspace, source, expected, observed, oracle):
             root = Path(root)
             cache = {}
 
-            def probe(indexes, clear_v1=False):
-                key = (indexes, clear_v1)
+            def probe(indexes, v1_mode=None):
+                key = (indexes, v1_mode)
                 if key in cache:
                     return cache[key]
                 if len(cache) >= MAX_PROBES or time.monotonic() >= deadline:
@@ -107,23 +161,15 @@ def withdrawal_witness(workspace, source, expected, observed, oracle):
                 base = root / f"trial-{len(cache)}"
                 keep = [events[index] for index in indexes]
                 changed = {path: b"".join(e.raw for e in keep if e.part == part) for part, path in files.items()}
-                if clear_v1:
-                    changed.update({path: b"" for path in v1_files})
-                for name, raw in inputs.items():
-                    target = base / name
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(changed.get(name, raw))
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    return None
-                try:
-                    child = subprocess.run([sys.executable, "-I", "-S", "-B", "billing.py", "--replay"],
-                                           cwd=base, capture_output=True, text=True, encoding="utf8",
-                                           timeout=remaining, check=False)
-                    actual = json.loads(child.stdout) if child.returncode == 0 else None
-                    value = actual.get(source) if isinstance(actual, dict) else None
-                    result = (oracle([event.row for event in keep]), value) if type(value) is int else None
-                except (ValueError, OSError, subprocess.TimeoutExpired):
+                if v1_mode == "empty":
+                    changed.update(dict.fromkeys(v1_files.values(), b""))
+                elif v1_mode == "copy_v2":
+                    changed.update({Path("feeds", "v1", *path.parts[2:]): raw for path, raw in inputs.items()
+                                    if path.parts[:2] == ("feeds", "v2")})
+                actual = replay_probe(base, inputs, changed, deadline)
+                value = actual.get(source) if actual is not None else None
+                result = (oracle([event.row for event in keep]), value) if type(value) is int else None
+                if v1_mode == "copy_v2" and not matches_replay(actual, expected_replay):
                     result = None
                 cache[key] = result
                 return result
@@ -134,8 +180,13 @@ def withdrawal_witness(workspace, source, expected, observed, oracle):
             empty = probe(())
             if empty is not None and empty[0] != empty[1]:
                 witness = render_witness(source, [], *empty, True)
-                if any(inputs.get(path) for path in v1_files) and probe((), clear_v1=True) == (empty[0], empty[0]):
+                if any(inputs.get(path) for path in v1_files.values()) and probe((), "empty") == (empty[0], empty[0]):
                     witness += " Clearing the same source's v1 files in the probe also yields the expected zero."
+                    if probe(full, "copy_v2") == (expected, expected):
+                        witness += (f" With billing.py unchanged, copying v2 inputs to their v1 paths in scratch "
+                                    f"made --replay match every expected total for all {len(expected_replay)} sources. "
+                                    "The verified result concerns replay feed selection and event handling. "
+                                    "Use the separate stdin CLI result above for compatibility.")
                 return witness
 
             def matches(indexes):
@@ -145,7 +196,7 @@ def withdrawal_witness(workspace, source, expected, observed, oracle):
             selected, minimal = reduce_events(full, matches)
             if selected == full or len(selected) > 6:
                 return None
-            result = cache[selected, False]
+            result = cache[selected, None]
             return render_witness(source, [events[i] for i in selected], *result, minimal)
     except (ValueError, OSError, KeyError):
         return None

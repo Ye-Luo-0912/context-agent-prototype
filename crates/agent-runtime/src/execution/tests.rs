@@ -3790,6 +3790,43 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
     let first = receipt("check-a", failed, b"current definition");
     state.observe_tool_attributed(&first, 0, 1, "recipe", &exact("world1"));
     assert!(!repeated(&state));
+    let current = state.recipe_failure_follow_up().unwrap();
+    assert_eq!(current.excerpt.as_deref(), Some(failed));
+    let mut input = agent_contracts::ModelInput {
+        tool_schemas: vec![agent_contracts::ToolSpec {
+            name: "verify.run".into(),
+            input_schema: json!({"properties": {"recipe_id": {"enum": ["billing.acceptance"]}}}),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let note = crate::prompt::recipe_failure_note(&current, &input).unwrap();
+    assert_eq!(note.role, agent_contracts::ModelRole::User);
+    assert!(note.content.contains(failed));
+    input
+        .context_frame
+        .push(agent_contracts::ModelMessage::user(failed));
+    assert!(crate::prompt::recipe_failure_note(&current, &input).is_none());
+    input.context_frame.clear();
+    let completed_scope = agent_contracts::TaskVerificationView {
+        criteria: Vec::new(),
+        recipes: vec![agent_contracts::RecipeVerificationView {
+            recipe_id: "current-acceptance".into(),
+            revision: "1".into(),
+            purpose: None,
+            domain: None,
+            state: agent_contracts::VerificationProgressState::Current,
+        }],
+    };
+    let snapshot = super::RoundExecutionSnapshot::capture(
+        &mut state,
+        "verify the current billing stage",
+        None,
+        None,
+        false,
+        Some(Box::new(completed_scope)),
+    );
+    assert!(snapshot.failed_recipe(&state).is_none());
 
     for next in [
         receipt(
@@ -3812,6 +3849,13 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
 
     state.workspace_revision += 1;
     state.mark_source_changed("billing.py");
+    let prior = state.recipe_failure_follow_up().unwrap();
+    assert!(prior.excerpt.is_none());
+    let note = crate::prompt::recipe_failure_note(&prior, &input).unwrap();
+    assert!(note.content.contains("Recipe recheck after source change"));
+    assert!(!note.content.contains(failed));
+    input.tool_schemas.clear();
+    assert!(crate::prompt::recipe_failure_note(&prior, &input).is_none());
     let second = receipt("check-b", failed, b"current definition");
     state.observe_tool_attributed(&second, 0, 2, "recipe", &exact("world2"));
     assert!(repeated(&state));
@@ -3821,10 +3865,19 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
     let mut restored: ExecutionState = serde_json::from_slice(&encoded).unwrap();
     super::state::validate_execution_state(&restored).unwrap();
     assert!(repeated(&restored));
+    assert_eq!(
+        restored
+            .recipe_failure_follow_up()
+            .unwrap()
+            .excerpt
+            .as_deref(),
+        Some(failed)
+    );
     restored.mark_source_changed("billing.py");
     assert!(!repeated(&restored));
     state.on_user_turn("now verify a different requirement");
     assert!(!repeated(&state));
+    assert!(state.recipe_failure_follow_up().is_none());
 }
 
 #[test]

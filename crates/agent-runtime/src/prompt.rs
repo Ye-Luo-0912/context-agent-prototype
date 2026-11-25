@@ -10,9 +10,8 @@ use std::collections::{HashMap, HashSet};
 use agent_contracts::{
     AgentError, AgentResult, ContentDigest, ContextItemId, ContextKind, ContextRetention,
     ContextScope, FileBodyWindow, FocusState, MaterializedContext, MaterializedItem, ModelInput,
-    ModelMessage, PromptLayout,
-    RuntimeFactsView, TaskAnchorView, TaskId, TaskProgressView, ToolCatalogEntry, ToolSpec,
-    TurnFrame, TurnFrameStep, bounded_text_chars,
+    ModelMessage, PromptLayout, RuntimeFactsView, TaskAnchorView, TaskId, TaskProgressView,
+    ToolCatalogEntry, ToolSpec, TurnFrame, TurnFrameStep, bounded_text_chars,
 };
 use agent_workspace::capture_host_runtime_facts;
 
@@ -496,7 +495,8 @@ impl PromptAssembler {
         // files, tools or the store cannot gain system precedence over the
         // operator's instructions (prompt injection defense).
         let mut context_frame = Vec::new();
-        let reference_earlier_replies = task_progress.is_some_and(exact_recipe_report_can_be_considered)
+        let reference_earlier_replies = task_progress
+            .is_some_and(exact_recipe_report_can_be_considered)
             && history.required_misses.is_empty()
             && tools.iter().any(|tool| tool.name == "context.manage");
         let mut referenced_replies = HashMap::new();
@@ -862,6 +862,21 @@ fn fs_read_feedback_for_turn(
     // Read-loop observations can survive protocol compaction. Claims about
     // bodies visible in this request still come only from the retained tail.
     let recent_work = recent_work::project_for_request(retained, full_turn);
+    // A generic read-revisit summary can be reduced when it overlaps the
+    // precise read windows. Preserve refusal and process advisories intact.
+    let compact_revisit = recent_work
+        .as_ref()
+        .filter(|value| {
+            value["latest_repeated_observation"] == "fs.read"
+                && value["same_evidence_repeats_in_window"].is_u64()
+        })
+        .map(|value| serde_json::json!({
+            "schema": value["schema"],
+            "advisory_only": true,
+            "latest_repeated_observation": "fs.read",
+            "consecutive_same_evidence_repeats": value["consecutive_same_evidence_repeats"],
+            "guidance": "With enough evidence, take the next authorized step. Rechecks are allowed."
+        }));
     let render = |reads: &[serde_json::Value]| {
         let mut projection = serde_json::json!({});
         if !reads.is_empty() {
@@ -876,7 +891,15 @@ fn fs_read_feedback_for_turn(
         if let Some(recent_work) = &recent_work {
             projection["recent_work_observations"] = recent_work.clone();
         }
-        projection.to_string()
+        let mut rendered = projection.to_string();
+        if !reads.is_empty()
+            && rendered.chars().count() > MAX_FS_READ_FEEDBACK_CHARS
+            && let Some(revisit) = &compact_revisit
+        {
+            projection["recent_work_observations"] = revisit.clone();
+            rendered = projection.to_string();
+        }
+        rendered
     };
     for step in retained.steps.iter().rev() {
         let TurnFrameStep::ToolResult { output, .. } = step else {
@@ -1092,6 +1115,46 @@ mod fs_read_feedback_tests {
             turn.push_tool_result(output, None, ToolExecutionFacts::empty());
         }
         turn
+    }
+
+    #[test]
+    fn exact_read_windows_fit_with_a_revisit_summary() {
+        let mut turn = TurnFrame::new("Continue the audit.");
+        for pass in 0..2 {
+            for path in [
+                "observations/early.txt",
+                "observations/archive/intake-control.txt",
+                "observations/current.txt",
+            ] {
+                let mut output = read(path);
+                output.call_id = format!("{pass}-{path}");
+                if pass == 0 {
+                    output.metadata["fs_read_motive"] = json!("first");
+                }
+                turn.push_tool_calls(vec![ToolCall {
+                    id: output.call_id.clone(),
+                    name: "fs.read".into(),
+                    arguments: json!({"path": path}),
+                }]);
+                let facts = ToolExecutionFacts::from_resource_touches([(
+                    path.to_owned(),
+                    Some("a".repeat(64)),
+                )])
+                .with_mutation_bound(false);
+                turn.push_tool_result(output, None, facts);
+            }
+        }
+        let (message, stats) = fs_read_feedback_projection(&turn, None);
+        let message = message.unwrap();
+        assert_eq!(stats.candidate_reads, 3);
+        assert!(stats.rendered_rows > 0);
+        assert!(message.content.chars().count() <= MAX_FS_READ_FEEDBACK_CHARS);
+        let data: Value = serde_json::from_str(&message.content).unwrap();
+        assert_eq!(data["recent_work_observations"]["advisory_only"], true);
+        assert_eq!(
+            data["fs_read_exposure_feedback"]["reads"][0]["path"],
+            "observations/current.txt"
+        );
     }
 
     #[test]
@@ -3840,6 +3903,48 @@ fn exact_recipe_report_can_be_considered(progress: &TaskProgressView) -> bool {
             .is_some_and(|status| status.current_exact_pass)
 }
 
+pub(crate) fn recipe_failure_note(
+    failure: &crate::execution::RecipeFailureFollowUp,
+    input: &ModelInput,
+) -> Option<ModelMessage> {
+    let recipe = failure.recipe_id.as_str();
+    if !input.tool_schemas.iter().any(|tool| {
+        tool.name == "verify.run"
+            && tool.input_schema["properties"]["recipe_id"]["enum"]
+                .as_array()
+                .is_some_and(|rows| rows.iter().any(|value| value.as_str() == Some(recipe)))
+    }) {
+        return None;
+    }
+    let args = serde_json::json!({"recipe_id": recipe});
+    let observed = failure.observed_world;
+    let revision = serde_json::json!(failure.recipe_revision);
+    if let Some(excerpt) = &failure.excerpt {
+        let visible_in_turn = input.turn_frame.steps.iter().any(|step| {
+            matches!(step, TurnFrameStep::ToolResult { output, .. }
+                if output.tool_name == "verify.run"
+                    && output.artifact_ref.as_deref() == Some(failure.artifact.as_str())
+                    && output.model_content.contains(excerpt))
+        });
+        if visible_in_turn
+            || input
+                .context_frame
+                .iter()
+                .any(|row| row.content.contains(excerpt))
+        {
+            return None;
+        }
+        return Some(ModelMessage::user(format!(
+            "Recorded verify.run failure {args} at recipe revision {revision} and workspace revision {observed}. Use this bounded tool output excerpt to choose a focused check or change.\n{excerpt}\nFull capture {}",
+            failure.artifact,
+        )));
+    }
+    Some(ModelMessage::user(format!(
+        "Recipe recheck after source change. verify.run {args} last failed at recipe revision {revision} and workspace revision {observed}. Current workspace revision is {}. If the change addressed the failure, re-run the recipe directly before reporting the result.",
+        failure.current_world,
+    )))
+}
+
 fn progress_header(progress: &TaskProgressView) -> String {
     let mut header = format!(
         "TASK PROGRESS anchor_rev={} world_rev={}\n",
@@ -4710,7 +4815,10 @@ pub(crate) fn user_text_projection_costs(
     costs
 }
 
-fn earlier_reply_reference(item: &MaterializedItem, history: &MaterializedContext) -> Option<String> {
+fn earlier_reply_reference(
+    item: &MaterializedItem,
+    history: &MaterializedContext,
+) -> Option<String> {
     if item.kind != ContextKind::AssistantMessage
         || item.source.as_deref() != Some("assistant")
         || item.scope != ContextScope::Task
@@ -5839,7 +5947,15 @@ stale={stale_bytes:?}"
         };
         let assemble = |progress: &TaskProgressView, tools| {
             assembler.assemble_with_protocol_body_limit(
-                None, None, Some(progress), &history, &turn, tools, &[], 6, 0,
+                None,
+                None,
+                Some(progress),
+                &history,
+                &turn,
+                tools,
+                &[],
+                6,
+                0,
             )
         };
         let (input, exposure) = assemble(&progress, vec![context_tool.clone()]);
@@ -5848,16 +5964,28 @@ stale={stale_bytes:?}"
         assert!(!working.contains(&prior_reply.content));
         assert!(working.contains(&required_reply.content));
         assert_eq!(exposure.referenced_replies.len(), 1);
-        assert!(exposure.referenced_replies.contains_key(&prior_reply.item_id));
+        assert!(
+            exposure
+                .referenced_replies
+                .contains_key(&prior_reply.item_id)
+        );
         let (without_tool, exposure) = assemble(&progress, Vec::new());
         assert!(exposure.referenced_replies.is_empty());
-        assert!(without_tool.context_frame[0].content.contains(&prior_reply.content));
+        assert!(
+            without_tool.context_frame[0]
+                .content
+                .contains(&prior_reply.content)
+        );
 
         let preview = progress.task_verification.as_mut().unwrap();
         preview.recipes[0].state = State::Stale;
         let (stale, exposure) = assemble(&progress, vec![context_tool]);
         assert!(exposure.referenced_replies.is_empty());
-        assert!(stale.context_frame[0].content.contains(&prior_reply.content));
+        assert!(
+            stale.context_frame[0]
+                .content
+                .contains(&prior_reply.content)
+        );
         assert!(!progress_header(&progress).contains(cue));
         assert!(!progress_header(&progress).contains("CURRENT EXACT RECIPE"));
         progress.task_verification.as_mut().unwrap().recipes[0].state = State::Current;

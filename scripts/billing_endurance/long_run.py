@@ -15,25 +15,41 @@ import run
 
 
 LIMIT = 1024
-RECIPE_REVISION = "long-2.3"
+RECIPE_REVISION = "long-2.5"
 
 
 # Check explicit coverage counts, including the wording used in the frozen
 # answers. A concise report that the current revision passed is also valid.
 DUPLICATE_COVERAGE = re.compile(
-    r"\bduplicate_sources`?\s*[:=]\s*`?(\d+)\b"
+    r"\bduplicate_sources[\"`]?\s*[:=]\s*`?(\d+)\b"
     r"|\b(\d+) duplicate sources\b"
     r"|\bduplicate-count output for (\d+) sources\b",
     re.IGNORECASE,
 )
+SOURCE_COVERAGE = re.compile(
+    r"\bsource_checks[\"`]?\s*[:=]\s*`?(\d+)\b"
+    r"|\b(\d+) source checks\b"
+    r"|\bverified replay for (\d+) (?:authorized )?sources\b"
+    r"|\bbilling\.acceptance[^\n]{0,120}?\breporting (\d+) (?:authorized )?sources\b",
+    re.IGNORECASE,
+)
+NESTED_DUPLICATE_RESULT = re.compile(r"\b(?:returns?|prints?)\s+`?\{\s*source\s*:\s*\{\s*event_id\s*:", re.IGNORECASE)
 
 
 def answer_coverage_errors(answer, grade):
-    expected = grade["duplicate_sources"]
-    counts = {int(next(count for count in match.groups() if count is not None))
-              for match in DUPLICATE_COVERAGE.finditer(answer)}
-    return [f"Duplicate check covered {expected} sources, answer cites {count}."
-            for count in sorted(counts - {expected})]
+    errors = []
+    for field, label, pattern in (("duplicate_sources", "Duplicate check", DUPLICATE_COVERAGE),
+                                  ("source_checks", "Replay check", SOURCE_COVERAGE)):
+        expected = grade.get(field)
+        if expected is None:
+            continue
+        counts = {int(next(count for count in match.groups() if count is not None))
+                  for match in pattern.finditer(answer)}
+        errors.extend(f"{label} covered {expected} sources, answer cites {count}."
+                      for count in sorted(counts - {expected}))
+    if grade["duplicate_sources"] and NESTED_DUPLICATE_RESULT.search(answer):
+        errors.append("Verified --duplicates returns one integer per source, answer claims a nested object.")
+    return errors
 
 
 def prepare_stage(workspace, phase, final_audit, task, magpie):

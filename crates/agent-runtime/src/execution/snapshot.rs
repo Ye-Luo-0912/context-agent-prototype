@@ -34,6 +34,16 @@ pub struct RoundExecutionSnapshot {
     pub needs: RoundNeeds,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RecipeFailureFollowUp {
+    pub recipe_id: String,
+    pub recipe_revision: String,
+    pub observed_world: u64,
+    pub current_world: u64,
+    pub excerpt: Option<String>,
+    pub artifact: String,
+}
+
 impl RoundExecutionSnapshot {
     pub fn capture(
         state: &mut ExecutionState,
@@ -90,5 +100,22 @@ impl RoundExecutionSnapshot {
                 has_external_context,
             ),
         }
+    }
+
+    pub(crate) fn failed_recipe(&self, state: &ExecutionState) -> Option<RecipeFailureFollowUp> {
+        use VerificationProgressState as State;
+        let scope = self.progress.task_verification.as_ref()?;
+        state.recipe_failure_follow_up().filter(|failure| {
+            if scope.criteria.is_empty() {
+                return !scope.recipes.iter().any(|row| row.state == State::Current);
+            }
+            scope.recipes.iter().any(|recipe| {
+                recipe.recipe_id == failure.recipe_id
+                    && scope.criteria.iter().any(|criterion| {
+                        recipe.domain.as_deref() == Some(criterion.domain.as_str())
+                            && criterion.state != State::Current
+                    })
+            })
+        })
     }
 }

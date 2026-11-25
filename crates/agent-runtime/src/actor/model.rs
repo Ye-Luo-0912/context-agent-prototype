@@ -2024,6 +2024,20 @@ impl RuntimeActor {
             final_inputs
                 .append_message_if_fits(notes, max_input_budget, |input| &mut input.context_frame)
         });
+        if let Some(note) = self
+            .state
+            .turn
+            .as_ref()
+            .and_then(|turn| turn.round_snapshot.as_ref())
+            .and_then(|(_, failure)| failure.as_ref())
+            .and_then(|failure| {
+                crate::prompt::recipe_failure_note(failure, &final_inputs.actual.input)
+            })
+        {
+            final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
+                &mut input.current_state_frame
+            });
+        }
         // Discovery is optional. It cannot displace packed requirements or
         // turn an otherwise sendable request into an input-budget failure.
         let discovery_hint = if model_round == 1 && final_inputs.packed_total() < max_input_budget {
@@ -2095,7 +2109,8 @@ impl RuntimeActor {
             .map(|mut selection| {
                 if let Some(tokens) = body_cache_stats.referenced_replies.get(&selection.item_id) {
                     selection.approx_tokens = *tokens;
-                    selection.reason = "Earlier assistant reply rendered as a fetchable reference".into();
+                    selection.reason =
+                        "Earlier assistant reply rendered as a fetchable reference".into();
                 }
                 selection
             })
@@ -3188,7 +3203,8 @@ impl RuntimeActor {
             });
         turn.execution
             .reconcile_runtime_inventory(snapshot.progress.process_sessions.as_ref());
-        turn.round_snapshot = Some(snapshot);
+        let failed_recipe = snapshot.failed_recipe(&turn.execution);
+        turn.round_snapshot = Some((snapshot, failed_recipe));
     }
 
     fn round_snapshot(&self) -> Option<&crate::execution::RoundExecutionSnapshot> {
@@ -3196,6 +3212,7 @@ impl RuntimeActor {
             .turn
             .as_ref()
             .and_then(|turn| turn.round_snapshot.as_ref())
+            .map(|(snapshot, _)| snapshot)
     }
 
     fn round_verification(&self) -> Option<&crate::execution::VerificationProjection> {
