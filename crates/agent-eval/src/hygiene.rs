@@ -441,6 +441,7 @@ mod tests {
             file_bodies_selected: 3,
             reread_previously_selected: 1,
             reread_resident_unselected: 0,
+            reread_external_descriptor: 0,
             reread_warm: 0,
             reread_stored: 0,
             reread_first_read: 3,
