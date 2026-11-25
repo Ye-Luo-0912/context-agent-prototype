@@ -762,7 +762,7 @@
                 <TextBlock Text="{Binding CollapsedRowsText}" FontSize="9.5"
                            Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
               </Border>
-              <StackPanel IsVisible="{Binding HasPendingApprovals}" Spacing="6" Margin="0,6,0,0">
+              <StackPanel DockPanel.Dock="Bottom" IsVisible="{Binding HasPendingApprovals}" Spacing="6" Margin="0,6,0,0">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Text="⏸" FontSize="11" Foreground="{StaticResource StateWarningBright}"
                              VerticalAlignment="Center" />

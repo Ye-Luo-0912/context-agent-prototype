@@ -1515,7 +1515,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1689,6 +1689,23 @@ public partial class MainWindow : Window
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
                 }
+            }
+            else if (probe == "approval-layout")
+            {
+                // 造一条内存待审批项，核对「停靠底部」的布局；不连宿主、不写存储。
+                // 审批总发生在一轮对话里，先放一行对话让对话区可见，才符合真实状态。
+                viewModel.Transcript.Add(new NoticeRow
+                {
+                    Text = "（探针）用于核对审批区停靠布局的占位对话。",
+                    At = DateTime.Now,
+                });
+                viewModel.SeedPendingApprovalForProbe();
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                result = viewModel.HasPendingApprovals
+                    ? $"PASS 待审批区已显示（{viewModel.PendingApprovalText}，{viewModel.Approvals.Count} 项）"
+                    : "FAIL 待审批区未显示";
+                code = viewModel.HasPendingApprovals ? 0 : 1;
             }
             else if (probe == "transcript-host-diag")
             {

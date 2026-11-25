@@ -51,6 +51,7 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `composer-features` | 斜杠命令生效 + 本机路径插入与来源说明 | 工作区已绑定 |
 | `transcript-bench` | 注入 1500 行量重排/滚动与实例化数量 | 不需要宿主 |
 | `transcript-host-diag` | 诊断对话区控件能否被找到（名字作用域 vs 可视树） | 不需要宿主 |
+| `approval-layout` | 造一条内存待审批项，核对「停靠底部」布局 | 不需要宿主 |
 | `expand-change-diff` | 展开一条变更的逐行 diff | 变更日志里有带 `old_content_artifact` 且有路径的条目 |
 | `load-tool-artifact` | 把工具行的完整输出读到卡片内 | 会话里存在带 `artifact_ref` 的工具行（自动化下常返回 SKIP，改由自检覆盖） |
 
@@ -58,7 +59,11 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 
 未知动作会把可用动作列在结果文件里。
 
-'### `--probe-tab <0-6>`
+''### 探针注入的边界
+
+`approval-layout` 会在内存里造一条待审批项用于核对布局。它**不是授权入口**：命令体为空、不写存储、不连宿主，只在探针进程存在。
+
+### `--probe-tab <0-6>`'
 
 探针运行时让抽屉停在第 N 页（0 详情 / 1 变更 / 2 工件 / 3 日志 …）。用参数而不是改 `ui.json`；探针跑完会把偏好文件还原，**验证流程不改动用户设置**。
 
