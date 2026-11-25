@@ -93,7 +93,7 @@ def admit(repo, out, plan):
 class ProfileHostTests(unittest.TestCase):
     def test_retained_profile_host_uses_three_hour_bound_and_rejects_old_duration(self):
         with tempfile.TemporaryDirectory() as directory, managed_os():
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             out, plan = fixture(repo, profile_name=host.RETAINED_GLM_EXECUTION_PROFILE)
             python = repo/'python'
             python.write_text('fixture; never executed')
@@ -113,7 +113,7 @@ class ProfileHostTests(unittest.TestCase):
 
     def test_repaired_profile_host_uses_three_hour_bound_and_rejects_old_duration(self):
         with tempfile.TemporaryDirectory() as directory, managed_os():
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             out, plan = fixture(repo, profile_name=host.REPAIRED_GLM_EXECUTION_PROFILE)
             python = repo/'python'
             python.write_text('fixture; never executed')
@@ -134,7 +134,7 @@ class ProfileHostTests(unittest.TestCase):
     def test_two_profile_whitelist_binds_selected_inventory_and_rejects_substitution(self):
         for name, filename in host.EXECUTION_PROFILE_FILES.items():
             with self.subTest(profile=name), tempfile.TemporaryDirectory() as directory:
-                repo = Path(directory)
+                repo = Path(directory).resolve()
                 out, plan = fixture(repo, profile_name=name)
                 self.assertEqual(host.execution_binding(repo, out, plan)['execution_profile'], name)
                 self.assertEqual(len(plan['controller_sha256']), 13 if name == host.REPAIRED_GLM_EXECUTION_PROFILE else 12 if name == host.RETAINED_GLM_EXECUTION_PROFILE else 11)
@@ -158,7 +158,7 @@ class ProfileHostTests(unittest.TestCase):
 
     def test_luna_priority_host_and_runner_keep_cache_isolation_and_bind_admission(self):
         with tempfile.TemporaryDirectory() as directory, managed_os():
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             out, plan = fixture(repo, profile_name=host.LUNA_EXECUTION_PROFILE)
             python = repo / 'python'
             python.write_text('fixture')
@@ -178,7 +178,7 @@ class ProfileHostTests(unittest.TestCase):
     def test_luna_existing_cache_or_profile_drift_refuses_before_host_reservation(self):
         for invalid in ('cache', 'profile'):
             with self.subTest(invalid=invalid), tempfile.TemporaryDirectory() as directory, managed_os():
-                repo = Path(directory)
+                repo = Path(directory).resolve()
                 out, _ = fixture(repo, profile_name=host.LUNA_EXECUTION_PROFILE)
                 python = repo / 'python'
                 python.write_text('fixture')
@@ -193,7 +193,7 @@ class ProfileHostTests(unittest.TestCase):
 
     def test_exact_profile_and_runner_bind_without_importing_profile(self):
         with tempfile.TemporaryDirectory() as directory:
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             out, plan = fixture(repo)
             # A matching file is hashed, never evaluated by the host gate.
             malicious = 'raise AssertionError("profile must not execute during host admission")\n'
@@ -209,7 +209,7 @@ class ProfileHostTests(unittest.TestCase):
 
     def test_bad_selector_partial_binding_and_each_hash_drift_are_refused(self):
         with tempfile.TemporaryDirectory() as directory:
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             out, original = fixture(repo)
             changes = [
                 {'execution_profile': None}, {'execution_profile': 'unrecognized'},
@@ -237,7 +237,7 @@ class ProfileHostTests(unittest.TestCase):
 
     def test_launch_binds_profile_before_systemd_and_retains_unknown_reservation(self):
         with tempfile.TemporaryDirectory() as directory, managed_os():
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             out, plan = fixture(repo)
             python = repo / 'venv/bin/python'
             python.parent.mkdir(parents=True)
@@ -270,7 +270,7 @@ class ProfileHostTests(unittest.TestCase):
 
     def test_profile_drift_blocks_launch_before_reservation(self):
         with tempfile.TemporaryDirectory() as directory, managed_os():
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             out, plan = fixture(repo)
             python = repo / 'python'
             python.write_text('fixture')
@@ -284,7 +284,7 @@ class ProfileHostTests(unittest.TestCase):
     def test_launch_refuses_existing_cache_file_or_directory_before_reservation(self):
         for kind in ('file', 'directory'):
             with self.subTest(kind=kind), tempfile.TemporaryDirectory() as directory, managed_os():
-                repo = Path(directory)
+                repo = Path(directory).resolve()
                 out, _ = fixture(repo)
                 python = repo / 'python'
                 python.write_text('fixture')
@@ -303,7 +303,7 @@ class ProfileHostTests(unittest.TestCase):
     @unittest.skipUnless(os.name == 'posix', 'dangling symlink without Windows privilege')
     def test_launch_refuses_dangling_cache_symlink_before_reservation(self):
         with tempfile.TemporaryDirectory() as directory, managed_os():
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             out, _ = fixture(repo)
             python = repo / 'python'
             python.write_text('fixture')
@@ -317,7 +317,7 @@ class ProfileHostTests(unittest.TestCase):
 
     def test_worker_rechecks_admission_and_invokes_same_runner_with_plan_selection(self):
         with tempfile.TemporaryDirectory() as directory, managed_os():
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             out, plan = fixture(repo)
             record = admit(repo, out, plan)
             host.require_managed_host(out, repo=repo)
@@ -341,7 +341,7 @@ class ProfileHostTests(unittest.TestCase):
     def test_worker_refuses_existing_cache_file_or_directory_before_invoke(self):
         for kind in ('file', 'directory'):
             with self.subTest(kind=kind), tempfile.TemporaryDirectory() as directory, managed_os():
-                repo = Path(directory)
+                repo = Path(directory).resolve()
                 out, plan = fixture(repo)
                 admit(repo, out, plan)
                 prefix = out / 'private-source-pycache'
@@ -358,7 +358,7 @@ class ProfileHostTests(unittest.TestCase):
     @unittest.skipUnless(os.name == 'posix', 'dangling symlink without Windows privilege')
     def test_worker_refuses_dangling_cache_symlink_before_invoke(self):
         with tempfile.TemporaryDirectory() as directory, managed_os():
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             out, plan = fixture(repo)
             admit(repo, out, plan)
             prefix = out / 'private-source-pycache'
@@ -371,7 +371,7 @@ class ProfileHostTests(unittest.TestCase):
 
     def test_worker_second_gate_blocks_source_drift_after_startup(self):
         with tempfile.TemporaryDirectory() as directory, managed_os():
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             out, plan = fixture(repo)
             admit(repo, out, plan)
             real_gate = host.require_managed_host
@@ -390,7 +390,7 @@ class ProfileHostTests(unittest.TestCase):
 
     def test_legacy_no_profile_remains_the_same_runner_and_admission_shape(self):
         with tempfile.TemporaryDirectory() as directory, managed_os():
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             out, plan = fixture(repo, profile=False)
             self.assertEqual(host.execution_binding(repo, out, plan), {'runner_sha256': plan['runner_sha256']})
             (out / 'private-source-pycache').mkdir()  # New profile gate is opt-in.
@@ -424,8 +424,8 @@ def ps_quote(value):
 @unittest.skipUnless(os.name == 'nt' and POWERSHELL, 'real Windows launcher parser/mocked scheduler')
 class WindowsProfileLauncherTests(unittest.TestCase):
     def test_retained_launcher_accepts_bound_extra_controller_inventory(self):
-        with tempfile.TemporaryDirectory(dir=ROOT/'target', prefix='retained-profile-host-') as directory:
-            repo = Path(directory)
+        with tempfile.TemporaryDirectory(prefix='retained-profile-host-') as directory:
+            repo = Path(directory).resolve()
             out, plan = fixture(repo, profile_name=host.RETAINED_GLM_EXECUTION_PROFILE)
             result, witness = self.invoke(repo)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr + str(witness))
@@ -435,8 +435,8 @@ class WindowsProfileLauncherTests(unittest.TestCase):
             self.assertEqual(admission['execution_profile_sha256'], plan['execution_profile_sha256'])
 
     def test_repaired_launcher_accepts_bound_extra_controller_inventory(self):
-        with tempfile.TemporaryDirectory(dir=ROOT/'target', prefix='retained-profile-host-') as directory:
-            repo = Path(directory)
+        with tempfile.TemporaryDirectory(prefix='retained-profile-host-') as directory:
+            repo = Path(directory).resolve()
             out, plan = fixture(repo, profile_name=host.REPAIRED_GLM_EXECUTION_PROFILE)
             result, witness = self.invoke(repo)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr + str(witness))
@@ -473,8 +473,8 @@ finally { [IO.File]::WriteAllText(WITNESS, ($global:probe | ConvertTo-Json -Dept
         return repo / RELATIVE / ('windows-host-' + suffix)
 
     def test_luna_launcher_binds_whitelisted_module_and_rechecks_worker(self):
-        with tempfile.TemporaryDirectory(dir=ROOT / 'target', prefix='tb164-profile-host-') as directory:
-            repo = Path(directory)
+        with tempfile.TemporaryDirectory(prefix='tb164-profile-host-') as directory:
+            repo = Path(directory).resolve()
             out, plan = fixture(repo, profile_name=host.LUNA_EXECUTION_PROFILE)
             result, witness = self.invoke(repo)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr + str(witness))
@@ -492,8 +492,8 @@ finally { [IO.File]::WriteAllText(WITNESS, ($global:probe | ConvertTo-Json -Dept
 
     def test_luna_launcher_rejects_profile_substitution_and_paths_before_reservation(self):
         for invalid in ('next_long_profile.py', '../untrusted_profile.py', 'missing_selector'):
-            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory(dir=ROOT / 'target', prefix='tb164-profile-host-') as directory:
-                repo = Path(directory)
+            with self.subTest(invalid=invalid), tempfile.TemporaryDirectory(prefix='tb164-profile-host-') as directory:
+                repo = Path(directory).resolve()
                 out, plan = fixture(repo, profile_name=host.LUNA_EXECUTION_PROFILE)
                 if invalid == 'missing_selector':
                     plan.pop('execution_profile')
@@ -508,8 +508,8 @@ finally { [IO.File]::WriteAllText(WITNESS, ($global:probe | ConvertTo-Json -Dept
 
     def test_profile_or_runner_drift_rejects_before_reservation_and_scheduler(self):
         for field in ('execution_profile', 'execution_profile_sha256', 'runner_sha256', 'frozen', 'current', 'selector_missing'):
-            with self.subTest(field=field), tempfile.TemporaryDirectory(dir=ROOT / 'target', prefix='tb162-profile-host-') as directory:
-                repo = Path(directory)
+            with self.subTest(field=field), tempfile.TemporaryDirectory(prefix='tb162-profile-host-') as directory:
+                repo = Path(directory).resolve()
                 out, plan = fixture(repo)
                 if field == 'selector_missing':
                     plan.pop('execution_profile')
@@ -525,8 +525,8 @@ finally { [IO.File]::WriteAllText(WITNESS, ($global:probe | ConvertTo-Json -Dept
                 self.assertFalse(self.launch_root(repo).exists())
 
     def test_profile_admission_and_task_argv_bind_plan_then_worker_blocks_drift(self):
-        with tempfile.TemporaryDirectory(dir=ROOT / 'target', prefix='tb162-profile-host-') as directory:
-            repo = Path(directory)
+        with tempfile.TemporaryDirectory(prefix='tb162-profile-host-') as directory:
+            repo = Path(directory).resolve()
             out, plan = fixture(repo)
             result, witness = self.invoke(repo)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr + str(witness))
@@ -546,8 +546,8 @@ finally { [IO.File]::WriteAllText(WITNESS, ($global:probe | ConvertTo-Json -Dept
             self.assertFalse((self.launch_root(repo) / 'windows-host-started.json').exists())
 
     def test_legacy_launcher_does_not_add_profile_or_change_selection_argv(self):
-        with tempfile.TemporaryDirectory(dir=ROOT / 'target', prefix='tb162-profile-host-') as directory:
-            repo = Path(directory)
+        with tempfile.TemporaryDirectory(prefix='tb162-profile-host-') as directory:
+            repo = Path(directory).resolve()
             fixture(repo, profile=False)
             result, witness = self.invoke(repo)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr + str(witness))

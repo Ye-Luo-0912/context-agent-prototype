@@ -6,8 +6,9 @@
 //! in `SimpleContextConfig`.
 
 use agent_contracts::{
-    ContextConsumptionAck, ContextEngine, ContextIngress, ContextKind, ContextMaintenanceTrigger,
-    ContextQuery, FocusState, MaterializedContext, OperationId, TaskId, ToolOutput, TurnId,
+    ContentDigest, ContextConsumptionAck, ContextEngine, ContextIngress, ContextKind,
+    ContextMaintenanceTrigger, ContextQuery, FocusState, MaterializedContext, OperationId, TaskId,
+    ToolOutput, TurnId,
 };
 use context_simple::{SimpleContextConfig, SimpleContextEngine};
 use serde_json::json;
@@ -33,6 +34,7 @@ pub struct HygieneArmReport {
     pub file_bodies_selected: u64,
     pub reread_previously_selected: u64,
     pub reread_resident_unselected: u64,
+    pub reread_external_descriptor: u64,
     pub reread_warm: u64,
     pub reread_stored: u64,
     pub reread_first_read: u64,
@@ -63,11 +65,11 @@ pub fn hygiene_config(arm: &str) -> SimpleContextConfig {
 pub fn render_hygiene(reports: &[HygieneArmReport]) -> String {
     let mut out = String::from(
         "C-hygiene ablation (engine-only, no provider; SPEC untouched):\n\
-         arm                secret_in_prompt  tool_obs_hot_reactivate  reactivated_tokens  file_bodies  reread(prev/resident/warm/stored/first)  gc_reread\n",
+         arm                secret_in_prompt  tool_obs_hot_reactivate  reactivated_tokens  file_bodies  reread(prev/resident/ref/warm/stored/first)  gc_reread\n",
     );
     for report in reports {
         out.push_str(&format!(
-            "{:<18} {:<17} {:<24} {:<19} {:<12} {}/{}/{}/{}/{}{:>18}\n",
+            "{:<18} {:<17} {:<24} {:<19} {:<12} {}/{}/{}/{}/{}/{}{:>18}\n",
             report.arm,
             report.secret_body_selected,
             report.hot_reactivated_tool_observations,
@@ -75,6 +77,7 @@ pub fn render_hygiene(reports: &[HygieneArmReport]) -> String {
             report.file_bodies_selected,
             report.reread_previously_selected,
             report.reread_resident_unselected,
+            report.reread_external_descriptor,
             report.reread_warm,
             report.reread_stored,
             report.reread_first_read,
@@ -109,6 +112,7 @@ async fn run_hygiene_arm(arm: &'static str) -> anyhow::Result<HygieneArmReport> 
         file_bodies_selected: reread.file_bodies_selected,
         reread_previously_selected: reread.reread_previously_selected,
         reread_resident_unselected: reread.reread_resident_unselected,
+        reread_external_descriptor: reread.reread_external_descriptor,
         reread_warm: reread.reread_warm,
         reread_stored: reread.reread_stored,
         reread_first_read: reread.reread_first_read,
@@ -126,6 +130,7 @@ struct RereadStats {
     file_bodies_selected: u64,
     reread_previously_selected: u64,
     reread_resident_unselected: u64,
+    reread_external_descriptor: u64,
     reread_warm: u64,
     reread_stored: u64,
     reread_first_read: u64,
@@ -245,7 +250,9 @@ async fn run_reread_scenario(config: SimpleContextConfig) -> anyhow::Result<Rere
 
     let snapshot = engine
         .materialize(ContextQuery {
-            current_input: "still plain continuation".into(),
+            // Demand each window after aging and GC. Residency on its own
+            // does not require the engine to send yesterday's file body.
+            current_input: "recheck src/a.rs, src/b.rs and src/c.rs".into(),
             budget_tokens: 8_000,
             hints: Default::default(),
         })
@@ -268,6 +275,7 @@ async fn run_reread_scenario(config: SimpleContextConfig) -> anyhow::Result<Rere
         file_bodies_selected,
         reread_previously_selected: diagnostics.reread_previously_selected,
         reread_resident_unselected: diagnostics.reread_resident_unselected,
+        reread_external_descriptor: diagnostics.reread_external_descriptor,
         reread_warm: diagnostics.reread_warm,
         reread_stored: diagnostics.reread_stored,
         reread_first_read: diagnostics.reread_first_read,
@@ -280,6 +288,7 @@ async fn ingest_fs_read(
     path: &str,
     body: &str,
 ) -> anyhow::Result<()> {
+    let revision = ContentDigest::sha256_bytes(body.as_bytes()).to_string();
     engine
         .ingest(ContextIngress::ToolObservation {
             facts: None,
@@ -290,7 +299,7 @@ async fn ingest_fs_read(
                 summary: format!("read of {path}"),
                 model_content: format!("     1 | {body}"),
                 artifact_ref: None,
-                metadata: json!({ "path": path, "revision": "hygiene-rev", "start_line": 1, "end_line": 1, "line_count": 1, "covers_file": true }),
+                metadata: json!({ "path": path, "revision": revision, "start_line": 1, "end_line": 1, "line_count": 1, "covers_file": true }),
             },
             scope_id: None,
         })
@@ -379,8 +388,8 @@ mod tests {
             "dropped file-body roots must not count as previously-selected: {one_body:?}"
         );
         assert!(
-            one_body.gc_caused_rereads() >= 1,
-            "P4 should turn the extra read into warm/stored: {one_body:?}"
+            one_body.gc_caused_rereads() + one_body.reread_external_descriptor == 1,
+            "P4 should leave an external reference or a GC-resident body: {one_body:?}"
         );
     }
 

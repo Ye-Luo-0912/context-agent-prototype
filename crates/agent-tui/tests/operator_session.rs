@@ -625,7 +625,7 @@ fn direct_goal_recovers_three_rejected_model_responses_in_one_task_without_parti
 }
 
 #[test]
-fn direct_chat_goal_regenerates_duplicate_key_arguments_only_with_configured_format_credit() {
+fn direct_chat_goal_accounts_for_runtime_and_provider_format_recovery() {
     for enabled in [false, true] {
         let temporary = tempfile::tempdir().unwrap();
         let server = Server::new(false);
@@ -639,19 +639,16 @@ fn direct_chat_goal_regenerates_duplicate_key_arguments_only_with_configured_for
         let start = native.wait(|r| r["kind"] == "goal_started");
         let result = native.wait(|r| r["kind"] == "goal_result");
         assert_eq!(result["task_id"], start["value"]["task_id"]);
-        assert_eq!(result["completed"], enabled, "{result}");
-        assert_eq!(native.child.wait().unwrap().success(), enabled);
-        assert_eq!(
-            server.calls.load(Ordering::SeqCst),
-            if enabled { 4 } else { 1 }
-        );
+        assert_eq!(result["completed"], true, "{result}");
+        assert!(native.child.wait().unwrap().success());
+        assert_eq!(server.calls.load(Ordering::SeqCst), 4);
         let end = native
             .rows
             .iter()
             .find(|r| r["kind"] == "session_end")
             .unwrap();
         let budget = &end["checkpoint"]["budget_observations"][0]["autonomous_budget"];
-        assert_eq!(budget["decisions_used"], if enabled { 3 } else { 1 });
+        assert_eq!(budget["decisions_used"], if enabled { 3 } else { 4 });
         assert_eq!(budget["transport_recoveries_used"], 0);
         let usage: Vec<_> = native
             .rows
@@ -665,14 +662,10 @@ fn direct_chat_goal_regenerates_duplicate_key_arguments_only_with_configured_for
                 .iter()
                 .map(|row| row["input_tokens"].as_u64().unwrap())
                 .sum::<u64>(),
-            if enabled { 200 } else { 50 }
+            200
         );
         let path = temporary.path().join("project/report.md");
-        if enabled {
-            assert_eq!(std::fs::read_to_string(path).unwrap(), "HEADER\nTAIL\n");
-        } else {
-            assert!(!path.exists());
-        }
+        assert_eq!(std::fs::read_to_string(path).unwrap(), "HEADER\nTAIL\n");
         assert!(!native.rows.iter().any(|r| r["kind"] == "event"
             && r["event"]["event"]["type"] == "tool_started"
             && r["event"]["event"]["call"]["id"] == "chat-action-0"));

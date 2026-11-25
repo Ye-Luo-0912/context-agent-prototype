@@ -92,6 +92,7 @@ fn final_pack_candidate_key(candidate: &FinalPackCandidate) -> (u8, u8, usize, u
 fn largest_final_pack_candidate(
     materialized: &MaterializedContext,
     optional_schema_candidate: Option<(String, usize)>,
+    request_body_windows: &[agent_contracts::FileBodyWindow],
 ) -> Option<FinalPackCandidate> {
     let mut best: Option<FinalPackCandidate> = None;
     let consider = |candidate: FinalPackCandidate, best: &mut Option<FinalPackCandidate>| {
@@ -108,7 +109,8 @@ fn largest_final_pack_candidate(
                 partition: FinalPackPartition::SelectedBody,
                 index,
                 identity: item.item_id.to_string(),
-                required: is_required_context_body(materialized, item),
+                required: is_required_context_body(materialized, item)
+                    && !crate::prompt::omit_selected_file_body(item, request_body_windows),
                 approx_size: selected_body_tokens(materialized, item),
             },
             &mut best,
@@ -120,7 +122,8 @@ fn largest_final_pack_candidate(
                 partition: FinalPackPartition::ForegroundBody,
                 index,
                 identity: item.item_id.to_string(),
-                required: is_required_context_body(materialized, item),
+                required: is_required_context_body(materialized, item)
+                    && !crate::prompt::omit_selected_file_body(item, request_body_windows),
                 approx_size: approx_tokens(&item.content),
             },
             &mut best,
@@ -1439,7 +1442,6 @@ impl RuntimeActor {
             self.services.prompt_layout(),
         );
         let input_budget = send_window.saturating_sub(output_reserve);
-        const FIXED_REQUEST_RENDER_MARGIN: usize = 512;
         let headroom_retention = retained_turn_exchanges;
         while retained_turn_exchanges > 0 {
             let (minimal_input, _) = self.assemble_model_input(
@@ -1454,9 +1456,7 @@ impl RuntimeActor {
                 0,
                 0,
             );
-            if assembled_input_total(&minimal_input)
-                <= input_budget.saturating_sub(FIXED_REQUEST_RENDER_MARGIN)
-            {
+            if assembled_input_total(&minimal_input) <= input_budget {
                 break;
             }
             if retained_turn_exchanges==1 && turn_frame.steps.iter().rev().any(|step| {
@@ -1490,9 +1490,7 @@ impl RuntimeActor {
                     0,
                     0,
                 );
-                if assembled_input_total(&candidate)
-                    <= input_budget.saturating_sub(FIXED_REQUEST_RENDER_MARGIN)
-                {
+                if assembled_input_total(&candidate) <= input_budget {
                     retained_turn_exchanges = segmented;
                 }
             }
@@ -1734,6 +1732,32 @@ impl RuntimeActor {
         // remains the engine's own heuristic while the final refusal keeps
         // its conservative margin.
         let mut packed_now = final_inputs.packed_total();
+        // Keep the interval obligations even after their duplicate descriptors
+        // leave the frame. Trimming restoration later must preserve the exact
+        // coverage that justified those removals.
+        let covered_required_windows: std::collections::BTreeSet<_> =
+            if packed_now > max_input_budget && final_inputs.restored_body_count() > 0 {
+                let windows = &final_inputs.actual.body_cache_stats.file_body_windows;
+                materialized
+                    .items
+                    .iter()
+                    .chain(&materialized.foreground)
+                    .filter(|item| {
+                        is_pack_required(item)
+                            && crate::prompt::omit_selected_file_body(item, windows)
+                    })
+                    .filter_map(|item| {
+                        Some((
+                            item.file_path.clone()?,
+                            item.file_revision.clone()?,
+                            item.file_start_line,
+                            item.file_end_line,
+                        ))
+                    })
+                    .collect()
+            } else {
+                Default::default()
+            };
         let deferred_notes = if packed_now > max_input_budget {
             final_inputs.take_task_notes()
         } else {
@@ -1758,6 +1782,7 @@ impl RuntimeActor {
         let may_trim_external_refs =
             next_budget_repack_keep(&turn_frame, retained_turn_exchanges, budget_repack_passes)
                 .is_none();
+        let mut may_trim_restored_bodies = true;
         while packed_now > max_input_budget {
             // Navigation is optional exposure, not stored-body ownership.
             // Keep the engine-ranked prefix before displacing required evidence.
@@ -1771,12 +1796,13 @@ impl RuntimeActor {
             let candidate = largest_final_pack_candidate(
                 &materialized,
                 surface_plan.peek_provider_budget_omission_candidate(),
+                &final_inputs.actual.body_cache_stats.file_body_windows,
             );
-            if candidate.as_ref().is_none_or(|row| row.required)
+            if may_trim_restored_bodies
+                && candidate.as_ref().is_none_or(|row| row.required)
                 && let Some(smaller) = final_inputs.restored_body_count().checked_sub(1)
             {
-                restored_body_limit = smaller;
-                final_inputs = self.reassemble_final_pack_inputs(
+                let reduced = self.reassemble_final_pack_inputs(
                     runtime_focus.as_ref(),
                     task_view.as_ref(),
                     progress_view.as_ref(),
@@ -1787,15 +1813,31 @@ impl RuntimeActor {
                     surface_plan.specs().to_vec(),
                     include_read_feedback,
                     external_refs_kept,
-                    restored_body_limit,
+                    smaller,
                     settlement_packing_requires_counterfactual(
                         settlement_candidate,
                         project_settlement,
                         settlement_projection_diagnostics,
                     ),
                 );
-                packed_now = final_inputs.packed_total();
-                continue;
+                if covered_required_windows
+                    .iter()
+                    .all(|(path, revision, start, end)| {
+                        agent_contracts::visible_body_windows_cover(
+                            &reduced.actual.body_cache_stats.file_body_windows,
+                            path,
+                            Some(revision),
+                            *start,
+                            *end,
+                        )
+                    })
+                {
+                    restored_body_limit = smaller;
+                    final_inputs = reduced;
+                    packed_now = final_inputs.packed_total();
+                    continue;
+                }
+                may_trim_restored_bodies = false;
             }
             // Remove optional redundant/history content before actionable
             // read feedback. Required evidence still outranks advice.
@@ -3494,7 +3536,7 @@ mod failure_class_tests {
             ..Default::default()
         };
 
-        let candidate = largest_final_pack_candidate(&materialized, None)
+        let candidate = largest_final_pack_candidate(&materialized, None, &[])
             .expect("a droppable candidate exists");
         assert_eq!(
             candidate.partition,
@@ -3559,7 +3601,7 @@ mod failure_class_tests {
             ],
             ..Default::default()
         };
-        let candidate = largest_final_pack_candidate(&materialized, None).unwrap();
+        let candidate = largest_final_pack_candidate(&materialized, None, &[]).unwrap();
         assert_eq!(
             candidate.index, 1,
             "the original large receipt is cheap after exact projection"
@@ -3591,7 +3633,7 @@ mod failure_class_tests {
             ..Default::default()
         };
         let candidate =
-            largest_final_pack_candidate(&materialized, None).expect("candidate exists");
+            largest_final_pack_candidate(&materialized, None, &[]).expect("candidate exists");
         assert_eq!(candidate.partition, FinalPackPartition::ForegroundBody);
         assert!(!candidate.required, "optional foreground must win");
     }
@@ -3604,9 +3646,12 @@ mod failure_class_tests {
             required_item_ids: vec![required.item_id],
             ..Default::default()
         };
-        let candidate =
-            largest_final_pack_candidate(&materialized, Some(("optional.large".to_string(), 64)))
-                .expect("candidate exists");
+        let candidate = largest_final_pack_candidate(
+            &materialized,
+            Some(("optional.large".to_string(), 64)),
+            &[],
+        )
+        .expect("candidate exists");
         assert_eq!(
             candidate.partition,
             FinalPackPartition::OptionalSchema,
@@ -3625,6 +3670,7 @@ mod failure_class_tests {
         let candidate = largest_final_pack_candidate(
             &materialized,
             Some(("optional.large".to_string(), 9_000)),
+            &[],
         )
         .expect("candidate exists");
         assert_eq!(
@@ -3643,7 +3689,7 @@ mod failure_class_tests {
             required_item_ids: vec![small.item_id, large.item_id],
             ..Default::default()
         };
-        let candidate = largest_final_pack_candidate(&materialized, None).expect("candidate");
+        let candidate = largest_final_pack_candidate(&materialized, None, &[]).expect("candidate");
         assert_eq!(candidate.partition, FinalPackPartition::SelectedBody);
         assert!(candidate.required);
         assert_eq!(

@@ -3938,6 +3938,44 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
         check.call_id = format!("explore-{turn}");
         exploratory.observe_tool_attributed(&check, 0, turn, "recipe", &attribution);
     }
+    for required_first in [true, false] {
+        let mut mixed = ExecutionState::default();
+        mixed.on_user_turn("verify the current billing stage");
+        let required_round = if required_first { 1 } else { 7 };
+        for round in 1..=7 {
+            if round == required_round {
+                mixed.observe_tool_attributed(&first, 0, round, "required gate", &exact("world1"));
+            } else {
+                let mut check = optional.clone();
+                check.call_id = format!("mixed-explore-{round}");
+                mixed.observe_tool_attributed(&check, 0, round, "optional probe", &attribution);
+            }
+        }
+        let mut restored: ExecutionState =
+            serde_json::from_slice(&serde_json::to_vec(&mixed).unwrap()).unwrap();
+        super::state::validate_execution_state(&restored).unwrap();
+        for state in [&mut mixed, &mut restored] {
+            let progress = super::RoundExecutionSnapshot::capture(
+                state,
+                "verify the current billing stage",
+                None,
+                None,
+                false,
+                Some(Box::new(scope.clone())),
+            )
+            .progress;
+            let delivery = progress.delivery_warning.unwrap();
+            assert!(
+                delivery.contains("unresolved failed operations: 1"),
+                "{delivery}"
+            );
+            assert!(
+                delivery.contains("last blocker: process_exit on required gate"),
+                "{delivery}"
+            );
+            assert!(!delivery.contains("optional probe"), "{delivery}");
+        }
+    }
     let scoped = |state: &mut ExecutionState| {
         super::RoundExecutionSnapshot::capture(
             state,

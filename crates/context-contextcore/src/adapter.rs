@@ -25,8 +25,9 @@ use async_trait::async_trait;
 use serde_json::Value;
 
 use crate::wire::{
-    DEFAULT_CONTEXT_SERVICE_MAX_FRAME_BYTES, FEATURE_CONTEXT_READ_WINDOW,
-    FEATURE_CONTEXT_SEARCH_REPORT, MIN_CONTEXT_SERVICE_MAX_FRAME_BYTES, ServiceOp,
+    DEFAULT_CONTEXT_SERVICE_MAX_FRAME_BYTES, FEATURE_CONTEXT_READ_PATH,
+    FEATURE_CONTEXT_READ_WINDOW, FEATURE_CONTEXT_SEARCH_REPORT,
+    MIN_CONTEXT_SERVICE_MAX_FRAME_BYTES, ServiceOp,
 };
 use agent_process::{ProcessHost, ProcessHostConfig, resolve_program};
 
@@ -159,6 +160,7 @@ impl ContextServiceAdapter {
             // a service that did not advertise it leaves
             // `search_external_report` explicitly Unsupported.
             offered_features: agent_process::ActiveFeatures::new(vec![
+                FEATURE_CONTEXT_READ_PATH.to_string(),
                 FEATURE_CONTEXT_READ_WINDOW.to_string(),
                 FEATURE_CONTEXT_SEARCH_REPORT.to_string(),
             ])
@@ -288,6 +290,20 @@ impl ContextEngine for ContextServiceAdapter {
         let value = self.call(ServiceOp::Diagnostics).await?;
         serde_json::from_value(value)
             .map_err(|e| AgentError::Context(format!("decode diagnostics: {e}")))
+    }
+
+    async fn fs_read_residency(&self, path: &str) -> AgentResult<FsRereadClass> {
+        crate::wire::validate_fs_read_query(path, None, None)?;
+        if !self.host.allows_feature(FEATURE_CONTEXT_READ_PATH) {
+            return Ok(FsRereadClass::FirstRead);
+        }
+        let value = self
+            .call(ServiceOp::FsReadPathResidency {
+                path: path.to_owned(),
+            })
+            .await?;
+        serde_json::from_value(value)
+            .map_err(|error| AgentError::Context(format!("decode read-path residency: {error}")))
     }
 
     async fn fs_read_residency_for(

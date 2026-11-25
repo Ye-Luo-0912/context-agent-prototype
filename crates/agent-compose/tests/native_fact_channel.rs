@@ -428,6 +428,7 @@ async fn exact_recipe_intervals_and_legacy_absence_cross_real_compose_checkpoint
             .is_empty()
     );
     assert!(outputs[1].0.ok, "{}", outputs[1].0.model_content);
+    assert_eq!(outputs[1].0.metadata["verification_identity_stable"], true);
     assert!(!outputs[2].0.ok);
     for (output, envelope) in &outputs[1..] {
         assert_interval(output, envelope);
@@ -457,7 +458,11 @@ async fn exact_recipe_intervals_and_legacy_absence_cross_real_compose_checkpoint
     }
     let requests = model.requests.lock().unwrap().clone();
     let pass = serde_json::to_string(&requests[2]).unwrap();
-    assert!(pass.contains("exact_host_pass=true"));
+    assert!(requests[2].messages.iter().any(|message| {
+        message
+            .content
+            .contains(r#"Recipe "native.pass" @"v1" pass"#)
+    }));
     assert!(pass.contains("VALIDATION OBSERVATIONS") && pass.contains("source.txt@"));
     let fail = serde_json::to_string(&requests[3]).unwrap();
     assert!(fail.contains("verify-fail") && fail.contains("observed_ms="));

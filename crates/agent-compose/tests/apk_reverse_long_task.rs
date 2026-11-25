@@ -21,10 +21,13 @@ use tool_runtime::{
     BuiltinToolDispatcher, ToolLifecycleConfig, VerificationRecipe, VerificationRecipes,
 };
 
-const TASK: &str =
-    include_str!("../../../experiment-evidence/tb213-apk-long-task-20261107/task.md");
-const REVIEW_TASK: &str =
-    include_str!("../../../experiment-evidence/tb213-apk-long-task-20261107/review-task.md");
+fn live_prompt_file(name: &str) -> String {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../experiment-evidence/tb213-apk-long-task-20261107")
+        .join(name);
+    std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("read live task prompt {}: {error}", path.display()))
+}
 const ALLOWED: [&str; 16] = [
     "fs.list",
     "fs.read",
@@ -674,14 +677,19 @@ async fn bounded_live_apk_reverse_long_task() {
     } else if settings["finalize_only"] == true {
         "只做已有交付的验收与持久提交：本工作区已有完成的REPORT.md、findings.json、REVIEW.md和review.json，以及脚本和证据；不需要重新逆向或重新展开审阅。第一步直接调用 verify.run recipe apk.deliverables。若通过，按当前Task条件调用task.complete，保留简短准确摘要；若失败，只根据具体字段反馈做必要小修订再验证。不要重复读完整反编译工程，不要操作工作区外文件。文件修改仍仅限scripts/ analysis/ evidence/ deliverables/，原input/target.apk不可变；此角色没有任意进程入口，只提供文件工具和固定verify.run。old_excerpt对应input/PRE_REVIEW_REPORT.md的真实原文。已有文件不是当前PASS，必须获得本Task的新验证收据；不得绕过Core完成门禁。".to_owned()
     } else if settings["review"] == true {
-        let review = settings["review_prompt"].as_str().unwrap_or(REVIEW_TASK);
-        format!("{review}\n\n原始任务、输入和工具约束仍适用：\n{TASK}")
+        let review = settings["review_prompt"]
+            .as_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| live_prompt_file("review-task.md"));
+        let task = live_prompt_file("task.md");
+        format!("{review}\n\n原始任务、输入和工具约束仍适用：\n{task}")
     } else if settings["continue_artifacts"] == true {
+        let task = live_prompt_file("task.md");
         format!(
-            "继续已有文件成果：当前工作区保留了前次仓库 agent 的脚本、解包/反编译结果和部分证据。前次因模型响应被严格校验拒绝而停止，持久任务未完成；这是新版本承接文件成果的新 Task，旧失败及用量独立保留。Windows 清洁环境的 SystemRoot 已修复。请自主检查现有结果、脚本和绕行措施，完成原任务，不把旧 PASS 当作当前验证。宿主没有补写分析内容。\n\n{TASK}"
+            "继续已有文件成果：当前工作区保留了前次仓库 agent 的脚本、解包/反编译结果和部分证据。前次因模型响应被严格校验拒绝而停止，持久任务未完成；这是新版本承接文件成果的新 Task，旧失败及用量独立保留。Windows 清洁环境的 SystemRoot 已修复。请自主检查现有结果、脚本和绕行措施，完成原任务，不把旧 PASS 当作当前验证。宿主没有补写分析内容。\n\n{task}"
         )
     } else {
-        TASK.to_owned()
+        live_prompt_file("task.md")
     };
     if settings["json_editor"] == true {
         prompt.push_str("\n本轮提供 edit.json：对于JSON字段修改，优先使用当前fs.read的base_revision及hunks[{pointer,new}]，new是一个JSON值编码后的字符串。用JSON Pointer定位已有字段，避免猜文本锚点或重写整份JSON。该工具会原子预备所有替换并由Core正常审批/提交；不支持重复键或非整数JSON数值，格式可能规范化。根据真实校验反馈自行补齐证据登记或改用现有支持的引用，不得虚构ID。保留已经修正的字段。\n");

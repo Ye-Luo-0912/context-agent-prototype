@@ -16,6 +16,7 @@ const HISTORICAL_BODY: &str = "CONTEXT_HISTORICAL_BODY_MUST_NOT_REAPPEAR";
 
 struct Model {
     next_window: usize,
+    extra_list: bool,
     requests: Mutex<Vec<ModelRequest>>,
 }
 #[async_trait::async_trait]
@@ -39,21 +40,28 @@ impl ModelTransport for Model {
             round
         };
         assert!(round < 2, "the fixture has exactly one read and one answer");
+        let mut tool_calls = Vec::new();
+        if round == 0 {
+            tool_calls.push(ToolCall {
+                id: "read-current".into(),
+                name: "fs.read".into(),
+                arguments: json!({"path":"a.txt"}),
+            });
+            if self.extra_list {
+                tool_calls.push(ToolCall {
+                    id: "list-unrelated".into(),
+                    name: "fs.list".into(),
+                    arguments: json!({"path":"bulk"}),
+                });
+            }
+        }
         Ok(ModelOutput {
             content: if round == 0 {
                 String::new()
             } else {
                 "Evidence is ready for operator review.".into()
             },
-            tool_calls: if round == 0 {
-                vec![ToolCall {
-                    id: "read-current".into(),
-                    name: "fs.read".into(),
-                    arguments: json!({"path":"a.txt"}),
-                }]
-            } else {
-                vec![]
-            },
+            tool_calls,
             usage: Default::default(),
             response_state: None,
         })
@@ -68,7 +76,7 @@ impl ToolDispatcher for Reader {
         self.0
             .specs()
             .into_iter()
-            .filter(|tool| tool.name == "fs.read")
+            .filter(|tool| matches!(tool.name.as_str(), "fs.read" | "fs.list"))
             .collect()
     }
     fn execution_facts(&self, output: &ToolOutput) -> ToolExecutionFacts {
@@ -183,15 +191,33 @@ struct Observed {
     text: String,
 }
 async fn scenario(window: usize, different_revision: bool, rows: usize) -> Observed {
+    scenario_with_list(window, different_revision, rows, false).await
+}
+
+async fn scenario_with_list(
+    window: usize,
+    different_revision: bool,
+    rows: usize,
+    extra_list: bool,
+) -> Observed {
     let dir = tempfile::tempdir().unwrap();
     let text = format!(
         "ACTUAL_CURRENT_FILE_BODY\n{}\n",
         "current bytes ".repeat(64)
     );
     std::fs::write(dir.path().join("a.txt"), &text).unwrap();
+    if extra_list {
+        let bulk = dir.path().join("bulk");
+        std::fs::create_dir(&bulk).unwrap();
+        for index in 0..100 {
+            let name = format!("file-{index:03}-{}.log", "unrelated-list-entry-".repeat(4));
+            std::fs::write(bulk.join(name), b"").unwrap();
+        }
+    }
     let workspace = Arc::new(agent_workspace::Workspace::open(dir.path()).await.unwrap());
     let model = Arc::new(Model {
         next_window: window,
+        extra_list,
         requests: Mutex::new(vec![]),
     });
     let context = Arc::new(Context {
@@ -358,11 +384,11 @@ async fn trimming_a_required_descriptor_keeps_actual_protocol_coverage_without_r
 #[tokio::test]
 async fn trimming_a_required_descriptor_preserves_actual_restored_body_coverage() {
     let calibration = scenario(WIDE_WINDOW, false, 1).await;
-    // Checkpoint/restoration framing costs more than the retained exchange.
-    // Leave space for that framing while remaining below the fixed-layer
-    // planner's 512-token margin, so the actual protocol exchange leaves.
+    // The additional listing shares the complete exchange with the read.
+    // It makes the retained exchange exceed the measured provider window.
+    // The checkpoint summary and one restored read still fit.
     let window = narrowed_window(&calibration) + 128;
-    let observed = scenario(window, false, 1).await;
+    let observed = scenario_with_list(window, false, 1, true).await;
     assert!(
         observed
             .events

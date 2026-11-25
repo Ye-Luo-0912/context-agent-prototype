@@ -101,6 +101,11 @@ pub async fn handle(op: ServiceOp, engine: &dyn ContextEngine) -> Result<Value, 
             let diagnostics = engine.diagnostics().await?;
             serde_json::to_value(diagnostics).map_err(|e| AgentError::Context(e.to_string()))
         }
+        ServiceOp::FsReadPathResidency { path } => {
+            context_contextcore::validate_fs_read_query(&path, None, None)?;
+            let class = engine.fs_read_residency(&path).await?;
+            serde_json::to_value(class).map_err(|error| AgentError::Context(error.to_string()))
+        }
         ServiceOp::FsReadResidency {
             path,
             revision,

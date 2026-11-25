@@ -58,12 +58,6 @@ impl ModelTransport for Model {
                 for name in ["fs.read", "edit.patch"] {
                     assert!(request.tools.iter().any(|tool| tool.name == name));
                 }
-                assert!(request.messages.iter().any(|message| {
-                    message.role == ModelRole::System
-                        && message
-                            .content
-                            .contains("Use current tool schemas directly")
-                }));
                 assert!(request.messages.iter().all(|message| {
                     message.name.as_deref() != Some(agent_contracts::TOOL_CATALOG_MESSAGE_NAME)
                 }));

@@ -2122,7 +2122,7 @@ mod tui_e2e {
                     context_window: None,
                 }
             }
-            async fn complete(&self, _request: ModelRequest) -> AgentResult<ModelOutput> {
+            async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
                 let call = self.calls.fetch_add(1, Ordering::SeqCst);
                 if call == 0 {
                     self.entered.notify_one();
@@ -2130,6 +2130,10 @@ mod tui_e2e {
                     // only keeps a broken run from hanging forever.
                     let _ = tokio::time::timeout(Duration::from_secs(60), self.release.notified())
                         .await;
+                } else {
+                    assert!(request.messages.iter().any(|message| {
+                        message.role == ModelRole::User && message.content.contains("second ask")
+                    }));
                 }
                 Ok(ModelOutput {
                     content: format!("[scripted] turn {call} done"),
@@ -2168,12 +2172,16 @@ mod tui_e2e {
             send_line(&key_tx, "second ask").await;
             wait_for_line(&orch_captured, "input queued", "the queued disposition").await;
             release.notify_one();
-            for _ in 0..2 {
-                wait_for_event(&mut orch_events, "a TurnCompleted", |event| {
-                    matches!(event, RuntimeEvent::TurnCompleted)
-                })
-                .await;
-            }
+            wait_for_event(&mut orch_events, "the superseded turn to cancel", |event| {
+                matches!(event, RuntimeEvent::TurnCancelled { .. })
+            })
+            .await;
+            wait_for_event(
+                &mut orch_events,
+                "the corrected turn to complete",
+                |event| matches!(event, RuntimeEvent::TurnCompleted),
+            )
+            .await;
             wait_for_line(
                 &orch_captured,
                 "queued input applied",
@@ -2210,10 +2218,7 @@ mod tui_e2e {
         orch.await.expect("orchestrator task");
         composed.shutdown().await.unwrap();
 
-        assert!(
-            model.calls.load(Ordering::SeqCst) >= 2,
-            "the queued input must run as its own turn"
-        );
+        assert_eq!(model.calls.load(Ordering::SeqCst), 2);
         let seen = transcript(&captured);
         assert!(!seen.contains("input not accepted"), "{seen}");
     }

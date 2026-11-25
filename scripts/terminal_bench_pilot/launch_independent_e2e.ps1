@@ -8,8 +8,8 @@ $ErrorActionPreference = 'Stop'
 $taskRepoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $taskIdentityPattern = if ($LocalFixture) { '^host-lifecycle-local-[a-z0-9-]{1,48}$' } else { '^tb[0-9]{2,3}-autonomous-e2e-[a-z0-9-]{1,60}$' }
 if ($Identity -cnotmatch $taskIdentityPattern) { throw 'Invalid fresh host identity' }
-if ($taskRepoRoot -match '["\r\n]' -or $taskRepoRoot -notmatch '^D:\\') {
-    throw 'This launcher requires the verified D-drive WSL workspace'
+if ($taskRepoRoot -match '["\r\n]' -or $taskRepoRoot -notmatch '^[A-Za-z]:\\') {
+    throw 'This launcher requires a local drive workspace mounted by WSL'
 }
 $taskHashProvider = [Security.Cryptography.SHA256]::Create()
 try {
@@ -27,7 +27,8 @@ foreach ($taskComponent in $EvidenceRelative.Split('/')) {
     }
 }
 $taskLaunchRoot = Join-Path $taskEvidenceRoot ('windows-host-' + $taskIdentityHash)
-$taskLinuxRoot = '/mnt/d/' + $taskRepoRoot.Substring(3).Replace('\', '/')
+$taskDrive = $taskRepoRoot.Substring(0, 1).ToLowerInvariant()
+$taskLinuxRoot = "/mnt/$taskDrive/" + $taskRepoRoot.Substring(3).Replace('\', '/')
 
 function Write-HostFact([string]$Name, $Value, [switch]$Exclusive) {
     $taskFactPath = Join-Path $taskLaunchRoot $Name

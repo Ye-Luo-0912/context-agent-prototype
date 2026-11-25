@@ -36,7 +36,10 @@ use context_baselines::{AppendOnlyEngine, RollingConfig, RollingSummaryEngine};
 use context_simple::{SimpleContextConfig, SimpleContextEngine};
 use serde_json::Value;
 
-use crate::{ReplayConfig, ReplayOutcome, run_engine_observing};
+use crate::{
+    ReplayConfig, ReplayOutcome, run_engine_observing, run_engine_with_consumption_mode,
+    uses_explicit_consumption,
+};
 
 /// Which context engine a recovery rebuild replays the trace against.
 /// Traces record runtime events, not the engine that produced them, so
@@ -484,7 +487,14 @@ pub async fn verify_restore_consistency(
     let engine = build_engine(kind);
     engine.restore(checkpoint.clone()).await?;
     let tail = events_after_sequence(trusted, checkpoint_cover_seq);
-    run_engine_observing(engine.clone(), tail, config, |_, _| {}).await?;
+    run_engine_with_consumption_mode(
+        engine.clone(),
+        tail,
+        config,
+        uses_explicit_consumption(events),
+        |_, _| {},
+    )
+    .await?;
     let incremental_diagnostics = engine.diagnostics().await?;
 
     let (consistent, first_difference) =
@@ -536,7 +546,14 @@ pub async fn verify_runtime_restore_consistency(
     let engine = build_engine(kind);
     engine.restore(checkpoint.context.clone()).await?;
     let tail = events_after_sequence(trusted, logical_cover_seq);
-    run_engine_observing(engine.clone(), tail, config, |_, _| {}).await?;
+    run_engine_with_consumption_mode(
+        engine.clone(),
+        tail,
+        config,
+        uses_explicit_consumption(events),
+        |_, _| {},
+    )
+    .await?;
     let incremental_diagnostics = engine.diagnostics().await?;
 
     let (full_diagnostics, truth_source) = if matching_terminal_barrier.is_some() {

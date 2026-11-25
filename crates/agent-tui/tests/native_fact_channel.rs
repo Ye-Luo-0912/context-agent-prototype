@@ -2610,8 +2610,12 @@ fn headless_native_shares_original_failure_fragments_and_fetches_sealed_evidence
                 assert_eq!(start, 0);
                 assert!(row.output_head.starts_with(raw));
             } else {
-                assert_eq!(stop, snapshot.bytes);
-                assert!(row.output_tail.ends_with(raw));
+                let (tail_start, tail_end) = snapshot.tail_bytes;
+                assert!(start >= tail_start && stop <= tail_end);
+                assert_eq!(
+                    row.output_tail.get(start - tail_start..stop - tail_start),
+                    Some(raw)
+                );
             }
         }
         assert!(

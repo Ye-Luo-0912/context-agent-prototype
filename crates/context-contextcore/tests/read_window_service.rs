@@ -61,6 +61,10 @@ async fn exact_read_window_attribution_crosses_the_real_process_boundary() {
         FsRereadClass::PreviouslySelected
     );
     assert_eq!(
+        adapter.fs_read_residency("src/a.rs").await.unwrap(),
+        FsRereadClass::PreviouslySelected
+    );
+    assert_eq!(
         adapter
             .fs_read_residency_for("src/a.rs", Some("rev-a"), Some((2, 2)))
             .await

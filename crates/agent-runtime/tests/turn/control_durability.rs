@@ -341,12 +341,12 @@ async fn failed_edit_then_control(durable_admission: bool, failure: Failure) {
 #[tokio::test]
 async fn tb160_ordinary_control_obeys_failed_management_checkpoint_maintenance() {
     for durable in [false, true] {
-        failed_edit_then_control(durable, Failure::Maintain).await;
+        Box::pin(failed_edit_then_control(durable, Failure::Maintain)).await;
     }
 }
 #[tokio::test]
 async fn tb160_ordinary_control_obeys_failed_management_atomic_write() {
     for durable in [false, true] {
-        failed_edit_then_control(durable, Failure::AtomicWrite).await;
+        Box::pin(failed_edit_then_control(durable, Failure::AtomicWrite)).await;
     }
 }

@@ -603,15 +603,16 @@ def build_same_task_workspace_source(original_api, collected_patch, runtime_mani
     shutil.copytree(original_api,materialized,ignore=shutil.ignore_patterns('.git','__pycache__','*.pyc'))
     before={path.relative_to(materialized).as_posix():{'bytes':path.stat().st_size,'sha256':digest(path)}
             for path in materialized.rglob('*') if path.is_file()}
-    initialized=subprocess.run(['git','init','-q'],cwd=materialized,capture_output=True)
+    git_env = os.environ.copy()
+    initialized=subprocess.run(['git','init','-q'],cwd=materialized,capture_output=True,env=git_env)
     if initialized.returncode:raise RuntimeError('isolated source repository init failed')
     checked=subprocess.run(['git','-c','core.hooksPath=/dev/null','-c','core.autocrlf=false',
                             'apply','--check','-'],input=collected_patch.read_bytes(),
-                           cwd=materialized,capture_output=True)
+                           cwd=materialized,capture_output=True,env=git_env)
     if checked.returncode:raise RuntimeError('collected agent patch does not apply to pristine source')
     applied=subprocess.run(['git','-c','core.hooksPath=/dev/null','-c','core.autocrlf=false',
                             'apply','-'],input=collected_patch.read_bytes(),
-                           cwd=materialized,capture_output=True)
+                           cwd=materialized,capture_output=True,env=git_env)
     if applied.returncode:raise RuntimeError('collected source patch materialization failed')
     if any(path.is_symlink() for path in materialized.rglob('*')):
         raise RuntimeError('linked materialized source refused')

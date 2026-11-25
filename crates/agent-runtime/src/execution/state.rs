@@ -2054,18 +2054,15 @@ impl ExecutionState {
         if self.convergence.actions_since_delivery_advance < DELIVERY_ADVISORY_THRESHOLD {
             return None;
         }
-        if self.open_obligation_count() == 0
+        let unresolved_count = self.scoped_failed_command_count(scope);
+        if unresolved_count == 0
+            && self.open_obligation_count() == 0
             && !self.verification.unknown_pending
-            && self.failure_overflow.omitted_failed_commands == 0
             && !self.failed_commands.is_empty()
-            && self
-                .failed_commands
-                .iter()
-                .all(|row| self.settled_exploratory_recipe_failure(row, scope))
         {
             return None;
         }
-        if self.unresolved_failed_command_count() == 0
+        if unresolved_count == 0
             && self.open_obligation_count() == 0
             && !self.verification.failed_open
             && !self.verification.unknown_pending
@@ -2079,23 +2076,30 @@ impl ExecutionState {
                 self.convergence.actions_since_delivery_advance
             ));
         }
-        let target = if self.stall.target.is_empty() {
+        let (failure, target) = if scope.is_some_and(|scope| !scope.criteria.is_empty()) {
+            self.failed_commands
+                .iter()
+                .enumerate()
+                .filter(|(_, row)| !self.settled_exploratory_recipe_failure(row, scope))
+                .max_by_key(|(index, row)| (row.turn, *index))
+                .map(|(_, row)| row)
+                .map_or((None, ""), |row| (row.failure_class, row.target.as_str()))
+        } else {
+            (self.stall.failure, self.stall.target.as_str())
+        };
+        let target = if target.is_empty() {
             "unknown target"
         } else {
-            &self.stall.target
+            target
         };
-        let blocker = self
-            .stall
-            .failure
-            .map(|class| class.as_str().to_string())
-            .unwrap_or_else(|| "none recorded".into());
+        let blocker = failure.map_or("none recorded", |class| class.as_str());
         Some(format!(
             "EXECUTION DELIVERY STALL: {} action(s) without artifact or acceptance progress (unresolved failed operations: {}, last blocker: {} on {}). New observations, including updated feedback files, only update knowledge. Select a task-relevant condition below, change its preconditions or artifact, then repeat its check. For unavailable prerequisites, follow their handling advice; do not repeat an unchanged unavailable check just to clear this advisory. This advice adds no task requirements or completion waivers. An unrelated exit0 is not recovery. If an effect outcome is unknown, preserve the recovery fence and report the uncertainty instead of replaying it.\n{}",
             self.convergence.actions_since_delivery_advance,
-            self.unresolved_failed_command_count(),
+            unresolved_count,
             blocker,
             target,
-            self.recovery_advice(working_set)
+            self.recovery_advice(working_set, scope)
         ))
     }
 
@@ -2103,8 +2107,17 @@ impl ExecutionState {
     /// consecutive signature without fixing its condition. Preserve a small
     /// exact-operation incident count and project actionable routes from the
     /// unresolved ledger. JSON data has no command bodies or raw argv/path.
-    fn recovery_advice(&self, working_set: &[&str]) -> String {
-        let mut unresolved = self.failed_commands.iter().enumerate().collect::<Vec<_>>();
+    fn recovery_advice(
+        &self,
+        working_set: &[&str],
+        scope: Option<&TaskVerificationView>,
+    ) -> String {
+        let mut unresolved = self
+            .failed_commands
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| !self.settled_exploratory_recipe_failure(row, scope))
+            .collect::<Vec<_>>();
         // Keep the current task incident actionable even when an older
         // diagnostic has a higher repeat count. Use the other bounded slot
         // for repetition, and keep unavailable optional prerequisites below
@@ -2202,7 +2215,7 @@ impl ExecutionState {
                 "world_revision": self.workspace_revision,
                 "unresolved_conditions": rows,
                 "unavailable_prerequisites": prerequisites,
-                "omitted_conditions": self.unresolved_failed_command_count().saturating_sub(shown),
+                "omitted_conditions": self.scoped_failed_command_count(scope).saturating_sub(shown),
                 "if_no_condition_is_known": "reconcile_request_with_available_evidence_then_work_or_final",
                 "unknown_effects": "do_not_replay_without_core_recovery_authority",
             }
@@ -2266,7 +2279,7 @@ impl ExecutionState {
                 target,
                 self.stall.consecutive_no_progress,
                 failure,
-                self.recovery_advice(working_set)
+                self.recovery_advice(working_set, scope)
             ));
         }
         if self.stall.consecutive_no_progress > 0
@@ -2286,7 +2299,7 @@ impl ExecutionState {
                 self.failure_cluster.tool,
                 failure.as_str(),
                 self.failure_cluster.tried_targets.len(),
-                self.recovery_advice(working_set)
+                self.recovery_advice(working_set, scope)
             ));
         }
         // A real unresolved failure cluster above retains priority over a
@@ -2339,6 +2352,15 @@ impl ExecutionState {
                     })
                 })
             })
+    }
+
+    fn scoped_failed_command_count(&self, scope: Option<&TaskVerificationView>) -> usize {
+        self.unresolved_failed_command_count().saturating_sub(
+            self.failed_commands
+                .iter()
+                .filter(|row| self.settled_exploratory_recipe_failure(row, scope))
+                .count(),
+        )
     }
 
     fn settled_exploratory_recipe_target(

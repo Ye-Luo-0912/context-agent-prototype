@@ -17,7 +17,7 @@ from terminal_bench_pilot.evidence_paths import owned_directory, run_directory
 class IndependentHostTests(unittest.TestCase):
     def test_evidence_location_rejects_escape_and_linked_parents(self):
         with tempfile.TemporaryDirectory() as directory:
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             for relative in ('', '.', '../outside', '/absolute', 'a/../b', 'a//b', 'a\\b', 'C:/outside'):
                 with self.subTest(relative=relative), self.assertRaises(ValueError):
                     owned_directory(repo, relative)
@@ -46,7 +46,7 @@ class IndependentHostTests(unittest.TestCase):
     def test_launch_freezes_one_managed_service_as_normal_user_and_preserves_venv_path(self):
         import pwd
         with tempfile.TemporaryDirectory() as directory:
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             (repo / 'target').mkdir()
             python = repo / 'venv/bin/python'
             python.parent.mkdir(parents=True)
@@ -93,7 +93,7 @@ class IndependentHostTests(unittest.TestCase):
 
     def test_new_preparation_freezes_host_and_durable_ledger_without_changing_agent_bounds(self):
         with tempfile.TemporaryDirectory() as directory:
-            repo = Path(directory)
+            repo = Path(directory).resolve()
             source = repo / 'target/e2e-source-20261002'
             (source / 'live-database-cutover').mkdir(parents=True)
             directive = source / 'live-database-cutover/instruction.md'

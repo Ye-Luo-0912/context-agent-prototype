@@ -261,6 +261,36 @@ pub(crate) async fn run_engine_observing(
     engine: Arc<dyn ContextEngine>,
     events: &[RuntimeEventEnvelope],
     config: &ReplayConfig,
+    observe: impl FnMut(u64, &[MaterializedItem]),
+) -> anyhow::Result<ReplayOutcome> {
+    run_engine_with_consumption_mode(
+        engine,
+        events,
+        config,
+        uses_explicit_consumption(events),
+        observe,
+    )
+    .await
+}
+
+pub(crate) fn uses_explicit_consumption(events: &[RuntimeEventEnvelope]) -> bool {
+    events.iter().any(|envelope| {
+        matches!(
+            envelope.event,
+            RuntimeEvent::ContextConsumed { .. }
+                | RuntimeEvent::RuntimeCommitBarrier {
+                    kind: agent_contracts::RuntimeCommitKind::RunStart,
+                    ..
+                }
+        )
+    })
+}
+
+pub(crate) async fn run_engine_with_consumption_mode(
+    engine: Arc<dyn ContextEngine>,
+    events: &[RuntimeEventEnvelope],
+    config: &ReplayConfig,
+    has_explicit_consumption: bool,
     mut observe: impl FnMut(u64, &[MaterializedItem]),
 ) -> anyhow::Result<ReplayOutcome> {
     struct PendingReplayContext {
@@ -282,12 +312,6 @@ pub(crate) async fn run_engine_observing(
     let mut gc_evictions = 0usize;
     let mut gc_reactivations = 0usize;
     let mut peak_resident_bytes = 0usize;
-    // New traces distinguish a preview from a successful provider
-    // consumption. A whole-trace feature check keeps old JSONL journals and
-    // synthetic benchmark scenarios replayable without inventing ack events.
-    let has_explicit_consumption = events
-        .iter()
-        .any(|envelope| matches!(envelope.event, RuntimeEvent::ContextConsumed { .. }));
     let mut pending_context: Option<PendingReplayContext> = None;
 
     for envelope in events {
@@ -1141,6 +1165,52 @@ mod tests {
         let report = render_report(&outcome);
         assert!(report.contains("UserMessage"));
         assert!(report.contains("AssistantMessage"));
+    }
+
+    #[tokio::test]
+    async fn modern_trace_with_no_ack_does_not_consume_preview_items() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/reviews/core-verification-audit-20261125/zero-ack.ndjson");
+        let mut events = read_trace_lines(&path)
+            .await
+            .unwrap()
+            .iter()
+            .map(|line| serde_json::from_str::<RuntimeEventEnvelope>(line).unwrap())
+            .collect::<Vec<_>>();
+        assert!(events.iter().any(|entry| matches!(
+            entry.event,
+            RuntimeEvent::RuntimeCommitBarrier {
+                kind: agent_contracts::RuntimeCommitKind::RunStart,
+                ..
+            }
+        )));
+        assert!(
+            !events
+                .iter()
+                .any(|entry| matches!(entry.event, RuntimeEvent::ContextConsumed { .. }))
+        );
+        let modern = replay_events(&events, &ReplayConfig::default())
+            .await
+            .unwrap();
+        assert_eq!(modern.snapshot_builds, 2);
+        assert!(
+            modern
+                .items
+                .iter()
+                .all(|item| item.consumed_turns.is_empty())
+        );
+
+        events.retain(|entry| !matches!(entry.event, RuntimeEvent::RuntimeCommitBarrier { .. }));
+        let legacy = replay_events(&events, &ReplayConfig::default())
+            .await
+            .unwrap();
+        assert_eq!(legacy.snapshot_builds, 2);
+        assert!(
+            legacy
+                .items
+                .iter()
+                .any(|item| !item.consumed_turns.is_empty())
+        );
     }
 
     #[tokio::test]

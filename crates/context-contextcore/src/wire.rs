@@ -26,12 +26,15 @@ pub const FEATURE_CONTEXT_SEARCH_REPORT: &str = "context-search-report.v1";
 /// Exact, read-only version/window exposure attribution. Older services
 /// without this capability must report unmeasured rather than path proof.
 pub const FEATURE_CONTEXT_READ_WINDOW: &str = "context-read-window.v1";
+/// Path-level history attribution, which does not certify any file window.
+pub const FEATURE_CONTEXT_READ_PATH: &str = "context-read-path.v1";
 
 /// The feature names this service build advertises in its handshake pong.
 /// The process host intersects them with what the adapter offered; a missing
 /// entry is an explicit "old service" signal, not a silent fallback.
 pub fn service_features() -> Vec<String> {
     vec![
+        FEATURE_CONTEXT_READ_PATH.to_string(),
         FEATURE_CONTEXT_READ_WINDOW.to_string(),
         FEATURE_CONTEXT_SEARCH_REPORT.to_string(),
     ]
@@ -92,6 +95,9 @@ pub enum ServiceOp {
         scope_id: ScopeId,
     },
     Diagnostics,
+    FsReadPathResidency {
+        path: String,
+    },
     /// Catalog and final-frame exposure only; no file/store-body read,
     /// mutation, authorization or Runtime command is exposed by this op.
     FsReadResidency {

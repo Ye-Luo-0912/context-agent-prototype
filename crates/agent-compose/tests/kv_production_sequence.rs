@@ -1226,9 +1226,9 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
         "the scripted fs.write must have really produced evidence.txt"
     );
 
-    // Turn 2: new evidence (beta) enters.
+    // Turn 2: the new comparison needs the settled alpha evidence too.
     handle
-        .user_message("T2 also take in the beta row".into())
+        .user_message("T2 compare the beta row with the prior read of notes/alpha.txt".into())
         .await
         .unwrap();
     wait_turn_completed(&mut events).await;
@@ -1521,8 +1521,8 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
     // the artifact (the write itself is proven by disk, not by wire text).
     assert_write_receipt_path(&wires[2], "r2-write-evidence", "evidence.txt");
 
-    // R3 -> R4: turn 2 begins; the declared evidence region must retain the
-    // settled read that already entered Context incrementally during turn 1.
+    // R3 -> R4: the new comparison explicitly names the prior read.
+    // Its actual body must join the declared evidence again.
     let diff = first_input_diff(&wires[2], &wires[3]).expect("R4 differs from R3");
     assert!(
         diff > b0_index,
