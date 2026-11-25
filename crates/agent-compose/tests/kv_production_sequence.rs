@@ -341,9 +341,10 @@ async fn spawn_sequence_server(state: Arc<ServerState>) -> u16 {
                                 "arguments": arguments.to_string(),
                             }
                         });
-                        let recovered_read = if call_id == "r4-read-beta" {
-                            let reference = external_file_reference(&wire, "notes/alpha.txt")
-                                .expect("the previous read is visible as an external reference");
+                        let reference = (call_id == "r4-read-beta")
+                            .then(|| external_file_reference(&wire, "notes/alpha.txt"))
+                            .flatten();
+                        let recovered_read = if let Some(reference) = reference {
                             let path = reference
                                 .split_whitespace()
                                 .find_map(|part| part.strip_prefix("path="))
@@ -354,7 +355,7 @@ async fn spawn_sequence_server(state: Arc<ServerState>) -> u16 {
                                 "item":{
                                     "type":"function_call",
                                     "call_id":"r4-recheck-alpha",
-                                    "name":"fs_read",
+                                    "name":"fs.read",
                                     "arguments":json!({"path":path}).to_string(),
                                 },
                             });
@@ -905,17 +906,24 @@ fn function_call_output_text(item: &Value) -> Option<String> {
 fn external_file_reference(wire: &Value, path: &str) -> Option<String> {
     wire_input_items(wire)
         .iter()
-        .map(item_text)
-        .find_map(|text| {
-            text.starts_with("EXTERNAL CONTEXT (refs only)")
-                .then_some(())?;
-            text.lines()
-                .find(|line| {
-                    line.split_whitespace()
-                        .any(|part| part.strip_prefix("path=") == Some(path))
-                })
-                .map(str::to_owned)
+        .flat_map(|item| {
+            let content = &item["content"];
+            content.as_str().into_iter().chain(
+                content
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|block| block["text"].as_str()),
+            )
         })
+        .flat_map(str::lines)
+        .find(|line| {
+            line.starts_with("context://")
+                && line
+                    .split_whitespace()
+                    .any(|part| part.strip_prefix("path=") == Some(path))
+        })
+        .map(str::to_owned)
 }
 
 /// The `lines=S-E/TOTAL` coverage claim of an fs.read result body, when
@@ -1571,7 +1579,10 @@ async fn production_trajectory_of_one_task_over_the_local_capture_server() {
         vec![b0_index, evidence_position(3)],
         "R4: B1 follows the retained user sources and names the complete evidence item"
     );
-    assert!(external_file_reference(&wires[3], "notes/alpha.txt").is_some());
+    assert!(
+        external_file_reference(&wires[3], "notes/alpha.txt").is_some(),
+        "R4 should expose an alpha locator in the external context"
+    );
     assert!(!body_of(3).contains("ALPHA-REV1-SENTINEL"));
 
     // R4 -> R5: the beta read exchange joined the turn — the NEW evidence
