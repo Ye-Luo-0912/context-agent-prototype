@@ -14,12 +14,16 @@
 .EXAMPLE
     pwsh -File apps/Agent.Desktop/scripts/verify.ps1
     pwsh -File apps/Agent.Desktop/scripts/verify.ps1 -NoBuild -Workspace D:\agent-lab\ui-v19\workspace
+    # 顺带跑变异测试（慢，但能证明断言不是空转）
+    pwsh -File apps/Agent.Desktop/scripts/verify.ps1 -Mutations
 #>
 param(
     [string]$DotnetRoot = 'D:\agent-lab\dotnet',
     [string]$Workspace = 'D:\agent-lab\ui-v19\workspace',
     [switch]$NoBuild,
-    [switch]$SkipProbe
+    [switch]$SkipProbe,
+    # 变异测试：证明断言真的会失败（约 5-8 分钟，默认不跑）。
+    [switch]$Mutations
 )
 
 $ErrorActionPreference = 'Stop'
@@ -89,6 +93,14 @@ if (-not $SkipProbe) {
 
 $probeFailed = ($probeResults | Where-Object { $_ -match '^FAIL' }).Count
 Write-Host ''
+if ($selfCode -eq 0 -and $probeFailed -eq 0 -and $Mutations) {
+    Write-Host '【附加】变异测试（证明断言真的会失败）…'
+    & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'mutation-check.ps1') -DotnetRoot $DotnetRoot
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host '验证失败：存在断言退化（变异未让目标断言失败）。' -ForegroundColor Red
+        exit 1
+    }
+}
 if ($selfCode -eq 0 -and $probeFailed -eq 0) {
     Write-Host '验证通过：构建 + 自检 + 探针。' -ForegroundColor Green
     exit 0

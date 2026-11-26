@@ -1,0 +1,179 @@
+# 变异测试：证明自检断言**真的会失败**。
+#
+# 动机：断言全绿只证明"没有失败"，不证明"失败会被发现"。
+# 第 39～41 轮用人工变异抓到过两条假覆盖（一条自证、一条场景未驱动），
+# 这里把那批已验证有效的变异固化成清单，让"断言退化"能被一键发现。
+#
+# 每条变异：改产品代码 → 期望指定断言失败 → 自动还原（逐字节核对）。
+# 若某条变异**没有**让目标断言失败，说明该断言已退化（或产品逻辑被改得不再可达）。
+#
+# 用法：
+#   pwsh -File apps/Agent.Desktop/scripts/mutation-check.ps1
+#   pwsh -File apps/Agent.Desktop/scripts/mutation-check.ps1 -DryRun       # 只列出清单
+#   pwsh -File apps/Agent.Desktop/scripts/mutation-check.ps1 -Only 审批短号  # 只跑部分
+#
+# 注意：只改 `exe 引用的产品源码`，跑完必定还原；不碰 git 状态，不动他人未提交改动。
+param(
+    [string]$DotnetRoot = 'D:\agent-lab\dotnet',
+    [switch]$DryRun,
+    [string[]]$Only
+)
+
+$ErrorActionPreference = 'Stop'
+$repoRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..\..')
+$project = Join-Path $repoRoot 'apps\Agent.Desktop\Agent.Desktop.csproj'
+$selfCheckScript = Join-Path $PSScriptRoot 'self-check.ps1'
+$reportPath = Join-Path $env:TEMP 'agent-desktop-selfcheck.txt'
+
+$dotnet = if (Test-Path (Join-Path $DotnetRoot 'dotnet.exe')) { Join-Path $DotnetRoot 'dotnet.exe' } else { 'dotnet' }
+if (Test-Path (Join-Path $DotnetRoot 'dotnet.exe')) { $env:DOTNET_ROOT = $DotnetRoot }
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_NOLOGO = '1'
+
+$mutations = @(
+    [pscustomobject]@{
+        名称 = '用户行投递状态'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Transcript.cs'
+        原文 = "var row = new UserMessageRow { Text = text, DeliveryText = initialDelivery };"
+        改成 = "var row = new UserMessageRow { Text = text, DeliveryText = string.Empty };"
+        期望失败 = '用户行-创建即带投递状态'
+    }
+    [pscustomobject]@{
+        名称 = '审批短号'
+        文件 = 'apps/Agent.Desktop/ViewModels/Rows.cs'
+        原文 = 'public string RequestIdShort => RequestId.Length > 8 ? RequestId[..8] : RequestId;'
+        改成 = 'public string RequestIdShort => RequestId;'
+        期望失败 = '审批请求号-短号够短'
+    }
+    [pscustomobject]@{
+        名称 = '浮层无图不开'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = "        if (row.PreviewBitmap is null)`n        {`n            return;`n        }`n        LightboxImage = row.PreviewBitmap;"
+        改成 = "        LightboxImage = row.PreviewBitmap;"
+        期望失败 = '浮层-无图不开'
+    }
+    [pscustomobject]@{
+        名称 = '改动卡不编造'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
+        原文 = "        if (items.Count == 0)`n        {`n            return;`n        }"
+        改成 = "        if (items.Count == 0)`n        {`n            items = [];`n        }"
+        期望失败 = '宿主未报告改动则不造卡'
+    }
+    [pscustomobject]@{
+        名称 = '取消态文案'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = 'private string _cancelStateText = "尚未发出取消请求。";'
+        改成 = 'private string _cancelStateText = "已确认取消。";'
+        期望失败 = '取消态-初始文案'
+    }
+    [pscustomobject]@{
+        名称 = '回合结束态'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Transcript.cs'
+        原文 = "        AddTranscriptRow(new TurnSummaryRow`n        {`n            DurationText = duration,"
+        改成 = "        if (DateTime.Now.Year < 2000) AddTranscriptRow(new TurnSummaryRow`n        {`n            DurationText = duration,"
+        期望失败 = '回合结束-一定留下结束态'
+    }
+    [pscustomobject]@{
+        名称 = '工件游标'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
+        原文 = '        ? $"还有后续 · 下一页从字节 {next} 开始"'
+        改成 = '        ? "还有后续"'
+        期望失败 = '工件续页-有游标'
+    }
+    [pscustomobject]@{
+        名称 = '生命周期不建行'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
+        原文 = '                TryEventString(envelope.Event, "lifecycle", out var lifecycle);'
+        改成 = "                TryEventString(envelope.Event, `"lifecycle`", out var lifecycle);`n                AppendUserRow(`"（变异）生命周期也建行`", `"已受理`");"
+        期望失败 = '生命周期事件不自行建行'
+    }
+    [pscustomobject]@{
+        名称 = '窄窗口让位'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
+        原文 = 'internal const double MinTranscriptWidth = 420;'
+        改成 = 'internal const double MinTranscriptWidth = 0;'
+        期望失败 = '窄窗口-只自动让出抽屉'
+    }
+)
+
+if ($Only) {
+    $mutations = $mutations | Where-Object { $name = $_.名称; $Only | Where-Object { $name -like "*$_*" } }
+    if (-not $mutations) { Write-Host '没有匹配的变异（检查 -Only 关键字）。' -ForegroundColor Yellow; exit 2 }
+}
+
+if ($DryRun) {
+    Write-Host ("变异清单（{0} 条）：" -f $mutations.Count)
+    $mutations | ForEach-Object { Write-Host ("  · {0,-14} {1,-24} → 期望失败：{2}" -f $_.名称, (Split-Path $_.文件 -Leaf), $_.期望失败) }
+    exit 0
+}
+
+function Invoke-Build {
+    & $dotnet build $project -v q 2>&1 | Out-Null
+    return $LASTEXITCODE
+}
+
+function Get-FailNames {
+    if (-not (Test-Path $reportPath)) { return @() }
+    return @(Get-Content $reportPath -Encoding UTF8 | Where-Object { $_ -match '^FAIL\s+' } | ForEach-Object {
+        ($_ -replace '^FAIL\s+', '') -replace '\s*·.*$', ''
+    })
+}
+
+Write-Host '先跑一次基线自检（应全绿）…'
+Get-Process Agent.Desktop -ErrorAction SilentlyContinue | Stop-Process -Force
+if ((Invoke-Build) -ne 0) { Write-Host '基线构建失败。' -ForegroundColor Red; exit 1 }
+& pwsh -NoProfile -File $selfCheckScript -NoBuild 2>&1 | Out-Null
+if ($LASTEXITCODE -ne 0) { Write-Host '基线自检未通过，先修好再来做变异。' -ForegroundColor Red; exit 1 }
+Write-Host '基线全绿。' -ForegroundColor Green
+
+$rows = @()
+$regressions = 0
+
+foreach ($m in $mutations) {
+    $path = Join-Path $repoRoot $m.文件
+    if (-not (Test-Path $path)) { $rows += "x $($m.名称) | 文件缺失"; $regressions++; continue }
+
+    $original = Get-Content $path -Raw
+    $normalized = $original -replace "`r`n", "`n"
+    $from = $m.原文 -replace "`r`n", "`n"
+    $to = $m.改成 -replace "`r`n", "`n"
+
+    if (-not $normalized.Contains($from)) {
+        $rows += "x $($m.名称) | 锚点不存在（产品代码可能已改动）"
+        $regressions++
+        continue
+    }
+
+    Write-Host ("正在变异：{0} …" -f $m.名称)
+    try {
+        Set-Content $path $normalized.Replace($from, $to) -Encoding utf8 -NoNewline
+        if ((Invoke-Build) -ne 0) { $rows += "x $($m.名称) | 变异后编译失败"; $regressions++; continue }
+        & pwsh -NoProfile -File $selfCheckScript -NoBuild 2>&1 | Out-Null
+        $fails = Get-FailNames
+        if ($fails -contains $m.期望失败) {
+            $rows += "PASS $($m.名称) | 断言如约失败：$($m.期望失败)"
+        } else {
+            $hit = ($fails | Measure-Object).Count
+            $rows += "FAIL $($m.名称) | 期望「$($m.期望失败)」失败，实际失败 $hit 条"
+            $regressions++
+        }
+    }
+    finally {
+        Set-Content $path $original -Encoding utf8 -NoNewline
+        $restored = Get-Content $path -Raw
+        if ($restored -ne $original) { Write-Host ("还原失败：{0}，请手工检查！" -f $path) -ForegroundColor Red; exit 1 }
+    }
+}
+
+Write-Host ''
+Write-Host '还原后重建并复验…'
+if ((Invoke-Build) -ne 0) { Write-Host '还原后构建失败！' -ForegroundColor Red; exit 1 }
+& pwsh -NoProfile -File $selfCheckScript -NoBuild 2>&1 | Out-Null
+$restoredOk = $LASTEXITCODE -eq 0
+
+Write-Host ''
+$rows | ForEach-Object { Write-Host $_ }
+Write-Host ''
+Write-Host ("共 {0} 条变异，断言退化 {1} 条；还原后自检 {2}。" -f $mutations.Count, $regressions, $(if ($restoredOk) { '全绿' } else { '未通过' }))
+if ($regressions -gt 0 -or -not $restoredOk) { exit 1 }
+exit 0

@@ -139,7 +139,21 @@ pwsh -File apps/Agent.Desktop/scripts/xaml-tree.ps1 -Path apps/Agent.Desktop/Mai
 1. 长会话里用滚轮连续滚动 → 不应卡顿或跳回
 2. 向上翻阅读历史时不抢滚动；回到底部按钮可用
 
-''## 自检断言的两类"假覆盖"
+'''## 变异测试（证明断言会失败）
+
+`scripts/mutation-check.ps1` 把已验证有效的变异固化成清单：每条「改产品代码 → 期望指定断言失败 → 自动还原」。
+某条变异**没能**让目标断言失败，就说明那条断言退化了（自证 / 场景未驱动）。
+
+```powershell
+pwsh -File scripts/mutation-check.ps1            # 跑全部 9 条（约 5-8 分钟）
+pwsh -File scripts/mutation-check.ps1 -DryRun    # 只列清单
+pwsh -File scripts/mutation-check.ps1 -Only 审批短号
+pwsh -File scripts/verify.ps1 -Mutations         # 常规验证顺带跑变异
+```
+
+还原是逐字节核对的：只要一次还原不完整，脚本立刻报错退出，不会把半改状态留在工作树里。
+
+## 自检断言的两类"假覆盖"'
 
 - **恒真断言**：条件与被测输入无关（例：插入 `two.txt` 却检查 `notepad.exe` 不存在），
   永远 PASS。`scripts/scan-assertions.ps1` 按机械规则筛一遍，再去人工复查。
