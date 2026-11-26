@@ -56,6 +56,7 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `composer-running` | 把输入区摆成运行态，核对「发送 ↔ 停止」切换 | 不需要宿主 |
 | `composer-ready` | 输入置为非空，核对主按钮「亮蓝可发送」外观 | 不需要宿主 |
 | `composer-focus` | 激活窗口并聚焦输入框，核对卡片聚焦描边 | 不需要宿主 |
+| `drop-many-files` | 插入 5 个真实文件引用，核对卡片换行与限高 | 不需要宿主 |
 | `drop-files` | 走拖放入口插入一个本机文件，核对引用卡片与提交目标 | 工作区已绑定 |
 | `tool-rows-sample` | 塞示例 Markdown + 3 条工具行，核对折叠态信息密度 | 不需要宿主 |
 | `tool-group-sample` | 造一个 4 子调用的工具分组，核对分组头目标清单 | 不需要宿主 |

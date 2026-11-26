@@ -76,6 +76,22 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 卡片区限高后超出部分要滚动：必须有「共 N 个引用」提示，否则用户不知道有引用被藏起来。
+        var attachVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        attachVm.InsertLocalFilePaths([@"C:\a\one.txt", @"C:\a\two.txt", @"C:\a\three.txt"]);
+        var summary = attachVm.AttachmentsSummary;
+        var listed = summary.Contains("共 3 个引用", StringComparison.Ordinal)
+            && summary.Contains("one.txt", StringComparison.Ordinal)
+            && summary.Contains("three.txt", StringComparison.Ordinal);
+        attachVm.ClearAttachments();
+        var emptySummary = attachVm.AttachmentsSummary.Length == 0;
+        ReleaseViewModel(attachVm);
+        report.Expect(
+            "附件-限高后仍能看全清单",
+            listed && emptySummary,
+            "多附件时提示「共 N 个引用」并列出名字；清空后提示为空",
+            $"摘要=\"{summary}\"，清空后为空={emptySummary}");
+
         // 提示类横幅是瞬时的：停够 8 秒撤掉，避免窄窗口一直占高度。
         var bannerVm = new MainWindowViewModel(new QueuedUiDispatcher());
         bannerVm.SetBannerForTests("已从快照重建（重连）。");

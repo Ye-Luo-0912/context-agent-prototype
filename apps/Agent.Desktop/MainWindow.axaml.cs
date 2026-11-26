@@ -1681,7 +1681,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample, tool-group-sample, rich-sample, turn-nav, layout-diag, jump-to-bottom, jump-to-bottom-hold, jump-with-approval";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, drop-many-files, tool-rows-sample, tool-group-sample, rich-sample, turn-nav, layout-diag, jump-to-bottom, jump-to-bottom-hold, jump-with-approval";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1992,6 +1992,24 @@ public partial class MainWindow : Window
                     ? $"PASS 工件徽标 {badge} 条、行数提示 {lines} 条"
                     : $"FAIL 工件徽标={badge}（应 1）、行数提示={lines}（应 3）";
                 code = badge == 1 && lines == 3 ? 0 : 1;
+            }
+            else if (probe == "drop-many-files")
+            {
+                // 多附件换行：容器是 WrapPanel，这里插入 4 个真实文件看实际排布。
+                var workspace = AppStartup.Workspace ?? "D:\\agent-lab\\ui-v19\\workspace";
+                // 从工作区实际枚举，保证有足够多的卡片可看换行。
+                var paths = Directory.GetFiles(workspace, "*", SearchOption.AllDirectories)
+                    .Take(5)
+                    .ToArray();
+                viewModel.InsertLocalFilePaths(paths);
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var chips = viewModel.Attachments.Count;
+                var wrap = this.FindControl<ItemsControl>("composerAttachments")?.ItemsPanelRoot as Avalonia.Controls.WrapPanel;
+                result = chips >= 3 && wrap is not null
+                    ? $"PASS 附件卡片 {chips} 张，容器 WrapPanel（Orientation={wrap.Orientation}）"
+                    : $"FAIL 卡片={chips}，换行容器={(wrap is null ? "未找到" : "WrapPanel")}";
+                code = chips >= 3 && wrap is not null ? 0 : 1;
             }
             else if (probe == "drop-files")
             {

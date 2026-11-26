@@ -199,6 +199,14 @@ public sealed partial class MainWindowViewModel
 
     public bool HasAttachments => Attachments.Count > 0;
 
+    /// <summary>
+    /// 全部引用的清单（悬停用）。卡片区限高后超出部分要滚动，
+    /// 没有这个提示的话，用户不知道还有引用被藏起来了。
+    /// </summary>
+    public string AttachmentsSummary => Attachments.Count == 0
+        ? string.Empty
+        : $"共 {Attachments.Count} 个引用：{string.Join("、", Attachments.Select(chip => chip.DisplayName))}";
+
     private bool _isComposerFocused;
 
     /// <summary>输入框是否聚焦：整张输入卡片随之高亮，聚焦范围比 1px 输入框更清楚。</summary>
@@ -309,6 +317,7 @@ public sealed partial class MainWindowViewModel
             ? "已添加本机文件引用（可能在工作区外或工作区尚未绑定）。这是本机引用，不是宿主工件，也尚未上传。"
             : "已添加本机工作区文件引用。宿主是否读取取决于工具权限。";
         Raise(nameof(HasAttachments));
+        Raise(nameof(AttachmentsSummary));
         Raise(nameof(CanSubmit));
     }
 
@@ -332,6 +341,7 @@ public sealed partial class MainWindowViewModel
         if (Attachments.Remove(chip))
         {
             Raise(nameof(HasAttachments));
+        Raise(nameof(AttachmentsSummary));
             Raise(nameof(CanSubmit));
         }
     }
@@ -373,6 +383,7 @@ public sealed partial class MainWindowViewModel
         }
         Attachments.Clear();
         Raise(nameof(HasAttachments));
+        Raise(nameof(AttachmentsSummary));
         Raise(nameof(CanSubmit));
     }
 
