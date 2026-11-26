@@ -37,6 +37,9 @@ public class App : Application
     {
         var light = string.Equals(AppStartup.Theme, "light", StringComparison.OrdinalIgnoreCase);
         AppTheme.IsLight = light;
+        // Fluent 自带的控件（TabItem、TextBox 占位、下拉框等）跟随变体渲染。
+        // 不设这一行时，浅色字典生效但 Fluent 仍按深色画，页签与占位文字会淡到看不见。
+        RequestedThemeVariant = light ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
         if (!light)
         {
             return;
