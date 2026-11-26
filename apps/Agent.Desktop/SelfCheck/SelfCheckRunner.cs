@@ -74,13 +74,30 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 侧栏阈值不再写死 980：按「对话区是否够宽」决定。
+        // 900/780 时 780-56-268=456 ≥ 420，侧栏应当保留；720 时 396 < 420，应收起。
+        var sidebarVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        sidebarVm.FitToWindowWidth(900);
+        var keep900 = !sidebarVm.IsSidebarCollapsed;
+        sidebarVm.FitToWindowWidth(720);
+        var collapse720 = sidebarVm.IsSidebarCollapsed;
+        sidebarVm.FitToWindowWidth(900);
+        var restore900 = !sidebarVm.IsSidebarCollapsed;
+        ReleaseViewModel(sidebarVm);
+        report.Expect(
+            "窄窗口-侧栏按需收起而非固定阈值",
+            keep900 && collapse720 && restore900,
+            "900 保留侧栏、720 收起、回到 900 恢复（自动收起的才恢复）",
+            $"900保留={keep900}，720收起={collapse720}，回900恢复={restore900}");
+
         // 只自动让出抽屉：900/780/720 都应收起抽屉，侧栏保持打开；1600 保持打开。
         var narrowResults = new List<bool>();
         foreach (var width in new[] { 900d, 780d, 720d })
         {
             narrow.IsInspectorOpen = true;
             narrow.FitToWindowWidth(width);
-            narrowResults.Add(!narrow.IsInspectorOpen && !narrow.IsSidebarCollapsed);
+            // 这条只验抽屉让位；侧栏行为由「按需收起而非固定阈值」单独验。
+            narrowResults.Add(!narrow.IsInspectorOpen);
         }
 
         narrow.FitToWindowWidth(1600);
@@ -96,7 +113,7 @@ internal static class SelfCheckRunner
         report.Expect(
             "窄窗口-只自动让出抽屉",
             narrowResults.All(ok => ok) && restored && keptManual,
-            "窄窗口收起抽屉但保留侧栏；变宽恢复抽屉；不擅自打开用户关掉的侧栏",
+            "900/780/720 都应自动收起抽屉；变宽恢复；不擅自打开用户关掉的侧栏",
             $"三档={(string.Join(",", narrowResults))}，变宽恢复={restored}，侧栏保持={keptManual}");
         ReleaseViewModel(narrow);
 

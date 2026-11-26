@@ -1316,17 +1316,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        var width = Bounds.Width;
-        if (width < 980 && !viewModel.IsSidebarCollapsed)
-        {
-            viewModel.IsSidebarCollapsed = true;
-            viewModel.IsRailVisible = false;
-        }
-        else if (width > 1120 && viewModel.IsSidebarCollapsed)
-        {
-            viewModel.IsSidebarCollapsed = false;
-            viewModel.IsRailVisible = true;
-        }
+        // 硬阈值 980/1120 已移除：改为由 FitToWindowWidth 按「对话区是否够宽」决定，
+        // 见 MainWindowViewModel.FitToWindowWidth（SizeChanged 里也会调用）。
+        _ = viewModel;
     }
 
     /// <summary>全局快捷键：Ctrl+N 新对话、Ctrl+K 搜索、Esc 收起抽屉。纯视图动作。</summary>

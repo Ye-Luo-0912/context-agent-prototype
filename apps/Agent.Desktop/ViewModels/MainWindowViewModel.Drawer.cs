@@ -636,6 +636,7 @@ public sealed partial class MainWindowViewModel
     /// 用户自己打开的抽屉不该被程序反复干预，上次的选择也不该被覆盖。
     /// </summary>
     // 记录「是被窄窗口自动收起的」，用于窗口变宽时只恢复这些。
+    private bool _autoCollapsedSidebar;
     private bool _autoCollapsedInspector;
 
     /// <summary>
@@ -662,6 +663,22 @@ public sealed partial class MainWindowViewModel
                 : "窗口偏窄，已自动收起检查抽屉（对话区优先）；再点「▥」可以打开。");
         }
         _autoCollapsedInspector = wantInspector && !showInspector;
+        // 侧栏同理，但阈值按「对话区还够不够宽」算，而不是写死 980：
+        // 900 宽时侧栏其实放得下（能留 576），以前一律收起太粗。
+        var sidebarVisible = !IsSidebarCollapsed || _autoCollapsedSidebar;
+        var roomWithoutSidebar = windowWidth - (IsRailVisible ? 56 : 0) - 268;
+        var shouldCollapseSidebar = sidebarVisible && roomWithoutSidebar < MinTranscriptWidth;
+        if (shouldCollapseSidebar && !IsSidebarCollapsed)
+        {
+            IsSidebarCollapsed = true;
+            AppendLog("窗口偏窄，已自动收起侧栏（对话区优先）；顶栏「☰」可以展开。");
+        }
+        else if (!shouldCollapseSidebar && IsSidebarCollapsed && _autoCollapsedSidebar)
+        {
+            IsSidebarCollapsed = false;
+            AppendLog("窗口变宽，已恢复侧栏。");
+        }
+        _autoCollapsedSidebar = shouldCollapseSidebar || (IsSidebarCollapsed && _autoCollapsedSidebar);
     }
 
     /// <summary>抽屉里的选中页；0 详情 / 1 变更 / 2 工件 / 3 日志 / 4 Context / 5 状态。</summary>
