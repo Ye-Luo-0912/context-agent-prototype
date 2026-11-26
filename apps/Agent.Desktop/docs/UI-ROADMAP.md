@@ -1297,7 +1297,7 @@ ListBox(856x81)   ← 对话区只剩 81 像素高
 - 或者矮窗口下把两条横幅合成一行；
 - 极端情况下应提示"窗口太小"，而不是把对话区压到 51px。
 
-'## 提示横幅到时自动撤掉（2026-11-27 第四十八轮）
+## 提示横幅到时自动撤掉（2026-11-27 第四十八轮）
 
 上一轮空间分析里，两条横幅占 ~84px，是矮窗口对话区过小的主因。这轮先处理掉可撤的那条。
 
@@ -1328,38 +1328,6 @@ PASS 横幅 8 秒后已被视图计时器撤掉
 
 自检 103 → **104 条**；`verify.ps1` 探针多一条。
 
-## 后续（未做）'''''''''''''''''''''''''''''''''''''''''''''''''''
-
-## 派生属性通知检查（2026-11-27 第六十五轮）
-
-"组合属性必须显式通知"这个坑已经踩了三次（`StatusSummary` / `ShowEmptyState` / `HasLastConversation`），
-这轮做成机制：`scripts/check-vm-notifications.ps1`。
-
-规则：找表达式体属性（表达式引用字段、集合或 `Count/Length`），但整个 ViewModels 目录里
-找不到 `Raise(nameof(X))` 的。
-
-### 结果：14 条待复查，其中 1 条真问题
-
-| 属性 | 判定 | 理由 |
-|---|---|---|
-| `ProjectNode.HasConversations` / `IsEmpty` | **真问题，已修** | 集合可变且绑在界面上，却没有订阅 `CollectionChanged` |
-| `TurnSummaryRow.HasDuration` | 误报 | `DurationText` 是 `required init`，构造后不再变 |
-| `ToolCallRow.HasPath` / `HasCommandLine` / `RequestIdShort` 等 | 误报 | 由 `init` 属性派生，不可变 |
-| `ViewStart` / `Children` / `DiffLines` / `CountText` / `NumberText` | 误报 | 行对象构造后重建而非原地改 |
-| `CurrentTransportLabel` | 误报 | 由 `Transports` 列表与索引派生，重连时整体重建 |
-
-### 修法
-给 `ProjectNode` 加构造器订阅 `Conversations.CollectionChanged`，变化时 raise 
-
-### 证据
-
-- 自检 **112 → 113 条**：`节点会话-增删要通知可见性`（加会话后值要变 + 必须发出通知）
-- **变异验证**：把订阅里的两条 `Raise` 删掉 → `FAIL 节点会话-增删要通知可见性（通知=）`，还原后全绿
-
-### 局限
-
-扫描器是启发式的：只认 `Raise(nameof(X))` 字面写法，
-若某处用别的方式通知（例如整体重建对象），会被算作误报——所以它只输出"待复查"，不判定失败。
 
 ## 空态：继续上次 + 快捷键提示（2026-11-27 第六十四轮）
 
@@ -1832,6 +1800,41 @@ PASS 设置页切换立即生效：#ff1e2026 → #ffedeff3，已存 light，提�
 
 给横幅 Border 加 `x:Name="BannerBorder"`，探针现在同时核对属性与**界面元素**：
 以前只核对 `HasBannerText`——"属性清了但界面还挂着"这种情况没人会发现。
+
+## 派生属性通知检查（2026-11-27 第六十五轮）
+
+"组合属性必须显式通知"这个坑已经踩了三次（`StatusSummary` / `ShowEmptyState` / `HasLastConversation`），
+这轮做成机制：`scripts/check-vm-notifications.ps1`。
+
+规则：找表达式体属性（表达式引用字段、集合或 `Count/Length`），但整个 ViewModels 目录里
+找不到 `Raise(nameof(X))` 的。
+
+### 结果：14 条待复查，其中 1 条真问题
+
+| 属性 | 判定 | 理由 |
+|---|---|---|
+| `ProjectNode.HasConversations` / `IsEmpty` | **真问题，已修** | 集合可变且绑在界面上，却没有订阅 `CollectionChanged` |
+| `TurnSummaryRow.HasDuration` | 误报 | `DurationText` 是 `required init`，构造后不再变 |
+| `ToolCallRow.HasPath` / `HasCommandLine` / `RequestIdShort` 等 | 误报 | 由 `init` 属性派生，不可变 |
+| `ViewStart` / `Children` / `DiffLines` / `CountText` / `NumberText` | 误报 | 行对象构造后重建而非原地改 |
+| `CurrentTransportLabel` | 误报 | 由 `Transports` 列表与索引派生，重连时整体重建 |
+
+### 修法
+给 `ProjectNode` 加构造器订阅 `Conversations.CollectionChanged`，变化时 raise 
+
+### 证据
+
+- 自检 **112 → 113 条**：`节点会话-增删要通知可见性`（加会话后值要变 + 必须发出通知）
+- **变异验证**：把订阅里的两条 `Raise` 删掉 → `FAIL 节点会话-增删要通知可见性（通知=）`，还原后全绿
+
+### 局限
+
+扫描器是启发式的：只认 `Raise(nameof(X))` 字面写法，
+若某处用别的方式通知（例如整体重建对象），会被算作误报——所以它只输出"待复查"，不判定失败。
+
+
+
+## 后续（未做）
 
 - 抽屉投影仍有 2737 行，可按 变更 / 工件 / Context / 审批 / 日志 再拆。
 - P1 输入侧、P2 长会话虚拟化。
