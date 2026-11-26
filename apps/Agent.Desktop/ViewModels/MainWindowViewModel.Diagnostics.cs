@@ -92,4 +92,16 @@ public sealed partial class MainWindowViewModel
         }
         SyncTranscriptView(Transcript.Count);
     }
+    /// <summary>仅供探针：造一个含 3 个子调用的工具分组，核对分组头的信息密度。</summary>
+    internal void SeedToolGroupForProbe()
+    {
+        var group = new ToolGroupRow { Kind = ToolGroupKind.Read };
+        foreach (var target in new[] { "notes.md", "src/main.rs", "docs/guide.md", "a/b/c.txt" })
+        {
+            group.Children.Add(new ToolCallRow { Name = "fs.read", Target = target, State = "已读取" });
+        }
+        group.Refresh();
+        Transcript.Add(group);
+        SyncTranscriptView(Transcript.Count);
+    }
 }

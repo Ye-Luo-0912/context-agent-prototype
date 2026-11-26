@@ -689,6 +689,30 @@ internal static class SelfCheckRunner
             "读回的外观只允许 dark/light",
             $"当前={Infrastructure.UiPreferences.Load().Theme}");
 
+        // 分组头目标清单：不展开也要知道读了哪几个；超过两项要收敛。
+        var groupRow = new ToolGroupRow { Kind = ToolGroupKind.Read };
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "a/notes.md" });
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "b/main.rs" });
+        groupRow.Refresh();
+        report.Expect(
+            "分组-两项直接列出",
+            groupRow.TargetsLine.Contains("notes.md", StringComparison.Ordinal)
+            && groupRow.TargetsLine.Contains("main.rs", StringComparison.Ordinal)
+            && !groupRow.TargetsLine.Contains("等", StringComparison.Ordinal),
+            "两项时应直接列出，不加「等 N 项」",
+            $"TargetsLine=\"{groupRow.TargetsLine}\"");
+
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "c/guide.md" });
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "d/extra.txt" });
+        groupRow.Refresh();
+        report.Expect(
+            "分组-超过两项收敛",
+            groupRow.TargetsLine.Contains("等 4 项", StringComparison.Ordinal)
+            && groupRow.TargetsLine.Split('、').Length == 2
+            && groupRow.TargetsToolTip.Split('\n').Length == 4,
+            "超过两项应收敛为两项 + 等 N 项，完整清单走悬停",
+            $"TargetsLine=\"{groupRow.TargetsLine}\"");
+
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
@@ -1053,6 +1077,30 @@ internal static class SelfCheckRunner
             "读回的外观只允许 dark/light",
             $"当前={Infrastructure.UiPreferences.Load().Theme}");
 
+        // 分组头目标清单：不展开也要知道读了哪几个；超过两项要收敛。
+        var groupRow = new ToolGroupRow { Kind = ToolGroupKind.Read };
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "a/notes.md" });
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "b/main.rs" });
+        groupRow.Refresh();
+        report.Expect(
+            "分组-两项直接列出",
+            groupRow.TargetsLine.Contains("notes.md", StringComparison.Ordinal)
+            && groupRow.TargetsLine.Contains("main.rs", StringComparison.Ordinal)
+            && !groupRow.TargetsLine.Contains("等", StringComparison.Ordinal),
+            "两项时应直接列出，不加「等 N 项」",
+            $"TargetsLine=\"{groupRow.TargetsLine}\"");
+
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "c/guide.md" });
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "d/extra.txt" });
+        groupRow.Refresh();
+        report.Expect(
+            "分组-超过两项收敛",
+            groupRow.TargetsLine.Contains("等 4 项", StringComparison.Ordinal)
+            && groupRow.TargetsLine.Split('、').Length == 2
+            && groupRow.TargetsToolTip.Split('\n').Length == 4,
+            "超过两项应收敛为两项 + 等 N 项，完整清单走悬停",
+            $"TargetsLine=\"{groupRow.TargetsLine}\"");
+
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
@@ -1191,6 +1239,30 @@ internal static class SelfCheckRunner
             "读回的外观只允许 dark/light",
             $"当前={Infrastructure.UiPreferences.Load().Theme}");
 
+        // 分组头目标清单：不展开也要知道读了哪几个；超过两项要收敛。
+        var groupRow = new ToolGroupRow { Kind = ToolGroupKind.Read };
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "a/notes.md" });
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "b/main.rs" });
+        groupRow.Refresh();
+        report.Expect(
+            "分组-两项直接列出",
+            groupRow.TargetsLine.Contains("notes.md", StringComparison.Ordinal)
+            && groupRow.TargetsLine.Contains("main.rs", StringComparison.Ordinal)
+            && !groupRow.TargetsLine.Contains("等", StringComparison.Ordinal),
+            "两项时应直接列出，不加「等 N 项」",
+            $"TargetsLine=\"{groupRow.TargetsLine}\"");
+
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "c/guide.md" });
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "d/extra.txt" });
+        groupRow.Refresh();
+        report.Expect(
+            "分组-超过两项收敛",
+            groupRow.TargetsLine.Contains("等 4 项", StringComparison.Ordinal)
+            && groupRow.TargetsLine.Split('、').Length == 2
+            && groupRow.TargetsToolTip.Split('\n').Length == 4,
+            "超过两项应收敛为两项 + 等 N 项，完整清单走悬停",
+            $"TargetsLine=\"{groupRow.TargetsLine}\"");
+
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
@@ -1290,6 +1362,30 @@ internal static class SelfCheckRunner
             Infrastructure.UiPreferences.Load().Theme is "dark" or "light",
             "读回的外观只允许 dark/light",
             $"当前={Infrastructure.UiPreferences.Load().Theme}");
+
+        // 分组头目标清单：不展开也要知道读了哪几个；超过两项要收敛。
+        var groupRow = new ToolGroupRow { Kind = ToolGroupKind.Read };
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "a/notes.md" });
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "b/main.rs" });
+        groupRow.Refresh();
+        report.Expect(
+            "分组-两项直接列出",
+            groupRow.TargetsLine.Contains("notes.md", StringComparison.Ordinal)
+            && groupRow.TargetsLine.Contains("main.rs", StringComparison.Ordinal)
+            && !groupRow.TargetsLine.Contains("等", StringComparison.Ordinal),
+            "两项时应直接列出，不加「等 N 项」",
+            $"TargetsLine=\"{groupRow.TargetsLine}\"");
+
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "c/guide.md" });
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "d/extra.txt" });
+        groupRow.Refresh();
+        report.Expect(
+            "分组-超过两项收敛",
+            groupRow.TargetsLine.Contains("等 4 项", StringComparison.Ordinal)
+            && groupRow.TargetsLine.Split('、').Length == 2
+            && groupRow.TargetsToolTip.Split('\n').Length == 4,
+            "超过两项应收敛为两项 + 等 N 项，完整清单走悬停",
+            $"TargetsLine=\"{groupRow.TargetsLine}\"");
 
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);

@@ -1169,6 +1169,12 @@
                                            Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding Title}" FontSize="10.5"
                                            Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                                <!-- 目标清单：不展开也知道读/跑了哪几个 -->
+                                <TextBlock Text="{Binding TargetsLine}" IsVisible="{Binding HasTargetsLine}"
+                                           FontSize="10" FontFamily="Consolas,monospace"
+                                           Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"
+                                           ToolTip.Tip="{Binding TargetsToolTip}"
+                                           TextTrimming="CharacterEllipsis" MaxWidth="320" />
                                 <Border Background="{StaticResource StateDangerSurface}" CornerRadius="6" Padding="5,0"
                                         IsVisible="{Binding HasFailures}" VerticalAlignment="Center">
                                   <TextBlock Text="{Binding FailureText}" FontSize="9" Foreground="{StaticResource StateDanger}" />

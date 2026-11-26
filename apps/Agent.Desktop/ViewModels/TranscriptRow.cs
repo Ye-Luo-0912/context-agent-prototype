@@ -797,6 +797,57 @@ public sealed class ToolGroupRow : TranscriptRow
         }
     }
 
+    /// <summary>
+    /// 分组头里的目标清单：主流 agent 会直接写「读取了 notes.md」，
+    /// 只有计数不说是哪几个，用户还得展开才知道。
+    /// 最多列两项，其余用「等 N 项」收尾，完整列表走悬停。
+    /// </summary>
+    public string TargetsLine
+    {
+        get
+        {
+            var targets = Children
+                .Select(child => child.Target)
+                .Where(target => target.Length > 0)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            if (targets.Count == 0)
+            {
+                return string.Empty;
+            }
+            var shown = string.Join("、", targets.Take(2).Select(Shorten));
+            return targets.Count <= 2 ? shown : $"{shown} 等 {targets.Count} 项";
+        }
+    }
+
+    public bool HasTargetsLine => TargetsLine.Length > 0;
+
+    /// <summary>悬停看完整清单（保留原相对路径，不截断）。</summary>
+    public string TargetsToolTip
+    {
+        get
+        {
+            var targets = Children
+                .Select(child => child.Target)
+                .Where(target => target.Length > 0)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            return targets.Count == 0 ? string.Empty : string.Join("\n", targets);
+        }
+    }
+
+    private static string Shorten(string target)
+    {
+        var baseName = target.Replace('\\', '/');
+        var slash = baseName.LastIndexOf('/');
+        var name = slash >= 0 ? baseName[(slash + 1)..] : baseName;
+        if (name.Length == 0)
+        {
+            name = baseName;
+        }
+        return name.Length <= 20 ? name : name[..20] + "…";
+    }
+
     public int FailedCount => Children.Count(child => child.IsFailed);
 
     public bool HasFailures => FailedCount > 0;
@@ -874,6 +925,9 @@ public sealed class ToolGroupRow : TranscriptRow
         Raise(nameof(FailedCount));
         Raise(nameof(HasFailures));
         Raise(nameof(FailureText));
+        Raise(nameof(TargetsLine));
+        Raise(nameof(HasTargetsLine));
+        Raise(nameof(TargetsToolTip));
         Raise(nameof(SearchText));
     }
 }

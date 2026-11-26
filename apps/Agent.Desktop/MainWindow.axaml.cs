@@ -1602,7 +1602,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample, layout-diag, jump-to-bottom, jump-to-bottom-hold";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample, tool-group-sample, layout-diag, jump-to-bottom, jump-to-bottom-hold";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1776,6 +1776,23 @@ public partial class MainWindow : Window
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
                 }
+            }
+            else if (probe == "tool-group-sample")
+            {
+                // 分组头信息密度：不展开也要知道读了哪几个。
+                viewModel.SeedToolGroupForProbe();
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var group = viewModel.Transcript.OfType<ToolGroupRow>().LastOrDefault();
+                var line = group?.TargetsLine ?? string.Empty;
+                var ok = group is { Count: 4 }
+                    && line.Contains("notes.md", StringComparison.Ordinal)
+                    && line.Contains("等 4 项", StringComparison.Ordinal)
+                    && (group.TargetsToolTip?.Split('\n').Length ?? 0) == 4;
+                result = ok
+                    ? $"PASS 分组头显示「{line}」，悬停含 4 条完整路径"
+                    : $"FAIL 计数={group?.Count}, TargetsLine=\"{line}\"";
+                code = ok ? 0 : 1;
             }
             else if (probe == "tool-rows-sample")
             {
