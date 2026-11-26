@@ -1415,8 +1415,32 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     /// authority; the log rows are a lossy projection. Both the live render
     /// path and the shed-row path feed the SAME accumulators exactly once.
     /// </summary>
+    private ulong _lastRoundInputTokens;
+    private ulong _lastRoundOutputTokens;
+    private bool _hasRoundUsage;
+
+    /// <summary>
+    /// 上下文用量（本机观察）：最近一轮输入 token 是最接近"当前上下文占多长"的指标。
+    /// **窗口上限没有契约字段**——不猜，明确写"未报告"。
+    /// </summary>
+    public string ContextUsageText => _hasRoundUsage
+        ? $"最近一轮输入 {_lastRoundInputTokens} · 累计输入 {_costObservedInput}"
+          + (_costObservedCached > 0 ? $"（缓存读 {_costObservedCached}）" : string.Empty)
+          + $" · 输出 {_costObservedOutput}；上下文窗口上限未报告（unavailable）"
+        : "未报告（unavailable）：本轮还没有模型调用计量。";
+
+    /// <summary>自检用：喂一条模型用量事实（正常路径由事件驱动）。</summary>
+    internal void ApplyModelUsageForTests(ulong input, ulong output, ulong cached)
+        => AccumulateModelUsage(new RuntimeEventEnvelope.ModelUsageFact(input, output, cached, 1, 0, "observed"));
+
     private void AccumulateModelUsage(RuntimeEventEnvelope.ModelUsageFact usage)
     {
+        if (usage.InputTokens > 0 || usage.OutputTokens > 0)
+        {
+            _lastRoundInputTokens = usage.InputTokens;
+            _lastRoundOutputTokens = usage.OutputTokens;
+            _hasRoundUsage = true;
+        }
         switch (usage.UsageIdentity)
         {
             case "observed" when usage.Role == "maintenance":
@@ -1513,6 +1537,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         _costCompactionOutput = 0;
         _costRenderRowsShed = 0;
         CostSummaryText = "成本账目：暂无模型调用。";
+        _hasRoundUsage = false;
+        Raise(nameof(ContextUsageText));
     }
 
 

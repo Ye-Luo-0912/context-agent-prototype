@@ -1327,7 +1327,7 @@ public sealed partial class MainWindowViewModel
         {
             // The accumulators changed off the UI thread: refresh the
             // summary projection through the dispatcher.
-            _ui.Post(() => CostSummaryText = BuildCostSummaryText());
+            _ui.Post(() => { CostSummaryText = BuildCostSummaryText(); Raise(nameof(ContextUsageText)); });
         }
     }
 

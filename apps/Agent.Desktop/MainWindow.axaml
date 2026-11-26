@@ -1956,6 +1956,11 @@
                                  Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
                     </Grid>
                     <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
+                      <TextBlock Text="上下文用量" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                      <TextBlock Grid.Column="1" Text="{Binding ContextUsageText}" FontSize="10"
+                                 Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
                       <TextBlock Text="存储背压" FontSize="10" Foreground="{StaticResource TextMuted}" />
                       <TextBlock Grid.Column="1" Text="{Binding BackpressureValue}" FontSize="10"
                                  Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />

@@ -124,6 +124,21 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 上下文用量：没有计量时明说 unavailable；有计量时给出最近一轮输入并标注窗口未报告。
+        var usageVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var beforeUsage = usageVm.ContextUsageText;
+        usageVm.ApplyModelUsageForTests(1234, 56, 100);
+        var afterUsage = usageVm.ContextUsageText;
+        ReleaseViewModel(usageVm);
+        report.Expect(
+            "上下文用量-如实显示最近一轮",
+            beforeUsage.Contains("未报告", StringComparison.Ordinal)
+            && afterUsage.Contains("最近一轮输入 1234", StringComparison.Ordinal)
+            && afterUsage.Contains("输出 56", StringComparison.Ordinal)
+            && afterUsage.Contains("窗口上限未报告", StringComparison.Ordinal),
+            "无计量时说明 unavailable；有计量时给出最近一轮输入，且不编造窗口上限",
+            $"之前=\"{beforeUsage}\"，之后=\"{afterUsage}\"");
+
         // 状态摘要里带工作区名：工作区一绑定就要跟着变，否则一直显示「未绑定工作区」。
         var summaryVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var beforeBind = summaryVm.StatusSummary;
