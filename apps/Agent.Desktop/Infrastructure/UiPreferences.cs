@@ -151,7 +151,7 @@ public static class UiPreferences
     }
 
     private static bool IsUsableSize(double width, double height) =>
-        width is >= 900 and <= 8000 && height is >= 600 and <= 6000;
+        width is >= 700 and <= 8000 && height is >= 500 and <= 6000;
 
     private static void Write(State state)
     {

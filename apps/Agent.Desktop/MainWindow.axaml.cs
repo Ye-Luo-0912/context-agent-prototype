@@ -427,6 +427,9 @@ public partial class MainWindow : Window
     private void HookNarrowWindowGuard()
     {
         SizeChanged += OnWindowSizeChanged;
+        // 启动阶段 SizeChanged 可能在布局完成前触发（宽度还不真实），
+        // 那一次会把侧栏/导轨收起；窗口真正就绪后再评估一遍，让该恢复的恢复。
+        Opened += (_, _) => OnWindowSizeChanged(this, null);
     }
 
     private void OnComposerDragOver(object? sender, DragEventArgs e)
@@ -1092,11 +1095,11 @@ public partial class MainWindow : Window
     /// 200 像素以内（最小宽度 980 + 抽屉 470 时只剩 186）。这里在尺寸变化时收起抽屉。
     /// 只收起、不自动展开——用户自己打开的抽屉不该被程序反复干预。
     /// </summary>
-    private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
+    private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs? e)
     {
         if (DataContext is MainWindowViewModel viewModel)
         {
-            viewModel.CollapseInspectorIfCrowded(e.NewSize.Width);
+            viewModel.FitToWindowWidth(e?.NewSize.Width ?? Bounds.Width);
         }
     }
 
@@ -1126,8 +1129,12 @@ public partial class MainWindow : Window
         var work = Screens.Primary?.WorkingArea;
         var maxWidth = work is { } area ? area.Width / scaling * 0.94 : state.WindowWidth;
         var maxHeight = work is { } area2 ? area2.Height / scaling * 0.94 : state.WindowHeight;
-        Width = Math.Max(900, Math.Min(state.WindowWidth, maxWidth));
-        Height = Math.Max(600, Math.Min(state.WindowHeight, maxHeight));
+        // 下限用窗口自己的 MinWidth/MinHeight（XAML 里 720×520），不要再写死一套数字：
+        // 之前这里硬编码 900，导致 XAML 的 MinWidth 改了也不生效，窄窗口永远拖不到。
+        var minWidth = double.IsFinite(MinWidth) && MinWidth > 0 ? MinWidth : 720;
+        var minHeight = double.IsFinite(MinHeight) && MinHeight > 0 ? MinHeight : 520;
+        Width = Math.Max(minWidth, Math.Min(state.WindowWidth, maxWidth));
+        Height = Math.Max(minHeight, Math.Min(state.WindowHeight, maxHeight));
     }
 
     /// <summary>保存窗口尺寸；最大化时只记标记，保留还原尺寸。</summary>

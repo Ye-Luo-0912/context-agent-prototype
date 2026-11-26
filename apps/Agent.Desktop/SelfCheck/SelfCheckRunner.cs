@@ -69,19 +69,30 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
-        // 默认抽屉宽 400：980 宽时正文只剩 256，必须收起；1600 宽时留 876，保持。
-        narrow.IsInspectorOpen = true;
-        narrow.CollapseInspectorIfCrowded(980);
-        var collapsed = !narrow.IsInspectorOpen;
+        // 只自动让出抽屉：900/780/720 都应收起抽屉，侧栏保持打开；1600 保持打开。
+        var narrowResults = new List<bool>();
+        foreach (var width in new[] { 900d, 780d, 720d })
+        {
+            narrow.IsInspectorOpen = true;
+            narrow.FitToWindowWidth(width);
+            narrowResults.Add(!narrow.IsInspectorOpen && !narrow.IsSidebarCollapsed);
+        }
 
-        narrow.IsInspectorOpen = true;
-        narrow.CollapseInspectorIfCrowded(1600);
-        var kept = narrow.IsInspectorOpen;
+        narrow.FitToWindowWidth(1600);
+        var restored = narrow.IsInspectorOpen && !narrow.IsSidebarCollapsed;
+
+        // 用户自己关掉侧栏后，程序不会因为变宽而打开它。
+        var manual = new MainWindowViewModel(new QueuedUiDispatcher());
+        manual.IsSidebarCollapsed = true;
+        manual.FitToWindowWidth(1600);
+        var keptManual = manual.IsSidebarCollapsed;
+        ReleaseViewModel(manual);
+
         report.Expect(
-            "窄窗口-抽屉让位给对话区",
-            collapsed && kept,
-            "窄窗口收起抽屉，宽窗口保持用户选择",
-            $"980→收起={collapsed}，1600→保持={kept}");
+            "窄窗口-只自动让出抽屉",
+            narrowResults.All(ok => ok) && restored && keptManual,
+            "窄窗口收起抽屉但保留侧栏；变宽恢复抽屉；不擅自打开用户关掉的侧栏",
+            $"三档={(string.Join(",", narrowResults))}，变宽恢复={restored}，侧栏保持={keptManual}");
         ReleaseViewModel(narrow);
 
         // 守卫：断言名必须唯一（批量插入脚本用不唯一锚点时的典型症状）。

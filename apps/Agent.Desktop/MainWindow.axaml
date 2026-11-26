@@ -6,7 +6,7 @@
         x:DataType="vm:MainWindowViewModel"
         Title="Focus Agent"
         Width="1240" Height="800"
-        MinWidth="980" MinHeight="560"
+        MinWidth="720" MinHeight="520"
         Background="{StaticResource SurfacePanel}"
         FontFamily="Inter, Microsoft YaHei UI, Segoe UI"
         WindowStartupLocation="CenterScreen">

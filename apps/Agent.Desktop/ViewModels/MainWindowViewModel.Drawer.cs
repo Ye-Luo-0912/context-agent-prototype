@@ -630,22 +630,38 @@ public sealed partial class MainWindowViewModel
     /// <summary>对话区至少要留出的宽度：低于这个值就不该再挤它。</summary>
     internal const double MinTranscriptWidth = 420;
 
-    /// <summary>窄窗口下把抽屉收起来（不写偏好，避免覆盖用户上次的选择）。</summary>
-    internal void CollapseInspectorIfCrowded(double windowWidth)
+    /// <summary>
+    /// 窄窗口下按顺序让位：抽屉 → 侧栏 → 导轨，直到对话区够宽或无可再让。
+    /// 只在尺寸变化时触发，**只收起不自动展开**，也不写偏好——
+    /// 用户自己打开的抽屉不该被程序反复干预，上次的选择也不该被覆盖。
+    /// </summary>
+    // 记录「是被窄窗口自动收起的」，用于窗口变宽时只恢复这些。
+    private bool _autoCollapsedInspector;
+
+    /// <summary>
+    /// 窄窗口收敛：**只自动让出检查抽屉**。
+    ///
+    /// 侧栏与导轨是主界面导航，被程序收拾掉太意外（也容易在启动瞬态里被误收），
+    /// 所以留给用户自己用「☰」「⌂」控制。
+    /// 抽屉是次要面板，窄窗口下先让位；变宽后只恢复我们自己收起的那个。
+    /// </summary>
+    internal void FitToWindowWidth(double windowWidth)
     {
-        if (!_isInspectorOpen)
-        {
-            return;
-        }
+        var wantInspector = _isInspectorOpen || _autoCollapsedInspector;
         var sidebar = IsSidebarCollapsed ? 0 : 268;
         var rail = IsRailVisible ? 56 : 0;
-        var available = windowWidth - rail - sidebar - _inspectorWidth;
-        if (available >= MinTranscriptWidth)
+
+        var showInspector = wantInspector
+            && windowWidth - rail - sidebar - _inspectorWidth >= MinTranscriptWidth;
+
+        if (showInspector != _isInspectorOpen)
         {
-            return;
+            Set(ref _isInspectorOpen, showInspector, nameof(IsInspectorOpen));
+            AppendLog(showInspector
+                ? "窗口变宽，已恢复检查抽屉。"
+                : "窗口偏窄，已自动收起检查抽屉（对话区优先）；再点「▥」可以打开。");
         }
-        Set(ref _isInspectorOpen, false, nameof(IsInspectorOpen));
-        AppendLog("窗口偏窄，已自动收起检查抽屉（对话区优先）；再点「▥」可以打开。");
+        _autoCollapsedInspector = wantInspector && !showInspector;
     }
 
     /// <summary>抽屉里的选中页；0 详情 / 1 变更 / 2 工件 / 3 日志 / 4 Context / 5 状态。</summary>
