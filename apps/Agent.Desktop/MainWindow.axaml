@@ -388,6 +388,14 @@
       <Setter Property="BorderBrush" Value="{StaticResource Stroke}" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
+    <!-- 胶囊的危险变体：只改文字与描边颜色，形状与普通胶囊一致 -->
+    <Style Selector="Button.chip.danger">
+      <Setter Property="Foreground" Value="{StaticResource StateDanger}" />
+    </Style>
+    <Style Selector="Button.chip.danger /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="{StaticResource StateDanger}" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
     <Style Selector="Button.chip:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{StaticResource SurfaceRaised}" />
     </Style>
@@ -1006,7 +1014,7 @@
                 <TextBlock Text="{Binding CollapsedRowsText}" FontSize="9.5"
                            Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
               </Border>
-              <StackPanel DockPanel.Dock="Bottom" IsVisible="{Binding HasPendingApprovals}" Spacing="6" Margin="0,6,0,0">
+              <StackPanel x:Name="PendingApprovalPanel" DockPanel.Dock="Bottom" IsVisible="{Binding HasPendingApprovals}" Spacing="6" Margin="0,6,0,0">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Text="⏸" FontSize="11" Foreground="{StaticResource StateWarningBright}"
                              VerticalAlignment="Center" />
@@ -1035,8 +1043,14 @@
                                     ToolTip.Tip="复制完整请求号（应答时用来核对）" />
                           </StackPanel>
                         </Grid>
-                        <TextBlock Text="{Binding RiskLine}" FontSize="11" Foreground="{StaticResource StateWarning}"
-                                   TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <Border Background="{StaticResource StateWarningStroke}" CornerRadius="4"
+                                  Padding="5,1" VerticalAlignment="Top">
+                            <TextBlock Text="风险" FontSize="9" Foreground="{StaticResource StateWarningBright}" />
+                          </Border>
+                          <TextBlock Text="{Binding RiskLine}" FontSize="11" Foreground="{StaticResource StateWarning}"
+                                     TextWrapping="Wrap" MaxWidth="540" />
+                        </StackPanel>
                         <TextBlock Text="{Binding TargetLine}" FontSize="11"
                                    Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"
                                    MaxWidth="580" />
@@ -1046,9 +1060,17 @@
                         <TextBlock Text="本机应答仅把结果送回宿主；是否放行由宿主判定，本页不构成授权来源。"
                                    FontSize="9.5" Foreground="{StaticResource TextMuted}"
                                    TextWrapping="Wrap" MaxWidth="580" />
+                        <!-- 等宽双按钮：两个选项面积相同，避免「允许」因为更显眼而被顺手点掉。
+                             拒绝用危险色描边，但不抢主操作的位置。 -->
                         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                          <Button Classes="text" Content="拒绝" Command="{Binding DenyCommand}" />
-                          <Button Classes="primary" Content="允许一次" Command="{Binding AllowCommand}" />
+                          <Button Classes="chip danger" Content="拒绝" MinWidth="104" Height="28"
+                                  Command="{Binding DenyCommand}"
+                                  AutomationProperties.AutomationId="approval-deny"
+                                  ToolTip.Tip="拒绝这次请求；本轮会以此结果继续" />
+                          <Button Classes="primary" Content="允许一次" MinWidth="104" Height="28"
+                                  Command="{Binding AllowCommand}"
+                                  AutomationProperties.AutomationId="approval-allow"
+                                  ToolTip.Tip="只放行这一次；不会建立长期授权" />
                         </StackPanel>
                       </StackPanel>
                     </Border>

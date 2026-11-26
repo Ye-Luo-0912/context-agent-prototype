@@ -1904,9 +1904,14 @@ public partial class MainWindow : Window
                 await Task.Delay(400).ConfigureAwait(true);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 result = viewModel.HasPendingApprovals
-                    ? $"PASS 待审批区已显示（{viewModel.PendingApprovalText}，{viewModel.Approvals.Count} 项）"
-                    : "FAIL 待审批区未显示";
-                code = viewModel.HasPendingApprovals ? 0 : 1;
+                    && viewModel.Approvals.Count == 1
+                    && this.FindControl<StackPanel>("PendingApprovalPanel") is { IsEffectivelyVisible: true } panel
+                    && panel.Bounds.Height > 0
+                    ? $"PASS 待审批区已显示（{viewModel.Approvals.Count} 项，控件高 {panel.Bounds.Height:0}）"
+                    : $"FAIL 待审批区不可见：VM={viewModel.HasPendingApprovals}，条目={viewModel.Approvals.Count}，"
+                      + $"控件可见={this.FindControl<StackPanel>("PendingApprovalPanel")?.IsEffectivelyVisible}，"
+                      + $"高度={this.FindControl<StackPanel>("PendingApprovalPanel")?.Bounds.Height ?? 0:0}";
+                code = viewModel.HasPendingApprovals && viewModel.Approvals.Count == 1 ? 0 : 1;
             }
             else if (probe == "transcript-host-diag")
             {
