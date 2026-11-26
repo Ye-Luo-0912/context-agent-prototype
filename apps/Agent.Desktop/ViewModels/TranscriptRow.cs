@@ -362,6 +362,32 @@ public sealed class ToolCallRow : TranscriptRow
     /// </summary>
     public bool ShowFailedSummary => IsFailed && !IsExpanded && Summary.Length > 0;
 
+    /// <summary>
+    /// 折叠态提示「这次调用还有完整输出工件可读」。
+    /// 读过之后由 OutputStatus 说明结果，避免两个提示同时出现。
+    /// </summary>
+    public bool ShowArtifactBadge => HasArtifact && !HasOutputStatus && !IsExpanded;
+
+    /// <summary>折叠态显示「结果有多少行」：只统计我们手上真正有的正文，不推测宿主侧总量。</summary>
+    public string BodyLineText
+    {
+        get
+        {
+            var body = ModelContent.Length > 0 ? ModelContent : Detail;
+            if (body.Length == 0)
+            {
+                return string.Empty;
+            }
+            var lines = body.Count(character => character == '\n') + 1;
+            return lines >= 3 ? $"{lines} 行" : string.Empty;
+        }
+    }
+
+    public bool ShowBodyLineText => !IsExpanded && BodyLineText.Length > 0;
+
+    /// <summary>仅供探针/自检：写入工件引用，用于核对折叠态提示。</summary>
+    internal void SetArtifactRefForProbe(string artifactRef) => ArtifactRef = artifactRef;
+
     /// <summary>自检用：一次性写入正文与成败，避免断言依赖私有字段。</summary>
     internal void FailForSelfCheck(string detail, bool failed)
     {
@@ -404,6 +430,10 @@ public sealed class ToolCallRow : TranscriptRow
         set
         {
             if (Set(ref _modelContent, value))
+            {
+                Raise(nameof(BodyLineText));
+                Raise(nameof(ShowBodyLineText));
+            }
             {
                 Raise(nameof(HasModelContent));
                 Raise(nameof(CopyText));

@@ -649,6 +649,27 @@ internal static class SelfCheckRunner
             "有游标时给出下一页起点字节",
             $"ArtifactNextText=\"{viewModel.ArtifactNextText}\"");
 
+        // 折叠态信息密度：有工件要提示、行数只按手上的正文数。
+        var toolRow = new ToolCallRow
+        {
+            Name = "fs.read",
+            Target = "notes.md",
+            Detail = "第 1-3 行\n第二行\n第三行",
+            State = "已读取",
+        };
+        toolRow.SetArtifactRefForProbe("artifact:sample");
+        report.Expect(
+            "工具卡-折叠态提示有完整输出",
+            toolRow.ShowArtifactBadge,
+            "有工件且未读取时，折叠态应提示「有完整输出」",
+            $"ShowArtifactBadge={toolRow.ShowArtifactBadge}");
+
+        report.Expect(
+            "工具卡-行数只数现有正文",
+            toolRow.ShowBodyLineText && toolRow.BodyLineText.Contains("3 行", StringComparison.Ordinal),
+            "行数来自我们手上的正文，不推测宿主总量",
+            $"BodyLineText=\"{toolRow.BodyLineText}\"");
+
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
@@ -973,6 +994,27 @@ internal static class SelfCheckRunner
             !viewModel.ComposeGoalForSubmit().Contains("notepad.exe", StringComparison.Ordinal),
             "移除卡片后提交目标不应再含该引用",
             $"卡片={viewModel.Attachments.Count}");
+        // 折叠态信息密度：有工件要提示、行数只按手上的正文数。
+        var toolRow = new ToolCallRow
+        {
+            Name = "fs.read",
+            Target = "notes.md",
+            Detail = "第 1-3 行\n第二行\n第三行",
+            State = "已读取",
+        };
+        toolRow.SetArtifactRefForProbe("artifact:sample");
+        report.Expect(
+            "工具卡-折叠态提示有完整输出",
+            toolRow.ShowArtifactBadge,
+            "有工件且未读取时，折叠态应提示「有完整输出」",
+            $"ShowArtifactBadge={toolRow.ShowArtifactBadge}");
+
+        report.Expect(
+            "工具卡-行数只数现有正文",
+            toolRow.ShowBodyLineText && toolRow.BodyLineText.Contains("3 行", StringComparison.Ordinal),
+            "行数来自我们手上的正文，不推测宿主总量",
+            $"BodyLineText=\"{toolRow.BodyLineText}\"");
+
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
@@ -1071,6 +1113,27 @@ internal static class SelfCheckRunner
             viewModel.TranscriptView[lastIndex].Equals(viewModel.Transcript[^1]),
             "跳到最新一行时不应再有「更新未显示」",
             $"later={viewModel.LaterHiddenCount}");
+        // 折叠态信息密度：有工件要提示、行数只按手上的正文数。
+        var toolRow = new ToolCallRow
+        {
+            Name = "fs.read",
+            Target = "notes.md",
+            Detail = "第 1-3 行\n第二行\n第三行",
+            State = "已读取",
+        };
+        toolRow.SetArtifactRefForProbe("artifact:sample");
+        report.Expect(
+            "工具卡-折叠态提示有完整输出",
+            toolRow.ShowArtifactBadge,
+            "有工件且未读取时，折叠态应提示「有完整输出」",
+            $"ShowArtifactBadge={toolRow.ShowArtifactBadge}");
+
+        report.Expect(
+            "工具卡-行数只数现有正文",
+            toolRow.ShowBodyLineText && toolRow.BodyLineText.Contains("3 行", StringComparison.Ordinal),
+            "行数来自我们手上的正文，不推测宿主总量",
+            $"BodyLineText=\"{toolRow.BodyLineText}\"");
+
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
@@ -1131,6 +1194,27 @@ internal static class SelfCheckRunner
             && viewModel.PermissionModeText.Contains("完全访问", StringComparison.Ordinal),
             "完全访问与请求批准应有不同颜色，避免风险被淡化",
             $"请求批准={askBrush}, 完全访问={fullBrush}");
+        // 折叠态信息密度：有工件要提示、行数只按手上的正文数。
+        var toolRow = new ToolCallRow
+        {
+            Name = "fs.read",
+            Target = "notes.md",
+            Detail = "第 1-3 行\n第二行\n第三行",
+            State = "已读取",
+        };
+        toolRow.SetArtifactRefForProbe("artifact:sample");
+        report.Expect(
+            "工具卡-折叠态提示有完整输出",
+            toolRow.ShowArtifactBadge,
+            "有工件且未读取时，折叠态应提示「有完整输出」",
+            $"ShowArtifactBadge={toolRow.ShowArtifactBadge}");
+
+        report.Expect(
+            "工具卡-行数只数现有正文",
+            toolRow.ShowBodyLineText && toolRow.BodyLineText.Contains("3 行", StringComparison.Ordinal),
+            "行数来自我们手上的正文，不推测宿主总量",
+            $"BodyLineText=\"{toolRow.BodyLineText}\"");
+
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }

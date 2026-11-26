@@ -45,4 +45,33 @@ public sealed partial class MainWindowViewModel
             WorkspaceRoot = root;
         }
     }
+    /// <summary>
+    /// 仅供探针：往对话区塞三条**示例**工具行，用于核对折叠态信息密度。
+    /// 不来自任何真实调用，Text 里已写明「示例」，不会被当成历史记录。
+    /// </summary>
+    internal void SeedToolRowsForProbe()
+    {
+        var sample = new[]
+        {
+            ("fs.read", "notes.md", "第 1-120 行，共 2.1 KB", true, "已读取"),
+            ("fs.edit", "notes.md", "2 处改动：+4 / -2", false, "已提交"),
+            ("shell", "git status --short", "工作区干净", false, "已提交"),
+        };
+        foreach (var (name, target, detail, hasArtifact, state) in sample)
+        {
+            var row = new ToolCallRow
+            {
+                Name = name,
+                Target = target,
+                Detail = detail + "\n（示例行，不是真实调用记录）\n（第三行用于演示行数统计）",
+                State = state,
+            };
+            if (hasArtifact)
+            {
+                row.SetArtifactRefForProbe("artifact:sample");
+            }
+            Transcript.Add(row);
+        }
+        SyncTranscriptView(Transcript.Count);
+    }
 }

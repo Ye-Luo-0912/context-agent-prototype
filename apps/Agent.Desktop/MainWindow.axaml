@@ -122,6 +122,20 @@
                                    Foreground="{StaticResource TextMuted}"
                                    ToolTip.Tip="客户端观测到的调用耗时（宿主事件时间戳差值）"
                                    VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding BodyLineText}" IsVisible="{Binding ShowBodyLineText}"
+                                   FontSize="9" Foreground="{StaticResource TextMuted}"
+                                   FontFamily="Consolas,monospace"
+                                   ToolTip.Tip="当前可见正文的行数（不是宿主侧输出总量）"
+                                   VerticalAlignment="Center" />
+                        <!-- 折叠态就说明「还有完整输出可读」，否则用户以为看到的就是全部 -->
+                        <Border IsVisible="{Binding ShowArtifactBadge}"
+                                Background="{StaticResource SurfaceInsetStrong}"
+                                BorderBrush="{StaticResource Stroke}" BorderThickness="1"
+                                CornerRadius="4" Padding="4,0" VerticalAlignment="Center"
+                                ToolTip.Tip="这次调用有完整输出工件：展开后可读取（读取会受窗口上限约束）">
+                          <TextBlock Text="有完整输出" FontSize="8.5"
+                                     Foreground="{StaticResource TextMuted}" />
+                        </Border>
                         <TextBlock Text="{Binding State}" FontSize="9.5"
                                    Foreground="{Binding StateBrush}" VerticalAlignment="Center" />
                         <!-- 失败原因在折叠态就给一行，不必展开才看得到为什么失败 -->
@@ -1062,6 +1076,12 @@
                 </Style>
               </ListBox.Styles>
                                 <ListBox.DataTemplates>
+                  <!-- 顶层工具行也要有隐式模板：否则会退化成显示 CLR 类型名。
+                       实际会话里工具行是 ToolGroupRow 的子项，但列表可能直接收到
+                       ToolCallRow（探针/将来单工具视图），这条兜住。 -->
+                  <DataTemplate DataType="vm:ToolCallRow">
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolCallRowTemplate}" />
+                  </DataTemplate>
                   <DataTemplate DataType="vm:DayDividerRow">
                     <Border Margin="0,12,0,6">
                       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">

@@ -1601,7 +1601,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1775,6 +1775,19 @@ public partial class MainWindow : Window
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
                 }
+            }
+            else if (probe == "tool-rows-sample")
+            {
+                // 折叠态信息密度核对：注入示例工具行（已标注「示例」，不是历史）。
+                viewModel.SeedToolRowsForProbe();
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var badge = viewModel.Transcript.OfType<ToolCallRow>().Count(row => row.ShowArtifactBadge);
+                var lines = viewModel.Transcript.OfType<ToolCallRow>().Count(row => row.ShowBodyLineText);
+                result = badge == 1 && lines == 3
+                    ? $"PASS 工件徽标 {badge} 条、行数提示 {lines} 条"
+                    : $"FAIL 工件徽标={badge}（应 1）、行数提示={lines}（应 3）";
+                code = badge == 1 && lines == 3 ? 0 : 1;
             }
             else if (probe == "drop-files")
             {
