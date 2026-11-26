@@ -2177,9 +2177,29 @@ public partial class MainWindow : Window
             {
                 // 侧栏每行要有可点的「…」，且它挂着的菜单里有重命名/移除两项。
                 // 这里只核对结构，不真的 Open 菜单（Open 在探针上下会卡住事件循环）。
-                for (var wait = 0; wait < 40 && viewModel.LocalHistory.Count == 0; wait++)
+                for (var wait = 0; wait < 20 && viewModel.LocalHistory.Count == 0; wait++)
                 {
                     await Task.Delay(200).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                }
+                if (FindById<Button>("conversation-more") is null)
+                {
+                    // 侧栏渲染的是**项目节点里的 Conversations**（不是 LocalHistory）。
+                    // 没有历史时往第一个节点注入一条**示例**，让这条检查可重复。
+                    var node = viewModel.ProjectNodes.FirstOrDefault() ?? viewModel.PinnedProjects.FirstOrDefault();
+                    if (node is null)
+                    {
+                        var root = AppStartup.Workspace ?? "workspace";
+                        node = new ProjectNode { Name = root, Path = root, IsCurrent = true };
+                        viewModel.ProjectNodes.Add(node);
+                    }
+                    node.IsExpanded = true;
+                    node.Conversations.Add(new ConversationItem(
+                        "probe-task-more",
+                        "（示例）探针注入的会话",
+                        "今天",
+                        AppStartup.Workspace ?? string.Empty));
+                    await Task.Delay(500).ConfigureAwait(true);
                     Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 }
                 var more = FindById<Button>("conversation-more");
