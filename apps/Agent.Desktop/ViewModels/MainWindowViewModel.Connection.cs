@@ -262,6 +262,9 @@ public sealed partial class MainWindowViewModel
             {
                 SetConnectionLabel(value ? "已连接" : "未连接");
                 AsyncCommands.RaiseCanExecute();
+                Raise(nameof(SubmitBlockReason));
+                Raise(nameof(CanSubmit));
+                Raise(nameof(PrimaryActionToolTip));
             }
         }
     }
@@ -337,6 +340,9 @@ public sealed partial class MainWindowViewModel
             if (Set(ref _authorityFenceText, value))
             {
                 Raise(nameof(HasAuthorityFenceText));
+                Raise(nameof(SubmitBlockReason));
+                Raise(nameof(CanSubmit));
+                Raise(nameof(PrimaryActionToolTip));
             }
         }
     }

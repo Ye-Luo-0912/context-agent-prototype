@@ -1237,6 +1237,10 @@ internal static class SelfCheckRunner
         var dispatcher = new QueuedUiDispatcher();
         var viewModel = new MainWindowViewModel(dispatcher);
 
+        // 这些断言验的是"已连接、空闲"时的外观，先接一个脚本连接；
+        // 未连接禁用的行为另有一条专门断言。
+        await viewModel.ConnectForTestsAsync(new ScriptedConnection()).ConfigureAwait(false);
+
         report.Expect(
             "主操作-空闲为发送",
             viewModel.PrimaryActionGlyph == "↑" && viewModel.PrimaryActionToolTip.Contains("发送", StringComparison.Ordinal),
@@ -1277,6 +1281,18 @@ internal static class SelfCheckRunner
             "运行中主操作应变成停止，且不再是可发送态",
             $"CanSubmit={viewModel.CanSubmit}, Glyph={viewModel.PrimaryActionGlyph}");
         viewModel.SetTurnRunningForProbe(false);
+
+        // 未连接：主操作必须禁用，并说明原因（以前是亮蓝可点、点了静默返回）。
+        var offline = new MainWindowViewModel(new QueuedUiDispatcher());
+        offline.GoalInput = "（示例）写一个目标";
+        report.Expect(
+            "主操作-未连接禁用并说明",
+            !offline.CanSubmit
+            && offline.SubmitBlockReason.Contains("未连接", StringComparison.Ordinal)
+            && offline.PrimaryActionToolTip.Contains("未连接", StringComparison.Ordinal),
+            "未连接时不可发送，且提示要说明是未连接",
+            $"CanSubmit={offline.CanSubmit}, 原因=\"{offline.SubmitBlockReason}\"");
+        ReleaseViewModel(offline);
 
         report.Expect(
             "主操作-权限有颜色区分",

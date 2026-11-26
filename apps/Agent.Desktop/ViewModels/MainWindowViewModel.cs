@@ -140,6 +140,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
                 Raise(nameof(SubmitHintText));
                 Raise(nameof(PrimaryActionGlyph));
                 Raise(nameof(PrimaryActionToolTip));
+                Raise(nameof(SubmitBlockReason));
                 Raise(nameof(CanSubmit));
             }
         }
@@ -157,11 +158,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     /// 用它区分「亮蓝可点」与「灰底不可点」两个独立外观，
     /// 而不是把亮蓝整体压到 35% 透明度——那会变成脏的深蓝。
     /// </summary>
-    public bool CanSubmit => !TurnRunning && (GoalInput.Trim().Length > 0 || Attachments.Count > 0);
+    /// <summary>
+    /// 现在为什么发不出去（空字符串表示可以发）。
+    /// 以前主按钮只判断"有没有内容"，未连接或恢复栅栏时按钮仍是亮蓝可点，
+    /// 点下去 SubmitAsync 直接 return——用户得不到任何反馈。
+    /// 现在按钮变灰，并且原因写在悬停提示里。
+    /// </summary>
+    public string SubmitBlockReason => !IsConnected
+        ? "未连接宿主：先点亮顶部「连接」"
+        : AuthorityFenceText.Length > 0
+            ? AuthorityFenceText
+            : string.Empty;
+
+    public bool CanSubmit => !TurnRunning
+        && SubmitBlockReason.Length == 0
+        && (GoalInput.Trim().Length > 0 || Attachments.Count > 0);
 
     public string PrimaryActionToolTip => TurnRunning
         ? "请求取消当前回合（等价于 /stop）"
-        : "发送新任务（Enter）；Shift+Enter 换行";
+        : SubmitBlockReason.Length > 0
+            ? SubmitBlockReason
+            : "发送新任务（Enter）；Shift+Enter 换行";
 
     /// <summary>权限模式的颜色：完全访问会放大风险，用警示色而不是普通灰。</summary>
     public Avalonia.Media.IBrush PermissionModeBrush => _permissionMode switch
