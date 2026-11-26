@@ -76,6 +76,20 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 空态块比矮窗口的可用空间高：太矮时整块收起，避免被裁成半行文字。
+        var emptyVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var shownNormal = emptyVm.ShowEmptyState;
+        emptyVm.SetEmptyStateSuppressed(true);
+        var hiddenShort = !emptyVm.ShowEmptyState;
+        emptyVm.SetEmptyStateSuppressed(false);
+        var shownAgain = emptyVm.ShowEmptyState;
+        ReleaseViewModel(emptyVm);
+        report.Expect(
+            "空态-矮窗口整块收起",
+            shownNormal && hiddenShort && shownAgain,
+            "正常高度显示空态；窗口太矮时收起；恢复高度后回来",
+            $"普通={shownNormal}，矮窗口收起={hiddenShort}，恢复={shownAgain}");
+
         // 侧栏阈值不再写死 980：按「对话区是否够宽」决定。
         // 900/780 时 780-56-268=456 ≥ 420，侧栏应当保留；720 时 396 < 420，应收起。
         var sidebarVm = new MainWindowViewModel(new QueuedUiDispatcher());

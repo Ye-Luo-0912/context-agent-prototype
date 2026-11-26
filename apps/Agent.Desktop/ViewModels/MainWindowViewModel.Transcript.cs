@@ -339,6 +339,7 @@ public sealed partial class MainWindowViewModel
         Transcript.CollectionChanged += (_, _) =>
         {
             Raise(nameof(HasTranscript));
+        Raise(nameof(ShowEmptyState));
             Raise(nameof(ShowRecentFiles));
             RefreshTurnPosition();
             // 只在越过上限时重建窗口；平时增量追加走快路径。
@@ -355,6 +356,25 @@ public sealed partial class MainWindowViewModel
 
 
     public bool HasTranscript => Transcript.Count > 0;
+
+    private bool _isEmptyStateSuppressed;
+
+    /// <summary>
+    /// 空态（「想做点什么？」那一块）是否显示。
+    /// 窗口太矮时收起：它比剩余空间高，硬塞会被裁成半行文字，看起来像坏了。
+    /// </summary>
+    public bool ShowEmptyState => !HasTranscript && !_isEmptyStateSuppressed;
+
+    /// <summary>由视图在尺寸变化时调用：窗口高度不足时收起空态。</summary>
+    internal void SetEmptyStateSuppressed(bool suppressed)
+    {
+        if (_isEmptyStateSuppressed == suppressed)
+        {
+            return;
+        }
+        _isEmptyStateSuppressed = suppressed;
+        Raise(nameof(ShowEmptyState));
+    }
 
     /// <summary>
     /// 回合起点索引：每条用户消息开一个回合。
@@ -478,6 +498,7 @@ public sealed partial class MainWindowViewModel
     private void AfterTranscriptAppend()
     {
         Raise(nameof(HasTranscript));
+        Raise(nameof(ShowEmptyState));
         Raise(nameof(StatusSummary));
         if (IsSearchOpen)
         {
@@ -747,6 +768,7 @@ public sealed partial class MainWindowViewModel
             _activeAssistantRow = new AssistantMessageRow();
             AddTranscriptRow(_activeAssistantRow);
             Raise(nameof(HasTranscript));
+        Raise(nameof(ShowEmptyState));
         }
         return _activeAssistantRow;
     }

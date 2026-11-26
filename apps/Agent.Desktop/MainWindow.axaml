@@ -1012,7 +1012,7 @@
                 <TextBlock Text="{Binding CollapsedRowsText}" FontSize="9.5"
                            Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
               </Border>
-              <StackPanel x:Name="PendingApprovalPanel" DockPanel.Dock="Bottom" IsVisible="{Binding HasPendingApprovals}" Spacing="6" Margin="0,6,0,0">
+              <StackPanel x:Name="PendingApprovalPanel" DockPanel.Dock="Bottom" IsVisible="{Binding HasPendingApprovals}" Spacing="6" Margin="0,6,0,0" MaxHeight="260">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <TextBlock Text="⏸" FontSize="11" Foreground="{StaticResource StateWarningBright}"
                              VerticalAlignment="Center" />
@@ -1091,7 +1091,7 @@
             </Border>
             <!-- 列表始终占位：以前 IsVisible 绑 HasTranscript，空对话时列表被隐藏，
                  DockPanel 里停靠底部的审批区就失去参照，位置与可见性都会异常。 -->
-            <Grid>
+            <Grid ClipToBounds="True">
               <!-- 空态与列表同处填充区：审批区停靠在 DockPanel 底部，不会盖住空态 -->
             <ListBox x:Name="TranscriptList" ItemsSource="{Binding TranscriptView}"
                      Padding="26,18"
@@ -1283,7 +1283,7 @@
                 </ListBox.DataTemplates>
             </ListBox>
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10"
-                        MaxWidth="560" IsVisible="{Binding !HasTranscript}">
+                        MaxWidth="560" IsVisible="{Binding ShowEmptyState}">
               <TextBlock Text="想做点什么？" FontSize="26" FontWeight="SemiBold"
                          HorizontalAlignment="Center" />
               <TextBlock Text="描述一个工作目标。提交后原子建立任务，并排队首轮输入。"
