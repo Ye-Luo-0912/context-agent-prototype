@@ -1229,6 +1229,24 @@ internal static class SelfCheckRunner
             "第 2 回合的首行应是转录索引 2",
             $"index={second}, text=\"{viewModel.TurnPositionText}\"");
 
+        // 滚动时的回合号来自行号映射：不能只看导航按钮。
+        report.Expect(
+            "回合-行号映射到回合",
+            viewModel.TurnForRowIndex(0) == 1
+            && viewModel.TurnForRowIndex(2) == 2
+            && viewModel.TurnForRowIndex(4) == 3
+            && viewModel.TurnForRowIndex(999) == 3,
+            "行号应映射到所属回合，越界夹到末回合",
+            $"0→{viewModel.TurnForRowIndex(0)}, 2→{viewModel.TurnForRowIndex(2)}, 4→{viewModel.TurnForRowIndex(4)}, 999→{viewModel.TurnForRowIndex(999)}");
+
+        viewModel.UpdateTurnForRowIndex(-1);
+        var ignored = viewModel.TurnPositionText;
+        report.Expect(
+            "回合-负行号不改状态",
+            ignored == "回合 2/3",
+            "拿不到可见行时不应擅自改动回合号",
+            $"text=\"{ignored}\"");
+
         viewModel.JumpToTurn(99);
         var clampedHigh = viewModel.TurnPositionText;
         viewModel.MoveTurn(-99);

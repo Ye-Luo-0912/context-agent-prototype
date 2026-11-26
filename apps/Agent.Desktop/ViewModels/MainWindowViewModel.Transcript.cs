@@ -402,6 +402,38 @@ public sealed partial class MainWindowViewModel
 
     public bool CanNextTurn => TurnCount > 1 && CurrentTurn < TurnCount;
 
+    /// <summary>
+    /// 某一行属于第几个回合（1 起）：取「最后一个起点不大于该行」的回合。
+    /// 纯函数，便于自检；行号越界时夹到首/末回合。
+    /// </summary>
+    internal int TurnForRowIndex(int rowIndex)
+    {
+        var starts = TurnStarts;
+        if (starts.Count == 0)
+        {
+            return 0;
+        }
+        var turn = 0;
+        for (var index = 0; index < starts.Count; index++)
+        {
+            if (starts[index] <= rowIndex)
+            {
+                turn = index + 1;
+            }
+        }
+        return turn == 0 ? 1 : turn;
+    }
+
+    /// <summary>滚动时更新「当前回合」：只改显示位置，不触发跳转。</summary>
+    internal void UpdateTurnForRowIndex(int rowIndex)
+    {
+        if (rowIndex < 0 || TurnCount == 0)
+        {
+            return;
+        }
+        CurrentTurn = TurnForRowIndex(rowIndex);
+    }
+
     /// <summary>跳到指定回合（1 起）：定位到该回合的第一行。</summary>
     internal int JumpToTurn(int turn)
     {

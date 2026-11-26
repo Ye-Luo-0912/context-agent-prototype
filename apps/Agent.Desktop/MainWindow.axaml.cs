@@ -125,6 +125,18 @@ public partial class MainWindow : Window
                     {
                         scroller.ScrollChanged += (_, _) =>
                         {
+                            // 滚动时让「回合 x/y」跟着走：取第一个已实例化容器对应的行。
+                            // 以前这个标签只在点导航按钮时更新，滚动后就会显示过时的回合号。
+                            if (this.FindControl<ListBox>("TranscriptList") is { } turnList
+                                && DataContext is MainWindowViewModel scrollViewModel)
+                            {
+                                var firstIndex = turnList.GetRealizedContainers()
+                                    .Select(container => turnList.IndexFromContainer(container))
+                                    .Where(index => index >= 0)
+                                    .DefaultIfEmpty(-1)
+                                    .Min();
+                                scrollViewModel.UpdateTurnForRowIndex(firstIndex);
+                            }
                             var remaining = scroller.Extent.Height - (scroller.Offset.Y + scroller.Viewport.Height);
                             var offsetMoved = Math.Abs(scroller.Offset.Y - _lastKnownOffset) > 0.5;
                             _lastKnownOffset = scroller.Offset.Y;
@@ -1805,6 +1817,23 @@ public partial class MainWindow : Window
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
                 }
+            }
+            else if (probe == "turn-scroll")
+            {
+                // 端到端：滚到顶部后「回合 x/y」必须自己变成 1/N（不点任何按钮）。
+                viewModel.SeedTurnsForProbe(60);
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var before = viewModel.TurnPositionText;
+                FindTranscriptScroller()?.ScrollToHome();
+                await Task.Delay(700).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var after = viewModel.TurnPositionText;
+                var ok = viewModel.TurnCount == 60 && after == "回合 1/60";
+                result = ok
+                    ? $"PASS 滚动前 \"{before}\" → 滚到顶部后 \"{after}\""
+                    : $"FAIL 回合数={viewModel.TurnCount}，前=\"{before}\"，后=\"{after}\"";
+                code = ok ? 0 : 1;
             }
             else if (probe == "turn-nav")
             {
