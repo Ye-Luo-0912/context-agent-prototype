@@ -54,6 +54,8 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `approval-layout` | 造一条内存待审批项，核对「停靠底部」布局 | 不需要宿主 |
 | `slash-suggest-open` | 只打开 `/` 命令候选面板（配 `--probe-hold` 截图） | 不需要宿主 |
 | `composer-running` | 把输入区摆成运行态，核对「发送 ↔ 停止」切换 | 不需要宿主 |
+| `composer-ready` | 输入置为非空，核对主按钮「亮蓝可发送」外观 | 不需要宿主 |
+| `composer-focus` | 激活窗口并聚焦输入框，核对聚焦描边 | 不需要宿主 |
 | `expand-change-diff` | 展开一条变更的逐行 diff | 变更日志里有带 `old_content_artifact` 且有路径的条目 |
 | `load-tool-artifact` | 把工具行的完整输出读到卡片内 | 会话里存在带 `artifact_ref` 的工具行（自动化下常返回 SKIP，改由自检覆盖） |
 

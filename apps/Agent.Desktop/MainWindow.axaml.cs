@@ -1745,13 +1745,21 @@ public partial class MainWindow : Window
             else if (probe == "composer-focus")
             {
                 // 聚焦输入框，核对聚焦态描边（探针用，不改数据）。
+                // 先激活窗口再聚焦：窗口未激活时 Focus() 会静默失败。
+                Activate();
+                await Task.Delay(200).ConfigureAwait(true);
                 var box = this.FindControl<TextBox>("ComposerInput");
                 box?.Focus();
-                await Task.Delay(400).ConfigureAwait(true);
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var waited = 0;
+                while (waited < 2000 && box is not { IsFocused: true })
+                {
+                    await Task.Delay(100).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    waited += 100;
+                }
                 result = box is { IsFocused: true }
-                    ? "PASS 输入框已聚焦（看截图核对描边）"
-                    : "FAIL 输入框未获得焦点";
+                    ? $"PASS 输入框已聚焦（等待 {waited}ms）"
+                    : $"FAIL 输入框未获得焦点（等待 {waited}ms，窗口激活={IsActive}）";
                 code = box is { IsFocused: true } ? 0 : 1;
             }
             else if (probe == "composer-ready")

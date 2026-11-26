@@ -484,6 +484,11 @@
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="Background" Value="Transparent" />
     </Style>
+    <!-- 分区标题行（项目/置顶）：比普通行更淡、更小，但仍然有悬停底 -->
+    <Style Selector="Button.row.section">
+      <Setter Property="Padding" Value="8,3" />
+      <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+    </Style>
     <Style Selector="Button.row:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{StaticResource SurfaceRaised}" />
     </Style>
@@ -688,7 +693,7 @@
           <StackPanel DockPanel.Dock="Top" Margin="14,12,14,4" Spacing="8">
             <Button Classes="primary" Content="＋  新对话" HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center" Click="OnNewConversationClick" />
-            <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+            <Button Classes="row" HorizontalContentAlignment="Left"
                     Padding="9,6" Click="OnOpenGlobalSearchClick"
                     ToolTip.Tip="搜索所有项目的对话与本机备注（Ctrl+K）">
               <StackPanel Orientation="Horizontal" Spacing="7">
@@ -697,7 +702,7 @@
                 <TextBlock Text="搜索对话…" FontSize="11.5" Foreground="{StaticResource TextMuted}" />
               </StackPanel>
             </Button>
-            <Button Classes="ghost" Padding="4,4" HorizontalAlignment="Stretch"
+            <Button Classes="row" 
                     HorizontalContentAlignment="Left" ToolTip.Tip="切换工作区">
               <Button.Flyout>
                 <Flyout Placement="BottomEdgeAlignedLeft">
@@ -784,7 +789,7 @@
                            ToolTip.Tip="{Binding WorkspaceRoot}" />
               </StackPanel>
             </Border>
-            <Button Classes="ghost" Content="设置与状态" FontSize="11" HorizontalAlignment="Stretch"
+            <Button Classes="row" Content="设置与状态" 
                     HorizontalContentAlignment="Left" Click="OnOpenSettingsClick" />
           </StackPanel>
 
@@ -794,7 +799,7 @@
 
               <!-- ═══ 置顶 ═══ -->
               <StackPanel IsVisible="{Binding HasPinnedProjects}" Spacing="1">
-                <Button Classes="ghost" Padding="16,2" HorizontalAlignment="Stretch"
+                <Button Classes="row" 
                         HorizontalContentAlignment="Left" Click="OnTogglePinnedSectionClick">
                   <StackPanel Orientation="Horizontal" Spacing="4">
                     <TextBlock Text="{Binding PinnedSectionGlyph}" FontSize="9"
@@ -815,7 +820,7 @@
               <!-- ═══ 项目 ═══ -->
               <StackPanel Spacing="1" Margin="0,8,0,0">
                 <Grid ColumnDefinitions="*,Auto">
-                  <Button Classes="ghost" Padding="16,2" HorizontalAlignment="Stretch"
+                  <Button Classes="row" 
                           HorizontalContentAlignment="Left" Click="OnToggleProjectsSectionClick">
                     <StackPanel Orientation="Horizontal" Spacing="4">
                       <TextBlock Text="{Binding ProjectsSectionGlyph}" FontSize="9"
