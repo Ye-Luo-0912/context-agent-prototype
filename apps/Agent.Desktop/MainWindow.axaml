@@ -1323,6 +1323,16 @@
                 <Button Classes="chip" Content="补一份 README" Tag="为这个工作区写一份简短的 README，说明用途和运行方式。"
                         Click="OnSuggestionClick" />
               </WrapPanel>
+              <!-- 继续上次：主流空态都会给"接着上次"的入口，省一次在侧栏里翻找 -->
+              <Button Classes="chip" HorizontalAlignment="Center" Margin="0,12,0,0"
+                      IsVisible="{Binding HasLastConversation}"
+                      Content="{Binding LastConversationResumeText}"
+                      Click="OnResumeLastConversationClick"
+                      ToolTip.Tip="打开最近一次会话的本机回放" />
+              <!-- 快捷键：不用鼠标也能开始 -->
+              <TextBlock Text="Ctrl+J 聚焦输入 · Ctrl+K 搜索 · Ctrl+N 新对话 · Ctrl+Shift+C 复制最近回复"
+                         FontSize="9.5" Foreground="{StaticResource TextMuted}"
+                         HorizontalAlignment="Center" TextWrapping="Wrap" Margin="0,10,0,0" />
               <!-- 最近改动的文件：数据来自本工作区变更列表，点一下加进引用卡片 -->
               <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center"
                           IsVisible="{Binding ShowRecentFiles}" Margin="0,10,0,0">

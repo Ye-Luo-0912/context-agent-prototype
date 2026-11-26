@@ -124,6 +124,22 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 空态「继续上次」：有会话时给可读文案，没有会话时整块不显示。
+        var resumeVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noConversation = !resumeVm.HasLastConversation && resumeVm.LastConversationResumeText.Length == 0;
+        var node = new ProjectNode { Name = "probe", Path = @"D:\probe", IsCurrent = true };
+        node.Conversations.Add(new ConversationItem("probe-task", "把 notes.md 第 2 行改写成一句话", "今天", @"D:\probe"));
+        resumeVm.ProjectNodes.Add(node);
+        var hasConversation = resumeVm.HasLastConversation
+            && resumeVm.LastConversationResumeText.Contains("继续上次", StringComparison.Ordinal)
+            && resumeVm.LastConversationResumeText.Contains("notes.md", StringComparison.Ordinal);
+        ReleaseViewModel(resumeVm);
+        report.Expect(
+            "空态-继续上次入口",
+            noConversation && hasConversation,
+            "没有会话时不显示；有会话时给出「继续上次：<目标>」",
+            $"无会话={noConversation}，有会话={hasConversation}");
+
         // 键盘快捷复制：取"最近一条助手回复"，没有就空（不猜、不复制用户消息）。
         var copyVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var emptyText = copyVm.LastAssistantText();

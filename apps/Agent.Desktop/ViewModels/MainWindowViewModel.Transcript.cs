@@ -358,6 +358,30 @@ public sealed partial class MainWindowViewModel
     public bool HasTranscript => Transcript.Count > 0;
 
     /// <summary>
+    /// 最近一次会话（空态「继续上次」用）：取侧栏投影里第一条真实会话。
+    /// 只读已加载的节点，不触发额外查询。
+    /// </summary>
+    public ConversationItem? LastConversation => ProjectNodes
+        .SelectMany(node => node.Conversations)
+        .FirstOrDefault(item => item.IsConversationRow);
+
+    public bool HasLastConversation => LastConversation is not null;
+
+    public string LastConversationResumeText
+    {
+        get
+        {
+            var last = LastConversation;
+            if (last is null)
+            {
+                return string.Empty;
+            }
+            var goal = last.Goal.Length > 24 ? last.Goal[..24] + "…" : last.Goal;
+            return $"继续上次：{goal}";
+        }
+    }
+
+    /// <summary>
     /// 最近一条助手回复的正文（键盘快捷复制用）。没有就返回空串。
     /// 只取已渲染的行，不重放事件，也不推测内容。
     /// </summary>

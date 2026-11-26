@@ -925,6 +925,23 @@ public partial class MainWindow : Window
         ShowToast(await viewModel.OpenConversationAsync(item.ProjectPath, item.TaskId));
     }
 
+    /// <summary>空态「继续上次」：打开最近一次会话（当前项目走本机回放，其它项目先切换）。</summary>
+    private async void OnResumeLastConversationClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel viewModel
+            || viewModel.LastConversation is not { } item)
+        {
+            return;
+        }
+        if (viewModel.IsCurrentProject(item.ProjectPath))
+        {
+            viewModel.OpenLocalReplay(item.TaskId);
+            ShowToast("已打开本机回放");
+            return;
+        }
+        ShowToast(await viewModel.OpenConversationAsync(item.ProjectPath, item.TaskId));
+    }
+
     /// <summary>右键节点：切换到此项目。</summary>
     private async void OnSwitchToNodeProjectClick(object? sender, RoutedEventArgs e)
     {

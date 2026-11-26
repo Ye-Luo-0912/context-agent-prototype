@@ -367,6 +367,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         PinnedProjects.ReplaceWith(nodes.Where(node => node.IsPinned && !node.IsCurrent));
         ProjectNodes.ReplaceWith(nodes.Where(node => !node.IsPinned || node.IsCurrent));
         Raise(nameof(HasPinnedProjects));
+        // 空态「继续上次」依赖这份投影：节点重建后必须重新求值，否则永远不显示。
+        Raise(nameof(HasLastConversation));
+        Raise(nameof(LastConversation));
+        Raise(nameof(LastConversationResumeText));
     }
 
 
