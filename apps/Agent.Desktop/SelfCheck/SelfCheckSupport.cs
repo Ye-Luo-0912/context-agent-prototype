@@ -216,6 +216,16 @@ internal sealed class SelfCheckReport
 
     public bool AllPassed => _results.TrueForAll(result => result.Passed);
 
+    /// <summary>
+    /// 断言名重复检查。批量插入脚本用不唯一的锚点会把同一段断言塞进多个测试方法，
+    /// 名字重复是这种情况最直接的信号（本项目已踩过两次）。
+    /// </summary>
+    public IReadOnlyList<string> DuplicateNames => _results
+        .GroupBy(result => result.Name, StringComparer.Ordinal)
+        .Where(group => group.Count() > 1)
+        .Select(group => $"{group.Key} x{group.Count()}")
+        .ToList();
+
     public void Pass(string name, string detail) => _results.Add(new SelfCheckResult(name, true, detail));
 
     public void Fail(string name, string detail) => _results.Add(new SelfCheckResult(name, false, detail));

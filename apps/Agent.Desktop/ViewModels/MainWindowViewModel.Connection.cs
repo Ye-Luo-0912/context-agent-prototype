@@ -350,6 +350,23 @@ public sealed partial class MainWindowViewModel
     public bool HasAuthorityFenceText => _authorityFenceText.Length > 0;
 
     /// <summary>
+    /// 应用快照给出的「不能提交/继续」原因。
+    /// 从「有原因」变成「没有原因」时补一条提示：否则用户只看到横幅消失，
+    /// 不知道自己是不是又能提交了（第 6 轮做了"禁了要说明"，这里补上"解禁也要说明"）。
+    /// </summary>
+    internal void ApplyAuthorityFence(string reason)
+    {
+        var wasBlocked = _authorityFenceText.Length > 0;
+        AuthorityFenceText = reason;
+        if (wasBlocked && reason.Length == 0)
+        {
+            AppendNotice(
+                "恢复栅栏已解除：宿主快照不再报告阻塞原因，现在可以提交。",
+                NoticeKind.Progress);
+        }
+    }
+
+    /// <summary>
     /// 把宿主给的 continue_readiness 原因翻成一句人话。只描述宿主已声明的事实，
     /// 不推断恢复进度。返回空串表示没有阻挡。
     /// </summary>

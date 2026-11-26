@@ -1819,6 +1819,27 @@ public partial class MainWindow : Window
                     code = row.HasDiffLines && bothSides ? 0 : 1;
                 }
             }
+            else if (probe is "fence-blocked" or "fence-released")
+            {
+                // 栅栏横幅与「解除」提示的可见性：
+                //   fence-blocked  → 只设阻塞，横幅应可见；
+                //   fence-released → 设阻塞再解除，横幅消失且出现一条说明。
+                viewModel.ApplyAuthorityFence("工作区授权处于恢复栅栏：新的提交会被宿主拒绝。");
+                var blockedOk = viewModel.HasAuthorityFenceText;
+                if (probe == "fence-released")
+                {
+                    viewModel.ApplyAuthorityFence(string.Empty);
+                }
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var releasedOk = !viewModel.HasAuthorityFenceText;
+                var notice = viewModel.Transcript.OfType<NoticeRow>().LastOrDefault()?.Text ?? string.Empty;
+                var ok = blockedOk && (probe == "fence-blocked" ? true : releasedOk && notice.Contains("解除", StringComparison.Ordinal));
+                result = ok
+                    ? $"PASS {probe}：栅栏={viewModel.HasAuthorityFenceText}，提示=\"{notice}\""
+                    : $"FAIL {probe}：栅栏={viewModel.HasAuthorityFenceText}，提示=\"{notice}\"";
+                code = ok ? 0 : 1;
+            }
             else if (probe == "status-flyout")
             {
                 // 打开底栏「诊断信息」浮层，用于核对内部字段没有丢失。

@@ -66,6 +66,12 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "回合导航", () => CheckTurnNavigationAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
+        // 守卫：断言名必须唯一（批量插入脚本用不唯一锚点时的典型症状）。
+        report.Expect(
+            "自检-断言名唯一",
+            report.DuplicateNames.Count == 0,
+            "同一断言名不应出现多次",
+            report.DuplicateNames.Count == 0 ? "无重复" : string.Join("；", report.DuplicateNames));
         output.WriteLine();
         foreach (var result in report.Results)
         {
@@ -75,6 +81,7 @@ internal static class SelfCheckRunner
         var passed = report.Results.Count(result => result.Passed);
         output.WriteLine();
         output.WriteLine($"合计 {report.Results.Count} 项断言：通过 {passed}，失败 {report.Results.Count - passed}。");
+
         return report.AllPassed ? 0 : 1;
     }
 
@@ -731,6 +738,24 @@ internal static class SelfCheckRunner
             && viewModel.RecentFiles[1].DisplayName == "main.rs",
             "同一路径只出现一次，最多三条",
             $"条目={viewModel.RecentFiles.Count}");
+
+        // 栅栏解除要说明：否则用户只看到横幅消失。
+        var fenceNotices = viewModel.Transcript.OfType<NoticeRow>().Count();
+        viewModel.ApplyAuthorityFence("需要先完成恢复。");
+        var blocked = viewModel.HasAuthorityFenceText
+            && viewModel.Transcript.OfType<NoticeRow>().Count() == fenceNotices;
+        viewModel.ApplyAuthorityFence(string.Empty);
+        var releasedText = viewModel.Transcript.OfType<NoticeRow>()
+            .LastOrDefault()?.Text ?? string.Empty;
+        viewModel.ApplyAuthorityFence(string.Empty);
+        var noSpam = viewModel.Transcript.OfType<NoticeRow>().Count() == fenceNotices + 1;
+        report.Expect(
+            "栅栏-解除时补一条说明且不刷屏",
+            blocked && !viewModel.HasAuthorityFenceText
+            && releasedText.Contains("解除", StringComparison.Ordinal)
+            && noSpam,
+            "栅栏从有到无要提示一次，重复的空快照不再追加",
+            $"blocked={blocked}, text=\"{releasedText}\", noSpam={noSpam}");
 
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
