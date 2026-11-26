@@ -1251,7 +1251,7 @@
                                   <TextBlock Grid.Column="1" Text="{Binding DeltaText}" FontSize="10"
                                              FontFamily="Consolas,monospace"
                                              Foreground="{Binding DeltaBrush}" />
-                                  <TextBlock Grid.Column="2" Text="{Binding CountText}" FontSize="9"
+                                  <TextBlock Grid.Column="2" Text="{Binding CountText}" Margin="8,0,0,0" FontSize="9"
                                              Foreground="{StaticResource TextMuted}" />
                                 </Grid>
                               </DataTemplate>

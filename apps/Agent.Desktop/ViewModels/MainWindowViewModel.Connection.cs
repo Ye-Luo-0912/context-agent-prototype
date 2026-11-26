@@ -175,7 +175,7 @@ public sealed partial class MainWindowViewModel
     private List<TaskSnapshotEntry> _snapshotTasks = [];
 
     /// <summary>由本应用启动、当前仍存活的本地宿主数量（诊断信息，不含外部启动的）。</summary>
-    public string LocalHostText => $"本地宿主：{AgentHostLauncher.ActiveCount} 个（本应用启动）";
+    public string LocalHostText => $"{AgentHostLauncher.ActiveCount} 个（本应用启动）";
 
 
     /// <summary>把会话行按日期分组，插入分组头。</summary>
