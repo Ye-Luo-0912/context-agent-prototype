@@ -1,10 +1,11 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!--
-    浅色主题：与 Theme.axaml 的**同名键**一一对应，只换取值，不引入新键。
+    浅色主题：**叠加**在 Theme.axaml 之上，覆盖其中的颜色键（80 个），不新增键。
     组件只引用 Alias*/组件键，所以这里只需要覆盖色板与别名两层。
 
     限制（如实记录）：
+      - 字体/字号/圆角/高度等非颜色令牌不在此文件，继续来自 Theme.axaml。
       - 目前通过启动参数/配置选择，切换后需重启；不支持运行中热切换
         （XAML 用的是 StaticResource，热切换需要全部改成 DynamicResource）。
       - StatusPalette 里的状态色另有浅色取值，由 AppTheme 标记选择。

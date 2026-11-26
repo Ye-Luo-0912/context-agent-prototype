@@ -36,7 +36,14 @@ $dotnet = if (Test-Path (Join-Path $DotnetRoot 'dotnet.exe')) { Join-Path $Dotne
 Get-Process Agent.Desktop -ErrorAction SilentlyContinue | Stop-Process -Force
 
 if (-not $NoBuild) {
-    Write-Host '【1/3】构建…'
+    Write-Host '【0/3】主题键一致性…'
+$themeCheck = Join-Path $PSScriptRoot 'check-theme-keys.ps1'
+if (Test-Path $themeCheck) {
+    & pwsh -NoProfile -File $themeCheck
+    if ($LASTEXITCODE -ne 0) { Write-Host '验证失败：浅色主题缺少颜色键。' -ForegroundColor Red; exit 1 }
+}
+
+Write-Host '【1/3】构建…'
     & $dotnet build $project -v q
     if ($LASTEXITCODE -ne 0) { Write-Host "构建失败（$LASTEXITCODE）" -ForegroundColor Red; exit $LASTEXITCODE }
 }

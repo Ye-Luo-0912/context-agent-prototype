@@ -66,6 +66,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "回合导航", () => CheckTurnNavigationAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
+
         // 守卫：断言名必须唯一（批量插入脚本用不唯一锚点时的典型症状）。
         report.Expect(
             "自检-断言名唯一",

@@ -1553,9 +1553,10 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
-              <TextBlock FontSize="10" Foreground="{StaticResource TextMuted}"
-                         ToolTip.Tip="成本账目（点左侧 ℹ 看完整诊断信息）"
-                         Text="{Binding CostSummaryText}" TextTrimming="CharacterEllipsis" MaxWidth="200" />
+              <!-- 成本文字在窄窗口会被窗口边缘截成「成本账目：」，不再平铺，全部进 ℹ 浮层 -->
+              <Button Classes="icon" Content="¥"
+                      AutomationProperties.AutomationId="cost-summary"
+                      ToolTip.Tip="{Binding CostSummaryText}" />
             </StackPanel>
           </Grid>
           </StackPanel>

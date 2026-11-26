@@ -44,12 +44,13 @@ public class App : Application
         {
             return;
         }
+        // 浅色字典**叠加**在深色之上，只覆盖颜色键。
+        // 字体、字号、圆角、高度这类令牌与外观无关，继续由 Theme.axaml 提供——
+        // 所以这里不清空已有字典（清空会让这些键缺位，StaticResource 直接抛）。
         var theme = new ResourceInclude(new Uri("avares://Agent.Desktop/"))
         {
             Source = new Uri("avares://Agent.Desktop/ThemeLight.axaml"),
         };
-        var dictionaries = Resources.MergedDictionaries;
-        dictionaries.Clear();
-        dictionaries.Add(theme);
+        Resources.MergedDictionaries.Add(theme);
     }
 }
