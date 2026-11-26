@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using FocusAgent.Client;
+using FocusAgent.Desktop.Infrastructure;
 using FocusAgent.Desktop.ViewModels;
 
 namespace FocusAgent.Desktop.SelfCheck;
@@ -874,19 +875,32 @@ internal static class SelfCheckRunner
     /// </summary>
     private static async Task CheckApprovalRequestIdAsync(SelfCheckReport report)
     {
+        // 必须用产品类型，而不是自己拼字符串：
+        // 旧写法自己 `full[..8]` 造一个短号再断言它够短——产品代码改成全号也不会失败（变异测试已证实）。
         var full = "12636d0a-1234-4abc-9def-000000000000";
-        var shortLine = $"请求 {full[..8]}";
+        var row = new ApprovalItemViewModel(
+            full,
+            new RelayCommand(() => System.Threading.Tasks.Task.CompletedTask),
+            new RelayCommand(() => System.Threading.Tasks.Task.CompletedTask));
+        row.UpdateFrom(new FocusAgent.Client.PendingApprovalSnapshot
+        {
+            RequestId = full,
+            CallName = "edit.patch",
+            Risk = FocusAgent.Client.ApprovalRisk.WorkspaceWrite,
+            TargetSummary = "notes.md",
+        });
+
         report.Expect(
             "审批请求号-短号够短",
-            shortLine.Length <= 12,
-            "行内只放短号，避免挤掉标题",
-            $"长度={shortLine.Length}, 内容=\"{shortLine}\"");
+            row.RequestIdShort.Length <= 8 && row.RequestIdShort == full[..8],
+            "行内只放短号（产品自己算），避免挤掉标题",
+            $"短号=\"{row.RequestIdShort}\"（长度 {row.RequestIdShort.Length}）");
 
         report.Expect(
             "审批请求号-完整号仍在",
-            full.Length > shortLine.Length && full.StartsWith(full[..8], StringComparison.Ordinal),
+            row.RequestId == full && row.RequestIdLine.Contains(row.RequestIdShort, StringComparison.Ordinal),
             "完整请求号必须仍可获取（用于复制与核对）",
-            $"完整长度={full.Length}, 短号前缀=\"{full[..8]}\"");
+            $"完整号相等={row.RequestId == full}, 行内=\"{row.RequestIdLine}\"");
         await Task.CompletedTask.ConfigureAwait(false);
     }
 
