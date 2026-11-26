@@ -340,6 +340,28 @@ public sealed partial class MainWindowViewModel
     }
 
 
+    /// <summary>外观选项。切换后需要重启，界面会写明这一点。</summary>
+    public IReadOnlyList<string> ThemeModes { get; } = ["深色", "浅色（重启后生效）"];
+
+    private int _themeIndex = Infrastructure.AppTheme.IsLight ? 1 : 0;
+
+    public int ThemeIndex
+    {
+        get => _themeIndex;
+        set
+        {
+            if (Set(ref _themeIndex, value))
+            {
+                Infrastructure.UiPreferences.SaveTheme(value == 1 ? "light" : "dark");
+                Raise(nameof(ThemeNote));
+            }
+        }
+    }
+
+    public string ThemeNote => _themeIndex == 1
+        ? "已保存：下次启动使用浅色。当前窗口仍是深色，重启后切换。"
+        : "已保存：下次启动使用深色。";
+
     private bool AutoAllows(PendingApprovalSnapshot entry) => _permissionMode switch
     {
         2 => true,

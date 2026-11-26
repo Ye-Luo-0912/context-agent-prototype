@@ -21,7 +21,8 @@ public static class UiPreferences
         bool StopHostsOnExit = true,
         double WindowWidth = DefaultWindowWidth,
         double WindowHeight = DefaultWindowHeight,
-        bool WindowMaximized = false);
+        bool WindowMaximized = false,
+        string Theme = "dark");
 
     /// <summary>
     /// 偏好文件的原始内容快照。探针模式用它把「应用自己写进去的偏好」还原，
@@ -85,6 +86,7 @@ public static class UiPreferences
                         InspectorTabIndex = Math.Clamp(state.InspectorTabIndex, 0, 6),
                         InspectorWidth = Math.Clamp(state.InspectorWidth, 320, 760),
                         PermissionMode = Math.Clamp(state.PermissionMode, 0, 2),
+                        Theme = state.Theme == "light" ? "light" : "dark",
                         WindowWidth = usableSize ? state.WindowWidth : DefaultWindowWidth,
                         WindowHeight = usableSize ? state.WindowHeight : DefaultWindowHeight,
                     };
@@ -120,6 +122,16 @@ public static class UiPreferences
     }
 
     /// <summary>保存窗口尺寸/最大化；尺寸非法时保留原值。</summary>
+    /// <summary>
+    /// 只更新外观字段，其余保持不变。
+    /// 外观在启动时应用，所以界面会明确写「重启后生效」。
+    /// </summary>
+    public static void SaveTheme(string theme)
+    {
+        var state = Load();
+        Write(state with { Theme = theme == "light" ? "light" : "dark" });
+    }
+
     public static void SaveWindow(double width, double height, bool maximized)
     {
         try

@@ -73,6 +73,7 @@ internal static class Program
             : string.Equals(themeArg, "dark", StringComparison.OrdinalIgnoreCase)
                 ? "dark"
                 : null;
+        AppStartup.Theme ??= Infrastructure.UiPreferences.Load().Theme;
         AppStartup.UiProbe = ExtractOption(args, "--ui-probe");
         AppStartup.ProbeOut = ExtractOption(args, "--probe-out");
         AppStartup.ProbeHoldSeconds = int.TryParse(ExtractOption(args, "--probe-hold"), out var holdSeconds)

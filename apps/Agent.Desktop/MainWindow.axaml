@@ -1791,6 +1791,21 @@
               </DockPanel>
             </TabItem>
             <TabItem Header="状态">
+              <StackPanel Spacing="0">
+              <!-- 外观：切换后需重启（界面用 StaticResource，热切换要改 DynamicResource） -->
+              <Border Margin="10,6,10,0" Padding="10,8"
+                      Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusSmall}">
+                <StackPanel Spacing="6">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="外观" FontSize="10.5" Foreground="{StaticResource TextMuted}"
+                               VerticalAlignment="Center" />
+                    <ComboBox ItemsSource="{Binding ThemeModes}" SelectedIndex="{Binding ThemeIndex}"
+                              MinWidth="180" FontSize="10.5" />
+                  </StackPanel>
+                  <TextBlock Text="{Binding ThemeNote}" FontSize="9"
+                             Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
               <StackPanel Margin="10,2,10,10" Spacing="8">
                 <!-- 顶部连接概览：主流写法是「标签 + 值」两列，而不是一串裸文本 -->
                 <Border Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource Stroke}"
@@ -1914,6 +1929,7 @@
                                Text="· 权限模式与授权范围由宿主决定，协议未暴露时界面不展示。" />
                   </StackPanel>
                 </Border>
+              </StackPanel>
               </StackPanel>
             </TabItem>
             <TabItem Header="权限">

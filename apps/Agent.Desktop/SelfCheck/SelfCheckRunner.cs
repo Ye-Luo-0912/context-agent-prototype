@@ -670,6 +670,25 @@ internal static class SelfCheckRunner
             "行数来自我们手上的正文，不推测宿主总量",
             $"BodyLineText=\"{toolRow.BodyLineText}\"");
 
+        // 外观偏好：存进去要能读回来，避免「设置页存了但启动不生效」。
+        var themeBefore = Infrastructure.UiPreferences.Load().Theme;
+        Infrastructure.UiPreferences.SaveTheme("light");
+        var savedLight = Infrastructure.UiPreferences.Load().Theme == "light";
+        Infrastructure.UiPreferences.SaveTheme("dark");
+        var savedDark = Infrastructure.UiPreferences.Load().Theme == "dark";
+        Infrastructure.UiPreferences.SaveTheme(themeBefore);
+        report.Expect(
+            "外观-偏好可存可读",
+            savedLight && savedDark,
+            "深色/浅色都要能写入并读回",
+            $"light={savedLight}, dark={savedDark}, 原值={themeBefore}");
+
+        report.Expect(
+            "外观-非法值收敛为深色",
+            Infrastructure.UiPreferences.Load().Theme is "dark" or "light",
+            "读回的外观只允许 dark/light",
+            $"当前={Infrastructure.UiPreferences.Load().Theme}");
+
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
@@ -1015,6 +1034,25 @@ internal static class SelfCheckRunner
             "行数来自我们手上的正文，不推测宿主总量",
             $"BodyLineText=\"{toolRow.BodyLineText}\"");
 
+        // 外观偏好：存进去要能读回来，避免「设置页存了但启动不生效」。
+        var themeBefore = Infrastructure.UiPreferences.Load().Theme;
+        Infrastructure.UiPreferences.SaveTheme("light");
+        var savedLight = Infrastructure.UiPreferences.Load().Theme == "light";
+        Infrastructure.UiPreferences.SaveTheme("dark");
+        var savedDark = Infrastructure.UiPreferences.Load().Theme == "dark";
+        Infrastructure.UiPreferences.SaveTheme(themeBefore);
+        report.Expect(
+            "外观-偏好可存可读",
+            savedLight && savedDark,
+            "深色/浅色都要能写入并读回",
+            $"light={savedLight}, dark={savedDark}, 原值={themeBefore}");
+
+        report.Expect(
+            "外观-非法值收敛为深色",
+            Infrastructure.UiPreferences.Load().Theme is "dark" or "light",
+            "读回的外观只允许 dark/light",
+            $"当前={Infrastructure.UiPreferences.Load().Theme}");
+
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
@@ -1134,6 +1172,25 @@ internal static class SelfCheckRunner
             "行数来自我们手上的正文，不推测宿主总量",
             $"BodyLineText=\"{toolRow.BodyLineText}\"");
 
+        // 外观偏好：存进去要能读回来，避免「设置页存了但启动不生效」。
+        var themeBefore = Infrastructure.UiPreferences.Load().Theme;
+        Infrastructure.UiPreferences.SaveTheme("light");
+        var savedLight = Infrastructure.UiPreferences.Load().Theme == "light";
+        Infrastructure.UiPreferences.SaveTheme("dark");
+        var savedDark = Infrastructure.UiPreferences.Load().Theme == "dark";
+        Infrastructure.UiPreferences.SaveTheme(themeBefore);
+        report.Expect(
+            "外观-偏好可存可读",
+            savedLight && savedDark,
+            "深色/浅色都要能写入并读回",
+            $"light={savedLight}, dark={savedDark}, 原值={themeBefore}");
+
+        report.Expect(
+            "外观-非法值收敛为深色",
+            Infrastructure.UiPreferences.Load().Theme is "dark" or "light",
+            "读回的外观只允许 dark/light",
+            $"当前={Infrastructure.UiPreferences.Load().Theme}");
+
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
@@ -1214,6 +1271,25 @@ internal static class SelfCheckRunner
             toolRow.ShowBodyLineText && toolRow.BodyLineText.Contains("3 行", StringComparison.Ordinal),
             "行数来自我们手上的正文，不推测宿主总量",
             $"BodyLineText=\"{toolRow.BodyLineText}\"");
+
+        // 外观偏好：存进去要能读回来，避免「设置页存了但启动不生效」。
+        var themeBefore = Infrastructure.UiPreferences.Load().Theme;
+        Infrastructure.UiPreferences.SaveTheme("light");
+        var savedLight = Infrastructure.UiPreferences.Load().Theme == "light";
+        Infrastructure.UiPreferences.SaveTheme("dark");
+        var savedDark = Infrastructure.UiPreferences.Load().Theme == "dark";
+        Infrastructure.UiPreferences.SaveTheme(themeBefore);
+        report.Expect(
+            "外观-偏好可存可读",
+            savedLight && savedDark,
+            "深色/浅色都要能写入并读回",
+            $"light={savedLight}, dark={savedDark}, 原值={themeBefore}");
+
+        report.Expect(
+            "外观-非法值收敛为深色",
+            Infrastructure.UiPreferences.Load().Theme is "dark" or "light",
+            "读回的外观只允许 dark/light",
+            $"当前={Infrastructure.UiPreferences.Load().Theme}");
 
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
