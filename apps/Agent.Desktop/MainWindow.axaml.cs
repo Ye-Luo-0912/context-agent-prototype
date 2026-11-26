@@ -1611,7 +1611,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample, tool-group-sample, layout-diag, jump-to-bottom, jump-to-bottom-hold";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample, tool-group-sample, rich-sample, layout-diag, jump-to-bottom, jump-to-bottom-hold";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1785,6 +1785,17 @@ public partial class MainWindow : Window
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
                 }
+            }
+            else if (probe == "rich-sample")
+            {
+                // 有内容的对话：两种外观下逐块核对可读性。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var counts = string.Join(",", viewModel.Transcript.GroupBy(row => row.GetType().Name)
+                    .Select(g => $"{g.Key}x{g.Count()}"));
+                result = $"PASS 已注入样本：{viewModel.Transcript.Count} 行（{counts}）";
+                code = viewModel.Transcript.Count >= 5 ? 0 : 1;
             }
             else if (probe == "tool-group-sample")
             {

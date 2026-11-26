@@ -104,4 +104,40 @@ public sealed partial class MainWindowViewModel
         Transcript.Add(group);
         SyncTranscriptView(Transcript.Count);
     }
+    /// <summary>
+    /// 仅供探针：造一份"有内容"的样本对话（用户消息 + 助手 Markdown + 工具分组 +
+    /// 变更卡 + 提示行 + 审批卡），用于在两种外观下逐块核对可读性。
+    /// 所有文字都写明「示例」或带探针前缀，不会被误当成真实历史。
+    /// </summary>
+    internal void SeedRichSampleForProbe()
+    {
+        Transcript.Add(new UserMessageRow { Text = "（探针示例）把 notes.md 第 2 行改成一句话，并告诉我改了什么。" });
+        Transcript.Add(new AssistantMessageRow
+        {
+            Text = "### 示例说明\n\n已完成示例改动，要点如下：\n\n- 第 2 行替换为一句话\n- 保留了原有标题层级\n\n```diff\n- 旧的一行\n+ 新的一行\n```\n\n正文收尾，用于核对浅色下的段落与代码块对比度。",
+            At = DateTime.Now,
+        });
+
+        var group = new ToolGroupRow { Kind = ToolGroupKind.Write };
+        group.Children.Add(new ToolCallRow { Name = "fs.edit", Target = "notes.md", State = "已提交", Detail = "第 2 行替换\n（示例行）" });
+        group.Children.Add(new ToolCallRow { Name = "fs.edit", Target = "README.md", State = "已提交", Detail = "补充用法\n（示例行）" });
+        group.Refresh();
+        Transcript.Add(group);
+
+        Transcript.Add(new ChangesSummaryRow
+        {
+            Title = "（示例）本轮改动了 2 个文件（宿主变更日志）",
+            Items =
+            [
+                new ChangeItem { Path = "notes.md", DeltaBytes = 12, Changes = 1 },
+                new ChangeItem { Path = "README.md", DeltaBytes = -4, Changes = 1 },
+            ],
+            TimeLabel = DateTime.Now.ToString("HH:mm"),
+            At = DateTime.Now,
+        });
+
+        Transcript.Add(new NoticeRow { Text = "（示例）提示行：本轮已停下等待你的批准。" });
+        SeedPendingApprovalForProbe();
+        SyncTranscriptView(Transcript.Count);
+    }
 }

@@ -59,6 +59,7 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `drop-files` | 走拖放入口插入一个本机文件，核对引用卡片与提交目标 | 工作区已绑定 |
 | `tool-rows-sample` | 塞示例 Markdown + 3 条工具行，核对折叠态信息密度 | 不需要宿主 |
 | `tool-group-sample` | 造一个 4 子调用的工具分组，核对分组头目标清单 | 不需要宿主 |
+| `rich-sample` | 造一份有内容的样本对话（消息/工具分组/变更卡/提示行/审批卡），用于两种外观下逐块核对可读性 | 不需要宿主 |
 | `layout-diag` | 打印关键控件几何/可见性/父链，排查「探针 PASS 但看不见」 | 不需要宿主 |
 | `jump-to-bottom` / `jump-to-bottom-hold` | 长会话滚到顶部：核对「回到底部」出现、点击后隐藏 | 不需要宿主 |
 | `expand-change-diff` | 展开一条变更的逐行 diff | 变更日志里有带 `old_content_artifact` 且有路径的条目 |
