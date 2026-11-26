@@ -1051,6 +1051,17 @@ internal static class SelfCheckRunner
 
         // 移除卡片后引用随之消失。
         viewModel.RemoveAttachment(viewModel.Attachments.Single(chip => chip.DisplayName == "notepad.exe"));
+        // 新对话必须清空草稿附件：否则旧引用会被带进新会话。
+        viewModel.InsertLocalFilePaths([@"C:\a\one.txt"]);
+        var hadChip = viewModel.HasAttachments;
+        viewModel.StartNewConversation();
+        report.Expect(
+            "新对话-清空草稿附件",
+            hadChip && !viewModel.HasAttachments && !viewModel.HasComposerNote,
+            "新对话应同时清掉附件卡片与来源说明",
+            $"之前有卡片={hadChip}, 之后={viewModel.HasAttachments}, 说明={viewModel.HasComposerNote}");
+
+        viewModel.InsertLocalFilePaths([@"C:\b\two.txt"]);
         report.Expect(
             "拖入-移除后不再引用",
             !viewModel.ComposeGoalForSubmit().Contains("notepad.exe", StringComparison.Ordinal),

@@ -62,6 +62,9 @@ public sealed partial class MainWindowViewModel
         _activeToolGroup = null;
         Transcript.Clear();
         GoalInput = string.Empty;
+        // 附件属于上一份草稿：新对话必须一起清掉，否则会带着旧引用发出去。
+        ClearAttachments();
+        ComposerNote = string.Empty;
         AfterTranscriptAppend();
     }
 
