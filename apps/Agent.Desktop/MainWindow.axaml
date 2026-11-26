@@ -1078,8 +1078,10 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               </StackPanel>
+            <!-- 列表始终占位：以前 IsVisible 绑 HasTranscript，空对话时列表被隐藏，
+                 DockPanel 里停靠底部的审批区就失去参照，位置与可见性都会异常。 -->
             <ListBox x:Name="TranscriptList" ItemsSource="{Binding TranscriptView}"
-                     IsVisible="{Binding HasTranscript}" Padding="26,18"
+                     Padding="26,18"
                      Background="Transparent" BorderThickness="0" Focusable="False"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ScrollViewer.VerticalScrollBarVisibility="Auto">

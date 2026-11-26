@@ -296,7 +296,18 @@ ScrollViewer(TranscriptScroller) 756..976
 隐藏元素仍在名称作用域里，`FindControl` 会成功。现在同时要求控件
 `IsEffectivelyVisible` 且 `Bounds.Height > 0`，输出里带上真实高度（实测 213）。
 
-## 后续（未做）''''''''''
+'## 空对话时审批区错位（2026-11-26 第九轮）
+
+`TranscriptList` 的 `IsVisible` 绑的是 `HasTranscript`。空对话时列表被隐藏，`DockPanel` 里
+停靠底部的审批区失去参照：诊断探针实测列表 `bounds=0,0,0,0`、审批面板却报 `y=379,h=213`，
+截图里则整块不绘制。
+
+改为**列表始终占位**（空态由居中覆盖层负责），审批区恢复为停在对话区底部。
+
+诊断探针 `layout-diag` 保留：一次输出 `HasTranscript/Transcript/TranscriptView/Approvals`
+与目标控件的 `bounds / IsEffectivelyVisible / 父链`，以后遇到「探针 PASS 但看不见」不必再猜。
+
+## 后续（未做）'''''''''''
 
 - 抽屉投影仍有 2737 行，可按 变更 / 工件 / Context / 审批 / 日志 再拆。
 - P1 输入侧、P2 长会话虚拟化。

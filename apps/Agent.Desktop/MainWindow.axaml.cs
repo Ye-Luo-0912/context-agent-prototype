@@ -1601,7 +1601,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample, layout-diag";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1890,6 +1890,31 @@ public partial class MainWindow : Window
                     ? $"PASS / 候选面板打开，{viewModel.SlashCandidates.Count} 项"
                     : "FAIL / 候选面板未打开";
                 code = viewModel.IsSlashSuggestOpen ? 0 : 1;
+            }
+            else if (probe == "layout-diag")
+            {
+                // 只诊断不改行为：把关键控件的几何与可见性打出来。
+                viewModel.SeedPendingApprovalForProbe();
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var panel = this.FindControl<StackPanel>("PendingApprovalPanel");
+                var list = this.FindControl<ListBox>("TranscriptList");
+                string Where(Avalonia.Controls.Control? c)
+                {
+                    if (c is null) return "null";
+                    var parent = c.Parent?.GetType().Name ?? "-";
+                    var gp = c.Parent?.Parent?.GetType().Name ?? "-";
+                    var found = Avalonia.Controls.TopLevel.GetTopLevel(c) is null ? "不在视觉树" : "在视觉树";
+                    return $"{c.GetType().Name}[{found}] bounds={c.Bounds} 可见={c.IsEffectivelyVisible} 父={parent} 祖父={gp}";
+                }
+                result = string.Join(" ‖ ",
+                    $"HasTranscript={viewModel.HasTranscript}",
+                    $"Transcript={viewModel.Transcript.Count}",
+                    $"TranscriptView={viewModel.TranscriptView.Count}",
+                    $"Approvals={viewModel.Approvals.Count}",
+                    $"面板: {Where(panel)}",
+                    $"列表: {Where(list)}");
+                code = 0;
             }
             else if (probe == "approval-layout")
             {

@@ -58,6 +58,7 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `composer-focus` | 激活窗口并聚焦输入框，核对卡片聚焦描边 | 不需要宿主 |
 | `drop-files` | 走拖放入口插入一个本机文件，核对引用卡片与提交目标 | 工作区已绑定 |
 | `tool-rows-sample` | 塞 3 条**示例**工具行（正文标注「示例」），核对折叠态信息密度 | 不需要宿主 |
+| `layout-diag` | 打印关键控件几何/可见性/父链，排查「探针 PASS 但看不见」 | 不需要宿主 |
 | `expand-change-diff` | 展开一条变更的逐行 diff | 变更日志里有带 `old_content_artifact` 且有路径的条目 |
 | `load-tool-artifact` | 把工具行的完整输出读到卡片内 | 会话里存在带 `artifact_ref` 的工具行（自动化下常返回 SKIP，改由自检覆盖） |
 
