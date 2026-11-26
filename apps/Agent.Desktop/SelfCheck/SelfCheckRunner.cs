@@ -72,154 +72,9 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "输入区主操作状态", () => CheckComposerPrimaryActionAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "回合导航", () => CheckTurnNavigationAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "窗口与底栏自适应", () => CheckWindowAndChromeFitAsync(report)).ConfigureAwait(false);
 
 
-        // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
-        var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
-        // 矮窗口紧凑输入区：来源说明收起（省高度），但不影响有内容时的判断。
-        var hintVm = new MainWindowViewModel(new QueuedUiDispatcher());
-        hintVm.InsertLocalFilePaths([@"C:\a\x.txt"]);
-        var hintShown = hintVm.IsComposerNoteVisible;
-        hintVm.IsCompactComposer = true;
-        var hintHidden = !hintVm.IsComposerNoteVisible;
-        hintVm.IsCompactComposer = false;
-        var hintBack = hintVm.IsComposerNoteVisible;
-        // 清说明要用 ConsumeDraft（发送路径），ClearAttachments 只清卡片不动说明。
-        hintVm.ConsumeDraft();
-        var noNoteNoHint = !hintVm.IsComposerNoteVisible;
-        ReleaseViewModel(hintVm);
-        report.Expect(
-            "输入区-矮窗口收起来源说明",
-            hintShown && hintHidden && hintBack && noNoteNoHint,
-            "有说明且不紧凑时显示；紧凑时收起；恢复后回来；没有说明时不显示空白",
-            $"有说明={hintShown}，紧凑收起={hintHidden}，恢复={hintBack}，无说明={noNoteNoHint}");
-
-        // 默认只平铺前 3 张，其余收敛成「+N」；展开后全部可见。
-        var foldVm = new MainWindowViewModel(new QueuedUiDispatcher());
-        foldVm.InsertLocalFilePaths([@"C:\a\1.txt", @"C:\a\2.txt", @"C:\a\3.txt", @"C:\a\4.txt", @"C:\a\5.txt"]);
-        var foldedCount = foldVm.VisibleAttachments.Count;
-        var overflowText = foldVm.AttachmentOverflowText;
-        var hasOverflow = foldVm.HasAttachmentOverflow;
-        foldVm.ToggleAttachmentsExpanded();
-        var expandedCount = foldVm.VisibleAttachments.Count;
-        var noOverflowWhenExpanded = !foldVm.HasAttachmentOverflow;
-        foldVm.ToggleAttachmentsExpanded();
-        var foldedAgain = foldVm.VisibleAttachments.Count == MainWindowViewModel.MaxVisibleAttachments;
-        ReleaseViewModel(foldVm);
-        report.Expect(
-            "附件-超过三张收敛为「+N」",
-            foldedCount == MainWindowViewModel.MaxVisibleAttachments
-            && overflowText == "+2"
-            && hasOverflow
-            && expandedCount == 5
-            && noOverflowWhenExpanded
-            && foldedAgain,
-            "默认平铺 3 张并显示 +2；展开后 5 张全显示；再点收回",
-            $"平铺={foldedCount}，溢出=\"{overflowText}\"，展开={expandedCount}，收回={foldedAgain}");
-
-        // 卡片区限高后超出部分要滚动：必须有「共 N 个引用」提示，否则用户不知道有引用被藏起来。
-        var attachVm = new MainWindowViewModel(new QueuedUiDispatcher());
-        attachVm.InsertLocalFilePaths([@"C:\a\one.txt", @"C:\a\two.txt", @"C:\a\three.txt"]);
-        var summary = attachVm.AttachmentsSummary;
-        var listed = summary.Contains("共 3 个引用", StringComparison.Ordinal)
-            && summary.Contains("one.txt", StringComparison.Ordinal)
-            && summary.Contains("three.txt", StringComparison.Ordinal);
-        attachVm.ClearAttachments();
-        var emptySummary = attachVm.AttachmentsSummary.Length == 0;
-        ReleaseViewModel(attachVm);
-        report.Expect(
-            "附件-限高后仍能看全清单",
-            listed && emptySummary,
-            "多附件时提示「共 N 个引用」并列出名字；清空后提示为空",
-            $"摘要=\"{summary}\"，清空后为空={emptySummary}");
-
-        // 提示类横幅是瞬时的：停够 8 秒撤掉，避免窄窗口一直占高度。
-        var bannerVm = new MainWindowViewModel(new QueuedUiDispatcher());
-        bannerVm.SetBannerForTests("已从快照重建（重连）。");
-        var shownNow = bannerVm.HasBannerText;
-        bannerVm.SweepStaleBanner(DateTime.UtcNow.AddSeconds(3));
-        var keptBeforeTtl = bannerVm.HasBannerText;
-        bannerVm.SweepStaleBanner(DateTime.UtcNow.AddSeconds(MainWindowViewModel.BannerTtl.TotalSeconds + 1));
-        var clearedAfterTtl = !bannerVm.HasBannerText;
-        bannerVm.SweepStaleBanner(DateTime.UtcNow.AddSeconds(30));
-        var idempotent = !bannerVm.HasBannerText;
-        ReleaseViewModel(bannerVm);
-        report.Expect(
-            "横幅-提示类到时自动撤掉",
-            shownNow && keptBeforeTtl && clearedAfterTtl && idempotent,
-            "出现即可见，3 秒内保留，超过 8 秒撤掉，重复清扫不出错",
-            $"刚出现={shownNow}，3秒仍={keptBeforeTtl}，超时后={clearedAfterTtl}，再扫={idempotent}");
-
-        // 矮窗口下审批卡切紧凑形态：长说明收起，否则会把对话区挤没。
-        var compactVm = new MainWindowViewModel(new QueuedUiDispatcher());
-        var expandedByDefault = compactVm.IsApprovalExpanded && !compactVm.IsCompactApproval;
-        compactVm.IsCompactApproval = true;
-        var compactOn = compactVm.IsCompactApproval && !compactVm.IsApprovalExpanded;
-        compactVm.IsCompactApproval = false;
-        var backToExpanded = compactVm.IsApprovalExpanded;
-        ReleaseViewModel(compactVm);
-        report.Expect(
-            "审批卡-矮窗口转紧凑形态",
-            expandedByDefault && compactOn && backToExpanded,
-            "默认展开；矮窗口紧凑（长说明收起）；恢复高度后展开",
-            $"默认展开={expandedByDefault}，紧凑={compactOn}，恢复={backToExpanded}");
-
-        // 空态块比矮窗口的可用空间高：太矮时整块收起，避免被裁成半行文字。
-        var emptyVm = new MainWindowViewModel(new QueuedUiDispatcher());
-        var shownNormal = emptyVm.ShowEmptyState;
-        emptyVm.SetEmptyStateSuppressed(true);
-        var hiddenShort = !emptyVm.ShowEmptyState;
-        emptyVm.SetEmptyStateSuppressed(false);
-        var shownAgain = emptyVm.ShowEmptyState;
-        ReleaseViewModel(emptyVm);
-        report.Expect(
-            "空态-矮窗口整块收起",
-            shownNormal && hiddenShort && shownAgain,
-            "正常高度显示空态；窗口太矮时收起；恢复高度后回来",
-            $"普通={shownNormal}，矮窗口收起={hiddenShort}，恢复={shownAgain}");
-
-        // 侧栏阈值不再写死 980：按「对话区是否够宽」决定。
-        // 900/780 时 780-56-268=456 ≥ 420，侧栏应当保留；720 时 396 < 420，应收起。
-        var sidebarVm = new MainWindowViewModel(new QueuedUiDispatcher());
-        sidebarVm.FitToWindowWidth(900);
-        var keep900 = !sidebarVm.IsSidebarCollapsed;
-        sidebarVm.FitToWindowWidth(720);
-        var collapse720 = sidebarVm.IsSidebarCollapsed;
-        sidebarVm.FitToWindowWidth(900);
-        var restore900 = !sidebarVm.IsSidebarCollapsed;
-        ReleaseViewModel(sidebarVm);
-        report.Expect(
-            "窄窗口-侧栏按需收起而非固定阈值",
-            keep900 && collapse720 && restore900,
-            "900 保留侧栏、720 收起、回到 900 恢复（自动收起的才恢复）",
-            $"900保留={keep900}，720收起={collapse720}，回900恢复={restore900}");
-
-        // 只自动让出抽屉：900/780/720 都应收起抽屉，侧栏保持打开；1600 保持打开。
-        var narrowResults = new List<bool>();
-        foreach (var width in new[] { 900d, 780d, 720d })
-        {
-            narrow.IsInspectorOpen = true;
-            narrow.FitToWindowWidth(width);
-            // 这条只验抽屉让位；侧栏行为由「按需收起而非固定阈值」单独验。
-            narrowResults.Add(!narrow.IsInspectorOpen);
-        }
-
-        narrow.FitToWindowWidth(1600);
-        var restored = narrow.IsInspectorOpen && !narrow.IsSidebarCollapsed;
-
-        // 用户自己关掉侧栏后，程序不会因为变宽而打开它。
-        var manual = new MainWindowViewModel(new QueuedUiDispatcher());
-        manual.IsSidebarCollapsed = true;
-        manual.FitToWindowWidth(1600);
-        var keptManual = manual.IsSidebarCollapsed;
-        ReleaseViewModel(manual);
-
-        report.Expect(
-            "窄窗口-只自动让出抽屉",
-            narrowResults.All(ok => ok) && restored && keptManual,
-            "900/780/720 都应自动收起抽屉；变宽恢复；不擅自打开用户关掉的侧栏",
-            $"三档={(string.Join(",", narrowResults))}，变宽恢复={restored}，侧栏保持={keptManual}");
-        ReleaseViewModel(narrow);
 
         // 守卫：断言名必须唯一（批量插入脚本用不唯一锚点时的典型症状）。
         report.Expect(
@@ -238,6 +93,165 @@ internal static class SelfCheckRunner
         output.WriteLine($"合计 {report.Results.Count} 项断言：通过 {passed}，失败 {report.Results.Count - passed}。");
 
         return report.AllPassed ? 0 : 1;
+    }
+
+    /// <summary>
+    /// 窗口尺寸自适应：窄窗口让位、矮窗口紧凑形态、提示横幅自动撤掉、附件收敛。
+    /// 这些以前直接写在 RunAsync 里，没有单条超时保护，卡住会拖死整份自检。
+    /// </summary>
+    private static async Task CheckWindowAndChromeFitAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        _ = dispatcher;
+
+        // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
+        var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 矮窗口紧凑输入区：来源说明收起（省高度），但不影响有内容时的判断。
+        var hintVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        hintVm.InsertLocalFilePaths([@"C:\a\x.txt"]);
+        var hintShown = hintVm.IsComposerNoteVisible;
+        hintVm.IsCompactComposer = true;
+        var hintHidden = !hintVm.IsComposerNoteVisible;
+        hintVm.IsCompactComposer = false;
+        var hintBack = hintVm.IsComposerNoteVisible;
+        // 清说明要用 ConsumeDraft（发送路径），ClearAttachments 只清卡片不动说明。
+        hintVm.ConsumeDraft();
+        var noNoteNoHint = !hintVm.IsComposerNoteVisible;
+        ReleaseViewModel(hintVm);
+        report.Expect(
+        "输入区-矮窗口收起来源说明",
+        hintShown && hintHidden && hintBack && noNoteNoHint,
+        "有说明且不紧凑时显示；紧凑时收起；恢复后回来；没有说明时不显示空白",
+        $"有说明={hintShown}，紧凑收起={hintHidden}，恢复={hintBack}，无说明={noNoteNoHint}");
+
+        // 默认只平铺前 3 张，其余收敛成「+N」；展开后全部可见。
+        var foldVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        foldVm.InsertLocalFilePaths([@"C:\a\1.txt", @"C:\a\2.txt", @"C:\a\3.txt", @"C:\a\4.txt", @"C:\a\5.txt"]);
+        var foldedCount = foldVm.VisibleAttachments.Count;
+        var overflowText = foldVm.AttachmentOverflowText;
+        var hasOverflow = foldVm.HasAttachmentOverflow;
+        foldVm.ToggleAttachmentsExpanded();
+        var expandedCount = foldVm.VisibleAttachments.Count;
+        var noOverflowWhenExpanded = !foldVm.HasAttachmentOverflow;
+        foldVm.ToggleAttachmentsExpanded();
+        var foldedAgain = foldVm.VisibleAttachments.Count == MainWindowViewModel.MaxVisibleAttachments;
+        ReleaseViewModel(foldVm);
+        report.Expect(
+        "附件-超过三张收敛为「+N」",
+        foldedCount == MainWindowViewModel.MaxVisibleAttachments
+        && overflowText == "+2"
+        && hasOverflow
+        && expandedCount == 5
+        && noOverflowWhenExpanded
+        && foldedAgain,
+        "默认平铺 3 张并显示 +2；展开后 5 张全显示；再点收回",
+        $"平铺={foldedCount}，溢出=\"{overflowText}\"，展开={expandedCount}，收回={foldedAgain}");
+
+        // 卡片区限高后超出部分要滚动：必须有「共 N 个引用」提示，否则用户不知道有引用被藏起来。
+        var attachVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        attachVm.InsertLocalFilePaths([@"C:\a\one.txt", @"C:\a\two.txt", @"C:\a\three.txt"]);
+        var summary = attachVm.AttachmentsSummary;
+        var listed = summary.Contains("共 3 个引用", StringComparison.Ordinal)
+        && summary.Contains("one.txt", StringComparison.Ordinal)
+        && summary.Contains("three.txt", StringComparison.Ordinal);
+        attachVm.ClearAttachments();
+        var emptySummary = attachVm.AttachmentsSummary.Length == 0;
+        ReleaseViewModel(attachVm);
+        report.Expect(
+        "附件-限高后仍能看全清单",
+        listed && emptySummary,
+        "多附件时提示「共 N 个引用」并列出名字；清空后提示为空",
+        $"摘要=\"{summary}\"，清空后为空={emptySummary}");
+
+        // 提示类横幅是瞬时的：停够 8 秒撤掉，避免窄窗口一直占高度。
+        var bannerVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        bannerVm.SetBannerForTests("已从快照重建（重连）。");
+        var shownNow = bannerVm.HasBannerText;
+        bannerVm.SweepStaleBanner(DateTime.UtcNow.AddSeconds(3));
+        var keptBeforeTtl = bannerVm.HasBannerText;
+        bannerVm.SweepStaleBanner(DateTime.UtcNow.AddSeconds(MainWindowViewModel.BannerTtl.TotalSeconds + 1));
+        var clearedAfterTtl = !bannerVm.HasBannerText;
+        bannerVm.SweepStaleBanner(DateTime.UtcNow.AddSeconds(30));
+        var idempotent = !bannerVm.HasBannerText;
+        ReleaseViewModel(bannerVm);
+        report.Expect(
+        "横幅-提示类到时自动撤掉",
+        shownNow && keptBeforeTtl && clearedAfterTtl && idempotent,
+        "出现即可见，3 秒内保留，超过 8 秒撤掉，重复清扫不出错",
+        $"刚出现={shownNow}，3秒仍={keptBeforeTtl}，超时后={clearedAfterTtl}，再扫={idempotent}");
+
+        // 矮窗口下审批卡切紧凑形态：长说明收起，否则会把对话区挤没。
+        var compactVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var expandedByDefault = compactVm.IsApprovalExpanded && !compactVm.IsCompactApproval;
+        compactVm.IsCompactApproval = true;
+        var compactOn = compactVm.IsCompactApproval && !compactVm.IsApprovalExpanded;
+        compactVm.IsCompactApproval = false;
+        var backToExpanded = compactVm.IsApprovalExpanded;
+        ReleaseViewModel(compactVm);
+        report.Expect(
+        "审批卡-矮窗口转紧凑形态",
+        expandedByDefault && compactOn && backToExpanded,
+        "默认展开；矮窗口紧凑（长说明收起）；恢复高度后展开",
+        $"默认展开={expandedByDefault}，紧凑={compactOn}，恢复={backToExpanded}");
+
+        // 空态块比矮窗口的可用空间高：太矮时整块收起，避免被裁成半行文字。
+        var emptyVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var shownNormal = emptyVm.ShowEmptyState;
+        emptyVm.SetEmptyStateSuppressed(true);
+        var hiddenShort = !emptyVm.ShowEmptyState;
+        emptyVm.SetEmptyStateSuppressed(false);
+        var shownAgain = emptyVm.ShowEmptyState;
+        ReleaseViewModel(emptyVm);
+        report.Expect(
+        "空态-矮窗口整块收起",
+        shownNormal && hiddenShort && shownAgain,
+        "正常高度显示空态；窗口太矮时收起；恢复高度后回来",
+        $"普通={shownNormal}，矮窗口收起={hiddenShort}，恢复={shownAgain}");
+
+        // 侧栏阈值不再写死 980：按「对话区是否够宽」决定。
+        // 900/780 时 780-56-268=456 ≥ 420，侧栏应当保留；720 时 396 < 420，应收起。
+        var sidebarVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        sidebarVm.FitToWindowWidth(900);
+        var keep900 = !sidebarVm.IsSidebarCollapsed;
+        sidebarVm.FitToWindowWidth(720);
+        var collapse720 = sidebarVm.IsSidebarCollapsed;
+        sidebarVm.FitToWindowWidth(900);
+        var restore900 = !sidebarVm.IsSidebarCollapsed;
+        ReleaseViewModel(sidebarVm);
+        report.Expect(
+        "窄窗口-侧栏按需收起而非固定阈值",
+        keep900 && collapse720 && restore900,
+        "900 保留侧栏、720 收起、回到 900 恢复（自动收起的才恢复）",
+        $"900保留={keep900}，720收起={collapse720}，回900恢复={restore900}");
+
+        // 只自动让出抽屉：900/780/720 都应收起抽屉，侧栏保持打开；1600 保持打开。
+        var narrowResults = new List<bool>();
+        foreach (var width in new[] { 900d, 780d, 720d })
+        {
+        narrow.IsInspectorOpen = true;
+        narrow.FitToWindowWidth(width);
+        // 这条只验抽屉让位；侧栏行为由「按需收起而非固定阈值」单独验。
+        narrowResults.Add(!narrow.IsInspectorOpen);
+        }
+
+        narrow.FitToWindowWidth(1600);
+        var restored = narrow.IsInspectorOpen && !narrow.IsSidebarCollapsed;
+
+        // 用户自己关掉侧栏后，程序不会因为变宽而打开它。
+        var manual = new MainWindowViewModel(new QueuedUiDispatcher());
+        manual.IsSidebarCollapsed = true;
+        manual.FitToWindowWidth(1600);
+        var keptManual = manual.IsSidebarCollapsed;
+        ReleaseViewModel(manual);
+
+        report.Expect(
+        "窄窗口-只自动让出抽屉",
+        narrowResults.All(ok => ok) && restored && keptManual,
+        "900/780/720 都应自动收起抽屉；变宽恢复；不擅自打开用户关掉的侧栏",
+        $"三档={(string.Join(",", narrowResults))}，变宽恢复={restored}，侧栏保持={keptManual}");
+        ReleaseViewModel(narrow);
+
+        await Task.CompletedTask.ConfigureAwait(false);
     }
 
     /// <summary>
