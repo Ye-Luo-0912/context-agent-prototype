@@ -175,7 +175,7 @@
                                          FontSize="8.5" Foreground="{StaticResource TextMuted}"
                                          VerticalAlignment="Center" MaxWidth="180"
                                          TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding OutputStatus}" />
-                              <Button Classes="ghost copy" Content="复制" FontSize="9"
+                              <Button Classes="text copy" Content="复制" 
                                       Padding="6,1" Click="OnCopyClick" Tag="{Binding CopyText}" />
                             </StackPanel>
                           </Grid>
@@ -314,6 +314,27 @@
       <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
     </Style>
     <Style Selector="Button.ghost:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
+    </Style>
+    <!-- 文字动作按钮：复制/刷新/读取/连接 这类行内动作统一字号、内边距与悬停底 -->
+    <Style Selector="Button.text">
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.text /template/ ContentPresenter">
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.text:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceRaised}" />
+    </Style>
+    <Style Selector="Button.text:pressed /template/ ContentPresenter">
       <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
     </Style>
     <!-- 图标按钮：全应用统一尺寸与圆角，不再用各处 padding 拼 -->
@@ -660,9 +681,9 @@
                     <Button Content="打开文件夹…" FontSize="11" HorizontalAlignment="Stretch"
                             Click="OnOpenProjectFolderClick" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                      <Button Classes="ghost" Content="在资源管理器中打开" FontSize="10"
+                      <Button Classes="text" Content="在资源管理器中打开" 
                               Click="OnRevealWorkspaceClick" />
-                      <Button Classes="ghost" Content="清空本项目历史" FontSize="10"
+                      <Button Classes="text" Content="清空本项目历史" 
                               Click="OnClearProjectHistoryClick" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -774,7 +795,7 @@
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="未连接：草稿会保留，发送前需要先连接宿主。" FontSize="11.5"
                          Foreground="{StaticResource StateWarningBright}" VerticalAlignment="Center" />
-              <Button Grid.Column="1" Classes="ghost" Content="连接" FontSize="11"
+              <Button Grid.Column="1" Classes="text" Content="连接" 
                       Command="{Binding ConnectCommand}" />
             </Grid>
           </Border>
@@ -925,7 +946,7 @@
                             <TextBlock Text="{Binding RequestIdLine}" FontSize="9.5"
                                        Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"
                                        ToolTip.Tip="{Binding RequestId}" />
-                            <Button Classes="ghost copy" Content="复制" FontSize="9" Padding="4,0"
+                            <Button Classes="text copy" Content="复制" 
                                     Click="OnCopyClick" Tag="{Binding RequestId}"
                                     ToolTip.Tip="复制完整请求号（应答时用来核对）" />
                           </StackPanel>
@@ -942,7 +963,7 @@
                                    FontSize="9.5" Foreground="{StaticResource TextMuted}"
                                    TextWrapping="Wrap" MaxWidth="580" />
                         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                          <Button Classes="ghost" Content="拒绝" Command="{Binding DenyCommand}" />
+                          <Button Classes="text" Content="拒绝" Command="{Binding DenyCommand}" />
                           <Button Classes="primary" Content="允许一次" Command="{Binding AllowCommand}" />
                         </StackPanel>
                       </StackPanel>
@@ -1036,7 +1057,7 @@
                                                              FontSize="13.5" LineHeight="21"
                                                              Foreground="{StaticResource TextPrimary}" />
                                         <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
-                                          <Button Classes="ghost copy" Content="复制" FontSize="10" Padding="6,1"
+                                          <Button Classes="text copy" Content="复制" 
                                                   HorizontalAlignment="Left" Click="OnCopyClick" Tag="{Binding Text}" />
                                           <!-- 入账状态只来自 user_message_accepted，不在提交时乐观显示 -->
                                           <TextBlock Grid.Column="1" Text="{Binding DeliveryText}" FontSize="9.5"
@@ -1062,7 +1083,7 @@
                                                  Foreground="{StaticResource TextSecondary}" />
                                       <TextBlock Text="{Binding TimeLabel}" FontSize="10"
                                                  Foreground="{StaticResource TextMuted}" />
-                                      <Button Classes="ghost copy" Content="复制" FontSize="10" Padding="6,1"
+                                      <Button Classes="text copy" Content="复制" 
                                               Click="OnCopyClick" Tag="{Binding Text}" />
                                     </StackPanel>
                                     <views:MarkdownView Text="{Binding Text}" />
@@ -1405,7 +1426,7 @@
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
                   <TextBlock Text="{Binding ChangesStatusText}" VerticalAlignment="Center"
                              Foreground="{StaticResource TextMuted}" FontSize="10" />
-                  <Button Classes="ghost" Content="刷新" FontSize="10" Command="{Binding RefreshChangesCommand}" />
+                  <Button Classes="text" Content="刷新" Command="{Binding RefreshChangesCommand}" />
                 </StackPanel>
                 <ScrollViewer>
                   <ItemsControl ItemsSource="{Binding ChangeGroups}">
@@ -1485,9 +1506,9 @@
                 <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
                   <TextBox Text="{Binding ArtifactReference}" PlaceholderText="工件引用…" FontSize="10.5" />
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Button Classes="ghost" Content="读取" FontSize="10" Command="{Binding ReadArtifactCommand}" />
-                    <Button Classes="ghost" Content="下一页" FontSize="10" Command="{Binding NextArtifactPageCommand}" />
-                    <Button Classes="ghost" Content="尾部" FontSize="10" Command="{Binding ReadArtifactTailCommand}" />
+                    <Button Classes="text" Content="读取" Command="{Binding ReadArtifactCommand}" />
+                    <Button Classes="text" Content="下一页" Command="{Binding NextArtifactPageCommand}" />
+                    <Button Classes="text" Content="尾部" Command="{Binding ReadArtifactTailCommand}" />
                     <Button Classes="ghost" Content="复制正文" FontSize="10"
                             IsEnabled="{Binding HasArtifactBody}"
                             Click="OnCopyClick" Tag="{Binding ArtifactBody}" />
@@ -1539,7 +1560,7 @@
                   <TextBlock Text="{Binding ContextStatusText}" VerticalAlignment="Center"
                              Foreground="{StaticResource TextMuted}" FontSize="10"
                              TextWrapping="Wrap" MaxWidth="240" />
-                  <Button Classes="ghost" Content="刷新" FontSize="10" Command="{Binding RefreshContextCommand}" />
+                  <Button Classes="text" Content="刷新" Command="{Binding RefreshContextCommand}" />
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Top" Spacing="3" Margin="0,0,0,6">
                   <TextBlock Text="{Binding ContextPulseText}" FontSize="9.5"
@@ -1613,7 +1634,7 @@
                         ToolTip.Tip="只停止本应用启动的宿主；外部启动的不处理" />
                 <StackPanel Orientation="Horizontal" Spacing="6">
                   <Button Content="重新连接" FontSize="11" Command="{Binding ConnectCommand}" />
-                  <Button Classes="ghost" Content="断开" FontSize="11" Command="{Binding DisconnectCommand}" />
+                  <Button Classes="text" Content="断开" Command="{Binding DisconnectCommand}" />
                 </StackPanel>
                 <Expander Header="诊断（底层传输）" FontSize="10">
                   <StackPanel Spacing="4">
@@ -1629,9 +1650,9 @@
                 <CheckBox Content="退出时停止本地宿主" IsChecked="{Binding StopHostsOnExit}" FontSize="11"
                           ToolTip.Tip="只停止由本应用启动的宿主；外部启动的不受影响" />
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                  <Button Classes="ghost" Content="清空回放并刷新" FontSize="10.5"
+                  <Button Classes="text" Content="清空回放并刷新" 
                           Command="{Binding ClearReplayCommand}" />
-                  <Button Classes="ghost" Content="清空本机对话数据" FontSize="10.5"
+                  <Button Classes="text" Content="清空本机对话数据" 
                           Click="OnClearLocalDataClick"
                           ToolTip.Tip="清空回放缓存、项目历史与观察索引；服务端任务不受影响" />
                 </StackPanel>
@@ -1639,7 +1660,7 @@
                   <Button Classes="ghost" Content="{Binding PruneButtonText}" FontSize="10.5"
                           Foreground="{Binding PruneButtonBrush}" Click="OnPruneHistoryClick"
                           ToolTip.Tip="删除没有本机备注的历史条目；回放缓存与服务端任务不受影响（需点两次确认）" />
-                  <Button Classes="ghost" Content="导出历史 JSON…" FontSize="10.5"
+                  <Button Classes="text" Content="导出历史 JSON…" 
                           Click="OnExportHistoryClick"
                           ToolTip.Tip="导出本机历史索引与备注；不含服务端事实" />
                 </StackPanel>
@@ -1682,11 +1703,11 @@
                     <TextBlock Text="宿主不内置联网工具：web 搜索只能通过 MCP 服务器接入。MCP 是启动参数，改完需重新连接以重启宿主。"
                                FontSize="9" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                      <Button Classes="ghost" Content="选择 MCP 配置…" FontSize="10"
+                      <Button Classes="text" Content="选择 MCP 配置…" 
                               Click="OnPickMcpConfigClick" />
-                      <Button Classes="ghost" Content="清除" FontSize="10"
+                      <Button Classes="text" Content="清除" 
                               Click="OnClearMcpConfigClick" IsVisible="{Binding HasMcpConfig}" />
-                      <Button Classes="ghost" Content="应用并重连" FontSize="10"
+                      <Button Classes="text" Content="应用并重连" 
                               Click="OnApplyMcpConfigClick" />
                     </StackPanel>
                   </StackPanel>
