@@ -1083,6 +1083,25 @@ public partial class MainWindow : Window
     private static string Trim(string text) => text.Length <= 40 ? text : text[..40] + "…";
     /// <summary>展开/收起底栏诊断信息（内联面板，不是弹出层）。</summary>
     /// <summary>展开/收起全部引用卡片（默认只平铺前几张）。</summary>
+    /// <summary>行内「…」：打开该行自己的右键菜单（右键仍然可用）。</summary>
+    private void OnConversationMoreClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button more)
+        {
+            return;
+        }
+        try
+        {
+            var row = more.FindAncestorOfType<Button>();
+            row?.ContextMenu?.Open(more);
+        }
+        catch (Exception failure)
+        {
+            // 打开菜单失败不该影响主流程（例如被别处已打开的菜单占用）。
+            Infrastructure.DesktopLog.Write("打开会话菜单失败：" + failure.Message);
+        }
+    }
+
     /// <summary>把设置页的外观选择落到当前窗口。</summary>
     private void OnThemeChangeRequested(bool light)
     {
@@ -2154,7 +2173,35 @@ public partial class MainWindow : Window
                     : "FAIL 顶部时按钮未出现";
                 code = viewModel.IsPinnedToBottom ? 1 : 0;
             }
-            else if (probe == "code-copy")
+            else if (probe == "conversation-more")
+            {
+                // 侧栏每行要有可点的「…」，且它挂着的菜单里有重命名/移除两项。
+                // 这里只核对结构，不真的 Open 菜单（Open 在探针上下会卡住事件循环）。
+                for (var wait = 0; wait < 40 && viewModel.LocalHistory.Count == 0; wait++)
+                {
+                    await Task.Delay(200).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                }
+                var more = FindById<Button>("conversation-more");
+                if (more is null)
+                {
+                    result = $"SKIP 侧栏没有会话条目（历史 {viewModel.LocalHistory.Count} 条），无法验证「…」";
+                    code = 2;
+                }
+                else
+                {
+                    var row = more.FindAncestorOfType<Button>();
+                    var menu = row?.ContextMenu;
+                    var headers = menu?.Items.OfType<MenuItem>().Select(item => item.Header as string).ToList() ?? [];
+                    var ok = headers.Count == 2
+                        && headers.Any(header => header?.Contains("重命名", StringComparison.Ordinal) == true)
+                        && headers.Any(header => header?.Contains("移除", StringComparison.Ordinal) == true);
+                    result = ok
+                        ? $"PASS 行内「…」存在，菜单={string.Join(" / ", headers)}"
+                        : $"FAIL 行内「…」={(more is null ? "无" : "有")}，菜单项=[{string.Join(",", headers)}]";
+                    code = ok ? 0 : 1;
+                }
+            }            else if (probe == "code-copy")
             {
                 // 代码块要有「复制」按钮，且点击后剪贴板拿到的是原始代码（不改写）。
                 const string sample = "```csharp\nvar x = 1;\n```";

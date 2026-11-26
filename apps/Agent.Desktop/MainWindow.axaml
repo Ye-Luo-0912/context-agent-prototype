@@ -59,7 +59,7 @@
                         HorizontalContentAlignment="Left" Click="OnOpenNodeConversationClick">
                   <Button.ContextMenu>
                     <ContextMenu>
-                      <MenuItem Header="备注…" Click="OnSetNoteClick" />
+                      <MenuItem Header="重命名…" Click="OnSetNoteClick" />
                       <MenuItem Header="从本机移除（历史与回放）" Click="OnRemoveHistoryEntryClick" />
                     </ContextMenu>
                   </Button.ContextMenu>
@@ -72,8 +72,17 @@
                       <TextBlock Grid.Column="1" Text="{Binding Goal}" FontSize="10.5"
                                  Foreground="{StaticResource TextMuted}"
                                  TextTrimming="CharacterEllipsis" MaxWidth="150" />
-                      <TextBlock Grid.Column="2" Text="{Binding TimeLabel}" FontSize="9"
-                                 Foreground="{StaticResource TextMuted}" />
+                      <!-- 时间 + 可发现的「…」放同一列：主流侧栏每行都有，不必猜右键 -->
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding TimeLabel}" FontSize="9"
+                                   Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                        <Button Content="…" FontSize="11" Padding="4,0" MinWidth="0"
+                                Background="Transparent" BorderThickness="0"
+                                Foreground="{StaticResource TextMuted}"
+                                AutomationProperties.AutomationId="conversation-more"
+                                Click="OnConversationMoreClick"
+                                ToolTip.Tip="重命名 / 从本机移除" />
+                      </StackPanel>
                     </Grid>
                     <TextBlock Text="{Binding ProjectName}" IsVisible="{Binding HasProjectLabel}" FontSize="9"
                                Foreground="{StaticResource TextMuted}" Opacity="0.75"
