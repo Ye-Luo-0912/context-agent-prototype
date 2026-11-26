@@ -124,6 +124,20 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 状态摘要里带工作区名：工作区一绑定就要跟着变，否则一直显示「未绑定工作区」。
+        var summaryVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var beforeBind = summaryVm.StatusSummary;
+        summaryVm.BindWorkspaceRootEarly(@"D:\agent-lab\ui-v19\workspace");
+        var afterBind = summaryVm.StatusSummary;
+        report.Expect(
+            "状态摘要-绑定工作区后跟着变",
+            beforeBind.Contains("未绑定工作区", StringComparison.Ordinal)
+            && afterBind.Contains("workspace", StringComparison.Ordinal)
+            && !afterBind.Contains("未绑定工作区", StringComparison.Ordinal),
+            "绑定前说未绑定；绑定后摘要里要出现工作区名",
+            $"绑定前=\"{beforeBind.Replace("\n", " / ")}\"，绑定后=\"{afterBind.Replace("\n", " / ")}\"");
+        ReleaseViewModel(summaryVm);
+
         // 设置页切换外观：必须发出切换请求（立即生效），提示里不能再出现"重启"。
         var themeVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var requested = new List<bool>();

@@ -221,6 +221,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
                 Raise(nameof(WorkspaceName));
                 Raise(nameof(HasWorkspace));
                 Raise(nameof(WorkspaceDisplay));
+                // 状态摘要里带着工作区名：不通知就会一直显示绑定前的「未绑定工作区」。
+                Raise(nameof(StatusSummary));
             }
         }
     }
