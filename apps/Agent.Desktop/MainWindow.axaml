@@ -1342,11 +1342,15 @@
             <StackPanel Spacing="4">
               <!-- 文件引用卡片：拖入/选择后出现在输入框上方，可单独移除。
                    只代表「本机文件被引用」，与宿主是否读取无关。 -->
-              <!-- 卡片区限高：附件多时不该把输入区撑到半屏，超出部分内部滚动 -->
-              <ScrollViewer IsVisible="{Binding HasAttachments}" MaxHeight="76"
-                            ToolTip.Tip="{Binding AttachmentsSummary}"
-                            VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-              <ItemsControl x:Name="composerAttachments" ItemsSource="{Binding Attachments}"
+              <!-- 卡片区：默认最多平铺 3 张，其余收敛成「+N」；悬停看全量清单 -->
+              <DockPanel IsVisible="{Binding HasAttachments}" ToolTip.Tip="{Binding AttachmentsSummary}">
+              <Button DockPanel.Dock="Right" Classes="chip" VerticalAlignment="Top"
+                      Content="{Binding AttachmentOverflowText}"
+                      IsVisible="{Binding HasAttachmentOverflow}"
+                      Click="OnToggleAttachmentsClick"
+                      AutomationProperties.AutomationId="attachments-expand"
+                      ToolTip.Tip="展开/收起全部引用" />
+              <ItemsControl x:Name="composerAttachments" ItemsSource="{Binding VisibleAttachments}"
                             Margin="0,0,0,4">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
@@ -1383,7 +1387,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              </ScrollViewer>
+              </DockPanel>
               <!-- @ 文件候选：只插本机工作区相对路径，不代表宿主已读取 -->
               <Border IsVisible="{Binding IsSlashSuggestOpen}" Background="{StaticResource SurfaceInset}"
                       BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="8"

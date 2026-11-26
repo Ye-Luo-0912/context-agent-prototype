@@ -1074,6 +1074,15 @@ public partial class MainWindow : Window
 
     private static string Trim(string text) => text.Length <= 40 ? text : text[..40] + "…";
     /// <summary>展开/收起底栏诊断信息（内联面板，不是弹出层）。</summary>
+    /// <summary>展开/收起全部引用卡片（默认只平铺前几张）。</summary>
+    private void OnToggleAttachmentsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.ToggleAttachmentsExpanded();
+        }
+    }
+
     private void OnToggleStatusDetailClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel)

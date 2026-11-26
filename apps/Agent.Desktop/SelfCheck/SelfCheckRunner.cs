@@ -76,6 +76,29 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 默认只平铺前 3 张，其余收敛成「+N」；展开后全部可见。
+        var foldVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        foldVm.InsertLocalFilePaths([@"C:\a\1.txt", @"C:\a\2.txt", @"C:\a\3.txt", @"C:\a\4.txt", @"C:\a\5.txt"]);
+        var foldedCount = foldVm.VisibleAttachments.Count;
+        var overflowText = foldVm.AttachmentOverflowText;
+        var hasOverflow = foldVm.HasAttachmentOverflow;
+        foldVm.ToggleAttachmentsExpanded();
+        var expandedCount = foldVm.VisibleAttachments.Count;
+        var noOverflowWhenExpanded = !foldVm.HasAttachmentOverflow;
+        foldVm.ToggleAttachmentsExpanded();
+        var foldedAgain = foldVm.VisibleAttachments.Count == MainWindowViewModel.MaxVisibleAttachments;
+        ReleaseViewModel(foldVm);
+        report.Expect(
+            "附件-超过三张收敛为「+N」",
+            foldedCount == MainWindowViewModel.MaxVisibleAttachments
+            && overflowText == "+2"
+            && hasOverflow
+            && expandedCount == 5
+            && noOverflowWhenExpanded
+            && foldedAgain,
+            "默认平铺 3 张并显示 +2；展开后 5 张全显示；再点收回",
+            $"平铺={foldedCount}，溢出=\"{overflowText}\"，展开={expandedCount}，收回={foldedAgain}");
+
         // 卡片区限高后超出部分要滚动：必须有「共 N 个引用」提示，否则用户不知道有引用被藏起来。
         var attachVm = new MainWindowViewModel(new QueuedUiDispatcher());
         attachVm.InsertLocalFilePaths([@"C:\a\one.txt", @"C:\a\two.txt", @"C:\a\three.txt"]);

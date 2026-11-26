@@ -207,6 +207,46 @@ public sealed partial class MainWindowViewModel
         ? string.Empty
         : $"共 {Attachments.Count} 个引用：{string.Join("、", Attachments.Select(chip => chip.DisplayName))}";
 
+    /// <summary>卡片区默认最多平铺几张：再多就收敛成「+N」，避免撑高输入区。</summary>
+    internal const int MaxVisibleAttachments = 3;
+
+    private bool _isAttachmentsExpanded;
+
+    /// <summary>是否展开全部引用（点「+N」切换）。</summary>
+    public bool IsAttachmentsExpanded
+    {
+        get => _isAttachmentsExpanded;
+        private set
+        {
+            if (Set(ref _isAttachmentsExpanded, value))
+            {
+                Raise(nameof(VisibleAttachments));
+                Raise(nameof(AttachmentOverflowText));
+                Raise(nameof(HasAttachmentOverflow));
+            }
+        }
+    }
+
+    /// <summary>平铺出来的卡片（展开时是全部）。</summary>
+    public IReadOnlyList<AttachmentChip> VisibleAttachments => _isAttachmentsExpanded
+        ? Attachments.ToList()
+        : Attachments.Take(MaxVisibleAttachments).ToList();
+
+    /// <summary>被收敛起来的数量；没有收敛时为空串。</summary>
+    public string AttachmentOverflowText
+    {
+        get
+        {
+            var hidden = Attachments.Count - VisibleAttachments.Count;
+            return hidden > 0 ? $"+{hidden}" : string.Empty;
+        }
+    }
+
+    public bool HasAttachmentOverflow => Attachments.Count > VisibleAttachments.Count;
+
+    /// <summary>点「+N」：展开全部 / 收回。</summary>
+    public void ToggleAttachmentsExpanded() => IsAttachmentsExpanded = !IsAttachmentsExpanded;
+
     private bool _isComposerFocused;
 
     /// <summary>输入框是否聚焦：整张输入卡片随之高亮，聚焦范围比 1px 输入框更清楚。</summary>
@@ -318,6 +358,9 @@ public sealed partial class MainWindowViewModel
             : "已添加本机工作区文件引用。宿主是否读取取决于工具权限。";
         Raise(nameof(HasAttachments));
         Raise(nameof(AttachmentsSummary));
+        Raise(nameof(VisibleAttachments));
+        Raise(nameof(AttachmentOverflowText));
+        Raise(nameof(HasAttachmentOverflow));
         Raise(nameof(CanSubmit));
     }
 
@@ -342,6 +385,9 @@ public sealed partial class MainWindowViewModel
         {
             Raise(nameof(HasAttachments));
         Raise(nameof(AttachmentsSummary));
+        Raise(nameof(VisibleAttachments));
+        Raise(nameof(AttachmentOverflowText));
+        Raise(nameof(HasAttachmentOverflow));
             Raise(nameof(CanSubmit));
         }
     }
@@ -384,6 +430,9 @@ public sealed partial class MainWindowViewModel
         Attachments.Clear();
         Raise(nameof(HasAttachments));
         Raise(nameof(AttachmentsSummary));
+        Raise(nameof(VisibleAttachments));
+        Raise(nameof(AttachmentOverflowText));
+        Raise(nameof(HasAttachmentOverflow));
         Raise(nameof(CanSubmit));
     }
 
