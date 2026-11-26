@@ -430,7 +430,7 @@ internal static class SelfCheckRunner
 
     /// <summary>
     /// 宿主没报告改动时，界面不得自己造一张「本轮改动」卡。
-    /// 脚本化连接的 ReadChangesAsync 一律抛异常，正好模拟「拿不到变更日志」。
+    /// 脚本化连接的 ReadChangesAsync 默认返回空清单（ChangesToReport 默认 []），
     /// </summary>
     private static async Task CheckNoInventedChangesCardAsync(SelfCheckReport report)
     {
@@ -439,10 +439,13 @@ internal static class SelfCheckRunner
         var connection = new ScriptedConnection();
         await viewModel.ConnectForTestsAsync(connection).ConfigureAwait(false);
 
+        // 必须先有一条用户行：回合结束时 FlushTurnChanges 依赖它记录的开始时间，
+        // 否则整段「读变更日志 → 判断要不要建卡」的流程根本不会跑（旧测试就是这样空转的）。
+        viewModel.AppendUserRow("（自检）改动卡不该凭空出现", "已受理，等待入账");
         connection.Push(1, """{"type":"tool_finished","output":{"tool_name":"edit.patch","ok":true,"summary":"已编辑 notes.md"}}""");
         connection.Push(2, """{"type":"turn_completed"}""");
         await WaitUntilAsync(dispatcher, () => viewModel.Transcript.OfType<TurnSummaryRow>().Any()).ConfigureAwait(false);
-        await WaitUntilAsync(dispatcher, () => false, 300).ConfigureAwait(false);
+        await WaitUntilAsync(dispatcher, () => false, 400).ConfigureAwait(false);
 
         var cards = viewModel.Transcript.OfType<ChangesSummaryRow>().Count();
         report.Expect(
