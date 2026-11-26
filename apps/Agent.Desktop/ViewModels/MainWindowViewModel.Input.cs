@@ -135,7 +135,7 @@ public sealed partial class MainWindowViewModel
                     if (status.State is InputDelivery.Applied or InputDelivery.Queued)
                     {
                         AppendUserRow(instruction);
-                        GoalInput = string.Empty;
+                        ConsumeDraft();
                         AppendLog($"纠正 {status.InputId} · {InputStateText(status.State)} · {(status.Durable ? "已持久化" : "当前运行")}");
                     }
                     else AppendNotice($"纠正处置为 {status.State}", NoticeKind.Failed);
@@ -177,7 +177,7 @@ public sealed partial class MainWindowViewModel
             case WorkSteerDisposition.Applied:
             case WorkSteerDisposition.Queued:
                 AppendUserRow(instruction);
-                GoalInput = string.Empty;
+                ConsumeDraft();
                 // 状态提示交给 user_message_accepted 的 lifecycle 事件驱动：
                 // 回执这里再写一条就会和事件行重复，且回执不携带后续状态。
                 AppendLog($"steer {receipt.Disposition} task={receipt.TaskId}");

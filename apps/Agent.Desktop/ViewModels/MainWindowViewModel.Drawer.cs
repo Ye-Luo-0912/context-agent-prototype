@@ -2308,8 +2308,7 @@ public sealed partial class MainWindowViewModel
             AppendUserRow(goal);
         }
         ClearOutstandingSubmit();
-        GoalInput = string.Empty;
-        ClearAttachments();
+        ConsumeDraft();
         await RefreshSnapshotCoreAsync(silent: true);
     }
 

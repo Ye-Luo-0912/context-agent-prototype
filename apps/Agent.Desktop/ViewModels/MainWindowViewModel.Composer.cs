@@ -353,6 +353,17 @@ public sealed partial class MainWindowViewModel
             : $"{text}\n\n引用的本机文件：\n{refs}";
     }
 
+    /// <summary>
+    /// 草稿已随一次发送交付出去（提交或插入指令）：正文、引用卡片、来源说明一起清。
+    /// 以前只在「提交」路径清，导致插入指令后旧附件还挂在那里。
+    /// </summary>
+    internal void ConsumeDraft()
+    {
+        GoalInput = string.Empty;
+        ClearAttachments();
+        ComposerNote = string.Empty;
+    }
+
     /// <summary>提交成功后清空引用卡片。</summary>
     internal void ClearAttachments()
     {

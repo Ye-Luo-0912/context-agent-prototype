@@ -1061,6 +1061,18 @@ internal static class SelfCheckRunner
             "新对话应同时清掉附件卡片与来源说明",
             $"之前有卡片={hadChip}, 之后={viewModel.HasAttachments}, 说明={viewModel.HasComposerNote}");
 
+        // 一次发送之后：正文、引用、说明都要清（提交与插入指令共用同一入口）。
+        viewModel.GoalInput = "（示例）写一个目标";
+        viewModel.InsertLocalFilePaths([@"C:\d\four.txt"]);
+        var draftHadAll = viewModel.GoalInput.Length > 0 && viewModel.HasAttachments && viewModel.HasComposerNote;
+        viewModel.ConsumeDraft();
+        report.Expect(
+            "草稿-发送后清空三样",
+            draftHadAll && viewModel.GoalInput.Length == 0
+            && !viewModel.HasAttachments && !viewModel.HasComposerNote,
+            "发送成功后正文、引用卡片、来源说明都应清空",
+            $"之前={draftHadAll}, 正文=\"{viewModel.GoalInput}\", 卡片={viewModel.HasAttachments}, 说明={viewModel.HasComposerNote}");
+
         // 切换工作区：引用属于原工作区，必须清空并说明。
         viewModel.InsertLocalFilePaths([@"C:\c\three.txt"]);
         var beforeSwitch = viewModel.HasAttachments;
