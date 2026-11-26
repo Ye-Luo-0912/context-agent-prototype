@@ -1076,6 +1076,19 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               </StackPanel>
+            <!-- 回到底部：停靠在审批区之上，不再和「允许一次」重叠 -->
+            <Border DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,4,6,4"
+                    IsVisible="{Binding !IsPinnedToBottom}">
+              <Button x:Name="JumpToBottomButton" Classes="scroll-jump"
+                      Click="OnScrollToBottomClick"
+                      AutomationProperties.AutomationId="jump-to-bottom"
+                      ToolTip.Tip="跳到最新输出并恢复跟随（End）">
+                <Path Data="M8 3 L8 14 M3 9 L8 14 L13 9"
+                      Stroke="{StaticResource TextPrimary}" StrokeThickness="2"
+                      StrokeLineCap="Round" StrokeJoin="Round"
+                      Width="16" Height="16" Stretch="None" />
+              </Button>
+            </Border>
             <!-- 列表始终占位：以前 IsVisible 绑 HasTranscript，空对话时列表被隐藏，
                  DockPanel 里停靠底部的审批区就失去参照，位置与可见性都会异常。 -->
             <Grid>
@@ -1316,20 +1329,6 @@
 
           </DockPanel>
 
-          <!-- 圆形回到底部按钮：浮在对话区右下角，不压住正文 -->
-          <Button x:Name="JumpToBottomButton" Classes="scroll-jump"
-                  HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                  Margin="0,0,30,16"
-                  IsVisible="{Binding !IsPinnedToBottom}"
-                  Click="OnScrollToBottomClick"
-                  AutomationProperties.AutomationId="jump-to-bottom"
-                  ToolTip.Tip="跳到最新输出并恢复跟随（End）">
-            <!-- 几何箭头：与主操作按钮同一套画法，避免文字字形发虚 -->
-            <Path Data="M8 3 L8 14 M3 9 L8 14 L13 9"
-                  Stroke="{StaticResource TextPrimary}" StrokeThickness="2"
-                  StrokeLineCap="Round" StrokeJoin="Round"
-                  Width="16" Height="16" Stretch="None" />
-          </Button>
         </Grid>
 
         <!-- Composer -->

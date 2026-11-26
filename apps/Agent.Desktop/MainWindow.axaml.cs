@@ -1069,6 +1069,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>把命中行滚动到可见区域。</summary>
+
     private static string Trim(string text) => text.Length <= 40 ? text : text[..40] + "…";
     /// <summary>展开/收起底栏诊断信息（内联面板，不是弹出层）。</summary>
     private void OnToggleStatusDetailClick(object? sender, RoutedEventArgs e)
@@ -1673,7 +1674,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample, tool-group-sample, rich-sample, turn-nav, layout-diag, jump-to-bottom, jump-to-bottom-hold";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample, tool-group-sample, rich-sample, turn-nav, layout-diag, jump-to-bottom, jump-to-bottom-hold, jump-with-approval";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -2100,6 +2101,47 @@ public partial class MainWindow : Window
                     ? "PASS 已停在顶部，按钮应可见（看截图）"
                     : "FAIL 顶部时按钮未出现";
                 code = viewModel.IsPinnedToBottom ? 1 : 0;
+            }
+            else if (probe == "jump-with-approval")
+            {
+                // 同时出现「待审批区」与「回到底部按钮」：核对两者不重叠。
+                viewModel.SeedPendingApprovalForProbe();
+                viewModel.SeedTranscriptRowsForProbe(200);
+                await Task.Delay(500).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                FindTranscriptScroller()?.ScrollToHome();
+                await Task.Delay(500).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var button = this.FindControl<Button>("JumpToBottomButton");
+                var allowButton = FindById<Button>("approval-allow");
+                if (button is null || allowButton is null)
+                {
+                    result = "FAIL 找不到按钮";
+                    code = 1;
+                }
+                else
+                {
+                    // 跨父级比较坐标在这个 Avalonia 版本里没有稳定接口，
+                    // 改判结构：两者都停靠在同一个 DockPanel 底部，且审批区在按钮之前
+                    // （DockPanel 先停靠的先占最底部），所以按钮一定在审批区上方。
+                    var approvalPanel = this.FindControl<StackPanel>("PendingApprovalPanel");
+                    var jumpHost = button.Parent as Avalonia.Controls.Control;
+                    var sharedDock = approvalPanel?.Parent as Avalonia.Controls.DockPanel;
+                    var sameDock = sharedDock is not null && ReferenceEquals(jumpHost?.Parent, sharedDock);
+                    var approvalDock = approvalPanel is null ? default : Avalonia.Controls.DockPanel.GetDock(approvalPanel);
+                    var jumpDock = jumpHost is null ? default : Avalonia.Controls.DockPanel.GetDock(jumpHost);
+                    var order = sharedDock is null ? -1 : sharedDock.Children.IndexOf(approvalPanel!) - sharedDock.Children.IndexOf(jumpHost!);
+                    var ok = sameDock
+                        && approvalDock == Avalonia.Controls.Dock.Bottom
+                        && jumpDock == Avalonia.Controls.Dock.Bottom
+                        && order < 0
+                        && button.IsEffectivelyVisible
+                        && allowButton.IsEffectivelyVisible;
+                    result = ok
+                        ? $"PASS 审批区与回到底部按钮同区停靠，且按钮在其上方（顺序差={order}）"
+                        : $"FAIL 同区={sameDock}，审批dock={approvalDock}，按钮dock={jumpDock}，顺序差={order}";
+                    code = ok ? 0 : 1;
+                }
             }
             else if (probe == "jump-to-bottom")
             {
