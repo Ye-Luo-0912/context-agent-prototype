@@ -870,17 +870,6 @@
       <!-- ═══ 对话区 ═══ -->
       <Grid Grid.Column="2" RowDefinitions="*,Auto" ClipToBounds="True">
         <Grid Grid.Row="0">
-          <Border VerticalAlignment="Top" Margin="26,12" Padding="12,8"
-                  Background="{StaticResource StateWarningSurface}" BorderBrush="{StaticResource StateWarningStroke}" BorderThickness="1" CornerRadius="10"
-                  IsVisible="{Binding !IsConnected}">
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Text="未连接：草稿会保留，发送前需要先连接宿主。" FontSize="11.5"
-                         Foreground="{StaticResource StateWarningBright}" VerticalAlignment="Center" />
-              <Button Grid.Column="1" Classes="text" Content="连接" 
-                      Command="{Binding ConnectCommand}" />
-            </Grid>
-          </Border>
-
           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10"
                       MaxWidth="560" IsVisible="{Binding !HasTranscript}">
             <TextBlock Text="想做点什么？" FontSize="26" FontWeight="SemiBold"
@@ -981,6 +970,20 @@
           <!-- 对话区：审批卡停靠底部、「已收起」提示停靠顶部，列表填满剩余空间。
                列表用 ListBox：自带 ScrollViewer + 虚拟化面板。 -->
           <DockPanel>
+              <!-- 未连接提示：停靠在对话区顶部参与布局。
+                   以前它是 Grid 里的浮层（VerticalAlignment=Top），会盖在正文首行上。 -->
+              <Border DockPanel.Dock="Top" IsVisible="{Binding !IsConnected}"
+                      Background="{StaticResource StateWarningSurface}"
+                      BorderBrush="{StaticResource StateWarningStroke}"
+                      BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="未连接：草稿会保留，发送前需要先连接宿主。" FontSize="10"
+                             Foreground="{StaticResource StateWarningBright}"
+                             VerticalAlignment="Center" TextWrapping="Wrap" />
+                  <Button Grid.Column="1" Classes="text" Content="连接"
+                          Command="{Binding ConnectCommand}" />
+                </Grid>
+              </Border>
               <!-- 状态横幅：重连/事件流缺口/布局预览等由宿主或连接层声明的事实，
                    以前只写进属性、界面上看不到 -->
               <Border DockPanel.Dock="Top" IsVisible="{Binding HasBannerText}"
