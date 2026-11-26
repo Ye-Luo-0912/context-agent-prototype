@@ -88,6 +88,34 @@ $mutations = @(
         期望失败 = '生命周期事件不自行建行'
     }
     [pscustomobject]@{
+        名称 = '节点会话通知'
+        文件 = 'apps/Agent.Desktop/ViewModels/Rows.cs'
+        原文 = "            Raise(nameof(HasConversations));`n            Raise(nameof(IsEmpty));"
+        改成 = ""
+        期望失败 = '节点会话-增删要通知可见性'
+    }
+    [pscustomobject]@{
+        名称 = '继续上次入口'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Transcript.cs'
+        原文 = '            var goal = last.Goal.Length > 24 ? last.Goal[..24] + "…" : last.Goal;'
+        改成 = '            var goal = string.Empty;'
+        期望失败 = '空态-继续上次入口'
+    }
+    [pscustomobject]@{
+        名称 = '上下文用量'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '            _hasRoundUsage = true;'
+        改成 = '            _hasRoundUsage = false;'
+        期望失败 = '上下文用量-如实显示最近一轮'
+    }
+    [pscustomobject]@{
+        名称 = '复制最近回复'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Transcript.cs'
+        原文 = '        .OfType<AssistantMessageRow>()' + "`n" + '        .LastOrDefault()?.Text ?? string.Empty;'
+        改成 = '        .OfType<AssistantMessageRow>()' + "`n" + '        .FirstOrDefault()?.Text ?? string.Empty;'
+        期望失败 = '键盘-复制最近一条助手回复'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'
