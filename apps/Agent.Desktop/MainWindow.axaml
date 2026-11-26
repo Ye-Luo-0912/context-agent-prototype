@@ -1331,10 +1331,16 @@
                       BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="8"
                       Padding="6,4" Margin="0,0,0,4">
                 <StackPanel Spacing="2">
+                  <!-- 标题行 + 键位提示：主流命令面板都会说明怎么操作，不用用户猜 -->
+                  <Grid ColumnDefinitions="Auto,*,Auto" Margin="6,0,6,2">
+                    <TextBlock Text="命令" FontSize="9" Foreground="{StaticResource TextMuted}" />
+                    <TextBlock Grid.Column="2" Text="↑↓ 选择 · Enter 执行 · Esc 关闭"
+                               FontSize="8.5" Foreground="{StaticResource TextMuted}" />
+                  </Grid>
                   <ItemsControl ItemsSource="{Binding SlashCandidates}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:SlashCommandRow">
-                        <Button Classes="ghost" HorizontalAlignment="Stretch" Padding="6,2"
+                        <Button Classes="row" Padding="6,2"
                                 HorizontalContentAlignment="Left" Click="OnPickSlashCandidateClick"
                                 Background="{Binding Surface}">
                           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -1355,10 +1361,15 @@
                       BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="8"
                       Padding="6,4" Margin="0,0,0,4">
                 <StackPanel Spacing="2">
+                  <Grid ColumnDefinitions="Auto,*,Auto" Margin="6,0,6,2">
+                    <TextBlock Text="文件" FontSize="9" Foreground="{StaticResource TextMuted}" />
+                    <TextBlock Grid.Column="2" Text="↑↓ 选择 · Enter 插入 · Esc 关闭"
+                               FontSize="8.5" Foreground="{StaticResource TextMuted}" />
+                  </Grid>
                   <ItemsControl ItemsSource="{Binding FileCandidates}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:FileCandidateViewModel">
-                        <Button Classes="ghost" HorizontalAlignment="Stretch" Padding="6,2"
+                        <Button Classes="row" Padding="6,2"
                                 HorizontalContentAlignment="Left" Click="OnPickFileCandidateClick"
                                 Background="{Binding Surface}">
                           <TextBlock Text="{Binding Display}" FontFamily="Consolas,monospace"

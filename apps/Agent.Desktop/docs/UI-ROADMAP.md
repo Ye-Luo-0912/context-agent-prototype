@@ -307,7 +307,21 @@ ScrollViewer(TranscriptScroller) 756..976
 诊断探针 `layout-diag` 保留：一次输出 `HasTranscript/Transcript/TranscriptView/Approvals`
 与目标控件的 `bounds / IsEffectivelyVisible / 父链`，以后遇到「探针 PASS 但看不见」不必再猜。
 
-## 后续（未做）'''''''''''
+'## 候选面板（2026-11-26 第十轮）
+
+`/` 与 `@` 两个候选面板各加：
+
+| 新增 | 内容 |
+|---|---|
+| 标题行 | 左「命令」/「文件」，右键位提示 |
+| 键位提示 | `↑↓ 选择 · Enter 执行 · Esc 关闭`（文件面板是「Enter 插入」） |
+| 行样式 | 候选行从 `ghost` 改为 `row`，与侧栏列表同一套圆角悬停 |
+
+**横幅疑问有答案（用数据而非推测）**：上一轮截图里横幅全部消失，怀疑是渲染问题。
+`layout-diag` 输出 `IsConnected=True ‖ HasBannerText=False ‖ HasAuthorityFenceText=False`——
+宿主本轮确实没上报重连或恢复栅栏，界面正确；不是横幅丢失。
+
+## 后续（未做）''''''''''''
 
 - 抽屉投影仍有 2737 行，可按 变更 / 工件 / Context / 审批 / 日志 再拆。
 - P1 输入侧、P2 长会话虚拟化。

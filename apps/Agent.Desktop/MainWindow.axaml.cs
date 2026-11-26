@@ -1909,6 +1909,10 @@ public partial class MainWindow : Window
                 }
                 result = string.Join(" ‖ ",
                     $"HasTranscript={viewModel.HasTranscript}",
+                    $"IsConnected={viewModel.IsConnected}",
+                    $"HasBannerText={viewModel.HasBannerText}",
+                    $"HasAuthorityFenceText={viewModel.HasAuthorityFenceText}",
+                    $"ContinueReason={(viewModel.AuthorityFenceText.Length > 0 ? viewModel.AuthorityFenceText : "-")}",
                     $"Transcript={viewModel.Transcript.Count}",
                     $"TranscriptView={viewModel.TranscriptView.Count}",
                     $"Approvals={viewModel.Approvals.Count}",
