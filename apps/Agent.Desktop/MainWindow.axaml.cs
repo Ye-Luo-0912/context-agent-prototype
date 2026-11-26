@@ -68,6 +68,14 @@ public partial class MainWindow : Window
         {
             // --ui-probe：进程内触发控件事件，验证「事件是否真的接到处理器」。
             // 合成鼠标点击在自动化环境里不可靠（本项目反复踩到），这里给确定答案。
+            // 工作区根从命令行已知时立刻绑定：拖入/选择的文件在握手完成前后
+            // 都应能判断「是否在工作区内」，否则会误报成外部路径。
+            if (DataContext is MainWindowViewModel workspaceViewModel
+                && AppStartup.Workspace is { Length: > 0 } cliWorkspace)
+            {
+                workspaceViewModel.BindWorkspaceRootEarly(cliWorkspace);
+            }
+
             if (!string.IsNullOrEmpty(AppStartup.UiProbe))
             {
                 // --probe-tab：由参数决定抽屉停在哪一页，不写 ui.json、不污染用户偏好。
@@ -277,6 +285,23 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             viewModel.SubmitCommand.Execute(null);
+        }
+    }
+
+    /// <summary>输入框获得/失去焦点：整张卡片描边随之变化。</summary>
+    private void OnComposerGotFocus(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.IsComposerFocused = true;
+        }
+    }
+
+    private void OnComposerLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.IsComposerFocused = false;
         }
     }
 
@@ -1567,7 +1592,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1741,6 +1766,22 @@ public partial class MainWindow : Window
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
                 }
+            }
+            else if (probe == "drop-files")
+            {
+                // 拖放「结果」核对：走与 OnComposerDrop 相同的入口，观察输入框与来源说明。
+                // OLE 传输层无法模拟，这里验证的是放置之后界面呈现的东西。
+                var workspace = AppStartup.Workspace ?? "D:\\agent-lab\\ui-v19\\workspace";
+                var file = Path.Combine(workspace, "notes.md");
+                viewModel.InsertLocalFilePaths([file]);
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var ok = viewModel.GoalInput.Contains("@", StringComparison.Ordinal)
+                    && viewModel.HasComposerNote;
+                result = ok
+                    ? $"PASS 放置后输入=\"{viewModel.GoalInput}\"，说明=\"{viewModel.ComposerNote}\""
+                    : $"FAIL 输入=\"{viewModel.GoalInput}\", HasNote={viewModel.HasComposerNote}";
+                code = ok ? 0 : 1;
             }
             else if (probe == "composer-focus")
             {

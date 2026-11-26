@@ -34,4 +34,15 @@ public sealed partial class MainWindowViewModel
     /// 不连宿主、不代表真实运行；正常启动路径不会调用。
     /// </summary>
     internal void SetTurnRunningForProbe(bool running) => TurnRunning = running;
+    /// <summary>
+    /// 在握手完成前先用命令行已知的工作区绑定一次。
+    /// 只影响「路径是否在工作区内」这类本机判断，不产生任何任务事实。
+    /// </summary>
+    internal void BindWorkspaceRootEarly(string root)
+    {
+        if (WorkspaceRoot.Length == 0 && root.Length > 0)
+        {
+            WorkspaceRoot = root;
+        }
+    }
 }

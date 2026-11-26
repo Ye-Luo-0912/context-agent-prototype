@@ -179,6 +179,25 @@ public sealed partial class MainWindowViewModel
         Raise(nameof(HasSlashCandidates));
     }
 
+    private bool _isComposerFocused;
+
+    /// <summary>输入框是否聚焦：整张输入卡片随之高亮，聚焦范围比 1px 输入框更清楚。</summary>
+    public bool IsComposerFocused
+    {
+        get => _isComposerFocused;
+        set
+        {
+            if (Set(ref _isComposerFocused, value))
+            {
+                Raise(nameof(ComposerBorderBrush));
+            }
+        }
+    }
+
+    public Avalonia.Media.IBrush ComposerBorderBrush => _isComposerFocused
+        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#4A5180"))
+        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#23252C"));
+
     private string _composerNote = string.Empty;
 
     /// <summary>

@@ -526,14 +526,15 @@
       <Setter Property="FocusAdorner" Value="{x:Null}" />
     </Style>
     <Style Selector="TextBox.composer:focus /template/ Border#PART_BorderElement">
+      <!-- 聚焦提示交给整张卡片，输入框自身不再画第二层描边 -->
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="{StaticResource AccentMuted}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="TextBox.composer:focus">
       <!-- Fluent 聚焦态会注入深色底：必须显式透明，否则卡片里出现黑框 -->
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="{StaticResource AccentMuted}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="ComboBox">
       <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
@@ -1236,7 +1237,7 @@
         <Border Grid.Row="1" Background="{StaticResource SurfacePanel}" Padding="26,10,26,12">
           <StackPanel Spacing="6">
           <Border x:Name="ComposerCard" Background="{StaticResource SurfaceCard}"
-                  BorderBrush="{StaticResource Stroke}"
+                  BorderBrush="{Binding ComposerBorderBrush}"
                   BorderThickness="1" CornerRadius="16" Padding="12,10">
             <StackPanel Spacing="4">
               <!-- @ 文件候选：只插本机工作区相对路径，不代表宿主已读取 -->
@@ -1288,6 +1289,7 @@
               <TextBox x:Name="ComposerInput" Classes="composer" Text="{Binding GoalInput}" AcceptsReturn="True"
                        MinHeight="52" MaxHeight="200" TextWrapping="Wrap" Padding="2" FontSize="13.5"
                        KeyDown="OnComposerKeyDown" TextChanged="OnComposerTextChanged"
+                       GotFocus="OnComposerGotFocus" LostFocus="OnComposerLostFocus"
                        PlaceholderText="和 Focus Agent 一起工作"
                        ToolTip.Tip="Enter 发送 · Shift+Enter 换行 · 输入 @ 选文件 · 输入 / 看命令" />
               <!-- 来源说明：拖入/选择的只是本机路径，不是宿主工件 -->
