@@ -205,7 +205,7 @@ internal sealed class ScriptedConnection : IAgentConnection
 }
 
 /// <summary>单条断言的结果：失败必须带期望与实际，不能只说「失败」。</summary>
-internal sealed record SelfCheckResult(string Name, bool Passed, string Detail);
+internal sealed record SelfCheckResult(string Name, bool Passed, string Detail, string Group = "");
 
 /// <summary>自检断言的收集器。</summary>
 internal sealed class SelfCheckReport
@@ -226,9 +226,12 @@ internal sealed class SelfCheckReport
         .Select(group => $"{group.Key} x{group.Count()}")
         .ToList();
 
-    public void Pass(string name, string detail) => _results.Add(new SelfCheckResult(name, true, detail));
+    /// <summary>当前正在跑的检查名；用于把断言分组统计。</summary>
+    public string CurrentGroup { get; set; } = "（未分组）";
 
-    public void Fail(string name, string detail) => _results.Add(new SelfCheckResult(name, false, detail));
+    public void Pass(string name, string detail) => _results.Add(new SelfCheckResult(name, true, detail, CurrentGroup));
+
+    public void Fail(string name, string detail) => _results.Add(new SelfCheckResult(name, false, detail, CurrentGroup));
 
     /// <summary>断言相等；失败时把期望与实际都写出来。</summary>
     public void Expect(string name, bool condition, string expectation, string actual)

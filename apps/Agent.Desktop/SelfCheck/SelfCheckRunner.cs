@@ -82,10 +82,28 @@ internal static class SelfCheckRunner
             report.DuplicateNames.Count == 0,
             "同一断言名不应出现多次",
             report.DuplicateNames.Count == 0 ? "无重复" : string.Join("；", report.DuplicateNames));
+        // 先按检查方法分组汇总：107 行平铺看不出"哪一类坏了"。
+        var verbose = Environment.GetEnvironmentVariable("AGENT_SELFCHECK_VERBOSE") == "1";
         output.WriteLine();
-        foreach (var result in report.Results)
+        foreach (var group in report.Results.GroupBy(result => result.Group))
         {
-            output.WriteLine($"{(result.Passed ? "PASS" : "FAIL")}  {result.Name}  ·  {result.Detail}");
+            var groupFailed = group.Count(result => !result.Passed);
+            var mark = groupFailed == 0 ? "PASS" : "FAIL";
+            output.WriteLine($"{mark}  {group.Key}  ·  {group.Count() - groupFailed}/{group.Count()}");
+        }
+
+        // 明细默认只列失败项；查细节时设 AGENT_SELFCHECK_VERBOSE=1 拿全量。
+        if (verbose || report.Results.Any(result => !result.Passed))
+        {
+            output.WriteLine();
+            foreach (var result in report.Results)
+            {
+                if (!verbose && result.Passed)
+                {
+                    continue;
+                }
+                output.WriteLine($"{(result.Passed ? "PASS" : "FAIL")}  {result.Name}  ·  {result.Detail}");
+            }
         }
 
         var passed = report.Results.Count(result => result.Passed);
@@ -260,6 +278,7 @@ internal static class SelfCheckRunner
     /// </summary>
     private static async Task GuardedAsync(TextWriter output, SelfCheckReport report, string label, Func<Task> check)
     {
+        report.CurrentGroup = label;
         output.WriteLine($">> 开始：{label}");
         var task = Task.Run(check);
         var finished = await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(15))).ConfigureAwait(false);

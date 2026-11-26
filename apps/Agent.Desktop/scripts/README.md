@@ -20,6 +20,9 @@ pwsh -File apps/Agent.Desktop/scripts/verify.ps1
 
 ## 只跑自检
 
+报告默认**按检查方法分组汇总**（34 行），失败时再列出失败明细。
+要看全部 107 条明细：设 `AGENT_SELFCHECK_VERBOSE=1` 后重跑。
+
 ```powershell
 pwsh -File apps/Agent.Desktop/scripts/self-check.ps1 [-NoBuild]
 ```
