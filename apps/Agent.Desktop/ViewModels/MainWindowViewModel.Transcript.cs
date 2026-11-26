@@ -346,6 +346,7 @@ public sealed partial class MainWindowViewModel
     public bool HasTranscript => Transcript.Count > 0;
 
 
+
     /// <summary>渲染层订阅它做自动滚动；视图不解析事件内容。</summary>
     public event EventHandler? TranscriptChanged;
 

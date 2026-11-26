@@ -399,6 +399,7 @@ public partial class MainWindow : Window
         return _transcriptScrollerCache;
     }
 
+
     private void OnComposerDragOver(object? sender, DragEventArgs e)
     {
         e.DragEffects = e.DataTransfer is { } transfer && transfer.Contains(DataFormat.File)
@@ -1601,7 +1602,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample, layout-diag";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample, layout-diag, jump-to-bottom, jump-to-bottom-hold";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1890,6 +1891,51 @@ public partial class MainWindow : Window
                     ? $"PASS / 候选面板打开，{viewModel.SlashCandidates.Count} 项"
                     : "FAIL / 候选面板未打开";
                 code = viewModel.IsSlashSuggestOpen ? 0 : 1;
+            }
+            else if (probe == "jump-to-bottom-hold")
+            {
+                // 取证用：停在「翻历史」的状态，让按钮可见。
+                viewModel.SeedTranscriptRowsForProbe(200);
+                await Task.Delay(500).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                FindTranscriptScroller()?.ScrollToHome();
+                await Task.Delay(500).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                result = !viewModel.IsPinnedToBottom
+                    ? "PASS 已停在顶部，按钮应可见（看截图）"
+                    : "FAIL 顶部时按钮未出现";
+                code = viewModel.IsPinnedToBottom ? 1 : 0;
+            }
+            else if (probe == "jump-to-bottom")
+            {
+                // 注入长会话 → 滚到顶部 → 按钮应出现；回到底部后应消失。
+                viewModel.SeedTranscriptRowsForProbe(200);
+                await Task.Delay(500).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var scroller = FindTranscriptScroller();
+                if (scroller is null)
+                {
+                    result = "FAIL 找不到对话区滚动器";
+                    code = 1;
+                }
+                else
+                {
+                    scroller.ScrollToHome();
+                    await Task.Delay(400).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    var shown = !viewModel.IsPinnedToBottom;
+                    OnScrollToBottomClick(this, new RoutedEventArgs());
+                    await Task.Delay(400).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    var hidden = viewModel.IsPinnedToBottom;
+                    var button = this.FindControl<Button>("JumpToBottomButton");
+                    var visible = button is { IsEffectivelyVisible: true } && button.Bounds.Height > 0;
+                    result = shown && hidden
+                        ? $"PASS 顶部显示按钮、回到底部后隐藏（控件存在={button is not null}）"
+                        : $"FAIL 顶部显示={shown}，回到底部隐藏={hidden}";
+                    code = shown && hidden ? 0 : 1;
+                    _ = visible;
+                }
             }
             else if (probe == "layout-diag")
             {

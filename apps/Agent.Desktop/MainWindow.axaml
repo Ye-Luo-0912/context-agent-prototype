@@ -419,6 +419,25 @@
     <Style Selector="Button.icon-chip:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{StaticResource SurfaceRaised}" />
     </Style>
+    <!-- 次要圆形按钮（回到底部等）：描边 + 暗底，不与主操作抢注意力 -->
+    <Style Selector="Button.scroll-jump">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
+    </Style>
+    <Style Selector="Button.scroll-jump /template/ ContentPresenter">
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Stroke}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.scroll-jump:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceRaised}" />
+    </Style>
     <!-- 圆形主操作：发送 / 停止共用同一位置，避免并排误点。
          用亮蓝 + 纯白几何箭头：文字字形（↑）笔画太细，抗锯齿后没有纯白像素，看起来发灰。 -->
     <Style Selector="Button.circle">
@@ -878,6 +897,7 @@
       <!-- ═══ 对话区 ═══ -->
       <Grid Grid.Column="2" RowDefinitions="*,Auto" ClipToBounds="True">
         <Grid Grid.Row="0">
+
           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10"
                       MaxWidth="560" IsVisible="{Binding !HasTranscript}">
             <TextBlock Text="想做点什么？" FontSize="26" FontWeight="SemiBold"
@@ -1270,16 +1290,19 @@
           </DockPanel>
 
           <!-- 圆形回到底部按钮：浮在对话区右下角，不压住正文 -->
-          <Button Classes="icon" Content="↓" 
-                  Width="34" Height="34" Padding="0"
-                  HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+          <Button x:Name="JumpToBottomButton" Classes="scroll-jump"
                   HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                  Margin="0,0,30,16" CornerRadius="999"
-                  Background="{StaticResource SurfaceInsetStrong}"
-                  BorderBrush="{StaticResource Stroke}" BorderThickness="1"
+                  Margin="0,0,30,16"
                   IsVisible="{Binding !IsPinnedToBottom}"
                   Click="OnScrollToBottomClick"
-                  ToolTip.Tip="跳到最新输出并恢复跟随（End）" />
+                  AutomationProperties.AutomationId="jump-to-bottom"
+                  ToolTip.Tip="跳到最新输出并恢复跟随（End）">
+            <!-- 几何箭头：与主操作按钮同一套画法，避免文字字形发虚 -->
+            <Path Data="M8 3 L8 14 M3 9 L8 14 L13 9"
+                  Stroke="{StaticResource TextPrimary}" StrokeThickness="2"
+                  StrokeLineCap="Round" StrokeJoin="Round"
+                  Width="16" Height="16" Stretch="None" />
+          </Button>
         </Grid>
 
         <!-- Composer -->

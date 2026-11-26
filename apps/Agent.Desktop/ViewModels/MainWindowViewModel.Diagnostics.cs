@@ -74,4 +74,17 @@ public sealed partial class MainWindowViewModel
         }
         SyncTranscriptView(Transcript.Count);
     }
+    /// <summary>仅供探针：塞 N 条示例行，用于核对长会话滚动与导航。</summary>
+    internal void SeedTranscriptRowsForProbe(int count)
+    {
+        for (var index = 0; index < count; index++)
+        {
+            Transcript.Add(new AssistantMessageRow
+            {
+                Text = $"示例第 {index + 1} 条，用于核对长会话滚动与「回到底部」。",
+                At = DateTime.Now,
+            });
+        }
+        SyncTranscriptView(Transcript.Count);
+    }
 }
