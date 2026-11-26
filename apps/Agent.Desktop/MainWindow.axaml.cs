@@ -1438,6 +1438,21 @@ public partial class MainWindow : Window
             this.FindControl<TextBox>("ConversationSearchBox")?.Focus();
             e.Handled = true;
         }
+        else if (control && e.KeyModifiers.HasFlag(KeyModifiers.Shift) && e.Key == Key.C)
+        {
+            // 主流习惯：不选、不点按钮也能复制最近一条回复。
+            var last = viewModel.LastAssistantText();
+            if (last.Length == 0)
+            {
+                ShowToast("还没有助手回复可复制");
+            }
+            else
+            {
+                TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(last);
+                ShowToast("已复制最近一条回复");
+            }
+            e.Handled = true;
+        }
         else if (control && e.Key == Key.K)
         {
             OpenGlobalSearch();
@@ -2238,7 +2253,31 @@ public partial class MainWindow : Window
                         : $"FAIL 行内「…」={(more is null ? "无" : "有")}，菜单项=[{string.Join(",", headers)}]";
                     code = ok ? 0 : 1;
                 }
-            }            else if (probe == "project-more")
+            }            else if (probe == "copy-last-key")
+            {
+                // 关键：真抛一次快捷键事件，验证**接线**（方法存在不等于按键接上了）。
+                viewModel.Transcript.Add(new AssistantMessageRow { Text = "（示例）这是最近一条回复" });
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                var args = new Avalonia.Input.KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Avalonia.Input.Key.C,
+                    KeyModifiers = Avalonia.Input.KeyModifiers.Control | Avalonia.Input.KeyModifiers.Shift,
+                };
+                RaiseEvent(args);
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                var toast = this.FindControl<TextBlock>("ToastText")?.Text ?? string.Empty;
+                var ok = args.Handled && toast.Contains("已复制", StringComparison.Ordinal);
+                result = ok
+                    ? $"PASS Ctrl+Shift+C 已接上，提示=\"{toast}\""
+                    : $"FAIL Handled={args.Handled}，提示=\"{toast}\"";
+                code = ok ? 0 : 1;
+            }
+            else if (probe == "project-more")
             {
                 // 项目行的「…」要能对应到置顶/切换/打开/清空这套菜单。
                 for (var wait = 0; wait < 10 && viewModel.ProjectNodes.Count == 0; wait++)

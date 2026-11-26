@@ -124,6 +124,20 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 键盘快捷复制：取"最近一条助手回复"，没有就空（不猜、不复制用户消息）。
+        var copyVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var emptyText = copyVm.LastAssistantText();
+        copyVm.Transcript.Add(new AssistantMessageRow { Text = "第一条回复" });
+        copyVm.Transcript.Add(new UserMessageRow { Text = "用户消息" });
+        copyVm.Transcript.Add(new AssistantMessageRow { Text = "第二条回复" });
+        var lastText = copyVm.LastAssistantText();
+        ReleaseViewModel(copyVm);
+        report.Expect(
+            "键盘-复制最近一条助手回复",
+            emptyText.Length == 0 && lastText == "第二条回复",
+            "没有回复时为空串；有多条时取最后一条助手消息（不是用户消息）",
+            $"空态=\"{emptyText}\"，最后=\"{lastText}\"");
+
         // 上下文用量：没有计量时明说 unavailable；有计量时给出最近一轮输入并标注窗口未报告。
         var usageVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var beforeUsage = usageVm.ContextUsageText;

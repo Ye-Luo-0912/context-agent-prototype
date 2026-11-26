@@ -67,6 +67,7 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `turn-nav` | 造 3 个回合，核对回合计数与跳转夹紧 | 不需要宿主 |
 | `turn-scroll` | 造 60 个回合并滚到顶部，核对「回合 x/y」跟随滚动 | 不需要宿主 |
 | `status-detail` | 展开底栏诊断信息（内联面板），核对计划/成本/版本 | 不需要宿主 |
+| `copy-last-key` | 真抛一次 Ctrl+Shift+C，用提示文案证明快捷键接线生效 | 不需要宿主 |
 | `project-more` | 项目行的「…」存在且菜单含置顶/切换/打开/清空 | 不需要宿主 |
 | `conversation-more` | 侧栏会话行的「…」存在且挂着重命名/移除两项（历史为空时 SKIP） | 不需要宿主 |
 | `code-copy` | 渲染一个围栏代码块，核对「复制」按钮存在且点击后状态变化 | 不需要宿主 |

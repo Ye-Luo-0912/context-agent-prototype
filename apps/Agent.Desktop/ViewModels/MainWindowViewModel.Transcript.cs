@@ -357,6 +357,14 @@ public sealed partial class MainWindowViewModel
 
     public bool HasTranscript => Transcript.Count > 0;
 
+    /// <summary>
+    /// 最近一条助手回复的正文（键盘快捷复制用）。没有就返回空串。
+    /// 只取已渲染的行，不重放事件，也不推测内容。
+    /// </summary>
+    internal string LastAssistantText() => Transcript
+        .OfType<AssistantMessageRow>()
+        .LastOrDefault()?.Text ?? string.Empty;
+
     private bool _isCompactApproval;
 
     /// <summary>
