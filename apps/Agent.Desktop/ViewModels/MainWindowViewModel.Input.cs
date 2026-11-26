@@ -134,7 +134,7 @@ public sealed partial class MainWindowViewModel
                     _unconfirmedInputs.Remove(key);
                     if (status.State is InputDelivery.Applied or InputDelivery.Queued)
                     {
-                        AppendUserRow(instruction);
+                        AppendUserRow(instruction, "指令已送达，等待宿主确认");
                         ConsumeDraft();
                         AppendLog($"纠正 {status.InputId} · {InputStateText(status.State)} · {(status.Durable ? "已持久化" : "当前运行")}");
                     }
@@ -176,7 +176,7 @@ public sealed partial class MainWindowViewModel
         {
             case WorkSteerDisposition.Applied:
             case WorkSteerDisposition.Queued:
-                AppendUserRow(instruction);
+                AppendUserRow(instruction, "指令已送达，等待宿主确认");
                 ConsumeDraft();
                 // 状态提示交给 user_message_accepted 的 lifecycle 事件驱动：
                 // 回执这里再写一条就会和事件行重复，且回执不携带后续状态。

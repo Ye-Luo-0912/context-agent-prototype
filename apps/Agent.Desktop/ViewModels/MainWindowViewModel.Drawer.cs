@@ -2305,7 +2305,7 @@ public sealed partial class MainWindowViewModel
             // 回放缓存按线程保存：一次对话的多轮内容在同一个文件里。
             _transcriptTaskId = _activeThreadId;
             RaiseCurrentTask();
-            AppendUserRow(goal);
+            AppendUserRow(goal, "已受理，等待入账");
         }
         ClearOutstandingSubmit();
         ConsumeDraft();

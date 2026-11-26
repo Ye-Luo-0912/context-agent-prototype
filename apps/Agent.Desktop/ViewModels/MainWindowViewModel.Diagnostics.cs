@@ -111,7 +111,8 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     internal void SeedRichSampleForProbe()
     {
-        Transcript.Add(new UserMessageRow { Text = "（探针示例）把 notes.md 第 2 行改成一句话，并告诉我改了什么。" });
+        // 走真实入口：用户行会带上「已受理，等待入账」这个本机可观察状态。
+        AppendUserRow("（探针示例）把 notes.md 第 2 行改成一句话，并告诉我改了什么。", "已受理，等待入账");
         Transcript.Add(new AssistantMessageRow
         {
             Text = "### 示例说明\n\n已完成示例改动，要点如下：\n\n- 第 2 行替换为一句话\n- 保留了原有标题层级\n\n```diff\n- 旧的一行\n+ 新的一行\n```\n\n正文收尾，用于核对浅色下的段落与代码块对比度。",

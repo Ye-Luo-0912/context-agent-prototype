@@ -1833,6 +1833,10 @@ public partial class MainWindow : Window
                 viewModel.SeedRichSampleForProbe();
                 await Task.Delay(600).ConfigureAwait(true);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                // 取证需要看到最早的用户行：滚到顶部。
+                FindTranscriptScroller()?.ScrollToHome();
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 var counts = string.Join(",", viewModel.Transcript.GroupBy(row => row.GetType().Name)
                     .Select(g => $"{g.Key}x{g.Count()}"));
                 result = $"PASS 已注入样本：{viewModel.Transcript.Count} 行（{counts}）";

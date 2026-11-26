@@ -1061,6 +1061,16 @@ internal static class SelfCheckRunner
             "新对话应同时清掉附件卡片与来源说明",
             $"之前有卡片={hadChip}, 之后={viewModel.HasAttachments}, 说明={viewModel.HasComposerNote}");
 
+        // 用户消息一出现就要有可读状态：本机已受理/已送达，等宿主回执。
+        viewModel.AppendUserRow("（示例）这是一条提交", "已受理，等待入账");
+        var pendingRow = viewModel.Transcript.OfType<UserMessageRow>().LastOrDefault();
+        report.Expect(
+            "用户行-创建即带投递状态",
+            pendingRow is { HasDeliveryText: true }
+            && pendingRow.DeliveryText.Contains("已受理", StringComparison.Ordinal),
+            "刚发出的用户消息不能没有任何状态",
+            $"DeliveryText=\"{pendingRow?.DeliveryText}\"");
+
         // 一次发送之后：正文、引用、说明都要清（提交与插入指令共用同一入口）。
         viewModel.GoalInput = "（示例）写一个目标";
         viewModel.InsertLocalFilePaths([@"C:\d\four.txt"]);

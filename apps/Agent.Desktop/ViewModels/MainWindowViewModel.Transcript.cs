@@ -568,7 +568,13 @@ public sealed partial class MainWindowViewModel
     }
 
 
-    private void AppendUserRow(string text)
+    /// <summary>
+    /// 追加一条用户消息。initialDelivery 是**本机已观察到的事实**：
+    /// 消息已受理/已送达，但还没收到宿主的 user_message_accepted——
+    /// 后续事件会把这行替换成 applied/consumed/archived。
+    /// 以前这里留空，用户发完看不出"到底送进去了没有"。
+    /// </summary>
+    internal void AppendUserRow(string text, string initialDelivery = "")
     {
         if (text.Length == 0)
         {
@@ -586,7 +592,7 @@ public sealed partial class MainWindowViewModel
         _turnProducedText = false;
         _activeToolGroup = null;
         _turnStartedAt = DateTime.Now;
-        var row = new UserMessageRow { Text = text };
+        var row = new UserMessageRow { Text = text, DeliveryText = initialDelivery };
         AddTranscriptRow(row);
         // 记住这一行：后续 user_message_accepted 的 applied/consumed 贴回这里。
         _pendingGoalRow = row;
