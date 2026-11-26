@@ -62,6 +62,7 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `rich-sample` | 造一份有内容的样本对话（消息/工具分组/变更卡/提示行/审批卡），用于两种外观下逐块核对可读性 | 不需要宿主 |
 | `turn-nav` | 造 3 个回合，核对回合计数与跳转夹紧 | 不需要宿主 |
 | `turn-scroll` | 造 60 个回合并滚到顶部，核对「回合 x/y」跟随滚动 | 不需要宿主 |
+| `status-flyout` | 打开底栏诊断信息浮层，核对计划/成本字段仍在 | 不需要宿主 |
 | `layout-diag` | 打印关键控件几何/可见性/父链，排查「探针 PASS 但看不见」 | 不需要宿主 |
 | `jump-to-bottom` / `jump-to-bottom-hold` | 长会话滚到顶部：核对「回到底部」出现、点击后隐藏 | 不需要宿主 |
 | `expand-change-diff` | 展开一条变更的逐行 diff | 变更日志里有带 `old_content_artifact` 且有路径的条目 |

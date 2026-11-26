@@ -1058,6 +1058,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>把命中行滚动到可见区域。</summary>
+    private static string Trim(string text) => text.Length <= 40 ? text : text[..40] + "…";
     /// <summary>回合导航：定位到上/下一个回合的首行。</summary>
     private void OnPrevTurnClick(object? sender, RoutedEventArgs e) => NavigateTurn(-1);
 
@@ -1816,6 +1817,24 @@ public partial class MainWindow : Window
                         ? $"PASS diff 已生成：{row.DiffLines.Count} 行（{row.DiffStatus}）"
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
+                }
+            }
+            else if (probe == "status-flyout")
+            {
+                // 打开底栏「诊断信息」浮层，用于核对内部字段没有丢失。
+                var info = FindById<Button>("status-detail");
+                if (info?.Flyout is null)
+                {
+                    result = "FAIL 找不到诊断信息按钮或其浮层";
+                    code = 1;
+                }
+                else
+                {
+                    info.Flyout.ShowAt(info);
+                    await Task.Delay(500).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    result = $"PASS 浮层已打开：计划=\"{Trim(viewModel.PlanText)}\"，成本=\"{Trim(viewModel.CostSummaryText)}\"";
+                    code = 0;
                 }
             }
             else if (probe == "turn-scroll")

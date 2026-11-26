@@ -1532,14 +1532,30 @@
                          Text="{Binding CancelStateText}" TextTrimming="CharacterEllipsis" MaxWidth="240"
                          VerticalAlignment="Center" />
             </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <!-- 计划与成本是诊断信息：平铺在底栏时会被截断成「计划 / open loop…」，
+                   反而看不清。收进悬停，底栏只留在场信息。 -->
+              <Button Classes="icon" Content="ℹ"
+                      AutomationProperties.AutomationId="status-detail"
+                      ToolTip.Tip="{Binding PlanText}">
+                <Button.Flyout>
+                  <Flyout Placement="Top">
+                    <StackPanel Spacing="6" MaxWidth="420">
+                      <TextBlock Text="计划 / open loops" FontSize="10"
+                                 Foreground="{StaticResource TextMuted}" />
+                      <TextBlock Text="{Binding PlanText}" FontSize="10.5" TextWrapping="Wrap" />
+                      <TextBlock Text="成本账目" FontSize="10"
+                                 Foreground="{StaticResource TextMuted}" Margin="0,6,0,0" />
+                      <TextBlock Text="{Binding CostSummaryText}" FontSize="10.5" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding AppVersion, StringFormat='版本 v{0}'}" FontSize="10"
+                                 Foreground="{StaticResource TextMuted}" Margin="0,6,0,0" />
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
               <TextBlock FontSize="10" Foreground="{StaticResource TextMuted}"
-                         ToolTip.Tip="{Binding PlanText}"
-                         Text="{Binding PlanText}" TextTrimming="CharacterEllipsis" MaxWidth="260" />
-              <TextBlock FontSize="10" Foreground="{StaticResource TextMuted}"
-                         Text="{Binding CostSummaryText}" TextTrimming="CharacterEllipsis" MaxWidth="260" />
-              <TextBlock FontSize="10" Foreground="{StaticResource TextMuted}"
-                         Text="{Binding AppVersion, StringFormat='v{0}'}" />
+                         ToolTip.Tip="成本账目（点左侧 ℹ 看完整诊断信息）"
+                         Text="{Binding CostSummaryText}" TextTrimming="CharacterEllipsis" MaxWidth="200" />
             </StackPanel>
           </Grid>
           </StackPanel>
