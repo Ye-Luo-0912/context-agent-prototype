@@ -316,6 +316,66 @@
     <Style Selector="Button.ghost:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
     </Style>
+    <!-- 图标按钮：全应用统一尺寸与圆角，不再用各处 padding 拼 -->
+    <Style Selector="Button.icon">
+      <Setter Property="Width" Value="26" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.icon /template/ ContentPresenter">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.icon:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceRaised}" />
+    </Style>
+
+    <!-- 输入区控件胶囊：文字胶囊与图标胶囊同高 26，和主操作圆钮形成一套 -->
+    <Style Selector="Button.chip">
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.chip /template/ ContentPresenter">
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource Stroke}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.chip:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceRaised}" />
+    </Style>
+    <Style Selector="Button.icon-chip">
+      <Setter Property="Width" Value="26" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.icon-chip /template/ ContentPresenter">
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource Stroke}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.icon-chip:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceRaised}" />
+    </Style>
     <!-- 圆形主操作：发送 / 停止共用同一位置，避免并排误点 -->
     <Style Selector="Button.circle">
       <Setter Property="Width" Value="34" />
@@ -448,7 +508,7 @@
                          Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
             </StackPanel>
           </Border>
-          <Button Classes="ghost" Content="⋯" FontSize="14" Padding="8,2"
+          <Button Classes="icon" Content="⋯" 
                   VerticalAlignment="Center" ToolTip.Tip="当前对话的更多操作"
                   IsVisible="{Binding HasCurrentTask}">
             <Button.Flyout>
@@ -477,10 +537,11 @@
                   IsVisible="{Binding HasPendingApprovals}">
             <TextBlock Text="{Binding PendingApprovalText}" FontSize="11" Foreground="{StaticResource StateWarningBright}" />
           </Border>
-          <Button Classes="ghost" Content="☰" FontSize="12" Click="OnToggleSidebarClick"
+          <Button Classes="icon" Content="☰" Click="OnToggleSidebarClick"
                   ToolTip.Tip="折叠 / 展开侧栏" />
-          <Button Classes="ghost" Content="刷新" FontSize="11" Command="{Binding RefreshCommand}" />
-          <Button Classes="ghost" Content="▥" FontSize="12" Padding="8,4" Click="OnToggleInspectorClick"
+          <Button Classes="icon" Content="⟳" Command="{Binding RefreshCommand}"
+                          ToolTip.Tip="刷新快照与连接状态" />
+          <Button Classes="icon" Content="▥" Click="OnToggleInspectorClick"
                   ToolTip.Tip="打开/关闭检查抽屉（Ctrl+J）；Ctrl+1…7 切页签" />
         </StackPanel>
       </Grid>
@@ -558,7 +619,7 @@
                                              TextTrimming="CharacterEllipsis" MaxWidth="250" />
                                 </StackPanel>
                               </Button>
-                              <Button Grid.Column="1" Classes="ghost" Content="✕" FontSize="9"
+                              <Button Grid.Column="1" Classes="icon" Content="✕" 
                                       Padding="6,2" VerticalAlignment="Center"
                                       Tag="{Binding Path}" Click="OnRemoveProjectClick"
                                       ToolTip.Tip="从最近项目移除" />
@@ -726,7 +787,7 @@
                            FontSize="12.5" Padding="9,7" BorderThickness="0"
                            Background="{StaticResource SurfaceCode}" CornerRadius="9"
                            PlaceholderText="搜索项目名、对话目标、本机备注…" />
-                  <Button Grid.Column="1" Classes="ghost" Content="✕" FontSize="11" Padding="8,4"
+                  <Button Grid.Column="1" Classes="icon" Content="✕" 
                           Margin="6,0,0,0" Click="OnCloseGlobalSearchClick"
                           ToolTip.Tip="关闭（Esc）" />
                 </Grid>
@@ -778,11 +839,11 @@
               <TextBlock Text="{Binding SearchStatusText}" FontSize="10"
                          Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"
                          MinWidth="46" />
-              <Button Classes="ghost" Content="↑" FontSize="11" Padding="7,2"
+              <Button Classes="icon" Content="↑" 
                       Click="OnPrevSearchHitClick" ToolTip.Tip="上一个命中" />
-              <Button Classes="ghost" Content="↓" FontSize="11" Padding="7,2"
+              <Button Classes="icon" Content="↓" 
                       Click="OnNextSearchHitClick" ToolTip.Tip="下一个命中" />
-              <Button Classes="ghost" Content="✕" FontSize="11" Padding="7,2"
+              <Button Classes="icon" Content="✕" 
                       Click="OnCloseSearchClick" ToolTip.Tip="关闭搜索（Esc）" />
             </StackPanel>
           </Border>
@@ -1043,7 +1104,7 @@
           </DockPanel>
 
           <!-- 圆形回到底部按钮：浮在对话区右下角，不压住正文 -->
-          <Button Classes="ghost" Content="↓" FontSize="14"
+          <Button Classes="icon" Content="↓" 
                   Width="34" Height="34" Padding="0"
                   HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                   HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -1112,17 +1173,19 @@
                        MinHeight="52" MaxHeight="200" TextWrapping="Wrap" Background="Transparent"
                        BorderThickness="0" Padding="2" FontSize="13.5"
                        KeyDown="OnComposerKeyDown" TextChanged="OnComposerTextChanged"
-                       PlaceholderText="描述一个新的工作目标…  Enter 发送 · Shift+Enter 换行" />
+                       PlaceholderText="和 Focus Agent 一起工作"
+                       ToolTip.Tip="Enter 发送 · Shift+Enter 换行 · 输入 @ 选文件 · 输入 / 看命令" />
               <!-- 来源说明：拖入/选择的只是本机路径，不是宿主工件 -->
               <TextBlock Text="{Binding ComposerNote}" IsVisible="{Binding HasComposerNote}"
                          FontSize="9" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
               <!-- 输入区底排：左（附件 + 权限口径） · 中（动作说明） · 右（状态 + 圆形主操作） -->
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <Button Classes="ghost" Content="＋" FontSize="14" Padding="9,3"
+                  <Button Classes="icon-chip" Content="＋"
+                          AutomationProperties.AutomationId="attach-file"
                           Click="OnAttachFileClick"
                           ToolTip.Tip="插入文件路径到目标（可选择多个）" />
-                  <Button Classes="ghost" FontSize="10.5" Padding="6,3"
+                  <Button Classes="chip"
                           Content="{Binding PermissionModeText}"
                           Foreground="{Binding PermissionModeBrush}"
                           ToolTip.Tip="权限模式：本客户端逐次代为应答，不建立长期授权">
@@ -1135,15 +1198,13 @@
                     </Button.Flyout>
                   </Button>
                 </StackPanel>
-                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="10"
-                           Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" MaxWidth="320" Margin="12,0"
-                           Text="{Binding SubmitHintText}" />
+                <!-- 中间留白：动作语义收进各自的悬停提示，不在输入区堆一行说明 -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                  <Button Classes="ghost" Content="继续" FontSize="11" Padding="8,3"
+                  <Button Classes="chip" Content="继续"
                           Command="{Binding ContinueCommand}"
-                          ToolTip.Tip="沿当前指令继续（不是新任务）" />
-                  <Border Background="{StaticResource SurfaceInsetStrong}" CornerRadius="999" Padding="8,3">
+                          ToolTip.Tip="{Binding SubmitHintText}" />
+                  <Border Height="26" Background="Transparent" CornerRadius="999" Padding="10,0"
+                          BorderBrush="{StaticResource Stroke}" BorderThickness="1">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <Ellipse Width="6" Height="6" VerticalAlignment="Center"
                                Fill="{StaticResource Accent}" />
@@ -1199,9 +1260,9 @@
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="14,10,8,6">
             <TextBlock Text="检查" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
-              <Button Classes="ghost" Content="⇔" FontSize="12" Click="OnCycleWidthClick" AutomationProperties.AutomationId="inspector-width"
+              <Button Classes="icon" Content="⇔" Click="OnCycleWidthClick" AutomationProperties.AutomationId="inspector-width"
                       ToolTip.Tip="切换抽屉宽度" />
-              <Button Classes="ghost" Content="✕" FontSize="12" Click="OnToggleInspectorClick" />
+              <Button Classes="icon" Content="✕" Click="OnToggleInspectorClick" />
             </StackPanel>
           </Grid>
           <TabControl SelectedIndex="{Binding InspectorTabIndex}" TabStripPlacement="Left">
