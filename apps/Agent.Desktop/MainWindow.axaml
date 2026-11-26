@@ -376,50 +376,61 @@
     <Style Selector="Button.icon-chip:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{StaticResource SurfaceRaised}" />
     </Style>
-    <!-- 圆形主操作：发送 / 停止共用同一位置，避免并排误点 -->
+    <!-- 圆形主操作：发送 / 停止共用同一位置，避免并排误点。
+         用亮蓝 + 纯白几何箭头：文字字形（↑）笔画太细，抗锯齿后没有纯白像素，看起来发灰。 -->
     <Style Selector="Button.circle">
-      <Setter Property="Width" Value="34" />
-      <Setter Property="Height" Value="34" />
+      <Setter Property="Width" Value="36" />
+      <Setter Property="Height" Value="36" />
       <Setter Property="Padding" Value="0" />
       <Setter Property="CornerRadius" Value="999" />
-      <Setter Property="FontSize" Value="14" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
-      <Setter Property="Background" Value="{StaticResource Accent}" />
-      <Setter Property="Foreground" Value="{StaticResource TextOnAccent}" />
+      <Setter Property="Background" Value="{StaticResource ActionPrimary}" />
     </Style>
     <Style Selector="Button.circle.danger">
-      <Setter Property="Background" Value="{StaticResource StateDanger}" />
-      <Setter Property="Foreground" Value="{StaticResource TextOnAccent}" />
+      <Setter Property="Background" Value="{StaticResource ActionPrimary}" />
     </Style>
+
     <!-- Fluent 的按钮底色由模板里的 ContentPresenter 呈现，只设 Button.Background 不生效 -->
     <Style Selector="Button.circle /template/ ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource Accent}" />
+      <Setter Property="Background" Value="{StaticResource ActionPrimary}" />
       <Setter Property="CornerRadius" Value="999" />
     </Style>
     <Style Selector="Button.circle.danger /template/ ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource StateDanger}" />
+      <Setter Property="Background" Value="{StaticResource ActionPrimary}" />
       <Setter Property="CornerRadius" Value="999" />
     </Style>
     <Style Selector="Button.circle:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource Accent}" />
-      <Setter Property="Opacity" Value="0.88" />
+      <Setter Property="Background" Value="{StaticResource ActionPrimary}" />
+      <Setter Property="Opacity" Value="0.9" />
     </Style>
     <Style Selector="Button.circle.danger:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource StateDanger}" />
-      <Setter Property="Opacity" Value="0.88" />
+      <Setter Property="Background" Value="{StaticResource ActionPrimary}" />
+      <Setter Property="Opacity" Value="0.9" />
     </Style>
-    <!-- 按下与禁用要能分辨：按下更暗，禁用明显褪色 -->
+    <!-- 按下与禁用要能分辨：按下更深，禁用明显褪色 -->
     <Style Selector="Button.circle:pressed /template/ ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource Accent}" />
-      <Setter Property="Opacity" Value="0.72" />
+      <Setter Property="Background" Value="{StaticResource ActionPrimaryPressed}" />
+      <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Button.circle.danger:pressed /template/ ContentPresenter">
-      <Setter Property="Background" Value="{StaticResource StateDanger}" />
-      <Setter Property="Opacity" Value="0.72" />
+      <Setter Property="Background" Value="{StaticResource ActionPrimaryPressed}" />
+      <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Button.circle:disabled /template/ ContentPresenter">
       <Setter Property="Opacity" Value="0.35" />
+    </Style>
+    <!-- 放在 circle 规则组最后：Avalonia 同组样式按出现顺序覆盖，
+         写在前面会被后面的 .circle 规则盖掉（曾导致蓝底配灰箭头）。 -->    <!-- 空输入：灰底 + 灰箭头。不用「亮蓝压透明度」，那会变成脏深蓝。 -->
+    <Style Selector="Button.circle.idle">
+      <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
+    </Style>
+    <Style Selector="Button.circle.idle /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
+    </Style>
+    <Style Selector="Button.circle.idle:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
+      <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Button.chip:pressed /template/ ContentPresenter">
       <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
@@ -1231,15 +1242,33 @@
                     </StackPanel>
                   </Border>
                   <!-- 空闲：发送；运行中：停止。同一位置，不会被误点 -->
-                  <Button Classes="circle" Content="{Binding PrimaryActionGlyph}"
+                  <Button Classes="circle"
                           ToolTip.Tip="{Binding PrimaryActionToolTip}"
                           Command="{Binding SubmitCommand}"
-                          IsVisible="{Binding !TurnRunning}" />
-                  <Button Classes="circle danger" Content="{Binding PrimaryActionGlyph}"
+                          IsVisible="{Binding CanSubmit}">
+                    <!-- 几何箭头：2px 白色描边，抗锯齿后仍是纯白 -->
+                    <Path Data="M8 15 L8 4 M3 9 L8 4 L13 9"
+                          Stroke="{StaticResource ActionOnPrimary}" StrokeThickness="2"
+                          StrokeLineCap="Round" StrokeJoin="Round"
+                          Width="16" Height="16" Stretch="None" />
+                  </Button>
+                  <Button Classes="circle idle" IsHitTestVisible="False"
+                          ToolTip.Tip="输入内容后才能发送"
+                          IsVisible="{Binding !CanSubmit}">
+                    <Path Data="M8 15 L8 4 M3 9 L8 4 L13 9"
+                          Stroke="{StaticResource TextMuted}" StrokeThickness="2"
+                          StrokeLineCap="Round" StrokeJoin="Round"
+                          Width="16" Height="16" Stretch="None" />
+                  </Button>
+                  <Button Classes="circle danger"
                           AutomationProperties.AutomationId="stop-turn"
                           ToolTip.Tip="{Binding PrimaryActionToolTip}"
                           Command="{Binding CancelCommand}"
-                          IsVisible="{Binding TurnRunning}" />
+                          IsVisible="{Binding TurnRunning}">
+                    <!-- 停止：实心方块，和箭头的视觉重量一致 -->
+                    <Rectangle Width="11" Height="11" RadiusX="2" RadiusY="2"
+                               Fill="{StaticResource ActionOnPrimary}" />
+                  </Button>
                 </StackPanel>
               </Grid>
             </StackPanel>

@@ -1061,6 +1061,27 @@ internal static class SelfCheckRunner
         viewModel.PermissionMode = 2;
         var fullBrush = viewModel.PermissionModeBrush.ToString();
         report.Expect(
+            "主操作-空输入不可发送",
+            !viewModel.CanSubmit,
+            "输入为空时主操作应显示为不可发送（灰底），而不是把亮蓝压暗",
+            $"CanSubmit={viewModel.CanSubmit}");
+
+        viewModel.GoalInput = "写一个测试";
+        report.Expect(
+            "主操作-有内容可发送",
+            viewModel.CanSubmit,
+            "有内容且不在运行时主操作应可发送（亮蓝）",
+            $"CanSubmit={viewModel.CanSubmit}, 输入=\"{viewModel.GoalInput}\"");
+
+        viewModel.SetTurnRunningForProbe(true);
+        report.Expect(
+            "主操作-运行中不可发送",
+            !viewModel.CanSubmit && viewModel.PrimaryActionGlyph == "■",
+            "运行中主操作应变成停止，且不再是可发送态",
+            $"CanSubmit={viewModel.CanSubmit}, Glyph={viewModel.PrimaryActionGlyph}");
+        viewModel.SetTurnRunningForProbe(false);
+
+        report.Expect(
             "主操作-权限有颜色区分",
             !string.Equals(askBrush, fullBrush, StringComparison.Ordinal)
             && viewModel.PermissionModeText.Contains("完全访问", StringComparison.Ordinal),

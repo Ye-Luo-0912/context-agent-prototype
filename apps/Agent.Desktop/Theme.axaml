@@ -58,6 +58,10 @@
   <Color x:Key="AliasLabelSecondary">#9AA0A8</Color>
   <Color x:Key="AliasLabelTertiary">#7A8089</Color>
   <Color x:Key="AliasLabelOnBrand">#10121A</Color>
+  <!-- 主操作专用：亮蓝 + 纯白，和参考实现一致；与通用 Accent（淡紫）分开 -->
+  <Color x:Key="AliasActionPrimary">#3D7EFF</Color>
+  <Color x:Key="AliasActionPrimaryPressed">#2F66D8</Color>
+  <Color x:Key="AliasActionOnPrimary">#FFFFFF</Color>
 
   <!-- 品牌与状态 -->
   <Color x:Key="AliasBrandPrimary">#7C8CFF</Color>
@@ -89,6 +93,9 @@
   <SolidColorBrush x:Key="TextOnAccent" Color="{DynamicResource AliasLabelOnBrand}" />
 
   <SolidColorBrush x:Key="Accent" Color="{DynamicResource AliasBrandPrimary}" />
+  <SolidColorBrush x:Key="ActionPrimary" Color="{DynamicResource AliasActionPrimary}" />
+  <SolidColorBrush x:Key="ActionPrimaryPressed" Color="{DynamicResource AliasActionPrimaryPressed}" />
+  <SolidColorBrush x:Key="ActionOnPrimary" Color="{DynamicResource AliasActionOnPrimary}" />
   <SolidColorBrush x:Key="AccentMuted" Color="{DynamicResource PaletteIndigo600}" />
   <SolidColorBrush x:Key="StateWarning" Color="{DynamicResource AliasStateWarnPrimary}" />
   <SolidColorBrush x:Key="StateWarningBright" Color="{DynamicResource AliasStateWarnLabel}" />

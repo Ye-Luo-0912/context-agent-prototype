@@ -140,6 +140,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
                 Raise(nameof(SubmitHintText));
                 Raise(nameof(PrimaryActionGlyph));
                 Raise(nameof(PrimaryActionToolTip));
+                Raise(nameof(CanSubmit));
             }
         }
     }
@@ -150,6 +151,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     /// 两种状态共用一个位置，避免「发送」和「停止」并排导致误点。
     /// </summary>
     public string PrimaryActionGlyph => TurnRunning ? "■" : "↑";
+
+    /// <summary>
+    /// 主操作是否可发送：有内容且没有在跑。
+    /// 用它区分「亮蓝可点」与「灰底不可点」两个独立外观，
+    /// 而不是把亮蓝整体压到 35% 透明度——那会变成脏的深蓝。
+    /// </summary>
+    public bool CanSubmit => !TurnRunning && GoalInput.Trim().Length > 0;
 
     public string PrimaryActionToolTip => TurnRunning
         ? "请求取消当前回合（等价于 /stop）"
@@ -956,6 +964,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             if (Set(ref _goalInput, value))
             {
                 AsyncCommands.RaiseCanExecute();
+                Raise(nameof(CanSubmit));
             }
         }
     }
