@@ -22,6 +22,14 @@ public partial class MainWindow : Window
         Closing += (_, _) => SaveWindowPreferences();
         // 窄窗口下优先保住对话区（见 OnWindowSizeChanged）。
         HookNarrowWindowGuard();
+        // 设置页切换外观时立即换字典，不重启。
+        DataContextChanged += (_, _) =>
+        {
+            if (DataContext is MainWindowViewModel themeViewModel)
+            {
+                themeViewModel.ThemeChangeRequested += OnThemeChangeRequested;
+            }
+        };
         // TextBox 的类处理器会先把 Enter 标记为已处理（AcceptsReturn），
         // 因此必须用 handledEventsToo 在隧道阶段抢在它的默认行为之前发送。
         this.AddHandler(
@@ -1075,6 +1083,15 @@ public partial class MainWindow : Window
     private static string Trim(string text) => text.Length <= 40 ? text : text[..40] + "…";
     /// <summary>展开/收起底栏诊断信息（内联面板，不是弹出层）。</summary>
     /// <summary>展开/收起全部引用卡片（默认只平铺前几张）。</summary>
+    /// <summary>把设置页的外观选择落到当前窗口。</summary>
+    private void OnThemeChangeRequested(bool light)
+    {
+        if (Avalonia.Application.Current is App app)
+        {
+            app.SwitchTheme(light);
+        }
+    }
+
     private void OnToggleAttachmentsClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MainWindowViewModel viewModel)
@@ -1691,7 +1708,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, drop-many-files, tool-rows-sample, tool-group-sample, rich-sample, turn-nav, layout-diag, jump-to-bottom, jump-to-bottom-hold, jump-with-approval";
+        const string knownActions = "approval-layout, banner-ttl, composer-features, composer-focus, composer-ready, composer-running, cycle-inspector-width, drop-files, drop-many-files, expand-change-diff, fence-blocked, fence-released, file-suggest, file-suggest-open, jump-to-bottom, jump-to-bottom-hold, jump-with-approval, layout-diag, load-tool-artifact, menu-open, rich-sample, slash-suggest-open, slash-suggest-select, status-detail, stop-turn, theme-setting, theme-switch, toggle-change-group, toggle-log-filter, toggle-tool-row, tool-group-sample, tool-rows-sample, transcript-bench, transcript-host-diag, turn-nav, turn-scroll";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -2137,6 +2154,31 @@ public partial class MainWindow : Window
                     : "FAIL 顶部时按钮未出现";
                 code = viewModel.IsPinnedToBottom ? 1 : 0;
             }
+            else if (probe == "theme-setting")
+            {
+                // 走用户真实路径：设置页的外观下拉（ThemeIndex）应当立即生效并记住。
+                var card = this.FindControl<Border>("ComposerCard");
+                string ColorOf(Border? target) => target?.Background is Avalonia.Media.ISolidColorBrush brush
+                    ? brush.Color.ToString()
+                    : "(非纯色)";
+
+                var before = ColorOf(card);
+                var noteBefore = viewModel.ThemeNote;
+                viewModel.ThemeIndex = 1;
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var after = ColorOf(card);
+                var saved = Infrastructure.UiPreferences.Load().Theme;
+                var noteAfter = viewModel.ThemeNote;
+                var ok = before != after
+                    && saved == "light"
+                    && noteAfter.Contains("立即生效", StringComparison.Ordinal)
+                    && !noteAfter.Contains("重启", StringComparison.Ordinal);
+                result = ok
+                    ? $"PASS 设置页切换立即生效：{before} → {after}，已存 {saved}，提示=\"{noteAfter}\""
+                    : $"FAIL 切换前={before}，切换后={after}，已存={saved}，提示=\"{noteAfter}\"（原=\"{noteBefore}\"）";
+                code = ok ? 0 : 1;
+            }
             else if (probe == "theme-switch")
             {
                 // 试点：运行时切外观，核对代表控件的**实际笔刷**是否跟着变。
@@ -2156,7 +2198,7 @@ public partial class MainWindow : Window
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 if (Avalonia.Application.Current is App app)
                 {
-                    app.SwitchThemeForProbe(true);
+                    app.SwitchTheme(true);
                 }
                 await Task.Delay(500).ConfigureAwait(true);
                 // VM 上算好的笔刷不会随字典变化，得显式刷新。

@@ -34,10 +34,10 @@ public class App : Application
     /// 因此目前切换需要重启，界面上会明确这么写。
     /// </summary>
     /// <summary>
-    /// 试点：运行时切换外观。只对用 DynamicResource 引用的控件生效；
-    /// 仍用 StaticResource 的地方保持旧值（这正是需要评估的工作量）。
+    /// 运行时切换外观（不重启）：换字典 + 切 Fluent 主题变体。
+    /// XAML 里的 StaticResource 会随变体重新解析；C# 里算好的笔刷由 VM 自己刷新。
     /// </summary>
-    internal void SwitchThemeForProbe(bool light)
+    internal void SwitchTheme(bool light)
     {
         AppTheme.IsLight = light;
         RequestedThemeVariant = light ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;

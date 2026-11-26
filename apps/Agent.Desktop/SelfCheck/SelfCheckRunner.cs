@@ -124,6 +124,27 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 设置页切换外观：必须发出切换请求（立即生效），提示里不能再出现"重启"。
+        var themeVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var requested = new List<bool>();
+        themeVm.ThemeChangeRequested += light => requested.Add(light);
+        themeVm.ThemeIndex = 1;
+        var askedLight = requested.Count == 1 && requested[0];
+        var noteLight = themeVm.ThemeNote;
+        themeVm.ThemeIndex = 0;
+        var askedDark = requested.Count == 2 && !requested[1];
+        var noteDark = themeVm.ThemeNote;
+        ReleaseViewModel(themeVm);
+        report.Expect(
+            "外观-切换立即生效且提示不再要求重启",
+            askedLight && askedDark
+            && noteLight.Contains("立即生效", StringComparison.Ordinal)
+            && noteDark.Contains("立即生效", StringComparison.Ordinal)
+            && !noteLight.Contains("重启", StringComparison.Ordinal)
+            && !noteDark.Contains("重启", StringComparison.Ordinal),
+            "选浅色/深色都要发出切换请求，且文案说明立即生效、不再提重启",
+            $"请求={string.Join(",", requested)}，浅色提示=\"{noteLight}\"，深色提示=\"{noteDark}\"");
+
         // 矮窗口紧凑输入区：来源说明收起（省高度），但不影响有内容时的判断。
         var hintVm = new MainWindowViewModel(new QueuedUiDispatcher());
         hintVm.InsertLocalFilePaths([@"C:\a\x.txt"]);

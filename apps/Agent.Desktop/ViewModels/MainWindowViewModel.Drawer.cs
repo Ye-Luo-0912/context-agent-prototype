@@ -341,7 +341,7 @@ public sealed partial class MainWindowViewModel
 
 
     /// <summary>外观选项。切换后需要重启，界面会写明这一点。</summary>
-    public IReadOnlyList<string> ThemeModes { get; } = ["深色", "浅色（重启后生效）"];
+    public IReadOnlyList<string> ThemeModes { get; } = ["深色", "浅色"];
 
     private int _themeIndex = Infrastructure.AppTheme.IsLight ? 1 : 0;
 
@@ -352,15 +352,23 @@ public sealed partial class MainWindowViewModel
         {
             if (Set(ref _themeIndex, value))
             {
-                Infrastructure.UiPreferences.SaveTheme(value == 1 ? "light" : "dark");
+                var light = value == 1;
+                Infrastructure.UiPreferences.SaveTheme(light ? "light" : "dark");
+                // 立即生效：由视图去换字典（VM 不直接依赖 App 类型）。
+                ThemeChangeRequested?.Invoke(light);
+                // C# 里算好的笔刷不会随字典变化，切换后自己刷一遍。
+                RefreshThemeDependentBrushes();
                 Raise(nameof(ThemeNote));
             }
         }
     }
 
+    /// <summary>外观切换请求：由视图订阅并执行真正的换字典。</summary>
+    internal event Action<bool>? ThemeChangeRequested;
+
     public string ThemeNote => _themeIndex == 1
-        ? "已保存：下次启动使用浅色。当前窗口仍是深色，重启后切换。"
-        : "已保存：下次启动使用深色。";
+        ? "已切换为浅色（立即生效，已记住）。"
+        : "已切换为深色（立即生效，已记住）。";
 
     private bool AutoAllows(PendingApprovalSnapshot entry) => _permissionMode switch
     {

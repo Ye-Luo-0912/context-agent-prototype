@@ -1859,7 +1859,7 @@
             </TabItem>
             <TabItem Header="状态">
               <StackPanel Spacing="0">
-              <!-- 外观：切换后需重启（界面用 StaticResource，热切换要改 DynamicResource） -->
+              <!-- 外观：切换立即生效并记住（XAML 资源随主题变体重新解析，C# 笔刷由 VM 刷新） -->
               <Border Margin="10,6,10,0" Padding="10,8"
                       Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusSmall}">
                 <StackPanel Spacing="6">
