@@ -65,6 +65,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "完整输出读到卡片", () => CheckToolArtifactInlineAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "@ 文件候选解析", () => CheckFileSuggestionAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "斜杠命令与拖入路径", () => CheckComposerInputAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "草稿生命周期", () => CheckComposerDraftAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "长会话有界保留", () => CheckBoundedTranscriptAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "提交受阻说明", () => CheckContinueBlockAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "输入区主操作状态", () => CheckComposerPrimaryActionAsync(report)).ConfigureAwait(false);
@@ -1057,6 +1058,62 @@ internal static class SelfCheckRunner
     }
 
     /// <summary>
+    /// 草稿生命周期：新对话要清附件、发送后要清三样、切换工作区要清原引用。
+    /// 这些是「输入区之外」的状态变化，以前混在输入解析的检查里。
+    /// </summary>
+    private static async Task CheckComposerDraftAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+
+        // 新对话必须清空草稿附件：否则旧引用会被带进新会话。
+        viewModel.InsertLocalFilePaths([@"C:\a\one.txt"]);
+        var hadChip = viewModel.HasAttachments;
+        viewModel.StartNewConversation();
+        report.Expect(
+        "新对话-清空草稿附件",
+        hadChip && !viewModel.HasAttachments && !viewModel.HasComposerNote,
+        "新对话应同时清掉附件卡片与来源说明",
+        $"之前有卡片={hadChip}, 之后={viewModel.HasAttachments}, 说明={viewModel.HasComposerNote}");
+
+        // 用户消息一出现就要有可读状态：本机已受理/已送达，等宿主回执。
+        viewModel.AppendUserRow("（示例）这是一条提交", "已受理，等待入账");
+        var pendingRow = viewModel.Transcript.OfType<UserMessageRow>().LastOrDefault();
+        report.Expect(
+        "用户行-创建即带投递状态",
+        pendingRow is { HasDeliveryText: true }
+        && pendingRow.DeliveryText.Contains("已受理", StringComparison.Ordinal),
+        "刚发出的用户消息不能没有任何状态",
+        $"DeliveryText=\"{pendingRow?.DeliveryText}\"");
+
+        // 一次发送之后：正文、引用、说明都要清（提交与插入指令共用同一入口）。
+        viewModel.GoalInput = "（示例）写一个目标";
+        viewModel.InsertLocalFilePaths([@"C:\d\four.txt"]);
+        var draftHadAll = viewModel.GoalInput.Length > 0 && viewModel.HasAttachments && viewModel.HasComposerNote;
+        viewModel.ConsumeDraft();
+        report.Expect(
+        "草稿-发送后清空三样",
+        draftHadAll && viewModel.GoalInput.Length == 0
+        && !viewModel.HasAttachments && !viewModel.HasComposerNote,
+        "发送成功后正文、引用卡片、来源说明都应清空",
+        $"之前={draftHadAll}, 正文=\"{viewModel.GoalInput}\", 卡片={viewModel.HasAttachments}, 说明={viewModel.HasComposerNote}");
+
+        // 切换工作区：引用属于原工作区，必须清空并说明。
+        viewModel.InsertLocalFilePaths([@"C:\c\three.txt"]);
+        var beforeSwitch = viewModel.HasAttachments;
+        viewModel.ResetDraftForWorkspaceSwitch();
+        report.Expect(
+        "切换工作区-清空原引用并说明",
+        beforeSwitch && !viewModel.HasAttachments
+        && viewModel.ComposerNote.Contains("已切换工作区", StringComparison.Ordinal),
+        "切换工作区后旧引用不能留，并要说明为什么清掉",
+        $"之前={beforeSwitch}, 之后={viewModel.HasAttachments}, 说明=\"{viewModel.ComposerNote}\"");
+
+        ReleaseViewModel(viewModel);
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// 斜杠命令只在「整段就是命令」时生效；拖入/选择的本机路径必须标成本机引用。
     /// </summary>
     private static async Task CheckComposerInputAsync(SelfCheckReport report)
@@ -1182,55 +1239,19 @@ internal static class SelfCheckRunner
 
         // 移除卡片后引用随之消失。
         viewModel.RemoveAttachment(viewModel.Attachments.Single(chip => chip.DisplayName == "notepad.exe"));
-        // 新对话必须清空草稿附件：否则旧引用会被带进新会话。
-        viewModel.InsertLocalFilePaths([@"C:\a\one.txt"]);
-        var hadChip = viewModel.HasAttachments;
-        viewModel.StartNewConversation();
-        report.Expect(
-            "新对话-清空草稿附件",
-            hadChip && !viewModel.HasAttachments && !viewModel.HasComposerNote,
-            "新对话应同时清掉附件卡片与来源说明",
-            $"之前有卡片={hadChip}, 之后={viewModel.HasAttachments}, 说明={viewModel.HasComposerNote}");
-
-        // 用户消息一出现就要有可读状态：本机已受理/已送达，等宿主回执。
-        viewModel.AppendUserRow("（示例）这是一条提交", "已受理，等待入账");
-        var pendingRow = viewModel.Transcript.OfType<UserMessageRow>().LastOrDefault();
-        report.Expect(
-            "用户行-创建即带投递状态",
-            pendingRow is { HasDeliveryText: true }
-            && pendingRow.DeliveryText.Contains("已受理", StringComparison.Ordinal),
-            "刚发出的用户消息不能没有任何状态",
-            $"DeliveryText=\"{pendingRow?.DeliveryText}\"");
-
-        // 一次发送之后：正文、引用、说明都要清（提交与插入指令共用同一入口）。
-        viewModel.GoalInput = "（示例）写一个目标";
-        viewModel.InsertLocalFilePaths([@"C:\d\four.txt"]);
-        var draftHadAll = viewModel.GoalInput.Length > 0 && viewModel.HasAttachments && viewModel.HasComposerNote;
-        viewModel.ConsumeDraft();
-        report.Expect(
-            "草稿-发送后清空三样",
-            draftHadAll && viewModel.GoalInput.Length == 0
-            && !viewModel.HasAttachments && !viewModel.HasComposerNote,
-            "发送成功后正文、引用卡片、来源说明都应清空",
-            $"之前={draftHadAll}, 正文=\"{viewModel.GoalInput}\", 卡片={viewModel.HasAttachments}, 说明={viewModel.HasComposerNote}");
-
-        // 切换工作区：引用属于原工作区，必须清空并说明。
-        viewModel.InsertLocalFilePaths([@"C:\c\three.txt"]);
-        var beforeSwitch = viewModel.HasAttachments;
-        viewModel.ResetDraftForWorkspaceSwitch();
-        report.Expect(
-            "切换工作区-清空原引用并说明",
-            beforeSwitch && !viewModel.HasAttachments
-            && viewModel.ComposerNote.Contains("已切换工作区", StringComparison.Ordinal),
-            "切换工作区后旧引用不能留，并要说明为什么清掉",
-            $"之前={beforeSwitch}, 之后={viewModel.HasAttachments}, 说明=\"{viewModel.ComposerNote}\"");
-
+        // 移除卡片后，提交目标里不能再出现这条引用。
+        // 旧写法是「插入一个文件、却检查 notepad.exe 不存在」——永远为真，等于没测。
         viewModel.InsertLocalFilePaths([@"C:\b\two.txt"]);
+        var chipBeforeRemove = viewModel.Attachments.Count;
+        var removedRef = viewModel.Attachments[0].Reference;
+        viewModel.RemoveAttachment(viewModel.Attachments[0]);
+        var goalAfterRemove = viewModel.ComposeGoalForSubmit();
         report.Expect(
             "拖入-移除后不再引用",
-            !viewModel.ComposeGoalForSubmit().Contains("notepad.exe", StringComparison.Ordinal),
+            chipBeforeRemove > viewModel.Attachments.Count
+            && !goalAfterRemove.Contains(removedRef, StringComparison.Ordinal),
             "移除卡片后提交目标不应再含该引用",
-            $"卡片={viewModel.Attachments.Count}");
+            $"之前={chipBeforeRemove}, 之后={viewModel.Attachments.Count}, 仍含={goalAfterRemove.Contains(removedRef, StringComparison.Ordinal)}");
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
