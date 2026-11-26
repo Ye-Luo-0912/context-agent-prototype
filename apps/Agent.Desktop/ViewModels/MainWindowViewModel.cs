@@ -138,10 +138,30 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             if (Set(ref _turnRunning, value))
             {
                 Raise(nameof(SubmitHintText));
+                Raise(nameof(PrimaryActionGlyph));
+                Raise(nameof(PrimaryActionToolTip));
             }
         }
     }
 
+
+    /// <summary>
+    /// 主操作按钮的图形：空闲是发送箭头，运行中是停止方块。
+    /// 两种状态共用一个位置，避免「发送」和「停止」并排导致误点。
+    /// </summary>
+    public string PrimaryActionGlyph => TurnRunning ? "■" : "↑";
+
+    public string PrimaryActionToolTip => TurnRunning
+        ? "请求取消当前回合（等价于 /stop）"
+        : "发送新任务（Enter）；Shift+Enter 换行";
+
+    /// <summary>权限模式的颜色：完全访问会放大风险，用警示色而不是普通灰。</summary>
+    public Avalonia.Media.IBrush PermissionModeBrush => _permissionMode switch
+    {
+        2 => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E8A87C")),
+        1 => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8")),
+        _ => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7A8089")),
+    };
 
     /// <summary>输入框下方的动作说明：运行中说明这次输入会插进当前回合。</summary>
     public string SubmitHintText => TurnRunning

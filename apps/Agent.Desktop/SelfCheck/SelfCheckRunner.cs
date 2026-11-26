@@ -62,6 +62,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "斜杠命令与拖入路径", () => CheckComposerCommandsAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "长会话有界保留", () => CheckBoundedTranscriptAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "提交受阻说明", () => CheckContinueBlockAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "输入区主操作状态", () => CheckComposerPrimaryActionAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
         output.WriteLine();
@@ -1026,6 +1027,45 @@ internal static class SelfCheckRunner
             viewModel.TranscriptView[lastIndex].Equals(viewModel.Transcript[^1]),
             "跳到最新一行时不应再有「更新未显示」",
             $"later={viewModel.LaterHiddenCount}");
+        ReleaseViewModel(viewModel);
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 输入区主按钮：空闲发送、运行中停止，同一位置切换；
+    /// 权限模式用颜色区分风险，完全访问不能被画成普通灰。
+    /// </summary>
+    private static async Task CheckComposerPrimaryActionAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+
+        report.Expect(
+            "主操作-空闲为发送",
+            viewModel.PrimaryActionGlyph == "↑" && viewModel.PrimaryActionToolTip.Contains("发送", StringComparison.Ordinal),
+            "空闲时圆形按钮应是发送箭头",
+            $"Glyph={viewModel.PrimaryActionGlyph}, Tip=\"{viewModel.PrimaryActionToolTip}\"");
+
+        viewModel.SetTurnRunningForProbe(true);
+        report.Expect(
+            "主操作-运行中为停止",
+            viewModel.PrimaryActionGlyph == "■"
+            && viewModel.PrimaryActionToolTip.Contains("取消", StringComparison.Ordinal)
+            && viewModel.SubmitHintText.Contains("插入指令", StringComparison.Ordinal),
+            "运行中应换成停止方块，并说明发送等于插入指令",
+            $"Glyph={viewModel.PrimaryActionGlyph}, Tip=\"{viewModel.PrimaryActionToolTip}\"");
+        viewModel.SetTurnRunningForProbe(false);
+
+        viewModel.PermissionMode = 0;
+        var askBrush = viewModel.PermissionModeBrush.ToString();
+        viewModel.PermissionMode = 2;
+        var fullBrush = viewModel.PermissionModeBrush.ToString();
+        report.Expect(
+            "主操作-权限有颜色区分",
+            !string.Equals(askBrush, fullBrush, StringComparison.Ordinal)
+            && viewModel.PermissionModeText.Contains("完全访问", StringComparison.Ordinal),
+            "完全访问与请求批准应有不同颜色，避免风险被淡化",
+            $"请求批准={askBrush}, 完全访问={fullBrush}");
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }

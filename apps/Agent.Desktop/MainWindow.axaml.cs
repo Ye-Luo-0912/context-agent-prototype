@@ -1567,7 +1567,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1741,6 +1741,18 @@ public partial class MainWindow : Window
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
                 }
+            }
+            else if (probe == "composer-running")
+            {
+                // 把主按钮摆成运行态，用于核对「发送 ↔ 停止」同位置切换。
+                viewModel.GoalInput = "运行态外观核对（探针，不会真的提交）";
+                viewModel.SetTurnRunningForProbe(true);
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                result = viewModel.TurnRunning && viewModel.PrimaryActionGlyph == "■"
+                    ? $"PASS 运行态主按钮=停止（{viewModel.PrimaryActionToolTip}）"
+                    : $"FAIL TurnRunning={viewModel.TurnRunning}, Glyph={viewModel.PrimaryActionGlyph}";
+                code = viewModel.TurnRunning && viewModel.PrimaryActionGlyph == "■" ? 0 : 1;
             }
             else if (probe == "slash-suggest-select")
             {

@@ -333,6 +333,7 @@ public sealed partial class MainWindowViewModel
             if (Set(ref _permissionMode, value))
             {
                 Raise(nameof(PermissionModeText));
+                Raise(nameof(PermissionModeBrush));
                 UiPreferences.Save(_isInspectorOpen, _inspectorTabIndex, _inspectorWidth, value);
             }
         }

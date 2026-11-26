@@ -316,6 +316,39 @@
     <Style Selector="Button.ghost:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
     </Style>
+    <!-- 圆形主操作：发送 / 停止共用同一位置，避免并排误点 -->
+    <Style Selector="Button.circle">
+      <Setter Property="Width" Value="34" />
+      <Setter Property="Height" Value="34" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="999" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Background" Value="{StaticResource Accent}" />
+      <Setter Property="Foreground" Value="{StaticResource TextOnAccent}" />
+    </Style>
+    <Style Selector="Button.circle.danger">
+      <Setter Property="Background" Value="{StaticResource StateDanger}" />
+      <Setter Property="Foreground" Value="{StaticResource TextOnAccent}" />
+    </Style>
+    <!-- Fluent 的按钮底色由模板里的 ContentPresenter 呈现，只设 Button.Background 不生效 -->
+    <Style Selector="Button.circle /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Accent}" />
+      <Setter Property="CornerRadius" Value="999" />
+    </Style>
+    <Style Selector="Button.circle.danger /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource StateDanger}" />
+      <Setter Property="CornerRadius" Value="999" />
+    </Style>
+    <Style Selector="Button.circle:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Accent}" />
+      <Setter Property="Opacity" Value="0.88" />
+    </Style>
+    <Style Selector="Button.circle.danger:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource StateDanger}" />
+      <Setter Property="Opacity" Value="0.88" />
+    </Style>
 
     <Style Selector="TextBox">
       <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
@@ -1083,20 +1116,15 @@
               <!-- 来源说明：拖入/选择的只是本机路径，不是宿主工件 -->
               <TextBlock Text="{Binding ComposerNote}" IsVisible="{Binding HasComposerNote}"
                          FontSize="9" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+              <!-- 输入区底排：左（附件 + 权限口径） · 中（动作说明） · 右（状态 + 圆形主操作） -->
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                   <Button Classes="ghost" Content="＋" FontSize="14" Padding="9,3"
-                          VerticalAlignment="Center"
                           Click="OnAttachFileClick"
                           ToolTip.Tip="插入文件路径到目标（可选择多个）" />
-                  <Button Classes="primary" Content="发送" FontSize="12" FontWeight="SemiBold"
-                          Padding="16,5" Command="{Binding SubmitCommand}" />
-                  <Button Classes="ghost" Content="继续" Command="{Binding ContinueCommand}" />
-                  <!-- 停止与其它动作拉开距离并带危险色：相邻同款样式极易误点 -->
-                  <Button Classes="ghost" Content="停止" Command="{Binding CancelCommand}" AutomationProperties.AutomationId="stop-turn"
-                          Margin="8,0,0,0" Foreground="{StaticResource StateDanger}" />
-                  <Button Classes="ghost" Content="{Binding PermissionModeText}" FontSize="10.5"
-                          Padding="8,3" VerticalAlignment="Center" Margin="4,0,0,0"
+                  <Button Classes="ghost" FontSize="10.5" Padding="6,3"
+                          Content="{Binding PermissionModeText}"
+                          Foreground="{Binding PermissionModeBrush}"
                           ToolTip.Tip="权限模式：本客户端逐次代为应答，不建立长期授权">
                     <Button.Flyout>
                       <MenuFlyout>
@@ -1107,19 +1135,33 @@
                     </Button.Flyout>
                   </Button>
                 </StackPanel>
-                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="10.5"
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="10"
                            Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" MaxWidth="360" Margin="12,0"
+                           TextTrimming="CharacterEllipsis" MaxWidth="320" Margin="12,0"
                            Text="{Binding SubmitHintText}" />
-                <Border Grid.Column="2" Background="{StaticResource SurfaceInsetStrong}" CornerRadius="999" Padding="8,3"
-                        VerticalAlignment="Center">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Ellipse Width="6" Height="6" VerticalAlignment="Center"
-                             Fill="{StaticResource Accent}" />
-                    <TextBlock Text="{Binding ConnectionLabel}" FontSize="10"
-                               Foreground="{StaticResource TextMuted}" />
-                  </StackPanel>
-                </Border>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                  <Button Classes="ghost" Content="继续" FontSize="11" Padding="8,3"
+                          Command="{Binding ContinueCommand}"
+                          ToolTip.Tip="沿当前指令继续（不是新任务）" />
+                  <Border Background="{StaticResource SurfaceInsetStrong}" CornerRadius="999" Padding="8,3">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                               Fill="{StaticResource Accent}" />
+                      <TextBlock Text="{Binding RunStateBadge}" FontSize="10"
+                                 Foreground="{StaticResource TextMuted}" />
+                    </StackPanel>
+                  </Border>
+                  <!-- 空闲：发送；运行中：停止。同一位置，不会被误点 -->
+                  <Button Classes="circle" Content="{Binding PrimaryActionGlyph}"
+                          ToolTip.Tip="{Binding PrimaryActionToolTip}"
+                          Command="{Binding SubmitCommand}"
+                          IsVisible="{Binding !TurnRunning}" />
+                  <Button Classes="circle danger" Content="{Binding PrimaryActionGlyph}"
+                          AutomationProperties.AutomationId="stop-turn"
+                          ToolTip.Tip="{Binding PrimaryActionToolTip}"
+                          Command="{Binding CancelCommand}"
+                          IsVisible="{Binding TurnRunning}" />
+                </StackPanel>
               </Grid>
             </StackPanel>
           </Border>

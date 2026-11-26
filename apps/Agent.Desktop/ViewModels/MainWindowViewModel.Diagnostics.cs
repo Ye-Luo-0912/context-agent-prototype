@@ -29,4 +29,9 @@ public sealed partial class MainWindowViewModel
         Approvals.Add(row);
         PendingApprovalCount = Math.Max(1, PendingApprovalCount);
     }
+    /// <summary>
+    /// 仅供探针：把「本轮运行中」摆成指定值，用于核对输入区主按钮在运行态的外观。
+    /// 不连宿主、不代表真实运行；正常启动路径不会调用。
+    /// </summary>
+    internal void SetTurnRunningForProbe(bool running) => TurnRunning = running;
 }
