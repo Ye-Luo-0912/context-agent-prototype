@@ -1907,6 +1907,20 @@ public partial class MainWindow : Window
                     var found = Avalonia.Controls.TopLevel.GetTopLevel(c) is null ? "不在视觉树" : "在视觉树";
                     return $"{c.GetType().Name}[{found}] bounds={c.Bounds} 可见={c.IsEffectivelyVisible} 父={parent} 祖父={gp}";
                 }
+                static string Chain(Avalonia.Controls.Control? start)
+                {
+                    var parts = new List<string>();
+                    var current = (Avalonia.Visual?)start;
+                    for (var depth = 0; depth < 6 && current is not null; depth++)
+                    {
+                        if (current is Avalonia.Controls.Control control)
+                        {
+                            parts.Add($"{control.GetType().Name}({control.Bounds.Width:0}x{control.Bounds.Height:0})");
+                        }
+                        current = current.GetVisualParent();
+                    }
+                    return string.Join(" < ", parts);
+                }
                 result = string.Join(" ‖ ",
                     $"HasTranscript={viewModel.HasTranscript}",
                     $"IsConnected={viewModel.IsConnected}",
@@ -1917,7 +1931,8 @@ public partial class MainWindow : Window
                     $"TranscriptView={viewModel.TranscriptView.Count}",
                     $"Approvals={viewModel.Approvals.Count}",
                     $"面板: {Where(panel)}",
-                    $"列表: {Where(list)}");
+                    $"列表: {Where(list)}",
+                    "链路: " + Chain(list));
                 code = 0;
             }
             else if (probe == "approval-layout")

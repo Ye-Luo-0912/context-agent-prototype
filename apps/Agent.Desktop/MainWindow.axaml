@@ -888,15 +888,17 @@
             <TextBlock Text="受理 ≠ 应用 ≠ 任务完成；审批以服务端回执为准。"
                        FontSize="11" Foreground="{StaticResource TextMuted}"
                        HorizontalAlignment="Center" />
-            <WrapPanel HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8" Margin="0,10,0,0">
-              <Button Classes="ghost" FontSize="11" Padding="12,6"
-                      Content="梳理项目结构" Tag="梳理这个项目的结构和主要模块，给出简要说明。"
+            <!-- 能输入什么：主流 agent 的空态都会说明可用输入方式，而不是只给三个推荐词 -->
+            <TextBlock Text="输入 @ 选文件 · 输入 / 看命令 · 可直接粘贴图片或拖入文件"
+                       FontSize="10.5" Foreground="{StaticResource TextMuted}"
+                       HorizontalAlignment="Center" TextWrapping="Wrap"
+                       Margin="0,4,0,0" />
+            <WrapPanel HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8" Margin="0,14,0,0">
+              <Button Classes="chip" Content="梳理项目结构" Tag="梳理这个项目的结构和主要模块，给出简要说明。"
                       Click="OnSuggestionClick" />
-              <Button Classes="ghost" FontSize="11" Padding="12,6"
-                      Content="找一个缺陷" Tag="阅读代码，找出一个真实存在的缺陷并说明依据。"
+              <Button Classes="chip" Content="找一个缺陷" Tag="阅读代码，找出一个真实存在的缺陷并说明依据。"
                       Click="OnSuggestionClick" />
-              <Button Classes="ghost" FontSize="11" Padding="12,6"
-                      Content="补一份 README" Tag="为这个工作区写一份简短的 README，说明用途和运行方式。"
+              <Button Classes="chip" Content="补一份 README" Tag="为这个工作区写一份简短的 README，说明用途和运行方式。"
                       Click="OnSuggestionClick" />
             </WrapPanel>
           </StackPanel>
