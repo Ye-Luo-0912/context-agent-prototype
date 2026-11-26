@@ -7,7 +7,7 @@
         Title="Focus Agent"
         Width="1240" Height="800"
         MinWidth="720" MinHeight="520"
-        Background="{StaticResource SurfacePanel}"
+        Background="{DynamicResource SurfacePanel}"
         FontFamily="Inter, Microsoft YaHei UI, Segoe UI"
         WindowStartupLocation="CenterScreen">
 
@@ -1336,7 +1336,7 @@
         <!-- Composer -->
         <Border Grid.Row="1" Background="{StaticResource SurfacePanel}" Padding="26,10,26,12">
           <StackPanel Spacing="6">
-          <Border x:Name="ComposerCard" Background="{StaticResource SurfaceCard}"
+          <Border x:Name="ComposerCard" Background="{DynamicResource SurfaceCard}"
                   BorderBrush="{Binding ComposerBorderBrush}"
                   BorderThickness="1" CornerRadius="16" Padding="12,10">
             <StackPanel Spacing="4">

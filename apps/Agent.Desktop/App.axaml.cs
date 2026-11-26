@@ -33,6 +33,33 @@ public class App : Application
     /// 必须在创建窗口之前换掉字典：界面用的是 StaticResource，创建后再换不会重解析。
     /// 因此目前切换需要重启，界面上会明确这么写。
     /// </summary>
+    /// <summary>
+    /// 试点：运行时切换外观。只对用 DynamicResource 引用的控件生效；
+    /// 仍用 StaticResource 的地方保持旧值（这正是需要评估的工作量）。
+    /// </summary>
+    internal void SwitchThemeForProbe(bool light)
+    {
+        AppTheme.IsLight = light;
+        RequestedThemeVariant = light ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
+        var dictionaries = Resources.MergedDictionaries;
+        for (var index = dictionaries.Count - 1; index >= 0; index--)
+        {
+            if (dictionaries[index] is ResourceInclude include
+                && include.Source?.ToString().EndsWith("ThemeLight.axaml", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                dictionaries.RemoveAt(index);
+            }
+        }
+        if (!light)
+        {
+            return;
+        }
+        dictionaries.Add(new ResourceInclude(new Uri("avares://Agent.Desktop/"))
+        {
+            Source = new Uri("avares://Agent.Desktop/ThemeLight.axaml"),
+        });
+    }
+
     private void ApplyTheme()
     {
         var light = string.Equals(AppStartup.Theme, "light", StringComparison.OrdinalIgnoreCase);

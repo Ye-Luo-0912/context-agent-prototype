@@ -181,6 +181,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             : "发送新任务（Enter）；Shift+Enter 换行";
 
     /// <summary>权限模式的颜色：完全访问会放大风险，用警示色而不是普通灰。</summary>
+    /// <summary>
+    /// 外观切换后刷新由 C# 计算出来的笔刷（StatusPalette 依赖 AppTheme.IsLight）。
+    /// XAML 里的 StaticResource 会随主题变体重新解析，但 VM 上算好的笔刷不会自己变。
+    /// </summary>
+    internal void RefreshThemeDependentBrushes()
+    {
+        Raise(nameof(ComposerBorderBrush));
+        Raise(nameof(PermissionModeBrush));
+        Raise(nameof(RunStateBadgeBrush));
+        Raise(nameof(PruneButtonBrush));
+    }
+
     public Avalonia.Media.IBrush PermissionModeBrush => _permissionMode switch
     {
         2 => StatusPalette.CautionMode,

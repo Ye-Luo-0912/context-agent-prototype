@@ -2137,6 +2137,39 @@ public partial class MainWindow : Window
                     : "FAIL 顶部时按钮未出现";
                 code = viewModel.IsPinnedToBottom ? 1 : 0;
             }
+            else if (probe == "theme-switch")
+            {
+                // 试点：运行时切外观，核对代表控件的**实际笔刷**是否跟着变。
+                // 仍用 StaticResource 的控件不会变——这正是需要量化的差距。
+                var card = this.FindControl<Border>("ComposerCard");
+                string ColorOf(Border? target)
+                {
+                    if (target?.Background is Avalonia.Media.ISolidColorBrush brush)
+                    {
+                        return brush.Color.ToString();
+                    }
+                    return "(非纯色)";
+                }
+                var before = ColorOf(card);
+                // 留出 6 秒供截图取「切换前」，再做切换——同进程 A/B 才是真对照。
+                await Task.Delay(6000).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                if (Avalonia.Application.Current is App app)
+                {
+                    app.SwitchThemeForProbe(true);
+                }
+                await Task.Delay(500).ConfigureAwait(true);
+                // VM 上算好的笔刷不会随字典变化，得显式刷新。
+                viewModel.RefreshThemeDependentBrushes();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var after = ColorOf(card);
+                result = before != after
+                    ? $"PASS 运行时切换生效：输入卡片 {before} → {after}"
+                    : $"FAIL 切换后颜色未变（仍是 {before}），DynamicResource 未生效";
+                code = before != after ? 0 : 1;
+            }
             else if (probe == "banner-ttl")
             {
                 // 提示类横幅 8 秒后自动撤掉：探针设一条，供前后两帧截图对比。
