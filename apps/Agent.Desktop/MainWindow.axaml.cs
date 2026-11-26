@@ -20,6 +20,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         ApplyWindowPreferences();
         Closing += (_, _) => SaveWindowPreferences();
+        // 窄窗口下优先保住对话区（见 OnWindowSizeChanged）。
+        HookNarrowWindowGuard();
         // TextBox 的类处理器会先把 Enter 标记为已处理（AcceptsReturn），
         // 因此必须用 handledEventsToo 在隧道阶段抢在它的默认行为之前发送。
         this.AddHandler(
@@ -420,6 +422,12 @@ public partial class MainWindow : Window
         return _transcriptScrollerCache;
     }
 
+
+    /// <summary>尺寸变化时调用窄窗口收敛（见 OnWindowSizeChanged）。</summary>
+    private void HookNarrowWindowGuard()
+    {
+        SizeChanged += OnWindowSizeChanged;
+    }
 
     private void OnComposerDragOver(object? sender, DragEventArgs e)
     {
@@ -1079,6 +1087,19 @@ public partial class MainWindow : Window
         var viewIndex = viewModel.EnsureTranscriptRowVisible(index);
         Dispatcher.UIThread.Post(() => ScrollTranscriptToRow(viewIndex), DispatcherPriority.Loaded);
     }
+    /// <summary>
+    /// 窗口变窄时优先保住对话区：抽屉占 320–760，加上导轨与侧栏很容易把正文挤到
+    /// 200 像素以内（最小宽度 980 + 抽屉 470 时只剩 186）。这里在尺寸变化时收起抽屉。
+    /// 只收起、不自动展开——用户自己打开的抽屉不该被程序反复干预。
+    /// </summary>
+    private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.CollapseInspectorIfCrowded(e.NewSize.Width);
+        }
+    }
+
     private void ScrollTranscriptToRow(int index)
     {
         if (this.FindControl<ListBox>("TranscriptList") is not { } items)

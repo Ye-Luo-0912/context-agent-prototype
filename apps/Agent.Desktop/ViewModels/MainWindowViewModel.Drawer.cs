@@ -627,6 +627,27 @@ public sealed partial class MainWindowViewModel
     }
 
 
+    /// <summary>对话区至少要留出的宽度：低于这个值就不该再挤它。</summary>
+    internal const double MinTranscriptWidth = 420;
+
+    /// <summary>窄窗口下把抽屉收起来（不写偏好，避免覆盖用户上次的选择）。</summary>
+    internal void CollapseInspectorIfCrowded(double windowWidth)
+    {
+        if (!_isInspectorOpen)
+        {
+            return;
+        }
+        var sidebar = IsSidebarCollapsed ? 0 : 268;
+        var rail = IsRailVisible ? 56 : 0;
+        var available = windowWidth - rail - sidebar - _inspectorWidth;
+        if (available >= MinTranscriptWidth)
+        {
+            return;
+        }
+        Set(ref _isInspectorOpen, false, nameof(IsInspectorOpen));
+        AppendLog("窗口偏窄，已自动收起检查抽屉（对话区优先）；再点「▥」可以打开。");
+    }
+
     /// <summary>抽屉里的选中页；0 详情 / 1 变更 / 2 工件 / 3 日志 / 4 Context / 5 状态。</summary>
     public int InspectorTabIndex
     {

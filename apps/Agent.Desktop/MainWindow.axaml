@@ -898,48 +898,6 @@
       <Grid Grid.Column="2" RowDefinitions="*,Auto" ClipToBounds="True">
         <Grid Grid.Row="0">
 
-          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10"
-                      MaxWidth="560" IsVisible="{Binding !HasTranscript}">
-            <TextBlock Text="想做点什么？" FontSize="26" FontWeight="SemiBold"
-                       HorizontalAlignment="Center" />
-            <TextBlock Text="描述一个工作目标。提交后原子建立任务，并排队首轮输入。"
-                       FontSize="12.5" Foreground="{StaticResource TextSecondary}"
-                       HorizontalAlignment="Center" TextWrapping="Wrap" />
-            <TextBlock Text="受理 ≠ 应用 ≠ 任务完成；审批以服务端回执为准。"
-                       FontSize="11" Foreground="{StaticResource TextMuted}"
-                       HorizontalAlignment="Center" />
-            <!-- 能输入什么：主流 agent 的空态都会说明可用输入方式，而不是只给三个推荐词 -->
-            <TextBlock Text="输入 @ 选文件 · 输入 / 看命令 · 可直接粘贴图片或拖入文件"
-                       FontSize="10.5" Foreground="{StaticResource TextMuted}"
-                       HorizontalAlignment="Center" TextWrapping="Wrap"
-                       Margin="0,4,0,0" />
-            <WrapPanel HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8" Margin="0,14,0,0">
-              <Button Classes="chip" Content="梳理项目结构" Tag="梳理这个项目的结构和主要模块，给出简要说明。"
-                      Click="OnSuggestionClick" />
-              <Button Classes="chip" Content="找一个缺陷" Tag="阅读代码，找出一个真实存在的缺陷并说明依据。"
-                      Click="OnSuggestionClick" />
-              <Button Classes="chip" Content="补一份 README" Tag="为这个工作区写一份简短的 README，说明用途和运行方式。"
-                      Click="OnSuggestionClick" />
-            </WrapPanel>
-            <!-- 最近改动的文件：数据来自本工作区变更列表，点一下加进引用卡片 -->
-            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center"
-                        IsVisible="{Binding ShowRecentFiles}" Margin="0,10,0,0">
-              <TextBlock Text="最近改动" FontSize="10" Foreground="{StaticResource TextMuted}"
-                         VerticalAlignment="Center" />
-              <ItemsControl ItemsSource="{Binding RecentFiles}">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:RecentFileChip">
-                    <Button Classes="chip" Content="{Binding DisplayName}"
-                            Tag="{Binding Path}" Click="OnPickRecentFileClick"
-                            ToolTip.Tip="{Binding ToolTip}" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </StackPanel>
 
           <!-- 全局搜索面板：覆盖在对话区上方，Esc 关闭 -->
           <Border VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,18,0,0"
@@ -1120,6 +1078,8 @@
               </StackPanel>
             <!-- 列表始终占位：以前 IsVisible 绑 HasTranscript，空对话时列表被隐藏，
                  DockPanel 里停靠底部的审批区就失去参照，位置与可见性都会异常。 -->
+            <Grid>
+              <!-- 空态与列表同处填充区：审批区停靠在 DockPanel 底部，不会盖住空态 -->
             <ListBox x:Name="TranscriptList" ItemsSource="{Binding TranscriptView}"
                      Padding="26,18"
                      Background="Transparent" BorderThickness="0" Focusable="False"
@@ -1309,6 +1269,49 @@
                                 </DataTemplate>
                 </ListBox.DataTemplates>
             </ListBox>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10"
+                        MaxWidth="560" IsVisible="{Binding !HasTranscript}">
+              <TextBlock Text="想做点什么？" FontSize="26" FontWeight="SemiBold"
+                         HorizontalAlignment="Center" />
+              <TextBlock Text="描述一个工作目标。提交后原子建立任务，并排队首轮输入。"
+                         FontSize="12.5" Foreground="{StaticResource TextSecondary}"
+                         HorizontalAlignment="Center" TextWrapping="Wrap" />
+              <TextBlock Text="受理 ≠ 应用 ≠ 任务完成；审批以服务端回执为准。"
+                         FontSize="11" Foreground="{StaticResource TextMuted}"
+                         HorizontalAlignment="Center" />
+              <!-- 能输入什么：主流 agent 的空态都会说明可用输入方式，而不是只给三个推荐词 -->
+              <TextBlock Text="输入 @ 选文件 · 输入 / 看命令 · 可直接粘贴图片或拖入文件"
+                         FontSize="10.5" Foreground="{StaticResource TextMuted}"
+                         HorizontalAlignment="Center" TextWrapping="Wrap"
+                         Margin="0,4,0,0" />
+              <WrapPanel HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8" Margin="0,14,0,0">
+                <Button Classes="chip" Content="梳理项目结构" Tag="梳理这个项目的结构和主要模块，给出简要说明。"
+                        Click="OnSuggestionClick" />
+                <Button Classes="chip" Content="找一个缺陷" Tag="阅读代码，找出一个真实存在的缺陷并说明依据。"
+                        Click="OnSuggestionClick" />
+                <Button Classes="chip" Content="补一份 README" Tag="为这个工作区写一份简短的 README，说明用途和运行方式。"
+                        Click="OnSuggestionClick" />
+              </WrapPanel>
+              <!-- 最近改动的文件：数据来自本工作区变更列表，点一下加进引用卡片 -->
+              <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center"
+                          IsVisible="{Binding ShowRecentFiles}" Margin="0,10,0,0">
+                <TextBlock Text="最近改动" FontSize="10" Foreground="{StaticResource TextMuted}"
+                           VerticalAlignment="Center" />
+                <ItemsControl ItemsSource="{Binding RecentFiles}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RecentFileChip">
+                      <Button Classes="chip" Content="{Binding DisplayName}"
+                              Tag="{Binding Path}" Click="OnPickRecentFileClick"
+                              ToolTip.Tip="{Binding ToolTip}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+            </Grid>
           </DockPanel>
 
           </DockPanel>

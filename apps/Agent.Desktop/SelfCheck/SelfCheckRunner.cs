@@ -67,6 +67,23 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
 
+        // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
+        var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 默认抽屉宽 400：980 宽时正文只剩 256，必须收起；1600 宽时留 876，保持。
+        narrow.IsInspectorOpen = true;
+        narrow.CollapseInspectorIfCrowded(980);
+        var collapsed = !narrow.IsInspectorOpen;
+
+        narrow.IsInspectorOpen = true;
+        narrow.CollapseInspectorIfCrowded(1600);
+        var kept = narrow.IsInspectorOpen;
+        report.Expect(
+            "窄窗口-抽屉让位给对话区",
+            collapsed && kept,
+            "窄窗口收起抽屉，宽窗口保持用户选择",
+            $"980→收起={collapsed}，1600→保持={kept}");
+        ReleaseViewModel(narrow);
+
         // 守卫：断言名必须唯一（批量插入脚本用不唯一锚点时的典型症状）。
         report.Expect(
             "自检-断言名唯一",
