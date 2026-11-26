@@ -15,7 +15,7 @@ public sealed class TaskItemViewModel
     public string TaskId { get; init; } = string.Empty;
     public string Goal { get; init; } = string.Empty;
     public string StatusLine { get; init; } = string.Empty;
-    public IBrush StatusBrush { get; init; } = new SolidColorBrush(Color.Parse("#8A9099"));
+    public IBrush StatusBrush { get; init; } = StatusPalette.MutedSoft;
     public string ActivityText { get; init; } = string.Empty;
     public DateTime? LastActivity { get; init; }
 
@@ -66,8 +66,8 @@ public sealed class ChangeGroupViewModel
     public string CountText => $"{Items.Count} 次";
 
     public Avalonia.Media.IBrush DeltaBrush => TotalDeltaBytes > 0
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8FD6A3"))
-        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E8A0A0"));
+        ? StatusPalette.SuccessBright
+        : StatusPalette.DangerSoft;
 
     private bool _isExpanded = true;
 
@@ -180,9 +180,9 @@ public sealed class ChangeRowViewModel : ObservableObject
 
     public Avalonia.Media.IBrush DeltaBrush => DeltaText switch
     {
-        var text when text.StartsWith('+') => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8FD6A3")),
-        var text when text.StartsWith('-') => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E8A0A0")),
-        _ => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8")),
+        var text when text.StartsWith('+') => StatusPalette.SuccessBright,
+        var text when text.StartsWith('-') => StatusPalette.DangerSoft,
+        _ => StatusPalette.Muted,
     };
 
     /// <summary>一次变更的字节增减；只有能确定 before/after 的两类才计。</summary>
@@ -265,8 +265,8 @@ public sealed class ContextItemRowViewModel
     /// <summary>本轮已发送的项用强调色，其余中性。</summary>
     public Avalonia.Media.IBrush FreshnessBrush =>
         FreshnessLabel.Contains("本轮已发送", StringComparison.Ordinal)
-            ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7C8CFF"))
-            : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7A8089"));
+            ? StatusPalette.Info
+            : StatusPalette.MutedDim;
 
     public static ContextItemRowViewModel From(ContextItemSummary item)
     {
@@ -418,8 +418,8 @@ public sealed record ApprovalAuditRow(
 
     /// <summary>决定用色：允许=绿、拒绝=琥珀；纯展示。</summary>
     public Avalonia.Media.IBrush DecisionBrush => IsDenied
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C9A85E"))
-        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#5FB67A"));
+        ? StatusPalette.Warning
+        : StatusPalette.Success;
 }
 
 /// <summary>

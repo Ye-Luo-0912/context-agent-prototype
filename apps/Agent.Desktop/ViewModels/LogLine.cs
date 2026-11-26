@@ -39,9 +39,9 @@ public sealed class LogLine
 
     public Avalonia.Media.IBrush Foreground => Level switch
     {
-        LogLevel.Error => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E8A0A0")),
-        LogLevel.Warn => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C9A85E")),
-        _ => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8")),
+        LogLevel.Error => StatusPalette.DangerSoft,
+        LogLevel.Warn => StatusPalette.Warning,
+        _ => StatusPalette.Muted,
     };
 }
 

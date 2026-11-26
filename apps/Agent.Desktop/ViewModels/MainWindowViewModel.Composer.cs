@@ -200,8 +200,8 @@ public sealed partial class MainWindowViewModel
     }
 
     public Avalonia.Media.IBrush ComposerBorderBrush => _isComposerFocused
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#4A5180"))
-        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#23252C"));
+        ? StatusPalette.FocusBorder
+        : StatusPalette.CardBorderIdle;
 
     private string _composerNote = string.Empty;
 
@@ -510,11 +510,11 @@ public sealed class FileCandidateViewModel(string relativePath) : ObservableObje
     }
 
     public Avalonia.Media.IBrush Brush => IsCurrent
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#EDEEF2"))
-        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8"));
+        ? StatusPalette.CandidateSelectedText
+        : StatusPalette.Muted;
 
     public Avalonia.Media.IBrush Surface => IsCurrent
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2A2E36"))
+        ? StatusPalette.CandidateSelectedSurface
         : Avalonia.Media.Brushes.Transparent;
 }
 
@@ -543,10 +543,10 @@ public sealed class SlashCommandRow(string name, string description) : Observabl
     }
 
     public Avalonia.Media.IBrush Brush => IsCurrent
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#EDEEF2"))
-        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8"));
+        ? StatusPalette.CandidateSelectedText
+        : StatusPalette.Muted;
 
     public Avalonia.Media.IBrush Surface => IsCurrent
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2A2E36"))
+        ? StatusPalette.CandidateSelectedSurface
         : Avalonia.Media.Brushes.Transparent;
 }

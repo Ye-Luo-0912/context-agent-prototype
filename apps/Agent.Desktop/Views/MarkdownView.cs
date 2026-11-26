@@ -9,6 +9,8 @@ using Avalonia.Media;
 
 namespace FocusAgent.Desktop.Views;
 
+using FocusAgent.Desktop.Infrastructure;
+
 /// <summary>
 /// 轻量 Markdown 渲染：标题、列表、引用、围栏代码块与行内强调。
 ///
@@ -20,7 +22,7 @@ public sealed class MarkdownView : StackPanel
 {
     private static readonly IBrush Primary = new SolidColorBrush(Color.Parse("#E8E9EC"));
     private static readonly IBrush Secondary = new SolidColorBrush(Color.Parse("#B9BEC6"));
-    private static readonly IBrush Muted = new SolidColorBrush(Color.Parse("#8A9099"));
+    private static readonly IBrush Muted = StatusPalette.MutedSoft;
     private static readonly IBrush Accent = new SolidColorBrush(Color.Parse("#9AA6FF"));
     private static readonly IBrush CodeBg = new SolidColorBrush(Color.Parse("#141519"));
     private static readonly IBrush CodeBorder = new SolidColorBrush(Color.Parse("#2A2D36"));

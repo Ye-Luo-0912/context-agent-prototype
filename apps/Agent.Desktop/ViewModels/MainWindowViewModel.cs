@@ -166,9 +166,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     /// <summary>权限模式的颜色：完全访问会放大风险，用警示色而不是普通灰。</summary>
     public Avalonia.Media.IBrush PermissionModeBrush => _permissionMode switch
     {
-        2 => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E8A87C")),
-        1 => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8")),
-        _ => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7A8089")),
+        2 => StatusPalette.CautionMode,
+        1 => StatusPalette.Muted,
+        _ => StatusPalette.MutedDim,
     };
 
     /// <summary>输入框下方的动作说明：运行中说明这次输入会插进当前回合。</summary>
@@ -848,8 +848,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
 
     /// <summary>上膛后用琥珀色强调，提示这是第二次点击会真正删除。</summary>
     public Avalonia.Media.IBrush PruneButtonBrush => _pruneArmed
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C9A85E"))
-        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8"));
+        ? StatusPalette.Warning
+        : StatusPalette.Muted;
 
 
     /// <summary>给一次历史对话写本机备注；只改本机索引，不动服务端目标。</summary>
@@ -1031,9 +1031,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     /// <summary>徽标配色：完成中性、已启动强调、未启动弱化；只影响观感。</summary>
     public Avalonia.Media.IBrush RunStateBadgeBrush => _runStateBadge switch
     {
-        "已完成" => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#5FB67A")),
-        "已启动" => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7C8CFF")),
-        _ => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7A8089")),
+        "已完成" => StatusPalette.Success,
+        "已启动" => StatusPalette.Info,
+        _ => StatusPalette.MutedDim,
     };
 
 
@@ -1227,13 +1227,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     private static class Brushes
     {
         public static readonly Avalonia.Media.IBrush AddedLine =
-            new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8FD6A3"));
+            StatusPalette.SuccessBright;
 
         public static readonly Avalonia.Media.IBrush RemovedLine =
-            new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E8A0A0"));
+            StatusPalette.DangerSoft;
 
         public static readonly Avalonia.Media.IBrush UnchangedLine =
-            new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8"));
+            StatusPalette.Muted;
     }
 
 

@@ -66,8 +66,8 @@ public sealed partial class MainWindowViewModel
 
 
     public Avalonia.Media.IBrush McpBadgeBrush => HasMcpConfig
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#5FB67A"))
-        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7A8089"));
+        ? StatusPalette.Success
+        : StatusPalette.MutedDim;
 
 
     public void SetMcpConfig(string? path)

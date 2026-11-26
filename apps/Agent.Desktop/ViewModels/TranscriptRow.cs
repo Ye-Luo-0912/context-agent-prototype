@@ -50,13 +50,13 @@ public abstract class TranscriptRow : ObservableObject
     }
 
     public Avalonia.Media.IBrush SearchBackground => _isCurrentSearchHit
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#33301F"))
+        ? StatusPalette.SearchHitSurface
         : _isSearchHit
-            ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#221F16"))
+            ? StatusPalette.SearchHitSurfaceDim
             : Avalonia.Media.Brushes.Transparent;
 
     public Avalonia.Media.IBrush SearchBorderBrush => _isCurrentSearchHit
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C9A85E"))
+        ? StatusPalette.Warning
         : Avalonia.Media.Brushes.Transparent;
 
     public Avalonia.Thickness SearchBorderThickness => _isCurrentSearchHit
@@ -399,8 +399,8 @@ public sealed class ToolCallRow : TranscriptRow
 
     /// <summary>状态文字颜色：失败用暖红，其余保持中性；不改变任何运行时语义。</summary>
     public Avalonia.Media.IBrush StateBrush => IsFailed
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E08A7A"))
-        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#6B7078"));
+        ? StatusPalette.DangerWarm
+        : StatusPalette.NeutralDim;
 
     public bool IsFailed
     {
@@ -630,8 +630,8 @@ public sealed class ToolCallRow : TranscriptRow
 
     /// <summary>纯删除用暖红，其余用绿；只是配色，不改变任何事实。</summary>
     public Avalonia.Media.IBrush LineStatBrush => _lineAdded == 0 && _lineRemoved > 0
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E08A8A"))
-        : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#5FB67A"));
+        ? StatusPalette.Danger
+        : StatusPalette.Success;
 
     /// <summary>展开时才显示 host 回的摘要；默认收起，避免刷屏。</summary>
     public bool IsExpanded
@@ -685,10 +685,10 @@ public sealed class TurnSummaryRow : TranscriptRow
     public override string SearchText => string.Empty;
 
     public Avalonia.Media.IBrush OutcomeBrush => IsFailed
-        ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E08A8A"))
+        ? StatusPalette.Danger
         : IsCancelled
-            ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C9A85E"))
-            : new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7A8089"));
+            ? StatusPalette.Warning
+            : StatusPalette.MutedDim;
 }
 
 /// <summary>工具调用分组：把连续的同类调用收成一行摘要，组内逐条仍可展开。</summary>
@@ -928,19 +928,19 @@ public sealed class NoticeRow : TranscriptRow
     /// <summary>文字色：失败用红、取消用琥珀、其余用弱化色。</summary>
     public Avalonia.Media.IBrush TextBrush => Kind switch
     {
-        NoticeKind.Failed => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E08A8A")),
-        NoticeKind.Cancelled => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C9A85E")),
-        NoticeKind.Progress => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#7C8CFF")),
-        NoticeKind.Waiting => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#C9A85E")),
-        _ => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8A9099")),
+        NoticeKind.Failed => StatusPalette.Danger,
+        NoticeKind.Cancelled => StatusPalette.Warning,
+        NoticeKind.Progress => StatusPalette.Info,
+        NoticeKind.Waiting => StatusPalette.Warning,
+        _ => StatusPalette.MutedSoft,
     };
 
     /// <summary>底衬：让结束态在一屏正文里有存在感，但不吵。</summary>
     public Avalonia.Media.IBrush PanelBrush => Kind switch
     {
-        NoticeKind.Failed => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2A1B1B")),
-        NoticeKind.Cancelled => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#24211A")),
-        NoticeKind.Waiting => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#24211A")),
+        NoticeKind.Failed => StatusPalette.NoticeFailedSurface,
+        NoticeKind.Cancelled => StatusPalette.NoticeWaitingSurface,
+        NoticeKind.Waiting => StatusPalette.NoticeWaitingSurface,
         _ => Avalonia.Media.Brushes.Transparent,
     };
 
@@ -964,15 +964,15 @@ public sealed class DiffLine
 
     public Avalonia.Media.IBrush Foreground => Kind switch
     {
-        DiffLineKind.Added => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8FD6A3")),
-        DiffLineKind.Removed => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E8A0A0")),
-        _ => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8")),
+        DiffLineKind.Added => StatusPalette.SuccessBright,
+        DiffLineKind.Removed => StatusPalette.DangerSoft,
+        _ => StatusPalette.Muted,
     };
 
     public Avalonia.Media.IBrush Background => Kind switch
     {
-        DiffLineKind.Added => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#16281C")),
-        DiffLineKind.Removed => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2A1A1A")),
+        DiffLineKind.Added => StatusPalette.DiffAddedSurface,
+        DiffLineKind.Removed => StatusPalette.DiffRemovedSurface,
         _ => Avalonia.Media.Brushes.Transparent,
     };
 }
@@ -1016,8 +1016,8 @@ public sealed class ChangeItem
     /// <summary>净增绿、净减红、持平中性：只是配色。</summary>
     public Avalonia.Media.IBrush DeltaBrush => DeltaBytes switch
     {
-        > 0 => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#8FD6A3")),
-        < 0 => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#E8A0A0")),
-        _ => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#9AA0A8")),
+        > 0 => StatusPalette.SuccessBright,
+        < 0 => StatusPalette.DangerSoft,
+        _ => StatusPalette.Muted,
     };
 }
