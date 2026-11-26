@@ -76,6 +76,20 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 矮窗口下审批卡切紧凑形态：长说明收起，否则会把对话区挤没。
+        var compactVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var expandedByDefault = compactVm.IsApprovalExpanded && !compactVm.IsCompactApproval;
+        compactVm.IsCompactApproval = true;
+        var compactOn = compactVm.IsCompactApproval && !compactVm.IsApprovalExpanded;
+        compactVm.IsCompactApproval = false;
+        var backToExpanded = compactVm.IsApprovalExpanded;
+        ReleaseViewModel(compactVm);
+        report.Expect(
+            "审批卡-矮窗口转紧凑形态",
+            expandedByDefault && compactOn && backToExpanded,
+            "默认展开；矮窗口紧凑（长说明收起）；恢复高度后展开",
+            $"默认展开={expandedByDefault}，紧凑={compactOn}，恢复={backToExpanded}");
+
         // 空态块比矮窗口的可用空间高：太矮时整块收起，避免被裁成半行文字。
         var emptyVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var shownNormal = emptyVm.ShowEmptyState;

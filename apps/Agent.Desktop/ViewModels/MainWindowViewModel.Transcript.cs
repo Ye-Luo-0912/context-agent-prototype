@@ -357,6 +357,27 @@ public sealed partial class MainWindowViewModel
 
     public bool HasTranscript => Transcript.Count > 0;
 
+    private bool _isCompactApproval;
+
+    /// <summary>
+    /// 矮窗口下审批卡进入紧凑形态：只留标题、风险、目标与两个按钮，
+    /// 把「作用范围」和免责说明收起来——否则审批卡会把对话区挤到 80 像素。
+    /// </summary>
+    public bool IsCompactApproval
+    {
+        get => _isCompactApproval;
+        internal set
+        {
+            if (Set(ref _isCompactApproval, value))
+            {
+                Raise(nameof(IsApprovalExpanded));
+            }
+        }
+    }
+
+    /// <summary>非紧凑形态（XAML 里用它控制长说明的可见性）。</summary>
+    public bool IsApprovalExpanded => !_isCompactApproval;
+
     private bool _isEmptyStateSuppressed;
 
     /// <summary>

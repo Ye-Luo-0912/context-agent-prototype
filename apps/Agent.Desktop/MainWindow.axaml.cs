@@ -1113,6 +1113,8 @@ public partial class MainWindow : Window
             viewModel.FitToWindowWidth(size.Width);
             // 空态块比矮窗口的可用空间高，硬塞会被裁成半行 → 太矮就整块收起。
             viewModel.SetEmptyStateSuppressed(size.Height < 620);
+            // 矮窗口里审批卡会吃掉整个对话区，切紧凑形态（长说明收起）。
+            viewModel.IsCompactApproval = size.Height < 620;
         }
     }
 

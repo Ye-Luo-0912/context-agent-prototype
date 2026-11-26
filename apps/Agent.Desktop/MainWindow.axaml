@@ -1053,10 +1053,12 @@
                                    Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"
                                    MaxWidth="580" />
                         <TextBlock Text="{Binding ScopeLine}" FontSize="10"
+                                   IsVisible="{Binding $parent[Window].DataContext.IsApprovalExpanded}"
                                    Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
                         <!-- 出处说明：本机只负责把应答送回宿主，授权判定在宿主侧 -->
                         <TextBlock Text="本机应答仅把结果送回宿主；是否放行由宿主判定，本页不构成授权来源。"
                                    FontSize="9.5" Foreground="{StaticResource TextMuted}"
+                                   IsVisible="{Binding $parent[Window].DataContext.IsApprovalExpanded}"
                                    TextWrapping="Wrap" MaxWidth="580" />
                         <!-- 等宽双按钮：两个选项面积相同，避免「允许」因为更显眼而被顺手点掉。
                              拒绝用危险色描边，但不抢主操作的位置。 -->
