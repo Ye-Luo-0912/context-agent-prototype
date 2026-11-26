@@ -1061,6 +1061,17 @@ internal static class SelfCheckRunner
             "新对话应同时清掉附件卡片与来源说明",
             $"之前有卡片={hadChip}, 之后={viewModel.HasAttachments}, 说明={viewModel.HasComposerNote}");
 
+        // 切换工作区：引用属于原工作区，必须清空并说明。
+        viewModel.InsertLocalFilePaths([@"C:\c\three.txt"]);
+        var beforeSwitch = viewModel.HasAttachments;
+        viewModel.ResetDraftForWorkspaceSwitch();
+        report.Expect(
+            "切换工作区-清空原引用并说明",
+            beforeSwitch && !viewModel.HasAttachments
+            && viewModel.ComposerNote.Contains("已切换工作区", StringComparison.Ordinal),
+            "切换工作区后旧引用不能留，并要说明为什么清掉",
+            $"之前={beforeSwitch}, 之后={viewModel.HasAttachments}, 说明=\"{viewModel.ComposerNote}\"");
+
         viewModel.InsertLocalFilePaths([@"C:\b\two.txt"]);
         report.Expect(
             "拖入-移除后不再引用",

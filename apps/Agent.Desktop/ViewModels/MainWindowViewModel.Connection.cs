@@ -148,6 +148,7 @@ public sealed partial class MainWindowViewModel
         }
 
         ProjectStore.Touch(target);
+        ResetDraftForWorkspaceSwitch();
         RefreshRecentProjects();
         RefreshLocalHostText();
         return $"已切换到 {ProjectStore.NameOf(target)}";

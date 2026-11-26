@@ -312,6 +312,20 @@ public sealed partial class MainWindowViewModel
         Raise(nameof(CanSubmit));
     }
 
+    /// <summary>
+    /// 切换工作区后重置草稿引用：卡片里的相对路径指向**原工作区**，
+    /// 留着会把旧路径带进新工作区发出去。正文文字本身与工作区无关，保留。
+    /// </summary>
+    internal void ResetDraftForWorkspaceSwitch()
+    {
+        if (Attachments.Count == 0)
+        {
+            return;
+        }
+        ClearAttachments();
+        ComposerNote = "已切换工作区：之前的文件引用已清空（它们属于原工作区）。";
+    }
+
     /// <summary>移除一张引用卡片。</summary>
     public void RemoveAttachment(AttachmentChip chip)
     {
