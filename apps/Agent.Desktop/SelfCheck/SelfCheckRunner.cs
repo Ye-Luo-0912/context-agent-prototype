@@ -63,6 +63,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "长会话有界保留", () => CheckBoundedTranscriptAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "提交受阻说明", () => CheckContinueBlockAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "输入区主操作状态", () => CheckComposerPrimaryActionAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "回合导航", () => CheckTurnNavigationAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "上一代泵隔离", () => CheckStalePumpDoesNotChangeStateAsync(report)).ConfigureAwait(false);
 
         output.WriteLine();
@@ -1161,6 +1162,42 @@ internal static class SelfCheckRunner
     /// 输入区主按钮：空闲发送、运行中停止，同一位置切换；
     /// 权限模式用颜色区分风险，完全访问不能被画成普通灰。
     /// </summary>
+    /// <summary>
+    /// 回合导航：回合 = 一条用户消息及其之后的输出。
+    /// 越界必须夹紧，不能跳到不存在的位置。
+    /// </summary>
+    private static async Task CheckTurnNavigationAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+        viewModel.SeedTurnsForProbe(3);
+
+        report.Expect(
+            "回合-按用户消息计数",
+            viewModel.TurnCount == 3 && viewModel.TurnPositionText == "回合 1/3",
+            "3 条用户消息应算 3 个回合，初始定位第 1 个",
+            $"TurnCount={viewModel.TurnCount}, text=\"{viewModel.TurnPositionText}\"");
+
+        var second = viewModel.JumpToTurn(2);
+        report.Expect(
+            "回合-跳转定位到该回合首行",
+            second == 2 && viewModel.TurnPositionText == "回合 2/3",
+            "第 2 回合的首行应是转录索引 2",
+            $"index={second}, text=\"{viewModel.TurnPositionText}\"");
+
+        viewModel.JumpToTurn(99);
+        var clampedHigh = viewModel.TurnPositionText;
+        viewModel.MoveTurn(-99);
+        var clampedLow = viewModel.TurnPositionText;
+        report.Expect(
+            "回合-越界夹紧",
+            clampedHigh == "回合 3/3" && clampedLow == "回合 1/3",
+            "越界跳转应夹到首/末回合",
+            $"high=\"{clampedHigh}\", low=\"{clampedLow}\"");
+
+        ReleaseViewModel(viewModel);
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
     private static async Task CheckComposerPrimaryActionAsync(SelfCheckReport report)
     {
         var dispatcher = new QueuedUiDispatcher();

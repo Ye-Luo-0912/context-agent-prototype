@@ -337,6 +337,7 @@ public sealed partial class MainWindowViewModel
         {
             Raise(nameof(HasTranscript));
             Raise(nameof(ShowRecentFiles));
+            RefreshTurnPosition();
             // 只在越过上限时重建窗口；平时增量追加走快路径。
             if (Transcript.Count > MaxRenderedRows)
             {
@@ -351,6 +352,79 @@ public sealed partial class MainWindowViewModel
 
 
     public bool HasTranscript => Transcript.Count > 0;
+
+    /// <summary>
+    /// 回合起点索引：每条用户消息开一个回合。
+    /// 回合是**界面上的分组概念**，不是任务或回合的权威定义——权威在宿主。
+    /// </summary>
+    public IReadOnlyList<int> TurnStarts
+    {
+        get
+        {
+            var starts = new List<int>();
+            for (var index = 0; index < Transcript.Count; index++)
+            {
+                if (Transcript[index] is UserMessageRow)
+                {
+                    starts.Add(index);
+                }
+            }
+            return starts;
+        }
+    }
+
+    public int TurnCount => TurnStarts.Count;
+
+    private int _currentTurn = 1;
+
+    /// <summary>当前显示的是第几个回合（从 1 开始）。仅反映滚动定位，不代表任务状态。</summary>
+    public int CurrentTurn
+    {
+        get => _currentTurn;
+        private set
+        {
+            var clamped = TurnCount == 0 ? 1 : Math.Clamp(value, 1, TurnCount);
+            if (Set(ref _currentTurn, clamped))
+            {
+                Raise(nameof(TurnPositionText));
+                Raise(nameof(CanPrevTurn));
+                Raise(nameof(CanNextTurn));
+            }
+        }
+    }
+
+    public string TurnPositionText => TurnCount == 0 ? "回合 —" : $"回合 {CurrentTurn}/{TurnCount}";
+
+    public bool CanPrevTurn => TurnCount > 1 && CurrentTurn > 1;
+
+    public bool CanNextTurn => TurnCount > 1 && CurrentTurn < TurnCount;
+
+    /// <summary>跳到指定回合（1 起）：定位到该回合的第一行。</summary>
+    internal int JumpToTurn(int turn)
+    {
+        var starts = TurnStarts;
+        if (starts.Count == 0)
+        {
+            return -1;
+        }
+        CurrentTurn = Math.Clamp(turn, 1, starts.Count);
+        return starts[CurrentTurn - 1];
+    }
+
+    internal void MoveTurn(int delta) => JumpToTurn(CurrentTurn + delta);
+
+    /// <summary>转录变化后重算回合计数（新回合可能刚出现）。</summary>
+    internal void RefreshTurnPosition()
+    {
+        Raise(nameof(TurnCount));
+        Raise(nameof(TurnPositionText));
+        Raise(nameof(CanPrevTurn));
+        Raise(nameof(CanNextTurn));
+        if (TurnCount > 0 && CurrentTurn > TurnCount)
+        {
+            CurrentTurn = TurnCount;
+        }
+    }
 
 
 

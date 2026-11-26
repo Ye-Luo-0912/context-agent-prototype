@@ -1511,6 +1511,20 @@
           <!-- 左：运行信息（事件游标 + 取消态）；右：账目统计。技术字段收短，可悬停看全 -->
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+              <!-- 回合导航：定位到某条用户消息开头的回合 -->
+              <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center"
+                          IsVisible="{Binding HasTranscript}"
+                          ToolTip.Tip="按回合跳转（回合 = 一条用户消息及其之后的输出）">
+                <Button Classes="icon" Content="↑" Click="OnPrevTurnClick"
+                        AutomationProperties.AutomationId="turn-prev"
+                        ToolTip.Tip="上一个回合" />
+                <TextBlock Text="{Binding TurnPositionText}" FontSize="10"
+                           Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"
+                           MinWidth="62" TextAlignment="Center" />
+                <Button Classes="icon" Content="↓" Click="OnNextTurnClick"
+                        AutomationProperties.AutomationId="turn-next"
+                        ToolTip.Tip="下一个回合" />
+              </StackPanel>
               <TextBlock FontSize="10" Foreground="{StaticResource TextMuted}"
                          ToolTip.Tip="已应用的最新事件游标（快照水位）"
                          Text="{Binding Watermark, StringFormat='游标 {0}'}" />

@@ -140,4 +140,15 @@ public sealed partial class MainWindowViewModel
         SeedPendingApprovalForProbe();
         SyncTranscriptView(Transcript.Count);
     }
+    /// <summary>仅供探针：造 3 个回合（每条用户消息 + 一条助手回复），用于核对回合导航。</summary>
+    internal void SeedTurnsForProbe(int turns)
+    {
+        for (var index = 1; index <= turns; index++)
+        {
+            Transcript.Add(new UserMessageRow { Text = $"（示例）第 {index} 个回合的用户消息" });
+            Transcript.Add(new AssistantMessageRow { Text = $"第 {index} 个回合的回复内容。", At = DateTime.Now });
+        }
+        RefreshTurnPosition();
+        SyncTranscriptView(Transcript.Count);
+    }
 }

@@ -1046,6 +1046,26 @@ public partial class MainWindow : Window
     }
 
     /// <summary>把命中行滚动到可见区域。</summary>
+    /// <summary>回合导航：定位到上/下一个回合的首行。</summary>
+    private void OnPrevTurnClick(object? sender, RoutedEventArgs e) => NavigateTurn(-1);
+
+    private void OnNextTurnClick(object? sender, RoutedEventArgs e) => NavigateTurn(1);
+
+    private void NavigateTurn(int delta)
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        viewModel.MoveTurn(delta);
+        var index = viewModel.JumpToTurn(viewModel.CurrentTurn);
+        if (index < 0)
+        {
+            return;
+        }
+        var viewIndex = viewModel.EnsureTranscriptRowVisible(index);
+        Dispatcher.UIThread.Post(() => ScrollTranscriptToRow(viewIndex), DispatcherPriority.Loaded);
+    }
     private void ScrollTranscriptToRow(int index)
     {
         if (this.FindControl<ListBox>("TranscriptList") is not { } items)
@@ -1611,7 +1631,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample, tool-group-sample, rich-sample, layout-diag, jump-to-bottom, jump-to-bottom-hold";
+        const string knownActions = "toggle-change-group, toggle-log-filter, cycle-inspector-width, toggle-tool-row, stop-turn, expand-change-diff, load-tool-artifact, file-suggest, file-suggest-open, composer-features, transcript-bench, transcript-host-diag, approval-layout, slash-suggest-open, slash-suggest-select, composer-running, composer-ready, composer-focus, drop-files, tool-rows-sample, tool-group-sample, rich-sample, turn-nav, layout-diag, jump-to-bottom, jump-to-bottom-hold";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -1785,6 +1805,27 @@ public partial class MainWindow : Window
                         : $"FAIL diff 未成立：{row.DiffStatus}";
                     code = row.HasDiffLines && bothSides ? 0 : 1;
                 }
+            }
+            else if (probe == "turn-nav")
+            {
+                // 回合导航：3 个回合，跳到第 1 与第 3 回合应更新计数并请求定位。
+                viewModel.SeedTurnsForProbe(3);
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var count = viewModel.TurnCount;
+                var first = viewModel.JumpToTurn(1);
+                var text1 = viewModel.TurnPositionText;
+                var third = viewModel.JumpToTurn(3);
+                var text3 = viewModel.TurnPositionText;
+                var atEnd = !viewModel.CanNextTurn;
+                viewModel.MoveTurn(-1);
+                var backText = viewModel.TurnPositionText;
+                var ok = count == 3 && text1 == "回合 1/3" && text3 == "回合 3/3"
+                    && atEnd && backText == "回合 2/3" && first == 0 && third == 4;
+                result = ok
+                    ? $"PASS 回合数 {count}，跳转 {text1} → {text3} → {backText}"
+                    : $"FAIL 回合数={count}，{text1}/{text3}/{backText}，首行={first}，末回合首行={third}";
+                code = ok ? 0 : 1;
             }
             else if (probe == "rich-sample")
             {
