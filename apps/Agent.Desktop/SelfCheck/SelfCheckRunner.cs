@@ -124,6 +124,30 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 一键展开/收起工具输出：混合状态时全部展开，全展开时全部收起；没有工具行时返回 0。
+        var expandVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var emptyAffected = expandVm.ToggleAllToolExpansion();
+        var tool1 = new ToolCallRow { Name = "fs.read" };
+        var tool2 = new ToolCallRow { Name = "shell.exec" };
+        var group = new ToolGroupRow { Kind = ToolGroupKind.Read };
+        group.Children.Add(tool1);
+        tool1.IsExpanded = true;
+        tool2.IsExpanded = false;
+        group.IsExpanded = true;
+        expandVm.Transcript.Add(tool2);
+        expandVm.Transcript.Add(group);
+        var expandAffected = expandVm.ToggleAllToolExpansion();
+        var allExpanded = tool2.IsExpanded && group.IsExpanded && tool1.IsExpanded;
+        var collapseAffected = expandVm.ToggleAllToolExpansion();
+        var allCollapsed = !tool2.IsExpanded && !group.IsExpanded && !tool1.IsExpanded;
+        ReleaseViewModel(expandVm);
+        report.Expect(
+            "工具输出-一键展开收起",
+            emptyAffected == 0 && expandAffected == 2 && allExpanded
+            && collapseAffected == 2 && allCollapsed,
+            "没有工具行返回 0；混合状态一次全展开（含分组子行）；再按一次全收起",
+            $"空={emptyAffected}，展开影响={expandAffected}，全展开={allExpanded}，全收起={allCollapsed}");
+
         // 节点里加会话必须通知：HasConversations/IsEmpty 都绑在界面上（本项目踩过三次同类"缺通知"）。
         var nodeVm = new ProjectNode { Name = "probe", Path = @"D:\probe", IsCurrent = true };
         var notified = new List<string>();

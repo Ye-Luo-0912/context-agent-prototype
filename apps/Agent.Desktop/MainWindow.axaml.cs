@@ -1471,6 +1471,13 @@ public partial class MainWindow : Window
             this.FindControl<TextBox>("ConversationSearchBox")?.Focus();
             e.Handled = true;
         }
+        else if (control && e.KeyModifiers.HasFlag(KeyModifiers.Shift) && e.Key == Key.E)
+        {
+            // 对话区本身不可聚焦（改焦点模型影响面大），先给一个全局的展开/收起。
+            var affected = viewModel.ToggleAllToolExpansion();
+            ShowToast(affected == 0 ? "本回合没有工具输出" : $"已切换 {affected} 处工具输出");
+            e.Handled = true;
+        }
         else if (control && e.KeyModifiers.HasFlag(KeyModifiers.Shift) && e.Key == Key.C)
         {
             // 主流习惯：不选、不点按钮也能复制最近一条回复。
@@ -2286,7 +2293,34 @@ public partial class MainWindow : Window
                         : $"FAIL 行内「…」={(more is null ? "无" : "有")}，菜单项=[{string.Join(",", headers)}]";
                     code = ok ? 0 : 1;
                 }
-            }            else if (probe == "copy-last-key")
+            }            else if (probe == "toggle-tools-key")
+            {
+                // 真抛一次 Ctrl+Shift+E，验证快捷键接线与"混合状态→全展开"。
+                var tool = new ToolCallRow { Name = "fs.read" };
+                tool.IsExpanded = false;
+                viewModel.Transcript.Add(tool);
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                var args = new Avalonia.Input.KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Avalonia.Input.Key.E,
+                    KeyModifiers = Avalonia.Input.KeyModifiers.Control | Avalonia.Input.KeyModifiers.Shift,
+                };
+                RaiseEvent(args);
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                var toast = this.FindControl<TextBlock>("ToastText")?.Text ?? string.Empty;
+                var expanded = tool.IsExpanded;
+                var ok = args.Handled && expanded && toast.Contains("工具输出", StringComparison.Ordinal);
+                result = ok
+                    ? $"PASS Ctrl+Shift+E 已接上：工具行已展开，提示=\"{toast}\""
+                    : $"FAIL Handled={args.Handled}，展开={expanded}，提示=\"{toast}\"";
+                code = ok ? 0 : 1;
+            }
+            else if (probe == "copy-last-key")
             {
                 // 关键：真抛一次快捷键事件，验证**接线**（方法存在不等于按键接上了）。
                 viewModel.Transcript.Add(new AssistantMessageRow { Text = "（示例）这是最近一条回复" });

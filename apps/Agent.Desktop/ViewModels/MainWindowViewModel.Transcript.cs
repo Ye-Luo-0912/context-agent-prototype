@@ -358,7 +358,37 @@ public sealed partial class MainWindowViewModel
     public bool HasTranscript => Transcript.Count > 0;
 
     /// <summary>
-    /// 最近一次会话（空态「继续上次」用）：取侧栏投影里第一条真实会话。
+    /// 一键展开/收起全部工具输出（键盘快捷用）。
+    /// 有任何一个收起着就全部展开；全都展开着就全部收起。返回受影响的行数。
+    /// </summary>
+    internal int ToggleAllToolExpansion()
+    {
+        var toolRows = Transcript.OfType<ToolCallRow>().ToList();
+        var groups = Transcript.OfType<ToolGroupRow>().ToList();
+        if (toolRows.Count == 0 && groups.Count == 0)
+        {
+            return 0;
+        }
+
+        var anyCollapsed = toolRows.Any(row => !row.IsExpanded) || groups.Any(group => !group.IsExpanded);
+        var target = anyCollapsed;
+        foreach (var row in toolRows)
+        {
+            row.IsExpanded = target;
+        }
+        foreach (var group in groups)
+        {
+            group.IsExpanded = target;
+            foreach (var child in group.Children)
+            {
+                child.IsExpanded = target;
+            }
+        }
+        return toolRows.Count + groups.Count;
+    }
+
+    /// <summary>
+    /// 最近一次会话（空态「继续上次」用）：取侧栏投影中第一条真实会话。
     /// 只读已加载的节点，不触发额外查询。
     /// </summary>
     public ConversationItem? LastConversation => ProjectNodes
