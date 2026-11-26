@@ -51,7 +51,12 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     internal void SeedToolRowsForProbe()
     {
-        var sample = new[]
+        // 先放一条 Markdown 样本：标题、列表、行内代码、围栏代码块，用于核对两种外观下的排版与配色。
+        Transcript.Add(new AssistantMessageRow
+        {
+            Text = "### 示例标题\n\n- 第一点，含 `inline code`\n- 第二点\n\n```csharp\nvar x = 1;\nConsole.WriteLine(x);\n```\n\n正文段落，用于对比正文与代码块的可读性。",
+            At = DateTime.Now,
+        });        var sample = new[]
         {
             ("fs.read", "notes.md", "第 1-120 行，共 2.1 KB", true, "已读取"),
             ("fs.edit", "notes.md", "2 处改动：+4 / -2", false, "已提交"),

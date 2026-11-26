@@ -20,13 +20,17 @@ using FocusAgent.Desktop.Infrastructure;
 /// </summary>
 public sealed class MarkdownView : StackPanel
 {
-    private static readonly IBrush Primary = new SolidColorBrush(Color.Parse("#E8E9EC"));
-    private static readonly IBrush Secondary = new SolidColorBrush(Color.Parse("#B9BEC6"));
-    private static readonly IBrush Muted = StatusPalette.MutedSoft;
-    private static readonly IBrush Accent = new SolidColorBrush(Color.Parse("#9AA6FF"));
-    private static readonly IBrush CodeBg = new SolidColorBrush(Color.Parse("#141519"));
-    private static readonly IBrush CodeBorder = new SolidColorBrush(Color.Parse("#2A2D36"));
-    private static readonly IBrush CodeFg = new SolidColorBrush(Color.Parse("#D8DBE2"));
+    // 颜色随外观取值：以前是深色常量，浅色主题下正文与代码块都读不清。
+    private static IBrush Primary => Pick("#E8E9EC", "#14161A");
+    private static IBrush Secondary => Pick("#B9BEC6", "#3F464F");
+    private static IBrush Muted => StatusPalette.MutedSoft;
+    private static IBrush Accent => Pick("#9AA6FF", "#3F4FC4");
+    private static IBrush CodeBg => Pick("#141519", "#F2F3F6");
+    private static IBrush CodeBorder => Pick("#2A2D36", "#CFD4DD");
+    private static IBrush CodeFg => Pick("#D8DBE2", "#1F242B");
+
+    private static IBrush Pick(string dark, string light) =>
+        new SolidColorBrush(Color.Parse(AppTheme.IsLight ? light : dark));
     private static readonly FontFamily Mono = new("Consolas, Cascadia Mono, monospace");
 
     public static readonly StyledProperty<string?> TextProperty =
