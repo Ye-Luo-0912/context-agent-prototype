@@ -921,6 +921,24 @@
               <Button Classes="chip" Content="补一份 README" Tag="为这个工作区写一份简短的 README，说明用途和运行方式。"
                       Click="OnSuggestionClick" />
             </WrapPanel>
+            <!-- 最近改动的文件：数据来自本工作区变更列表，点一下加进引用卡片 -->
+            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center"
+                        IsVisible="{Binding ShowRecentFiles}" Margin="0,10,0,0">
+              <TextBlock Text="最近改动" FontSize="10" Foreground="{StaticResource TextMuted}"
+                         VerticalAlignment="Center" />
+              <ItemsControl ItemsSource="{Binding RecentFiles}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:RecentFileChip">
+                    <Button Classes="chip" Content="{Binding DisplayName}"
+                            Tag="{Binding Path}" Click="OnPickRecentFileClick"
+                            ToolTip.Tip="{Binding ToolTip}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
           </StackPanel>
 
           <!-- 全局搜索面板：覆盖在对话区上方，Esc 关闭 -->

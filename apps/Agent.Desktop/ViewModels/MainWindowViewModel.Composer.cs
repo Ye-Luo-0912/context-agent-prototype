@@ -179,6 +179,21 @@ public sealed partial class MainWindowViewModel
         Raise(nameof(HasSlashCandidates));
     }
 
+    /// <summary>
+    /// 空对话时给「最近改动的文件」入口：数据来自本工作区的变更列表，
+    /// 不另造一份"最近"状态。点一下等于把它加进引用卡片。
+    /// </summary>
+    public IReadOnlyList<RecentFileChip> RecentFiles => Changes
+        .Where(change => change.Path.Length > 0)
+        .Select(change => change.Path)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Take(3)
+        .Select(path => new RecentFileChip(path))
+        .ToList();
+
+    /// <summary>只在空对话时展示，避免有内容时挤占版面。</summary>
+    public bool ShowRecentFiles => !HasTranscript && RecentFiles.Count > 0;
+
     /// <summary>输入区里的文件引用卡片（拖入/选择文件后出现，可单独移除）。</summary>
     public ObservableCollection<AttachmentChip> Attachments { get; } = [];
 

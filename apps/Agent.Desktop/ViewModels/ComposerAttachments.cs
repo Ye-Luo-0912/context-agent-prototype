@@ -99,3 +99,12 @@ public sealed class AttachmentChip
         }
     }
 }
+/// <summary>空态里的「最近改动文件」入口：显示文件名，点击加进引用卡片。</summary>
+public sealed class RecentFileChip(string path)
+{
+    public string Path { get; } = path;
+
+    public string DisplayName { get; } = System.IO.Path.GetFileName(path) is { Length: > 0 } name ? name : path;
+
+    public string ToolTip => Path;
+}

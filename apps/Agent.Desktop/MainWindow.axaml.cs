@@ -288,6 +288,15 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>空态里点「最近改动」的文件：加进引用卡片，不提交。</summary>
+    private void OnPickRecentFileClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { Tag: string path } && path.Length > 0
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.InsertLocalFilePaths([path]);
+        }
+    }
     /// <summary>移除一张文件引用卡片。</summary>
     private void OnRemoveAttachmentClick(object? sender, RoutedEventArgs e)
     {

@@ -713,6 +713,24 @@ internal static class SelfCheckRunner
             "超过两项应收敛为两项 + 等 N 项，完整清单走悬停",
             $"TargetsLine=\"{groupRow.TargetsLine}\"");
 
+        // 空态「最近改动」：无数据时不显示，有数据时最多 3 条且不重复。
+        report.Expect(
+            "空态-无变更时不显示最近入口",
+            !viewModel.ShowRecentFiles,
+            "没有变更数据时不得展示「最近改动」（不编造）",
+            $"ShowRecentFiles={viewModel.ShowRecentFiles}");
+
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "notes.md" });
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "notes.md" });
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "src/main.rs" });
+        report.Expect(
+            "空态-有变更时去重取前三条",
+            viewModel.RecentFiles.Count == 2
+            && viewModel.RecentFiles[0].DisplayName == "notes.md"
+            && viewModel.RecentFiles[1].DisplayName == "main.rs",
+            "同一路径只出现一次，最多三条",
+            $"条目={viewModel.RecentFiles.Count}");
+
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
@@ -1101,6 +1119,24 @@ internal static class SelfCheckRunner
             "超过两项应收敛为两项 + 等 N 项，完整清单走悬停",
             $"TargetsLine=\"{groupRow.TargetsLine}\"");
 
+        // 空态「最近改动」：无数据时不显示，有数据时最多 3 条且不重复。
+        report.Expect(
+            "空态-无变更时不显示最近入口",
+            !viewModel.ShowRecentFiles,
+            "没有变更数据时不得展示「最近改动」（不编造）",
+            $"ShowRecentFiles={viewModel.ShowRecentFiles}");
+
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "notes.md" });
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "notes.md" });
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "src/main.rs" });
+        report.Expect(
+            "空态-有变更时去重取前三条",
+            viewModel.RecentFiles.Count == 2
+            && viewModel.RecentFiles[0].DisplayName == "notes.md"
+            && viewModel.RecentFiles[1].DisplayName == "main.rs",
+            "同一路径只出现一次，最多三条",
+            $"条目={viewModel.RecentFiles.Count}");
+
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
@@ -1263,6 +1299,24 @@ internal static class SelfCheckRunner
             "超过两项应收敛为两项 + 等 N 项，完整清单走悬停",
             $"TargetsLine=\"{groupRow.TargetsLine}\"");
 
+        // 空态「最近改动」：无数据时不显示，有数据时最多 3 条且不重复。
+        report.Expect(
+            "空态-无变更时不显示最近入口",
+            !viewModel.ShowRecentFiles,
+            "没有变更数据时不得展示「最近改动」（不编造）",
+            $"ShowRecentFiles={viewModel.ShowRecentFiles}");
+
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "notes.md" });
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "notes.md" });
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "src/main.rs" });
+        report.Expect(
+            "空态-有变更时去重取前三条",
+            viewModel.RecentFiles.Count == 2
+            && viewModel.RecentFiles[0].DisplayName == "notes.md"
+            && viewModel.RecentFiles[1].DisplayName == "main.rs",
+            "同一路径只出现一次，最多三条",
+            $"条目={viewModel.RecentFiles.Count}");
+
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }
@@ -1386,6 +1440,24 @@ internal static class SelfCheckRunner
             && groupRow.TargetsToolTip.Split('\n').Length == 4,
             "超过两项应收敛为两项 + 等 N 项，完整清单走悬停",
             $"TargetsLine=\"{groupRow.TargetsLine}\"");
+
+        // 空态「最近改动」：无数据时不显示，有数据时最多 3 条且不重复。
+        report.Expect(
+            "空态-无变更时不显示最近入口",
+            !viewModel.ShowRecentFiles,
+            "没有变更数据时不得展示「最近改动」（不编造）",
+            $"ShowRecentFiles={viewModel.ShowRecentFiles}");
+
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "notes.md" });
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "notes.md" });
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "src/main.rs" });
+        report.Expect(
+            "空态-有变更时去重取前三条",
+            viewModel.RecentFiles.Count == 2
+            && viewModel.RecentFiles[0].DisplayName == "notes.md"
+            && viewModel.RecentFiles[1].DisplayName == "main.rs",
+            "同一路径只出现一次，最多三条",
+            $"条目={viewModel.RecentFiles.Count}");
 
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);

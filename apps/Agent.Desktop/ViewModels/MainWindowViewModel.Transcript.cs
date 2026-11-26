@@ -327,9 +327,16 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     private void HookTranscriptNotifications()
     {
+        // 空态「最近改动的文件」来自变更列表：它变了要重算入口是否显示。
+        Changes.CollectionChanged += (_, _) =>
+        {
+            Raise(nameof(ShowRecentFiles));
+            Raise(nameof(RecentFiles));
+        };
         Transcript.CollectionChanged += (_, _) =>
         {
             Raise(nameof(HasTranscript));
+            Raise(nameof(ShowRecentFiles));
             // 只在越过上限时重建窗口；平时增量追加走快路径。
             if (Transcript.Count > MaxRenderedRows)
             {
