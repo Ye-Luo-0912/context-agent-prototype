@@ -59,7 +59,7 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "行级 diff", () => CheckLineDiffAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "完整输出读到卡片", () => CheckToolArtifactInlineAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "@ 文件候选解析", () => CheckFileSuggestionAsync(report)).ConfigureAwait(false);
-        await GuardedAsync(output, report, "斜杠命令与拖入路径", () => CheckComposerCommandsAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "斜杠命令与拖入路径", () => CheckComposerInputAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "长会话有界保留", () => CheckBoundedTranscriptAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "提交受阻说明", () => CheckContinueBlockAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "输入区主操作状态", () => CheckComposerPrimaryActionAsync(report)).ConfigureAwait(false);
@@ -928,7 +928,7 @@ internal static class SelfCheckRunner
     /// <summary>
     /// 斜杠命令只在「整段就是命令」时生效；拖入/选择的本机路径必须标成本机引用。
     /// </summary>
-    private static async Task CheckComposerCommandsAsync(SelfCheckReport report)
+    private static async Task CheckComposerInputAsync(SelfCheckReport report)
     {
         report.Expect(
             "斜杠-识别命令",

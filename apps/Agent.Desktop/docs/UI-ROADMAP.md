@@ -524,7 +524,24 @@ ScrollViewer(TranscriptScroller) 756..976
 
 自检 87 → **90 条**（计数、跳转定位、越界夹紧）；探针 `turn-nav` 实测 3 回合跳转。
 
-## 后续（未做）'''''''''''''''''''''''
+'## 自检断言归属核对（2026-11-26 第二十二轮）
+
+上一轮去重解决了「同一条断言出现 4 次」，本轮核对**语义归属**：每条断言是否在名字相符的测试方法里。
+
+做法：导出「方法 → 断言名」映射逐条看。发现：
+
+| 问题 | 处理 |
+|---|---|
+| `CheckArtifactCursorTextAsync` 里混进 16 条无关断言（工具卡密度、外观偏好、分组清单、空态最近改动） | 抽出为 4 个独立方法并注册：`CheckToolCardDensityAsync` / `CheckAppearancePreferenceAsync` / `CheckToolGroupTargetsAsync` / `CheckEmptyStateRecentFilesAsync` |
+| `CheckComposerCommandsAsync` 里混着 8 条「拖入」断言 | 重命名为 `CheckComposerInputAsync`，注册标签改为「斜杠命令与拖入路径」——两者本就同属输入区 |
+| 另有 16 条曾被我误判为"顶层" | 实际在三个 `void` 方法里（`CheckTurnSummaryRendering` 等），我的解析脚本只认 `async Task` 导致的误报；位置正确，无需改动 |
+
+**一次失败尝试**：试图把 8 条拖入断言整体搬进新方法，切分时切断了语句（`CS1026`），
+编译失败。回退后改用重命名——最小改动达成同样的归属正确性。
+
+结果：90 条断言，22 个检查方法，每条断言与所在方法语义一致。
+
+## 后续（未做）''''''''''''''''''''''''
 
 - 抽屉投影仍有 2737 行，可按 变更 / 工件 / Context / 审批 / 日志 再拆。
 - P1 输入侧、P2 长会话虚拟化。
