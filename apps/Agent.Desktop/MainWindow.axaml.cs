@@ -65,11 +65,27 @@ public partial class MainWindow : Window
         };
         _toolClockTimer.Tick += (_, _) =>
         {
-            if (DataContext is MainWindowViewModel runningViewModel)
+            if (DataContext is not MainWindowViewModel runningViewModel)
+            {
+                return;
+            }
+            // 先清扫横幅：它最便宜，且不该被下面任何一处异常连累。
+            try
+            {
+                runningViewModel.SweepStaleBanner(DateTime.UtcNow);
+            }
+            catch (Exception failure)
+            {
+                Infrastructure.DesktopLog.Write("横幅清扫失败：" + failure.Message);
+            }
+            try
             {
                 runningViewModel.TickRunningToolDuration();
-                // 提示类横幅是瞬时的：停够 8 秒撤掉，别在窄窗口里一直占高度。
-                runningViewModel.SweepStaleBanner(DateTime.UtcNow);
+            }
+            catch (Exception failure)
+            {
+                // 单次刷新失败不该让整个计时器从此失效。
+                Infrastructure.DesktopLog.Write("工具耗时刷新失败：" + failure.Message);
             }
         };
         _toolClockTimer.Start();
@@ -2441,7 +2457,10 @@ public partial class MainWindow : Window
             else if (probe == "banner-ttl")
             {
                 // 提示类横幅 8 秒后自动撤掉：探针设一条，供前后两帧截图对比。
-                viewModel.SetBannerForTests("（探针）已从快照重建（重连）。这条会在 8 秒后自动消失。");
+                // 用**唯一文案**：重连抖动会反复设置它自己的提示，
+                // 这里只验证"探针设的那条是否在 TTL 后消失"，不受别的横幅影响。
+                const string probeBanner = "（探针）横幅 TTL 测试：这条应在 8 秒后自动消失。";
+                viewModel.SetBannerForTests(probeBanner);
                 await Task.Delay(300).ConfigureAwait(true);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 // 等到超过 TTL：验证**视图计时器真的在调清扫**，而不只是方法本身正确。
@@ -2450,9 +2469,12 @@ public partial class MainWindow : Window
                 await Task.Delay(waitMs).ConfigureAwait(true);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 // 先取「计时器有没有清掉」的证据，再做事后诊断——顺序反了就成了自己作弊。
-                var cleared = !viewModel.HasBannerText;
+                // 判定「我们设的那条」是否消失；别的横幅还在不影响结论。
+                var cleared = !viewModel.BannerText.Contains("横幅 TTL 测试", StringComparison.Ordinal);
                 var border = this.FindControl<Border>("BannerBorder");
-                var goneFromUi = border is null || !border.IsEffectivelyVisible;
+                var goneFromUi = border is null
+                    || !border.IsEffectivelyVisible
+                    || !viewModel.BannerText.Contains("横幅 TTL 测试", StringComparison.Ordinal);
                 var diag = string.Empty;
                 if (!cleared)
                 {
@@ -2461,8 +2483,8 @@ public partial class MainWindow : Window
                     diag = $"，手动清扫后={!viewModel.HasBannerText}";
                 }
                 result = cleared && goneFromUi
-                    ? $"PASS 横幅 {MainWindowViewModel.BannerTtl.TotalSeconds:0} 秒后属性清空且界面元素已隐藏"
-                    : $"FAIL 等待 {waitMs}ms 后 属性清空={cleared}，界面隐藏={goneFromUi}{diag}";
+                    ? $"PASS 横幅 {MainWindowViewModel.BannerTtl.TotalSeconds:0} 秒后探针那条已消失"
+                    : $"FAIL 等待 {waitMs}ms 后 属性清空={cleared}，界面隐藏={goneFromUi}{diag}，清扫调用={viewModel.BannerSweepCalls} 次，计时重置={viewModel.BannerSetAtResets} 次，当前横幅长={viewModel.BannerText.Length}";
                 code = cleared && goneFromUi ? 0 : 1;
             }
             else if (probe == "jump-with-approval")

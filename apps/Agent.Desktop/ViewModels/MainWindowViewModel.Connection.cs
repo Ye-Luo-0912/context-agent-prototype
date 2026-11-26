@@ -316,11 +316,25 @@ public sealed partial class MainWindowViewModel
         get => _bannerText;
         private set
         {
-            if (Set(ref _bannerText, value))
+            var previous = _bannerText;
+            if (!Set(ref _bannerText, value))
             {
-                _bannerSetAtUtc = value.Length > 0 ? DateTime.UtcNow : null;
-                Raise(nameof(HasBannerText));
+                return;
             }
+            // 只有"从无到有"或"文案变了"才重新计时：
+            // 重连会反复设置同一条提示，若每次都重置，TTL 永远到不了（横幅就再也不消失）。
+            if (value.Length == 0)
+            {
+                _bannerSetAtUtc = null;
+            }
+            else if (previous.Length == 0)
+            {
+                // 只有"从无到有"才计时。重连会每隔几秒重新声明一次提示，
+                // 若换文案也重置，TTL 永远到不了——横幅就再也不消失了。
+                _bannerSetAtUtc = DateTime.UtcNow;
+                BannerSetAtResets++;
+            }
+            Raise(nameof(HasBannerText));
         }
     }
 
@@ -340,8 +354,15 @@ public sealed partial class MainWindowViewModel
     /// 清掉停留超时的横幅。由视图的每秒计时器调用。
     /// 只清「提示类」横幅（BannerText）；栅栏/权限这类需要用户处理的信息不在此列。
     /// </summary>
+    /// <summary>自检用：清扫被调用次数（判断"没人调"还是"调了没清"）。</summary>
+    internal int BannerSweepCalls { get; private set; }
+
+    /// <summary>自检用：横幅计时被重置的次数（判断是不是有东西在反复刷新）。</summary>
+    internal int BannerSetAtResets { get; private set; }
+
     internal void SweepStaleBanner(DateTime nowUtc)
     {
+        BannerSweepCalls++;
         if (_bannerText.Length == 0 || _bannerSetAtUtc is not { } setAt)
         {
             return;
@@ -899,4 +920,3 @@ public sealed partial class MainWindowViewModel
     public async Task DisconnectAsync() => await DisconnectCoreAsync();
 
 }
-

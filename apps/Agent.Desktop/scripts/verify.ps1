@@ -47,6 +47,13 @@ if (Test-Path $themeCheck) {
     if ($LASTEXITCODE -ne 0) { Write-Host '验证失败：浅色主题缺少颜色键。' -ForegroundColor Red; exit 1 }
 }
 
+Write-Host '【0/3】派生属性通知…'
+$notifyCheck = Join-Path $PSScriptRoot 'check-vm-notifications.ps1'
+if (Test-Path $notifyCheck) {
+    & pwsh -NoProfile -File $notifyCheck
+    if ($LASTEXITCODE -ne 0) { Write-Host '验证失败：有派生属性改了却没人通知（界面会停在旧值）。' -ForegroundColor Red; exit 1 }
+}
+
 Write-Host '【1/3】构建…'
     & $dotnet build $project -v q
     if ($LASTEXITCODE -ne 0) { Write-Host "构建失败（$LASTEXITCODE）" -ForegroundColor Red; exit $LASTEXITCODE }

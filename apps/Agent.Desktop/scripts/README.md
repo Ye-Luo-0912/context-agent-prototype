@@ -171,8 +171,10 @@ pwsh -File scripts/verify.ps1 -Mutations         # 常规验证顺带跑变异
 `scripts/check-vm-notifications.ps1` 扫 ViewModels：找表达式体属性（引用字段/集合），
 却找不到对应 `Raise(nameof(X))` 的那些。
 
-本项目已因这类问题踩过三次（`StatusSummary`、`ShowEmptyState`、`HasLastConversation`），
-所以做成脚本，新增派生属性后跑一遍。
+它是**闸门**：有 12 条已知误报基线（不可变派生），基线外一旦出现新条目就 `exit 1`。
+误报要加基线并写明"为什么不可变"。`-List` 可看全部待复查。
+
+已接入 `verify.ps1` 作为预检查。
 
 ## 改文件用 `patch-file.ps1`，别直接 Replace'
 
