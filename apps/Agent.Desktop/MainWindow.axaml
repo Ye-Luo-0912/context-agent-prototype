@@ -409,6 +409,24 @@
       <Setter Property="Background" Value="{StaticResource StateDanger}" />
       <Setter Property="Opacity" Value="0.88" />
     </Style>
+    <!-- 按下与禁用要能分辨：按下更暗，禁用明显褪色 -->
+    <Style Selector="Button.circle:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Accent}" />
+      <Setter Property="Opacity" Value="0.72" />
+    </Style>
+    <Style Selector="Button.circle.danger:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource StateDanger}" />
+      <Setter Property="Opacity" Value="0.72" />
+    </Style>
+    <Style Selector="Button.circle:disabled /template/ ContentPresenter">
+      <Setter Property="Opacity" Value="0.35" />
+    </Style>
+    <Style Selector="Button.chip:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
+    </Style>
+    <Style Selector="Button.icon:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
+    </Style>
 
     <Style Selector="TextBox">
       <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
