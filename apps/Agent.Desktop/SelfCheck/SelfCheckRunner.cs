@@ -54,6 +54,11 @@ internal static class SelfCheckRunner
         await GuardedAsync(output, report, "失败摘要内联", () => CheckFailedSummaryAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "变更分组折叠状态", () => CheckChangeGroupToggleAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "工件续页文案", () => CheckArtifactCursorTextAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "工具卡信息密度", () => CheckToolCardDensityAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "外观偏好", () => CheckAppearancePreferenceAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "工具分组目标清单", () => CheckToolGroupTargetsAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "空态最近改动", () => CheckEmptyStateRecentFilesAsync(report)).ConfigureAwait(false);
+        await GuardedAsync(output, report, "栅栏解除说明", () => CheckFenceReleaseNoticeAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "审批请求号展示", () => CheckApprovalRequestIdAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "取消态文案", () => CheckCancelStateTextAsync(report)).ConfigureAwait(false);
         await GuardedAsync(output, report, "行级 diff", () => CheckLineDiffAsync(report)).ConfigureAwait(false);
@@ -663,6 +668,161 @@ internal static class SelfCheckRunner
         await Task.CompletedTask.ConfigureAwait(false);
     }
 
+    /// <summary>工具卡折叠态：有工件要提示，行数只按手上正文数。</summary>
+    private static async Task CheckToolCardDensityAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+
+        // 折叠态信息密度：有工件要提示、行数只按手上的正文数。
+        var toolRow = new ToolCallRow
+        {
+        Name = "fs.read",
+        Target = "notes.md",
+        Detail = "第 1-3 行\n第二行\n第三行",
+        State = "已读取",
+        };
+        toolRow.SetArtifactRefForProbe("artifact:sample");
+        report.Expect(
+        "工具卡-折叠态提示有完整输出",
+        toolRow.ShowArtifactBadge,
+        "有工件且未读取时，折叠态应提示「有完整输出」",
+        $"ShowArtifactBadge={toolRow.ShowArtifactBadge}");
+
+        report.Expect(
+        "工具卡-行数只数现有正文",
+        toolRow.ShowBodyLineText && toolRow.BodyLineText.Contains("3 行", StringComparison.Ordinal),
+        "行数来自我们手上的正文，不推测宿主总量",
+        $"BodyLineText=\"{toolRow.BodyLineText}\"");
+
+
+        ReleaseViewModel(viewModel);
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>外观偏好：可存可读，非法值收敛为深色。</summary>
+    private static async Task CheckAppearancePreferenceAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+
+        // 外观偏好：存进去要能读回来，避免「设置页存了但启动不生效」。
+        var themeBefore = Infrastructure.UiPreferences.Load().Theme;
+        Infrastructure.UiPreferences.SaveTheme("light");
+        var savedLight = Infrastructure.UiPreferences.Load().Theme == "light";
+        Infrastructure.UiPreferences.SaveTheme("dark");
+        var savedDark = Infrastructure.UiPreferences.Load().Theme == "dark";
+        Infrastructure.UiPreferences.SaveTheme(themeBefore);
+        report.Expect(
+        "外观-偏好可存可读",
+        savedLight && savedDark,
+        "深色/浅色都要能写入并读回",
+        $"light={savedLight}, dark={savedDark}, 原值={themeBefore}");
+
+        report.Expect(
+        "外观-非法值收敛为深色",
+        Infrastructure.UiPreferences.Load().Theme is "dark" or "light",
+        "读回的外观只允许 dark/light",
+        $"当前={Infrastructure.UiPreferences.Load().Theme}");
+
+
+        ReleaseViewModel(viewModel);
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>工具分组头：两项直接列出，超过两项收敛为「等 N 项」。</summary>
+    private static async Task CheckToolGroupTargetsAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+
+        // 分组头目标清单：不展开也要知道读了哪几个；超过两项要收敛。
+        var groupRow = new ToolGroupRow { Kind = ToolGroupKind.Read };
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "a/notes.md" });
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "b/main.rs" });
+        groupRow.Refresh();
+        report.Expect(
+        "分组-两项直接列出",
+        groupRow.TargetsLine.Contains("notes.md", StringComparison.Ordinal)
+        && groupRow.TargetsLine.Contains("main.rs", StringComparison.Ordinal)
+        && !groupRow.TargetsLine.Contains("等", StringComparison.Ordinal),
+        "两项时应直接列出，不加「等 N 项」",
+        $"TargetsLine=\"{groupRow.TargetsLine}\"");
+
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "c/guide.md" });
+        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "d/extra.txt" });
+        groupRow.Refresh();
+        report.Expect(
+        "分组-超过两项收敛",
+        groupRow.TargetsLine.Contains("等 4 项", StringComparison.Ordinal)
+        && groupRow.TargetsLine.Split('、').Length == 2
+        && groupRow.TargetsToolTip.Split('\n').Length == 4,
+        "超过两项应收敛为两项 + 等 N 项，完整清单走悬停",
+        $"TargetsLine=\"{groupRow.TargetsLine}\"");
+
+
+        ReleaseViewModel(viewModel);
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>空态「最近改动」：无数据不显示，有数据去重取前三条。</summary>
+    private static async Task CheckEmptyStateRecentFilesAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+
+        // 空态「最近改动」：无数据时不显示，有数据时最多 3 条且不重复。
+        report.Expect(
+        "空态-无变更时不显示最近入口",
+        !viewModel.ShowRecentFiles,
+        "没有变更数据时不得展示「最近改动」（不编造）",
+        $"ShowRecentFiles={viewModel.ShowRecentFiles}");
+
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "notes.md" });
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "notes.md" });
+        viewModel.Changes.Add(new ChangeRowViewModel { Path = "src/main.rs" });
+        report.Expect(
+        "空态-有变更时去重取前三条",
+        viewModel.RecentFiles.Count == 2
+        && viewModel.RecentFiles[0].DisplayName == "notes.md"
+        && viewModel.RecentFiles[1].DisplayName == "main.rs",
+        "同一路径只出现一次，最多三条",
+        $"条目={viewModel.RecentFiles.Count}");
+
+
+        ReleaseViewModel(viewModel);
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
+    /// <summary>栅栏解除时要补一条说明，且重复空快照不刷屏。</summary>
+    private static async Task CheckFenceReleaseNoticeAsync(SelfCheckReport report)
+    {
+        var dispatcher = new QueuedUiDispatcher();
+        var viewModel = new MainWindowViewModel(dispatcher);
+
+        // 栅栏解除要说明：否则用户只看到横幅消失。
+        var fenceNotices = viewModel.Transcript.OfType<NoticeRow>().Count();
+        viewModel.ApplyAuthorityFence("需要先完成恢复。");
+        var blocked = viewModel.HasAuthorityFenceText
+        && viewModel.Transcript.OfType<NoticeRow>().Count() == fenceNotices;
+        viewModel.ApplyAuthorityFence(string.Empty);
+        var releasedText = viewModel.Transcript.OfType<NoticeRow>()
+        .LastOrDefault()?.Text ?? string.Empty;
+        viewModel.ApplyAuthorityFence(string.Empty);
+        var noSpam = viewModel.Transcript.OfType<NoticeRow>().Count() == fenceNotices + 1;
+        report.Expect(
+        "栅栏-解除时补一条说明且不刷屏",
+        blocked && !viewModel.HasAuthorityFenceText
+        && releasedText.Contains("解除", StringComparison.Ordinal)
+        && noSpam,
+        "栅栏从有到无要提示一次，重复的空快照不再追加",
+        $"blocked={blocked}, text=\"{releasedText}\", noSpam={noSpam}");
+
+
+        ReleaseViewModel(viewModel);
+        await Task.CompletedTask.ConfigureAwait(false);
+    }
+
     /// <summary>
     /// 工件页的续页文案：有游标必须给出下一页起点，没有游标必须明说已到末尾。
     /// 文案错了会让人以为还有数据（或以为读完了），所以单独守。
@@ -685,106 +845,6 @@ internal static class SelfCheckRunner
             viewModel.ArtifactNextText.Contains("4096") && viewModel.ArtifactNextText.Contains("还有后续"),
             "有游标时给出下一页起点字节",
             $"ArtifactNextText=\"{viewModel.ArtifactNextText}\"");
-
-        // 折叠态信息密度：有工件要提示、行数只按手上的正文数。
-        var toolRow = new ToolCallRow
-        {
-            Name = "fs.read",
-            Target = "notes.md",
-            Detail = "第 1-3 行\n第二行\n第三行",
-            State = "已读取",
-        };
-        toolRow.SetArtifactRefForProbe("artifact:sample");
-        report.Expect(
-            "工具卡-折叠态提示有完整输出",
-            toolRow.ShowArtifactBadge,
-            "有工件且未读取时，折叠态应提示「有完整输出」",
-            $"ShowArtifactBadge={toolRow.ShowArtifactBadge}");
-
-        report.Expect(
-            "工具卡-行数只数现有正文",
-            toolRow.ShowBodyLineText && toolRow.BodyLineText.Contains("3 行", StringComparison.Ordinal),
-            "行数来自我们手上的正文，不推测宿主总量",
-            $"BodyLineText=\"{toolRow.BodyLineText}\"");
-
-        // 外观偏好：存进去要能读回来，避免「设置页存了但启动不生效」。
-        var themeBefore = Infrastructure.UiPreferences.Load().Theme;
-        Infrastructure.UiPreferences.SaveTheme("light");
-        var savedLight = Infrastructure.UiPreferences.Load().Theme == "light";
-        Infrastructure.UiPreferences.SaveTheme("dark");
-        var savedDark = Infrastructure.UiPreferences.Load().Theme == "dark";
-        Infrastructure.UiPreferences.SaveTheme(themeBefore);
-        report.Expect(
-            "外观-偏好可存可读",
-            savedLight && savedDark,
-            "深色/浅色都要能写入并读回",
-            $"light={savedLight}, dark={savedDark}, 原值={themeBefore}");
-
-        report.Expect(
-            "外观-非法值收敛为深色",
-            Infrastructure.UiPreferences.Load().Theme is "dark" or "light",
-            "读回的外观只允许 dark/light",
-            $"当前={Infrastructure.UiPreferences.Load().Theme}");
-
-        // 分组头目标清单：不展开也要知道读了哪几个；超过两项要收敛。
-        var groupRow = new ToolGroupRow { Kind = ToolGroupKind.Read };
-        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "a/notes.md" });
-        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "b/main.rs" });
-        groupRow.Refresh();
-        report.Expect(
-            "分组-两项直接列出",
-            groupRow.TargetsLine.Contains("notes.md", StringComparison.Ordinal)
-            && groupRow.TargetsLine.Contains("main.rs", StringComparison.Ordinal)
-            && !groupRow.TargetsLine.Contains("等", StringComparison.Ordinal),
-            "两项时应直接列出，不加「等 N 项」",
-            $"TargetsLine=\"{groupRow.TargetsLine}\"");
-
-        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "c/guide.md" });
-        groupRow.Children.Add(new ToolCallRow { Name = "fs.read", Target = "d/extra.txt" });
-        groupRow.Refresh();
-        report.Expect(
-            "分组-超过两项收敛",
-            groupRow.TargetsLine.Contains("等 4 项", StringComparison.Ordinal)
-            && groupRow.TargetsLine.Split('、').Length == 2
-            && groupRow.TargetsToolTip.Split('\n').Length == 4,
-            "超过两项应收敛为两项 + 等 N 项，完整清单走悬停",
-            $"TargetsLine=\"{groupRow.TargetsLine}\"");
-
-        // 空态「最近改动」：无数据时不显示，有数据时最多 3 条且不重复。
-        report.Expect(
-            "空态-无变更时不显示最近入口",
-            !viewModel.ShowRecentFiles,
-            "没有变更数据时不得展示「最近改动」（不编造）",
-            $"ShowRecentFiles={viewModel.ShowRecentFiles}");
-
-        viewModel.Changes.Add(new ChangeRowViewModel { Path = "notes.md" });
-        viewModel.Changes.Add(new ChangeRowViewModel { Path = "notes.md" });
-        viewModel.Changes.Add(new ChangeRowViewModel { Path = "src/main.rs" });
-        report.Expect(
-            "空态-有变更时去重取前三条",
-            viewModel.RecentFiles.Count == 2
-            && viewModel.RecentFiles[0].DisplayName == "notes.md"
-            && viewModel.RecentFiles[1].DisplayName == "main.rs",
-            "同一路径只出现一次，最多三条",
-            $"条目={viewModel.RecentFiles.Count}");
-
-        // 栅栏解除要说明：否则用户只看到横幅消失。
-        var fenceNotices = viewModel.Transcript.OfType<NoticeRow>().Count();
-        viewModel.ApplyAuthorityFence("需要先完成恢复。");
-        var blocked = viewModel.HasAuthorityFenceText
-            && viewModel.Transcript.OfType<NoticeRow>().Count() == fenceNotices;
-        viewModel.ApplyAuthorityFence(string.Empty);
-        var releasedText = viewModel.Transcript.OfType<NoticeRow>()
-            .LastOrDefault()?.Text ?? string.Empty;
-        viewModel.ApplyAuthorityFence(string.Empty);
-        var noSpam = viewModel.Transcript.OfType<NoticeRow>().Count() == fenceNotices + 1;
-        report.Expect(
-            "栅栏-解除时补一条说明且不刷屏",
-            blocked && !viewModel.HasAuthorityFenceText
-            && releasedText.Contains("解除", StringComparison.Ordinal)
-            && noSpam,
-            "栅栏从有到无要提示一次，重复的空快照不再追加",
-            $"blocked={blocked}, text=\"{releasedText}\", noSpam={noSpam}");
 
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);

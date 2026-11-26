@@ -1452,6 +1452,7 @@
                           Click="OnAttachFileClick"
                           ToolTip.Tip="插入文件路径到目标（可选择多个）" />
                   <Button Classes="chip"
+                          AutomationProperties.AutomationId="permission-mode"
                           Content="{Binding PermissionModeText}"
                           Foreground="{Binding PermissionModeBrush}"
                           ToolTip.Tip="权限模式：本客户端逐次代为应答，不建立长期授权">

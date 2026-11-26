@@ -1877,6 +1877,27 @@ public partial class MainWindow : Window
                     : $"FAIL {probe}：栅栏={viewModel.HasAuthorityFenceText}，提示=\"{notice}\"";
                 code = ok ? 0 : 1;
             }
+            else if (probe == "menu-open")
+            {
+                // 可行性验证：能否稳定打开并拍到菜单（弹层是独立顶层窗口）。
+                // 必须先把窗口提到最前：屏幕截取只会拍屏幕上真正可见的东西。
+                Activate();
+                await Task.Delay(300).ConfigureAwait(true);
+                var chip = FindById<Button>("permission-mode");
+                if (chip?.Flyout is null)
+                {
+                    result = "FAIL 找不到权限模式按钮或其菜单";
+                    code = 1;
+                }
+                else
+                {
+                    chip.Flyout.ShowAt(chip);
+                    await Task.Delay(600).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    result = "PASS 权限菜单已打开（用 capture-screen.ps1 截图核对）";
+                    code = 0;
+                }
+            }
             else if (probe == "status-detail")
             {
                 // 展开底栏诊断信息（内联面板），核对字段没有丢失。
