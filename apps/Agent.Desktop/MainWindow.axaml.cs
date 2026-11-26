@@ -1083,6 +1083,23 @@ public partial class MainWindow : Window
     private static string Trim(string text) => text.Length <= 40 ? text : text[..40] + "…";
     /// <summary>展开/收起底栏诊断信息（内联面板，不是弹出层）。</summary>
     /// <summary>展开/收起全部引用卡片（默认只平铺前几张）。</summary>
+    /// <summary>项目行内「…」：打开该项目自己的菜单。</summary>
+    private void OnProjectMoreClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button more)
+        {
+            return;
+        }
+        try
+        {
+            more.FindAncestorOfType<Button>()?.ContextMenu?.Open(more);
+        }
+        catch (Exception failure)
+        {
+            Infrastructure.DesktopLog.Write("打开项目菜单失败：" + failure.Message);
+        }
+    }
+
     /// <summary>行内「…」：打开该行自己的右键菜单（右键仍然可用）。</summary>
     private void OnConversationMoreClick(object? sender, RoutedEventArgs e)
     {
@@ -2221,7 +2238,44 @@ public partial class MainWindow : Window
                         : $"FAIL 行内「…」={(more is null ? "无" : "有")}，菜单项=[{string.Join(",", headers)}]";
                     code = ok ? 0 : 1;
                 }
-            }            else if (probe == "code-copy")
+            }            else if (probe == "project-more")
+            {
+                // 项目行的「…」要能对应到置顶/切换/打开/清空这套菜单。
+                for (var wait = 0; wait < 10 && viewModel.ProjectNodes.Count == 0; wait++)
+                {
+                    await Task.Delay(200).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                }
+                if (viewModel.ProjectNodes.Count == 0)
+                {
+                    var root = AppStartup.Workspace ?? "workspace";
+                    viewModel.ProjectNodes.Add(new ProjectNode { Name = root, Path = root, IsCurrent = true });
+                    await Task.Delay(400).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                }
+                var more = FindById<Button>("project-more");
+                if (more is null)
+                {
+                    result = $"SKIP 侧栏没有项目节点（{viewModel.ProjectNodes.Count} 个），无法验证";
+                    code = 2;
+                }
+                else
+                {
+                    var row = more.FindAncestorOfType<Button>();
+                    var headers = row?.ContextMenu?.Items.OfType<MenuItem>()
+                        .Select(item => item.Header as string).ToList() ?? [];
+                    var ok = headers.Count >= 4
+                        && headers.Any(h => h?.Contains("置顶", StringComparison.Ordinal) == true)
+                        && headers.Any(h => h?.Contains("切换", StringComparison.Ordinal) == true)
+                        && headers.Any(h => h?.Contains("资源管理器", StringComparison.Ordinal) == true)
+                        && headers.Any(h => h?.Contains("清空", StringComparison.Ordinal) == true);
+                    result = ok
+                        ? $"PASS 项目行「…」存在，菜单 {headers.Count} 项：{string.Join(" / ", headers)}"
+                        : $"FAIL 菜单=[{string.Join(",", headers)}]";
+                    code = ok ? 0 : 1;
+                }
+            }
+            else if (probe == "code-copy")
             {
                 // 代码块要有「复制」按钮，且点击后剪贴板拿到的是原始代码（不改写）。
                 const string sample = "```csharp\nvar x = 1;\n```";

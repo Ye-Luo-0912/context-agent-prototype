@@ -39,6 +39,13 @@
                          TextTrimming="CharacterEllipsis" MaxWidth="140" />
               <TextBlock Text="★" FontSize="9" Foreground="{StaticResource StateWarning}" VerticalAlignment="Center"
                          IsVisible="{Binding IsPinned}" />
+              <!-- 与会话行一致：项目操作不再只能靠右键 -->
+              <Button Content="…" FontSize="11" Padding="4,0" MinWidth="0"
+                      Background="Transparent" BorderThickness="0"
+                      Foreground="{StaticResource TextMuted}"
+                      AutomationProperties.AutomationId="project-more"
+                      Click="OnProjectMoreClick"
+                      ToolTip.Tip="置顶 / 切换 / 打开目录 / 清空历史" />
             </StackPanel>
             <TextBlock Text="{Binding Subtitle}" FontSize="9"
                        Foreground="{StaticResource TextMuted}" Margin="24,0,0,0"
