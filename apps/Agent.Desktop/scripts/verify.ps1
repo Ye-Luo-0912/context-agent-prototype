@@ -70,7 +70,7 @@ if (-not $SkipProbe) {
 
     # 探针需要抽屉停在对应页才有控件可点：用 --probe-tab 让应用自己切页，
     # 不写 ui.json，因此不会改动用户偏好。
-    foreach ($action in @('toggle-change-group','cycle-inspector-width','toggle-log-filter','banner-ttl')) {
+    foreach ($action in @('toggle-change-group','cycle-inspector-width','toggle-log-filter','banner-ttl','code-copy')) {
         switch ($action) {
             'toggle-change-group' { $tab = 1 }
             'toggle-log-filter'   { $tab = 3 }

@@ -4,6 +4,8 @@ using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 
@@ -341,19 +343,43 @@ public sealed class MarkdownView : StackPanel
         return grid;
     }
 
-    private static Control CodeBlock(string code, string language)
+    private Control CodeBlock(string code, string language)
     {
         var stack = new StackPanel { Spacing = 4 };
-        if (language.Length > 0)
+
+        // 头部：语言标签 + 复制（主流 agent 的代码块都有，复制整段不改写内容）
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        header.Children.Add(new TextBlock
         {
-            stack.Children.Add(new TextBlock
+            Text = language.Length > 0 ? language : "code",
+            FontSize = 10,
+            Foreground = Muted,
+            FontFamily = Mono,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        var copy = new Button
+        {
+            Content = "复制",
+            FontSize = 9.5,
+            Padding = new Thickness(7, 2),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(1),
+            BorderBrush = CodeBorder,
+            Foreground = Muted,
+            Cursor = new Cursor(StandardCursorType.Hand),
+        };
+        ToolTip.SetTip(copy, "复制这段代码");
+        copy.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
             {
-                Text = language,
-                FontSize = 10,
-                Foreground = Muted,
-                FontFamily = Mono,
-            });
-        }
+                await clipboard.SetTextAsync(code);
+                copy.Content = "已复制";
+            }
+        };
+        Grid.SetColumn(copy, 1);
+        header.Children.Add(copy);
+        stack.Children.Add(header);
         stack.Children.Add(new TextBlock
         {
             Text = code,

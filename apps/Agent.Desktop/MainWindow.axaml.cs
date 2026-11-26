@@ -2154,6 +2154,55 @@ public partial class MainWindow : Window
                     : "FAIL 顶部时按钮未出现";
                 code = viewModel.IsPinnedToBottom ? 1 : 0;
             }
+            else if (probe == "code-copy")
+            {
+                // 代码块要有「复制」按钮，且点击后剪贴板拿到的是原始代码（不改写）。
+                const string sample = "```csharp\nvar x = 1;\n```";
+                var view = new Views.MarkdownView { Text = sample };
+                var host = new Border { Child = view, Width = 520 };
+                var panel = this.FindControl<StackPanel>("PendingApprovalPanel");
+                _ = panel;
+                var overlay = new Border
+                {
+                    Child = host,
+                    Background = Avalonia.Media.Brushes.Black,
+                    Padding = new Avalonia.Thickness(8),
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
+                };
+                if (Content is Panel root)
+                {
+                    root.Children.Add(overlay);
+                }
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                var buttons = new List<Button>();
+                void Walk(Avalonia.Visual visual)
+                {
+                    foreach (var child in visual.GetVisualChildren())
+                    {
+                        if (child is Button button) { buttons.Add(button); }
+                        Walk(child);
+                    }
+                }
+                Walk(overlay);
+                var copy = buttons.FirstOrDefault(button => (button.Content as string) == "复制");
+                // 不直接读剪贴板（API 读回在本版本不可用）；看按钮是否变成「已复制」——
+                // 那说明点击处理器跑完且剪贴板写入没有抛异常。
+                if (copy is not null)
+                {
+                    copy.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    await Task.Delay(500).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                }
+                var copiedLabel = copy?.Content as string;
+                var ok = copy is not null && string.Equals(copiedLabel, "已复制", StringComparison.Ordinal);
+                result = ok
+                    ? "PASS 代码块有「复制」按钮，点击后状态变为「已复制」（剪贴板写入未抛错）"
+                    : $"FAIL 按钮={(copy is null ? "未找到" : "有")}，点击后文案=\"{copiedLabel}\"";
+                code = ok ? 0 : 1;
+            }
             else if (probe == "theme-setting")
             {
                 // 走用户真实路径：设置页的外观下拉（ThemeIndex）应当立即生效并记住。
