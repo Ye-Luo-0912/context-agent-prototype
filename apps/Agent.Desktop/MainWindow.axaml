@@ -992,7 +992,7 @@
               </Border>
               <!-- 状态横幅：重连/事件流缺口/布局预览等由宿主或连接层声明的事实，
                    以前只写进属性、界面上看不到 -->
-              <Border DockPanel.Dock="Top" IsVisible="{Binding HasBannerText}"
+              <Border x:Name="BannerBorder" DockPanel.Dock="Top" IsVisible="{Binding HasBannerText}"
                       Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource Stroke}"
                       BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,0,0,8">
                 <TextBlock Text="{Binding BannerText}" FontSize="9.5"

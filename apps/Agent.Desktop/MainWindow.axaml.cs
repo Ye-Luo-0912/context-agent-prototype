@@ -2120,11 +2120,21 @@ public partial class MainWindow : Window
                 var waitMs = (int)MainWindowViewModel.BannerTtl.TotalMilliseconds + 1500;
                 await Task.Delay(waitMs).ConfigureAwait(true);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                // 先取「计时器有没有清掉」的证据，再做事后诊断——顺序反了就成了自己作弊。
                 var cleared = !viewModel.HasBannerText;
-                result = cleared
-                    ? $"PASS 横幅 {MainWindowViewModel.BannerTtl.TotalSeconds:0} 秒后已被视图计时器撤掉"
-                    : $"FAIL 等待 {waitMs}ms 后横幅仍在（计时器未调用清扫？）";
-                code = cleared ? 0 : 1;
+                var border = this.FindControl<Border>("BannerBorder");
+                var goneFromUi = border is null || !border.IsEffectivelyVisible;
+                var diag = string.Empty;
+                if (!cleared)
+                {
+                    // 仅失败时诊断：手动推进时间，区分「清扫逻辑坏」与「计时器没调」。
+                    viewModel.SweepStaleBanner(DateTime.UtcNow.AddSeconds(30));
+                    diag = $"，手动清扫后={!viewModel.HasBannerText}";
+                }
+                result = cleared && goneFromUi
+                    ? $"PASS 横幅 {MainWindowViewModel.BannerTtl.TotalSeconds:0} 秒后属性清空且界面元素已隐藏"
+                    : $"FAIL 等待 {waitMs}ms 后 属性清空={cleared}，界面隐藏={goneFromUi}{diag}";
+                code = cleared && goneFromUi ? 0 : 1;
             }
             else if (probe == "jump-with-approval")
             {

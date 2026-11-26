@@ -156,6 +156,15 @@ pwsh -File scripts/verify.ps1 -Mutations         # 常规验证顺带跑变异
 
 ## 自检断言的两类"假覆盖"'
 
+## 改文件用 `patch-file.ps1`，别直接 Replace
+
+`(Get-Content -Raw).Replace(...)` 锚点不匹配时**静默不生效**——构建照过、断言照绿，只有真机才看得出没改。
+本项目已踩过三次（断言锚点 ×2、计时器调用点 ×1）。
+
+用法：`pwsh -File scripts/patch-file.ps1 -File <路径> -From <原文> -To <新文> [-Expect 1] [-DryRun]`
+
+命中 0 次或多于期望次数都直接 `exit 1`，并提示先打印原文核对缩进。
+
 - **恒真断言**：条件与被测输入无关（例：插入 `two.txt` 却检查 `notepad.exe` 不存在），
   永远 PASS。`scripts/scan-assertions.ps1` 按机械规则筛一遍，再去人工复查。
 - **断言错位**：断言躺在名字不相符的方法里。守卫只能拦重名，拦不住错位，只能人工复查。
