@@ -157,7 +157,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     /// 用它区分「亮蓝可点」与「灰底不可点」两个独立外观，
     /// 而不是把亮蓝整体压到 35% 透明度——那会变成脏的深蓝。
     /// </summary>
-    public bool CanSubmit => !TurnRunning && GoalInput.Trim().Length > 0;
+    public bool CanSubmit => !TurnRunning && (GoalInput.Trim().Length > 0 || Attachments.Count > 0);
 
     public string PrimaryActionToolTip => TurnRunning
         ? "请求取消当前回合（等价于 /stop）"

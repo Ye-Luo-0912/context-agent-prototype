@@ -2184,7 +2184,7 @@ public sealed partial class MainWindowViewModel
         {
             return;
         }
-        var goal = GoalInput.Trim();
+        var goal = ComposeGoalForSubmit();
         if (goal.Length == 0)
         {
             return;
@@ -2287,6 +2287,7 @@ public sealed partial class MainWindowViewModel
         }
         ClearOutstandingSubmit();
         GoalInput = string.Empty;
+        ClearAttachments();
         await RefreshSnapshotCoreAsync(silent: true);
     }
 

@@ -288,6 +288,15 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>移除一张文件引用卡片。</summary>
+    private void OnRemoveAttachmentClick(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is AttachmentChip chip
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.RemoveAttachment(chip);
+        }
+    }
     /// <summary>输入框获得/失去焦点：整张卡片描边随之变化。</summary>
     private void OnComposerGotFocus(object? sender, RoutedEventArgs e)
     {
@@ -1776,11 +1785,15 @@ public partial class MainWindow : Window
                 viewModel.InsertLocalFilePaths([file]);
                 await Task.Delay(300).ConfigureAwait(true);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                var ok = viewModel.GoalInput.Contains("@", StringComparison.Ordinal)
+                // 正文保持干净、引用在卡片里：核对卡片 + 组合后的提交目标。
+                var composed = viewModel.ComposeGoalForSubmit();
+                var ok = viewModel.HasAttachments
+                    && viewModel.Attachments.Count == 1
+                    && composed.Contains("@", StringComparison.Ordinal)
                     && viewModel.HasComposerNote;
                 result = ok
-                    ? $"PASS 放置后输入=\"{viewModel.GoalInput}\"，说明=\"{viewModel.ComposerNote}\""
-                    : $"FAIL 输入=\"{viewModel.GoalInput}\", HasNote={viewModel.HasComposerNote}";
+                    ? $"PASS 引用卡片 {viewModel.Attachments.Count} 张，正文=\"{viewModel.GoalInput}\"，提交目标含 @ 引用"
+                    : $"FAIL 卡片={viewModel.Attachments.Count}, 正文=\"{viewModel.GoalInput}\", 组合=\"{composed}\"";
                 code = ok ? 0 : 1;
             }
             else if (probe == "composer-focus")

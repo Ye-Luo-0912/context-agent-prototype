@@ -179,6 +179,11 @@ public sealed partial class MainWindowViewModel
         Raise(nameof(HasSlashCandidates));
     }
 
+    /// <summary>输入区里的文件引用卡片（拖入/选择文件后出现，可单独移除）。</summary>
+    public ObservableCollection<AttachmentChip> Attachments { get; } = [];
+
+    public bool HasAttachments => Attachments.Count > 0;
+
     private bool _isComposerFocused;
 
     /// <summary>输入框是否聚焦：整张输入卡片随之高亮，聚焦范围比 1px 输入框更清楚。</summary>
@@ -262,8 +267,8 @@ public sealed partial class MainWindowViewModel
                 }
             }
             var token = "@" + relative;
-            // 同一路径重复拖入不应插入两次。
-            if (GoalInput.Contains(token, StringComparison.Ordinal)
+            // 同一路径重复拖入不应出现两张卡片（正文已不含路径，判重看已有卡片）。
+            if (Attachments.Any(chip => string.Equals(chip.Reference, token, StringComparison.Ordinal))
                 || inserted.Contains(token, StringComparer.Ordinal))
             {
                 continue;
@@ -272,18 +277,60 @@ public sealed partial class MainWindowViewModel
         }
         if (inserted.Count == 0)
         {
-            // 全部已存在：如实说明没有新增，而不是假装插入成功。
-            ComposerNote = "这些路径已经在目标里，未重复插入。";
+            // 全部已存在：如实说明没有新增，而不是假装添加成功。
+            ComposerNote = "这些文件已经在引用列表里，未重复添加。";
             return;
         }
 
-        var joined = string.Join(' ', inserted);
-        GoalInput = GoalInput.Length == 0 || GoalInput.EndsWith(' ') || GoalInput.EndsWith('\n')
-            ? GoalInput + joined
-            : GoalInput + " " + joined;
+        // 不再把 @路径 塞进正文：改为引用卡片，正文保持干净，提交时统一附加。
+        foreach (var token in inserted)
+        {
+            Attachments.Add(AttachmentChip.From(token.TrimStart('@'), hasOutside));
+        }
         ComposerNote = hasOutside
-            ? "已插入本机路径（可能在工作区外或工作区尚未绑定）。这是本机文件引用，不是宿主工件，也尚未上传。"
-            : "已插入本机工作区路径。这是文件引用，宿主是否读取取决于工具权限。";
+            ? "已添加本机文件引用（可能在工作区外或工作区尚未绑定）。这是本机引用，不是宿主工件，也尚未上传。"
+            : "已添加本机工作区文件引用。宿主是否读取取决于工具权限。";
+        Raise(nameof(HasAttachments));
+        Raise(nameof(CanSubmit));
+    }
+
+    /// <summary>移除一张引用卡片。</summary>
+    public void RemoveAttachment(AttachmentChip chip)
+    {
+        if (Attachments.Remove(chip))
+        {
+            Raise(nameof(HasAttachments));
+            Raise(nameof(CanSubmit));
+        }
+    }
+
+    /// <summary>
+    /// 把「文本 + 引用卡片」合成真正提交的目标。
+    /// 输入框保持干净，引用在提交时才附加，避免正文里堆一串路径。
+    /// </summary>
+    internal string ComposeGoalForSubmit()
+    {
+        var text = GoalInput.Trim();
+        if (Attachments.Count == 0)
+        {
+            return text;
+        }
+        var refs = string.Join("\n", Attachments.Select(chip => chip.Reference));
+        return text.Length == 0
+            ? $"引用的本机文件：\n{refs}"
+            : $"{text}\n\n引用的本机文件：\n{refs}";
+    }
+
+    /// <summary>提交成功后清空引用卡片。</summary>
+    internal void ClearAttachments()
+    {
+        if (Attachments.Count == 0)
+        {
+            return;
+        }
+        Attachments.Clear();
+        Raise(nameof(HasAttachments));
+        Raise(nameof(CanSubmit));
     }
 
     /// <summary>

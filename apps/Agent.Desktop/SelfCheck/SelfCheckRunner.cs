@@ -896,39 +896,65 @@ internal static class SelfCheckRunner
         viewModel.InsertLocalFilePaths([@"D:\agent-lab\ui-v19\workspace\notes.md"]);
         report.Expect(
             "拖入-未绑工作区不谎报",
-            viewModel.GoalInput.StartsWith("@", StringComparison.Ordinal)
+            viewModel.HasAttachments
+            && viewModel.Attachments[0].SizeText == "工作区外"
             && viewModel.ComposerNote.Contains("可能在工作区外", StringComparison.Ordinal)
             && viewModel.ComposerNote.Contains("不是宿主工件", StringComparison.Ordinal),
-            "工作区未知时按外部路径说明，不得声称在工作区内",
-            $"输入=\"{viewModel.GoalInput}\", 说明=\"{viewModel.ComposerNote}\"");
+            "工作区未知时按外部文件说明，不得声称在工作区内",
+            $"卡片={viewModel.Attachments.Count}, 说明=\"{viewModel.ComposerNote}\"");
 
-        // 多文件：都要插入，且顺序稳定。
+        // 正文保持干净：引用在卡片里，不再往输入框塞 @路径。
+        report.Expect(
+            "拖入-正文保持干净",
+            viewModel.GoalInput.Length == 0,
+            "引用应表现为卡片，正文不该被路径污染",
+            $"输入=\"{viewModel.GoalInput}\", 卡片={viewModel.Attachments.Count}");
+
+        // 多文件：各出现一张卡片。
         viewModel.GoalInput = string.Empty;
         viewModel.InsertLocalFilePaths([@"C:\a\one.txt", @"C:\b\two.txt"]);
         report.Expect(
             "拖入-多文件都插入",
-            viewModel.GoalInput.Contains("@C:\\a\\one.txt", StringComparison.Ordinal)
-            && viewModel.GoalInput.Contains("@C:\\b\\two.txt", StringComparison.Ordinal),
-            "多个文件应各自插入一条 @路径",
-            $"输入=\"{viewModel.GoalInput}\"");
+            viewModel.Attachments.Any(chip => chip.DisplayName == "one.txt")
+            && viewModel.Attachments.Any(chip => chip.DisplayName == "two.txt"),
+            "多个文件应各自得到一张卡片",
+            $"卡片={string.Join(",", viewModel.Attachments.Select(chip => chip.DisplayName))}");
 
-        // 重复拖入：不重复插入，并说明没有新增。
+        // 重复拖入：不重复添加，并说明没有新增。
+        var before = viewModel.Attachments.Count;
         viewModel.InsertLocalFilePaths([@"C:\a\one.txt"]);
-        var occurrences = viewModel.GoalInput.Split("@C:\\a\\one.txt").Length - 1;
         report.Expect(
             "拖入-去重且说明",
-            occurrences == 1 && viewModel.ComposerNote.Contains("未重复插入", StringComparison.Ordinal),
-            "同一路径不应重复插入，并如实说明",
-            $"出现次数={occurrences}, 说明=\"{viewModel.ComposerNote}\"");
+            viewModel.Attachments.Count == before
+            && viewModel.ComposerNote.Contains("未重复添加", StringComparison.Ordinal),
+            "同一路径不应重复添加卡片，并如实说明",
+            $"卡片 {before} -> {viewModel.Attachments.Count}, 说明=\"{viewModel.ComposerNote}\"");
 
         viewModel.GoalInput = string.Empty;
         viewModel.InsertLocalFilePaths([@"C:\Windows\notepad.exe"]);
+        var composed = viewModel.ComposeGoalForSubmit();
         report.Expect(
             "拖入-不读取不上传",
-            viewModel.GoalInput.Contains("notepad.exe", StringComparison.Ordinal)
+            viewModel.Attachments.Any(chip => chip.DisplayName == "notepad.exe")
             && !viewModel.OutputText.Contains("notepad", StringComparison.Ordinal),
-            "只插入路径文本，不读内容、不产生输出",
-            $"输入=\"{viewModel.GoalInput}\"");
+            "只登记引用，不读内容、不产生输出",
+            $"卡片={viewModel.Attachments.Count}");
+
+        // 提交目标必须带上引用：卡片不能只是装饰。
+        report.Expect(
+            "拖入-提交目标含引用",
+            composed.Contains("@C:\\Windows\\notepad.exe", StringComparison.Ordinal)
+            && composed.Contains("引用的本机文件", StringComparison.Ordinal),
+            "组合后的目标应包含文件引用",
+            $"组合=\"{composed.Replace("\n", "\\n")}\"");
+
+        // 移除卡片后引用随之消失。
+        viewModel.RemoveAttachment(viewModel.Attachments.Single(chip => chip.DisplayName == "notepad.exe"));
+        report.Expect(
+            "拖入-移除后不再引用",
+            !viewModel.ComposeGoalForSubmit().Contains("notepad.exe", StringComparison.Ordinal),
+            "移除卡片后提交目标不应再含该引用",
+            $"卡片={viewModel.Attachments.Count}");
         ReleaseViewModel(viewModel);
         await Task.CompletedTask.ConfigureAwait(false);
     }

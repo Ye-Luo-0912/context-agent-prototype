@@ -1240,6 +1240,40 @@
                   BorderBrush="{Binding ComposerBorderBrush}"
                   BorderThickness="1" CornerRadius="16" Padding="12,10">
             <StackPanel Spacing="4">
+              <!-- 文件引用卡片：拖入/选择后出现在输入框上方，可单独移除。
+                   只代表「本机文件被引用」，与宿主是否读取无关。 -->
+              <ItemsControl ItemsSource="{Binding Attachments}" IsVisible="{Binding HasAttachments}"
+                            Margin="0,0,0,4">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AttachmentChip">
+                    <Border Background="{StaticResource SurfaceInsetStrong}"
+                            BorderBrush="{StaticResource Stroke}" BorderThickness="1"
+                            CornerRadius="8" Padding="8,5" Margin="0,0,6,6"
+                            ToolTip.Tip="{Binding ToolTip}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{Binding Glyph}" FontSize="12"
+                                   Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding DisplayName}" FontSize="10.5"
+                                   Foreground="{StaticResource TextPrimary}"
+                                   VerticalAlignment="Center" MaxWidth="180"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Folder}" FontSize="9"
+                                   Foreground="{StaticResource TextMuted}"
+                                   VerticalAlignment="Center" MaxWidth="140"
+                                   TextTrimming="CharacterEllipsis" />
+                        <Button Classes="icon" Content="✕" Width="18" Height="18"
+                                FontSize="9" Click="OnRemoveAttachmentClick"
+                                ToolTip.Tip="移除这个引用" />
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
               <!-- @ 文件候选：只插本机工作区相对路径，不代表宿主已读取 -->
               <Border IsVisible="{Binding IsSlashSuggestOpen}" Background="{StaticResource SurfaceInset}"
                       BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="8"
