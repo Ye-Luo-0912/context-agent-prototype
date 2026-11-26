@@ -138,7 +138,13 @@ pwsh -File apps/Agent.Desktop/scripts/xaml-tree.ps1 -Path apps/Agent.Desktop/Mai
 1. 长会话里用滚轮连续滚动 → 不应卡顿或跳回
 2. 向上翻阅读历史时不抢滚动；回到底部按钮可用
 
-'## 截图工具的两个坑
+''## 自检断言的两类"假覆盖"
+
+- **恒真断言**：条件与被测输入无关（例：插入 `two.txt` 却检查 `notepad.exe` 不存在），
+  永远 PASS。`scripts/scan-assertions.ps1` 按机械规则筛一遍，再去人工复查。
+- **断言错位**：断言躺在名字不相符的方法里。守卫只能拦重名，拦不住错位，只能人工复查。
+
+## 截图工具的两个坑'
 
 1. `Shot` 用 `PrintWindow(hwnd)`——只抓窗口自身表面，**弹层（Flyout/Menu/ToolTip）拍不到**。
    需要拍弹层时用 `scripts/capture-screen.ps1`（截屏幕区域）。
