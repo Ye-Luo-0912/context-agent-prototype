@@ -1330,6 +1330,37 @@ PASS 横幅 8 秒后已被视图计时器撤掉
 
 ## 后续（未做）'''''''''''''''''''''''''''''''''''''''''''''''''''
 
+## 派生属性通知检查（2026-11-27 第六十五轮）
+
+"组合属性必须显式通知"这个坑已经踩了三次（`StatusSummary` / `ShowEmptyState` / `HasLastConversation`），
+这轮做成机制：`scripts/check-vm-notifications.ps1`。
+
+规则：找表达式体属性（表达式引用字段、集合或 `Count/Length`），但整个 ViewModels 目录里
+找不到 `Raise(nameof(X))` 的。
+
+### 结果：14 条待复查，其中 1 条真问题
+
+| 属性 | 判定 | 理由 |
+|---|---|---|
+| `ProjectNode.HasConversations` / `IsEmpty` | **真问题，已修** | 集合可变且绑在界面上，却没有订阅 `CollectionChanged` |
+| `TurnSummaryRow.HasDuration` | 误报 | `DurationText` 是 `required init`，构造后不再变 |
+| `ToolCallRow.HasPath` / `HasCommandLine` / `RequestIdShort` 等 | 误报 | 由 `init` 属性派生，不可变 |
+| `ViewStart` / `Children` / `DiffLines` / `CountText` / `NumberText` | 误报 | 行对象构造后重建而非原地改 |
+| `CurrentTransportLabel` | 误报 | 由 `Transports` 列表与索引派生，重连时整体重建 |
+
+### 修法
+给 `ProjectNode` 加构造器订阅 `Conversations.CollectionChanged`，变化时 raise 
+
+### 证据
+
+- 自检 **112 → 113 条**：`节点会话-增删要通知可见性`（加会话后值要变 + 必须发出通知）
+- **变异验证**：把订阅里的两条 `Raise` 删掉 → `FAIL 节点会话-增删要通知可见性（通知=）`，还原后全绿
+
+### 局限
+
+扫描器是启发式的：只认 `Raise(nameof(X))` 字面写法，
+若某处用别的方式通知（例如整体重建对象），会被算作误报——所以它只输出"待复查"，不判定失败。
+
 ## 空态：继续上次 + 快捷键提示（2026-11-27 第六十四轮）
 
 用户最初说"工作区观感差别大"，首屏空态是第一印象。盘点现有空态：标题、说明、不变式提醒、

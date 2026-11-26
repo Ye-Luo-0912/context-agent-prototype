@@ -166,7 +166,15 @@ pwsh -File scripts/verify.ps1 -Mutations         # 常规验证顺带跑变异
 
 ## 自检断言的两类"假覆盖"'
 
-## 改文件用 `patch-file.ps1`，别直接 Replace
+'## 检查「派生属性没人通知」
+
+`scripts/check-vm-notifications.ps1` 扫 ViewModels：找表达式体属性（引用字段/集合），
+却找不到对应 `Raise(nameof(X))` 的那些。
+
+本项目已因这类问题踩过三次（`StatusSummary`、`ShowEmptyState`、`HasLastConversation`），
+所以做成脚本，新增派生属性后跑一遍。
+
+## 改文件用 `patch-file.ps1`，别直接 Replace'
 
 `(Get-Content -Raw).Replace(...)` 锚点不匹配时**静默不生效**——构建照过、断言照绿，只有真机才看得出没改。
 本项目已踩过三次（断言锚点 ×2、计时器调用点 ×1）。

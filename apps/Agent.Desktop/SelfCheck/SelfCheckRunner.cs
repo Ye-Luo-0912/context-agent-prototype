@@ -124,6 +124,20 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 节点里加会话必须通知：HasConversations/IsEmpty 都绑在界面上（本项目踩过三次同类"缺通知"）。
+        var nodeVm = new ProjectNode { Name = "probe", Path = @"D:\probe", IsCurrent = true };
+        var notified = new List<string>();
+        nodeVm.PropertyChanged += (_, args) => notified.Add(args.PropertyName ?? string.Empty);
+        var emptyBefore = nodeVm.IsEmpty && !nodeVm.HasConversations;
+        nodeVm.Conversations.Add(new ConversationItem("t1", "目标", "今天", @"D:\probe"));
+        var filledAfter = nodeVm.HasConversations && !nodeVm.IsEmpty;
+        var raised = notified.Contains(nameof(ProjectNode.HasConversations)) && notified.Contains(nameof(ProjectNode.IsEmpty));
+        report.Expect(
+            "节点会话-增删要通知可见性",
+            emptyBefore && filledAfter && raised,
+            "加入会话后 HasConversations/IsEmpty 要变且发出通知（否则界面停在旧值）",
+            $"之前空={emptyBefore}，之后有={filledAfter}，通知={string.Join(",", notified)}");
+
         // 空态「继续上次」：有会话时给可读文案，没有会话时整块不显示。
         var resumeVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var noConversation = !resumeVm.HasLastConversation && resumeVm.LastConversationResumeText.Length == 0;

@@ -456,6 +456,20 @@ public sealed class ProjectNode : ObservableObject
 
     public System.Collections.ObjectModel.ObservableCollection<ConversationItem> Conversations { get; } = [];
 
+    /// <summary>
+    /// 构造时订阅集合变化：`HasConversations` / `IsEmpty` 都绑在界面上，
+    /// 往已有节点里加会话时必须通知，否则空态或列表可见性会停在旧值。
+    /// （本项目已因同类"缺通知"踩过三次。）
+    /// </summary>
+    public ProjectNode()
+    {
+        Conversations.CollectionChanged += (_, _) =>
+        {
+            Raise(nameof(HasConversations));
+            Raise(nameof(IsEmpty));
+        };
+    }
+
     public bool HasConversations => Conversations.Count > 0;
 
     /// <summary>展开后没有任何对话时显示空态。</summary>
