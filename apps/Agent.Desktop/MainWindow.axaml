@@ -1262,10 +1262,15 @@
                                    Foreground="{StaticResource TextPrimary}"
                                    VerticalAlignment="Center" MaxWidth="180"
                                    TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Folder}" FontSize="9"
+                        <TextBlock Text="{Binding SizeText}" FontSize="9"
                                    Foreground="{StaticResource TextMuted}"
-                                   VerticalAlignment="Center" MaxWidth="140"
-                                   TextTrimming="CharacterEllipsis" />
+                                   VerticalAlignment="Center" />
+                        <Border Background="{StaticResource SurfaceInsetStrong}"
+                                CornerRadius="4" Padding="4,1"
+                                IsVisible="{Binding IsOutside}" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding OutsideText}" FontSize="8.5"
+                                     Foreground="{StaticResource StateDanger}" />
+                        </Border>
                         <Button Classes="icon" Content="✕" Width="18" Height="18"
                                 FontSize="9" Click="OnRemoveAttachmentClick"
                                 ToolTip.Tip="移除这个引用" />

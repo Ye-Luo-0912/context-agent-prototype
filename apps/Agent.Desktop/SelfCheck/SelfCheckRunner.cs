@@ -897,11 +897,29 @@ internal static class SelfCheckRunner
         report.Expect(
             "拖入-未绑工作区不谎报",
             viewModel.HasAttachments
-            && viewModel.Attachments[0].SizeText == "工作区外"
+            && viewModel.Attachments[0].IsOutside
             && viewModel.ComposerNote.Contains("可能在工作区外", StringComparison.Ordinal)
             && viewModel.ComposerNote.Contains("不是宿主工件", StringComparison.Ordinal),
             "工作区未知时按外部文件说明，不得声称在工作区内",
             $"卡片={viewModel.Attachments.Count}, 说明=\"{viewModel.ComposerNote}\"");
+
+        // 大小来自文件元数据（只 stat，不读内容）。
+        report.Expect(
+            "拖入-大小取到元数据",
+            viewModel.Attachments[0].SizeText.Length > 0
+            && viewModel.Attachments[0].SizeText.Contains('B', StringComparison.Ordinal),
+            "已存在的文件应显示真实大小",
+            $"SizeText=\"{viewModel.Attachments[0].SizeText}\"");
+
+        // 文件不存在：大小留空，绝不编一个数字。
+        viewModel.InsertLocalFilePaths([@"C:\definitely-missing\ghost.md"]);
+        var ghost = viewModel.Attachments.Single(chip => chip.DisplayName == "ghost.md");
+        report.Expect(
+            "拖入-缺失文件不编大小",
+            ghost.SizeText.Length == 0,
+            "文件不存在时大小应留空",
+            $"SizeText=\"{ghost.SizeText}\"");
+        viewModel.RemoveAttachment(ghost);
 
         // 正文保持干净：引用在卡片里，不再往输入框塞 @路径。
         report.Expect(

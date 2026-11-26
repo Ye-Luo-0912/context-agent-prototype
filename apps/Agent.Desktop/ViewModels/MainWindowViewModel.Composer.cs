@@ -234,6 +234,7 @@ public sealed partial class MainWindowViewModel
             return;
         }
         var inserted = new List<string>();
+        var absoluteByToken = new Dictionary<string, string>(StringComparer.Ordinal);
         var hasOutside = false;
         foreach (var path in paths)
         {
@@ -274,6 +275,7 @@ public sealed partial class MainWindowViewModel
                 continue;
             }
             inserted.Add(token);
+            absoluteByToken[token] = path;
         }
         if (inserted.Count == 0)
         {
@@ -285,7 +287,8 @@ public sealed partial class MainWindowViewModel
         // 不再把 @路径 塞进正文：改为引用卡片，正文保持干净，提交时统一附加。
         foreach (var token in inserted)
         {
-            Attachments.Add(AttachmentChip.From(token.TrimStart('@'), hasOutside));
+            var absolute = absoluteByToken.TryGetValue(token, out var known) ? known : token.TrimStart('@');
+            Attachments.Add(AttachmentChip.From(token.TrimStart('@'), absolute, hasOutside));
         }
         ComposerNote = hasOutside
             ? "已添加本机文件引用（可能在工作区外或工作区尚未绑定）。这是本机引用，不是宿主工件，也尚未上传。"
