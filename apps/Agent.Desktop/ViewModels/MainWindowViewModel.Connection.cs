@@ -318,6 +318,7 @@ public sealed partial class MainWindowViewModel
         {
             if (Set(ref _bannerText, value))
             {
+                _bannerSetAtUtc = value.Length > 0 ? DateTime.UtcNow : null;
                 Raise(nameof(HasBannerText));
             }
         }
@@ -325,6 +326,31 @@ public sealed partial class MainWindowViewModel
 
     /// <summary>横幅是否有内容：没有内容时不占垂直空间。</summary>
     public bool HasBannerText => _bannerText.Length > 0;
+
+    /// <summary>自检用：把横幅设成指定文本（正常路径由重连/缺口逻辑设置）。</summary>
+    internal void SetBannerForTests(string text) => BannerText = text;
+
+    /// <summary>横幅出现的时间；用于判断是否已经停留够久。</summary>
+    private DateTime? _bannerSetAtUtc;
+
+    /// <summary>横幅停留时长：这类提示是瞬时的，一直挂着会白占窄窗口的高度。</summary>
+    internal static readonly TimeSpan BannerTtl = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    /// 清掉停留超时的横幅。由视图的每秒计时器调用。
+    /// 只清「提示类」横幅（BannerText）；栅栏/权限这类需要用户处理的信息不在此列。
+    /// </summary>
+    internal void SweepStaleBanner(DateTime nowUtc)
+    {
+        if (_bannerText.Length == 0 || _bannerSetAtUtc is not { } setAt)
+        {
+            return;
+        }
+        if (nowUtc - setAt >= BannerTtl)
+        {
+            BannerText = string.Empty;
+        }
+    }
 
     private string _authorityFenceText = string.Empty;
 

@@ -60,6 +60,8 @@ public partial class MainWindow : Window
             if (DataContext is MainWindowViewModel runningViewModel)
             {
                 runningViewModel.TickRunningToolDuration();
+                // 提示类横幅是瞬时的：停够 8 秒撤掉，别在窄窗口里一直占高度。
+                runningViewModel.SweepStaleBanner(DateTime.UtcNow);
             }
         };
         _toolClockTimer.Start();
@@ -2106,6 +2108,23 @@ public partial class MainWindow : Window
                     ? "PASS 已停在顶部，按钮应可见（看截图）"
                     : "FAIL 顶部时按钮未出现";
                 code = viewModel.IsPinnedToBottom ? 1 : 0;
+            }
+            else if (probe == "banner-ttl")
+            {
+                // 提示类横幅 8 秒后自动撤掉：探针设一条，供前后两帧截图对比。
+                viewModel.SetBannerForTests("（探针）已从快照重建（重连）。这条会在 8 秒后自动消失。");
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                // 等到超过 TTL：验证**视图计时器真的在调清扫**，而不只是方法本身正确。
+                // （第 3 轮踩过：方法级断言通过，但调用点压根没插进去。）
+                var waitMs = (int)MainWindowViewModel.BannerTtl.TotalMilliseconds + 1500;
+                await Task.Delay(waitMs).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var cleared = !viewModel.HasBannerText;
+                result = cleared
+                    ? $"PASS 横幅 {MainWindowViewModel.BannerTtl.TotalSeconds:0} 秒后已被视图计时器撤掉"
+                    : $"FAIL 等待 {waitMs}ms 后横幅仍在（计时器未调用清扫？）";
+                code = cleared ? 0 : 1;
             }
             else if (probe == "jump-with-approval")
             {

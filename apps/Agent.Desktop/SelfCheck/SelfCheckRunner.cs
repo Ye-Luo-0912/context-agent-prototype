@@ -76,6 +76,23 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 提示类横幅是瞬时的：停够 8 秒撤掉，避免窄窗口一直占高度。
+        var bannerVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        bannerVm.SetBannerForTests("已从快照重建（重连）。");
+        var shownNow = bannerVm.HasBannerText;
+        bannerVm.SweepStaleBanner(DateTime.UtcNow.AddSeconds(3));
+        var keptBeforeTtl = bannerVm.HasBannerText;
+        bannerVm.SweepStaleBanner(DateTime.UtcNow.AddSeconds(MainWindowViewModel.BannerTtl.TotalSeconds + 1));
+        var clearedAfterTtl = !bannerVm.HasBannerText;
+        bannerVm.SweepStaleBanner(DateTime.UtcNow.AddSeconds(30));
+        var idempotent = !bannerVm.HasBannerText;
+        ReleaseViewModel(bannerVm);
+        report.Expect(
+            "横幅-提示类到时自动撤掉",
+            shownNow && keptBeforeTtl && clearedAfterTtl && idempotent,
+            "出现即可见，3 秒内保留，超过 8 秒撤掉，重复清扫不出错",
+            $"刚出现={shownNow}，3秒仍={keptBeforeTtl}，超时后={clearedAfterTtl}，再扫={idempotent}");
+
         // 矮窗口下审批卡切紧凑形态：长说明收起，否则会把对话区挤没。
         var compactVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var expandedByDefault = compactVm.IsApprovalExpanded && !compactVm.IsCompactApproval;

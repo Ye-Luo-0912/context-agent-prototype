@@ -63,6 +63,7 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `turn-nav` | 造 3 个回合，核对回合计数与跳转夹紧 | 不需要宿主 |
 | `turn-scroll` | 造 60 个回合并滚到顶部，核对「回合 x/y」跟随滚动 | 不需要宿主 |
 | `status-detail` | 展开底栏诊断信息（内联面板），核对计划/成本/版本 | 不需要宿主 |
+| `banner-ttl` | 设一条提示横幅并等到超过 TTL，验证**视图计时器真的调了清扫**（约 10 秒） | 不需要宿主 |
 | `jump-with-approval` | 同时出现待审批区与「回到底部」按钮，核对停靠顺序不重叠 | 不需要宿主 |
 | `fence-blocked` / `fence-released` | 设置/解除恢复栅栏，核对横幅与「解除」提示 | 不需要宿主 |
 | `layout-diag` | 打印关键控件几何/可见性/父链，排查「探针 PASS 但看不见」 | 不需要宿主 |
