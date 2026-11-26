@@ -17,52 +17,55 @@ namespace FocusAgent.Desktop.Infrastructure;
 public static class StatusPalette
 {
     /// <summary>常规次要文字（与主题的 TextMuted 对齐）。</summary>
-    public static readonly IBrush Muted = Brush("#9AA0A8");
+    public static IBrush Muted => Pick("#9AA0A8", "#6B7280");
 
     /// <summary>更暗的次要文字，用于「未发生/未知」这类弱事实。</summary>
-    public static readonly IBrush MutedDim = Brush("#7A8089");
+    public static IBrush MutedDim => Pick("#7A8089", "#7A828E");
 
     /// <summary>柔和次要文字，用于状态徽标等小字。</summary>
-    public static readonly IBrush MutedSoft = Brush("#8A9099");
+    public static IBrush MutedSoft => Pick("#8A9099", "#6B7280");
 
     /// <summary>成功/已完成。</summary>
-    public static readonly IBrush Success = Brush("#5FB67A");
+    public static IBrush Success => Pick("#5FB67A", "#227A45");
 
     /// <summary>成功的高对比前景（差异新增行）。</summary>
-    public static readonly IBrush SuccessBright = Brush("#8FD6A3");
+    public static IBrush SuccessBright => Pick("#8FD6A3", "#1E6B3C");
 
     /// <summary>失败/取消（高对比）。</summary>
-    public static readonly IBrush Danger = Brush("#E08A8A");
+    public static IBrush Danger => Pick("#E08A8A", "#B23B3B");
 
     /// <summary>失败的柔和版本（日志行、次要提示）。</summary>
-    public static readonly IBrush DangerSoft = Brush("#E8A0A0");
+    public static IBrush DangerSoft => Pick("#E8A0A0", "#A83A3A");
 
     /// <summary>暖色失败（工具行状态），与 Danger 区分：工具失败不是任务失败。</summary>
-    public static readonly IBrush DangerWarm = Brush("#E08A7A");
+    public static IBrush DangerWarm => Pick("#E08A7A", "#A84A34");
 
     /// <summary>等待/需要注意。</summary>
-    public static readonly IBrush Warning = Brush("#C9A85E");
+    public static IBrush Warning => Pick("#C9A85E", "#8A6413");
 
     /// <summary>进行中/信息类强调。</summary>
-    public static readonly IBrush Info = Brush("#7C8CFF");
+    public static IBrush Info => Pick("#7C8CFF", "#3F4FC4");
 
     /// <summary>权限模式的「完全访问」：放大了风险，用暖橙而不是普通灰。</summary>
-    public static readonly IBrush CautionMode = Brush("#E8A87C");
+    public static IBrush CautionMode => Pick("#E8A87C", "#9A5514");
 
     // ── 输入区与候选面板的交互态 ──
-    public static readonly IBrush CandidateSelectedText = Brush("#EDEEF2");
-    public static readonly IBrush CandidateSelectedSurface = Brush("#2A2E36");
-    public static readonly IBrush FocusBorder = Brush("#4A5180");
-    public static readonly IBrush CardBorderIdle = Brush("#23252C");
-    public static readonly IBrush NeutralDim = Brush("#6B7078");
+    public static IBrush CandidateSelectedText => Pick("#EDEEF2", "#14161A");
+    public static IBrush CandidateSelectedSurface => Pick("#2A2E36", "#E7E9EE");
+    public static IBrush FocusBorder => Pick("#4A5180", "#4B5BD6");
+    public static IBrush CardBorderIdle => Pick("#23252C", "#CFD4DD");
+    public static IBrush NeutralDim => Pick("#6B7078", "#7A828E");
 
     // ── 差异与提示卡的底色（深色主题取值） ──
-    public static readonly IBrush DiffAddedSurface = Brush("#16281C");
-    public static readonly IBrush DiffRemovedSurface = Brush("#2A1A1A");
-    public static readonly IBrush NoticeFailedSurface = Brush("#2A1B1B");
-    public static readonly IBrush NoticeWaitingSurface = Brush("#24211A");
-    public static readonly IBrush SearchHitSurface = Brush("#33301F");
-    public static readonly IBrush SearchHitSurfaceDim = Brush("#221F16");
+    public static IBrush DiffAddedSurface => Pick("#16281C", "#E8F6EC");
+    public static IBrush DiffRemovedSurface => Pick("#2A1A1A", "#FBEAEA");
+    public static IBrush NoticeFailedSurface => Pick("#2A1B1B", "#FBEAEA");
+    public static IBrush NoticeWaitingSurface => Pick("#24211A", "#FAF3E2");
+    public static IBrush SearchHitSurface => Pick("#33301F", "#FBF0C9");
+    public static IBrush SearchHitSurfaceDim => Pick("#221F16", "#F6EDD4");
 
     private static IBrush Brush(string hex) => new SolidColorBrush(Color.Parse(hex));
+
+    private static IBrush Pick(string dark, string light) =>
+        Brush(AppTheme.IsLight ? light : dark);
 }

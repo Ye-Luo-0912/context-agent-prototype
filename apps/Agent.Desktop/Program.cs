@@ -7,6 +7,9 @@ namespace FocusAgent.Desktop;
 
 internal static class AppStartup
 {
+    /// <summary>由 --theme 指定的外观；null 表示按配置或默认深色。</summary>
+    internal static string? Theme { get; set; }
+
     /// <summary>由 --workspace 指定的启动工作区；null 表示走默认通道自动连接。</summary>
     public static string? Workspace { get; set; }
 
@@ -63,6 +66,13 @@ internal static class Program
 
         var filtered = ExtractWorkspace(args, out var workspace);
         AppStartup.Workspace = workspace;
+        // 外观：--theme light 或 ui.json 的 Theme 字段；缺省深色。
+        var themeArg = ExtractOption(args, "--theme");
+        AppStartup.Theme = string.Equals(themeArg, "light", StringComparison.OrdinalIgnoreCase)
+            ? "light"
+            : string.Equals(themeArg, "dark", StringComparison.OrdinalIgnoreCase)
+                ? "dark"
+                : null;
         AppStartup.UiProbe = ExtractOption(args, "--ui-probe");
         AppStartup.ProbeOut = ExtractOption(args, "--probe-out");
         AppStartup.ProbeHoldSeconds = int.TryParse(ExtractOption(args, "--probe-hold"), out var holdSeconds)
