@@ -76,6 +76,24 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 矮窗口紧凑输入区：来源说明收起（省高度），但不影响有内容时的判断。
+        var hintVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        hintVm.InsertLocalFilePaths([@"C:\a\x.txt"]);
+        var hintShown = hintVm.IsComposerNoteVisible;
+        hintVm.IsCompactComposer = true;
+        var hintHidden = !hintVm.IsComposerNoteVisible;
+        hintVm.IsCompactComposer = false;
+        var hintBack = hintVm.IsComposerNoteVisible;
+        // 清说明要用 ConsumeDraft（发送路径），ClearAttachments 只清卡片不动说明。
+        hintVm.ConsumeDraft();
+        var noNoteNoHint = !hintVm.IsComposerNoteVisible;
+        ReleaseViewModel(hintVm);
+        report.Expect(
+            "输入区-矮窗口收起来源说明",
+            hintShown && hintHidden && hintBack && noNoteNoHint,
+            "有说明且不紧凑时显示；紧凑时收起；恢复后回来；没有说明时不显示空白",
+            $"有说明={hintShown}，紧凑收起={hintHidden}，恢复={hintBack}，无说明={noNoteNoHint}");
+
         // 默认只平铺前 3 张，其余收敛成「+N」；展开后全部可见。
         var foldVm = new MainWindowViewModel(new QueuedUiDispatcher());
         foldVm.InsertLocalFilePaths([@"C:\a\1.txt", @"C:\a\2.txt", @"C:\a\3.txt", @"C:\a\4.txt", @"C:\a\5.txt"]);

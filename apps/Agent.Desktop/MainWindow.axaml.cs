@@ -1126,6 +1126,7 @@ public partial class MainWindow : Window
             viewModel.SetEmptyStateSuppressed(size.Height < 620);
             // 矮窗口里审批卡会吃掉整个对话区，切紧凑形态（长说明收起）。
             viewModel.IsCompactApproval = size.Height < 620;
+            viewModel.IsCompactComposer = size.Height < 620;
         }
     }
 

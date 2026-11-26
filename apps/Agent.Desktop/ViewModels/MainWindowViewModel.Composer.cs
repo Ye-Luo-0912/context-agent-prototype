@@ -280,6 +280,7 @@ public sealed partial class MainWindowViewModel
             if (Set(ref _composerNote, value))
             {
                 Raise(nameof(HasComposerNote));
+            Raise(nameof(IsComposerNoteVisible));
             }
         }
     }

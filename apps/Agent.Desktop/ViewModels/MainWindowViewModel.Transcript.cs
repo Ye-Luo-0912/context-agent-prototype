@@ -375,6 +375,24 @@ public sealed partial class MainWindowViewModel
         }
     }
 
+    private bool _isCompactComposer;
+
+    /// <summary>矮窗口下的紧凑输入区：提示行等非必要文字收起，把高度让给对话。</summary>
+    public bool IsCompactComposer
+    {
+        get => _isCompactComposer;
+        internal set
+        {
+            if (Set(ref _isCompactComposer, value))
+            {
+                Raise(nameof(IsComposerNoteVisible));
+            }
+        }
+    }
+
+    /// <summary>来源说明是否显示（紧凑时收起）。</summary>
+    public bool IsComposerNoteVisible => !_isCompactComposer && HasComposerNote;
+
     /// <summary>非紧凑形态（XAML 里用它控制长说明的可见性）。</summary>
     public bool IsApprovalExpanded => !_isCompactApproval;
 

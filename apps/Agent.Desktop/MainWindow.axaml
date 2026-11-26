@@ -1452,7 +1452,7 @@
                        PlaceholderText="和 Focus Agent 一起工作"
                        ToolTip.Tip="Enter 发送 · Shift+Enter 换行 · 输入 @ 选文件 · 输入 / 看命令" />
               <!-- 来源说明：拖入/选择的只是本机路径，不是宿主工件 -->
-              <TextBlock Text="{Binding ComposerNote}" IsVisible="{Binding HasComposerNote}"
+              <TextBlock Text="{Binding ComposerNote}" IsVisible="{Binding IsComposerNoteVisible}"
                          FontSize="9" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
               <!-- 输入区底排：左（附件 + 权限口径） · 中（动作说明） · 右（状态 + 圆形主操作） -->
               <Grid ColumnDefinitions="Auto,*,Auto">
