@@ -1070,6 +1070,15 @@ public partial class MainWindow : Window
 
     /// <summary>把命中行滚动到可见区域。</summary>
     private static string Trim(string text) => text.Length <= 40 ? text : text[..40] + "…";
+    /// <summary>展开/收起底栏诊断信息（内联面板，不是弹出层）。</summary>
+    private void OnToggleStatusDetailClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.IsStatusDetailOpen = !viewModel.IsStatusDetailOpen;
+        }
+    }
+
     /// <summary>回合导航：定位到上/下一个回合的首行。</summary>
     private void OnPrevTurnClick(object? sender, RoutedEventArgs e) => NavigateTurn(-1);
 
@@ -1868,23 +1877,17 @@ public partial class MainWindow : Window
                     : $"FAIL {probe}：栅栏={viewModel.HasAuthorityFenceText}，提示=\"{notice}\"";
                 code = ok ? 0 : 1;
             }
-            else if (probe == "status-flyout")
+            else if (probe == "status-detail")
             {
-                // 打开底栏「诊断信息」浮层，用于核对内部字段没有丢失。
-                var info = FindById<Button>("status-detail");
-                if (info?.Flyout is null)
-                {
-                    result = "FAIL 找不到诊断信息按钮或其浮层";
-                    code = 1;
-                }
-                else
-                {
-                    info.Flyout.ShowAt(info);
-                    await Task.Delay(500).ConfigureAwait(true);
-                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                    result = $"PASS 浮层已打开：计划=\"{Trim(viewModel.PlanText)}\"，成本=\"{Trim(viewModel.CostSummaryText)}\"";
-                    code = 0;
-                }
+                // 展开底栏诊断信息（内联面板），核对字段没有丢失。
+                viewModel.IsStatusDetailOpen = true;
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var panelOpen = viewModel.IsStatusDetailOpen;
+                result = panelOpen
+                    ? $"PASS 诊断面板已展开：计划=\"{Trim(viewModel.PlanText)}\"，成本=\"{Trim(viewModel.CostSummaryText)}\""
+                    : "FAIL 诊断面板未展开";
+                code = panelOpen ? 0 : 1;
             }
             else if (probe == "turn-scroll")
             {

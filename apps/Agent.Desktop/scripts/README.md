@@ -62,7 +62,7 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `rich-sample` | 造一份有内容的样本对话（消息/工具分组/变更卡/提示行/审批卡），用于两种外观下逐块核对可读性 | 不需要宿主 |
 | `turn-nav` | 造 3 个回合，核对回合计数与跳转夹紧 | 不需要宿主 |
 | `turn-scroll` | 造 60 个回合并滚到顶部，核对「回合 x/y」跟随滚动 | 不需要宿主 |
-| `status-flyout` | 打开底栏诊断信息浮层，核对计划/成本字段仍在 | 不需要宿主 |
+| `status-detail` | 展开底栏诊断信息（内联面板），核对计划/成本/版本 | 不需要宿主 |
 | `fence-blocked` / `fence-released` | 设置/解除恢复栅栏，核对横幅与「解除」提示 | 不需要宿主 |
 | `layout-diag` | 打印关键控件几何/可见性/父链，排查「探针 PASS 但看不见」 | 不需要宿主 |
 | `jump-to-bottom` / `jump-to-bottom-hold` | 长会话滚到顶部：核对「回到底部」出现、点击后隐藏 | 不需要宿主 |
@@ -138,6 +138,14 @@ pwsh -File apps/Agent.Desktop/scripts/xaml-tree.ps1 -Path apps/Agent.Desktop/Mai
 1. 长会话里用滚轮连续滚动 → 不应卡顿或跳回
 2. 向上翻阅读历史时不抢滚动；回到底部按钮可用
 
-## 人工截图仍然需要的地方'
+'## 截图工具的两个坑
+
+1. `Shot` 用 `PrintWindow(hwnd)`——只抓窗口自身表面，**弹层（Flyout/Menu/ToolTip）拍不到**。
+   需要拍弹层时用 `scripts/capture-screen.ps1`（截屏幕区域）。
+2. 屏幕截取要求窗口在**最前**且未被遮挡，否则拍到的是遮挡它的窗口。
+   又因为激活窗口会触发弹层 light-dismiss，所以拍弹层的更稳做法是**别用弹层**：
+   底栏诊断信息已经改成内联面板（`status-detail` 探针可直接拍到）。
+
+## 人工截图仍然需要的地方''
 
 视觉布局（间距、颜色、字号、信息层级）和真实鼠标手感无法自动验证。改动涉及这些时仍需真机截图确认。

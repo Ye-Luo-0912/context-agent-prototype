@@ -1511,6 +1511,18 @@
             </StackPanel>
           </Border>
 
+          <!-- 诊断信息内联面板：不用 Flyout——弹层在截图里拍不到，也容易被焦点关掉 -->
+          <Border IsVisible="{Binding IsStatusDetailOpen}"
+                  Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource Stroke}"
+                  BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,6">
+            <!-- 值与自带前缀的文案直接呈现，不再加一层重复标签 -->
+            <StackPanel Spacing="4">
+              <TextBlock Text="{Binding PlanText}" FontSize="10.5" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding CostSummaryText}" FontSize="10.5" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding AppVersion, StringFormat='版本 v{0}'}" FontSize="9.5"
+                         Foreground="{StaticResource TextMuted}" />
+            </StackPanel>
+          </Border>
           <!-- 左：运行信息（事件游标 + 取消态）；右：账目统计。技术字段收短，可悬停看全 -->
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
@@ -1540,22 +1552,8 @@
                    反而看不清。收进悬停，底栏只留在场信息。 -->
               <Button Classes="icon" Content="ℹ"
                       AutomationProperties.AutomationId="status-detail"
-                      ToolTip.Tip="{Binding PlanText}">
-                <Button.Flyout>
-                  <Flyout Placement="Top">
-                    <StackPanel Spacing="6" MaxWidth="420">
-                      <TextBlock Text="计划 / open loops" FontSize="10"
-                                 Foreground="{StaticResource TextMuted}" />
-                      <TextBlock Text="{Binding PlanText}" FontSize="10.5" TextWrapping="Wrap" />
-                      <TextBlock Text="成本账目" FontSize="10"
-                                 Foreground="{StaticResource TextMuted}" Margin="0,6,0,0" />
-                      <TextBlock Text="{Binding CostSummaryText}" FontSize="10.5" TextWrapping="Wrap" />
-                      <TextBlock Text="{Binding AppVersion, StringFormat='版本 v{0}'}" FontSize="10"
-                                 Foreground="{StaticResource TextMuted}" Margin="0,6,0,0" />
-                    </StackPanel>
-                  </Flyout>
-                </Button.Flyout>
-              </Button>
+                      Click="OnToggleStatusDetailClick"
+                      ToolTip.Tip="展开/收起诊断信息（计划、成本、版本）" />
               <!-- 成本文字在窄窗口会被窗口边缘截成「成本账目：」，不再平铺，全部进 ℹ 浮层 -->
               <Button Classes="icon" Content="¥"
                       AutomationProperties.AutomationId="cost-summary"

@@ -740,6 +740,19 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     private int _searchIndex = -1;
 
 
+    private bool _isStatusDetailOpen;
+
+    /// <summary>
+    /// 底栏诊断信息（计划 / 成本 / 版本）是否展开。
+    /// 用内联面板而不是 Flyout：弹出层在截图里拍不到（PrintWindow 只抓窗口表面），
+    /// 也容易被焦点变化关掉。
+    /// </summary>
+    public bool IsStatusDetailOpen
+    {
+        get => _isStatusDetailOpen;
+        set => Set(ref _isStatusDetailOpen, value);
+    }
+
     /// <summary>会话内搜索条是否展开。</summary>
     public bool IsSearchOpen
     {
