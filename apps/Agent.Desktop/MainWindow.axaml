@@ -17,7 +17,7 @@
     <!-- 侧栏项目节点：项目 → 任务（快照）/ 本机历史对话 -->
     <DataTemplate x:Key="ProjectNodeTemplate" x:DataType="vm:ProjectNode">
       <StackPanel Spacing="1" Margin="0,2">
-        <Button Classes="ghost" Padding="12,3" HorizontalAlignment="Stretch"
+        <Button Classes="row" 
                 HorizontalContentAlignment="Left" Click="OnToggleProjectNodeClick">
           <Button.ContextMenu>
             <ContextMenu>
@@ -55,7 +55,7 @@
                   <TextBlock Text="{Binding HeaderText}" IsVisible="{Binding IsGroupHeader}"
                              FontSize="9" Foreground="{StaticResource TextMuted}" Opacity="0.8"
                              Margin="26,6,0,2" />
-                <Button Classes="ghost" Padding="26,3" HorizontalAlignment="Stretch"
+                <Button Classes="row" 
                         HorizontalContentAlignment="Left" Click="OnOpenNodeConversationClick">
                   <Button.ContextMenu>
                     <ContextMenu>
@@ -469,6 +469,67 @@
       <Setter Property="Padding" Value="10,8" />
     </Style>
 
+    <!-- 列表行：侧栏项目/会话/任务行是整行可点，用圆角 + 悬停底，
+         避免「贴边裸文字」的观感；选中的当前项用同样形状加底色。 -->
+    <Style Selector="Button.row">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Margin" Value="6,1" />
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+    </Style>
+    <Style Selector="Button.row /template/ ContentPresenter">
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.row:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceRaised}" />
+    </Style>
+    <Style Selector="Button.row:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
+    </Style>
+    <!-- 细滚动条：默认 Fluent 滚动条较宽，会挤占抽屉内容（时间列被截）；
+         收窄到 8px 并统一深色，减少遮挡。 -->
+    <Style Selector="ScrollBar:vertical">
+      <Setter Property="Width" Value="8" />
+      <Setter Property="MinWidth" Value="8" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ScrollBar:horizontal">
+      <Setter Property="Height" Value="8" />
+      <Setter Property="MinHeight" Value="8" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ScrollBar /template/ Thumb">
+      <Setter Property="Background" Value="{StaticResource SurfaceRaised}" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="ScrollBar /template/ RepeatButton">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <!-- 输入区输入框：常态无描边，聚焦时用强调色细描边。
+         厚度不变（1px 透明 → 1px 强调），避免聚焦时文字跳动；
+         同时关掉 Fluent 默认焦点环，它与本应用配色不协调。 -->
+    <Style Selector="TextBox.composer">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
+    </Style>
+    <Style Selector="TextBox.composer:focus /template/ Border#PART_BorderElement">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentMuted}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="TextBox.composer:focus">
+      <!-- Fluent 聚焦态会注入深色底：必须显式透明，否则卡片里出现黑框 -->
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="{StaticResource AccentMuted}" />
+    </Style>
     <Style Selector="ComboBox">
       <Setter Property="Background" Value="{StaticResource SurfaceInsetStrong}" />
       <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
@@ -649,7 +710,7 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:ProjectItem">
                             <Grid ColumnDefinitions="*,Auto">
-                              <Button Classes="ghost" Margin="0,1" Padding="8,6"
+                              <Button Classes="row" Margin="0,1" 
                                       HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                                       Tag="{Binding Path}" Click="OnSwitchProjectClick">
                                 <Button.ContextMenu>
@@ -1219,9 +1280,8 @@
                              Foreground="{StaticResource TextMuted}" Margin="6,0,0,0" />
                 </StackPanel>
               </Border>
-              <TextBox x:Name="ComposerInput" Text="{Binding GoalInput}" AcceptsReturn="True"
-                       MinHeight="52" MaxHeight="200" TextWrapping="Wrap" Background="Transparent"
-                       BorderThickness="0" Padding="2" FontSize="13.5"
+              <TextBox x:Name="ComposerInput" Classes="composer" Text="{Binding GoalInput}" AcceptsReturn="True"
+                       MinHeight="52" MaxHeight="200" TextWrapping="Wrap" Padding="2" FontSize="13.5"
                        KeyDown="OnComposerKeyDown" TextChanged="OnComposerTextChanged"
                        PlaceholderText="和 Focus Agent 一起工作"
                        ToolTip.Tip="Enter 发送 · Shift+Enter 换行 · 输入 @ 选文件 · 输入 / 看命令" />

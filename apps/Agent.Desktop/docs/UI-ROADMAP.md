@@ -208,7 +208,17 @@ ScrollViewer(TranscriptScroller) 756..976
 
 颜色令牌独立出来了（`ActionPrimary` `#3D7EFF` / `ActionPrimaryPressed` / `ActionOnPrimary`），不再复用通用的淡紫 `Accent`。
 
-## 后续（未做）''''
+'## 系统默认外观清理（2026-11-26 第三轮）
+
+| 项 | 结果 |
+|---|---|
+| 输入框聚焦 | 关掉 Fluent 默认焦点环，改用 `Button`/`TextBox.composer` 的 1px 描边；**聚焦态会被 Fluent 注入深色底**，已显式设透明（否则卡片里出现黑框） |
+| 滚动条 | 默认滚动条较宽，把抽屉时间列挤出可视区（采样截图可见 `20:21` 被截断）。收窄到 8px 并统一 thumb 颜色后恢复完整 |
+| 侧栏列表行 | 新增 `Button.row`（圆角 6、悬停底、内边距统一）；已转换 3 处整行可点按钮 |
+
+同时补了 `--ui-probe composer-focus`（聚焦输入框并报告 `IsFocused`），便于以后核对聚焦态。
+
+## 后续（未做）'''''
 
 - 抽屉投影仍有 2737 行，可按 变更 / 工件 / Context / 审批 / 日志 再拆。
 - P1 输入侧、P2 长会话虚拟化。
