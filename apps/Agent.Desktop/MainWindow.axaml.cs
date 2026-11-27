@@ -2387,9 +2387,14 @@ public partial class MainWindow : Window
             {
                 // 阅读栏宽上限：助手正文的容器要有 MaxWidth，且小于对话区宽度（窗口再宽也不拉满）。
                 viewModel.SeedRichSampleForProbe();
-                await Task.Delay(600).ConfigureAwait(true);
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                var markdown = FindFirst<Views.MarkdownView>();
+                // 等正文真的渲染出来再量：固定 600ms 在慢机器上会量到 0 宽。
+                Views.MarkdownView? markdown = null;
+                for (var wait = 0; wait < 25 && markdown is null; wait++)
+                {
+                    await Task.Delay(200).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    markdown = FindFirst<Views.MarkdownView>();
+                }
                 var transcript = this.FindControl<ListBox>("TranscriptList");
                 var host = markdown?.GetVisualParent() as StackPanel;
                 var cap = host?.MaxWidth ?? double.PositiveInfinity;
@@ -2398,7 +2403,7 @@ public partial class MainWindow : Window
                 var ok = markdown is not null && !double.IsInfinity(cap) && cap <= 800;
                 result = ok
                     ? $"PASS 助手正文有阅读栏宽上限 {cap:0}px（当前对话区 {area:0}px）"
-                    : $"FAIL 上限={cap}，对话区={area:0}，markdown={(markdown is null ? "无" : "有")}";
+                    : $"FAIL 上限={cap}，对话区={area:0}，markdown={(markdown is null ? "无" : "有")}，rows={viewModel.Transcript.Count}，items={transcript?.ItemCount}，win={Bounds.Width:0}，listVisible={transcript?.IsVisible}";
                 code = ok ? 0 : 1;
             }
             else if (probe == "toggle-tools-key")

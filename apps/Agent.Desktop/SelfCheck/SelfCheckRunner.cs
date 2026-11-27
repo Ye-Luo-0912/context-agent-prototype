@@ -124,6 +124,22 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 窄窗口里打开检查抽屉：必须先把侧栏让出来，而不是把对话区压到 16px。
+        var narrowVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        narrowVm.FitToWindowWidth(780);
+        var collapsedBeforeOpen = narrowVm.IsSidebarCollapsed;
+        narrowVm.IsInspectorOpen = true;
+        var collapsedAfterOpen = narrowVm.IsSidebarCollapsed;
+        var roomAfterOpen = 780 - 56 - (collapsedAfterOpen ? 0 : 268) - 440;
+        narrowVm.FitToWindowWidth(1600);
+        narrowVm.IsInspectorOpen = false;
+        ReleaseViewModel(narrowVm);
+        report.Expect(
+            "窄窗口-打开抽屉先让侧栏",
+            !collapsedBeforeOpen && collapsedAfterOpen && roomAfterOpen >= 280,
+            "780 宽时打开抽屉：侧栏自动收起，对话区不再被压成十几像素",
+            $"之前收起={collapsedBeforeOpen}，之后={collapsedAfterOpen}，剩余={roomAfterOpen}px");
+
         // 工具行不重复同一个词：读取类工具动作就是「已读取」，行尾再显示一次是噪音。
         var readRow = new ToolCallRow { Name = "fs.read", Target = "notes.md" };
         readRow.State = "已读取";

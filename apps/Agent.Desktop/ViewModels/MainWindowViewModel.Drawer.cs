@@ -720,11 +720,42 @@ public sealed partial class MainWindowViewModel
         get => _isInspectorOpen;
         set
         {
-            if (Set(ref _isInspectorOpen, value))
+            if (!Set(ref _isInspectorOpen, value))
             {
-                UiPreferences.Save(value, _inspectorTabIndex, _inspectorWidth, _permissionMode);
+                return;
             }
+            // 打开抽屉时也要检查对话区还够不够宽：窄窗口里点「▥」曾把对话区压到 16px
+            // （尺寸变化时才检查是不够的——打开动作本身就是一次布局变化）。
+            if (value)
+            {
+                EnsureTranscriptRoomForInspector();
+            }
+            UiPreferences.Save(value, _inspectorTabIndex, _inspectorWidth, _permissionMode);
         }
+    }
+
+    /// <summary>记录最近一次窗口宽度，供"打开抽屉"时复用让位判断。</summary>
+    internal double LastWindowWidth { get; private set; }
+
+    /// <summary>
+    /// 打开抽屉后如果对话区不足 MinTranscriptWidth，先把侧栏让出来。
+    /// 只让侧栏（导航可随时用「☰」收回），不动导轨；仍不足就如实保留，不假装放得下。
+    /// </summary>
+    private void EnsureTranscriptRoomForInspector()
+    {
+        if (LastWindowWidth <= 0 || IsSidebarCollapsed)
+        {
+            return;
+        }
+        var rail = IsRailVisible ? 56 : 0;
+        var available = LastWindowWidth - rail - 268 - _inspectorWidth;
+        if (available >= MinTranscriptWidth)
+        {
+            return;
+        }
+        IsSidebarCollapsed = true;
+        _autoCollapsedSidebar = true;
+        AppendLog("窗口偏窄：打开检查抽屉时已自动收起侧栏（对话区优先）。");
     }
 
 
@@ -749,6 +780,7 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     internal void FitToWindowWidth(double windowWidth)
     {
+        LastWindowWidth = windowWidth;
         var wantInspector = _isInspectorOpen || _autoCollapsedInspector;
         var sidebar = IsSidebarCollapsed ? 0 : 268;
         var rail = IsRailVisible ? 56 : 0;
