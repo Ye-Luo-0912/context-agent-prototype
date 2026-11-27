@@ -1884,6 +1884,35 @@ PASS 设置页切换立即生效：#ff1e2026 → #ffedeff3，已存 light，提�
 | 菜单/弹层外观 | 本环境无法可靠前置窗口，只做结构核对 |
 | 剪贴板读回 | 本版本 `IClipboard` 读 API 不可用 |
 | 真实 OLE 拖放、滚轮手感 | 无法自动化 |
+
+## 键盘可达性 R1：对话区可聚焦 + ↑↓ 移动选中（2026-11-27 第八十二轮）
+
+上一阶段的遗留清单第一条：`TranscriptList` 是 `Focusable="False"`，键盘用户进不去对话区。
+
+### 改动
+
+| 项 | 改动 |
+|---|---|
+| 列表 | `Focusable="True"`、`SelectionMode="Single"`、`AutomationId="transcript-list"` |
+| 列表项 | 保持 `Focusable="False"`——**Tab 不会逐行停留**（否则 4000 行会毒化 Tab 顺序） |
+| 进入方式 | `F6` 聚焦对话区；没有选中就选最后一行（等价"跳到最新"） |
+| 移动 | `↑↓` 由 `OnTranscriptKeyDown` 显式移动选中并 `ScrollIntoView` |
+| 选中外观 | 保持透明（selected / pointerover 的 ContentPresenter 都是 Transparent） |
+
+### 为什么不用原生键盘导航
+
+第一版只把 `Focusable` 打开，探针按 ↑ 后**选中不动**（5→5）。
+原因是列表项设了 `Focusable="False"`，原生方向键导航依赖容器焦点。
+改成显式 handler 后行为确定，也避免为了导航把 4000 个列表项变成 Tab 停靠点。
+
+### 证据
+
+- 探针 `transcript-keys`：`PASS F6 聚焦=True，选中 5→4，选中底色透明=True`
+- `verify.ps1` 通过（探针 12 条）
+
+### 未验证
+
+- **真实键盘手感**（长按连发速度、焦点环外观）没有人工实测，只验证了"按键 → 选中变化 → 底色透明"这条链路。
 ## 后续（未做）
 
 ## 工具行：同一个词说了两遍（2026-11-27 第八十一轮）

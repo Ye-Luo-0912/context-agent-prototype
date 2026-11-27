@@ -1446,6 +1446,21 @@ public partial class MainWindow : Window
             viewModel.IsSidebarCollapsed = !viewModel.IsSidebarCollapsed;
             e.Handled = true;
         }
+        else if (e.Key == Key.F6)
+        {
+            // 键盘进入对话区：没有选中就选最后一行（等价于"跳到最新"）。
+            var list = this.FindControl<ListBox>("TranscriptList");
+            if (list is not null && list.ItemCount > 0)
+            {
+                if (list.SelectedIndex < 0)
+                {
+                    list.SelectedIndex = list.ItemCount - 1;
+                    list.ScrollIntoView(list.ItemCount - 1);
+                }
+                list.Focus();
+                e.Handled = true;
+            }
+        }
         else if (control && e.Key == Key.J)
         {
             viewModel.IsInspectorOpen = !viewModel.IsInspectorOpen;
@@ -1784,6 +1799,30 @@ public partial class MainWindow : Window
         }
         this.FindControl<TextBox>("ComposerInput")?.Focus();
     }
+    /// <summary>
+    /// 对话区键盘导航：列表项本身不可聚焦（否则 Tab 会逐行停留），
+    /// 所以 ↑↓ 由这里显式移动选中并滚入视野。
+    /// </summary>
+    private void OnTranscriptKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (sender is not ListBox list || list.ItemCount == 0)
+        {
+            return;
+        }
+        if (e.Key is not (Key.Up or Key.Down))
+        {
+            return;
+        }
+        var delta = e.Key == Key.Up ? -1 : 1;
+        var next = Math.Clamp(list.SelectedIndex + delta, 0, list.ItemCount - 1);
+        if (next != list.SelectedIndex)
+        {
+            list.SelectedIndex = next;
+            list.ScrollIntoView(next);
+        }
+        e.Handled = true;
+    }
+
     /// <summary>按类型在可视树里找第一个控件。</summary>
     private T? FindFirst<T>() where T : Control =>
         this.GetVisualDescendants().OfType<T>().FirstOrDefault();
@@ -2298,7 +2337,53 @@ public partial class MainWindow : Window
                         : $"FAIL 行内「…」={(more is null ? "无" : "有")}，菜单项=[{string.Join(",", headers)}]";
                     code = ok ? 0 : 1;
                 }
-            }            else if (probe == "reading-width")
+            }            else if (probe == "transcript-keys")
+            {
+                // 键盘可达性：F6 进入对话区、↓ 移动选中、选中不产生可见高亮。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var list = this.FindControl<ListBox>("TranscriptList");
+                if (list is null || list.ItemCount == 0)
+                {
+                    result = "SKIP 对话区为空，无法验证键盘选中";
+                    code = 2;
+                }
+                else
+                {
+                    var focusArgs = new Avalonia.Input.KeyEventArgs
+                    {
+                        RoutedEvent = InputElement.KeyDownEvent,
+                        Key = Avalonia.Input.Key.F6,
+                    };
+                    RaiseEvent(focusArgs);
+                    await Task.Delay(300).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    var focused = list.IsFocused;
+                    var before = list.SelectedIndex;
+                    // F6 会选中最后一行，所以按 ↑ 才能证明"选中真的在动"（按 ↓ 会停在末尾）。
+                    var upArgs = new Avalonia.Input.KeyEventArgs
+                    {
+                        RoutedEvent = InputElement.KeyDownEvent,
+                        Key = Avalonia.Input.Key.Up,
+                    };
+                    list.RaiseEvent(upArgs);
+                    await Task.Delay(250).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    var after = list.SelectedIndex;
+                    var container = list.ContainerFromIndex(Math.Max(0, after)) as ListBoxItem;
+                    var highlight = container?.Background;
+                    var invisible = highlight is null
+                        || highlight == Avalonia.Media.Brushes.Transparent
+                        || (highlight is Avalonia.Media.ISolidColorBrush solid && solid.Color.A == 0);
+                    var ok = focused && before >= 1 && after == before - 1 && invisible;
+                    result = ok
+                        ? $"PASS F6 聚焦={focused}，选中 {before}→{after}，选中底色透明={invisible}"
+                        : $"FAIL 聚焦={focused}，选中 {before}→{after}，透明={invisible}";
+                    code = ok ? 0 : 1;
+                }
+            }
+            else if (probe == "reading-width")
             {
                 // 阅读栏宽上限：助手正文的容器要有 MaxWidth，且小于对话区宽度（窗口再宽也不拉满）。
                 viewModel.SeedRichSampleForProbe();

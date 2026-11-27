@@ -1118,9 +1118,12 @@
                  DockPanel 里停靠底部的审批区就失去参照，位置与可见性都会异常。 -->
             <Grid ClipToBounds="True">
               <!-- 空态与列表同处填充区：审批区停靠在 DockPanel 底部，不会盖住空态 -->
+            <!-- 可聚焦：键盘用户 F6 进入对话区、↑↓ 移动选中；列表项本身不设焦点，Tab 不会逐行停留 -->
             <ListBox x:Name="TranscriptList" ItemsSource="{Binding TranscriptView}"
-                     Padding="26,18"
-                     Background="Transparent" BorderThickness="0" Focusable="False"
+                     Padding="26,18" SelectionMode="Single"
+                     AutomationProperties.AutomationId="transcript-list"
+                     KeyDown="OnTranscriptKeyDown"
+                     Background="Transparent" BorderThickness="0" Focusable="True"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ScrollViewer.VerticalScrollBarVisibility="Auto">
               <ListBox.Styles>
