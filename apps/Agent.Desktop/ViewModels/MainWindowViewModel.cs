@@ -232,6 +232,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             {
                 Raise(nameof(WorkspaceName));
                 Raise(nameof(HasWorkspace));
+            // 首屏引导依赖工作区状态：不通知就会停在"还没有选择工作区"或反之。
+            Raise(nameof(EmptyStateLead));
+            Raise(nameof(ShowProjectSuggestions));
                 Raise(nameof(WorkspaceDisplay));
                 // 状态摘要里带着工作区名：不通知就会一直显示绑定前的「未绑定工作区」。
                 Raise(nameof(StatusSummary));

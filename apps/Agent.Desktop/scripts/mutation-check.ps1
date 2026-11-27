@@ -137,6 +137,13 @@ $mutations = @(
         期望失败 = '抽屉空态按原因区分'
     }
     [pscustomobject]@{
+        名称 = '首屏引导'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Transcript.cs'
+        原文 = '    public string EmptyStateLead => HasWorkspace'
+        改成 = '    public string EmptyStateLead => true'
+        期望失败 = '首屏引导随工作区状态变化'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

@@ -358,6 +358,17 @@ public sealed partial class MainWindowViewModel
     public bool HasTranscript => Transcript.Count > 0;
 
     /// <summary>
+    /// 空态首行引导：**没开工作区时必须先说清楚这一点**，
+    /// 否则首屏会展示"梳理这个项目"这类建议，而根本没有项目可梳理。
+    /// </summary>
+    public string EmptyStateLead => HasWorkspace
+        ? "描述一个工作目标。提交后原子建立任务，并排队首轮输入。"
+        : "还没有选择工作区：可以先选一个文件夹，让 Agent 的读写都落在里面；直接描述目标也可以，但代码类工具没有可读目录。";
+
+    /// <summary>空态建议词是"项目"相关的：没有工作区时不该出现。</summary>
+    public bool ShowProjectSuggestions => HasWorkspace;
+
+    /// <summary>
     /// 一键展开/收起全部工具输出（键盘快捷用）。
     /// 有任何一个收起着就全部展开；全都展开着就全部收起。返回受影响的行数。
     /// </summary>

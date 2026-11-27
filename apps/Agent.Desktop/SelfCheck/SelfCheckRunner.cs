@@ -124,6 +124,23 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 首屏引导：没开工作区时首行要说清"还没有选择工作区"，并且不展示项目相关建议词。
+        var leadVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noWorkspaceLead = leadVm.EmptyStateLead;
+        var noWorkspaceSuggestions = leadVm.ShowProjectSuggestions;
+        leadVm.BindWorkspaceRootEarly(@"D:\probe-workspace");
+        var withWorkspaceLead = leadVm.EmptyStateLead;
+        var withWorkspaceSuggestions = leadVm.ShowProjectSuggestions;
+        ReleaseViewModel(leadVm);
+        report.Expect(
+            "首屏引导随工作区状态变化",
+            noWorkspaceLead.Contains("还没有选择工作区", StringComparison.Ordinal)
+            && !noWorkspaceSuggestions
+            && !withWorkspaceLead.Contains("还没有选择工作区", StringComparison.Ordinal)
+            && withWorkspaceSuggestions,
+            "没工作区时说明并隐藏项目建议词；绑定工作区后换成常规引导",
+            $"无工作区=\"{noWorkspaceLead}\"（建议词={noWorkspaceSuggestions}），有工作区建议词={withWorkspaceSuggestions}");
+
         // 权限审计筛选：只看拒绝时行数、计数文案、空态文案都要跟着变。
         // 审计记录来自本机存储（数量取决于机器状态），所以按相对关系断言，不假设条数。
         var auditVm = new MainWindowViewModel(new QueuedUiDispatcher());

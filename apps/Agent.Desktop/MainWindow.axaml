@@ -1311,9 +1311,16 @@
                         MaxWidth="560" IsVisible="{Binding ShowEmptyState}">
               <TextBlock Text="想做点什么？" FontSize="26" FontWeight="SemiBold"
                          HorizontalAlignment="Center" />
-              <TextBlock Text="描述一个工作目标。提交后原子建立任务，并排队首轮输入。"
+              <!-- 首行引导随"有没有工作区"变：没开文件夹时不能还让用户去"梳理这个项目" -->
+              <TextBlock Text="{Binding EmptyStateLead}"
                          FontSize="12.5" Foreground="{StaticResource TextSecondary}"
                          HorizontalAlignment="Center" TextWrapping="Wrap" />
+              <Button Classes="chip" HorizontalAlignment="Center"
+                      IsVisible="{Binding !HasWorkspace}"
+                      Content="选择工作区文件夹…"
+                      AutomationProperties.AutomationId="empty-open-workspace"
+                      Click="OnOpenProjectFolderClick"
+                      ToolTip.Tip="选一个文件夹作为工作区：Agent 的读写都会落在里面" />
               <TextBlock Text="受理 ≠ 应用 ≠ 任务完成；审批以服务端回执为准。"
                          FontSize="11" Foreground="{StaticResource TextMuted}"
                          HorizontalAlignment="Center" />
@@ -1322,7 +1329,8 @@
                          FontSize="10.5" Foreground="{StaticResource TextMuted}"
                          HorizontalAlignment="Center" TextWrapping="Wrap"
                          Margin="0,4,0,0" />
-              <WrapPanel HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8" Margin="0,14,0,0">
+              <WrapPanel HorizontalAlignment="Center" ItemSpacing="8" LineSpacing="8" Margin="0,14,0,0"
+                         IsVisible="{Binding ShowProjectSuggestions}">
                 <Button Classes="chip" Content="梳理项目结构" Tag="梳理这个项目的结构和主要模块，给出简要说明。"
                         Click="OnSuggestionClick" />
                 <Button Classes="chip" Content="找一个缺陷" Tag="阅读代码，找出一个真实存在的缺陷并说明依据。"
