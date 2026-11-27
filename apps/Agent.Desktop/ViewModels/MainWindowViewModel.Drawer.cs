@@ -17,6 +17,44 @@ public sealed partial class MainWindowViewModel
 
 
     /// <summary>
+    /// 抽屉空态的统一措辞：**三种原因不能共用一句话**。
+    /// 顶栏显示"已连接"而抽屉写"未连接（unavailable）"，会让人以为连接坏了。
+    /// </summary>
+    /// <summary>
+    /// 连接态一变，抽屉里那些"未连接…"的占位就得重算，
+    /// 否则会出现顶栏「已连接」而抽屉还写「未连接」的自相矛盾。
+    /// 只改仍是占位的那些，不覆盖已取到的真实内容。
+    /// </summary>
+    private void RefreshStaleDrawerPlaceholders()
+    {
+        if (TaskDetailText.Contains("未连接", StringComparison.Ordinal))
+        {
+            TaskDetailText = DrawerUnavailableHint("任务详情");
+        }
+        if (ChangesStatusText.Contains("未连接", StringComparison.Ordinal))
+        {
+            ChangesStatusText = DrawerUnavailableHint("变更日志");
+        }
+        if (ArtifactText.Contains("未连接", StringComparison.Ordinal))
+        {
+            ArtifactText = DrawerUnavailableHint("工件");
+        }
+        if (ContextStatusText.Contains("未连接", StringComparison.Ordinal))
+        {
+            ContextStatusText = DrawerUnavailableHint("只读 Context");
+        }
+    }
+
+    /// <summary>自检用：驱动连接态（正常由连接层控制）。</summary>
+    internal void SetConnectedForTests(bool connected) => IsConnected = connected;
+
+    internal string DrawerUnavailableHint(string subject) => !IsConnected
+        ? $"{subject}：未连接，连上后会显示。"
+        : HasCurrentTask
+            ? $"{subject}：服务端未报告（unavailable）。"
+            : $"{subject}：还没有当前任务，提交一个目标后会显示。";
+
+    /// <summary>
     /// 侧栏「项目」标题上的待批准徽标文案。
     ///
     /// 只反映快照的待批准请求数量——契约里的 PendingApprovalSnapshot 不含任务归属，
@@ -2526,7 +2564,7 @@ public sealed partial class MainWindowViewModel
         var connection = _connection;
         if (connection is null)
         {
-            TaskDetailText = "任务详情：未连接（unavailable）。";
+            TaskDetailText = DrawerUnavailableHint("任务详情");
             return;
         }
         // F07: capture the fencing token BEFORE the await; every panel write
@@ -2669,7 +2707,7 @@ public sealed partial class MainWindowViewModel
         var connection = _connection;
         if (connection is null)
         {
-            ChangesStatusText = "变更日志：未连接（unavailable）。";
+            ChangesStatusText = DrawerUnavailableHint("变更日志");
             return;
         }
         var era = CaptureRequestEra();
@@ -2737,7 +2775,7 @@ public sealed partial class MainWindowViewModel
         var reference = ArtifactReference.Trim();
         if (connection is null)
         {
-            ArtifactText = "工件：未连接（unavailable）。";
+            ArtifactText = DrawerUnavailableHint("工件");
             return Task.CompletedTask;
         }
         if (reference.Length == 0)
@@ -2775,7 +2813,7 @@ public sealed partial class MainWindowViewModel
         var reference = ArtifactReference.Trim();
         if (connection is null)
         {
-            ArtifactText = "工件：未连接（unavailable）。";
+            ArtifactText = DrawerUnavailableHint("工件");
             return;
         }
         if (reference.Length == 0)
@@ -2950,7 +2988,7 @@ public sealed partial class MainWindowViewModel
         var connection = _connection;
         if (connection is null)
         {
-            ContextStatusText = "只读 Context：未连接（unavailable）。";
+            ContextStatusText = DrawerUnavailableHint("只读 Context");
             return;
         }
         var era = CaptureRequestEra();
@@ -3092,12 +3130,12 @@ public sealed partial class MainWindowViewModel
         // C3: the review panels are honest on disconnect — no stale server
         // facts survive into the next era.
         SelectedTask = null;
-        TaskDetailText = "任务详情：未连接（unavailable）。";
+        TaskDetailText = DrawerUnavailableHint("任务详情");
         ClearTaskDetail();
         Changes.ReplaceWith([]);
         ChangeGroups.ReplaceWith([]);
-        ChangesStatusText = "变更日志：未连接（unavailable）。";
-        ArtifactText = "工件：未连接（unavailable）。";
+        ChangesStatusText = DrawerUnavailableHint("变更日志");
+        ArtifactText = DrawerUnavailableHint("工件");
         // C2: the paging session belongs to the retired era — window, cursor
         // and identity all reset, so nothing leaks into the next connection.
         _artifactWindow.Clear();
@@ -3105,7 +3143,7 @@ public sealed partial class MainWindowViewModel
         _artifactNextOffset = null;
         ArtifactNextOffset = null;
         ContextItems.ReplaceWith([]);
-        ContextStatusText = "只读 Context：未连接（unavailable）。";
+        ContextStatusText = DrawerUnavailableHint("只读 Context");
         AsyncCommands.RaiseCanExecute();
     }
 

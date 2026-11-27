@@ -124,6 +124,26 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 抽屉空态：三种原因（未连接 / 无任务 / 服务端没报）不能共用一句话。
+        var drawerVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var disconnectedHint = drawerVm.DrawerUnavailableHint("工件");
+        drawerVm.SetConnectedForTests(true);
+        var noTaskHint = drawerVm.DrawerUnavailableHint("变更日志");
+        ReleaseViewModel(drawerVm);
+        // 连接态变化后，抽屉里仍是"未连接"的占位必须重算（否则顶栏「已连接」+ 抽屉「未连接」并存）。
+        var staleVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var staleBefore = staleVm.ContextStatusText;
+        staleVm.SetConnectedForTests(true);
+        var staleAfter = staleVm.ContextStatusText;
+        ReleaseViewModel(staleVm);
+        report.Expect(
+            "抽屉空态按原因区分",
+            disconnectedHint.Contains("未连接", StringComparison.Ordinal)
+            && noTaskHint.Contains("还没有当前任务", StringComparison.Ordinal)
+            && !staleAfter.Contains("未连接", StringComparison.Ordinal),
+            "连接着却说「未连接（unavailable）」会让人以为连接坏了：两种原因要分开说",
+            $"未连接=\"{disconnectedHint}\"，已连接无任务=\"{noTaskHint}\"，连接后占位=\"{staleAfter}\"");
+
         // 徽章/徽标类派生属性必须通知：漏了会"可见但空白"（屏幕上是个空琥珀圆）。
         var badgeVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var badgeNotices = new List<string>();

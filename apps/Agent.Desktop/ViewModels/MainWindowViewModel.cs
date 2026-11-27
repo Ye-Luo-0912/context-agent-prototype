@@ -597,7 +597,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
 
     private string _artifactText = "工件：未读取（unavailable）。只显示服务端有界返回的正文。";
 
-    private string _contextPulseText = "上下文脉搏：尚未收到 context_prepared。";
+    private string _contextPulseText = "上下文状态：还没有收到上下文快照，提交任务后会填充。";
 
     private string _contextDegradedText = string.Empty;
 

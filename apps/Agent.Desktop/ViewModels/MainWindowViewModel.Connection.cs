@@ -265,6 +265,7 @@ public sealed partial class MainWindowViewModel
                 Raise(nameof(SubmitBlockReason));
                 Raise(nameof(CanSubmit));
                 Raise(nameof(PrimaryActionToolTip));
+                RefreshStaleDrawerPlaceholders();
             }
         }
     }
