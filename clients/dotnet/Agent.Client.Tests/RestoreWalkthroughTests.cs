@@ -443,6 +443,8 @@ public class RestoreWalkthroughTests
         ScriptedHost? hostB = null;
         var connectionIndex = 0;
         var viewModel = new MainWindowViewModel(new InlineUiDispatcher());
+        var notices = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        viewModel.TransientNoticeRequested += notices.Enqueue;
         try
         {
             await viewModel.ConnectSessionForTestsAsync(async () =>
@@ -467,21 +469,22 @@ public class RestoreWalkthroughTests
                 $"expected the first failure to be observed, got {viewModel.ReconnectFailuresForTests}");
 
             // Every further failing refresh is one more observed failure —
-            // the banner separates "transient drop" from "host stays gone".
+            // the toast separates "transient drop" from "host stays gone".
             await viewModel.RefreshOnceForTestsAsync();
             await viewModel.RefreshOnceForTestsAsync();
             Assert.True(viewModel.ReconnectFailuresForTests >= 2,
                 $"expected the loss streak to grow, got {viewModel.ReconnectFailuresForTests}");
-            Assert.Contains("次连接失败", viewModel.BannerText);
-            Assert.Contains("宿主可能已停止", viewModel.BannerText);
+            Assert.Contains(notices, notice => notice.Contains("次连接失败")
+                && notice.Contains("宿主可能已停止"));
 
             // The restarted instance answers: the rebuild resets the streak
-            // and states the honest rebuilt-from-snapshot banner.
+            // and shows that the view was rebuilt from a snapshot.
             hostB = new ScriptedHost();
             hostB.Script = AnsweringScript(SnapshotPayload(TaskEntry(TaskIdFirst, "c3 走查：重建后的任务")), TaskIdFirst);
             await viewModel.RefreshOnceForTestsAsync();
             Assert.Equal(0, viewModel.ReconnectFailuresForTests);
-            Assert.Equal("已从快照重建（重连）。挂起的审批以服务器快照为准，不会自动通过。", viewModel.BannerText);
+            Assert.Contains("已从快照重建（重连）。挂起的审批以服务器快照为准，不会自动通过。", notices);
+            Assert.Empty(viewModel.BannerText);
         }
         finally
         {

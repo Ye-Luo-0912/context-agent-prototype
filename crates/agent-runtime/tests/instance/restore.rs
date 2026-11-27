@@ -372,6 +372,7 @@ async fn concurrent_full_restores_are_serialized_across_all_state_planes() {
             run_id: instance.handle().run_id(),
             created_at_ms: 0,
             provider_profile_digest: String::new(),
+            system_policy_pin: None,
         },
         tasks: agent_runtime::TaskManagerSnapshot {
             tasks: Vec::new(),
@@ -476,6 +477,7 @@ async fn restore_emits_the_bounded_restore_commit_event() {
     let RuntimeEvent::RuntimeRestored {
         checkpoint_version,
         restored_run_id,
+        source_event_cover_seq,
         current_run_id,
         focus_revision,
         surface_revision,
@@ -500,6 +502,7 @@ async fn restore_emits_the_bounded_restore_commit_event() {
         restored_run_id, checkpoint.run_metadata.run_id,
         "the event names the run that produced the checkpoint"
     );
+    assert_eq!(source_event_cover_seq, Some(checkpoint.event_cover_seq));
     assert!(
         focus_revision.effective > focus_revision.old,
         "restore bumps the focus revision into a fresh epoch: {focus_revision:?}"

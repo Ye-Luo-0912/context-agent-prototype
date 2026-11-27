@@ -22,8 +22,8 @@ impl super::Tool for ProjectMemoryTool {
                     "limit": {"type": "integer", "minimum": 1, "maximum": MAX_PROJECT_MEMORY_HITS},
                     "cursor": {"type": "string", "minLength": 1, "maxLength": MAX_PROJECT_MEMORY_CURSOR_CHARS, "description": "next_cursor from the preceding page. Keep query unchanged."},
                     "view": {"type": "string", "enum": ["full", "summary"], "description": "Summary omits evidence detail. A lookahead recommendation is a summary beyond the ranked page. Search its memory_id in full view for details at the same revision."},
-                    "id": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]+$"},
-                    "expected_revision": {"type": "integer", "minimum": 1}
+                    "id": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_-]+$", "description": "For publish and withdraw, the original note_id in this task. Use memory_id as a search query."},
+                    "expected_revision": {"type": "integer", "minimum": 1, "description": "Required for publish and withdraw. Copy the exact note_revision."}
                 }
             }),
             risk: ToolRisk::WorkspaceWrite,

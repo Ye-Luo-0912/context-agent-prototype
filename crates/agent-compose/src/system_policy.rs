@@ -10,11 +10,17 @@ use anyhow::{Context, bail, ensure};
 
 const MAX_OPERATOR_POLICY_BYTES: u64 = 8 * 1024;
 
-pub struct SystemPolicy(String);
+pub struct SystemPolicy {
+    text: String,
+    checkpoint_pin: Option<ContentDigest>,
+}
 
 impl Default for SystemPolicy {
     fn default() -> Self {
-        Self(DEFAULT_AGENT_SYSTEM_PROMPT.into())
+        Self {
+            text: DEFAULT_AGENT_SYSTEM_PROMPT.into(),
+            checkpoint_pin: None,
+        }
     }
 }
 
@@ -67,18 +73,30 @@ impl SystemPolicy {
                     .all(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t')),
             "system policy file must contain nonempty text without control characters"
         );
-        Ok(Self(format!(
-            "{}\n\nOPERATOR WORKFLOW GUIDANCE\n{text}",
-            DEFAULT_AGENT_SYSTEM_PROMPT.trim_end()
-        )))
+        Ok(Self {
+            text: format!(
+                "{}\n\nOPERATOR WORKFLOW GUIDANCE\n{text}",
+                DEFAULT_AGENT_SYSTEM_PROMPT.trim_end()
+            ),
+            checkpoint_pin: None,
+        })
     }
 
     pub fn digest(&self) -> ContentDigest {
-        ContentDigest::sha256_bytes(self.0.as_bytes())
+        ContentDigest::sha256_bytes(self.text.as_bytes())
+    }
+
+    pub fn pin_to_checkpoints(mut self) -> Self {
+        self.checkpoint_pin = Some(self.digest());
+        self
+    }
+
+    pub(crate) fn checkpoint_pin(&self) -> Option<ContentDigest> {
+        self.checkpoint_pin
     }
 
     pub(crate) fn into_prompt(self) -> String {
-        self.0
+        self.text
     }
 }
 

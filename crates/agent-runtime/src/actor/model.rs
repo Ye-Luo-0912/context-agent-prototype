@@ -1629,26 +1629,6 @@ impl RuntimeActor {
                 .await;
             return;
         }
-        // Shadow Context Frame: compile the same state into the structured
-        // frame manifest and emit it for measurement. This never touches
-        // the model input — the assembled request below is byte-identical
-        // whether or not the shadow compiler runs.
-        if self.services.shadow_context_frame() {
-            let manifest = crate::frame::compile_shadow_frame(&crate::frame::ShadowFrameInputs {
-                run_id: self.core.run_id(),
-                task_id: self.state.tasks.active(),
-                anchor: task_view.as_ref(),
-                materialized: &materialized,
-                unresolved_ack_debts: self.state.unresolved_ack_debts.len(),
-            });
-            let bounded = crate::output::bound_error_message(
-                serde_json::to_string(&manifest).unwrap_or_default(),
-            );
-            let _ = self
-                .core
-                .emit_event(RuntimeEvent::ContextFrameShadow { manifest: bounded })
-                .await;
-        }
         let materialize_ms = materialize_started.elapsed().as_millis() as u64;
         // Runtime final guard: the engine priced the working-set content,
         // but the assembler's rendering overhead (section headers, per-item
@@ -2384,8 +2364,23 @@ impl RuntimeActor {
                     && (window.covers_file || matches!((window.start_line, window.end_line), (Some(start), Some(end)) if start > 0 && end >= start))
             }).cloned().collect(),
         };
+        if let Err(error) = context_ack.validate() {
+            self.fail_round_preparation("model_dispatch_context", error)
+                .await;
+            return;
+        }
         let generation = self.state.generation;
         let cancel = CancellationToken::new();
+        let directive = self.state.tasks.active().and_then(|id| {
+            let task = self.state.tasks.get(id)?;
+            let input = &task.current_directive.as_ref()?.input;
+            Some(agent_contracts::DirectiveSource {
+                task_id: id,
+                input_id: input.input_id?,
+                revision: task.resume.directive_revision,
+                digest: input.digest.as_deref()?.parse().ok()?,
+            })
+        });
 
         // Publish exactly once, after final packing succeeds. The provider
         // request and every later tool-call validation in this round now
@@ -2415,6 +2410,32 @@ impl RuntimeActor {
             self.fail_round_preparation("tool_surface_planned_event", error)
                 .await;
             return;
+        }
+        if let Err(error) = self
+            .core
+            .emit_event(RuntimeEvent::ModelDispatchRecordedV1 {
+                context: Box::new(context_ack.clone()),
+                directive,
+            })
+            .await
+        {
+            self.fail_round_preparation("model_dispatch_evidence", error)
+                .await;
+            return;
+        }
+        if self.services.shadow_context_frame() {
+            let manifest = crate::frame::compile_shadow_frame(&crate::frame::ShadowFrameInputs {
+                run_id: self.core.run_id(),
+                task_id: self.state.tasks.active(),
+                anchor: task_view.as_ref(),
+                materialized: &materialized,
+                unresolved_ack_debts: self.state.unresolved_ack_debts.len(),
+            })
+            .event_payload();
+            let _ = self
+                .core
+                .emit_event(RuntimeEvent::ContextFrameShadow { manifest })
+                .await;
         }
         if let Err(error) = self
             .core
@@ -2492,6 +2513,14 @@ impl RuntimeActor {
         request_metadata["turn_id"] = serde_json::json!(turn_id);
         request_metadata["operation_id"] = serde_json::json!(operation_id);
         request_metadata["generation"] = serde_json::json!(generation);
+        if self
+            .state
+            .turn
+            .as_ref()
+            .is_some_and(|turn| turn.execution.requests_serial_recovery_tools())
+        {
+            request_metadata["runtime_serial_tool_recovery"] = serde_json::json!(true);
+        }
         request_metadata["context_materialization_id"] =
             serde_json::json!(materialized.materialization_id);
         // Safe diagnostics only. Private item bodies stay on the opt-in
@@ -3375,7 +3404,21 @@ impl RuntimeActor {
             .as_ref()
             .map(|turn| &turn.execution)
             .unwrap_or(&task.resume)
-            .continuation_view(!task.anchor.next_action.is_empty());
+            .continuation_view(
+                !task.anchor.next_action.is_empty(),
+                task.current_directive.as_ref().and_then(|d| {
+                    d.inline_body.as_deref().or_else(|| {
+                        let body = self.state.turn.as_ref()?.turn_frame.user_message.as_str();
+                        (d.input.digest.as_deref()
+                            == Some(
+                                agent_contracts::ContentDigest::sha256_bytes(body.as_bytes())
+                                    .to_string()
+                                    .as_str(),
+                            ))
+                        .then_some(body)
+                    })
+                }),
+            );
         if let Some(turn) = self.state.turn.as_ref() {
             anchor_view.user_directives =
                 Some(Box::new(agent_contracts::UserDirectiveHistoryView {

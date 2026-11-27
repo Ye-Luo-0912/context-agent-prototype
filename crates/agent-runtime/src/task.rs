@@ -3114,6 +3114,7 @@ mod tests {
                 run_id: agent_contracts::RunId::new(),
                 created_at_ms: 1,
                 provider_profile_digest: String::new(),
+                system_policy_pin: None,
             },
             tasks: crate::checkpoint::TaskManagerSnapshot::from_manager(tasks),
             current_task_id: tasks.active(),

@@ -498,7 +498,7 @@ fn scan(
     depth: usize,
     limits: &TaskWorkspaceLimits,
     inventory: &mut Inventory,
-    copies: Option<(&ConfinedDir, &ConfinedDir)>,
+    copies: Option<(&ConfinedDir, Option<&ConfinedDir>)>,
     selection: ScanSelection<'_>,
 ) -> AgentResult<()> {
     if depth > limits.max_depth {
@@ -566,16 +566,18 @@ fn scan(
                 snapshot
                     .create_child_dir(name)
                     .map_err(|e| io_error("create snapshot directory", e))?;
-                workspace
-                    .create_child_dir(name)
-                    .map_err(|e| io_error("create workspace directory", e))?;
+                let workspace = workspace
+                    .map(|directory| {
+                        directory.create_child_dir(name)?;
+                        directory.open_child_dir(name)
+                    })
+                    .transpose()
+                    .map_err(|e| io_error("copy workspace directory", e))?;
                 Some((
                     snapshot
                         .open_child_dir(name)
                         .map_err(|e| io_error("pin snapshot child", e))?,
-                    workspace
-                        .open_child_dir(name)
-                        .map_err(|e| io_error("pin workspace child", e))?,
+                    workspace,
                 ))
             } else {
                 None
@@ -586,7 +588,7 @@ fn scan(
                 depth + 1,
                 limits,
                 inventory,
-                copied_children.as_ref().map(|(s, w)| (s, w)),
+                copied_children.as_ref().map(|(s, w)| (s, w.as_ref())),
                 selection,
             )?;
             if !source
@@ -599,9 +601,11 @@ fn scan(
                 snapshot
                     .sync_all()
                     .map_err(|e| io_error("sync snapshot directory", e))?;
-                workspace
-                    .sync_all()
-                    .map_err(|e| io_error("sync workspace directory", e))?;
+                if let Some(workspace) = workspace {
+                    workspace
+                        .sync_all()
+                        .map_err(|e| io_error("sync workspace directory", e))?;
+                }
             }
         } else if metadata.is_file() {
             if selection
@@ -632,7 +636,9 @@ fn scan(
             let executable = false;
             if let Some((snapshot, workspace)) = copies {
                 write_copy(snapshot, name, &bytes, executable, true)?;
-                write_copy(workspace, name, &bytes, executable, false)?;
+                if let Some(workspace) = workspace {
+                    write_copy(workspace, name, &bytes, executable, false)?;
+                }
             }
             if !source
                 .named_entry_matches_file(name, &file)
@@ -686,6 +692,226 @@ fn inventory_digest(
     encoded
         .map(|bytes| digest(&bytes))
         .map_err(|e| io_error("serialize snapshot digest", e))
+}
+
+const PROJECT_BASELINES: &str = "verification-baselines";
+const BASELINE_SEAL: &str = "seal.json";
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProjectBaselineSeal {
+    task_id: TaskId,
+    project: PathBuf,
+    source_identity: String,
+    copy_identity: String,
+    digest: agent_contracts::ContentDigest,
+}
+
+fn project_inventory(
+    directory: &ConfinedDir,
+    copy: Option<&ConfinedDir>,
+) -> AgentResult<Inventory> {
+    let mut inventory = Inventory::default();
+    scan(
+        directory,
+        Path::new(""),
+        0,
+        &TaskWorkspaceLimits {
+            max_entries: 4096,
+            max_files: 4096,
+            max_total_bytes: 16 * 1024 * 1024,
+            ..Default::default()
+        },
+        &mut inventory,
+        copy.map(|directory| (directory, None)),
+        ScanSelection::default(),
+    )?;
+    Ok(inventory)
+}
+
+fn project_digest(inventory: &Inventory) -> AgentResult<agent_contracts::ContentDigest> {
+    let bytes = serde_json::to_vec(&inventory.entries)
+        .map_err(|error| io_error("encode project source inventory", error))?;
+    Ok(agent_contracts::ContentDigest::sha256_bytes(&bytes))
+}
+
+impl Workspace {
+    /// Bounded, read-only project inventory using the source-delivery
+    /// exclusions. An incomplete scan never supplies a digest.
+    pub fn project_source_digest(root: &Path) -> AgentResult<agent_contracts::ContentDigest> {
+        let directory =
+            ConfinedDir::open_root(root).map_err(|error| io_error("open project source", error))?;
+        project_digest(&project_inventory(&directory, None)?)
+    }
+
+    /// Capture before the host delivers this Task's first instruction. A
+    /// failed or partial capture never becomes the reference for later tools.
+    pub async fn capture_project_baseline(&self, task_id: TaskId) -> AgentResult<()> {
+        let workspace = self.clone();
+        tokio::task::spawn_blocking(move || {
+            if !disjoint(workspace.root(), workspace.state_dir()) {
+                return Err(invalid(
+                    "the project baseline needs private state outside the project",
+                ));
+            }
+            let source = ConfinedDir::open_root(workspace.root())
+                .map_err(|e| io_error("pin project for baseline", e))?;
+            let source_identity = source
+                .entry_identity()
+                .map_err(|e| io_error("identify baseline project", e))?;
+            let pool = workspace
+                .state_handle
+                .state_directory(OsStr::new(PROJECT_BASELINES))
+                .map_err(|e| io_error("open project baseline store", e))?;
+            let name = task_id.to_string();
+            let name = OsStr::new(&name);
+            pool.create_child_dir(name)
+                .map_err(|e| io_error("create exclusive project baseline", e))?;
+            let task = pool
+                .child_directory(name)
+                .map_err(|e| io_error("pin task baseline", e))?;
+            let copy = task
+                .state_directory(OsStr::new("source"))
+                .map_err(|e| io_error("open baseline source", e))?;
+            let inventory = project_inventory(&source, Some(&copy))?;
+            let digest = project_digest(&inventory)?;
+            if inventory != project_inventory(&source, None)?
+                || digest != project_digest(&project_inventory(&copy, None)?)?
+                || ConfinedDir::open_root(workspace.root())
+                    .and_then(|dir| dir.entry_identity())
+                    .map_err(|e| io_error("recheck baseline project", e))?
+                    != source_identity
+            {
+                return Err(invalid(
+                    "project changed while its before-edit baseline was being captured",
+                ));
+            }
+            let seal = ProjectBaselineSeal {
+                task_id,
+                project: workspace.root().to_owned(),
+                source_identity,
+                copy_identity: copy
+                    .entry_identity()
+                    .map_err(|e| io_error("identify baseline copy", e))?,
+                digest,
+            };
+            copy.sync_all()
+                .map_err(|e| io_error("sync baseline source", e))?;
+            let bytes =
+                serde_json::to_vec(&seal).map_err(|e| io_error("encode baseline seal", e))?;
+            task.write_state_file(OsStr::new(BASELINE_SEAL), &bytes, true)
+                .and_then(|()| pool.sync_all())
+                .and_then(|()| workspace.state_handle.sync_all())
+                .map_err(|e| io_error("publish project baseline seal", e))
+        })
+        .await
+        .map_err(|e| io_error("join project baseline capture", e))?
+    }
+
+    /// Copy only the verified source tree into an empty host-owned verifier
+    /// input. The execution sandbox never needs access to session state.
+    pub async fn stage_project_baseline(
+        &self,
+        task_id: TaskId,
+        destination: PathBuf,
+    ) -> AgentResult<agent_contracts::ContentDigest> {
+        let workspace = self.clone();
+        tokio::task::spawn_blocking(move || {
+            let destination = existing_root(&destination)?;
+            if !disjoint(workspace.root(), &destination)
+                || !disjoint(workspace.state_dir(), &destination)
+            {
+                return Err(invalid(
+                    "baseline verifier input overlaps project or private state",
+                ));
+            }
+            let pool = workspace
+                .state_handle
+                .child_directory(OsStr::new(PROJECT_BASELINES))
+                .map_err(|e| io_error("this Task has no captured before-edit baseline", e))?;
+            let task = pool
+                .child_directory(OsStr::new(&task_id.to_string()))
+                .map_err(|e| io_error("this Task has no captured before-edit baseline", e))?;
+            let mut file = task
+                .child_file(OsStr::new(BASELINE_SEAL))
+                .map_err(|e| io_error("this Task lacks a sealed before-edit baseline", e))?;
+            let seal: ProjectBaselineSeal =
+                serde_json::from_slice(&read_file(&mut file, 16 * 1024)?)
+                    .map_err(|e| io_error("decode project baseline seal", e))?;
+            let source_identity = ConfinedDir::open_root(workspace.root())
+                .and_then(|dir| dir.entry_identity())
+                .map_err(|e| io_error("identify current project", e))?;
+            let source = task
+                .child_directory(OsStr::new("source"))
+                .map_err(|e| io_error("open captured baseline", e))?;
+            if seal.task_id != task_id
+                || seal.project != workspace.root()
+                || seal.source_identity != source_identity
+                || seal.copy_identity
+                    != source
+                        .entry_identity()
+                        .map_err(|e| io_error("identify captured baseline", e))?
+            {
+                return Err(invalid("project baseline binding changed"));
+            }
+            let target = ConfinedDir::open_root(&destination)
+                .map_err(|e| io_error("open fresh baseline verifier input", e))?;
+            if !names(&target, 1)?.is_empty() {
+                return Err(invalid("baseline verifier input must be empty"));
+            }
+            if project_digest(&project_inventory(&source, Some(&target))?)? != seal.digest
+                || project_digest(&project_inventory(&target, None)?)? != seal.digest
+            {
+                return Err(invalid("project baseline source digest changed"));
+            }
+            Ok(seal.digest)
+        })
+        .await
+        .map_err(|e| io_error("join project baseline verification", e))?
+    }
+
+    /// Read the exact relative path of a recorded write without opening a
+    /// Workspace owner or creating journals.
+    pub fn inspect_project_file(
+        root: &Path,
+        path: &str,
+    ) -> AgentResult<Option<agent_contracts::ContentDigest>> {
+        let relative = Path::new(path);
+        let normal = relative
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)));
+        if !normal
+            || path.contains(['\\', ':'])
+            || path
+                .split('/')
+                .any(|part| part.is_empty() || matches!(part, "." | ".."))
+        {
+            return Err(invalid("invalid recorded project path"));
+        }
+        let mut parts = relative
+            .components()
+            .map(|part| part.as_os_str())
+            .collect::<Vec<_>>();
+        let name = parts
+            .pop()
+            .ok_or_else(|| invalid("empty recorded project path"))?;
+        let mut directory =
+            ConfinedDir::open_root(root).map_err(|error| io_error("open project source", error))?;
+        for part in parts {
+            directory = match directory.child_directory(part) {
+                Ok(directory) => directory,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+                Err(error) => return Err(io_error("read recorded parent", error)),
+            };
+        }
+        let mut file = match directory.child_file(name) {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(io_error("read recorded file", error)),
+        };
+        let bytes = read_file(&mut file, super::MAX_MUTATION_BYTES as u64)?;
+        Ok(Some(agent_contracts::ContentDigest::sha256_bytes(&bytes)))
+    }
 }
 
 impl TaskWorkspaceBinding {
@@ -751,7 +977,7 @@ fn prepare_with_recheck(
         0,
         &limits,
         &mut inventory,
-        Some((&snapshot, &workspace)),
+        Some((&snapshot, Some(&workspace))),
         ScanSelection {
             scope: Some(&scope),
             ..Default::default()

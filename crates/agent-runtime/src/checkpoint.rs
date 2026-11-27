@@ -74,6 +74,8 @@ pub enum CheckpointDebtReason {
     /// A settled failed turn must retain its latest accepted directive and
     /// execution facts before publishing the terminal and dropping the frame.
     FailedTurnYield,
+    /// Cover the committed answer and settled budget of a named autonomous turn.
+    CommittedAutonomousTurn,
 }
 
 impl CheckpointDebtReason {
@@ -91,6 +93,7 @@ impl CheckpointDebtReason {
             Self::CompletionRepairChanged => "completion_repair_changed",
             Self::BudgetStopYield => "budget_stop_yield",
             Self::FailedTurnYield => "failed_turn_yield",
+            Self::CommittedAutonomousTurn => "committed_autonomous_turn",
         }
     }
 }
@@ -486,11 +489,18 @@ impl CheckpointStore {
                         .into(),
                 ));
             }
-            if let Some((existing, checksum, _, _)) = &latest
+            if let Some((existing, checksum, retained, offset)) = &latest
                 && index.order() <= existing.order()
             {
-                latest_conflicts |=
-                    index.order() == existing.order() && &envelope.checksum != checksum;
+                // A safe point and an operator shutdown can export exactly
+                // the same state at the same logical clock. Their capture
+                // timestamps and byte checksums can legitimately differ.
+                latest_conflicts |= index.order() == existing.order()
+                    && &envelope.checksum != checksum
+                    && !same_snapshot_at_different_capture_times(
+                        &retained[*offset..],
+                        envelope.payload,
+                    );
                 continue;
             }
             latest_conflicts = false;
@@ -563,6 +573,20 @@ impl CheckpointStore {
         rows.truncate(limit);
         Ok(CheckpointListing { rows, complete })
     }
+}
+
+fn same_snapshot_at_different_capture_times(left: &[u8], right: &[u8]) -> bool {
+    fn normalized(payload: &[u8]) -> Option<serde_json::Value> {
+        let mut value: serde_json::Value = serde_json::from_slice(payload).ok()?;
+        let stamp = value.get_mut("run_metadata")?.get_mut("created_at_ms")?;
+        stamp.as_u64()?;
+        *stamp = serde_json::Value::from(0);
+        Some(value)
+    }
+
+    normalized(left).is_some_and(|left_state| normalized(right).as_ref() == Some(&left_state))
+        && decode_checkpoint_bytes(left).is_ok()
+        && decode_checkpoint_bytes(right).is_ok()
 }
 
 async fn read_checkpoint_bounded(
@@ -841,6 +865,10 @@ pub struct RuntimeCheckpoint {
 pub struct RunMetadata {
     pub run_id: RunId,
     pub created_at_ms: u64,
+    /// An operator-selected rollout pins the actual effective policy text.
+    /// It is restored only against a policy loaded by the current host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system_policy_pin: Option<agent_contracts::ContentDigest>,
     /// Key-free identity of the serving this run was captured under
     /// (`provider_profile_digest` from the composition root). Empty when
     /// the composition did not provide one (demo/mock or eval harnesses
@@ -1454,6 +1482,7 @@ mod tests {
                 run_id: RunId::new(),
                 created_at_ms: 1,
                 provider_profile_digest: String::new(),
+                system_policy_pin: None,
             },
             tasks: TaskManagerSnapshot::from_manager(tasks),
             current_task_id: tasks.active(),
@@ -1554,6 +1583,34 @@ mod tests {
             .unwrap();
         assert_eq!(loaded.event_cover_seq, 9);
         std::fs::remove_file(directory.path().join(newest.artifact)).unwrap();
+        assert!(
+            store
+                .load_latest_runtime_checkpoint(None)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("same newest")
+        );
+    }
+
+    #[tokio::test]
+    async fn two_captures_of_the_same_checkpoint_allow_resume() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = CheckpointStore::new(directory.path());
+        let mut snapshot = checkpoint(&task_manager_with_requirements());
+        let first = store.write_runtime_checkpoint(&snapshot).await.unwrap();
+        snapshot.run_metadata.created_at_ms += 2;
+        let second = store.write_runtime_checkpoint(&snapshot).await.unwrap();
+        assert_ne!(first.checksum, second.checksum);
+        let restored = store
+            .load_latest_runtime_checkpoint(None)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(restored.snapshot_sequence, snapshot.snapshot_sequence);
+        assert_eq!(restored.run_metadata.run_id, snapshot.run_metadata.run_id);
+        snapshot.focus_revision += 1;
+        store.write_runtime_checkpoint(&snapshot).await.unwrap();
         assert!(
             store
                 .load_latest_runtime_checkpoint(None)
@@ -1908,6 +1965,7 @@ mod tests {
                 run_id: RunId::new(),
                 created_at_ms: 0,
                 provider_profile_digest: String::new(),
+                system_policy_pin: None,
             },
             tasks: TaskManagerSnapshot::from_manager(&tasks),
             current_task_id: tasks.active(),

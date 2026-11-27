@@ -1910,6 +1910,7 @@ async fn restore_is_refused_while_a_terminal_commit_is_parked() {
             run_id: agent_contracts::RunId::new(),
             created_at_ms: 1,
             provider_profile_digest: String::new(),
+            system_policy_pin: None,
         },
         tasks: agent_runtime::checkpoint::TaskManagerSnapshot {
             tasks: Vec::new(),

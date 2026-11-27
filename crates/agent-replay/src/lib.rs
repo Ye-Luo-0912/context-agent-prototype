@@ -20,6 +20,7 @@
 mod facts;
 mod frame_report;
 mod frontier;
+mod recorded;
 mod recovery;
 mod run_summary;
 mod scenarios;
@@ -48,6 +49,7 @@ pub use frame_report::{
     gate_frame_traces, render_frame_report,
 };
 pub use frontier::{FrontierRebuild, rebuild_frontier};
+pub use recorded::{RecordedReplay, RecordedRound};
 pub use recovery::{
     BatchInterruptionReport, InterruptedBatch, RecoveryBarrier, RecoveryFailure, RecoveryReport,
     ReplayEngineKind, RestoreConsistencyReport, RestoreTruthSource, SettleIntegrityViolation,
@@ -116,8 +118,11 @@ pub struct ReplayedItem {
     pub transitions: Vec<ReplayedTransition>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ReplayOutcome {
+    /// Native journals carry recorded operation and exposure identities.
+    /// Engine-only simulations instead populate the lifecycle metrics below.
+    pub recorded: Option<RecordedReplay>,
     pub events_consumed: usize,
     pub items: Vec<ReplayedItem>,
     pub turns: u64,
@@ -525,6 +530,7 @@ pub(crate) async fn run_engine_with_consumption_mode(
     let items = build_replayed_items(summaries, consumed, transitions);
 
     Ok(ReplayOutcome {
+        recorded: None,
         events_consumed,
         items,
         turns: current_turn,
@@ -613,6 +619,28 @@ const SELECTION_SCORE_TOLERANCE: f32 = 1e-4;
 /// Read a JSONL trace file (one `RuntimeEventEnvelope` per line) and replay it.
 /// If the file contains multiple runs, only the first run's events are used.
 pub async fn replay_file(path: &Path, config: &ReplayConfig) -> anyhow::Result<ReplayOutcome> {
+    let envelopes = read_envelopes(path).await?;
+    if let Some((expected, found)) = first_seq_gap(&envelopes) {
+        anyhow::bail!(
+            "trace sequence gap: expected {expected}, found {found}; consumption is unknown"
+        );
+    }
+    if recorded::is_native_trace(&envelopes) {
+        return recorded_outcome(&envelopes);
+    }
+    replay_events(&envelopes, config).await
+}
+
+pub(crate) fn recorded_outcome(events: &[RuntimeEventEnvelope]) -> anyhow::Result<ReplayOutcome> {
+    let recorded = recorded::read_recorded(events)?;
+    Ok(ReplayOutcome {
+        recorded: Some(recorded),
+        events_consumed: events.len(),
+        ..ReplayOutcome::default()
+    })
+}
+
+pub(crate) async fn read_envelopes(path: &Path) -> anyhow::Result<Vec<RuntimeEventEnvelope>> {
     let lines = read_trace_lines(path).await?;
 
     let mut envelopes: Vec<RuntimeEventEnvelope> = Vec::new();
@@ -632,7 +660,7 @@ pub async fn replay_file(path: &Path, config: &ReplayConfig) -> anyhow::Result<R
     let run_id = first.run_id;
     envelopes.retain(|envelope| envelope.run_id == run_id);
 
-    replay_events(&envelopes, config).await
+    Ok(envelopes)
 }
 
 /// Cap on a single JSONL trace line. Every journaled event is bounded by
@@ -739,6 +767,13 @@ fn build_replayed_items(
 
 /// Human-readable lifecycle report answering the acceptance questions.
 pub fn render_report(outcome: &ReplayOutcome) -> String {
+    if let Some(recorded) = &outcome.recorded {
+        return format!(
+            "replay of {} events\n{}",
+            outcome.events_consumed,
+            recorded::render_recorded(recorded),
+        );
+    }
     let mut out = String::new();
     out.push_str(&format!(
         "replay: consumed {} events | {} turns | {} tool rounds | {} snapshot builds\n",

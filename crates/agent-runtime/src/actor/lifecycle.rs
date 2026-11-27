@@ -466,27 +466,44 @@ impl RuntimeActor {
         }
     }
 
-    /// 把用户正文写入证据平面一次。没有 artifact workspace 时返回空引用，
-    /// 事件仍然只带有界预览。
-    pub(super) async fn persist_user_input_body(
+    /// Seal the authoritative user bytes at admission. A queued or resumed
+    /// source can reuse its already validated identity.
+    pub(super) async fn seal_user_input(
         &self,
+        input: &mut RuntimeInputEnvelope,
         content: &str,
-    ) -> AgentResult<(Option<String>, Option<String>)> {
-        let Some(workspace) = self.services.artifact_workspace() else {
-            return Ok((None, None));
-        };
-        let reference = workspace
-            .write_artifact(
-                self.core.run_id(),
-                USER_INPUT_ARTIFACT_OWNER,
-                "txt",
-                content.as_bytes(),
-            )
-            .await?;
-        let digest = ArtifactLocator::parse(&reference)?
-            .digest()
-            .map(|digest| digest.to_string());
-        Ok((Some(reference), digest))
+    ) -> AgentResult<()> {
+        if content.len() > USER_INPUT_MAX_BYTES || input.bytes != content.len() as u64 {
+            return Err(AgentError::InvalidRequest(
+                "user input length does not match admission".into(),
+            ));
+        }
+        let digest = ContentDigest::sha256_bytes(content.as_bytes());
+        if input
+            .digest
+            .as_deref()
+            .is_some_and(|stored| stored.parse::<ContentDigest>().ok() != Some(digest))
+        {
+            return Err(AgentError::InvalidRequest(
+                "user input digest does not match admission".into(),
+            ));
+        }
+        if input.body_ref.is_none()
+            && let Some(workspace) = self.services.artifact_workspace()
+        {
+            input.body_ref = Some(
+                workspace
+                    .write_artifact(
+                        self.core.run_id(),
+                        USER_INPUT_ARTIFACT_OWNER,
+                        "txt",
+                        content.as_bytes(),
+                    )
+                    .await?,
+            );
+        }
+        input.digest = Some(digest.to_string());
+        Ok(())
     }
 
     pub(super) async fn emit_user_input(&self, input: RuntimeInputEnvelope) -> AgentResult<()> {
@@ -821,16 +838,16 @@ impl RuntimeActor {
             )));
         }
         let input_id = RuntimeInputId::new();
-        let (body_ref, digest) = self.persist_user_input_body(&content).await?;
         let mut input = RuntimeInputEnvelope::user_dialogue(
             content.clone(),
             Some(input_id),
             self.state.task_id,
             None,
-            body_ref,
-            digest,
+            None,
+            None,
         )
         .with_lifecycle(InputLifecycle::Queued);
+        self.seal_user_input(&mut input, &content).await?;
         input.causal_parent = self
             .state
             .turn

@@ -1643,6 +1643,30 @@ pub struct FileEventJournal {
 }
 
 impl FileEventJournal {
+    /// Inspect an already opened regular trace. The caller pins the trace
+    /// beneath its verified session directory. Later appends are outside the
+    /// supplied checkpoint boundary.
+    pub fn inspect_open_through(
+        file: File,
+        path: std::path::PathBuf,
+        through: u64,
+        max: usize,
+    ) -> AgentResult<Option<ReadTailWindow>> {
+        let metadata = file.metadata().map_err(|error| {
+            AgentError::Storage(format!("inspect stored trace {}: {error}", path.display()))
+        })?;
+        if !metadata.is_file() || max == 0 || through == 0 {
+            return Ok(None);
+        }
+        let window = TraceWindow {
+            file,
+            path,
+            end: metadata.len(),
+        };
+        let rows = read_trace_window_through(window, max, Some(through))?;
+        Ok((rows.0.last().map(|row| row.seq) == Some(through)).then_some(rows))
+    }
+
     /// Inspect an existing trace without creating a journal or taking writer
     /// ownership. The opened file gives the reader a fixed length boundary.
     pub async fn inspect_tail(
@@ -1816,6 +1840,27 @@ impl EventJournal for FileEventJournal {
     }
 
     async fn read_tail(&self, run_id: RunId, max: usize) -> AgentResult<Option<ReadTailWindow>> {
+        self.read_durable_tail(run_id, max, None).await
+    }
+
+    async fn read_tail_through(
+        &self,
+        run_id: RunId,
+        through: u64,
+        max: usize,
+    ) -> AgentResult<Option<ReadTailWindow>> {
+        let rows = self.read_durable_tail(run_id, max, Some(through)).await?;
+        Ok(rows.filter(|(rows, _)| rows.last().is_some_and(|row| row.seq == through)))
+    }
+}
+
+impl FileEventJournal {
+    async fn read_durable_tail(
+        &self,
+        run_id: RunId,
+        max: usize,
+        through: Option<u64>,
+    ) -> AgentResult<Option<ReadTailWindow>> {
         if max == 0 {
             self.flush().await?;
             return Ok(Some((Vec::new(), false)));
@@ -1833,7 +1878,7 @@ impl EventJournal for FileEventJournal {
         else {
             return Ok(Some((Vec::new(), true)));
         };
-        tokio::task::spawn_blocking(move || read_trace_window(window, max))
+        tokio::task::spawn_blocking(move || read_trace_window_through(window, max, through))
             .await
             .map_err(|error| {
                 AgentError::Storage(format!("event journal read task failed: {error}"))
@@ -2019,6 +2064,14 @@ fn open_trace_window(directory: &Path, run_id: RunId) -> AgentResult<Option<Trac
 }
 
 fn read_trace_window(window: TraceWindow, max: usize) -> AgentResult<ReadTailWindow> {
+    read_trace_window_through(window, max, None)
+}
+
+fn read_trace_window_through(
+    window: TraceWindow,
+    max: usize,
+    through: Option<u64>,
+) -> AgentResult<ReadTailWindow> {
     let TraceWindow {
         mut file,
         path,
@@ -2052,6 +2105,12 @@ fn read_trace_window(window: TraceWindow, max: usize) -> AgentResult<ReadTailWin
         }
         let line = match bytes.strip_suffix(b"\n") {
             Some(row) => row.strip_suffix(b"\r").unwrap_or(row),
+            None if through.is_some() => {
+                return Err(AgentError::Storage(format!(
+                    "trace {} ends in a partial row before its checkpoint boundary",
+                    path.display()
+                )));
+            }
             None => bytes.as_slice(),
         };
         if line.len() > MAX_TAIL_LINE_BYTES {
@@ -2076,13 +2135,20 @@ fn read_trace_window(window: TraceWindow, max: usize) -> AgentResult<ReadTailWin
                 path.display()
             ))
         })?;
+        if through.is_some_and(|seq| envelope.seq > seq) {
+            break;
+        }
         if ring.len() == max {
             ring.pop_front();
             overflow = true;
         }
+        let reached_boundary = through == Some(envelope.seq);
         ring.push_back(envelope);
+        if reached_boundary {
+            return Ok((ring.into_iter().collect(), start == 0 && !overflow));
+        }
     }
-    if reader.into_inner().limit() != 0 {
+    if through.is_none() && reader.into_inner().limit() != 0 {
         return Err(AgentError::Storage(format!(
             "trace {} shrank during its tail read",
             path.display()
@@ -3713,6 +3779,43 @@ mod exec8_read_tail_tests {
             let error = journal.read_tail(run, 8).await.unwrap_err();
             assert!(error.to_string().contains("undecodable"), "{error}");
         });
+    }
+
+    #[tokio::test]
+    async fn historical_tail_stops_at_exact_watermark_beyond_the_live_tail() {
+        let dir = tempfile::tempdir().unwrap();
+        let run = RunId::new();
+        let journal = FileEventJournal::open(dir.path()).await.unwrap();
+        for seq in (1..=320).filter(|&seq| seq != 8) {
+            journal
+                .append(&completion_envelope(run, seq, "test"))
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            journal.read_tail(run, 4).await.unwrap().unwrap().0[0].seq,
+            317
+        );
+        let (rows, complete) = journal.read_tail_through(run, 6, 4).await.unwrap().unwrap();
+        assert!(!complete);
+        assert_eq!(
+            rows.iter().map(|row| row.seq).collect::<Vec<_>>(),
+            [3, 4, 5, 6]
+        );
+        assert!(
+            journal
+                .read_tail_through(run, 8, 4)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            journal
+                .read_tail_through(run, 321, 4)
+                .await
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]

@@ -37,7 +37,7 @@ impl ModelTransport for NoteModel {
                 "note",
                 json!({
                     "op":"put", "id":"source-finding", "expected_revision":0,
-                    "kind":"finding", "text":"Retain this source finding.", "evidence_call_ids":["read"]
+                    "kind":"finding", "text":"Retain this source finding.", "evidence_paths":["source.txt"]
                 }),
             ),
             _ => {

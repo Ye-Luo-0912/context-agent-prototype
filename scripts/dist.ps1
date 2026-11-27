@@ -32,7 +32,12 @@ $out = Join-Path $parent $leaf
 
 $sourceSha = "unknown (no git checkout)"
 $sourceStatus = 'unknown'
-if (Get-Command git -ErrorAction SilentlyContinue) {
+$frozenRevision = $null
+if (Test-Path -LiteralPath 'NATIVE_SOURCE.json') {
+    $frozenRevision = python -B scripts/freeze_native_source.py --verify .
+    if ($LASTEXITCODE -ne 0) { throw 'Frozen native source verification failed' }
+    $sourceStatus = 'content-addressed snapshot'
+} elseif (Get-Command git -ErrorAction SilentlyContinue) {
     $head = git rev-parse HEAD 2>$null
     if ($LASTEXITCODE -eq 0 -and $head) { $sourceSha = $head }
     $worktree = git status --porcelain --untracked-files=normal 2>$null
@@ -61,12 +66,22 @@ $sourceLines = @(
     "built_at: $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
 )
 $source = Join-Path $stage 'SOURCE.txt'
+if ($frozenRevision) {
+    $verified = python -B scripts/freeze_native_source.py --verify .
+    if ($LASTEXITCODE -ne 0 -or $verified -ne $frozenRevision) {throw 'Native source changed during build'}
+    $sourceLines += "native_source_sha256: $frozenRevision"
+}
 Set-Content -LiteralPath $source -Value $sourceLines -Encoding ascii
 
 $sdkVersion = $null
 if (Get-Command dotnet -ErrorAction SilentlyContinue) {
-    $sdkVersion = & dotnet --version 2>$null
-    if ($LASTEXITCODE -ne 0) { $sdkVersion = $null }
+    $sdkVersion = & {
+        # Windows PowerShell 5.1 treats redirected stderr as an error record.
+        # A missing compatible SDK is a normal result of this optional probe.
+        $ErrorActionPreference = 'Continue'
+        $versionOutput = & dotnet --version 2>$null
+        if ($LASTEXITCODE -eq 0) { $versionOutput }
+    }
 }
 if ($sdkVersion) {
     $desktop = Join-Path $stage 'desktop'

@@ -2150,6 +2150,7 @@ public sealed partial class MainWindowViewModel
     private void ApplySnapshot(WorkSnapshotResponse snapshot)
     {
         var focusId = snapshot.Focus?.TaskId;
+        _observedFocusId = focusId;
         // Tool events can arrive before the submit reply. That reply owns
         // the task-to-thread binding for a local submission.
         if (!_outstandingSubmitAwaitingReceipt && !_composingNewConversation && _replayOnlyTaskId is null)
@@ -2500,11 +2501,9 @@ public sealed partial class MainWindowViewModel
     }
 
 
-    /// <summary>GUI-3: continue re-drives the run's ACTIVE task — the wire
-    /// carries no task binding — so the receipt is compared with the
-    /// operator's selection and any difference is stated plainly. Nothing
-    /// here starts another task or switches the selection behind the
-    /// operator's back.</summary>
+    /// <summary>Continue the active task. Operator-session continuation
+    /// binds the last observed focus so a stale click cannot start work on
+    /// a different Task.</summary>
     private async Task ContinueAsync()
     {
         var connection = _connection;
@@ -2513,13 +2512,17 @@ public sealed partial class MainWindowViewModel
             return;
         }
         var selectedTaskId = SelectedTask?.TaskId;
+        var named = string.Equals(Endpoint, _operatorSessionEndpoint, StringComparison.Ordinal);
+        var expected = named ? _observedFocusId : null;
+        if (named && expected is null)
+        {
+            AppendLog("先刷新命名会话的快照，再继续活动任务。");
+            return;
+        }
         WorkContinueResponse receipt;
         try
         {
-            // The GUI continues the ACTIVE task (F5's expectation field is for a
-            // caller that means "only this task"); the panel already states that
-            // continue follows the active task rather than the selection.
-            receipt = await connection.ContinueAsync(cancellationToken: _lifetime.Token);
+            receipt = await connection.ContinueAsync(expectedTaskId: expected, cancellationToken: _lifetime.Token);
         }
         catch (AgentUnknownOutcomeException unknown)
         {
@@ -2531,7 +2534,13 @@ public sealed partial class MainWindowViewModel
             AppendLog($"继续失败：{failure.Message}");
             return;
         }
-        var line = $"已继续活动任务 {receipt.TaskId}（沿用该任务当前指令；受理 ≠ 完成，以快照与事件为准）。";
+        if (receipt.Disposition == WorkContinueDisposition.ExpectedTaskMismatch)
+        {
+            AppendLog("活动任务已变化，宿主拒绝了这次续接。请核对新快照。");
+            await RefreshSnapshotCoreAsync(silent: true);
+            return;
+        }
+        var line = $"已继续活动任务 {receipt.TaskId}（以快照和事件核对进度）。";
         if (!string.IsNullOrEmpty(selectedTaskId) && selectedTaskId != receipt.TaskId)
         {
             line += $"注意：继续的是运行的活动任务，不是当前选中的任务 {selectedTaskId}——继续动作始终跟随活动任务，不隐式切换选择或新启任务。";

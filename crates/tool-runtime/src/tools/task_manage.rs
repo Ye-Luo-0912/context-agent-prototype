@@ -75,7 +75,7 @@ fn validate_proposal(args: &ManageArgs) -> AgentResult<()> {
                 || args.final_answer.is_none())
         {
             return Err(AgentError::InvalidRequest(
-                "declare validation_checks in a separate progress call before verifying and reporting the outcome".into(),
+                "Run a registered recipe directly with verify.run. Declare new validation_checks in a separate progress call without execution_disposition or final_answer.".into(),
             ));
         }
         if args.final_answer.is_none()
@@ -134,7 +134,7 @@ impl Tool for TaskManageTool {
                 "type": "object",
                 "required": ["base_anchor_revision"],
                 "additionalProperties": false,
-                "description": "Fields replace; omitted stay. Declare before checking; opaque validators invalidate peers, so prefer one complete final consumer using an existing stable id. Keep long details in artifacts. parent_id groups goals, depends_on=prerequisites; absent relations=unknown. Cycles/missing/duplicate/overflow refuse; retired evidence stays history.",
+                "description": "Fields replace; omitted stay. Run registered recipes with verify.run. Declare new checks separately. Opaque checks invalidate peers; prefer one complete final consumer with a stable id. Keep details in artifacts. parent_id groups goals; depends_on lists prerequisites. Absent links are unknown; invalid links refuse. Retired evidence stays history.",
                 "properties": {
                     "validation_checks": {"type":"array","maxItems":agent_contracts::MAX_VALIDATION_CHECKS,
                         "description":"Replace nodes; required_coverage=needed consumer dimensions, never PASS.",
@@ -504,7 +504,11 @@ mod tests {
             requirement: "Validate an additional requirement".into(),
             ..Default::default()
         }]);
-        assert!(validate_proposal(&mixed).is_err());
+        assert!(
+            matches!(validate_proposal(&mixed), Err(AgentError::InvalidRequest(reason))
+            if reason.contains("directly with verify.run")
+                && reason.contains("without execution_disposition or final_answer"))
+        );
         mixed.validation_checks = Some(Vec::new());
         mixed.final_answer = None;
         assert!(validate_proposal(&mixed).is_err());

@@ -421,6 +421,17 @@ async fn publish_named(
         "{:?}",
         output(&rows, "save-finding")
     );
+    let note_receipt: Value = serde_json::from_str(&output(&rows, "save-finding").model_content)
+        .expect("task-local note receipt");
+    assert_eq!(note_receipt["storage_scope"], "task_local");
+    assert_eq!(
+        note_receipt["project_publication"]["performed_by_this_call"],
+        false
+    );
+    assert_eq!(
+        note_receipt["project_publication"]["arguments"],
+        json!({"op":"publish","id":NOTE,"expected_revision":1})
+    );
     let diagnosis = output(&rows, "diagnose-baseline");
     assert!(!diagnosis.ok);
     let published = share.then(|| {
@@ -1126,6 +1137,11 @@ async fn project_memory_query_does_not_grant_publish_or_withdraw() {
     script.extend([
         recall("saved-finding", &published.id.to_string()),
         step(
+            PROJECT_MEMORY_TOOL,
+            "withdraw-malformed",
+            json!({"op":"withdraw","id":published.id}),
+        ),
+        step(
             "capability.manage",
             "load-notes",
             json!({"op":"find_load","query":"task.notes"}),
@@ -1165,6 +1181,12 @@ async fn project_memory_query_does_not_grant_publish_or_withdraw() {
         published.id
     );
     assert!(output(&events, "save-private").ok);
+    let malformed = output(&events, "withdraw-malformed");
+    assert!(!malformed.ok && malformed.model_content.contains("expected_revision"));
+    assert_ne!(
+        malformed.failure_class(),
+        Some(ToolFailureClass::ApprovalDenied)
+    );
     for call_id in ["publish-denied", "withdraw-denied"] {
         let reply = output(&events, call_id);
         assert!(!reply.ok);

@@ -245,6 +245,9 @@ pub struct ExecutionState {
     pub workspace_revision: u64,
     pub checked_files: Vec<ResourceFact>,
     pub verifications: Vec<VerificationFact>,
+    /// Bounded diagnostic history for ordinary verification and cold review.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comparisons: Option<Box<agent_contracts::ComparisonHistory>>,
     /// Bounded unresolved blocker projection. Historical attempts remain in
     /// durable tool-result and obligation-transition events; they are not
     /// copied into this checkpoint hot state. Exact operation proof or the
@@ -823,6 +826,7 @@ impl ExecutionState {
     pub(crate) fn continuation_view(
         &self,
         has_next_action: bool,
+        directive: Option<&str>,
     ) -> Option<Box<agent_contracts::TaskContinuationView>> {
         let next_action_needs_review = has_next_action && self.next_action_needs_review();
         let recent_edits = self
@@ -857,13 +861,41 @@ impl ExecutionState {
                         .map(|fact| fact.summary.clone()),
                     evidence_ref: row.output_ref.clone(),
                 });
-        if !next_action_needs_review && recent_edits.is_empty() && verification.is_none() {
+        let mut comparison_failures = self
+            .comparisons
+            .iter()
+            .flat_map(|history| history.rows.iter().rev())
+            .filter(|r| {
+                r.directive_revision == self.directive_revision
+                    && (self
+                        .comparisons
+                        .as_ref()
+                        .is_some_and(|h| h.intent_needs_review(r, directive))
+                        || r.reassessed_by.as_ref().is_some_and(|proof| {
+                            proof.workspace_revision != self.workspace_revision
+                        }))
+            })
+            .cloned()
+            .collect::<Vec<_>>();
+        let additional_comparison_cases = comparison_failures
+            .len()
+            .saturating_sub(4)
+            .saturating_add(self.comparisons.as_ref().map_or(0, |h| h.omitted));
+        comparison_failures.truncate(4);
+        if !next_action_needs_review
+            && recent_edits.is_empty()
+            && verification.is_none()
+            && comparison_failures.is_empty()
+            && additional_comparison_cases == 0
+        {
             return None;
         }
         Some(Box::new(agent_contracts::TaskContinuationView {
             workspace_revision: self.workspace_revision,
             next_action_needs_review,
             recent_edits,
+            comparison_failures,
+            additional_comparison_cases,
             verification,
             verification_due: matches!(
                 self.validity(),
@@ -3310,6 +3342,43 @@ impl ExecutionState {
         attribution: Option<&RuntimeExecutionAttribution>,
         turn: u64,
     ) -> Option<VerificationPassTransition> {
+        if output.tool_name == "verify.run"
+            && let Some(facts) = output.native_execution_facts()
+            && let Some(probe) = facts.verification_probe()
+            && probe.recipe_id == "node.compare"
+            && let Some(source) = facts.verification_source_digest()
+            && facts.invocation().is_some_and(|i| {
+                i.identity.call_id == output.call_id && i.identity.tool_name == output.tool_name
+            })
+            && facts.process_outcome().is_some_and(|p| {
+                p.state == agent_contracts::ExecutionProcessState::Exited
+                    && !p.output_pending
+                    && p.success == Some(output.ok)
+            })
+            && !facts.comparison_cases().is_empty()
+            && facts.comparison_cases().len() <= agent_contracts::MAX_COMPARISON_CASES
+        {
+            let history = self.comparisons.get_or_insert_with(Default::default);
+            for case in facts.comparison_cases() {
+                history.record(agent_contracts::ComparisonObservation {
+                    case: case.clone(),
+                    operation_id: facts.invocation().map(|i| i.identity.operation_id),
+                    directive_revision: self.directive_revision,
+                    recipe: probe.clone(),
+                    workspace_revision: self.workspace_revision,
+                    source,
+                    baseline: if case.mode == "change" {
+                        None
+                    } else {
+                        facts.comparison_baseline()
+                    },
+                    call_id: output.call_id.clone(),
+                    artifact: output.artifact_ref.clone(),
+                    reassessed_by: None,
+                    previous_failure: None,
+                });
+            }
+        }
         let verification_identity = attribution
             .and_then(RuntimeExecutionAttribution::exact_verification_identity)
             .map(bound_item)
@@ -3820,6 +3889,13 @@ pub(super) fn same_operation(row: &FailedCommandFact, identity: &OperationIdenti
 }
 
 pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), String> {
+    if state
+        .comparisons
+        .as_deref()
+        .is_some_and(|rows| !rows.is_bounded())
+    {
+        return Err("comparison history exceeds its bounds".into());
+    }
     state.task_notes.validate(None)?;
     if state.next_action_basis.as_ref().is_some_and(|basis| {
         basis.verifier.as_ref().is_some_and(|(id, _)| {

@@ -12,6 +12,9 @@ pub struct CumulativeBudgetSnapshot {
     pub sequence: u64,
     pub request_limit: u64,
     pub requests_used: u64,
+    /// A settled operator allocation inside the fixed total window.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forward_ceiling: Option<u64>,
     #[serde(deserialize_with = "required_limit")]
     pub input_limit: Option<u64>,
     #[serde(deserialize_with = "required_limit")]
@@ -44,6 +47,9 @@ impl CumulativeBudgetSnapshot {
             && self.scope.bytes().all(|byte| byte.is_ascii_hexdigit())
             && (1..=10_000).contains(&self.request_limit)
             && self.requests_used <= self.request_limit
+            && self
+                .forward_ceiling
+                .is_none_or(|n| self.requests_used <= n && n <= self.request_limit)
             && self.unknown_requests <= self.requests_used
             && self.unknown_input_reserved <= self.input_reserved
             && self.unknown_output_reserved <= self.output_reserved
@@ -74,6 +80,8 @@ impl CumulativeBudgetSnapshot {
             && self.input_limit == previous.input_limit
             && self.output_limit == previous.output_limit
             && self.sequence >= previous.sequence
+            && (self.forward_ceiling == previous.forward_ceiling
+                || self.sequence > previous.sequence)
             && self.requests_used >= previous.requests_used
             && self.input_committed >= previous.input_committed
             && self.output_committed >= previous.output_committed

@@ -9,7 +9,7 @@
 //! stream before any model-facing behavior changes.
 
 use agent_contracts::{MaterializedContext, MaterializedItem, RunId, TaskAnchorView, TaskId};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use std::collections::HashSet;
 
@@ -21,8 +21,10 @@ const MAX_CONTRACT_BODY_CHARS: usize = 600;
 const MAX_BLOCKS_PER_ZONE: usize = 8;
 /// Total manifest blocks cap; the manifest is an event payload, not a dump.
 const MAX_TOTAL_BLOCKS: usize = 40;
+pub const MAX_SHADOW_MANIFEST_BYTES: usize = 128 * 1024;
+pub const SHADOW_FRAME_SCHEMA: &str = "context-frame-shadow/v1";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ContextZone {
     TaskContract,
@@ -32,7 +34,7 @@ pub enum ContextZone {
     ExternalDirectory,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AuthorityClass {
     OperatorBoundary,
@@ -40,14 +42,14 @@ pub enum AuthorityClass {
     RetrievedUntrusted,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FreshnessClass {
     CurrentExact,
     Unknown,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RequirementClass {
     MustRepresent,
@@ -55,7 +57,7 @@ pub enum RequirementClass {
     ReferenceOnly,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RepresentationClass {
     BoundedBody,
@@ -65,7 +67,7 @@ pub enum RepresentationClass {
 
 /// One classified frame block. `content` is always bounded; `digest` is the
 /// SHA-256 of the untruncated content so cross-zone duplicates are detectable.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FrameBlock {
     pub zone: ContextZone,
     pub authority: AuthorityClass,
@@ -78,7 +80,7 @@ pub struct FrameBlock {
     pub digest: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FrameZoneStats {
     pub zone: ContextZone,
     pub blocks: usize,
@@ -88,9 +90,9 @@ pub struct FrameZoneStats {
 
 /// The bounded, serializable manifest emitted as
 /// `RuntimeEvent::ContextFrameShadow`.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FrameManifest {
-    pub schema: &'static str,
+    pub schema: String,
     pub run_id: String,
     pub task_id: Option<TaskId>,
     pub anchor_revision: Option<u64>,
@@ -100,6 +102,23 @@ pub struct FrameManifest {
     pub duplicates_removed: usize,
     pub approx_tokens_total: usize,
     pub frame_digest: String,
+}
+
+impl FrameManifest {
+    pub(crate) fn event_payload(&self) -> String {
+        let (reason, bytes) = match serde_json::to_string(self) {
+            Ok(encoded) if encoded.len() <= MAX_SHADOW_MANIFEST_BYTES => return encoded,
+            Ok(encoded) => ("byte_limit", Some(encoded.len())),
+            Err(_) => ("encoding", None),
+        };
+        serde_json::json!({
+            "schema": "context-frame-unavailable/v1",
+            "reason": reason,
+            "bytes": bytes,
+            "byte_limit": MAX_SHADOW_MANIFEST_BYTES,
+        })
+        .to_string()
+    }
 }
 
 /// The same state the prompt assembler consumes, handed to the compiler.
@@ -404,7 +423,7 @@ pub fn compile_shadow_frame(inputs: &ShadowFrameInputs<'_>) -> FrameManifest {
     let frame_digest = content_digest(&digest_input.to_string());
 
     FrameManifest {
-        schema: "context-frame-shadow/v1",
+        schema: SHADOW_FRAME_SCHEMA.into(),
         run_id: inputs.run_id.to_string(),
         task_id: inputs.task_id,
         anchor_revision: inputs.anchor.map(|anchor| anchor.revision),
@@ -730,6 +749,9 @@ pub fn gate_shadow_frame(inputs: &ShadowFrameInputs<'_>, manifest: &FrameManifes
 /// on one read back from a trace.
 pub fn gate_manifest_invariants(manifest: &FrameManifest) -> Vec<String> {
     let mut violations = Vec::new();
+    if manifest.schema != SHADOW_FRAME_SCHEMA || manifest.blocks.len() > MAX_TOTAL_BLOCKS {
+        violations.push("unsupported shadow frame schema or block count".into());
+    }
 
     // Same body appears exactly once.
     let mut seen = std::collections::HashSet::new();
@@ -737,7 +759,7 @@ pub fn gate_manifest_invariants(manifest: &FrameManifest) -> Vec<String> {
         if !seen.insert(&block.digest) {
             violations.push(format!(
                 "duplicate body digest across blocks: {} ({})",
-                &block.digest[..12.min(block.digest.len())],
+                agent_contracts::bounded_preview(&block.digest, 12),
                 block.source
             ));
         }
@@ -768,7 +790,13 @@ pub fn gate_manifest_invariants(manifest: &FrameManifest) -> Vec<String> {
     }
 
     // Zone statistics agree with the block list.
+    let mut reported_zones = std::collections::HashSet::new();
+    let mut reported_tokens = 0usize;
     for stats in &manifest.zones {
+        if !reported_zones.insert(stats.zone) {
+            violations.push(format!("duplicate statistics for zone {:?}", stats.zone));
+        }
+        reported_tokens = reported_tokens.saturating_add(stats.approx_tokens);
         let zone_blocks = manifest
             .blocks
             .iter()
@@ -785,13 +813,21 @@ pub fn gate_manifest_invariants(manifest: &FrameManifest) -> Vec<String> {
             .iter()
             .filter(|block| block.zone == stats.zone)
             .map(|block| block.approx_tokens)
-            .sum();
+            .fold(0usize, usize::saturating_add);
         if zone_tokens != stats.approx_tokens {
             violations.push(format!(
                 "zone {:?} claims {} tokens but carries {}",
                 stats.zone, stats.approx_tokens, zone_tokens
             ));
         }
+    }
+    if manifest
+        .blocks
+        .iter()
+        .any(|block| !reported_zones.contains(&block.zone))
+        || reported_tokens != manifest.approx_tokens_total
+    {
+        violations.push("zone statistics do not cover the frame total".into());
     }
 
     violations
@@ -817,6 +853,24 @@ mod gate_tests {
             materialized,
             unresolved_ack_debts: ack_debts,
         }
+    }
+
+    #[test]
+    fn event_payload_keeps_a_large_manifest_decodable() {
+        let anchor = anchor();
+        let mut materialized = MaterializedContext::default();
+        for index in 0..8 {
+            materialized.foreground.push(item(
+                &format!("{} {index}", "证据".repeat(240)),
+                "tool:fs.read",
+            ));
+        }
+        let manifest = compile_shadow_frame(&gate_inputs(&anchor, &materialized, 0));
+        let payload = manifest.event_payload();
+        assert!(payload.len() > 4_000);
+        let decoded = serde_json::from_str::<FrameManifest>(&payload).unwrap();
+        assert_eq!(decoded.frame_digest, manifest.frame_digest);
+        assert!(gate_manifest_invariants(&decoded).is_empty());
     }
 
     // Review Frame-2 matrix, bullet by bullet.

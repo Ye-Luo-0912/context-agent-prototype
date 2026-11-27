@@ -201,7 +201,7 @@ impl ConfinedDir {
         }
         #[cfg(windows)]
         {
-            let handle = open_root_handle(path)?;
+            let handle = open_root_handle(path, DIR_ACCESS)?;
             Ok(Self {
                 handle,
                 display: path.to_path_buf(),
@@ -213,6 +213,16 @@ impl ConfinedDir {
                 display: path.to_path_buf(),
             })
         }
+    }
+
+    /// Pin an input directory for inspection without requiring permission
+    /// to change an installed executable or the operator's source tree.
+    #[cfg(windows)]
+    pub(crate) fn open_readonly_root(path: &Path) -> io::Result<Self> {
+        Ok(Self {
+            handle: open_root_handle(path, GENERIC_READ | SYNCHRONIZE)?,
+            display: path.to_path_buf(),
+        })
     }
 
     /// The lexical path this handle was opened through (display only).
@@ -1236,13 +1246,13 @@ const DIR_ACCESS: u32 = GENERIC_READ | GENERIC_WRITE | SYNCHRONIZE;
 const DELETE_ACCESS: u32 = 0x0001_0000;
 
 #[cfg(windows)]
-fn open_root_handle(path: &Path) -> io::Result<std::os::windows::io::OwnedHandle> {
+fn open_root_handle(path: &Path, access: u32) -> io::Result<std::os::windows::io::OwnedHandle> {
     use std::os::windows::{fs::OpenOptionsExt, io::OwnedHandle};
     // Let std perform Windows long-path conversion. OPEN_REPARSE_POINT
     // still opens the leaf itself so the tag check rejects a swapped root.
     let file = std::fs::OpenOptions::new()
         .read(true)
-        .access_mode(DIR_ACCESS)
+        .access_mode(access)
         .share_mode(SHARE_ALL)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
         .open(path)?;

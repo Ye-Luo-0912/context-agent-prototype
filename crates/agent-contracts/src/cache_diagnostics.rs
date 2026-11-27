@@ -104,6 +104,7 @@ pub struct CacheWireFingerprint {
     routing: Option<ContentDigest>,
     input_items: usize,
     items: Box<[ContentDigest]>,
+    kinds: Box<[CacheInputItemKind]>,
 }
 impl CacheWireFingerprint {
     pub fn capture(body: &[u8], mut components: CacheWireComponents) -> Self {
@@ -125,6 +126,7 @@ impl CacheWireFingerprint {
             routing: None,
             input_items: components.input_items,
             items: components.item_digests.into_boxed_slice(),
+            kinds: Box::new([]),
         }
     }
 
@@ -133,6 +135,32 @@ impl CacheWireFingerprint {
         self.routing = routing;
         self
     }
+
+    pub fn with_input_kinds(mut self, mut kinds: Vec<CacheInputItemKind>) -> Self {
+        kinds.truncate(self.items.len());
+        self.kinds = kinds.into_boxed_slice();
+        self
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CacheInputItemKind {
+    Instruction,
+    User,
+    Assistant,
+    ToolCall,
+    ToolResult,
+    ContextOrCurrentState,
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CacheInputChange {
+    /// Zero-based final-wire item index, never a token position.
+    pub index: usize,
+    pub previous: CacheInputItemKind,
+    pub current: CacheInputItemKind,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -182,6 +210,8 @@ pub struct CacheAttemptObservation {
     pub common_prefix_bytes_lower_bound: Option<usize>,
     pub prefix_sample_limited: bool,
     pub changes: Vec<CacheRequestChange>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_changed_input: Option<CacheInputChange>,
     pub reported_rejection: Option<CacheReportedRejection>,
 }
 
@@ -203,6 +233,10 @@ pub struct CacheDiagnosticsSnapshot {
     pub reported_rejections: u64,
     pub changes: BTreeMap<CacheRequestChange, u64>,
     pub zero_read_contexts: BTreeMap<ZeroCacheReadContext, u64>,
+    /// Reported misses correlated with an input rewrite while the sampled
+    /// tools, settings and routing remain stable. They do not assert a cause.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub uncached_input_by_changed_item: BTreeMap<CacheInputItemKind, u64>,
     pub last_attempt: Option<CacheAttemptObservation>,
 }
 impl Default for CacheDiagnosticsSnapshot {
@@ -222,6 +256,7 @@ impl Default for CacheDiagnosticsSnapshot {
             reported_rejections: 0,
             changes: BTreeMap::new(),
             zero_read_contexts: BTreeMap::new(),
+            uncached_input_by_changed_item: BTreeMap::new(),
             last_attempt: None,
         }
     }
@@ -314,6 +349,22 @@ impl CacheDiagnosticAttempt {
         } else {
             (None, false, vec![CacheRequestChange::StaleOperation])
         };
+        let first_changed_input = if changes.contains(&CacheRequestChange::InputModified) {
+            state.previous.as_ref().and_then(|previous| {
+                let index = previous
+                    .items
+                    .iter()
+                    .zip(fingerprint.items.iter())
+                    .position(|(a, b)| a != b)?;
+                Some(CacheInputChange {
+                    index,
+                    previous: *previous.kinds.get(index)?,
+                    current: *fingerprint.kinds.get(index)?,
+                })
+            })
+        } else {
+            None
+        };
         let summary = &mut state.summary;
         summary.wire_attempts = summary.wire_attempts.saturating_add(1);
         if !self.request.observed.swap(true, Ordering::Relaxed) {
@@ -333,6 +384,7 @@ impl CacheDiagnosticAttempt {
             common_prefix_bytes_lower_bound: prefix,
             prefix_sample_limited: limited,
             changes,
+            first_changed_input,
             reported_rejection: None,
         };
         summary.last_attempt = Some(observation.clone());
@@ -377,6 +429,18 @@ impl CacheDiagnosticAttempt {
         if validation.invalid_cache_observations != 0 {
             summary.cache_read_invalid = summary.cache_read_invalid.saturating_add(1);
         } else {
+            if observation.changes == [CacheRequestChange::InputModified]
+                && let Some(delta) = observation.first_changed_input.as_ref()
+                && let Some(usage) = usage
+                && let (Some(input), Some(cached)) = (usage.input_tokens, usage.cached_input_tokens)
+                && let Some(uncached) = input.checked_sub(cached)
+            {
+                let total = summary
+                    .uncached_input_by_changed_item
+                    .entry(delta.current)
+                    .or_default();
+                *total = total.saturating_add(uncached);
+            }
             match usage.and_then(|usage| usage.cached_input_tokens) {
                 None => summary.cache_read_missing = summary.cache_read_missing.saturating_add(1),
                 Some(0) => {

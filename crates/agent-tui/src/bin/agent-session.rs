@@ -2,37 +2,38 @@
 //! RuntimeActor remains the sole orchestrator; this is a local stdin client.
 #[path = "../delivery_acceptance.rs"]
 mod delivery_acceptance;
-#[path = "../operator_settings.rs"]
-mod operator_settings;
+#[path = "../project_profile.rs"]
+mod project_profile;
+#[path = "../session_terminal.rs"]
+mod session_terminal;
 
-use agent_compose::sessions::{NamedSession, SessionPlan};
-use agent_compose::{
-    ComposeConfig, ComposedRuntime, ContextPolicy, HostToolPolicyRegistry, ModelSelection,
-    SystemPolicy, build_context_engine, compose_with_system_policy, maintenance_budget_from_env,
-    try_maintenance_transport_from_env, try_model_from_env,
+use agent_compose::ComposedRuntime;
+use agent_compose::operator_session::{
+    OperatorRuntime, compose_operator_session, configure_operator_autonomy,
 };
+use agent_compose::operator_settings;
+use agent_compose::sessions::NamedSession;
 use agent_contracts::{RuntimeEvent, TaskId, ToolSurfaceDemand, ToolSurfaceRequirement, TurnId};
-use agent_core::{
-    ApprovalBroker, ApprovalRequest, InteractiveApprovalGate, PolicyApprovalGate, TaskApprovalGate,
-};
+use agent_core::{ApprovalBroker, ApprovalRequest, InteractiveApprovalGate, PolicyApprovalGate};
 use agent_runtime::{
-    AcceptanceCriterion, AnchorPatch, AutonomousExecutionPolicy, CancelOutcome, CheckpointStore,
-    ContinueOutcome, ContinueReason, RuntimeStatusSnapshot, SteeringOutcome, TaskCompletionPolicy,
+    AcceptanceCriterion, AnchorPatch, CancelOutcome, CheckpointStore, ContinueOutcome,
+    ContinueReason, RuntimeStatusSnapshot, SteeringOutcome, TaskCompletionPolicy,
     TurnIdentityExpectation, decode_checkpoint_bytes,
 };
 use agent_storage::FileEventJournal;
-use agent_workspace::{TaskWorkspaceScope, Workspace, WorkspaceOutputBroker};
+use agent_workspace::{TaskWorkspaceScope, Workspace};
 use anyhow::{Context, bail};
 use operator_settings::Settings;
+use project_profile::ProjectProfile;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     collections::VecDeque,
-    io::{BufRead, Read, Write},
+    io::{BufRead, IsTerminal, Read, Write},
     sync::{Arc, mpsc as std_mpsc},
     time::Duration,
 };
-use tool_runtime::{BuiltinToolDispatcher, ToolLifecycleConfig, VerificationRecipes};
+use tool_runtime::VerificationRecipes;
 
 const MAX_COMMAND_BYTES: usize = 256 * 1024;
 const MAX_QUEUED_COMMANDS_PER_LANE: usize = 16;
@@ -45,9 +46,13 @@ enum DeliveryCommand {
 }
 
 struct SessionOptions {
-    settings: std::path::PathBuf,
+    settings: Option<std::path::PathBuf>,
     goal: Option<String>,
+    instruction_entry: bool,
+    continue_goal: bool,
+    jsonl: bool,
     check_only: bool,
+    review: bool,
     session: Option<String>,
     isolated: bool,
     list_sessions: bool,
@@ -63,7 +68,11 @@ impl SessionOptions {
         let mut settings = None;
         let mut goal = None;
         let mut goal_file = None;
+        let mut instruction_entry = false;
+        let mut continue_goal = false;
+        let mut jsonl = false;
         let mut check_only = false;
+        let mut review = false;
         let mut session = None;
         let mut isolated = false;
         let mut list_sessions = false;
@@ -86,8 +95,14 @@ impl SessionOptions {
                 if goal_file.replace(std::path::PathBuf::from(value)).is_some() {
                     bail!("pass one goal file");
                 }
+            } else if arg == "--continue" && !continue_goal {
+                continue_goal = true;
+            } else if arg == "--jsonl" && !jsonl {
+                jsonl = true;
             } else if arg == "--check-settings" && !check_only {
                 check_only = true;
+            } else if arg == "--review" && !review {
+                review = true;
             } else if let Some(value) = arg.strip_prefix("--session=") {
                 if session.replace(value.to_owned()).is_some() {
                     bail!("pass one session name");
@@ -145,12 +160,47 @@ impl SessionOptions {
                 if id.is_empty() || recipe.replace(id.to_owned()).is_some() {
                     bail!("pass one non-empty acceptance recipe ID");
                 }
+            } else if !arg.starts_with('-') && goal.is_none() {
+                goal = Some(arg.to_owned());
+                instruction_entry = true;
             } else {
                 bail!("unknown or repeated session argument; use --help");
             }
         }
         if goal.is_some() && goal_file.is_some() {
-            bail!("choose --goal or --goal-file");
+            bail!("pass one instruction as text, --goal or --goal-file");
+        }
+        if continue_goal
+            && (session.is_none()
+                || goal.is_some()
+                || goal_file.is_some()
+                || check_only
+                || isolated
+                || delivery.is_some()
+                || list_sessions
+                || search_sessions.is_some())
+        {
+            bail!("--continue requires an existing named session and no new instruction");
+        }
+        if instruction_entry && check_only {
+            bail!("--check-settings does not take an instruction");
+        }
+        if review
+            && (session.is_none()
+                || goal.is_some()
+                || goal_file.is_some()
+                || continue_goal
+                || check_only
+                || isolated
+                || list_sessions
+                || search_sessions.is_some()
+                || interactive_approvals
+                || resume_with_unknown_usage.is_some()
+                || delivery.is_some())
+        {
+            bail!(
+                "--review requires the name of an existing session, with optional --settings and --jsonl"
+            );
         }
         if (list_sessions || search_sessions.is_some())
             && (session.is_some()
@@ -166,10 +216,10 @@ impl SessionOptions {
         {
             bail!("choose --list-sessions or --search-sessions=QUERY [--sessions-after=CURSOR]");
         }
-        if interactive_approvals && (goal.is_some() || goal_file.is_some() || check_only) {
-            bail!(
-                "interactive approvals require the persistent JSONL command lane; use start on stdin"
-            );
+        if interactive_approvals
+            && ((!instruction_entry && goal.is_some()) || goal_file.is_some() || check_only)
+        {
+            bail!("use a positional instruction or a JSONL start command for per-call approvals");
         }
         if isolated && session.is_none() {
             bail!("--isolated requires --session");
@@ -224,10 +274,15 @@ impl SessionOptions {
             bail!("goal must be non-empty and within the input limit");
         }
         Ok(Self {
-            settings: settings.context("pass --settings=<operator JSON>")?,
+            settings: settings
+                .or_else(|| std::env::var_os("AGENT_SESSION_SETTINGS").map(Into::into)),
             goal,
+            instruction_entry,
+            continue_goal,
+            jsonl,
             check_only,
-            session,
+            review,
+            session: session.or_else(|| instruction_entry.then(new_session_name)),
             isolated,
             list_sessions,
             search_sessions,
@@ -238,6 +293,12 @@ impl SessionOptions {
             recipe,
         })
     }
+}
+
+fn new_session_name() -> String {
+    // The session label is part of the Windows verifier's working directory.
+    let id = agent_contracts::RunId::new().0.simple().to_string();
+    format!("task-{}", &id[..20])
 }
 
 fn goal_purpose(instruction: &str) -> String {
@@ -358,169 +419,6 @@ impl Command {
     }
 }
 
-async fn make_runtime(
-    settings: &Settings,
-    base_approval: Arc<dyn agent_contracts::ApprovalGate>,
-    session_plan: Option<&SessionPlan<'_>>,
-    system_policy: SystemPolicy,
-) -> anyhow::Result<(
-    ComposedRuntime,
-    Arc<VerificationRecipes>,
-    String,
-    GrantRecovery,
-)> {
-    // All provider/recipe parsing precedes workspace creation.
-    let recipes = Arc::new(settings.recipe_table()?);
-    let (model, profile) = match try_model_from_env()? {
-        ModelSelection::Provider(model, profile) => (model, Some(profile)),
-        ModelSelection::Mock(model) => (model, None),
-    };
-    let policy = ContextPolicy::from_str_checked(&settings.context)?;
-    let workspace = match session_plan {
-        Some(plan) => plan.open_workspace().await?,
-        None => Workspace::open_with_state_dir(&settings.workspace, &settings.state_dir).await?,
-    };
-    let profile_digest = profile.as_ref().map(|p| p.digest());
-    let cache_routing = agent_compose::runtime_cache_routing(
-        "session",
-        session_plan.is_some(),
-        &workspace,
-        profile.as_ref(),
-    )?;
-    let maintenance_cache_key = cache_routing
-        .as_ref()
-        .map(|routing| routing.key_for("compaction", "maintenance"));
-    let context = build_context_engine(
-        policy,
-        workspace.state_dir(),
-        Some(model.clone()),
-        try_maintenance_transport_from_env()?,
-        &maintenance_budget_from_env()?,
-        maintenance_cache_key,
-    )
-    .await?;
-    let policies = Arc::new(
-        HostToolPolicyRegistry::with_builtins_and_verification(&recipes)
-            .map_err(anyhow::Error::msg)?
-            .bind_project_memory(&workspace),
-    );
-    let mut gate = TaskApprovalGate::new(base_approval).with_host_policies(policies.clone());
-    let resumed = session_plan.is_some_and(|plan| plan.checkpoint.is_some());
-    if session_plan.is_some() {
-        gate = gate.with_durable_grant_uses(
-            workspace.state_dir().to_owned(),
-            resumed,
-            agent_storage::publish_synced_file,
-        );
-    }
-    let mut grant_recovery = GrantRecovery::default();
-    if settings.project_memory_write {
-        let project = workspace
-            .project_memory_project()
-            .context("project_memory_write requires a named shared session")?;
-        gate.grant(agent_contracts::StandingGrant {
-            id: "operator-project-memory".into(),
-            risk: agent_contracts::ToolRisk::WorkspaceWrite,
-            target: agent_contracts::GrantTarget {
-                project_memory: Some(project),
-                ..Default::default()
-            },
-            constraint: Default::default(),
-            expires_at_ms: u64::MAX,
-        })
-        .await?;
-    }
-    for grant in &settings.grants {
-        let installed = match gate.install_grant(grant.clone()).await {
-            Ok(installed) => installed,
-            Err(
-                agent_contracts::AgentError::Storage(_)
-                | agent_contracts::AgentError::RecoveryRequired(_),
-            ) if resumed && grant.constraint.max_runs.is_some() => false,
-            Err(error) => return Err(error.into()),
-        };
-        if !installed {
-            grant_recovery.withheld += 1;
-            grant_recovery
-                .finite
-                .push(json!({"grant_id":grant.id,"status":"unproven"}));
-        } else if let Some(remaining) = gate.remaining_grant_uses(&grant.id).await {
-            grant_recovery
-                .finite
-                .push(json!({"grant_id":grant.id,"status":"active","remaining_uses":remaining}));
-        }
-    }
-    let gate = Arc::new(gate);
-    let lifecycle = if settings.always_loaded_tools.is_empty() {
-        ToolLifecycleConfig::default()
-    } else {
-        ToolLifecycleConfig {
-            always_loaded: settings.always_loaded_tools.clone(),
-            ..Default::default()
-        }
-    };
-    let mut tools = agent_compose::native_services::install_from_env(
-        BuiltinToolDispatcher::with_config_recipes_and_host_death_watchdog(
-            workspace.clone(),
-            lifecycle,
-            (*recipes).clone(),
-            true,
-        ),
-    )?;
-    let mut disabled: std::collections::BTreeSet<_> =
-        settings.disabled_tools.iter().map(String::as_str).collect();
-    if !settings.shell_enabled {
-        disabled.insert("shell.exec");
-    }
-    for name in disabled {
-        tools = tools.without_optional_tool(name)?;
-    }
-    let catalog = tools.catalog();
-    let surface = tools.surface();
-    for name in settings
-        .required_tools
-        .iter()
-        .chain(&settings.always_loaded_tools)
-    {
-        if !catalog.iter().any(|entry| entry.name == *name)
-            && !surface.specs.iter().any(|spec| spec.name == *name)
-        {
-            bail!("configured tool is not in the current catalog: {name}");
-        }
-    }
-    let mut config =
-        ComposeConfig::product_baseline(workspace.clone(), context, model, gate, Arc::new(tools));
-    config.max_tool_rounds = Some(settings.max_decisions);
-    config.provider_profile_digest = profile_digest;
-    config.cache_routing = cache_routing;
-    config.journal = Some(Arc::new(
-        FileEventJournal::open(workspace.state_dir().join("traces")).await?,
-    ));
-    config.host_policies = Some(policies);
-    config.artifact_store = Some(Arc::new(workspace.clone()));
-    config.output_broker = Some(Arc::new(WorkspaceOutputBroker::new(Arc::new(
-        workspace.clone(),
-    ))));
-    config.effect_reservation_journal = Some(
-        workspace
-            .state_dir()
-            .join("authority/broker-reservations.jsonl"),
-    );
-    config.verification_recipes = Some(recipes.clone());
-    config.project_proof_refresh = !recipes.is_empty();
-    let runtime = compose_with_system_policy(config, system_policy).await?;
-    let banner = profile
-        .map(|p| p.banner())
-        .unwrap_or_else(|| "explicit demo transport".into());
-    Ok((runtime, recipes, banner, grant_recovery))
-}
-
-#[derive(Default)]
-struct GrantRecovery {
-    withheld: usize,
-    finite: Vec<Value>,
-}
-
 async fn start_task(
     runtime: &ComposedRuntime,
     settings: &Settings,
@@ -549,6 +447,20 @@ async fn start_task(
         .await?
         .focus_task_id
         .context("task focus was not created")?;
+    let comparison_baseline = if recipes
+        .as_slice()
+        .iter()
+        .any(|recipe| recipe.uses_project_baseline())
+    {
+        Some(
+            match runtime.workspace.capture_project_baseline(task_id).await {
+                Ok(()) => json!({"status":"captured"}),
+                Err(error) => json!({"status":"unavailable","reason":error.to_string()}),
+            },
+        )
+    } else {
+        None
+    };
     if settings.require_verified_completion {
         let criteria = settings
             .criteria
@@ -594,7 +506,10 @@ async fn start_task(
         .replace_task_tool_requirements(task_id, 0, requirements)
         .await?;
     runtime.handle().user_message(instruction).await?;
-    Ok(json!({"task_id":task_id,"instruction_accepted":true,"task_completed":false}))
+    Ok(
+        json!({"task_id":task_id,"instruction_accepted":true,"task_completed":false,
+        "comparison_baseline":comparison_baseline}),
+    )
 }
 
 async fn save_checkpoint(
@@ -785,8 +700,11 @@ async fn command_reply(
 
 // A blocked consumer cannot hold the Actor's cancellation lane. An output
 // failure ends this client, then bounded Runtime shutdown owns cleanup.
-type Output = std_mpsc::SyncSender<Vec<u8>>;
+type Output = Option<std_mpsc::SyncSender<Vec<u8>>>;
 fn emit(output: &Output, value: Value) -> anyhow::Result<()> {
+    let Some(output) = output else {
+        return Ok(());
+    };
     let mut bytes = serde_json::to_vec(&value)?;
     if bytes.len() > 2 * 1024 * 1024 {
         bail!("session output record exceeds bound; Core journal remains authoritative");
@@ -796,7 +714,10 @@ fn emit(output: &Output, value: Value) -> anyhow::Result<()> {
         .try_send(bytes)
         .map_err(|_| anyhow::anyhow!("session output blocked or closed"))
 }
-fn output_worker() -> (Output, std_mpsc::Receiver<std::io::Result<()>>) {
+fn output_worker() -> (
+    std_mpsc::SyncSender<Vec<u8>>,
+    std_mpsc::Receiver<std::io::Result<()>>,
+) {
     let (tx, rx) = std_mpsc::sync_channel::<Vec<u8>>(64);
     let (done_tx, done_rx) = std_mpsc::channel();
     std::thread::spawn(move || {
@@ -834,6 +755,68 @@ fn input_worker() -> tokio::sync::mpsc::Receiver<anyhow::Result<Request>> {
     rx
 }
 
+/// Read the answer proved by this run's commit barrier. A streamed or
+/// journaled assistant message on its own does not establish delivery.
+async fn committed_answer(
+    traces: std::path::PathBuf,
+    run_id: agent_contracts::RunId,
+    task_id: TaskId,
+) -> anyhow::Result<Option<String>> {
+    let Some((rows, _)) = FileEventJournal::inspect_tail(traces, run_id, 256).await? else {
+        return Ok(None);
+    };
+    if rows.iter().any(|row| row.run_id != run_id)
+        || rows
+            .windows(2)
+            .any(|pair| pair[0].seq.checked_add(1) != Some(pair[1].seq))
+    {
+        bail!("session journal has an invalid run or sequence");
+    }
+    let mut turn = None;
+    let mut pending = None;
+    let mut answer = None;
+    let mut turn_ended = false;
+    for row in rows {
+        use agent_contracts::RuntimeCommitKind;
+        let completed = matches!(row.event, RuntimeEvent::TurnCompleted);
+        match row.event {
+            RuntimeEvent::ModelStarted { turn_id, .. } => {
+                if turn != Some(turn_id) {
+                    answer = None;
+                }
+                turn = Some(turn_id);
+                pending = None;
+            }
+            RuntimeEvent::AssistantMessage { content } if !content.trim().is_empty() => {
+                pending = Some(content);
+            }
+            RuntimeEvent::RuntimeCommitBarrier {
+                kind: RuntimeCommitKind::Turn,
+                turn: Some(identity),
+                ..
+            } if identity.task_id == task_id && turn == Some(identity.turn_id) && turn_ended => {
+                answer = pending.take();
+            }
+            RuntimeEvent::TurnFailed { task_id: owner, .. }
+            | RuntimeEvent::TurnCancelled { task_id: owner, .. }
+                if owner.is_none() || owner == Some(task_id) =>
+            {
+                turn = None;
+                pending = None;
+                answer = None;
+            }
+            RuntimeEvent::TurnCommitFailed { .. } | RuntimeEvent::RuntimeRestored { .. } => {
+                turn = None;
+                pending = None;
+                answer = None;
+            }
+            _ => {}
+        }
+        turn_ended = completed;
+    }
+    Ok(answer)
+}
+
 fn approval_value(request: &ApprovalRequest) -> Value {
     json!({"request_id":request.request_id,"tool":request.call.name,
         "risk":request.spec.risk.as_str(),"arguments":request.call.arguments})
@@ -843,18 +826,32 @@ async fn run(
     settings: Settings,
     options: SessionOptions,
     scope: TaskWorkspaceScope,
-    system_policy: SystemPolicy,
+    interactive_terminal: bool,
 ) -> anyhow::Result<Option<bool>> {
     let SessionOptions {
         goal: initial_goal,
+        instruction_entry,
+        continue_goal,
+        jsonl,
         session: name,
         isolated,
         interactive_approvals,
         resume_with_unknown_usage,
         ..
     } = options;
-    let system_policy_sha256 = system_policy.digest();
+    let plain = (instruction_entry || continue_goal) && !jsonl;
+    let terminal_approvals =
+        plain && interactive_terminal && (settings.terminal_approvals || interactive_approvals);
+    let json_approvals = interactive_approvals && !plain;
     let named = match name.as_deref() {
+        Some(name) if continue_goal => {
+            let session =
+                NamedSession::inspect(&settings.workspace, &settings.state_dir, name).await?;
+            if !session.state_dir().is_dir() {
+                bail!("the named session has no checkpoint to continue");
+            }
+            Some(session)
+        }
         Some(name) => {
             Some(NamedSession::open(&settings.workspace, &settings.state_dir, name).await?)
         }
@@ -864,9 +861,6 @@ async fn run(
         .as_ref()
         .map(|session| session.acquire())
         .transpose()?;
-    if let Some(session) = &named {
-        tool_runtime::supervision::reconcile_delivery_resources(session.state_dir())?;
-    }
     let plan = match &named {
         Some(session) => Some(session.plan_with_scope(isolated, scope).await?),
         None => None,
@@ -881,21 +875,35 @@ async fn run(
         bail!("usage-gap authorization does not match the active Task in this checkpoint");
     }
     let resumed = plan.as_ref().is_some_and(|plan| plan.checkpoint.is_some());
+    if continue_goal && !resumed {
+        bail!("the named session has no checkpoint to continue");
+    }
     if resumed && initial_goal.is_some() {
         bail!(
             "this named session already exists; reopen it without --goal and use continue/steer (or start an explicit new task)"
         );
     }
+    let system_policy =
+        settings.system_policy(plan.as_ref().and_then(|p| p.checkpoint.as_ref()))?;
+    let system_policy_sha256 = system_policy.digest();
+    if let Some(session) = &named {
+        tool_runtime::supervision::reconcile_delivery_resources(session.state_dir())?;
+    }
     let broker = ApprovalBroker::new();
     let mut approval_requests = broker.subscribe();
-    let approval =
-        interactive_approvals.then(|| Arc::new(InteractiveApprovalGate::new(broker.clone())));
+    let approval = (terminal_approvals || json_approvals)
+        .then(|| Arc::new(InteractiveApprovalGate::new(broker.clone())));
     let base_approval: Arc<dyn agent_contracts::ApprovalGate> = match &approval {
         Some(gate) => gate.clone(),
         None => Arc::new(PolicyApprovalGate::read_only()),
     };
-    let (runtime, recipes, banner, grant_recovery) =
-        make_runtime(&settings, base_approval, plan.as_ref(), system_policy).await?;
+    let OperatorRuntime {
+        runtime,
+        recipes,
+        banner,
+        grant_recovery,
+        ..
+    } = compose_operator_session(&settings, base_approval, plan.as_ref(), system_policy).await?;
     let mut events = runtime.subscribe();
     runtime.instance.start().await?;
     let startup_status = runtime.handle().status_snapshot().await?;
@@ -917,38 +925,15 @@ async fn run(
             .context("recovery-fenced session shutdown timed out")??;
         bail!("runtime recovery is required before normal mutation may continue");
     }
-    let policy = AutonomousExecutionPolicy {
-        max_final_reviews: settings.final_reviews,
-        max_duration_ms: settings.timeout_secs * 1000,
-    };
-    if settings.require_verified_completion {
-        runtime
-            .handle()
-            .enable_autonomous_execution_until_verified_completion(policy)
-            .await?;
-    } else {
-        runtime.handle().enable_autonomous_execution(policy).await?;
-    }
+    configure_operator_autonomy(
+        &runtime,
+        &settings,
+        named.is_some(),
+        resume_with_unknown_usage,
+    )
+    .await?;
     let store = CheckpointStore::new(runtime.workspace.state_dir().join("checkpoints"));
-    runtime
-        .handle()
-        .configure_autonomous_transport_recovery(settings.transport_recoveries)
-        .await?;
-    runtime
-        .handle()
-        .configure_settled_probe_completion(settings.retain_settled_probe_failures)
-        .await?;
-    // Install operator policy before the actor reconciles the checkpoint
-    // against the durable decision budget under the named session lock.
     if let Some(session) = &named {
-        let handle = runtime.handle();
-        if let Some(task_id) = resume_with_unknown_usage {
-            handle
-                .enable_durable_autonomous_budget_with_unknown_usage(task_id)
-                .await?;
-        } else {
-            handle.enable_durable_autonomous_budget().await?;
-        }
         session
             .boot(
                 &runtime.instance,
@@ -957,11 +942,18 @@ async fn run(
             )
             .await?;
     }
-    let (output, output_done) = output_worker();
-    let mut input = input_worker();
-    let mut input_closed = false;
+    let (output, output_done) = if plain {
+        if let Some(name) = &name {
+            eprintln!("Session {name}");
+        }
+        (None, None)
+    } else {
+        let (output, done) = output_worker();
+        (Some(output), Some(done))
+    };
+    let mut input = (!plain).then(input_worker);
     let mut goal_task = None;
-    let mut goal_completed = initial_goal.as_ref().map(|_| false);
+    let mut goal_completed = (initial_goal.is_some() || continue_goal).then_some(false);
     let mut goal_turn_ended = false;
     let mut idle_probe = tokio::time::interval(Duration::from_millis(20));
     idle_probe.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -971,7 +963,7 @@ async fn run(
         "workspace":runtime.workspace.root(),"state_dir":runtime.workspace.state_dir(),"session":name,
         "task_workspace":runtime.workspace.task_binding(),"resumed_from_checkpoint":resumed,
         "system_policy_sha256":system_policy_sha256,
-        "interactive_approvals":interactive_approvals,
+        "interactive_approvals":approval.is_some(),
         "withheld_finite_grants":grant_recovery.withheld,"finite_grants":grant_recovery.finite,
         "transport_recoveries":settings.transport_recoveries,"max_decisions":settings.max_decisions,
         "verified_completion_required":settings.require_verified_completion,
@@ -980,17 +972,22 @@ async fn run(
     let outcome = if let Err(error) = ready {
         Err(error)
     } else {
-        let mut initial = initial_goal.map(|instruction| {
-            Box::pin(tokio::time::timeout(
-                Duration::from_secs(30),
-                start_task(
-                    &runtime,
-                    &settings,
-                    &recipes,
-                    goal_purpose(&instruction),
-                    instruction,
-                ),
-            ))
+        let mut initial = goal_completed.is_some().then(|| {
+            Box::pin(tokio::time::timeout(Duration::from_secs(30), async {
+                if let Some(instruction) = initial_goal {
+                    start_task(
+                        &runtime,
+                        &settings,
+                        &recipes,
+                        goal_purpose(&instruction),
+                        instruction,
+                    )
+                    .await
+                } else {
+                    let task_id = runtime.handle().continue_active_task().await?;
+                    Ok(json!({"task_id":task_id,"continued":true}))
+                }
+            }))
         });
         // Keep FIFO order within each lane while a slow normal reply is
         // parked. The RuntimeActor still decides which actions may commit.
@@ -1004,6 +1001,15 @@ async fn run(
         let mut control_queue = VecDeque::<Request>::new();
         let mut active = None;
         let mut control = None;
+        let mut terminal_ui = std::pin::pin!(async {
+            session_terminal::serve(
+                &broker,
+                approval.as_deref().expect("terminal approval gate"),
+                &recipes,
+                runtime.workspace.root(),
+            )
+            .await
+        });
         loop {
             if initial.is_none()
                 && active.is_none()
@@ -1022,13 +1028,14 @@ async fn run(
             {
                 control = Some(reply(request));
             }
-            if input_closed && goal_completed.is_none() && active.is_none() && control.is_none() {
+            if input.is_none() && goal_completed.is_none() && active.is_none() && control.is_none()
+            {
                 break Ok(());
             }
             tokio::select! {
-                request=input.recv(), if !input_closed=> {
+                request=async {input.as_mut().expect("command input").recv().await}, if input.is_some()=> {
                     let Some(request)=request else {
-                        input_closed = true;
+                        input = None;
                         continue;
                     };
                     let request=match request {Ok(request)=>request,Err(error)=>{break Err(error);}};
@@ -1059,7 +1066,8 @@ async fn run(
                     control = None;
                     if let Err(error)=emit(&output,value) {break Err(error);}
                 },
-                notice=approval_requests.recv(), if interactive_approvals => {
+                terminal_result=&mut terminal_ui, if terminal_approvals => break terminal_result,
+                notice=approval_requests.recv(), if json_approvals => {
                     let value = match notice {
                         Ok(request) => json!({"kind":"approval_requested","request":approval_value(&request)}),
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => json!({"kind":"approval_gap","resync_with":"approvals"}),
@@ -1072,7 +1080,7 @@ async fn run(
                         if goal_completed.is_some() && matches!(&event.event, RuntimeEvent::TurnCompleted|RuntimeEvent::TurnFailed {..}|RuntimeEvent::TurnCancelled {..}|RuntimeEvent::TaskCompleted {..}) {
                             goal_turn_ended=true;
                         }
-                        if let Err(error)=emit(&output,json!({"kind":"event","event":event})) {break Err(error);}
+                        if output.is_some() && let Err(error)=emit(&output,json!({"kind":"event","event":event})) {break Err(error);}
                     },
                     Ok(_)=>{},
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(count))=> {
@@ -1119,10 +1127,17 @@ async fn run(
                 task.id == task_id && task.status == agent_runtime::TaskStatus::Completed
             }));
     }
-    let final_status = final_snapshot.map(|s| status_value(&s));
+    let answer_run = final_snapshot.as_ref().map(|status| status.run_id);
+    let final_status = final_snapshot.as_ref().map(status_value);
+    let traces = runtime.workspace.state_dir().join("traces");
     let shutdown = tokio::time::timeout(Duration::from_secs(30), runtime.shutdown()).await;
     let shutdown_ok = matches!(shutdown, Ok(Ok(())));
     let cleanup_ok = cleanup.is_ok();
+    let answer = match goal_task.zip(answer_run) {
+        Some((task, run)) if shutdown_ok => committed_answer(traces, run, task).await,
+        _ => Ok(None),
+    };
+    let delivered = matches!(&answer, Ok(Some(_)));
     let _ = emit(
         &output,
         json!({"kind":"session_end","shutdown_ok":shutdown_ok,"checkpoint_ok":cleanup_ok,
@@ -1132,24 +1147,40 @@ async fn run(
         emit(
             &output,
             json!({"kind":"goal_result","task_id":goal_task,"completed":completed,
-            "checkpoint_ok":cleanup_ok,"shutdown_ok":shutdown_ok,"verified_completion_required":settings.require_verified_completion}),
+            "delivered":delivered,"checkpoint_ok":cleanup_ok,"shutdown_ok":shutdown_ok,
+            "verified_completion_required":settings.require_verified_completion}),
         )
     } else {
         Ok(())
     };
     drop(output);
-    let output_result =
-        tokio::task::spawn_blocking(move || output_done.recv_timeout(Duration::from_secs(2)))
-            .await?;
-    if !matches!(output_result, Ok(Ok(()))) {
-        bail!("session output delivery is incomplete");
+    if let Some(output_done) = output_done {
+        let result =
+            tokio::task::spawn_blocking(move || output_done.recv_timeout(Duration::from_secs(2)))
+                .await?;
+        if !matches!(result, Ok(Ok(()))) {
+            bail!("session output delivery is incomplete");
+        }
     }
     goal_output?;
     outcome?;
     if !cleanup_ok || !shutdown_ok {
         bail!("session cleanup/checkpoint shutdown failed; inspect preserved Core state");
     }
-    Ok(goal_completed)
+    let answer = answer?;
+    if plain {
+        if let Some(answer) = answer {
+            writeln!(std::io::stdout().lock(), "{answer}")?;
+        } else if goal_completed != Some(true) {
+            eprintln!("No final answer was committed. The session checkpoint was retained.");
+        }
+    }
+    Ok(goal_completed.map(|completed| {
+        completed
+            || ((instruction_entry || continue_goal)
+                && !settings.require_verified_completion
+                && delivered)
+    }))
 }
 
 fn main() -> anyhow::Result<()> {
@@ -1159,7 +1190,7 @@ fn main() -> anyhow::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     if args == ["--help"] {
         println!(
-            "agent-session --settings=<absolute operator JSON> [--session=<name> [--isolated]] [--goal=<instruction> | --goal-file=<UTF-8 file> | --interactive-approvals] [--check-settings]\nUse --list-sessions or --search-sessions=<query> [--sessions-after=<cursor>] for offline discovery.\nA goal starts once and Runtime owns its tool loop; stdin EOF does not cancel it. Exit 0 requires persistent completion; an incomplete goal exits 2 and retains its checkpoint.\nWithout a goal, JSONL commands are start, steer, cancel, checkpoint, restore, continue, status, artifact, shutdown. --interactive-approvals adds approvals and approval_respond with decision Allow or Deny.\n--isolated allocates a separate project snapshot for a new named session. Reopening a name verifies and uses its stored workspace before accepting commands. An existing named session refuses --goal to avoid resubmitting work."
+            "agent-session \"<instruction>\"\nA new instruction can initialize the current project automatically. Use --init to prepare its profile offline.\nProfile selection uses --settings, AGENT_SESSION_SETTINGS, then the current project directory.\nInstruction mode prints the committed answer. Use --session=<name> --continue to resume the stored instruction. Add --jsonl for structured events and receipts.\nUse --goal=<instruction> or --goal-file=<UTF-8 file> for callers that require persistent completion as the exit condition.\nUse --list-sessions or --search-sessions=<query> [--sessions-after=<cursor>] for offline discovery.\nInitialized projects prompt for per-call approval in a foreground terminal. JSONL clients can use --interactive-approvals and answer the request ID.\n--isolated allocates a separate project snapshot for a new named session."
         );
         println!(
             "Set isolation_sources in operator settings to select relative source files and subtrees. Use --export-delivery=<new absolute directory> or --verify-delivery=<absolute directory> with --session=<name> for offline delivery."
@@ -1170,11 +1201,74 @@ fn main() -> anyhow::Result<()> {
         println!(
             "Use --validate-delivery=<absolute directory> --recipe=<id> to run a declared acceptance recipe, or --check-delivery-acceptance=<absolute directory> --recipe=<id> to check its latest local receipt."
         );
+        println!(
+            "Use --session=<name> --review [--jsonl] to inspect the latest task and read its committed answer offline."
+        );
         return Ok(());
     }
-    let options = SessionOptions::parse(&args)?;
-    let settings = Settings::load(&options.settings)?;
+    if args == ["--init"] {
+        let profile = ProjectProfile::current()?;
+        let (settings, created) = profile.initialize()?;
+        let action = if created { "Created" } else { "Found" };
+        println!("{}", profile.path().display());
+        eprintln!("{action} the profile for {}.", settings.workspace.display());
+        if std::env::var_os("AGENT_SESSION_SETTINGS").is_some() {
+            eprintln!("AGENT_SESSION_SETTINGS selects the profile for subsequent commands.");
+        }
+        return Ok(());
+    }
+    let mut options = SessionOptions::parse(&args)?;
+    let interactive_terminal = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
+    if options.interactive_approvals
+        && (options.instruction_entry || options.continue_goal)
+        && !options.jsonl
+        && !interactive_terminal
+    {
+        bail!(
+            "foreground approvals need an interactive terminal; JSONL clients can use --jsonl --interactive-approvals"
+        );
+    }
+    let (settings, settings_path) = match &options.settings {
+        Some(path) => (Settings::load(path)?, path.clone()),
+        None => {
+            let project = ProjectProfile::current()?;
+            let settings = if options.instruction_entry {
+                project.initialize()?.0
+            } else {
+                project.load()?
+            };
+            (settings, project.path())
+        }
+    };
+    if (settings.auto_name_sessions || settings.policy_rollout.is_some())
+        && options.session.is_none()
+        && !options.check_only
+        && !options.list_sessions
+        && options.search_sessions.is_none()
+    {
+        options.session = Some(new_session_name());
+    }
     let scope = TaskWorkspaceScope::new(settings.isolation_sources.clone())?;
+    if options.review {
+        let name = options
+            .session
+            .as_deref()
+            .context("review needs a session name")?;
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        let report = runtime.block_on(async {
+            let named =
+                NamedSession::inspect(&settings.workspace, &settings.state_dir, name).await?;
+            agent_compose::sessions::review::read(&named, scope, settings.recipe_table()?).await
+        })?;
+        if options.jsonl {
+            println!("{}", serde_json::to_string(&report)?);
+        } else {
+            print!("{}", report.text());
+        }
+        return Ok(());
+    }
     if options.list_sessions || options.search_sessions.is_some() {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
@@ -1262,18 +1356,18 @@ fn main() -> anyhow::Result<()> {
         }
         return Ok(());
     }
-    let system_policy = settings.system_policy()?;
     let environment = settings.environment_plan()?;
     if options.check_only {
-        let session_plan = if let Some(name) = &options.session {
+        let (session_plan, system_policy) = if let Some(name) = &options.session {
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()?;
-            Some(runtime.block_on(async {
+            runtime.block_on(async {
                 let named =
                     NamedSession::inspect(&settings.workspace, &settings.state_dir, name).await?;
                 let plan = named.plan_with_scope(options.isolated, scope).await?;
-                Ok::<_, anyhow::Error>(json!({
+                let system_policy = settings.system_policy(plan.checkpoint.as_ref())?;
+                Ok::<_, anyhow::Error>((Some(json!({
                     "name":name,
                     "mode":if plan.isolated() {"isolated"} else {"shared"},
                     "task_workspace":plan.binding(),
@@ -1281,16 +1375,17 @@ fn main() -> anyhow::Result<()> {
                     "has_autonomous_budget":plan.has_autonomous_budget(),
                     "checkpoint_sequence":plan.checkpoint.as_ref().map(|c| c.snapshot_sequence),
                     "checkpoint_task_id":plan.checkpoint.as_ref().and_then(|c| c.current_task_id)
-                }))
-            })?)
+                })), system_policy))
+            })?
         } else {
-            None
+            (None, settings.system_policy(None)?)
         };
         println!(
             "{}",
-            json!({"settings_parsed":true,"verification_table_valid":true,
+            json!({"settings_parsed":true,"settings_path":settings_path,"verification_table_valid":true,
             "workspace":settings.workspace,"state_dir":settings.state_dir,"max_decisions":settings.max_decisions,
             "timeout_secs":settings.timeout_secs,"declared_grants":settings.grants.len(),
+            "auto_name_sessions":settings.auto_name_sessions,"terminal_approvals":settings.terminal_approvals,
             "transport_recoveries":settings.transport_recoveries,"initial_goal":options.goal.is_some(),
             "verification_recipes":settings.recipe_table()?.inventory(),
             "instruction_bytes":options.goal.as_ref().map(String::len),
@@ -1312,7 +1407,7 @@ fn main() -> anyhow::Result<()> {
         runtime_builder.thread_stack_size(8 * 1024 * 1024);
     }
     let runtime = runtime_builder.enable_all().build()?;
-    let result = runtime.block_on(run(settings, options, scope, system_policy));
+    let result = runtime.block_on(run(settings, options, scope, interactive_terminal));
     runtime.shutdown_timeout(Duration::from_secs(5));
     if result? == Some(false) {
         std::process::exit(2);

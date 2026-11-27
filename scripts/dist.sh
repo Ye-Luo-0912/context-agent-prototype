@@ -18,6 +18,9 @@ parent="$(cd -- "$parent" && pwd -P)"
 out="$parent/$leaf"
 
 source_sha="$(git rev-parse HEAD 2>/dev/null || echo "unknown (no git checkout)")"
+if [[ -f NATIVE_SOURCE.json ]]; then
+    frozen_revision="$(python3 -B scripts/freeze_native_source.py --verify .)"
+fi
 if worktree="$(git status --porcelain --untracked-files=normal 2>/dev/null)"; then
     if [ -n "$worktree" ]; then source_status=dirty; else source_status=clean; fi
 else
@@ -46,6 +49,12 @@ worktree: ${source_status}
 cargo_version: ${version}
 built_at: $(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF
+
+if [[ -f NATIVE_SOURCE.json ]]; then
+    verified="$(python3 -B scripts/freeze_native_source.py --verify .)"
+    [[ "$verified" == "$frozen_revision" ]]
+    echo "native_source_sha256: $verified" >> "$stage/SOURCE.txt"
+fi
 
 if command -v dotnet >/dev/null 2>&1 &&
     sdk_version="$(dotnet --version 2>/dev/null)" && [ -n "$sdk_version" ]; then

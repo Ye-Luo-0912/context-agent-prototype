@@ -40,6 +40,7 @@ impl Fixture {
                 run_id: checkpoint_run,
                 created_at_ms: 1,
                 provider_profile_digest: String::new(),
+                system_policy_pin: None,
                 task_workspace_binding: None,
             },
             tasks: TaskManagerSnapshot {

@@ -1275,6 +1275,7 @@ impl AppState {
                     "context degraded in model round {model_round}: required misses {required}, optional misses {optional}"
                 ));
             }
+            RuntimeEvent::ModelDispatchRecordedV1 { .. } => {}
             RuntimeEvent::ContextConsumed { ack } => {
                 self.status = format!(
                     "model consumed {} context items and {} external refs",

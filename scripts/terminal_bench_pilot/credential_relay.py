@@ -23,6 +23,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from decimal import Decimal, InvalidOperation
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -267,6 +268,96 @@ def _normalize_magpie_item_ids(lines: list[bytes]) -> tuple[list[bytes], int]:
         raise ValueError('Magpie Responses identity conflict or bound exceeded') from None
 
 
+def _billing_amount(value):
+    if type(value) not in (int, float, str):
+        return None
+    raw = str(value)
+    if len(raw) > 48 or not re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]{1,2})?", raw):
+        return None
+    try:
+        amount = Decimal(raw)
+    except InvalidOperation:
+        return None
+    return str(amount) if amount.is_finite() and 0 <= amount <= 10**18 else None
+
+
+def billing_observation(usage: dict) -> dict:
+    """Keep the disclosed route and deduction units in the settled receipt."""
+    opencode = usage.get("opencode")
+    opencode = opencode if isinstance(opencode, dict) else {}
+    route = opencode.get("billing_source")
+    if not isinstance(route, str) or re.fullmatch(r"[A-Za-z0-9 ._-]{1,48}", route) is None:
+        route = "opencode" if opencode else "workbuddy" if "credit" in usage else "other"
+    amounts = {}
+    for meter, value in (("allowance", opencode.get("allowance")),
+                         ("credit", usage.get("credit")), ("cash", usage.get("cost"))):
+        if (amount := _billing_amount(value)) is not None:
+            amounts[meter] = amount
+    return {"route": route, "amounts": amounts}
+
+
+def valid_billing_observation(value):
+    if not isinstance(value, dict) or set(value) != {"route", "amounts"}:
+        return False
+    route, amounts = value["route"], value["amounts"]
+    return (isinstance(route, str) and re.fullmatch(r"[A-Za-z0-9 ._-]{1,48}", route) is not None
+            and isinstance(amounts, dict) and set(amounts) <= {"credit", "allowance", "cash"}
+            and all(isinstance(raw, str) and _billing_amount(raw) == raw for raw in amounts.values()))
+
+
+def cache_read_observation(usage: dict, input_tokens, *, legacy=False) -> dict:
+    """Interpret disclosed cache reads without merging unknown, zero or disagreement."""
+    sources = {}
+    invalid_fields = []
+
+    def count(source, field, name):
+        value = source.get(field)
+        if value is None:
+            return
+        if type(value) is int and type(input_tokens) is int and 0 <= value <= input_tokens:
+            sources[name] = value
+        else:
+            invalid_fields.append(name)
+
+    for field in ("cached_input_tokens", "cache_read_input_tokens", "prompt_cache_hit_tokens", "cached_tokens"):
+        count(usage, field, field)
+    for container in ("input_tokens_details", "prompt_tokens_details"):
+        details = usage.get(container)
+        if isinstance(details, dict):
+            count(details, "cached_tokens", f"{container}.cached_tokens")
+        elif details is not None:
+            invalid_fields.append(container)
+    route = usage.get("opencode")
+    billed_tokens = route.get("tokens") if isinstance(route, dict) else None
+    if isinstance(billed_tokens, dict):
+        count(billed_tokens, "cache_read", "opencode.tokens.cache_read")
+
+    # The old wire format inserted a top-level 0 when the protocol
+    # supplied no count. Preserve its attribution only when it could
+    # not have been that fallback.
+    unattributed = (
+        legacy and sources.get("cached_input_tokens") == 0
+        and not any(sources.get(name, 0) for name in (
+            "cache_read_input_tokens", "input_tokens_details.cached_tokens",
+            "prompt_tokens_details.cached_tokens",
+        ))
+    )
+    if unattributed:
+        del sources["cached_input_tokens"]
+    counts = set(sources.values())
+    state = (
+        "conflict" if len(counts) > 1 else "invalid" if invalid_fields
+        else "observed" if counts else "unknown"
+    )
+    return {
+        "state": state,
+        "tokens": next(iter(counts)) if state == "observed" else None,
+        "sources": sources,
+        **({"invalid_fields": invalid_fields} if invalid_fields else {}),
+        **({"legacy_zero_unattributed": True} if unattributed else {}),
+    }
+
+
 def _usage_from_event(event: dict, api_protocol: str) -> dict | None:
     usage = event.get("usage")
     if api_protocol == "responses":
@@ -274,19 +365,10 @@ def _usage_from_event(event: dict, api_protocol: str) -> dict | None:
         if isinstance(response, dict) and isinstance(response.get("usage"), dict):
             usage = response["usage"]
     if isinstance(usage, dict):
-        input_details = usage.get("input_tokens_details")
-        if not isinstance(input_details, dict):
-            input_details = usage.get("prompt_tokens_details")
-        cached_input_tokens = usage.get(
-            "cached_input_tokens", usage.get("cache_read_input_tokens")
-        )
-        if cached_input_tokens is None and isinstance(input_details, dict):
-            cached_input_tokens = input_details.get("cached_tokens", 0)
         usage = {
             **usage,
             "prompt_tokens": usage.get("input_tokens", usage.get("prompt_tokens")),
             "completion_tokens": usage.get("output_tokens", usage.get("completion_tokens")),
-            "cached_input_tokens": 0 if cached_input_tokens is None else cached_input_tokens,
         }
     return usage if isinstance(usage, dict) else None
 
@@ -415,6 +497,99 @@ _SERVICE_TIERS = frozenset({'auto', 'default', 'flex', 'fast', 'priority', 'ultr
 
 def _service_tier_diagnostic(value):
     return value if isinstance(value, str) and value in _SERVICE_TIERS else None
+
+
+def _wire_prefix(previous, request, body):
+    """Compare final outbound bytes and structural hashes, retaining no prompt or route secret."""
+
+    def digest(value):
+        return hashlib.sha256(
+            json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
+        ).digest()
+
+    messages = request.get("messages", request.get("input", []))
+
+    def kind(row):
+        if not isinstance(row, dict):
+            return "other"
+        if row.get("tool_calls"):
+            return "tool_call"
+        label = row.get("role", row.get("type"))
+        return (
+            label
+            if label
+            in (
+                "system",
+                "user",
+                "assistant",
+                "tool",
+                "function_call",
+                "function_call_output",
+            )
+            else "other"
+        )
+
+    items = (
+        [(digest(row), kind(row)) for row in messages]
+        if isinstance(messages, list)
+        else []
+    )
+    blocks = [
+        hashlib.sha256(body[i : i + 1024]).digest() for i in range(0, len(body), 1024)
+    ]
+    current = (
+        items,
+        blocks,
+        digest(request.get("tools")),
+        digest(
+            {
+                k: v
+                for k, v in request.items()
+                if k not in ("input", "messages", "tools")
+            }
+        ),
+    )
+    result = {
+        "input_items": len(items),
+        "wire_bytes": len(body),
+        "comparison": "first",
+        "current_budget_marker": any(isinstance(m,dict) and isinstance(m.get("content"),str) and
+            "CUMULATIVE BUDGET status=current source=transport_ledger" in m["content"] for m in messages) if isinstance(messages,list) else False,
+        "window_marker": any(isinstance(m,dict) and isinstance(m.get("content"),str) and
+            "physical requests left in this allocation" in m["content"] for m in messages) if isinstance(messages,list) else False,
+        "compact_receipts": sum(
+            isinstance(m, dict)
+            and m.get("role") == "tool"
+            and isinstance(m.get("content"), str)
+            and m["content"].startswith(
+                (
+                    "Verified identical successful comparison, same source and inputs as call ",
+                    "Verified comparison cases on source ",
+                )
+            )
+            for m in (messages if isinstance(messages, list) else [])
+        ),
+    }
+    if previous is not None:
+        old, prior_blocks, tools, settings = previous
+        n = next(
+            (i for i, (a, b) in enumerate(zip(old, items)) if a != b),
+            min(len(items), len(old)),
+        )
+        b = next(
+            (i for i, (a, v) in enumerate(zip(blocks, prior_blocks)) if a != v),
+            min(len(blocks), len(prior_blocks)),
+        )
+        result.update(
+            comparison="adjacent",
+            common_items=n,
+            previous_kind=old[n][1] if n < len(old) else "end",
+            current_kind=items[n][1] if n < len(items) else "end",
+            prefix_bytes_lower_bound=min(b * 1024, len(body)),
+            tools_changed=tools != current[2],
+            settings_changed=settings != current[3],
+        )
+    return current, result
 
 
 def _request_shape_diagnostic(request: dict) -> dict:
@@ -1345,7 +1520,7 @@ class _AttemptLedger:
         self.length += len(encoded)
 
 
-def inspect_attempt_ledger(path: Path) -> dict:
+def inspect_attempt_ledger(path: Path, *, include_attempts=False) -> dict:
     """Read bounded durable prefix; unfinished calls retain full reservations.
 
     This export cannot authorize resume, replace a final receipt, or establish
@@ -1358,6 +1533,9 @@ def inspect_attempt_ledger(path: Path) -> dict:
     attempts = {}
     quota_resumes = set()
     output_regenerations = set()
+    forward_ceiling = None
+    window_changes = 0
+    refusals = []
     closed = False
     error = None
     try:
@@ -1383,12 +1561,27 @@ def inspect_attempt_ledger(path: Path) -> dict:
                     if type(limits['max_requests']) is not int or not 1 <= limits['max_requests'] <= 10000:
                         raise ValueError('ledger_limit_invalid')
                     identity = data['identity']
+                    forward_ceiling=limits["max_requests"]
                     if type(limits.get('allow_fresh_chat_decisions_after_unknown',False)) is not bool:
                         raise ValueError('ledger_fresh_chat_policy_invalid')
+                elif kind == 'not_forwarded':
+                    if (limits is None or closed or data.get("forwards")!=len(attempts) or
+                        data.get("reason") not in {"request_limit","input_limit","output_limit","price_limit","budget_exceeded"} or
+                        len(refusals)>=limits["max_requests"]+4 or
+                        not re.fullmatch(r"v1/[0-9a-f-]{36}/[0-9a-f]{64}", data.get("binding","")) or
+                        (data.get("operation_id") is not None and not re.fullmatch(r"[0-9a-f-]{36}",data["operation_id"]))):
+                        raise ValueError("invalid_preforward_receipt")
+                    refusals.append(data)
+                elif kind == 'forward_window':
+                    if (limits is None or closed or data.get("previous")!=forward_ceiling or
+                        type(data.get("ceiling")) is not int or not len(attempts)<=data["ceiling"]<=limits["max_requests"] or
+                        data.get("settled_forwards")!=len(attempts) or any(a["state"]!="completed" for a in attempts.values())):
+                        raise ValueError("invalid_operator_forward_window")
+                    forward_ceiling=data["ceiling"];window_changes+=1
                 elif kind == 'admitted':
                     attempt = data['attempt']
                     if (limits is None or closed or type(attempt) is not int
-                            or attempt != len(attempts) + 1 or attempt > limits['max_requests']
+                            or attempt != len(attempts) + 1 or attempt > forward_ceiling
                             or any(type(data[key]) is not int or data[key] < 0 for key in (
                                 'input_tokens_reservation', 'output_tokens_reservation'))):
                         raise ValueError('ledger_admission_invalid')
@@ -1422,6 +1615,8 @@ def inspect_attempt_ledger(path: Path) -> dict:
                     if attempt not in attempts or attempts[attempt]['finished']:
                         raise ValueError('ledger_settlement_invalid')
                     if data['state'] == 'completed':
+                        if "billing" in data and not valid_billing_observation(data["billing"]):
+                            raise ValueError("ledger_billing_observation_invalid")
                         if (any(type(data[key]) is not int or data[key] < 0 for key in (
                                 'input_tokens', 'output_tokens', 'cached_input_tokens'))
                                 or data['cached_input_tokens'] > data['input_tokens']):
@@ -1487,6 +1682,8 @@ def inspect_attempt_ledger(path: Path) -> dict:
         'requires_review': not closed or bool(unresolved) or error is not None,
         'attempts_admitted': len(attempts), 'attempts_settled': len(completed),
         'quota_resumes': len(quota_resumes),
+        'forward_window_changes': window_changes,
+        'not_forwarded': refusals,
         'output_limit_regenerations': len(output_regenerations),
         'stream_retry_reissues': sum(row.get('retry_of_unknown_stream') is True
             for row in attempts.values()),
@@ -1495,7 +1692,8 @@ def inspect_attempt_ledger(path: Path) -> dict:
         'output_tokens_committed': sum(row['output_tokens'] for row in completed),
         'input_tokens_reserved': sum(row['input_tokens_reservation'] for row in unresolved),
         'output_tokens_reserved': sum(row['output_tokens_reservation'] for row in unresolved),
-        'unresolved_attempts': unresolved, 'limits': limits}
+        'unresolved_attempts': unresolved, 'limits': limits,
+        **({'attempt_records': list(attempts.values())} if include_attempts else {})}
 
 
 class CredentialRelay:
@@ -1540,6 +1738,7 @@ class CredentialRelay:
                  standard_cyber_safeguards: bool = False,
                  single_file_edit_patch: bool = False,
                  request_context_markers: dict[str, str] | None = None,
+                 trace_wire_prefix: bool = False,
                  max_sse_line_bytes: int = 1024 * 1024,
                  sse_storage_policy: str = "strict_line",
                  discard_unrequested_encrypted_reasoning: bool = False,
@@ -1635,6 +1834,8 @@ class CredentialRelay:
         ):
             raise ValueError("context markers must be bounded operator-defined labels")
         self.request_context_markers = dict(request_context_markers or {})
+        self.trace_wire_prefix = trace_wire_prefix
+        self.previous_wire_prefix = None
         if (not credential and not allow_unauthenticated_loopback) or min(
             max_requests, max_body_bytes, max_output_tokens
         ) <= 0:
@@ -1746,6 +1947,8 @@ class CredentialRelay:
         self.token = "trial-" + secrets.token_urlsafe(32)
         self._budget_feedback_scope = secrets.token_hex(16)
         self.max_requests, self.max_body_bytes = max_requests, max_body_bytes
+        self.operator_forward_ceiling=max_requests
+        self.preforward_bindings=set()
         self.max_output_tokens = max_output_tokens
         self.max_input_tokens_total = max_input_tokens_total
         self.max_output_tokens_total = max_output_tokens_total
@@ -1837,11 +2040,14 @@ class CredentialRelay:
                 pass
 
             def reject(self, code, reason=None, *, retry_authorized=False, retry_after_seconds=None,
-                       incomplete_reason=None, output_regeneration=False):
+                       incomplete_reason=None, output_regeneration=False, unforwarded=None):
                 self.send_response(code)
                 self.send_header("Content-Length", "0")
                 if reason is not None:
                     self.send_header("X-Relay-Stop-Reason", reason)
+                if unforwarded is not None:
+                    self.send_header("X-Relay-Unforwarded", unforwarded)
+                    self.send_header("Cache-Control", "no-store")
                 if reason == 'usage_unknown' and incomplete_reason in _RESPONSES_INCOMPLETE_REASONS:
                     self.send_header('X-Relay-Incomplete-Reason', incomplete_reason)
                 if output_regeneration:
@@ -1866,7 +2072,7 @@ class CredentialRelay:
                 parsed = urllib.parse.urlsplit(self.path)
                 query = urllib.parse.parse_qs(parsed.query)
                 if self.path == '/v1/budget-status':
-                    value = relay.cumulative_budget_snapshot()
+                    value = relay.cumulative_budget_snapshot(settle_timeout=0.16)
                     if value is None:
                         self.reject(503)
                         return
@@ -1927,6 +2133,10 @@ class CredentialRelay:
                     body = self.rfile.read(length)
                     if len(body) != length:
                         raise ValueError()
+                    admission_ids = self.headers.get_all("X-Relay-Admission-Attempt") or []
+                    unforwarded = None
+                    if len(admission_ids)==1 and re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}",admission_ids[0]):
+                        unforwarded = "v1/" + admission_ids[0] + "/" + hashlib.sha256(body).hexdigest()
                     request = json.loads(body)
                     if not isinstance(request, dict) or request.get("model") != relay.model:
                         raise ValueError()
@@ -2082,13 +2292,26 @@ class CredentialRelay:
                         (relay.retry_admission_stop_reason or "usage_unknown") if unknown_blocked else
                         "request_in_flight" if (relay.require_retry_authorization or relay.allow_fresh_chat_decisions_after_unknown) and relay.active_calls else
                         "budget_exceeded" if relay.budget_exceeded else
-                        "request_limit" if len(relay.attempts) >= relay.max_requests else
+                        "request_limit" if len(relay.attempts) >= relay.operator_forward_ceiling else
                         "input_limit" if input_limit_hit else
                         "output_limit" if output_limit_hit else
                         "price_limit" if cost_limit_hit else None
                     )
                     if stop_reason is not None:
                         relay.rejections[stop_reason] = relay.rejections.get(stop_reason, 0) + 1
+                        if unforwarded and stop_reason in {"input_limit","output_limit","request_limit","price_limit","budget_exceeded"}:
+                            op=self.headers.get_all("x-relay-operation") or []
+                            operation=op[0] if len(op)==1 and re.fullmatch(r"[0-9a-f-]{36}",op[0]) else None
+                            if (relay.attempt_ledger is None or relay.ledger_write_failed or unforwarded in relay.preforward_bindings or
+                                    len(relay.preforward_bindings)>=relay.max_requests+4):
+                                unforwarded=None
+                            else:
+                                try:
+                                    relay.attempt_ledger.append("not_forwarded",{"operation_id":operation,"binding":unforwarded,"reason":stop_reason,"forwards":len(relay.attempts)})
+                                    relay.preforward_bindings.add(unforwarded)
+                                except OSError:
+                                    relay.ledger_write_failed=relay.budget_unknown=True
+                                    unforwarded=None
                     else:
                         logical_request_index = relay.logical_request_count + (
                             not retrying_same_408 and not retrying_same_stream)
@@ -2118,6 +2341,8 @@ class CredentialRelay:
                                   "request_shape": _request_shape_diagnostic(request)}
                         record['request_sha256'] = body_digest.hex()
                         record['request_input_sha256'] = input_digest
+                        if relay.trace_wire_prefix:
+                            relay.previous_wire_prefix,record['wire_prefix'] = _wire_prefix(relay.previous_wire_prefix,request,body)
                         if fresh_after_unknown:
                             record['fresh_decision_after_unknown'] = True
                             record['prior_unknown_attempts'] = [row['attempt'] for row in prior_unknown]
@@ -2145,7 +2370,8 @@ class CredentialRelay:
                     self.reject(423 if stop_reason in {"usage_unknown", "ledger_write_failed", "request_in_flight"}
                                 or stop_reason.startswith('quota_')
                                 or stop_reason.startswith('retry_') else 429,
-                                stop_reason)
+                                stop_reason, unforwarded=unforwarded if stop_reason in
+                                {"input_limit","output_limit","request_limit","price_limit","budget_exceeded"} else None)
                     return
                 sent = False
                 terminal_recorded = False
@@ -2311,17 +2537,16 @@ class CredentialRelay:
                         usage = record["usage"]
                         input_tokens = usage.get("prompt_tokens") if isinstance(usage, dict) else None
                         output_tokens = usage.get("completion_tokens") if isinstance(usage, dict) else None
-                        cached_input_tokens = (
-                            usage.get("cached_input_tokens", 0)
-                            if isinstance(usage, dict) else None
-                        )
                         if (type(input_tokens) is int and input_tokens >= 0
-                                and type(output_tokens) is int and output_tokens >= 0
-                                and type(cached_input_tokens) is int
-                                and 0 <= cached_input_tokens <= input_tokens):
+                                and type(output_tokens) is int and output_tokens >= 0):
+                            cache_read = cache_read_observation(usage, input_tokens)
+                            # Use the full input bucket for price estimates when
+                            # the response cannot establish a cache discount.
+                            cached_input_tokens = cache_read["tokens"] or 0
                             with relay.lock:
                                 record.update(state='completed', input_tokens=input_tokens,
                                     output_tokens=output_tokens, cached_input_tokens=cached_input_tokens,
+                                    cache_read=cache_read, billing=billing_observation(usage),
                                     consecutive_unknown_attempts=0,
                                     finished_at_ms=int(time.time() * 1000))
                                 # A durable settlement must precede releasing
@@ -2690,9 +2915,25 @@ class CredentialRelay:
             return None
         return rows
 
-    def cumulative_budget_snapshot(self):
+    def set_forward_ceiling(self, ceiling):
+        """Local operator only. The immutable total and all spent reservations remain charged."""
+        with self.idle:
+            if (self.closed or self.active_calls or self.budget_unknown or self.ledger_write_failed or
+                    self.attempt_ledger is None or type(ceiling) is not int or not len(self.attempts)<=ceiling<=self.max_requests):
+                raise ValueError("forward window requires a settled open ledger within the original total budget")
+            if self.operator_forward_ceiling==ceiling:return
+            try:
+                self.attempt_ledger.append("forward_window",{"previous":self.operator_forward_ceiling,"ceiling":ceiling,"settled_forwards":len(self.attempts)})
+            except OSError:
+                self.ledger_write_failed=self.budget_unknown=True
+                raise
+            self.operator_forward_ceiling=ceiling
+
+    def cumulative_budget_snapshot(self, *, settle_timeout=0):
         """Read-only settled ledger view. Unknown reservations stay debited."""
-        with self.lock:
+        with self.idle:
+            if self.active_calls and settle_timeout:
+                self.idle.wait_for(lambda: self.active_calls == 0 or self.closed, timeout=min(settle_timeout, 0.16))
             if self.attempt_ledger is None or self.ledger_write_failed or self.retry_record_write_failed or self.active_calls:
                 return None
             unknown = [row for row in self.attempts if row['state'] != 'completed']
@@ -2709,6 +2950,7 @@ class CredentialRelay:
                 unknown_requests=len(unknown),
                 observed_input_reservation_peak=max((row['input_tokens_reservation'] for row in self.attempts),default=0),
                 observed_output_reservation_peak=max((row['output_tokens_reservation'] for row in self.attempts),default=0),
+                **({"forward_ceiling":self.operator_forward_ceiling} if self.operator_forward_ceiling!=self.max_requests else {}),
                 admission_closed=self.closed or self.budget_exceeded
                     or self.non_retryable_unknown and self._fresh_chat_unknown_candidates() is None)
 
@@ -2830,7 +3072,7 @@ class CredentialRelay:
             'normalized_terminal_alias', 'sse_event_field_type_fallbacks',
             'stream_failure_boundary', 'attempt_elapsed_ms', 'upstream_idle_at_finish_ms',
             'gateway_reported_version', 'gateway_reported_commit',
-            'cached_input_tokens', 'reported_service_tier', 'upstream_status_code', 'response_terminal_event',
+            'cached_input_tokens', 'cache_read', 'billing', 'reported_service_tier', 'upstream_status_code', 'response_terminal_event',
             'response_completed', 'local_error_code', 'upstream_error_code_hint',
             'response_incomplete_reason', 'response_incomplete_reason_state', 'response_incomplete_usage_present',
             'response_incomplete_reported_usage', 'response_incomplete_usage_state',

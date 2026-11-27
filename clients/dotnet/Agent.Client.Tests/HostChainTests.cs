@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Net.Sockets;
+using System.Text.Json;
 
 using FocusAgent.Desktop.Infrastructure;
 using FocusAgent.Desktop.ViewModels;
@@ -254,6 +255,136 @@ public class HostChainTests
     ///
     /// Passes as NOT_RUN without the debug host binary.
     /// </summary>
+    [Fact]
+    public async Task Real_host_takes_over_the_cli_task_with_its_durable_budget()
+    {
+        var hostBinary = FindHostBinary();
+        if (hostBinary is null)
+        {
+            return;
+        }
+        var sessionBinary = Path.Combine(Path.GetDirectoryName(hostBinary)!,
+            OperatingSystem.IsWindows() ? "agent-session.exe" : "agent-session");
+        if (!File.Exists(sessionBinary))
+        {
+            Assert.Null(Environment.GetEnvironmentVariable("AGENT_REQUIRE_OPERATOR_TAKEOVER_TEST"));
+            return;
+        }
+
+        var root = Directory.CreateTempSubdirectory("n8-op-");
+        var workspace = root.CreateSubdirectory("project").FullName;
+        var settings = Path.Combine(root.FullName, "operator.json");
+        await File.WriteAllTextAsync(settings, JsonSerializer.Serialize(new
+        {
+            schema = "agent.session.v1",
+            workspace,
+            state_dir = Path.Combine(root.FullName, "state"),
+            max_decisions = 14,
+            timeout_secs = 120,
+            final_reviews = 1,
+            transport_recoveries = 0,
+        }));
+        const string sessionName = "host-takeover";
+        var pipe = $"focus-op-test-{Guid.NewGuid():N}";
+        var socket = Path.Combine(root.FullName, "host.sock");
+
+        ProcessStartInfo Start(string exe, params string[] arguments)
+        {
+            var info = new ProcessStartInfo(exe)
+            {
+                UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+            };
+            info.Environment["AGENT_DEMO"] = "1";
+            info.Environment.Remove("OPENAI_API_KEY");
+            foreach (var value in arguments)
+            {
+                info.ArgumentList.Add(value);
+            }
+            return info;
+        }
+
+        async Task<(int Used, int Limit, long Deadline, string TaskId)> ReadSavedTask()
+        {
+            using var child = Process.Start(Start(sessionBinary, $"--settings={settings}",
+                $"--session={sessionName}", "--review", "--jsonl"))!;
+            var stdout = child.StandardOutput.ReadToEndAsync();
+            var stderr = child.StandardError.ReadToEndAsync();
+            await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+            Assert.True(child.ExitCode == 0, await stderr);
+            using var document = JsonDocument.Parse(await stdout);
+            var row = document.RootElement;
+            var budget = row.GetProperty("continuation").GetProperty("checkpoint_budget");
+            return (budget.GetProperty("used").GetInt32(), budget.GetProperty("limit").GetInt32(),
+                budget.GetProperty("deadline_ms").GetInt64(), row.GetProperty("task_id").GetString()!);
+        }
+
+        try
+        {
+            using (var child = Process.Start(Start(sessionBinary, $"--settings={settings}",
+                $"--session={sessionName}", "Inspect the workspace and report."))!)
+            {
+                var stdout = child.StandardOutput.ReadToEndAsync();
+                var stderr = child.StandardError.ReadToEndAsync();
+                await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(40));
+                Assert.True(child.ExitCode == 0, (await stdout) + (await stderr));
+            }
+            var before = await ReadSavedTask();
+            Assert.InRange(before.Used, 1, 13);
+            Assert.Equal(14, before.Limit);
+            using var process = Process.Start(Start(hostBinary, "--settings", settings, "--session", sessionName,
+                OperatingSystem.IsWindows() ? "--pipe" : "--socket",
+                OperatingSystem.IsWindows() ? pipe : socket))!;
+            await using var spawned = new SpawnedHost { Process = process, Workdir = root.FullName };
+            var hostError = process.StandardError.ReadToEndAsync();
+            var ready = await WaitForEndpointAsync(socket, pipe, TimeSpan.FromSeconds(20));
+            Assert.True(ready, process.HasExited ? await hostError : "operator Host not ready");
+            await using var viewModel = new MainWindowViewModel(new InlineUiDispatcher());
+            await viewModel.ConnectSessionForTestsAsync(() => OperatingSystem.IsWindows()
+                ? new NamedPipeTransport(pipe).ConnectAsync(CancellationToken.None)
+                : new UnixDomainSocketTransport(socket).ConnectAsync(CancellationToken.None));
+            Assert.Equal(before.TaskId, viewModel.ObservedActiveTaskId);
+            await viewModel.ContinueForTestsAsync();
+            var after = before;
+            for (var attempt = 0; attempt < 12 && after.Used == before.Used; attempt++)
+            {
+                after = await ReadSavedTask();
+                if (after.Used == before.Used)
+                {
+                    await Task.Delay(100);
+                }
+            }
+            Assert.Equal(before.TaskId, after.TaskId);
+            Assert.Equal(before.Deadline, after.Deadline);
+            Assert.Equal(before.Limit, after.Limit);
+            if (after.Used <= before.Used)
+            {
+                var traces = root.EnumerateFiles("*.jsonl", SearchOption.AllDirectories)
+                    .Where(file => file.DirectoryName?.Contains(Path.DirectorySeparatorChar + "traces", StringComparison.Ordinal) is true)
+                    .SelectMany(file =>
+                    {
+                        using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                        using var reader = new StreamReader(stream);
+                        return reader.ReadToEnd().Split('\n');
+                    })
+                    .Where(line => line.Contains("checkpoint", StringComparison.Ordinal)
+                        || line.Contains("autonomous_dispatch", StringComparison.Ordinal)
+                        || line.Contains("task_resume_committed", StringComparison.Ordinal)
+                        || line.Contains("context_maintained", StringComparison.Ordinal)
+                        || line.Contains("recovery_required", StringComparison.Ordinal))
+                    .TakeLast(30);
+                Assert.Fail($"Used {before.Used} -> {after.Used}. {string.Join("\n", traces)}. "
+                    + string.Join(" / ", viewModel.LogLines.Select(row => row.Text)));
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(root.FullName))
+            {
+                root.Delete(recursive: true);
+            }
+        }
+    }
+
     [Fact]
     public async Task Real_host_serves_the_long_flow_control_loop_headlessly()
     {

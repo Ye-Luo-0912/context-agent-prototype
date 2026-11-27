@@ -33,7 +33,10 @@ function git {
     elseif ($args[0] -eq 'status') { ' M fixture.txt' }
     $global:LASTEXITCODE = 0
 }
-function dotnet { $global:LASTEXITCODE = 145 }
+function dotnet {
+    Write-Error 'A compatible .NET SDK was not found.'
+    $global:LASTEXITCODE = 145
+}
 & $env:PACKAGE_FIXTURE_SCRIPT $env:PACKAGE_FIXTURE_TARGET $env:PACKAGE_FIXTURE_OUT
 """
 

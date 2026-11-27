@@ -1,0 +1,287 @@
+"""Drive the packaged agent through its normal instruction and approval interfaces."""
+
+import asyncio
+from collections import defaultdict
+from contextlib import contextmanager
+from decimal import Decimal
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+from time import monotonic
+
+from terminal_bench_pilot.credential_relay import CredentialRelay, billing_observation, cache_read_observation
+
+MAGPIE = "auto/deepseek-v4.1-flash"
+REQUESTS = 24
+OUTPUT_TOKENS = 4096
+FINISH = {"turn_failed", "turn_cancelled"}
+FILE_TOOLS = {"fs.write", "edit.replace", "edit.patch", "edit.append", "edit.json"}
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf8", newline="\n")
+
+
+def digest(path):
+    return sha256(path.read_bytes()).hexdigest()
+
+
+def clean_env():
+    env = {key: value for key, value in os.environ.items() if key.upper() in {
+        "PATH", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP",
+        "TMPDIR", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "HOME", "LANG", "LC_ALL",
+    }}
+    env.update(HTTP_PROXY="http://127.0.0.1:9", HTTPS_PROXY="http://127.0.0.1:9",
+               ALL_PROXY="http://127.0.0.1:9", NO_PROXY="127.0.0.1,localhost", PYTHONUTF8="1")
+    return env
+
+
+def native_profile(directory, project, endpoint, model, *, state=None, recipes=(), rollout=None,
+                   memory=False, extra_tools=(), system_policy=None):
+    profile = directory / "profile.json"
+    config = {
+        "schema": "agent.session.v1", "workspace": str(project),
+        "state_dir": str(state or directory / "state"),
+        "context": "dynamic", "max_decisions": REQUESTS, "timeout_secs": 480,
+        "transport_recoveries": 0, "recipes": list(recipes),
+        "always_loaded_tools": list(extra_tools),
+        "environment": provider_environment(endpoint, model),
+    }
+    if rollout:
+        config["policy_rollout"] = rollout
+    if memory:
+        config["project_memory_write"] = True
+    if system_policy is not None:
+        config["system_policy_file"] = str(system_policy)
+    write_json(profile, config)
+    return profile
+
+
+def provider_environment(endpoint, model):
+    return {
+        "OPENAI_BASE_URL": endpoint, "OPENAI_MODEL": model, "OPENAI_API_PROTOCOL": "chat",
+        "OPENAI_CONTEXT_WINDOW": "32768", "OPENAI_MAX_OUTPUT_TOKENS": str(OUTPUT_TOKENS),
+        "OPENAI_CHAT_THINKING": "disabled", "OPENAI_RETRY_ATTEMPT_LIMIT": "1",
+        "OPENAI_REQUEST_TIMEOUT_SECS": "90", "MAINTENANCE_MAX_CALLS_PER_MAINTAIN": "0",
+    }
+
+
+def relay_environment(relay):
+    """Enable the read-only ledger and typed pre-forward refusals only for our private relay."""
+    return {**provider_environment(relay.base_url, MAGPIE),
+            "OPENAI_CUMULATIVE_BUDGET_FEEDBACK":"1", "OPENAI_TRUST_RELAY_STOP_REASONS":"1"}
+
+
+def run_id_events(rows):
+    return [row["event"] for row in rows if row["kind"] == "event"]
+
+
+async def native_turn(binary, directory, project, profile, nonce, name, instruction, permits,
+                      *, expected_task=None, cancel_before_write=False, continued=False, isolated=False,
+                      process_env=None, timeout=495):
+    """Use a positional first instruction and the operator's typed continuation lane."""
+    start = monotonic()
+    argv = [str(binary)]
+    if profile is not None:
+        argv.append(f"--settings={profile}")
+    argv.extend([f"--session={name}", "--jsonl", "--interactive-approvals"])
+    if isolated:
+        argv.append("--isolated")
+    if continued:
+        argv.append("--continue")
+    elif expected_task is None:
+        argv.append(instruction)
+    env = {**clean_env(), **(process_env or {}), "OPENAI_API_KEY": nonce}
+    with (directory / "native.jsonl").open("w", encoding="utf8") as journal, \
+            (directory / "stderr.txt").open("wb") as stderr:
+        child = await asyncio.create_subprocess_exec(
+            *argv, cwd=project, env=env,
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=stderr, limit=4 * 1024 * 1024,
+        )
+        rows, approvals = [], []
+        ready, task_id, turn_id = None, expected_task, None
+        cancel_requested = False
+
+        async def send(identity, **command):
+            child.stdin.write((json.dumps({"id": identity, "command": command}, ensure_ascii=False) + "\n").encode())
+            await child.stdin.drain()
+
+        async def consume():
+            nonlocal ready, task_id, turn_id, cancel_requested
+            async for line in child.stdout:
+                journal.write(line.decode())
+                journal.flush()
+                row = json.loads(line)
+                rows.append(row)
+                kind = row["kind"]
+                if kind == "session_ready":
+                    ready = row
+                    if expected_task is not None:
+                        assert ready["resumed_from_checkpoint"] and ready["snapshot"]["focus_task_id"] == expected_task
+                        if not continued:
+                            await send("correct", op="steer", task_id=expected_task, instruction=instruction)
+                elif kind == "goal_started":
+                    task_id = row["value"]["task_id"]
+                elif kind == "approval_requested":
+                    request = row["request"]
+                    tool = request["tool"]
+                    if cancel_before_write and tool in FILE_TOOLS and not cancel_requested:
+                        assert task_id and turn_id, "approval must follow task and turn admission"
+                        cancel_requested = True
+                        await send("cancel", op="cancel", task_id=task_id, turn_id=turn_id)
+                        continue
+                    allowed = not cancel_requested and permits(tool, request["arguments"])
+                    approvals.append({"tool": tool, "allowed": allowed, "request_id": request["request_id"]})
+                    await send("approval", op="approval_respond", request_id=request["request_id"],
+                               decision="Allow" if allowed else "Deny")
+                elif kind == "reply":
+                    if row["id"] == "correct":
+                        assert row["ok"] and row["value"]["task_id"] == expected_task and row["value"]["status"] == "applied", row
+                    if row["id"] == "cancel":
+                        assert row["ok"] and row["value"].get("status") != "expected_identity_mismatch", row
+                elif kind == "event":
+                    event = row["event"]["event"]
+                    event_type = event["type"]
+                    if event_type == "focus_changed" and task_id is None:
+                        task_id = event["task_id"]
+                    if event_type == "model_started":
+                        turn_id = event["turn_id"]
+                    barrier = event_type == "runtime_commit_barrier" and event.get("kind") == "turn"
+                    if expected_task and not continued and (barrier or event_type in FINISH):
+                        # The persistent stdin lane remains alive until the
+                        # operator closes it. Successful turns already settled.
+                        await send("shutdown", op="shutdown")
+
+        try:
+            await asyncio.wait_for(consume(), timeout=timeout)
+            code = await child.wait()
+        finally:
+            if child.returncode is None:
+                child.kill()
+                await child.wait()
+            child.stdin.close()
+    return {
+        "code": code, "ready": ready, "task_id": task_id, "approvals": approvals,
+        "cancel_requested": cancel_requested, "seconds": round(monotonic() - start, 3),
+        "events": run_id_events(rows),
+    }
+
+
+async def offline_command(binary, project, profile, *args, process_env=None):
+    selection = [f"--settings={profile}"] if profile is not None else []
+    child = await asyncio.create_subprocess_exec(
+        str(binary), *selection, *args, cwd=project, env={**clean_env(), **(process_env or {})},
+        stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        output, error = await asyncio.wait_for(child.communicate(), timeout=60)
+    finally:
+        if child.returncode is None:
+            child.kill()
+            await child.wait()
+    if child.returncode:
+        raise RuntimeError(error.decode(errors="replace")[:1100])
+    return output
+
+
+async def inspect(binary, project, profile, *args, process_env=None):
+    return json.loads(await offline_command(binary, project, profile, *args, process_env=process_env))
+
+
+async def ordinary_project(binary, directory, project, *, rollout=None, compact_restored=False,
+                           compact_live=False, timeout_secs=480, discovery_env=None):
+    """Use the product's own discovery and a trial-local operator profile."""
+    owner = directory / "operator"
+    owner.mkdir()
+    env = {**(discovery_env or {}), "LOCALAPPDATA" if os.name == "nt" else "HOME": str(owner)}
+    result = await offline_command(binary, project, None, "--init", process_env=env)
+    profile = Path(result.decode("utf8").strip())
+    if not profile.parent.samefile(owner / ".focus-agent-profiles"):
+        raise ValueError("unexpected operator profile location")
+    config = json.loads(profile.read_text(encoding="utf8"))
+    if config["max_decisions"] != REQUESTS:
+        raise ValueError("ordinary project budget differs from the frozen budget")
+    config.update(timeout_secs=timeout_secs, transport_recoveries=0)
+    if compact_restored:
+        config["compact_restored_verification_receipts"] = True
+    if compact_live:
+        config["compact_live_verification_receipts"] = True
+    if rollout is not None:
+        config["policy_rollout"] = rollout
+    write_json(profile, config)
+    settings = await inspect(binary, project, None, "--check-settings", process_env=env)
+    if settings["declared_grants"] != 0 or settings["supplier_calls"] != 0:
+        raise ValueError("ordinary discovery unexpectedly granted an action or used the provider")
+    if rollout and settings["system_policy_sha256"] != rollout["versions"][rollout["new_sessions"]]["sha256"]:
+        raise ValueError("ordinary project selected a different workflow policy")
+    return env, {recipe["recipe_id"] for recipe in settings["verification_recipes"]}
+
+
+def permits_paths(paths, recipes):
+    def permits(name, args):
+        if name == "verify.run":
+            return args.get("recipe_id") in recipes
+        if name not in FILE_TOOLS:
+            return False
+        requested = [row.get("path") for row in args.get("files", [])] if name == "edit.patch" else [args.get("path")]
+        return bool(requested) and all(path in paths for path in requested)
+    return permits
+
+
+@contextmanager
+def magpie(directory, identity, *, request_context_markers=None, request_budget=REQUESTS,
+           input_budget=390000, output_budget=98000):
+    relay = CredentialRelay(
+        upstream="http://127.0.0.1:3425", credential="", model=MAGPIE,
+        allow_unauthenticated_loopback=True, max_requests=request_budget,
+        max_body_bytes=192 * 1024, max_output_tokens=OUTPUT_TOKENS,
+        max_input_tokens_total=input_budget, max_output_tokens_total=output_budget,
+        upstream_timeout_secs=65, upstream_total_timeout_secs=80,
+        max_consecutive_unknown_attempts=1,
+        ledger_identity=identity, attempt_ledger_path=directory / "attempts.jsonl",
+        request_context_markers=request_context_markers,
+        trace_wire_prefix=True,
+    )
+    try:
+        yield relay
+    finally:
+        relay.close()
+        relay.save_receipt(directory / "wire.json")
+
+
+def route_totals(receipt):
+    routes = defaultdict(lambda: defaultdict(int))
+    for attempt in receipt["attempts"]:
+        usage = attempt.get("usage")
+        if attempt.get("state") != "completed":
+            routes["unknown"]["requests"] += 1
+            continue
+        if isinstance(usage, dict):
+            input_tokens, output_tokens = usage["prompt_tokens"], usage["completion_tokens"]
+            billing = billing_observation(usage)
+            cache_read = cache_read_observation(usage, input_tokens, legacy="cache_read" not in attempt)
+        elif type(attempt.get("input_tokens")) is int and type(attempt.get("output_tokens")) is int:
+            # An interrupted host can lose the wire export after the relay
+            # has already published an independently verifiable settlement.
+            input_tokens, output_tokens = attempt["input_tokens"], attempt["output_tokens"]
+            billing = attempt.get("billing") or {"route": "other", "amounts": {}}
+            cache_read = attempt.get("cache_read") or {"state": "unknown", "tokens": None}
+        else:
+            routes["unknown"]["requests"] += 1
+            continue
+        row = routes[billing["route"]]
+        row["requests"] += 1
+        row["input"] += input_tokens
+        row["output"] += output_tokens
+        if cache_read["state"] == "observed":
+            row["cache_hits"] += cache_read["tokens"]
+            row["cache_basis"] += input_tokens
+        else:
+            key = {"conflict": "cache_conflicts", "invalid": "cache_invalid", "unknown": "cache_unknown"}
+            row[key[cache_read["state"]]] += 1
+        for key, value in billing["amounts"].items():
+            row[key] += Decimal(value)
+            row[key + "_receipts"] += 1
+    return {route: {key: str(value) if isinstance(value, Decimal) else value for key, value in counts.items()}
+            for route, counts in routes.items()}

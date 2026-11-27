@@ -331,6 +331,70 @@ pub(crate) fn assess_sources<'a>(
     result
 }
 
+fn is_work_observation(
+    output: &agent_contracts::ToolOutput,
+    disposition: ToolResultDisposition,
+) -> bool {
+    disposition == ToolResultDisposition::PersistObservation
+        && !output.tool_name.starts_with("task.")
+        && !output.tool_name.starts_with("capability.")
+        && output.tool_name != "context.manage"
+        && output.tool_name != agent_contracts::PROJECT_MEMORY_TOOL
+}
+
+/// Expose copyable call IDs only after an invalid citation. These are choices
+/// from the same frame the binder will recheck on a subsequent request.
+fn source_choices(frame: &TurnFrame) -> serde_json::Value {
+    let mut ids = HashMap::new();
+    for step in &frame.steps {
+        if let TurnFrameStep::ToolResult { output, .. } = step {
+            *ids.entry(output.call_id.as_str()).or_insert(0usize) += 1;
+        }
+    }
+    let rows = frame.steps.iter().rev().filter_map(|step| {
+        let TurnFrameStep::ToolResult { output, facts: Some(facts), disposition, .. } = step else {
+            return None;
+        };
+        if !is_work_observation(output, *disposition) || ids[output.call_id.as_str()] != 1
+            || output.call_id.is_empty() || output.call_id.len() > 128
+            || output.call_id.chars().any(char::is_control) {
+            return None;
+        }
+        Some(serde_json::json!({
+            "call_id": output.call_id, "tool": bounded_text_chars(&output.tool_name, 64), "ok": output.ok,
+            "path": facts.resource_touches().first().map(|resource| bounded_text_chars(&resource.path, 100)),
+        }))
+    }).take(4).collect::<Vec<_>>();
+    serde_json::json!(rows)
+}
+
+pub(crate) fn resolve_source_paths(
+    frame: &TurnFrame,
+    paths: &[String],
+) -> Result<Vec<String>, String> {
+    paths.iter().map(|path| {
+        let latest = frame.steps.iter().rev().find_map(|step| {
+            let TurnFrameStep::ToolResult { output, facts: Some(facts), disposition, .. } = step else {
+                return None;
+            };
+            if output.tool_name != "fs.read" || !output.ok || !is_work_observation(output, *disposition) {
+                return None;
+            }
+            let touch = facts.resource_touches().iter().find(|touch| touch.path == *path)?;
+            Some((output, touch))
+        });
+        latest
+            .filter(|(output, touch)| {
+                touch.revision.as_ref().is_some_and(|revision| !revision.is_empty())
+                    && output.file_path() == Some(path.as_str())
+                    && crate::prompt::file_read_window_from_output(output, touch)
+                        .is_some_and(|window| window.complete && window.covers_file)
+            })
+            .map(|(output, _)| output.call_id.clone())
+            .ok_or_else(|| format!("note source path {path:?} needs a complete current-turn file read. Read it in full or select an exact evidence_call_ids value for a narrower observation."))
+    }).collect()
+}
+
 pub(crate) fn bind_evidence(
     frame: &TurnFrame,
     run_id: RunId,
@@ -354,22 +418,17 @@ pub(crate) fn bind_evidence(
                 .into_iter()
                 .flat_map(|note| &note.evidence)
                 .filter(|source| &source.call_id == id);
-            let source = prior
-                .next()
-                .ok_or_else(|| format!("note source {id} is absent from this turn and note"))?;
+            let source = prior.next().ok_or_else(|| format!(
+                "note source {id} is absent from this turn and note. Use evidence_paths for complete current file reads, or copy an applicable call_id. Recent work observations: {}",
+                source_choices(frame)
+            ))?;
             if prior.next().is_some() {
                 return Err(format!("retained note source {id} is ambiguous"));
             }
             evidence.push(source.clone());
             continue;
         };
-        if matches.next().is_some()
-            || *disposition != ToolResultDisposition::PersistObservation
-            || output.tool_name.starts_with("task.")
-            || output.tool_name.starts_with("capability.")
-            || output.tool_name == "context.manage"
-            || output.tool_name == agent_contracts::PROJECT_MEMORY_TOOL
-        {
+        if matches.next().is_some() || !is_work_observation(output, *disposition) {
             return Err(format!(
                 "note source {id} has ambiguous identity or is control feedback"
             ));
@@ -522,7 +581,7 @@ mod tests {
             summary: "read API definition".into(),
             model_content: "fn public_api() {}".into(),
             artifact_ref: None,
-            metadata: serde_json::json!({}),
+            metadata: serde_json::json!({"path":"src/api.rs","covers_file":true}),
         };
         frame.push_tool_result(
             output,
@@ -551,6 +610,35 @@ mod tests {
             .unwrap(),
             basis: None,
         }
+    }
+
+    #[test]
+    fn a_missing_note_source_reports_exact_current_call_ids_for_retry() {
+        let frame = frame();
+        let run = RunId::new();
+        let turn = TurnId::new();
+        let error =
+            bind_evidence(&frame, run, turn, &["context-item-id".into()], None).unwrap_err();
+        assert!(
+            error.contains("\"call_id\":\"read-api\"") && error.contains("src/api.rs"),
+            "{error}"
+        );
+        let corrected = bind_evidence(&frame, run, turn, &["read-api".into()], None).unwrap();
+        assert_eq!(corrected[0].call_id, "read-api");
+        assert_eq!(corrected[0].turn_id, turn);
+    }
+
+    #[test]
+    fn path_selection_requires_a_full_native_read_in_the_current_turn() {
+        let mut frame = frame();
+        let paths = vec!["src/api.rs".into()];
+        assert_eq!(resolve_source_paths(&frame, &paths).unwrap(), ["read-api"]);
+        assert!(resolve_source_paths(&frame, &["other.rs".into()]).is_err());
+        let Some(TurnFrameStep::ToolResult { output, .. }) = frame.steps.last_mut() else {
+            panic!("expected a file read observation");
+        };
+        output.metadata["window_truncated"] = serde_json::Value::Bool(true);
+        assert!(resolve_source_paths(&frame, &paths).is_err());
     }
 
     struct Oracle(Result<Option<String>, ()>);

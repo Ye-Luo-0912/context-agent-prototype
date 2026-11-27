@@ -12,11 +12,36 @@ use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 
 mod history;
+pub mod review;
 pub use history::{Gap as SessionHistoryGap, GapKind as SessionHistoryGapKind};
 
 const SESSION_SEARCH_PAGE: usize = 8;
 const ISOLATION_POOL: &str = "isolated";
 const ISOLATED_MODE: &str = "isolated-mode";
+
+/// The operator-owned session root shared by the local CLI and platform host.
+pub fn default_session_home() -> anyhow::Result<PathBuf> {
+    #[cfg(windows)]
+    let variable = "LOCALAPPDATA";
+    #[cfg(not(windows))]
+    let variable = "HOME";
+    let home = PathBuf::from(
+        std::env::var_os(variable)
+            .with_context(|| format!("missing {variable} for the default session root"))?,
+    );
+    if !home.is_absolute()
+        || home
+            .components()
+            .any(|c| c == std::path::Component::ParentDir)
+    {
+        bail!("{variable} must be an absolute operator-owned directory");
+    }
+    Ok(home.join(".focus-agent-sessions"))
+}
+
+pub fn project_storage_key(canonical_project: &Path) -> ContentDigest {
+    ContentDigest::sha256_bytes(canonical_project.as_os_str().as_encoded_bytes())
+}
 
 #[derive(Debug, Clone)]
 pub struct NamedSession {
@@ -305,7 +330,7 @@ async fn project_dir(
     if create {
         verified_dir(&home, true).await?;
     }
-    let key = ContentDigest::sha256_bytes(project.as_os_str().as_encoded_bytes());
+    let key = project_storage_key(&project);
     let directory = home.join(key.to_string());
     if create {
         verified_dir(&directory, true).await?;

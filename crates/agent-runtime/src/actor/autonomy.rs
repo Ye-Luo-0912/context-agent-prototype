@@ -128,6 +128,15 @@ pub(super) struct NegativeReadCursor {
     workspace_revision: u64,
 }
 
+#[derive(PartialEq, Eq)]
+pub(super) struct ReadReviewBasis {
+    anchor_revision: u64,
+    directive_revision: u64,
+    workspace_revision: u64,
+    source: agent_contracts::ContentDigest,
+    reads: std::collections::BTreeMap<String, String>,
+}
+
 pub(super) enum AutonomousBatchProgress {
     Other,
     CachedAbsence(NegativeReadCursor),
@@ -148,6 +157,59 @@ pub(super) async fn wait_execution_deadline(deadline: Option<tokio::time::Instan
 
 fn report_control(name: &str) -> bool {
     name.starts_with("task.") || name.starts_with("capability.") || name == "context.manage"
+}
+
+/// Find an exited native suite receipt after the latest confirmed edit.
+fn suite_result_after_edit(frame: &TurnFrame) -> Option<bool> {
+    let mut latest_recipe_result = None;
+    for step in frame.steps.iter().rev() {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            disposition: agent_contracts::ToolResultDisposition::PersistObservation,
+            ..
+        } = step
+        else {
+            continue;
+        };
+        if output.ok
+            && facts.may_mutate_workspace() == Some(true)
+            && facts
+                .resource_touches()
+                .iter()
+                .any(|touch| touch.revision.is_some())
+        {
+            return latest_recipe_result;
+        }
+        let Some(process) = facts.process_outcome() else {
+            continue;
+        };
+        if output.tool_name == "verify.run"
+            && facts.verification_probe().is_some()
+            && latest_recipe_result.is_none()
+        {
+            if process.state != agent_contracts::ExecutionProcessState::Exited
+                || process.output_pending
+                || facts.invocation().is_none()
+                || facts.verification_source_digest().is_none()
+            {
+                return None;
+            }
+            latest_recipe_result = process
+                .exit_code
+                .map(|code| code == 0)
+                .filter(|passed| process.success == Some(*passed) && output.ok == *passed);
+            latest_recipe_result?;
+        }
+    }
+    None
+}
+
+#[derive(Clone, Copy)]
+enum OrdinarySuiteReceipt {
+    CurrentPass,
+    StalePass,
+    CurrentFailure,
 }
 
 /// Current-turn identifiers only, with a fixed four-row bound and no bodies or
@@ -1091,7 +1153,8 @@ impl RuntimeActor {
                     if let Some(snapshot) = &feedback.snapshot {
                         let headroom = agent_contracts::CLOSEOUT_REQUEST_HEADROOM;
                         if snapshot
-                            .request_limit
+                            .forward_ceiling
+                            .unwrap_or(snapshot.request_limit)
                             .saturating_sub(snapshot.requests_used)
                             <= headroom
                         {
@@ -1401,7 +1464,7 @@ impl RuntimeActor {
                 });
                 let Some(observation) = observation else {
                     return Err(format!(
-                        "execution disposition references an unobserved current-turn call; use exact observed ids, not tool names or guessed ids. Recent work observations: {}",
+                        "Execution disposition references an unobserved current-turn call. Copy an applicable call_id from these observations, omit optional evidence_call_ids, or send the user-facing answer directly. Recent work observations: {}",
                         recent_report_evidence(&turn.turn_frame)
                     ));
                 };
@@ -1485,6 +1548,11 @@ impl RuntimeActor {
                         .revision;
                 }
                 let answer_submitted = bound.final_answer.is_some();
+                if answer_submitted {
+                    output.metadata["draft_basis"] = serde_json::json!({"anchor_revision":bound.anchor_revision,
+                        "directive_revision":bound.directive_revision,"workspace_revision":bound.workspace_revision,
+                        "evidence_call_ids":bound.report.evidence_call_ids});
+                }
                 if let Some(turn) = self.state.turn.as_mut() {
                     turn.autonomous_report = Some(Box::new(bound));
                     turn.autonomous_review_pending = false;
@@ -1665,6 +1733,166 @@ impl RuntimeActor {
             .await
     }
 
+    fn ordinary_suite_receipt(&self, task_id: TaskId) -> Option<OrdinarySuiteReceipt> {
+        let task = self.state.tasks.get(task_id)?;
+        let turn = self.state.turn.as_ref()?;
+        if self.state.autonomous_require_verified_completion
+            || task.anchor.completion_policy
+                != crate::task::TaskCompletionPolicy::OperatorClosureOnly
+            || !task.anchor.acceptance_criteria.is_empty()
+            || !task.anchor.validation_checks.is_empty()
+            || turn
+                .execution
+                .verifications
+                .iter()
+                .any(|row| turn.execution.is_current_exact_evidence(row))
+        {
+            return None;
+        }
+        let result = suite_result_after_edit(&turn.turn_frame)?;
+        let row = turn
+            .execution
+            .verifications
+            .iter()
+            .rev()
+            .find(|row| row.recipe_observation.is_some())?;
+        if row.ok != result
+            || row.directive_revision != turn.execution.directive_revision
+            || row.anchor_revision != turn.execution.verification.spec_revision
+        {
+            return None;
+        }
+        let current = turn.execution.verification_fact_basis_is_current(row);
+        match (row.ok, current) {
+            (true, true) => Some(OrdinarySuiteReceipt::CurrentPass),
+            (true, false) => Some(OrdinarySuiteReceipt::StalePass),
+            (false, true)
+                if row
+                    .recipe_observation
+                    .as_ref()
+                    .is_some_and(|obs| obs.source_read_only) =>
+            {
+                Some(OrdinarySuiteReceipt::CurrentFailure)
+            }
+            _ => None,
+        }
+    }
+
+    async fn ordinary_read_review_basis(
+        &self,
+        task_id: TaskId,
+        answer: &str,
+    ) -> Option<ReadReviewBasis> {
+        let task = self.state.tasks.get(task_id)?;
+        let turn = self.state.turn.as_ref()?;
+        if self.state.autonomous_require_verified_completion
+            || task.anchor.completion_policy
+                != crate::task::TaskCompletionPolicy::OperatorClosureOnly
+            || !task.anchor.acceptance_criteria.is_empty()
+            || !task.anchor.validation_checks.is_empty()
+            || !task.anchor.open_loops.is_empty()
+        {
+            return None;
+        }
+        let mut reads = std::collections::BTreeMap::new();
+        for step in &turn.turn_frame.steps {
+            let TurnFrameStep::ToolResult { output, facts, .. } = step else {
+                continue;
+            };
+            if report_control(&output.tool_name) {
+                continue;
+            }
+            let facts = facts.as_deref()?;
+            if !output.ok || facts.may_mutate_workspace() != Some(false) {
+                return None;
+            }
+            if output.tool_name == "fs.read" {
+                for touch in facts.resource_touches() {
+                    let revision = touch.revision.as_ref()?;
+                    agent_contracts::file_body_identity(&touch.path, revision)?;
+                    reads.insert(touch.path.clone(), revision.clone());
+                }
+            }
+        }
+        if reads.len() > 8 || !reads.keys().any(|path| answer.contains(path)) {
+            return None;
+        }
+        let workspace = self.services.artifact_workspace()?;
+        let oracle = self.services.resource_version_oracle()?;
+        let root = workspace.root().to_owned();
+        let source = tokio::time::timeout(super::revalidation::REVALIDATION_TIMEOUT, async {
+            for (path, version) in &reads {
+                if oracle.revision(path).await.ok().flatten().as_ref() != Some(version) {
+                    return None;
+                }
+            }
+            tokio::task::spawn_blocking(move || {
+                agent_workspace::Workspace::project_source_digest(&root)
+            })
+            .await
+            .ok()?
+            .ok()
+        })
+        .await
+        .ok()??;
+        Some(ReadReviewBasis {
+            anchor_revision: task.anchor.revision,
+            directive_revision: turn.execution.directive_revision,
+            workspace_revision: turn.execution.workspace_revision,
+            source,
+            reads,
+        })
+    }
+
+    async fn cited_suite_source_matches(&self, report: &ExecutionDispositionReport) -> bool {
+        let Some(turn) = self.state.turn.as_ref() else {
+            return false;
+        };
+        let citation = turn
+            .turn_frame
+            .steps
+            .iter()
+            .rev()
+            .find_map(|step| match step {
+                TurnFrameStep::ToolResult {
+                    output,
+                    facts: Some(f),
+                    ..
+                } if output.tool_name == "verify.run" && f.verification_probe().is_some() => {
+                    Some((output, f))
+                }
+                _ => None,
+            });
+        let Some((out, facts)) = citation else {
+            return false;
+        };
+        if !out.ok
+            || !report.evidence_call_ids.contains(&out.call_id)
+            || !facts.invocation().is_some_and(|i| {
+                i.identity.call_id == out.call_id
+                    && i.identity.turn_id == turn.turn_id
+                    && i.identity.task_id == self.state.task_id
+            })
+            || !facts.process_outcome().is_some_and(|p| {
+                p.state == agent_contracts::ExecutionProcessState::Exited
+                    && p.exit_code == Some(0)
+                    && p.success == Some(true)
+                    && !p.output_pending
+            })
+        {
+            return false;
+        }
+        let Some(observed) = facts.verification_source_digest() else {
+            return false;
+        };
+        let Some(workspace) = self.services.artifact_workspace() else {
+            return false;
+        };
+        let root = workspace.root().to_owned();
+        matches!(tokio::time::timeout(super::revalidation::REVALIDATION_TIMEOUT,
+            tokio::task::spawn_blocking(move||agent_workspace::Workspace::project_source_digest(&root))).await,Ok(Ok(Ok(current))) if current==observed)
+    }
+
     /// true means this final was consumed by a review/failure; false lets
     /// the caller use the existing ordinary-final commit path.
     pub(super) fn review_autonomous_final<'a>(
@@ -1680,13 +1908,122 @@ impl RuntimeActor {
             let Some(task_id) = self.state.task_id else {
                 return false;
             };
-            let report = self
+            let mut report = self
                 .state
                 .turn
                 .as_mut()
                 .and_then(|turn| turn.autonomous_report.take())
                 .filter(|bound| self.execution_report_is_current(bound))
                 .map(|bound| bound.report);
+            let mut suite = self.ordinary_suite_receipt(task_id);
+            if matches!(suite, Some(OrdinarySuiteReceipt::StalePass))
+                && let Some(r) = report.as_ref()
+                && self.cited_suite_source_matches(r).await
+            {
+                suite = Some(OrdinarySuiteReceipt::CurrentPass);
+            }
+            let budget = self.state.autonomous_budgets.get(&task_id);
+            let material_gap = self.state.turn.as_ref().is_some_and(|turn| {
+                crate::prompt::latest_reported_suite(&turn.turn_frame)
+                    .is_some_and(|(_, s)| !s.coverage_questions(content).is_empty())
+                    || turn.execution.comparisons.as_ref().is_some_and(|h| {
+                        h.rows.iter().any(|r| {
+                            r.directive_revision == turn.execution.directive_revision
+                                && h.intent_needs_review(r, Some(&turn.turn_frame.user_message))
+                        })
+                    })
+            });
+            let transport = self.services.model_transport();
+            let mut feedback = transport
+                .cumulative_budget_feedback()
+                .map(|f| f.sanitized());
+            if report.is_some()
+                && feedback
+                    .as_ref()
+                    .is_some_and(|f| f.state != agent_contracts::CumulativeBudgetState::Current)
+            {
+                let cancel = CancellationToken::new();
+                if let Ok(Some(f)) = tokio::time::timeout(
+                    std::time::Duration::from_millis(220),
+                    transport.refresh_closeout_budget(&cancel),
+                )
+                .await
+                {
+                    feedback = Some(f.sanitized());
+                }
+                cancel.cancel();
+            }
+            let tight_input = feedback.is_some_and(|f| {
+                // No current ledger capacity is a reason to avoid a discretionary
+                // extra call on an already authored, evidenced final, never to
+                // treat an unknown usage reservation as settled.
+                if f.state != agent_contracts::CumulativeBudgetState::Current {
+                    return true;
+                }
+                f.snapshot.is_some_and(|s| {
+                    s.unknown_requests == 0
+                        && !s.admission_closed
+                        && (s
+                            .forward_ceiling
+                            .unwrap_or(s.request_limit)
+                            .saturating_sub(s.requests_used)
+                            <= agent_contracts::CLOSEOUT_REQUEST_HEADROOM
+                            || s.input_remaining().is_some_and(|left| {
+                                s.observed_input_reservation_peak > 0
+                                    && left <= s.observed_input_reservation_peak.saturating_mul(2)
+                            }))
+                })
+            });
+            let tail_decisions = budget.is_some_and(|b| {
+                self.decision_round_limit().saturating_sub(b.decisions_used)
+                    <= agent_contracts::CLOSEOUT_REQUEST_HEADROOM as usize
+            });
+            // Optional review must leave room for the review and its final.
+            // A material evidence gap still gets the ordinary bounded review.
+            if report
+                .as_ref()
+                .is_some_and(|report| report.kind == ExecutionDispositionKind::ReadyForReview)
+                && suite.is_some()
+                && (material_gap
+                    || !(tight_input || tail_decisions)
+                    || !matches!(suite, Some(OrdinarySuiteReceipt::CurrentPass)))
+                && budget.is_some_and(|budget| {
+                    budget.reviews_used == 0
+                        && budget.review_limit > 0
+                        && self
+                            .decision_round_limit()
+                            .saturating_sub(budget.decisions_used)
+                            >= if material_gap { 1 } else { 3 }
+                })
+            {
+                report = None;
+            }
+            let read_review = if report.is_none()
+                && suite.is_none()
+                && budget.is_some_and(|b| b.reviews_used < b.review_limit)
+            {
+                self.ordinary_read_review_basis(task_id, content).await
+            } else {
+                None
+            };
+            let repeated_read_review = read_review.as_ref().is_some_and(|basis| {
+                self.state
+                    .turn
+                    .as_ref()
+                    .and_then(|turn| turn.autonomous_read_review.as_ref())
+                    == Some(basis)
+            });
+            // A reviewed plain reply can deliver against current evidence.
+            // No model disposition or durable Task closure is synthesized.
+            let deliver_reviewed_reply = report.is_none()
+                && (matches!(suite, Some(OrdinarySuiteReceipt::CurrentPass))
+                    || repeated_read_review)
+                && budget.is_some_and(|budget| budget.reviews_used > 0)
+                && self
+                    .state
+                    .turn
+                    .as_ref()
+                    .is_some_and(|turn| turn.autonomous_review_pending);
             let requested_continue = report
                 .as_ref()
                 .is_some_and(|report| report.kind == ExecutionDispositionKind::Continue);
@@ -1715,6 +2052,9 @@ impl RuntimeActor {
                 }
                 Some(b) if b.decisions_used >= self.decision_round_limit() => {
                     Some(AutonomousStopReason::DecisionBudget)
+                }
+                Some(_) if deliver_reviewed_reply => {
+                    Some(AutonomousStopReason::ModelReadyForReview)
                 }
                 Some(_) => report.as_ref().and_then(|r| match r.kind {
                     ExecutionDispositionKind::Continue => None,
@@ -1770,6 +2110,7 @@ impl RuntimeActor {
                 .unwrap_or_default();
             let turn = self.state.turn.as_mut().expect("active turn");
             turn.autonomous_review_pending = !explicit_continue;
+            turn.autonomous_read_review = read_review;
             turn.turn_frame.push_model_response(
                 content.to_owned(),
                 Vec::new(),
@@ -1813,6 +2154,96 @@ impl RuntimeActor {
 
 #[cfg(test)]
 mod feedback_tests {
+    #[test]
+    fn coverage_review_uses_the_latest_exited_suite_after_a_confirmed_edit() {
+        use super::*;
+        use agent_contracts::{
+            ArgumentDigest, ContentDigest, ExecutionProcessOutcome, ExecutionProcessState,
+            NativeInvocation, ToolExecutionFacts, VerificationProbe,
+        };
+
+        let mut frame = TurnFrame::default();
+        let output = |tool_name: &str| ToolOutput {
+            call_id: format!("test-{tool_name}"),
+            tool_name: tool_name.into(),
+            ok: true,
+            summary: String::new(),
+            model_content: String::new(),
+            artifact_ref: None,
+            metadata: serde_json::json!({}),
+        };
+        let push_edit = |frame: &mut TurnFrame| {
+            frame.push_tool_result(
+                output("fs.write"),
+                None,
+                ToolExecutionFacts::from_resource_touches([("src/lib.rs", Some("new".into()))])
+                    .with_mutation_bound(true),
+            );
+        };
+        let mut native = ToolExecutionFacts::empty()
+            .with_process_outcome(ExecutionProcessOutcome {
+                state: ExecutionProcessState::Exited,
+                exit_code: Some(0),
+                success: Some(true),
+                output_pending: false,
+            })
+            .with_invocation(Some(NativeInvocation {
+                identity: ToolOperationIdentity {
+                    run_id: RunId::new(),
+                    task_id: Some(TaskId::new()),
+                    turn_id: TurnId::new(),
+                    scope_id: None,
+                    operation_id: OperationId::new(),
+                    generation: 1,
+                    call_id: "project-check".into(),
+                    tool_name: "verify.run".into(),
+                    argument_digest: ArgumentDigest::from_json(
+                        &serde_json::json!({"recipe_id":"test"}),
+                    ),
+                },
+                resolved_program: "runtime".into(),
+                cwd: ".".into(),
+                paths_partial: false,
+            }));
+        let suite = native
+            .clone()
+            .with_verification_probe(VerificationProbe {
+                recipe_id: "test".into(),
+                recipe_revision: "1".into(),
+                definition_digest: "example".into(),
+            })
+            .with_verification_source_digest(Some(ContentDigest::sha256_bytes(b"checked")));
+        let push_result = |frame: &mut TurnFrame, tool: &str, facts: ToolExecutionFacts| {
+            frame.push_tool_result(output(tool), None, facts);
+        };
+        push_result(&mut frame, "verify.run", suite.clone());
+        assert_eq!(suite_result_after_edit(&frame), None);
+        push_edit(&mut frame);
+        assert_eq!(suite_result_after_edit(&frame), None);
+        push_result(&mut frame, "verify.run", suite.clone());
+        assert_eq!(suite_result_after_edit(&frame), Some(true));
+        let mut invocation = native.invocation().unwrap().clone();
+        invocation.identity.tool_name = "process.run".into();
+        native = native.with_invocation(Some(invocation));
+        push_result(&mut frame, "process.run", native);
+        assert_eq!(suite_result_after_edit(&frame), Some(true));
+        let mut failed = output("verify.run");
+        failed.ok = false;
+        frame.push_tool_result(
+            failed,
+            None,
+            suite.with_process_outcome(ExecutionProcessOutcome {
+                state: ExecutionProcessState::Exited,
+                exit_code: Some(1),
+                success: Some(false),
+                output_pending: false,
+            }),
+        );
+        assert_eq!(suite_result_after_edit(&frame), Some(false));
+        push_edit(&mut frame);
+        assert_eq!(suite_result_after_edit(&frame), None);
+    }
+
     #[test]
     fn compound_retirement_preserves_observed_and_runtime_bound_checks() {
         use super::unobserved_draft;

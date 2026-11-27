@@ -500,6 +500,7 @@ fn checkpoint(run_id: RunId) -> RuntimeCheckpoint {
             run_id,
             created_at_ms: 0,
             provider_profile_digest: String::new(),
+            system_policy_pin: None,
         },
         tasks: TaskManagerSnapshot {
             tasks: Vec::new(),

@@ -46,6 +46,8 @@ mod compactor;
 mod host_policies;
 mod mock_model;
 pub mod native_services;
+pub mod operator_session;
+pub mod operator_settings;
 mod proof_verifier;
 pub mod sessions;
 mod system_policy;
@@ -1086,7 +1088,21 @@ pub async fn compose_with_system_policy(
     config: ComposeConfig,
     system_policy: SystemPolicy,
 ) -> anyhow::Result<ComposedRuntime> {
-    compose_runtime(config, prompt_layout_from_env()?, system_policy).await
+    compose_session_with_receipt_projection(config, system_policy, false).await
+}
+
+pub async fn compose_session_with_receipt_projection(
+    config: ComposeConfig,
+    system_policy: SystemPolicy,
+    compact_receipts: bool,
+) -> anyhow::Result<ComposedRuntime> {
+    compose_runtime(
+        config,
+        prompt_layout_from_env()?,
+        system_policy,
+        compact_receipts,
+    )
+    .await
 }
 
 /// Use an explicit message layout, including the historical layout for
@@ -1096,13 +1112,14 @@ pub async fn compose_with_prompt_layout(
     config: ComposeConfig,
     prompt_layout: agent_contracts::PromptLayout,
 ) -> anyhow::Result<ComposedRuntime> {
-    compose_runtime(config, prompt_layout, SystemPolicy::default()).await
+    compose_runtime(config, prompt_layout, SystemPolicy::default(), false).await
 }
 
 async fn compose_runtime(
     config: ComposeConfig,
     prompt_layout: agent_contracts::PromptLayout,
     system_policy: SystemPolicy,
+    compact_receipts: bool,
 ) -> anyhow::Result<ComposedRuntime> {
     let ComposeConfig {
         provider_profile_digest: provider_profile_digest_in,
@@ -1279,6 +1296,7 @@ async fn compose_runtime(
         )?
         .0,
     );
+    let system_policy_pin = system_policy.checkpoint_pin();
     let mut authority = CoreAuthorityConfig {
         system_prompt: system_policy.into_prompt(),
         output_broker,
@@ -1305,10 +1323,13 @@ async fn compose_runtime(
     services =
         services.with_claimed_task_workspace(Arc::new(workspace.clone()), task_runtime_lease)?;
     services.set_state_file_publisher(agent_storage::publish_synced_file);
+    services.set_system_policy_pin(system_policy_pin);
     services =
         services.with_context_pressure_policy(agent_runtime::ContextPressurePolicy::default())?;
     services = services.with_project_task_progress(project_task_progress);
-    services = services.with_prompt_layout(prompt_layout);
+    services = services
+        .with_prompt_layout(prompt_layout)
+        .with_compact_verification_receipts(compact_receipts);
     services = services.with_project_settlement(project_settlement);
     services = services.with_settlement_projection_diagnostics(settlement_projection_diagnostics);
     services = services.with_project_completion_opportunity(project_completion_opportunity);

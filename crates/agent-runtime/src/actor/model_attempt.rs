@@ -119,6 +119,9 @@ impl AttemptState {
 
 #[async_trait::async_trait]
 impl ModelAttemptObserver for AttemptJournal {
+    fn operation_id(&self) -> Option<OperationId> {
+        Some(self.operation_id)
+    }
     async fn admit(&self, protocol: ModelAttemptProtocol) -> AgentResult<u32> {
         let mut state = self.state.lock().await;
         state.check_open()?;

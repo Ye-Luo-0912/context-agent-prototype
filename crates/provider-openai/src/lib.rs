@@ -537,6 +537,14 @@ impl ModelTransport for OpenAiProvider {
             .as_ref()
             .map(|source| source.feedback())
     }
+    async fn refresh_closeout_budget(
+        &self,
+        cancel: &agent_contracts::CancellationToken,
+    ) -> Option<agent_contracts::CumulativeBudgetFeedback> {
+        let tracker = self.budget_feedback.as_ref()?;
+        tracker.refresh(cancel).await;
+        Some(tracker.feedback())
+    }
     fn prepare_request(&self, request: &mut ModelRequest) -> AgentResult<()> {
         self.prepare_adaptive_cache(request)
     }
@@ -675,6 +683,39 @@ struct ProtocolAttempt {
     protocol: ModelAttemptProtocol,
     diagnostic: Option<agent_contracts::CacheDiagnosticAttempt>,
     admitted: Option<u32>,
+    local_refusal_binding: Option<String>,
+}
+
+impl ProtocolAttempt {
+    fn admission_error(
+        &self,
+        response: &reqwest::Response,
+        url: &str,
+        trusted: bool,
+    ) -> Option<AgentError> {
+        let error = relay_admission_refusal(response, url, trusted)?;
+        let mut headers = response.headers().get_all("x-relay-unforwarded").iter();
+        let binding = headers.next().and_then(|h| h.to_str().ok());
+        if trusted
+            && self
+                .local_refusal_binding
+                .as_deref()
+                .is_some_and(|v| binding == Some(v))
+            && headers.next().is_none()
+        {
+            // The private relay attests that this specific HTTP attempt never
+            // left admission. Other attempts retain their own accounting.
+            return Some(AgentError::failed_with_usage(
+                ModelUsage {
+                    input_tokens: Some(0),
+                    output_tokens: Some(0),
+                    ..Default::default()
+                },
+                error,
+            ));
+        }
+        Some(error)
+    }
 }
 
 fn relay_stop_reason(
@@ -942,6 +983,7 @@ impl OpenAiProvider {
                 .as_ref()
                 .map(|trace| trace.attempt()),
             admitted: None,
+            local_refusal_binding: None,
         };
         let result = if protocol == PROTOCOL_CHAT {
             self.complete_chat_stream(request, sink, codec, observer, &mut attempt)
@@ -989,12 +1031,35 @@ impl OpenAiProvider {
             .post(url)
             .bearer_auth(&self.config.api_key)
             .json(payload);
-        let outgoing = self
+        let mut outgoing = self
             .gateway_session
             .apply(builder, request.prompt_cache_key.as_deref())
             .map_err(ProtocolError::from)?
             .build()
             .map_err(|error| ProtocolError::transport(true, format!("request failed: {error}")))?;
+        if self.trust_relay_stop_reasons
+            && let Some(body) = outgoing.body().and_then(reqwest::Body::as_bytes)
+        {
+            let nonce = agent_contracts::OperationId::new().to_string();
+            attempt.local_refusal_binding = Some(format!(
+                "v1/{nonce}/{}",
+                agent_contracts::ContentDigest::sha256_bytes(body)
+            ));
+            outgoing.headers_mut().insert(
+                "x-relay-admission-attempt",
+                nonce.parse().expect("UUID is a header value"),
+            );
+            if let Some(op) = request
+                .attempt_observer
+                .as_ref()
+                .and_then(|o| o.operation_id())
+            {
+                outgoing.headers_mut().insert(
+                    "x-relay-operation",
+                    op.to_string().parse().expect("UUID is a header value"),
+                );
+            }
+        }
         if let Some(body) = outgoing.body().and_then(reqwest::Body::as_bytes) {
             diagnostics::observe_request(observer, protocol, body, payload);
         }
@@ -1011,7 +1076,8 @@ impl OpenAiProvider {
                 let routing = cache_diagnostics::routing_digest(outgoing.headers());
                 diagnostic.observe_wire(
                     cache_diagnostics::capture(protocol, body, payload)
-                        .with_routing_digest(routing),
+                        .with_routing_digest(routing)
+                        .with_input_kinds(cache_diagnostics::input_kinds(payload, request)),
                 );
             }
             self.client.execute(outgoing).await.map_err(|error| {
@@ -1078,7 +1144,7 @@ impl OpenAiProvider {
         if !status.is_success() {
             let code = status.as_u16();
             if let Some(error) =
-                relay_admission_refusal(&response, &url, self.trust_relay_stop_reasons)
+                attempt.admission_error(&response, &url, self.trust_relay_stop_reasons)
             {
                 diagnostics::observe_http_error(observer, "chat_completions", code, "", None);
                 cache_diagnostics::rejected(&mut attempt.diagnostic, code, "");
@@ -1324,7 +1390,7 @@ impl OpenAiProvider {
         if !status.is_success() {
             let code = status.as_u16();
             if let Some(error) =
-                relay_admission_refusal(&response, &url, self.trust_relay_stop_reasons)
+                attempt.admission_error(&response, &url, self.trust_relay_stop_reasons)
             {
                 diagnostics::observe_http_error(observer, "responses", code, "", None);
                 cache_diagnostics::rejected(&mut attempt.diagnostic, code, "");
@@ -1608,6 +1674,9 @@ fn build_chat_wire_request(
         "tools": tools,
         "stream": true,
     });
+    if !request.tools.is_empty() && request.metadata["runtime_serial_tool_recovery"] == true {
+        wire["parallel_tool_calls"] = json!(false);
+    }
     // Per-provider wire negotiation: not every OpenAI-compatible endpoint
     // accepts stream_options or max_tokens, so both are configurable.
     if config.send_stream_options {
@@ -1901,6 +1970,9 @@ fn build_responses_wire_mapped(
         "store": false,
         "include": ["reasoning.encrypted_content"],
     });
+    if !request.tools.is_empty() && request.metadata["runtime_serial_tool_recovery"] == true {
+        wire["parallel_tool_calls"] = json!(false);
+    }
     if confirmed_explicit && (boundary_index.is_some() || !request.cache_breakpoints.is_empty()) {
         // N04: declared breakpoints alone (with the confirmed capability)
         // also request the explicit shape; an unconfirmed endpoint keeps
@@ -2293,6 +2365,12 @@ mod tests {
         let codec = ToolNameCodec::from_request(&request).expect("no name collision");
         let wire = build_chat_wire_request(&request, &config, &codec);
         assert_eq!(wire["model"], "deepseek-chat");
+        assert!(wire.get("parallel_tool_calls").is_none());
+        let mut recovery = request.clone();
+        recovery.metadata["runtime_serial_tool_recovery"] = json!(true);
+        let serial = build_chat_wire_request(&recovery, &config, &codec);
+        assert_eq!(serial["parallel_tool_calls"], false);
+        assert_eq!(serial["tools"], wire["tools"]);
         // ProviderDefault keeps the wire free of sampling fields.
         assert!(wire.get("temperature").is_none());
         let pinned = OpenAiConfig {

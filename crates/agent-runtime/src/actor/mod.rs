@@ -401,6 +401,7 @@ struct ActiveTurn {
     autonomous_deadline: Option<tokio::time::Instant>,
     autonomous_report: Option<Box<autonomy::BoundExecutionReport>>,
     autonomous_review_pending: bool,
+    autonomous_read_review: Option<autonomy::ReadReviewBasis>,
     /// Live-turn cursor for no-work continue/final cycles, not completion evidence.
     autonomous_continue_cursor: Option<autonomy::ContinueCursor>,
     autonomous_negative_cursor: Option<autonomy::NegativeReadCursor>,
@@ -914,6 +915,7 @@ mod edit_attempt_tests {
             autonomous_deadline: None,
             autonomous_report: None,
             autonomous_review_pending: false,
+            autonomous_read_review: None,
             autonomous_continue_cursor: None,
             autonomous_negative_cursor: None,
             pressure_gc_passes: 0,
@@ -1319,6 +1321,7 @@ struct PendingRestore {
     restore_id: u64,
     checkpoint_version: u32,
     restored_run_id: RunId,
+    source_event_cover_seq: Option<u64>,
     focus_revision: RestoreRevision,
     surface_revision: RestoreRevision,
     rebased_tasks: usize,
@@ -1697,7 +1700,8 @@ impl RuntimeActor {
         Self {
             assembler: {
                 let assembler = PromptAssembler::new(services.system_prompt())
-                    .with_layout(services.prompt_layout());
+                    .with_layout(services.prompt_layout())
+                    .with_compact_verification_receipts(services.compact_receipts);
                 match services.artifact_workspace() {
                     Some(workspace) => assembler.with_runtime_facts(workspace.runtime_facts()),
                     None => assembler,
@@ -1861,6 +1865,9 @@ impl RuntimeActor {
             let deadline = self.active_execution_deadline();
             let cleanup_deadline = self.state.tool_cleanup_deadline;
             let note_checkpoint = self.task_note_checkpoint_pending();
+            let idle_checkpoint = self.state.turn.is_none()
+                && self.state.gc_work.is_none()
+                && self.checkpoint_work_pending();
             tokio::select! {
                 observation = async {
                     self.state.observations.as_mut().expect("observation lane").recv().await
@@ -1875,8 +1882,12 @@ impl RuntimeActor {
                 }
                 progress = safepoint::wait_checkpoint_progress(
                     &mut self.state.checkpoint_prepare, &mut self.state.checkpoint_write,
-                ), if note_checkpoint => {
-                    self.on_task_note_checkpoint(progress, &op_tx, &proof_tx).await;
+                ), if note_checkpoint || idle_checkpoint => {
+                    if note_checkpoint {
+                        self.on_task_note_checkpoint(progress, &op_tx, &proof_tx).await;
+                    } else {
+                        let _ = self.land_checkpoint_progress(progress).await;
+                    }
                 }
                 _ = autonomy::wait_execution_deadline(deadline), if deadline.is_some() => {
                     self.expire_active_execution().await;

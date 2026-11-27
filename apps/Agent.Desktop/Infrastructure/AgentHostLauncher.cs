@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using FocusAgent.Client;
 
 namespace FocusAgent.Desktop.Infrastructure;
@@ -127,9 +129,50 @@ public static class AgentHostLauncher
     /// 不会假装已经连上。
     /// </summary>
     public static bool TryStart(string workspaceRoot, string pipeName, out string message)
+        => TryStartCore(workspaceRoot, pipeName, null, null, out message);
+
+    public static bool TryStartOperatorSession(string workspaceRoot, string profilePath, string session,
+        out string endpoint, out string message)
+    {
+        endpoint = string.Empty;
+        if (session.Length is 0 or > 64 || session.Any(c =>
+            !(char.IsAsciiLetterOrDigit(c) || c is '-' or '_')))
+        {
+            message = "请输入有效的命名会话名称";
+            return false;
+        }
+        try
+        {
+            profilePath = Path.GetFullPath(profilePath);
+            using var profile = new FileStream(profilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (profile.Length > 128 * 1024)
+            {
+                message = "会话配置超过 128 KB";
+                return false;
+            }
+            var bytes = Convert.ToHexString(SHA256.HashData(profile));
+            var key = Convert.ToHexString(SHA256.HashData(
+                Encoding.UTF8.GetBytes($"{workspaceRoot}\n{profilePath}\n{session}\n{bytes}")))[..24].ToLowerInvariant();
+            endpoint = OperatingSystem.IsWindows()
+                ? $"focus-agent.operator-{key}"
+                : Path.Combine(Path.GetDirectoryName(AgentTransports.DefaultEndpoint())!, $"focus-agent-operator-{key}.sock");
+            return TryStartCore(workspaceRoot, endpoint, profilePath, session, out message);
+        }
+        catch (Exception failure)
+        {
+            message = $"无法打开会话配置（{failure.GetType().Name}）";
+            return false;
+        }
+    }
+
+    private static bool EndpointExists(string endpoint) =>
+        OperatingSystem.IsWindows() ? PipeExists(endpoint) : File.Exists(endpoint);
+
+    private static bool TryStartCore(string workspaceRoot, string endpoint, string? profilePath,
+        string? session, out string message)
     {
         message = string.Empty;
-        if (!Directory.Exists(workspaceRoot))
+        if ((!string.IsNullOrEmpty(workspaceRoot) || profilePath is null) && !Directory.Exists(workspaceRoot))
         {
             message = "工作区目录不存在";
             return false;
@@ -142,10 +185,13 @@ public static class AgentHostLauncher
             return false;
         }
 
-        if (PipeExists(pipeName))
+        // Reopening a named Task requires the child to validate the exact
+        // profile and acquire the session lease. A file or pipe left behind by
+        // another process is not a successful takeover.
+        if (profilePath is null && EndpointExists(endpoint))
         {
             message = "本地宿主已在运行";
-            DesktopLog.Write($"reuse host pipe={pipeName}");
+            DesktopLog.Write($"reuse host endpoint={endpoint}");
             return true;
         }
 
@@ -154,7 +200,7 @@ public static class AgentHostLauncher
             var logPath = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "FocusAgent",
-                $"host-{pipeName}.log");
+                $"host-{Path.GetFileName(endpoint)}.log");
             Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
 
             var info = new ProcessStartInfo(host)
@@ -164,15 +210,25 @@ public static class AgentHostLauncher
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
             };
-            info.ArgumentList.Add("--workdir");
-            info.ArgumentList.Add(workspaceRoot);
-            info.ArgumentList.Add("--pipe");
-            info.ArgumentList.Add(pipeName);
+            if (workspaceRoot.Length > 0)
+            {
+                info.ArgumentList.Add("--workdir");
+                info.ArgumentList.Add(workspaceRoot);
+            }
+            info.ArgumentList.Add(OperatingSystem.IsWindows() ? "--pipe" : "--socket");
+            info.ArgumentList.Add(endpoint);
+            if (profilePath is not null)
+            {
+                info.ArgumentList.Add("--settings");
+                info.ArgumentList.Add(profilePath);
+                info.ArgumentList.Add("--session");
+                info.ArgumentList.Add(session!);
+            }
 
             // 外部能力（含 web 搜索）只能通过 MCP 接入，而 MCP 是启动参数。
             // 没配置就不传；配置了但文件不在也不传——绝不传一个坏路径让宿主
             // 启动失败（宿主对无法解析的配置是失败关闭的）。
-            if (McpConfigStore.ConfiguredPath is { Length: > 0 } mcpConfig)
+            if (profilePath is null && McpConfigStore.ConfiguredPath is { Length: > 0 } mcpConfig)
             {
                 info.ArgumentList.Add("--mcp-config");
                 info.ArgumentList.Add(mcpConfig);
@@ -194,10 +250,21 @@ public static class AgentHostLauncher
                 {
                 }
             }
+            var namedReady = 0;
+            var readyLine = OperatingSystem.IsWindows()
+                ? $@"host: serving named pipe \\.\pipe\{endpoint}"
+                : $"host: serving UDS {endpoint}";
             process.OutputDataReceived += (_, e) => LogLine(e.Data);
-            process.ErrorDataReceived += (_, e) => LogLine(e.Data);
+            process.ErrorDataReceived += (_, e) =>
+            {
+                LogLine(e.Data);
+                if (e.Data == readyLine)
+                {
+                    System.Threading.Interlocked.Exchange(ref namedReady, 1);
+                }
+            };
             process.Start();
-            DesktopLog.Write($"launch host pid={process.Id} workspace={workspaceRoot} pipe={pipeName} mcp={(McpConfigStore.ConfiguredPath ?? "none")}");
+            DesktopLog.Write($"launch host pid={process.Id} workspace={workspaceRoot} endpoint={endpoint}");
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             lock (Started)
@@ -207,17 +274,17 @@ public static class AgentHostLauncher
 
             for (var attempt = 0; attempt < 40; attempt++)
             {
-                if (PipeExists(pipeName))
-                {
-                    message = "已启动本地宿主";
-                    DesktopLog.Write($"host ready pipe={pipeName}");
-                    return true;
-                }
                 if (process.HasExited)
                 {
-                    DesktopLog.Write($"host exited early code={process.ExitCode} pipe={pipeName}");
+                    DesktopLog.Write($"host exited early code={process.ExitCode} endpoint={endpoint}");
                     message = $"本地宿主启动后立即退出（code {process.ExitCode}）";
                     return false;
+                }
+                if (EndpointExists(endpoint) && (profilePath is null || System.Threading.Volatile.Read(ref namedReady) == 1))
+                {
+                    message = "已启动本地宿主";
+                    DesktopLog.Write($"host ready endpoint={endpoint}");
+                    return true;
                 }
                 System.Threading.Thread.Sleep(150);
             }

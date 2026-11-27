@@ -1438,6 +1438,10 @@ pub struct TaskAnchorView {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskContinuationView {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub comparison_failures: Vec<crate::ComparisonObservation>,
+    #[serde(default)]
+    pub additional_comparison_cases: usize,
     pub workspace_revision: u64,
     pub next_action_needs_review: bool,
     pub recent_edits: Vec<ContinuationEdit>,

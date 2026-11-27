@@ -16,11 +16,14 @@ from urllib.parse import urlsplit
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 from terminal_bench_pilot.credential_relay import CredentialRelay, inspect_attempt_ledger
+from product_trial import route_totals
 
 
 COMPLETED = b'data: ' + json.dumps({'type': 'response.completed', 'response': {
     'usage': {'input_tokens': 3, 'output_tokens': 2,
-        'input_tokens_details': {'cached_tokens': 1}}}}).encode() + b'\n\n'
+        'input_tokens_details': {'cached_tokens': 1},
+        'opencode': {'billing_source': 'go', 'allowance': '0.0042'},
+        'cost': 0.008}}}).encode() + b'\n\n'
 FAILED = b'data: ' + json.dumps({'type': 'error', 'code': 'request_timeout',
     'message': 'stream disconnected before completion: stream closed before response.completed'}).encode() + b'\n\n'
 
@@ -140,13 +143,17 @@ class AttemptLedgerTests(unittest.TestCase):
             self.assertEqual(admitted[0]['output_tokens_reserved'], 16)
             self.assertFalse(admitted[0]['may_resume'])
             relay.close()
-            state = inspect_attempt_ledger(root / 'ledger.jsonl')
+            state = inspect_attempt_ledger(root / 'ledger.jsonl', include_attempts=True)
             self.assertTrue(state['usage_complete'])
             self.assertEqual(state['input_tokens_committed'], 3)
             self.assertEqual(state['cached_input_tokens_committed'], 1)
             self.assertEqual(state['output_tokens_committed'], 2)
             self.assertEqual(state['input_tokens_reserved'], 0)
             self.assertFalse(state['may_resume'])
+            totals = route_totals({'attempts': state['attempt_records']})
+            self.assertEqual(totals['go']['allowance'], '0.0042')
+            self.assertEqual(totals['go']['cash'], '0.008')
+            self.assertEqual(totals['go']['cache_hits'], 1)
             content = (root / 'ledger.jsonl').read_text()
             for private in ('PRIVATE_SYNTHETIC_PROMPT', relay.token, 'local_tool', 'Authorization'):
                 self.assertNotIn(private, content)

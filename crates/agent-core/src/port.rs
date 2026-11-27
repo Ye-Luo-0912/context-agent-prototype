@@ -457,6 +457,8 @@ pub trait CorePort: Send + Sync {
     /// Read-only durable journal cursor for live-only events. A live sink
     /// repeats this cursor and cannot consume a recoverable sequence number.
     fn event_sequence(&self) -> u64;
+    /// Capture an event cursor whose prefix has crossed the journal barrier.
+    async fn checkpoint_event_sequence(&self) -> AgentResult<u64>;
 
     async fn start(&self) -> AgentResult<()>;
 
@@ -603,6 +605,10 @@ impl CorePort for CoreAuthority {
 
     fn event_sequence(&self) -> u64 {
         CoreAuthority::event_sequence(self)
+    }
+
+    async fn checkpoint_event_sequence(&self) -> AgentResult<u64> {
+        CoreAuthority::checkpoint_event_sequence(self).await
     }
 
     async fn start(&self) -> AgentResult<()> {

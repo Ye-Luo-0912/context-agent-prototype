@@ -247,6 +247,7 @@ fn idle_checkpoint_payload() -> Vec<u8> {
             run_id: RunId::new(),
             created_at_ms: 1,
             provider_profile_digest: String::new(),
+            system_policy_pin: None,
         },
         tasks: agent_runtime::TaskManagerSnapshot {
             tasks: Vec::new(),

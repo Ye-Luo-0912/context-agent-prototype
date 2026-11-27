@@ -108,6 +108,7 @@ fn checkpoint(fixture: &NativeFixture, state: ExecutionState) -> RuntimeCheckpoi
             run_id: fixture.run,
             created_at_ms: 1,
             provider_profile_digest: String::new(),
+            system_policy_pin: None,
             task_workspace_binding: None,
         },
         tasks: agent_runtime::TaskManagerSnapshot {

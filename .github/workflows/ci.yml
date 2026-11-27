@@ -224,11 +224,13 @@ jobs:
       - name: Cache cargo artifacts
         uses: Swatinem/rust-cache@v2
 
-      - name: Build the debug host (N8 cross-binary chain)
-        run: cargo build -p agent-host
+      - name: Build the debug host and CLI (cross-binary chain)
+        run: cargo build -p agent-host -p agent-tui --bin agent-host --bin agent-session
 
       - name: dotnet build (Agent.Desktop)
         run: dotnet build apps/Agent.Desktop/Agent.Desktop.csproj
 
       - name: dotnet test (Agent.Client.Tests)
+        env:
+          AGENT_REQUIRE_OPERATOR_TAKEOVER_TEST: "1"
         run: dotnet test clients/dotnet/Agent.Client.Tests/Agent.Client.Tests.csproj

@@ -10,9 +10,13 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agent_compose::operator_session::{
+    OperatorRuntime, compose_operator_session, configure_operator_autonomy,
+};
+use agent_compose::operator_settings::Settings;
 use agent_compose::{
-    ComposeConfig, ContextPolicy, HostToolPolicyRegistry, ModelSelection, SystemPolicy,
-    build_context_engine, compose_with_system_policy, maintenance_budget_from_env,
+    ComposeConfig, ComposedRuntime, ContextPolicy, HostToolPolicyRegistry, ModelSelection,
+    SystemPolicy, build_context_engine, compose_with_system_policy, maintenance_budget_from_env,
     try_maintenance_transport_from_env, try_model_from_env,
 };
 use agent_core::{ApprovalBroker, InteractiveApprovalGate, PolicyApprovalGate, TaskApprovalGate};
@@ -39,7 +43,9 @@ struct Args {
     session: Option<String>,
     isolated: bool,
     sessions_root: Option<std::path::PathBuf>,
+    settings: Option<std::path::PathBuf>,
     list_sessions: bool,
+    review_session: Option<String>,
     search_sessions: Option<String>,
     sessions_after: Option<String>,
     cargo_test_targets: Vec<CargoIntegrationTarget>,
@@ -68,7 +74,9 @@ fn parse_args() -> anyhow::Result<Args> {
         session: None,
         isolated: false,
         sessions_root: None,
+        settings: None,
         list_sessions: false,
+        review_session: None,
         search_sessions: None,
         sessions_after: None,
         cargo_test_targets: Vec::new(),
@@ -96,7 +104,17 @@ fn parse_args() -> anyhow::Result<Args> {
                 args.sessions_root =
                     Some(iter.next().context("--sessions-root needs a path")?.into());
             }
+            "--settings" if args.settings.is_none() => {
+                args.settings = Some(
+                    iter.next()
+                        .context("--settings needs an operator profile")?
+                        .into(),
+                );
+            }
             "--list-sessions" if !args.list_sessions => args.list_sessions = true,
+            "--review-session" if args.review_session.is_none() => {
+                args.review_session = Some(iter.next().context("--review-session needs a name")?);
+            }
             "--search-sessions" if args.search_sessions.is_none() => {
                 args.search_sessions =
                     Some(iter.next().context("--search-sessions needs a query")?);
@@ -151,8 +169,9 @@ fn parse_args() -> anyhow::Result<Args> {
     if args.pipe.is_some() && args.socket.is_some() {
         anyhow::bail!("choose one endpoint: --pipe (Windows) or --socket (Unix)");
     }
-    let discovery = args.list_sessions || args.search_sessions.is_some();
-    if discovery && !args.cargo_test_targets.is_empty() {
+    let discovery =
+        args.list_sessions || args.search_sessions.is_some() || args.review_session.is_some();
+    if discovery && args.review_session.is_none() && !args.cargo_test_targets.is_empty() {
         anyhow::bail!("--cargo-test is a runtime option");
     }
     if discovery
@@ -163,16 +182,37 @@ fn parse_args() -> anyhow::Result<Args> {
     {
         anyhow::bail!("session discovery cannot be combined with opening a Runtime");
     }
-    if args.list_sessions && args.search_sessions.is_some()
+    if (args.list_sessions as u8
+        + args.search_sessions.is_some() as u8
+        + args.review_session.is_some() as u8)
+        > 1
         || args.sessions_after.is_some() && args.search_sessions.is_none()
     {
-        anyhow::bail!("choose --list-sessions or --search-sessions [--sessions-after CURSOR]");
+        anyhow::bail!(
+            "choose --list-sessions, --search-sessions [--sessions-after CURSOR], or --review-session"
+        );
     }
     if args.sessions_root.is_some() && args.session.is_none() && !discovery {
         anyhow::bail!("--sessions-root requires a session name or discovery command");
     }
     if args.isolated && args.session.is_none() {
         anyhow::bail!("--isolated requires --session");
+    }
+    if args.settings.is_some() {
+        anyhow::ensure!(
+            args.session.is_some() && !discovery && !args.restore_latest,
+            "--settings requires an existing named session"
+        );
+        anyhow::ensure!(
+            args.sessions_root.is_none()
+                && args.context_policy.is_none()
+                && args.system_policy_file.is_none()
+                && args.max_rounds.is_none()
+                && args.cargo_test_targets.is_empty()
+                && args.mcp_config.is_none()
+                && args.plugins_root.is_none(),
+            "session storage, model bounds and tools come from the selected operator profile"
+        );
     }
     Ok(args)
 }
@@ -189,14 +229,8 @@ fn named_session_home(args: &Args) -> anyhow::Result<std::path::PathBuf> {
     if let Some(home) = &args.sessions_root {
         return Ok(home.clone());
     }
-    #[cfg(windows)]
-    let home = std::env::var_os("LOCALAPPDATA");
-    #[cfg(unix)]
-    let home = std::env::var_os("HOME");
-    Ok(std::path::PathBuf::from(
-        home.context("set --sessions-root to an absolute operator-owned directory")?,
-    )
-    .join(".focus-agent-sessions"))
+    agent_compose::sessions::default_session_home()
+        .context("set --sessions-root to an absolute operator-owned directory")
 }
 
 fn named_session_endpoint(
@@ -231,23 +265,18 @@ fn default_endpoint(workspace_root: &std::path::Path) -> LocalEndpoint {
     LocalEndpoint::UnixSocket(agent_host::default_socket_path_for(workspace_root))
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<()> {
     // The re-entered host-death watchdog (PROCESS-01) must not run normal
     // startup; because this binary dispatches on the marker, arming the
     // Unix containment for the tool dispatcher below is legitimate.
     if agent_process::watchdog::run_if_armed_and_exit() {
         return Ok(());
     }
-    real_main().await
-}
-
-async fn real_main() -> anyhow::Result<()> {
     if std::env::args().skip(1).eq(["--help"]) {
         println!(
             "Usage: agent-host [--workdir PATH] [--pipe NAME | --socket PATH]\n\
-             Session: --session NAME [--isolated] [--sessions-root PATH]\n\
-             Discovery: --list-sessions | --search-sessions QUERY [--sessions-after CURSOR]\n\
+             Session: --session NAME [--isolated] [--sessions-root PATH | --settings PATH]\n\
+             Discovery: --list-sessions | --search-sessions QUERY [--sessions-after CURSOR] | --review-session NAME\n\
              Verification: --cargo-test PACKAGE:TARGET (repeatable)\n\
              Runtime: --read-only --restore-latest --context-policy append|rolling|dynamic|service --system-policy-file PATH\n\
              Limits and capabilities: --max-rounds COUNT --mcp-config PATH --plugins-root PATH"
@@ -255,10 +284,53 @@ async fn real_main() -> anyhow::Result<()> {
         return Ok(());
     }
     let args = parse_args()?;
+    let settings = args.settings.as_deref().map(Settings::load).transpose()?;
+    if let Some(settings) = &settings {
+        if let Some(requested) = &args.workdir {
+            anyhow::ensure!(
+                requested.canonicalize()? == settings.workspace,
+                "the operator profile is for a different workspace"
+            );
+        }
+        // Apply the explicit provider profile before this binary starts Tokio
+        // or creates any other thread that can read the environment.
+        for (key, value) in settings.environment_plan()? {
+            unsafe { std::env::set_var(key, value) };
+        }
+    }
+    let mut builder = tokio::runtime::Builder::new_multi_thread();
+    if cfg!(all(windows, debug_assertions)) {
+        builder.thread_stack_size(8 * 1024 * 1024);
+    }
+    builder
+        .enable_all()
+        .build()?
+        .block_on(real_main(args, settings))
+}
+
+async fn real_main(args: Args, settings: Option<Settings>) -> anyhow::Result<()> {
+    if let Some(settings) = settings {
+        return serve_operator_session(&args, settings).await;
+    }
     let root = args
         .workdir
         .clone()
         .unwrap_or(std::env::current_dir().context("current directory")?);
+    if let Some(name) = &args.review_session {
+        let session = agent_compose::sessions::NamedSession::inspect(
+            &root,
+            &named_session_home(&args)?,
+            name,
+        )
+        .await?;
+        let recipes = VerificationRecipes::discover_without_processes(&root)?
+            .with_cargo_integration_targets(&args.cargo_test_targets)
+            .map_err(anyhow::Error::msg)?;
+        let report =
+            agent_compose::sessions::review::read(&session, Default::default(), recipes).await?;
+        println!("{}", serde_json::to_string(&report)?);
+        return Ok(());
+    }
     if args.list_sessions {
         let sessions =
             agent_compose::sessions::NamedSession::list(&root, &named_session_home(&args)?).await?;
@@ -335,15 +407,28 @@ async fn real_main() -> anyhow::Result<()> {
         .is_some_and(|plan| plan.has_autonomous_budget())
     {
         anyhow::bail!(
-            "the session carries an autonomous budget; resume with agent-session and its operator settings"
+            "the session carries an autonomous budget; reopen with its original operator --settings"
         );
     }
+    let system_policy = if let Some(pin) = plan
+        .as_ref()
+        .and_then(|plan| plan.checkpoint.as_ref())
+        .and_then(|saved| saved.run_metadata.system_policy_pin)
+    {
+        anyhow::ensure!(
+            system_policy.digest() == pin,
+            "load the system policy version bound to this session"
+        );
+        system_policy.pin_to_checkpoints()
+    } else {
+        system_policy
+    };
     let workspace = match &plan {
         Some(plan) => plan.open_workspace().await?,
         None => Workspace::open(&root).await?,
     };
     let resume = plan.and_then(|plan| plan.checkpoint);
-    let single = named
+    let _single = named
         .is_none()
         .then(|| SingleInstance::acquire(workspace.state_dir()))
         .transpose()?;
@@ -532,14 +617,6 @@ async fn real_main() -> anyhow::Result<()> {
         eprintln!("host: restored {}", resolved.display());
     }
 
-    let handle = composed.handle().clone();
-    let registry = WorkControlSessionRegistry::new(handle.run_id());
-    let profile = negotiated_profile()?;
-    eprintln!(
-        "host: negotiated profile schema digest {}",
-        session_schema_digest_hex()
-    );
-
     // F5: the effective run configuration this host applied. Every value is
     // the one in force — the round budget is reported from the kernel's own
     // live authority in the snapshot, and an unset maintenance token ceiling
@@ -560,6 +637,85 @@ async fn real_main() -> anyhow::Result<()> {
         read_only: args.read_only,
     };
 
+    let endpoint = named.as_ref().map_or_else(
+        || resolve_endpoint(&args, &root),
+        |session| named_session_endpoint(&args, session),
+    );
+    serve_composed(composed, endpoint, broker, gate, run_config).await
+}
+
+async fn serve_operator_session(args: &Args, settings: Settings) -> anyhow::Result<()> {
+    use agent_compose::sessions::NamedSession;
+
+    let name = args.session.as_deref().expect("validated session name");
+    let session = NamedSession::inspect(&settings.workspace, &settings.state_dir, name).await?;
+    anyhow::ensure!(
+        session.state_dir().is_dir(),
+        "the named session has no saved task"
+    );
+    let _lock = session.acquire()?;
+    let plan = session.plan(args.isolated).await?;
+    anyhow::ensure!(
+        plan.checkpoint.is_some(),
+        "the named session has no verified checkpoint"
+    );
+    let system_policy = settings.system_policy(plan.checkpoint.as_ref())?;
+    let broker = ApprovalBroker::new();
+    let gate = Arc::new(InteractiveApprovalGate::new(broker.clone()));
+    let approval: Arc<dyn agent_contracts::ApprovalGate> = if args.read_only {
+        Arc::new(PolicyApprovalGate::read_only())
+    } else {
+        gate.clone()
+    };
+    let OperatorRuntime {
+        runtime: composed,
+        provider_profile_digest,
+        prompt_cache_mode,
+        ..
+    } = compose_operator_session(&settings, approval, Some(&plan), system_policy).await?;
+    let _events = composed.subscribe();
+    composed.instance.start().await?;
+    configure_operator_autonomy(&composed, &settings, true, None).await?;
+    session
+        .boot(&composed.instance, &composed.workspace, plan.checkpoint)
+        .await?;
+
+    let maintenance_budget = maintenance_budget_from_env()?;
+    let run_config = agent_runtime::HostRunConfig {
+        context_policy: settings.context,
+        max_model_rounds_from_cli: true,
+        maintenance_max_calls_per_maintain: u32::try_from(
+            maintenance_budget.max_calls_per_maintain,
+        )
+        .unwrap_or(u32::MAX),
+        maintenance_max_tokens_per_maintain: (maintenance_budget.max_tokens_per_maintain
+            != u64::MAX)
+            .then_some(maintenance_budget.max_tokens_per_maintain),
+        maintenance_timeout_secs: agent_compose::maintenance_timeout_secs_from_env()?,
+        provider_profile_digest,
+        prompt_cache_mode,
+        read_only: args.read_only,
+    };
+    let endpoint = named_session_endpoint(args, &session);
+    serve_composed(composed, endpoint, broker, gate, run_config).await
+}
+
+async fn serve_composed(
+    composed: ComposedRuntime,
+    endpoint: LocalEndpoint,
+    broker: Arc<ApprovalBroker>,
+    gate: Arc<InteractiveApprovalGate>,
+    run_config: agent_runtime::HostRunConfig,
+) -> anyhow::Result<()> {
+    let read_only = run_config.read_only;
+    let handle = composed.handle().clone();
+    let registry = WorkControlSessionRegistry::new(handle.run_id());
+    let profile = negotiated_profile()?;
+    eprintln!(
+        "host: negotiated profile schema digest {}",
+        session_schema_digest_hex()
+    );
+
     let plane = HostPlane {
         profile,
         handle,
@@ -573,13 +729,9 @@ async fn real_main() -> anyhow::Result<()> {
         run_config: Some(run_config),
     };
     let stop = Arc::new(AtomicBool::new(false));
-    let endpoint = named.as_ref().map_or_else(
-        || resolve_endpoint(&args, &root),
-        |session| named_session_endpoint(&args, session),
-    );
     let server = HostServer {
         endpoint: endpoint.clone(),
-        read_only: args.read_only,
+        read_only,
         stop: Arc::clone(&stop),
     };
 
@@ -619,7 +771,6 @@ async fn real_main() -> anyhow::Result<()> {
         .join()
         .map_err(|_| anyhow::anyhow!("host serve thread panicked"))?;
     serve_result?;
-    drop(single);
     composed_shutdown?;
     Ok(())
 }

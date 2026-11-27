@@ -237,6 +237,12 @@ pub struct ToolExecutionFacts {
     verification: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     verification_probe: Option<VerificationProbe>,
+    /// Project inventory observed equal before and after a native test.
+    /// Used for offline source comparison, never for approval or PASS reuse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    verification_source_digest: Option<Box<crate::ContentDigest>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    comparison: Option<Box<crate::comparison::MeasuredComparison>>,
     /// Optional catalog description for interpreting a multi-recipe result.
     /// Separate from fault identity, coverage, permissions and acceptance.
     #[serde(
@@ -499,6 +505,42 @@ impl ToolExecutionFacts {
 
     pub fn verification_probe(&self) -> Option<&VerificationProbe> {
         self.verification_probe.as_ref()
+    }
+
+    pub fn with_verification_source_digest(mut self, digest: Option<crate::ContentDigest>) -> Self {
+        self.verification_source_digest = digest.map(Box::new);
+        self
+    }
+
+    pub fn verification_source_digest(&self) -> Option<crate::ContentDigest> {
+        self.verification_source_digest.as_deref().copied()
+    }
+
+    pub fn with_comparison_cases(
+        mut self,
+        cases: Vec<crate::ComparisonCase>,
+        baseline: Option<crate::ContentDigest>,
+    ) -> Self {
+        if !cases.is_empty()
+            && cases.len() <= crate::MAX_COMPARISON_CASES
+            && cases.iter().all(|c| c.is_valid())
+        {
+            self.comparison = Some(Box::new(crate::comparison::MeasuredComparison {
+                cases,
+                baseline,
+            }));
+        }
+        self
+    }
+
+    pub fn comparison_cases(&self) -> &[crate::ComparisonCase] {
+        self.comparison
+            .as_deref()
+            .map_or(&[], |m| m.cases.as_slice())
+    }
+
+    pub fn comparison_baseline(&self) -> Option<crate::ContentDigest> {
+        self.comparison.as_deref().and_then(|m| m.baseline)
     }
 
     pub fn with_verification_purpose(mut self, purpose: &str) -> Self {

@@ -23,6 +23,10 @@ use crate::{
 };
 
 pub const VERIFY_RUN_TOOL_NAME: &str = "verify.run";
+pub(crate) const VERIFICATION_CASES_ENV: &str = "AGENT_VERIFICATION_CASES";
+const NODE_COMPARISON_ID: &str = "node.compare";
+const NODE_COMPARISON_SCRIPT: &str = include_str!("node_comparison.cjs");
+pub(crate) const VERIFICATION_BASELINE_ENV: &str = "AGENT_VERIFICATION_BASELINE";
 pub const MAX_VERIFICATION_RECIPES: usize = 16;
 const MAX_RECIPE_ID_BYTES: usize = 96;
 const MAX_RECIPE_DESCRIPTION_BYTES: usize = agent_contracts::MAX_VERIFICATION_RECIPE_PURPOSE_BYTES;
@@ -182,6 +186,10 @@ pub struct VerificationRecipe {
     /// generated output is confined to ignored/runtime paths. General test
     /// runners default false and keep conservative Unknown invalidation.
     pub source_read_only: bool,
+    /// Supply bounded model-selected cases as data to this read-only recipe.
+    /// The host still fixes the executable, arguments and working directory.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub accepts_cases: bool,
     /// Explicit source inputs for exact recipes. Empty is valid for a
     /// workspace-independent probe such as `compiler --version`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -217,6 +225,50 @@ pub struct VerificationRecipe {
 }
 
 impl VerificationRecipe {
+    /// The product entry opts a Node project into this fixed verifier. Project
+    /// files and model arguments cannot supply its program or command line.
+    pub fn node_comparison() -> Option<Self> {
+        let sandbox = if cfg!(windows) {
+            VerificationSandbox::WindowsOfflineReadConfined
+        } else if cfg!(all(
+            target_os = "linux",
+            any(target_arch = "x86_64", target_arch = "aarch64")
+        )) {
+            VerificationSandbox::LinuxOfflineReadConfined
+        } else {
+            return None;
+        };
+        let mut recipe = Self::new(
+            NODE_COMPARISON_ID,
+            "Compare selected Node inputs with the Task baseline; use concrete cases and rerun failed assertions after edits.",
+            "node-compare-v4",
+            vec![
+                "node".into(),
+                "--permission".into(),
+                // The trusted driver starts the sandboxed workers. Their own
+                // flags leave worker creation disabled in project code.
+                "--disable-warning=SecurityWarning".into(),
+                "--allow-worker".into(),
+                "--allow-fs-read=*".into(),
+                // Both trees are verified copies. The loader need not
+                // enumerate their parent directories in the sandbox.
+                "--preserve-symlinks".into(),
+                "--preserve-symlinks-main".into(),
+                "--eval".into(),
+                NODE_COMPARISON_SCRIPT.into(),
+            ],
+        ).expect("packaged Node comparison recipe");
+        recipe.sandbox = sandbox;
+        recipe.source_read_only = true;
+        recipe.accepts_cases = true;
+        recipe.timeout_ms = 35_000;
+        Some(recipe)
+    }
+
+    pub fn uses_project_baseline(&self) -> bool {
+        self.id == NODE_COMPARISON_ID && Self::node_comparison().as_ref() == Some(self)
+    }
+
     pub(crate) fn check_fixtures(&self, workspace: &Workspace) -> agent_contracts::AgentResult<()> {
         for path in &self.prerequisites.workspace_fixtures {
             let ready = workspace
@@ -296,6 +348,7 @@ impl VerificationRecipe {
             revision: revision.into(),
             reuse: VerificationReuse::TaskScoped,
             source_read_only: false,
+            accepts_cases: false,
             coverage_domain: None,
             exact_inputs: Vec::new(),
             exact_workspace_snapshot: false,
@@ -400,6 +453,16 @@ impl VerificationRecipe {
                 "ExactCurrentWorld verification recipes must assert source_read_only".into(),
             );
         }
+        if self.accepts_cases
+            && (self.reuse != VerificationReuse::TaskScoped
+                || !self.source_read_only
+                || self
+                    .env
+                    .keys()
+                    .any(|name| name.eq_ignore_ascii_case(VERIFICATION_CASES_ENV)))
+        {
+            return Err("verification cases require a source-read-only task-scoped recipe and a reserved cases environment key".into());
+        }
         if self.exact_workspace_snapshot
             && (self.reuse != VerificationReuse::ExactCurrentWorld || !self.source_read_only)
         {
@@ -436,7 +499,7 @@ impl VerificationRecipe {
                 "verification recipe argv entries must contain 1..=16384 characters".into(),
             );
         }
-        if self.env.len() > 64
+        if self.env.len() + usize::from(self.accepts_cases) > 64
             || self.env.iter().any(|(key, value)| {
                 key.is_empty() || key.len() > 256 || value.chars().count() > 16_384
             })
@@ -666,10 +729,7 @@ impl VerificationRecipes {
         &self.domains
     }
 
-    pub(crate) fn fault_probe(
-        &self,
-        recipe: &VerificationRecipe,
-    ) -> agent_contracts::VerificationProbe {
+    pub fn fault_probe(&self, recipe: &VerificationRecipe) -> agent_contracts::VerificationProbe {
         let domain = recipe
             .coverage_domain
             .as_deref()
@@ -763,7 +823,27 @@ impl VerificationRecipes {
     }
 
     pub fn discover(workspace: &Workspace) -> Result<Self, VerificationDiscoveryError> {
-        Self::discover_with_python_envs(workspace, &[PYTHON_EXECUTABLE_ENV])
+        Self::discover_at(workspace.root())
+    }
+
+    /// Inspect a project before creating a workspace store or starting an agent.
+    pub fn discover_at(root: &Path) -> Result<Self, VerificationDiscoveryError> {
+        Self::discover_project(root, || {
+            resolve_python_interpreter(&[PYTHON_EXECUTABLE_ENV]).map(Some)
+        })
+    }
+
+    /// Discover definitions whose catalog can be rebuilt from files alone.
+    /// Offline review keeps recorded receipts for tools requiring a probe.
+    pub fn discover_without_processes(root: &Path) -> Result<Self, VerificationDiscoveryError> {
+        let mut recipes = Self::discover_project(root, || Ok(None))?.recipes;
+        if root.join("package.json").is_file()
+            && recipes.len() < MAX_VERIFICATION_RECIPES
+            && let Some(recipe) = VerificationRecipe::node_comparison()
+        {
+            recipes.push(recipe);
+        }
+        Self::new(recipes).map_err(VerificationDiscoveryError::InvalidCatalog)
     }
 
     /// Caller-configured discovery without weakening the probe. This exists
@@ -791,7 +871,16 @@ impl VerificationRecipes {
     where
         F: FnOnce() -> Result<crate::PythonInterpreter, PythonInterpreterError>,
     {
-        let root = workspace.root();
+        Self::discover_project(workspace.root(), || resolve_python().map(Some))
+    }
+
+    fn discover_project<F>(
+        root: &Path,
+        resolve_python: F,
+    ) -> Result<Self, VerificationDiscoveryError>
+    where
+        F: FnOnce() -> Result<Option<crate::PythonInterpreter>, PythonInterpreterError>,
+    {
         let mut recipes = Vec::new();
         if root.join("Cargo.toml").is_file() {
             push_recipe(
@@ -856,19 +945,19 @@ impl VerificationRecipes {
                 recipes.push(recipe);
             }
         }
-        if root.join("pyproject.toml").is_file()
+        if (root.join("pyproject.toml").is_file()
             || root.join("pytest.ini").is_file()
-            || root.join("setup.cfg").is_file()
-        {
-            let python = resolve_python().map_err(VerificationDiscoveryError::PythonInterpreter)?;
-            if let Ok(recipe) = VerificationRecipe::new(
+            || root.join("setup.cfg").is_file())
+            && let Some(python) =
+                resolve_python().map_err(VerificationDiscoveryError::PythonInterpreter)?
+            && let Ok(recipe) = VerificationRecipe::new(
                 "python.pytest",
                 "Run the Python test suite with pytest",
                 "python-pytest-v2",
                 python.command_argv(["-m", "pytest"]),
-            ) {
-                recipes.push(recipe);
-            }
+            )
+        {
+            recipes.push(recipe);
         }
         if root.join("CMakeLists.txt").is_file() {
             push_recipe(
@@ -1269,7 +1358,10 @@ fn push_recipe<const N: usize>(
 }
 
 fn package_test_scripts(root: &Path) -> Option<serde_json::Map<String, serde_json::Value>> {
-    let file = std::fs::File::open(root.join("package.json")).ok()?;
+    let file = agent_workspace::ConfinedDir::open_root(root)
+        .ok()?
+        .child_file(std::ffi::OsStr::new("package.json"))
+        .ok()?;
     let mut bytes = Vec::new();
     file.take(MAX_PACKAGE_JSON_BYTES + 1)
         .read_to_end(&mut bytes)
@@ -1303,21 +1395,20 @@ fn literal_node_test_paths(
         return None;
     }
     let paths: Vec<_> = argv.collect();
-    if paths.is_empty()
-        || paths.iter().any(|path| {
-            path.starts_with('-')
-                || !path
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || b"/_.-".contains(&byte))
-                || path
-                    .split('/')
-                    .any(|part| part.is_empty() || matches!(part, "." | ".."))
-                || !matches!(
-                    Path::new(path).extension().and_then(|ext| ext.to_str()),
-                    Some("js" | "cjs" | "mjs")
-                )
-        })
-    {
+    // An empty file list is Node's own project-wide test discovery.
+    if paths.iter().any(|path| {
+        path.starts_with('-')
+            || !path
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"/_.-".contains(&byte))
+            || path
+                .split('/')
+                .any(|part| part.is_empty() || matches!(part, "." | ".."))
+            || !matches!(
+                Path::new(path).extension().and_then(|ext| ext.to_str()),
+                Some("js" | "cjs" | "mjs")
+            )
+    }) {
         return None;
     }
     Some(paths.into_iter().map(str::to_owned).collect())
@@ -1327,6 +1418,7 @@ fn literal_node_test_paths(
 #[test]
 fn native_node_test_preserves_package_manager_lifecycle_and_arguments() {
     for script in [
+        serde_json::json!({"test":"node --test", "pretest":"node prepare.js"}),
         serde_json::json!({"test":"node --test tests/a.cjs", "posttest":"node cleanup.js"}),
         serde_json::json!({"test":"node --test tests/a.cjs && node extra.js"}),
         serde_json::json!({"test":"node --test ../tests/a.cjs"}),
@@ -1334,6 +1426,11 @@ fn native_node_test_preserves_package_manager_lifecycle_and_arguments() {
     ] {
         assert!(literal_node_test_paths(script.as_object().unwrap()).is_none());
     }
+    let discovery = serde_json::json!({"test":"node --test"});
+    assert_eq!(
+        literal_node_test_paths(discovery.as_object().unwrap()),
+        Some(Vec::new())
+    );
     let scripts =
         serde_json::json!({"test":"node --test tests/public.test.cjs tests/extra.test.mjs"});
     assert_eq!(

@@ -14,6 +14,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+const FIXED_INSTRUCTION: &str = "Complete report.md with the header and tail. Check the approved note if available and summarize the result.";
+
 struct Server {
     endpoint: String,
     calls: Arc<AtomicUsize>,
@@ -31,6 +33,7 @@ impl Server {
         let release = Arc::new(AtomicBool::new(false));
         let stop = Arc::new(AtomicBool::new(false));
         let sessions = Arc::new(Mutex::new(Vec::new()));
+        let resumed_reads = Arc::new(AtomicUsize::new(0));
         let captured = sessions.clone();
         let (count, gate, ending) = (calls.clone(), release.clone(), stop.clone());
         let join = std::thread::spawn(move || {
@@ -38,8 +41,12 @@ impl Server {
             while !ending.load(Ordering::SeqCst) {
                 match listener.accept() {
                     Ok((mut stream, _)) => {
-                        let (count, gate, sessions) =
-                            (count.clone(), gate.clone(), captured.clone());
+                        let (count, gate, sessions, resumed_reads) = (
+                            count.clone(),
+                            gate.clone(),
+                            captured.clone(),
+                            resumed_reads.clone(),
+                        );
                         workers.push(std::thread::spawn(move|| {
                         stream.set_nonblocking(false).unwrap();stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();let mut header=Vec::new();
                         while !header.ends_with(b"\r\n\r\n") {let mut byte=[0];if stream.read_exact(&mut byte).is_err(){return;}header.push(byte[0]);assert!(header.len()<16384);}
@@ -66,13 +73,16 @@ impl Server {
                         }
                         let round=count.fetch_add(1,Ordering::SeqCst);
                         if gate_second&&round==1 {let deadline=Instant::now()+Duration::from_secs(20);while !gate.load(Ordering::SeqCst)&&Instant::now()<deadline {std::thread::sleep(Duration::from_millis(5));}}
+                        let fixed=request.to_string().contains(FIXED_INSTRUCTION) && !gate_second && gate.load(Ordering::SeqCst);
                         let long_horizon=request.to_string().contains("LONG_HORIZON_TEST");let long_fault=long_horizon&&round==63;
                         let process_probe=request.to_string().contains("PROCESS_LAUNCH_TEST");let transport_fault=request.to_string().contains("TRANSPORT_FAULT_TEST");let verified_goal=request.to_string().contains("VERIFIED_GOAL_TEST");let retry_three=request.to_string().contains("RETRY_THREE_TEST");let chat_format=request.to_string().contains("CHAT_FORMAT_REGENERATION_TEST");let decision_round=if retry_three {round.saturating_sub(3)}else if chat_format {round.saturating_sub(1)}else if long_horizon&&round>63 {round-1}else{round};let goal_round=if long_horizon {decision_round.saturating_sub(128)}else{decision_round};let action=if long_horizon&&decision_round<128 {Some(("fs_write",json!({"path":"report.md","content":format!("checkpoint-{decision_round}\n")})))}else if verified_goal {match goal_round {
                             0=>Some(("fs_write",json!({"path":"report.md","content":"HEADER\nTAIL\n"}))),
                             1=>Some(("verify_run",json!({"recipe_id":"direct.exact"}))),
                             2=>{let text=request.to_string();let start=text.rfind("artifact://v1/").expect("real verification artifact");let reference=text[start..].chars().take_while(|c|c.is_ascii_alphanumeric()||":/_-".contains(*c)).collect::<String>();Some(("task_complete",json!({"summary":"The exact goal file passed trusted verification","artifacts":[reference],"verification_refs":[reference],"final_output_ref":reference})))},
                             _=>None,
-                        }}else{match round {
+                        }}else if fixed {
+                            (resumed_reads.fetch_add(1,Ordering::SeqCst)==0).then(||("fs_read",json!({"path":"approved.txt"})))
+                        }else{match round {
                             0 if process_probe=>Some(("process_run",json!({"argv":tool_runtime::resolve_python_interpreter(&[]).unwrap().command_argv(["-B".to_owned(),"-c".into(),"print(\"CHILD_OK\")".into()]),"inherit_env":false,"timeout_ms":2000}))),
                             0=>Some(("fs_write",json!({"path":"report.md","content":"HEADER\n"}))),
                             1 if transport_fault=>Some(("fs_write",json!({"path":"report.md","content":"HEADER\n"}))),
@@ -83,7 +93,13 @@ impl Server {
                         if (transport_fault && round==0) || (retry_three && round<3) || long_fault {events.push(json!({"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","call_id":"partial-must-not-run","name":"fs_write","arguments":json!({"path":"report.md","content":"BAD_PARTIAL"}).to_string()}}));}
                         else if unknown_format && round==0 {events.push(json!({"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","call_id":"bad-format","name":"fs_write","arguments":"{invalid"}}));}
                         else if let Some((name,args))=action {events.push(json!({"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","call_id":format!("action-{round}"),"name":name,"arguments":args.to_string()}}));}
-                        else {events.push(json!({"type":"response.output_text.delta","output_index":0,"delta":"Delivered for operator review."}));}
+                        else {
+                            let answer=if fixed {
+                                assert!(request.to_string().contains("Approved note: reconcile the tail."), "resumed model did not receive the new evidence");
+                                "Reviewed the approved note and delivered the report."
+                            }else{"Delivered for operator review."};
+                            events.push(json!({"type":"response.output_text.delta","output_index":0,"delta":answer}));
+                        }
                         if (transport_fault && round==0) || (retry_three && round<3) || long_fault {} else if unknown_format && round==0 {events.push(json!({"type":"response.completed","response":{"id":"unknown-format"}}));}else {events.push(json!({"type":"response.completed","response":{"id":format!("response-{round}"),"usage":{"input_tokens":50,"output_tokens":20,"input_tokens_details":{"cached_tokens":0}}}}));}
                         let body=if chat {
                             let interrupted=(transport_fault&&round==0)||(retry_three&&round<3)||long_fault;
@@ -155,6 +171,28 @@ impl Native {
         goal: Option<&str>,
         verified: bool,
     ) -> Self {
+        let settings =
+            Self::write_profile(dir, server, allow, transport_recoveries, goal, verified);
+        let mut command = Self::command(&settings);
+        if let Some(goal) = goal {
+            if verified {
+                let path = dir.join("instruction.txt");
+                std::fs::write(&path, goal).unwrap();
+                command.arg(format!("--goal-file={}", path.display()));
+            } else {
+                command.arg(format!("--goal={goal}"));
+            }
+        }
+        Self::launch(dir, command)
+    }
+    fn write_profile(
+        dir: &Path,
+        server: &Server,
+        allow: bool,
+        transport_recoveries: u8,
+        goal: Option<&str>,
+        verified: bool,
+    ) -> PathBuf {
         let workspace = dir.join("project");
         let state = dir.join("session-state");
         std::fs::create_dir(&workspace).unwrap();
@@ -236,8 +274,9 @@ impl Native {
             }
         }
         std::fs::write(&settings, serde_json::to_vec(&settings_value).unwrap()).unwrap();
-        let stderr_path = dir.join("native.stderr.log");
-        let stderr = std::fs::File::create(&stderr_path).unwrap();
+        settings
+    }
+    fn command(settings: &Path) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_agent-session"));
         for (key, _) in std::env::vars_os() {
             let name = key.to_string_lossy();
@@ -248,18 +287,15 @@ impl Native {
                 command.env_remove(key);
             }
         }
-        if let Some(goal) = goal {
-            if verified {
-                let path = dir.join("instruction.txt");
-                std::fs::write(&path, goal).unwrap();
-                command.arg(format!("--goal-file={}", path.display()));
-            } else {
-                command.arg(format!("--goal={goal}"));
-            }
-        }
+        command
+            .env("AGENT_SESSION_SETTINGS", settings)
+            .env("OPENAI_API_KEY", "local-fixture-only");
+        command
+    }
+    fn launch(dir: &Path, mut command: Command) -> Self {
+        let stderr_path = dir.join("native.stderr.log");
+        let stderr = std::fs::File::create(&stderr_path).unwrap();
         let mut child = command
-            .arg(format!("--settings={}", settings.display()))
-            .env("OPENAI_API_KEY", "local-fixture-only")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(stderr)
@@ -576,6 +612,94 @@ fn direct_goal_plain_final_remains_incomplete_and_exits_two() {
             .iter()
             .any(|r| r["kind"] == "event" && r["event"]["event"]["type"] == "task_completed")
     );
+}
+
+#[test]
+fn one_instruction_uses_one_source_across_cold_reopen_for_each_context_policy() {
+    for policy in ["append", "rolling", "dynamic"] {
+        let temporary = tempfile::tempdir().unwrap();
+        let dir = temporary.path();
+        let server = Server::new(false);
+        let settings = Native::write_profile(dir, &server, true, 0, None, false);
+        let mut profile: Value =
+            serde_json::from_slice(&std::fs::read(&settings).unwrap()).unwrap();
+        profile["context"] = json!(policy);
+        std::fs::write(&settings, serde_json::to_vec(&profile).unwrap()).unwrap();
+
+        let mut start = Native::command(&settings);
+        start.args(["--jsonl", FIXED_INSTRUCTION]);
+        let mut first = Native::launch(dir, start);
+        drop(first.input.take());
+        let ready = &first.rows[0];
+        let name = ready["session"].as_str().unwrap().to_owned();
+        assert!(name.starts_with("task-"));
+        let state = PathBuf::from(ready["state_dir"].as_str().unwrap());
+        let result = first.wait(|r| r["kind"] == "goal_result");
+        assert_eq!(result["delivered"], true, "{policy} {result}");
+        assert_eq!(result["completed"], false);
+        assert!(first.child.wait().unwrap().success(), "{policy}");
+        let path = dir.join("project/report.md");
+        assert!(path.is_file(), "{policy}");
+
+        std::fs::write(
+            dir.join("project/approved.txt"),
+            "Approved note: reconcile the tail.\n",
+        )
+        .unwrap();
+        server.release.store(true, Ordering::SeqCst);
+        let resumed = Native::command(&settings)
+            .arg(format!("--session={name}"))
+            .arg("--continue")
+            .output()
+            .unwrap();
+        assert!(
+            resumed.status.success(),
+            "{policy}: {}",
+            String::from_utf8_lossy(&resumed.stderr)
+        );
+        assert_eq!(
+            String::from_utf8(resumed.stdout).unwrap().trim(),
+            "Reviewed the approved note and delivered the report."
+        );
+
+        let traces = std::fs::read_dir(state.join("traces"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|file| file.extension().is_some_and(|ext| ext == "jsonl"))
+            .collect::<Vec<_>>();
+        assert_eq!(traces.len(), 2, "{policy}");
+        let mut directive = None;
+        let mut accepted = 0;
+        for trace in traces {
+            let rows = std::fs::read_to_string(trace).unwrap();
+            let mut dispatched = 0;
+            for line in rows.lines() {
+                let envelope: Value = serde_json::from_str(line).unwrap();
+                let event = &envelope["event"];
+                match event["type"].as_str() {
+                    Some("user_message_accepted")
+                        if event["kind"] == "dialogue" && event["lifecycle"] == "applied" =>
+                    {
+                        accepted += 1;
+                    }
+                    Some("model_dispatch_recorded_v1") => {
+                        let observed = &event["directive"];
+                        assert_eq!(observed["task_id"], result["task_id"], "{policy}");
+                        assert_eq!(
+                            observed["digest"],
+                            ContentDigest::sha256_bytes(FIXED_INSTRUCTION.as_bytes()).to_string()
+                        );
+                        assert!(!observed["input_id"].is_null());
+                        assert_eq!(directive.get_or_insert_with(|| observed.clone()), observed);
+                        dispatched += 1;
+                    }
+                    _ => {}
+                }
+            }
+            assert!(dispatched > 0, "{policy}");
+        }
+        assert_eq!(accepted, 1, "{policy}");
+    }
 }
 
 #[test]

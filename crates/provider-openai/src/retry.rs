@@ -419,13 +419,16 @@ mod jsonl_concurrency_regressions {
 
     impl LogFile {
         fn new() -> Self {
+            static NEXT_DIRECTORY: std::sync::atomic::AtomicU64 =
+                std::sync::atomic::AtomicU64::new(0);
             let directory = std::env::temp_dir().join(format!(
-                "retry-log-regression-{}-{}",
+                "retry-log-regression-{}-{}-{}",
                 std::process::id(),
                 SystemTime::now()
                     .duration_since(SystemTime::UNIX_EPOCH)
                     .unwrap()
-                    .as_nanos()
+                    .as_nanos(),
+                NEXT_DIRECTORY.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             ));
             std::fs::create_dir(&directory).unwrap();
             Self(directory.join("retry.jsonl"))
@@ -766,6 +769,12 @@ impl ModelEventSink for EmissionTrackingSink<'_> {
 impl<T: ModelTransport> ModelTransport for RetryingTransport<T> {
     fn cumulative_budget_feedback(&self) -> Option<agent_contracts::CumulativeBudgetFeedback> {
         self.inner.cumulative_budget_feedback()
+    }
+    async fn refresh_closeout_budget(
+        &self,
+        cancel: &CancellationToken,
+    ) -> Option<agent_contracts::CumulativeBudgetFeedback> {
+        self.inner.refresh_closeout_budget(cancel).await
     }
     fn cache_capabilities(&self) -> Option<agent_contracts::ModelCacheCapabilities> {
         self.inner.cache_capabilities()

@@ -548,6 +548,14 @@ impl CoreAuthority {
         self.event.sequence_cursor()
     }
 
+    pub(crate) async fn checkpoint_event_sequence(&self) -> AgentResult<u64> {
+        // The cursor advances only after append was queued. Taking it before
+        // the barrier excludes any concurrent appends after this observation.
+        let sequence = self.event.sequence_cursor();
+        self.event.flush().await?;
+        Ok(sequence)
+    }
+
     pub(crate) async fn start(&self) -> AgentResult<()> {
         self.event
             .emit_batch_durable(
@@ -908,6 +916,21 @@ impl CoreAuthority {
                     Ok(Some(item)) => {
                         output.ok = true;
                         output.summary = "external item fetched".into();
+                        // The item record, rather than its model-facing text,
+                        // supplies the provenance for downstream evidence checks.
+                        if let Some(metadata) = output.metadata.as_object_mut() {
+                            metadata.insert(
+                                "context_origin".into(),
+                                serde_json::json!({
+                                    "item_id": item.id,
+                                    "source": item.source,
+                                    "path": item.file_path,
+                                    "revision": item.file_revision,
+                                    "start_line": item.file_start_line,
+                                    "end_line": item.file_end_line,
+                                }),
+                            );
+                        }
                         // fetch 返回完整条目：来源权威（source）进头部行，
                         // None 显示 "-"；正文仍经 output.bound 截断 + spill。
                         let path = item
@@ -1256,7 +1279,7 @@ impl CoreAuthority {
         if call.name == agent_contracts::PROJECT_MEMORY_TOOL {
             let request =
                 agent_contracts::ProjectMemoryRequest::from_tool_arguments(&call.arguments);
-            let valid = match request {
+            let valid = match &request {
                 Ok(agent_contracts::ProjectMemoryRequest::Search(_))
                     if prepare_project_memory.is_none() =>
                 {
@@ -1274,17 +1297,22 @@ impl CoreAuthority {
                 _ => false,
             };
             if !valid {
-                let message = "project memory requires a valid search or a host-bound write prepared by Runtime";
+                let message = match request {
+                    Err(error) => format!(
+                        "Invalid project.memory arguments. For publish or withdraw, pass op, id (the note_id), and expected_revision (the note_revision). Use memory_id for search. {error}"
+                    ),
+                    Ok(_) => "project memory requires a valid search or a host-bound write prepared by Runtime".into(),
+                };
                 if let Err(error) = self
                     .operations
-                    .finish_refused(identity.operation_id, message)
+                    .finish_refused(identity.operation_id, &message)
                 {
                     return refused(ToolOutcome::Value(tool_error_output(
                         &call,
                         error.to_string(),
                     )));
                 }
-                return refused(ToolOutcome::Value(tool_error_output(&call, message.into())));
+                return refused(ToolOutcome::Value(tool_error_output(&call, message)));
             }
         } else if prepare_project_memory.is_some() {
             let message = "project memory preparation cannot dispatch another tool";

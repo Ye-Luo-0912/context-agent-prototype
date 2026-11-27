@@ -202,6 +202,30 @@ fn search_query(args: &ManageArgs, has_filter: bool) -> AgentResult<String> {
 /// Suggest discovery through the public query interface, never invent an id,
 /// read storage, dispatch a query, or replay the original operation.
 fn item_id_refusal(call_id: &str, args: &ManageArgs, message: String) -> ToolOutcome {
+    if matches!(args.op, ManageOp::Inspect | ManageOp::Fetch)
+        && let Some(reference) =
+            optional_text(&args.item_id).filter(|text| text.starts_with("artifact://"))
+    {
+        let next_arguments = agent_contracts::ArtifactLocator::parse(reference)
+            .ok()
+            .map(|_| json!({"reference":reference}));
+        let repair = json!({
+            "kind":"reference_namespace", "suggestion_only":true,
+            "original_operation":args.op.name(),
+            "next_tool":"artifact.read", "next_arguments_omitted":next_arguments.is_none(),
+            "next_arguments":next_arguments,
+        });
+        let metadata = json!({"engine_query_issued":false,"directive_issued":false,
+                              "artifact_read_performed":false,"argument_value_repair":repair});
+        return ToolOutcome::Value(agent_contracts::tool_failure_output(
+            call_id,
+            CONTEXT_MANAGE,
+            agent_contracts::ToolFailureClass::InvalidRequest,
+            message,
+            format!("artifact:// identifies a saved capture. Use an explicit artifact.read with its reference if needed. Normal Core checks still apply.\n{metadata}"),
+            metadata,
+        ).with_native_execution_facts(super::builtin_bound(false)));
+    }
     let next_arguments = (|| {
         if optional_text(&args.continuation).is_some()
             || [
@@ -269,7 +293,7 @@ impl Tool for ContextManageTool {
                 "Runtime context control and catalog retrieval. ",
                 "Directive ops: tag, lease, admit, derive. ",
                 "Query ops: search, inspect, fetch. search covers the whole catalog (Resident/Warm/Stored), not only the selected working context. Hits include id, source, and residency. fetch returns the catalog or stored body; catalog residency is not the selected working set. ",
-                "item_id accepts a bare UUID or the catalog uri context://run/<uuid>."
+                "item_id accepts a bare UUID or the catalog uri context://run/<uuid>. Saved artifact:// captures use artifact.read."
                 ," inspect/fetch require item_id, not scope/query. tag requires item_id+tag; lease requires item_id+turns; admit requires item_id+reason; derive requires item_id+fact+reason. Search first to discover the exact id; a content digest is not an item id."
             )
             .to_string(),
@@ -508,6 +532,32 @@ fn describe(action: &ContextAction) -> String {
 #[cfg(test)]
 mod repair_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn capture_reference_suggests_artifact_read_without_querying_context() {
+        let run_id = RunId::new();
+        let digest = "a".repeat(64);
+        let reference = format!("artifact://v1/{run_id}/process/{digest}");
+        let result = ContextManageTool::new()
+            .execute(
+                run_id,
+                "capture",
+                json!({"op":"fetch","item_id":reference}),
+                None,
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap();
+        let ToolOutcome::Value(output) = result else {
+            panic!("namespace mismatch must not dispatch any query");
+        };
+        assert!(!output.ok);
+        assert_eq!(output.metadata["engine_query_issued"], false);
+        assert_eq!(output.metadata["artifact_read_performed"], false);
+        let repair = &output.metadata["argument_value_repair"];
+        assert_eq!(repair["next_tool"], "artifact.read");
+        assert_eq!(repair["next_arguments"], json!({"reference":reference}));
+    }
 
     #[tokio::test]
     async fn missing_item_id_suggests_explicit_search_without_issuing_a_query() {

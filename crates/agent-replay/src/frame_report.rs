@@ -80,6 +80,7 @@ pub fn fold_frame_trace(lines: impl Iterator<Item = String>, report: &mut FrameC
             "context_frame_shadow" => {
                 if let Some(manifest) = event.get("manifest").and_then(|m| m.as_str())
                     && let Ok(parsed) = serde_json::from_str::<Value>(manifest)
+                    && parsed["schema"] == agent_runtime::frame::SHADOW_FRAME_SCHEMA
                 {
                     pending_shadow = Some(parsed);
                 }
@@ -173,148 +174,119 @@ pub fn fold_frame_trace(lines: impl Iterator<Item = String>, report: &mut FrameC
     }
 }
 
-/// Frame-2 trace gate: fold every recorded manifest out of the traces and
-/// enforce the manifest-intrinsic invariants over each one. Returns the
-/// violations with their trace/run/round coordinates.
+/// Check complete shadow coverage and the same invariants as the live compiler.
 pub fn gate_frame_traces(paths: &[std::path::PathBuf]) -> anyhow::Result<Vec<String>> {
+    use std::io::{BufRead, BufReader, Read};
+
     let mut violations = Vec::new();
     for path in paths {
-        let content = std::fs::read_to_string(path)
-            .map_err(|error| anyhow::anyhow!("read {}: {error}", path.display()))?;
-        let mut current_run = String::new();
-        let mut round = 0usize;
-        let mut pending: Vec<Value> = Vec::new();
-        for line in content.lines() {
-            let Ok(envelope) = serde_json::from_str::<Value>(line) else {
-                continue;
-            };
-            let run_id = envelope
-                .get("run_id")
-                .and_then(|value| value.as_str())
-                .unwrap_or("?")
-                .to_string();
-            if run_id != current_run {
-                current_run = run_id;
-                round = 0;
-                pending.clear();
+        let file = std::fs::File::open(path)?;
+        let mut lines = BufReader::new(file);
+        let mut bytes = Vec::new();
+        let mut line = 0;
+        let mut round = 0;
+        let mut checked = 0;
+        let mut run = None;
+        let mut pending = None;
+        loop {
+            bytes.clear();
+            let size = (&mut lines)
+                .take((crate::MAX_REPLAY_LINE_BYTES + 2) as u64)
+                .read_until(b'\n', &mut bytes)?;
+            if size == 0 {
+                break;
             }
-            let Some(event) = envelope.get("event") else {
+            line += 1;
+            let row = bytes.strip_suffix(b"\n").unwrap_or(&bytes);
+            let row = row.strip_suffix(b"\r").unwrap_or(row);
+            anyhow::ensure!(
+                row.len() <= crate::MAX_REPLAY_LINE_BYTES,
+                "{} line {line}: trace row exceeds the byte limit",
+                path.display()
+            );
+            if row.iter().all(u8::is_ascii_whitespace) {
                 continue;
-            };
-            match event.get("type").and_then(|value| value.as_str()) {
-                Some("context_frame_shadow") => {
-                    if let Some(manifest) = event.get("manifest").and_then(|m| m.as_str())
-                        && let Ok(parsed) = serde_json::from_str::<Value>(manifest)
-                    {
-                        pending.push(parsed);
+            }
+            let envelope: Value = serde_json::from_slice(row)
+                .map_err(|e| anyhow::anyhow!("{} line {line}: {e}", path.display()))?;
+            let run_id = envelope["run_id"]
+                .as_str()
+                .ok_or_else(|| anyhow::anyhow!("{} line {line}: missing run ID", path.display()))?;
+            if run.as_deref() != Some(run_id) {
+                if pending.take().is_some() {
+                    violations.push(format!(
+                        "{} line {line}: unpaired shadow at run boundary",
+                        path.display()
+                    ));
+                }
+                run = Some(run_id.to_owned());
+                round = 0;
+            }
+            let event = &envelope["event"];
+            let kind = event["type"].as_str().ok_or_else(|| {
+                anyhow::anyhow!("{} line {line}: missing event type", path.display())
+            })?;
+            match kind {
+                "context_frame_shadow" => {
+                    if pending.take().is_some() {
+                        violations.push(format!(
+                            "{} line {line}: duplicate pending shadow",
+                            path.display()
+                        ));
+                    }
+                    let manifest = event["manifest"].as_str().unwrap_or_default();
+                    if manifest.len() > agent_runtime::frame::MAX_SHADOW_MANIFEST_BYTES {
+                        violations.push(format!(
+                            "{} line {line}: shadow exceeds byte limit",
+                            path.display()
+                        ));
+                    } else {
+                        match serde_json::from_str::<agent_runtime::frame::FrameManifest>(manifest)
+                        {
+                            Ok(frame) if frame.run_id == run_id => pending = Some(frame),
+                            Ok(_) => violations.push(format!(
+                                "{} line {line}: shadow frame belongs to a different run",
+                                path.display()
+                            )),
+                            Err(error) => violations.push(format!(
+                                "{} line {line}: invalid or unavailable shadow frame: {error}",
+                                path.display()
+                            )),
+                        }
                     }
                 }
-                Some("model_started") => {
+                "model_started" => {
                     round += 1;
-                    let manifest = pending.pop();
-                    pending.clear();
-                    let Some(manifest) = manifest else {
-                        continue;
-                    };
-                    // Recreate a FrameManifest-shaped check through the same
-                    // intrinsic rules the compiler gate uses.
-                    let parsed: Result<GateManifestShim, _> =
-                        serde_json::from_value(manifest.clone());
-                    if let Ok(parsed) = parsed {
-                        for violation in intrinsic_gate(&parsed) {
-                            violations
-                                .push(format!("{} round {round}: {violation}", path.display()));
-                        }
+                    if let Some(frame) = pending.take() {
+                        checked += 1;
+                        violations.extend(
+                            agent_runtime::frame::gate_manifest_invariants(&frame)
+                                .into_iter()
+                                .map(|v| {
+                                    format!("{} run {run_id} round {round}: {v}", path.display())
+                                }),
+                        );
+                    } else {
+                        violations.push(format!(
+                            "{} run {run_id} round {round}: missing decodable shadow frame",
+                            path.display()
+                        ));
                     }
                 }
                 _ => {}
             }
         }
+        if pending.is_some() {
+            violations.push(format!(
+                "{}: shadow has no subsequent model start",
+                path.display()
+            ));
+        }
+        if checked == 0 {
+            violations.push(format!("{}: zero checked model rounds", path.display()));
+        }
     }
     Ok(violations)
-}
-
-/// Local mirror of the runtime frame types so the replay binary stays
-/// decoupled from agent-runtime.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum GateZone {
-    TaskContract,
-    ExecutionState,
-    CurrentEvidence,
-    WorkingMemory,
-    ExternalDirectory,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum GateRepresentation {
-    BoundedBody,
-    Descriptor,
-    Omitted,
-}
-
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-struct GateManifestShim {
-    zones: Vec<GateZoneStatsShim>,
-    blocks: Vec<GateBlockShim>,
-    required_misses: usize,
-    approx_tokens_total: usize,
-}
-
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-struct GateZoneStatsShim {
-    zone: GateZone,
-    blocks: usize,
-    omitted: usize,
-    approx_tokens: usize,
-}
-
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
-struct GateBlockShim {
-    zone: GateZone,
-    representation: GateRepresentation,
-    #[serde(default)]
-    content: String,
-    #[serde(default)]
-    source: String,
-}
-
-fn intrinsic_gate(manifest: &GateManifestShim) -> Vec<String> {
-    let mut violations = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-    for block in &manifest.blocks {
-        if !seen.insert(&block.content) {
-            violations.push(format!(
-                "duplicate body in {}",
-                &block.source[..12.min(block.source.len())]
-            ));
-        }
-        if block.zone == GateZone::ExternalDirectory
-            && block.representation != GateRepresentation::Descriptor
-        {
-            violations.push(format!(
-                "external directory block is not a descriptor: {}",
-                &block.source[..12.min(block.source.len())]
-            ));
-        }
-        if block.content.chars().count() > 600 {
-            violations.push(format!("unbounded body in {}", block.source));
-        }
-    }
-    for stats in &manifest.zones {
-        let zone_blocks = manifest
-            .blocks
-            .iter()
-            .filter(|block| {
-                std::mem::discriminant(&block.zone) == std::mem::discriminant(&stats.zone)
-            })
-            .count();
-        if zone_blocks != stats.blocks {
-            violations.push("zone stats disagree with blocks".to_string());
-        }
-    }
-    violations
 }
 
 /// Aggregate one or more trace files.
@@ -513,7 +485,9 @@ mod gate_tests {
     fn healthy_manifest() -> serde_json::Value {
         serde_json::json!({
             "schema": "context-frame-shadow/v1",
-            "approx_tokens_total": 50,
+            "run_id": "run-gate",
+            "frame_digest": "0".repeat(64),
+            "approx_tokens_total": 25,
             "duplicates_removed": 0,
             "required_misses": 0,
             "zones": [
@@ -522,11 +496,36 @@ mod gate_tests {
             ],
             "blocks": [
                 {"zone": "task_contract", "representation": "bounded_body",
-                 "source": "anchor.original_goal", "content": "fix the thing"},
+                 "source": "anchor.original_goal", "content": "same shortened preview",
+                 "authority":"operator_boundary", "freshness":"current_exact", "requirement":"must_represent",
+                 "digest":"1".repeat(64), "approx_tokens":20},
                 {"zone": "external_directory", "representation": "descriptor",
-                 "source": "context://run/x", "content": "externalized item"},
+                 "source": "context://run/x", "content": "same shortened preview",
+                 "authority":"retrieved_untrusted", "freshness":"unknown", "requirement":"reference_only",
+                 "digest":"2".repeat(64), "approx_tokens":5},
             ],
         })
+    }
+
+    #[test]
+    fn the_trace_gate_reports_missing_and_truncated_shadows() {
+        let dir = tempfile::tempdir().unwrap();
+        let trace = trace_with_manifest(healthy_manifest());
+        let model_start = trace.lines().last().unwrap().to_owned();
+        let missing = write_trace(dir.path(), model_start);
+        let violations = gate_frame_traces(&[missing]).unwrap();
+        assert!(violations.iter().any(|v| v.contains("zero checked")));
+        let mut rows = trace.lines().map(str::to_owned).collect::<Vec<_>>();
+        let mut envelope: Value = serde_json::from_str(&rows[0]).unwrap();
+        envelope["event"]["manifest"] = serde_json::json!("{\"schema\":");
+        rows[0] = envelope.to_string();
+        let damaged = write_trace(dir.path(), rows.join("\n"));
+        let violations = gate_frame_traces(&[damaged]).unwrap();
+        assert!(
+            violations
+                .iter()
+                .any(|v| v.contains("invalid or unavailable"))
+        );
     }
 
     fn write_trace(dir: &std::path::Path, line: String) -> std::path::PathBuf {

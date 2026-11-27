@@ -105,6 +105,7 @@ fn read_rules(
             "read-confined verification requires runtime state outside the project",
         ));
     }
+    let node_config = Path::new("/etc/ssl/openssl.cnf");
     let mut allow = |path: &Path, execute: bool, optional: bool| {
         let canonical = match path.canonicalize() {
             Ok(path) => path,
@@ -125,10 +126,27 @@ fn read_rules(
         }
         let file =
             landlock::open_policy_path(&canonical).map_err(|error| path_error(path, error))?;
-        let kind = file
-            .metadata()
-            .map_err(|error| path_error(path, error))?
-            .file_type();
+        let metadata = file.metadata().map_err(|error| path_error(path, error))?;
+        let kind = metadata.file_type();
+        if path == node_config {
+            use std::os::unix::fs::MetadataExt;
+            // Some distro builds of Node load their public OpenSSL configuration
+            // even for local module loading. Bind only this regular system file,
+            // read-only. A link, private file, or writable installation is
+            // never admitted by the optional runtime dependency.
+            if canonical != node_config
+                || !kind.is_file()
+                || metadata.uid() != 0
+                || metadata.mode() & 0o022 != 0
+                || metadata.mode() & 0o004 == 0
+                || !node_config.ancestors().skip(1).all(|p| {
+                    p.metadata()
+                        .is_ok_and(|m| m.uid() == 0 && m.mode() & 0o022 == 0)
+                })
+            {
+                return Ok(());
+            }
+        }
         if !(kind.is_dir()
             || kind.is_file()
             || (optional && path.starts_with("/dev") && kind.is_char_device()))
@@ -175,6 +193,9 @@ fn read_rules(
     }
 
     let program = Path::new(command.get_program());
+    if program.file_name().is_some_and(|n| n == "node") {
+        allow(node_config, false, true)?;
+    }
     if !program.is_absolute() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,

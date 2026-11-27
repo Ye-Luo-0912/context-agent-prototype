@@ -85,6 +85,9 @@ public sealed partial class MainWindowViewModel
     private bool _isConnected;
 
     private string _endpoint = AgentTransports.DefaultEndpoint();
+    private string? _operatorSessionEndpoint;
+    private string? _observedFocusId;
+    internal string? ObservedActiveTaskId => _observedFocusId;
 
     private int _transportIndex = (int)TransportKind.RealHost;
 
@@ -130,8 +133,10 @@ public sealed partial class MainWindowViewModel
         }
 
         await DisconnectAsync();
-        Endpoint = AgentHostLauncher.PipeNameFor(target);
         TransportIndex = (int)TransportKind.RealHost;
+        Endpoint = OperatingSystem.IsWindows()
+            ? AgentHostLauncher.PipeNameFor(target)
+            : AgentTransports.DefaultSocketPathFor(target);
 
         var connected = await TryConnectSilentlyAsync();
         if (!connected)
@@ -152,6 +157,35 @@ public sealed partial class MainWindowViewModel
         RefreshRecentProjects();
         RefreshLocalHostText();
         return $"已切换到 {ProjectStore.NameOf(target)}";
+    }
+
+    public async Task<string> ConnectOperatorSessionAsync(string profilePath, string session)
+    {
+        var workspace = WorkspaceRoot;
+        var launch = await Task.Run(() =>
+        {
+            var ok = AgentHostLauncher.TryStartOperatorSession(
+                workspace, profilePath, session, out var endpoint, out var reason);
+            return (ok, endpoint, reason);
+        });
+        if (!launch.ok)
+        {
+            return launch.reason;
+        }
+
+        await DisconnectAsync();
+        TransportIndex = (int)TransportKind.RealHost;
+        Endpoint = launch.endpoint;
+        _operatorSessionEndpoint = launch.endpoint;
+        _observedFocusId = null;
+        if (!await TryConnectSilentlyAsync())
+        {
+            return "未能读取命名会话的宿主快照";
+        }
+        RefreshLocalHostText();
+        return _observedFocusId is null
+            ? $"已连接会话 {session}，当前没有活动任务"
+            : $"已连接会话 {session}，可使用「继续」接续活动任务";
     }
 
 

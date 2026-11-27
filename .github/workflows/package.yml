@@ -30,6 +30,14 @@ jobs:
         with:
           dotnet-version: 10.0.301
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Package with checksums
         run: ${{ matrix.script }}
 
@@ -59,7 +67,27 @@ jobs:
           "$package/agent-host${{ matrix.suffix }}" --help
           "$package/agent-host${{ matrix.suffix }}" --workdir . --list-sessions
           "$package/agent-context-service${{ matrix.suffix }}" --engine append </dev/null
+          python -B scripts/product_release_checks.py --binary "$package/agent-session${{ matrix.suffix }}" --receipt "product-ci/receipt.json"
+          python -B scripts/product_cache_trials.py --control --live-projection --binary "$package/agent-session${{ matrix.suffix }}"
+          python -B scripts/product_coverage_trials.py --fixture --candidate "$package/agent-session${{ matrix.suffix }}"
+          python -B scripts/product_coverage_trials.py --fixture --anchored-probes --candidate "$package/agent-session${{ matrix.suffix }}"
+          python -B scripts/product_coverage_trials.py --fixture --scoped-preservation --candidate "$package/agent-session${{ matrix.suffix }}"
+          python -B scripts/product_coverage_trials.py --fixture --structured-cases --candidate "$package/agent-session${{ matrix.suffix }}"
 
+      - name: Verify desktop resumes the packaged CLI Task
+        shell: pwsh
+        env:
+          AGENT_REQUIRE_OPERATOR_TAKEOVER_TEST: "1"
+        run: |
+          $version = (Get-Content Cargo.toml | Select-String '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $env:AGENT_HOST_BIN = (Resolve-Path "dist/$version/agent-host${{ matrix.suffix }}").Path
+          dotnet test clients/dotnet/Agent.Client.Tests/Agent.Client.Tests.csproj --filter FullyQualifiedName~Real_host_takes_over
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-ci-${{ matrix.os }}
+          path: product-ci/
       - uses: actions/upload-artifact@v4
         with:
           name: dist-${{ matrix.os }}

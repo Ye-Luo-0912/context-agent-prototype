@@ -95,6 +95,7 @@ impl RuntimeActor {
                 scope,
                 text,
                 evidence_call_ids,
+                evidence_paths,
             } => {
                 let directive = self
                     .state
@@ -102,6 +103,15 @@ impl RuntimeActor {
                     .get(task_id)
                     .and_then(|task| task.current_directive.as_ref())
                     .map(|directive| &directive.input);
+                let evidence_call_ids = if evidence_paths.is_empty() {
+                    evidence_call_ids
+                } else {
+                    crate::execution::task_notes::resolve_source_paths(
+                        &turn.turn_frame,
+                        &evidence_paths,
+                    )
+                    .map_err(AgentError::InvalidRequest)?
+                };
                 let evidence = crate::execution::task_notes::bind_evidence(
                     &turn.turn_frame,
                     self.core.run_id(),
@@ -167,6 +177,7 @@ impl RuntimeActor {
                     false,
                     self.checkpoint_store().is_some(),
                     None,
+                    self.services.project_memory_workspace().is_some(),
                 );
                 return Some(completion);
             }
@@ -274,7 +285,14 @@ impl RuntimeActor {
                     self.state.pending_task_note = Some(pending);
                     return self.continue_task_note_checkpoint(Ok(())).await;
                 }
-                format_note_response(output, &note, true, false, None);
+                format_note_response(
+                    output,
+                    &note,
+                    true,
+                    false,
+                    None,
+                    self.services.project_memory_workspace().is_some(),
+                );
             }
             Err(error) => refuse_note_request(output, error),
         }
@@ -350,7 +368,14 @@ impl RuntimeActor {
             unreachable!("parked note has a tool response")
         };
         match disposition {
-            Ok(sequence) => format_note_response(output, &note, true, true, Some(sequence)),
+            Ok(sequence) => format_note_response(
+                output,
+                &note,
+                true,
+                true,
+                Some(sequence),
+                self.services.project_memory_workspace().is_some(),
+            ),
             Err(error) => {
                 completion.recovery_required = Some(crate::output::bound_error_message(format!(
                     "task note checkpoint failed: {error}"
@@ -427,17 +452,29 @@ fn format_note_response(
     changed: bool,
     durable: bool,
     checkpoint_sequence: Option<u64>,
+    project_memory_available: bool,
 ) {
     let persistence = if durable { "checkpoint" } else { "memory_only" };
     output.summary = format!("task note {} at revision {}", note.id, note.revision);
-    output.model_content = serde_json::json!({
+    let mut body = serde_json::json!({
         "note":note,"changed":changed,"note_text_is_model_claim":true,
         "persistence":persistence,"checkpoint_sequence":checkpoint_sequence,
-    })
-    .to_string();
+        "storage_scope":"task_local",
+    });
+    if project_memory_available {
+        body["project_publication"] = serde_json::json!({
+            "performed_by_this_call": false,
+            "guidance": "If this finding should be visible to another task, publish this exact note revision and wait for its publication receipt.",
+            "tool": agent_contracts::PROJECT_MEMORY_TOOL,
+            "arguments": {"op":"publish","id":note.id,"expected_revision":note.revision},
+            "requires_project_authorization": true,
+        });
+    }
+    output.model_content = body.to_string();
     output.metadata = serde_json::json!({
         "note_id":note.id,"revision":note.revision,"changed":changed,
         "persistence":persistence,"checkpoint_sequence":checkpoint_sequence,
+        "storage_scope":"task_local",
     });
 }
 
@@ -518,8 +555,9 @@ async fn render_task_note_listing(
 
 pub(super) fn refuse_note_request(output: &mut ToolOutput, error: AgentError) {
     output.ok = false;
-    output.summary = bounded_text_chars(&format!("task.notes refused: {error}"), 400);
-    output.model_content = output.summary.clone();
+    let diagnostic = format!("task.notes refused: {error}");
+    output.summary = bounded_text_chars(&diagnostic, 400);
+    output.model_content = bounded_text_chars(&diagnostic, 1600);
     output.metadata = serde_json::json!({"refused":"task_note_binding"});
 }
 

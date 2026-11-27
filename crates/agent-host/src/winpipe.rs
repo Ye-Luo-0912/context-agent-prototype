@@ -262,6 +262,21 @@ unsafe fn open_process_token(process: HANDLE) -> std::io::Result<OwnedHandle> {
     }
 }
 
+fn accept_pipe_client(instance: &OwnedHandle) -> std::io::Result<bool> {
+    let raw = instance.as_raw_handle() as HANDLE;
+    if unsafe { ConnectNamedPipe(raw, std::ptr::null_mut()) } != 0 {
+        return Ok(true);
+    }
+    let error = std::io::Error::last_os_error();
+    match error.raw_os_error().map(|code| code as u32) {
+        Some(ERROR_PIPE_CONNECTED) => Ok(true),
+        // A client can open and close the instance before the host accepts it.
+        // Retire this instance and listen again. No request reached the host.
+        Some(ERROR_NO_DATA | ERROR_BROKEN_PIPE) => Ok(false),
+        _ => Err(error),
+    }
+}
+
 pub(super) fn serve(
     name: String,
     read_only: bool,
@@ -277,28 +292,27 @@ pub(super) fn serve(
 
     let full_name = format!(r"\\.\pipe\{name}");
     let wide_name = wide(&full_name);
-    eprintln!("host: serving named pipe {full_name}");
 
     let live: Arc<LiveStreams> = Arc::new(LiveStreams::new());
     let mut first_instance = true;
     loop {
         let instance = create_pipe_instance(&wide_name, &security, first_instance)?;
-        first_instance = false;
-        let raw = instance.as_raw_handle() as HANDLE;
-        let connected = unsafe { ConnectNamedPipe(raw, std::ptr::null_mut()) };
-        if connected == 0 {
-            let error = std::io::Error::last_os_error();
-            if error.raw_os_error() != Some(ERROR_PIPE_CONNECTED as i32) {
-                // `instance` (OwnedHandle) closes itself on the way out.
-                anyhow::bail!("ConnectNamedPipe failed: {error}");
-            }
+        if first_instance {
+            eprintln!("host: serving named pipe {full_name}");
         }
+        first_instance = false;
+        let connected = accept_pipe_client(&instance)
+            .map_err(|error| anyhow::anyhow!("ConnectNamedPipe failed: {error}"))?;
         if stop.load(Ordering::SeqCst) {
             // The stop poke woke the parked instance; stop cleanly instead
             // of serving the throwaway wake connection.
             drop(instance);
             break;
         }
+        if !connected {
+            continue;
+        }
+        let raw = instance.as_raw_handle() as HANDLE;
         if !verify_pipe_peer(raw) {
             eprintln!("host: rejected unverifiable pipe peer");
             // Disconnect is a borrowed use of the handle; the close itself
@@ -448,4 +462,36 @@ pub(super) fn serve(
     // which is the bounded interrupt for a synchronous Connect/Read here.
     live.drain(SHUTDOWN_GRACE);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_peer_that_closes_before_accept_does_not_break_the_listener() {
+        let path = format!(
+            r"\\.\pipe\agent-host-early-disconnect-{}",
+            std::process::id()
+        );
+        let name = wide(&path);
+        let security = UserOnlySecurity::new().unwrap();
+        let connect = || {
+            std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(&path)
+                .unwrap()
+        };
+
+        let first = create_pipe_instance(&name, &security, true).unwrap();
+        drop(connect());
+        assert!(!accept_pipe_client(&first).unwrap());
+        drop(first);
+
+        let next = create_pipe_instance(&name, &security, false).unwrap();
+        let _peer = connect();
+        assert!(accept_pipe_client(&next).unwrap());
+        assert!(verify_pipe_peer(next.as_raw_handle() as HANDLE));
+    }
 }

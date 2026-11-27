@@ -88,6 +88,7 @@ pub struct PromptAssembler {
     system_prompt: String,
     runtime_facts: RuntimeFactsView,
     layout: PromptLayout,
+    compact_verification_receipts: bool,
 }
 
 /// Deterministic evidence produced before a settlement off/on live pair.
@@ -256,6 +257,7 @@ impl PromptAssembler {
             system_prompt: system_prompt.into(),
             runtime_facts: capture_host_runtime_facts(),
             layout: PromptLayout::CurrentStateLast,
+            compact_verification_receipts: false,
         }
     }
 
@@ -263,6 +265,11 @@ impl PromptAssembler {
     /// focus rendering, tool surface, and hard packing limits.
     pub fn with_layout(mut self, layout: PromptLayout) -> Self {
         self.layout = layout;
+        self
+    }
+
+    pub fn with_compact_verification_receipts(mut self, enabled: bool) -> Self {
+        self.compact_verification_receipts = enabled;
         self
     }
 
@@ -451,7 +458,10 @@ impl PromptAssembler {
         // historical context. Exact file bodies carried by the retained
         // turn tail or restored checkpoint spill are the only reason a
         // selected historical fs.read body may collapse to a descriptor.
-        let (turn_frame, turn_checkpoint) = turn.checkpoint(keep_exchanges);
+        let (mut turn_frame, turn_checkpoint) = turn.checkpoint(keep_exchanges);
+        if self.compact_verification_receipts {
+            compact_repeated_verification(&mut turn_frame);
+        }
         let compacted_exchanges = turn_checkpoint.compacted_exchanges;
         // One request-local validation of the full history supplies both
         // demand accounting and restoration. No facts are cached across rounds.
@@ -714,9 +724,26 @@ impl PromptAssembler {
             body_stats.read_feedback_context_index = Some(context_frame.len());
             context_frame.push(feedback);
         }
+        if let Some(continuation) = task_anchor.and_then(|t| t.continuation.as_deref())
+            && (!continuation.comparison_failures.is_empty()
+                || continuation.additional_comparison_cases > 0)
+        {
+            let rows: Vec<_> = continuation.comparison_failures.iter().map(|r| serde_json::json!({
+                "target":r.case.target,"input":r.case.input,"mode":r.case.mode,"expected":r.case.expected,
+                "basis_proposed":r.case.basis,"call":r.call_id,"artifact":r.artifact,"remeasurement":r.reassessed_by
+            })).collect();
+            current_state_frame.push(ModelMessage::user(format!("Previously failed inputs for this directive (additional observations omitted: {}). Recheck applicable cases on latest source, reassess a proposed expectation with independent evidence, or disclose the gap.\n{}", continuation.additional_comparison_cases, serde_json::to_string(&rows).expect("comparison summary"))));
+        }
         if let Some(notes) = task_notes_message(task_progress, &turn.user_message) {
             body_stats.task_notes_context_index = Some(context_frame.len());
             context_frame.push(notes);
+        }
+        if task_progress
+            .and_then(|p| p.autonomous_execution.as_deref())
+            .is_some_and(|r| r.final_review_pending)
+            && let Some((receipt, tests)) = latest_reported_suite(turn)
+        {
+            current_state_frame.push(ModelMessage::user(format!("Project runner observation {}. Check any statement about tests against the actual file and receipt. Reported test names: {}",receipt,serde_json::to_string(&tests).expect("suite evidence"))));
         }
         // C3/R1 + N05: the declared split comes from the TYPED assembly
         // counts, never from scanning content. `context_frame[0]` is the
@@ -756,6 +783,179 @@ impl PromptAssembler {
 }
 
 const MAX_FS_READ_FEEDBACK_ROWS: usize = 2;
+
+pub(crate) fn latest_reported_suite(
+    turn: &TurnFrame,
+) -> Option<(&str, agent_contracts::SuiteEvidence)> {
+    for step in turn.steps.iter().rev() {
+        let TurnFrameStep::ToolResult { output, facts, .. } = step else {
+            continue;
+        };
+        if output.tool_name == "task.manage"
+            && output.ok
+            && output.metadata["execution_disposition_accepted"] == true
+        {
+            continue;
+        }
+        let facts = facts.as_deref()?;
+        if output.tool_name == "verify.run"
+            && let Some(probe) = facts.verification_probe()
+            && facts.verification_source_digest().is_some()
+            && facts
+                .invocation()
+                .is_some_and(|i| i.identity.call_id == output.call_id)
+            && facts.process_outcome().is_some_and(|p| {
+                p.state == agent_contracts::ExecutionProcessState::Exited && !p.output_pending
+            })
+        {
+            let evidence =
+                agent_contracts::SuiteEvidence::read(&probe.recipe_id, &output.model_content);
+            if !evidence.reported_tests.is_empty() || !evidence.reported_summaries.is_empty() {
+                return Some((&output.call_id, evidence));
+            }
+        }
+        if facts.may_mutate_workspace() != Some(false) {
+            return None;
+        }
+    }
+    None
+}
+
+/// Only the outgoing copy changes. The earlier full result must be in this
+/// very request and each later result must still have its own sealed artifact.
+fn compact_repeated_verification(frame: &mut TurnFrame) {
+    use agent_contracts::{ArtifactLocator, ContentDigest, ToolResultDisposition};
+    let mut seen = HashMap::new();
+    let mut calls = HashMap::new();
+    for step in &mut frame.steps {
+        if let TurnFrameStep::AssistantToolCalls { calls: batch, .. } = step {
+            for call in batch.iter().filter(|c| c.name == "verify.run") {
+                calls.insert(
+                    call.id.clone(),
+                    agent_contracts::ArgumentDigest::from_json(&call.arguments),
+                );
+            }
+            continue;
+        }
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            disposition: ToolResultDisposition::PersistObservation,
+            ..
+        } = step
+        else {
+            continue;
+        };
+        if facts.may_mutate_workspace() != Some(false) {
+            seen.clear();
+        }
+        if output.tool_name != "verify.run"
+            || !output.ok
+            || facts.may_mutate_workspace() != Some(false)
+            || !facts.process_outcome().is_some_and(|p| {
+                p.exit_code == Some(0) && p.success == Some(true) && !p.output_pending
+            })
+            || output.model_content.len() < 320
+            || facts.comparison_cases().is_empty()
+            || facts
+                .comparison_cases()
+                .iter()
+                .any(|c| c.outcome != agent_contracts::ComparisonOutcome::Passed)
+        {
+            continue;
+        }
+        let (Some(source), Some(probe), Some(artifact), Some(invocation)) = (
+            facts.verification_source_digest(),
+            facts.verification_probe(),
+            output.artifact_ref.as_deref(),
+            facts.invocation(),
+        ) else {
+            continue;
+        };
+        if calls.get(&output.call_id) != Some(&invocation.identity.argument_digest)
+            || ArtifactLocator::parse_sealed(artifact).is_err()
+            || invocation.identity.call_id != output.call_id
+        {
+            continue;
+        }
+        let body = output.model_content.trim_end();
+        let body = body
+            .strip_suffix(artifact)
+            .and_then(|s| s.strip_suffix("\n\nFull output: "))
+            .unwrap_or(body);
+        let key = (
+            source,
+            &probe.definition_digest,
+            ContentDigest::sha256_bytes(body.as_bytes()),
+            invocation.identity.argument_digest.to_string(),
+        );
+        if let Some(first) = seen.get(&key) {
+            let compact = format!(
+                "Verified identical successful comparison, same source and inputs as call {first}. Full output: {artifact}"
+            );
+            if compact.len() < output.model_content.len() {
+                output.model_content = compact;
+            }
+        } else if let Some(compact) =
+            compact_comparison_values(body, facts.comparison_cases(), source, artifact)
+            && compact.len() + 64 < output.model_content.len()
+        {
+            output.model_content = compact;
+        } else {
+            seen.insert(key, output.call_id.clone());
+        }
+    }
+}
+
+/// On a native all-pass result, the preceding bound call already contains the
+/// ordered inputs and proposed change values. Retain each measured baseline
+/// once. Noncanonical, truncated, additional or failing output stays verbatim.
+fn compact_comparison_values(
+    body: &str,
+    cases: &[agent_contracts::ComparisonCase],
+    source: agent_contracts::ContentDigest,
+    artifact: &str,
+) -> Option<String> {
+    let mut lines = body.lines();
+    let mut compact =
+        format!("Verified comparison cases on source {source}. In submitted order (all passed):");
+    let mut displayed = std::collections::BTreeMap::new();
+    for (i, case) in cases.iter().enumerate() {
+        let row = lines
+            .next()?
+            .strip_prefix(&format!("PASS {} {} args=", case.mode, case.target))?;
+        let (_, values) = row.split_once(" original_or_expected=")?;
+        let (before, after) = values.split_once(" current=")?;
+        if before != after
+            || (before != "undefined" && serde_json::from_str::<serde_json::Value>(before).is_err())
+        {
+            return None;
+        }
+        let label = match case.mode.as_str() {
+            "preserve" => "original=current",
+            "change" => "current (matches proposed)",
+            _ => return None,
+        };
+        if let Some(first) = displayed.get(&(case.mode.as_str(), after)) {
+            compact.push_str(&format!("\n{} {label} as #{first}", i + 1));
+        } else {
+            compact.push_str(&format!("\n{} {label} {after}", i + 1));
+            displayed.insert((case.mode.as_str(), after), i + 1);
+        }
+    }
+    if lines.next()?
+        != format!(
+            "NODE COMPARISON checked={} assertions={} failed=0",
+            cases.len(),
+            cases.len()
+        )
+        || lines.next().is_some()
+    {
+        return None;
+    }
+    compact.push_str(&format!("\nFull output: {artifact}"));
+    Some(compact)
+}
 
 /// Notes are compact user-role observations. The original source refs stay
 /// available through task.notes; this projection grants no evidence coverage.
@@ -3812,7 +4012,7 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
         _ => state.as_str(),
     };
     let mut text = if view.criteria.is_empty() {
-        "TASK VERIFICATION coverage=unbound. Match each recipe to the current request.\n".to_owned()
+        "TASK VERIFICATION coverage=unbound. Match each recipe to the current request. Check preserved behavior against pre-edit source.\n".to_owned()
     } else {
         let covered = view
             .criteria
@@ -3978,7 +4178,7 @@ fn progress_header(progress: &TaskProgressView) -> String {
         } else if exact_recipe_report {
             "CURRENT EXACT RECIPE: If it covers this request, submit one standalone task.manage with base_anchor_revision, execution_disposition.kind=ready_for_review, the observed verifier call ID in evidence_call_ids, and final_answer. Omit validation_checks from this report. Check any unmet requirement separately."
         } else {
-            "When ready to answer, use one standalone task.manage call with base_anchor_revision, execution_disposition and final_answer. Put the user reply in final_answer. Declare validation checks before running them."
+            "When ready to answer, use one standalone task.manage call with base_anchor_revision, execution_disposition and final_answer. Run registered recipes directly with verify.run. Declare only new validation_checks in a separate progress update."
         };
         let provider_forwards = run
             .cumulative_budget
@@ -4018,6 +4218,9 @@ fn progress_header(progress: &TaskProgressView) -> String {
                         "unknown".into()
                     }
                 };
+                if let Some(ceiling) = snapshot.forward_ceiling {
+                    header.push_str(&format!("Current operator window: {} physical requests left in this allocation. The total task ledger stays cumulative.\n",ceiling.saturating_sub(snapshot.requests_used)));
+                }
                 header.push_str(&format!(
                     "CUMULATIVE ACCOUNT input_limit={} input_committed={} input_reserved={} unknown_input_retained={} input_remaining={} output_limit={} output_committed={} output_reserved={} unknown_output_retained={} output_remaining={} unknown_attempts={} forwards={}/{} sequence={} observed_reservation_peaks_in_out={}/{} historical_snapshot_when_unavailable=true\n",
                     number(snapshot.input_limit),snapshot.input_committed,snapshot.input_reserved,snapshot.unknown_input_reserved,
@@ -4042,16 +4245,49 @@ fn progress_header(progress: &TaskProgressView) -> String {
             Some(agent_contracts::ExecutionDispositionKind::Blocked) => "blocked",
             None => "none",
         };
-        let check_guidance = if exact_recipe_with_unobserved_check {
+        let failed_suite = progress.task_verification.as_ref().is_some_and(|scope| {
+            scope.criteria.is_empty()
+                && scope.recipes.len() == 1
+                && scope.recipes[0].state == agent_contracts::VerificationProgressState::Failed
+        });
+        let coverage_review = run.final_review_pending
+            && !exact_proof
+            && (recipe_report
+                || (!run.require_verified_task_completion
+                    && run.validation_checks == 0
+                    && (failed_suite
+                        || progress.task_verification.as_ref().is_some_and(|scope| {
+                            scope.criteria.is_empty()
+                                && scope.recipes.iter().any(|row| {
+                                    row.state == agent_contracts::VerificationProgressState::Stale
+                                })
+                        }))));
+        let check_guidance = if coverage_review {
+            header.push_str(if recipe_report {
+                "FINAL REVIEW: A suite is green.\n"
+            } else if failed_suite {
+                "FINAL REVIEW: The latest registered suite failed. Use its observed failure to select the next check or source repair.\n"
+            } else {
+                "FINAL REVIEW: Recheck the registered suite on the latest source before reporting.\n"
+            });
+            "For each explicit preservation condition, execute the same input on the pre-edit and latest source and assert the measured results agree. Include the actual named boundary, even when nearby examples pass. Repair the source on a mismatch and rerun that input. Once the current evidence covers the request, give the user the result."
+        } else if exact_recipe_with_unobserved_check {
             "Open requirements still need evidence. The recipe receipt is available for the covered work."
         } else if exact_recipe_report {
             "Use the existing current recipe evidence for the covered result."
         } else if recipe_report {
-            "If the current passing evidence covers the user's request, deliver final_answer now in a standalone ready_for_review report. Include the evidence and any remaining gaps."
+            "TEST COVERAGE: Match executed assertions to the latest request. Keep measured pre-edit expectations for each explicit preservation condition using the same inputs on both versions. Repair source and rerun those inputs on failure. For new text output, check caller text with template-marker overlap."
+        } else if run.validation_checks == 0
+            && progress
+                .task_verification
+                .as_ref()
+                .is_some_and(|view| view.criteria.is_empty() && !view.recipes.is_empty())
+        {
+            "For changed behavior, check the affected entry point with concrete inputs. For each explicitly retained condition, compare original and edited code on the same input, including any named edge. For text output, include data resembling template markers."
         } else if run.validation_checks == 0 {
             "Assess coverage against the user's request. Use direct observations first. Propose a validation_check when a separate linked invocation is needed."
         } else if current_recipe && unlinked_proposal {
-            "verify.run takes a recipe_id and records results under TASK VERIFICATION. Reconcile those results with the user's requirements. If a proposal duplicates sufficient recipe evidence, retire it in a separate validation_checks update before reporting. Open requirements still need evidence."
+            "verify.run records its own recipe result. For an untested case, run a separate authorized check with the applicable validation_check_id or add a test to the suite. To retire a duplicate proposal, update validation_checks separately before reporting."
         } else {
             "Ready needs current final-consumer evidence for the declared checks."
         };
@@ -4064,7 +4300,7 @@ fn progress_header(progress: &TaskProgressView) -> String {
                 "Refresh the stale disposition before final using current observations.\n",
             );
         }
-        if run.final_review_pending {
+        if run.final_review_pending && !coverage_review {
             header.push_str("FINAL REVIEW: Continue feasible authorized work or report an evidenced user-input/external blocker. Failure alone cannot justify stopping.\n");
         }
     }
@@ -5915,15 +6151,48 @@ stale={stale_bytes:?}"
             })),
             ..Default::default()
         };
-        let cue = "If the current passing evidence covers the user's request";
+        let cue = "TEST COVERAGE: Match executed assertions to the latest request";
         assert!(progress_header(&progress).contains(cue));
+        assert!(progress_header(&progress).contains("Keep measured pre-edit expectations"));
+        assert!(progress_header(&progress).contains("template-marker overlap"));
+        assert!(
+            progress_header(&progress).contains("Run registered recipes directly with verify.run")
+        );
         assert!(!progress_header(&progress).contains("CURRENT EXACT RECIPE"));
+        progress
+            .autonomous_execution
+            .as_mut()
+            .unwrap()
+            .final_review_pending = true;
+        let review = progress_header(&progress);
+        assert!(review.contains("FINAL REVIEW: A suite is green"));
+        assert!(review.contains("execute the same input on the pre-edit and latest source"));
+        assert!(review.contains("actual named boundary"));
+        progress.task_verification.as_mut().unwrap().recipes[0].state = State::Stale;
+        let stale = progress_header(&progress);
+        assert!(stale.contains("FINAL REVIEW: Recheck the registered suite on the latest source"));
+        assert!(stale.contains("rerun that input"));
+        assert!(!stale.contains("A suite is green"));
+        {
+            let mut failed = progress.clone();
+            failed.task_verification.as_mut().unwrap().recipes.remove(0);
+            let review = progress_header(&failed);
+            assert!(review.contains("FINAL REVIEW: The latest registered suite failed"));
+            assert!(review.contains("actual named boundary"));
+        }
+        progress.task_verification.as_mut().unwrap().recipes[0].state = State::Current;
+        progress
+            .autonomous_execution
+            .as_mut()
+            .unwrap()
+            .final_review_pending = false;
         progress.verification_status = Some(agent_contracts::VerificationProgressView {
             state: State::Current,
             current_exact_pass: true,
         });
         let current = progress_header(&progress);
         assert!(current.contains("CURRENT EXACT RECIPE"));
+        assert!(!current.contains(cue));
         assert!(current.contains("Omit validation_checks from this report"));
         assert!(current.contains("Check any unmet requirement separately"));
         assert!(!current.contains("Declare validation checks before running them"));
@@ -5987,6 +6256,10 @@ stale={stale_bytes:?}"
                 .contains(&prior_reply.content)
         );
         assert!(!progress_header(&progress).contains(cue));
+        assert!(
+            progress_header(&progress)
+                .contains("compare original and edited code on the same input")
+        );
         assert!(!progress_header(&progress).contains("CURRENT EXACT RECIPE"));
         progress.task_verification.as_mut().unwrap().recipes[0].state = State::Current;
         progress

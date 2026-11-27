@@ -262,9 +262,13 @@ impl RuntimeActor {
                         task.resume.autonomous_budget = Some(Box::new(budget.clone()));
                     }
                 }
+                // The checkpoint can be exported during audit recovery, but
+                // a failed barrier leaves its source event coverage unknown.
+                let event_cover_seq = self.core.checkpoint_event_sequence().await.unwrap_or(0);
                 return Ok(RuntimeCheckpoint {
                     version: crate::checkpoint::RUNTIME_CHECKPOINT_VERSION,
                     run_metadata: crate::checkpoint::RunMetadata {
+                        system_policy_pin: self.services.system_policy_pin(),
                         task_workspace_binding: self
                             .services
                             .task_workspace_binding()
@@ -288,7 +292,7 @@ impl RuntimeActor {
                     snapshot_sequence: self.state.snapshot_sequence,
                     capability_generation,
                     unresolved_ack_debts: self.state.unresolved_ack_debts.clone(),
-                    event_cover_seq: self.core.event_sequence(),
+                    event_cover_seq,
                     terminal_commit: terminal_override.is_some(),
                 });
             }

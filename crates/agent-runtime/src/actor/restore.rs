@@ -40,6 +40,11 @@ impl RuntimeActor {
             ));
         }
         checkpoint.validate()?;
+        if checkpoint.run_metadata.system_policy_pin != self.services.system_policy_pin() {
+            return Err(AgentError::InvalidRequest(
+                "checkpoint is bound to a different system policy; load its approved version to restore".into(),
+            ));
+        }
         self.check_steering_restore(&checkpoint)?;
         for task in &checkpoint.tasks.tasks {
             if task.status != crate::task::TaskStatus::Completed
@@ -117,7 +122,7 @@ impl RuntimeActor {
             snapshot_sequence: restored_snapshot_sequence,
             capability_generation: _,
             unresolved_ack_debts: restored_ack_debts,
-            event_cover_seq: _,
+            event_cover_seq,
             terminal_commit: _,
         } = checkpoint;
         let mut restored_requirement_high_water = self.state.task_requirement_high_water.clone();
@@ -254,6 +259,7 @@ impl RuntimeActor {
             restore_id,
             checkpoint_version: version,
             restored_run_id: run_metadata.run_id,
+            source_event_cover_seq: (event_cover_seq > 0).then_some(event_cover_seq),
             focus_revision: RestoreRevision {
                 old: old_focus_revision,
                 restored: focus_revision,
@@ -344,6 +350,7 @@ impl RuntimeActor {
         let restored_event = RuntimeEvent::RuntimeRestored {
             checkpoint_version: pending.checkpoint_version,
             restored_run_id: pending.restored_run_id,
+            source_event_cover_seq: pending.source_event_cover_seq,
             current_run_id: self.core.run_id(),
             focus_revision: pending.focus_revision.clone(),
             surface_revision: pending.surface_revision.clone(),
@@ -911,6 +918,7 @@ mod exec6_extraction_tests {
                 run_id: RunId::new(),
                 created_at_ms: 1,
                 provider_profile_digest: String::new(),
+                system_policy_pin: None,
             },
             tasks: crate::checkpoint::TaskManagerSnapshot {
                 tasks: Vec::new(),

@@ -17,13 +17,14 @@ struct Arguments {
     scope: Option<agent_contracts::TaskNoteScope>,
     text: Option<String>,
     evidence_call_ids: Option<Vec<String>>,
+    evidence_paths: Option<Vec<String>>,
 }
 
 impl Arguments {
     fn request(self) -> AgentResult<TaskNoteRequest> {
         let required = || {
             AgentError::InvalidRequest(
-                "task.notes put requires id, expected_revision, kind, text and evidence_call_ids"
+                "task.notes put requires id, expected_revision, kind, text and a source selector"
                     .into(),
             )
         };
@@ -34,14 +35,16 @@ impl Arguments {
                 kind: self.kind.ok_or_else(required)?,
                 scope: self.scope.unwrap_or_default(),
                 text: self.text.ok_or_else(required)?,
-                evidence_call_ids: self.evidence_call_ids.ok_or_else(required)?,
+                evidence_call_ids: self.evidence_call_ids.unwrap_or_default(),
+                evidence_paths: self.evidence_paths.unwrap_or_default(),
             }),
             "list"
                 if self.expected_revision.is_none()
                     && self.kind.is_none()
                     && self.scope.is_none()
                     && self.text.is_none()
-                    && self.evidence_call_ids.is_none() =>
+                    && self.evidence_call_ids.is_none()
+                    && self.evidence_paths.is_none() =>
             {
                 Ok(TaskNoteRequest::List { id: self.id })
             }
@@ -57,7 +60,7 @@ impl super::Tool for TaskNotesTool {
     fn spec(&self) -> ToolSpec {
         ToolSpec {
             name: "task.notes".into(),
-            description: "Save findings, work and failures with observed call IDs. Updates may keep this note's retained sources. List after resume for source validity.".into(),
+            description: "Save findings with evidence_paths (complete current file reads) or evidence_call_ids. Updates may keep this note's retained calls. List after resume for source validity.".into(),
             input_schema: json!({
                 "type":"object","additionalProperties":false,"required":["op"],
                 "properties":{
@@ -67,7 +70,8 @@ impl super::Tool for TaskNotesTool {
                     "kind":{"type":"string","enum":["finding","work","failure"]},
                     "scope":{"type":"string","enum":["task","sources"],"description":"Task by default. Use sources for a finding tied to the observed sources."},
                     "text":{"type":"string","minLength":1,"maxLength":agent_contracts::MAX_TASK_NOTE_TEXT},
-                    "evidence_call_ids":{"type":"array","minItems":1,"maxItems":agent_contracts::MAX_TASK_NOTE_SOURCES,"items":{"type":"string","maxLength":128}}
+                    "evidence_call_ids":{"type":"array","minItems":1,"maxItems":agent_contracts::MAX_TASK_NOTE_SOURCES,"items":{"type":"string","maxLength":128}},
+                    "evidence_paths":{"type":"array","minItems":1,"maxItems":agent_contracts::MAX_TASK_NOTE_SOURCES,"items":{"type":"string","maxLength":agent_contracts::MAX_RESOURCE_PATH_CHARS},"description":"Exact relative paths already read in full in this turn. Supply this or evidence_call_ids."}
                 }
             }),
             risk: ToolRisk::ReadOnly,

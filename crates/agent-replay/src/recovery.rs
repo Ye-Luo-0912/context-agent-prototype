@@ -1,6 +1,4 @@
-//! Crash-recovery replay: re-read a JSONL event trace to rebuild the
-//! context-engine state and locate the durability barrier after a failed
-//! turn commit.
+//! Locate the durability barrier and verify the committed audit prefix.
 //!
 //! The runtime's explicit `RuntimeCommitBarrier` is the durability contract:
 //! events at or before the last marker are durably committed,
@@ -13,18 +11,16 @@
 //!   failure that forced recovery, if any);
 //! - whether the envelope sequence is contiguous (a gap means events were
 //!   lost or duplicated on disk);
-//! - the context-engine state rebuilt from the committed trace prefix (fresh
-//!   engine, deterministic replay) — the "truth" a recovery can trust;
+//! - which original model operations acknowledged the final context sent
+//!   in the committed prefix;
 //! - optionally, a restore-consistency proof: a context checkpoint restored
 //!   and then advanced by the events after it must equal the full rebuild,
 //!   which is the engine-level guarantee that the runtime and the context
 //!   never drift apart after a crash recovery.
 //!
-//! Scope honesty: the trace is an audit stream, not a state-replay log. It
-//! carries every context-relevant operation (ingest/maintain/materialize/
-//! GC/consumption) so the *context plane* can be rebuilt deterministically;
-//! the runtime's `TaskManager` detail (anchor content, requirement
-//! revisions) is checkpoint-only and is not reconstructed here.
+//! Native engine state and task authority require a verified checkpoint.
+//! The simulation helpers can rebuild a context engine for controlled traces
+//! where all inputs and materialization conditions are available.
 
 use std::path::Path;
 
@@ -106,12 +102,10 @@ pub struct RecoveryReport {
     /// The first gap found, as `(expected_seq, found_seq)`.
     pub seq_gap: Option<(u64, u64)>,
     pub barrier: RecoveryBarrier,
-    /// The context-engine state rebuilt from the committed trace prefix: a
-    /// fresh engine replaying events through `barrier.last_committed_seq` in
-    /// order. The forensic suffix remains available to the diagnostics in
-    /// this report but never becomes restored Context truth.
+    /// Native recorded evidence or simulation, limited to the committed prefix.
     pub rebuilt: ReplayOutcome,
-    /// Final diagnostics of the rebuilt engine (the "truth" state).
+    /// Simulation engine diagnostics. When `rebuilt.recorded` is present,
+    /// these fields default to zero because no engine state was reconstructed.
     pub rebuilt_diagnostics: ContextDiagnostics,
     /// Action-batch interruption evidence: rounds killed by process loss
     /// before their settlement accounting landed, plus live settle-time
@@ -399,34 +393,14 @@ pub async fn rebuild_engine_state(
     Ok((outcome, diagnostics))
 }
 
-/// Read one trace file, keep the first run's envelopes, and produce the
-/// crash-recovery report: barrier location, sequence integrity, and the
-/// rebuilt context state.
+/// Read the first run's barrier, sequence integrity, and recorded evidence.
 pub async fn recovery_replay_file(
     path: &Path,
     config: &ReplayConfig,
     kind: ReplayEngineKind,
 ) -> anyhow::Result<RecoveryReport> {
-    let lines = crate::read_trace_lines(path).await?;
-
-    let mut envelopes: Vec<RuntimeEventEnvelope> = Vec::new();
-    for (index, line) in lines.iter().enumerate() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-        let envelope: RuntimeEventEnvelope = serde_json::from_str(line)
-            .map_err(|error| anyhow::anyhow!("parse trace line {}: {error}", index + 1))?;
-        envelopes.push(envelope);
-    }
-
-    let Some(first) = envelopes.first() else {
-        anyhow::bail!("trace {} contains no events", path.display());
-    };
-    let run_id = first.run_id;
-    envelopes.retain(|envelope| envelope.run_id == run_id);
-
-    recovery_replay(&envelopes, config, kind).await
+    let envelopes = crate::read_envelopes(path).await?;
+    recovery_replay_with_mode(&envelopes, config, kind, true).await
 }
 
 /// Produce the crash-recovery report for one run's envelopes.
@@ -435,15 +409,40 @@ pub async fn recovery_replay(
     config: &ReplayConfig,
     kind: ReplayEngineKind,
 ) -> anyhow::Result<RecoveryReport> {
+    recovery_replay_with_mode(events, config, kind, false).await
+}
+
+async fn recovery_replay_with_mode(
+    events: &[RuntimeEventEnvelope],
+    config: &ReplayConfig,
+    kind: ReplayEngineKind,
+    use_recorded: bool,
+) -> anyhow::Result<RecoveryReport> {
     let run_id = events
         .first()
         .map(|envelope| envelope.run_id)
         .ok_or_else(|| anyhow::anyhow!("recovery replay needs at least one event"))?;
-    let barrier = analyze_barrier(events);
     let seq_gap = first_seq_gap(events);
+    let contiguous = seq_gap.map_or(events, |(expected, _)| &events[..(expected - 1) as usize]);
+    let mut barrier = analyze_barrier(contiguous);
+    if seq_gap.is_some()
+        && !contiguous
+            .iter()
+            .any(|event| matches!(event.event, RuntimeEvent::RuntimeCommitBarrier { .. }))
+    {
+        barrier.last_committed_seq = 0;
+    }
     let batch_interruptions = analyze_batch_interruptions(events);
-    let trusted = committed_prefix(events, barrier.last_committed_seq);
-    let (rebuilt, rebuilt_diagnostics) = rebuild_engine_state(trusted, config, kind).await?;
+    let trusted = committed_prefix(contiguous, barrier.last_committed_seq);
+    let (rebuilt, rebuilt_diagnostics) =
+        if use_recorded && (seq_gap.is_some() || crate::recorded::is_native_trace(events)) {
+            (
+                crate::recorded_outcome(trusted)?,
+                ContextDiagnostics::default(),
+            )
+        } else {
+            rebuild_engine_state(trusted, config, kind).await?
+        };
     Ok(RecoveryReport {
         run_id,
         envelopes: events.len(),
@@ -717,6 +716,11 @@ pub fn render_recovery_report(report: &RecoveryReport) -> String {
                 violation.unexpected_terminal,
             ));
         }
+    }
+    if let Some(recorded) = &report.rebuilt.recorded {
+        out.push_str(&crate::recorded::render_recorded(recorded));
+        out.push_str("Engine state requires a verified checkpoint for native traces.\n");
+        return out;
     }
     let diagnostics = &report.rebuilt_diagnostics;
     out.push_str(&format!(
@@ -1383,6 +1387,7 @@ mod tests {
                 run_id: run,
                 created_at_ms: 1,
                 provider_profile_digest: String::new(),
+                system_policy_pin: None,
             },
             tasks: TaskManagerSnapshot {
                 tasks: vec![TaskRecordSnapshot {

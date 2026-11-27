@@ -139,20 +139,13 @@ impl RuntimeActor {
         }
 
         let input_id = RuntimeInputId::new();
-        let persist = match self.persist_user_input_body(&content).await {
-            Ok(stored) => stored,
-            Err(error) => {
-                let _ = reply.send(Err(error));
-                return;
-            }
-        };
         let input = RuntimeInputEnvelope::user_dialogue(
             content.clone(),
             Some(input_id),
             self.state.task_id,
             None,
-            persist.0,
-            persist.1,
+            None,
+            None,
         );
         match self
             .begin_applied_turn_with_history(content, input, op_tx, replace_history)
@@ -279,20 +272,13 @@ impl RuntimeActor {
             return;
         }
         let input_id = RuntimeInputId::new();
-        let persist = match self.persist_user_input_body(&instruction).await {
-            Ok(stored) => stored,
-            Err(error) => {
-                let _ = reply.send(Err(error));
-                return;
-            }
-        };
         let input = RuntimeInputEnvelope::user_dialogue(
             instruction.clone(),
             Some(input_id),
             Some(task_id),
             None,
-            persist.0,
-            persist.1,
+            None,
+            None,
         );
         match self.begin_applied_turn(instruction, input, op_tx).await {
             Ok(()) => self.set_turn_start_reply(maintenance::TurnStartReply::Steer(
@@ -466,14 +452,13 @@ impl RuntimeActor {
         }
 
         let input_id = RuntimeInputId::new();
-        let persist = self.persist_user_input_body(&goal).await?;
         let input = RuntimeInputEnvelope::user_dialogue(
             goal.clone(),
             Some(input_id),
             self.state.task_id,
             None,
-            persist.0,
-            persist.1,
+            None,
+            None,
         );
         self.begin_applied_turn(goal.clone(), input, op_tx).await?;
 
@@ -520,6 +505,9 @@ impl RuntimeActor {
         // second boolean beside it lets callers accidentally advance the
         // directive identity during continuation.
         let continuation = input.kind == InputKind::TaskContinuation;
+        if !continuation {
+            self.seal_user_input(&mut input, &content).await?;
+        }
         // Fence the new turn before an implicit focus or user-message write
         // becomes visible. If a later step fails, the unused epoch is safe;
         // an accepted turn can never run under an older Core authority.
@@ -568,10 +556,13 @@ impl RuntimeActor {
         let turn_id = TurnId::new();
         // A continuation re-runs the stored directive: no new input body
         // is persisted and the directive is not re-ingested as dialogue.
-        if !continuation && input.body_ref.is_none() {
-            let (body_ref, digest) = self.persist_user_input_body(&content).await?;
-            input.body_ref = body_ref;
-            input.digest = digest;
+        if !continuation && input.causal_parent.is_none() {
+            input.causal_parent = self
+                .state
+                .task_id
+                .and_then(|task| self.state.tasks.get(task))
+                .and_then(|task| task.current_directive.as_ref())
+                .and_then(|source| source.input.input_id);
         }
         input.turn_id = Some(turn_id);
         input.task_id = self.state.task_id;
@@ -650,6 +641,7 @@ impl RuntimeActor {
             autonomous_deadline,
             autonomous_report: None,
             autonomous_review_pending: false,
+            autonomous_read_review: None,
             autonomous_continue_cursor: None,
             autonomous_negative_cursor: None,
             pressure_gc_passes: 0,
@@ -3588,6 +3580,18 @@ impl RuntimeActor {
                 Ok(true) => {}
                 Err(_) => return,
             }
+        }
+        if self.state.durable_turn_admission
+            && self
+                .state
+                .tasks
+                .active()
+                .is_some_and(|task| self.state.autonomous_budgets.contains_key(&task))
+        {
+            self.accrue_checkpoint_debt(
+                crate::checkpoint::CheckpointDebtReason::CommittedAutonomousTurn,
+            );
+            self.safe_point_resume_commit().await;
         }
         // EXEC-7: this tail may have resumed from the boundary lane — the
         // queued-input drain that used to follow finalize inline runs here,

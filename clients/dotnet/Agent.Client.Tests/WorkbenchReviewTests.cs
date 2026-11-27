@@ -716,8 +716,8 @@ public class WorkbenchReviewTests
 
             // The connection era moves on while both reads are in flight.
             await viewModel.DisconnectAsync();
-            Assert.Equal("任务详情：未连接（unavailable）。", viewModel.TaskDetailText);
-            Assert.Equal("变更日志：未连接（unavailable）。", viewModel.ChangesStatusText);
+            Assert.Equal("任务详情：未连接，连上后会显示。", viewModel.TaskDetailText);
+            Assert.Equal("变更日志：未连接，连上后会显示。", viewModel.ChangesStatusText);
 
             // The stale-era results land but must NOT be applied.
             detailGate.SetResult(Detail());
@@ -725,8 +725,8 @@ public class WorkbenchReviewTests
             await detailRead;
             await changesRead;
 
-            Assert.Equal("任务详情：未连接（unavailable）。", viewModel.TaskDetailText);
-            Assert.Equal("变更日志：未连接（unavailable）。", viewModel.ChangesStatusText);
+            Assert.Equal("任务详情：未连接，连上后会显示。", viewModel.TaskDetailText);
+            Assert.Equal("变更日志：未连接，连上后会显示。", viewModel.ChangesStatusText);
             Assert.Empty(viewModel.Changes);
         }
         finally
@@ -755,8 +755,8 @@ public class WorkbenchReviewTests
 
             // Disconnect: no stale server facts survive into the next era.
             await viewModel.DisconnectAsync();
-            Assert.Equal("任务详情：未连接（unavailable）。", viewModel.TaskDetailText);
-            Assert.Equal("变更日志：未连接（unavailable）。", viewModel.ChangesStatusText);
+            Assert.Equal("任务详情：未连接，连上后会显示。", viewModel.TaskDetailText);
+            Assert.Equal("变更日志：未连接，连上后会显示。", viewModel.ChangesStatusText);
             Assert.Empty(viewModel.Changes);
             Assert.Empty(viewModel.ContextItems);
         }

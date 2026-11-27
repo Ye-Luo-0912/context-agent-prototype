@@ -98,6 +98,14 @@ pub struct AutonomousRecoveryView {
 }
 
 impl AutonomousRunBudget {
+    /// The checkpoint's accounting observation. Continuation still has to
+    /// reconcile the durable budget record.
+    pub fn has_unconfirmed_usage(&self) -> bool {
+        self.durable_receipt
+            .as_ref()
+            .is_some_and(|receipt| receipt.pending_usage || receipt.earlier_usage_unknown)
+    }
+
     pub(crate) fn recovery_view(&self, task_id: TaskId) -> AutonomousRecoveryView {
         let receipt = self.durable_receipt.as_ref();
         let origin = receipt.and_then(|row| row.origin.as_ref());

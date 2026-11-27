@@ -1,7 +1,7 @@
 //! Adapter extraction at the actual reqwest body boundary. Comparison and
 //! counters live in contracts and do not depend on an OpenAI model or endpoint.
 use agent_contracts::{
-    CACHE_DIAGNOSTIC_MAX_ITEMS, CacheDiagnosticAttempt, CacheFingerprintWriter,
+    CACHE_DIAGNOSTIC_MAX_ITEMS, CacheDiagnosticAttempt, CacheFingerprintWriter, CacheInputItemKind,
     CacheReportedRejection, CacheWireComponents, CacheWireFingerprint, ContentDigest,
 };
 use reqwest::header::HeaderMap;
@@ -17,6 +17,44 @@ fn digest(value: &impl Serialize) -> ContentDigest {
     // Callers hash JSON components and selected routing field bytes.
     serde_json::to_writer(&mut writer, value).expect("hash JSON component");
     writer.finish()
+}
+
+pub(crate) fn input_kinds(
+    payload: &Value,
+    request: &agent_contracts::ModelRequest,
+) -> Vec<CacheInputItemKind> {
+    use CacheInputItemKind as Kind;
+    let Some(items) = payload
+        .get("input")
+        .or_else(|| payload.get("messages"))
+        .and_then(Value::as_array)
+    else {
+        return Vec::new();
+    };
+    let turn_end = request
+        .turn_message_range
+        .as_ref()
+        .filter(|_| payload.get("messages").is_some() && items.len() == request.messages.len())
+        .map(|range| range.end);
+    items
+        .iter()
+        .take(CACHE_DIAGNOSTIC_MAX_ITEMS)
+        .enumerate()
+        .map(|(index, item)| {
+            if turn_end.is_some_and(|end| index >= end) {
+                return Kind::ContextOrCurrentState;
+            }
+            match (item["type"].as_str(), item["role"].as_str()) {
+                (Some("function_call"), _) => Kind::ToolCall,
+                (Some("function_call_output"), _) | (_, Some("tool")) => Kind::ToolResult,
+                (_, Some("system" | "developer")) => Kind::Instruction,
+                (_, Some("user")) => Kind::User,
+                (_, Some("assistant")) if item.get("tool_calls").is_some() => Kind::ToolCall,
+                (_, Some("assistant")) | (Some("reasoning"), _) => Kind::Assistant,
+                _ => Kind::Other,
+            }
+        })
+        .collect()
 }
 
 pub(crate) fn routing_digest(headers: &HeaderMap) -> Option<ContentDigest> {

@@ -18,7 +18,6 @@ use super::{
     open_or_create_child_dir,
 };
 
-use crate::file_revision;
 mod mutation;
 mod ranking;
 
@@ -76,7 +75,6 @@ struct RevisionHead {
 
 #[derive(Debug)]
 struct CatalogSnapshot {
-    file_revision: Option<file_revision::FileRevision>,
     bytes: Box<[u8]>,
     entries_digest: ContentDigest,
     catalog: Catalog,
@@ -226,7 +224,7 @@ impl Workspace {
 impl ProjectMemoryScope {
     fn search_catalog(&self) -> AgentResult<Option<Arc<CatalogSnapshot>>> {
         match self.directory.open_child_dir(OsStr::new(DIR)) {
-            Ok(dir) => self.read_catalog_with_revision(&dir, true),
+            Ok(dir) => self.read_catalog(&dir),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(storage("open catalog directory", error)),
         }
@@ -330,32 +328,17 @@ impl ProjectMemoryScope {
     }
 
     fn read_catalog(&self, dir: &ConfinedDir) -> AgentResult<Option<Arc<CatalogSnapshot>>> {
-        self.read_catalog_with_revision(dir, false)
-    }
-
-    fn read_catalog_with_revision(
-        &self,
-        dir: &ConfinedDir,
-        allow_hot_read: bool,
-    ) -> AgentResult<Option<Arc<CatalogSnapshot>>> {
         let mut file = match dir.open_existing(OsStr::new(CATALOG)) {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(storage("open catalog", error)),
         };
-        let revision = file_revision::read(&file);
         let cached = self
             .cached
             .lock()
             .expect("project catalog cache")
             .as_ref()
             .cloned();
-        if allow_hot_read
-            && revision.is_some()
-            && let Some(cached) = cached.as_ref().filter(|row| row.file_revision == revision)
-        {
-            return Ok(Some(cached.clone()));
-        }
         let len = file
             .metadata()
             .map_err(|error| storage("stat catalog", error))?
@@ -375,9 +358,8 @@ impl ProjectMemoryScope {
                 "project memory catalog exceeds its byte limit".into(),
             ));
         }
-        let stable_revision = revision.filter(|&before| file_revision::read(&file) == Some(before));
-        // Compare the exact bounded bytes from the opened file. This avoids
-        // a SHA/parse/sort on hot reads without trusting mtime or a header.
+        // Timestamp resolution can give an in-place rewrite the same stat
+        // identity. Compare the bounded bytes and reuse the parsed ranking.
         if let Some(cached) = cached.as_ref().filter(|cached| *cached.bytes == bytes[..]) {
             return Ok(Some(cached.clone()));
         }
@@ -420,7 +402,6 @@ impl ProjectMemoryScope {
             self.verify_heads(&catalog)?;
         }
         let snapshot = Arc::new(CatalogSnapshot {
-            file_revision: stable_revision,
             bytes: bytes.into_boxed_slice(),
             entries_digest,
             catalog,

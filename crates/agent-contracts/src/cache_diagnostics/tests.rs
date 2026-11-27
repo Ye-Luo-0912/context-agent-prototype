@@ -98,6 +98,49 @@ fn component_changes_and_bounded_input_samples_are_distinguished() {
 }
 
 #[test]
+fn input_rewrite_can_be_located_and_metered_without_crediting_tool_changes() {
+    use CacheInputItemKind as Kind;
+    let session = ModelCacheDiagnostics::default();
+    for (body, items, tools, kinds) in [
+        (
+            b"one".as_slice(),
+            ["rule", "current"],
+            "tools",
+            vec![Kind::Instruction, Kind::ContextOrCurrentState],
+        ),
+        (
+            b"two".as_slice(),
+            ["rule", "read"],
+            "tools",
+            vec![Kind::Instruction, Kind::ToolCall],
+        ),
+        (
+            b"three".as_slice(),
+            ["rule", "revised"],
+            "new tools",
+            vec![Kind::Instruction, Kind::User],
+        ),
+    ] {
+        let mut attempt = request(&session).attempt();
+        attempt.observe_wire(fingerprint(body, &items, tools, "settings").with_input_kinds(kinds));
+        attempt.finish(Some(&usage(Some(60))), true);
+    }
+    let status = session.snapshot();
+    assert_eq!(
+        status.uncached_input_by_changed_item,
+        BTreeMap::from([(Kind::ToolCall, 40)])
+    );
+    assert_eq!(
+        status.last_attempt.unwrap().first_changed_input,
+        Some(CacheInputChange {
+            index: 1,
+            previous: Kind::ToolCall,
+            current: Kind::User
+        })
+    );
+}
+
+#[test]
 fn routing_change_keeps_body_comparison_independent() {
     use CacheRequestChange as Change;
     let before = fingerprint(b"one", &["a"], "tools", "settings");

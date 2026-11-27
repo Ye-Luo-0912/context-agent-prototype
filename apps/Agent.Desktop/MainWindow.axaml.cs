@@ -589,6 +589,46 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void OnOpenOperatorSessionClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        var session = this.FindControl<TextBox>("OperatorSessionName")?.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(session))
+        {
+            ShowToast("请输入命名会话名称");
+            return;
+        }
+        button.IsEnabled = false;
+        try
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "选择启动该会话时使用的操作员配置",
+                AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("JSON") { Patterns = ["*.json"] }],
+            });
+            if (files.Count == 0)
+            {
+                return;
+            }
+            var path = files[0].TryGetLocalPath();
+            ShowToast(string.IsNullOrEmpty(path)
+                ? "无法取得本地配置路径"
+                : await viewModel.ConnectOperatorSessionAsync(path, session));
+        }
+        catch (Exception failure)
+        {
+            ShowToast($"接续会话失败（{failure.GetType().Name}）");
+        }
+        finally
+        {
+            button.IsEnabled = true;
+        }
+    }
+
     /// <summary>选择一个 MCP 配置文件并记录下来（重新连接后生效）。</summary>
     private async void OnPickMcpConfigClick(object? sender, RoutedEventArgs e)
     {

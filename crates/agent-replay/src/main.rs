@@ -10,10 +10,8 @@ fn usage() -> ! {
     eprintln!(
         "usage: agent-replay <trace.jsonl> [--system-prompt <text>] [--budget <tokens>] [--workspace <dir>]\n\
          \n\
-         Replays a context lifecycle from a JSONL event journal produced by the\n\
-         runtime (one RuntimeEventEnvelope per line) and prints a per-item report:\n\
-         what entered, why, which turns consumed it, when/why it left, and its\n\
-         final state.\n\
+         Verifies recorded model dispatch and acknowledgement evidence from a native\n\
+         JSONL journal. Model-free simulation traces still produce a per-item report.\n\
          \n\
          A/B/C comparison modes:\n\
          \n\
@@ -42,10 +40,9 @@ fn usage() -> ! {
          Crash-recovery replay (CORE-02): re-read the trace to locate the\n\
          durability barrier (last committed TurnCompleted, any\n\
          TurnCommitFailed/RecoveryRequired), check the envelope sequence is\n\
-         contiguous, and rebuild the context-engine state from the events —\n\
-         the state a recovery can trust after a failed turn commit. The\n\
-         engine kind must match the run that wrote the trace; traces do not\n\
-         record it.\n"
+         contiguous, and inspect native dispatch evidence in the committed prefix.\n\
+         Native engine state requires a verified checkpoint. The engine option\n\
+         selects the policy for model-free simulation traces.\n"
     );
     std::process::exit(2);
 }

@@ -1,0 +1,239 @@
+//! Composition of an explicitly selected, persistent operator session.
+use std::sync::Arc;
+
+use agent_contracts::TaskId;
+use agent_core::TaskApprovalGate;
+use agent_runtime::AutonomousExecutionPolicy;
+use agent_storage::FileEventJournal;
+use agent_workspace::{Workspace, WorkspaceOutputBroker};
+use anyhow::{Context, bail};
+use serde_json::{Value, json};
+use tool_runtime::{BuiltinToolDispatcher, ToolLifecycleConfig, VerificationRecipes};
+
+use crate::operator_settings::Settings;
+use crate::sessions::SessionPlan;
+use crate::{
+    ComposeConfig, ComposedRuntime, ContextPolicy, HostToolPolicyRegistry, ModelSelection,
+    SystemPolicy, build_context_engine, maintenance_budget_from_env,
+    try_maintenance_transport_from_env, try_model_from_env,
+};
+
+pub struct OperatorRuntime {
+    pub runtime: ComposedRuntime,
+    pub recipes: Arc<VerificationRecipes>,
+    pub banner: String,
+    pub grant_recovery: GrantRecovery,
+    pub provider_profile_digest: Option<String>,
+    pub prompt_cache_mode: Option<String>,
+}
+
+pub async fn compose_operator_session(
+    settings: &Settings,
+    base_approval: Arc<dyn agent_contracts::ApprovalGate>,
+    session_plan: Option<&SessionPlan<'_>>,
+    system_policy: SystemPolicy,
+) -> anyhow::Result<OperatorRuntime> {
+    // All provider/recipe parsing precedes workspace creation.
+    let recipes = Arc::new(settings.recipe_table()?);
+    let (model, profile) = match try_model_from_env()? {
+        ModelSelection::Provider(model, profile) => (model, Some(profile)),
+        ModelSelection::Mock(model) => (model, None),
+    };
+    let policy = ContextPolicy::from_str_checked(&settings.context)?;
+    let workspace = match session_plan {
+        Some(plan) => plan.open_workspace().await?,
+        None => Workspace::open_with_state_dir(&settings.workspace, &settings.state_dir).await?,
+    };
+    let provider_profile_digest = profile.as_ref().map(|p| p.digest());
+    let prompt_cache_mode = profile
+        .as_ref()
+        .map(|p| p.prompt_cache_mode.as_str().to_owned());
+    let cache_routing = crate::runtime_cache_routing(
+        "session",
+        session_plan.is_some(),
+        &workspace,
+        profile.as_ref(),
+    )?;
+    let maintenance_cache_key = cache_routing
+        .as_ref()
+        .map(|routing| routing.key_for("compaction", "maintenance"));
+    let context = build_context_engine(
+        policy,
+        workspace.state_dir(),
+        Some(model.clone()),
+        try_maintenance_transport_from_env()?,
+        &maintenance_budget_from_env()?,
+        maintenance_cache_key,
+    )
+    .await?;
+    let policies = Arc::new(
+        HostToolPolicyRegistry::with_builtins_and_verification(&recipes)
+            .map_err(anyhow::Error::msg)?
+            .bind_project_memory(&workspace),
+    );
+    let mut gate = TaskApprovalGate::new(base_approval).with_host_policies(policies.clone());
+    let resumed = session_plan.is_some_and(|plan| plan.checkpoint.is_some());
+    if session_plan.is_some() {
+        gate = gate.with_durable_grant_uses(
+            workspace.state_dir().to_owned(),
+            resumed,
+            agent_storage::publish_synced_file,
+        );
+    }
+    let mut grant_recovery = GrantRecovery::default();
+    if settings.project_memory_write {
+        let project = workspace
+            .project_memory_project()
+            .context("project_memory_write requires a named shared session")?;
+        gate.grant(agent_contracts::StandingGrant {
+            id: "operator-project-memory".into(),
+            risk: agent_contracts::ToolRisk::WorkspaceWrite,
+            target: agent_contracts::GrantTarget {
+                project_memory: Some(project),
+                ..Default::default()
+            },
+            constraint: Default::default(),
+            expires_at_ms: u64::MAX,
+        })
+        .await?;
+    }
+    for grant in &settings.grants {
+        let installed = match gate.install_grant(grant.clone()).await {
+            Ok(installed) => installed,
+            Err(
+                agent_contracts::AgentError::Storage(_)
+                | agent_contracts::AgentError::RecoveryRequired(_),
+            ) if resumed && grant.constraint.max_runs.is_some() => false,
+            Err(error) => return Err(error.into()),
+        };
+        if !installed {
+            grant_recovery.withheld += 1;
+            grant_recovery
+                .finite
+                .push(json!({"grant_id":grant.id,"status":"unproven"}));
+        } else if let Some(remaining) = gate.remaining_grant_uses(&grant.id).await {
+            grant_recovery
+                .finite
+                .push(json!({"grant_id":grant.id,"status":"active","remaining_uses":remaining}));
+        }
+    }
+    let gate = Arc::new(gate);
+    let lifecycle = if settings.always_loaded_tools.is_empty() {
+        ToolLifecycleConfig::default()
+    } else {
+        ToolLifecycleConfig {
+            always_loaded: settings.always_loaded_tools.clone(),
+            ..Default::default()
+        }
+    };
+    let mut tools = crate::native_services::install_from_env(
+        BuiltinToolDispatcher::with_config_recipes_and_host_death_watchdog(
+            workspace.clone(),
+            lifecycle,
+            (*recipes).clone(),
+            true,
+        ),
+    )?;
+    let mut disabled: std::collections::BTreeSet<_> =
+        settings.disabled_tools.iter().map(String::as_str).collect();
+    if !settings.shell_enabled {
+        disabled.insert("shell.exec");
+    }
+    for name in disabled {
+        tools = tools.without_optional_tool(name)?;
+    }
+    let catalog = tools.catalog();
+    let surface = tools.surface();
+    for name in settings
+        .required_tools
+        .iter()
+        .chain(&settings.always_loaded_tools)
+    {
+        if !catalog.iter().any(|entry| entry.name == *name)
+            && !surface.specs.iter().any(|spec| spec.name == *name)
+        {
+            bail!("configured tool is not in the current catalog: {name}");
+        }
+    }
+    let mut config =
+        ComposeConfig::product_baseline(workspace.clone(), context, model, gate, Arc::new(tools));
+    config.max_tool_rounds = Some(settings.max_decisions);
+    config.provider_profile_digest = provider_profile_digest.clone();
+    config.cache_routing = cache_routing;
+    config.journal = Some(Arc::new(
+        FileEventJournal::open(workspace.state_dir().join("traces")).await?,
+    ));
+    config.host_policies = Some(policies);
+    config.artifact_store = Some(Arc::new(workspace.clone()));
+    config.output_broker = Some(Arc::new(WorkspaceOutputBroker::new(Arc::new(
+        workspace.clone(),
+    ))));
+    config.effect_reservation_journal = Some(
+        workspace
+            .state_dir()
+            .join("authority/broker-reservations.jsonl"),
+    );
+    config.verification_recipes = Some(recipes.clone());
+    config.project_proof_refresh = !recipes.is_empty();
+    let runtime = crate::compose_session_with_receipt_projection(
+        config,
+        system_policy,
+        settings.compact_live_verification_receipts
+            || (resumed && settings.compact_restored_verification_receipts),
+    )
+    .await?;
+    let banner = profile
+        .map(|p| p.banner())
+        .unwrap_or_else(|| "explicit demo transport".into());
+    Ok(OperatorRuntime {
+        runtime,
+        recipes,
+        banner,
+        grant_recovery,
+        provider_profile_digest,
+        prompt_cache_mode,
+    })
+}
+
+#[derive(Default)]
+pub struct GrantRecovery {
+    pub withheld: usize,
+    pub finite: Vec<Value>,
+}
+
+/// Install the same finite operator policy before restoring the durable budget.
+pub async fn configure_operator_autonomy(
+    runtime: &ComposedRuntime,
+    settings: &Settings,
+    named: bool,
+    resume_with_unknown_usage: Option<TaskId>,
+) -> anyhow::Result<()> {
+    let handle = runtime.handle();
+    let policy = AutonomousExecutionPolicy {
+        max_final_reviews: settings.final_reviews,
+        max_duration_ms: settings.timeout_secs * 1000,
+    };
+    if settings.require_verified_completion {
+        handle
+            .enable_autonomous_execution_until_verified_completion(policy)
+            .await?;
+    } else {
+        handle.enable_autonomous_execution(policy).await?;
+    }
+    handle
+        .configure_autonomous_transport_recovery(settings.transport_recoveries)
+        .await?;
+    handle
+        .configure_settled_probe_completion(settings.retain_settled_probe_failures)
+        .await?;
+    if named {
+        if let Some(task_id) = resume_with_unknown_usage {
+            handle
+                .enable_durable_autonomous_budget_with_unknown_usage(task_id)
+                .await?;
+        } else {
+            handle.enable_durable_autonomous_budget().await?;
+        }
+    }
+    Ok(())
+}

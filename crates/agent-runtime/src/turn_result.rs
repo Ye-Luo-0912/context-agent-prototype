@@ -12,10 +12,14 @@ pub(crate) async fn last_turn_result(
 ) -> WorkTurnResult {
     let mut seen = std::collections::HashSet::new();
     for _ in 0..8 {
-        if !seen.insert(run) {
+        if !seen.insert((run, through)) {
             break;
         }
-        let Ok(Some((mut rows, _))) = journal.read_tail(run, 256).await else {
+        let window = match through {
+            Some(seq) => journal.read_tail_through(run, seq, 256).await,
+            None => journal.read_tail(run, 256).await,
+        };
+        let Ok(Some((rows, _))) = window else {
             break;
         };
         if rows.iter().any(|row| row.run_id != run)
@@ -25,15 +29,15 @@ pub(crate) async fn last_turn_result(
         {
             break;
         }
-        if let Some(watermark) = through.take() {
-            rows.truncate(rows.partition_point(|r| r.seq <= watermark));
-            if rows.last().map(|r| r.seq) != Some(watermark) {
-                break;
-            }
+        if through.is_some_and(|watermark| rows.last().map(|r| r.seq) != Some(watermark)) {
+            break;
         }
         match project_tail(&rows, task) {
             Tail::Result(result) => return result,
-            Tail::Restore(source) => run = source,
+            Tail::Restore(source, watermark) => {
+                run = source;
+                through = Some(watermark);
+            }
         }
     }
     WorkTurnResult::Unknown
@@ -41,7 +45,7 @@ pub(crate) async fn last_turn_result(
 
 enum Tail {
     Result(WorkTurnResult),
-    Restore(RunId),
+    Restore(RunId, u64),
 }
 
 fn project_tail(rows: &[RuntimeEventEnvelope], task: TaskId) -> Tail {
@@ -83,10 +87,16 @@ fn project_tail(rows: &[RuntimeEventEnvelope], task: TaskId) -> Tail {
             }
             RuntimeEvent::RuntimeRestored {
                 restored_run_id,
+                source_event_cover_seq,
                 current_run_id,
                 ..
             } if *current_run_id == row.run_id => {
-                return Tail::Restore(*restored_run_id);
+                if let Some(watermark) = source_event_cover_seq
+                    .filter(|&seq| seq > 0 && (restored_run_id != current_run_id || seq < row.seq))
+                {
+                    return Tail::Restore(*restored_run_id, watermark);
+                }
+                break;
             }
             RuntimeEvent::TurnCompleted => {
                 // An unpaired or legacy success can have superseded the
@@ -181,6 +191,97 @@ mod tests {
                 sequence: 3,
                 ..
             })
+        ));
+    }
+
+    #[tokio::test]
+    async fn restore_lineage_uses_each_saved_boundary_and_requires_a_proven_edge() {
+        struct Journal(std::collections::HashMap<RunId, Vec<RuntimeEventEnvelope>>);
+        #[async_trait::async_trait]
+        impl EventJournal for Journal {
+            async fn append(&self, _: &RuntimeEventEnvelope) -> agent_contracts::AgentResult<()> {
+                unreachable!()
+            }
+
+            async fn read_tail(
+                &self,
+                run: RunId,
+                _: usize,
+            ) -> agent_contracts::AgentResult<Option<(Vec<RuntimeEventEnvelope>, bool)>>
+            {
+                Ok(self.0.get(&run).cloned().map(|rows| (rows, true)))
+            }
+        }
+
+        let task = TaskId::new();
+        let first = RunId::new();
+        let second = RunId::new();
+        let third = RunId::new();
+        let failed = || RuntimeEvent::TurnFailed {
+            task_id: Some(task),
+            turn_id: TurnId::new(),
+            class: RuntimeFailureClass::RunInputBudget,
+            retryable: false,
+        };
+        let edge = |restored_run_id, current_run_id, source_event_cover_seq| {
+            RuntimeEvent::RuntimeRestored {
+                checkpoint_version: 1,
+                restored_run_id,
+                current_run_id,
+                source_event_cover_seq,
+                focus_revision: agent_contracts::RestoreRevision {
+                    old: 0,
+                    restored: 0,
+                    effective: 0,
+                },
+                surface_revision: agent_contracts::RestoreRevision {
+                    old: 0,
+                    restored: 0,
+                    effective: 0,
+                },
+                rebased_tasks: 0,
+                rebased_task_sample: Vec::new(),
+                capabilities_applied: false,
+            }
+        };
+        let rows = |run_id, events: Vec<RuntimeEvent>| {
+            events
+                .into_iter()
+                .enumerate()
+                .map(|(i, event)| RuntimeEventEnvelope {
+                    run_id,
+                    seq: i as u64 + 1,
+                    timestamp_ms: 0,
+                    event,
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut journal = Journal(std::collections::HashMap::from([
+            (first, rows(first, vec![failed(), failed()])),
+            (
+                second,
+                rows(second, vec![edge(first, second, Some(1)), failed()]),
+            ),
+            (
+                third,
+                rows(
+                    third,
+                    vec![
+                        edge(second, third, Some(1)),
+                        failed(),
+                        edge(third, third, Some(1)),
+                    ],
+                ),
+            ),
+        ]));
+        assert!(matches!(
+            last_turn_result(&journal, task, third, Some(3)).await,
+            WorkTurnResult::Known { run_id, sequence: 1, .. } if run_id == first
+        ));
+        journal.0.get_mut(&second).unwrap()[0].event = edge(first, second, None);
+        assert!(matches!(
+            last_turn_result(&journal, task, third, Some(3)).await,
+            WorkTurnResult::Unknown
         ));
     }
 }

@@ -1,0 +1,53 @@
+# 自我迭代系统
+
+普通用户直接在项目根目录向 `agent-session` 给出任务。模型决定查什么、使用什么工具和怎样验证。运行策略的学习由操作员从已授权的归档启动。每次评测仍经普通 Agent 入口，RuntimeActor 继续编排 Task 和回合，Core 继续决定审批、提交和恢复。
+
+```mermaid
+flowchart LR
+  A[选择运行归档] --> B[核对指令、源码、回执和成本]
+  B --> C[有来源的项目经验候选]
+  B --> D[模型提出适用条件、预测和反例]
+  D --> E[陌生项目中的独立会话]
+  E -->|通过| F[原回归和额外留出]
+  E -->|失败或证据不足| G[保留基线并记录原因]
+  F -->|质量与计量满足条件| H[操作员审查]
+  F -->|不满足| G
+  H --> I[为新任务选择版本或回退]
+```
+
+## 启动与检查进度
+
+```powershell
+python -B scripts/product_iteration.py --suite learning-cycle --binary <agent-session> --observations <上一轮归档> --reference <原题冻结目录> --out <新的工作树外目录>
+python -B scripts/product_learning.py status --cycle <评测目录>
+python -B scripts/product_iteration.py --suite learning-cycle --binary <agent-session> --out <评测目录> --resume-cycle
+python -B scripts/product_iteration.py --suite learning-cycle --binary <agent-session> --out <评测目录> --resume-cycle --resume-unstarted
+python -B scripts/product_learning.py check-score --cycle <评测目录> --run <相对于评测目录的逐题路径>
+```
+
+`--observations` 可多次指定。系统接收行为回归、原裁判通过而用例归类有争议的任务、答复与测试记录不一致的任务、提案预算阻断、缓存成本变化及上次迁移未通过的记录。源归档有具体任务时，导入会核对普通会话的提交答复、策略绑定、源码及证据身份。对已知项目的覆盖争议，可用同一份原测试在修改前后独立复跑。
+
+其他评测程序可提供 `learning-input.json`，其 `schema` 为 `agent.learning.input.v1`。`incidents` 每项包含 `kind`、`scope`、`case`、`instruction`、`observation` 及 `evidence`。最后一项把归档内相对文件名映射到 SHA-256。导入核对文件字节。提交者给出的结论仍按其来源解释。
+
+作用范围为 `project` 的样本进入带修订的项目记忆候选清单，发布沿用现有项目授权。真实 Rust 和 Python 两阶段归档按同一 Task、两次指令、当时的源码和原生运行回执核对，保留后续查证所需的引用。预算和计量异常归入 `operator`。模型接收按稳定顺序抽取的 `workflow` 样本，编写策略文本和可证伪的假设，并在自己的项目中运行演练。正式评测只加载已绑定版本的策略。新项目题面、独立断言及错误实现均在提案前冻结。
+
+## 如何判定晋级
+
+迁移会话只得到新项目和指令。关停后评测方用独立断言核对最终实现，再以模型自选的项目测试及可归因的逐例实测检查错误实现。批量比较里真正通过的单项有自己的证据，整批失败和未解决用例也会保留。未能交付最终答复、必需项未重验、用量未决或迁移不合格时，保留基线。
+
+通过迁移后才执行三轮原题和附加项目。分别计行为验收、逐例重验、答复的覆盖疑点、人工输入、实际请求、缓存冲突及每份合格交付的分路由实扣。一个已用于评价候选的迁移任务会在后续选样时排除。也可用 `--holdout <文件>` 指定新的操作员夹具，包含项目文件和指令、可写范围、公开入口、独立输入和期望值，以及正确和错误对照。判定信息始终保存在受测工作区之外。
+
+每个评测目录有独立的起始请求、设计摘要、事件清单、提案、逐题评分与最终决定。中断后可用 `status` 核对已转发的请求和未结算项。`--resume-cycle` 可继续未写完设计或宿主自检的本地准备，复用原始包和已闭合的评测结果。进入供应商派发前会写入边界回执，已跨过边界但缺少完整账目或评分时需要操作员查证。
+
+如果已通过迁移、进入原题回归，操作员可用 `--resume-unstarted` 继续冻结计划中还未派发的独立对照。先验结果沿用封存评分，受中断影响的对照保留派发标记、账本和原定分母。同一对照的未知用量不会被选择为再次派发的对象。缺少评分或未决用量的周期保持基线。新迁移回执包含归档相对路径。导入旧归档时按归档内的同名迁移目录定位既有证据，并核对已有评分封存。
+
+每个分数在导出前绑定设计、原版和最终源码、裁判证据、原生回执与账本。缺少导出时可以根据封存分数恢复，导出内容冲突时用 `check-score` 查看与原证据匹配的分数。最终采用决定还绑定完整评分清单。终态再次查询只读取既有结果。
+
+具备完整合格判定后，操作员可使用以下命令选择版本。
+
+```powershell
+python -B scripts/product_learning.py adopt --cycle <目录> --profile <操作员配置> --binary <同一包> --expected-profile-sha256 <当前配置摘要> --approved-decision-sha256 <已复核决定摘要>
+python -B scripts/product_learning.py rollback --cycle <目录> --profile <操作员配置> --binary <同一包> --expected-profile-sha256 <更新后配置摘要> --approved-decision-sha256 <同一决定摘要>
+```
+
+应用前会验证原生配置实际选择的策略摘要，以操作员侧锁和原子替换更新 `policy_rollout.new_sessions`，保留旧版本供已有 Task 恢复。选择与回退都有独立回执。真实默认策略的采用由操作员决定。

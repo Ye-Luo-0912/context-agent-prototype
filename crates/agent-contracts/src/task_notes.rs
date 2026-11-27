@@ -54,7 +54,12 @@ pub enum TaskNoteRequest {
         #[serde(default)]
         scope: TaskNoteScope,
         text: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
         evidence_call_ids: Vec<String>,
+        /// Alternative selector for complete file reads owned by this turn.
+        /// Runtime resolves these paths into the original call identities.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        evidence_paths: Vec<String>,
     },
 }
 
@@ -70,14 +75,20 @@ impl TaskNoteRequest {
                 id,
                 text,
                 evidence_call_ids,
+                evidence_paths,
                 ..
             } => {
                 validate_note_id(id)?;
                 if text.trim().is_empty() || text.chars().count() > MAX_TASK_NOTE_TEXT {
                     return Err("task note text must contain 1..=400 characters".into());
                 }
-                if evidence_call_ids.is_empty()
-                    || evidence_call_ids.len() > MAX_TASK_NOTE_SOURCES
+                if evidence_call_ids.is_empty() == evidence_paths.is_empty() {
+                    return Err(
+                        "task notes require exactly one of evidence_call_ids or evidence_paths"
+                            .into(),
+                    );
+                }
+                if evidence_call_ids.len() > MAX_TASK_NOTE_SOURCES
                     || evidence_call_ids.iter().any(|id| {
                         id.is_empty() || id.len() > 128 || id.chars().any(char::is_control)
                     })
@@ -89,6 +100,23 @@ impl TaskNoteRequest {
                 {
                     return Err(
                         "task notes require 1..=4 distinct observed evidence call IDs".into(),
+                    );
+                }
+                if evidence_paths.len() > MAX_TASK_NOTE_SOURCES
+                    || evidence_paths.iter().any(|path| {
+                        !crate::resource_path_has_exact_identity(path)
+                            || crate::canonical_workspace_relative_path(path).as_deref()
+                                != Some(path.as_str())
+                    })
+                    || evidence_paths
+                        .iter()
+                        .collect::<std::collections::HashSet<_>>()
+                        .len()
+                        != evidence_paths.len()
+                {
+                    return Err(
+                        "evidence_paths requires 1..=4 distinct exact workspace-relative paths"
+                            .into(),
                     );
                 }
             }

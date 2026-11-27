@@ -163,6 +163,7 @@ impl ToolDispatcher for Observations {
                     scope: Default::default(),
                     text: "A fixture note outside the admitted tool".into(),
                     evidence_call_ids: vec!["read-0".into()],
+                    evidence_paths: Vec::new(),
                 }),
             });
         }

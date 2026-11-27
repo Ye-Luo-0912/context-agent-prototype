@@ -3,6 +3,7 @@
 use super::ExecutionState;
 
 const MAX_CONSECUTIVE: u8 = 3;
+const MAX_CONSECUTIVE_MALFORMED: u8 = 2;
 const MAX_WINDOW_ATTEMPTS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -61,7 +62,10 @@ impl ExecutionState {
             .get_or_insert_with(Default::default);
         if state.attempts >= crate::autonomy::MAX_AUTONOMOUS_DECISIONS
             || state.consecutive >= MAX_CONSECUTIVE
-            || (rejection == ModelOutputRejection::MalformedToolCall && state.consecutive != 0)
+            || (rejection == ModelOutputRejection::MalformedToolCall
+                && (state.consecutive >= MAX_CONSECUTIVE_MALFORMED
+                    || (state.consecutive != 0
+                        && state.last_rejection != ModelOutputRejection::MalformedToolCall)))
         {
             return false;
         }
@@ -137,9 +141,16 @@ impl ExecutionState {
             .as_ref()
             .filter(|state| state.consecutive > 0)?;
         if state.last_rejection == ModelOutputRejection::MalformedToolCall {
-            return Some(
-                "MODEL TOOL CALL RECOVERY: The previous response had malformed tool arguments. No tool calls from that response were executed. Continue from the accepted observations and original directive. If using tools, send complete JSON objects with unique keys.".into(),
-            );
+            let guidance = if state.consecutive == 1 {
+                "Choose a single next tool and send its complete, small JSON object. Send later tools in separate decisions."
+            } else if report_chars.is_some() {
+                "Use one small complete tool call for any remaining verification. If existing results already cover the directive, deliver the verified result in one standalone final answer."
+            } else {
+                "Choose one immediate step with small arguments. Use a single complete tool call with unique object keys and escaped JSON strings."
+            };
+            return Some(format!(
+                "MODEL TOOL CALL RECOVERY: The previous response had malformed tool arguments. No tool calls from that response were executed. Continue from the accepted observations and original directive. {guidance}"
+            ));
         }
         let next = report_chars.map_or(
             "Continue from the accepted observations. Use a complete small response or scoped patch. Split long edits into bounded parts.".into(),
@@ -156,6 +167,12 @@ impl ExecutionState {
         ))
     }
 
+    pub(crate) fn requests_serial_recovery_tools(&self) -> bool {
+        self.model_output_recovery.as_ref().is_some_and(|state| {
+            state.consecutive > 0 && state.last_rejection == ModelOutputRejection::MalformedToolCall
+        })
+    }
+
     pub(crate) fn validate_output_limit_recovery(&self) -> Result<(), String> {
         if self.model_output_recovery.as_ref().is_some_and(|state| {
             state.attempts == 0
@@ -163,7 +180,7 @@ impl ExecutionState {
                 || state.consecutive > MAX_CONSECUTIVE
                 || usize::from(state.consecutive) > state.attempts
                 || (state.last_rejection == ModelOutputRejection::MalformedToolCall
-                    && state.consecutive != 1)
+                    && !(1..=MAX_CONSECUTIVE_MALFORMED).contains(&state.consecutive))
                 || state.verified_window.as_ref().map_or(
                     state.attempts > MAX_WINDOW_ATTEMPTS,
                     |window| {
@@ -286,6 +303,7 @@ mod tests {
         let mut restored: ExecutionState =
             serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
         restored.validate_output_limit_recovery().unwrap();
+        assert!(restored.reserve_model_output_recovery(MalformedToolCall));
         assert!(!restored.reserve_model_output_recovery(MalformedToolCall));
         assert!(
             restored
@@ -294,7 +312,7 @@ mod tests {
                 .contains("MODEL TOOL CALL RECOVERY")
         );
         restored.settle_output_limit_recovery();
-        for _ in 1..MAX_WINDOW_ATTEMPTS {
+        for _ in 2..MAX_WINDOW_ATTEMPTS {
             assert!(restored.reserve_model_output_recovery(OutputLimit));
             restored.settle_output_limit_recovery();
         }

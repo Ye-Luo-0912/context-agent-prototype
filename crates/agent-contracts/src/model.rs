@@ -1394,6 +1394,13 @@ pub trait ModelTransport: Send + Sync {
     fn cumulative_budget_feedback(&self) -> Option<crate::CumulativeBudgetFeedback> {
         None
     }
+    /// A read-only refresh at a closeout boundary. The default never performs I/O.
+    async fn refresh_closeout_budget(
+        &self,
+        _cancel: &CancellationToken,
+    ) -> Option<crate::CumulativeBudgetFeedback> {
+        self.cumulative_budget_feedback()
+    }
 
     /// Optional synchronous, network-free preparation outside retry loops.
     /// It cannot grant tool authority or change the task's required content.

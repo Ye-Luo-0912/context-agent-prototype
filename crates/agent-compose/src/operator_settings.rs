@@ -23,16 +23,40 @@ pub struct Criterion {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct PolicyRollout {
+    /// Selected by the operator for newly created named sessions.
+    new_sessions: String,
+    versions: BTreeMap<String, PolicyVersion>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PolicyVersion {
+    #[serde(default)]
+    file: Option<PathBuf>,
+    sha256: agent_contracts::ContentDigest,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Settings {
     pub schema: String,
     pub workspace: PathBuf,
     pub state_dir: PathBuf,
+    /// Allocate names for unlabelled runs when the state root serves many projects.
+    #[serde(default)]
+    pub auto_name_sessions: bool,
+    /// Offer per-call approval in a foreground instruction's terminal.
+    #[serde(default)]
+    pub terminal_approvals: bool,
     #[serde(default)]
     pub isolation_sources: Vec<String>,
     #[serde(default)]
     pub env_file: Option<PathBuf>,
     #[serde(default)]
     pub system_policy_file: Option<PathBuf>,
+    #[serde(default)]
+    pub policy_rollout: Option<PolicyRollout>,
     #[serde(default)]
     pub environment: BTreeMap<String, String>,
     #[serde(default = "dynamic")]
@@ -45,6 +69,11 @@ pub struct Settings {
     pub transport_recoveries: u8,
     #[serde(default)]
     pub retain_settled_probe_failures: bool,
+    #[serde(default)]
+    pub compact_restored_verification_receipts: bool,
+    /// Use the same verified receipt representation before and after a cold reopen.
+    #[serde(default)]
+    pub compact_live_verification_receipts: bool,
     #[serde(default)]
     pub require_verified_completion: bool,
     #[serde(default)]
@@ -82,7 +111,7 @@ fn default_transport_recoveries() -> u8 {
 
 fn provider_key(name: &str) -> bool {
     name == tool_runtime::PYTHON_EXECUTABLE_ENV
-        || agent_compose::native_services::is_env_key(name)
+        || crate::native_services::is_env_key(name)
         || matches!(
             name,
             "OPENAI_API_KEY"
@@ -118,6 +147,10 @@ fn provider_key(name: &str) -> bool {
 fn bounded_file(path: &Path) -> anyhow::Result<Vec<u8>> {
     let file = std::fs::File::open(path)
         .with_context(|| format!("read operator file {}", path.display()))?;
+    bounded_bytes(file)
+}
+
+fn bounded_bytes(file: std::fs::File) -> anyhow::Result<Vec<u8>> {
     if !file.metadata()?.is_file() {
         bail!("operator settings source must be a regular file");
     }
@@ -129,7 +162,8 @@ fn bounded_file(path: &Path) -> anyhow::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn effective_path(path: &Path) -> anyhow::Result<PathBuf> {
+/// Resolve the existing ancestor and preserve the normalized remaining path.
+pub fn effective_path(path: &Path) -> anyhow::Result<PathBuf> {
     let mut missing = Vec::new();
     let mut ancestor = path;
     loop {
@@ -156,7 +190,14 @@ fn effective_path(path: &Path) -> anyhow::Result<PathBuf> {
 
 impl Settings {
     pub fn load(path: &Path) -> anyhow::Result<Self> {
-        let mut value: Self = serde_json::from_slice(&bounded_file(path)?)
+        let file = std::fs::File::open(path)
+            .with_context(|| format!("read operator file {}", path.display()))?;
+        Self::from_file(path, file)
+    }
+
+    /// Parse an operator file already opened through a confined native handle.
+    pub fn from_file(path: &Path, file: std::fs::File) -> anyhow::Result<Self> {
+        let mut value: Self = serde_json::from_slice(&bounded_bytes(file)?)
             .context("invalid operator session settings")?;
         value.validate()?;
         value.workspace = effective_path(&value.workspace)?;
@@ -194,7 +235,7 @@ impl Settings {
         {
             bail!("invalid bounded session decision/review/deadline settings");
         }
-        agent_compose::ContextPolicy::from_str_checked(&self.context)?;
+        crate::ContextPolicy::from_str_checked(&self.context)?;
         if self.grants.len() > 16
             || self.required_tools.len() > agent_contracts::MAX_TASK_TOOL_REQUIREMENTS
             || self.always_loaded_tools.len() > 32
@@ -261,6 +302,21 @@ impl Settings {
         {
             bail!("env_file must be absolute");
         }
+        if let Some(rollout) = &self.policy_rollout
+            && (!rollout.versions.contains_key(&rollout.new_sessions)
+                || rollout.versions.len() > 8
+                || rollout.versions.keys().any(|label| {
+                    label.is_empty()
+                        || label.len() > 48
+                        || !label
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+                }))
+        {
+            bail!(
+                "policy_rollout requires a registered new_sessions label and at most eight valid versions"
+            );
+        }
         Ok(())
     }
     pub fn recipe_table(&self) -> anyhow::Result<VerificationRecipes> {
@@ -270,11 +326,36 @@ impl Settings {
             .map_err(anyhow::Error::msg)
     }
 
-    pub fn system_policy(&self) -> anyhow::Result<agent_compose::SystemPolicy> {
-        agent_compose::SystemPolicy::load(
-            self.system_policy_file.as_deref(),
-            &[&self.workspace, &self.state_dir],
-        )
+    pub fn system_policy(
+        &self,
+        checkpoint: Option<&agent_runtime::RuntimeCheckpoint>,
+    ) -> anyhow::Result<crate::SystemPolicy> {
+        let pin = checkpoint.and_then(|saved| saved.run_metadata.system_policy_pin);
+        let version = match (&self.policy_rollout, pin) {
+            (Some(rollout), Some(pin)) => Some(
+                rollout
+                    .versions
+                    .values()
+                    .find(|version| version.sha256 == pin)
+                    .context("saved policy version is absent from the operator rollout registry")?,
+            ),
+            (Some(rollout), None) if checkpoint.is_none() => {
+                rollout.versions.get(&rollout.new_sessions)
+            }
+            _ => None,
+        };
+        let file = match version {
+            Some(version) => version.file.as_deref(),
+            None => self.system_policy_file.as_deref(),
+        };
+        let policy = crate::SystemPolicy::load(file, &[&self.workspace, &self.state_dir])?;
+        if let Some(expected) = version.map(|version| version.sha256).or(pin) {
+            if policy.digest() != expected {
+                bail!("operator policy bytes differ from the approved policy digest");
+            }
+            return Ok(policy.pin_to_checkpoints());
+        }
+        Ok(policy)
     }
     /// Plan first, then apply once before creating any threads. No secret
     /// value is logged or copied into the Runtime/task configuration.

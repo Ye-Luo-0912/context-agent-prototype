@@ -1946,6 +1946,12 @@
                   <Button Content="重新连接" FontSize="11" Command="{Binding ConnectCommand}" />
                   <Button Classes="text" Content="断开" Command="{Binding DisconnectCommand}" />
                 </StackPanel>
+                <StackPanel Spacing="4">
+                  <TextBox x:Name="OperatorSessionName" PlaceholderText="命名会话名称"
+                           AutomationProperties.Name="命名会话名称" />
+                  <Button Content="选择原会话配置并接续…" FontSize="11"
+                          Click="OnOpenOperatorSessionClick" />
+                </StackPanel>
                 <Expander Header="诊断（底层传输）" FontSize="10">
                   <StackPanel Spacing="4">
                     <TextBlock Text="{Binding Endpoint}" FontSize="9.5"

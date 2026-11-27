@@ -19,6 +19,7 @@ enum Mode {
     Recover,
     AlwaysLimit,
     MalformedOnce,
+    MalformedTwice,
     MalformedAlways,
     MalformedUnknownUsage,
     Transport,
@@ -65,7 +66,8 @@ impl Model {
         let malformed = matches!(
             self.mode,
             Mode::MalformedAlways | Mode::MalformedUnknownUsage
-        ) || matches!(self.mode, Mode::MalformedOnce) && step == 1;
+        ) || matches!(self.mode, Mode::MalformedOnce) && step == 1
+            || matches!(self.mode, Mode::MalformedTwice) && matches!(step, 1 | 2);
         if matches!(self.mode, Mode::AlwaysLimit | Mode::Cancel) || step == 1 || malformed {
             if let Some(sink) = sink {
                 sink.on_chunk(ModelChunk::ToolCallDelta {
@@ -99,13 +101,20 @@ impl Model {
                 error,
             ));
         }
+        let write_next = step == 0
+            || step
+                == if matches!(self.mode, Mode::MalformedTwice) {
+                    3
+                } else {
+                    2
+                };
         Ok(ModelOutput {
-            content: if step > 2 {
+            content: if !write_next {
                 "done; operator review remains open".into()
             } else {
                 String::new()
             },
-            tool_calls: if step <= 2 {
+            tool_calls: if write_next {
                 vec![ToolCall {
                     id: format!("safe-{step}"),
                     name: "fs.write".into(),
@@ -227,6 +236,83 @@ async fn output_limit_keeps_task_and_prior_work_discards_partial_call_and_regene
 #[tokio::test]
 async fn malformed_tool_arguments_recover_without_losing_the_accepted_prefix() {
     assert_rejected_response_recovers(Mode::MalformedOnce, "MODEL TOOL CALL RECOVERY").await;
+}
+
+#[tokio::test]
+async fn repeated_settled_format_failure_can_reach_the_final_answer_in_the_same_task() {
+    let dir = tempfile::tempdir().unwrap();
+    let model = Arc::new(Model::new(Mode::MalformedTwice));
+    let instance = setup(dir.path(), model.clone(), 8, true).await;
+    let events = run(&instance).await;
+    let checkpoint = instance.checkpoint().await.unwrap();
+    instance.shutdown().await.unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, RuntimeEvent::TurnCompleted))
+    );
+    assert!(!dir.path().join("danger.txt").exists());
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("after.txt")).unwrap(),
+        "COMPLETE"
+    );
+    assert_eq!(
+        events
+            .iter()
+            .filter(|e| matches!(e, RuntimeEvent::ToolStarted { .. }))
+            .count(),
+        2
+    );
+    assert_eq!(
+        events
+            .iter()
+            .filter(
+                |e| matches!(e, RuntimeEvent::ModelUsed { usage: Some(usage), .. }
+        if usage.input_tokens == Some(7) && usage.output_tokens == Some(64))
+            )
+            .count(),
+        2
+    );
+    let requests = model.requests.lock().unwrap();
+    let budget = checkpoint.tasks.tasks[0]
+        .resume
+        .autonomous_budget
+        .as_ref()
+        .unwrap();
+    assert_eq!(budget.decision_limit, 8);
+    assert_eq!(budget.decisions_used, requests.len());
+    assert!((5..=7).contains(&requests.len()));
+    assert_eq!(requests[2].metadata["runtime_serial_tool_recovery"], true);
+    assert_eq!(requests[3].metadata["runtime_serial_tool_recovery"], true);
+    assert!(
+        requests[0]
+            .metadata
+            .get("runtime_serial_tool_recovery")
+            .is_none()
+    );
+    assert!(
+        requests[4]
+            .metadata
+            .get("runtime_serial_tool_recovery")
+            .is_none()
+    );
+    assert!(
+        requests[2]
+            .messages
+            .iter()
+            .any(|m| m.content.contains("Choose a single next tool"))
+    );
+    assert!(
+        requests[3]
+            .messages
+            .iter()
+            .any(|m| m.content.contains("MODEL TOOL CALL RECOVERY"))
+    );
+    assert!(
+        requests
+            .iter()
+            .all(|r| r.metadata["task_id"] == requests[0].metadata["task_id"])
+    );
 }
 
 async fn assert_rejected_response_recovers(mode: Mode, recovery_note: &str) {
@@ -363,11 +449,11 @@ async fn output_limit_recovery_is_bounded_and_respects_original_round_limit() {
 }
 
 #[tokio::test]
-async fn malformed_recovery_is_single_and_requires_spare_budget_and_known_usage() {
+async fn malformed_recovery_is_bounded_and_requires_spare_budget_and_known_usage() {
     assert_rejection_budget(
         Mode::MalformedAlways,
         RuntimeFailureClass::Model,
-        &[(20, 2), (1, 1)],
+        &[(20, 3), (2, 2), (1, 1)],
     )
     .await;
     assert_rejection_budget(

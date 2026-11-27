@@ -13,7 +13,10 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
-const DIRECTORY: &str = "windows-verification";
+// Both the verifier's cwd and its staged interpreter count toward legacy
+// path limits. Keep new reservations compact and recover old ones in place.
+const DIRECTORY: &str = "wv";
+const LEGACY_DIRECTORY: &str = "windows-verification";
 const DELIVERY_CANDIDATE: &str = "windows-delivery-candidate";
 const RESERVATION: &[u8] = b"context-agent.windows-verification.v1\n";
 const QUOTA_RESERVATION: &[u8] = b"context-agent.windows-verification.quota.v1\n";
@@ -151,7 +154,8 @@ pub(crate) fn reconcile(
     deadline: Instant,
     include_candidate: bool,
 ) -> io::Result<usize> {
-    let cleaned = reconcile_jobs(state, deadline)?;
+    let cleaned = reconcile_jobs(&state.join(DIRECTORY), deadline)?
+        + reconcile_jobs(&state.join(LEGACY_DIRECTORY), deadline)?;
     if include_candidate {
         let state = match plain_directory(state) {
             Ok(path) => path,
@@ -163,8 +167,8 @@ pub(crate) fn reconcile(
     Ok(cleaned)
 }
 
-fn reconcile_jobs(state: &Path, deadline: Instant) -> io::Result<usize> {
-    let base = match plain_directory(&state.join(DIRECTORY)) {
+fn reconcile_jobs(directory: &Path, deadline: Instant) -> io::Result<usize> {
+    let base = match plain_directory(directory) {
         Ok(path) => path,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
         Err(error) => return Err(error),
@@ -303,7 +307,8 @@ fn start(
     inputs.push(stage(
         &container,
         workspace_root.clone(),
-        &base.join("workspace"),
+        // CreateProcessW counts the reservation path toward its cwd limit.
+        &base.join("w"),
         &state_root,
     )?);
     for (index, source) in read_roots.iter().enumerate() {
@@ -313,7 +318,7 @@ fn start(
             inputs.push(stage(
                 &container,
                 source,
-                &base.join(format!("input-{index}")),
+                &base.join(format!("r{index}")),
                 &state_root,
             )?);
         }
@@ -602,6 +607,24 @@ mod tests {
     #[test]
     fn host_crash_reclaims_its_job_and_staging_without_touching_the_live_peer() {
         crash_recovery(false);
+    }
+
+    #[test]
+    fn recovery_still_reconciles_legacy_verification_paths() {
+        let fixture = tempfile::tempdir().unwrap();
+        let legacy = fixture.path().join(LEGACY_DIRECTORY);
+        fs::create_dir(&legacy).unwrap();
+        let id = Uuid::new_v4().simple().to_string();
+        let marker = legacy.join(format!("{id}.lock"));
+        let staging = legacy.join(id);
+        fs::write(&marker, RESERVATION).unwrap();
+        fs::create_dir(&staging).unwrap();
+        assert_eq!(
+            crate::supervision::reconcile_verification_resources(fixture.path()).unwrap(),
+            1
+        );
+        assert!(!marker.exists());
+        assert!(!staging.exists());
     }
 
     #[test]

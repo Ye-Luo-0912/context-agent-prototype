@@ -210,7 +210,7 @@ impl Workspace {
             .map_err(|error| io_error("pin Windows verification staging directory", error))?;
         let limits = TaskWorkspaceLimits::default();
         if metadata.is_dir() {
-            let opened = ConfinedDir::open_root(source)
+            let opened = ConfinedDir::open_readonly_root(source)
                 .map_err(|error| io_error("pin Windows verification input", error))?;
             let private = private
                 .and_then(|path| path.strip_prefix(source).ok())
@@ -233,7 +233,7 @@ impl Workspace {
         let parent = source
             .parent()
             .ok_or_else(|| invalid("Windows verification input has no parent directory"))?;
-        let opened = ConfinedDir::open_root(parent)
+        let opened = ConfinedDir::open_readonly_root(parent)
             .map_err(|error| io_error("pin Windows verification executable parent", error))?;
         let mut file = opened
             .open_existing(path)

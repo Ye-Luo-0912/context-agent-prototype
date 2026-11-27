@@ -2266,7 +2266,7 @@ impl RuntimeActor {
                                 "Model output allowance exhausted; Runtime continues with bounded smaller-output guidance in the same task. Prior usage and unknown reservations remain charged."
                             }
                             ModelOutputRejection::MalformedToolCall => {
-                                "Malformed model tool arguments were rejected before dispatch. Usage is settled. Runtime continues with one fresh decision in the same task."
+                                "Malformed model tool arguments were rejected before dispatch. Usage is settled. Runtime reserved a fresh decision within the same task budget."
                             }
                         };
                         if let Err(error) = self.core.emit_warning(warning.into()).await {

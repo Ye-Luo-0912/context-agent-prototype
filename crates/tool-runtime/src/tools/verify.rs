@@ -11,10 +11,149 @@ use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::verification::{VERIFICATION_BASELINE_ENV, VERIFICATION_CASES_ENV};
 use crate::{VERIFY_RUN_TOOL_NAME, VerificationRecipes};
 
 use super::Tool;
-use super::process::{ProcessInvocation, ProcessRunTool};
+use super::process::{ProcessArgs, ProcessInvocation, ProcessRunTool};
+
+const MAX_CASES: usize = 12;
+const MAX_CASE_BYTES: usize = 8 * 1024;
+
+fn cases_schema() -> Value {
+    json!({
+        "type": "array", "minItems": 1, "maxItems": MAX_CASES,
+        "description": "Cases for a recipe that accepts them. Supply objects directly.",
+        "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["module", "export", "args", "mode"],
+            "properties": {
+                "module": {"type": "string", "minLength": 1, "maxLength": 256,
+                           "description": "Module path relative to the project root."},
+                "export": {"type": "string", "minLength": 1, "maxLength": 96},
+                "args": {"type": "array", "maxItems": 12, "items": {},
+                         "description": "Positional arguments. Put an array-valued argument inside this array."},
+                "mode": {"type": "string", "enum": ["preserve", "change", "observe"],
+                         "description": "preserve measures before and after; change asserts expected; observe displays both."},
+                "expected": {"description": "For change, derive the exact value from the user requirement independently of the implementation. For literal fields vary one input and check its exact position and unchanged surroundings at the consumer."},
+                "basis": {"type":"string","maxLength":200,"description":"Optional reason from the directive for this proposed expectation."},
+                "reconsiders": {"type":"string","description":"For preserve only: prior proposed expectation digest to reassess on this exact input against the original."},
+                "literal": {"type": "array", "minItems": 1, "maxItems": 8, "items": {},
+                            "description": "Optional path of indexes or keys to verbatim text within args for change."}
+            }
+        }
+    })
+}
+
+fn encode_cases(
+    recipe: &crate::VerificationRecipe,
+    cases: Option<&Value>,
+) -> AgentResult<Option<String>> {
+    if !recipe.accepts_cases {
+        return if cases.is_none() {
+            Ok(None)
+        } else {
+            Err(AgentError::InvalidRequest(
+                "this recipe does not accept cases".into(),
+            ))
+        };
+    }
+    let Some(cases) = cases else {
+        return Ok(Some("[]".into()));
+    };
+    if !cases.as_array().is_some_and(|rows| {
+        (1..=MAX_CASES).contains(&rows.len()) && rows.iter().all(Value::is_object)
+    }) {
+        return Err(AgentError::InvalidRequest(format!(
+            "cases must be an array of 1–{MAX_CASES} objects"
+        )));
+    }
+    let data = cases.to_string();
+    if data.len() > MAX_CASE_BYTES {
+        return Err(AgentError::InvalidRequest(format!(
+            "cases are limited to {MAX_CASE_BYTES} JSON bytes"
+        )));
+    }
+    Ok(Some(data))
+}
+
+fn measured_cases(
+    cases: &[Value],
+    content: &str,
+    nonce: &str,
+    code: i32,
+) -> Option<Vec<agent_contracts::ComparisonCase>> {
+    use agent_contracts::{ComparisonCase, ComparisonOutcome, ContentDigest};
+    let prefix = format!("CASE RECEIPT {nonce} ");
+    let mut records = content
+        .lines()
+        .filter_map(|line| line.strip_prefix(&prefix));
+    let record = records.next()?;
+    if records.next().is_some() || record.len() != cases.len() {
+        return None;
+    }
+    let prefix = format!("CASE VALUES {nonce} ");
+    let mut values = content.lines().filter_map(|l| l.strip_prefix(&prefix));
+    let digests = values.next()?.split_ascii_whitespace().collect::<Vec<_>>();
+    if values.next().is_some() || digests.len() != cases.len() {
+        return None;
+    }
+    let hash = |mut value: Value| {
+        value.sort_all_objects();
+        ContentDigest::sha256_bytes(value.to_string().as_bytes())
+    };
+    let mut measured = Vec::with_capacity(cases.len());
+    for ((row, byte), value) in cases.iter().zip(record.bytes()).zip(digests) {
+        let outcome = match byte {
+            b'P' => ComparisonOutcome::Passed,
+            b'F' => ComparisonOutcome::Failed,
+            b'I' => ComparisonOutcome::InvalidOriginal,
+            b'O' => ComparisonOutcome::Observed,
+            _ => return None,
+        };
+        let case = ComparisonCase {
+            input: hash(json!([row["module"], row["export"], row["args"]])),
+            target: format!("{}/{}", row["module"].as_str()?, row["export"].as_str()?),
+            mode: row["mode"].as_str()?.to_string(),
+            observed: if value == "-" {
+                None
+            } else {
+                Some(value.parse().ok()?)
+            },
+            expected: row
+                .get("expected")
+                .filter(|_| row["mode"] == "change")
+                .cloned()
+                .map(hash),
+            basis: row.get("basis").and_then(Value::as_str).map(str::to_owned),
+            reconsiders: match row.get("reconsiders") {
+                Some(v) => Some(v.as_str()?.parse().ok()?),
+                None => None,
+            },
+            outcome,
+        };
+        if !case.is_valid() {
+            return None;
+        }
+        measured.push(case);
+    }
+    let expected_code = if measured
+        .iter()
+        .all(|r| r.outcome == ComparisonOutcome::Observed)
+    {
+        2
+    } else if measured.iter().any(|r| {
+        matches!(
+            r.outcome,
+            ComparisonOutcome::Failed | ComparisonOutcome::InvalidOriginal
+        )
+    }) {
+        1
+    } else {
+        0
+    };
+    (expected_code == code).then_some(measured)
+}
 
 pub(super) fn observed_ms() -> u64 {
     std::time::SystemTime::now()
@@ -45,6 +184,15 @@ impl VerificationRunTool {
                 .with_host_death_watchdog(host_death_watchdog),
             workspace,
         })
+    }
+
+    fn case_recipes(&self) -> Vec<&str> {
+        self.recipes
+            .as_slice()
+            .iter()
+            .filter(|recipe| recipe.accepts_cases)
+            .map(|recipe| recipe.id.as_str())
+            .collect()
     }
 }
 
@@ -95,7 +243,7 @@ impl Tool for VerificationRunTool {
                     agent_contracts::VerificationReuse::None => "plain",
                 };
                 let coverage = recipe.coverage().label();
-                match recipe.coverage_domain.as_deref() {
+                let mut description = match recipe.coverage_domain.as_deref() {
                     Some(domain) => format!(
                         "{}: {} [{class}, domain={domain}] ({coverage})",
                         recipe.id, recipe.description
@@ -104,27 +252,47 @@ impl Tool for VerificationRunTool {
                         "{}: {} [{class}] ({coverage})",
                         recipe.id, recipe.description
                     ),
+                };
+                if recipe.accepts_cases {
+                    description.push_str(" [accepts cases]");
                 }
+                description
             })
             .collect::<Vec<_>>()
             .join("; ");
+        let mut schema = json!({
+            "type": "object",
+            "required": ["recipe_id"],
+            "additionalProperties": false,
+            "properties": {
+                "recipe_id": {
+                    "type": "string",
+                    "enum": ids,
+                    "description": recipe_selector_help(self.recipes.as_slice())
+                }
+            }
+        });
+        let case_recipes = self.case_recipes();
+        let accepts_cases = !case_recipes.is_empty();
+        if accepts_cases {
+            let mut schema_for_cases = cases_schema();
+            schema_for_cases["description"] = json!(format!(
+                "Supply concrete case objects with recipe_id {}. Omit cases when running a project's normal suite.",
+                case_recipes.join(" or ")
+            ));
+            schema["properties"]["cases"] = schema_for_cases;
+        }
+        let selection = if accepts_cases {
+            "choose a recipe_id and optional cases where supported."
+        } else {
+            "choose only a recipe_id."
+        };
         ToolSpec {
             name: VERIFY_RUN_TOOL_NAME.into(),
             description: format!(
-                "Run one trusted project verification recipe. The host owns argv, cwd and environment; choose only a recipe_id. Recipe ids are values for verify.run, not tool names and never need capability.manage load. Successful current-world PASS may be reused without another process. Only an exact current-world recipe can satisfy an acceptance criterion that declares its coverage domain; a task-scoped run never mints an acceptance receipt. Recipes: {catalog}"
+                "Run one trusted project verification recipe. The host owns argv, cwd and environment; {selection} Recipe ids are values for verify.run, not tool names and never need capability.manage load. Successful current-world PASS may be reused without another process. Only an exact current-world recipe can satisfy an acceptance criterion that declares its coverage domain; a task-scoped run never mints an acceptance receipt. Recipes: {catalog}"
             ),
-            input_schema: json!({
-                "type": "object",
-                "required": ["recipe_id"],
-                "additionalProperties": false,
-                "properties": {
-                    "recipe_id": {
-                        "type": "string",
-                        "enum": ids,
-                        "description": recipe_selector_help(self.recipes.as_slice())
-                    }
-                }
-            }),
+            input_schema: schema,
             risk: ToolRisk::ProcessExecution,
             output_budget: None,
             roles: vec![ToolSemanticRole::Verify],
@@ -147,7 +315,78 @@ impl Tool for VerificationRunTool {
                 args.recipe_id.trim()
             ))
         })?;
+        let mut process_args = ProcessArgs::from(recipe);
+        if arguments.get("cases").is_some() && !recipe.accepts_cases {
+            let alternatives = self.case_recipes();
+            if !alternatives.is_empty() {
+                return Err(AgentError::InvalidRequest(format!(
+                    "recipe {} runs without cases. To execute the supplied cases, use verify.run with recipe_id {}.",
+                    recipe.id,
+                    alternatives.join(" or ")
+                )));
+            }
+        }
+        if let Some(data) = encode_cases(recipe, arguments.get("cases"))? {
+            process_args.env.insert(VERIFICATION_CASES_ENV.into(), data);
+        }
         recipe.check_fixtures(&self.workspace)?;
+        let project = self.workspace.root().to_path_buf();
+        let comparison = recipe.uses_project_baseline();
+        let receipt_nonce = comparison.then(|| uuid::Uuid::new_v4().to_string());
+        if let Some(nonce) = &receipt_nonce {
+            process_args
+                .env
+                .insert("AGENT_COMPARE_RECEIPT".into(), nonce.clone());
+        }
+        let mut sandbox_roots = recipe.sandbox_read_roots.clone();
+        let mut baseline_digest = None;
+        let _baseline_input = if comparison {
+            let cases = arguments["cases"].as_array().ok_or_else(|| {
+                AgentError::InvalidRequest(
+                    "node.compare needs the selected cases on each execution".into(),
+                )
+            })?;
+            if cases
+                .iter()
+                .any(|row| row["mode"].as_str() != Some("change"))
+            {
+                let task = effect_context
+                    .as_ref()
+                    .and_then(|context| context.identity.task_id)
+                    .ok_or_else(|| {
+                        AgentError::InvalidRequest(
+                            "node.compare needs a Task-bound before-edit baseline".into(),
+                        )
+                    })?;
+                let staged = tempfile::Builder::new()
+                    .prefix("agent-compare-")
+                    .tempdir()
+                    .map_err(|e| AgentError::Io(format!("reserve comparison input: {e}")))?;
+                baseline_digest = Some(
+                    self.workspace
+                        .stage_project_baseline(task, staged.path().to_owned())
+                        .await?,
+                );
+                let path = staged.path().to_str().ok_or_else(|| {
+                    AgentError::InvalidRequest("node.compare staging path is not UTF-8".into())
+                })?;
+                process_args
+                    .env
+                    .insert(VERIFICATION_BASELINE_ENV.into(), path.into());
+                sandbox_roots.push(staged.path().to_owned());
+                Some(staged)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        let before = project_digest(project.clone()).await;
+        if comparison && before.is_none() {
+            return Err(AgentError::InvalidRequest(
+                "node.compare could not verify a bounded current project source tree".into(),
+            ));
+        }
         let started_ms = observed_ms();
         let outcome = self
             .process
@@ -157,21 +396,99 @@ impl Tool for VerificationRunTool {
                 call_id,
                 authority_arguments: &arguments,
                 authority_policy: &self.authority_policy,
-                args: recipe.into(),
+                args: process_args,
                 effect_context,
                 cancel,
                 sandbox: recipe.sandbox,
-                sandbox_read_roots: &recipe.sandbox_read_roots,
+                sandbox_read_roots: &sandbox_roots,
                 resources: recipe.resources,
                 host_trusted: false,
             })
             .await?;
+        let observed_until = observed_ms();
+        let source_digest = if before.is_some() && matches!(&outcome, ToolOutcome::Value(_)) {
+            let after = project_digest(project).await;
+            before.filter(|digest| Some(*digest) == after)
+        } else {
+            None
+        };
         Ok(match outcome {
             ToolOutcome::Value(mut output) => {
                 let multiple_recipes = self.recipes.as_slice().len() > 1;
-                let facts = output
+                let mut facts = output
                     .native_execution_facts()
                     .unwrap_or_else(ToolExecutionFacts::empty);
+                if comparison && source_digest.is_none() && output.ok {
+                    output.ok = false;
+                    output.model_content.push_str("\nThe project source changed or could not be rechecked during node.compare. Recheck on the current source.");
+                    facts = facts.with_failure(agent_contracts::RuntimeDiagnosis {
+                        class: agent_contracts::ToolFailureClass::StaleRevision,
+                        hint: "recheck the selected cases on the current source".into(),
+                    });
+                }
+                if let Some(nonce) = receipt_nonce.as_deref() {
+                    let measured = facts
+                        .process_outcome()
+                        .filter(|p| {
+                            p.state == agent_contracts::ExecutionProcessState::Exited
+                                && !p.output_pending
+                                && p.success == Some(output.ok)
+                        })
+                        .and_then(|p| p.exit_code)
+                        .filter(|_| source_digest.is_some())
+                        .and_then(|code| {
+                            measured_cases(
+                                arguments["cases"].as_array()?,
+                                &output.model_content,
+                                nonce,
+                                code,
+                            )
+                        });
+                    if let Some(rows) = measured {
+                        let mismatched: Vec<_> = arguments["cases"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .zip(&rows)
+                            .enumerate()
+                            .filter(|(_, (arg, c))| {
+                                c.mode == "preserve"
+                                    && arg.get("expected").is_some_and(|expected| {
+                                        c.outcome == agent_contracts::ComparisonOutcome::Failed
+                                            || c.observed.is_some_and(|v| {
+                                                v.as_bytes()
+                                                    != agent_contracts::ArgumentDigest::from_json(
+                                                        expected,
+                                                    )
+                                                    .as_bytes()
+                                            })
+                                    })
+                            })
+                            .map(|(i, _)| i + 1)
+                            .collect();
+                        facts = facts.with_comparison_cases(rows, baseline_digest);
+                        let prefix = format!("CASE RECEIPT {nonce} ");
+                        let values = format!("CASE VALUES {nonce} ");
+                        output.model_content = output
+                            .model_content
+                            .lines()
+                            .filter(|l| !l.starts_with(&prefix) && !l.starts_with(&values))
+                            .collect::<Vec<_>>()
+                            .join("\n");
+                        if !mismatched.is_empty() {
+                            output.model_content.push_str(&format!("\nPreservation cases {mismatched:?} use the original measurement. Their extra proposed expected value does not establish the user requirement. Check whether the directive requests a change on this input."));
+                        }
+                    } else if output.ok {
+                        output.ok = false;
+                        output
+                            .model_content
+                            .push_str("\nnode.compare supplied no complete assertion receipt.");
+                        facts = facts.with_failure(agent_contracts::RuntimeDiagnosis {
+                            class: agent_contracts::ToolFailureClass::VerificationFailure,
+                            hint: "rerun the selected comparisons and inspect their results".into(),
+                        });
+                    }
+                }
                 let scoped_failure = multiple_recipes
                     && !output.ok
                     && output.failure_class()
@@ -189,6 +506,21 @@ impl Tool for VerificationRunTool {
                     output.summary
                 );
                 if let Some(metadata) = output.metadata.as_object_mut() {
+                    // The packaged --eval body is identical on every call. Keep its
+                    // exact fingerprint and the argv prefix so the broker can retain
+                    // the measured source/exit metadata even for multi-case batches.
+                    if comparison
+                        && let Some(Value::Array(mut argv)) = metadata.remove("argv")
+                        && let Some(script) = argv.pop()
+                    {
+                        metadata.insert(
+                            "packaged_script_sha256".into(),
+                            json!(agent_contracts::ContentDigest::sha256_bytes(
+                                script.as_str().unwrap_or_default().as_bytes()
+                            )),
+                        );
+                        metadata.insert("argv_prefix".into(), Value::Array(argv));
+                    }
                     metadata.insert("recipe_id".into(), json!(recipe.id));
                     metadata.insert("recipe_revision".into(), json!(recipe.revision));
                     metadata.insert("recipe_coverage".into(), json!(recipe.coverage()));
@@ -198,6 +530,9 @@ impl Tool for VerificationRunTool {
                     // mutations even though their result is typed Verify.
                     metadata.insert("mutates_workspace".into(), json!(!recipe.source_read_only));
                     metadata.insert("verification".into(), json!(true));
+                    if let Some(digest) = baseline_digest {
+                        metadata.insert("baseline_source_digest".into(), json!(digest));
+                    }
                     if scoped_failure
                         && metadata
                             .get(agent_contracts::TOOL_RECOVERY_HINT_KEY)
@@ -218,7 +553,8 @@ impl Tool for VerificationRunTool {
                 // assertions never acquire recipe or acceptance authority.
                 let mut facts = facts
                     .with_verification_probe(self.recipes.fault_probe(recipe))
-                    .with_observation_window(started_ms, observed_ms())
+                    .with_verification_source_digest(source_digest)
+                    .with_observation_window(started_ms, observed_until)
                     .with_mutation_bound(!recipe.source_read_only);
                 if multiple_recipes {
                     facts = facts.with_verification_purpose(&recipe.description);
@@ -231,9 +567,49 @@ impl Tool for VerificationRunTool {
     }
 }
 
+async fn project_digest(root: std::path::PathBuf) -> Option<agent_contracts::ContentDigest> {
+    tokio::task::spawn_blocking(move || Workspace::project_source_digest(&root).ok())
+        .await
+        .ok()
+        .flatten()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opted_in_cases_preserve_nested_values_without_accepting_string_payloads() {
+        let mut recipe =
+            crate::VerificationRecipe::new("demo", "Demo", "1", vec!["fixture".into()]).unwrap();
+        let cases = json!([{
+            "module":"src/demo.cjs", "export":"command", "mode":"preserve",
+            "args":[[{"team":"N $& \"夜班\"", "total":0}, {"team":"blue", "total":3}], null]
+        }]);
+        let profile = agent_contracts::SchemaProfile::compile(&json!({
+            "type":"object", "properties": {"cases":cases_schema()}
+        }))
+        .unwrap();
+        profile.validate(&json!({"cases":cases})).unwrap();
+        assert!(encode_cases(&recipe, Some(&cases)).is_err());
+        assert_eq!(encode_cases(&recipe, None).unwrap(), None);
+        recipe.accepts_cases = true;
+        assert!(recipe.validate().is_err());
+        recipe.source_read_only = true;
+        recipe.validate().unwrap();
+        let encoded = encode_cases(&recipe, Some(&cases)).unwrap().unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&encoded).unwrap(), cases);
+        assert!(encode_cases(&recipe, Some(&json!(encoded))).is_err());
+        assert!(
+            encode_cases(
+                &recipe,
+                Some(&json!([{"args":["x".repeat(MAX_CASE_BYTES)]}]))
+            )
+            .is_err()
+        );
+        recipe.reuse = agent_contracts::VerificationReuse::ExactCurrentWorld;
+        assert!(recipe.validate().is_err());
+    }
 
     #[test]
     fn compact_recipe_selection_identifies_purposes_or_refers_to_the_whole_catalog() {
@@ -893,7 +1269,19 @@ print('offline-verification-ok')
     async fn windows_recipe_in_all_paths(quota: bool) {
         let fixture = tempfile::tempdir().unwrap();
         let project = fixture.path().join("project");
-        let state = fixture.path().join("state");
+        // Include the AppContainer staging suffix in the current-directory test.
+        use std::os::windows::ffi::OsStrExt;
+        let parent_length = fixture
+            .path()
+            .canonicalize()
+            .unwrap()
+            .as_os_str()
+            .encode_wide()
+            .count();
+        let state = fixture.path().join(format!(
+            "state{}",
+            "x".repeat(199usize.saturating_sub(parent_length + 6))
+        ));
         let expected = fixture.path().join("expected.txt");
         std::fs::create_dir(&project).unwrap();
         std::fs::write(project.join("source.txt"), "source").unwrap();

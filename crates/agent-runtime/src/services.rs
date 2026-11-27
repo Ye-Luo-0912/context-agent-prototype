@@ -88,6 +88,7 @@ pub struct RuntimeServices {
     task_workspace: Option<Arc<Workspace>>,
     task_runtime_lease: Option<Arc<agent_workspace::TaskRuntimeLease>>,
     context_pressure_policy: Option<ContextPressurePolicy>,
+    system_policy_pin: Option<agent_contracts::ContentDigest>,
     /// Key-free serving identity from the composition root, persisted into
     /// every checkpoint's run metadata. Absent when the composition did
     /// not provide one.
@@ -115,6 +116,7 @@ pub struct RuntimeServices {
     /// Product surface choice: message placement only; Context selection
     /// and focus policy are unchanged.
     prompt_layout: PromptLayout,
+    pub(crate) compact_receipts: bool,
     /// Product gate (default off, promotion-gated): when false the gate
     /// never runs the proof-refresh transaction even with a verifier
     /// injected.
@@ -296,6 +298,8 @@ impl RuntimeServices {
             task_workspace: None,
             task_runtime_lease: None,
             context_pressure_policy: None,
+            system_policy_pin: None,
+            compact_receipts: false,
             provider_profile_digest,
             cache_routing,
             capability_registry,
@@ -637,6 +641,14 @@ impl RuntimeServices {
         self.provider_profile_digest = Some(digest);
     }
 
+    pub fn set_system_policy_pin(&mut self, pin: Option<agent_contracts::ContentDigest>) {
+        self.system_policy_pin = pin;
+    }
+
+    pub(crate) fn system_policy_pin(&self) -> Option<agent_contracts::ContentDigest> {
+        self.system_policy_pin
+    }
+
     /// The host publishes a synced budget file with its storage durability
     /// barrier. Runtime owns the record and admission policy.
     pub fn set_autonomous_budget_publisher(
@@ -696,6 +708,11 @@ impl RuntimeServices {
 
     pub fn with_prompt_layout(mut self, layout: PromptLayout) -> Self {
         self.prompt_layout = layout;
+        self
+    }
+
+    pub fn with_compact_verification_receipts(mut self, enabled: bool) -> Self {
+        self.compact_receipts = enabled;
         self
     }
 

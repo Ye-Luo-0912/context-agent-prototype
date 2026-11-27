@@ -29,6 +29,15 @@ pub struct ReadExposureFeedbackStats {
     pub packing_omitted: bool,
 }
 
+/// Identity of the applied user source governing this model decision.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DirectiveSource {
+    pub task_id: TaskId,
+    pub input_id: crate::RuntimeInputId,
+    pub revision: u64,
+    pub digest: crate::ContentDigest,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RuntimeEventEnvelope {
     pub run_id: RunId,
@@ -291,6 +300,14 @@ pub enum RuntimeEvent {
     /// emit no acknowledgement and receive no access reinforcement.
     ContextConsumed {
         ack: ContextConsumptionAck,
+    },
+    /// Exact packed selection for a dispatch attempt. Only a matching
+    /// ContextConsumed commits exposure. The version identifies this
+    /// evidence contract independently of engine scoring or prompt layout.
+    ModelDispatchRecordedV1 {
+        context: Box<ContextConsumptionAck>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        directive: Option<DirectiveSource>,
     },
     ContextMaintained {
         #[serde(default)]
@@ -811,6 +828,10 @@ pub enum RuntimeEvent {
         checkpoint_version: u32,
         /// Run that produced the checkpoint (the restored run identity).
         restored_run_id: RunId,
+        /// Last source event covered by the checkpoint. Older traces may
+        /// carry a restore edge without a verifiable source boundary.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source_event_cover_seq: Option<u64>,
         /// Run that restored it (the live run; equal to `restored_run_id`
         /// for an in-process round-trip).
         current_run_id: RunId,
@@ -1017,6 +1038,21 @@ pub trait EventJournal: Send + Sync {
         _max: usize,
     ) -> AgentResult<Option<(Vec<RuntimeEventEnvelope>, bool)>> {
         Ok(None)
+    }
+
+    /// Bounded durable suffix ending at the exact source sequence. A lost
+    /// or unsupported boundary is unknown, even if newer rows are available.
+    async fn read_tail_through(
+        &self,
+        run_id: RunId,
+        through: u64,
+        max: usize,
+    ) -> AgentResult<Option<(Vec<RuntimeEventEnvelope>, bool)>> {
+        let Some((mut rows, complete)) = self.read_tail(run_id, max).await? else {
+            return Ok(None);
+        };
+        rows.retain(|row| row.seq <= through);
+        Ok((rows.last().map(|row| row.seq) == Some(through)).then_some((rows, complete)))
     }
 }
 

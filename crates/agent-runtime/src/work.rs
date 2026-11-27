@@ -12,6 +12,7 @@ use agent_contracts::{
 
 use crate::RuntimeHandle;
 use crate::task::TaskInfo;
+pub use agent_platform_protocol::{WorkTurnOutcome, WorkTurnResult};
 
 /// Bounded process-lifetime dedup ledger. A retried `client_request_id` older
 /// than this window is simply unknown again — the submission is not durable
@@ -545,6 +546,7 @@ mod review_completion_lookup_tests {
             event: RuntimeEvent::RuntimeRestored {
                 checkpoint_version: crate::checkpoint::RUNTIME_CHECKPOINT_VERSION,
                 restored_run_id: predecessor,
+                source_event_cover_seq: None,
                 current_run_id: run_id,
                 focus_revision: agent_contracts::RestoreRevision {
                     old: 0,

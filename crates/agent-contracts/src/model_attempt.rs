@@ -58,6 +58,9 @@ impl ModelAttemptAccounting {
 /// before sending a later attempt. One attempt can be active at a time.
 #[async_trait::async_trait]
 pub trait ModelAttemptObserver: Send + Sync {
+    fn operation_id(&self) -> Option<OperationId> {
+        None
+    }
     async fn admit(&self, protocol: ModelAttemptProtocol) -> AgentResult<u32>;
 
     async fn settle(&self, number: u32, usage: Option<&ModelUsage>) -> AgentResult<()>;
