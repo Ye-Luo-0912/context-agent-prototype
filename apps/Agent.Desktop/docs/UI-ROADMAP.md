@@ -1857,6 +1857,8 @@ PASS 设置页切换立即生效：#ff1e2026 → #ffedeff3，已存 light，提�
 **漏了 `PendingBadgeText`**。于是可见性更新了、文案没更新 → 界面上是个空胶囊。
 
 
+### 顺带修出第二个同类问题
+
 同一个根因（派生属性漏通知）在 `TranscriptRow.IsExpanded` 里也有一处：
 `ShowArtifactBadge`（= 有工件 && 无输出状态 && 未展开）绑在界面上，但展开/收起时没人通知它。
 
