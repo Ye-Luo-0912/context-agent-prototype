@@ -2399,7 +2399,84 @@ public partial class MainWindow : Window
                         : $"FAIL 行内「…」={(more is null ? "无" : "有")}，菜单项=[{string.Join(",", headers)}]";
                     code = ok ? 0 : 1;
                 }
-            }            else if (probe == "transcript-keys")
+            }            else if (probe == "tab-order")
+            {
+                // Tab 顺序审计：对话区整体只做一个 Tab 停靠点，行内按钮不得逐个进入 Tab 序列。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(700).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var list = this.FindControl<ListBox>("TranscriptList");
+                if (list is null || list.ItemCount == 0)
+                {
+                    result = "SKIP 对话区为空，无法审计 Tab 顺序";
+                    code = 2;
+                }
+                else
+                {
+                    // 实测：从输入框连按 Tab，看焦点会不会落进对话区。
+                    var composer = this.FindControl<TextBox>("ComposerInput");
+                    composer?.Focus();
+                    await Task.Delay(200).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                    bool InsideTranscript(object? element)
+                    {
+                        if (element is not Avalonia.Visual visual || list is null) { return false; }
+                        var node = visual;
+                        while (node is not null)
+                        {
+                            if (ReferenceEquals(node, list)) { return true; }
+                            node = node.GetVisualParent();
+                        }
+                        return false;
+                    }
+
+                    var sequence = new List<string>();
+                    var enteredTranscript = false;
+                    for (var step = 0; step < 10; step++)
+                    {
+                        var focused = this.FocusManager?.GetFocusedElement();
+                        if (focused is Control focusedControl)
+                        {
+                            focusedControl.RaiseEvent(new Avalonia.Input.KeyEventArgs
+                            {
+                                RoutedEvent = InputElement.KeyDownEvent,
+                                Key = Avalonia.Input.Key.Tab,
+                            });
+                        }
+                        await Task.Delay(120).ConfigureAwait(true);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        var current = this.FocusManager?.GetFocusedElement();
+                        if (InsideTranscript(current)) { enteredTranscript = true; }
+                        sequence.Add(current is Control control
+                            ? control.GetType().Name + "#" + (Avalonia.Automation.AutomationProperties.GetAutomationId(control) ?? "-")
+                            : "null");
+                    }
+
+                    // 关键：焦点在列表里时按一次 Tab，应直接跳出列表（而不是走进行内按钮）。
+                    list!.Focus();
+                    await Task.Delay(150).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    var focusedInList = this.FocusManager?.GetFocusedElement();
+                    (focusedInList as Control)?.RaiseEvent(new Avalonia.Input.KeyEventArgs
+                    {
+                        RoutedEvent = InputElement.KeyDownEvent,
+                        Key = Avalonia.Input.Key.Tab,
+                    });
+                    await Task.Delay(150).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    var afterTabOut = this.FocusManager?.GetFocusedElement();
+                    var leftList = !InsideTranscript(afterTabOut);
+
+                    var tabMode = KeyboardNavigation.GetTabNavigation(list);
+                    var ok = !enteredTranscript && leftList;
+                    result = ok
+                        ? $"PASS Tab 不进入对话区，且在列表内按 Tab 会跳出（TabNavigation={tabMode}）"
+                        : $"FAIL entered={enteredTranscript}，leftList={leftList}，序列={string.Join(" > ", sequence)}";
+                    code = ok ? 0 : 1;
+                }
+            }
+            else if (probe == "transcript-keys")
             {
                 // 键盘可达性：F6 进入对话区、↓ 移动选中、选中不产生可见高亮。
                 viewModel.SeedRichSampleForProbe();

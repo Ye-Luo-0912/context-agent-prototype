@@ -67,6 +67,7 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `turn-nav` | 造 3 个回合，核对回合计数与跳转夹紧 | 不需要宿主 |
 | `turn-scroll` | 造 60 个回合并滚到顶部，核对「回合 x/y」跟随滚动 | 不需要宿主 |
 | `status-detail` | 展开底栏诊断信息（内联面板），核对计划/成本/版本 | 不需要宿主 |
+| `tab-order` | Tab 不进入对话区、列表内按 Tab 直接跳出 | 不需要宿主 |
 | `transcript-keys` | F6 聚焦对话区、↑ 移动选中、选中无可见底色 | 不需要宿主 |
 | `reading-width` | 助手正文有 MaxWidth 阅读栏上限（窗口再宽不拉满） | 不需要宿主 |
 | `toggle-tools-key` | 真抛一次 Ctrl+Shift+E，验证一键展开/收起工具输出 | 不需要宿主 |

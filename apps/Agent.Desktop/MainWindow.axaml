@@ -1123,6 +1123,7 @@
                      Padding="26,18" SelectionMode="Single"
                      AutomationProperties.AutomationId="transcript-list"
                      KeyDown="OnTranscriptKeyDown"
+                     KeyboardNavigation.TabNavigation="Once"
                      Background="Transparent" BorderThickness="0" Focusable="True"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ScrollViewer.VerticalScrollBarVisibility="Auto">
