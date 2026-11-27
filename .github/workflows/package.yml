@@ -29,6 +29,17 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.301
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/package-dotnet
+
+      - name: Check package SDK
+        shell: pwsh
+        run: |
+          $expected = (Get-Content -Raw global.json | ConvertFrom-Json).sdk.version
+          $selected = dotnet --version
+          if ($LASTEXITCODE -ne 0 -or $selected -ne $expected) {
+            throw "Package SDK is '$selected'. Expected '$expected'."
+          }
 
       - uses: actions/setup-node@v4
         with:

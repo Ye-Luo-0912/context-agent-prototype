@@ -1067,7 +1067,7 @@ else:
 assert 'HOME' not in os.environ
 print('offline-verification-ok')
 "#;
-        let python = crate::resolve_python_interpreter(&[]).unwrap();
+        let python = crate::resolve_python_interpreter(&[crate::PYTHON_EXECUTABLE_ENV]).unwrap();
         let mut recipe = crate::VerificationRecipe::new(
             "offline.probe",
             "Check the verification boundary",

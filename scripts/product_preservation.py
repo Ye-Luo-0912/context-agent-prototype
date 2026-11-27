@@ -147,7 +147,14 @@ class ScopedPreservation(Preservation):
         write_json(self.scope, scenario)
 
     def process_env(self):
-        return {"AGENT_PRESERVATION_PROBE": str(self.entry.resolve())}
+        path = str(self.entry.resolve())
+        # Keep the extended path for Python I/O. Node's CommonJS resolver
+        # needs the ordinary DOS or UNC spelling of the same probe.
+        if path.startswith("\\\\?\\UNC\\"):
+            path = "\\\\" + path[8:]
+        elif path.startswith("\\\\?\\"):
+            path = path[4:]
+        return {"AGENT_PRESERVATION_PROBE": path}
 
     def _retain(self, entry):
         # Replay obligations cover the original callable interface and the
