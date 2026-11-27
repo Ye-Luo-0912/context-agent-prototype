@@ -116,6 +116,27 @@ $mutations = @(
         期望失败 = '键盘-复制最近一条助手回复'
     }
     [pscustomobject]@{
+        名称 = '徽章通知'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
+        原文 = "                Raise(nameof(PendingBadgeText));`n"
+        改成 = ""
+        期望失败 = '徽章派生属性要通知'
+    }
+    [pscustomobject]@{
+        名称 = '审计筛选'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
+        原文 = '        var rows = _auditOnlyDenied'
+        改成 = '        var rows = false'
+        期望失败 = '权限审计-只看拒绝'
+    }
+    [pscustomobject]@{
+        名称 = '抽屉空态原因'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
+        原文 = '    internal string DrawerUnavailableHint(string subject) => !IsConnected'
+        改成 = '    internal string DrawerUnavailableHint(string subject) => false'
+        期望失败 = '抽屉空态按原因区分'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

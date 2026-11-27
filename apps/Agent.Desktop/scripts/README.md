@@ -154,11 +154,11 @@ pwsh -File apps/Agent.Desktop/scripts/xaml-tree.ps1 -Path apps/Agent.Desktop/Mai
 
 '''## 变异测试（证明断言会失败）
 
-`scripts/mutation-check.ps1` 把已验证有效的变异固化成清单（**13 条**）：每条「改产品代码 → 期望指定断言失败 → 自动还原」。
+`scripts/mutation-check.ps1` 把已验证有效的变异固化成清单（**16 条**）：每条「改产品代码 → 期望指定断言失败 → 自动还原」。
 某条变异**没能**让目标断言失败，就说明那条断言退化了（自证 / 场景未驱动）。
 
 ```powershell
-pwsh -File scripts/mutation-check.ps1            # 跑全部 13 条（约 8-12 分钟）
+pwsh -File scripts/mutation-check.ps1            # 跑全部 16 条（约 12-15 分钟）
 pwsh -File scripts/mutation-check.ps1 -DryRun    # 只列清单
 pwsh -File scripts/mutation-check.ps1 -Only 审批短号
 pwsh -File scripts/verify.ps1 -Mutations         # 常规验证顺带跑变异
