@@ -649,6 +649,8 @@ public sealed class ToolCallRow : TranscriptRow
                 Raise(nameof(ShowPreviewNote));
                 Raise(nameof(ShowInlineThumbnail));
                 Raise(nameof(PreviewToggleText));
+                // 工件徽标也依赖展开态（收起时提示"有工件可看"）：漏了它会停在旧值。
+                Raise(nameof(ShowArtifactBadge));
             }
         }
     }

@@ -124,6 +124,30 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 徽章/徽标类派生属性必须通知：漏了会"可见但空白"（屏幕上是个空琥珀圆）。
+        var badgeVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var badgeNotices = new List<string>();
+        badgeVm.PropertyChanged += (_, args) => badgeNotices.Add(args.PropertyName ?? string.Empty);
+        badgeVm.SetPendingApprovalCountForTests(2);
+        var badgeText = badgeVm.PendingBadgeText;
+        var badgeRaised = badgeNotices.Contains(nameof(MainWindowViewModel.PendingBadgeText));
+        ReleaseViewModel(badgeVm);
+
+        var artifactRow = new ToolCallRow { Name = "fs.read" };
+        artifactRow.SetArtifactRefForProbe("artifact:pending");
+        var artifactNotices = new List<string>();
+        artifactRow.PropertyChanged += (_, args) => artifactNotices.Add(args.PropertyName ?? string.Empty);
+        var badgeShownCollapsed = artifactRow.ShowArtifactBadge;
+        artifactRow.IsExpanded = true;
+        var badgeHiddenExpanded = !artifactRow.ShowArtifactBadge;
+        var artifactRaised = artifactNotices.Contains(nameof(ToolCallRow.ShowArtifactBadge));
+        report.Expect(
+            "徽章派生属性要通知",
+            badgeText.Contains("2 待批准", StringComparison.Ordinal) && badgeRaised
+            && badgeShownCollapsed && badgeHiddenExpanded && artifactRaised,
+            "待批准徽章改数量要刷新文案；工件徽标随展开/收起要刷新（否则界面停在旧值或空白）",
+            $"徽章文案=\"{badgeText}\"，徽章通知={badgeRaised}，工件徽标通知={artifactRaised}");
+
         // 底栏不报"没发生的事"：空闲时取消态不显示；真发生取消才显示。
         var cancelVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var idleHidden = !cancelVm.ShowCancelNotice;

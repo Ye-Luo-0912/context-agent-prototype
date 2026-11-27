@@ -23,16 +23,28 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path $Path)) { throw "找不到目录：$Path" }
 
-# 已知误报：不可变派生（init 属性 / 构造后整体重建的行对象）。
+# 已知误报：不可变派生。三类：
+#   A. 行对象（Rows/TranscriptRow）构造时设定，之后整体重建而非原地改；
+#   B. 记录/值对象（ComposerAttachments）只读属性；
+#   C. 常量式派生（版本号）。
+# 新增条目必须写清属于哪一类，否则闸门会一直红着。
 $baseline = @(
+    'ComposerAttachments.cs|OutsideText'
     'MainWindowViewModel.Connection.cs|CurrentTransportLabel'
+    'MainWindowViewModel.cs|AppVersion'
     'MainWindowViewModel.Transcript.cs|ViewStart'
     'Rows.cs|CountText'
+    'Rows.cs|DeltaText'
+    'Rows.cs|HasDelta'
     'Rows.cs|HasOldArtifact'
     'Rows.cs|HasPath'
+    'Rows.cs|HasProjectLabel'
+    'Rows.cs|IsDenied'
     'Rows.cs|NumberText'
     'Rows.cs|RequestIdShort'
+    'Rows.cs|Subtitle'
     'TranscriptRow.cs|Children'
+    'TranscriptRow.cs|CountText'
     'TranscriptRow.cs|DiffLines'
     'TranscriptRow.cs|HasCommandLine'
     'TranscriptRow.cs|HasDuration'
@@ -49,7 +61,10 @@ foreach ($file in $files) {
     foreach ($match in $propRx.Matches($content)) {
         $name = $match.Groups[1].Value
         $expr = $match.Groups[2].Value
-        $referencesState = $expr -match '_\w+' -or $expr -match '\.(Count|Length)\b' -or $expr -match '\b[A-Z]\w+\.(Any|All|First|Last|Select|Contains)'
+        $referencesState = $expr -match '_\w+' `
+            -or $expr -match '\.(Count|Length)\b' `
+            -or $expr -match '\b[A-Z]\w+\.(Any|All|First|Last|Select|Contains)' `
+            -or $expr -match '\b[A-Z]\w+\s*(?:>|<|==|!=|\?|&&|\|\|)'
         if (-not $referencesState) { continue }
         if ($text.Contains("Raise(nameof($name))")) { continue }
         $suspects += [pscustomobject]@{ 文件 = $file.Name; 属性 = $name; 表达式 = ($expr -replace '\s+', ' ').Trim() }

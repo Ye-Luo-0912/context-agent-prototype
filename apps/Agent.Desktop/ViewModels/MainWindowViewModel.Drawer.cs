@@ -392,12 +392,17 @@ public sealed partial class MainWindowViewModel
             {
                 Raise(nameof(HasPendingApprovals));
                 Raise(nameof(PendingApprovalText));
+                // 徽章文案由 count 派生：漏了这一条，徽章会"可见但空白"（屏幕上是个空琥珀圆）。
+                Raise(nameof(PendingBadgeText));
             }
         }
     }
 
 
     public bool HasPendingApprovals => _pendingApprovalCount > 0;
+
+    /// <summary>自检用：驱动待批准数量（正常由快照刷新）。</summary>
+    internal void SetPendingApprovalCountForTests(int count) => PendingApprovalCount = count;
 
 
     public string PendingApprovalText => $"待审批 {_pendingApprovalCount}";
