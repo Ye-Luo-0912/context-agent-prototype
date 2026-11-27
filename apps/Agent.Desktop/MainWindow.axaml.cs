@@ -1831,6 +1831,26 @@ public partial class MainWindow : Window
             }
             return;
         }
+        // Ctrl+C：复制当前选中行的正文（不选就没有可复制内容，明确提示而不是静默）。
+        if (e.Key == Key.C && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            if (DataContext is MainWindowViewModel copyViewModel)
+            {
+                var text = copyViewModel.CopyableTextFor(list.SelectedItem);
+                if (text.Length == 0)
+                {
+                    ShowToast("选中的内容没有可复制文本");
+                }
+                else
+                {
+                    TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(text);
+                    ShowToast("已复制选中内容");
+                }
+            }
+            e.Handled = true;
+            return;
+        }
+
         // Home/End：跳到首/末回合（复用既有 JumpToTurn + EnsureTranscriptRowVisible）。
         if (e.Key is Key.Home or Key.End)
         {
@@ -2467,6 +2487,30 @@ public partial class MainWindow : Window
                         enterOk = enterArgs.Handled && expandBefore != expandAfter;
                     }
 
+                    // Ctrl+C：选中助手消息后复制，提示文案证明处理器接上了。
+                    var assistantIndex = -1;
+                    if (list.ItemsSource is System.Collections.IEnumerable copySource)
+                    {
+                        var copyRows = copySource.Cast<object>().ToList();
+                        assistantIndex = copyRows.FindIndex(item => item is AssistantMessageRow);
+                    }
+                    var copyOk = false;
+                    if (assistantIndex >= 0)
+                    {
+                        list.SelectedIndex = assistantIndex;
+                        var copyArgs = new Avalonia.Input.KeyEventArgs
+                        {
+                            RoutedEvent = InputElement.KeyDownEvent,
+                            Key = Avalonia.Input.Key.C,
+                            KeyModifiers = Avalonia.Input.KeyModifiers.Control,
+                        };
+                        list.RaiseEvent(copyArgs);
+                        await Task.Delay(250).ConfigureAwait(true);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        var copyToast = this.FindControl<TextBlock>("ToastText")?.Text ?? string.Empty;
+                        copyOk = copyArgs.Handled && copyToast.Contains("已复制", StringComparison.Ordinal);
+                    }
+
                     // Home/End：跳到首/末回合（选中行跟着走）。
                     list.Focus();
                     var homeArgs = new Avalonia.Input.KeyEventArgs
@@ -2503,10 +2547,10 @@ public partial class MainWindow : Window
                     var composer = this.FindControl<TextBox>("ComposerInput");
                     var escOk = escArgs.Handled && composer?.IsFocused == true;
 
-                    var ok = moveOk && enterOk && turnOk && escOk;
+                    var ok = moveOk && enterOk && turnOk && copyOk && escOk;
                     result = ok
-                        ? $"PASS 键盘：↑ 移动 {before}→{after}、Enter 展开、Home/End {homeIndex}/{endIndex}、Esc 回输入框"
-                        : $"FAIL move={moveOk}，enter={enterOk}，turns={turnOk}({homeIndex}/{endIndex})，esc={escOk}";
+                        ? $"PASS 键盘：↑ 移动 {before}→{after}、Enter 展开、Home/End {homeIndex}/{endIndex}、Ctrl+C 复制、Esc 回输入框"
+                        : $"FAIL move={moveOk}，enter={enterOk}，turns={turnOk}，copy={copyOk}，esc={escOk}";
                     code = ok ? 0 : 1;
                 }
             }

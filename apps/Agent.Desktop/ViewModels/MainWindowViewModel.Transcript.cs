@@ -369,6 +369,21 @@ public sealed partial class MainWindowViewModel
     public bool ShowProjectSuggestions => HasWorkspace;
 
     /// <summary>
+    /// 选中行可复制的正文：用户消息/助手回复取原文，工具行取它的复制文本，
+    /// 工具分组把子行拼起来。没有可复制文本时返回空串（不编造占位）。
+    /// </summary>
+    internal string CopyableTextFor(object? row) => row switch
+    {
+        UserMessageRow user => user.Text,
+        AssistantMessageRow assistant => assistant.Text,
+        NoticeRow notice => notice.Text,
+        ToolCallRow tool => tool.CopyText,
+        ToolGroupRow group => string.Join("\n",
+            group.Children.Select(child => child.CopyText).Where(text => text.Length > 0)),
+        _ => string.Empty,
+    };
+
+    /// <summary>
     /// 一键展开/收起全部工具输出（键盘快捷用）。
     /// 有任何一个收起着就全部展开；全都展开着就全部收起。返回受影响的行数。
     /// </summary>

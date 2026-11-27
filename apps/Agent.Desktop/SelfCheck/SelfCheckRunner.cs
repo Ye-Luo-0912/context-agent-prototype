@@ -124,6 +124,26 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 选中行复制的文本：各类行取各自正文，未知行给空串（不编造）。
+        var copyVm2 = new MainWindowViewModel(new QueuedUiDispatcher());
+        var userRowCopy = new UserMessageRow { Text = "用户正文" };
+        var assistantRowCopy = new AssistantMessageRow { Text = "助手正文" };
+        var toolRowCopy = new ToolCallRow { Name = "fs.read", Target = "notes.md" };
+        toolRowCopy.SetArtifactRefForProbe("artifact:x");
+        var groupCopy = new ToolGroupRow { Kind = ToolGroupKind.Read };
+        groupCopy.Children.Add(toolRowCopy);
+        var userText = copyVm2.CopyableTextFor(userRowCopy);
+        var assistantText = copyVm2.CopyableTextFor(assistantRowCopy);
+        var groupText = copyVm2.CopyableTextFor(groupCopy);
+        var unknownText = copyVm2.CopyableTextFor("不是行");
+        ReleaseViewModel(copyVm2);
+        report.Expect(
+            "选中行-可复制文本",
+            userText == "用户正文" && assistantText == "助手正文"
+            && groupText.Length > 0 && unknownText.Length == 0,
+            "用户/助手取原文，工具分组拼子行，非行对象给空串",
+            $"用户=\"{userText}\"，助手=\"{assistantText}\"，分组长度={groupText.Length}，未知=\"{unknownText}\"");
+
         // 窄窗口里打开检查抽屉：必须先把侧栏让出来，而不是把对话区压到 16px。
         var narrowVm = new MainWindowViewModel(new QueuedUiDispatcher());
         narrowVm.FitToWindowWidth(780);

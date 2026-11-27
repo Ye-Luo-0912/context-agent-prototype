@@ -151,6 +151,13 @@ $mutations = @(
         期望失败 = '工具行-不重复状态词'
     }
     [pscustomobject]@{
+        名称 = '选中行复制文本'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Transcript.cs'
+        原文 = '        UserMessageRow user => user.Text,'
+        改成 = '        UserMessageRow user => string.Empty,'
+        期望失败 = '选中行-可复制文本'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'
