@@ -1831,6 +1831,26 @@ public partial class MainWindow : Window
             }
             return;
         }
+        // Home/End：跳到首/末回合（复用既有 JumpToTurn + EnsureTranscriptRowVisible）。
+        if (e.Key is Key.Home or Key.End)
+        {
+            if (DataContext is MainWindowViewModel turnViewModel)
+            {
+                var turn = e.Key == Key.Home ? 1 : turnViewModel.TurnCount;
+                var rowIndex = turnViewModel.JumpToTurn(turn);
+                if (rowIndex >= 0)
+                {
+                    var viewIndex = turnViewModel.EnsureTranscriptRowVisible(rowIndex);
+                    if (viewIndex >= 0 && viewIndex < list.ItemCount)
+                    {
+                        list.SelectedIndex = viewIndex;
+                        list.ScrollIntoView(viewIndex);
+                    }
+                }
+            }
+            e.Handled = true;
+            return;
+        }
         if (e.Key is not (Key.Up or Key.Down))
         {
             return;
@@ -2363,7 +2383,9 @@ public partial class MainWindow : Window
             {
                 // 键盘可达性：F6 进入对话区、↓ 移动选中、选中不产生可见高亮。
                 viewModel.SeedRichSampleForProbe();
-                await Task.Delay(600).ConfigureAwait(true);
+                // 造第二个回合：只有一个回合时 Home/End 会落在同一行，验不出区别。
+                viewModel.AppendUserRow("（示例）第二个回合：确认 Home/End 能跳首末", "已受理");
+                await Task.Delay(700).ConfigureAwait(true);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 var list = this.FindControl<ListBox>("TranscriptList");
                 if (list is null || list.ItemCount == 0)
@@ -2445,6 +2467,30 @@ public partial class MainWindow : Window
                         enterOk = enterArgs.Handled && expandBefore != expandAfter;
                     }
 
+                    // Home/End：跳到首/末回合（选中行跟着走）。
+                    list.Focus();
+                    var homeArgs = new Avalonia.Input.KeyEventArgs
+                    {
+                        RoutedEvent = InputElement.KeyDownEvent,
+                        Key = Avalonia.Input.Key.Home,
+                    };
+                    list.RaiseEvent(homeArgs);
+                    await Task.Delay(250).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    var homeIndex = list.SelectedIndex;
+                    var endArgs = new Avalonia.Input.KeyEventArgs
+                    {
+                        RoutedEvent = InputElement.KeyDownEvent,
+                        Key = Avalonia.Input.Key.End,
+                    };
+                    list.RaiseEvent(endArgs);
+                    await Task.Delay(250).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    var endIndex = list.SelectedIndex;
+                    // Home/End 落在"回合起点"，不是最后一行：两个回合时 end 应严格大于 home。
+                    var turnOk = homeArgs.Handled && endArgs.Handled
+                        && homeIndex >= 0 && endIndex > homeIndex;
+
                     // Esc：焦点从对话区回到输入框。
                     var escArgs = new Avalonia.Input.KeyEventArgs
                     {
@@ -2457,10 +2503,10 @@ public partial class MainWindow : Window
                     var composer = this.FindControl<TextBox>("ComposerInput");
                     var escOk = escArgs.Handled && composer?.IsFocused == true;
 
-                    var ok = moveOk && enterOk && escOk;
+                    var ok = moveOk && enterOk && turnOk && escOk;
                     result = ok
-                        ? $"PASS F6 聚焦、↑ 移动 {before}→{after}、Enter 展开 {expandBefore}→{expandAfter}、Esc 回输入框"
-                        : $"FAIL move={moveOk}({before}→{after})，enter={enterOk}({expandBefore}→{expandAfter})，esc={escOk}";
+                        ? $"PASS 键盘：↑ 移动 {before}→{after}、Enter 展开、Home/End {homeIndex}/{endIndex}、Esc 回输入框"
+                        : $"FAIL move={moveOk}，enter={enterOk}，turns={turnOk}({homeIndex}/{endIndex})，esc={escOk}";
                     code = ok ? 0 : 1;
                 }
             }
