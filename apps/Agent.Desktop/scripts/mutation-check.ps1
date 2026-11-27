@@ -144,6 +144,13 @@ $mutations = @(
         期望失败 = '首屏引导随工作区状态变化'
     }
     [pscustomobject]@{
+        名称 = '工具行状态词'
+        文件 = 'apps/Agent.Desktop/ViewModels/TranscriptRow.cs'
+        原文 = '        && !string.Equals(_state, ActionText, StringComparison.Ordinal);'
+        改成 = '        && true;'
+        期望失败 = '工具行-不重复状态词'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

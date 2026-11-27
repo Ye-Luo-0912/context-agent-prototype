@@ -159,6 +159,7 @@
                                      Foreground="{StaticResource TextMuted}" />
                         </Border>
                         <TextBlock Text="{Binding State}" FontSize="9.5"
+                                   IsVisible="{Binding ShowStateInRow}"
                                    Foreground="{Binding StateBrush}" VerticalAlignment="Center" />
                         <!-- 失败原因在折叠态就给一行，不必展开才看得到为什么失败 -->
                         <TextBlock Text="{Binding Summary}" IsVisible="{Binding ShowFailedSummary}"

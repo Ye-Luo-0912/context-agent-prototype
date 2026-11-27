@@ -124,6 +124,21 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 工具行不重复同一个词：读取类工具动作就是「已读取」，行尾再显示一次是噪音。
+        var readRow = new ToolCallRow { Name = "fs.read", Target = "notes.md" };
+        readRow.State = "已读取";
+        var readDuplicated = readRow.ShowStateInRow;
+        var runRow = new ToolCallRow { Name = "shell.exec", Target = "git status" };
+        runRow.State = "已提交";
+        var runShown = runRow.ShowStateInRow;
+        readRow.State = "运行中";
+        var runningShown = readRow.ShowStateInRow;
+        report.Expect(
+            "工具行-不重复状态词",
+            !readDuplicated && runShown && runningShown,
+            "状态词与动作词相同时不重复显示；不同（已提交/运行中）时照常显示",
+            $"读取类重复={readDuplicated}，命令类显示={runShown}，运行中显示={runningShown}");
+
         // 首屏引导：没开工作区时首行要说清"还没有选择工作区"，并且不展示项目相关建议词。
         var leadVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var noWorkspaceLead = leadVm.EmptyStateLead;

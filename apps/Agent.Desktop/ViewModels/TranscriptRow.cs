@@ -331,12 +331,20 @@ public sealed class ToolCallRow : TranscriptRow
             if (Set(ref _state, value))
             {
                 Raise(nameof(IsRunning));
+                Raise(nameof(ShowStateInRow));
             }
         }
     }
 
     /// <summary>仅用于「运行中」指示；不是完成或授权信号。</summary>
     public bool IsRunning => _state == "运行中";
+
+    /// <summary>
+    /// 行尾状态是否要显示：读取类工具的动作词本身就是「已读取」，
+    /// 行首行尾各来一次是纯噪音（截图里就是 `已读取 notes.md … 已读取`）。
+    /// </summary>
+    public bool ShowStateInRow => _state.Length > 0
+        && !string.Equals(_state, ActionText, StringComparison.Ordinal);
 
     /// <summary>收起时显示的一行摘要：取 host 返回摘要的首行，截断；没有就留空。</summary>
     public string Summary
