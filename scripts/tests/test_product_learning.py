@@ -58,6 +58,11 @@ class LearningWorkflow(unittest.TestCase):
             prior = previous_regression_rows(root, design, {}, {}, resume_unstarted=True)
             self.assertEqual(list(prior), [("round-1/sample", "baseline")])
             self.assertIsNone(prior["round-1/sample", "baseline"]["interruption"]["admissions"])
+            alias = root / "round-1" / ".."
+            self.assertEqual(
+                learning.interrupted_run(alias, alias / path.relative_to(root), design["identities"]["sample"]),
+                prior["round-1/sample", "baseline"]["interruption"],
+            )
             verdict = promotion([
                 {"slot": "round-1/sample", **prior["round-1/sample", "baseline"]},
                 {"slot": "round-1/sample", "arm": "candidate", "qualified": True,
@@ -199,6 +204,10 @@ class LearningWorkflow(unittest.TestCase):
             self.assertEqual(
                 learning.sealed_run(path, case, "candidate", base, versions, root=root), grade,
             )
+            alias = root / "round-1" / ".."
+            self.assertEqual(learning.checked_score(alias, path.relative_to(root))["grade"], grade)
+            with self.assertRaisesRegex(ValueError, "leaves the selected collection"):
+                learning.checked_score(alias, ".")
             (path / "result.json").unlink()
             self.assertEqual(
                 learning.sealed_run(path, case, "candidate", base, versions, root=root), grade,

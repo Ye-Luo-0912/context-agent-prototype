@@ -56,8 +56,9 @@ def publish(path, value):
 
 
 def child(root, relative):
+    root = root.resolve(strict=True)
     path = (root / relative).resolve(strict=True)
-    if not path.is_relative_to(root.resolve(strict=True)) or path == root:
+    if not path.is_relative_to(root) or path == root:
         raise ValueError("archive entry leaves the selected collection")
     return path
 
@@ -629,6 +630,8 @@ def interrupted_run(root, path, expected):
     from terminal_bench_pilot.credential_relay import inspect_attempt_ledger
 
     relative = path.relative_to(root).as_posix()
+    root = root.resolve(strict=True)
+    path = root / relative
     if child(root, relative) != path or not (path / "dispatch-start.json").is_file():
         raise ValueError(f"{relative} lacks a verified dispatch boundary")
     if read(path / "dispatch-start.json") != {"schema": "agent.learning.dispatch.v1"}:
@@ -658,6 +661,7 @@ def interrupted_run(root, path, expected):
 
 def checked_score(root, relative):
     """Return the anchored grade for offline review, including export discrepancies."""
+    root = root.resolve(strict=True)
     path = child(root, relative)
     relative = path.relative_to(root).as_posix()
     index = root / "score-index.json"
