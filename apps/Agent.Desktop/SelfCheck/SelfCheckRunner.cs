@@ -124,6 +124,20 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 「继续本轮」：没有当前任务时不可点，且提示只解释自己（不混着讲发送按钮）。
+        var continueVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var canContinueWithoutTask = continueVm.ContinueCommand.CanExecute(null);
+        var hintWithoutTask = continueVm.ContinueHintText;
+        var submitHint = continueVm.SubmitHintText;
+        ReleaseViewModel(continueVm);
+        report.Expect(
+            "继续本轮-无任务时不可点",
+            !canContinueWithoutTask
+            && hintWithoutTask.Contains("没有可继续", StringComparison.Ordinal)
+            && !submitHint.Contains("继续 =", StringComparison.Ordinal),
+            "没有当前任务时 ContinueCommand 不可执行；两个提示不再互相混淆",
+            $"可执行={canContinueWithoutTask}，继续提示=\"{hintWithoutTask}\"，发送提示=\"{submitHint}\"");
+
         // 瞬时提示走 toast、不占横幅：否则顶部会同时挂"重连"和"栅栏"两条，用户分不清哪条要处理。
         var noticeVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var notices = new List<string>();

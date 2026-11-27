@@ -1503,18 +1503,10 @@
                 </StackPanel>
                 <!-- 中间留白：动作语义收进各自的悬停提示，不在输入区堆一行说明 -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                  <Button Classes="chip" Content="继续"
+                  <!-- 运行状态在顶栏已有徽标：这里不再重复（同一屏两次只会让人以为是两个状态） -->
+                  <Button Classes="chip" Content="继续本轮"
                           Command="{Binding ContinueCommand}"
-                          ToolTip.Tip="{Binding SubmitHintText}" />
-                  <Border Height="26" Background="Transparent" CornerRadius="999" Padding="10,0"
-                          BorderBrush="{StaticResource Stroke}" BorderThickness="1">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                      <Ellipse Width="6" Height="6" VerticalAlignment="Center"
-                               Fill="{StaticResource Accent}" />
-                      <TextBlock Text="{Binding RunStateBadge}" FontSize="10"
-                                 Foreground="{StaticResource TextMuted}" />
-                    </StackPanel>
-                  </Border>
+                          ToolTip.Tip="{Binding ContinueHintText}" />
                   <!-- 空闲：发送；运行中：停止。同一位置，不会被误点 -->
                   <Button Classes="circle"
                           ToolTip.Tip="{Binding PrimaryActionToolTip}"

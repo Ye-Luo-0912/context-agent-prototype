@@ -246,7 +246,8 @@ public sealed partial class MainWindowViewModel
             error => AppendLog($"提交失败：{error.Message}"));
         ContinueCommand = AsyncCommands.Add(
             () => ContinueAsync(),
-            () => IsConnected,
+            // 没有当前任务时「继续」无对象可继续：可点会让人以为按了会有事发生。
+            () => IsConnected && HasCurrentTask,
             error => AppendLog($"继续失败：{error.Message}"));
         CancelCommand = AsyncCommands.Add(
             () => CancelAsync(),

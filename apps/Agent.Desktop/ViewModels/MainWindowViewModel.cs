@@ -203,7 +203,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     /// <summary>输入框下方的动作说明：运行中说明这次输入会插进当前回合。</summary>
     public string SubmitHintText => TurnRunning
         ? "运行中：发送 = 插入指令到当前回合"
-        : "继续 = 沿当前指令；新目标 = 新任务";
+        : "发送 = 以新目标建立任务（当前任务仍在时不会覆盖它）";
+
+    /// <summary>
+    /// 「继续本轮」自己的提示：只说这一件事，不再顺带解释发送按钮。
+    /// </summary>
+    public string ContinueHintText => HasCurrentTask
+        ? "沿当前任务继续下一步（不新建任务）"
+        : "没有可继续的当前任务";
 
     private string _bannerText = string.Empty;
 
