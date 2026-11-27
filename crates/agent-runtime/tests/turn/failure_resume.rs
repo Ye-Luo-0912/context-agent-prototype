@@ -367,8 +367,8 @@ async fn restore_case(model: Arc<FailingModel>) {
                 ..
             }
         ) {
-            // The initial turn, the rejected response, and one fresh decision.
-            3
+            // The initial turn, the rejected response, and two fresh decisions.
+            4
         } else {
             2
         }

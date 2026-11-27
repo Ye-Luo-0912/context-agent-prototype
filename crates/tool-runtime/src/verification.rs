@@ -26,6 +26,8 @@ pub const VERIFY_RUN_TOOL_NAME: &str = "verify.run";
 pub(crate) const VERIFICATION_CASES_ENV: &str = "AGENT_VERIFICATION_CASES";
 const NODE_COMPARISON_ID: &str = "node.compare";
 const NODE_COMPARISON_SCRIPT: &str = include_str!("node_comparison.cjs");
+const NODE_COMPARISON_V4_SHA256: &str =
+    "c62206f7185f1cd27c121403d407d4ff6ea3c9f6dbe20288c3aade8d8865c9d7";
 pub(crate) const VERIFICATION_BASELINE_ENV: &str = "AGENT_VERIFICATION_BASELINE";
 pub const MAX_VERIFICATION_RECIPES: usize = 16;
 const MAX_RECIPE_ID_BYTES: usize = 96;
@@ -241,7 +243,7 @@ impl VerificationRecipe {
         let mut recipe = Self::new(
             NODE_COMPARISON_ID,
             "Compare selected Node inputs with the Task baseline; use concrete cases and rerun failed assertions after edits.",
-            "node-compare-v4",
+            "node-compare-v5",
             vec![
                 "node".into(),
                 "--permission".into(),
@@ -267,6 +269,30 @@ impl VerificationRecipe {
 
     pub fn uses_project_baseline(&self) -> bool {
         self.id == NODE_COMPARISON_ID && Self::node_comparison().as_ref() == Some(self)
+    }
+
+    fn refresh_packaged_node_comparison(&mut self) {
+        if self.id != NODE_COMPARISON_ID || self.revision != "node-compare-v4" {
+            return;
+        }
+        let Some(script) = self.argv.last() else {
+            return;
+        };
+        if format!("{:x}", Sha256::digest(script.as_bytes())) != NODE_COMPARISON_V4_SHA256 {
+            return;
+        }
+        let Some(current) = Self::node_comparison() else {
+            return;
+        };
+        // Operator profiles embedded the packaged driver. Upgrade the exact
+        // previous recipe, including its policy, when reading the table.
+        let mut previous = current.clone();
+        previous.revision.clone_from(&self.revision);
+        previous.argv.pop();
+        previous.argv.push(script.clone());
+        if *self == previous {
+            *self = current;
+        }
     }
 
     pub(crate) fn check_fixtures(&self, workspace: &Workspace) -> agent_contracts::AgentResult<()> {
@@ -650,7 +676,8 @@ impl VerificationRecipes {
                 "at most {MAX_VERIFICATION_RECIPES} verification recipes may be registered"
             ));
         }
-        for recipe in &recipes {
+        for recipe in &mut recipes {
+            recipe.refresh_packaged_node_comparison();
             recipe.validate()?;
         }
         recipes.sort_by(|left, right| left.id.cmp(&right.id));

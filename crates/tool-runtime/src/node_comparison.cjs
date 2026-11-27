@@ -2,6 +2,7 @@
 // each module and its relative file reads against the corresponding tree.
 const {isDeepStrictEqual} = require("node:util");
 const {createHash} = require("node:crypto");
+const {fileURLToPath, pathToFileURL} = require("node:url");
 const {MessageChannel, Worker} = require("node:worker_threads");
 const fs = require("node:fs");
 
@@ -25,7 +26,10 @@ async function measure({module, export: name, args}) {
   const invoke = Reflect.apply.bind(Reflect);
   try {
     const root = process.cwd();
-    const resolved = fs.realpathSync.native(path.resolve(root, module));
+    const entry = path.resolve(root, module);
+    // Windows runs on read-only copies made through confined handles. The
+    // AppContainer may open the staged files without resolving DOS paths.
+    const resolved = process.platform === "win32" ? entry : fs.realpathSync.native(entry);
     const relative = path.relative(root, resolved);
     if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
       throw new Error("module resolves outside the selected tree");
@@ -66,7 +70,9 @@ const workerProgram = `
 `;
 
 async function runCase(rootPath, input) {
-  const root = fs.realpathSync.native(rootPath);
+  // Use the same Windows path spelling as the file-URL module loader in
+  // worker permissions, including when the host passed a verbatim path.
+  const root = process.platform === "win32" ? fileURLToPath(pathToFileURL(rootPath)) : fs.realpathSync.native(rootPath);
   process.chdir(root);
   const worker = new Worker(workerProgram, {
     eval: true,

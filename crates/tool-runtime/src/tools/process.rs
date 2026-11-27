@@ -2011,15 +2011,21 @@ mod tests {
     async fn resolution_forms_for_a_binary_in_cwd_all_spawn() {
         let dir = tempfile::tempdir().unwrap();
         let workspace = Workspace::open(dir.path()).await.unwrap();
-        #[cfg(windows)]
-        let src = std::path::PathBuf::from(
-            std::env::var("ComSpec").unwrap_or_else(|_| "C:\\Windows\\System32\\cmd.exe".into()),
-        );
-        #[cfg(not(windows))]
-        let src = std::path::PathBuf::from("/bin/echo");
-        assert!(src.is_file(), "source exe missing: {}", src.display());
         let program_name = if cfg!(windows) { "probe.exe" } else { "probe" };
-        std::fs::copy(&src, dir.path().join(program_name)).unwrap();
+        let program = dir.path().join(program_name);
+        #[cfg(windows)]
+        {
+            let src = std::env::var("ComSpec")
+                .unwrap_or_else(|_| "C:\\Windows\\System32\\cmd.exe".into());
+            std::fs::copy(src, &program).unwrap();
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            // A distribution's echo may dispatch by its executable name.
+            std::fs::write(&program, b"#!/bin/sh\nprintf '%s\\n' \"$1\"\n").unwrap();
+            std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
 
         let tool = ProcessRunTool::new(workspace.clone());
         // 显式相对/绝对拼写不受 shadow 限制：`.\`、`./`、绝对路径照常执行。
@@ -2045,7 +2051,7 @@ mod tests {
             assert!(
                 output.ok,
                 "argv0 [{form}] must resolve inside cwd: {}",
-                output.summary
+                output.model_content
             );
             assert!(
                 output.metadata["resolution_scope_key"].is_string()
