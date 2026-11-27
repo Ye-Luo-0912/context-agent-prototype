@@ -59,10 +59,12 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ConversationItem">
                 <StackPanel>
+                  <!-- 分组头只做分隔：更小、更淡，和条目拉开层级 -->
                   <TextBlock Text="{Binding HeaderText}" IsVisible="{Binding IsGroupHeader}"
-                             FontSize="9" Foreground="{StaticResource TextMuted}" Opacity="0.8"
-                             Margin="26,6,0,2" />
-                <Button Classes="row" 
+                             FontSize="8.5" Foreground="{StaticResource TextMuted}" Opacity="0.7"
+                             Margin="26,8,0,2" />
+                <!-- 分组头不是会话：整行可点区域一起隐藏，否则会留一条空的可点击行 -->
+                <Button Classes="row" IsVisible="{Binding IsConversationRow}"
                         HorizontalContentAlignment="Left" Click="OnOpenNodeConversationClick">
                   <Button.ContextMenu>
                     <ContextMenu>
@@ -76,16 +78,20 @@
                       <Ellipse Grid.Column="0" Width="5" Height="5" VerticalAlignment="Center"
                                Fill="{StaticResource Accent}"
                                IsVisible="{Binding ShowCurrentMarker}" />
-                      <TextBlock Grid.Column="1" Text="{Binding Goal}" FontSize="10.5"
-                                 Foreground="{StaticResource TextMuted}"
+                      <!-- 条目标是"可读内容"，不是装饰：用 secondary 而不是 muted，
+                           否则和分组头（更早/昨天）同色同重，扫读时分不清层级 -->
+                      <TextBlock Grid.Column="1" Text="{Binding Goal}" FontSize="11"
+                                 Foreground="{StaticResource TextSecondary}"
                                  TextTrimming="CharacterEllipsis" MaxWidth="150" />
                       <!-- 时间 + 可发现的「…」放同一列：主流侧栏每行都有，不必猜右键 -->
                       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                         <TextBlock Text="{Binding TimeLabel}" FontSize="9"
                                    Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                        <!-- 分组头（更早/昨天）没有会话可操作：不给「…」，否则会出现一个孤零零的按钮 -->
                         <Button Content="…" FontSize="11" Padding="4,0" MinWidth="0"
                                 Background="Transparent" BorderThickness="0"
                                 Foreground="{StaticResource TextMuted}"
+                                IsVisible="{Binding IsConversationRow}"
                                 AutomationProperties.AutomationId="conversation-more"
                                 Click="OnConversationMoreClick"
                                 ToolTip.Tip="重命名 / 从本机移除" />
