@@ -1550,6 +1550,9 @@
               <TextBlock Text="{Binding CostSummaryText}" FontSize="10.5" TextWrapping="Wrap" />
               <TextBlock Text="{Binding AppVersion, StringFormat='版本 v{0}'}" FontSize="9.5"
                          Foreground="{StaticResource TextMuted}" />
+              <!-- 游标是诊断字段：和计划/成本一起收进 ℹ，底栏只留在场信息 -->
+              <TextBlock Text="{Binding Watermark, StringFormat='已应用事件游标 {0}（快照水位）'}" FontSize="9.5"
+                         Foreground="{StaticResource TextMuted}" />
             </StackPanel>
           </Border>
           <!-- 左：运行信息（事件游标 + 取消态）；右：账目统计。技术字段收短，可悬停看全 -->
@@ -1569,10 +1572,8 @@
                         AutomationProperties.AutomationId="turn-next"
                         ToolTip.Tip="下一个回合" />
               </StackPanel>
-              <TextBlock FontSize="10" Foreground="{StaticResource TextMuted}"
-                         ToolTip.Tip="已应用的最新事件游标（快照水位）"
-                         Text="{Binding Watermark, StringFormat='游标 {0}'}" />
-              <TextBlock FontSize="10" Foreground="{StaticResource TextMuted}"
+              <!-- 取消态只在真的发生过取消时出现；空闲时那行「尚未发出取消请求」等于没说 -->
+              <TextBlock FontSize="10" Foreground="{StaticResource StateWarning}" IsVisible="{Binding ShowCancelNotice}"
                          Text="{Binding CancelStateText}" TextTrimming="CharacterEllipsis" MaxWidth="240"
                          VerticalAlignment="Center" />
             </StackPanel>

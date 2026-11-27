@@ -124,6 +124,19 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 底栏不报"没发生的事"：空闲时取消态不显示；真发生取消才显示。
+        var cancelVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var idleHidden = !cancelVm.ShowCancelNotice;
+        cancelVm.SetCancelPhaseForTests(CancelRequestPhase.Requested, "已发出取消请求，等待宿主确认。");
+        var requestedShown = cancelVm.ShowCancelNotice
+            && cancelVm.CancelStateText.Contains("已发出取消请求", StringComparison.Ordinal);
+        ReleaseViewModel(cancelVm);
+        report.Expect(
+            "底栏-空闲不显示取消态",
+            idleHidden && requestedShown,
+            "空闲时不显示「尚未发出取消请求」；真正发出取消后才出现",
+            $"空闲隐藏={idleHidden}，请求后显示={requestedShown}");
+
         // 「继续本轮」：没有当前任务时不可点，且提示只解释自己（不混着讲发送按钮）。
         var continueVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var canContinueWithoutTask = continueVm.ContinueCommand.CanExecute(null);

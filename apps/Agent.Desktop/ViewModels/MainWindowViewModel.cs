@@ -1098,7 +1098,25 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     public CancelRequestPhase CancelPhase { get => _cancelPhase; private set => Set(ref _cancelPhase, value); }
 
 
-    public string CancelStateText { get => _cancelStateText; private set => Set(ref _cancelStateText, value); }
+    private const string CancelIdleText = "尚未发出取消请求。";
+
+    public string CancelStateText
+    {
+        get => _cancelStateText;
+        private set
+        {
+            if (Set(ref _cancelStateText, value))
+            {
+                Raise(nameof(ShowCancelNotice));
+            }
+        }
+    }
+
+    /// <summary>空闲时不显示取消态：底栏只报"发生过什么"，不报"没发生什么"。</summary>
+    public bool ShowCancelNotice => !string.Equals(_cancelStateText, CancelIdleText, StringComparison.Ordinal);
+
+    /// <summary>自检用：驱动取消态文案（正常由连接层回调）。</summary>
+    internal void SetCancelPhaseForTests(CancelRequestPhase phase, string text) => SetCancelPhase(phase, text);
 
 
     private void SetCancelPhase(CancelRequestPhase phase, string text)
