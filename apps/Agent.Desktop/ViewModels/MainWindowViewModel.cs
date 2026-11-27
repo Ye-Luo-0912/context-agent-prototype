@@ -66,7 +66,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
 
     private string _focusTitle = "新对话";
 
-    private string _runStateText = "运行状态：快照未获取（unavailable）。";
+    // 占位词约定（全项目一致，勿再引入第五种说法）：
+    //   未连接 = 连接不存在；
+    //   未读取 = 本机还没去读（点「刷新」可改变）；
+    //   未报告 = 宿主/服务端没提供该字段（我们拿不到，不能编）；
+    //   不可用 = 某项能力当前不可用（如剪贴板读写失败），不是"数据缺失"。
+    private string _runStateText = "运行状态：快照未读取（unavailable）。";
 
     private string _runStateBadge = "未知";
 

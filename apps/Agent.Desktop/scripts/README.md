@@ -167,7 +167,20 @@ pwsh -File scripts/verify.ps1 -Mutations         # 常规验证顺带跑变异
 
 ## 自检断言的两类"假覆盖"'
 
-'## 检查「派生属性没人通知」
+''## 检查占位词漂移
+
+`scripts/check-vocabulary.ps1` 拦"约定之外的第五种说法"。约定（`MainWindowViewModel.cs` 顶部注释同步）：
+
+| 词 | 含义 |
+|---|---|
+| 未连接 | 连接不存在 |
+| 未读取 | 本机还没去读（点「刷新」可改变） |
+| 未报告 | 宿主/服务端没提供该字段（拿不到） |
+| 不可用 | 某项能力当前不可用（如剪贴板失败） |
+
+只查字符串、跳过注释行。已接入 `verify.ps1`。
+
+## 检查「派生属性没人通知」
 
 `scripts/check-vm-notifications.ps1` 扫 ViewModels：找表达式体属性（引用字段/集合），
 却找不到对应 `Raise(nameof(X))` 的那些。

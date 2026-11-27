@@ -47,6 +47,13 @@ if (Test-Path $themeCheck) {
     if ($LASTEXITCODE -ne 0) { Write-Host '验证失败：浅色主题缺少颜色键。' -ForegroundColor Red; exit 1 }
 }
 
+Write-Host '【0/3】占位词一致性…'
+$vocabCheck = Join-Path $PSScriptRoot 'check-vocabulary.ps1'
+if (Test-Path $vocabCheck) {
+    & pwsh -NoProfile -File $vocabCheck
+    if ($LASTEXITCODE -ne 0) { Write-Host '验证失败：占位词漂移（按约定改，勿引入第五种说法）。' -ForegroundColor Red; exit 1 }
+}
+
 Write-Host '【0/3】派生属性通知…'
 $notifyCheck = Join-Path $PSScriptRoot 'check-vm-notifications.ps1'
 if (Test-Path $notifyCheck) {

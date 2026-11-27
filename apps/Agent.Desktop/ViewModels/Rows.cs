@@ -383,7 +383,7 @@ public sealed class ApprovalItemViewModel : ObservableObject
         TargetText = entry.TargetSummary ?? string.Empty;
         TargetLine = entry.TargetSummary is { Length: > 0 } target
             ? $"目标：{target}"
-            : "目标：不可用（审批请求未携带路径/命令事实）";
+            : "目标：未报告（审批请求未携带路径/命令事实）";
     }
 }
 
