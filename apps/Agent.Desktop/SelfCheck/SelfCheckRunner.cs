@@ -124,6 +124,26 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 权限审计筛选：只看拒绝时行数、计数文案、空态文案都要跟着变。
+        // 审计记录来自本机存储（数量取决于机器状态），所以按相对关系断言，不假设条数。
+        var auditVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var allCountBefore = auditVm.AuditRows.Count;
+        auditVm.AuditOnlyDenied = true;
+        var deniedCount = auditVm.AuditRows.Count;
+        var deniedText = auditVm.ApprovalAuditText;
+        var onlyDenied = auditVm.AuditRows.All(row => row.Decision.Contains("拒绝", StringComparison.Ordinal));
+        auditVm.AuditOnlyDenied = false;
+        var backToAll = auditVm.AuditRows.Count;
+        ReleaseViewModel(auditVm);
+        report.Expect(
+            "权限审计-只看拒绝",
+            deniedCount <= allCountBefore && onlyDenied
+            && deniedText.Contains("只看拒绝", StringComparison.Ordinal)
+            && deniedText.Contains($"/ {allCountBefore} 条", StringComparison.Ordinal)
+            && backToAll == allCountBefore,
+            "筛选后只剩拒绝行、计数写成「拒绝 N / 总 M」、取消筛选恢复全部",
+            $"全部={allCountBefore}，拒绝={deniedCount}，文案=\"{deniedText}\"，取消后={backToAll}");
+
         // 抽屉空态：三种原因（未连接 / 无任务 / 服务端没报）不能共用一句话。
         var drawerVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var disconnectedHint = drawerVm.DrawerUnavailableHint("工件");

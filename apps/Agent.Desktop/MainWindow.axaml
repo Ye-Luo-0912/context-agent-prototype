@@ -2045,15 +2045,20 @@
                                  FontSize="9" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
                     </StackPanel>
                   </Border>
-                  <Button Classes="ghost" Content="清空权限审计" FontSize="10"
-                          HorizontalAlignment="Left" Click="OnClearApprovalAuditClick" />
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Classes="ghost" Content="清空权限审计" FontSize="10"
+                            Click="OnClearApprovalAuditClick" />
+                    <CheckBox Content="只看拒绝" FontSize="10" IsChecked="{Binding AuditOnlyDenied}"
+                              AutomationProperties.AutomationId="audit-only-denied"
+                              ToolTip.Tip="拒绝是审计里需要复核的那一类" />
+                  </StackPanel>
                 </StackPanel>
-                <TextBlock Classes="empty" Text="暂无审批应答记录。手动允许/拒绝与按策略自动允许都会记在这里。"
+                <TextBlock Classes="empty" Text="{Binding AuditEmptyText}"
                            FontSize="10" Foreground="{StaticResource TextMuted}"
                            TextWrapping="Wrap" Margin="0,8,0,0"
-                           IsVisible="{Binding !HasApprovalAudit}" />
-                <ScrollViewer IsVisible="{Binding HasApprovalAudit}">
-                  <ItemsControl ItemsSource="{Binding ApprovalAudit}">
+                           IsVisible="{Binding !HasAuditRows}" />
+                <ScrollViewer IsVisible="{Binding HasAuditRows}">
+                  <ItemsControl ItemsSource="{Binding AuditRows}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="vm:ApprovalAuditRow">
                         <Border BorderThickness="2,0,0,0" BorderBrush="{Binding DecisionBrush}"

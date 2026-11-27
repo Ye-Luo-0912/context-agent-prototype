@@ -458,8 +458,57 @@ public sealed partial class MainWindowViewModel
 
     public bool HasApprovalAudit => ApprovalAudit.Count > 0;
 
+    /// <summary>界面上实际渲染的行：受「只看拒绝」筛选影响。</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ApprovalAuditRow> AuditRows { get; } = [];
 
-    public string ApprovalAuditText => $"共 {ApprovalAudit.Count} 条（本机记录）";
+    private bool _auditOnlyDenied;
+
+    /// <summary>
+    /// 只看拒绝：审计记录最多 200 条，逐条读不现实；
+    /// 拒绝是审计里真正需要复核的那一类（与「日志」页的只看错误一致）。
+    /// </summary>
+    public bool AuditOnlyDenied
+    {
+        get => _auditOnlyDenied;
+        set
+        {
+            if (Set(ref _auditOnlyDenied, value))
+            {
+                ApplyAuditFilter();
+            }
+        }
+    }
+
+    public bool HasAuditRows => AuditRows.Count > 0;
+
+    public string ApprovalAuditText
+    {
+        get
+        {
+            var total = ApprovalAudit.Count;
+            if (!_auditOnlyDenied)
+            {
+                return $"共 {total} 条（本机记录）";
+            }
+            var denied = ApprovalAudit.Count(row => row.Decision.Contains("拒绝", StringComparison.Ordinal));
+            return $"只看拒绝：{denied} / {total} 条（本机记录）";
+        }
+    }
+
+    public string AuditEmptyText => _auditOnlyDenied
+        ? "没有拒绝记录。去掉「只看拒绝」可以看到全部应答。"
+        : "暂无审批应答记录。手动允许/拒绝与按策略自动允许都会记在这里。";
+
+    private void ApplyAuditFilter()
+    {
+        var rows = _auditOnlyDenied
+            ? ApprovalAudit.Where(row => row.Decision.Contains("拒绝", StringComparison.Ordinal))
+            : ApprovalAudit;
+        AuditRows.ReplaceWith(rows);
+        Raise(nameof(HasAuditRows));
+        Raise(nameof(ApprovalAuditText));
+        Raise(nameof(AuditEmptyText));
+    }
 
 
     private void RefreshApprovalAudit()
@@ -474,7 +523,7 @@ public sealed partial class MainWindowViewModel
                 entry.Mode));
         ApprovalAudit.ReplaceWith(rows);
         Raise(nameof(HasApprovalAudit));
-        Raise(nameof(ApprovalAuditText));
+        ApplyAuditFilter();
     }
 
 
