@@ -1784,6 +1784,10 @@ public partial class MainWindow : Window
         }
         this.FindControl<TextBox>("ComposerInput")?.Focus();
     }
+    /// <summary>按类型在可视树里找第一个控件。</summary>
+    private T? FindFirst<T>() where T : Control =>
+        this.GetVisualDescendants().OfType<T>().FirstOrDefault();
+
     /// <summary>按 AutomationId 在可视树里找第一个控件。</summary>
     private T? FindById<T>(string automationId) where T : Control =>
         this.GetVisualDescendants()
@@ -1800,7 +1804,7 @@ public partial class MainWindow : Window
         var probe = AppStartup.UiProbe ?? string.Empty;
         var outPath = AppStartup.ProbeOut;
         var code = 1;
-        const string knownActions = "approval-layout, banner-ttl, composer-features, composer-focus, composer-ready, composer-running, cycle-inspector-width, drop-files, drop-many-files, expand-change-diff, fence-blocked, fence-released, file-suggest, file-suggest-open, jump-to-bottom, jump-to-bottom-hold, jump-with-approval, layout-diag, load-tool-artifact, menu-open, rich-sample, slash-suggest-open, slash-suggest-select, status-detail, stop-turn, theme-setting, theme-switch, toggle-change-group, toggle-log-filter, toggle-tool-row, tool-group-sample, tool-rows-sample, transcript-bench, transcript-host-diag, turn-nav, turn-scroll";
+        const string knownActions = "approval-layout, banner-ttl, composer-features, composer-focus, composer-ready, composer-running, cycle-inspector-width, drop-files, drop-many-files, expand-change-diff, fence-blocked, fence-released, file-suggest, file-suggest-open, jump-to-bottom, jump-to-bottom-hold, jump-with-approval, layout-diag, load-tool-artifact, menu-open, rich-sample, slash-suggest-open, slash-suggest-select, status-detail, stop-turn, theme-setting, theme-switch, toggle-change-group, toggle-log-filter, toggle-tool-row, tool-group-sample, tool-rows-sample, transcript-bench, transcript-host-diag, turn-nav, turn-scroll, reading-width";
         var result = $"未知动作：{probe}。可用动作：{knownActions}";
         try
         {
@@ -2294,7 +2298,25 @@ public partial class MainWindow : Window
                         : $"FAIL 行内「…」={(more is null ? "无" : "有")}，菜单项=[{string.Join(",", headers)}]";
                     code = ok ? 0 : 1;
                 }
-            }            else if (probe == "toggle-tools-key")
+            }            else if (probe == "reading-width")
+            {
+                // 阅读栏宽上限：助手正文的容器要有 MaxWidth，且小于对话区宽度（窗口再宽也不拉满）。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var markdown = FindFirst<Views.MarkdownView>();
+                var transcript = this.FindControl<ListBox>("TranscriptList");
+                var host = markdown?.GetVisualParent() as StackPanel;
+                var cap = host?.MaxWidth ?? double.PositiveInfinity;
+                var area = transcript?.Bounds.Width ?? 0;
+                // 上限存在且有限即可；窗口比上限窄时正文自然跟随窗口，不算失败。
+                var ok = markdown is not null && !double.IsInfinity(cap) && cap <= 800;
+                result = ok
+                    ? $"PASS 助手正文有阅读栏宽上限 {cap:0}px（当前对话区 {area:0}px）"
+                    : $"FAIL 上限={cap}，对话区={area:0}，markdown={(markdown is null ? "无" : "有")}";
+                code = ok ? 0 : 1;
+            }
+            else if (probe == "toggle-tools-key")
             {
                 // 真抛一次 Ctrl+Shift+E，验证快捷键接线与"混合状态→全展开"。
                 var tool = new ToolCallRow { Name = "fs.read" };

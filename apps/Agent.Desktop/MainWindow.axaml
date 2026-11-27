@@ -1233,8 +1233,9 @@
                   <DataTemplate DataType="vm:AssistantMessageRow">
                                   <Border Background="{Binding SearchBackground}" BorderBrush="{Binding SearchBorderBrush}"
                                           BorderThickness="{Binding SearchBorderThickness}" CornerRadius="8">
+                                  <!-- 阅读栏宽上限：窗口再宽正文也不拉成一整行（主流都限制阅读宽度） -->
                                   <StackPanel Margin="0,4,0,14" IsVisible="{Binding HasText}" Spacing="3"
-                                              Classes="msghead">
+                                              MaxWidth="760" HorizontalAlignment="Left" Classes="msghead">
                                     <StackPanel Orientation="Horizontal" Spacing="8" Classes="msghead">
                                       <TextBlock Text="Agent" FontSize="11" FontWeight="SemiBold"
                                                  Foreground="{StaticResource TextSecondary}" />
