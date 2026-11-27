@@ -28,6 +28,7 @@ public partial class MainWindow : Window
             if (DataContext is MainWindowViewModel themeViewModel)
             {
                 themeViewModel.ThemeChangeRequested += OnThemeChangeRequested;
+                themeViewModel.TransientNoticeRequested += ShowToast;
             }
         };
         // TextBox 的类处理器会先把 Enter 标记为已处理（AcceptsReturn），

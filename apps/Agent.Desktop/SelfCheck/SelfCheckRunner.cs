@@ -124,6 +124,21 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 瞬时提示走 toast、不占横幅：否则顶部会同时挂"重连"和"栅栏"两条，用户分不清哪条要处理。
+        var noticeVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var notices = new List<string>();
+        noticeVm.TransientNoticeRequested += message => notices.Add(message);
+        var bannerBefore = noticeVm.BannerText;
+        noticeVm.NotifyTransientForTests("（示例）已从快照重建（重连）。");
+        var bannerAfter = noticeVm.BannerText;
+        ReleaseViewModel(noticeVm);
+        report.Expect(
+            "瞬时提示不占横幅",
+            bannerBefore.Length == 0 && bannerAfter.Length == 0
+            && notices.Count == 1 && notices[0].Contains("已从快照重建", StringComparison.Ordinal),
+            "重连/缺口这类提示走 toast 事件，横幅保持空（横幅留给需要处理的栅栏）",
+            $"横幅前=\"{bannerBefore}\"，横幅后=\"{bannerAfter}\"，事件 {notices.Count} 次");
+
         // 一键展开/收起工具输出：混合状态时全部展开，全展开时全部收起；没有工具行时返回 0。
         var expandVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var emptyAffected = expandVm.ToggleAllToolExpansion();

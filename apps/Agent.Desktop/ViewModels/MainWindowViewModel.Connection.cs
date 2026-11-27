@@ -360,6 +360,26 @@ public sealed partial class MainWindowViewModel
     /// <summary>自检用：横幅计时被重置的次数（判断是不是有东西在反复刷新）。</summary>
     internal int BannerSetAtResets { get; private set; }
 
+    /// <summary>
+    /// 瞬时提示（重连/缺口这类"已发生一次"的事实）改走 toast：
+    /// 横幅留给需要用户处理的持续状态（例如恢复栅栏），否则顶部会一直挂两条，
+    /// 既占高度又让人分不清哪条要处理。
+    /// </summary>
+    internal event Action<string>? TransientNoticeRequested;
+
+    internal void NotifyTransient(string message)
+    {
+        if (message.Length == 0)
+        {
+            return;
+        }
+        TransientNoticeRequested?.Invoke(message);
+        AppendLog(message);
+    }
+
+    /// <summary>自检用：验证"瞬时提示走事件、不写横幅"。</summary>
+    internal void NotifyTransientForTests(string message) => NotifyTransient(message);
+
     internal void SweepStaleBanner(DateTime nowUtc)
     {
         BannerSweepCalls++;

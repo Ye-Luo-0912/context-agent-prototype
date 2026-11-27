@@ -1088,7 +1088,7 @@ public sealed partial class MainWindowViewModel
                 return; // the session was replaced or disconnected meanwhile
             }
             _reconnectFailures = 0; // a successful rebuild ends the loss streak
-            BannerText = "已从快照重建（重连）。挂起的审批以服务器快照为准，不会自动通过。";
+            NotifyTransient("已从快照重建（重连）。挂起的审批以服务器快照为准，不会自动通过。");
             ApplySnapshot(snapshot);
         WorkspaceRoot = snapshot.WorkspaceRoot;
         TaskObservationStore.Touch(
@@ -1128,10 +1128,10 @@ public sealed partial class MainWindowViewModel
                 return; // not the live connection anymore; nothing to announce
             }
             _reconnectFailures++;
-            BannerText = _reconnectFailures == 1
+            NotifyTransient(_reconnectFailures == 1
                 ? "连接丢失。挂起的审批不会自动通过；正在重连并从快照重建。"
                 : $"连接丢失：已观测到 {_reconnectFailures} 次连接失败（最近：{BoundBannerDetail(failure.Message)}）。"
-                    + "宿主可能已停止；宿主恢复后将自动从快照重建。挂起的审批不会自动通过。";
+                    + "宿主可能已停止；宿主恢复后将自动从快照重建。挂起的审批不会自动通过。");
             AppendLog($"连接丢失：{failure.Message}");
         });
         _connection = session;
@@ -2081,7 +2081,7 @@ public sealed partial class MainWindowViewModel
         _ = ResolveOutstandingSubmitByQueryAsync();
         if (snapshot.ResyncRequired)
         {
-            BannerText = "事件流出现缺口（resync_required）：显示状态已由本快照整体重建。";
+            NotifyTransient("事件流出现缺口（resync_required）：显示状态已由本快照整体重建。");
         }
         AsyncCommands.RaiseCanExecute();
     }
