@@ -394,6 +394,7 @@ async fn tb159_control_dialogue_preserves_completion_repair_and_legacy_none_rema
 async fn tb159_control_dialogue_keeps_original_audit_artifact_and_refuses_missing_current_source() {
     use tokio::io::AsyncReadExt;
     let dir = tempfile::tempdir().unwrap();
+    let temp_root = dir.path().canonicalize().unwrap();
     let (runtime, model, workspace) = fixture_with_workspace(Some(dir.path())).await;
     let workspace = workspace.unwrap();
     let handle = runtime.handle();
@@ -438,9 +439,9 @@ async fn tb159_control_dialogue_keeps_original_audit_artifact_and_refuses_missin
         .open_artifact_for_run(reference, locator.run_id())
         .await
         .unwrap();
-    let path = file.display().to_path_buf();
+    let path = file.display().canonicalize().unwrap();
     drop(file);
-    assert!(path.starts_with(dir.path()));
+    assert!(path.starts_with(&temp_root));
     tokio::fs::remove_file(path).await.unwrap();
     let calls = model.0.lock().unwrap().0;
     let error = handle.user_message("继续".into()).await.unwrap_err();
@@ -473,9 +474,9 @@ async fn tb159_control_dialogue_keeps_original_audit_artifact_and_refuses_missin
         .open_artifact_for_run(reference, locator.run_id())
         .await
         .unwrap();
-    let path = file.display().to_path_buf();
+    let path = file.display().canonicalize().unwrap();
     drop(file);
-    assert!(path.starts_with(dir.path()));
+    assert!(path.starts_with(&temp_root));
     tokio::fs::remove_file(path).await.unwrap();
     let calls = model.0.lock().unwrap().0;
     assert!(
