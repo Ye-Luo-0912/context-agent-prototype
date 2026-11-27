@@ -1533,6 +1533,12 @@ public partial class MainWindow : Window
                 e.Handled = true;
             }
 
+            else if (this.FindControl<ListBox>("TranscriptList") is { IsFocused: true })
+            {
+                // 焦点在对话区时，Esc 先回到输入框（再按一次才进抽屉退栈）。
+                this.FindControl<TextBox>("ComposerInput")?.Focus();
+                e.Handled = true;
+            }
             else if (viewModel.IsInspectorOpen)
             {
                 viewModel.IsInspectorOpen = false;
@@ -1807,6 +1813,22 @@ public partial class MainWindow : Window
     {
         if (sender is not ListBox list || list.ItemCount == 0)
         {
+            return;
+        }
+        // Enter/Space：展开/收起选中的工具行（消息行不处理，避免误触）。
+        if (e.Key is Key.Enter or Key.Space)
+        {
+            switch (list.SelectedItem)
+            {
+                case ToolCallRow tool:
+                    tool.IsExpanded = !tool.IsExpanded;
+                    e.Handled = true;
+                    break;
+                case ToolGroupRow group:
+                    group.IsExpanded = !group.IsExpanded;
+                    e.Handled = true;
+                    break;
+            }
             return;
         }
         if (e.Key is not (Key.Up or Key.Down))
@@ -2376,10 +2398,69 @@ public partial class MainWindow : Window
                     var invisible = highlight is null
                         || highlight == Avalonia.Media.Brushes.Transparent
                         || (highlight is Avalonia.Media.ISolidColorBrush solid && solid.Color.A == 0);
-                    var ok = focused && before >= 1 && after == before - 1 && invisible;
+                    var moveOk = focused && before >= 1 && after == before - 1 && invisible;
+
+                    // Enter：选中的工具行应展开/收起。
+                    var toolIndex = -1;
+                    object? toolTarget = null;
+                    if (list.ItemsSource is System.Collections.IEnumerable rowsSource)
+                    {
+                        var rows = rowsSource.Cast<object>().ToList();
+                        for (var i = 0; i < rows.Count; i++)
+                        {
+                            if (rows[i] is ToolCallRow or ToolGroupRow)
+                            {
+                                toolIndex = i;
+                                toolTarget = rows[i];
+                                break;
+                            }
+                        }
+                    }
+                    var enterOk = false;
+                    var expandBefore = false;
+                    var expandAfter = false;
+                    if (toolIndex >= 0 && toolTarget is not null)
+                    {
+                        list.SelectedIndex = toolIndex;
+                        expandBefore = toolTarget switch
+                        {
+                            ToolCallRow row => row.IsExpanded,
+                            ToolGroupRow group => group.IsExpanded,
+                            _ => false,
+                        };
+                        var enterArgs = new Avalonia.Input.KeyEventArgs
+                        {
+                            RoutedEvent = InputElement.KeyDownEvent,
+                            Key = Avalonia.Input.Key.Enter,
+                        };
+                        list.RaiseEvent(enterArgs);
+                        await Task.Delay(200).ConfigureAwait(true);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        expandAfter = toolTarget switch
+                        {
+                            ToolCallRow row => row.IsExpanded,
+                            ToolGroupRow group => group.IsExpanded,
+                            _ => false,
+                        };
+                        enterOk = enterArgs.Handled && expandBefore != expandAfter;
+                    }
+
+                    // Esc：焦点从对话区回到输入框。
+                    var escArgs = new Avalonia.Input.KeyEventArgs
+                    {
+                        RoutedEvent = InputElement.KeyDownEvent,
+                        Key = Avalonia.Input.Key.Escape,
+                    };
+                    RaiseEvent(escArgs);
+                    await Task.Delay(200).ConfigureAwait(true);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    var composer = this.FindControl<TextBox>("ComposerInput");
+                    var escOk = escArgs.Handled && composer?.IsFocused == true;
+
+                    var ok = moveOk && enterOk && escOk;
                     result = ok
-                        ? $"PASS F6 聚焦={focused}，选中 {before}→{after}，选中底色透明={invisible}"
-                        : $"FAIL 聚焦={focused}，选中 {before}→{after}，透明={invisible}";
+                        ? $"PASS F6 聚焦、↑ 移动 {before}→{after}、Enter 展开 {expandBefore}→{expandAfter}、Esc 回输入框"
+                        : $"FAIL move={moveOk}({before}→{after})，enter={enterOk}({expandBefore}→{expandAfter})，esc={escOk}";
                     code = ok ? 0 : 1;
                 }
             }
