@@ -2069,9 +2069,13 @@ impl RuntimeActor {
             self.spawn_materialization(query, next_plan, op_tx);
             return;
         }
-        if aiming_for_short_reply
-            && materialized.required_misses.is_empty()
-            && let Some(note) = self.verified_closeout_receipt().await
+        if materialized.required_misses.is_empty()
+            && progress_view
+                .as_ref()
+                .is_some_and(crate::prompt::current_exact_ordinary_recipe_pass)
+            && let Some(note) = self
+                .verified_closeout_receipt(&final_inputs.actual.input.turn_frame)
+                .await
         {
             if self.yield_to_steering(0, op_tx).await {
                 return;
@@ -2795,29 +2799,25 @@ impl RuntimeActor {
         (input, stats)
     }
 
-    /// A scoped closeout can keep the evaluated output even when the old
-    /// protocol exchange was checkpointed or a repeated probe reused its pass.
-    async fn verified_closeout_receipt(&self) -> Option<ModelMessage> {
+    /// Promote the current receipt at the volatile end of the request.
+    /// If the retained protocol already carries the output, point to it there.
+    async fn verified_closeout_receipt(&self, packed_turn: &TurnFrame) -> Option<ModelMessage> {
         use agent_contracts::{ArtifactLocator, ContentDigest};
         use tokio::io::AsyncReadExt;
 
         const MAX_RECEIPT_BYTES: u64 = 2048;
         let turn = self.state.turn.as_ref()?;
         let execution = &turn.execution;
-        let reference = execution
-            .verifications
-            .iter()
-            .rev()
-            .find(|fact| {
-                fact.source_tool_name == "verify.run"
-                    && execution.is_current_exact_evidence(fact)
-                    && fact
-                        .recipe_observation
-                        .as_ref()
-                        .is_some_and(|observed| observed.source_read_only)
-            })?
-            .evidence_ref
-            .as_deref()?;
+        let fact = execution.verifications.iter().rev().find(|fact| {
+            fact.source_tool_name == "verify.run"
+                && execution.is_current_exact_evidence(fact)
+                && fact
+                    .recipe_observation
+                    .as_ref()
+                    .is_some_and(|observed| observed.source_read_only)
+        })?;
+        let recipe = &fact.recipe_observation.as_ref()?.probe;
+        let reference = fact.evidence_ref.as_deref()?;
         let locator = ArtifactLocator::parse_sealed(reference).ok()?;
         if locator.owner() != "process" {
             return None;
@@ -2861,8 +2861,31 @@ impl RuntimeActor {
                 _ => None,
             });
         let ids = serde_json::json!(current_call.into_iter().collect::<Vec<_>>());
+        let body = body.trim_end();
+        let output = if let Some(call_id) =
+            packed_turn.steps.iter().rev().find_map(|step| match step {
+                agent_contracts::TurnFrameStep::ToolResult { output, .. }
+                    if output.ok
+                        && output.tool_name == "verify.run"
+                        && output.artifact_ref.as_deref() == Some(reference)
+                        && !body.is_empty()
+                        && output.model_content.contains(body) =>
+                {
+                    Some(output.call_id.as_str())
+                }
+                _ => None,
+            }) {
+            format!(
+                "The verified output is already in tool result {}.",
+                serde_json::json!(call_id)
+            )
+        } else {
+            format!("Observed read-only verification output:\n{body}")
+        };
+        let recipe_id = serde_json::json!(&recipe.recipe_id);
+        let revision = serde_json::json!(&recipe.recipe_revision);
         Some(ModelMessage::user(format!(
-            "CURRENT VERIFIED RECEIPT ({reference}). Observed output of the current read-only verification:\n{body}\nFor ready_for_review, use only these optional current-turn evidence_call_ids: {ids}. A direct user-facing reply needs no call IDs."
+            "CURRENT VERIFIED RECEIPT ({reference}). Recipe {recipe_id} @ {revision} passed on the current source.\n{output}\nUse this result for the work it covers and keep the meaning and units of its counts. Retrieve relevant older evidence when a requirement needs it. Choose tools and checks for any open question. If source changes, verify the new version before reporting its result. For ready_for_review, use only these optional current-turn evidence_call_ids: {ids}. A direct user-facing reply needs no call IDs."
         )))
     }
 
