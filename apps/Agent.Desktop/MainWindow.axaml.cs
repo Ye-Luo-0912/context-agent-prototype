@@ -1569,7 +1569,17 @@ public partial class MainWindow : Window
             }
             else if (viewModel.IsSearchOpen)
             {
+                // 关闭搜索后焦点不能留在"已消失的搜索框"里：交回对话区（空对话则回输入框）。
                 viewModel.CloseSearch();
+                var target = this.FindControl<ListBox>("TranscriptList");
+                if (target is { ItemCount: > 0 })
+                {
+                    target.Focus();
+                }
+                else
+                {
+                    this.FindControl<TextBox>("ComposerInput")?.Focus();
+                }
                 e.Handled = true;
             }
 
@@ -2489,6 +2499,36 @@ public partial class MainWindow : Window
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 result = $"PASS 搜索视图：{viewModel.SearchStatusText}，命中 {viewModel.Transcript.Count(row => row.IsSearchHit)} 行";
                 code = 0;
+            }
+            else if (probe == "search-esc")
+            {
+                // 搜索框 Esc：关闭搜索、清空查询，焦点回到对话区。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                viewModel.OpenSearch();
+                viewModel.SearchQuery = "notes";
+                var box = this.FindControl<TextBox>("ConversationSearchBox");
+                box?.Focus();
+                await Task.Delay(250).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var wasOpen = viewModel.IsSearchOpen;
+                var escArgs = new Avalonia.Input.KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Avalonia.Input.Key.Escape,
+                };
+                (this.FocusManager?.GetFocusedElement() as Control)?.RaiseEvent(escArgs);
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var closed = !viewModel.IsSearchOpen && viewModel.SearchQuery.Length == 0;
+                var list = this.FindControl<ListBox>("TranscriptList");
+                var focusBack = list?.IsFocused == true || this.FindControl<TextBox>("ComposerInput")?.IsFocused == true;
+                var ok = wasOpen && closed && focusBack && escArgs.Handled;
+                result = ok
+                    ? $"PASS 搜索 Esc：已关闭、查询已清空、焦点回到{(list?.IsFocused == true ? "对话区" : "输入框")}"
+                    : $"FAIL wasOpen={wasOpen}，closed={closed}，focusBack={focusBack}，handled={escArgs.Handled}";
+                code = ok ? 0 : 1;
             }
             else if (probe == "search-nav")
             {
