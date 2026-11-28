@@ -124,6 +124,25 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 会话内搜索：命中行标记、状态计数、无匹配文案（已有能力，用断言锁住）。
+        var searchVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        searchVm.Transcript.Add(new AssistantMessageRow { Text = "notes.md 第 2 行已修改" });
+        searchVm.Transcript.Add(new AssistantMessageRow { Text = "无关内容" });
+        searchVm.OpenSearch();
+        searchVm.SearchQuery = "notes";
+        var searchHitCount = searchVm.Transcript.Count(row => row.IsSearchHit);
+        var searchStatus = searchVm.SearchStatusText;
+        searchVm.SearchQuery = "zzz-not-found";
+        var searchEmpty = searchVm.SearchStatusText;
+        searchVm.CloseSearch();
+        var searchClosed = !searchVm.IsSearchOpen && searchVm.SearchQuery.Length == 0;
+        ReleaseViewModel(searchVm);
+        report.Expect(
+            "会话内搜索-命中与计数",
+            searchHitCount == 1 && searchStatus == "1/1" && searchEmpty == "无匹配" && searchClosed,
+            "命中行标记、状态 1/1、无匹配提示、关闭清空",
+            $"命中={searchHitCount}，状态=\"{searchStatus}\"，空=\"{searchEmpty}\"，关闭={searchClosed}");
+
         // 选中行复制的文本：各类行取各自正文，未知行给空串（不编造）。
         var copyVm2 = new MainWindowViewModel(new QueuedUiDispatcher());
         var userRowCopy = new UserMessageRow { Text = "用户正文" };

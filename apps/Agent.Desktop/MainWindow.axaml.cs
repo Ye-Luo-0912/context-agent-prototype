@@ -2439,7 +2439,47 @@ public partial class MainWindow : Window
                         : $"FAIL 行内「…」={(more is null ? "无" : "有")}，菜单项=[{string.Join(",", headers)}]";
                     code = ok ? 0 : 1;
                 }
-            }            else if (probe == "tab-order")
+            }            else if (probe == "search-nav")
+            {
+                // 搜索取证：计数、首个自动命中、上/下跳转、无匹配、关闭清空。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                viewModel.OpenSearch();
+                viewModel.SearchQuery = "notes";
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var firstStatus = viewModel.SearchStatusText;
+                var hitRows = viewModel.Transcript.Count(row => row.IsSearchHit);
+                var currentRows = viewModel.Transcript.Count(row => row.IsCurrentSearchHit);
+                var total = hitRows;
+                viewModel.NextSearchHit();
+                await Task.Delay(200).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var nextStatus = viewModel.SearchStatusText;
+                viewModel.PreviousSearchHit();
+                await Task.Delay(200).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var backStatus = viewModel.SearchStatusText;
+                viewModel.SearchQuery = "zzz-not-found-zzz";
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var emptyStatus = viewModel.SearchStatusText;
+                viewModel.CloseSearch();
+                var closed = !viewModel.IsSearchOpen && viewModel.SearchQuery.Length == 0;
+
+                var ok = hitRows > 0 && currentRows == 1
+                    && firstStatus == $"1/{total}"
+                    && (total == 1 || nextStatus == $"2/{total}")
+                    && (total == 1 || backStatus == $"1/{total}")
+                    && emptyStatus == "无匹配"
+                    && closed;
+                result = ok
+                    ? $"PASS 搜索：命中 {total} 行、首个 {firstStatus}、下一 {nextStatus}、回 {backStatus}、无匹配提示、关闭清空"
+                    : $"FAIL hits={hitRows} current={currentRows} status={firstStatus}/{nextStatus}/{backStatus}/{emptyStatus} closed={closed}";
+                code = ok ? 0 : 1;
+            }
+            else if (probe == "tab-order")
             {
                 // Tab 顺序审计：对话区整体只做一个 Tab 停靠点，行内按钮不得逐个进入 Tab 序列。
                 viewModel.SeedRichSampleForProbe();
