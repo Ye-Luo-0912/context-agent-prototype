@@ -70,9 +70,7 @@ impl ExecutionState {
         if state.attempts >= crate::autonomy::MAX_AUTONOMOUS_DECISIONS
             || state.consecutive >= MAX_CONSECUTIVE
             || (rejection == ModelOutputRejection::MalformedToolCall
-                && (state.consecutive >= MAX_CONSECUTIVE_MALFORMED
-                    || (state.consecutive != 0
-                        && state.last_rejection != ModelOutputRejection::MalformedToolCall)))
+                && state.consecutive >= MAX_CONSECUTIVE_MALFORMED)
         {
             return false;
         }
@@ -145,7 +143,7 @@ impl ExecutionState {
             ));
         }
         let next = report_chars.map_or(
-            "Continue from the accepted observations. Use a complete small response or scoped patch. Split long edits into bounded parts.".into(),
+            "Continue from the accepted observations. Choose one immediate tool step with a small, complete JSON object, or give a short reply. Split long edits into bounded parts.".into(),
             |chars| format!(
                 "If the current recipe results cover the request, give a short final answer now. If the reporting tool is available, one standalone ready_for_review with final_answer is also accepted. Keep the reply around {chars} characters with the result and requested evidence. Use one small tool call if a required check is still missing.",
             ),
@@ -160,9 +158,9 @@ impl ExecutionState {
     }
 
     pub(crate) fn requests_serial_recovery_tools(&self) -> bool {
-        self.model_output_recovery.as_ref().is_some_and(|state| {
-            state.consecutive > 0 && state.last_rejection == ModelOutputRejection::MalformedToolCall
-        })
+        self.model_output_recovery
+            .as_ref()
+            .is_some_and(|state| state.consecutive > 0)
     }
 
     pub(crate) fn validate_output_limit_recovery(&self) -> Result<(), String> {
@@ -326,6 +324,30 @@ mod tests {
             restored.settle_output_limit_recovery();
         }
         assert!(!restored.reserve_model_output_recovery(MalformedToolCall));
+    }
+
+    #[test]
+    fn mixed_rejections_after_restore_share_one_streak_and_window() {
+        let mut state = ExecutionState::default();
+        assert!(state.reserve_model_output_recovery(OutputLimit));
+        assert!(state.requests_serial_recovery_tools());
+        let mut restored: ExecutionState =
+            serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
+        assert!(restored.reserve_model_output_recovery(MalformedToolCall));
+        assert!(restored.requests_serial_recovery_tools());
+        restored.validate_output_limit_recovery().unwrap();
+        assert!(!restored.reserve_model_output_recovery(MalformedToolCall));
+        assert!(restored.reserve_model_output_recovery(OutputLimit));
+        assert!(!restored.reserve_model_output_recovery(OutputLimit));
+        assert!(!restored.reserve_model_output_recovery(MalformedToolCall));
+        restored.settle_output_limit_recovery();
+        assert!(!restored.requests_serial_recovery_tools());
+        for _ in 3..MAX_WINDOW_ATTEMPTS {
+            assert!(restored.reserve_model_output_recovery(MalformedToolCall));
+            restored.settle_output_limit_recovery();
+        }
+        assert!(!restored.reserve_model_output_recovery(OutputLimit));
+        restored.validate_output_limit_recovery().unwrap();
     }
 
     #[test]

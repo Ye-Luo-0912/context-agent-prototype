@@ -476,20 +476,27 @@ struct VerifiedCloseoutReceipt {
 
 impl VerifiedCloseoutReceipt {
     fn message(&self, packed_turn: &TurnFrame) -> ModelMessage {
+        // Keep a small receipt's facts next to the delivery decision. Earlier
+        // protocol messages still carry the same bytes for cache reuse.
+        const MAX_INLINE_RECEIPT_BYTES: usize = 768;
         let reference = &self.reference;
         let body = self.body.trim_end();
-        let output = if let Some(call_id) =
-            packed_turn.steps.iter().rev().find_map(|step| match step {
-                TurnFrameStep::ToolResult { output, .. }
-                    if output.ok
-                        && output.tool_name == "verify.run"
-                        && output.artifact_ref.as_ref() == Some(reference)
-                        && output.model_content.contains(body) =>
-                {
-                    Some(output.call_id.as_str())
-                }
-                _ => None,
-            }) {
+        let retained_call = (body.len() > MAX_INLINE_RECEIPT_BYTES)
+            .then(|| {
+                packed_turn.steps.iter().rev().find_map(|step| match step {
+                    TurnFrameStep::ToolResult { output, .. }
+                        if output.ok
+                            && output.tool_name == "verify.run"
+                            && output.artifact_ref.as_ref() == Some(reference)
+                            && output.model_content.contains(body) =>
+                    {
+                        Some(output.call_id.as_str())
+                    }
+                    _ => None,
+                })
+            })
+            .flatten();
+        let output = if let Some(call_id) = retained_call {
             format!(
                 "The verified output is already in tool result {}.",
                 serde_json::json!(call_id)
@@ -501,7 +508,7 @@ impl VerifiedCloseoutReceipt {
         let revision = serde_json::json!(&self.revision);
         let ids = serde_json::json!(self.current_call.iter().collect::<Vec<_>>());
         ModelMessage::user(format!(
-            "CURRENT VERIFIED RECEIPT ({reference}). Recipe {recipe_id} @ {revision} passed on the current source.\n{output}\nIf this evidence covers the remaining request, report the result now with its exact counts and units. Use any applicable tool or test for a specific gap. Retrieve older evidence when the request needs it. An edit requires verification on the new version. For ready_for_review, use only these optional current-turn evidence_call_ids: {ids}. A direct user-facing reply needs no call IDs."
+            "CURRENT VERIFIED RECEIPT ({reference}). Recipe {recipe_id} @ {revision} passed on the current source.\n{output}\nReuse the verified values and units directly for covered claims. If the remaining requirements are covered, give the user the result. Choose any applicable tool for a concrete gap, such as a missing historical observation. A source edit requires verification on the new version. To report through task.manage, use an execution_disposition object with kind ready_for_review and only these optional current-turn evidence_call_ids: {ids}. A direct reply needs no call IDs."
         ))
     }
 }

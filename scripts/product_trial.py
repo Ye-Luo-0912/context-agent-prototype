@@ -250,26 +250,30 @@ def magpie(directory, identity, *, request_context_markers=None, request_budget=
         relay.save_receipt(directory / "wire.json")
 
 
+def _settled_usage(attempt):
+    if attempt.get("state") != "completed":
+        return None
+    usage = attempt.get("usage")
+    if isinstance(usage, dict):
+        input_tokens, output_tokens = usage["prompt_tokens"], usage["completion_tokens"]
+        return (input_tokens, output_tokens, billing_observation(usage),
+                cache_read_observation(usage, input_tokens, legacy="cache_read" not in attempt))
+    if type(attempt.get("input_tokens")) is int and type(attempt.get("output_tokens")) is int:
+        # The relay can publish a verifiable settlement before the wire export.
+        return (attempt["input_tokens"], attempt["output_tokens"],
+                attempt.get("billing") or {"route": "other", "amounts": {}},
+                attempt.get("cache_read") or {"state": "unknown", "tokens": None})
+    return None
+
+
 def route_totals(receipt):
     routes = defaultdict(lambda: defaultdict(int))
     for attempt in receipt["attempts"]:
-        usage = attempt.get("usage")
-        if attempt.get("state") != "completed":
+        settled = _settled_usage(attempt)
+        if settled is None:
             routes["unknown"]["requests"] += 1
             continue
-        if isinstance(usage, dict):
-            input_tokens, output_tokens = usage["prompt_tokens"], usage["completion_tokens"]
-            billing = billing_observation(usage)
-            cache_read = cache_read_observation(usage, input_tokens, legacy="cache_read" not in attempt)
-        elif type(attempt.get("input_tokens")) is int and type(attempt.get("output_tokens")) is int:
-            # An interrupted host can lose the wire export after the relay
-            # has already published an independently verifiable settlement.
-            input_tokens, output_tokens = attempt["input_tokens"], attempt["output_tokens"]
-            billing = attempt.get("billing") or {"route": "other", "amounts": {}}
-            cache_read = attempt.get("cache_read") or {"state": "unknown", "tokens": None}
-        else:
-            routes["unknown"]["requests"] += 1
-            continue
+        input_tokens, output_tokens, billing, cache_read = settled
         row = routes[billing["route"]]
         row["requests"] += 1
         row["input"] += input_tokens
@@ -285,3 +289,24 @@ def route_totals(receipt):
             row[key + "_receipts"] += 1
     return {route: {key: str(value) if isinstance(value, Decimal) else value for key, value in counts.items()}
             for route, counts in routes.items()}
+
+
+def deduction_disclosure(receipt):
+    """Count disclosed amounts independently of token settlement and route attribution."""
+    routes = defaultdict(lambda: {"settled_requests": 0, "amount_reported": 0, "amount_missing": 0})
+    unsettled = 0
+    for attempt in receipt["attempts"]:
+        settled = _settled_usage(attempt)
+        if settled is None:
+            unsettled += 1
+            continue
+        _, _, billing, _ = settled
+        coverage = routes[billing["route"]]
+        coverage["settled_requests"] += 1
+        coverage["amount_reported" if billing["amounts"] else "amount_missing"] += 1
+    return {"settled_requests": sum(row["settled_requests"] for row in routes.values()),
+            "unsettled_requests": unsettled,
+            "amount_reported": sum(row["amount_reported"] for row in routes.values()),
+            "amount_missing": sum(row["amount_missing"] for row in routes.values()),
+            "route_unattributed": routes.get("other", {}).get("settled_requests", 0),
+            "by_route": dict(routes)}

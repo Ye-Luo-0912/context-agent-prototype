@@ -19,7 +19,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from product_learning import publish
 from product_strategy_trials import audited_usage
-from product_trial import MAGPIE, OUTPUT_TOKENS, route_totals
+from product_trial import MAGPIE, OUTPUT_TOKENS, deduction_disclosure, route_totals
 from terminal_bench_pilot.credential_relay import CredentialRelay, inspect_attempt_ledger
 
 import fixture
@@ -324,6 +324,7 @@ def accounting(output):
         totals["segments"].append({"segment": segment, "ledger_tip_sha256": ledger["last_sha256"],
                                    "admitted": ledger["attempts_admitted"], "settled": ledger["attempts_settled"]})
     totals["routes"] = route_totals({"attempts": attempts})
+    totals["deduction_disclosure"] = deduction_disclosure({"attempts": attempts})
     return totals
 
 

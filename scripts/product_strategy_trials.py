@@ -14,7 +14,7 @@ import tempfile
 import product_acceptance as frozen
 from product_coverage_trials import FORMAT_HOLDOUT, run_case, validate_reference
 from product_trial import (
-    FILE_TOOLS, MAGPIE, OUTPUT_TOKENS, REQUESTS, clean_env, digest, inspect, magpie, native_turn,
+    FILE_TOOLS, MAGPIE, OUTPUT_TOKENS, REQUESTS, clean_env, deduction_disclosure, digest, inspect, magpie, native_turn,
     ordinary_project, permits_paths, provider_environment, route_totals, write_json,
 )
 from terminal_bench_pilot.credential_relay import billing_observation
@@ -582,7 +582,7 @@ def audited_usage(path, *, wire_name="wire.json", ledger_name="attempts.jsonl", 
                 raise ValueError(f"settled usage disagrees with the ledger at {path.name}")
     return {"requests": len(attempts), "usage_complete": ledger["usage_complete"],
             "unresolved_usage": len(ledger["unresolved_attempts"]), "ledger_tip_sha256": ledger["last_sha256"],
-            "routes": route_totals(wire)}
+            "routes": route_totals(wire), "deduction_disclosure": deduction_disclosure(wire)}
 
 
 def interval_reference(case):
@@ -921,6 +921,7 @@ async def ordinary_iteration(binary, root, reference, literal_path, fallback_pat
                         for a in read_json(root/r["path"]/"wire.json")["attempts"]]
             totals[name][arm] = {
                 "tasks": len(selected), "requests": len(attempts), "routes": route_totals({"attempts": attempts}),
+                "deduction_disclosure": deduction_disclosure({"attempts": attempts}),
                 **{key: sum(r.get(key) or 0 for r in selected) for key in (
                     "independent_checks", "passed", "qualified", "delivered", "final_reviews", "repeat_reviews",
                     "unresolved_usage", "ready_claim_rejected", "requested_user_input")},

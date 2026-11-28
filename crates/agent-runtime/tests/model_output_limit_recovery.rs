@@ -20,6 +20,7 @@ enum Mode {
     AlwaysLimit,
     MalformedOnce,
     MalformedTwice,
+    LimitThenMalformed,
     MalformedAlways,
     MalformedUnknownUsage,
     Transport,
@@ -67,7 +68,8 @@ impl Model {
             self.mode,
             Mode::MalformedAlways | Mode::MalformedUnknownUsage
         ) || matches!(self.mode, Mode::MalformedOnce) && step == 1
-            || matches!(self.mode, Mode::MalformedTwice) && matches!(step, 1 | 2);
+            || matches!(self.mode, Mode::MalformedTwice) && matches!(step, 1 | 2)
+            || matches!(self.mode, Mode::LimitThenMalformed) && step == 2;
         if matches!(self.mode, Mode::AlwaysLimit | Mode::Cancel) || step == 1 || malformed {
             if let Some(sink) = sink {
                 sink.on_chunk(ModelChunk::ToolCallDelta {
@@ -103,7 +105,7 @@ impl Model {
         }
         let write_next = step == 0
             || step
-                == if matches!(self.mode, Mode::MalformedTwice) {
+                == if matches!(self.mode, Mode::MalformedTwice | Mode::LimitThenMalformed) {
                     3
                 } else {
                     2
@@ -240,8 +242,18 @@ async fn malformed_tool_arguments_recover_without_losing_the_accepted_prefix() {
 
 #[tokio::test]
 async fn repeated_settled_format_failure_can_reach_the_final_answer_in_the_same_task() {
+    assert_two_settled_rejections_recover(Mode::MalformedTwice, "MODEL TOOL CALL RECOVERY").await;
+}
+
+#[tokio::test]
+async fn limit_then_malformed_tool_arguments_recover_in_the_same_task() {
+    assert_two_settled_rejections_recover(Mode::LimitThenMalformed, "MODEL OUTPUT LIMIT RECOVERY")
+        .await;
+}
+
+async fn assert_two_settled_rejections_recover(mode: Mode, first_recovery: &str) {
     let dir = tempfile::tempdir().unwrap();
-    let model = Arc::new(Model::new(Mode::MalformedTwice));
+    let model = Arc::new(Model::new(mode));
     let instance = setup(dir.path(), model.clone(), 8, true).await;
     let events = run(&instance).await;
     let checkpoint = instance.checkpoint().await.unwrap();
@@ -300,7 +312,7 @@ async fn repeated_settled_format_failure_can_reach_the_final_answer_in_the_same_
         requests[2]
             .messages
             .iter()
-            .any(|m| m.content.contains("Choose a single next tool"))
+            .any(|m| m.content.contains(first_recovery))
     );
     assert!(
         requests[3]

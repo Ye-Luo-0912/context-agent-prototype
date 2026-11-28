@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import product_learning as learning
 from freeze_native_source import checkout, fingerprint, freeze, verify, MANIFEST
-from product_trial import REQUESTS, write_json, digest, route_totals
+from product_trial import REQUESTS, write_json, digest, deduction_disclosure, route_totals
 from terminal_bench_pilot.credential_relay import (
     CredentialRelay,
     _usage_from_event,
@@ -332,6 +332,26 @@ class LearningWorkflow(unittest.TestCase):
         self.assertEqual((route["cache_hits"], route["cache_basis"]), (64, 200))
         self.assertEqual((route["cache_conflicts"], route["cache_unknown"], route["cache_invalid"]), (1, 1, 1))
         self.assertEqual(cache_read_observation({"cached_input_tokens": 0}, 100, legacy=True)["state"], "unknown")
+
+    def test_deduction_disclosure_keeps_missing_amounts_separate_from_zero_and_unsettled(self):
+        base = {"prompt_tokens": 11, "completion_tokens": 3}
+        receipt = {"attempts": [
+            {"state": "completed", "usage": {**base, "credit": 0, "cost": "0.000"}},
+            {"state": "completed", "usage": base},
+            {"state": "completed", "usage": {**base, "cost": "0.05"}},
+            {"state": "completed", "input_tokens": 11, "output_tokens": 3,
+             "billing": {"route": "go", "amounts": {"allowance": "0.0042", "cash": "0.008"}}},
+            {"state": "unknown"},
+        ]}
+        coverage = deduction_disclosure(receipt)
+        self.assertEqual(coverage["settled_requests"], 4)
+        self.assertEqual(coverage["unsettled_requests"], 1)
+        self.assertEqual(coverage["amount_reported"], 3)
+        self.assertEqual(coverage["amount_missing"], 1)
+        self.assertEqual(coverage["route_unattributed"], 2)
+        self.assertEqual(coverage["by_route"]["workbuddy"]["amount_reported"], 1)
+        self.assertEqual(coverage["by_route"]["other"]["amount_missing"], 1)
+        self.assertEqual(route_totals(receipt)["workbuddy"]["credit"], "0")
 
     def test_operator_evidence_checks_scope_and_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:

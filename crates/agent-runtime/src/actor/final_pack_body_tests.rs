@@ -66,6 +66,47 @@ fn push_exchange(turn: &mut TurnFrame, output: ToolOutput, facts: ToolExecutionF
     turn.push_tool_result(output, None, facts);
 }
 
+#[test]
+fn closeout_surfaces_small_complete_receipts_even_when_already_visible() {
+    let reference = "artifact://current-receipt";
+    let short = "cases_checked=27\nselected_items=2\nbooked_minutes=8";
+    for (body, inline) in [
+        (short.to_owned(), true),
+        ("verified output\n".repeat(60), false),
+    ] {
+        let mut turn = TurnFrame::new("Report the verified counts.");
+        push_exchange(
+            &mut turn,
+            ToolOutput {
+                call_id: "current-pass".into(),
+                tool_name: "verify.run".into(),
+                ok: true,
+                summary: "passed".into(),
+                model_content: body.clone(),
+                artifact_ref: Some(reference.into()),
+                metadata: serde_json::json!({}),
+            },
+            ToolExecutionFacts::default(),
+        );
+        let receipt = VerifiedCloseoutReceipt {
+            reference: reference.into(),
+            body,
+            recipe_id: "queue.acceptance".into(),
+            revision: "frozen".into(),
+            current_call: Some("current-pass".into()),
+        };
+        let note = receipt.message(&turn);
+        assert_eq!(note.role, agent_contracts::ModelRole::User);
+        assert_eq!(note.content.contains(receipt.body.trim_end()), inline);
+        assert_eq!(note.content.contains("already in tool result"), !inline);
+        assert!(note.content.contains("execution_disposition object"));
+        let TurnFrameStep::ToolResult { output, .. } = &turn.steps[1] else {
+            panic!("expected the original verification result");
+        };
+        assert_eq!(output.model_content, receipt.body);
+    }
+}
+
 fn assemble(
     turn: &TurnFrame,
     progress: Option<&TaskProgressView>,
