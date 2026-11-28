@@ -10,6 +10,7 @@
 //! that doubles as the test that `ProcessHostConfig.env` actually reaches
 //! the child.
 
+use std::io::Write;
 use std::time::Duration;
 
 use agent_contracts::ToolOutput;
@@ -42,8 +43,8 @@ fn main() {
 /// - `big` streams an oversized line without a newline (bounded-read test);
 /// - `silent` never answers (request-deadline test).
 ///
-/// When `MOCK_HEARTBEAT=<path>` is injected, a background task rewrites the
-/// file with an incrementing counter every 50 ms — the *only* observable
+/// When `MOCK_HEARTBEAT=<path>` is injected, a background thread appends an
+/// incrementing counter every 50 ms — the *only* observable
 /// liveness signal from outside the process, so a cancellation test can
 /// prove the child tree was actually terminated (the counter stops).
 /// One mid-invoke system request the mock issues, plus the `model_content`
@@ -93,7 +94,6 @@ async fn server_loop() {
     if let Ok(flood) = std::env::var("MOCK_STDERR_FLOOD_BYTES")
         && let Ok(bytes) = flood.parse::<usize>()
     {
-        use std::io::Write;
         let mut sink = std::io::stderr().lock();
         let chunk = "x".repeat(1024);
         let mut written = 0usize;
@@ -139,14 +139,19 @@ async fn server_loop() {
     }
 
     if let Ok(path) = std::env::var("MOCK_HEARTBEAT") {
-        let path = std::path::PathBuf::from(path);
+        // Preserve evidence of earlier ticks if cancellation terminates the
+        // child during a write.
+        let mut heartbeat = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .expect("open the mock heartbeat");
         // A dedicated thread, decoupled from the tokio runtime: the
         // heartbeat must tick regardless of how the async server loop is
         // scheduled, on any runtime configuration.
         std::thread::spawn(move || {
             let mut n: u64 = 0;
-            loop {
-                let _ = std::fs::write(&path, n.to_string());
+            while writeln!(heartbeat, "{n}").is_ok() {
                 n += 1;
                 std::thread::sleep(Duration::from_millis(50));
             }
