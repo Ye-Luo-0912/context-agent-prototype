@@ -273,6 +273,19 @@ def verify_phase(result, stage, outbound_rows, directive_reused, picked_faults, 
     return result
 
 
+def verify_local_grade(binary, directory, target, expected):
+    relay = run.Relay(directory, 2)
+    try:
+        prepare_settings(directory, target, relay)
+        prepared = run.PreparedStage("Check the controlled reconciliation inputs.",
+                                     expected, long_run.CloseoutCheck(), writable_paths=(),
+                                     scripted_requests=2)
+        return run.run_stage(binary, directory, target, relay, 1, False, None,
+                             prepare=lambda *_: prepared)["grade"]
+    finally:
+        relay.close()
+
+
 def check_holdouts(binary, output, workspace):
     receipts = {}
     for mode in rolling.MODES:
@@ -280,16 +293,7 @@ def check_holdouts(binary, output, workspace):
         directory.mkdir(parents=True)
         target = directory / "workspace"
         expected = rolling.prepare_holdout(workspace, target, mode)
-        relay = run.Relay(directory, 2)
-        try:
-            prepare_settings(directory, target, relay)
-            prepared = run.PreparedStage("Check the controlled reconciliation inputs.",
-                                         expected, long_run.CloseoutCheck(), writable_paths=(),
-                                         scripted_requests=2)
-            receipts[mode] = run.run_stage(binary, directory, target, relay, 1, False, None,
-                                           prepare=lambda *_: prepared)["grade"]
-        finally:
-            relay.close()
+        receipts[mode] = verify_local_grade(binary, directory, target, expected)
     return receipts
 
 
@@ -419,6 +423,69 @@ def resume_snapshot(output, workspace, *, retain_local_refusal=False):
     return manifest, completed, plan, segment + 1, port, task, budget, locations[-1], reserved
 
 
+def recover_committed_stage(binary, output, workspace, stage, plan, task, budget, forwarded):
+    """Rejoin a committed answer to the previously verified bytes of that same phase."""
+    rows = read_lines(stage / "native.jsonl")
+    events = [row["event"] for row in rows if row["kind"] == "event"]
+    answers = [row for row in events if row["event"]["type"] == "assistant_message"]
+    if not answers or not any(row["event"]["type"] == "turn_completed" for row in events):
+        return None
+    if len(answers) != 1 or not any(row["kind"] == "session_end" and row["shutdown_ok"]
+                                    and row["checkpoint_ok"] for row in rows):
+        raise ValueError("committed answer lacks a complete native session receipt")
+    answer_sequence = answers[0]["seq"]
+    commit_sequence = next((e["seq"] for e in events if e["seq"] > answer_sequence
+                            and e["event"]["type"] == "runtime_commit_barrier"), None)
+    answer = answers[0]["event"]["content"]
+    if not commit_sequence or not all(ref in answer for ref in plan["prepared"]["answer_refs"]):
+        raise ValueError("the answer is uncommitted or omits a required control")
+    name = f"stage-{plan['phase']:02d}"
+    attempts = [path for path in output.glob(name + "*") if path.is_dir()
+                and (path.name == name or path.name.startswith(name + "-retry-"))]
+    attempts.sort(key=lambda path: int(path.name.rsplit("-retry-", 1)[-1]) if "-retry-" in path.name else 0)
+    if attempts[-1] != stage:
+        raise ValueError("the inspected stage is not the latest attempted phase")
+    verifier = None
+    for attempt in attempts:
+        journal = read_lines(attempt / "native.jsonl")
+        seen = any(line["kind"] == "event" and line["event"]["event"]["type"] == "execution_verification_pass"
+                   for line in journal)
+        for line in journal:
+            if line["kind"] != "event":
+                continue
+            event = line["event"]["event"]
+            if event["type"] != "tool_finished":
+                continue
+            tool = event["output"]
+            if tool["ok"] and tool["tool_name"] in ("fs.write", "edit.replace"):
+                verifier = None
+            if tool["tool_name"] == "verify.run":
+                if not tool["ok"]:
+                    verifier = None
+                elif tool["metadata"].get("verification_identity_stable"):
+                    grade = json.loads(tool["model_content"].splitlines()[0])
+                    verifier = (attempt.name, seen, grade)
+    expected = plan["prepared"]["grade"]
+    if verifier is None or not verifier[1] or verifier[2] != expected:
+        raise ValueError("the current stage has no exact accepted verifier after its last write")
+    directory = output / "delivery-rechecks" / name
+    directory.mkdir(parents=True)
+    target = directory / "workspace"
+    shutil.copytree(workspace, target)
+    grade = verify_local_grade(binary, directory, target, expected)
+    checkpoint = next(row["value"] for row in reversed(rows)
+                      if row["kind"] == "reply" and row.get("id") == "checkpoint" and row["ok"])
+    run_id = next(row["snapshot"]["run_id"] for row in rows if row["kind"] == "session_ready")
+    result = {"stage": plan["phase"], "task_id": task, "run_id": run_id, "requests": forwarded,
+              "budget": budget, "checkpoint": checkpoint["artifact"],
+              "snapshot_sequence": checkpoint["snapshot_sequence"], "checkpoint_bytes": checkpoint["bytes"],
+              "answer": answer, "assistant_sequence": answer_sequence, "commit_sequence": commit_sequence,
+              "grade": grade, "prior_exact_verification": verifier[0],
+              "independent_delivery_recheck": str(directory.relative_to(output))}
+    publish(stage / "native-result.json", result)
+    return result
+
+
 def verified_totals_settings(output):
     """Retain the original judge and print its known result after successful verification."""
     template = Path(__file__).with_name("verified_rolling.py")
@@ -455,11 +522,15 @@ def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resum
         receipts = [read_lines(path) for path in sorted(output.glob("forward-*.jsonl"))]
         prior_rows = [row for batch in receipts for row in batch]
         delivered = stopped_stage / "native-result.json"
-        if delivered.is_file() and not pending["final"]:
+        result = None
+        if not pending["final"]:
+            result = (rolling.load(delivered) if delivered.is_file() else
+                      recover_committed_stage(binary, output, workspace, stopped_stage,
+                                              pending, task, prior, submitted))
+        if result is not None:
             # The native process already committed this phase's answer. It
             # can cite a protected input it actually read earlier in the
             # same phase, including before an orderly restart.
-            result = rolling.load(delivered)
             if (result["task_id"] != task or result["stage"] != pending["phase"]
                     or result["requests"] != submitted or result["budget"]["deadline_ms"] != prior["deadline_ms"]
                     or result["grade"] != pending["prepared"]["grade"]
