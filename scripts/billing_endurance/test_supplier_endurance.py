@@ -11,7 +11,7 @@ from unittest.mock import patch
 import fixture
 import long_fixture as original
 import rolling_fixture as rolling
-from supplier_endurance import FAULT_TAG, malformed_response
+from supplier_endurance import FAULT_TAG, malformed_response, verify_phase
 import verified_rolling
 
 
@@ -48,6 +48,22 @@ class SupplierEnduranceTests(unittest.TestCase):
             self.assertFalse((workspace / "feeds/v9").exists())
             self.assertEqual(rolling.load(workspace / "migration.json"), second)
             self.assertLessEqual(set(control2["sources"]), set(second["sources"]))
+
+    def test_prior_control_exposure_must_match_the_same_stage_and_request_range(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            stage = root / "stage-09"
+            stage.mkdir()
+            (stage / "native.jsonl").write_text("", encoding="utf8")
+            fixture.save(root / "workspace" / rolling.CONTROL, {"id": "BILL-EXPOSURE"})
+            result = {"stage": 9, "requests": 10, "grade": {}, "answer": "Verified BILL-EXPOSURE."}
+            older = {"stage": 8, "number": 8, "evidence_on_wire": ["BILL-EXPOSURE"]}
+            later = {"stage": 9, "number": 11, "evidence_on_wire": ["BILL-EXPOSURE"]}
+            current = {"stage": 9, "number": 9, "evidence_on_wire": ["BILL-EXPOSURE"]}
+            with self.assertRaisesRegex(ValueError, "current protected control"):
+                verify_phase(result, stage, [], False, False, False, prior_rows=[older, later])
+            checked = verify_phase(result, stage, [], False, False, False, prior_rows=[older, current, later])
+            self.assertEqual(checked["wire_evidence_requests"], [9])
 
     def test_failed_original_grade_emits_no_verified_totals(self):
         output = StringIO()

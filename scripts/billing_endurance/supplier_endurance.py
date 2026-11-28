@@ -229,7 +229,7 @@ def read_lines(path):
     return [json.loads(text) for text in path.read_text(encoding="utf8").splitlines()]
 
 
-def verify_phase(result, stage, outbound_rows, directive_reused, picked_faults, final):
+def verify_phase(result, stage, outbound_rows, directive_reused, picked_faults, final, *, prior_rows=()):
     events = [line["event"]["event"] for line in read_lines(stage / "native.jsonl") if line["kind"] == "event"]
     if directive_reused and any(e.get("input", {}).get("kind") == "dialogue" for e in events
                                 if e["type"] == "user_message_accepted"):
@@ -250,7 +250,9 @@ def verify_phase(result, stage, outbound_rows, directive_reused, picked_faults, 
         if any(e["type"] == "tool_started" and e["call"]["id"] in rejected for e in events):
             raise ValueError("a rejected tool call was executed")
         result["format_recovery"] = [row["number"] for row in faults]
-    accepted_refs = {ref for row in rows for ref in row["evidence_on_wire"]}
+    evidence_rows = [row for row in (*prior_rows, *rows)
+                     if row["stage"] == result["stage"] and row["number"] <= result["requests"]]
+    accepted_refs = {ref for row in evidence_rows for ref in row["evidence_on_wire"]}
     if result["stage"] > rolling.INITIAL_STAGES:
         expected = rolling.load(stage.parent / "workspace" / rolling.CONTROL)["id"]
         if expected not in accepted_refs or expected not in result["answer"]:
@@ -262,6 +264,7 @@ def verify_phase(result, stage, outbound_rows, directive_reused, picked_faults, 
         errors.extend(long_run.audit_answer_errors(long_run.current_claims(result["answer"])))
     result["answer_coverage_errors"] = errors
     result["wire_evidence"] = sorted(accepted_refs)
+    result["wire_evidence_requests"] = sorted({row["number"] for row in evidence_rows if row["evidence_on_wire"]})
     result["cold_continuation"] = directive_reused
     return result
 
@@ -371,7 +374,7 @@ def resume_snapshot(output, workspace):
         raise ValueError("the restored Task and settled supplier high-water do not agree")
     settings = rolling.load(output / "settings.json")
     port = urlsplit(settings["environment"]["OPENAI_BASE_URL"]).port
-    return manifest, completed, plan, segment + 1, port, task, budget
+    return manifest, completed, plan, segment + 1, port, task, budget, locations[-1]
 
 
 def verified_totals_settings(output):
@@ -401,12 +404,34 @@ def verified_totals_settings(output):
 def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resume=False,
                  verified_totals=False, clarify_rolling_scope=False):
     workspace = output / "workspace"
+    prior_rows = []
     if resume:
-        manifest, completed, pending, segment, port, task, prior = resume_snapshot(output, workspace)
+        manifest, completed, pending, segment, port, task, prior, stopped_stage = resume_snapshot(output, workspace)
         budget, target, salt = manifest["limit"], manifest["task_target"], manifest["release_seed"]
         submitted = prior["decisions_used"]
-        if clarify_rolling_scope and pending["phase"] <= rolling.INITIAL_STAGES:
-            raise ValueError("rolling scope clarification requires completed migration stages")
+        receipts = [read_lines(path) for path in sorted(output.glob("forward-*.jsonl"))]
+        prior_rows = [row for batch in receipts for row in batch]
+        delivered = stopped_stage / "native-result.json"
+        if delivered.is_file() and not pending["final"]:
+            # The native process already committed this phase's answer. It
+            # can cite a protected input it actually read earlier in the
+            # same phase, including before an orderly restart.
+            result = rolling.load(delivered)
+            if (result["task_id"] != task or result["stage"] != pending["phase"]
+                    or result["requests"] != submitted or result["budget"]["deadline_ms"] != prior["deadline_ms"]
+                    or result["grade"] != pending["prepared"]["grade"]
+                    or result["commit_sequence"] <= result["assistant_sequence"]):
+                raise ValueError("committed native delivery does not match the settled stage")
+            result = verify_phase(result, stopped_stage, receipts[-1], False, pending["inject"], False,
+                                  prior_rows=prior_rows)
+            result["final_stage"] = False
+            result["accepted_from_committed_delivery"] = True
+            completed.append(result)
+            publish(output / "stages.json", completed)
+            print(f"phase={result['stage']} accepted previously committed answer at {submitted} requests", flush=True)
+            pending = None
+        if clarify_rolling_scope and (pending is None or pending["phase"] <= rolling.INITIAL_STAGES):
+            raise ValueError("rolling scope clarification requires a pending release after completed migration stages")
     else:
         if clarify_rolling_scope:
             raise ValueError("rolling scope clarification requires an existing Task")
@@ -479,7 +504,7 @@ def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resum
                     or result["budget"]["deadline_ms"] != previous["budget"]["deadline_ms"]
                     or result["snapshot_sequence"] <= previous["snapshot_sequence"]):
                 raise ValueError("cold restore did not preserve the task, deadline and progression")
-            result = verify_phase(result, stage, relay.rows, continued, inject, final)
+            result = verify_phase(result, stage, relay.rows, continued, inject, final, prior_rows=prior_rows)
             result["final_stage"] = final
             completed.append(result)
             publish(output / "stages.json", completed)
