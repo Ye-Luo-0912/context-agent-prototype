@@ -13,7 +13,7 @@ import long_fixture as original
 import long_run
 import rolling_fixture as rolling
 from supplier_endurance import (FAULT_TAG, campaign_summary, malformed_response, proven_local_refusal,
-                                verify_phase)
+                                recover_committed_stage, verify_phase)
 import verified_rolling
 
 
@@ -81,6 +81,31 @@ class SupplierEnduranceTests(unittest.TestCase):
                 verify_phase(result, stage, [], False, False, False, prior_rows=[older, later])
             checked = verify_phase(result, stage, [], False, False, False, prior_rows=[older, current, later])
             self.assertEqual(checked["wire_evidence_requests"], [9])
+
+    def test_committed_answer_after_an_unverified_write_leaves_the_stage_retriable(self):
+        grade = {"stage": 9}
+        events = [
+            {"type": "execution_verification_pass"},
+            {"type": "tool_finished", "output": {
+                "tool_name": "verify.run", "ok": True, "model_content": fixture.encode(grade),
+                "metadata": {"recipe_id": "billing.acceptance", "verification_identity_stable": True},
+            }},
+            {"type": "tool_finished", "output": {"tool_name": "fs.write", "ok": True}},
+            {"type": "assistant_message", "content": "Verified BILL-TEST."},
+            {"type": "runtime_commit_barrier"},
+            {"type": "turn_completed"},
+        ]
+        plan = {"phase": 9, "prepared": {"answer_refs": ["BILL-TEST"], "grade": grade}}
+        with TemporaryDirectory() as temp:
+            output = Path(temp)
+            stage = output / "stage-09"
+            stage.mkdir()
+            rows = [{"kind": "event", "event": {"seq": seq, "event": event}}
+                    for seq, event in enumerate(events, start=1)]
+            rows.append({"kind": "session_end", "checkpoint_ok": True, "shutdown_ok": True})
+            (stage / "native.jsonl").write_text("\n".join(map(fixture.encode, rows)), encoding="utf8")
+            self.assertIsNone(recover_committed_stage(None, output, None, stage, plan, "task", {}, 36))
+            self.assertFalse((output / "delivery-rechecks").exists())
 
     def test_failed_original_grade_emits_no_verified_totals(self):
         output = StringIO()

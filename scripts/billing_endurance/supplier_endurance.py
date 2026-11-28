@@ -437,8 +437,10 @@ def recover_committed_stage(binary, output, workspace, stage, plan, task, budget
     commit_sequence = next((e["seq"] for e in events if e["seq"] > answer_sequence
                             and e["event"]["type"] == "runtime_commit_barrier"), None)
     answer = answers[0]["event"]["content"]
-    if not commit_sequence or not all(ref in answer for ref in plan["prepared"]["answer_refs"]):
-        raise ValueError("the answer is uncommitted or omits a required control")
+    if not commit_sequence:
+        raise ValueError("the native answer is uncommitted")
+    if not all(ref in answer for ref in plan["prepared"]["answer_refs"]):
+        return None
     name = f"stage-{plan['phase']:02d}"
     attempts = [path for path in output.glob(name + "*") if path.is_dir()
                 and (path.name == name or path.name.startswith(name + "-retry-"))]
@@ -460,14 +462,16 @@ def recover_committed_stage(binary, output, workspace, stage, plan, task, budget
             if tool["ok"] and tool["tool_name"] in ("fs.write", "edit.replace"):
                 verifier = None
             if tool["tool_name"] == "verify.run":
-                if not tool["ok"]:
-                    verifier = None
-                elif tool["metadata"].get("verification_identity_stable"):
+                verifier = None
+                metadata = tool.get("metadata", {})
+                if (tool["ok"] and metadata.get("recipe_id") == RECIPE
+                        and metadata.get("verification_identity_stable")):
                     grade = json.loads(tool["model_content"].splitlines()[0])
                     verifier = (attempt.name, seen, grade)
     expected = plan["prepared"]["grade"]
     if verifier is None or not verifier[1] or verifier[2] != expected:
-        raise ValueError("the current stage has no exact accepted verifier after its last write")
+        # This is a settled turn, but the active stage still needs verification.
+        return None
     directory = output / "delivery-rechecks" / name
     directory.mkdir(parents=True)
     target = directory / "workspace"
