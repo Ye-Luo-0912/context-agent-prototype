@@ -330,8 +330,10 @@ mod tests {
 
     #[test]
     fn earned_headroom_survives_the_next_directive_and_cold_restore() {
-        let mut state = ExecutionState::default();
-        state.workspace_revision = 1;
+        let mut state = ExecutionState {
+            workspace_revision: 1,
+            ..Default::default()
+        };
         for _ in 0..MAX_WINDOW_ATTEMPTS {
             assert!(state.reserve_model_output_recovery(OutputLimit));
             state.settle_output_limit_recovery();
