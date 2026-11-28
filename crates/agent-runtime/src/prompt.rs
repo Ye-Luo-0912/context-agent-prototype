@@ -4087,6 +4087,17 @@ fn current_ordinary_recipe_pass(progress: &TaskProgressView) -> bool {
         })
 }
 
+pub(crate) fn current_exact_ordinary_recipe_pass(progress: &TaskProgressView) -> bool {
+    current_ordinary_recipe_pass(progress)
+        && progress
+            .autonomous_execution
+            .as_ref()
+            .is_some_and(|run| run.validation_checks == 0)
+        && progress
+            .verification_status
+            .is_some_and(|status| status.current_exact_pass)
+}
+
 pub(crate) fn recipe_report_can_be_considered(progress: &TaskProgressView) -> bool {
     current_ordinary_recipe_pass(progress)
         && progress.autonomous_execution.as_ref().is_some_and(|run| {
@@ -4096,7 +4107,7 @@ pub(crate) fn recipe_report_can_be_considered(progress: &TaskProgressView) -> bo
         })
 }
 
-pub(crate) fn exact_recipe_report_can_be_considered(progress: &TaskProgressView) -> bool {
+fn exact_recipe_report_can_be_considered(progress: &TaskProgressView) -> bool {
     recipe_report_can_be_considered(progress)
         && progress
             .verification_status

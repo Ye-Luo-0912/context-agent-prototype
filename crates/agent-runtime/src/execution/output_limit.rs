@@ -159,12 +159,6 @@ impl ExecutionState {
         ))
     }
 
-    pub(crate) fn recovering_after_output_limit(&self) -> bool {
-        self.model_output_recovery
-            .as_ref()
-            .is_some_and(|state| state.consecutive > 0 && state.last_rejection.is_output_limit())
-    }
-
     pub(crate) fn requests_serial_recovery_tools(&self) -> bool {
         self.model_output_recovery.as_ref().is_some_and(|state| {
             state.consecutive > 0 && state.last_rejection == ModelOutputRejection::MalformedToolCall

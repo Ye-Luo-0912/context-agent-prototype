@@ -1492,7 +1492,7 @@ impl RuntimeActor {
             }
         }
         let closeout_fallback_keep = (retained_turn_exchanges > 2
-            && self.verified_closeout_output_retry(base_progress_view.as_ref()))
+            && self.use_compact_verified_closeout(base_progress_view.as_ref()))
         .then_some(retained_turn_exchanges);
         if closeout_fallback_keep.is_some() {
             retained_turn_exchanges = 2;
@@ -1728,7 +1728,7 @@ impl RuntimeActor {
         // a soft target only: required evidence and the existing tool surface
         // still have the original provider budget available.
         let aiming_for_short_reply = materialized.required_misses.is_empty()
-            && self.verified_closeout_output_retry(progress_view.as_ref());
+            && self.use_compact_verified_closeout(progress_view.as_ref());
         let packing_target = if aiming_for_short_reply {
             max_input_budget.min(10_240)
         } else {
@@ -2784,13 +2784,13 @@ impl RuntimeActor {
         (input, stats)
     }
 
-    fn verified_closeout_output_retry(&self, progress: Option<&TaskProgressView>) -> bool {
-        progress.is_some_and(crate::prompt::exact_recipe_report_can_be_considered)
+    fn use_compact_verified_closeout(&self, progress: Option<&TaskProgressView>) -> bool {
+        progress.is_some_and(crate::prompt::current_exact_ordinary_recipe_pass)
             && self
                 .state
                 .turn
                 .as_ref()
-                .is_some_and(|turn| turn.execution.recovering_after_output_limit())
+                .is_some_and(|turn| turn.execution.model_output_recovery.is_some())
     }
 
     fn model_output_preparation_note(
@@ -2799,14 +2799,17 @@ impl RuntimeActor {
     ) -> Option<agent_contracts::ModelMessage> {
         let execution = &self.state.turn.as_ref()?.execution;
         let cap = self.services.model_capabilities().max_output_tokens;
+        let compact_closeout = self.use_compact_verified_closeout(progress);
         let report_chars = (cap > 0
-            && progress.is_some_and(crate::prompt::recipe_report_can_be_considered))
+            && (compact_closeout
+                || progress.is_some_and(crate::prompt::recipe_report_can_be_considered)))
         .then_some((cap / 4).clamp(64, 2048));
-        let recovery = execution.output_limit_recovery_note(report_chars);
-        let planning = if self.autonomous_enabled()
-            && cap > 0
-            && !self.verified_closeout_output_retry(progress)
-        {
+        let recovery = execution.output_limit_recovery_note(report_chars).or_else(|| {
+            compact_closeout.then(|| {
+                "CURRENT SOURCE VERIFIED. If this covers the current request, give a short final answer with the result and required references. If a requirement still needs work, choose the next tool to check or complete it.".to_owned()
+            })
+        });
+        let planning = if self.autonomous_enabled() && cap > 0 && !compact_closeout {
             let chars = (cap / 4).clamp(64, 2048);
             Some(format!(
                 "MODEL OUTPUT BUDGET max_tokens={cap} target_new_text_chars={chars} per decision. Tool JSON and response text share the output cap. For long code or reports, persist small complete parts with revision-checked edits; carry the returned revision and preserve prior content. The character target is conservative planning guidance, not a tokenizer guarantee. Clipped arguments never execute. Existing permissions and total budgets still apply."

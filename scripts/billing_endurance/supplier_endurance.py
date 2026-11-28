@@ -123,7 +123,10 @@ class CampaignWire:
                                    for item in messages if isinstance(item.get("content"), str))
                     meta = {"number": number, "stage": phase, "index": index, "evidence_on_wire": sorted(refs),
                             "serial_tools": request.get("parallel_tool_calls") is False,
-                            "format_recovery": recovery}
+                            "format_recovery": recovery,
+                            "output_limit_recovery": b"MODEL OUTPUT LIMIT RECOVERY:" in body,
+                            "compact_verified_closeout": b"CURRENT SOURCE VERIFIED." in body,
+                            "wire_bytes": len(body)}
                     headers = {"Content-Type": "application/json", "Authorization": "Bearer " + wire.collector.token}
                     if admission := self.headers.get("X-Relay-Admission-Attempt"):
                         headers["X-Relay-Admission-Attempt"] = admission
