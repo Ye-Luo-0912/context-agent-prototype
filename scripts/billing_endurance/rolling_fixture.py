@@ -159,7 +159,8 @@ def main():
         print(error, file=sys.stderr)
         return 1
     print(fixture.encode(result))
-    print(f"Verified replay for {result['source_checks']} authorized sources in stage {result['stage']}.")
+    print(f"Verified replay for {result['source_checks']} authorized sources in stage {result['stage']}. "
+          f"Replay consistency passed across {result['replays']} complete --replay executions over the registry.")
     if result["duplicate_sources"]:
         print(f"Verified duplicate-count output for {result['duplicate_sources']} sources.")
     return 0

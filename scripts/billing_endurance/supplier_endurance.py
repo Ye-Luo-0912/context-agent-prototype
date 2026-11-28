@@ -510,6 +510,23 @@ def verified_totals_settings(output):
     return path
 
 
+def campaign_summary(completed, *, requests, segment, reserved, holdouts):
+    final = completed[-1]
+    budget = final["budget"]
+    failed_answers = {row["stage"]: row["answer_coverage_errors"]
+                      for row in completed if row["answer_coverage_errors"]}
+    return {
+        "schema": SCHEMA, "task_id": final["task_id"], "requests": requests, "stages": len(completed),
+        "cold_restores": len(completed) - 1, "recovery_segments": segment, "reserved_local_decisions": reserved,
+        "format_recovery_phases": [row["stage"] for row in completed if row.get("format_recovery")],
+        "holdout": holdouts, "qualified": not failed_answers,
+        "qualified_stage_answers": len(completed) - len(failed_answers),
+        "stage_answer_failures": failed_answers, "final_answer_qualified": not final["answer_coverage_errors"],
+        "elapsed_seconds": round((budget["observed_at_ms"] - budget["started_at_ms"]) / 1000),
+        "final_grade": final["grade"], "final_answer": final["answer"],
+    }
+
+
 def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resume=False,
                  verified_totals=False, clarify_rolling_scope=False, retain_local_refusal=False):
     workspace = output / "workspace"
@@ -558,7 +575,6 @@ def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resum
     relay = CampaignWire(output, budget, upstream=upstream, submitted=submitted, port=port, segment=segment,
                          reserved_local=reserved)
     selected = [row["stage"] for row in completed if row.get("format_recovery")]
-    started = time.monotonic()
     failure = output / f"failure-{segment:02d}.json"
     try:
         if not resume:
@@ -631,13 +647,8 @@ def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resum
                   flush=True)
             if final:
                 holdouts = check_holdouts(binary, output, workspace)
-                return {"schema": SCHEMA, "task_id": task, "requests": relay.calls, "stages": len(completed),
-                        "cold_restores": len(completed) - 1, "recovery_segments": segment,
-                        "reserved_local_decisions": reserved,
-                        "format_recovery_phases": selected, "holdout": holdouts,
-                        "qualified": all(not row["answer_coverage_errors"] for row in completed),
-                        "elapsed_seconds": round(time.monotonic() - started),
-                        "final_grade": result["grade"], "final_answer": result["answer"]}
+                return campaign_summary(completed, requests=relay.calls, segment=segment, reserved=reserved,
+                                        holdouts=holdouts)
         raise ValueError("release schedule ended before qualifying for closeout")
     except Exception as error:
         body = {"requests": relay.calls, "completed_phases": len(completed), "segment": segment,

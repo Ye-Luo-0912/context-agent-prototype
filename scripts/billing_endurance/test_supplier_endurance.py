@@ -10,8 +10,10 @@ from unittest.mock import patch
 
 import fixture
 import long_fixture as original
+import long_run
 import rolling_fixture as rolling
-from supplier_endurance import FAULT_TAG, malformed_response, proven_local_refusal, verify_phase
+from supplier_endurance import (FAULT_TAG, campaign_summary, malformed_response, proven_local_refusal,
+                                verify_phase)
 import verified_rolling
 
 
@@ -85,6 +87,34 @@ class SupplierEnduranceTests(unittest.TestCase):
         with patch.object(rolling, "main", return_value=1), redirect_stdout(output):
             self.assertEqual(verified_rolling.main(), 1)
         self.assertEqual(output.getvalue(), "")
+
+    def test_rolling_receipt_distinguishes_source_coverage_from_replay_executions(self):
+        grade = original.expected_grade({"version": 32, "sources": list(range(10))})
+        output = StringIO()
+        with patch.object(rolling.sys, "argv", ["rolling_fixture.py", "workspace"]), \
+             patch.object(rolling, "grade", return_value=grade), redirect_stdout(output):
+            self.assertEqual(rolling.main(), 0)
+        lines = output.getvalue().splitlines()
+        self.assertEqual(json.loads(lines[0]), grade)
+        self.assertIn("for 10 authorized sources", lines[1])
+        self.assertIn("2 complete --replay executions", lines[1])
+        self.assertFalse(long_run.answer_coverage_errors(lines[1], grade))
+        self.assertTrue(long_run.answer_coverage_errors("10 replays (10 sources)", grade))
+
+    def test_campaign_summary_keeps_original_elapsed_and_separate_final_verdict(self):
+        errors = ["Replay consistency covered 2 runs, answer cites 10."]
+        stages = [
+            {"stage": 32, "answer_coverage_errors": errors},
+            {"stage": 33, "task_id": "original", "grade": {}, "answer": "Verified.",
+             "answer_coverage_errors": [], "format_recovery": [1005, 1006],
+             "budget": {"started_at_ms": 1000, "observed_at_ms": 11266842}},
+        ]
+        summary = campaign_summary(stages, requests=1069, segment=12, reserved=2, holdouts={})
+        self.assertEqual(summary["elapsed_seconds"], 11266)
+        self.assertFalse(summary["qualified"])
+        self.assertTrue(summary["final_answer_qualified"])
+        self.assertEqual(summary["qualified_stage_answers"], 1)
+        self.assertEqual(summary["stage_answer_failures"], {32: errors})
 
     def test_closeout_holdout_keeps_candidate_bytes_and_rotates_request(self):
         with TemporaryDirectory() as temp:
