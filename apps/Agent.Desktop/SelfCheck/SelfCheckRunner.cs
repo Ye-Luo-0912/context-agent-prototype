@@ -124,6 +124,24 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 引用到草稿：压成一行、截断 120 字、保留原草稿，并说明"这是文本不是回复关系"。
+        var quoteVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        quoteVm.GoalInput = "原有草稿";
+        var quotedOk = quoteVm.QuoteIntoDraft("第一行\n第二行");
+        var quotedDraft = quoteVm.GoalInput;
+        var quotedNote = quoteVm.ComposerNote;
+        var longSummary = MainWindowViewModel.BuildQuoteSummary(new string('字', 200));
+        var emptyQuote = quoteVm.QuoteIntoDraft("   ");
+        ReleaseViewModel(quoteVm);
+        report.Expect(
+            "引用到草稿-格式与说明",
+            quotedOk && quotedDraft.StartsWith("> 第一行 第二行\n\n", StringComparison.Ordinal)
+            && quotedDraft.Contains("原有草稿", StringComparison.Ordinal)
+            && quotedNote.Contains("不是结构化回复关系", StringComparison.Ordinal)
+            && longSummary.Length == 121 && !emptyQuote,
+            "引用块压成一行、保留原草稿、超长截断、空文本不插入，并说明是普通文本",
+            $"草稿=\"{quotedDraft.Replace("\n", "\\n")}\"，摘要长度={longSummary.Length}，空引用={emptyQuote}");
+
         // 当前命中要与其它命中**看得出区别**：更亮的背景 + 左侧 2px 边框。
         var emphasisVm = new MainWindowViewModel(new QueuedUiDispatcher());
         emphasisVm.Transcript.Add(new AssistantMessageRow { Text = "notes 第一处" });

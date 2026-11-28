@@ -1822,6 +1822,17 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>引用按钮：把这条消息的摘要插入草稿。</summary>
+    private void OnQuoteClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string text } && DataContext is MainWindowViewModel viewModel)
+        {
+            ShowToast(viewModel.QuoteIntoDraft(text)
+                ? "已插入引用（普通文本，不建立回复关系）"
+                : "这条消息没有可引用的正文");
+        }
+    }
+
     /// <summary>空状态建议只是填充输入框，提交仍需操作员自己点发送。</summary>
     private void OnSuggestionClick(object? sender, RoutedEventArgs e)
     {
@@ -1871,6 +1882,19 @@ public partial class MainWindow : Window
             }
             return;
         }
+        // Ctrl+Shift+Q：把选中行引用到草稿（纯文本插入）。
+        if (e.Key == Key.Q && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            if (DataContext is MainWindowViewModel quoteViewModel)
+            {
+                ShowToast(quoteViewModel.QuoteRowIntoDraft(list.SelectedItem)
+                    ? "已插入引用（普通文本，不建立回复关系）"
+                    : "选中的内容没有可引用文本");
+            }
+            e.Handled = true;
+            return;
+        }
+
         // Ctrl+C：复制当前选中行的正文（不选就没有可复制内容，明确提示而不是静默）。
         if (e.Key == Key.C && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
@@ -2439,7 +2463,20 @@ public partial class MainWindow : Window
                         : $"FAIL 行内「…」={(more is null ? "无" : "有")}，菜单项=[{string.Join(",", headers)}]";
                     code = ok ? 0 : 1;
                 }
-            }            else if (probe == "search-view")
+            }            else if (probe == "quote-view")
+            {
+                // 供截图：把助手消息引用到草稿，展示引用块与"这是文本"的说明。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var quoted = viewModel.Transcript.OfType<AssistantMessageRow>().FirstOrDefault();
+                viewModel.QuoteIntoDraft(quoted?.Text ?? "（没有可引用的正文）");
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                result = $"PASS 引用视图：草稿长度 {viewModel.GoalInput.Length}，提示=\"{viewModel.ComposerNote}\"";
+                code = 0;
+            }
+            else if (probe == "search-view")
             {
                 // 供截图：打开搜索并输入关键词，停在当前命中。
                 viewModel.SeedRichSampleForProbe();
@@ -2658,13 +2695,36 @@ public partial class MainWindow : Window
                         enterOk = enterArgs.Handled && expandBefore != expandAfter;
                     }
 
-                    // Ctrl+C：选中助手消息后复制，提示文案证明处理器接上了。
+                    // 先找到助手行索引（复制与引用都用它）。
                     var assistantIndex = -1;
-                    if (list.ItemsSource is System.Collections.IEnumerable copySource)
+                    if (list.ItemsSource is System.Collections.IEnumerable quoteSource)
                     {
-                        var copyRows = copySource.Cast<object>().ToList();
-                        assistantIndex = copyRows.FindIndex(item => item is AssistantMessageRow);
+                        var quoteRows = quoteSource.Cast<object>().ToList();
+                        assistantIndex = quoteRows.FindIndex(item => item is AssistantMessageRow);
                     }
+
+                    // Ctrl+Shift+Q：选中助手消息后引用到草稿。
+                    var quoteOk = false;
+                    if (assistantIndex >= 0)
+                    {
+                        list.SelectedIndex = assistantIndex;
+                        viewModel.GoalInput = string.Empty;
+                        var quoteArgs = new Avalonia.Input.KeyEventArgs
+                        {
+                            RoutedEvent = InputElement.KeyDownEvent,
+                            Key = Avalonia.Input.Key.Q,
+                            KeyModifiers = Avalonia.Input.KeyModifiers.Control | Avalonia.Input.KeyModifiers.Shift,
+                        };
+                        list.RaiseEvent(quoteArgs);
+                        await Task.Delay(250).ConfigureAwait(true);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        var quoteToast = this.FindControl<TextBlock>("ToastText")?.Text ?? string.Empty;
+                        quoteOk = quoteArgs.Handled
+                            && viewModel.GoalInput.StartsWith("> ", StringComparison.Ordinal)
+                            && quoteToast.Contains("引用", StringComparison.Ordinal);
+                    }
+
+                    // Ctrl+C：选中助手消息后复制，提示文案证明处理器接上了。
                     var copyOk = false;
                     if (assistantIndex >= 0)
                     {
@@ -2718,9 +2778,9 @@ public partial class MainWindow : Window
                     var composer = this.FindControl<TextBox>("ComposerInput");
                     var escOk = escArgs.Handled && composer?.IsFocused == true;
 
-                    var ok = moveOk && enterOk && turnOk && copyOk && escOk;
+                    var ok = moveOk && enterOk && turnOk && copyOk && quoteOk && escOk;
                     result = ok
-                        ? $"PASS 键盘：↑ 移动 {before}→{after}、Enter 展开、Home/End {homeIndex}/{endIndex}、Ctrl+C 复制、Esc 回输入框"
+                        ? $"PASS 键盘：↑ 移动 {before}→{after}、Enter 展开、Home/End {homeIndex}/{endIndex}、Ctrl+C 复制、Ctrl+Shift+Q 引用、Esc 回输入框"
                         : $"FAIL move={moveOk}，enter={enterOk}，turns={turnOk}，copy={copyOk}，esc={escOk}";
                     code = ok ? 0 : 1;
                 }

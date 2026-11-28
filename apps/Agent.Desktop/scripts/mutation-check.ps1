@@ -158,6 +158,13 @@ $mutations = @(
         期望失败 = '选中行-可复制文本'
     }
     [pscustomobject]@{
+        名称 = '引用到草稿'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Composer.cs'
+        原文 = '        GoalInput = quoted + GoalInput;'
+        改成 = '        GoalInput = GoalInput;'
+        期望失败 = '引用到草稿-格式与说明'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

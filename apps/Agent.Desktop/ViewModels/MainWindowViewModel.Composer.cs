@@ -288,6 +288,38 @@ public sealed partial class MainWindowViewModel
     public bool HasComposerNote => _composerNote.Length > 0;
 
     /// <summary>
+    /// 引用摘要：压成一行，超过 120 字截断。
+    /// 注意：这是**纯文本插入**，不会让宿主收到"回复某条消息"的结构化关系。
+    /// </summary>
+    internal static string BuildQuoteSummary(string text)
+    {
+        var flat = string.Join(" ", text
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        if (flat.Length == 0)
+        {
+            return string.Empty;
+        }
+        return flat.Length > 120 ? flat[..120] + "…" : flat;
+    }
+
+    /// <summary>把引用块插入草稿最前面（保留已有草稿），并在输入区说明这只是文本。</summary>
+    internal bool QuoteIntoDraft(string text)
+    {
+        var summary = BuildQuoteSummary(text);
+        if (summary.Length == 0)
+        {
+            return false;
+        }
+        var quoted = "> " + summary.Replace("\n", "\n> ", StringComparison.Ordinal) + "\n\n";
+        GoalInput = quoted + GoalInput;
+        ComposerNote = "已把引用文本插入草稿：这是普通文本，不是结构化回复关系。";
+        return true;
+    }
+
+    /// <summary>按行引用：工具行取复制文本，消息行取正文。</summary>
+    internal bool QuoteRowIntoDraft(object? row) => QuoteIntoDraft(CopyableTextFor(row));
+
+    /// <summary>
     /// 把本机文件路径插入目标文本。工作区内的写成相对路径，工作区外的写绝对路径并说明。
     /// 只插入路径文本，不上传、不读取内容、也不代表宿主已可见。
     /// </summary>
