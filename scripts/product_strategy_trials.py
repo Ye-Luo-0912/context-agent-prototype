@@ -553,13 +553,13 @@ def read_phase(directory):
             if row.get("kind") == "event"]
 
 
-def audited_usage(path):
-    wire = read_json(path / "wire.json")
-    ledger = inspect_attempt_ledger(path / "attempts.jsonl", include_attempts=True)
+def audited_usage(path, *, wire_name="wire.json", ledger_name="attempts.jsonl", request_budget=REQUESTS):
+    wire = read_json(path / wire_name)
+    ledger = inspect_attempt_ledger(path / ledger_name, include_attempts=True)
     attempts = wire["attempts"]
-    if (not wire["relay_closed"] or wire["active_calls"] or wire["max_requests"] != REQUESTS
+    if (not wire["relay_closed"] or wire["active_calls"] or wire["max_requests"] != request_budget
             or ledger["ledger_error"] or not ledger["admission_closed"] or not ledger["attempt_count_complete"]
-            or ledger["attempts_admitted"] != len(attempts) or len(attempts) > REQUESTS
+            or ledger["attempts_admitted"] != len(attempts) or len(attempts) > request_budget
             or ledger["attempts_settled"] != sum(a["state"] == "completed" for a in attempts)):
         raise ValueError(f"incomplete or inconsistent request ledger: {path.name}")
     for observed, recorded in zip(attempts, ledger["attempt_records"], strict=True):

@@ -1,0 +1,68 @@
+"""Check the input rotation and deliberate format faults without a supplier."""
+
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+import fixture
+import long_fixture as original
+import rolling_fixture as rolling
+from supplier_endurance import FAULT_TAG, malformed_response
+
+
+class SupplierEnduranceTests(unittest.TestCase):
+    def test_format_fault_preserves_the_actual_usage_and_billing_record(self):
+        usage = {"prompt_tokens": 1488, "completion_tokens": 55,
+                 "opencode": {"billing_source": "go", "allowance": "0.014"}}
+        data, _, done, _ = malformed_response(17, usage).splitlines()
+        frame = json.loads(data.removeprefix(b"data: "))
+        self.assertEqual(frame["usage"], usage)
+        call = frame["choices"][0]["delta"]["tool_calls"][0]
+        self.assertEqual(call["id"], FAULT_TAG + "17")
+        with self.assertRaises(json.JSONDecodeError):
+            json.loads(call["function"]["arguments"])
+        self.assertEqual(done, b"data: [DONE]")
+
+    def test_rollover_archives_inputs_and_separates_stale_version_from_current(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            workspace = root / "workspace"
+            archive = root / "archive"
+            archive.mkdir()
+            original.initialize(workspace)
+            first, control1 = rolling.release(workspace, archive, 9, "test")
+            expected1 = rolling.expected_reconciliation(workspace, first, control1)
+            first_feed = fixture.digest(workspace / f"feeds/v9/{first['sources'][0]}/"
+                                         f"a.{first['encodings'][first['sources'][0]]}")
+            second, control2 = rolling.release(workspace, archive, 10, "test")
+            expected2 = rolling.expected_reconciliation(workspace, second, control2)
+            old_feed = archive / "feed-v9" / first["sources"][0] / f"a.{first['encodings'][first['sources'][0]]}"
+            self.assertEqual(fixture.digest(old_feed), first_feed)
+            self.assertEqual(rolling.load(archive / "control-v9.json"), control1)
+            self.assertNotEqual(expected1, expected2)
+            self.assertFalse((workspace / "feeds/v9").exists())
+            self.assertEqual(rolling.load(workspace / "migration.json"), second)
+            self.assertLessEqual(set(control2["sources"]), set(second["sources"]))
+
+    def test_closeout_holdout_keeps_candidate_bytes_and_rotates_request(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            workspace = root / "workspace"
+            archive = root / "archive"
+            archive.mkdir()
+            original.initialize(workspace)
+            profile, control = rolling.release(workspace, archive, 9, "test")
+            target = root / "holdout"
+            grade = rolling.prepare_holdout(workspace, target, "charges")
+            self.assertEqual(fixture.digest(workspace / "billing.py"), fixture.digest(target / "billing.py"))
+            self.assertEqual(rolling.load(workspace / rolling.CONTROL), control)
+            request = rolling.load(target / rolling.CONTROL)
+            self.assertNotEqual(request["id"], control["id"])
+            self.assertEqual(request["sources"], list(reversed(profile["sources"][-4:])))
+            self.assertEqual(grade["reconciliation_mode"], "charges")
+            self.assertEqual(grade["reconciliation_sources"], 4)
+
+
+if __name__ == "__main__":
+    unittest.main()

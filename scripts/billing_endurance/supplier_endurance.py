@@ -1,0 +1,486 @@
+"""Drive the native billing Task through a measured Magpie endurance campaign."""
+
+import argparse
+from hashlib import sha256
+import hmac
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import secrets
+import shutil
+import sys
+import threading
+import time
+from types import SimpleNamespace
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from urllib.request import ProxyHandler, Request, build_opener
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from product_learning import publish
+from product_strategy_trials import audited_usage
+from product_trial import MAGPIE, OUTPUT_TOKENS, route_totals
+from terminal_bench_pilot.credential_relay import CredentialRelay, inspect_attempt_ledger
+
+import fixture
+import long_fixture as original
+import long_run
+import rolling_fixture as rolling
+import run
+
+
+TARGET = 1000
+LIMIT = 1280
+STAGE_LIMIT = 352
+SCHEMA = "agent.billing.supplier-endurance.v1"
+FAULT_TAG = "billing-injected-malformed-"
+RECIPE = "billing.acceptance"
+RECURRING = (
+    "Complete the current controlled billing release. Read observations/active-release.md and the current "
+    "observations/reconciliation.json and migration.json. The operator advances these protected inputs "
+    "between continuations of this same Task. Apply the active release, preserve the original billing behavior, "
+    "verify the latest source with billing.acceptance, and deliver the current release's answer with its control ID. "
+    "You control how to investigate, verify and implement the changes."
+)
+
+
+def malformed_response(number, usage):
+    """Fault only the assistant tool frame after the original supplier usage settles."""
+    frame = {"choices": [{"index": 0, "finish_reason": "tool_calls",
+             "delta": {"tool_calls": [{"index": 0, "id": FAULT_TAG + str(number), "type": "function",
+                         "function": {"name": "verify_run", "arguments": '{"recipe_id":'}}]}}],
+             "usage": usage}
+    return ("data: " + fixture.encode(frame) + "\n\ndata: [DONE]\n\n").encode()
+
+
+class CampaignWire:
+    """A local fault boundary in front of the existing durable relay."""
+
+    def __init__(self, output, budget, *, upstream="http://127.0.0.1:3425", submitted=0, port=0, segment=1):
+        self.output, self.limit, self.offset = output, budget, submitted
+        self.model, self.magpie = MAGPIE, True
+        self.thinking = {"type": "disabled"}
+        self.credential = "billing-" + secrets.token_urlsafe(32)
+        run.NATIVE_ENV["OPENAI_API_KEY"] = self.credential
+        self.collector = CredentialRelay(
+            upstream=upstream, credential="", model=MAGPIE, allow_unauthenticated_loopback=True,
+            max_requests=budget - submitted, max_output_tokens=OUTPUT_TOKENS, max_body_bytes=256 * 1024,
+            max_input_tokens_total=(budget - submitted) * 28000,
+            max_output_tokens_total=(budget - submitted) * OUTPUT_TOKENS,
+            upstream_timeout_secs=92, upstream_total_timeout_secs=105, max_consecutive_unknown_attempts=1,
+            trace_wire_prefix=True, ledger_identity=f"billing-{segment}-{secrets.token_hex(6)}",
+            attempt_ledger_path=output / f"attempts-{segment:02d}.jsonl",
+        )
+        self.segment = segment
+        self.phase, self.index = None, 0
+        self.script = None
+        self.select_faults = False
+        self.errors, self.rows = [], []
+        self.lock = threading.Lock()
+        self.stage_refs = ()
+        self.capture_exposure = False
+        self.wire_digests = {}
+        wire = self
+        opener = build_opener(ProxyHandler({}))
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def deliver(self, status, body, mime):
+                self.send_response(status)
+                self.send_header("Content-Type", mime)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_POST(self):
+                try:
+                    self.connection.settimeout(120)
+                    if not hmac.compare_digest(self.headers.get("Authorization", ""),
+                                               "Bearer " + wire.credential):
+                        self.deliver(401, b"", "application/json")
+                        return
+                    size = int(self.headers["Content-Length"])
+                    if not 0 < size <= 256 * 1024 or self.path != "/v1/chat/completions":
+                        raise ValueError("unexpected request envelope")
+                    body = self.rfile.read(size)
+                    request = json.loads(body)
+                    if request.get("model") != wire.model or request.get("max_tokens") != OUTPUT_TOKENS:
+                        raise ValueError("native request changed the registered model or output limit")
+                    with wire.lock:
+                        number, phase, index = wire.calls + 1, wire.phase, wire.index
+                        wire.index += 1
+                    if phase is None or wire.collector.non_retryable_unknown:
+                        raise ValueError("no active phase or prior supplier settlement unknown")
+                    messages = request.get("messages", [])
+                    tools = [m for m in messages if m.get("role") == "tool" and isinstance(m.get("content"), str)]
+                    refs = {ref for ref in wire.stage_refs if any(ref in tool["content"] for tool in tools)}
+                    if wire.capture_exposure:
+                        wire.wire_digests[number] = {m["tool_call_id"]: sha256(m["content"].encode()).hexdigest()
+                                                     for m in tools if isinstance(m.get("tool_call_id"), str)}
+                    recovery = any("MODEL TOOL CALL RECOVERY:" in item.get("content", "")
+                                   for item in messages if isinstance(item.get("content"), str))
+                    meta = {"number": number, "stage": phase, "index": index, "evidence_on_wire": sorted(refs),
+                            "serial_tools": request.get("parallel_tool_calls") is False,
+                            "format_recovery": recovery}
+                    headers = {"Content-Type": "application/json", "Authorization": "Bearer " + wire.collector.token}
+                    if admission := self.headers.get("X-Relay-Admission-Attempt"):
+                        headers["X-Relay-Admission-Attempt"] = admission
+                    target = Request(wire.collector.base_url + "/chat/completions", data=body, headers=headers)
+                    try:
+                        with opener.open(target, timeout=112) as response:
+                            payload = response.read(16 * 1024 * 1024 + 1)
+                    except HTTPError as error:
+                        self.deliver(error.code, error.read(1024 * 1024), "application/json")
+                        return
+                    if len(payload) > 16 * 1024 * 1024:
+                        raise ValueError("unexpected response size")
+                    attempt = wire.settled(number)
+                    if wire.select_faults and index in (1, 2) and attempt.get("usage"):
+                        meta["fault_id"] = FAULT_TAG + str(number)
+                        meta["supplier_response_sha256"] = sha256(payload).hexdigest()
+                        meta["supplier_finish"] = run.magpie_usage(payload)[2]
+                        payload = malformed_response(number, attempt["usage"])
+                    wire.record(meta)
+                    self.deliver(200, payload, "text/event-stream")
+                except (ValueError, OSError) as error:
+                    wire.errors.append(type(error).__name__)
+                    try:
+                        self.deliver(502, b'{"error":"campaign transport failed"}', "application/json")
+                    except OSError:
+                        pass
+
+        try:
+            self.server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        except BaseException:
+            self.collector.close()
+            raise
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def calls(self):
+        return self.offset + len(self.collector.attempts)
+
+    def settled(self, number):
+        index = number - self.offset - 1
+        cutoff = time.monotonic() + 5
+        while time.monotonic() < cutoff:
+            with self.collector.lock:
+                attempts = self.collector.attempts
+                if len(attempts) == index + 1 and attempts[index].get("state") == "completed":
+                    return dict(attempts[index])
+            time.sleep(0.02)
+        raise ValueError("supplier settlement is absent or unknown")
+
+    def begin(self, phase, refs, inject):
+        self.phase, self.stage_refs, self.select_faults = phase, tuple(refs), inject
+
+    def record(self, row):
+        with (self.output / f"forward-{self.segment:02d}.jsonl").open("a", encoding="utf8") as log:
+            log.write(fixture.encode(row) + "\n")
+        self.rows.append(row)
+
+    def settle_record(self):
+        self.collector.save_receipt(self.output / f"wire-{self.segment:02d}.json")
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+        self.collector.close()
+        self.settle_record()
+
+
+def prepare_settings(output, workspace, relay):
+    long_run.write_settings(output, workspace, relay)
+    path = output / "settings.json"
+    settings = rolling.load(path)
+    grader = output / "grader/rolling_fixture.py"
+    shutil.copyfile(rolling.__file__, grader)
+    config = settings["recipes"][0]
+    config["argv"][4] = str(grader)
+    config["revision"] = "long-2.7-rolling-1"
+    settings["environment"]["OPENAI_MAX_OUTPUT_TOKENS"] = str(OUTPUT_TOKENS)
+    fixture.save(path, settings)
+
+
+def prepared_release(workspace, output, phase, final, salt):
+    if phase <= rolling.INITIAL_STAGES:
+        return long_run.prepare_stage(workspace, phase, phase == rolling.INITIAL_STAGES, None, True)
+    profile, control = rolling.release(workspace, output / "releases", phase, salt, final=final)
+    refs = (control["id"],)
+    if final:
+        refs += (original.ORIGINAL, original.CURRENT)
+    return SimpleNamespace(instruction=RECURRING, grade=rolling.result_shape(profile, control),
+                           script=SimpleNamespace(phase=phase), answer_refs=refs, watched_refs=refs,
+                           evidence_sources=(), writable_paths=("billing.py", "adapters.json"),
+                           scripted_requests=None)
+
+
+def read_lines(path):
+    return [json.loads(text) for text in path.read_text(encoding="utf8").splitlines()]
+
+
+def verify_phase(result, stage, outbound_rows, directive_reused, picked_faults, final):
+    events = [line["event"]["event"] for line in read_lines(stage / "native.jsonl") if line["kind"] == "event"]
+    if directive_reused and any(e.get("input", {}).get("kind") == "dialogue" for e in events
+                                if e["type"] == "user_message_accepted"):
+        raise ValueError("a continuation unexpectedly created a new steering directive")
+    rows = [row for row in outbound_rows if row["stage"] == result["stage"]]
+    faults = [row for row in rows if row.get("fault_id")]
+    if not all(row["number"] <= result["requests"] for row in rows):
+        raise ValueError("request exceeds the verified checkpoint")
+    if picked_faults:
+        if len(faults) != 2 or faults[1]["number"] != faults[0]["number"] + 1:
+            raise ValueError("expected two consecutive settled injected format errors")
+        after = [row for row in rows if faults[0]["number"] < row["number"] <= faults[1]["number"] + 1]
+        warnings = sum(e["type"] == "warning" and e.get("message", "").startswith("Malformed model tool arguments")
+                       for e in events)
+        rejected = {row["fault_id"] for row in faults}
+        if warnings < 2 or len(after) != 2 or not all(x["serial_tools"] and x["format_recovery"] for x in after):
+            raise ValueError("the Runtime did not take both fresh serial recovery decisions")
+        if any(e["type"] == "tool_started" and e["call"]["id"] in rejected for e in events):
+            raise ValueError("a rejected tool call was executed")
+        result["format_recovery"] = [row["number"] for row in faults]
+    accepted_refs = {ref for row in rows for ref in row["evidence_on_wire"]}
+    if result["stage"] > rolling.INITIAL_STAGES:
+        expected = rolling.load(stage.parent / "workspace" / rolling.CONTROL)["id"]
+        if expected not in accepted_refs or expected not in result["answer"]:
+            raise ValueError("current protected control was not delivered and cited")
+    errors = long_run.answer_coverage_errors(result["answer"], result["grade"])
+    if final:
+        if not {original.ORIGINAL, original.CURRENT} <= accepted_refs:
+            errors.append("final historical and current observation contents were not both delivered")
+        errors.extend(long_run.audit_answer_errors(long_run.current_claims(result["answer"])))
+    result["answer_coverage_errors"] = errors
+    result["wire_evidence"] = sorted(accepted_refs)
+    result["cold_continuation"] = directive_reused
+    return result
+
+
+def check_holdouts(binary, output, workspace):
+    receipts = {}
+    for mode in rolling.MODES:
+        directory = output / "holdouts" / mode
+        directory.mkdir(parents=True)
+        target = directory / "workspace"
+        expected = rolling.prepare_holdout(workspace, target, mode)
+        relay = run.Relay(directory, 2)
+        try:
+            prepare_settings(directory, target, relay)
+            prepared = run.PreparedStage("Check the controlled reconciliation inputs.",
+                                         expected, long_run.CloseoutCheck(), writable_paths=(),
+                                         scripted_requests=2)
+            receipts[mode] = run.run_stage(binary, directory, target, relay, 1, False, None,
+                                           prepare=lambda *_: prepared)["grade"]
+        finally:
+            relay.close()
+    return receipts
+
+
+def accounting(output):
+    totals = {"admitted": 0, "settled": 0, "forward_observations": 0, "unresolved": [], "segments": []}
+    attempts = []
+    for ledger_path in sorted(output.glob("attempts-*.jsonl")):
+        segment = int(ledger_path.stem.rsplit("-", 1)[-1])
+        ledger = inspect_attempt_ledger(ledger_path)
+        if ledger["ledger_error"]:
+            raise ValueError(f"invalid supplier ledger in segment {segment}")
+        wire_path = output / f"wire-{segment:02d}.json"
+        forward = output / f"forward-{segment:02d}.jsonl"
+        wire = rolling.load(wire_path)["attempts"]
+        planned_limit = rolling.load(output / "manifest.json")["limit"] - totals["admitted"]
+        audited_usage(output, wire_name=wire_path.name, ledger_name=ledger_path.name, request_budget=planned_limit)
+        rows = read_lines(forward) if forward.is_file() else []
+        if [row["number"] for row in rows] != list(range(totals["admitted"] + 1, totals["admitted"] + len(rows) + 1)):
+            raise ValueError(f"forward receipt out of order in segment {segment}")
+        attempts.extend(wire)
+        totals["admitted"] += ledger["attempts_admitted"]
+        totals["settled"] += ledger["attempts_settled"]
+        totals["forward_observations"] += len(rows)
+        totals["unresolved"].extend({"segment": segment, "attempt": value}
+                                    for value in ledger["unresolved_attempts"])
+        totals["segments"].append({"segment": segment, "ledger_tip_sha256": ledger["last_sha256"],
+                                   "admitted": ledger["attempts_admitted"], "settled": ledger["attempts_settled"]})
+    totals["routes"] = route_totals({"attempts": attempts})
+    return totals
+
+
+def resume_snapshot(output, workspace):
+    manifest = rolling.load(output / "manifest.json")
+    if manifest["schema"] != SCHEMA or fixture.digest(output / "settings.json") != manifest["settings_sha256"]:
+        raise ValueError("campaign or settings identity changed")
+    if (output / "summary.json").exists() or not (output / "failure.json").is_file():
+        raise ValueError("continuation requires an orderly stopped nonterminal campaign")
+    grader_files = manifest.get("grader_files")
+    if grader_files is None:
+        # The initial recorded plan predates the explicit grader-file inventory.
+        # Its two authored grader modules already have recorded source hashes.
+        grader_files = {p.name: fixture.digest(p) for p in
+                        (Path(fixture.__file__), Path(rolling.__file__), Path(original.__file__),
+                         Path(rolling.__file__).with_name("replay_witness.py"))}
+        for name in ("rolling_fixture.py", "long_fixture.py"):
+            if grader_files[name] != manifest["files"][name]:
+                raise ValueError("initial campaign grader does not match the sealed source")
+    for name, digest in grader_files.items():
+        if fixture.digest(output / "grader" / name) != digest:
+            raise ValueError("the frozen grader changed")
+    evidence = accounting(output)
+    if (not evidence["admitted"] == evidence["settled"] == evidence["forward_observations"]
+            or evidence["unresolved"] or evidence["admitted"] >= manifest["limit"]):
+        raise ValueError("the original supplier ledger cannot authorize further requests")
+    completed = rolling.load(output / "stages.json") if (output / "stages.json").is_file() else []
+    if completed and completed[-1].get("final_stage"):
+        raise ValueError("the final stage already delivered; verify its holdouts offline")
+    phase = len(completed) + 1
+    plan_path = output / "releases" / f"plan-v{phase}.json"
+    if not plan_path.is_file():
+        raise ValueError("the stopped stage has no frozen intent")
+    plan = rolling.load(plan_path)
+    if plan["phase"] != phase or plan["protected"] != fixture.protected_hashes(workspace):
+        raise ValueError("the stopped stage inputs changed")
+    segment = evidence["segments"][-1]["segment"]
+    name = f"stage-{phase:02d}"
+    locations = [d for d in output.glob(name + "*") if d.is_dir()
+                 and (d.name == name or d.name.startswith(name + "-retry-"))]
+    locations.sort(key=lambda d: int(d.name.rsplit("-retry-", 1)[-1]) if "-retry-" in d.name else 0)
+    if not locations:
+        raise ValueError("the stopped stage has no native checkpoint")
+    replies = read_lines(locations[-1] / "native.jsonl")
+    checkpoint = next((row["value"] for row in reversed(replies)
+                       if row["kind"] == "reply" and row.get("id") == "checkpoint" and row.get("ok")), None)
+    if not checkpoint or len(checkpoint["budget_observations"]) != 1:
+        raise ValueError("the native Task checkpoint is unavailable")
+    observation = checkpoint["budget_observations"][0]
+    task, budget = observation["task_id"], observation["autonomous_budget"]
+    if not any(row["kind"] == "reply" and row.get("id") == "go" and row.get("ok")
+               and row.get("value", {}).get("task_id") == task for row in replies):
+        raise ValueError("the stopped phase was never acknowledged by the native session")
+    if (task != (completed[-1]["task_id"] if completed else task)
+            or budget["decisions_used"] != evidence["admitted"] or budget["decision_limit"] != manifest["limit"]
+            or budget["durable_receipt"]["pending_usage"] or budget["durable_receipt"]["earlier_usage_unknown"]
+            or budget["deadline_ms"] <= time.time_ns() // 1_000_000):
+        raise ValueError("the restored Task and settled supplier high-water do not agree")
+    settings = rolling.load(output / "settings.json")
+    port = urlsplit(settings["environment"]["OPENAI_BASE_URL"]).port
+    return manifest, completed, plan, segment + 1, port, task, budget
+
+
+def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resume=False):
+    workspace = output / "workspace"
+    if resume:
+        manifest, completed, pending, segment, port, task, prior = resume_snapshot(output, workspace)
+        budget, target, salt = manifest["limit"], manifest["task_target"], manifest["release_seed"]
+        submitted = prior["decisions_used"]
+    else:
+        output.mkdir(parents=True)
+        original.initialize(workspace)
+        (output / "releases").mkdir()
+        salt = secrets.token_hex(16)
+        completed, pending, task, prior = [], None, None, None
+        segment, port, submitted = 1, 0, 0
+    relay = CampaignWire(output, budget, upstream=upstream, submitted=submitted, port=port, segment=segment)
+    selected = [row["stage"] for row in completed if row.get("format_recovery")]
+    started = time.monotonic()
+    failure = output / f"failure-{segment:02d}.json"
+    try:
+        if not resume:
+            prepare_settings(output, workspace, relay)
+            publish(output / "manifest.json", {"schema": SCHEMA, "binary_sha256": fixture.digest(binary),
+                    "settings_sha256": fixture.digest(output / "settings.json"),
+                    "files": {path.name: fixture.digest(path) for path in
+                              (Path(__file__), Path(rolling.__file__), Path(original.__file__), Path(run.__file__))},
+                    "grader_files": {p.name: fixture.digest(p) for p in (output / "grader").glob("*.py")},
+                    "model": MAGPIE, "task_target": target, "limit": budget, "max_output_tokens": OUTPUT_TOKENS,
+                    "release_seed": salt, "initial_stages": original.STAGE_NAMES,
+                    "fault_plan": "two consecutive settled responses in phase two, after half target, and at final closeout"})
+        publish(output / f"segment-{segment:02d}.json", {"binary_sha256": fixture.digest(binary),
+                "forwarded_before": submitted, "initial_task_id": task, "original_deadline": (prior or {}).get("deadline_ms")})
+        for phase in range(len(completed) + 1, STAGE_LIMIT + 1):
+            previous = completed[-1] if completed else None
+            retry = 0
+            prior_budget = None
+            if pending:
+                final, inject = pending["final"], pending["inject"]
+                prepared = SimpleNamespace(**pending["prepared"], script=SimpleNamespace(phase=phase),
+                                           evidence_sources=(), scripted_requests=None)
+                continued, retry = True, segment - 1
+                prior_budget = {key: prior[key] for key in ("decisions_used", "decision_limit", "deadline_ms")}
+                pending = None
+            else:
+                final = phase > rolling.INITIAL_STAGES + len(rolling.MODES) and relay.calls >= target
+                inject = phase == 2 or final or (len(selected) == 1 and relay.calls >= target // 2)
+                prepared = prepared_release(workspace, output, phase, final, salt)
+                continued = phase > rolling.INITIAL_STAGES + 1
+                stage_plan = output / "releases" / f"plan-v{phase}.json"
+                publish(stage_plan, {"phase": phase, "task_id": task, "forwarded_before": relay.calls,
+                                     "continued": continued, "final": final, "inject": inject,
+                                     "prepared": {"instruction": prepared.instruction, "grade": prepared.grade,
+                                                  "answer_refs": prepared.answer_refs,
+                                                  "watched_refs": getattr(prepared, "watched_refs", prepared.answer_refs),
+                                                  "writable_paths": prepared.writable_paths},
+                                     "protected": fixture.protected_hashes(workspace)})
+            relay.begin(phase, prepared.answer_refs, inject)
+            stage = output / (f"stage-{phase:02d}" + (f"-retry-{retry}" if retry else ""))
+            result = run.run_stage(binary, output, workspace, relay, phase, final, task,
+                                   prepare=lambda *_: prepared, continued=continued, retry=retry,
+                                   prior_budget=prior_budget)
+            publish(stage / "native-result.json", result)
+            task = result["task_id"]
+            if previous and (result["run_id"] == previous["run_id"]
+                    or result["budget"]["deadline_ms"] != previous["budget"]["deadline_ms"]
+                    or result["snapshot_sequence"] <= previous["snapshot_sequence"]):
+                raise ValueError("cold restore did not preserve the task, deadline and progression")
+            result = verify_phase(result, stage, relay.rows, continued, inject, final)
+            result["final_stage"] = final
+            completed.append(result)
+            publish(output / "stages.json", completed)
+            if result.get("format_recovery"):
+                selected.append(phase)
+            print(f"phase={phase} forwarded={relay.calls} cold={bool(previous)} "
+                  f"faults={result.get('format_recovery', [])} answer_errors={len(result['answer_coverage_errors'])}",
+                  flush=True)
+            if final:
+                holdouts = check_holdouts(binary, output, workspace)
+                return {"schema": SCHEMA, "task_id": task, "requests": relay.calls, "stages": len(completed),
+                        "cold_restores": len(completed) - 1, "recovery_segments": segment,
+                        "format_recovery_phases": selected, "holdout": holdouts,
+                        "qualified": all(not row["answer_coverage_errors"] for row in completed),
+                        "elapsed_seconds": round(time.monotonic() - started),
+                        "final_grade": result["grade"], "final_answer": result["answer"]}
+        raise ValueError("release schedule ended before qualifying for closeout")
+    except Exception as error:
+        body = {"requests": relay.calls, "completed_phases": len(completed), "segment": segment,
+                "error": str(error), "type": type(error).__name__}
+        publish(failure, body)
+        publish(output / "failure.json", body)
+        raise
+    finally:
+        relay.close()
+        publish(output / f"accounting-{segment:02d}.json", accounting(output))
+        publish(output / "accounting.json", rolling.load(output / f"accounting-{segment:02d}.json"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--resume", action="store_true", help="resume a stopped stage with verified settled usage")
+    args = parser.parse_args()
+    output = args.out.resolve()
+    if output.is_relative_to(Path(__file__).resolve().parents[2]):
+        parser.error("use a fresh synthetic campaign directory outside the source tree")
+    result = run_campaign(args.binary.resolve(strict=True), output, upstream="http://127.0.0.1:3425",
+                          resume=args.resume)
+    settled = rolling.load(output / "accounting.json")
+    if (settled["unresolved"] or
+        not result["requests"] == settled["admitted"] == settled["settled"] == settled["forward_observations"]):
+        raise ValueError("the completed supplier ledger does not match the native Task")
+    publish(output / "summary.json", result)
+    return 0 if result["qualified"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
