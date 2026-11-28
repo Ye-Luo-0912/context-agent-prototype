@@ -124,6 +124,23 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 主题切换后，行对象自己算的笔刷要能被刷新（否则颜色停在旧主题）。
+        var brushRow = new ToolCallRow { Name = "fs.read", Target = "notes.md" };
+        var brushNotice = new NoticeRow { Text = "提示" };
+        var brushRaised = new List<string>();
+        brushRow.PropertyChanged += (_, args) => brushRaised.Add(args.PropertyName ?? string.Empty);
+        brushNotice.PropertyChanged += (_, args) => brushRaised.Add("notice:" + (args.PropertyName ?? string.Empty));
+        brushRow.RefreshThemeBrushes();
+        brushNotice.RefreshThemeBrushes();
+        var hasBaseBrush = brushRaised.Contains(nameof(ToolCallRow.SearchBackground));
+        var hasStateBrush = brushRaised.Contains(nameof(ToolCallRow.StateBrush));
+        var hasNoticeBrush = brushRaised.Contains("notice:" + nameof(NoticeRow.TextBrush));
+        report.Expect(
+            "主题切换-行笔刷可刷新",
+            hasBaseBrush && hasStateBrush && hasNoticeBrush,
+            "行对象暴露 RefreshThemeBrushes，覆盖基类与派生类自己的笔刷",
+            $"基类={hasBaseBrush}，状态笔刷={hasStateBrush}，提示行笔刷={hasNoticeBrush}");
+
         // 引用到草稿：压成一行、截断 120 字、保留原草稿，并说明"这是文本不是回复关系"。
         var quoteVm = new MainWindowViewModel(new QueuedUiDispatcher());
         quoteVm.GoalInput = "原有草稿";

@@ -196,6 +196,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         Raise(nameof(PermissionModeBrush));
         Raise(nameof(RunStateBadgeBrush));
         Raise(nameof(PruneButtonBrush));
+
+        // 行对象上的笔刷也是 C# 算的：不刷就会停在旧主题的颜色。
+        foreach (var row in Transcript)
+        {
+            row.RefreshThemeBrushes();
+        }
     }
 
     public Avalonia.Media.IBrush PermissionModeBrush => _permissionMode switch

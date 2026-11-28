@@ -63,6 +63,16 @@ public abstract class TranscriptRow : ObservableObject
         ? new Avalonia.Thickness(2, 0, 0, 0)
         : new Avalonia.Thickness(0);
 
+    /// <summary>
+    /// 主题切换后刷新 C# 算出来的笔刷（StatusPalette 依赖当前主题）。
+    /// 派生类各自 override，把本类的笔刷也带上。
+    /// </summary>
+    internal virtual void RefreshThemeBrushes()
+    {
+        Raise(nameof(SearchBackground));
+        Raise(nameof(SearchBorderBrush));
+    }
+
     private void RaiseHighlight()
     {
         Raise(nameof(SearchBackground));
@@ -144,6 +154,13 @@ public sealed class AssistantMessageRow : TranscriptRow
 /// <summary>一次工具调用：进行中 / 成功 / 失败，只跟随类型化事件更新。</summary>
 public sealed class ToolCallRow : TranscriptRow
 {
+    internal override void RefreshThemeBrushes()
+    {
+        base.RefreshThemeBrushes();
+        Raise(nameof(StateBrush));
+        Raise(nameof(LineStatBrush));
+    }
+
     private string _detail = string.Empty;
     private string _state = "运行中";
     private bool _failed;
@@ -680,6 +697,12 @@ public sealed class DayDividerRow : TranscriptRow
 /// </summary>
 public sealed class TurnSummaryRow : TranscriptRow
 {
+    internal override void RefreshThemeBrushes()
+    {
+        base.RefreshThemeBrushes();
+        Raise(nameof(OutcomeBrush));
+    }
+
     public required string DurationText { get; init; }
 
     /// <summary>本轮结束 / 本轮取消 / 本轮失败——描述回合，不声称任务完成。</summary>
@@ -967,6 +990,13 @@ public enum NoticeKind
 
 public sealed class NoticeRow : TranscriptRow
 {
+    internal override void RefreshThemeBrushes()
+    {
+        base.RefreshThemeBrushes();
+        Raise(nameof(TextBrush));
+        Raise(nameof(PanelBrush));
+    }
+
     private string _text = string.Empty;
 
     /// <summary>
