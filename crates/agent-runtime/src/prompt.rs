@@ -4096,7 +4096,7 @@ pub(crate) fn recipe_report_can_be_considered(progress: &TaskProgressView) -> bo
         })
 }
 
-fn exact_recipe_report_can_be_considered(progress: &TaskProgressView) -> bool {
+pub(crate) fn exact_recipe_report_can_be_considered(progress: &TaskProgressView) -> bool {
     recipe_report_can_be_considered(progress)
         && progress
             .verification_status

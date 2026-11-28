@@ -147,7 +147,7 @@ impl ExecutionState {
         let next = report_chars.map_or(
             "Continue from the accepted observations. Use a complete small response or scoped patch. Split long edits into bounded parts.".into(),
             |chars| format!(
-                "If the current recipe results cover the request, submit one standalone ready_for_review with final_answer. Keep the answer text around {chars} characters with the result and requested evidence. Use a small call for any remaining gap.",
+                "If the current recipe results cover the request, give a short final answer now. If the reporting tool is available, one standalone ready_for_review with final_answer is also accepted. Keep the reply around {chars} characters with the result and requested evidence. Use one small tool call if a required check is still missing.",
             ),
         );
         let used = state
@@ -157,6 +157,12 @@ impl ExecutionState {
             "MODEL OUTPUT LIMIT RECOVERY: attempt {}/{MAX_CONSECUTIVE}, recovery window {}/{MAX_WINDOW_ATTEMPTS}, task recoveries {}. The previous model response reached its output allowance and was rejected. No tool calls from that response were executed. {next} Keep the existing permissions and budgets.",
             state.consecutive, used, state.attempts
         ))
+    }
+
+    pub(crate) fn recovering_after_output_limit(&self) -> bool {
+        self.model_output_recovery
+            .as_ref()
+            .is_some_and(|state| state.consecutive > 0 && state.last_rejection.is_output_limit())
     }
 
     pub(crate) fn requests_serial_recovery_tools(&self) -> bool {

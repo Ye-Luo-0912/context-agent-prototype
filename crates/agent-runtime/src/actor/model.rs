@@ -368,6 +368,8 @@ pub(super) struct ModelRoundPlan {
     pub(super) model_round: usize,
     pub(super) turn_frame: TurnFrame,
     pub(super) retained_turn_exchanges: usize,
+    /// Undo a short closeout tail if its Context preview cannot cover an obligation.
+    pub(super) closeout_fallback_keep: Option<usize>,
     /// Local non-consuming preview passes, never provider/tool retries.
     pub(super) budget_repack_passes: u8,
     pub(super) runtime_focus: Option<agent_contracts::FocusState>,
@@ -1418,14 +1420,8 @@ impl RuntimeActor {
             &turn_frame.user_message,
         )
         .saturating_add(
-            self.model_output_preparation_note(
-                budget_progress_view.as_ref(),
-                surface_plan
-                    .specs()
-                    .iter()
-                    .any(|spec| spec.name == "task.manage"),
-            )
-            .map_or(0, |note| crate::budget::model_message_tokens(&[note])),
+            self.model_output_preparation_note(budget_progress_view.as_ref())
+                .map_or(0, |note| crate::budget::model_message_tokens(&[note])),
         );
         // Start with the extra complete exchanges that the provider's send
         // headroom can carry. Before asking Context to materialize, price the
@@ -1495,6 +1491,12 @@ impl RuntimeActor {
                 }
             }
         }
+        let closeout_fallback_keep = (retained_turn_exchanges > 2
+            && self.verified_closeout_output_retry(base_progress_view.as_ref()))
+        .then_some(retained_turn_exchanges);
+        if closeout_fallback_keep.is_some() {
+            retained_turn_exchanges = 2;
+        }
         let turn_frame_tokens = crate::budget::model_message_tokens(
             &turn_frame.checkpointed_messages(retained_turn_exchanges),
         );
@@ -1559,6 +1561,7 @@ impl RuntimeActor {
             model_round,
             turn_frame,
             retained_turn_exchanges,
+            closeout_fallback_keep,
             budget_repack_passes: 0,
             runtime_focus,
             task_view,
@@ -1584,28 +1587,10 @@ impl RuntimeActor {
     /// journal/event emission, so the actor's command lane stays live.
     pub(super) async fn continue_model_operation_after_materialize(
         &mut self,
-        plan: ModelRoundPlan,
+        mut plan: ModelRoundPlan,
         result: AgentResult<MaterializedContext>,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
-        let ModelRoundPlan {
-            turn_id,
-            model_round,
-            turn_frame,
-            retained_turn_exchanges,
-            budget_repack_passes,
-            runtime_focus,
-            task_view,
-            mut base_progress_view,
-            settlement_candidate,
-            project_settlement,
-            settlement_projection_diagnostics,
-            materialize_started,
-            output_reserve,
-            send_window,
-            mut surface_plan,
-            proof_surface_available,
-        } = plan;
         let materialized = match result {
             Ok(materialized) => materialized,
             Err(error) => {
@@ -1629,6 +1614,33 @@ impl RuntimeActor {
                 .await;
             return;
         }
+        if let Some(keep) = plan.closeout_fallback_keep.take()
+            && !materialized.required_misses.is_empty()
+        {
+            plan.retained_turn_exchanges = keep;
+            let query = self.repacked_context_query(&plan);
+            self.spawn_materialization(query, plan, op_tx);
+            return;
+        }
+        let ModelRoundPlan {
+            turn_id,
+            model_round,
+            turn_frame,
+            retained_turn_exchanges,
+            closeout_fallback_keep: _,
+            budget_repack_passes,
+            runtime_focus,
+            task_view,
+            mut base_progress_view,
+            settlement_candidate,
+            project_settlement,
+            settlement_projection_diagnostics,
+            materialize_started,
+            output_reserve,
+            send_window,
+            mut surface_plan,
+            proof_surface_available,
+        } = plan;
         let materialize_ms = materialize_started.elapsed().as_millis() as u64;
         // Runtime final guard: the engine priced the working-set content,
         // but the assembler's rendering overhead (section headers, per-item
@@ -1712,6 +1724,16 @@ impl RuntimeActor {
         // remains the engine's own heuristic while the final refusal keeps
         // its conservative margin.
         let mut packed_now = final_inputs.packed_total();
+        // A clipped closeout can retry with less background history. This is
+        // a soft target only: required evidence and the existing tool surface
+        // still have the original provider budget available.
+        let aiming_for_short_reply = materialized.required_misses.is_empty()
+            && self.verified_closeout_output_retry(progress_view.as_ref());
+        let packing_target = if aiming_for_short_reply {
+            max_input_budget.min(10_240)
+        } else {
+            max_input_budget
+        };
         // Keep the interval obligations even after their duplicate descriptors
         // leave the frame. Trimming restoration later must preserve the exact
         // coverage that justified those removals.
@@ -1738,7 +1760,7 @@ impl RuntimeActor {
             } else {
                 Default::default()
             };
-        let deferred_notes = if packed_now > max_input_budget {
+        let deferred_notes = if packed_now > packing_target {
             final_inputs.take_task_notes()
         } else {
             None
@@ -1759,11 +1781,12 @@ impl RuntimeActor {
             }
             packed_now = final_inputs.packed_total();
         }
-        let may_trim_external_refs =
-            next_budget_repack_keep(&turn_frame, retained_turn_exchanges, budget_repack_passes)
+        let may_trim_external_refs = aiming_for_short_reply
+            || next_budget_repack_keep(&turn_frame, retained_turn_exchanges, budget_repack_passes)
                 .is_none();
         let mut may_trim_restored_bodies = true;
-        while packed_now > max_input_budget {
+        while packed_now > packing_target {
+            let hard_pressure = packed_now > max_input_budget;
             // Navigation is optional exposure, not stored-body ownership.
             // Keep the engine-ranked prefix before displacing required evidence.
             if may_trim_external_refs && external_refs_kept > 0 {
@@ -1775,10 +1798,13 @@ impl RuntimeActor {
             }
             let candidate = largest_final_pack_candidate(
                 &materialized,
-                surface_plan.peek_provider_budget_omission_candidate(),
+                hard_pressure
+                    .then(|| surface_plan.peek_provider_budget_omission_candidate())
+                    .flatten(),
                 &final_inputs.actual.body_cache_stats.file_body_windows,
             );
-            if may_trim_restored_bodies
+            if hard_pressure
+                && may_trim_restored_bodies
                 && candidate.as_ref().is_none_or(|row| row.required)
                 && let Some(smaller) = final_inputs.restored_body_count().checked_sub(1)
             {
@@ -1840,6 +1866,9 @@ impl RuntimeActor {
             let Some(candidate) = candidate else {
                 break;
             };
+            if !hard_pressure && candidate.required {
+                break;
+            }
             match candidate.partition {
                 FinalPackPartition::SelectedBody => {
                     let dropped = materialized.items.remove(candidate.index);
@@ -2022,6 +2051,7 @@ impl RuntimeActor {
                 model_round,
                 turn_frame,
                 retained_turn_exchanges: next_keep,
+                closeout_fallback_keep: None,
                 budget_repack_passes: next_pass,
                 runtime_focus,
                 task_view,
@@ -2044,7 +2074,7 @@ impl RuntimeActor {
         // final frame, without displacing any retained evidence.
         let restored_notes = deferred_notes.filter(|notes| {
             final_inputs
-                .append_message_if_fits(notes, max_input_budget, |input| &mut input.context_frame)
+                .append_message_if_fits(notes, packing_target, |input| &mut input.context_frame)
         });
         if let Some(note) = self
             .state
@@ -2748,31 +2778,35 @@ impl RuntimeActor {
         if external_refs_kept < history.external.len() {
             stats.limit_external_refs(&mut input, history.external.as_slice(), external_refs_kept);
         }
-        if let Some(note) = self.model_output_preparation_note(
-            progress,
-            input
-                .tool_schemas
-                .iter()
-                .any(|spec| spec.name == "task.manage"),
-        ) {
+        if let Some(note) = self.model_output_preparation_note(progress) {
             input.current_state_frame.push(note);
         }
         (input, stats)
     }
 
+    fn verified_closeout_output_retry(&self, progress: Option<&TaskProgressView>) -> bool {
+        progress.is_some_and(crate::prompt::exact_recipe_report_can_be_considered)
+            && self
+                .state
+                .turn
+                .as_ref()
+                .is_some_and(|turn| turn.execution.recovering_after_output_limit())
+    }
+
     fn model_output_preparation_note(
         &self,
         progress: Option<&TaskProgressView>,
-        report_tool_present: bool,
     ) -> Option<agent_contracts::ModelMessage> {
         let execution = &self.state.turn.as_ref()?.execution;
         let cap = self.services.model_capabilities().max_output_tokens;
         let report_chars = (cap > 0
-            && report_tool_present
             && progress.is_some_and(crate::prompt::recipe_report_can_be_considered))
         .then_some((cap / 4).clamp(64, 2048));
         let recovery = execution.output_limit_recovery_note(report_chars);
-        let planning = if self.autonomous_enabled() && cap > 0 {
+        let planning = if self.autonomous_enabled()
+            && cap > 0
+            && !self.verified_closeout_output_retry(progress)
+        {
             let chars = (cap / 4).clamp(64, 2048);
             Some(format!(
                 "MODEL OUTPUT BUDGET max_tokens={cap} target_new_text_chars={chars} per decision. Tool JSON and response text share the output cap. For long code or reports, persist small complete parts with revision-checked edits; carry the returned revision and preserve prior content. The character target is conservative planning guidance, not a tokenizer guarantee. Clipped arguments never execute. Existing permissions and total budgets still apply."
