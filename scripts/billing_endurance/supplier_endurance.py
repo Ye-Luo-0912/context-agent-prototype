@@ -58,17 +58,20 @@ def malformed_response(number, usage):
 class CampaignWire:
     """A local fault boundary in front of the existing durable relay."""
 
-    def __init__(self, output, budget, *, upstream="http://127.0.0.1:3425", submitted=0, port=0, segment=1):
+    def __init__(self, output, budget, *, upstream="http://127.0.0.1:3425", submitted=0, port=0, segment=1,
+                 reserved_local=0, reported_output=2 * OUTPUT_TOKENS):
         self.output, self.limit, self.offset = output, budget, submitted
+        self.reserved_local = reserved_local
+        remaining = budget - submitted - reserved_local
         self.model, self.magpie = MAGPIE, True
         self.thinking = {"type": "disabled"}
         self.credential = "billing-" + secrets.token_urlsafe(32)
         run.NATIVE_ENV["OPENAI_API_KEY"] = self.credential
         self.collector = CredentialRelay(
             upstream=upstream, credential="", model=MAGPIE, allow_unauthenticated_loopback=True,
-            max_requests=budget - submitted, max_output_tokens=OUTPUT_TOKENS, max_body_bytes=256 * 1024,
-            max_input_tokens_total=(budget - submitted) * 28000,
-            max_output_tokens_total=(budget - submitted) * OUTPUT_TOKENS,
+            max_requests=remaining, max_output_tokens=OUTPUT_TOKENS, max_body_bytes=256 * 1024,
+            max_reported_output_tokens_per_request=reported_output,
+            max_input_tokens_total=remaining * 28000, max_output_tokens_total=remaining * OUTPUT_TOKENS,
             upstream_timeout_secs=92, upstream_total_timeout_secs=105, max_consecutive_unknown_attempts=1,
             trace_wire_prefix=True, ledger_identity=f"billing-{segment}-{secrets.token_hex(6)}",
             attempt_ledger_path=output / f"attempts-{segment:02d}.jsonl",
@@ -300,7 +303,9 @@ def accounting(output):
         wire_path = output / f"wire-{segment:02d}.json"
         forward = output / f"forward-{segment:02d}.jsonl"
         wire = rolling.load(wire_path)["attempts"]
-        planned_limit = rolling.load(output / "manifest.json")["limit"] - totals["admitted"]
+        segment_file = output / f"segment-{segment:02d}.json"
+        reserved = rolling.load(segment_file).get("reserved_local_decisions", 0) if segment_file.is_file() else 0
+        planned_limit = rolling.load(output / "manifest.json")["limit"] - totals["admitted"] - reserved
         audited_usage(output, wire_name=wire_path.name, ledger_name=ledger_path.name, request_budget=planned_limit)
         rows = read_lines(forward) if forward.is_file() else []
         if [row["number"] for row in rows] != list(range(totals["admitted"] + 1, totals["admitted"] + len(rows) + 1)):
@@ -317,7 +322,30 @@ def accounting(output):
     return totals
 
 
-def resume_snapshot(output, workspace):
+def proven_local_refusal(plan, terminal, attempt_receipt, budget, observed):
+    receipt = budget["durable_receipt"]
+    rejected = attempt_receipt.get("rejections", {})
+    attempts = attempt_receipt["attempts"]
+    return (
+        plan["forwarded_before"] == observed
+        and terminal["requests"] == 0
+        and terminal["failure_class"] == "provider_transport"
+        and not terminal["answers"]
+        and not terminal["relay_errors"]
+        and terminal["unknown_usage_operations"] == [receipt["last_dispatch"]]
+        and terminal["unattributed_usage_sequences"] == []
+        and terminal["run_id"] == receipt["origin"]["run_id"]
+        and attempt_receipt["relay_closed"]
+        and attempt_receipt["budget_exceeded"]
+        and not attempt_receipt["budget_unknown"]
+        and rejected == {"budget_exceeded": 1}
+        and bool(attempts)
+        and attempts[-1]["state"] == "completed"
+        and attempts[-1].get("reported_output_limit_exceeded") is True
+    )
+
+
+def resume_snapshot(output, workspace, *, retain_local_refusal=False):
     manifest = rolling.load(output / "manifest.json")
     if manifest["schema"] != SCHEMA or fixture.digest(output / "settings.json") != manifest["settings_sha256"]:
         raise ValueError("campaign or settings identity changed")
@@ -368,13 +396,25 @@ def resume_snapshot(output, workspace):
                and row.get("value", {}).get("task_id") == task for row in replies):
         raise ValueError("the stopped phase was never acknowledged by the native session")
     if (task != (completed[-1]["task_id"] if completed else task)
-            or budget["decisions_used"] != evidence["admitted"] or budget["decision_limit"] != manifest["limit"]
-            or budget["durable_receipt"]["pending_usage"] or budget["durable_receipt"]["earlier_usage_unknown"]
+            or budget["decision_limit"] != manifest["limit"]
             or budget["deadline_ms"] <= time.time_ns() // 1_000_000):
+        raise ValueError("the restored Task and original policy do not agree")
+    prior_segment = output / f"segment-{segment:02d}.json"
+    prior_gap = rolling.load(prior_segment).get("reserved_local_decisions", 0) if prior_segment.is_file() else 0
+    reserved = budget["decisions_used"] - evidence["admitted"]
+    receipt = budget["durable_receipt"]
+    if receipt["pending_usage"]:
+        boundary = locations[-1] / "terminal.json"
+        if not (retain_local_refusal and reserved == prior_gap + 1
+                and bool(prior_gap) == receipt["earlier_usage_unknown"] and boundary.is_file()
+                and proven_local_refusal(plan, rolling.load(boundary), rolling.load(output / f"wire-{segment:02d}.json"),
+                                         budget, evidence["admitted"])):
+            raise ValueError("the latest native usage cannot be reconciled with a proven local refusal")
+    elif reserved != prior_gap or bool(reserved) != receipt["earlier_usage_unknown"]:
         raise ValueError("the restored Task and settled supplier high-water do not agree")
     settings = rolling.load(output / "settings.json")
     port = urlsplit(settings["environment"]["OPENAI_BASE_URL"]).port
-    return manifest, completed, plan, segment + 1, port, task, budget, locations[-1]
+    return manifest, completed, plan, segment + 1, port, task, budget, locations[-1], reserved
 
 
 def verified_totals_settings(output):
@@ -402,13 +442,14 @@ def verified_totals_settings(output):
 
 
 def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resume=False,
-                 verified_totals=False, clarify_rolling_scope=False):
+                 verified_totals=False, clarify_rolling_scope=False, retain_local_refusal=False):
     workspace = output / "workspace"
     prior_rows = []
     if resume:
-        manifest, completed, pending, segment, port, task, prior, stopped_stage = resume_snapshot(output, workspace)
+        manifest, completed, pending, segment, port, task, prior, stopped_stage, reserved = resume_snapshot(
+            output, workspace, retain_local_refusal=retain_local_refusal)
         budget, target, salt = manifest["limit"], manifest["task_target"], manifest["release_seed"]
-        submitted = prior["decisions_used"]
+        submitted = prior["decisions_used"] - reserved
         receipts = [read_lines(path) for path in sorted(output.glob("forward-*.jsonl"))]
         prior_rows = [row for batch in receipts for row in batch]
         delivered = stopped_stage / "native-result.json"
@@ -433,15 +474,16 @@ def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resum
         if clarify_rolling_scope and (pending is None or pending["phase"] <= rolling.INITIAL_STAGES):
             raise ValueError("rolling scope clarification requires a pending release after completed migration stages")
     else:
-        if clarify_rolling_scope:
-            raise ValueError("rolling scope clarification requires an existing Task")
+        if clarify_rolling_scope or retain_local_refusal:
+            raise ValueError("the selected recovery option requires an existing Task")
         output.mkdir(parents=True)
         original.initialize(workspace)
         (output / "releases").mkdir()
         salt = secrets.token_hex(16)
         completed, pending, task, prior = [], None, None, None
-        segment, port, submitted = 1, 0, 0
-    relay = CampaignWire(output, budget, upstream=upstream, submitted=submitted, port=port, segment=segment)
+        segment, port, submitted, reserved = 1, 0, 0, 0
+    relay = CampaignWire(output, budget, upstream=upstream, submitted=submitted, port=port, segment=segment,
+                         reserved_local=reserved)
     selected = [row["stage"] for row in completed if row.get("format_recovery")]
     started = time.monotonic()
     failure = output / f"failure-{segment:02d}.json"
@@ -464,6 +506,7 @@ def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resum
             settings = verified_totals_settings(output)
         publish(output / f"segment-{segment:02d}.json", {"binary_sha256": fixture.digest(binary),
                 "forwarded_before": submitted, "initial_task_id": task,
+                "reserved_local_decisions": reserved, "reported_output_guard": 2 * OUTPUT_TOKENS,
                 "original_deadline": (prior or {}).get("deadline_ms"),
                 "settings_sha256": fixture.digest(settings), "verified_totals": verified_totals,
                 "scope_clarification": RECURRING if clarify_rolling_scope else None})
@@ -517,6 +560,7 @@ def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resum
                 holdouts = check_holdouts(binary, output, workspace)
                 return {"schema": SCHEMA, "task_id": task, "requests": relay.calls, "stages": len(completed),
                         "cold_restores": len(completed) - 1, "recovery_segments": segment,
+                        "reserved_local_decisions": reserved,
                         "format_recovery_phases": selected, "holdout": holdouts,
                         "qualified": all(not row["answer_coverage_errors"] for row in completed),
                         "elapsed_seconds": round(time.monotonic() - started),
@@ -543,13 +587,16 @@ def main():
                         help="include already validated totals in the rolling recipe receipts")
     parser.add_argument("--clarify-rolling-scope", action="store_true",
                         help="on a settled resume, steer the same Task to the active release")
+    parser.add_argument("--retain-local-refusal", action="store_true",
+                        help="keep a proven pre-forward refusal charged to the same native budget")
     args = parser.parse_args()
     output = args.out.resolve()
     if output.is_relative_to(Path(__file__).resolve().parents[2]):
         parser.error("use a fresh synthetic campaign directory outside the source tree")
     result = run_campaign(args.binary.resolve(strict=True), output, upstream="http://127.0.0.1:3425",
                           resume=args.resume, verified_totals=args.verified_totals,
-                          clarify_rolling_scope=args.clarify_rolling_scope)
+                          clarify_rolling_scope=args.clarify_rolling_scope,
+                          retain_local_refusal=args.retain_local_refusal)
     settled = rolling.load(output / "accounting.json")
     if (settled["unresolved"] or
         not result["requests"] == settled["admitted"] == settled["settled"] == settled["forward_observations"]):

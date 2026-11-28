@@ -477,9 +477,15 @@ def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, pre
     peak_rss_kib = None
 
     settings_path = settings_path or output / "settings.json"
+    reserved_local = getattr(relay, "reserved_local", 0)
+    arguments = [str(binary), f"--settings={settings_path}", "--session=billing", "--interactive-approvals"]
+    if reserved_local:
+        if task is None:
+            raise ValueError("a retained local decision requires an existing Task")
+        arguments.append(f"--resume-with-unknown-usage={task}")
     with (stage / "native.jsonl").open("w", encoding="utf8") as journal, (stage / "stderr.log").open("wb") as err:
         proc = subprocess.Popen(
-            [str(binary), f"--settings={settings_path}", "--session=billing", "--interactive-approvals"],
+            arguments,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err,
             env=NATIVE_ENV, text=True, encoding="utf8",
         )
@@ -531,7 +537,10 @@ def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, pre
                     budget = next(entry["autonomous_budget"] for entry in row["value"]["budget_observations"]
                                   if entry["task_id"] == task)
                     receipt = budget["durable_receipt"]
-                    assert not receipt["pending_usage"] and not receipt["earlier_usage_unknown"]
+                    if reserved_local:
+                        assert receipt["pending_usage"] or receipt["earlier_usage_unknown"]
+                    else:
+                        assert not receipt["pending_usage"] and not receipt["earlier_usage_unknown"]
                     assert all(budget[key] == count for key, count in prior_budget.items())
                     send("go", command)
                 elif kind == "approval_requested":
@@ -640,7 +649,7 @@ def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, pre
         assert relay.calls - first_request == prepared.scripted_requests
         assert counts["execution_verification_pass"] == 1
     budget = next(row["autonomous_budget"] for row in checkpoint["budget_observations"] if row["task_id"] == task)
-    assert budget["decisions_used"] == relay.calls and budget["decision_limit"] == relay.limit
+    assert budget["decisions_used"] == relay.calls + reserved_local and budget["decision_limit"] == relay.limit
     return {
         "stage": phase, "task_id": task, "run_id": run_id, "pid": proc.pid,
         "requests": relay.calls, "budget": budget, "checkpoint": checkpoint["artifact"],

@@ -11,7 +11,7 @@ from unittest.mock import patch
 import fixture
 import long_fixture as original
 import rolling_fixture as rolling
-from supplier_endurance import FAULT_TAG, malformed_response, verify_phase
+from supplier_endurance import FAULT_TAG, malformed_response, proven_local_refusal, verify_phase
 import verified_rolling
 
 
@@ -48,6 +48,20 @@ class SupplierEnduranceTests(unittest.TestCase):
             self.assertFalse((workspace / "feeds/v9").exists())
             self.assertEqual(rolling.load(workspace / "migration.json"), second)
             self.assertLessEqual(set(control2["sources"]), set(second["sources"]))
+
+    def test_local_refusal_cannot_stand_in_for_forwarded_or_unknown_usage(self):
+        budget = {"durable_receipt": {"last_dispatch": "local", "origin": {"run_id": "run"}}}
+        terminal = {"requests": 0, "failure_class": "provider_transport", "answers": [],
+                    "relay_errors": [], "unknown_usage_operations": ["local"],
+                    "unattributed_usage_sequences": [], "run_id": "run"}
+        receipt = {"relay_closed": True, "budget_unknown": False, "budget_exceeded": True,
+                   "rejections": {"budget_exceeded": 1},
+                   "attempts": [{"state": "completed", "reported_output_limit_exceeded": True}]}
+        plan = {"forwarded_before": 752}
+        self.assertTrue(proven_local_refusal(plan, terminal, receipt, budget, 752))
+        self.assertFalse(proven_local_refusal(plan, {**terminal, "requests": 1}, receipt, budget, 752))
+        self.assertFalse(proven_local_refusal(plan, terminal, {**receipt, "budget_unknown": True}, budget, 752))
+        self.assertFalse(proven_local_refusal(plan, terminal, receipt, budget, 753))
 
     def test_prior_control_exposure_must_match_the_same_stage_and_request_range(self):
         with TemporaryDirectory() as temp:
