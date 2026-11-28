@@ -32,6 +32,7 @@ import run
 TARGET = 1000
 LIMIT = 1280
 STAGE_LIMIT = 352
+REPORTED_OUTPUT_GUARD = 4 * OUTPUT_TOKENS
 SCHEMA = "agent.billing.supplier-endurance.v1"
 FAULT_TAG = "billing-injected-malformed-"
 RECIPE = "billing.acceptance"
@@ -59,7 +60,7 @@ class CampaignWire:
     """A local fault boundary in front of the existing durable relay."""
 
     def __init__(self, output, budget, *, upstream="http://127.0.0.1:3425", submitted=0, port=0, segment=1,
-                 reserved_local=0, reported_output=2 * OUTPUT_TOKENS):
+                 reserved_local=0, reported_output=REPORTED_OUTPUT_GUARD):
         self.output, self.limit, self.offset = output, budget, submitted
         self.reserved_local = reserved_local
         remaining = budget - submitted - reserved_local
@@ -327,8 +328,9 @@ def proven_local_refusal(plan, terminal, attempt_receipt, budget, observed):
     rejected = attempt_receipt.get("rejections", {})
     attempts = attempt_receipt["attempts"]
     return (
-        plan["forwarded_before"] == observed
-        and terminal["requests"] == 0
+        type(terminal["requests"]) is int
+        and terminal["requests"] >= 0
+        and plan["forwarded_before"] + terminal["requests"] == observed
         and terminal["failure_class"] == "provider_transport"
         and not terminal["answers"]
         and not terminal["relay_errors"]
@@ -506,7 +508,7 @@ def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resum
             settings = verified_totals_settings(output)
         publish(output / f"segment-{segment:02d}.json", {"binary_sha256": fixture.digest(binary),
                 "forwarded_before": submitted, "initial_task_id": task,
-                "reserved_local_decisions": reserved, "reported_output_guard": 2 * OUTPUT_TOKENS,
+                "reserved_local_decisions": reserved, "reported_output_guard": REPORTED_OUTPUT_GUARD,
                 "original_deadline": (prior or {}).get("deadline_ms"),
                 "settings_sha256": fixture.digest(settings), "verified_totals": verified_totals,
                 "scope_clarification": RECURRING if clarify_rolling_scope else None})

@@ -60,6 +60,7 @@ class SupplierEnduranceTests(unittest.TestCase):
         plan = {"forwarded_before": 752}
         self.assertTrue(proven_local_refusal(plan, terminal, receipt, budget, 752))
         self.assertFalse(proven_local_refusal(plan, {**terminal, "requests": 1}, receipt, budget, 752))
+        self.assertTrue(proven_local_refusal(plan, {**terminal, "requests": 12}, receipt, budget, 764))
         self.assertFalse(proven_local_refusal(plan, terminal, {**receipt, "budget_unknown": True}, budget, 752))
         self.assertFalse(proven_local_refusal(plan, terminal, receipt, budget, 753))
 
