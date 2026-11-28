@@ -1531,15 +1531,12 @@ impl RuntimeActor {
                 }
             }
         }
-        let closeout_fallback_keep = (retained_turn_exchanges > 2
-            && base_progress_view
-                .as_ref()
-                .is_some_and(crate::prompt::current_exact_ordinary_recipe_pass)
-            && self.current_verified_closeout_fact().is_some())
-        .then_some(retained_turn_exchanges);
-        if closeout_fallback_keep.is_some() {
-            retained_turn_exchanges = 2;
-        }
+        let closeout_fallback_keep = base_progress_view
+            .as_ref()
+            .filter(|progress| crate::prompt::current_exact_ordinary_recipe_pass(progress))
+            .and_then(|_| self.closeout_exchanges_to_keep(&turn_frame))
+            .filter(|&keep| keep < retained_turn_exchanges)
+            .map(|keep| std::mem::replace(&mut retained_turn_exchanges, keep));
         let turn_frame_tokens = crate::budget::model_message_tokens(
             &turn_frame.checkpointed_messages(retained_turn_exchanges),
         );
@@ -2866,6 +2863,26 @@ impl RuntimeActor {
                     .as_ref()
                     .is_some_and(|observed| observed.source_read_only)
         })
+    }
+
+    fn closeout_exchanges_to_keep(&self, frame: &TurnFrame) -> Option<usize> {
+        let reference = self
+            .current_verified_closeout_fact()?
+            .evidence_ref
+            .as_deref()?;
+        let first_receipt = frame.steps.iter().position(|step| {
+            matches!(step, TurnFrameStep::ToolResult { output, .. }
+                if output.ok && output.tool_name == "verify.run"
+                    && output.artifact_ref.as_deref() == Some(reference))
+        })?;
+        // Keep the receipt exchange and every later exchange in the model's
+        // ordinary window. Evidence it deliberately fetched during closeout
+        // should stay visible while it resolves the remaining requirements.
+        let later_exchanges = frame.steps[first_receipt + 1..]
+            .iter()
+            .filter(|step| matches!(step, TurnFrameStep::AssistantToolCalls { .. }))
+            .count();
+        Some((later_exchanges + 1).max(2))
     }
 
     /// Reopen the sealed body before shortening the optional protocol tail.
