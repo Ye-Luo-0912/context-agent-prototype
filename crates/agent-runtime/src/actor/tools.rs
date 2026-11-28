@@ -2496,6 +2496,10 @@ impl RuntimeActor {
                     .select_repair_check(&check, output, argument_digest);
             }
         }
+        if !observation.verification_pass_events.is_empty() {
+            turn.execution.record_verified_output_progress();
+            self.sync_model_output_recovery();
+        }
         Some(observation)
     }
 
