@@ -2439,7 +2439,21 @@ public partial class MainWindow : Window
                         : $"FAIL 行内「…」={(more is null ? "无" : "有")}，菜单项=[{string.Join(",", headers)}]";
                     code = ok ? 0 : 1;
                 }
-            }            else if (probe == "search-nav")
+            }            else if (probe == "search-view")
+            {
+                // 供截图：打开搜索并输入关键词，停在当前命中。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                viewModel.OpenSearch();
+                viewModel.SearchQuery = "notes";
+                this.FindControl<TextBox>("ConversationSearchBox")?.Focus();
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                result = $"PASS 搜索视图：{viewModel.SearchStatusText}，命中 {viewModel.Transcript.Count(row => row.IsSearchHit)} 行";
+                code = 0;
+            }
+            else if (probe == "search-nav")
             {
                 // 搜索取证：计数、首个自动命中、上/下跳转、无匹配、关闭清空。
                 viewModel.SeedRichSampleForProbe();

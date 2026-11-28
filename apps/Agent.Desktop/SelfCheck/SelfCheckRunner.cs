@@ -124,6 +124,31 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 当前命中要与其它命中**看得出区别**：更亮的背景 + 左侧 2px 边框。
+        var emphasisVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        emphasisVm.Transcript.Add(new AssistantMessageRow { Text = "notes 第一处" });
+        emphasisVm.Transcript.Add(new AssistantMessageRow { Text = "中间无关" });
+        emphasisVm.Transcript.Add(new AssistantMessageRow { Text = "notes 第二处" });
+        emphasisVm.OpenSearch();
+        emphasisVm.SearchQuery = "notes";
+        emphasisVm.NextSearchHit();
+        var currentRow = emphasisVm.Transcript[2];
+        var otherRow = emphasisVm.Transcript[0];
+        var backgroundsDiffer = !ReferenceEquals(currentRow.SearchBackground, otherRow.SearchBackground);
+        var borderThickness = currentRow.SearchBorderThickness.Left;
+        var statusAfterNext = emphasisVm.SearchStatusText;
+        // 关闭搜索会清标志位：先把结论取出来再关。
+        var currentIsCurrent = currentRow.IsCurrentSearchHit;
+        var otherIsCurrent = otherRow.IsCurrentSearchHit;
+        emphasisVm.CloseSearch();
+        ReleaseViewModel(emphasisVm);
+        report.Expect(
+            "搜索-当前命中与其它命中可区分",
+            currentIsCurrent && !otherIsCurrent
+            && backgroundsDiffer && borderThickness == 2 && statusAfterNext == "2/2",
+            "当前命中底色不同、左侧 2px 边框；其它命中只有暗色底",
+            $"当前={currentIsCurrent}，其它={otherIsCurrent}，底色不同={backgroundsDiffer}，边框={borderThickness}，状态={statusAfterNext}");
+
         // 会话内搜索：命中行标记、状态计数、无匹配文案（已有能力，用断言锁住）。
         var searchVm = new MainWindowViewModel(new QueuedUiDispatcher());
         searchVm.Transcript.Add(new AssistantMessageRow { Text = "notes.md 第 2 行已修改" });
