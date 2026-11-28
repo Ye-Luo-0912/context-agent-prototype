@@ -2802,7 +2802,8 @@ impl RuntimeActor {
         use tokio::io::AsyncReadExt;
 
         const MAX_RECEIPT_BYTES: u64 = 2048;
-        let execution = &self.state.turn.as_ref()?.execution;
+        let turn = self.state.turn.as_ref()?;
+        let execution = &turn.execution;
         let reference = execution
             .verifications
             .iter()
@@ -2844,8 +2845,24 @@ impl RuntimeActor {
         })
         .await
         .ok()??;
+        let current_call = turn
+            .turn_frame
+            .steps
+            .iter()
+            .rev()
+            .find_map(|step| match step {
+                agent_contracts::TurnFrameStep::ToolResult { output, .. }
+                    if output.ok
+                        && output.tool_name == "verify.run"
+                        && output.artifact_ref.as_deref() == Some(reference) =>
+                {
+                    Some(output.call_id.as_str())
+                }
+                _ => None,
+            });
+        let ids = serde_json::json!(current_call.into_iter().collect::<Vec<_>>());
         Some(ModelMessage::user(format!(
-            "CURRENT VERIFIED RECEIPT ({reference}). Observed output of the current read-only verification:\n{body}"
+            "CURRENT VERIFIED RECEIPT ({reference}). Observed output of the current read-only verification:\n{body}\nFor ready_for_review, use only these optional current-turn evidence_call_ids: {ids}. A direct user-facing reply needs no call IDs."
         )))
     }
 
