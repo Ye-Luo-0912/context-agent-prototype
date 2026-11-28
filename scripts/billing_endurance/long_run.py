@@ -74,6 +74,13 @@ OBSERVATION_ROLE = re.compile(
     r"当前(?:观察|证据|版本)?|现行(?:观察|证据)?)", re.I,
 )
 OBSERVATION_DENIAL = re.compile(r"(?:\bnot\b|不是|并非|不等于|≠)[\s:：=\x60\"*]*$", re.I)
+OBSERVATION_ROLE_SUFFIX = re.compile(
+    r"[\x60\"*\s]*(?:(?P<parenthesis>[(（])|[—–:：]|-(?=\s))"
+    r"[\x60\"*\s]*(?P<denial>not\s+|不是|并非)?[\x60\"*\s]*", re.I
+)
+OBSERVATION_LABELS_NEXT_ID = re.compile(
+    r"[\x60\"*\s]*(?:(?:[:=：]|\b(?:is|was)\b)[\x60\"*\s]*)?\bOBS-LONG-[A-Z-]+\b", re.I
+)
 
 
 def current_claims(answer):
@@ -88,9 +95,13 @@ def audit_answer_errors(clauses):
         start = 0
         for reference in OBSERVATION_ID.finditer(clause):
             labels = list(OBSERVATION_ROLE.finditer(clause, start, reference.start()))
-            suffix = re.match(r"[\x60\"*\s]*(?:\(|（)\s*(?P<denial>not\s+|不是|并非)?",
-                              clause[reference.end():], re.I)
-            label = OBSERVATION_ROLE.match(clause, reference.end() + suffix.end()) if suffix else None
+            suffix = OBSERVATION_ROLE_SUFFIX.match(clause, reference.end())
+            label = OBSERVATION_ROLE.match(clause, suffix.end()) if suffix else None
+            # A role heading directly followed by another ID labels that ID.
+            # Parenthesized annotations explicitly qualify the preceding ID.
+            if (label is not None and suffix["parenthesis"] is None
+                    and OBSERVATION_LABELS_NEXT_ID.match(clause, label.end())):
+                label = None
             if label is not None:
                 negated = bool(suffix["denial"])
                 start = label.end()
