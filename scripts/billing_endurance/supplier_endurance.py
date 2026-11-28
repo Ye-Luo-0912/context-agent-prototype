@@ -371,7 +371,32 @@ def resume_snapshot(output, workspace):
     return manifest, completed, plan, segment + 1, port, task, budget
 
 
-def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resume=False):
+def verified_totals_settings(output):
+    """Retain the original judge and print its known result after successful verification."""
+    template = Path(__file__).with_name("verified_rolling.py")
+    grader = output / "grader" / template.name
+    if grader.exists():
+        if fixture.digest(grader) != fixture.digest(template):
+            raise ValueError("the existing verified totals wrapper changed")
+    else:
+        shutil.copyfile(template, grader)
+    config = rolling.load(output / "settings.json")
+    recipe = config["recipes"][0]
+    if recipe["id"] != RECIPE or Path(recipe["argv"][4]).name != "rolling_fixture.py":
+        raise ValueError("verified totals require the original rolling acceptance")
+    recipe["argv"][4] = str(grader)
+    recipe["revision"] += "-verified-totals"
+    path = output / "settings-verified-totals.json"
+    if path.exists():
+        if rolling.load(path) != config:
+            raise ValueError("the verified totals profile changed")
+    else:
+        publish(path, config)
+    return path
+
+
+def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resume=False,
+                 verified_totals=False):
     workspace = output / "workspace"
     if resume:
         manifest, completed, pending, segment, port, task, prior = resume_snapshot(output, workspace)
@@ -399,8 +424,16 @@ def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resum
                     "model": MAGPIE, "task_target": target, "limit": budget, "max_output_tokens": OUTPUT_TOKENS,
                     "release_seed": salt, "initial_stages": original.STAGE_NAMES,
                     "fault_plan": "two consecutive settled responses in phase two, after half target, and at final closeout"})
+        settings = output / "settings.json"
+        previous_segment = output / f"segment-{segment - 1:02d}.json"
+        if resume and previous_segment.is_file() and rolling.load(previous_segment).get("verified_totals"):
+            verified_totals = True
+        if verified_totals:
+            settings = verified_totals_settings(output)
         publish(output / f"segment-{segment:02d}.json", {"binary_sha256": fixture.digest(binary),
-                "forwarded_before": submitted, "initial_task_id": task, "original_deadline": (prior or {}).get("deadline_ms")})
+                "forwarded_before": submitted, "initial_task_id": task,
+                "original_deadline": (prior or {}).get("deadline_ms"),
+                "settings_sha256": fixture.digest(settings), "verified_totals": verified_totals})
         for phase in range(len(completed) + 1, STAGE_LIMIT + 1):
             previous = completed[-1] if completed else None
             retry = 0
@@ -429,7 +462,7 @@ def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resum
             stage = output / (f"stage-{phase:02d}" + (f"-retry-{retry}" if retry else ""))
             result = run.run_stage(binary, output, workspace, relay, phase, final, task,
                                    prepare=lambda *_: prepared, continued=continued, retry=retry,
-                                   prior_budget=prior_budget)
+                                   prior_budget=prior_budget, settings_path=settings)
             publish(stage / "native-result.json", result)
             task = result["task_id"]
             if previous and (result["run_id"] == previous["run_id"]
@@ -471,12 +504,14 @@ def main():
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--resume", action="store_true", help="resume a stopped stage with verified settled usage")
+    parser.add_argument("--verified-totals", action="store_true",
+                        help="include already validated totals in the rolling recipe receipts")
     args = parser.parse_args()
     output = args.out.resolve()
     if output.is_relative_to(Path(__file__).resolve().parents[2]):
         parser.error("use a fresh synthetic campaign directory outside the source tree")
     result = run_campaign(args.binary.resolve(strict=True), output, upstream="http://127.0.0.1:3425",
-                          resume=args.resume)
+                          resume=args.resume, verified_totals=args.verified_totals)
     settled = rolling.load(output / "accounting.json")
     if (settled["unresolved"] or
         not result["requests"] == settled["admitted"] == settled["settled"] == settled["forward_observations"]):

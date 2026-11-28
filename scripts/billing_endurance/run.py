@@ -448,7 +448,7 @@ def prepare_billing_stage(workspace, phase, final_audit, task, magpie):
 
 
 def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, prepare=prepare_billing_stage,
-              continued=False, retry=0, prior_budget=None):
+              continued=False, retry=0, prior_budget=None, settings_path=None):
     if continued and task is None:
         raise ValueError("continuation requires a known Task")
     stage = output / (f"stage-{phase:02d}" + (f"-retry-{retry}" if retry else ""))
@@ -476,9 +476,10 @@ def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, pre
     startup_ms = None
     peak_rss_kib = None
 
+    settings_path = settings_path or output / "settings.json"
     with (stage / "native.jsonl").open("w", encoding="utf8") as journal, (stage / "stderr.log").open("wb") as err:
         proc = subprocess.Popen(
-            [str(binary), f"--settings={output / 'settings.json'}", "--session=billing", "--interactive-approvals"],
+            [str(binary), f"--settings={settings_path}", "--session=billing", "--interactive-approvals"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err,
             env=NATIVE_ENV, text=True, encoding="utf8",
         )

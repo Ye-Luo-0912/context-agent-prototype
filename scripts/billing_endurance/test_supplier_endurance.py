@@ -1,14 +1,18 @@
 """Check the input rotation and deliberate format faults without a supplier."""
 
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import fixture
 import long_fixture as original
 import rolling_fixture as rolling
 from supplier_endurance import FAULT_TAG, malformed_response
+import verified_rolling
 
 
 class SupplierEnduranceTests(unittest.TestCase):
@@ -44,6 +48,12 @@ class SupplierEnduranceTests(unittest.TestCase):
             self.assertFalse((workspace / "feeds/v9").exists())
             self.assertEqual(rolling.load(workspace / "migration.json"), second)
             self.assertLessEqual(set(control2["sources"]), set(second["sources"]))
+
+    def test_failed_original_grade_emits_no_verified_totals(self):
+        output = StringIO()
+        with patch.object(rolling, "main", return_value=1), redirect_stdout(output):
+            self.assertEqual(verified_rolling.main(), 1)
+        self.assertEqual(output.getvalue(), "")
 
     def test_closeout_holdout_keeps_candidate_bytes_and_rotates_request(self):
         with TemporaryDirectory() as temp:
