@@ -36,11 +36,13 @@ SCHEMA = "agent.billing.supplier-endurance.v1"
 FAULT_TAG = "billing-injected-malformed-"
 RECIPE = "billing.acceptance"
 RECURRING = (
-    "Complete the current controlled billing release. Read observations/active-release.md and the current "
-    "observations/reconciliation.json and migration.json. The operator advances these protected inputs "
-    "between continuations of this same Task. Apply the active release, preserve the original billing behavior, "
-    "verify the latest source with billing.acceptance, and deliver the current release's answer with its control ID. "
-    "You control how to investigate, verify and implement the changes."
+    "Complete the active controlled billing release on this same Task. The eight earlier migration stages "
+    "already passed their own acceptance. Their release-specific instructions and answers are historical. "
+    "Preserve the standing billing commands and behavior. Use the current protected "
+    "observations/active-release.md, observations/reconciliation.json and migration.json to establish the active scope. "
+    "The operator advances them between continuations. Choose tools to investigate, implement and verify as needed. "
+    "Run billing.acceptance for the current source. Once the current scope is covered, deliver a short user-facing "
+    "answer with the active control ID and the verified result. Cite checks by recipe and result."
 )
 
 
@@ -397,13 +399,17 @@ def verified_totals_settings(output):
 
 
 def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resume=False,
-                 verified_totals=False):
+                 verified_totals=False, clarify_rolling_scope=False):
     workspace = output / "workspace"
     if resume:
         manifest, completed, pending, segment, port, task, prior = resume_snapshot(output, workspace)
         budget, target, salt = manifest["limit"], manifest["task_target"], manifest["release_seed"]
         submitted = prior["decisions_used"]
+        if clarify_rolling_scope and pending["phase"] <= rolling.INITIAL_STAGES:
+            raise ValueError("rolling scope clarification requires completed migration stages")
     else:
+        if clarify_rolling_scope:
+            raise ValueError("rolling scope clarification requires an existing Task")
         output.mkdir(parents=True)
         original.initialize(workspace)
         (output / "releases").mkdir()
@@ -434,7 +440,8 @@ def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resum
         publish(output / f"segment-{segment:02d}.json", {"binary_sha256": fixture.digest(binary),
                 "forwarded_before": submitted, "initial_task_id": task,
                 "original_deadline": (prior or {}).get("deadline_ms"),
-                "settings_sha256": fixture.digest(settings), "verified_totals": verified_totals})
+                "settings_sha256": fixture.digest(settings), "verified_totals": verified_totals,
+                "scope_clarification": RECURRING if clarify_rolling_scope else None})
         for phase in range(len(completed) + 1, STAGE_LIMIT + 1):
             previous = completed[-1] if completed else None
             retry = 0
@@ -443,7 +450,9 @@ def run_campaign(binary, output, *, upstream, budget=LIMIT, target=TARGET, resum
                 final, inject = pending["final"], pending["inject"]
                 prepared = SimpleNamespace(**pending["prepared"], script=SimpleNamespace(phase=phase),
                                            evidence_sources=(), scripted_requests=None)
-                continued, retry = True, segment - 1
+                continued, retry = not clarify_rolling_scope, segment - 1
+                if clarify_rolling_scope:
+                    prepared.instruction = RECURRING
                 prior_budget = {key: prior[key] for key in ("decisions_used", "decision_limit", "deadline_ms")}
                 pending = None
             else:
@@ -507,12 +516,15 @@ def main():
     parser.add_argument("--resume", action="store_true", help="resume a stopped stage with verified settled usage")
     parser.add_argument("--verified-totals", action="store_true",
                         help="include already validated totals in the rolling recipe receipts")
+    parser.add_argument("--clarify-rolling-scope", action="store_true",
+                        help="on a settled resume, steer the same Task to the active release")
     args = parser.parse_args()
     output = args.out.resolve()
     if output.is_relative_to(Path(__file__).resolve().parents[2]):
         parser.error("use a fresh synthetic campaign directory outside the source tree")
     result = run_campaign(args.binary.resolve(strict=True), output, upstream="http://127.0.0.1:3425",
-                          resume=args.resume, verified_totals=args.verified_totals)
+                          resume=args.resume, verified_totals=args.verified_totals,
+                          clarify_rolling_scope=args.clarify_rolling_scope)
     settled = rolling.load(output / "accounting.json")
     if (settled["unresolved"] or
         not result["requests"] == settled["admitted"] == settled["settled"] == settled["forward_observations"]):
