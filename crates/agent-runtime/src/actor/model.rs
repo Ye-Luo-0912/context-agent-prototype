@@ -2069,6 +2069,17 @@ impl RuntimeActor {
             self.spawn_materialization(query, next_plan, op_tx);
             return;
         }
+        if aiming_for_short_reply
+            && materialized.required_misses.is_empty()
+            && let Some(note) = self.verified_closeout_receipt().await
+        {
+            if self.yield_to_steering(0, op_tx).await {
+                return;
+            }
+            final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
+                &mut input.current_state_frame
+            });
+        }
         // Packing may have removed a large optional body after temporarily
         // setting the note projection aside. Reuse only spare space in the
         // final frame, without displacing any retained evidence.
@@ -2782,6 +2793,60 @@ impl RuntimeActor {
             input.current_state_frame.push(note);
         }
         (input, stats)
+    }
+
+    /// A scoped closeout can keep the evaluated output even when the old
+    /// protocol exchange was checkpointed or a repeated probe reused its pass.
+    async fn verified_closeout_receipt(&self) -> Option<ModelMessage> {
+        use agent_contracts::{ArtifactLocator, ContentDigest};
+        use tokio::io::AsyncReadExt;
+
+        const MAX_RECEIPT_BYTES: u64 = 2048;
+        let execution = &self.state.turn.as_ref()?.execution;
+        let reference = execution
+            .verifications
+            .iter()
+            .rev()
+            .find(|fact| {
+                fact.source_tool_name == "verify.run"
+                    && execution.is_current_exact_evidence(fact)
+                    && fact
+                        .recipe_observation
+                        .as_ref()
+                        .is_some_and(|observed| observed.source_read_only)
+            })?
+            .evidence_ref
+            .as_deref()?;
+        let locator = ArtifactLocator::parse_sealed(reference).ok()?;
+        if locator.owner() != "process" {
+            return None;
+        }
+        let workspace = self.services.artifact_workspace()?;
+        let run_id = self.core.run_id();
+        let body = tokio::time::timeout(std::time::Duration::from_millis(150), async {
+            let (_, file) = workspace
+                .open_artifact_for_run(reference, run_id)
+                .await
+                .ok()?;
+            let mut bytes = Vec::new();
+            file.into_tokio()
+                .take(MAX_RECEIPT_BYTES + 1)
+                .read_to_end(&mut bytes)
+                .await
+                .ok()?;
+            if bytes.is_empty()
+                || bytes.len() as u64 > MAX_RECEIPT_BYTES
+                || locator.digest() != Some(ContentDigest::sha256_bytes(&bytes))
+            {
+                return None;
+            }
+            String::from_utf8(bytes).ok()
+        })
+        .await
+        .ok()??;
+        Some(ModelMessage::user(format!(
+            "CURRENT VERIFIED RECEIPT ({reference}). Observed output of the current read-only verification:\n{body}"
+        )))
     }
 
     fn use_compact_verified_closeout(&self, progress: Option<&TaskProgressView>) -> bool {

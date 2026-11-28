@@ -126,6 +126,7 @@ class CampaignWire:
                             "format_recovery": recovery,
                             "output_limit_recovery": b"MODEL OUTPUT LIMIT RECOVERY:" in body,
                             "compact_verified_closeout": b"CURRENT SOURCE VERIFIED." in body,
+                            "current_receipt_in_closeout": b"CURRENT VERIFIED RECEIPT (" in body,
                             "wire_bytes": len(body)}
                     headers = {"Content-Type": "application/json", "Authorization": "Bearer " + wire.collector.token}
                     if admission := self.headers.get("X-Relay-Admission-Attempt"):
