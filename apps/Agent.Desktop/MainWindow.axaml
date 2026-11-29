@@ -856,6 +856,7 @@
             </Button>
           </StackPanel>
 
+          <!-- 本地宿主连接态（设计稿 B8）：绿点 + 文字，未连接时点变灰 -->           <StackPanel Orientation="Horizontal" Spacing="6" Margin="2,0,0,2"                       AutomationProperties.AutomationId="sidebar-host-state">             <Ellipse Width="7" Height="7" VerticalAlignment="Center"                      Fill="{Binding ConnectionDotBrush}" />             <TextBlock Text="{Binding HostStateText}" FontSize="10"                        Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />           </StackPanel>
           <StackPanel DockPanel.Dock="Bottom" Margin="12,6,12,12" Spacing="6">
             <Border Background="{StaticResource SurfaceCard}" CornerRadius="10" Padding="10">
               <StackPanel Spacing="2">

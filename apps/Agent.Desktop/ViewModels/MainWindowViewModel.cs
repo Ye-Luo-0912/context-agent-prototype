@@ -730,7 +730,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     {
         1 => "帮我批准",
         2 => "完全访问",
-        _ => "请求批准",
+        _ => "逐次确认",
     };
 
 

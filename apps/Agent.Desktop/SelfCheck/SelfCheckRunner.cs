@@ -124,6 +124,26 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 输入区与侧栏：权限文案「逐次确认」、宿主连接态。
+        var chromeVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var originalPermission = chromeVm.PermissionMode;
+        chromeVm.PermissionMode = 0;
+        var permissionIdle = chromeVm.PermissionModeText;
+        // 自检会落盘偏好：跑完恢复，别改用户设置。
+        chromeVm.PermissionMode = originalPermission;
+        chromeVm.SetConnectedForTests(true);
+        var hostConnected = chromeVm.HostStateText;
+        chromeVm.SetConnectedForTests(false);
+        var hostDisconnected = chromeVm.HostStateText;
+        ReleaseViewModel(chromeVm);
+        report.Expect(
+            "输入区与侧栏-权限文案与宿主连接态",
+            permissionIdle == "逐次确认"
+            && hostConnected == "本地宿主已连接"
+            && hostDisconnected == "本地宿主未连接",
+            "默认权限文案「逐次确认」；侧栏连接态随 IsConnected 变化",
+            $"权限=\"{permissionIdle}\"，连接={hostConnected}，断开={hostDisconnected}");
+
         // 审批卡标题：按工具类别问句，工具名单独一行。
         string TitleOf(string call) => ApprovalItemViewModel.ForTitleTest(call).Title;
         var titles = new[] { TitleOf("edit.patch"), TitleOf("shell.exec"), TitleOf("fs.read"), TitleOf("web.search"), TitleOf("unknown.tool") };
