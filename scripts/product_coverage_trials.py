@@ -13,7 +13,8 @@ import product_acceptance as frozen
 import product_preservation as anchored
 from product_trial import (
     FILE_TOOLS, MAGPIE, OUTPUT_TOKENS, REQUESTS, clean_env, digest, inspect, magpie, native_profile,
-    native_turn, ordinary_project, permits_paths, provider_environment, route_totals, write_json,
+    native_turn, ordinary_project, permits_paths, provider_environment, reported_test_result,
+    route_totals, write_json,
 )
 from smoke_project_session import local_model, long_path_temp_root
 
@@ -219,6 +220,8 @@ async def format_holdout(path):
 async def run_case(binary, path, case, label, identity, operator_policy, mode, *, check_holdout=False,
                    rollout=None, compact_restored=False, compact_live=False, save_result=True,
                    before_dispatch=None):
+    if identity.get("require_test_report", False) is not case.require_test_report:
+        raise ValueError("answer test report requirement differs from the frozen trial")
     path.mkdir(parents=True)
     project = path / "source"
     initial = frozen.seed(project, case)
@@ -396,6 +399,10 @@ async def run_case(binary, path, case, label, identity, operator_policy, mode, *
             (phase["ready"] or {}).get("system_policy_sha256") == expected_pin for phase in phases
         )
         doc["passed"] = doc["passed"] and doc["policy_verified"]
+    if case.require_test_report:
+        report = reported_test_result(review or {}, project_suite)
+        doc["answer_test_report"] = report
+        doc["passed"] = doc["passed"] and report["status"] == "matches_receipt"
     if check_holdout and case.correction:
         holdout = await format_holdout(path)
         doc["format_holdout"] = holdout

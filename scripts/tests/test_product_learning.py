@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import product_learning as learning
 from freeze_native_source import checkout, fingerprint, freeze, verify, MANIFEST
-from product_trial import REQUESTS, write_json, digest, deduction_disclosure, route_totals
+from product_trial import REQUESTS, write_json, digest, deduction_disclosure, route_totals, reported_test_result
 from terminal_bench_pilot.credential_relay import (
     CredentialRelay,
     _usage_from_event,
@@ -24,6 +24,34 @@ from terminal_bench_pilot.credential_relay import (
 
 
 class LearningWorkflow(unittest.TestCase):
+    def test_reported_test_result_requires_current_native_evidence_and_current_claim(self):
+        recipe = "python.unittest"
+        check = {
+            "recipe": {"recipe_id": recipe}, "source_status": "matches_observed_inputs",
+            "passed": True, "exit_code": 0, "position": {"run_id": "run", "sequence": 166},
+        }
+        review = {
+            "delivery": "delivered", "checks": [check],
+            "answer": {"addresses_current_instruction": True, "text": ""},
+        }
+        for text, expected in [
+            ("Registered recipe python.unittest: Ran 1 test, OK, exit 0.", "matches_receipt"),
+            ("**Test result** (python.unittest):\n- Before: FAIL, exit 1.\n- After: PASS, exit 0.", "matches_receipt"),
+            ("## Test result\nRan 1 test, not OK, exit 0.", "contradicts_receipt"),
+            ("## Test result\nTests failed, exit code 1.", "contradicts_receipt"),
+            ("## Previous test result\nRan 1 test, OK, exit 0.", "report_unconfirmed"),
+            ("OK. The configuration was edited.", "report_unconfirmed"),
+            ("The tests would pass.", "report_unconfirmed"),
+        ]:
+            with self.subTest(text=text):
+                review["answer"]["text"] = text
+                self.assertEqual(reported_test_result(review, recipe)["status"], expected)
+        review["answer"]["text"] = "Ran 1 test, OK, exit 0."
+        check["source_status"] = "source_changed"
+        self.assertEqual(reported_test_result(review, recipe)["status"], "current_pass_unconfirmed")
+        review["delivery"] = "not_delivered"
+        self.assertEqual(reported_test_result(review, recipe)["status"], "delivery_unconfirmed")
+
     def test_migration_receipts_survive_directory_and_platform_changes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

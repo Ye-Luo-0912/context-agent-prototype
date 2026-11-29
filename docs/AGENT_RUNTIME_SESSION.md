@@ -52,6 +52,7 @@ agent-host --workdir D:/work/project --sessions-root D:/agent-state --search-ses
 ### 失败后审阅和继续
 
 用 `agent-session --session=review --review` 离线检查命名会话。首屏显示最近回合是否交付、最后一份已提交答复的回合和源码依据，以及下一步恢复动作。源码摘要来自该答复回合里可归属的验证观测。记录不足时显示待确认。
+同一回合内经审计的精确复用沿用原验收回执和源码摘要。答复和失败样本中的出处仍指向实际执行的那一次验收。
 
 加 `--jsonl` 可读取 `delivery`、`latest_turn`、`answer.source` 和 `continuation`。输出截断显示 `model_output_limit`，已识别的模型协议格式错误显示 `model_output_format`。存在未结算用量、未确认副作用或预算阻碍时，先按审阅提示检查。给出的续跑命令保留本次使用的显式 `--settings`，实际启动仍核验原 Task 的恢复条件。
 

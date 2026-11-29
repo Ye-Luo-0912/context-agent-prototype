@@ -10,7 +10,7 @@ use std::path::Path;
 use agent_contracts::{
     AutonomousStopReason, ContentDigest, DirectiveSource, ExecutionProcessState, RunId,
     RuntimeCommitKind, RuntimeEvent, RuntimeEventEnvelope, RuntimeFailureClass, TaskId, ToolOutput,
-    TurnId, VerificationProbe,
+    TurnId, VerificationPassEquivalence, VerificationPassEventKind, VerificationProbe,
 };
 use agent_runtime::work::{WorkTurnOutcome, WorkTurnResult};
 use agent_runtime::{RuntimeCheckpoint, TaskRecordSnapshot, TaskStatus};
@@ -556,6 +556,115 @@ fn invalidates_source(
     })
 }
 
+#[derive(PartialEq, Eq)]
+struct ExactPassIdentity<'a> {
+    arguments: &'a str,
+    verifier: &'a str,
+    anchor: u64,
+    directive: u64,
+    workspace: u64,
+}
+
+fn exact_pass_identity(
+    event: &RuntimeEvent,
+    expected: VerificationPassEventKind,
+) -> Option<ExactPassIdentity<'_>> {
+    match event {
+        RuntimeEvent::ExecutionVerificationPass {
+            kind,
+            equivalence: VerificationPassEquivalence::Exact,
+            tool_name,
+            argument_digest,
+            verification_identity,
+            anchor_revision,
+            directive_revision,
+            workspace_revision,
+        } if *kind == expected && tool_name == "verify.run" => Some(ExactPassIdentity {
+            arguments: argument_digest,
+            verifier: verification_identity,
+            anchor: *anchor_revision,
+            directive: *directive_revision,
+            workspace: *workspace_revision,
+        }),
+        _ => None,
+    }
+}
+
+/// Preserve an established same-turn source across an audited exact reuse.
+/// The caller only offers a still-current observation from its own turn.
+fn exact_reuse_of_source(
+    rows: &[RuntimeEventEnvelope],
+    index: usize,
+    observed: Position,
+    turn: TurnId,
+    directive: &DirectiveSource,
+) -> Option<()> {
+    let current = rows.get(index)?;
+    let reused_index = index.checked_sub(1)?;
+    let reused = rows.get(reused_index)?;
+    let observed_index = usize::try_from(observed.sequence.checked_sub(rows.first()?.seq)?).ok()?;
+    let recorded_index = observed_index.checked_add(1)?;
+    if recorded_index >= reused_index {
+        return None;
+    }
+    let native = rows.get(observed_index)?;
+    let recorded = rows.get(recorded_index)?;
+    if [current, reused, recorded, native]
+        .iter()
+        .any(|row| row.run_id != observed.run_id)
+        || native.seq != observed.sequence
+        || native.seq.checked_add(1) != Some(recorded.seq)
+        || reused.seq.checked_add(1) != Some(current.seq)
+    {
+        return None;
+    }
+    let RuntimeEvent::ToolFinished {
+        output: prior_output,
+        facts: Some(facts),
+    } = &native.event
+    else {
+        return None;
+    };
+    let RuntimeEvent::ToolFinished {
+        output,
+        facts: None,
+    } = &current.event
+    else {
+        return None;
+    };
+    let (_, exit_code) = verification_exit(
+        prior_output,
+        &facts.facts,
+        observed,
+        turn,
+        Some(directive.task_id),
+    )?;
+    let capture =
+        agent_contracts::ArtifactLocator::parse_sealed(prior_output.artifact_ref.as_deref()?)
+            .ok()?;
+    let origin = exact_pass_identity(&recorded.event, VerificationPassEventKind::Recorded)?;
+    let pass = exact_pass_identity(&reused.event, VerificationPassEventKind::Reused)?;
+    (facts.validate().is_ok()
+        && exit_code == 0
+        && facts.facts.verification_source_digest().is_some()
+        && output.tool_name == "verify.run"
+        && output.ok
+        && output.artifact_ref == prior_output.artifact_ref
+        && capture.run_id() == observed.run_id
+        && capture.owner() == "process"
+        && origin == pass
+        && origin.verifier.parse::<ContentDigest>().is_ok()
+        && origin.directive == directive.revision
+        && origin.arguments
+            == facts
+                .facts
+                .invocation()?
+                .identity
+                .argument_digest
+                .to_string())
+    .then_some(())
+}
+
 fn trace_lineage(
     state: &Path,
     mut cursor: Position,
@@ -646,11 +755,11 @@ impl ReviewRows {
         let mut dispatch = None;
         let mut active = None;
         let mut pending_answer = None;
-        let mut answer_source = None;
+        let mut answer_source: Option<AnswerSource> = None;
         let mut admitted_draft = None;
         let mut authored_draft = None;
         let mut ended = false;
-        for row in rows {
+        for (index, row) in rows.iter().enumerate() {
             // Legacy or interrupted success without an adjacent, attributed
             // barrier cannot carry a delivery verdict forward.
             if ended
@@ -758,7 +867,21 @@ impl ReviewRows {
                             basis_status: "unconfirmed",
                         });
                     }
-                    if invalidates_source(output, facts.as_ref().map(|row| &row.facts)) {
+                    let reuse =
+                        answer_source
+                            .as_ref()
+                            .zip(source)
+                            .is_some_and(|(evidence, directive)| {
+                                exact_reuse_of_source(
+                                    rows,
+                                    index,
+                                    evidence.position,
+                                    turn,
+                                    directive,
+                                )
+                                .is_some()
+                            });
+                    if !reuse && invalidates_source(output, facts.as_ref().map(|row| &row.facts)) {
                         answer_source = None;
                     }
                     if let Some(facts) = facts {
@@ -1366,6 +1489,120 @@ fn visible(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn requires_the_native_receipt_and_matching_exact_reuse_events() {
+        use agent_contracts::{
+            ArgumentDigest, ExecutionFactsEnvelope, ExecutionProcessOutcome, NativeInvocation,
+            OperationId, RuntimeInputId, ToolExecutionFacts, ToolOperationIdentity,
+        };
+        let run_id = RunId::new();
+        let turn_id = TurnId::new();
+        let task_id = TaskId::new();
+        let digest = ContentDigest::sha256_bytes(b"native source");
+        let arguments = ArgumentDigest::from_json(&json!({"recipe_id": "review.source"}));
+        let directive = DirectiveSource {
+            task_id,
+            input_id: RuntimeInputId::new(),
+            revision: 3,
+            digest,
+        };
+        let origin = ToolOutput {
+            call_id: "verify-first".into(),
+            tool_name: "verify.run".into(),
+            ok: true,
+            summary: "verified".into(),
+            model_content: String::new(),
+            artifact_ref: Some(format!("artifact://v1/{run_id}/process/{digest}")),
+            metadata: json!({}),
+        };
+        let facts = ToolExecutionFacts::empty()
+            .with_invocation(Some(NativeInvocation {
+                identity: ToolOperationIdentity {
+                    run_id,
+                    task_id: Some(task_id),
+                    turn_id,
+                    scope_id: None,
+                    operation_id: OperationId::new(),
+                    generation: 1,
+                    call_id: origin.call_id.clone(),
+                    tool_name: origin.tool_name.clone(),
+                    argument_digest: arguments,
+                },
+                resolved_program: "verifier".into(),
+                cwd: ".".into(),
+                paths_partial: false,
+            }))
+            .with_process_outcome(ExecutionProcessOutcome {
+                state: ExecutionProcessState::Exited,
+                exit_code: Some(0),
+                success: Some(true),
+                output_pending: false,
+            })
+            .with_verification_probe(VerificationProbe {
+                recipe_id: "review.source".into(),
+                recipe_revision: "r1".into(),
+                definition_digest: format!("sha256-{digest}"),
+            })
+            .with_verification_source_digest(Some(digest));
+        let pass = |kind| RuntimeEvent::ExecutionVerificationPass {
+            kind,
+            equivalence: VerificationPassEquivalence::Exact,
+            tool_name: "verify.run".into(),
+            argument_digest: arguments.to_string(),
+            verification_identity: digest.to_string(),
+            anchor_revision: 2,
+            directive_revision: 3,
+            workspace_revision: 4,
+        };
+        let reused = ToolOutput {
+            call_id: "verify-reuse".into(),
+            metadata: json!({"verification_pass_reused": true}),
+            ..origin.clone()
+        };
+        let mut rows = [
+            RuntimeEvent::ToolFinished {
+                output: origin,
+                facts: Some(ExecutionFactsEnvelope::new(facts)),
+            },
+            pass(VerificationPassEventKind::Recorded),
+            pass(VerificationPassEventKind::Reused),
+            RuntimeEvent::ToolFinished {
+                output: reused,
+                facts: None,
+            },
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(index, event)| RuntimeEventEnvelope {
+            run_id,
+            seq: 10 + index as u64,
+            timestamp_ms: 1,
+            event,
+        })
+        .collect::<Vec<_>>();
+        let observed = Position {
+            run_id,
+            sequence: 10,
+        };
+        assert!(exact_reuse_of_source(&rows, 3, observed, turn_id, &directive).is_some());
+        assert!(exact_reuse_of_source(&rows, 3, observed, TurnId::new(), &directive).is_none());
+        let newer = DirectiveSource {
+            revision: directive.revision + 1,
+            ..directive.clone()
+        };
+        assert!(exact_reuse_of_source(&rows, 3, observed, turn_id, &newer).is_none());
+        if let RuntimeEvent::ExecutionVerificationPass { equivalence, .. } = &mut rows[2].event {
+            *equivalence = VerificationPassEquivalence::DomainEquivalent {
+                domain_id: "review".into(),
+            };
+        }
+        assert!(exact_reuse_of_source(&rows, 3, observed, turn_id, &directive).is_none());
+        rows[2].event = RuntimeEvent::Warning {
+            message: "verification_pass_reused".into(),
+        };
+        assert!(exact_reuse_of_source(&rows, 3, observed, turn_id, &directive).is_none());
+    }
 
     fn task() -> TaskRecordSnapshot {
         serde_json::from_value(json!({

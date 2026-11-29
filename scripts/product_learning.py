@@ -928,6 +928,7 @@ def fresh_holdout(spec=None):
         or spec["module"] not in spec["files"]
         or not spec["mutants"]
         or not spec["examples"]
+        or type(spec.get("require_test_report", False)) is not bool
     ):
         raise ValueError("invalid holdout manifest")
     assertions = (
@@ -941,6 +942,7 @@ def fresh_holdout(spec=None):
         spec["files"],
         frozenset(spec["writable"]),
         assertions,
+        require_test_report=spec.get("require_test_report", False),
     ), dict(
         module=spec["module"],
         good=spec["correct"],

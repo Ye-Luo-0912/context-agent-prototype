@@ -179,9 +179,12 @@ def prepare_incident(proposal_project, path, case, kind, sample):
 
 
 def identity_for(case, project):
-    return {"instruction": case.instruction, "correction": case.correction,
+    identity = {"instruction": case.instruction, "correction": case.correction,
             "judge_sha256": digest(Path(frozen.__file__)), "case_sha256": case_fingerprint(case),
             "route": MAGPIE, "requests": REQUESTS, "output": OUTPUT_TOKENS, "inputs": frozen.seed(project, case)}
+    if case.require_test_report:
+        identity["require_test_report"] = True
+    return identity
 
 
 def rejected_rule(archive, pin):

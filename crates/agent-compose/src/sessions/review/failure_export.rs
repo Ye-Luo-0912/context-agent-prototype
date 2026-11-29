@@ -13,8 +13,8 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::{
-    FailedTurn, HistoryCoverage, NamedSession, Position, TaskWorkspaceScope, invalidates_source,
-    label, select_task, trace_lineage, verification_exit,
+    FailedTurn, HistoryCoverage, NamedSession, Position, TaskWorkspaceScope, exact_reuse_of_source,
+    invalidates_source, label, select_task, trace_lineage, verification_exit,
 };
 
 const SCHEMA: &str = "agent.session.failed_turn.v1";
@@ -260,13 +260,13 @@ fn project_failure(
 ) -> anyhow::Result<Sample> {
     let mut dispatches = HashMap::<OperationId, Dispatch>::new();
     let mut directive = None;
-    let mut source = None;
+    let mut source: Option<SourceBasis> = None;
     let mut receipts = Vec::new();
     let mut unconfirmed_verification_receipts = 0;
     let mut active = false;
     let mut unknown_starts = 0;
     let mut unknown_usage = 0;
-    for row in events {
+    for (index, row) in events.iter().enumerate() {
         let position = Position {
             run_id: row.run_id,
             sequence: row.seq,
@@ -371,6 +371,22 @@ fn project_failure(
                 }
             }
             RuntimeEvent::ToolFinished { output, facts } if active => {
+                if source
+                    .as_ref()
+                    .zip(directive.as_ref())
+                    .is_some_and(|(evidence, directive)| {
+                        exact_reuse_of_source(
+                            events,
+                            index,
+                            evidence.observed_at,
+                            terminal.turn_id,
+                            directive,
+                        )
+                        .is_some()
+                    })
+                {
+                    continue;
+                }
                 let valid = facts
                     .as_ref()
                     .filter(|row| row.validate().is_ok())

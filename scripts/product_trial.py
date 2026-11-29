@@ -8,6 +8,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 from time import monotonic
 
 from terminal_bench_pilot.credential_relay import CredentialRelay, billing_observation, cache_read_observation
@@ -25,6 +26,66 @@ def write_json(path, value):
 
 def digest(path):
     return sha256(path.read_bytes()).hexdigest()
+
+
+_TEST_CONTEXT = re.compile(r"\b(?:tests?|verification|unittest)\b")
+_TEST_EXIT = re.compile(r"\bexit(?:\s+(?:code|status))?\s*(?:[=:]\s*)?([+-]?\d{1,10})\b")
+_TEST_PASSED = re.compile(
+    r"\btests?\s+(?:passed|pass|succeeded)\b|\btest suite is green\b|"
+    r"\bran\s+\d+\s+tests?,\s*ok\b|^(?:after|current|result|status)\s*:\s*(?:pass(?:ed)?|ok)\b"
+)
+_TEST_FAILED = re.compile(
+    r"\btests?\s+(?:failed|did not pass)\b|\bnot\s+(?:ok|passed|passing)\b|"
+    r"^(?:after|current|result|status)\s*:\s*fail(?:ed)?\b"
+)
+_HISTORICAL_STATUS = re.compile(
+    r"^(?:(?:on|for|in)\s+)?(?:the\s+)?(?:before|pre[- ]edit|baseline|earlier|previous|old)\b"
+)
+_UNCONFIRMED_STATUS = re.compile(r"\b(?:if|expected|would|should|will|not run|did not run|not exit)\b")
+
+
+def reported_test_result(review, recipe):
+    """Match a committed test report to the current native passing receipt."""
+    answer = review.get("answer") or {}
+    if review.get("delivery") != "delivered" or answer.get("addresses_current_instruction") is not True:
+        return {"status": "delivery_unconfirmed"}
+    receipts = [
+        row for row in review.get("checks", [])
+        if row["recipe"]["recipe_id"] == recipe
+        and row["source_status"] == "matches_observed_inputs"
+        and row["passed"] is True
+        and type(row.get("exit_code")) is int and row["exit_code"] == 0
+    ]
+    if len(receipts) != 1:
+        return {"status": "current_pass_unconfirmed"}
+
+    in_results = False
+    historical_section = False
+    fenced = False
+    statuses = set()
+    for raw in answer.get("text", "").splitlines():
+        if raw.lstrip().startswith(("\u0060" * 3, "~~~")):
+            fenced = not fenced
+            continue
+        if fenced or raw.lstrip().startswith(">"):
+            continue
+        line = raw.lower().replace("\u0060", "").replace("*", "").strip(" \t-")
+        contextual = bool(_TEST_CONTEXT.search(line)) or recipe.lower() in line
+        if line.startswith("#") or (line.endswith(":") and contextual):
+            historical_section = bool(_HISTORICAL_STATUS.match(line.lstrip("# ")))
+            in_results = contextual
+        if historical_section or _HISTORICAL_STATUS.match(line) or _UNCONFIRMED_STATUS.search(line):
+            continue
+        if not (in_results or contextual):
+            continue
+        statuses.update(int(m.group(1)) == 0 for m in _TEST_EXIT.finditer(line))
+        if _TEST_FAILED.search(line):
+            statuses.add(False)
+        if _TEST_PASSED.search(line):
+            statuses.add(True)
+    status = ("contradicts_receipt" if False in statuses else
+              "matches_receipt" if True in statuses else "report_unconfirmed")
+    return {"status": status, "recipe": recipe, "receipt": receipts[0]["position"], "exit_code": 0}
 
 
 def clean_env():
