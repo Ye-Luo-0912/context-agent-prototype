@@ -97,7 +97,7 @@ fn closeout_surfaces_small_complete_receipts_even_when_already_visible() {
             current_call: Some("current-pass".into()),
             reported: None,
         };
-        let note = receipt.message(&turn);
+        let note = receipt.message(&turn, None);
         let body = receipt.body.as_deref().unwrap();
         assert_eq!(note.role, agent_contracts::ModelRole::User);
         assert_eq!(note.content.contains(body.trim_end()), inline);
@@ -126,7 +126,7 @@ fn closeout_keeps_a_reference_when_the_capture_is_not_inlined() {
             ..Default::default()
         }),
     };
-    let note = receipt.message(&TurnFrame::new("Report on the current release."));
+    let note = receipt.message(&TurnFrame::new("Report on the current release."), None);
     assert!(note.content.contains(reference));
     assert!(note.content.contains("revision 3"));
     assert!(note.content.contains("exit code 0"));
@@ -137,6 +137,65 @@ fn closeout_keeps_a_reference_when_the_capture_is_not_inlined() {
             .content
             .contains("Observed read-only verification output:")
     );
+}
+
+#[test]
+fn closeout_mentions_a_real_recent_refusal_across_reads_and_expires_on_write() {
+    use agent_contracts::{
+        ApprovalRefusalKind, ApprovalRefusalObservation, RuntimeDiagnosis, ToolFailureClass,
+    };
+
+    let mut turn = TurnFrame::new("Report the checks.");
+    let denied = ToolOutput {
+        call_id: "refusal".into(),
+        tool_name: "fs.write".into(),
+        ok: false,
+        summary: "refused".into(),
+        model_content: "approval denied".into(),
+        artifact_ref: None,
+        metadata: serde_json::json!({"approval_refusal": true}),
+    };
+    let read_only = ToolExecutionFacts::empty().with_mutation_bound(false);
+    push_exchange(&mut turn, denied.clone(), read_only.clone());
+    assert!(closeout_refusal(&turn).is_none());
+    push_exchange(
+        &mut turn,
+        denied,
+        read_only
+            .clone()
+            .with_failure(RuntimeDiagnosis {
+                class: ToolFailureClass::ApprovalDenied,
+                hint: String::new(),
+            })
+            .with_approval_refusal(ApprovalRefusalObservation {
+                kind: ApprovalRefusalKind::PolicyDenied,
+                write_target: Some("tests/report.py".into()),
+                write_batch: None,
+            }),
+    );
+    for name in ["capability.manage", "fs.read", "verify.run"] {
+        push_exchange(
+            &mut turn,
+            ToolOutput {
+                call_id: name.into(),
+                tool_name: name.into(),
+                ok: true,
+                summary: "observed".into(),
+                model_content: String::new(),
+                artifact_ref: None,
+                metadata: serde_json::json!({}),
+            },
+            read_only.clone(),
+        );
+    }
+    let refusal = closeout_refusal(&turn).unwrap();
+    assert!(refusal.contains("\"fs.write\" for \"tests/report.py\" was refused before dispatch"));
+    assert!(refusal.contains("requires fresh authorization"));
+    assert!(refusal.contains("use an authorized observation"));
+
+    let (mut changed, _) = complete_edit_turn();
+    turn.steps.append(&mut changed.steps);
+    assert!(closeout_refusal(&turn).is_none());
 }
 
 fn assemble(

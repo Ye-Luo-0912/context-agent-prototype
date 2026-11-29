@@ -476,6 +476,55 @@ struct VerifiedCloseoutReceipt {
     reported: Option<agent_contracts::ReportedValidation>,
 }
 
+/// Carry a recent Core decision alongside the current observed receipt. A
+/// later read or a different tool spelling does not settle an earlier refusal.
+fn closeout_refusal(frame: &TurnFrame) -> Option<String> {
+    use agent_contracts::{ApprovalRefusalKind, ToolFailureClass};
+
+    let results = frame.steps.iter().rev().filter_map(|step| {
+        if let TurnFrameStep::ToolResult { output, facts, .. } = step {
+            Some((output, facts.as_deref()))
+        } else {
+            None
+        }
+    });
+    for (output, facts) in results.take(8) {
+        let Some(facts) = facts else { continue };
+        if facts.may_mutate_workspace() == Some(true) {
+            break;
+        }
+        if output.ok
+            || facts.may_mutate_workspace() != Some(false)
+            || output.tool_name.len() > 64
+            || output.tool_name.chars().any(char::is_control)
+            || !facts
+                .failure_diagnosis()
+                .is_some_and(|reason| reason.class == ToolFailureClass::ApprovalDenied)
+        {
+            continue;
+        }
+        let Some(refusal) = facts.approval_refusal() else {
+            continue;
+        };
+        let tool = serde_json::json!(output.tool_name);
+        let target = refusal
+            .write_target
+            .as_ref()
+            .filter(|path| path.len() <= 100)
+            .map_or_else(String::new, |path| {
+                format!(" for {}", serde_json::json!(path))
+            });
+        let decision = match refusal.kind {
+            ApprovalRefusalKind::PolicyDenied => "was refused",
+            ApprovalRefusalKind::CheckFailed => "could not be authorized",
+        };
+        return Some(format!(
+            "\nRecent call to {tool}{target} {decision} before dispatch. Repeating the same effect through another tool or path requires fresh authorization. If a requirement is still open, use an authorized observation that answers it, or ask for the needed permission."
+        ));
+    }
+    None
+}
+
 fn closeout_result<'a>(
     step: &'a TurnFrameStep,
     fact: &crate::execution::VerificationFact,
@@ -495,7 +544,7 @@ fn closeout_result<'a>(
 }
 
 impl VerifiedCloseoutReceipt {
-    fn message(&self, packed_turn: &TurnFrame) -> ModelMessage {
+    fn message(&self, packed_turn: &TurnFrame, refusal: Option<&str>) -> ModelMessage {
         // Keep a small receipt's facts next to the delivery decision. Earlier
         // protocol messages still carry the same bytes for cache reuse.
         const MAX_INLINE_RECEIPT_BYTES: usize = 768;
@@ -531,8 +580,9 @@ impl VerifiedCloseoutReceipt {
         let recipe_id = serde_json::json!(&self.recipe_id);
         let revision = serde_json::json!(&self.revision);
         let ids = serde_json::json!(self.current_call.iter().collect::<Vec<_>>());
+        let refusal = refusal.unwrap_or_default();
         ModelMessage::user(format!(
-            "CURRENT VERIFIED RECEIPT ({reference}). Recipe {recipe_id} @ {revision} passed on current workspace revision {} (read-only, exit code 0).\n{output}\nReuse the verified values and units directly for covered claims. If the remaining requirements are covered, give the user the result. Choose any applicable tool for a concrete gap, such as a missing historical observation. A source edit requires verification on the new version. To report through task.manage, use an execution_disposition object with kind ready_for_review and only these optional current-turn evidence_call_ids: {ids}. A direct reply needs no call IDs.",
+            "CURRENT VERIFIED RECEIPT ({reference}). Recipe {recipe_id} @ {revision} passed on current workspace revision {} (read-only, exit code 0).\n{output}\nUse this receipt to report the verified values and units. If it covers the remaining requirements, give the user the result. Choose an applicable tool for a concrete gap, such as a missing historical observation. Run a fresh check when its inputs changed or you need a measurement this receipt did not establish. To report through task.manage, use an execution_disposition object with kind ready_for_review and only these optional current-turn evidence_call_ids: {ids}. A direct reply needs no call IDs.{refusal}",
             self.workspace_revision,
         ))
     }
@@ -1687,11 +1737,9 @@ impl RuntimeActor {
             return;
         }
         let verified_closeout = if materialized.required_misses.is_empty()
-            && let Some(progress) = plan
-                .base_progress_view
-                .as_ref()
-                .filter(|progress| crate::prompt::current_exact_ordinary_recipe_pass(progress))
-        {
+            && let Some(progress) = plan.base_progress_view.as_ref().filter(|progress| {
+                crate::prompt::ordinary_closeout_receipt_recipe(progress).is_some()
+            }) {
             let receipt = self.verified_closeout_receipt(progress).await;
             if self.yield_to_steering(0, op_tx).await {
                 return;
@@ -2159,15 +2207,24 @@ impl RuntimeActor {
             return;
         }
         if materialized.required_misses.is_empty()
-            && progress_view
-                .as_ref()
-                .is_some_and(crate::prompt::current_exact_ordinary_recipe_pass)
             && let Some(receipt) = verified_closeout
+            && progress_view.as_ref().is_some_and(|progress| {
+                crate::prompt::ordinary_closeout_receipt_recipe(progress).is_some_and(|row| {
+                    row.recipe_id == receipt.recipe_id && row.revision == receipt.revision
+                })
+            })
         {
-            let note = receipt.message(&final_inputs.actual.input.turn_frame);
-            final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
+            let refusal = closeout_refusal(&turn_frame);
+            let note = receipt.message(&final_inputs.actual.input.turn_frame, refusal.as_deref());
+            let placed = final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
                 &mut input.current_state_frame
             });
+            if !placed && refusal.is_some() {
+                let receipt_only = receipt.message(&final_inputs.actual.input.turn_frame, None);
+                final_inputs.append_message_if_fits(&receipt_only, max_input_budget, |input| {
+                    &mut input.current_state_frame
+                });
+            }
         }
         // Packing may have removed a large optional body after temporarily
         // setting the note projection aside. Reuse only spare space in the
@@ -2887,17 +2944,26 @@ impl RuntimeActor {
         &self,
         progress: &TaskProgressView,
     ) -> Option<&crate::execution::VerificationFact> {
-        let row = crate::prompt::ordinary_exact_receipt_recipe(progress)?;
+        let row = crate::prompt::ordinary_closeout_receipt_recipe(progress)?;
         let execution = &self.state.turn.as_ref()?.execution;
         let fact = execution.latest_recipe_fact(&row.recipe_id)?;
-        (fact.evidence_ref.is_some()
-            && execution.is_current_exact_evidence(fact)
-            && fact.recipe_observation.as_ref().is_some_and(|observed| {
-                observed.exited
-                    && observed.source_read_only
-                    && observed.probe.recipe_revision == row.revision
-            }))
-        .then_some(fact)
+        let observed = fact.recipe_observation.as_deref()?;
+        let current = if row.current_exact_pass {
+            execution.is_current_exact_evidence(fact)
+        } else {
+            // A read-only native receipt can describe what actually ran on
+            // these inputs. It is not an exact dispatch-reuse identity.
+            execution.verification_fact_basis_is_current(fact)
+                && observed.source_digest.is_some()
+                && fact.observation_window_ms.is_some()
+        };
+        (current
+            && fact.ok
+            && fact.evidence_ref.is_some()
+            && observed.exited
+            && observed.source_read_only
+            && observed.probe.recipe_revision == row.revision)
+            .then_some(fact)
     }
 
     fn closeout_exchanges_to_keep(
@@ -2942,7 +3008,9 @@ impl RuntimeActor {
         const MAX_RECEIPT_BYTES: u64 = 2048;
         let turn = self.state.turn.as_ref()?;
         let fact = self.current_verified_closeout_fact(progress)?;
-        let recipe = &fact.recipe_observation.as_ref()?.probe;
+        let observed = fact.recipe_observation.as_deref()?;
+        let recipe = &observed.probe;
+        let selected = crate::prompt::ordinary_closeout_receipt_recipe(progress)?;
         let reference = fact.evidence_ref.as_deref()?;
         let locator = ArtifactLocator::parse_sealed(reference).ok()?;
         if locator.owner() != "process" {
@@ -2951,6 +3019,18 @@ impl RuntimeActor {
         let workspace = self.services.artifact_workspace()?;
         let run_id = self.core.run_id();
         let body = tokio::time::timeout(std::time::Duration::from_millis(150), async {
+            if !selected.current_exact_pass {
+                let root = workspace.root().to_owned();
+                let current = tokio::task::spawn_blocking(move || {
+                    agent_workspace::Workspace::project_source_digest(&root)
+                })
+                .await
+                .ok()?
+                .ok()?;
+                if observed.source_digest != Some(current) {
+                    return None;
+                }
+            }
             let (_, file) = workspace
                 .open_artifact_for_run(reference, run_id)
                 .await
