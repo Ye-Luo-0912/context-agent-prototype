@@ -15,7 +15,7 @@ import product_acceptance as frozen
 from product_coverage_trials import FORMAT_HOLDOUT, run_case, validate_reference
 from product_trial import (
     FILE_TOOLS, MAGPIE, OUTPUT_TOKENS, REQUESTS, clean_env, deduction_disclosure, digest, inspect, magpie, native_turn,
-    ordinary_project, permits_paths, provider_environment, route_totals, write_json,
+    ordinary_project, permits_paths, provider_environment, requests_by_verification, route_totals, write_json,
 )
 from terminal_bench_pilot.credential_relay import billing_observation
 from terminal_bench_pilot.credential_relay import inspect_attempt_ledger
@@ -569,6 +569,7 @@ def audited_usage(path, *, wire_name="wire.json", ledger_name="attempts.jsonl", 
         if (
             observed["attempt"] != recorded["attempt"]
             or observed["request_sha256"] != recorded["request_sha256"]
+            or observed.get("admitted_at_ms") != recorded.get("admitted_at_ms")
             or (observed["state"] == "completed") != (recorded["state"] == "completed")
         ):
             raise ValueError(f"wire receipt disagrees with the ledger at {path.name}")
@@ -612,6 +613,10 @@ async def ordinary_case(binary, root, slot, case, label, identity, versions, wit
     row["requested_user_input"] = row["autonomous_stop"] == "model_needs_user_input"
     active = read_phase(path / "resumed") if row["recovered_with_correction"] else first
     events = first + active if row["recovered_with_correction"] else first
+    if case.assertions:
+        row["requests_by_verification"] = requests_by_verification(
+            events, review, read_json(path / "wire.json"), "node.test.npm",
+        )
     reviews = Counter(e["event"]["turn_id"] for e in events if e["event"]["type"] == "autonomous_execution_reviewed")
     row["repeat_reviews"] = sum(count - 1 for count in reviews.values())
     assert sum(reviews.values()) == row["final_reviews"]
@@ -629,6 +634,31 @@ async def ordinary_case(binary, root, slot, case, label, identity, versions, wit
     else:
         learning.seal_score(root, path, row)
     return row
+
+
+def paired_verification_requests(rows):
+    """Compare request counts on the same successful, attributable tasks."""
+    pairs = {}
+    for row in rows:
+        pairs.setdefault(row["slot"], {})[row["arm"]] = row
+    matched = []
+    unconfirmed = []
+    counts = {}
+    for slot, pair in sorted(pairs.items()):
+        if set(pair) != {"baseline", "candidate"} or not all(r.get("qualified") for r in pair.values()):
+            continue
+        splits = {arm: row.get("requests_by_verification") for arm, row in pair.items()}
+        if all(split is None for split in splits.values()):
+            continue
+        if any((split or {}).get("status") != "observed" for split in splits.values()):
+            unconfirmed.append(slot)
+            continue
+        matched.append(slot)
+        for arm, split in splits.items():
+            segments = counts.setdefault(arm, {})
+            for name, phase in split["phases"].items():
+                segments[name] = segments.get(name, 0) + phase["requests"]
+    return {"matched_pairs": matched, "unconfirmed_pairs": unconfirmed, "requests": counts}
 
 
 def promotion(rows, schedule, meters):
@@ -944,6 +974,7 @@ async def ordinary_iteration(binary, root, reference, literal_path, fallback_pat
     meters = {arm: cost_vectors([r for r in rows if r["arm"] == arm and "routes" in r])
               for arm in ("baseline", "candidate")}
     result = {**promotion(rows, design["schedule"], meters), "totals": totals, "proposal": proposal_meter,
+              "paired_verification_requests": paired_verification_requests(rows),
               "policy_sha256": policy_sha, "policy_versions": versions, "design_sha256": design_sha}
     if migration:
         result.update(migration=transfer,three_rounds_admitted=True)

@@ -1,4 +1,5 @@
 import asyncio
+from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -14,7 +15,11 @@ from unittest.mock import AsyncMock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import product_learning as learning
 from freeze_native_source import checkout, fingerprint, freeze, verify, MANIFEST
-from product_trial import REQUESTS, write_json, digest, deduction_disclosure, route_totals, reported_test_result
+from product_strategy_trials import paired_verification_requests
+from product_trial import (
+    REQUESTS, deduction_disclosure, digest, reported_test_result, requests_by_verification,
+    route_totals, write_json,
+)
 from terminal_bench_pilot.credential_relay import (
     CredentialRelay,
     _usage_from_event,
@@ -51,6 +56,136 @@ class LearningWorkflow(unittest.TestCase):
         self.assertEqual(reported_test_result(review, recipe)["status"], "current_pass_unconfirmed")
         review["delivery"] = "not_delivered"
         self.assertEqual(reported_test_result(review, recipe)["status"], "delivery_unconfirmed")
+
+    def test_partition_requests_at_first_surviving_native_pass_on_a_resumed_task(self):
+        rows, attempts = [], []
+        counts = {}
+        recipe = {"recipe_id": "python.unittest", "recipe_revision": "v1", "definition_digest": "definition"}
+        directive = {"task_id": "task", "input_id": "current", "revision": 2, "digest": "directive"}
+
+        def event(run, event_type, **data):
+            counts[run] = counts.get(run, 0) + 1
+            position = {"run_id": run, "sequence": counts[run]}
+            rows.append({"run_id": run, "seq": counts[run], "timestamp_ms": 10 * len(rows),
+                         "event": {"type": event_type, **data}})
+            return position
+
+        def forward(run, turn):
+            n = len(attempts) + 1
+            attempt = {"operation_id": f"op-{n}", "number": 1, "generation": 1,
+                       "task_id": "task", "turn_id": turn}
+            event(run, "model_attempt", attempt=attempt, state={"kind": "admitted"})
+            at = rows[-1]["timestamp_ms"] + 1
+            event(run, "model_attempt", attempt=attempt, state={
+                "kind": "settled", "usage": {"input_tokens": 100, "output_tokens": 11},
+            })
+            attempts.append({
+                "attempt": n, "admitted_at_ms": at, "state": "completed", "cache_read": {},
+                "usage": {"prompt_tokens": 100, "completion_tokens": 11, "credit": "0.1",
+                          "cached_input_tokens": 0, "prompt_tokens_details": {"cached_tokens": 60}},
+            })
+
+        def verify(call, success=True, arguments="full-project"):
+            return event("new", "tool_finished",
+                         output={"tool_name": "verify.run", "ok": success, "call_id": call, "artifact_ref": call},
+                         facts={"version": 1, "facts": {
+                             "invocation": {"identity": {
+                                 "run_id": "new", "task_id": "task", "turn_id": "turn",
+                                 "call_id": call, "tool_name": "verify.run", "argument_digest": arguments,
+                             }},
+                             "verification_probe": recipe, "verification_source_digest": "current-tree",
+                             "process_outcome": {"state": "exited", "success": success,
+                                                 "output_pending": False, "exit_code": 0 if success else 1},
+                         }})
+
+        forward("old", "old-turn")
+        forward("new", "turn")
+        verify("before-write")
+        forward("new", "turn")
+        event("new", "tool_finished", output={"tool_name": "edit.patch"},
+              facts={"version": 1, "facts": {"may_mutate_workspace": True}})
+        after_write = verify("before-failure")
+        failure = verify("confirmed-failure", success=False)
+        forward("new", "turn")
+        first = verify("first")
+        forward("new", "turn")
+        verify("exploratory-failure", success=False, arguments="exploratory")
+        event("new", "tool_finished", output={"tool_name": "verify.run", "ok": True, "call_id": "reuse"}, facts=None)
+        forward("new", "turn")
+        latest = verify("latest")
+        forward("new", "turn")
+        delivery = event("new", "runtime_commit_barrier", kind="turn")
+
+        review = {
+            "task_id": "task", "delivery": "delivered",
+            "answer": {"addresses_current_instruction": True, "position": delivery,
+                       "turn_id": "turn", "directive": directive},
+            "checks": [{"recipe": recipe, "passed": True, "exit_code": 0, "position": latest,
+                        "source_digest": "current-tree", "source_status": "matches_observed_inputs",
+                        "directive": directive, "call_id": "latest", "artifact": "latest"}],
+        }
+        wire = {"attempts": attempts, "relay_closed": True, "active_calls": 0}
+        report = requests_by_verification(rows, review, wire, recipe["recipe_id"])
+        self.assertEqual(report["status"], "observed")
+        self.assertEqual(report["first_pass"], first)
+        phases = report["phases"]
+        self.assertEqual({name: data["requests"] for name, data in phases.items()},
+                         {"earlier_turns": 1, "through_acceptance": 3, "acceptance_to_delivery": 3})
+        to_delivery = phases["acceptance_to_delivery"]
+        self.assertEqual(to_delivery["routes"]["workbuddy"]["credit"], "0.3")
+        self.assertEqual(to_delivery["routes"]["workbuddy"]["cache_conflicts"], 3)
+        self.assertEqual(to_delivery["deduction_disclosure"]["amount_reported"], 3)
+
+        without_failure = deepcopy(rows)
+        next(row for row in without_failure if row["run_id"] == "new"
+             and row["seq"] == failure["sequence"])["event"]["facts"] = None
+        report = requests_by_verification(without_failure, review, wire, recipe["recipe_id"])
+        self.assertEqual(report["first_pass"], after_write)
+
+        for fault, expected in [
+            ("missing_event", "native_history_unconfirmed"),
+            ("synthetic_latest", "current_pass_unconfirmed"),
+            ("changed_source", "current_pass_unconfirmed"),
+            ("other_directive", "current_pass_unconfirmed"),
+            ("unmatched_attempt", "attempt_mapping_unconfirmed"),
+            ("unsettled_attempt", "attempt_mapping_unconfirmed"),
+            ("no_answer", "delivery_unconfirmed"),
+        ]:
+            with self.subTest(fault=fault):
+                events, reported, ledger = deepcopy((rows, review, wire))
+                if fault == "missing_event":
+                    del events[2]
+                elif fault == "synthetic_latest":
+                    events[-4]["event"]["facts"] = None
+                elif fault == "changed_source":
+                    reported["checks"][0]["source_status"] = "source_changed"
+                elif fault == "other_directive":
+                    reported["answer"]["directive"] = {**directive, "revision": 3}
+                elif fault == "unmatched_attempt":
+                    ledger["attempts"][2]["admitted_at_ms"] = -1
+                elif fault == "unsettled_attempt":
+                    ledger["attempts"][2]["state"] = "usage_unknown"
+                else:
+                    reported["delivery"] = "not_delivered"
+                actual = requests_by_verification(events, reported, ledger, recipe["recipe_id"])
+                self.assertEqual(actual, {"status": expected})
+
+    def test_paired_request_counts_require_both_qualified_and_attributable_arms(self):
+        rows = []
+        for slot in ("both", "legacy", "unqualified", "invalid"):
+            for arm, count in (("baseline", 2), ("candidate", 3)):
+                row = {"slot": slot, "arm": arm, "qualified": slot != "unqualified" or arm == "baseline"}
+                if slot != "legacy":
+                    split = {"status": "observed", "phases": {"acceptance_to_delivery": {"requests": count}}}
+                    row["requests_by_verification"] = (
+                        {"status": "current_pass_unconfirmed"} if slot == "invalid" and arm == "candidate" else split
+                    )
+                rows.append(row)
+        self.assertEqual(paired_verification_requests(rows), {
+            "matched_pairs": ["both"], "unconfirmed_pairs": ["invalid"],
+            "requests": {"baseline": {"acceptance_to_delivery": 2},
+                         "candidate": {"acceptance_to_delivery": 3}},
+        })
 
     def test_migration_receipts_survive_directory_and_platform_changes(self):
         with tempfile.TemporaryDirectory() as tmp:
