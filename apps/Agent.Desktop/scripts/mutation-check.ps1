@@ -162,7 +162,7 @@ $mutations = @(
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Composer.cs'
         原文 = '        GoalInput = quoted + GoalInput;'
         改成 = '        GoalInput = GoalInput;'
-        期望失败 = '引用到草稿-格式与说明'
+        期望失败 = '引用到草稿-纯文本与段落'
     }
     [pscustomobject]@{
         名称 = '窄窗口让位'
