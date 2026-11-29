@@ -478,8 +478,16 @@ struct VerifiedCloseoutReceipt {
 
 /// Carry a recent Core decision alongside the current observed receipt. A
 /// later read or a different tool spelling does not settle an earlier refusal.
-fn closeout_refusal(frame: &TurnFrame) -> Option<String> {
+fn closeout_refusal(
+    frame: &TurnFrame,
+    last_result: Option<&agent_contracts::DecisionResultView>,
+    workspace_revision: u64,
+) -> Option<String> {
     use agent_contracts::{ApprovalRefusalKind, ToolFailureClass};
+
+    const ADVICE: &str = "Repeating the same effect through another tool or path requires fresh authorization. If a requirement is still open, use an authorized observation that answers it, or ask for the needed permission.";
+    let valid_tool =
+        |tool: &str| !tool.is_empty() && tool.len() <= 64 && !tool.chars().any(char::is_control);
 
     let results = frame.steps.iter().rev().filter_map(|step| {
         if let TurnFrameStep::ToolResult { output, facts, .. } = step {
@@ -491,12 +499,11 @@ fn closeout_refusal(frame: &TurnFrame) -> Option<String> {
     for (output, facts) in results.take(8) {
         let Some(facts) = facts else { continue };
         if facts.may_mutate_workspace() == Some(true) {
-            break;
+            return None;
         }
         if output.ok
             || facts.may_mutate_workspace() != Some(false)
-            || output.tool_name.len() > 64
-            || output.tool_name.chars().any(char::is_control)
+            || !valid_tool(&output.tool_name)
             || !facts
                 .failure_diagnosis()
                 .is_some_and(|reason| reason.class == ToolFailureClass::ApprovalDenied)
@@ -519,10 +526,22 @@ fn closeout_refusal(frame: &TurnFrame) -> Option<String> {
             ApprovalRefusalKind::CheckFailed => "could not be authorized",
         };
         return Some(format!(
-            "\nRecent call to {tool}{target} {decision} before dispatch. Repeating the same effect through another tool or path requires fresh authorization. If a requirement is still open, use an authorized observation that answers it, or ask for the needed permission."
+            "\nRecent call to {tool}{target} {decision} before dispatch. {ADVICE}"
         ));
     }
-    None
+    // A fresh TurnFrame has no prior tool receipts after cold continuation.
+    // The checkpoint carries the typed decision result, but its target set
+    // describes observations, so it cannot provide a refusal's target.
+    let result = last_result.filter(|row| {
+        row.failure == Some(ToolFailureClass::ApprovalDenied)
+            && !row.ok
+            && row.observed_world == workspace_revision
+            && valid_tool(&row.tool)
+    })?;
+    let tool = serde_json::json!(result.tool);
+    Some(format!(
+        "\nThe last retained call to {tool} received an approval refusal. {ADVICE}"
+    ))
 }
 
 fn closeout_result<'a>(
@@ -2214,7 +2233,11 @@ impl RuntimeActor {
                 })
             })
         {
-            let refusal = closeout_refusal(&turn_frame);
+            let last_result = progress_view
+                .as_ref()
+                .and_then(|progress| progress.decision_state.as_ref())
+                .and_then(|state| state.last_result.as_ref());
+            let refusal = closeout_refusal(&turn_frame, last_result, receipt.workspace_revision);
             let note = receipt.message(&final_inputs.actual.input.turn_frame, refusal.as_deref());
             let placed = final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
                 &mut input.current_state_frame

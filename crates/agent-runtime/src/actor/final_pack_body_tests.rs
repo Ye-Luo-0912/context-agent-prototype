@@ -157,7 +157,7 @@ fn closeout_mentions_a_real_recent_refusal_across_reads_and_expires_on_write() {
     };
     let read_only = ToolExecutionFacts::empty().with_mutation_bound(false);
     push_exchange(&mut turn, denied.clone(), read_only.clone());
-    assert!(closeout_refusal(&turn).is_none());
+    assert!(closeout_refusal(&turn, None, 1).is_none());
     push_exchange(
         &mut turn,
         denied,
@@ -188,14 +188,35 @@ fn closeout_mentions_a_real_recent_refusal_across_reads_and_expires_on_write() {
             read_only.clone(),
         );
     }
-    let refusal = closeout_refusal(&turn).unwrap();
+    let refusal = closeout_refusal(&turn, None, 1).unwrap();
     assert!(refusal.contains("\"fs.write\" for \"tests/report.py\" was refused before dispatch"));
     assert!(refusal.contains("requires fresh authorization"));
     assert!(refusal.contains("use an authorized observation"));
 
     let (mut changed, _) = complete_edit_turn();
     turn.steps.append(&mut changed.steps);
-    assert!(closeout_refusal(&turn).is_none());
+    assert!(closeout_refusal(&turn, None, 1).is_none());
+}
+
+#[test]
+fn closeout_uses_the_last_retained_typed_refusal_at_the_same_world() {
+    use agent_contracts::{DecisionResultView, ToolFailureClass};
+
+    let turn = TurnFrame::new("Report the current test result.");
+    let mut prior = DecisionResultView {
+        call_id: "earlier".into(),
+        tool: "fs.write".into(),
+        failure: Some(ToolFailureClass::ApprovalDenied),
+        observed_world: 4,
+        targets: vec!["tests/unknown_scope.py".into()],
+        ..Default::default()
+    };
+    let note = closeout_refusal(&turn, Some(&prior), 4).unwrap();
+    assert!(note.contains("received an approval refusal"));
+    assert!(!note.contains("unknown_scope.py"));
+    assert!(closeout_refusal(&turn, Some(&prior), 5).is_none());
+    prior.failure = Some(ToolFailureClass::ProcessExit);
+    assert!(closeout_refusal(&turn, Some(&prior), 4).is_none());
 }
 
 fn assemble(
