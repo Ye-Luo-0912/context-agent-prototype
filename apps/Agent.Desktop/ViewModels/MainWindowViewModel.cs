@@ -240,6 +240,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     private string _workspaceRoot = string.Empty;
 
 
+    /// <summary>自检用：直接设工作区根（正常路径由快照写入）。</summary>
+    internal void ApplyWorkspaceForTests(string root) => WorkspaceRoot = root;
+
     /// <summary>宿主绑定的工作区根（快照里的 canonical 投影）；空表示尚未拿到快照。</summary>
     public string WorkspaceRoot
     {
@@ -249,6 +252,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             if (Set(ref _workspaceRoot, value))
             {
                 Raise(nameof(WorkspaceName));
+                Raise(nameof(WindowTitle));
                 Raise(nameof(HasWorkspace));
             // 首屏引导依赖工作区状态：不通知就会停在"还没有选择工作区"或反之。
             Raise(nameof(EmptyStateLead));
@@ -1094,7 +1098,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
 
 
     /// <summary>顶栏标题：用户目标本身，不带 anchor/修订等内部术语。</summary>
-    public string FocusTitle { get => _focusTitle; private set => Set(ref _focusTitle, value); }
+    public string FocusTitle
+    {
+        get => _focusTitle;
+        private set
+        {
+            if (Set(ref _focusTitle, value))
+            {
+                Raise(nameof(WindowTitle));
+            }
+        }
+    }
+
+    /// <summary>窗口标题：Focus Agent ｜ 工作区 - 会话（设计稿 D2）。</summary>
+    public string WindowTitle => $"Focus Agent ｜ {WorkspaceName} - {FocusTitle}";
 
 
     /// <summary>顶栏用的短徽标；完整判据在 RunStateText（悬停可见）。</summary>

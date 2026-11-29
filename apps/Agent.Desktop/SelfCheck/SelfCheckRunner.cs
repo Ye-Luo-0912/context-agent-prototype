@@ -124,6 +124,19 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 窗口标题：Focus Agent ｜ 工作区 - 会话
+        var titleVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        titleVm.ApplyWorkspaceForTests("D:\\agent-lab\\ui-v19\\workspace");
+        var windowTitle = titleVm.WindowTitle;
+        ReleaseViewModel(titleVm);
+        report.Expect(
+            "窗口标题-工作区与会话",
+            windowTitle.StartsWith("Focus Agent ｜ ", StringComparison.Ordinal)
+            && windowTitle.Contains("workspace", StringComparison.Ordinal)
+            && windowTitle.EndsWith("- 新对话", StringComparison.Ordinal),
+            "标题为「Focus Agent ｜ 工作区 - 会话」",
+            $"标题=\"{windowTitle}\"");
+
         // 模型徽标与上下文百分比：宿主没报就如实说未报告，报了才给分母。
         var modelVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var badgeUnreported = modelVm.ModelBadgeText;

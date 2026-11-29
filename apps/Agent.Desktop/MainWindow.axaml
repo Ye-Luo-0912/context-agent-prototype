@@ -4,7 +4,7 @@
         xmlns:views="using:FocusAgent.Desktop.Views"
         x:Class="FocusAgent.Desktop.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="Focus Agent"
+        Title="{Binding WindowTitle}"
         Width="1240" Height="800"
         MinWidth="720" MinHeight="520"
         Background="{DynamicResource SurfacePanel}"
