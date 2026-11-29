@@ -1557,7 +1557,13 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Escape)
         {
             // Esc 退栈：大图浮层 → 全局搜索 → 会话内搜索 → 抽屉。
-            if (viewModel.IsLightboxOpen)
+            if (viewModel.IsSettingsPageOpen)
+            {
+                // Esc 先关设置整页，与其它浮层同一退栈顺序。
+                viewModel.IsSettingsPageOpen = false;
+                e.Handled = true;
+            }
+            else if (viewModel.IsLightboxOpen)
             {
                 viewModel.CloseLightbox();
                 e.Handled = true;
@@ -1769,8 +1775,16 @@ public partial class MainWindow : Window
     {
         if (DataContext is MainWindowViewModel viewModel)
         {
-            viewModel.InspectorTabIndex = 6;
-            viewModel.IsInspectorOpen = true;
+            viewModel.IsSettingsPageOpen = true;
+        }
+    }
+
+    /// <summary>关闭设置独立页。</summary>
+    private void OnCloseSettingsClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.IsSettingsPageOpen = false;
         }
     }
 
@@ -2242,6 +2256,17 @@ public partial class MainWindow : Window
                     result = "PASS 权限菜单已打开（用 capture-screen.ps1 截图核对）";
                     code = 0;
                 }
+            }
+            else if (probe == "settings-view")
+            {
+                // 供截图：独立设置页（常用）。
+                viewModel.IsSettingsPageOpen = true;
+                viewModel.SettingsPageIndex = 0;
+                await Task.Delay(500).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var close = FindById<Button>("settings-close");
+                result = close is not null ? "PASS 设置页：整页打开，关闭按钮存在" : "FAIL 设置页未打开";
+                code = close is not null ? 0 : 1;
             }
             else if (probe == "artifact-view")
             {

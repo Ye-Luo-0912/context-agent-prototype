@@ -124,6 +124,20 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 设置独立页开关。
+        var pageVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var closedByDefault = !pageVm.IsSettingsPageOpen;
+        pageVm.IsSettingsPageOpen = true;
+        var opened = pageVm.IsSettingsPageOpen;
+        pageVm.IsSettingsPageOpen = false;
+        var closedAgain = !pageVm.IsSettingsPageOpen;
+        ReleaseViewModel(pageVm);
+        report.Expect(
+            "设置独立页-开关",
+            closedByDefault && opened && closedAgain,
+            "默认关闭；可打开；可关闭",
+            $"默认关={closedByDefault}，打开={opened}，再关={closedAgain}");
+
         // 变更页分栏：默认未选中，选中后右侧有内容。
         var changesVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var noSelection = !changesVm.HasSelectedChange;

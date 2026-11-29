@@ -2213,5 +2213,111 @@
         <Image Source="{Binding LightboxImage}" Stretch="Uniform" />
       </DockPanel>
     </Border>
+        <!-- 设置独立页：整窗浮层（设计稿 D1/D2），常用/诊断两段 -->
+        <Border Grid.RowSpan="2" Background="{StaticResource SurfaceSidebar}" IsVisible="{Binding IsSettingsPageOpen}">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="24,18,24,8">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="设置与状态" FontSize="20" FontWeight="Bold" />
+                        <TextBlock Text="常用设置与诊断信息分开放，避免把排障项塞进日常界面"
+                                   FontSize="10" Foreground="{StaticResource TextMuted}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="ghost" Content="✕ 关闭（Esc）" VerticalAlignment="Center"
+                            Click="OnCloseSettingsClick" AutomationProperties.AutomationId="settings-close" />
+                </Grid>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="24,0,24,10">
+                    <Button Classes="text" Content="常用" Tag="0" Click="OnSettingsPageClick"
+                            AutomationProperties.AutomationId="settings-general" />
+                    <Button Classes="text" Content="诊断" Tag="1" Click="OnSettingsPageClick"
+                            AutomationProperties.AutomationId="settings-diagnostics" />
+                </StackPanel>
+                <ScrollViewer Margin="24,0,24,24">
+                    <StackPanel Spacing="12" MaxWidth="760" HorizontalAlignment="Left">
+                        <!-- 常用 -->
+                        <StackPanel Spacing="10" IsVisible="{Binding IsGeneralPage}">
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="10" Padding="14,10">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="外观" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <ComboBox ItemsSource="{Binding ThemeModes}" SelectedIndex="{Binding ThemeIndex}"
+                                                  MinWidth="180" FontSize="11" />
+                                        <TextBlock Text="{Binding ThemeNote}" FontSize="9.5"
+                                                   Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="10" Padding="14,10">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="本地宿主" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                    <TextBlock Text="{Binding ConnectionLabel}" FontSize="11" Foreground="{StaticResource TextSecondary}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="重新连接" FontSize="11" Command="{Binding ConnectCommand}" />
+                                        <Button Classes="text" Content="断开" Command="{Binding DisconnectCommand}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding LocalHostText}" FontSize="9.5"
+                                               Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="10" Padding="14,10">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="MCP 外部能力（含 web 搜索）" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                    <TextBlock Text="{Binding McpBadge}" FontSize="11" Foreground="{StaticResource TextSecondary}" />
+                                    <TextBlock Text="MCP 是启动参数，改动后需要重新连接后生效。" FontSize="9.5"
+                                               Foreground="{StaticResource TextMuted}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="10" Padding="14,10">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="审批模式" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                    <ComboBox ItemsSource="{Binding PermissionModes}" SelectedIndex="{Binding PermissionMode}"
+                                              MinWidth="220" FontSize="11" />
+                                    <TextBlock Text="桌面端只能逐次决定，不能建立长期授权；最终授权在宿主 Core。"
+                                               FontSize="9.5" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <!-- 诊断 -->
+                        <StackPanel Spacing="10" IsVisible="{Binding IsDiagnosticsPage}">
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="10" Padding="14,10">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                                        <TextBlock Text="运行配置" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding RunConfigText}" FontSize="10"
+                                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                                        <TextBlock Text="上下文用量" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding ContextUsageText}" FontSize="10"
+                                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                                        <TextBlock Text="存储背压" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding BackpressureValue}" FontSize="10"
+                                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                                        <TextBlock Text="端点" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Endpoint}" FontSize="9.5"
+                                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="10" Padding="14,10">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="本机数据" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Classes="text" Content="清空回放并刷新" Command="{Binding ClearReplayCommand}" />
+                                        <Button Classes="text" Content="清空本机对话数据" Click="OnClearLocalDataClick" />
+                                        <Button Classes="text" Content="导出历史 JSON…" Click="OnExportHistoryClick" />
+                                    </StackPanel>
+                                    <TextBlock Text="本地回放来自本机缓存，不是服务端权威历史。" FontSize="9.5"
+                                               Foreground="{StaticResource TextMuted}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
   </Grid>
 </Window>

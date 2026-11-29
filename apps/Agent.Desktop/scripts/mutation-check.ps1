@@ -207,6 +207,13 @@ $mutations = @(
         期望失败 = '审批卡-按类别问句标题'
     }
     [pscustomobject]@{
+        名称 = '设置页开关'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
+        原文 = '        set => Set(ref _isSettingsPageOpen, value);'
+        改成 = '            set => Set(ref _isSettingsPageOpen, false);'
+        期望失败 = '设置独立页-开关'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

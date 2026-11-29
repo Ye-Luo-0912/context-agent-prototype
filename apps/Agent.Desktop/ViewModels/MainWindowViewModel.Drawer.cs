@@ -379,6 +379,15 @@ public sealed partial class MainWindowViewModel
     }
 
 
+    private bool _isSettingsPageOpen;
+
+    /// <summary>设置独立页是否打开（侧栏「设置」进入）。</summary>
+    public bool IsSettingsPageOpen
+    {
+        get => _isSettingsPageOpen;
+        set => Set(ref _isSettingsPageOpen, value);
+    }
+
     private int _settingsPageIndex;
 
     /// <summary>设置页分段：0=常用，1=诊断（设计稿 D1）。</summary>
