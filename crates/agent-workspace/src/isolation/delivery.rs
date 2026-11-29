@@ -199,6 +199,22 @@ impl Workspace {
         destination: &Path,
         private: Option<&Path>,
     ) -> AgentResult<std::path::PathBuf> {
+        Self::stage_scoped_windows_verification_input(
+            source,
+            destination,
+            private,
+            &super::TaskWorkspaceScope::default(),
+        )
+    }
+
+    /// Materialize selected runtime files with their original relative layout.
+    pub fn stage_scoped_windows_verification_input(
+        source: &Path,
+        destination: &Path,
+        private: Option<&Path>,
+        scope: &super::TaskWorkspaceScope,
+    ) -> AgentResult<std::path::PathBuf> {
+        scope.validate_for_allocation()?;
         if private.is_some_and(|root| source.starts_with(root)) {
             return Err(invalid(
                 "Windows verification cannot stage its private state root",
@@ -220,12 +236,17 @@ impl Workspace {
                 &opened,
                 &limits,
                 super::ScanSelection {
+                    scope: (!scope.paths().is_empty()).then_some(scope),
                     excluded_subtree: private.as_deref(),
-                    ..Default::default()
                 },
             )?;
             write_tree(&target, &tree(&entries.entries), |_| &opened)?;
             return Ok(destination.to_path_buf());
+        }
+        if !scope.paths().is_empty() {
+            return Err(invalid(
+                "a scoped Windows verification input must be a directory",
+            ));
         }
         let path = source
             .file_name()

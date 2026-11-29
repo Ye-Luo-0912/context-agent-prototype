@@ -23,8 +23,8 @@ use agent_runtime::{
 use agent_storage::FileEventJournal;
 use agent_workspace::{TaskWorkspaceScope, Workspace};
 use anyhow::{Context, bail};
-use operator_settings::Settings;
-use project_profile::ProjectProfile;
+use operator_settings::{RecipeDiscovery, Settings};
+use project_profile::{ProjectProfile, catalog_report, print_catalog_changes};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -822,11 +822,41 @@ fn approval_value(request: &ApprovalRequest) -> Value {
         "risk":request.spec.risk.as_str(),"arguments":request.call.arguments})
 }
 
+fn recipe_report(
+    settings: &Settings,
+    profile: Option<&ProjectProfile>,
+    workspace: &std::path::Path,
+    discovery: &RecipeDiscovery,
+) -> Value {
+    let previous = profile.and_then(|profile| profile.previous_catalog(workspace));
+    let legacy = if workspace == settings.workspace {
+        settings.legacy_recipe_probes()
+    } else {
+        &[]
+    };
+    let mut report = catalog_report(discovery, previous.as_deref().unwrap_or(legacy));
+    report["workspace"] = json!(workspace);
+    report
+}
+
+fn remember_recipe_catalog(
+    profile: Option<&ProjectProfile>,
+    workspace: &std::path::Path,
+    discovery: &RecipeDiscovery,
+) {
+    if let Some(profile) = profile
+        && let Err(error) = profile.record_catalog(workspace, discovery)
+    {
+        eprintln!("Could not record verification inventory: {error}");
+    }
+}
+
 async fn run(
     settings: Settings,
     options: SessionOptions,
     scope: TaskWorkspaceScope,
     interactive_terminal: bool,
+    project_profile: Option<ProjectProfile>,
 ) -> anyhow::Result<Option<bool>> {
     let SessionOptions {
         goal: initial_goal,
@@ -900,6 +930,7 @@ async fn run(
     let OperatorRuntime {
         runtime,
         recipes,
+        recipe_discovery,
         banner,
         grant_recovery,
         ..
@@ -942,10 +973,22 @@ async fn run(
             )
             .await?;
     }
+    let discovery_report = recipe_report(
+        &settings,
+        project_profile.as_ref(),
+        runtime.workspace.root(),
+        &recipe_discovery,
+    );
+    remember_recipe_catalog(
+        project_profile.as_ref(),
+        runtime.workspace.root(),
+        &recipe_discovery,
+    );
     let (output, output_done) = if plain {
         if let Some(name) = &name {
             eprintln!("Session {name}");
         }
+        print_catalog_changes(&discovery_report);
         (None, None)
     } else {
         let (output, done) = output_worker();
@@ -966,6 +1009,7 @@ async fn run(
         "interactive_approvals":approval.is_some(),
         "withheld_finite_grants":grant_recovery.withheld,"finite_grants":grant_recovery.finite,
         "transport_recoveries":settings.transport_recoveries,"max_decisions":settings.max_decisions,
+        "recipe_discovery":discovery_report,
         "verified_completion_required":settings.require_verified_completion,
         "snapshot":status_value(&runtime.handle().status_snapshot().await?)}),
     );
@@ -1209,6 +1253,14 @@ fn main() -> anyhow::Result<()> {
     if args == ["--init"] {
         let profile = ProjectProfile::current()?;
         let (settings, created) = profile.initialize()?;
+        let catalog = settings.recipe_catalog(&settings.workspace, None)?;
+        print_catalog_changes(&recipe_report(
+            &settings,
+            Some(&profile),
+            &settings.workspace,
+            &catalog.discovery,
+        ));
+        remember_recipe_catalog(Some(&profile), &settings.workspace, &catalog.discovery);
         let action = if created { "Created" } else { "Found" };
         println!("{}", profile.path().display());
         eprintln!("{action} the profile for {}.", settings.workspace.display());
@@ -1228,8 +1280,8 @@ fn main() -> anyhow::Result<()> {
             "foreground approvals need an interactive terminal; JSONL clients can use --jsonl --interactive-approvals"
         );
     }
-    let (settings, settings_path) = match &options.settings {
-        Some(path) => (Settings::load(path)?, path.clone()),
+    let (settings, settings_path, project_profile) = match &options.settings {
+        Some(path) => (Settings::load(path)?, path.clone(), None),
         None => {
             let project = ProjectProfile::current()?;
             let settings = if options.instruction_entry {
@@ -1237,7 +1289,7 @@ fn main() -> anyhow::Result<()> {
             } else {
                 project.load()?
             };
-            (settings, project.path())
+            (settings, project.path(), Some(project))
         }
     };
     if (settings.auto_name_sessions || settings.policy_rollout.is_some())
@@ -1260,7 +1312,14 @@ fn main() -> anyhow::Result<()> {
         let report = runtime.block_on(async {
             let named =
                 NamedSession::inspect(&settings.workspace, &settings.state_dir, name).await?;
-            agent_compose::sessions::review::read(&named, scope, settings.recipe_table()?).await
+            let binding = named.isolation_binding(&scope).await?;
+            let workspace = binding
+                .as_ref()
+                .map_or(settings.workspace.as_path(), |binding| {
+                    binding.workspace_root.as_path()
+                });
+            let catalog = settings.recipe_catalog(workspace, None)?;
+            agent_compose::sessions::review::read(&named, scope, catalog.recipes).await
         })?;
         if options.jsonl {
             println!("{}", serde_json::to_string(&report)?);
@@ -1329,7 +1388,9 @@ fn main() -> anyhow::Result<()> {
                     true,
                 ),
                 DeliveryCommand::Validate(path) | DeliveryCommand::CheckAcceptance(path) => {
-                    let table = settings.recipe_table()?;
+                    let table = settings
+                        .recipe_catalog(&binding.workspace_root, None)?
+                        .recipes;
                     let recipe = table
                         .get(
                             options
@@ -1358,7 +1419,7 @@ fn main() -> anyhow::Result<()> {
     }
     let environment = settings.environment_plan()?;
     if options.check_only {
-        let (session_plan, system_policy) = if let Some(name) = &options.session {
+        let (session_plan, system_policy, workspace) = if let Some(name) = &options.session {
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()?;
@@ -1367,6 +1428,7 @@ fn main() -> anyhow::Result<()> {
                     NamedSession::inspect(&settings.workspace, &settings.state_dir, name).await?;
                 let plan = named.plan_with_scope(options.isolated, scope).await?;
                 let system_policy = settings.system_policy(plan.checkpoint.as_ref())?;
+                let workspace = plan.binding().map_or_else(|| settings.workspace.clone(), |binding| binding.workspace_root.clone());
                 Ok::<_, anyhow::Error>((Some(json!({
                     "name":name,
                     "mode":if plan.isolated() {"isolated"} else {"shared"},
@@ -1375,11 +1437,21 @@ fn main() -> anyhow::Result<()> {
                     "has_autonomous_budget":plan.has_autonomous_budget(),
                     "checkpoint_sequence":plan.checkpoint.as_ref().map(|c| c.snapshot_sequence),
                     "checkpoint_task_id":plan.checkpoint.as_ref().and_then(|c| c.current_task_id)
-                })), system_policy))
+                })), system_policy, workspace))
             })?
         } else {
-            (None, settings.system_policy(None)?)
+            (
+                None,
+                settings.system_policy(None)?,
+                settings.workspace.clone(),
+            )
         };
+        let catalog = settings.recipe_catalog(
+            &workspace,
+            environment
+                .get(tool_runtime::PYTHON_EXECUTABLE_ENV)
+                .map(String::as_str),
+        )?;
         println!(
             "{}",
             json!({"settings_parsed":true,"settings_path":settings_path,"verification_table_valid":true,
@@ -1387,7 +1459,8 @@ fn main() -> anyhow::Result<()> {
             "timeout_secs":settings.timeout_secs,"declared_grants":settings.grants.len(),
             "auto_name_sessions":settings.auto_name_sessions,"terminal_approvals":settings.terminal_approvals,
             "transport_recoveries":settings.transport_recoveries,"initial_goal":options.goal.is_some(),
-            "verification_recipes":settings.recipe_table()?.inventory(),
+            "verification_recipes":catalog.recipes.inventory(),
+            "recipe_discovery":recipe_report(&settings, project_profile.as_ref(), &workspace, &catalog.discovery),
             "instruction_bytes":options.goal.as_ref().map(String::len),
             "system_policy_sha256":system_policy.digest(),
             "session_plan":session_plan,
@@ -1407,7 +1480,13 @@ fn main() -> anyhow::Result<()> {
         runtime_builder.thread_stack_size(8 * 1024 * 1024);
     }
     let runtime = runtime_builder.enable_all().build()?;
-    let result = runtime.block_on(run(settings, options, scope, interactive_terminal));
+    let result = runtime.block_on(run(
+        settings,
+        options,
+        scope,
+        interactive_terminal,
+        project_profile,
+    ));
     runtime.shutdown_timeout(Duration::from_secs(5));
     if result? == Some(false) {
         std::process::exit(2);

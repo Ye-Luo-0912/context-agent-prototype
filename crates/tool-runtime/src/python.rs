@@ -152,6 +152,56 @@ pub fn resolve_python_interpreter_value(
     resolve_with(Some((variable.to_string(), configured)), probe_candidate)
 }
 
+/// Automatic project discovery probes host interpreters only. An untrusted
+/// project directory or relative PATH entry must never select the process.
+pub(crate) fn resolve_project_python(
+    project: &Path,
+    configured: Option<OsString>,
+) -> Result<PythonInterpreter, PythonInterpreterError> {
+    let explicit = configured.or_else(|| std::env::var_os(PYTHON_EXECUTABLE_ENV));
+    let has_override = explicit.is_some();
+    resolve_with(
+        explicit.map(|path| (PYTHON_EXECUTABLE_ENV.into(), path)),
+        |candidate| {
+            let program = Path::new(&candidate.program);
+            let allowed = |path: &Path| {
+                path.is_absolute()
+                    && !path.starts_with(project)
+                    && path
+                        .canonicalize()
+                        .is_ok_and(|real| real.is_file() && !real.starts_with(project))
+            };
+            let program = if program.is_absolute() {
+                program.to_path_buf()
+            } else if has_override {
+                return Err("automatic discovery requires an absolute interpreter override".into());
+            } else {
+                let name = if cfg!(windows) {
+                    program.with_extension("exe")
+                } else {
+                    program.to_path_buf()
+                };
+                let path = std::env::var_os("PATH").unwrap_or_default();
+                std::env::split_paths(&path)
+                    .filter(|directory| directory.is_absolute())
+                    .map(|directory| directory.join(&name))
+                    .find(|path| allowed(path))
+                    .ok_or_else(|| "no host executable on absolute PATH entries".to_owned())?
+            };
+            if !allowed(&program) {
+                return Err("interpreter must be a host executable outside the project".into());
+            }
+            let mut candidate = candidate.clone();
+            candidate.program = program.clone().into_os_string();
+            let executable = probe_candidate_at(&candidate, program.parent())?;
+            if !allowed(Path::new(&executable)) {
+                return Err("interpreter probe resolved inside the project".into());
+            }
+            Ok(executable)
+        },
+    )
+}
+
 fn resolve_with<F>(
     explicit: Option<(String, OsString)>,
     mut probe: F,
@@ -193,12 +243,19 @@ where
 }
 
 fn probe_candidate(candidate: &PythonCandidate) -> Result<String, String> {
+    probe_candidate_at(candidate, None)
+}
+
+fn probe_candidate_at(candidate: &PythonCandidate, cwd: Option<&Path>) -> Result<String, String> {
     // Isolated mode ignores user site packages and Python environment knobs.
     // The script emits exactly one tagged path; anything else is rejected.
     let script = format!(
         "import os,sys; sys.exit(3) if sys.version_info[0] != 3 else print({PROBE_MARKER:?} + os.path.abspath(sys.executable))"
     );
     let mut command = Command::new(&candidate.program);
+    if let Some(cwd) = cwd {
+        command.current_dir(cwd);
+    }
     crate::child_env::remove_provider_credentials(&mut command);
     command
         .args(&candidate.launcher_args)
@@ -377,6 +434,19 @@ fn read_bounded(mut source: impl Read, cap: usize) -> BoundedCapture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn project_discovery_refuses_an_interpreter_inside_the_project() {
+        let project = tempfile::tempdir().unwrap();
+        let project = project.path().canonicalize().unwrap();
+        let program = project.join("python.exe");
+        std::fs::write(&program, b"not executable").unwrap();
+        assert!(matches!(
+            resolve_project_python(&project, Some(program.into_os_string())),
+            Err(PythonInterpreterError::ExplicitInvalid { reason, .. })
+                if reason.contains("outside the project")
+        ));
+    }
 
     const FIXTURE_ENV: &str = "TOOL_RUNTIME_PYTHON_PROBE_FIXTURE";
     const FIXTURE_PID_FILE_ENV: &str = "TOOL_RUNTIME_PYTHON_PROBE_PID_FILE";

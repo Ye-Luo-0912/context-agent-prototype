@@ -1,6 +1,6 @@
 //! Explicit operator settings for one project/session. Never discovered from
 //! model-written workspace content and never accepted on the command channel.
-use agent_contracts::StandingGrant;
+use agent_contracts::{MAX_VERIFICATION_RECIPES, StandingGrant, VerificationProbe};
 use anyhow::{Context, bail};
 use serde::Deserialize;
 use std::{
@@ -13,6 +13,18 @@ use tool_runtime::{
 };
 
 pub const MAX_SETTINGS_BYTES: u64 = 128 * 1024;
+
+pub struct RecipeCatalog {
+    pub recipes: VerificationRecipes,
+    pub discovery: RecipeDiscovery,
+}
+
+#[derive(Debug, Default, serde::Serialize)]
+pub struct RecipeDiscovery {
+    pub enabled: bool,
+    pub discovered: Vec<VerificationProbe>,
+    pub issues: Vec<&'static str>,
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -80,6 +92,12 @@ pub struct Settings {
     pub criteria: Vec<Criterion>,
     #[serde(default)]
     pub recipes: Vec<VerificationRecipe>,
+    /// Pinned recipes are kept in recipes. Managed profiles add the current
+    /// project's discovered definitions when they open a workspace.
+    #[serde(default)]
+    pub discover_project_recipes: Option<bool>,
+    #[serde(skip)]
+    legacy_recipe_probes: Vec<VerificationProbe>,
     #[serde(default)]
     pub cargo_integration_targets: Vec<CargoIntegrationTarget>,
     #[serde(default)]
@@ -324,6 +342,90 @@ impl Settings {
             .and_then(|r| r.with_cargo_integration_targets(&self.cargo_integration_targets))
             .and_then(|r| r.with_domains(self.domains.clone()))
             .map_err(anyhow::Error::msg)
+    }
+
+    /// Legacy generated rows kept full definitions in recipes. Split only
+    /// exact templates from these operator-owned default profiles.
+    pub fn upgrade_default_recipe_discovery(&mut self) -> anyhow::Result<()> {
+        if self.discover_project_recipes.is_some()
+            || !self.auto_name_sessions
+            || !self.terminal_approvals
+        {
+            return Ok(());
+        }
+        self.discover_project_recipes = Some(true);
+        if self.has_exec_grants()
+            || !self.cargo_integration_targets.is_empty()
+            || !self.domains.is_empty()
+        {
+            return Ok(());
+        }
+        let previous = self.recipe_table()?;
+        self.recipes.retain(|recipe| {
+            if recipe.is_legacy_detected_recipe() {
+                self.legacy_recipe_probes.push(previous.fault_probe(recipe));
+                false
+            } else {
+                true
+            }
+        });
+        Ok(())
+    }
+
+    pub fn legacy_recipe_probes(&self) -> &[VerificationProbe] {
+        &self.legacy_recipe_probes
+    }
+
+    pub fn recipe_catalog(
+        &self,
+        workspace: &Path,
+        python_override: Option<&str>,
+    ) -> anyhow::Result<RecipeCatalog> {
+        let pinned = self.recipe_table()?;
+        let mut discovery = RecipeDiscovery::default();
+        if self.discover_project_recipes != Some(true) || self.has_exec_grants() {
+            if self.discover_project_recipes == Some(true) {
+                // The Core grant matches effective argv. Discovery must not
+                // give an existing standing grant new automatic commands.
+                discovery.issues.push("discovery_withheld_for_exec_grants");
+            }
+            return Ok(RecipeCatalog {
+                recipes: pinned,
+                discovery,
+            });
+        }
+        discovery.enabled = true;
+        let (available, issues) = VerificationRecipes::discover_for_profile(
+            workspace,
+            python_override.or_else(|| {
+                self.environment
+                    .get(tool_runtime::PYTHON_EXECUTABLE_ENV)
+                    .map(String::as_str)
+            }),
+        )?;
+        discovery.issues = issues;
+        let mut merged = pinned.as_slice().to_vec();
+        for recipe in available.as_slice() {
+            if pinned.get(&recipe.id).is_some() {
+                continue;
+            }
+            if merged.len() == MAX_VERIFICATION_RECIPES {
+                discovery.issues.push("recipe_catalog_at_capacity");
+                break;
+            }
+            discovery.discovered.push(available.fault_probe(recipe));
+            merged.push(recipe.clone());
+        }
+        let recipes = VerificationRecipes::new(merged)
+            .and_then(|table| table.with_domains(self.domains.clone()))
+            .map_err(anyhow::Error::msg)?;
+        Ok(RecipeCatalog { recipes, discovery })
+    }
+
+    fn has_exec_grants(&self) -> bool {
+        self.grants
+            .iter()
+            .any(|grant| grant.target.exec_argv_prefix.is_some())
     }
 
     pub fn system_policy(

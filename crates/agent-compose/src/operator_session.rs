@@ -10,7 +10,7 @@ use anyhow::{Context, bail};
 use serde_json::{Value, json};
 use tool_runtime::{BuiltinToolDispatcher, ToolLifecycleConfig, VerificationRecipes};
 
-use crate::operator_settings::Settings;
+use crate::operator_settings::{RecipeCatalog, RecipeDiscovery, Settings};
 use crate::sessions::SessionPlan;
 use crate::{
     ComposeConfig, ComposedRuntime, ContextPolicy, HostToolPolicyRegistry, ModelSelection,
@@ -21,6 +21,7 @@ use crate::{
 pub struct OperatorRuntime {
     pub runtime: ComposedRuntime,
     pub recipes: Arc<VerificationRecipes>,
+    pub recipe_discovery: RecipeDiscovery,
     pub banner: String,
     pub grant_recovery: GrantRecovery,
     pub provider_profile_digest: Option<String>,
@@ -33,8 +34,9 @@ pub async fn compose_operator_session(
     session_plan: Option<&SessionPlan<'_>>,
     system_policy: SystemPolicy,
 ) -> anyhow::Result<OperatorRuntime> {
-    // All provider/recipe parsing precedes workspace creation.
-    let recipes = Arc::new(settings.recipe_table()?);
+    // Validate pinned settings first. Auto-discovery uses the actual opened
+    // workspace, including a new or resumed isolated snapshot.
+    settings.recipe_table()?;
     let (model, profile) = match try_model_from_env()? {
         ModelSelection::Provider(model, profile) => (model, Some(profile)),
         ModelSelection::Mock(model) => (model, None),
@@ -44,6 +46,11 @@ pub async fn compose_operator_session(
         Some(plan) => plan.open_workspace().await?,
         None => Workspace::open_with_state_dir(&settings.workspace, &settings.state_dir).await?,
     };
+    let RecipeCatalog {
+        recipes,
+        discovery: recipe_discovery,
+    } = settings.recipe_catalog(workspace.root(), None)?;
+    let recipes = Arc::new(recipes);
     let provider_profile_digest = profile.as_ref().map(|p| p.digest());
     let prompt_cache_mode = profile
         .as_ref()
@@ -188,6 +195,7 @@ pub async fn compose_operator_session(
     Ok(OperatorRuntime {
         runtime,
         recipes,
+        recipe_discovery,
         banner,
         grant_recovery,
         provider_profile_digest,

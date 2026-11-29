@@ -17,6 +17,8 @@ use agent_workspace::Workspace;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+pub(crate) mod python_unittest;
+
 use crate::{
     PYTHON_EXECUTABLE_ENV, PythonInterpreterError, VerificationResources, VerificationSandbox,
     resolve_python_interpreter,
@@ -269,6 +271,29 @@ impl VerificationRecipe {
 
     pub fn uses_project_baseline(&self) -> bool {
         self.id == NODE_COMPARISON_ID && Self::node_comparison().as_ref() == Some(self)
+    }
+
+    /// Only complete shapes written by the previous default profile
+    /// generator are eligible for migration. An id alone is never ownership.
+    pub fn is_legacy_detected_recipe(&self) -> bool {
+        let id = self.id.as_str();
+        let recipe = match id {
+            "python.pytest" => self
+                .argv
+                .first()
+                .filter(|program| Path::new(program).is_absolute())
+                .and_then(|program| pytest_recipe(program)),
+            "node.test.npm" | "node.test.pnpm" | "node.test.yarn" => legacy_node_recipe(self),
+            _ => manifest_recipe(id).or_else(|| {
+                let relative = id.strip_prefix("rust.compile-tests:")?;
+                let file = relative.strip_prefix("src/")?;
+                if file.contains(['/', '\\']) || !file.ends_with(".rs") {
+                    return None;
+                }
+                standalone_rust_recipe(relative)
+            }),
+        };
+        recipe.as_ref() == Some(self)
     }
 
     fn refresh_packaged_node_comparison(&mut self) {
@@ -855,7 +880,7 @@ impl VerificationRecipes {
 
     /// Inspect a project before creating a workspace store or starting an agent.
     pub fn discover_at(root: &Path) -> Result<Self, VerificationDiscoveryError> {
-        Self::discover_project(root, || {
+        Self::discover_project(root, None, false, || {
             resolve_python_interpreter(&[PYTHON_EXECUTABLE_ENV]).map(Some)
         })
     }
@@ -863,7 +888,7 @@ impl VerificationRecipes {
     /// Discover definitions whose catalog can be rebuilt from files alone.
     /// Offline review keeps recorded receipts for tools requiring a probe.
     pub fn discover_without_processes(root: &Path) -> Result<Self, VerificationDiscoveryError> {
-        let mut recipes = Self::discover_project(root, || Ok(None))?.recipes;
+        let mut recipes = Self::discover_project(root, None, false, || Ok(None))?.recipes;
         if root.join("package.json").is_file()
             && recipes.len() < MAX_VERIFICATION_RECIPES
             && let Some(recipe) = VerificationRecipe::node_comparison()
@@ -898,38 +923,61 @@ impl VerificationRecipes {
     where
         F: FnOnce() -> Result<crate::PythonInterpreter, PythonInterpreterError>,
     {
-        Self::discover_project(workspace.root(), || resolve_python().map(Some))
+        Self::discover_project(workspace.root(), None, false, || resolve_python().map(Some))
+    }
+
+    /// Rebuild a managed profile's catalog from the current project. A failed
+    /// optional interpreter probe must leave the other recipes available.
+    pub fn discover_for_profile(
+        root: &Path,
+        python_override: Option<&str>,
+    ) -> Result<(Self, Vec<&'static str>), VerificationDiscoveryError> {
+        let mut issues = Vec::new();
+        let start = python_unittest::test_directory(root);
+        let catalog =
+            Self::discover_project(
+                root,
+                start,
+                true,
+                || match crate::python::resolve_project_python(
+                    root,
+                    python_override.map(Into::into),
+                ) {
+                    Ok(python) => Ok(Some(python)),
+                    Err(_) => {
+                        issues.push("python_interpreter_unavailable");
+                        Ok(None)
+                    }
+                },
+            )?;
+        if start.is_some() && catalog.get("python.unittest").is_none() && issues.is_empty() {
+            issues.push("python_unittest_runtime_unavailable");
+        }
+        Ok((catalog, issues))
     }
 
     fn discover_project<F>(
         root: &Path,
+        unittest_start: Option<&str>,
+        product_profile: bool,
         resolve_python: F,
     ) -> Result<Self, VerificationDiscoveryError>
     where
         F: FnOnce() -> Result<Option<crate::PythonInterpreter>, PythonInterpreterError>,
     {
         let mut recipes = Vec::new();
-        if root.join("Cargo.toml").is_file() {
-            push_recipe(
-                &mut recipes,
-                "rust.workspace",
-                "Run all Cargo workspace tests",
-                "cargo-workspace-v1",
-                ["cargo", "test", "--workspace"],
-            );
-        } else {
+        let mut cargo_manifest = false;
+        for (path, id) in MANIFEST_RECIPES {
+            if root.join(path).is_file() {
+                cargo_manifest |= id == "rust.workspace";
+                recipes.extend(manifest_recipe(id));
+            }
+        }
+        if !cargo_manifest {
             discover_standalone_rust(root, &mut recipes);
         }
-        if root.join("go.mod").is_file() {
-            push_recipe(
-                &mut recipes,
-                "go.all",
-                "Run all Go package tests",
-                "go-all-v1",
-                ["go", "test", "./..."],
-            );
-        }
-        if let Some(scripts) = package_test_scripts(root) {
+        let package = package_manifest(root);
+        if let Some(scripts) = package.as_ref().and_then(package_test_scripts) {
             let (id, description, argv): (&str, &str, Vec<String>) =
                 if root.join("pnpm-lock.yaml").is_file() {
                     (
@@ -952,7 +1000,7 @@ impl VerificationRecipes {
                 };
             #[cfg(windows)]
             let (description, revision, argv) = if id == "node.test.npm" {
-                match native_node_test_argv(root, &scripts) {
+                match native_node_test_argv(root, scripts) {
                     Some(argv) => (
                         "Run the package's declared Node tests directly",
                         "node-test-windows-native-v1",
@@ -964,36 +1012,43 @@ impl VerificationRecipes {
                 (description, "node-test-v1", argv)
             };
             #[cfg(not(windows))]
-            let revision = {
-                let _ = scripts;
-                "node-test-v1"
-            };
-            if let Ok(recipe) = VerificationRecipe::new(id, description, revision, argv) {
+            let revision = "node-test-v1";
+            if let Ok(mut recipe) = VerificationRecipe::new(id, description, revision, argv) {
+                if product_profile {
+                    // Stamp the same manifest observation that selected argv.
+                    // Changes to the script also matter for npm test.
+                    let digest = format!(
+                        "{:x}",
+                        Sha256::digest(serde_json::to_vec(scripts).expect("JSON scripts"),)
+                    );
+                    recipe.revision.push('+');
+                    recipe.revision.push_str(&digest[..16]);
+                }
                 recipes.push(recipe);
             }
         }
-        if (root.join("pyproject.toml").is_file()
+        let pytest = root.join("pyproject.toml").is_file()
             || root.join("pytest.ini").is_file()
-            || root.join("setup.cfg").is_file())
+            || root.join("setup.cfg").is_file();
+        if (pytest || unittest_start.is_some())
             && let Some(python) =
                 resolve_python().map_err(VerificationDiscoveryError::PythonInterpreter)?
-            && let Ok(recipe) = VerificationRecipe::new(
-                "python.pytest",
-                "Run the Python test suite with pytest",
-                "python-pytest-v2",
-                python.command_argv(["-m", "pytest"]),
-            )
+        {
+            if pytest {
+                recipes.extend(pytest_recipe(python.executable()));
+            }
+            if let Some(start) = unittest_start
+                && let Some(recipe) = python_unittest::recipe(&python, start)
+            {
+                recipes.push(recipe);
+            }
+        }
+        if product_profile
+            && package.is_some()
+            && recipes.len() < MAX_VERIFICATION_RECIPES
+            && let Some(recipe) = VerificationRecipe::node_comparison()
         {
             recipes.push(recipe);
-        }
-        if root.join("CMakeLists.txt").is_file() {
-            push_recipe(
-                &mut recipes,
-                "cmake.ctest",
-                "Run CTest for the existing build directory",
-                "cmake-ctest-v1",
-                ["ctest", "--test-dir", "build", "--output-on-failure"],
-            );
         }
         Self::new(recipes).map_err(VerificationDiscoveryError::InvalidCatalog)
     }
@@ -1367,24 +1422,83 @@ fn verification_environment_digest(recipe: &VerificationRecipe) -> Option<String
     }
 }
 
-fn push_recipe<const N: usize>(
-    recipes: &mut Vec<VerificationRecipe>,
-    id: &str,
-    description: &str,
-    revision: &str,
-    argv: [&str; N],
-) {
-    if let Ok(recipe) = VerificationRecipe::new(
+const MANIFEST_RECIPES: [(&str, &str); 3] = [
+    ("Cargo.toml", "rust.workspace"),
+    ("go.mod", "go.all"),
+    ("CMakeLists.txt", "cmake.ctest"),
+];
+
+fn manifest_recipe(id: &str) -> Option<VerificationRecipe> {
+    let (description, revision, argv): (_, _, &[&str]) = match id {
+        "rust.workspace" => (
+            "Run all Cargo workspace tests",
+            "cargo-workspace-v1",
+            &["cargo", "test", "--workspace"],
+        ),
+        "go.all" => (
+            "Run all Go package tests",
+            "go-all-v1",
+            &["go", "test", "./..."],
+        ),
+        "cmake.ctest" => (
+            "Run CTest for the existing build directory",
+            "cmake-ctest-v1",
+            &["ctest", "--test-dir", "build", "--output-on-failure"],
+        ),
+        _ => return None,
+    };
+    VerificationRecipe::new(
         id,
         description,
         revision,
-        argv.into_iter().map(str::to_owned).collect(),
-    ) {
-        recipes.push(recipe);
-    }
+        argv.iter().map(|s| (*s).to_owned()).collect(),
+    )
+    .ok()
 }
 
-fn package_test_scripts(root: &Path) -> Option<serde_json::Map<String, serde_json::Value>> {
+fn pytest_recipe(program: &str) -> Option<VerificationRecipe> {
+    VerificationRecipe::new(
+        "python.pytest",
+        "Run the Python test suite with pytest",
+        "python-pytest-v2",
+        vec![program.into(), "-m".into(), "pytest".into()],
+    )
+    .ok()
+}
+
+fn legacy_node_recipe(previous: &VerificationRecipe) -> Option<VerificationRecipe> {
+    let manager = previous.id.strip_prefix("node.test.")?;
+    if previous.revision == "node-test-windows-native-v1" && manager == "npm" {
+        let (program, args) = previous.argv.split_first()?;
+        let path = Path::new(program);
+        let script = serde_json::json!({"test": format!("node {}", args.join(" "))});
+        let paths = literal_node_test_paths(script.as_object()?)?;
+        if !path.is_absolute()
+            || !path.file_name()?.eq_ignore_ascii_case("node.exe")
+            || args.first()?.as_str() != "--test"
+            || args[1..] != paths
+        {
+            return None;
+        }
+        return VerificationRecipe::new(
+            &previous.id,
+            "Run the package's declared Node tests directly",
+            "node-test-windows-native-v1",
+            previous.argv.clone(),
+        )
+        .ok();
+    }
+    let display = if manager == "yarn" { "Yarn" } else { manager };
+    VerificationRecipe::new(
+        &previous.id,
+        format!("Run the package test script with {display}"),
+        "node-test-v1",
+        vec![manager.into(), "test".into()],
+    )
+    .ok()
+}
+
+fn package_manifest(root: &Path) -> Option<serde_json::Value> {
     let file = agent_workspace::ConfinedDir::open_root(root)
         .ok()?
         .child_file(std::ffi::OsStr::new("package.json"))
@@ -1396,21 +1510,21 @@ fn package_test_scripts(root: &Path) -> Option<serde_json::Map<String, serde_jso
     if bytes.len() as u64 > MAX_PACKAGE_JSON_BYTES {
         return None;
     }
-    let mut value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
-    let scripts = value.get_mut("scripts")?.take();
+    let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    value.is_object().then_some(value)
+}
+
+fn package_test_scripts(
+    value: &serde_json::Value,
+) -> Option<&serde_json::Map<String, serde_json::Value>> {
+    let scripts = value.get("scripts")?.as_object()?;
     let script = scripts.get("test")?.as_str()?.trim();
-    (!script.is_empty() && !script.contains("no test specified")).then(|| {
-        scripts
-            .as_object()
-            .expect("test is a member of scripts")
-            .clone()
-    })
+    (!script.is_empty() && !script.contains("no test specified")).then_some(scripts)
 }
 
 /// A literal declaration of Node's own test runner can execute without a
 /// package-manager shell. Keep scripts with hooks, options or shell syntax
 /// on their original package-manager recipe.
-#[cfg(any(windows, test))]
 fn literal_node_test_paths(
     scripts: &serde_json::Map<String, serde_json::Value>,
 ) -> Option<Vec<String>> {
@@ -1514,40 +1628,31 @@ fn discover_standalone_rust(root: &Path, recipes: &mut Vec<VerificationRecipe>) 
             continue;
         };
         let relative = relative.to_string_lossy().replace('\\', "/");
-        let short = format!("{:x}", Sha256::digest(relative.as_bytes()));
-        let output = if cfg!(windows) {
-            format!(".focus-agent/verify-{}.exe", &short[..12])
-        } else {
-            format!(".focus-agent/verify-{}", &short[..12])
-        };
-        let id = format!("rust.compile-tests:{relative}");
-        let description = format!("Compile the standalone Rust test target {relative}");
-        if let Ok(recipe) = VerificationRecipe::new(
-            id,
-            description,
-            "rustc-test-compile-v1",
-            vec![
-                "rustc".into(),
-                "--test".into(),
-                relative.clone(),
-                "-o".into(),
-                output,
-            ],
-        ) {
-            // `rustc --test` only compiles one declared source into the
-            // runtime state directory. It neither runs user tests nor writes
-            // source files, so its complete current-world identity is safe
-            // to reuse. General runners above remain TaskScoped because test
-            // bodies may have arbitrary side effects.
-            if let Ok(recipe) = recipe
-                .with_exact_current_world_reuse()
-                .with_exact_inputs(vec![relative.clone()])
-                .and_then(VerificationRecipe::with_exact_workspace_snapshot)
-            {
-                recipes.push(recipe);
-            }
-        }
+        recipes.extend(standalone_rust_recipe(&relative));
     }
+}
+
+fn standalone_rust_recipe(relative: &str) -> Option<VerificationRecipe> {
+    let digest = format!("{:x}", Sha256::digest(relative.as_bytes()));
+    let suffix = if cfg!(windows) { ".exe" } else { "" };
+    let output = format!(".focus-agent/verify-{}{suffix}", &digest[..12]);
+    VerificationRecipe::new(
+        format!("rust.compile-tests:{relative}"),
+        format!("Compile the standalone Rust test target {relative}"),
+        "rustc-test-compile-v1",
+        vec![
+            "rustc".into(),
+            "--test".into(),
+            relative.into(),
+            "-o".into(),
+            output,
+        ],
+    )
+    .ok()?
+    .with_exact_current_world_reuse()
+    .with_exact_inputs(vec![relative.into()])
+    .and_then(VerificationRecipe::with_exact_workspace_snapshot)
+    .ok()
 }
 
 #[cfg(test)]

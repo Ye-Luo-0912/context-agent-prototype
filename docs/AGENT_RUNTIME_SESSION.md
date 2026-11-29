@@ -12,6 +12,16 @@
 桌面启动器可从包根目录找到 Host。可以用 `agent-session --help` 和
 `agent-host --help` 离线检查入口。
 
+### 默认项目配置与验收配方
+
+在项目根运行 `agent-session "<指令>"` 可自动准备默认配置。也可以先运行 `agent-session --init`，再用 `agent-session --check-settings` 预览本次配方。`recipe_discovery` 列出自动发现的配方，以及相对上次打开或初始化的新增、移除、修订和发现问题。普通会话重开时检查当前项目文件，已有隔离会话按自己的工作区检查。
+
+手写配方放在 `recipes`，同名配方优先采用手写定义。显式设置可以通过 `"discover_project_recipes": true` 加入当前项目的自动配方。对于早期默认配置，完整匹配旧生成模板的条目会参与刷新。设置 `"discover_project_recipes": false` 可固定当前手写表。配置进程常驻授权时采用固定表，使批准的命令范围保持可核对。
+
+标准库 `unittest` 发现检查 `tests/test*.py` 和项目根的同类文件。配方执行经 `verify.run` 的 Core 审批，要求至少执行一个未跳过的测试。Windows 受限运行暂存 CPython 解释器及标准库，第三方依赖可通过手写验证配方声明。
+
+### 显式操作员设置
+
 在工作区外准备操作员设置，例如 `D:/agent-config/project.json`：
 
 ```json

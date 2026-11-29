@@ -19,6 +19,109 @@ const PNG: &str =
 
 const TIMING_EVIDENCE: &str = "Worker warm 45 min. Export wait 10697 ms, under 100 ms when paused.";
 
+#[test]
+fn default_profile_refreshes_managed_recipes_and_preserves_operator_rows() {
+    let fixture = tempfile::tempdir().unwrap();
+    let project = fixture.path().join("project");
+    let home = fixture.path().join("operator");
+    std::fs::create_dir(&project).unwrap();
+    std::fs::create_dir(&home).unwrap();
+    let cargo = project.join("Cargo.toml");
+    std::fs::write(&cargo, "[workspace]\nmembers=[]\n").unwrap();
+    let open = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_agent-session"))
+            .current_dir(&project)
+            .env_remove("AGENT_SESSION_SETTINGS")
+            .env(
+                if cfg!(windows) {
+                    "LOCALAPPDATA"
+                } else {
+                    "HOME"
+                },
+                &home,
+            )
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let profile = std::path::PathBuf::from(open(&["--init"]).trim());
+    let preview = || serde_json::from_str::<Value>(&open(&["--check-settings"])).unwrap();
+    let contains = |value: &Value, recipe: &str| {
+        value["verification_recipes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["recipe_id"] == recipe)
+    };
+    let initial = preview();
+    assert!(contains(&initial, "rust.workspace"));
+    assert_eq!(initial["recipe_discovery"]["added"], json!([]));
+    let original = std::fs::read(&profile).unwrap();
+    let mut legacy: Value = serde_json::from_slice(&original).unwrap();
+    legacy
+        .as_object_mut()
+        .unwrap()
+        .remove("discover_project_recipes");
+    let detected = tool_runtime::VerificationRecipes::discover_at(&project).unwrap();
+    let manual = tool_runtime::VerificationRecipe::new(
+        "operator.acceptance",
+        "Pinned operator verifier",
+        "operator-v1",
+        vec!["custom-check".into()],
+    )
+    .unwrap();
+    let mut recipes = detected.as_slice().to_vec();
+    recipes.push(manual);
+    legacy["recipes"] = json!(recipes);
+    let legacy = serde_json::to_vec(&legacy).unwrap();
+    std::fs::write(&profile, &legacy).unwrap();
+    std::fs::remove_file(&cargo).unwrap();
+    std::fs::write(
+        project.join("package.json"),
+        br#"{"scripts":{"test":"node --test"}}"#,
+    )
+    .unwrap();
+
+    let previewed = preview();
+    assert!(contains(&previewed, "node.test.npm"));
+    assert!(contains(&previewed, "operator.acceptance"));
+    assert!(!contains(&previewed, "rust.workspace"));
+    assert_eq!(
+        previewed["recipe_discovery"]["removed"],
+        json!(["rust.workspace"])
+    );
+    assert_eq!(previewed["runtime_started"], false);
+    assert_eq!(previewed["supplier_calls"], 0);
+    assert_eq!(previewed["declared_grants"], 0);
+    assert_eq!(std::fs::read(&profile).unwrap(), legacy);
+    assert_eq!(preview(), previewed);
+
+    open(&["--init"]);
+    assert_eq!(preview()["recipe_discovery"]["removed"], json!([]));
+    std::fs::write(
+        project.join("package.json"),
+        br#"{"scripts":{"test":"node --test example.test.js"}}"#,
+    )
+    .unwrap();
+    let revised = preview();
+    assert_eq!(
+        revised["recipe_discovery"]["revised"],
+        json!(["node.test.npm"])
+    );
+    assert_eq!(std::fs::read(&profile).unwrap(), legacy);
+    let explicit = format!("--settings={}", profile.display());
+    let pinned: Value = serde_json::from_str(&open(&[&explicit, "--check-settings"])).unwrap();
+    assert!(contains(&pinned, "rust.workspace"));
+    assert!(!contains(&pinned, "node.test.npm"));
+    assert_eq!(pinned["recipe_discovery"]["enabled"], false);
+}
+
 struct Provider {
     endpoint: String,
     generated: Arc<AtomicUsize>,

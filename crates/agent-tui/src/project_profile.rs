@@ -1,17 +1,19 @@
 //! One operator-owned profile per canonical project, outside source and session state.
 
-use crate::operator_settings::{Settings, effective_path};
+use crate::operator_settings::{RecipeDiscovery, Settings, effective_path};
 use agent_compose::sessions::{default_session_home, project_storage_key};
+use agent_contracts::{MAX_VERIFICATION_RECIPES, VerificationProbe};
 use agent_workspace::ConfinedDir;
 use anyhow::{Context, bail};
+use serde_json::{Value, json};
 use std::{
     ffi::{OsStr, OsString},
-    io::{ErrorKind, Write},
-    path::PathBuf,
+    io::{ErrorKind, Read, Write},
+    path::{Path, PathBuf},
 };
-use tool_runtime::{MAX_VERIFICATION_RECIPES, VerificationRecipe, VerificationRecipes};
 
 const PROFILES: &str = ".focus-agent-profiles";
+const MAX_CATALOG_BYTES: u64 = 16 * 1024;
 
 pub(super) struct ProjectProfile {
     project: PathBuf,
@@ -63,16 +65,7 @@ impl ProjectProfile {
                 self.path().display()
             );
         }
-        if self.project.join("package.json").is_file()
-            && settings.recipe_table()?.as_slice().len() < MAX_VERIFICATION_RECIPES
-            && !settings
-                .recipes
-                .iter()
-                .any(|recipe| recipe.id == "node.compare")
-            && let Some(recipe) = VerificationRecipe::node_comparison()
-        {
-            settings.recipes.push(recipe);
-        }
+        settings.upgrade_default_recipe_discovery()?;
         Ok(Some(settings))
     }
 
@@ -96,7 +89,6 @@ impl ProjectProfile {
         }
 
         let directory = self.home.state_directory(OsStr::new(PROFILES))?;
-        let recipes = VerificationRecipes::discover_at(&self.project)?;
         let value = serde_json::json!({
             "schema": "agent.session.v1",
             "workspace": self.project.to_str().context("operator profiles require a UTF-8 project path")?,
@@ -105,7 +97,7 @@ impl ProjectProfile {
             "timeout_secs": 600,
             "auto_name_sessions": true,
             "terminal_approvals": true,
-            "recipes": recipes.as_slice(),
+            "discover_project_recipes": true,
         });
         let mut temporary = tempfile::NamedTempFile::new_in(directory.display())?;
         serde_json::to_writer_pretty(temporary.as_file_mut(), &value)?;
@@ -124,5 +116,92 @@ impl ProjectProfile {
             .read_profile(&directory)?
             .context("project profile disappeared during initialization")?;
         Ok((settings, created))
+    }
+
+    fn catalog_file_name(workspace: &Path) -> PathBuf {
+        format!("{}.recipes.json", project_storage_key(workspace)).into()
+    }
+
+    pub fn previous_catalog(&self, workspace: &Path) -> Option<Vec<VerificationProbe>> {
+        let directory = self.home.child_directory(OsStr::new(PROFILES)).ok()?;
+        let file = directory
+            .child_file(Self::catalog_file_name(workspace).as_os_str())
+            .ok()?;
+        let mut bytes = Vec::new();
+        file.take(MAX_CATALOG_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .ok()?;
+        if bytes.len() as u64 > MAX_CATALOG_BYTES {
+            return None;
+        }
+        let rows: Vec<VerificationProbe> = serde_json::from_slice(&bytes).ok()?;
+        (rows.len() <= MAX_VERIFICATION_RECIPES
+            && rows.iter().all(VerificationProbe::is_valid)
+            && rows
+                .windows(2)
+                .all(|pair| pair[0].recipe_id < pair[1].recipe_id))
+        .then_some(rows)
+    }
+
+    /// The inventory is advisory. The active tool table always comes from
+    /// the current source and the operator settings, never this file.
+    pub fn record_catalog(
+        &self,
+        workspace: &Path,
+        discovery: &RecipeDiscovery,
+    ) -> anyhow::Result<()> {
+        if !discovery.enabled
+            || self.previous_catalog(workspace).as_deref() == Some(discovery.discovered.as_slice())
+        {
+            return Ok(());
+        }
+        let directory = self.home.child_directory(OsStr::new(PROFILES))?;
+        let mut temporary = tempfile::NamedTempFile::new_in(directory.display())?;
+        serde_json::to_writer(temporary.as_file_mut(), &discovery.discovered)?;
+        temporary.as_file().sync_all()?;
+        temporary.persist(directory.display().join(Self::catalog_file_name(workspace)))?;
+        #[cfg(unix)]
+        std::fs::File::open(directory.display())?.sync_all()?;
+        Ok(())
+    }
+}
+
+pub(super) fn catalog_report(discovery: &RecipeDiscovery, previous: &[VerificationProbe]) -> Value {
+    let mut added = Vec::new();
+    let mut revised = Vec::new();
+    let mut removed = Vec::new();
+    if discovery.enabled {
+        for current in &discovery.discovered {
+            match previous
+                .iter()
+                .find(|old| old.recipe_id == current.recipe_id)
+            {
+                None => added.push(&current.recipe_id),
+                Some(old) if old != current => revised.push(&current.recipe_id),
+                Some(_) => {}
+            }
+        }
+        removed.extend(
+            previous
+                .iter()
+                .filter(|old| {
+                    !discovery
+                        .discovered
+                        .iter()
+                        .any(|row| row.recipe_id == old.recipe_id)
+                })
+                .map(|row| &row.recipe_id),
+        );
+    }
+    json!({"enabled":discovery.enabled,"discovered":discovery.discovered,
+        "added":added,"removed":removed,"revised":revised,"issues":discovery.issues})
+}
+
+pub(super) fn print_catalog_changes(report: &Value) {
+    for key in ["added", "removed", "revised", "issues"] {
+        if let Some(rows) = report[key].as_array().filter(|rows| !rows.is_empty()) {
+            let rows: Vec<_> = rows.iter().filter_map(Value::as_str).collect();
+            eprintln!("Verification recipes {key} {}", rows.join(", "));
+        }
     }
 }

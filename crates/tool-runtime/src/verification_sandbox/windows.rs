@@ -303,6 +303,8 @@ fn start(
         .base
         .parent()
         .expect("reservation is within session state");
+    let exe = canonical(Path::new(command.get_program()))?;
+    let builtin_unittest = crate::verification::python_unittest::matches_windows_driver(command);
     let mut inputs = Vec::with_capacity(read_roots.len() + 2);
     inputs.push(stage(
         &container,
@@ -310,17 +312,36 @@ fn start(
         // CreateProcessW counts the reservation path toward its cwd limit.
         &base.join("w"),
         &state_root,
+        None,
     )?);
     for (index, source) in read_roots.iter().enumerate() {
         let source = canonical(source)?;
         if !inputs.iter().any(|(root, _)| root == &source) {
             refuse_session_state(&source, &workspace_root, session_state)?;
-            inputs.push(stage(
+            let scope = if builtin_unittest && exe.parent() == Some(source.as_path()) {
+                Some(crate::verification::python_unittest::runtime_paths(&source, &exe)
+                    .ok_or_else(|| AgentError::InvalidRequest("the builtin unittest runner needs a stageable CPython standard library".into()))?)
+            } else {
+                None
+            };
+            let input = stage(
                 &container,
                 source,
                 &base.join(format!("r{index}")),
                 &state_root,
-            )?);
+                scope.as_ref(),
+            )?;
+            if let Some(scope) = &scope {
+                crate::verification::python_unittest::write_windows_search_paths(
+                    &input.1,
+                    exe.file_name().expect("canonical program has a leaf"),
+                    scope,
+                )
+                .map_err(|error| {
+                    AgentError::Io(format!("configure staged Python search paths: {error}"))
+                })?;
+            }
+            inputs.push(input);
         }
     }
     let system_root = std::env::var_os("SystemRoot")
@@ -328,14 +349,13 @@ fn start(
         .ok_or_else(|| {
             AgentError::InvalidRequest("SystemRoot is required for Windows verification".into())
         })?;
-    let exe = canonical(Path::new(command.get_program()))?;
     let program = if let Some(staged) = map_path(&inputs, &exe) {
         staged
     } else if exe.starts_with(canonical(&system_root)?) {
         exe
     } else {
         refuse_session_state(&exe, &workspace_root, session_state)?;
-        stage(&container, exe, &base.join("executable"), &state_root)?.1
+        stage(&container, exe, &base.join("executable"), &state_root, None)?.1
     };
     if !program
         .extension()
@@ -410,6 +430,7 @@ fn stage(
     source: PathBuf,
     target: &Path,
     private: &Path,
+    scope: Option<&agent_workspace::TaskWorkspaceScope>,
 ) -> AgentResult<(PathBuf, PathBuf)> {
     if source.starts_with(private) {
         return Err(AgentError::InvalidRequest(
@@ -421,7 +442,15 @@ fn stage(
         .map_err(|error| {
             AgentError::Io(format!("prepare Windows verification staging: {error}"))
         })?;
-    let staged = Workspace::stage_windows_verification_input(&source, target, Some(private))?;
+    let staged = match scope {
+        Some(scope) => Workspace::stage_scoped_windows_verification_input(
+            &source,
+            target,
+            Some(private),
+            scope,
+        )?,
+        None => Workspace::stage_windows_verification_input(&source, target, Some(private))?,
+    };
     Ok((source, staged))
 }
 
