@@ -1,4 +1,8 @@
 //! A read model over a verified named checkpoint and its covered event lineage.
+mod failure_export;
+
+pub use failure_export::{FailureExport, export_failure};
+
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write;
 use std::path::Path;
@@ -23,11 +27,44 @@ const MAX_RUNS: usize = 8;
 const MAX_EVENTS: usize = 512;
 const MAX_PATHS: usize = 32;
 const MAX_CHECKS: usize = 32;
+const MAX_FAILED_TURNS: usize = 16;
 
 #[derive(Clone, Copy, Serialize)]
 struct Position {
     run_id: RunId,
     sequence: u64,
+}
+
+#[derive(Clone, Serialize)]
+struct FailedTurn {
+    task_id: TaskId,
+    turn_id: TurnId,
+    position: Position,
+    class: RuntimeFailureClass,
+    retryable: bool,
+}
+
+impl FailedTurn {
+    fn from_event(row: &RuntimeEventEnvelope, task: TaskId) -> Option<Self> {
+        match row.event {
+            RuntimeEvent::TurnFailed {
+                task_id: Some(task_id),
+                turn_id,
+                class,
+                retryable,
+            } if task_id == task => Some(Self {
+                task_id,
+                turn_id,
+                class,
+                retryable,
+                position: Position {
+                    run_id: row.run_id,
+                    sequence: row.seq,
+                },
+            }),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -183,6 +220,7 @@ pub struct SessionReview {
     delivery: Delivery,
     latest_turn: WorkTurnResult,
     continuation: Continuation,
+    failed_turns: Vec<FailedTurn>,
     workspace_source_digest: Option<ContentDigest>,
     answer: Option<Answer>,
     original_goal: String,
@@ -238,6 +276,12 @@ pub async fn read(
         let instruction = read_instruction(&state, &task);
         let mut projected = ReviewRows::default();
         let (segments, history) = trace_lineage(&state, position);
+        let failed_turns = segments
+            .iter()
+            .flat_map(|rows| rows.iter().rev())
+            .filter_map(|row| FailedTurn::from_event(row, task.id))
+            .take(MAX_FAILED_TURNS)
+            .collect();
         for rows in segments.iter().rev() {
             projected.observe(rows, &task);
         }
@@ -399,6 +443,7 @@ pub async fn read(
             delivery,
             latest_turn,
             continuation,
+            failed_turns,
             workspace_source_digest: current_source,
             original_goal: task.goal,
             instruction,
@@ -466,6 +511,49 @@ fn matches_current(source: Option<&DirectiveSource>, task: &TaskRecordSnapshot) 
                 && directive.input.input_id == Some(source.input_id)
                 && directive.input.digest.as_deref() == Some(source.digest.to_string().as_str())
         })
+}
+
+fn verification_exit<'a>(
+    output: &ToolOutput,
+    facts: &'a agent_contracts::ToolExecutionFacts,
+    position: Position,
+    turn_id: TurnId,
+    task_id: Option<TaskId>,
+) -> Option<(&'a VerificationProbe, i32)> {
+    if output.tool_name != "verify.run" {
+        return None;
+    }
+    let recipe = facts
+        .verification_probe()
+        .filter(|probe| probe.is_valid())?;
+    let process = facts.process_outcome()?;
+    let exit_code = process.exit_code?;
+    let invocation = &facts.invocation()?.identity;
+    (process.state == ExecutionProcessState::Exited
+        && !process.output_pending
+        && process.success == Some(output.ok)
+        && (exit_code == 0) == output.ok
+        && invocation.run_id == position.run_id
+        && invocation.turn_id == turn_id
+        && invocation.task_id == task_id
+        && invocation.call_id == output.call_id
+        && invocation.tool_name == output.tool_name)
+        .then_some((recipe, exit_code))
+}
+
+fn invalidates_source(
+    output: &ToolOutput,
+    facts: Option<&agent_contracts::ToolExecutionFacts>,
+) -> bool {
+    !matches!(
+        output.tool_name.as_str(),
+        "task.manage" | "task.complete" | "context.manage" | "capability.manage"
+    ) && facts.is_none_or(|facts| {
+        (facts.may_mutate_workspace() != Some(false) || output.tool_name == "verify.run")
+            && !facts
+                .failure_diagnosis()
+                .is_some_and(|d| d.class.nothing_executed())
+    })
 }
 
 fn trace_lineage(
@@ -670,17 +758,7 @@ impl ReviewRows {
                             basis_status: "unconfirmed",
                         });
                     }
-                    if !matches!(
-                        output.tool_name.as_str(),
-                        "task.manage" | "task.complete" | "context.manage" | "capability.manage"
-                    ) && facts.as_ref().is_none_or(|row| {
-                        (row.facts.may_mutate_workspace() != Some(false)
-                            || output.tool_name == "verify.run")
-                            && !row
-                                .facts
-                                .failure_diagnosis()
-                                .is_some_and(|d| d.class.nothing_executed())
-                    }) {
+                    if invalidates_source(output, facts.as_ref().map(|row| &row.facts)) {
                         answer_source = None;
                     }
                     if let Some(facts) = facts {
@@ -830,24 +908,13 @@ impl ReviewRows {
     ) {
         let verification = output.tool_name == "verify.run";
         if verification {
-            let exit = facts
-                .process_outcome()
-                .filter(|row| row.state == ExecutionProcessState::Exited && !row.output_pending)
-                .and_then(|row| row.exit_code.zip(row.success));
-            let invocation = facts.invocation().is_some_and(|row| {
-                let id = &row.identity;
-                id.run_id == position.run_id
-                    && id.turn_id == turn
-                    && id.task_id == directive.map(|source| source.task_id)
-                    && id.call_id == output.call_id
-                    && id.tool_name == output.tool_name
-            });
-            if let (Some(recipe), Some((exit_code, passed))) = (facts.verification_probe(), exit)
-                && invocation
-                && recipe.is_valid()
-                && output.ok == passed
-                && (exit_code == 0) == passed
-            {
+            if let Some((recipe, exit_code)) = verification_exit(
+                output,
+                facts,
+                position,
+                turn,
+                directive.map(|source| source.task_id),
+            ) {
                 if let Some(digest) = facts.verification_source_digest() {
                     *answer_source = Some(AnswerSource {
                         digest,
@@ -863,7 +930,7 @@ impl ReviewRows {
                         position,
                         recipe: recipe.clone(),
                         directive: directive.cloned(),
-                        passed,
+                        passed: output.ok,
                         exit_code,
                         coverage: output
                             .metadata
@@ -1138,6 +1205,14 @@ impl SessionReview {
         out.push('\n');
         if let Some(command) = &self.continuation.command {
             let _ = writeln!(out, "{command}");
+        }
+        for failure in &self.failed_turns {
+            let _ = writeln!(
+                out,
+                "Failed turn  {}  {}",
+                failure.turn_id,
+                label(failure.class)
+            );
         }
         let _ = writeln!(
             out,

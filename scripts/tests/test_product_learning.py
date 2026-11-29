@@ -379,6 +379,35 @@ class LearningWorkflow(unittest.TestCase):
             with self.assertRaises(ValueError):
                 asyncio.run(learning.collect(None, [p]))
 
+    def test_native_failure_learning_declaration_is_bound_to_its_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "failure-turn.json"
+            schema = "agent.session.failed_turn.v1"
+            terminal = {"class": "model_output_limit", "turn_id": "selected"}
+            usage = {"complete": False}
+            declaration = {
+                "kind": "ordinary_model_output_limit", "scope": "workflow", "case": "selected",
+                "instruction": "Directive revision 2",
+                "observation": {
+                    "schema": schema, "terminal": terminal, "observed_source": None,
+                    "usage_coverage": usage,
+                },
+            }
+            write_json(path, {
+                "schema": schema, "terminal": terminal, "source": None,
+                "usage_coverage": usage, "learning": declaration,
+            })
+            row = {**declaration, "evidence": {path.name: digest(path)}}
+            manifest = {"schema": "agent.learning.input.v1", "incidents": [row]}
+            write_json(root / "learning-input.json", manifest)
+            rows = asyncio.run(learning.collect(None, [root, root]))
+            self.assertEqual([item["kind"] for item in rows], ["ordinary_model_output_limit"])
+            row["scope"] = "operator"
+            write_json(root / "learning-input.json", manifest)
+            with self.assertRaisesRegex(ValueError, "declaration differs"):
+                asyncio.run(learning.collect(None, [root]))
+
     def test_checkout_publishes_only_verified_sources(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp)

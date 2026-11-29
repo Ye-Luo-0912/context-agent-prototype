@@ -55,6 +55,14 @@ agent-host --workdir D:/work/project --sessions-root D:/agent-state --search-ses
 
 加 `--jsonl` 可读取 `delivery`、`latest_turn`、`answer.source` 和 `continuation`。输出截断显示 `model_output_limit`，已识别的模型协议格式错误显示 `model_output_format`。存在未结算用量、未确认副作用或预算阻碍时，先按审阅提示检查。给出的续跑命令保留本次使用的显式 `--settings`，实际启动仍核验原 Task 的恢复条件。
 
+审阅列出保留窗口中当前 Task 最近的失败回合。用精确的回合 ID 导出供自我迭代使用的样本。
+
+```text
+agent-session --session=review --review --turn=<失败回合ID> --export-failure=D:/agent-learning/sample
+```
+
+输出路径须是项目和会话状态之外的新绝对目录。`failure-turn.json` 保留该回合的指令修订及摘要、可归属的源码观测和原生验收回执、失败终态、模型派发与逐次用量。样本使用日志中可核对的证据，缺失或越过窗口的用量保持未确认。供应商扣减需要上游账本凭证。`learning-input.json` 以证据文件的 SHA-256 绑定供学习流程读取的摘要。
+
 ### 启动时加载工作规则
 
 默认系统提示词来自随宿主打包的 Markdown 策略。`agent-session` 的操作员 JSON 可以设置 `"system_policy_file": "D:/agent-config/workflow.md"`。对应的 IPC 宿主参数是 `--system-policy-file D:/agent-config/workflow.md`。文件以 UTF-8 编写，采用绝对路径，放在 Agent 工作区和运行状态目录之外，最多 8 KiB。宿主启动时读一次并追加到内置规则。配置的文件无法校验时，启动会报告错误。

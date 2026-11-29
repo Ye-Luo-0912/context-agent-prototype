@@ -76,6 +76,34 @@ def incident(kind, scope, name, instruction, observation, evidence):
     return {"id": identity(item), **item}
 
 
+def failed_turn_refs(root, row):
+    observation = row["observation"]
+    schema = "agent.session.failed_turn.v1"
+    if not isinstance(observation, dict) or observation.get("schema") != schema:
+        return
+    filename = "failure-turn.json"
+    if set(row["evidence"]) != {filename}:
+        raise ValueError("native failure input needs its failed-turn evidence")
+    max_bytes = 1024 * 1024
+    with child(root, filename).open("rb") as source:
+        contents = source.read(max_bytes + 1)
+    actual = sha256(contents).hexdigest()
+    if len(contents) > max_bytes or actual != row["evidence"][filename]:
+        raise ValueError("native failure evidence exceeds its bound or changed during intake")
+    evidence = json.loads(contents)
+    declaration = {key: value for key, value in row.items() if key != "evidence"}
+    if (
+        not isinstance(evidence, dict)
+        or evidence.get("schema") != schema
+        or evidence.get("learning") != declaration
+        or evidence.get("terminal") != observation.get("terminal")
+        or evidence.get("source") != observation.get("observed_source")
+        or evidence.get("usage_coverage") != observation.get("usage_coverage")
+    ):
+        raise ValueError("learning declaration differs from the failed-turn evidence")
+    return {filename: actual}
+
+
 def suite_countercheck(path, questions):
     names = {q["reported_test"] for q in questions}
     before, after = path / "before", path / "source"
@@ -326,7 +354,9 @@ async def collect(binary, archives):
                     or len(row["evidence"]) > 8
                 ):
                     raise ValueError("missing incident scope or evidence")
-                refs = {name: digest(child(root, name)) for name in row["evidence"]}
+                refs = failed_turn_refs(root, row)
+                if refs is None:
+                    refs = {name: digest(child(root, name)) for name in row["evidence"]}
                 if (
                     refs != row["evidence"]
                     or len(json.dumps(row["observation"]).encode()) > 4096

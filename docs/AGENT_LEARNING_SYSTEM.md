@@ -29,6 +29,8 @@ python -B scripts/product_learning.py check-score --cycle <评测目录> --run <
 
 其他评测程序可提供 `learning-input.json`，其 `schema` 为 `agent.learning.input.v1`。`incidents` 每项包含 `kind`、`scope`、`case`、`instruction`、`observation` 及 `evidence`。最后一项把归档内相对文件名映射到 SHA-256。导入核对文件字节。提交者给出的结论仍按其来源解释。
 
+普通命名会话可以用 `agent-session --session=review --review --turn=<失败回合ID> --export-failure=<新绝对目录>` 生成同一格式的输入。将目录作为 `--observations` 之一，导入会同时核对 `failure-turn.json` 的摘要和学习声明。指令以修订号和摘要表示。可归属的源码与验收回执来自选定回合，逐次计量覆盖与失败终态一起保留。证据链完整且指令可归属的输出截断和协议格式失败进入 `workflow`，其他原生失败进入 `operator`。候选与晋级继续走原有的评测和操作员复核。
+
 作用范围为 `project` 的样本进入带修订的项目记忆候选清单，发布沿用现有项目授权。真实 Rust 和 Python 两阶段归档按同一 Task、两次指令、当时的源码和原生运行回执核对，保留后续查证所需的引用。预算和计量异常归入 `operator`。模型接收按稳定顺序抽取的 `workflow` 样本，编写策略文本和可证伪的假设，并在自己的项目中运行演练。正式评测只加载已绑定版本的策略。新项目题面、独立断言及错误实现均在提案前冻结。
 
 ## 如何判定晋级
