@@ -1078,6 +1078,7 @@
                                     ToolTip.Tip="复制完整请求号（应答时用来核对）" />
                           </StackPanel>
                         </Grid>
+                        <TextBlock Text="{Binding ToolLine}" FontSize="11"                                    Foreground="{StaticResource TextSecondary}" />
                         <StackPanel Orientation="Horizontal" Spacing="6">
                           <Border Background="{StaticResource StateWarningStroke}" CornerRadius="4"
                                   Padding="5,1" VerticalAlignment="Top">

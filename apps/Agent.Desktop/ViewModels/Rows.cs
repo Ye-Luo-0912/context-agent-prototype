@@ -344,7 +344,27 @@ public sealed class ApprovalItemViewModel : ObservableObject
 
     public string RequestId { get; }
 
-    public string CallName { get => _callName; private set { if (Set(ref _callName, value)) Raise(nameof(Title)); } }
+    public string CallName
+    {
+        get => _callName;
+        private set
+        {
+            if (Set(ref _callName, value))
+            {
+                Raise(nameof(Title));
+                Raise(nameof(ToolLine));
+            }
+        }
+    }
+
+    /// <summary>自检用：只设置工具名以验证标题分派。</summary>
+    internal static ApprovalItemViewModel ForTitleTest(string callName)
+    {
+        var noop = new RelayCommand(() => Task.CompletedTask);
+        return new ApprovalItemViewModel("test-request", noop, noop) { CallNameForTests = callName };
+    }
+
+    internal string CallNameForTests { init => CallName = value; }
 
     public string RiskLine { get => _riskLine; private set => Set(ref _riskLine, value); }
 
@@ -355,7 +375,25 @@ public sealed class ApprovalItemViewModel : ObservableObject
 
     public string TargetText { get; private set; } = string.Empty;
 
-    public string Title => $"权限请求：{CallName}";
+    /// <summary>
+    /// 审批卡标题用「允许…？」的句式（设计稿 B6），按工具类别分派。
+    /// 类别只从工具名判断，不推断风险等级——风险另有宿主标注。
+    /// </summary>
+    public string Title => CallName.ToLowerInvariant() switch
+    {
+        var name when name.Contains("edit") || name.Contains("write") || name.Contains("patch")
+            => "允许修改文件？",
+        var name when name.Contains("shell") || name.Contains("exec") || name.Contains("run") || name.Contains("bash")
+            => "允许执行命令？",
+        var name when name.Contains("read") || name.Contains("list") || name.Contains("glob") || name.Contains("grep")
+            => "允许读取文件？",
+        var name when name.Contains("web") || name.Contains("fetch") || name.Contains("search")
+            => "允许联网获取？",
+        _ => "允许这次操作？",
+    };
+
+    /// <summary>工具名单独一行，标题只放问句。</summary>
+    public string ToolLine => $"工具 {CallName}";
 
     public string RequestIdShort => RequestId.Length > 8 ? RequestId[..8] : RequestId;
 
@@ -554,4 +592,3 @@ public enum CancelRequestPhase
     CommitInProgress,
     Unknown,
 }
-

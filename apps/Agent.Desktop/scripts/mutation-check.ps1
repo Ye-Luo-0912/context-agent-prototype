@@ -200,6 +200,13 @@ $mutations = @(
         期望失败 = '消息卡-已应用标记'
     }
     [pscustomobject]@{
+        名称 = '审批卡问句'
+        文件 = 'apps/Agent.Desktop/ViewModels/Rows.cs'
+        原文 = '            => "允许修改文件？",'
+        改成 = '            => "允许写入？",'
+        期望失败 = '审批卡-按类别问句标题'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

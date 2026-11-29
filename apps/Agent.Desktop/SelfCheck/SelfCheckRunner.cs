@@ -124,6 +124,21 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 审批卡标题：按工具类别问句，工具名单独一行。
+        string TitleOf(string call) => ApprovalItemViewModel.ForTitleTest(call).Title;
+        var titles = new[] { TitleOf("edit.patch"), TitleOf("shell.exec"), TitleOf("fs.read"), TitleOf("web.search"), TitleOf("unknown.tool") };
+        var toolLine = ApprovalItemViewModel.ForTitleTest("edit.patch").ToolLine;
+        report.Expect(
+            "审批卡-按类别问句标题",
+            titles[0] == "允许修改文件？"
+            && titles[1] == "允许执行命令？"
+            && titles[2] == "允许读取文件？"
+            && titles[3] == "允许联网获取？"
+            && titles[4] == "允许这次操作？"
+            && toolLine == "工具 edit.patch",
+            "edit/shell/read/web 各自出问句，未知工具用通用问句",
+            $"标题={string.Join(" | ", titles)}，工具行=\"{toolLine}\"");
+
         // 消息卡「已应用」：只在宿主确认的入账事实下打勾。
         var deliveryApplied = new UserMessageRow { Text = "目标" };
         deliveryApplied.DeliveryText = "已应用";
