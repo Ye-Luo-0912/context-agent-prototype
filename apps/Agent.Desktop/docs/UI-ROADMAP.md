@@ -2331,7 +2331,7 @@ PASS 搜索 Esc：已关闭、查询已清空、焦点回到对话区
 ### 证据
 
 - 自检 **130 → 131 条**：`引用可撤销且不覆盖编辑`
-- 变异 **21 → 22 条**：`GoalInput = _quoteUndraft` 改成不改 → `FAIL`，还原后全绿
+- 变异 **21 → 22 条**：`GoalInput = _quoteUndoDraft` 改成不改 → `FAIL`，还原后全绿
 - 探针 `undo-quote`：`PASS 撤销引用：按钮可见，点击后草稿恢复为「原稿」`
 - `verify.ps1` 通过
 
