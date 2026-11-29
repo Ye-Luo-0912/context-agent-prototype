@@ -65,6 +65,7 @@ pub enum RuntimeFailureClass {
     ProviderTimeout,
     ProviderIncompleteStream,
     ModelOutputLimit,
+    ModelOutputFormat,
     Model,
     InputBudget,
     RoundBudget,

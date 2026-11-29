@@ -5,8 +5,8 @@ use std::path::Path;
 
 use agent_contracts::{
     AutonomousStopReason, ContentDigest, DirectiveSource, ExecutionProcessState, RunId,
-    RuntimeCommitKind, RuntimeEvent, RuntimeEventEnvelope, TaskId, ToolOutput, TurnId,
-    VerificationProbe,
+    RuntimeCommitKind, RuntimeEvent, RuntimeEventEnvelope, RuntimeFailureClass, TaskId, ToolOutput,
+    TurnId, VerificationProbe,
 };
 use agent_runtime::work::{WorkTurnOutcome, WorkTurnResult};
 use agent_runtime::{RuntimeCheckpoint, TaskRecordSnapshot, TaskStatus};
@@ -36,7 +36,53 @@ struct Answer {
     turn_id: TurnId,
     directive: Option<DirectiveSource>,
     addresses_current_instruction: bool,
+    source: Option<AnswerSource>,
     text: String,
+}
+
+/// Source identity from a completed invocation in the answer's own turn.
+/// The digest describes observed inputs, independently of the check's result.
+#[derive(Clone, Serialize)]
+struct AnswerSource {
+    digest: ContentDigest,
+    position: Position,
+    recipe: VerificationProbe,
+    call_id: String,
+    status: SourceState,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Delivery {
+    Delivered,
+    NotDelivered,
+    Unconfirmed,
+}
+
+impl Delivery {
+    fn from_turn(latest: &WorkTurnResult, answer: Option<&Answer>) -> Self {
+        match latest {
+            WorkTurnResult::Known {
+                outcome: WorkTurnOutcome::Failed { .. } | WorkTurnOutcome::Cancelled { .. },
+                ..
+            } => Self::NotDelivered,
+            WorkTurnResult::Known {
+                run_id,
+                turn_id,
+                sequence,
+                outcome: WorkTurnOutcome::Completed,
+                ..
+            } if answer.is_some_and(|answer| {
+                answer.turn_id == *turn_id
+                    && answer.position.run_id == *run_id
+                    && answer.position.sequence == *sequence
+            }) =>
+            {
+                Self::Delivered
+            }
+            _ => Self::Unconfirmed,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -134,6 +180,11 @@ pub struct SessionReview {
     workspace: std::path::PathBuf,
     task_id: TaskId,
     task_status: TaskStatus,
+    delivery: Delivery,
+    latest_turn: WorkTurnResult,
+    continuation: Continuation,
+    workspace_source_digest: Option<ContentDigest>,
+    answer: Option<Answer>,
     original_goal: String,
     instruction: Option<String>,
     directive_revision: u64,
@@ -142,9 +193,7 @@ pub struct SessionReview {
     system_policy_pin: Option<ContentDigest>,
     history: HistoryCoverage,
     rows_truncated: bool,
-    answer: Option<Answer>,
     pending_answer: Option<PendingAnswer>,
-    latest_turn: WorkTurnResult,
     autonomous_stop: Option<AutonomousStopReason>,
     writes: Vec<WriteRecord>,
     unresolved_write_scope: usize,
@@ -155,7 +204,6 @@ pub struct SessionReview {
     unconfirmed_checks: usize,
     recipes_without_receipt_in_view: Vec<String>,
     open_items_from_task: Vec<String>,
-    continuation: Value,
 }
 
 pub async fn read(
@@ -193,11 +241,26 @@ pub async fn read(
         for rows in segments.iter().rev() {
             projected.observe(rows, &task);
         }
-        let needs_source = task.resume.comparisons.is_some()
+        let needs_source = projected
+            .answer
+            .as_ref()
+            .is_some_and(|answer| answer.source.is_some())
+            || task.resume.comparisons.is_some()
             || projected.checks.values().any(|c| c.source_digest.is_some());
         let current_source = needs_source
             .then(|| Workspace::project_source_digest(&workspace).ok())
             .flatten();
+        if let Some(source) = projected
+            .answer
+            .as_mut()
+            .and_then(|answer| answer.source.as_mut())
+        {
+            source.status = match current_source {
+                Some(current) if current == source.digest => SourceState::MatchesObservedInputs,
+                Some(_) => SourceState::SourceChanged,
+                None => SourceState::Unconfirmed,
+            };
+        }
         let case_checks = task.resume.comparisons.as_deref().map(|history| {
             history
                 .rows
@@ -290,23 +353,15 @@ pub async fn read(
                 _ => SourceState::Unconfirmed,
             };
         }
-        let mut continuation = continuation(&name, &task, instruction.is_some(), effect_debt);
-        if let Some(WorkTurnResult::Known {
-            outcome: WorkTurnOutcome::Failed { class, .. },
-            ..
-        }) = projected.terminal.as_ref()
-            && matches!(
-                class,
-                agent_contracts::RuntimeFailureClass::RunInputBudget
-                    | agent_contracts::RuntimeFailureClass::RunOutputBudget
-                    | agent_contracts::RuntimeFailureClass::RunRequestBudget
-                    | agent_contracts::RuntimeFailureClass::RunCostBudget
-                    | agent_contracts::RuntimeFailureClass::RunBudget
-            )
-        {
-            continuation["operator_action"] = json!("inspect_admission_window");
-            continuation["last_budget_refusal"] = json!(class);
-        }
+        let latest_turn = projected.terminal.unwrap_or(WorkTurnResult::Unknown);
+        let continuation = continuation(
+            &name,
+            &task,
+            instruction.is_some(),
+            effect_debt,
+            &latest_turn,
+        );
+        let delivery = Delivery::from_turn(&latest_turn, projected.answer.as_ref());
         if let Some(draft) = projected.draft.as_mut() {
             draft.basis_status = if !matches_current(Some(&draft.directive), &task) {
                 "earlier_instruction"
@@ -341,6 +396,10 @@ pub async fn read(
             workspace,
             task_id: task.id,
             task_status: task.status,
+            delivery,
+            latest_turn,
+            continuation,
+            workspace_source_digest: current_source,
             original_goal: task.goal,
             instruction,
             directive_revision: task.resume.directive_revision,
@@ -351,7 +410,6 @@ pub async fn read(
             rows_truncated,
             answer: projected.answer,
             pending_answer: projected.draft,
-            latest_turn: projected.terminal.unwrap_or(WorkTurnResult::Unknown),
             autonomous_stop: projected.autonomous_stop,
             writes,
             unresolved_write_scope: projected.unresolved_write_scope,
@@ -362,7 +420,6 @@ pub async fn read(
             unconfirmed_checks: projected.unconfirmed_checks,
             recipes_without_receipt_in_view,
             open_items_from_task: task.anchor.open_loops,
-            continuation,
         }
     })
     .await
@@ -501,10 +558,26 @@ impl ReviewRows {
         let mut dispatch = None;
         let mut active = None;
         let mut pending_answer = None;
+        let mut answer_source = None;
         let mut admitted_draft = None;
         let mut authored_draft = None;
         let mut ended = false;
         for row in rows {
+            // Legacy or interrupted success without an adjacent, attributed
+            // barrier cannot carry a delivery verdict forward.
+            if ended
+                && !matches!(
+                    &row.event,
+                    RuntimeEvent::RuntimeCommitBarrier {
+                        kind: RuntimeCommitKind::Turn,
+                        turn: Some(_),
+                        ..
+                    }
+                )
+            {
+                self.terminal = None;
+                self.autonomous_stop = None;
+            }
             let position = Position {
                 run_id: row.run_id,
                 sequence: row.seq,
@@ -523,6 +596,13 @@ impl ReviewRows {
                             .then_some(source)
                             .flatten()
                     });
+                    if active != Some((*turn_id, source)) {
+                        answer_source = None;
+                        if source.is_some_and(|source| source.task_id == task.id) {
+                            self.terminal = None;
+                            self.autonomous_stop = None;
+                        }
+                    }
                     active = Some((*turn_id, source));
                     pending_answer = None;
                     admitted_draft = None;
@@ -559,7 +639,7 @@ impl ReviewRows {
                 }
                 RuntimeEvent::AssistantMessage { content } if !content.trim().is_empty() => {
                     if let Some((turn, source)) = active {
-                        pending_answer = Some((turn, source, content));
+                        pending_answer = Some((turn, source, content, answer_source.clone()));
                     }
                 }
                 RuntimeEvent::ToolFinished { output, facts }
@@ -590,9 +670,34 @@ impl ReviewRows {
                             basis_status: "unconfirmed",
                         });
                     }
-                    if let Some(facts) = facts {
-                        self.tool_row(output, &facts.facts, position, turn, source);
+                    if !matches!(
+                        output.tool_name.as_str(),
+                        "task.manage" | "task.complete" | "context.manage" | "capability.manage"
+                    ) && facts.as_ref().is_none_or(|row| {
+                        (row.facts.may_mutate_workspace() != Some(false)
+                            || output.tool_name == "verify.run")
+                            && !row
+                                .facts
+                                .failure_diagnosis()
+                                .is_some_and(|d| d.class.nothing_executed())
+                    }) {
+                        answer_source = None;
                     }
+                    if let Some(facts) = facts {
+                        self.tool_row(
+                            output,
+                            &facts.facts,
+                            position,
+                            turn,
+                            source,
+                            &mut answer_source,
+                        );
+                    }
+                }
+                RuntimeEvent::ToolFinished {
+                    facts: Some(facts), ..
+                } if facts.validate().is_err() => {
+                    answer_source = None;
                 }
                 RuntimeEvent::RuntimeCommitBarrier {
                     kind: RuntimeCommitKind::Turn,
@@ -606,7 +711,7 @@ impl ReviewRows {
                         sequence: row.seq,
                         outcome: WorkTurnOutcome::Completed,
                     });
-                    if let Some((turn_id, directive, text)) = pending_answer.take()
+                    if let Some((turn_id, directive, text, source)) = pending_answer.take()
                         && turn_id == identity.turn_id
                         && directive.is_none_or(|source| source.task_id == task.id)
                     {
@@ -626,11 +731,23 @@ impl ReviewRows {
                             turn_id,
                             directive: directive.cloned(),
                             addresses_current_instruction: matches_current(directive, task),
+                            source,
                             text: text.clone(),
                         });
                         self.draft = None;
                     }
                     active = None;
+                }
+                RuntimeEvent::RuntimeCommitBarrier {
+                    kind: RuntimeCommitKind::Turn,
+                    turn,
+                    ..
+                } if turn
+                    .as_ref()
+                    .is_none_or(|identity| identity.task_id == task.id) =>
+                {
+                    self.terminal = None;
+                    self.autonomous_stop = None;
                 }
                 RuntimeEvent::AutonomousExecutionStopped {
                     task_id, reason, ..
@@ -654,6 +771,9 @@ impl ReviewRows {
                                 retryable: *retryable,
                             },
                         });
+                    } else if task_id.is_none() {
+                        self.terminal = None;
+                        self.autonomous_stop = None;
                     }
                     active = None;
                     pending_answer = None;
@@ -672,19 +792,30 @@ impl ReviewRows {
                             sequence: row.seq,
                             outcome: WorkTurnOutcome::Cancelled { reason: *reason },
                         });
+                    } else if task_id.is_none() {
+                        self.terminal = None;
+                        self.autonomous_stop = None;
                     }
                     active = None;
                     pending_answer = None;
                 }
-                RuntimeEvent::FocusChanged { .. }
-                | RuntimeEvent::FocusCleared
-                | RuntimeEvent::TurnCommitFailed { .. } => {
+                RuntimeEvent::TurnCommitFailed { .. } => {
+                    self.terminal = None;
+                    self.autonomous_stop = None;
+                    active = None;
+                    pending_answer = None;
+                }
+                RuntimeEvent::FocusChanged { .. } | RuntimeEvent::FocusCleared => {
                     active = None;
                     pending_answer = None;
                 }
                 _ => {}
             }
             ended = matches!(row.event, RuntimeEvent::TurnCompleted);
+        }
+        if ended {
+            self.terminal = None;
+            self.autonomous_stop = None;
         }
     }
 
@@ -695,6 +826,7 @@ impl ReviewRows {
         position: Position,
         turn: TurnId,
         directive: Option<&DirectiveSource>,
+        answer_source: &mut Option<AnswerSource>,
     ) {
         let verification = output.tool_name == "verify.run";
         if verification {
@@ -712,9 +844,19 @@ impl ReviewRows {
             });
             if let (Some(recipe), Some((exit_code, passed))) = (facts.verification_probe(), exit)
                 && invocation
+                && recipe.is_valid()
                 && output.ok == passed
                 && (exit_code == 0) == passed
             {
+                if let Some(digest) = facts.verification_source_digest() {
+                    *answer_source = Some(AnswerSource {
+                        digest,
+                        position,
+                        recipe: recipe.clone(),
+                        call_id: output.call_id.clone(),
+                        status: SourceState::Unconfirmed,
+                    });
+                }
                 self.checks.insert(
                     recipe.recipe_id.clone(),
                     Check {
@@ -789,44 +931,217 @@ impl ReviewRows {
     }
 }
 
+#[derive(Serialize)]
+struct Continuation {
+    reason: &'static str,
+    operator_action: RecoveryAction,
+    command: Option<String>,
+    checkpoint_budget: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    last_budget_refusal: Option<RuntimeFailureClass>,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum RecoveryAction {
+    SelectTask,
+    ReconcileEffects,
+    RecoverInstruction,
+    ReconcileUsage,
+    CheckClock,
+    ReviewTaskBudget,
+    InspectAdmissionWindow,
+    ContinueAfterOutputLimit,
+    ContinueAfterOutputFormat,
+    ContinueTask,
+}
+
+impl RecoveryAction {
+    fn guidance(self) -> &'static str {
+        match self {
+            Self::SelectTask => "Select an active Task or give the session a new instruction.",
+            Self::ReconcileEffects => {
+                "Reconcile outstanding tool effects and confirm cleanup before continuing."
+            }
+            Self::RecoverInstruction => {
+                "Restore the retained instruction or give this session an explicit replacement."
+            }
+            Self::ReconcileUsage => {
+                "Inspect the unconfirmed dispatch and reconcile its usage before continuing."
+            }
+            Self::CheckClock => {
+                "Check the host clock against the checkpoint before using its deadline."
+            }
+            Self::ReviewTaskBudget => {
+                "Review this Task's deadline and remaining decisions before assigning more work."
+            }
+            Self::InspectAdmissionWindow => {
+                "Check the current operator allocation and outstanding usage before continuing this Task."
+            }
+            Self::ContinueAfterOutputLimit => {
+                "Continue the same Task with a fresh response. If clipping repeats, check the output limit or request smaller steps."
+            }
+            Self::ContinueAfterOutputFormat => {
+                "Continue the same Task with a fresh response. If malformed output repeats, check the model protocol settings."
+            }
+            Self::ContinueTask => "Continue from this Task's checkpoint and retained instruction.",
+        }
+    }
+
+    fn can_suggest_continue(self) -> bool {
+        matches!(
+            self,
+            Self::ContinueTask | Self::ContinueAfterOutputLimit | Self::ContinueAfterOutputFormat
+        )
+    }
+}
+
 fn continuation(
     name: &str,
     task: &TaskRecordSnapshot,
     has_instruction: bool,
     effect_debt: bool,
-) -> Value {
+    latest: &WorkTurnResult,
+) -> Continuation {
+    use RecoveryAction as Action;
     let budget = task.resume.autonomous_budget.as_deref();
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| {
             u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
         });
-    let reason = if task.status != TaskStatus::Active {
-        "no_active_task"
-    } else if effect_debt {
-        "effect_recovery_required"
-    } else if !has_instruction {
-        "instruction_unavailable"
-    } else if budget.is_some_and(|b| b.has_unconfirmed_usage()) {
-        "usage_needs_reconciliation"
-    } else if budget.is_some_and(|b| b.deadline_ms <= now) {
-        "deadline_expired"
-    } else if budget.is_some_and(|b| b.decisions_used >= b.decision_limit) {
-        "decision_budget_exhausted"
-    } else {
-        "runtime_recovery_checks_required"
+    let failure = match latest {
+        WorkTurnResult::Known {
+            outcome: WorkTurnOutcome::Failed { class, .. },
+            ..
+        } => Some(*class),
+        _ => None,
     };
-    json!({
-        "reason": reason,
-        "command": (reason == "runtime_recovery_checks_required").then(|| format!("agent-session --session={name} --continue")),
-        "checkpoint_budget": budget.map(|b| json!({"used": b.decisions_used, "limit": b.decision_limit, "deadline_ms": b.deadline_ms}))
-    })
+    let last_budget_refusal = failure.filter(|class| {
+        matches!(
+            class,
+            RuntimeFailureClass::RunInputBudget
+                | RuntimeFailureClass::RunOutputBudget
+                | RuntimeFailureClass::RunRequestBudget
+                | RuntimeFailureClass::RunCostBudget
+                | RuntimeFailureClass::RunBudget
+        )
+    });
+    let (reason, action) = if task.status != TaskStatus::Active {
+        ("no_active_task", Action::SelectTask)
+    } else if effect_debt {
+        ("effect_recovery_required", Action::ReconcileEffects)
+    } else if !has_instruction {
+        ("instruction_unavailable", Action::RecoverInstruction)
+    } else if budget.is_some_and(|b| b.has_unconfirmed_usage()) {
+        ("usage_needs_reconciliation", Action::ReconcileUsage)
+    } else if budget.is_some_and(|b| now < b.observed_at_ms) {
+        ("clock_unconfirmed", Action::CheckClock)
+    } else if budget.is_some_and(|b| b.deadline_ms <= now) {
+        ("deadline_expired", Action::ReviewTaskBudget)
+    } else if budget.is_some_and(|b| b.decisions_used >= b.decision_limit) {
+        ("decision_budget_exhausted", Action::ReviewTaskBudget)
+    } else {
+        let action = if last_budget_refusal.is_some() {
+            Action::InspectAdmissionWindow
+        } else {
+            match failure {
+                Some(RuntimeFailureClass::ModelOutputLimit) => Action::ContinueAfterOutputLimit,
+                Some(RuntimeFailureClass::ModelOutputFormat) => Action::ContinueAfterOutputFormat,
+                _ => Action::ContinueTask,
+            }
+        };
+        ("runtime_recovery_checks_required", action)
+    };
+    Continuation {
+        reason,
+        operator_action: action,
+        command: action.can_suggest_continue().then(|| format!("agent-session --session={name} --continue")),
+        checkpoint_budget: budget.map(|b| json!({"used": b.decisions_used, "limit": b.decision_limit, "deadline_ms": b.deadline_ms})),
+        last_budget_refusal,
+    }
 }
 
 impl SessionReview {
+    pub fn include_settings_path(&mut self, settings: &Path) {
+        if self.continuation.command.is_none() {
+            return;
+        }
+        let settings = settings
+            .canonicalize()
+            .unwrap_or_else(|_| settings.to_owned());
+        let argument = format!("--settings={}", settings.display());
+        let quoted = if cfg!(windows) {
+            argument.replace('\'', "''")
+        } else {
+            argument.replace('\'', "'\"'\"'")
+        };
+        self.continuation.command = Some(format!(
+            "agent-session '{quoted}' --session={} --continue",
+            self.session,
+        ));
+    }
+
     pub fn text(&self) -> String {
-        let mut out = format!(
-            "Session {}  Task {} ({})\nCheckpoint {} / event {}  History {}\n",
+        let mut out = format!("Latest turn delivery  {}", label(self.delivery));
+        match &self.latest_turn {
+            WorkTurnResult::Known {
+                turn_id, outcome, ..
+            } => {
+                match outcome {
+                    WorkTurnOutcome::Completed => out.push_str("  completed"),
+                    WorkTurnOutcome::Failed { class, .. } => {
+                        let _ = write!(out, "  failed ({})", label(class));
+                    }
+                    WorkTurnOutcome::Cancelled { reason } => {
+                        let _ = write!(out, "  cancelled ({})", label(reason));
+                    }
+                }
+                let _ = write!(out, "  turn {turn_id}");
+            }
+            WorkTurnResult::Unknown => out.push_str("  terminal unavailable"),
+        }
+        out.push('\n');
+        if let Some(answer) = &self.answer {
+            let _ = write!(out, "Last committed answer  turn {}", answer.turn_id);
+            if let Some(source) = &answer.source {
+                let _ = writeln!(
+                    out,
+                    "  observed source sha256:{}  {}",
+                    source.digest,
+                    label(source.status)
+                );
+            } else {
+                out.push_str("  source unconfirmed\n");
+            }
+        } else {
+            out.push_str("Last committed answer  unavailable in reviewed history\n");
+        }
+        if let Some(source) = self.workspace_source_digest {
+            let _ = writeln!(out, "Current workspace source  sha256:{source}");
+        }
+        let _ = writeln!(out, "Continuation  {}", self.continuation.reason);
+        let _ = write!(
+            out,
+            "Next action  {}",
+            self.continuation.operator_action.guidance()
+        );
+        if self.continuation.command.is_some()
+            && self
+                .answer
+                .as_ref()
+                .and_then(|answer| answer.source.as_ref())
+                .is_some_and(|source| matches!(source.status, SourceState::SourceChanged))
+        {
+            out.push_str(" Recheck the current source before reusing the previous result.");
+        }
+        out.push('\n');
+        if let Some(command) = &self.continuation.command {
+            let _ = writeln!(out, "{command}");
+        }
+        let _ = writeln!(
+            out,
+            "\nSession {}  Task {} ({})\nCheckpoint {} / event {}  History {}",
             self.session,
             self.task_id,
             label(self.task_status),
@@ -957,32 +1272,6 @@ impl SessionReview {
         if self.rows_truncated {
             out.push_str("Some paths or checks were omitted by the display limit.\n");
         }
-        match &self.latest_turn {
-            WorkTurnResult::Known {
-                outcome: WorkTurnOutcome::Failed { class, .. },
-                ..
-            } => {
-                let _ = writeln!(out, "Latest turn failed  {}", label(class));
-            }
-            WorkTurnResult::Known {
-                outcome: WorkTurnOutcome::Cancelled { reason },
-                ..
-            } => {
-                let _ = writeln!(out, "Latest turn cancelled  {}", label(reason));
-            }
-            _ => {}
-        }
-        let _ = writeln!(
-            out,
-            "\nContinuation  {}",
-            self.continuation["reason"].as_str().unwrap_or_default()
-        );
-        if self.continuation["operator_action"] == "inspect_admission_window" {
-            out.push_str("Check the current operator allocation and outstanding usage before continuing this Task. Prior decisions and charges remain recorded.\n");
-        }
-        if let Some(command) = self.continuation["command"].as_str() {
-            let _ = writeln!(out, "{command}");
-        }
         out
     }
 }
@@ -997,4 +1286,114 @@ fn label(value: impl Serialize) -> String {
 fn visible(text: &str) -> String {
     text.chars().filter(|&ch| ch == '\n' || (!ch.is_control()
         && !matches!(ch, '\u{061c}' | '\u{200e}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn task() -> TaskRecordSnapshot {
+        serde_json::from_value(json!({
+            "id": TaskId::new(), "goal": "Check the project", "status": "active",
+            "created_at_ms": 1, "last_active_ms": 1
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn delivery_requires_the_current_turns_committed_answer() {
+        let task = task();
+        let old = Answer {
+            position: Position {
+                run_id: RunId::new(),
+                sequence: 20,
+            },
+            turn_id: TurnId::new(),
+            directive: None,
+            addresses_current_instruction: true,
+            source: None,
+            text: "The old answer still belongs to this instruction.".into(),
+        };
+        let failed = WorkTurnResult::Known {
+            task_id: task.id,
+            run_id: RunId::new(),
+            turn_id: TurnId::new(),
+            sequence: 13,
+            outcome: WorkTurnOutcome::Failed {
+                class: RuntimeFailureClass::ModelOutputFormat,
+                retryable: false,
+            },
+        };
+        let original = WorkTurnResult::Known {
+            task_id: task.id,
+            run_id: old.position.run_id,
+            turn_id: old.turn_id,
+            sequence: old.position.sequence,
+            outcome: WorkTurnOutcome::Completed,
+        };
+        assert!(matches!(
+            Delivery::from_turn(&original, Some(&old)),
+            Delivery::Delivered
+        ));
+        assert!(matches!(
+            Delivery::from_turn(&failed, Some(&old)),
+            Delivery::NotDelivered
+        ));
+        assert!(matches!(
+            Delivery::from_turn(&original, None),
+            Delivery::Unconfirmed
+        ));
+
+        let mut rows = ReviewRows {
+            answer: Some(old),
+            terminal: Some(original),
+            ..Default::default()
+        };
+        rows.observe(
+            &[RuntimeEventEnvelope {
+                run_id: RunId::new(),
+                seq: 21,
+                timestamp_ms: 1,
+                event: RuntimeEvent::TurnCompleted,
+            }],
+            &task,
+        );
+        assert!(rows.terminal.is_none());
+        assert!(rows.answer.is_some());
+    }
+
+    #[test]
+    fn blocked_recovery_has_no_continue_command() {
+        let task = task();
+        let failed = |class| WorkTurnResult::Known {
+            task_id: task.id,
+            run_id: RunId::new(),
+            turn_id: TurnId::new(),
+            sequence: 13,
+            outcome: WorkTurnOutcome::Failed {
+                class,
+                retryable: false,
+            },
+        };
+        let clipped = failed(RuntimeFailureClass::ModelOutputLimit);
+        let ready = continuation("review", &task, true, false, &clipped);
+        assert!(matches!(
+            ready.operator_action,
+            RecoveryAction::ContinueAfterOutputLimit
+        ));
+        assert!(ready.command.is_some());
+        let blocked = continuation("review", &task, true, true, &clipped);
+        assert!(matches!(
+            blocked.operator_action,
+            RecoveryAction::ReconcileEffects
+        ));
+        assert!(blocked.command.is_none());
+        let budget = failed(RuntimeFailureClass::RunRequestBudget);
+        let blocked = continuation("review", &task, true, false, &budget);
+        assert!(matches!(
+            blocked.operator_action,
+            RecoveryAction::InspectAdmissionWindow
+        ));
+        assert!(blocked.command.is_none());
+    }
 }

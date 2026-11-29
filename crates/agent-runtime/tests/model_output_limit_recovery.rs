@@ -464,13 +464,13 @@ async fn output_limit_recovery_is_bounded_and_respects_original_round_limit() {
 async fn malformed_recovery_is_bounded_and_requires_spare_budget_and_known_usage() {
     assert_rejection_budget(
         Mode::MalformedAlways,
-        RuntimeFailureClass::Model,
+        RuntimeFailureClass::ModelOutputFormat,
         &[(20, 3), (2, 2), (1, 1)],
     )
     .await;
     assert_rejection_budget(
         Mode::MalformedUnknownUsage,
-        RuntimeFailureClass::Model,
+        RuntimeFailureClass::ModelOutputFormat,
         &[(20, 1)],
     )
     .await;

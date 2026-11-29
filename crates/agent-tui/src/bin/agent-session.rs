@@ -1309,7 +1309,7 @@ fn main() -> anyhow::Result<()> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
-        let report = runtime.block_on(async {
+        let mut report = runtime.block_on(async {
             let named =
                 NamedSession::inspect(&settings.workspace, &settings.state_dir, name).await?;
             let binding = named.isolation_binding(&scope).await?;
@@ -1321,6 +1321,9 @@ fn main() -> anyhow::Result<()> {
             let catalog = settings.recipe_catalog(workspace, None)?;
             agent_compose::sessions::review::read(&named, scope, catalog.recipes).await
         })?;
+        if options.settings.is_some() {
+            report.include_settings_path(&settings_path);
+        }
         if options.jsonl {
             println!("{}", serde_json::to_string(&report)?);
         } else {

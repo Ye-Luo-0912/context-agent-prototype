@@ -2835,9 +2835,8 @@ impl RuntimeActor {
                 };
                 (class, false)
             }
-            AgentError::Model(_) | AgentError::ModelProtocol { .. } => {
-                (RuntimeFailureClass::Model, false)
-            }
+            AgentError::ModelProtocol { .. } => (RuntimeFailureClass::ModelOutputFormat, false),
+            AgentError::Model(_) => (RuntimeFailureClass::Model, false),
             _ => (RuntimeFailureClass::Runtime, false),
         }
     }
@@ -4410,7 +4409,7 @@ mod failure_class_tests {
                 kind: agent_contracts::ModelProtocolErrorKind::MalformedEvent,
                 message: "invalid event".into(),
             }),
-            (RuntimeFailureClass::Model, false)
+            (RuntimeFailureClass::ModelOutputFormat, false)
         );
         assert_eq!(
             RuntimeActor::classify_model_failure(&AgentError::LocalResourceLimit {

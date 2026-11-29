@@ -49,6 +49,12 @@ agent-host --workdir D:/work/project --sessions-root D:/agent-state --search-ses
 
 两个入口打开同一命名会话时使用同一把锁。重开会话先验证并恢复检查点，再接收新输入。已有会话不接受 `--goal`，避免在重连时重新提交任务；用返回的任务 ID 发 `steer` 或 `continue`。普通模型回答仍不等同于持久任务完成。历史记录、待恢复状态或检查点损坏会给出错误，不能据此静默建立一条新会话。
 
+### 失败后审阅和继续
+
+用 `agent-session --session=review --review` 离线检查命名会话。首屏显示最近回合是否交付、最后一份已提交答复的回合和源码依据，以及下一步恢复动作。源码摘要来自该答复回合里可归属的验证观测。记录不足时显示待确认。
+
+加 `--jsonl` 可读取 `delivery`、`latest_turn`、`answer.source` 和 `continuation`。输出截断显示 `model_output_limit`，已识别的模型协议格式错误显示 `model_output_format`。存在未结算用量、未确认副作用或预算阻碍时，先按审阅提示检查。给出的续跑命令保留本次使用的显式 `--settings`，实际启动仍核验原 Task 的恢复条件。
+
 ### 启动时加载工作规则
 
 默认系统提示词来自随宿主打包的 Markdown 策略。`agent-session` 的操作员 JSON 可以设置 `"system_policy_file": "D:/agent-config/workflow.md"`。对应的 IPC 宿主参数是 `--system-policy-file D:/agent-config/workflow.md`。文件以 UTF-8 编写，采用绝对路径，放在 Agent 工作区和运行状态目录之外，最多 8 KiB。宿主启动时读一次并追加到内置规则。配置的文件无法校验时，启动会报告错误。
