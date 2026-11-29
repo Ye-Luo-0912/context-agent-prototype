@@ -1970,6 +1970,7 @@
             </TabItem>
 <TabItem Header="状态">
               <StackPanel Spacing="0">
+                <!-- 设置页是唯一设置入口；这里只留诊断与连接概览 -->                 <Button Classes="text" Content="打开设置页（Ctrl+,）" Click="OnOpenSettingsClick"                         HorizontalAlignment="Left" Margin="10,8,10,0"                         AutomationProperties.AutomationId="open-settings-from-drawer" />
                 <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,8,10,0"
                             AutomationProperties.AutomationId="settings-segments">
                     <Button Classes="text" Content="常用" Tag="0" Click="OnSettingsPageClick"
@@ -1977,20 +1978,6 @@
                     <Button Classes="text" Content="诊断" Tag="1" Click="OnSettingsPageClick"
                             AutomationProperties.AutomationId="settings-diagnostics" />
                 </StackPanel>
-              <!-- 外观：切换立即生效并记住（XAML 资源随主题变体重新解析，C# 笔刷由 VM 刷新） -->
-              <Border Margin="10,6,10,0" Padding="10,8"
-                      Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusSmall}">
-                <StackPanel Spacing="6">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="外观" FontSize="10.5" Foreground="{StaticResource TextMuted}"
-                               VerticalAlignment="Center" />
-                    <ComboBox ItemsSource="{Binding ThemeModes}" SelectedIndex="{Binding ThemeIndex}"
-                              MinWidth="180" FontSize="10.5" />
-                  </StackPanel>
-                  <TextBlock Text="{Binding ThemeNote}" FontSize="9"
-                             Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
-                </StackPanel>
-              </Border>
               <StackPanel Margin="10,2,10,10" Spacing="8">
                 <!-- 顶部连接概览：主流写法是「标签 + 值」两列，而不是一串裸文本 -->
                 <Border Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource Stroke}"
