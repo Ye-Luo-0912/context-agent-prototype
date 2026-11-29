@@ -1646,13 +1646,137 @@
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="14,10,8,6">
             <TextBlock Text="检查" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+              <!-- 更多：把低频页签收进菜单（设计稿 C1 的「更多」入口） -->               <Button Classes="text" Content="更多 ▾" VerticalAlignment="Center"                       AutomationProperties.AutomationId="inspector-more">                 <Button.Flyout>                   <MenuFlyout>                     <MenuItem Header="详情" Tag="3" Click="OnInspectorJumpClick" />                     <MenuItem Header="日志" Tag="4" Click="OnInspectorJumpClick" />                     <MenuItem Header="Context" Tag="5" Click="OnInspectorJumpClick" />                     <MenuItem Header="状态" Tag="6" Click="OnInspectorJumpClick" />                     <MenuItem Header="权限" Tag="7" Click="OnInspectorJumpClick" />                   </MenuFlyout>                 </Button.Flyout>               </Button>
               <Button Classes="icon" Content="⇔" Click="OnCycleWidthClick" AutomationProperties.AutomationId="inspector-width"
                       ToolTip.Tip="切换抽屉宽度" />
               <Button Classes="icon" Content="✕" Click="OnToggleInspectorClick" />
             </StackPanel>
           </Grid>
           <TabControl SelectedIndex="{Binding InspectorTabIndex}" TabStripPlacement="Left">
-            <TabItem Header="详情">
+            <TabItem Header="变更">
+              <DockPanel Margin="10,2,10,10">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+                  <TextBlock Text="{Binding ChangesStatusText}" VerticalAlignment="Center"
+                             Foreground="{StaticResource TextMuted}" FontSize="10" />
+                  <Button Classes="text" Content="刷新" Command="{Binding RefreshChangesCommand}" />
+                </StackPanel>
+                <ScrollViewer>
+                  <ItemsControl ItemsSource="{Binding ChangeGroups}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ChangeGroupViewModel">
+                        <StackPanel Spacing="1" Margin="0,2">
+                          <Button Background="Transparent" BorderThickness="0" Padding="2,2"
+                                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                  Click="OnToggleChangeGroupClick"
+                        AutomationProperties.AutomationId="change-group-toggle">
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                              <TextBlock Text="{Binding Glyph}" FontSize="9" Foreground="{StaticResource TextMuted}"
+                                         VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="1" Text="{Binding Path}" FontFamily="Consolas,monospace"
+                                         FontSize="10" Foreground="{StaticResource TextPrimary}"
+                                         TextTrimming="CharacterEllipsis" MaxWidth="140" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="2" Text="{Binding DeltaText}" IsVisible="{Binding HasDelta}"
+                                         FontSize="9.5" FontFamily="Consolas,monospace"
+                                         Foreground="{Binding DeltaBrush}" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="3" Text="{Binding CountText}" FontSize="9"
+                                         Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                            </Grid>
+                          </Button>
+                          <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}" Margin="14,0,0,0"
+                                         HorizontalAlignment="Stretch">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:ChangeRowViewModel">
+                                <StackPanel>
+                                  <Button Classes="ghost" Padding="0,1" HorizontalAlignment="Stretch"
+                                          HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Line}"
+                                          Click="OnToggleChangeDiffClick">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="0,0,8,0">
+                                      <TextBlock Text="{Binding DiffGlyph}" FontSize="9"
+                                                 Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                                      <TextBlock Grid.Column="1" Text="{Binding KindText}" FontSize="9"
+                                                 Foreground="{StaticResource TextMuted}"
+                                                 TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                      <TextBlock Grid.Column="2" Text="{Binding TimeText}" FontSize="9"
+                                                 Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                                    </Grid>
+                                  </Button>
+                                  <!-- diff 来源必须写在界面上：旧内容来自宿主 artifact，新内容读自本机 -->
+                                  <StackPanel IsVisible="{Binding IsExpanded}" Margin="10,1,8,6" Spacing="2">
+                                    <TextBlock Text="{Binding DiffStatus}" FontSize="8.5"
+                                               Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                                    <ItemsControl ItemsSource="{Binding DiffLines}" IsVisible="{Binding HasDiffLines}">
+                                      <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DiffLineViewModel">
+                                          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6">
+                                            <TextBlock Text="{Binding NumberText}" FontFamily="Consolas,monospace"
+                                                       FontSize="9" Foreground="{StaticResource TextMuted}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Sign}"
+                                                       FontFamily="Consolas,monospace" FontSize="9"
+                                                       Foreground="{Binding Brush}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Text}"
+                                                       FontFamily="Consolas,monospace" FontSize="9"
+                                                       Foreground="{Binding Brush}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                          </Grid>
+                                        </DataTemplate>
+                                      </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                  </StackPanel>
+                                </StackPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+              </DockPanel>
+            </TabItem>
+<TabItem Header="验收">
+                <ScrollViewer>
+                    <StackPanel Margin="12" Spacing="8">
+                        <TextBlock Text="验收回执" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextSecondary}" />
+                        <TextBlock Text="宿主未报告验收结果（unavailable）——契约没有验收项字段，本机不推断"
+                                   FontSize="10.5" Foreground="{StaticResource TextMuted}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="验收需要：检查项名称、通过/失败、命令与原始输出。字段到位后此页直接绑定。"
+                                   FontSize="10" Foreground="{StaticResource TextMuted}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+<TabItem Header="工件">
+              <DockPanel Margin="10,2,10,10">
+                <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
+                  <TextBox Text="{Binding ArtifactReference}" PlaceholderText="工件引用…" FontSize="10.5" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Classes="text" Content="读取" Command="{Binding ReadArtifactCommand}" />
+                    <Button Classes="text" Content="下一页" Command="{Binding NextArtifactPageCommand}" />
+                    <Button Classes="text" Content="尾部" Command="{Binding ReadArtifactTailCommand}" />
+                    <Button Classes="ghost" Content="复制正文" FontSize="10"
+                            IsEnabled="{Binding HasArtifactBody}"
+                            Click="OnCopyClick" Tag="{Binding ArtifactBody}" />
+                  </StackPanel>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,6">
+                  <TextBlock Text="{Binding ArtifactSummary}" FontSize="9.5"
+                             Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding ArtifactText}" />
+                  <TextBlock Text="{Binding ArtifactSizeText}" FontSize="9"
+                             Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding ArtifactNextText}" FontSize="9"
+                             Foreground="{StaticResource TextMuted}" />
+                </StackPanel>
+                <ScrollViewer>
+                  <SelectableTextBlock Text="{Binding ArtifactBody}" TextWrapping="Wrap"
+                                       FontSize="10" FontFamily="Consolas,monospace"
+                                       Foreground="{StaticResource TextSecondary}" />
+                </ScrollViewer>
+              </DockPanel>
+            </TabItem>
+<TabItem Header="详情">
               <ScrollViewer Margin="10,2,10,10">
                 <StackPanel Spacing="10">
                   <TextBlock Classes="empty" Text="{Binding TaskDetailText}" IsVisible="{Binding !HasTaskDetail}"
@@ -1739,116 +1863,7 @@
                 </StackPanel>
               </ScrollViewer>
             </TabItem>
-            <TabItem Header="变更">
-              <DockPanel Margin="10,2,10,10">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
-                  <TextBlock Text="{Binding ChangesStatusText}" VerticalAlignment="Center"
-                             Foreground="{StaticResource TextMuted}" FontSize="10" />
-                  <Button Classes="text" Content="刷新" Command="{Binding RefreshChangesCommand}" />
-                </StackPanel>
-                <ScrollViewer>
-                  <ItemsControl ItemsSource="{Binding ChangeGroups}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:ChangeGroupViewModel">
-                        <StackPanel Spacing="1" Margin="0,2">
-                          <Button Background="Transparent" BorderThickness="0" Padding="2,2"
-                                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                                  Click="OnToggleChangeGroupClick"
-                        AutomationProperties.AutomationId="change-group-toggle">
-                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
-                              <TextBlock Text="{Binding Glyph}" FontSize="9" Foreground="{StaticResource TextMuted}"
-                                         VerticalAlignment="Center" />
-                              <TextBlock Grid.Column="1" Text="{Binding Path}" FontFamily="Consolas,monospace"
-                                         FontSize="10" Foreground="{StaticResource TextPrimary}"
-                                         TextTrimming="CharacterEllipsis" MaxWidth="140" VerticalAlignment="Center" />
-                              <TextBlock Grid.Column="2" Text="{Binding DeltaText}" IsVisible="{Binding HasDelta}"
-                                         FontSize="9.5" FontFamily="Consolas,monospace"
-                                         Foreground="{Binding DeltaBrush}" VerticalAlignment="Center" />
-                              <TextBlock Grid.Column="3" Text="{Binding CountText}" FontSize="9"
-                                         Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
-                            </Grid>
-                          </Button>
-                          <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}" Margin="14,0,0,0"
-                                         HorizontalAlignment="Stretch">
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="vm:ChangeRowViewModel">
-                                <StackPanel>
-                                  <Button Classes="ghost" Padding="0,1" HorizontalAlignment="Stretch"
-                                          HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Line}"
-                                          Click="OnToggleChangeDiffClick">
-                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="0,0,8,0">
-                                      <TextBlock Text="{Binding DiffGlyph}" FontSize="9"
-                                                 Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
-                                      <TextBlock Grid.Column="1" Text="{Binding KindText}" FontSize="9"
-                                                 Foreground="{StaticResource TextMuted}"
-                                                 TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                      <TextBlock Grid.Column="2" Text="{Binding TimeText}" FontSize="9"
-                                                 Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
-                                    </Grid>
-                                  </Button>
-                                  <!-- diff 来源必须写在界面上：旧内容来自宿主 artifact，新内容读自本机 -->
-                                  <StackPanel IsVisible="{Binding IsExpanded}" Margin="10,1,8,6" Spacing="2">
-                                    <TextBlock Text="{Binding DiffStatus}" FontSize="8.5"
-                                               Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
-                                    <ItemsControl ItemsSource="{Binding DiffLines}" IsVisible="{Binding HasDiffLines}">
-                                      <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:DiffLineViewModel">
-                                          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6">
-                                            <TextBlock Text="{Binding NumberText}" FontFamily="Consolas,monospace"
-                                                       FontSize="9" Foreground="{StaticResource TextMuted}" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Sign}"
-                                                       FontFamily="Consolas,monospace" FontSize="9"
-                                                       Foreground="{Binding Brush}" />
-                                            <TextBlock Grid.Column="2" Text="{Binding Text}"
-                                                       FontFamily="Consolas,monospace" FontSize="9"
-                                                       Foreground="{Binding Brush}"
-                                                       TextTrimming="CharacterEllipsis" />
-                                          </Grid>
-                                        </DataTemplate>
-                                      </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                  </StackPanel>
-                                </StackPanel>
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
-                        </StackPanel>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </ScrollViewer>
-              </DockPanel>
-            </TabItem>
-            <TabItem Header="工件">
-              <DockPanel Margin="10,2,10,10">
-                <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
-                  <TextBox Text="{Binding ArtifactReference}" PlaceholderText="工件引用…" FontSize="10.5" />
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Button Classes="text" Content="读取" Command="{Binding ReadArtifactCommand}" />
-                    <Button Classes="text" Content="下一页" Command="{Binding NextArtifactPageCommand}" />
-                    <Button Classes="text" Content="尾部" Command="{Binding ReadArtifactTailCommand}" />
-                    <Button Classes="ghost" Content="复制正文" FontSize="10"
-                            IsEnabled="{Binding HasArtifactBody}"
-                            Click="OnCopyClick" Tag="{Binding ArtifactBody}" />
-                  </StackPanel>
-                </StackPanel>
-                <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,6">
-                  <TextBlock Text="{Binding ArtifactSummary}" FontSize="9.5"
-                             Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"
-                             ToolTip.Tip="{Binding ArtifactText}" />
-                  <TextBlock Text="{Binding ArtifactSizeText}" FontSize="9"
-                             Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="{Binding ArtifactNextText}" FontSize="9"
-                             Foreground="{StaticResource TextMuted}" />
-                </StackPanel>
-                <ScrollViewer>
-                  <SelectableTextBlock Text="{Binding ArtifactBody}" TextWrapping="Wrap"
-                                       FontSize="10" FontFamily="Consolas,monospace"
-                                       Foreground="{StaticResource TextSecondary}" />
-                </ScrollViewer>
-              </DockPanel>
-            </TabItem>
-            <TabItem Header="日志">
+<TabItem Header="日志">
               <DockPanel Margin="10,2,10,10">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
                   <CheckBox Content="只看错误与警告" FontSize="10" AutomationProperties.AutomationId="log-filter"
@@ -1872,7 +1887,7 @@
                 </ScrollViewer>
               </DockPanel>
             </TabItem>
-            <TabItem Header="Context">
+<TabItem Header="Context">
               <DockPanel Margin="10,2,10,10">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,6">
                   <TextBlock Text="{Binding ContextStatusText}" VerticalAlignment="Center"
@@ -1919,7 +1934,7 @@
                 </ScrollViewer>
               </DockPanel>
             </TabItem>
-            <TabItem Header="状态">
+<TabItem Header="状态">
               <StackPanel Spacing="0">
               <!-- 外观：切换立即生效并记住（XAML 资源随主题变体重新解析，C# 笔刷由 VM 刷新） -->
               <Border Margin="10,6,10,0" Padding="10,8"
@@ -2072,7 +2087,7 @@
               </StackPanel>
               </StackPanel>
             </TabItem>
-            <TabItem Header="权限">
+<TabItem Header="权限">
               <DockPanel Margin="10,2,10,10">
                 <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
                   <TextBlock Text="{Binding ApprovalAuditText}" FontSize="10"
@@ -2133,7 +2148,7 @@
                 </ScrollViewer>
               </DockPanel>
             </TabItem>
-          </TabControl>
+            </TabControl>
         </DockPanel>
       </Border>
     </Grid>

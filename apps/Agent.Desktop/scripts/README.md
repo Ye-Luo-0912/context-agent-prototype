@@ -67,6 +67,7 @@ apps\Agent.Desktop\bin\Debug\net10.0\Agent.Desktop.exe `
 | `turn-nav` | 造 3 个回合，核对回合计数与跳转夹紧 | 不需要宿主 |
 | `turn-scroll` | 造 60 个回合并滚到顶部，核对「回合 x/y」跟随滚动 | 不需要宿主 |
 | `status-detail` | 展开底栏诊断信息（内联面板），核对计划/成本/版本 | 不需要宿主 |
+| `inspector-tabs` | 检查抽屉前三个页签为 变更/验收/工件，更多入口存在 | 不需要宿主 |
 | `undo-quote` | 引用后撤销按钮可见且点击恢复草稿 | 不需要宿主 |
 | `search-esc` | 搜索框 Esc：关闭、清空、焦点回对话区 | 不需要宿主 |
 | `search-nav` | 搜索命中计数、首个自动命中、上下跳转、无匹配、关闭清空 | 不需要宿主 |

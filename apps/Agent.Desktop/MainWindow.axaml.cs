@@ -1832,6 +1832,17 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>检查抽屉「更多」：跳到低频页签（详情/日志/Context/状态/权限）。</summary>
+    private void OnInspectorJumpClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string raw } && int.TryParse(raw, out var index)
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.InspectorTabIndex = index;
+            viewModel.IsInspectorOpen = true;
+        }
+    }
+
     /// <summary>撤销引用：恢复到插入前的草稿。</summary>
     private void OnUndoQuoteClick(object? sender, RoutedEventArgs e)
     {
@@ -2204,6 +2215,24 @@ public partial class MainWindow : Window
                     result = "PASS 权限菜单已打开（用 capture-screen.ps1 截图核对）";
                     code = 0;
                 }
+            }
+            else if (probe == "inspector-tabs")
+            {
+                // 检查抽屉：前三个页签必须是 变更/验收/工件，且「更多」入口存在。
+                viewModel.IsInspectorOpen = true;
+                await Task.Delay(500).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var tabs = this.GetVisualDescendants().OfType<TabControl>().FirstOrDefault();
+                var headers = tabs?.Items.OfType<TabItem>().Select(t => t.Header?.ToString() ?? string.Empty).ToList()
+                    ?? new List<string>();
+                var more = FindById<Button>("inspector-more");
+                var ok = headers.Count >= 3
+                    && headers[0] == "变更" && headers[1] == "验收" && headers[2] == "工件"
+                    && more is not null;
+                result = ok
+                    ? $"PASS 检查页签：{string.Join(" / ", headers.Take(3))}（共 {headers.Count}），更多入口存在"
+                    : $"FAIL 页签={string.Join("/", headers)}，更多={more is not null}";
+                code = ok ? 0 : 1;
             }
             else if (probe == "delivery-state")
             {
