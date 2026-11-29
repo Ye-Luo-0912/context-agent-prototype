@@ -124,6 +124,26 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // Markdown → 纯文本：去掉标记符号，保留段落结构。
+        var md = "# 标题\n\n正文 **加粗** 与 `code`。\n\n- 第一项\n- 第二项\n\n```diff\n- 旧行\n+ 新行\n```\n\n[链接](https://example.com) 结束";
+        var plain = MarkdownPlainText.Convert(md);
+        var plainNoMarkers = !plain.Contains("#", StringComparison.Ordinal)
+            && !plain.Contains("**", StringComparison.Ordinal)
+            && !plain.Contains("```", StringComparison.Ordinal)
+            && !plain.Contains("](", StringComparison.Ordinal);
+        var plainKeepsStructure = plain.Contains("标题", StringComparison.Ordinal)
+            && plain.Contains("第一项", StringComparison.Ordinal)
+            && plain.Contains("旧行", StringComparison.Ordinal)
+            && plain.Contains("链接", StringComparison.Ordinal)
+            && plain.Contains("\n\n", StringComparison.Ordinal);
+        var plainSummary = MarkdownPlainText.Summarize(md, 12);
+        report.Expect(
+            "Markdown纯文本-去标记保结构",
+            plainNoMarkers && plainKeepsStructure
+            && plainSummary.Length <= 13 && plainSummary.EndsWith("…", StringComparison.Ordinal),
+            "去掉 #/**/```/链接语法，保留段落与列表换行；摘要按长度截断并加省略号",
+            $"纯文本=\"{plain.Replace("\n", "\\n")}\"，摘要=\"{plainSummary}\"");
+
         // 主题切换后，行对象自己算的笔刷要能被刷新（否则颜色停在旧主题）。
         var brushRow = new ToolCallRow { Name = "fs.read", Target = "notes.md" };
         var brushNotice = new NoticeRow { Text = "提示" };
