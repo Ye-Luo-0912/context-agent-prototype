@@ -124,6 +124,25 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 复制与引用共用同一转换：复制得到纯文本，且与 CopyableTextFor 一致。
+        var copyRow = new AssistantMessageRow { Text = "## 小标题\n\n**要点** 与 `code`" };
+        var copyPlain = copyRow.CopyText;
+        var copyViaHelper = new MainWindowViewModel(new QueuedUiDispatcher());
+        var copyHelperText = copyViaHelper.CopyableTextFor(copyRow);
+        ReleaseViewModel(copyViaHelper);
+        var quoteFromSame = MainWindowViewModel.BuildQuoteSummary(copyRow.Text);
+        report.Expect(
+            "复制与引用共用纯文本",
+            copyPlain == copyHelperText
+            && !copyPlain.Contains("##", StringComparison.Ordinal)
+            && !copyPlain.Contains("**", StringComparison.Ordinal)
+            && !copyPlain.Contains("`", StringComparison.Ordinal)
+            && quoteFromSame.Length > 0
+            && !quoteFromSame.Contains("##", StringComparison.Ordinal)
+            && !quoteFromSame.Contains("**", StringComparison.Ordinal),
+            "复制按钮/快捷键/引用摘要都经 MarkdownPlainText，且彼此一致",
+            $"复制=\"{copyPlain.Replace("\n", "\\n")}\"，助手 API 一致={copyPlain == copyHelperText}，引用摘要=\"{quoteFromSame.Replace("\n", "\\n")}\"");
+
         // Markdown → 纯文本：去掉标记符号，保留段落结构。
         var md = "# 标题\n\n正文 **加粗** 与 `code`。\n\n- 第一项\n- 第二项\n\n```diff\n- 旧行\n+ 新行\n```\n\n[链接](https://example.com) 结束";
         var plain = MarkdownPlainText.Convert(md);

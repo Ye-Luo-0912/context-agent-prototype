@@ -165,6 +165,13 @@ $mutations = @(
         期望失败 = '引用到草稿-纯文本与段落'
     }
     [pscustomobject]@{
+        名称 = '复制走纯文本'
+        文件 = 'apps/Agent.Desktop/ViewModels/TranscriptRow.cs'
+        原文 = '    public string CopyText => MarkdownPlainText.Convert(_text);'
+        改成 = '    public string CopyText => _text;'
+        期望失败 = '复制与引用共用纯文本'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

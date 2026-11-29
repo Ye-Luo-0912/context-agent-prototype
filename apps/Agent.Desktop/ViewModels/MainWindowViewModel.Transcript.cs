@@ -375,7 +375,7 @@ public sealed partial class MainWindowViewModel
     internal string CopyableTextFor(object? row) => row switch
     {
         UserMessageRow user => user.Text,
-        AssistantMessageRow assistant => assistant.Text,
+        AssistantMessageRow assistant => assistant.CopyText,
         NoticeRow notice => notice.Text,
         ToolCallRow tool => tool.CopyText,
         ToolGroupRow group => string.Join("\n",

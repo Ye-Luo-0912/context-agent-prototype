@@ -1247,7 +1247,7 @@
                                       <TextBlock Text="{Binding TimeLabel}" FontSize="10"
                                                  Foreground="{StaticResource TextMuted}" />
                                       <Button Classes="text copy" Content="复制" 
-                                              Click="OnCopyClick" Tag="{Binding Text}" />
+                                              Click="OnCopyClick" Tag="{Binding CopyText}" />
                                       <!-- 引用：只把摘要插进草稿，不建立"回复某条消息"的结构化关系 -->
                                       <Button Classes="text copy" Content="引用"
                                           AutomationProperties.AutomationId="quote-message"

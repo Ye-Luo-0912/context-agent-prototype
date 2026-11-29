@@ -137,6 +137,12 @@ public sealed class AssistantMessageRow : TranscriptRow
     public bool HasText => _text.Length > 0;
 
     /// <summary>
+    /// 复制/引用用文本：**去掉 Markdown 标记**（复制按钮与 Ctrl+C 都走这里）。
+    /// 与"显示"分离：界面上仍是渲染后的 Markdown，剪贴板里是可读纯文本。
+    /// </summary>
+    public string CopyText => MarkdownPlainText.Convert(_text);
+
+    /// <summary>
     /// 这一段是被用户取消打断的。只标注「被打断」，不推断任务状态，
     /// 也不代表内容无效。
     /// </summary>
