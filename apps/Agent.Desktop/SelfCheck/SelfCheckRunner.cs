@@ -167,17 +167,29 @@ internal static class SelfCheckRunner
         var quotedOk = quoteVm.QuoteIntoDraft("第一行\n第二行");
         var quotedDraft = quoteVm.GoalInput;
         var quotedNote = quoteVm.ComposerNote;
-        var longSummary = MainWindowViewModel.BuildQuoteSummary(new string('字', 200));
+        // Markdown 源文本引用：符号必须被去掉，段落必须保留。
+        quoteVm.GoalInput = string.Empty;
+        var markdownQuoted = quoteVm.QuoteIntoDraft("### 标题\n\n正文 **加粗** 与 `code`");
+        var markdownDraft = quoteVm.GoalInput;
+        var longSummary = MainWindowViewModel.BuildQuoteSummary(new string('字', 400));
         var emptyQuote = quoteVm.QuoteIntoDraft("   ");
         ReleaseViewModel(quoteVm);
         report.Expect(
-            "引用到草稿-格式与说明",
-            quotedOk && quotedDraft.StartsWith("> 第一行 第二行\n\n", StringComparison.Ordinal)
+            "引用到草稿-纯文本与段落",
+            quotedOk
+            && quotedDraft.StartsWith("> 第一行\n> 第二行\n\n", StringComparison.Ordinal)
             && quotedDraft.Contains("原有草稿", StringComparison.Ordinal)
             && quotedNote.Contains("不是结构化回复关系", StringComparison.Ordinal)
-            && longSummary.Length == 121 && !emptyQuote,
-            "引用块压成一行、保留原草稿、超长截断、空文本不插入，并说明是普通文本",
-            $"草稿=\"{quotedDraft.Replace("\n", "\\n")}\"，摘要长度={longSummary.Length}，空引用={emptyQuote}");
+            && markdownQuoted
+            && !markdownDraft.Contains("###", StringComparison.Ordinal)
+            && !markdownDraft.Contains("**", StringComparison.Ordinal)
+            && !markdownDraft.Contains("`", StringComparison.Ordinal)
+            && markdownDraft.Contains("> 标题", StringComparison.Ordinal)
+            && markdownDraft.Contains("> 正文 加粗 与 code", StringComparison.Ordinal)
+            && longSummary.Length <= 241 && longSummary.EndsWith("…", StringComparison.Ordinal)
+            && !emptyQuote,
+            "引用用纯文本（去 ###/**/`）、保留段落换行、超长截断、空文本不插入",
+            $"草稿=\"{quotedDraft.Replace("\n", "\\n")}\"，Markdown引用=\"{markdownDraft.Replace("\n", "\\n")}\"，摘要长度={longSummary.Length}");
 
         // 当前命中要与其它命中**看得出区别**：更亮的背景 + 左侧 2px 边框。
         var emphasisVm = new MainWindowViewModel(new QueuedUiDispatcher());

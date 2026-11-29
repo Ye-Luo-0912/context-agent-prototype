@@ -288,19 +288,10 @@ public sealed partial class MainWindowViewModel
     public bool HasComposerNote => _composerNote.Length > 0;
 
     /// <summary>
-    /// 引用摘要：压成一行，超过 120 字截断。
+    /// 引用摘要：先用 MarkdownPlainText 去掉标记符号，再按段落截断（240 字）。
     /// 注意：这是**纯文本插入**，不会让宿主收到"回复某条消息"的结构化关系。
     /// </summary>
-    internal static string BuildQuoteSummary(string text)
-    {
-        var flat = string.Join(" ", text
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-        if (flat.Length == 0)
-        {
-            return string.Empty;
-        }
-        return flat.Length > 120 ? flat[..120] + "…" : flat;
-    }
+    internal static string BuildQuoteSummary(string text) => MarkdownPlainText.Summarize(text, 240);
 
     /// <summary>把引用块插入草稿最前面（保留已有草稿），并在输入区说明这只是文本。</summary>
     internal bool QuoteIntoDraft(string text)
@@ -310,7 +301,10 @@ public sealed partial class MainWindowViewModel
         {
             return false;
         }
-        var quoted = "> " + summary.Replace("\n", "\n> ", StringComparison.Ordinal) + "\n\n";
+        // 逐行加引用前缀；空行写成单独的 ">"，避免出现"空引用行 + 空格"。
+        var quotedLines = summary.Split('\n')
+            .Select(line => line.Length == 0 ? ">" : "> " + line);
+        var quoted = string.Join("\n", quotedLines) + "\n\n";
         GoalInput = quoted + GoalInput;
         ComposerNote = "已把引用文本插入草稿：这是普通文本，不是结构化回复关系。";
         return true;
