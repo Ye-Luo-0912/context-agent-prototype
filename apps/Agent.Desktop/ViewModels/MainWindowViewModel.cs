@@ -1501,7 +1501,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         {
             if (!_hasRoundUsage)
             {
-                return "未报告（unavailable）：本轮还没有模型调用计量。";
+                // 窗口已知但还没计量：如实说窗口，不编造占比。
+                return _modelContextWindow is { } knownWindow
+                    ? $"上下文窗口 {knownWindow}（本轮还没有模型调用计量）"
+                    : "未报告（unavailable）：本轮还没有模型调用计量。";
             }
             var head = $"最近一轮输入 {_lastRoundInputTokens} · 累计输入 {_costObservedInput}"
                 + (_costObservedCached > 0 ? $"（缓存读 {_costObservedCached}）" : string.Empty)

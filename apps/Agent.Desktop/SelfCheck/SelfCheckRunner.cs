@@ -129,6 +129,7 @@ internal static class SelfCheckRunner
         var badgeUnreported = modelVm.ModelBadgeText;
         var usageUnreported = modelVm.ContextUsageText;
         modelVm.ApplyModelIdentity("demo-model", 1000);
+        var usageWindowOnly = modelVm.ContextUsageText;
         modelVm.ApplyModelUsageForTests(250, 10, 0);
         var badgeReported = modelVm.ModelBadgeText;
         var usageWithWindow = modelVm.ContextUsageText;
@@ -139,6 +140,8 @@ internal static class SelfCheckRunner
             "模型徽标与上下文百分比",
             badgeUnreported == "模型：未报告"
             && usageUnreported.Contains("未报告", StringComparison.Ordinal)
+            && usageWindowOnly.Contains("上下文窗口 1000", StringComparison.Ordinal)
+            && !usageWindowOnly.Contains("%", StringComparison.Ordinal)
             && badgeReported == "demo-model"
             && usageWithWindow.Contains("窗口 1000", StringComparison.Ordinal)
             && usageWithWindow.Contains("25%", StringComparison.Ordinal)

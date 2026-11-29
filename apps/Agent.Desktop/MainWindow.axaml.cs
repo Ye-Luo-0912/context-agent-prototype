@@ -2205,6 +2205,24 @@ public partial class MainWindow : Window
                     code = 0;
                 }
             }
+            else if (probe == "model-real")
+            {
+                // 真实宿主：不预置样例，等连接后读 effective_config 派生的事实。
+                var deadline = DateTime.UtcNow.AddSeconds(40);
+                while (!viewModel.IsConnected && DateTime.UtcNow < deadline)
+                {
+                    await Task.Delay(300).ConfigureAwait(true);
+                }
+                await Task.Delay(1200).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var badge = viewModel.ModelBadgeText;
+                var usage = viewModel.ContextUsageText;
+                var ok = viewModel.IsConnected && badge != "模型：未报告";
+                result = ok
+                    ? $"PASS 真实宿主：模型徽标=\"{badge}\"，上下文=\"{Trim(usage)}\"，配置=\"{Trim(viewModel.RunConfigText)}\""
+                    : $"FAIL 未连接或模型未报告：badge=\"{badge}\"，connected={viewModel.IsConnected}，配置=\"{viewModel.RunConfigText}\"";
+                code = ok ? 0 : 1;
+            }
             else if (probe == "status-detail")
             {
                 // 展开底栏诊断信息（内联面板），核对字段没有丢失。
