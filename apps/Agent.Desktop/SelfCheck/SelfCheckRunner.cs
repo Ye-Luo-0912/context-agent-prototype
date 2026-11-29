@@ -124,6 +124,24 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 引用可撤销：草稿未改动时恢复原文；改动后不许撤销（避免冲掉用户编辑）。
+        var undoVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        undoVm.GoalInput = "原稿";
+        undoVm.QuoteIntoDraft("被引用的内容");
+        var undoAvailable = undoVm.CanUndoQuote;
+        var undoOk = undoVm.UndoQuote();
+        var undoRestored = undoVm.GoalInput;
+        undoVm.QuoteIntoDraft("第二次引用");
+        undoVm.GoalInput += "（用户又改了）";
+        var undoAfterEdit = undoVm.CanUndoQuote;
+        var undoRefused = !undoVm.UndoQuote();
+        ReleaseViewModel(undoVm);
+        report.Expect(
+            "引用可撤销且不覆盖编辑",
+            undoAvailable && undoOk && undoRestored == "原稿" && !undoAfterEdit && undoRefused,
+            "插入后可撤销并恢复原稿；草稿被改动后不可撤销",
+            $"可撤销={undoAvailable}，撤销成功={undoOk}，恢复=\"{undoRestored}\"，改动后可撤销={undoAfterEdit}，拒绝={undoRefused}");
+
         // 复制与引用共用同一转换：复制得到纯文本，且与 CopyableTextFor 一致。
         var copyRow = new AssistantMessageRow { Text = "## 小标题\n\n**要点** 与 `code`" };
         var copyPlain = copyRow.CopyText;

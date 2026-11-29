@@ -1503,8 +1503,7 @@
                        PlaceholderText="和 Focus Agent 一起工作"
                        ToolTip.Tip="Enter 发送 · Shift+Enter 换行 · 输入 @ 选文件 · 输入 / 看命令" />
               <!-- 来源说明：拖入/选择的只是本机路径，不是宿主工件 -->
-              <TextBlock Text="{Binding ComposerNote}" IsVisible="{Binding IsComposerNoteVisible}"
-                         FontSize="9" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+              <StackPanel Orientation="Horizontal" Spacing="8">                 <TextBlock Text="{Binding ComposerNote}" IsVisible="{Binding IsComposerNoteVisible}"                            FontSize="9" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" VerticalAlignment="Center" />                 <!-- 引用插入后可在草稿未改动时撤销 -->                 <Button Classes="text" Content="撤销引用" FontSize="9"                         AutomationProperties.AutomationId="undo-quote"                         IsVisible="{Binding CanUndoQuote}"                         Click="OnUndoQuoteClick"                         ToolTip.Tip="恢复到插入引用前的草稿（草稿已编辑过则不可撤销）" />               </StackPanel>
               <!-- 输入区底排：左（附件 + 权限口径） · 中（动作说明） · 右（状态 + 圆形主操作） -->
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

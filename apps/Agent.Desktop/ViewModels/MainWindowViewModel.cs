@@ -1034,6 +1034,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             {
                 AsyncCommands.RaiseCanExecute();
                 Raise(nameof(CanSubmit));
+                // 草稿一变，"是否还能撤销引用"就可能变（插入后编辑过就不该再撤销）。
+                Raise(nameof(CanUndoQuote));
             }
         }
     }

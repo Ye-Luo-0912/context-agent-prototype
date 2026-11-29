@@ -172,6 +172,13 @@ $mutations = @(
         期望失败 = '复制与引用共用纯文本'
     }
     [pscustomobject]@{
+        名称 = '撤销引用'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Composer.cs'
+        原文 = '        GoalInput = _quoteUndoDraft;'
+        改成 = '        GoalInput = GoalInput;'
+        期望失败 = '引用可撤销且不覆盖编辑'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

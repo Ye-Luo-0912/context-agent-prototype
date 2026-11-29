@@ -1832,6 +1832,15 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>撤销引用：恢复到插入前的草稿。</summary>
+    private void OnUndoQuoteClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            ShowToast(viewModel.UndoQuote() ? "已撤销引用" : "草稿已改动，无法撤销");
+        }
+    }
+
     /// <summary>引用按钮：把这条消息的摘要插入草稿。</summary>
     private void OnQuoteClick(object? sender, RoutedEventArgs e)
     {
@@ -2473,7 +2482,28 @@ public partial class MainWindow : Window
                         : $"FAIL 行内「…」={(more is null ? "无" : "有")}，菜单项=[{string.Join(",", headers)}]";
                     code = ok ? 0 : 1;
                 }
-            }            else if (probe == "quote-view")
+            }            else if (probe == "undo-quote")
+            {
+                // 引用后按钮出现；点击后草稿恢复。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(500).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                viewModel.GoalInput = "原稿";
+                viewModel.QuoteIntoDraft(viewModel.Transcript.OfType<AssistantMessageRow>().FirstOrDefault()?.Text ?? "内容");
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var undoButton = FindById<Button>("undo-quote");
+                var visible = undoButton?.IsEffectivelyVisible == true;
+                undoButton?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var ok = visible && viewModel.GoalInput == "原稿" && !viewModel.CanUndoQuote;
+                result = ok
+                    ? "PASS 撤销引用：按钮可见，点击后草稿恢复为「原稿」"
+                    : $"FAIL 按钮可见={visible}，草稿=\"{viewModel.GoalInput}\"，仍可撤销={viewModel.CanUndoQuote}";
+                code = ok ? 0 : 1;
+            }
+            else if (probe == "quote-view")
             {
                 // 供截图：把助手消息引用到草稿，展示引用块与"这是文本"的说明。
                 viewModel.SeedRichSampleForProbe();

@@ -293,6 +293,16 @@ public sealed partial class MainWindowViewModel
     /// </summary>
     internal static string BuildQuoteSummary(string text) => MarkdownPlainText.Summarize(text, 240);
 
+    /// <summary>插入前的草稿，用于「撤销引用」；null 表示没有可撤销的引用。</summary>
+    private string? _quoteUndoDraft;
+
+    /// <summary>插入后的草稿：撤销时要求当前草稿仍与它一致，避免覆盖用户后续编辑。</summary>
+    private string? _quoteInsertedDraft;
+
+    /// <summary>当前是否可撤销引用（只有刚插入且草稿未被改动时）。</summary>
+    public bool CanUndoQuote => _quoteUndoDraft is not null
+        && string.Equals(GoalInput, _quoteInsertedDraft, StringComparison.Ordinal);
+
     /// <summary>把引用块插入草稿最前面（保留已有草稿），并在输入区说明这只是文本。</summary>
     internal bool QuoteIntoDraft(string text)
     {
@@ -305,8 +315,28 @@ public sealed partial class MainWindowViewModel
         var quotedLines = summary.Split('\n')
             .Select(line => line.Length == 0 ? ">" : "> " + line);
         var quoted = string.Join("\n", quotedLines) + "\n\n";
+        _quoteUndoDraft = GoalInput;
         GoalInput = quoted + GoalInput;
+        _quoteInsertedDraft = GoalInput;
         ComposerNote = "已把引用文本插入草稿：这是普通文本，不是结构化回复关系。";
+        Raise(nameof(CanUndoQuote));
+        return true;
+    }
+
+    /// <summary>
+    /// 撤销引用：只在"插入后没改过草稿"时生效，避免把用户后续编辑一起冲掉。
+    /// </summary>
+    internal bool UndoQuote()
+    {
+        if (!CanUndoQuote || _quoteUndoDraft is null)
+        {
+            return false;
+        }
+        GoalInput = _quoteUndoDraft;
+        _quoteUndoDraft = null;
+        _quoteInsertedDraft = null;
+        ComposerNote = "已撤销引用，草稿已恢复到插入前。";
+        Raise(nameof(CanUndoQuote));
         return true;
     }
 
