@@ -2608,6 +2608,14 @@ PASS 搜索 Esc：已关闭、查询已清空、焦点回到对话区
 - 探针 `inspector-tabs`：`PASS 检查页签：变更 / 验收 / 工件（共 8），更多入口存在`
 - `verify.ps1`：通过（探针 18 条）
 
+### 重排的连带修复（重要）
+
+页签重排后，**所有硬编码页签索引的地方都过期了**：`toggle-log-filter` 探针、`OnOpenSettingsClick`（状态页 5→6）、
+`Ctrl+1..7` 快捷键（扩到 `Ctrl+1..8`）、`verify.ps1` 的 `--probe-tab` 映射。第一次跑 verify 就报
+`FAIL 日志页已打开却找不到过滤勾选框`——这是索引漂移，不是功能坏了。
+
+> 教训：页签顺序是**跨文件的隐式契约**。重排前应先 grep 所有 `InspectorTabIndex` 常量。
+
 ### 未做（如实）
 
 - **没有把后 5 个页签从 TabStrip 里隐藏**：TabControl 的页签条是内置模板，隐藏需要自定义控件模板，

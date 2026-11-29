@@ -1350,7 +1350,7 @@ public partial class MainWindow : Window
         if (DataContext is MainWindowViewModel viewModel)
         {
             viewModel.IsInspectorOpen = true;
-            viewModel.InspectorTabIndex = 5;
+            viewModel.InspectorTabIndex = 6;
         }
     }
 
@@ -1506,9 +1506,9 @@ public partial class MainWindow : Window
             viewModel.IsInspectorOpen = !viewModel.IsInspectorOpen;
             e.Handled = true;
         }
-        else if (control && e.Key is >= Key.D1 and <= Key.D7)
+        else if (control && e.Key is >= Key.D1 and <= Key.D8)
         {
-            // Ctrl+1..7 直接打开抽屉并切到对应页签，页签顺序与界面一致（详情…权限）。
+            // Ctrl+1..8 直接打开抽屉并切到对应页签，页签顺序与界面一致（变更/验收/工件/详情/日志/Context/状态/权限）。
             viewModel.IsInspectorOpen = true;
             viewModel.InspectorTabIndex = e.Key - Key.D1;
             e.Handled = true;
@@ -1752,7 +1752,7 @@ public partial class MainWindow : Window
     {
         if (DataContext is MainWindowViewModel viewModel)
         {
-            viewModel.InspectorTabIndex = 5;
+            viewModel.InspectorTabIndex = 6;
             viewModel.IsInspectorOpen = true;
         }
     }
@@ -2059,10 +2059,10 @@ public partial class MainWindow : Window
                 if (check is null)
                 {
                     // 抽屉没停在「日志」页时控件根本不存在，这是前置不满足而不是回归。
-                    result = viewModel.IsInspectorOpen && viewModel.InspectorTabIndex == 3
+                    result = viewModel.IsInspectorOpen && viewModel.InspectorTabIndex == 4
                         ? "FAIL 日志页已打开却找不到过滤勾选框"
-                        : "SKIP 抽屉未停在「日志」页（先把 InspectorTabIndex 设为 3）";
-                    code = viewModel.IsInspectorOpen && viewModel.InspectorTabIndex == 3 ? 1 : 2;
+                        : "SKIP 抽屉未停在「日志」页（先把 InspectorTabIndex 设为 4）";
+                    code = viewModel.IsInspectorOpen && viewModel.InspectorTabIndex == 4 ? 1 : 2;
                 }
                 else
                 {
