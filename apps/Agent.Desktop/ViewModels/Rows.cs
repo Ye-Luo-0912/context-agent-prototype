@@ -97,6 +97,12 @@ public sealed class ChangeGroupViewModel
 }
 
 /// <summary>一行 diff 的展示单元。</summary>
+/// <summary>工件正文的一行：行号 + 文本（设计稿 C3）。</summary>
+public sealed record ArtifactLineViewModel(int Number, string Text)
+{
+    public string NumberText => Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+
 public sealed record DiffLineViewModel(
     string Text,
     string Sign,

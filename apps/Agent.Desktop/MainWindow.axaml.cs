@@ -2216,6 +2216,17 @@ public partial class MainWindow : Window
                     code = 0;
                 }
             }
+            else if (probe == "artifact-view")
+            {
+                // 供截图：工件页带行号 + 底部分页条。
+                viewModel.IsInspectorOpen = true;
+                viewModel.InspectorTabIndex = 2;
+                viewModel.SetArtifactBodyForTests("running 2 tests\ntest settles_across_days ... ok\ntest keeps_same_day_rate ... ok\ntest result: ok. 2 passed");
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                result = $"PASS 工件视图：{viewModel.ArtifactLines.Count} 行";
+                code = 0;
+            }
             else if (probe == "inspector-tabs")
             {
                 // 检查抽屉：前三个页签必须是 变更/验收/工件，且「更多」入口存在。

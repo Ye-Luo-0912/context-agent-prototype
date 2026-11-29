@@ -1029,6 +1029,28 @@ public sealed partial class MainWindowViewModel
     /// <summary>正文（只显示服务端有界返回的字节解码结果）。</summary>
     public string ArtifactBody => _artifactBody;
 
+    /// <summary>工件正文按行拆开（带行号），供 ItemsControl 渲染。</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ArtifactLineViewModel> ArtifactLines { get; } = [];
+
+    /// <summary>自检用：直接设置工件正文并重建行号。</summary>
+    internal void SetArtifactBodyForTests(string body)
+    {
+        _artifactBody = body;
+        RebuildArtifactLines();
+        Raise(nameof(ArtifactBody));
+        Raise(nameof(HasArtifactBody));
+    }
+
+    private void RebuildArtifactLines()
+    {
+        ArtifactLines.Clear();
+        var lines = _artifactBody.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            ArtifactLines.Add(new ArtifactLineViewModel(i + 1, lines[i]));
+        }
+    }
+
 
     /// <summary>还有后续页时给出下一页起点，否则说明已到末尾。</summary>
     public string ArtifactNextText => ArtifactNextOffset is { } next
@@ -1049,7 +1071,8 @@ public sealed partial class MainWindowViewModel
         {
             if (Set(ref _artifactNextOffset, value))
             {
-                Raise(nameof(ArtifactNextText));
+                RebuildArtifactLines();
+        Raise(nameof(ArtifactNextText));
             }
         }
     }
@@ -3071,6 +3094,7 @@ public sealed partial class MainWindowViewModel
         Raise(nameof(ArtifactSizeText));
         Raise(nameof(ArtifactBody));
         Raise(nameof(HasArtifactBody));
+        RebuildArtifactLines();
         Raise(nameof(ArtifactNextText));
         AsyncCommands.RaiseCanExecute();
     }

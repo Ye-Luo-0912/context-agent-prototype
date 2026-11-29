@@ -1737,34 +1737,49 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-<TabItem Header="工件">
-              <DockPanel Margin="10,2,10,10">
-                <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
-                  <TextBox Text="{Binding ArtifactReference}" PlaceholderText="工件引用…" FontSize="10.5" />
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Button Classes="text" Content="读取" Command="{Binding ReadArtifactCommand}" />
-                    <Button Classes="text" Content="下一页" Command="{Binding NextArtifactPageCommand}" />
-                    <Button Classes="text" Content="尾部" Command="{Binding ReadArtifactTailCommand}" />
-                    <Button Classes="ghost" Content="复制正文" FontSize="10"
-                            IsEnabled="{Binding HasArtifactBody}"
-                            Click="OnCopyClick" Tag="{Binding ArtifactBody}" />
-                  </StackPanel>
-                </StackPanel>
-                <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,6">
-                  <TextBlock Text="{Binding ArtifactSummary}" FontSize="9.5"
-                             Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"
-                             ToolTip.Tip="{Binding ArtifactText}" />
-                  <TextBlock Text="{Binding ArtifactSizeText}" FontSize="9"
-                             Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="{Binding ArtifactNextText}" FontSize="9"
-                             Foreground="{StaticResource TextMuted}" />
-                </StackPanel>
-                <ScrollViewer>
-                  <SelectableTextBlock Text="{Binding ArtifactBody}" TextWrapping="Wrap"
-                                       FontSize="10" FontFamily="Consolas,monospace"
-                                       Foreground="{StaticResource TextSecondary}" />
-                </ScrollViewer>
-              </DockPanel>
+            <TabItem Header="工件">
+                <DockPanel Margin="10,2,10,10">
+                    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
+                        <TextBox Text="{Binding ArtifactReference}" PlaceholderText="工件引用…" FontSize="10.5" />
+                        <Button Classes="text" Content="读取" Command="{Binding ReadArtifactCommand}"
+                                HorizontalAlignment="Left" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,6">
+                        <TextBlock Text="{Binding ArtifactSummary}" FontSize="9.5"
+                                   Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding ArtifactText}" />
+                        <TextBlock Text="{Binding ArtifactSizeText}" FontSize="9"
+                                   Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <!-- 分页条固定在底部：页码/仍有内容 + 下一页/尾部/复制正文（设计稿 C3） -->
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8"
+                                Margin="0,6,0,0">
+                        <TextBlock Text="{Binding ArtifactNextText}" FontSize="9"
+                                   Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                        <Button Classes="text" Content="下一页" Command="{Binding NextArtifactPageCommand}" />
+                        <Button Classes="text" Content="尾部" Command="{Binding ReadArtifactTailCommand}" />
+                        <Button Classes="ghost" Content="复制正文" FontSize="10"
+                                IsEnabled="{Binding HasArtifactBody}"
+                                Click="OnCopyClick" Tag="{Binding ArtifactBody}" />
+                    </StackPanel>
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding ArtifactLines}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ArtifactLineViewModel">
+                                    <Grid ColumnDefinitions="40,*" ColumnSpacing="8">
+                                        <TextBlock Text="{Binding NumberText}" FontFamily="Consolas,monospace"
+                                                   FontSize="9.5" TextAlignment="Right"
+                                                   Foreground="{StaticResource TextMuted}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Text}"
+                                                   FontFamily="Consolas,monospace" FontSize="10"
+                                                   Foreground="{StaticResource TextSecondary}"
+                                                   TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
             </TabItem>
 <TabItem Header="详情">
               <ScrollViewer Margin="10,2,10,10">

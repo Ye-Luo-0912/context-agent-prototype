@@ -124,6 +124,19 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 工件正文：按行拆开并给行号。
+        var artifactVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        artifactVm.SetArtifactBodyForTests("第一行\n第二行\n第三行");
+        var lineNumbers = artifactVm.ArtifactLines.Select(line => line.NumberText).ToArray();
+        var lineTexts = artifactVm.ArtifactLines.Select(line => line.Text).ToArray();
+        ReleaseViewModel(artifactVm);
+        report.Expect(
+            "工件页-行号与分页",
+            lineNumbers.SequenceEqual(new[] { "1", "2", "3" })
+            && lineTexts.SequenceEqual(new[] { "第一行", "第二行", "第三行" }),
+            "工件正文按行拆开，行号从 1 连续",
+            $"行号={string.Join(",", lineNumbers)}，文本={string.Join("|", lineTexts)}");
+
         // diff 行：双行号 + 增删底色。
         var addedLine = new DiffLineViewModel("+ 新的一行", "+", string.Empty, "104", StatusPalette.SuccessBright);
         var removedLine = new DiffLineViewModel("- 旧的一行", "-", "103", string.Empty, StatusPalette.DangerSoft);
