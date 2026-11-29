@@ -663,81 +663,84 @@
     </Style>
   </Window.Styles>
 
-  <Grid RowDefinitions="52,*">
+<Grid RowDefinitions="84,*">
 
-    <!-- ═══ 顶栏：任务标题 / 状态 / 检查抽屉 ═══ -->
-    <Border Grid.Row="0" Background="{StaticResource SurfaceTopBar}"
-            BorderBrush="{StaticResource Stroke}" BorderThickness="0,0,0,1"
-            Padding="16,0">
-      <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource Accent}">
-            <TextBlock Text="◆" FontSize="10" Foreground="{StaticResource TextOnAccent}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-          </Border>
-          <TextBlock Text="{Binding FocusTitle}" FontSize="13" FontWeight="SemiBold"
-                     MaxWidth="620" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-          <!-- 紧凑徽标 + 悬停看完整判据；长句不再挤占标题区 -->
-          <Border Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusPill}"
-                  Padding="8,2" VerticalAlignment="Center" Margin="6,0,0,0"
-                  ToolTip.Tip="{Binding RunStateText}"
-                  IsVisible="{Binding !IsSidebarCollapsed}">
-            <StackPanel Orientation="Horizontal" Spacing="5">
-              <Ellipse Width="6" Height="6" VerticalAlignment="Center"
-                       Fill="{Binding RunStateBadgeBrush}" />
-              <TextBlock Text="{Binding RunStateBadge}" FontSize="10"
-                         Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Border>
-          <!-- 模型徽标：有则显示模型名，没有就如实说未报告（不猜） -->
-          <Border Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource StrokeSubtle}"
-                  BorderThickness="1" CornerRadius="{StaticResource RadiusXs}" Padding="8,2"
-                  VerticalAlignment="Center" Margin="6,0,0,0"
-                  AutomationProperties.AutomationId="model-badge"
-                  ToolTip.Tip="{Binding ModelBadgeTip}"
-                  IsVisible="{Binding !IsSidebarCollapsed}">
-            <TextBlock Text="{Binding ModelBadgeText}" FontSize="10" MaxWidth="220"
-                       TextTrimming="CharacterEllipsis"
-                       Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
-          </Border>
-          <Button Classes="icon" Content="⋯" 
-                  VerticalAlignment="Center" ToolTip.Tip="当前对话的更多操作"
-                  IsVisible="{Binding HasCurrentTask}">
-            <Button.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="复制任务 ID" Click="OnCopyCurrentTaskIdClick" />
-                <MenuItem Header="复制目标" Click="OnCopyCurrentGoalClick" />
-                <MenuItem Header="设置本机备注…" Click="OnSetCurrentNoteClick" />
-                <Separator />
-                <MenuItem Header="清空本机回放" Click="OnClearCurrentReplayClick" />
-                <MenuItem Header="在检查中查看" Click="OnOpenCurrentInInspectorClick" />
-              </MenuFlyout>
-            </Button.Flyout>
-          </Button>
-        </StackPanel>
+            <!-- ═══ 顶栏：面包屑 / 大标题 / 状态芯片 / 检查（设计稿 B3） ═══ -->
+            <Border Grid.Row="0" Background="{StaticResource SurfaceTopBar}"
+                    BorderBrush="{StaticResource Stroke}" BorderThickness="0,0,0,1"
+                    Padding="16,10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding HeaderBreadcrumb}" FontSize="10"
+                                   Foreground="{StaticResource TextMuted}"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="720" />
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource Accent}">
+                                <TextBlock Text="◆" FontSize="10" Foreground="{StaticResource TextOnAccent}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="{Binding FocusTitle}" FontSize="20" FontWeight="Bold"
+                                       MaxWidth="560" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <!-- 状态芯片：运行中 / 待审批 N / 运行态徽标 -->
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusPill}"
+                                    Padding="9,3" VerticalAlignment="Center"
+                                    AutomationProperties.AutomationId="header-status"
+                                    ToolTip.Tip="{Binding RunStateText}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                                             Fill="{Binding HeaderStatusBrush}" />
+                                    <TextBlock Text="{Binding HeaderStatusText}" FontSize="11"
+                                               Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                            <!-- 模型徽标：有则显示模型名，没有就如实说未报告（不猜） -->
+                            <Border Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource StrokeSubtle}"
+                                    BorderThickness="1" CornerRadius="{StaticResource RadiusXs}" Padding="8,2"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.AutomationId="model-badge"
+                                    ToolTip.Tip="{Binding ModelBadgeTip}"
+                                    IsVisible="{Binding !IsSidebarCollapsed}">
+                                <TextBlock Text="{Binding ModelBadgeText}" FontSize="10" MaxWidth="220"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                            </Border>
+                            <Button Classes="icon" Content="⋯"
+                                    VerticalAlignment="Center" ToolTip.Tip="当前对话的更多操作"
+                                    IsVisible="{Binding HasCurrentTask}">
+                                <Button.Flyout>
+                                    <MenuFlyout>
+                                        <MenuItem Header="复制任务 ID" Click="OnCopyCurrentTaskIdClick" />
+                                        <MenuItem Header="复制目标" Click="OnCopyCurrentGoalClick" />
+                                        <MenuItem Header="设置本机备注…" Click="OnSetCurrentNoteClick" />
+                                        <Separator />
+                                        <MenuItem Header="清空本机回放" Click="OnClearCurrentReplayClick" />
+                                        <MenuItem Header="在检查中查看" Click="OnOpenCurrentInInspectorClick" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
 
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Border Background="{StaticResource SurfaceInset}" CornerRadius="999" Padding="10,4">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{StaticResource Accent}" />
-              <TextBlock Text="{Binding ConnectionLabel}" FontSize="11"
-                         Foreground="{StaticResource TextSecondary}" />
-            </StackPanel>
-          </Border>
-          <Border Background="{StaticResource StateWarningSurface}" BorderBrush="{StaticResource StateWarningStroke}" BorderThickness="1"
-                  CornerRadius="999" Padding="10,4"
-                  IsVisible="{Binding HasPendingApprovals}">
-            <TextBlock Text="{Binding PendingApprovalText}" FontSize="11" Foreground="{StaticResource StateWarningBright}" />
-          </Border>
-          <Button Classes="icon" Content="☰" Click="OnToggleSidebarClick"
-                  ToolTip.Tip="折叠 / 展开侧栏" />
-          <Button Classes="icon" Content="⟳" Command="{Binding RefreshCommand}"
-                          ToolTip.Tip="刷新快照与连接状态" />
-          <Button Classes="icon" Content="▥" Click="OnToggleInspectorClick"
-                  ToolTip.Tip="打开/关闭检查抽屉（Ctrl+J）；Ctrl+1…7 切页签" />
-        </StackPanel>
-      </Grid>
-    </Border>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Border Background="{StaticResource SurfaceInset}" CornerRadius="999" Padding="10,4">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{StaticResource Accent}" />
+                                <TextBlock Text="{Binding ConnectionLabel}" FontSize="11"
+                                           Foreground="{StaticResource TextSecondary}" />
+                            </StackPanel>
+                        </Border>
+                        <Button Classes="text" Content="检查" Click="OnToggleInspectorClick"
+                                AutomationProperties.AutomationId="header-inspect"
+                                ToolTip.Tip="打开/关闭检查抽屉（Ctrl+J）" />
+                        <Button Classes="icon" Content="☰" Click="OnToggleSidebarClick"
+                                ToolTip.Tip="折叠 / 展开侧栏" />
+                        <Button Classes="icon" Content="⟳" Command="{Binding RefreshCommand}"
+                                ToolTip.Tip="刷新快照与连接状态" />
+                        <Button Classes="icon" Content="▥" Click="OnToggleInspectorClick"
+                                ToolTip.Tip="打开/关闭检查抽屉（Ctrl+J）；Ctrl+1…7 切页签" />
+                    </StackPanel>
+                </Grid>
+            </Border>
 
     <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto">
 

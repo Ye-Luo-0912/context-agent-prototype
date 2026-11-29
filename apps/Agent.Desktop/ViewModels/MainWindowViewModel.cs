@@ -147,6 +147,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
                 Raise(nameof(PrimaryActionToolTip));
                 Raise(nameof(SubmitBlockReason));
                 Raise(nameof(CanSubmit));
+                Raise(nameof(HeaderStatusText));
+                Raise(nameof(HeaderStatusBrush));
             }
         }
     }
@@ -253,6 +255,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             {
                 Raise(nameof(WorkspaceName));
                 Raise(nameof(WindowTitle));
+                Raise(nameof(HeaderBreadcrumb));
                 Raise(nameof(HasWorkspace));
             // 首屏引导依赖工作区状态：不通知就会停在"还没有选择工作区"或反之。
             Raise(nameof(EmptyStateLead));
@@ -1106,12 +1109,28 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             if (Set(ref _focusTitle, value))
             {
                 Raise(nameof(WindowTitle));
+                Raise(nameof(HeaderBreadcrumb));
             }
         }
     }
 
     /// <summary>窗口标题：Focus Agent ｜ 工作区 - 会话（设计稿 D2）。</summary>
     public string WindowTitle => $"Focus Agent ｜ {WorkspaceName} - {FocusTitle}";
+
+    /// <summary>顶栏面包屑：项目 / 会话（设计稿 B3）。</summary>
+    public string HeaderBreadcrumb => $"{WorkspaceName}  /  {FocusTitle}";
+
+    /// <summary>
+    /// 顶栏状态芯片：运行中优先，其次待审批，否则用运行态徽标。
+    /// 三个事实都来自快照/计数，不从文字推断。
+    /// </summary>
+    public string HeaderStatusText => TurnRunning
+        ? "运行中"
+        : HasPendingApprovals ? $"待审批 {PendingApprovalCount}" : RunStateBadge;
+
+    public Avalonia.Media.IBrush HeaderStatusBrush => TurnRunning
+        ? StatusPalette.SuccessBright
+        : HasPendingApprovals ? StatusPalette.Warning : StatusPalette.Muted;
 
 
     /// <summary>顶栏用的短徽标；完整判据在 RunStateText（悬停可见）。</summary>

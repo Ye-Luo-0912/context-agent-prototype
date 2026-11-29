@@ -186,6 +186,13 @@ $mutations = @(
         期望失败 = '抽屉行-笔刷可刷新'
     }
     [pscustomobject]@{
+        名称 = '顶栏状态芯片'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        : HasPendingApprovals ? $"待审批 {PendingApprovalCount}" : RunStateBadge;'
+        改成 = '        : RunStateBadge;'
+        期望失败 = '顶栏-面包屑与状态芯片'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

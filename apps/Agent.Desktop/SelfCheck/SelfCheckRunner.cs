@@ -124,6 +124,24 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 顶栏：面包屑 + 状态芯片（待审批优先于运行态徽标）
+        var headerVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        headerVm.ApplyWorkspaceForTests("D:\\agent-lab\\ui-v19\\workspace");
+        var crumb = headerVm.HeaderBreadcrumb;
+        var chipIdle = headerVm.HeaderStatusText;
+        var defaultBadge = headerVm.RunStateBadge;
+        headerVm.SetPendingApprovalCountForTests(2);
+        var chipPending = headerVm.HeaderStatusText;
+        ReleaseViewModel(headerVm);
+        report.Expect(
+            "顶栏-面包屑与状态芯片",
+            crumb.Contains("workspace", StringComparison.Ordinal)
+            && crumb.Contains("新对话", StringComparison.Ordinal)
+            && chipIdle == defaultBadge
+            && chipPending == "待审批 2",
+            "面包屑含工作区与会话；待审批时芯片显示「待审批 N」，否则用运行态徽标",
+            $"面包屑=\"{crumb}\"，空闲=\"{chipIdle}\"，待审批=\"{chipPending}\"");
+
         // 窗口标题：Focus Agent ｜ 工作区 - 会话
         var titleVm = new MainWindowViewModel(new QueuedUiDispatcher());
         titleVm.ApplyWorkspaceForTests("D:\\agent-lab\\ui-v19\\workspace");

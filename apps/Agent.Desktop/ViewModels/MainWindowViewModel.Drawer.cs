@@ -430,6 +430,8 @@ public sealed partial class MainWindowViewModel
             {
                 Raise(nameof(HasPendingApprovals));
                 Raise(nameof(PendingApprovalText));
+                Raise(nameof(HeaderStatusText));
+                Raise(nameof(HeaderStatusBrush));
                 // 徽章文案由 count 派生：漏了这一条，徽章会"可见但空白"（屏幕上是个空琥珀圆）。
                 Raise(nameof(PendingBadgeText));
             }
