@@ -193,6 +193,13 @@ $mutations = @(
         期望失败 = '顶栏-面包屑与状态芯片'
     }
     [pscustomobject]@{
+        名称 = '已应用勾号'
+        文件 = 'apps/Agent.Desktop/ViewModels/TranscriptRow.cs'
+        原文 = '        public string DeliveryGlyph => _deliveryText is "已应用" or "已入账" ? "✓" : string.Empty;'
+        改成 = '        public string DeliveryGlyph => _deliveryText.Length > 0 ? "✓" : string.Empty;'
+        期望失败 = '消息卡-已应用标记'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

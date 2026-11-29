@@ -124,6 +124,23 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 消息卡「已应用」：只在宿主确认的入账事实下打勾。
+        var deliveryApplied = new UserMessageRow { Text = "目标" };
+        deliveryApplied.DeliveryText = "已应用";
+        var appliedGlyph = deliveryApplied.DeliveryGlyph;
+        var appliedBrush = deliveryApplied.DeliveryBrush;
+        deliveryApplied.DeliveryText = "已被模型本轮读取";
+        var readGlyph = deliveryApplied.DeliveryGlyph;
+        report.Expect(
+            "消息卡-已应用标记",
+            appliedGlyph == "✓"
+            && appliedBrush is Avalonia.Media.ISolidColorBrush appliedColor
+            && StatusPalette.SuccessBright is Avalonia.Media.ISolidColorBrush successColor
+            && appliedColor.Color == successColor.Color
+            && readGlyph.Length == 0,
+            "「已应用」显示勾号并用成功色；其它入账状态不打勾",
+            $"已应用=「{appliedGlyph}」，读取=「{readGlyph}」");
+
         // 顶栏：面包屑 + 状态芯片（待审批优先于运行态徽标）
         var headerVm = new MainWindowViewModel(new QueuedUiDispatcher());
         headerVm.ApplyWorkspaceForTests("D:\\agent-lab\\ui-v19\\workspace");

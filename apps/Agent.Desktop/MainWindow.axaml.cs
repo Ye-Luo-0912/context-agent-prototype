@@ -2205,6 +2205,28 @@ public partial class MainWindow : Window
                     code = 0;
                 }
             }
+            else if (probe == "delivery-state")
+            {
+                // 供截图：用户消息下的「✓ 已应用」。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var userRow = viewModel.Transcript.OfType<UserMessageRow>().LastOrDefault();
+                if (userRow is not null)
+                {
+                    userRow.DeliveryText = "已应用";
+                }
+                var transcriptList = this.FindControl<ListBox>("TranscriptList");
+                if (transcriptList is not null && transcriptList.ItemCount > 0)
+                {
+                    transcriptList.SelectedIndex = 0;
+                    transcriptList.ScrollIntoView(0);
+                }
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                result = $"PASS 已应用标记：{userRow?.DeliveryGlyph}{userRow?.DeliveryText}";
+                code = 0;
+            }
             else if (probe == "model-real")
             {
                 // 真实宿主：不预置样例，等连接后读 effective_config 派生的事实。

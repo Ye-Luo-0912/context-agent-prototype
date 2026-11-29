@@ -97,14 +97,24 @@ public sealed class UserMessageRow : TranscriptRow
         get => _deliveryText;
         set
         {
-            if (Set(ref _deliveryText, value))
-            {
-                Raise(nameof(HasDeliveryText));
+                if (Set(ref _deliveryText, value))
+                {
+                    Raise(nameof(HasDeliveryText));
+                    Raise(nameof(DeliveryGlyph));
+                    Raise(nameof(DeliveryBrush));
+                }
             }
         }
-    }
 
-    public bool HasDeliveryText => _deliveryText.Length > 0;
+        public bool HasDeliveryText => _deliveryText.Length > 0;
+
+        /// <summary>入账事实用勾号；只有宿主确认的「已应用/已入账」才打勾。</summary>
+        public string DeliveryGlyph => _deliveryText is "已应用" or "已入账" ? "✓" : string.Empty;
+
+        /// <summary>勾号与文字的颜色：已应用/已入账=成功色，其余=次要色。</summary>
+        public Avalonia.Media.IBrush DeliveryBrush => _deliveryText is "已应用" or "已入账"
+            ? StatusPalette.SuccessBright
+            : StatusPalette.Muted;
 
     public override string SearchText => Text;
 }

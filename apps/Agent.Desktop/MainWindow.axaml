@@ -1222,33 +1222,36 @@
                           </StackPanel>
                         </Border>
                   </DataTemplate>
-                  <DataTemplate DataType="vm:UserMessageRow">
-                                  <Border Background="{Binding SearchBackground}" BorderBrush="{Binding SearchBorderBrush}"
-                                          BorderThickness="{Binding SearchBorderThickness}" CornerRadius="8">
-                                  <Grid Margin="0,10,0,6">
-                                    <Border Background="{StaticResource SurfaceRaised}" CornerRadius="14" Padding="14,10"
-                                            HorizontalAlignment="Right" MaxWidth="620" Classes="userbubble">
-                                      <StackPanel Spacing="4">
+<DataTemplate DataType="vm:UserMessageRow">
+                        <Border Background="{Binding SearchBackground}" BorderBrush="{Binding SearchBorderBrush}"
+                                BorderThickness="{Binding SearchBorderThickness}" CornerRadius="8">
+                            <StackPanel Margin="0,10,0,6" Spacing="4" HorizontalAlignment="Right" MaxWidth="620">
+                                <Border Background="{StaticResource SurfaceRaised}" CornerRadius="14" Padding="14,10"
+                                        Classes="userbubble">
+                                    <StackPanel Spacing="4">
                                         <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap"
                                                              FontSize="13.5" LineHeight="21"
                                                              Foreground="{StaticResource TextPrimary}" />
-                                        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
-                                          <Button Classes="text copy" Content="复制" 
-                                                  HorizontalAlignment="Left" Click="OnCopyClick" Tag="{Binding Text}" />
-                                          <!-- 入账状态只来自 user_message_accepted，不在提交时乐观显示 -->
-                                          <TextBlock Grid.Column="1" Text="{Binding DeliveryText}" FontSize="9.5"
-                                                     Foreground="{StaticResource TextMuted}"
-                                                     IsVisible="{Binding HasDeliveryText}"
-                                                     VerticalAlignment="Center" />
-                                          <TextBlock Grid.Column="3" Text="{Binding TimeLabel}" FontSize="10"
-                                                     Foreground="{StaticResource TextMuted}" />
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                            <Button Classes="text copy" Content="复制"
+                                                    HorizontalAlignment="Left" Click="OnCopyClick" Tag="{Binding Text}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding TimeLabel}" FontSize="10"
+                                                       Foreground="{StaticResource TextMuted}" />
                                         </Grid>
-                                      </StackPanel>
-                                    </Border>
-                                  </Grid>
-                  
-                                  </Border>
-                                </DataTemplate>
+                                    </StackPanel>
+                                </Border>
+                                <!-- 入账状态只来自 user_message_accepted，不在提交时乐观显示 -->
+                                <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right"
+                                            AutomationProperties.AutomationId="delivery-state"
+                                            IsVisible="{Binding HasDeliveryText}">
+                                    <TextBlock Text="{Binding DeliveryGlyph}" FontSize="10"
+                                               Foreground="{Binding DeliveryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding DeliveryText}" FontSize="9.5"
+                                               Foreground="{Binding DeliveryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
                   <DataTemplate DataType="vm:AssistantMessageRow">
                                   <Border Background="{Binding SearchBackground}" BorderBrush="{Binding SearchBorderBrush}"
                                           BorderThickness="{Binding SearchBorderThickness}" CornerRadius="8">
