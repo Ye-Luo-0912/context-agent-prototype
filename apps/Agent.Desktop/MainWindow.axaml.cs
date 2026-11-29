@@ -14,6 +14,7 @@ namespace FocusAgent.Desktop;
 public partial class MainWindow : Window
 {
     private bool _transcriptHooked;
+    private Control? _settingsReturnFocus;
 
     public MainWindow()
     {
@@ -1501,6 +1502,15 @@ public partial class MainWindow : Window
                 e.Handled = true;
             }
         }
+        else if (control && e.Key == Key.OemComma)
+        {
+            // Ctrl+, 打开设置页。
+            if (DataContext is MainWindowViewModel settingsViewModel && !settingsViewModel.IsSettingsPageOpen)
+            {
+                OpenSettingsPage();
+            }
+            e.Handled = true;
+        }
         else if (control && e.Key == Key.J)
         {
             viewModel.IsInspectorOpen = !viewModel.IsInspectorOpen;
@@ -1560,7 +1570,7 @@ public partial class MainWindow : Window
             if (viewModel.IsSettingsPageOpen)
             {
                 // Esc 先关设置整页，与其它浮层同一退栈顺序。
-                viewModel.IsSettingsPageOpen = false;
+                CloseSettingsPage();
                 e.Handled = true;
             }
             else if (viewModel.IsLightboxOpen)
@@ -1773,19 +1783,39 @@ public partial class MainWindow : Window
     /// <summary>「设置与状态」直接打开抽屉的状态页。</summary>
     private void OnOpenSettingsClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel)
-        {
-            viewModel.IsSettingsPageOpen = true;
-        }
+        OpenSettingsPage();
     }
 
-    /// <summary>关闭设置独立页。</summary>
+    /// <summary>打开设置页并记住打开前的焦点，关闭后还回去。</summary>
+    private void OpenSettingsPage()
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        _settingsReturnFocus = this.FocusManager?.GetFocusedElement() as Control;
+        viewModel.IsSettingsPageOpen = true;
+        this.FindControl<Button>("settings-close")?.Focus();
+    }
+
+    /// <summary>关闭设置独立页，焦点回到打开前的控件（找不到就回输入框）。</summary>
+    private void CloseSettingsPage()
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        viewModel.IsSettingsPageOpen = false;
+        var back = _settingsReturnFocus is { IsEffectivelyVisible: true } target
+            ? target
+            : this.FindControl<TextBox>("ComposerInput");
+        back?.Focus();
+        _settingsReturnFocus = null;
+    }
+
     private void OnCloseSettingsClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel)
-        {
-            viewModel.IsSettingsPageOpen = false;
-        }
+        CloseSettingsPage();
     }
 
     private Avalonia.Threading.DispatcherTimer? _followTimer;
@@ -2256,6 +2286,39 @@ public partial class MainWindow : Window
                     result = "PASS 权限菜单已打开（用 capture-screen.ps1 截图核对）";
                     code = 0;
                 }
+            }
+            else if (probe == "settings-shortcut")
+            {
+                // Ctrl+, 打开设置；Esc 关闭并把焦点还给打开前的控件。
+                var composer = this.FindControl<TextBox>("ComposerInput");
+                composer?.Focus();
+                await Task.Delay(200).ConfigureAwait(true);
+                var before = this.FocusManager?.GetFocusedElement();
+                var openArgs = new Avalonia.Input.KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Avalonia.Input.Key.OemComma,
+                    KeyModifiers = Avalonia.Input.KeyModifiers.Control,
+                };
+                (before as Control)?.RaiseEvent(openArgs);
+                await Task.Delay(350).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var opened = viewModel.IsSettingsPageOpen;
+                var escArgs = new Avalonia.Input.KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Avalonia.Input.Key.Escape,
+                };
+                (this.FocusManager?.GetFocusedElement() as Control)?.RaiseEvent(escArgs);
+                await Task.Delay(350).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var closed = !viewModel.IsSettingsPageOpen;
+                var focusBack = this.FindControl<TextBox>("ComposerInput")?.IsFocused == true;
+                var ok = opened && closed && focusBack && openArgs.Handled;
+                result = ok
+                    ? "PASS 设置快捷键：Ctrl+, 打开、Esc 关闭、焦点回输入框"
+                    : $"FAIL opened={opened}，closed={closed}，focusBack={focusBack}";
+                code = ok ? 0 : 1;
             }
             else if (probe == "settings-view")
             {
