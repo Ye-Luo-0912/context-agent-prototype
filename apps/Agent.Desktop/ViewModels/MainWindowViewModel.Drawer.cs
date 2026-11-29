@@ -2173,6 +2173,9 @@ public sealed partial class MainWindowViewModel
         // 运行态只认快照的 continue_readiness：reason=turn_running 才是「本轮在跑」。
         TurnRunning = snapshot.ContinueReadiness is { Reason: WorkContinueReason.TurnRunning };
         AuthorityFenceText = DescribeContinueBlock(snapshot.ContinueReadiness?.Reason);
+        ApplyModelIdentity(
+            snapshot.EffectiveConfig?.ModelId,
+            snapshot.EffectiveConfig?.ModelContextWindow);
         RunConfigText = snapshot.EffectiveConfig is { } config
             ? $"上下文策略 {config.ContextPolicy} · 模型轮次上限 {config.MaxModelRounds}" +
               $"（{DescribeRoundsSource(config.MaxModelRoundsSource)}）" +

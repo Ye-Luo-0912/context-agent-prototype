@@ -124,6 +124,28 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 模型徽标与上下文百分比：宿主没报就如实说未报告，报了才给分母。
+        var modelVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var badgeUnreported = modelVm.ModelBadgeText;
+        var usageUnreported = modelVm.ContextUsageText;
+        modelVm.ApplyModelIdentity("demo-model", 1000);
+        modelVm.ApplyModelUsageForTests(250, 10, 0);
+        var badgeReported = modelVm.ModelBadgeText;
+        var usageWithWindow = modelVm.ContextUsageText;
+        modelVm.ApplyModelIdentity(null, 0);
+        var badgeCleared = modelVm.ModelBadgeText;
+        ReleaseViewModel(modelVm);
+        report.Expect(
+            "模型徽标与上下文百分比",
+            badgeUnreported == "模型：未报告"
+            && usageUnreported.Contains("未报告", StringComparison.Ordinal)
+            && badgeReported == "demo-model"
+            && usageWithWindow.Contains("窗口 1000", StringComparison.Ordinal)
+            && usageWithWindow.Contains("25%", StringComparison.Ordinal)
+            && badgeCleared == "模型：未报告",
+            "未报告时说未报告；报告后显示模型名与「窗口/占比」；清空后回到未报告",
+            $"未报={badgeUnreported}，报={badgeReported}，用量=\"{usageWithWindow}\"，清空={badgeCleared}");
+
         // 抽屉行笔刷也要能刷新：变更分组/变更行/上下文条目三类都要发出 PropertyChanged。
         var drawerRaised = new List<string>();
         var groupVm = new ChangeGroupViewModel { Path = "a", TotalDeltaBytes = 1 };

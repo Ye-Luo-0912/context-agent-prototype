@@ -448,6 +448,8 @@ fn test_run_config() -> agent_runtime::HostRunConfig {
         maintenance_timeout_secs: None,
         provider_profile_digest: None,
         prompt_cache_mode: None,
+        model_id: None,
+        model_context_window: None,
         read_only: false,
     }
 }

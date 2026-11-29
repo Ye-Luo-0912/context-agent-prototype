@@ -25,6 +25,9 @@ pub struct OperatorRuntime {
     pub grant_recovery: GrantRecovery,
     pub provider_profile_digest: Option<String>,
     pub prompt_cache_mode: Option<String>,
+    /// 模型身份与窗口上限：Mock 组合为 None（不猜）。
+    pub model_id: Option<String>,
+    pub model_context_window: Option<u64>,
 }
 
 pub async fn compose_operator_session(
@@ -48,6 +51,10 @@ pub async fn compose_operator_session(
     let prompt_cache_mode = profile
         .as_ref()
         .map(|p| p.prompt_cache_mode.as_str().to_owned());
+    let model_id = profile.as_ref().map(|p| p.model.clone());
+    let model_context_window = profile
+        .as_ref()
+        .map(|p| u64::try_from(p.context_window).unwrap_or(u64::MAX));
     let cache_routing = crate::runtime_cache_routing(
         "session",
         session_plan.is_some(),
@@ -192,6 +199,8 @@ pub async fn compose_operator_session(
         grant_recovery,
         provider_profile_digest,
         prompt_cache_mode,
+        model_id,
+        model_context_window,
     })
 }
 

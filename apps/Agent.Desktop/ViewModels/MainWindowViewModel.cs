@@ -1480,11 +1480,50 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     /// 上下文用量（本机观察）：最近一轮输入 token 是最接近"当前上下文占多长"的指标。
     /// **窗口上限没有契约字段**——不猜，明确写"未报告"。
     /// </summary>
-    public string ContextUsageText => _hasRoundUsage
-        ? $"最近一轮输入 {_lastRoundInputTokens} · 累计输入 {_costObservedInput}"
-          + (_costObservedCached > 0 ? $"（缓存读 {_costObservedCached}）" : string.Empty)
-          + $" · 输出 {_costObservedOutput}；上下文窗口上限未报告（unavailable）"
-        : "未报告（unavailable）：本轮还没有模型调用计量。";
+    /// <summary>
+    /// 模型身份与窗口上限：来自快照的 effective_config（宿主自报）。
+    /// 没有就是「未报告」——不猜、不用摘要反推。
+    /// </summary>
+    private string _modelId = string.Empty;
+    private ulong? _modelContextWindow;
+
+    /// <summary>顶栏模型徽标：有则显示模型名，无则如实说未报告。</summary>
+    public string ModelBadgeText => _modelId.Length > 0 ? _modelId : "模型：未报告";
+
+    /// <summary>悬停说明：说清这个徽标的来源与边界。</summary>
+    public string ModelBadgeTip => _modelId.Length > 0
+        ? $"本轮模型：{_modelId}（由宿主在运行配置里报告）"
+        : "模型：宿主未报告（unavailable）——契约缺字段时本机不猜。";
+
+    public string ContextUsageText
+    {
+        get
+        {
+            if (!_hasRoundUsage)
+            {
+                return "未报告（unavailable）：本轮还没有模型调用计量。";
+            }
+            var head = $"最近一轮输入 {_lastRoundInputTokens} · 累计输入 {_costObservedInput}"
+                + (_costObservedCached > 0 ? $"（缓存读 {_costObservedCached}）" : string.Empty)
+                + $" · 输出 {_costObservedOutput}";
+            if (_modelContextWindow is { } window && window > 0)
+            {
+                var percent = _lastRoundInputTokens * 100.0 / window;
+                return head + $"；窗口 {window}，本轮占 {percent:0.#}%";
+            }
+            return head + "；上下文窗口上限未报告（unavailable）";
+        }
+    }
+
+    /// <summary>自检/快照路径：宿主报告模型与窗口时更新这两个事实。</summary>
+    internal void ApplyModelIdentity(string? modelId, ulong? contextWindow)
+    {
+        _modelId = modelId?.Trim() ?? string.Empty;
+        _modelContextWindow = contextWindow is > 0 ? contextWindow : null;
+        Raise(nameof(ModelBadgeText));
+        Raise(nameof(ModelBadgeTip));
+        Raise(nameof(ContextUsageText));
+    }
 
     /// <summary>自检用：喂一条模型用量事实（正常路径由事件驱动）。</summary>
     internal void ApplyModelUsageForTests(ulong input, ulong output, ulong cached)

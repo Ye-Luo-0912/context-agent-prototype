@@ -2406,6 +2406,35 @@ PASS 搜索 Esc：已关闭、查询已清空、焦点回到对话区
 | 权限审计行（record）笔刷刷新 | 无 INPC，且无实测证据表明它有问题 |
 | 剪贴板内容读回 | `IClipboard` 读 API 缺失 |
 | 真实长草稿的撤销按钮换行 | 提示行是横向 StackPanel，未实测长文 |
+
+## 改版 Phase A：契约补模型身份与窗口（2026-11-27 第一百轮）
+
+用户授权后，第一次动 `crates/` / `clients/`。
+
+### 改动（4 层贯通）
+
+| 层 | 文件 | 内容 |
+|---|---|---|
+| 协议 | `crates/agent-platform-protocol/src/work.rs` | `WorkRunConfig` 增 `model_id`、`model_context_window`（可选、向后兼容；0 视为违约） |
+| 运行时 | `crates/agent-runtime/src/platform/work.rs` | `HostRunConfig` 增同名字段，快照映射透传 |
+| 组合根 | `crates/agent-compose/src/operator_session.rs` | `OperatorRuntime` 带出 `model_id` / `model_context_window`（Mock 为 None） |
+| 宿主 | `crates/agent-host/src/main.rs` | 两处 `HostRunConfig` 构造填入 provider profile 的 model / context_window |
+| 客户端 | `clients/dotnet/Agent.Client/WorkDto.cs` | DTO + 校验（≤128B、窗口>0） |
+| 界面 | `apps/Agent.Desktop` | 顶栏「模型」徽标 + 状态页上下文百分比 |
+
+### 证据
+
+- `cargo check -p agent-platform-protocol -p agent-runtime -p agent-host --all-targets`：通过
+- `cargo build -p agent-host`：exit 0
+- `dotnet build`：0 警告 0 错误
+- 自检 **132 → 133 条**：`模型徽标与上下文百分比`
+- `verify.ps1`：通过
+- 截图：顶栏出现「模型：未报告」——**这是宿主未报告时的正确回退**，不是缺陷
+
+### 诚实边界
+
+本轮只验证了"未报告"路径（探针跑的是 mock/预置样例）。**真实宿主报告模型名与百分比尚未截图验证**——
+需要起一次真 host 会话。下一轮补。
 ## 后续（未做）
 
 ## 工具行：同一个词说了两遍（2026-11-27 第八十一轮）
