@@ -2338,6 +2338,37 @@ PASS 搜索 Esc：已关闭、查询已清空、焦点回到对话区
 ### 未验证
 
 - 真实长草稿下的按钮位置与换行未实测（提示行是横向 StackPanel，256 字以上可能换行）。
+
+## 引用管道 R5：抽屉行笔刷补齐（2026-11-27 第九十八轮）
+
+上一阶段遗留：抽屉里的变更分组 / 变更行 / 上下文条目不随主题刷新。
+
+### 事实
+
+| 类 | 原状 |
+|---|---|
+| `ChangeGroupViewModel` | 手工实现 INPC，笔刷无刷新入口 |
+| `ChangeRowViewModel` | `ObservableObject`，笔刷无刷新入口 |
+| `ContextItemRowViewModel` | **完全没有 INPC**，绑定靠整体重建 |
+| `ApprovalAuditRow` | record，无 INPC（本矿不动） |
+
+### 改动
+
+- `ChangeGroupViewModel`：加 `RefreshThemeBrushes()`，用手工 INPC 事件 raise `DeltaBrush`；
+- `ChangeRowViewModel`：`Raise(nameof(DeltaBrush))`；
+- `ContextItemRowViewModel`：改为继承 `ObservableObject`（否则无法通知），raise `FreshnessBrush`；
+- `RefreshThemeDependentBrushes()` 遍历 `ChangeGroups` / `Changes` / `ContextItems`。
+
+### 证据
+
+- 自检 **131 → 132 条**：`抽屉行-笔刷可刷新`（三类都发出通知）
+- 变异 **22 → 23 条**：把分组刷新的属性名改成 `Path` → `FAIL`，还原后全绿
+- `verify.ps1` 通过
+
+### 仍未覆盖
+
+`ApprovalAuditRow`（权限审计的 record）仍不刷新——它没有 INPC，且审计列表只在打开面板时重建。
+目前没有"切换主题后审计行颜色不对"的实测证据，所以**不改**。
 ## 后续（未做）
 
 ## 工具行：同一个词说了两遍（2026-11-27 第八十一轮）

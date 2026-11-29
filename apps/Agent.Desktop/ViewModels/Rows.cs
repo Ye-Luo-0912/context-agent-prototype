@@ -52,6 +52,10 @@ public sealed class TaskItemViewModel
 /// </summary>
 public sealed class ChangeGroupViewModel
 {
+    /// <summary>主题切换后刷新本类笔刷。</summary>
+    internal void RefreshThemeBrushes()
+        => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(DeltaBrush)));
+
     public string Path { get; init; } = string.Empty;
 
     public IReadOnlyList<ChangeRowViewModel> Items { get; init; } = [];
@@ -105,6 +109,8 @@ public sealed record DiffLineViewModel(
 
 public sealed class ChangeRowViewModel : ObservableObject
 {
+    internal void RefreshThemeBrushes() => Raise(nameof(DeltaBrush));
+
     /// <summary>宿主给出的「旧内容」工件引用；没有就不能展示 diff。</summary>
     public string OldArtifactRef { get; init; } = string.Empty;
 
@@ -244,8 +250,11 @@ public sealed class ChangeRowViewModel : ObservableObject
 /// type-tagged engine dimensions stay raw labels — the client routes and
 /// bounds context, it never re-interprets engine internals or attention.
 /// </summary>
-public sealed class ContextItemRowViewModel
+public sealed class ContextItemRowViewModel : ObservableObject
 {
+    /// <summary>主题切换后刷新本类笔刷（StatusPalette 依赖当前主题）。</summary>
+    internal void RefreshThemeBrushes() => Raise(nameof(FreshnessBrush));
+
     public string Id { get; init; } = string.Empty;
     public string KindLabel { get; init; } = string.Empty;
     public string Line { get; init; } = string.Empty;
@@ -321,6 +330,7 @@ public sealed class ContextItemRowViewModel
 /// </summary>
 public sealed class ApprovalItemViewModel : ObservableObject
 {
+
     private string _callName = string.Empty;
     private string _riskLine = string.Empty;
     private string _targetLine = string.Empty;

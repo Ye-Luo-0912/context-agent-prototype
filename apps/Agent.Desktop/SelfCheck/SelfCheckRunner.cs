@@ -124,6 +124,26 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 抽屉行笔刷也要能刷新：变更分组/变更行/上下文条目三类都要发出 PropertyChanged。
+        var drawerRaised = new List<string>();
+        var groupVm = new ChangeGroupViewModel { Path = "a", TotalDeltaBytes = 1 };
+        groupVm.PropertyChanged += (_, args) => drawerRaised.Add("group:" + (args.PropertyName ?? string.Empty));
+        var changeRow = new ChangeRowViewModel { DeltaText = "+1B" };
+        changeRow.PropertyChanged += (_, args) => drawerRaised.Add("change:" + (args.PropertyName ?? string.Empty));
+        var contextRow = new ContextItemRowViewModel { Id = "c1", FreshnessLabel = "本轮已发送" };
+        contextRow.PropertyChanged += (_, args) => drawerRaised.Add("context:" + (args.PropertyName ?? string.Empty));
+        groupVm.RefreshThemeBrushes();
+        changeRow.RefreshThemeBrushes();
+        contextRow.RefreshThemeBrushes();
+        var drawerBrushesOk = drawerRaised.Contains("group:DeltaBrush")
+            && drawerRaised.Contains("change:DeltaBrush")
+            && drawerRaised.Contains("context:FreshnessBrush");
+        report.Expect(
+            "抽屉行-笔刷可刷新",
+            drawerBrushesOk,
+            "变更分组、变更行、上下文条目都暴露 RefreshThemeBrushes 并发出通知",
+            $"通知={string.Join(",", drawerRaised)}");
+
         // 引用可撤销：草稿未改动时恢复原文；改动后不许撤销（避免冲掉用户编辑）。
         var undoVm = new MainWindowViewModel(new QueuedUiDispatcher());
         undoVm.GoalInput = "原稿";

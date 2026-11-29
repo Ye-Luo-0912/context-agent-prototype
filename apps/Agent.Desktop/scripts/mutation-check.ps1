@@ -179,6 +179,13 @@ $mutations = @(
         期望失败 = '引用可撤销且不覆盖编辑'
     }
     [pscustomobject]@{
+        名称 = '抽屉行笔刷'
+        文件 = 'apps/Agent.Desktop/ViewModels/Rows.cs'
+        原文 = '        => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(DeltaBrush)));'
+        改成 = '        => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Path)));'
+        期望失败 = '抽屉行-笔刷可刷新'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

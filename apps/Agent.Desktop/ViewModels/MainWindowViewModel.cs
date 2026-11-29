@@ -202,6 +202,18 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         {
             row.RefreshThemeBrushes();
         }
+        foreach (var group in ChangeGroups)
+        {
+            group.RefreshThemeBrushes();
+        }
+        foreach (var row in Changes)
+        {
+            row.RefreshThemeBrushes();
+        }
+        foreach (var row in ContextItems)
+        {
+            row.RefreshThemeBrushes();
+        }
     }
 
     public Avalonia.Media.IBrush PermissionModeBrush => _permissionMode switch
