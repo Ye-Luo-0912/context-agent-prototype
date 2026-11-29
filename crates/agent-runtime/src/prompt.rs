@@ -741,7 +741,10 @@ impl PromptAssembler {
         if task_progress
             .and_then(|p| p.autonomous_execution.as_deref())
             .is_some_and(|r| r.final_review_pending)
-            && let Some((receipt, tests)) = latest_reported_suite(turn)
+            && let Some((receipt, tests)) = latest_reported_suite(
+                turn,
+                task_progress.and_then(|progress| progress.task_verification.as_deref()),
+            )
         {
             current_state_frame.push(ModelMessage::user(format!("Project runner observation {}. Check any statement about tests against the actual file and receipt. Reported test names: {}",receipt,serde_json::to_string(&tests).expect("suite evidence"))));
         }
@@ -784,9 +787,10 @@ impl PromptAssembler {
 
 const MAX_FS_READ_FEEDBACK_ROWS: usize = 2;
 
-pub(crate) fn latest_reported_suite(
-    turn: &TurnFrame,
-) -> Option<(&str, agent_contracts::SuiteEvidence)> {
+pub(crate) fn latest_reported_suite<'a>(
+    turn: &'a TurnFrame,
+    scope: Option<&agent_contracts::TaskVerificationView>,
+) -> Option<(&'a str, agent_contracts::SuiteEvidence)> {
     for step in turn.steps.iter().rev() {
         let TurnFrameStep::ToolResult { output, facts, .. } = step else {
             continue;
@@ -800,6 +804,12 @@ pub(crate) fn latest_reported_suite(
         let facts = facts.as_deref()?;
         if output.tool_name == "verify.run"
             && let Some(probe) = facts.verification_probe()
+            && scope.is_none_or(|view| {
+                view.requested_recipes().next().is_none()
+                    || view.requested_recipes().any(|row| {
+                        row.recipe_id == probe.recipe_id && row.revision == probe.recipe_revision
+                    })
+            })
             && facts.verification_source_digest().is_some()
             && facts
                 .invocation()
@@ -4005,13 +4015,26 @@ fn render_validation_lifetime(progress: &TaskProgressView) -> Option<String> {
 }
 
 fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> String {
-    use agent_contracts::VerificationProgressState as State;
+    use agent_contracts::{RecipeVerificationRole, VerificationProgressState as State};
     let result = |state: State| match state {
         State::Current => "pass",
         State::Failed => "fail",
         _ => state.as_str(),
     };
-    let mut text = if view.criteria.is_empty() {
+    let requested = view.requested_recipes().count();
+    let mut text = if requested > 0 {
+        let covered = view
+            .requested_recipes()
+            .filter(|row| row.state == State::Current)
+            .count();
+        let failed = view
+            .requested_recipes()
+            .filter(|row| row.state == State::Failed)
+            .count();
+        format!(
+            "TASK VERIFICATION requested_covered={covered}/{requested} requested_failed={failed}. Use requested checks for their stated scope. Supplementary checks can inform your investigation.\n"
+        )
+    } else if view.criteria.is_empty() {
         "TASK VERIFICATION coverage=unbound. Match each recipe to the current request. Check preserved behavior against pre-edit source.\n".to_owned()
     } else {
         let covered = view
@@ -4039,6 +4062,11 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
     });
     let recipes = view.recipes.iter().map(|row| {
         let scope = row.domain.as_deref().unwrap_or("unbound");
+        let role = if row.role == RecipeVerificationRole::Unbound {
+            String::new()
+        } else {
+            format!(" role={}", row.role.as_str())
+        };
         let purpose = row
             .purpose
             .as_deref()
@@ -4050,7 +4078,7 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
             })
             .unwrap_or_default();
         format!(
-            "Recipe {} @{} {} scope={}{purpose}\n",
+            "Recipe {} @{} {} scope={}{role}{purpose}\n",
             serde_json::json!(row.recipe_id),
             serde_json::json!(row.revision),
             result(row.state),
@@ -4074,17 +4102,48 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
 }
 
 fn current_ordinary_recipe_pass(progress: &TaskProgressView) -> bool {
+    use agent_contracts::{RecipeVerificationRole as Role, VerificationProgressState as State};
     progress
         .autonomous_execution
         .as_ref()
         .is_some_and(|run| !run.require_verified_task_completion)
         && progress.task_verification.as_ref().is_some_and(|scope| {
-            scope.criteria.is_empty()
-                && scope
+            if !scope.criteria.is_empty() {
+                return false;
+            }
+            let mut requested = scope.requested_recipes();
+            if let Some(first) = requested.next() {
+                first.state == State::Current && requested.all(|row| row.state == State::Current)
+            } else {
+                scope
                     .recipes
                     .iter()
-                    .any(|row| row.state == agent_contracts::VerificationProgressState::Current)
+                    .any(|row| row.role == Role::Unbound && row.state == State::Current)
+            }
         })
+}
+
+/// A deterministic receipt to foreground. When the current user named more
+/// than one check, each needs an exact current pass before giving this cue.
+pub(crate) fn ordinary_exact_receipt_recipe(
+    progress: &TaskProgressView,
+) -> Option<&agent_contracts::RecipeVerificationView> {
+    use agent_contracts::RecipeVerificationRole;
+    let scope = progress.task_verification.as_deref()?;
+    if !scope.criteria.is_empty() {
+        return None;
+    }
+    let mut requested = scope.requested_recipes();
+    if let Some(first) = requested.next() {
+        return (first.current_exact_pass && requested.all(|row| row.current_exact_pass))
+            .then_some(first);
+    }
+    let mut unbound = scope
+        .recipes
+        .iter()
+        .filter(|row| row.role == RecipeVerificationRole::Unbound);
+    let first = unbound.next()?;
+    (first.current_exact_pass && unbound.next().is_none()).then_some(first)
 }
 
 pub(crate) fn current_exact_ordinary_recipe_pass(progress: &TaskProgressView) -> bool {
@@ -4093,9 +4152,7 @@ pub(crate) fn current_exact_ordinary_recipe_pass(progress: &TaskProgressView) ->
             .autonomous_execution
             .as_ref()
             .is_some_and(|run| run.validation_checks == 0)
-        && progress
-            .verification_status
-            .is_some_and(|status| status.current_exact_pass)
+        && ordinary_exact_receipt_recipe(progress).is_some()
 }
 
 pub(crate) fn recipe_report_can_be_considered(progress: &TaskProgressView) -> bool {
@@ -4108,10 +4165,7 @@ pub(crate) fn recipe_report_can_be_considered(progress: &TaskProgressView) -> bo
 }
 
 fn exact_recipe_report_can_be_considered(progress: &TaskProgressView) -> bool {
-    recipe_report_can_be_considered(progress)
-        && progress
-            .verification_status
-            .is_some_and(|status| status.current_exact_pass)
+    recipe_report_can_be_considered(progress) && ordinary_exact_receipt_recipe(progress).is_some()
 }
 
 pub(crate) fn recipe_failure_note(
@@ -4163,9 +4217,7 @@ fn progress_header(progress: &TaskProgressView) -> String {
     );
     if let Some(run) = &progress.autonomous_execution {
         let current_recipe = current_ordinary_recipe_pass(progress);
-        let exact_proof = progress
-            .verification_status
-            .is_some_and(|status| status.current_exact_pass);
+        let exact_proof = ordinary_exact_receipt_recipe(progress).is_some();
         let unlinked_proposal = progress
             .validation_checks
             .iter()
@@ -4187,7 +4239,7 @@ fn progress_header(progress: &TaskProgressView) -> String {
         } else if exact_recipe_with_unobserved_check {
             "CURRENT RECIPE AND UNOBSERVED CHECKS: If a draft only repeats the verified recipe result, use task.manage with base_anchor_revision and validation_checks to retire it. Keep checks for unmet requirements. Use [] only when no checks remain. Omit execution_disposition and final_answer in that update. Submit the answer separately."
         } else if exact_recipe_report {
-            "CURRENT EXACT RECIPE: If it covers this request, submit one standalone task.manage with base_anchor_revision, execution_disposition.kind=ready_for_review, the observed verifier call ID in evidence_call_ids, and final_answer. Omit validation_checks from this report. Check any unmet requirement separately."
+            "CURRENT EXACT RECIPE: If the evidence covers this request, give the result. To report through task.manage use a standalone call with base_anchor_revision, execution_disposition.kind=ready_for_review and final_answer. Cite an observed current verifier call ID in evidence_call_ids when available. Omit validation_checks from this report. Check any unmet requirement separately."
         } else {
             "When ready to answer, use one standalone task.manage call with base_anchor_revision, execution_disposition and final_answer. Run registered recipes directly with verify.run. Declare only new validation_checks in a separate progress update."
         };
@@ -4256,10 +4308,19 @@ fn progress_header(progress: &TaskProgressView) -> String {
             Some(agent_contracts::ExecutionDispositionKind::Blocked) => "blocked",
             None => "none",
         };
+        let requested_scope = progress
+            .task_verification
+            .as_ref()
+            .is_some_and(|scope| scope.requested_recipes().next().is_some());
         let failed_suite = progress.task_verification.as_ref().is_some_and(|scope| {
+            use agent_contracts::VerificationProgressState::Failed;
             scope.criteria.is_empty()
-                && scope.recipes.len() == 1
-                && scope.recipes[0].state == agent_contracts::VerificationProgressState::Failed
+                && (scope.requested_recipes().any(|row| row.state == Failed)
+                    || (!requested_scope
+                        && scope.recipes.len() == 1
+                        && scope.recipes[0].role
+                            == agent_contracts::RecipeVerificationRole::Unbound
+                        && scope.recipes[0].state == Failed))
         });
         let coverage_review = run.final_review_pending
             && !exact_proof
@@ -4269,15 +4330,23 @@ fn progress_header(progress: &TaskProgressView) -> String {
                     && (failed_suite
                         || progress.task_verification.as_ref().is_some_and(|scope| {
                             scope.criteria.is_empty()
-                                && scope.recipes.iter().any(|row| {
-                                    row.state == agent_contracts::VerificationProgressState::Stale
-                                })
+                                && if requested_scope {
+                                    scope.requested_recipes().any(|row| row.state != agent_contracts::VerificationProgressState::Current)
+                                } else {
+                                    scope.recipes.iter().any(|row| {
+                                        row.state == agent_contracts::VerificationProgressState::Stale
+                                    })
+                                }
                         }))));
         let check_guidance = if coverage_review {
             header.push_str(if recipe_report {
                 "FINAL REVIEW: A suite is green.\n"
+            } else if failed_suite && requested_scope {
+                "FINAL REVIEW: A requested check failed. Use its observed result to select the next check or source repair.\n"
             } else if failed_suite {
                 "FINAL REVIEW: The latest registered suite failed. Use its observed failure to select the next check or source repair.\n"
+            } else if requested_scope {
+                "FINAL REVIEW: Check the remaining named requirements on the latest source before reporting.\n"
             } else {
                 "FINAL REVIEW: Recheck the registered suite on the latest source before reporting.\n"
             });
@@ -4335,7 +4404,13 @@ fn progress_header(progress: &TaskProgressView) -> String {
             verification.current_exact_pass
         ));
     }
-    if let Some(row) = progress.validation_observations.last() {
+    if let Some(row) = progress.validation_observations.last().filter(|row| {
+        row.tool_name != "verify.run"
+            || progress
+                .task_verification
+                .as_ref()
+                .is_none_or(|scope| scope.requested_recipes().next().is_none())
+    }) {
         if row.host_verification
             && row.tool_name == "verify.run"
             && row.declared_scope.is_none()
@@ -6150,6 +6225,8 @@ stale={stale_bytes:?}"
                         purpose: None,
                         domain: None,
                         state: State::Current,
+                        role: Default::default(),
+                        current_exact_pass: true,
                     },
                     RecipeVerificationView {
                         recipe_id: "extension".into(),
@@ -6157,6 +6234,8 @@ stale={stale_bytes:?}"
                         purpose: None,
                         domain: None,
                         state: State::Failed,
+                        role: Default::default(),
+                        current_exact_pass: false,
                     },
                 ],
             })),
@@ -6201,6 +6280,13 @@ stale={stale_bytes:?}"
             state: State::Current,
             current_exact_pass: true,
         });
+        assert!(!progress_header(&progress).contains("CURRENT EXACT RECIPE"));
+        progress
+            .task_verification
+            .as_mut()
+            .unwrap()
+            .recipes
+            .remove(1);
         let current = progress_header(&progress);
         assert!(current.contains("CURRENT EXACT RECIPE"));
         assert!(!current.contains(cue));

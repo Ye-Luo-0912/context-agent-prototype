@@ -17,7 +17,7 @@ use agent_contracts::{
     ModelCapabilities, ModelTransport, PromptLayout, ScopeId, ScopeKind, StorageGcReport,
     StoreReconcileReport, TaskId, ToolCall, ToolCatalogEntry, ToolDispatcher,
     ToolExecutionAttribution, ToolLeaseReconcileReport, ToolSpec, ToolSurfaceSnapshot,
-    VerificationCoverageDeclaration,
+    VerificationCoverageDeclaration, VerificationProbe,
 };
 use agent_core::{CoreAuthorityConfig, CorePort, build_core_port, try_build_core_port};
 use agent_workspace::Workspace;
@@ -73,6 +73,7 @@ pub struct RuntimeServices {
     /// than reaching into a tool implementation, and re-composition takes a
     /// fresh snapshot so persisted receipts cannot follow an upgraded table.
     verification_coverage_declarations: Arc<[VerificationCoverageDeclaration]>,
+    verification_recipe_probes: Option<Arc<[VerificationProbe]>>,
     /// Optional artifact destination (the run's workspace). When set, the
     /// actor persists each final assistant response in full before the
     /// bounded ContextItem is built, so the raw output survives ContextItem
@@ -283,6 +284,22 @@ impl RuntimeServices {
             project_completion_opportunity,
             recovery_surface,
         } = experiments;
+        let verification_recipe_probes =
+            tools
+                .verification_recipe_probes()
+                .map(|mut probes| -> Arc<[VerificationProbe]> {
+                    probes.sort_unstable_by(|left, right| left.recipe_id.cmp(&right.recipe_id));
+                    if probes.len() <= agent_contracts::MAX_VERIFICATION_RECIPES
+                        && probes.iter().all(VerificationProbe::is_valid)
+                        && probes
+                            .windows(2)
+                            .all(|pair| pair[0].recipe_id != pair[1].recipe_id)
+                    {
+                        Arc::from(probes)
+                    } else {
+                        Arc::from([])
+                    }
+                });
         Self {
             core,
             kernel_config,
@@ -291,6 +308,7 @@ impl RuntimeServices {
             tools,
             event_journal,
             verification_coverage_declarations,
+            verification_recipe_probes,
             artifact_workspace,
             state_file_publisher: None,
             resource_version_oracle: None,
@@ -811,6 +829,10 @@ impl RuntimeServices {
 
     pub(crate) fn verification_coverage_declarations(&self) -> &[VerificationCoverageDeclaration] {
         &self.verification_coverage_declarations
+    }
+
+    pub(crate) fn verification_recipe_probes(&self) -> Option<&[VerificationProbe]> {
+        self.verification_recipe_probes.as_deref()
     }
 
     /// Narrow authority port shared by the actor and spawn seam. It exposes

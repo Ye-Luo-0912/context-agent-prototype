@@ -2933,6 +2933,12 @@ pub trait ToolDispatcher: Send + Sync {
         Vec::new()
     }
 
+    /// Immutable native recipe identities available on this host. None
+    /// indicates a dispatcher that does not expose the catalog.
+    fn verification_recipe_probes(&self) -> Option<Vec<crate::VerificationProbe>> {
+        None
+    }
+
     async fn execute(&self, request: ToolExecutionRequest) -> AgentResult<ToolOutcome>;
 }
 

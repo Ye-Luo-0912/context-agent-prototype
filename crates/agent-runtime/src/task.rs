@@ -21,6 +21,8 @@ use agent_contracts::{
     ToolSurfaceRequirement,
 };
 
+mod verification_intent;
+
 /// Lifecycle of a task. `Suspended` tasks keep their scopes in the engine
 /// and resume on activation; `Completed` tasks are closed for good.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -1344,18 +1346,18 @@ pub(crate) fn project_task_verification(
     task: &TaskRecord,
     state: &crate::execution::ExecutionState,
     current_declarations: &[agent_contracts::VerificationCoverageDeclaration],
+    current_directive: &str,
+    current_probes: Option<&[agent_contracts::VerificationProbe]>,
 ) -> Option<Box<agent_contracts::TaskVerificationView>> {
     use agent_contracts::{
-        CriterionVerificationView, TaskVerificationView, VerificationProgressState as State,
+        CriterionVerificationView, RecipeVerificationRole as Role, RecipeVerificationView,
+        TaskVerificationView, VerificationProgressState as State,
     };
     let mut latest = std::collections::BTreeMap::new();
     for fact in state.verifications.iter().rev() {
         if let Some(id) = fact.recipe_id() {
             latest.entry(id).or_insert(fact);
         }
-    }
-    if latest.is_empty() && task.anchor.acceptance_criteria.is_empty() {
-        return None;
     }
     let basis = VerificationBasis {
         task_id: task.id,
@@ -1395,10 +1397,61 @@ pub(crate) fn project_task_verification(
             }
         })
         .collect::<Vec<_>>();
-    let recipes = latest
-        .values()
-        .filter_map(|fact| fact.recipe_view(state.verification_fact_basis_is_current(fact)))
-        .collect::<Vec<_>>();
+    let mut named = std::collections::BTreeMap::new();
+    for probe in current_probes.unwrap_or_default() {
+        let role = if criteria.is_empty() {
+            verification_intent::recipe_role(current_directive, &probe.recipe_id)
+        } else {
+            Role::Unbound
+        };
+        if role != Role::Unbound {
+            named.insert(probe.recipe_id.as_str(), (probe, role));
+        }
+    }
+    let mut recipes = Vec::new();
+    for (id, fact) in latest {
+        let Some(observed) = fact.recipe_observation.as_deref() else {
+            continue;
+        };
+        let same_definition = current_probes.is_none_or(|probes| probes.contains(&observed.probe));
+        let current = same_definition && state.verification_fact_basis_is_current(fact);
+        let Some(mut row) = fact.recipe_view(current) else {
+            continue;
+        };
+        if let Some((probe, role)) = named.remove(id) {
+            row.role = role;
+            row.revision.clone_from(&probe.recipe_revision);
+        }
+        row.current_exact_pass = current
+            && observed.exited
+            && observed.source_read_only
+            && fact.evidence_ref.is_some()
+            && state.is_current_exact_evidence(fact);
+        recipes.push(row);
+    }
+    recipes.extend(
+        named
+            .into_values()
+            .map(|(probe, role)| RecipeVerificationView {
+                recipe_id: probe.recipe_id.clone(),
+                revision: probe.recipe_revision.clone(),
+                purpose: None,
+                domain: None,
+                state: State::NotRun,
+                role,
+                current_exact_pass: false,
+            }),
+    );
+    recipes.sort_by(|left, right| {
+        let priority = |row: &RecipeVerificationView| match (row.role, row.state) {
+            (Role::Requested, State::Failed) => 0,
+            (Role::Requested, State::Current) => 2,
+            (Role::Requested, _) => 1,
+            (Role::Supplementary, _) => 3,
+            (Role::Unbound, _) => 4,
+        };
+        (priority(left), &left.recipe_id).cmp(&(priority(right), &right.recipe_id))
+    });
     (!criteria.is_empty() || !recipes.is_empty())
         .then(|| Box::new(TaskVerificationView { criteria, recipes }))
 }

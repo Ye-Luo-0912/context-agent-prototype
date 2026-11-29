@@ -796,6 +796,16 @@ impl ToolDispatcher for BuiltinToolDispatcher {
         self.verification_recipes.coverage_declarations().to_vec()
     }
 
+    fn verification_recipe_probes(&self) -> Option<Vec<agent_contracts::VerificationProbe>> {
+        Some(
+            self.verification_recipes
+                .as_slice()
+                .iter()
+                .map(|recipe| self.verification_recipes.fault_probe(recipe))
+                .collect(),
+        )
+    }
+
     async fn execute(&self, request: ToolExecutionRequest) -> AgentResult<ToolOutcome> {
         request.validate().map_err(AgentError::InvalidRequest)?;
         let name = request.call.name.clone();

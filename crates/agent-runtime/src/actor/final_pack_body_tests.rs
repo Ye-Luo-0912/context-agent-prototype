@@ -90,21 +90,53 @@ fn closeout_surfaces_small_complete_receipts_even_when_already_visible() {
         );
         let receipt = VerifiedCloseoutReceipt {
             reference: reference.into(),
-            body,
+            body: Some(body),
             recipe_id: "queue.acceptance".into(),
             revision: "frozen".into(),
+            workspace_revision: 1,
             current_call: Some("current-pass".into()),
+            reported: None,
         };
         let note = receipt.message(&turn);
+        let body = receipt.body.as_deref().unwrap();
         assert_eq!(note.role, agent_contracts::ModelRole::User);
-        assert_eq!(note.content.contains(receipt.body.trim_end()), inline);
+        assert_eq!(note.content.contains(body.trim_end()), inline);
         assert_eq!(note.content.contains("already in tool result"), !inline);
         assert!(note.content.contains("execution_disposition object"));
         let TurnFrameStep::ToolResult { output, .. } = &turn.steps[1] else {
             panic!("expected the original verification result");
         };
-        assert_eq!(output.model_content, receipt.body);
+        assert_eq!(output.model_content, body);
     }
+}
+
+#[test]
+fn closeout_keeps_a_reference_when_the_capture_is_not_inlined() {
+    let reference = "artifact://already-verified-capture";
+    let receipt = VerifiedCloseoutReceipt {
+        reference: reference.into(),
+        body: None,
+        recipe_id: "release.acceptance".into(),
+        revision: "v1".into(),
+        workspace_revision: 3,
+        current_call: None,
+        reported: Some(agent_contracts::ReportedValidation {
+            reports: 1,
+            passed: 7,
+            ..Default::default()
+        }),
+    };
+    let note = receipt.message(&TurnFrame::new("Report on the current release."));
+    assert!(note.content.contains(reference));
+    assert!(note.content.contains("revision 3"));
+    assert!(note.content.contains("exit code 0"));
+    assert!(note.content.contains("artifact.read"));
+    assert!(note.content.contains("Runner-reported counts passed=7"));
+    assert!(
+        !note
+            .content
+            .contains("Observed read-only verification output:")
+    );
 }
 
 fn assemble(

@@ -1681,7 +1681,31 @@ pub struct CriterionVerificationView {
     pub state: VerificationProgressState,
 }
 
-/// Latest observed result for one host recipe, on its recorded source basis.
+/// Advisory relationship of a named host recipe to the current directive.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecipeVerificationRole {
+    #[default]
+    Unbound,
+    Requested,
+    Supplementary,
+}
+
+impl RecipeVerificationRole {
+    fn is_unbound(&self) -> bool {
+        *self == Self::Unbound
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Unbound => "unbound",
+            Self::Requested => "requested",
+            Self::Supplementary => "supplementary",
+        }
+    }
+}
+
+/// A named check or the latest observed result for one host recipe.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecipeVerificationView {
     pub recipe_id: String,
@@ -1689,14 +1713,26 @@ pub struct RecipeVerificationView {
     pub purpose: Option<String>,
     pub domain: Option<String>,
     pub state: VerificationProgressState,
+    #[serde(default, skip_serializing_if = "RecipeVerificationRole::is_unbound")]
+    pub role: RecipeVerificationRole,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub current_exact_pass: bool,
 }
 
 /// Runtime's bounded join of host criteria and native recipe observations.
-/// An empty criterion list leaves the relationship to the user's request open.
+/// Recipe roles are advisory and cannot supply host-declared acceptance.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskVerificationView {
     pub criteria: Vec<CriterionVerificationView>,
     pub recipes: Vec<RecipeVerificationView>,
+}
+
+impl TaskVerificationView {
+    pub fn requested_recipes(&self) -> impl Iterator<Item = &RecipeVerificationView> {
+        self.recipes
+            .iter()
+            .filter(|row| row.role == RecipeVerificationRole::Requested)
+    }
 }
 
 /// Host-observed invocation evidence, never a requirement PASS. Source

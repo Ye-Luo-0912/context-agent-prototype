@@ -4,7 +4,8 @@
 //! Do not clone `ExecutionState` and replay `TurnFrame` per consumer.
 
 use agent_contracts::{
-    ResourceKey, TaskProgressView, TaskVerificationView, VerificationProgressState,
+    RecipeVerificationRole, ResourceKey, TaskProgressView, TaskVerificationView,
+    VerificationProgressState,
 };
 
 use crate::task::TaskAnchor;
@@ -81,8 +82,18 @@ impl RoundExecutionSnapshot {
                         row.state == State::Failed || (waiting && row.state != State::Current)
                     });
                 }
-                !view.recipes.iter().any(|row| row.state == State::Current)
-                    && (waiting || view.recipes.iter().any(|row| row.state == State::Failed))
+                if view.requested_recipes().next().is_some() {
+                    return view
+                        .requested_recipes()
+                        .any(|row| row.state != State::Current);
+                }
+                let unbound = || {
+                    view.recipes
+                        .iter()
+                        .filter(|row| row.role == RecipeVerificationRole::Unbound)
+                };
+                !unbound().any(|row| row.state == State::Current)
+                    && (waiting || unbound().any(|row| row.state == State::Failed))
             },
         );
         // Current/evolvable scope selects advisory rows. Historical origin
@@ -133,18 +144,31 @@ fn scoped_recipe_failure(
     scope: &TaskVerificationView,
 ) -> Option<RecipeFailureFollowUp> {
     use VerificationProgressState as State;
-    if scope.criteria.is_empty() && scope.recipes.iter().any(|row| row.state == State::Current) {
+    let named = scope.criteria.is_empty() && scope.requested_recipes().next().is_some();
+    if scope.criteria.is_empty()
+        && !named
+        && scope
+            .recipes
+            .iter()
+            .any(|row| row.role == RecipeVerificationRole::Unbound && row.state == State::Current)
+    {
         return None;
     }
     state.recipe_failure_follow_up(|probe| {
         scope.recipes.iter().any(|recipe| {
             recipe.recipe_id == probe.recipe_id
                 && recipe.revision == probe.recipe_revision
-                && (scope.criteria.is_empty()
-                    || scope.criteria.iter().any(|criterion| {
+                && if named {
+                    recipe.role == RecipeVerificationRole::Requested
+                        && recipe.state == State::Failed
+                } else if scope.criteria.is_empty() {
+                    recipe.role == RecipeVerificationRole::Unbound
+                } else {
+                    scope.criteria.iter().any(|criterion| {
                         recipe.domain.as_deref() == Some(criterion.domain.as_str())
                             && criterion.state != State::Current
-                    }))
+                    })
+                }
         })
     })
 }

@@ -242,6 +242,7 @@ mod tests {
                 purpose: None,
                 exited: true,
                 source_read_only: true,
+                source_digest: None,
                 source_changed: false,
                 read_only_failure_witness: None,
                 failure_excerpt: None,

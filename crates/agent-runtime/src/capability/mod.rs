@@ -1731,6 +1731,10 @@ impl ToolDispatcher for CapabilityAwareDispatcher {
         self.base.verification_coverage_declarations()
     }
 
+    fn verification_recipe_probes(&self) -> Option<Vec<agent_contracts::VerificationProbe>> {
+        self.base.verification_recipe_probes()
+    }
+
     async fn execute(&self, request: ToolExecutionRequest) -> AgentResult<ToolOutcome> {
         request.validate().map_err(AgentError::InvalidRequest)?;
         let name = request.call.name.clone();

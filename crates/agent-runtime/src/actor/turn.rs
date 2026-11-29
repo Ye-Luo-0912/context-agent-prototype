@@ -627,7 +627,6 @@ impl RuntimeActor {
             .map(|task| task.resume.clone())
             .unwrap_or_default();
         let initial_model_round = self.restore_live_autonomous_budget(&mut execution);
-        let load_carried_reads = !execution.carried_reads.is_empty();
         let autonomous_deadline = execution.autonomous_budget.as_ref().map(|budget| {
             let now = crate::autonomy::now_ms();
             let remaining_ms = if now < budget.observed_at_ms {
@@ -666,7 +665,7 @@ impl RuntimeActor {
             edit_attempts: Vec::new(),
             launch_failures: Vec::new(),
             protocol_bodies: crate::execution::body_cache::ProtocolBodyCache::default(),
-            load_carried_reads,
+            revalidate_entry: true,
             round_snapshot: None,
             pending_completion: None,
             opportunity_lease: None,

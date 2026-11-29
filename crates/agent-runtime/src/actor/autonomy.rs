@@ -210,6 +210,7 @@ enum OrdinarySuiteReceipt {
     CurrentPass,
     StalePass,
     CurrentFailure,
+    OpenRequestedChecks,
 }
 
 /// Current-turn identifiers only, with a fixed four-row bound and no bodies or
@@ -1741,11 +1742,24 @@ impl RuntimeActor {
                 != crate::task::TaskCompletionPolicy::OperatorClosureOnly
             || !task.anchor.acceptance_criteria.is_empty()
             || !task.anchor.validation_checks.is_empty()
-            || turn
-                .execution
-                .verifications
-                .iter()
-                .any(|row| turn.execution.is_current_exact_evidence(row))
+        {
+            return None;
+        }
+        if let Some(scope) = self
+            .round_snapshot()
+            .and_then(|round| round.progress.task_verification.as_deref())
+            && scope.requested_recipes().next().is_some()
+        {
+            return scope
+                .requested_recipes()
+                .any(|row| row.state != agent_contracts::VerificationProgressState::Current)
+                .then_some(OrdinarySuiteReceipt::OpenRequestedChecks);
+        }
+        if turn
+            .execution
+            .verifications
+            .iter()
+            .any(|row| turn.execution.is_current_exact_evidence(row))
         {
             return None;
         }
@@ -1923,16 +1937,20 @@ impl RuntimeActor {
                 suite = Some(OrdinarySuiteReceipt::CurrentPass);
             }
             let budget = self.state.autonomous_budgets.get(&task_id);
-            let material_gap = self.state.turn.as_ref().is_some_and(|turn| {
-                crate::prompt::latest_reported_suite(&turn.turn_frame)
-                    .is_some_and(|(_, s)| !s.coverage_questions(content).is_empty())
-                    || turn.execution.comparisons.as_ref().is_some_and(|h| {
-                        h.rows.iter().any(|r| {
-                            r.directive_revision == turn.execution.directive_revision
-                                && h.intent_needs_review(r, Some(&turn.turn_frame.user_message))
+            let scope = self
+                .round_snapshot()
+                .and_then(|round| round.progress.task_verification.as_deref());
+            let material_gap = matches!(suite, Some(OrdinarySuiteReceipt::OpenRequestedChecks))
+                || self.state.turn.as_ref().is_some_and(|turn| {
+                    crate::prompt::latest_reported_suite(&turn.turn_frame, scope)
+                        .is_some_and(|(_, s)| !s.coverage_questions(content).is_empty())
+                        || turn.execution.comparisons.as_ref().is_some_and(|h| {
+                            h.rows.iter().any(|r| {
+                                r.directive_revision == turn.execution.directive_revision
+                                    && h.intent_needs_review(r, Some(&turn.turn_frame.user_message))
+                            })
                         })
-                    })
-            });
+                });
             let transport = self.services.model_transport();
             let mut feedback = transport
                 .cumulative_budget_feedback()

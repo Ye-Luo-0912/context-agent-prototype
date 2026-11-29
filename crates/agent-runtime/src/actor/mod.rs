@@ -471,7 +471,7 @@ struct ActiveTurn {
     /// 本轮协议正文缓存。只在组装下一轮请求时按严格
     /// 条件回注；不进 Context、不被 admit、不落盘。
     protocol_bodies: crate::execution::body_cache::ProtocolBodyCache,
-    load_carried_reads: bool,
+    revalidate_entry: bool,
     /// Captured once per BeforeModel after revalidate. Prompt, ContextHints,
     /// and tool-surface policy all read this — not per-consumer clones.
     round_snapshot: Option<RoundExecutionSnapshot>,
@@ -693,6 +693,20 @@ const MAX_EDIT_ATTEMPTS: usize = 8;
 const MAX_DIRECTIVE_LOADED_TOOLS: usize = MAX_MODEL_TOOL_CALLS_PER_ROUND;
 
 impl ActiveTurn {
+    fn verification_directive(&self, task: &crate::task::TaskRecord) -> &str {
+        // A control-only "continue" can retain the current user instruction.
+        // The maintenance lane already resolved and checked its full body.
+        task.current_directive
+            .as_ref()
+            .and_then(|directive| directive.input.input_id)
+            .and_then(|id| {
+                self.prior_user_directives
+                    .iter()
+                    .find(|row| row.input_id == id)
+            })
+            .map_or(&self.turn_frame.user_message, |row| row.content.as_str())
+    }
+
     /// Whether `call` repeats a deterministic edit refusal whose target
     /// identities are all still Fresh and unchanged. Such a call is
     /// provably going to fail the same way, so the runtime refuses it
@@ -940,7 +954,7 @@ mod edit_attempt_tests {
             edit_attempts: Vec::new(),
             launch_failures: Vec::new(),
             protocol_bodies: crate::execution::body_cache::ProtocolBodyCache::default(),
-            load_carried_reads: false,
+            revalidate_entry: false,
             round_snapshot: None,
             pending_completion: None,
             opportunity_lease: None,

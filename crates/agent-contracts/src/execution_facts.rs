@@ -107,6 +107,22 @@ pub struct VerificationProbe {
     pub definition_digest: String,
 }
 
+impl VerificationProbe {
+    pub fn is_valid(&self) -> bool {
+        !self.recipe_id.trim().is_empty()
+            && !self.recipe_revision.trim().is_empty()
+            && self.recipe_id.len() <= crate::MAX_TASK_ANCHOR_ITEM_CHARS
+            && self.recipe_revision.len() <= crate::MAX_TASK_ANCHOR_ITEM_CHARS
+            && self
+                .definition_digest
+                .strip_prefix("sha256-")
+                .is_some_and(|digest| digest.parse::<crate::ContentDigest>().is_ok())
+    }
+}
+
+/// Bound on the native recipe catalog used to bind names in a directive.
+pub const MAX_VERIFICATION_RECIPES: usize = 16;
+
 /// Display bound for a host-registered verification recipe's purpose.
 pub const MAX_VERIFICATION_RECIPE_PURPOSE_BYTES: usize = 240;
 

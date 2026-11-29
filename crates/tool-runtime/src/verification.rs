@@ -29,7 +29,7 @@ const NODE_COMPARISON_SCRIPT: &str = include_str!("node_comparison.cjs");
 const NODE_COMPARISON_V4_SHA256: &str =
     "c62206f7185f1cd27c121403d407d4ff6ea3c9f6dbe20288c3aade8d8865c9d7";
 pub(crate) const VERIFICATION_BASELINE_ENV: &str = "AGENT_VERIFICATION_BASELINE";
-pub const MAX_VERIFICATION_RECIPES: usize = 16;
+pub use agent_contracts::MAX_VERIFICATION_RECIPES;
 const MAX_RECIPE_ID_BYTES: usize = 96;
 const MAX_RECIPE_DESCRIPTION_BYTES: usize = agent_contracts::MAX_VERIFICATION_RECIPE_PURPOSE_BYTES;
 const MAX_PACKAGE_JSON_BYTES: u64 = 256 * 1024;

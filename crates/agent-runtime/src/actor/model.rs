@@ -468,10 +468,30 @@ struct FinalPackInputs {
 
 struct VerifiedCloseoutReceipt {
     reference: String,
-    body: String,
+    body: Option<String>,
     recipe_id: String,
     revision: String,
+    workspace_revision: u64,
     current_call: Option<String>,
+    reported: Option<agent_contracts::ReportedValidation>,
+}
+
+fn closeout_result<'a>(
+    step: &'a TurnFrameStep,
+    fact: &crate::execution::VerificationFact,
+) -> Option<&'a ToolOutput> {
+    let TurnFrameStep::ToolResult { output, facts, .. } = step else {
+        return None;
+    };
+    let observed = fact.recipe_observation.as_deref()?;
+    let facts = facts.as_deref()?;
+    (output.ok
+        && output.tool_name == "verify.run"
+        && output.artifact_ref == fact.evidence_ref
+        && facts.verification_probe() == Some(&observed.probe)
+        && facts.observation_window_ms().is_some()
+        && facts.observation_window_ms() == fact.observation_window_ms)
+        .then_some(output)
 }
 
 impl VerifiedCloseoutReceipt {
@@ -480,35 +500,40 @@ impl VerifiedCloseoutReceipt {
         // protocol messages still carry the same bytes for cache reuse.
         const MAX_INLINE_RECEIPT_BYTES: usize = 768;
         let reference = &self.reference;
-        let body = self.body.trim_end();
-        let retained_call = (body.len() > MAX_INLINE_RECEIPT_BYTES)
-            .then(|| {
-                packed_turn.steps.iter().rev().find_map(|step| match step {
-                    TurnFrameStep::ToolResult { output, .. }
-                        if output.ok
-                            && output.tool_name == "verify.run"
-                            && output.artifact_ref.as_ref() == Some(reference)
-                            && output.model_content.contains(body) =>
-                    {
-                        Some(output.call_id.as_str())
-                    }
-                    _ => None,
+        let body = self.body.as_deref().map(str::trim_end);
+        let retained_call = self.current_call.as_deref().filter(|call| {
+            body.is_some_and(|body| {
+                body.len() > MAX_INLINE_RECEIPT_BYTES && packed_turn.steps.iter().any(|step| {
+                    matches!(step, TurnFrameStep::ToolResult { output, .. }
+                        if output.call_id == *call && output.artifact_ref.as_ref() == Some(reference)
+                            && output.model_content.contains(body))
                 })
             })
-            .flatten();
+        });
         let output = if let Some(call_id) = retained_call {
             format!(
                 "The verified output is already in tool result {}.",
                 serde_json::json!(call_id)
             )
-        } else {
+        } else if let Some(body) = body {
             format!("Observed read-only verification output:\n{body}")
+        } else {
+            let mut summary = String::new();
+            if let Some(counts) = &self.reported {
+                summary.push_str(&format!(
+                    "Runner-reported counts passed={} failed={} unknown={}.\n",
+                    counts.passed, counts.failed, counts.unknown
+                ));
+            }
+            summary.push_str("Read the sealed process capture with artifact.read if the answer needs values from its output.");
+            summary
         };
         let recipe_id = serde_json::json!(&self.recipe_id);
         let revision = serde_json::json!(&self.revision);
         let ids = serde_json::json!(self.current_call.iter().collect::<Vec<_>>());
         ModelMessage::user(format!(
-            "CURRENT VERIFIED RECEIPT ({reference}). Recipe {recipe_id} @ {revision} passed on the current source.\n{output}\nReuse the verified values and units directly for covered claims. If the remaining requirements are covered, give the user the result. Choose any applicable tool for a concrete gap, such as a missing historical observation. A source edit requires verification on the new version. To report through task.manage, use an execution_disposition object with kind ready_for_review and only these optional current-turn evidence_call_ids: {ids}. A direct reply needs no call IDs."
+            "CURRENT VERIFIED RECEIPT ({reference}). Recipe {recipe_id} @ {revision} passed on current workspace revision {} (read-only, exit code 0).\n{output}\nReuse the verified values and units directly for covered claims. If the remaining requirements are covered, give the user the result. Choose any applicable tool for a concrete gap, such as a missing historical observation. A source edit requires verification on the new version. To report through task.manage, use an execution_disposition object with kind ready_for_review and only these optional current-turn evidence_call_ids: {ids}. A direct reply needs no call IDs.",
+            self.workspace_revision,
         ))
     }
 }
@@ -1541,7 +1566,7 @@ impl RuntimeActor {
         let closeout_fallback_keep = base_progress_view
             .as_ref()
             .filter(|progress| crate::prompt::current_exact_ordinary_recipe_pass(progress))
-            .and_then(|_| self.closeout_exchanges_to_keep(&turn_frame))
+            .and_then(|progress| self.closeout_exchanges_to_keep(&turn_frame, progress))
             .filter(|&keep| keep < retained_turn_exchanges)
             .map(|keep| std::mem::replace(&mut retained_turn_exchanges, keep));
         let turn_frame_tokens = crate::budget::model_message_tokens(
@@ -1662,12 +1687,12 @@ impl RuntimeActor {
             return;
         }
         let verified_closeout = if materialized.required_misses.is_empty()
-            && plan
+            && let Some(progress) = plan
                 .base_progress_view
                 .as_ref()
-                .is_some_and(crate::prompt::current_exact_ordinary_recipe_pass)
+                .filter(|progress| crate::prompt::current_exact_ordinary_recipe_pass(progress))
         {
-            let receipt = self.verified_closeout_receipt().await;
+            let receipt = self.verified_closeout_receipt(progress).await;
             if self.yield_to_steering(0, op_tx).await {
                 return;
             }
@@ -2859,33 +2884,48 @@ impl RuntimeActor {
         (input, stats)
     }
 
-    fn current_verified_closeout_fact(&self) -> Option<&crate::execution::VerificationFact> {
+    fn current_verified_closeout_fact(
+        &self,
+        progress: &TaskProgressView,
+    ) -> Option<&crate::execution::VerificationFact> {
+        let row = crate::prompt::ordinary_exact_receipt_recipe(progress)?;
         let execution = &self.state.turn.as_ref()?.execution;
-        execution.verifications.iter().rev().find(|fact| {
-            fact.source_tool_name == "verify.run"
-                && fact.evidence_ref.is_some()
-                && execution.is_current_exact_evidence(fact)
-                && fact
-                    .recipe_observation
-                    .as_ref()
-                    .is_some_and(|observed| observed.source_read_only)
-        })
+        let fact = execution.latest_recipe_fact(&row.recipe_id)?;
+        (fact.evidence_ref.is_some()
+            && execution.is_current_exact_evidence(fact)
+            && fact.recipe_observation.as_ref().is_some_and(|observed| {
+                observed.exited
+                    && observed.source_read_only
+                    && observed.probe.recipe_revision == row.revision
+            }))
+        .then_some(fact)
     }
 
-    fn closeout_exchanges_to_keep(&self, frame: &TurnFrame) -> Option<usize> {
-        let reference = self
-            .current_verified_closeout_fact()?
-            .evidence_ref
-            .as_deref()?;
-        let first_receipt = frame.steps.iter().position(|step| {
-            matches!(step, TurnFrameStep::ToolResult { output, .. }
-                if output.ok && output.tool_name == "verify.run"
-                    && output.artifact_ref.as_deref() == Some(reference))
-        })?;
+    fn closeout_exchanges_to_keep(
+        &self,
+        frame: &TurnFrame,
+        progress: &TaskProgressView,
+    ) -> Option<usize> {
+        let fact = self.current_verified_closeout_fact(progress)?;
+        // The coalesced receipt covers one check. Other requested results
+        // keep their ordinary retention window.
+        if progress
+            .task_verification
+            .as_deref()?
+            .requested_recipes()
+            .nth(1)
+            .is_some()
+        {
+            return None;
+        }
+        let receipt_index = frame
+            .steps
+            .iter()
+            .rposition(|step| closeout_result(step, fact).is_some())?;
         // Keep the receipt exchange and every later exchange in the model's
         // ordinary window. Evidence it deliberately fetched during closeout
         // should stay visible while it resolves the remaining requirements.
-        let later_exchanges = frame.steps[first_receipt + 1..]
+        let later_exchanges = frame.steps[receipt_index + 1..]
             .iter()
             .filter(|step| matches!(step, TurnFrameStep::AssistantToolCalls { .. }))
             .count();
@@ -2893,13 +2933,16 @@ impl RuntimeActor {
     }
 
     /// Reopen the sealed body before shortening the optional protocol tail.
-    async fn verified_closeout_receipt(&self) -> Option<VerifiedCloseoutReceipt> {
+    async fn verified_closeout_receipt(
+        &self,
+        progress: &TaskProgressView,
+    ) -> Option<VerifiedCloseoutReceipt> {
         use agent_contracts::{ArtifactLocator, ContentDigest};
         use tokio::io::AsyncReadExt;
 
         const MAX_RECEIPT_BYTES: u64 = 2048;
         let turn = self.state.turn.as_ref()?;
-        let fact = self.current_verified_closeout_fact()?;
+        let fact = self.current_verified_closeout_fact(progress)?;
         let recipe = &fact.recipe_observation.as_ref()?.probe;
         let reference = fact.evidence_ref.as_deref()?;
         let locator = ArtifactLocator::parse_sealed(reference).ok()?;
@@ -2913,46 +2956,57 @@ impl RuntimeActor {
                 .open_artifact_for_run(reference, run_id)
                 .await
                 .ok()?;
+            if file.metadata().ok()?.len() > MAX_RECEIPT_BYTES {
+                // Opening verifies the sealed digest and run lineage. Keep a
+                // small factual receipt when the captured body won't fit.
+                return Some(None);
+            }
             let mut bytes = Vec::new();
             file.into_tokio()
                 .take(MAX_RECEIPT_BYTES + 1)
                 .read_to_end(&mut bytes)
                 .await
                 .ok()?;
-            if bytes.is_empty()
-                || bytes.len() as u64 > MAX_RECEIPT_BYTES
+            if bytes.len() as u64 > MAX_RECEIPT_BYTES
                 || locator.digest() != Some(ContentDigest::sha256_bytes(&bytes))
             {
                 return None;
             }
-            String::from_utf8(bytes).ok()
+            Some(
+                String::from_utf8(bytes)
+                    .ok()
+                    .filter(|body| !body.trim().is_empty()),
+            )
         })
         .await
         .ok()??;
-        if body.trim().is_empty() {
-            return None;
-        }
         let current_call = turn
             .turn_frame
             .steps
             .iter()
             .rev()
-            .find_map(|step| match step {
-                agent_contracts::TurnFrameStep::ToolResult { output, .. }
-                    if output.ok
-                        && output.tool_name == "verify.run"
-                        && output.artifact_ref.as_deref() == Some(reference) =>
-                {
-                    Some(output.call_id.clone())
-                }
-                _ => None,
-            });
+            .find_map(|step| closeout_result(step, fact).map(|output| output.call_id.clone()));
+        let reported = turn
+            .execution
+            .validation_observations
+            .iter()
+            .rev()
+            .find(|row| {
+                row.host_verification
+                    && row.ok
+                    && row.tool_name == "verify.run"
+                    && row.output_ref.as_deref() == Some(reference)
+                    && Some(row.observation_window_ms) == fact.observation_window_ms
+            })
+            .and_then(|row| row.reported.clone());
         Some(VerifiedCloseoutReceipt {
             reference: reference.to_owned(),
             body,
             recipe_id: recipe.recipe_id.clone(),
             revision: recipe.recipe_revision.clone(),
+            workspace_revision: fact.workspace_revision,
             current_call,
+            reported,
         })
     }
 
@@ -3446,6 +3500,8 @@ impl RuntimeActor {
                 task,
                 &turn.execution,
                 self.services.verification_coverage_declarations(),
+                turn.verification_directive(task),
+                self.services.verification_recipe_probes(),
             )
         });
         let mut snapshot = crate::execution::RoundExecutionSnapshot::capture(
@@ -3496,7 +3552,7 @@ impl RuntimeActor {
         turn.round_snapshot = Some(snapshot);
     }
 
-    fn round_snapshot(&self) -> Option<&crate::execution::RoundExecutionSnapshot> {
+    pub(super) fn round_snapshot(&self) -> Option<&crate::execution::RoundExecutionSnapshot> {
         self.state
             .turn
             .as_ref()
@@ -3570,6 +3626,11 @@ impl RuntimeActor {
                     task,
                     execution,
                     self.services.verification_coverage_declarations(),
+                    self.state
+                        .turn
+                        .as_ref()
+                        .map_or("", |turn| turn.verification_directive(task)),
+                    self.services.verification_recipe_probes(),
                 );
             }
             progress.validation_checks =

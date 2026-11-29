@@ -5,7 +5,7 @@ use crate::execution::body_cache::{
     CARRIED_READ_OWNER, CarriedReadBody, MAX_CARRIED_READS, MAX_PROTOCOL_BODIES,
     MAX_PROTOCOL_BODY_BYTES, MAX_PROTOCOL_BODY_TOTAL_BYTES,
 };
-use agent_contracts::{FileBodyWindow, ResourceVersionOracle, ToolExecutionFacts};
+use agent_contracts::{ContentDigest, FileBodyWindow, ResourceVersionOracle, ToolExecutionFacts};
 use futures_util::FutureExt;
 use std::panic::AssertUnwindSafe;
 use tokio::io::AsyncReadExt;
@@ -55,12 +55,14 @@ async fn revalidate_round(
 pub(super) struct PendingRevalidation {
     has_external_context: bool,
     task: JoinHandle<()>,
-    result: Arc<tokio::sync::Mutex<Option<AgentResult<RevalidatedRound>>>>,
+    result: Arc<tokio::sync::Mutex<Option<RevalidatedRound>>>,
 }
 
 struct RevalidatedRound {
-    execution: ExecutionState,
+    execution: AgentResult<ExecutionState>,
     bodies: Vec<(FileBodyWindow, String)>,
+    // Some(None) means a scan was due but did not establish freshness.
+    recipe_source: Option<Option<ContentDigest>>,
 }
 
 fn covers_read_window(available: &FileBodyWindow, requested: &FileBodyWindow) -> bool {
@@ -266,7 +268,9 @@ impl RuntimeActor {
             .iter()
             .map(|read| read.window.path.as_str());
         let directive = &turn.turn_frame.user_message;
-        let groups = if turn.load_carried_reads {
+        let entering = std::mem::take(&mut turn.revalidate_entry);
+        let load_reads = entering && !turn.execution.carried_reads.is_empty();
+        let groups = if load_reads {
             agent_contracts::mentioned_file_group_paths(directive, carried_paths.clone())
         } else {
             Default::default()
@@ -282,7 +286,6 @@ impl RuntimeActor {
         let mut unique = std::collections::HashSet::new();
         related_paths.retain(|path| unique.insert(path.clone()));
         turn.execution.task_notes.clear_checks();
-        let load_reads = std::mem::take(&mut turn.load_carried_reads);
         if load_reads {
             for fact in &mut turn.execution.checked_files {
                 if turn.execution.carried_reads.iter().any(|read| {
@@ -293,10 +296,16 @@ impl RuntimeActor {
                 }
             }
         }
-        if self.services.resource_version_oracle().is_none()
-            || !(turn.execution.has_pending_file_revalidation()
-                || turn.execution.task_notes.has_resources())
-        {
+        let check_resources = self.services.resource_version_oracle().is_some()
+            && (turn.execution.has_pending_file_revalidation()
+                || turn.execution.task_notes.has_resources());
+        let check_recipe_sources = entering && turn.execution.has_recipe_source_to_revalidate();
+        if entering && !check_recipe_sources {
+            // A legacy checkpoint may have a recipe observation without
+            // the digest needed to re-establish it on this process entry.
+            turn.execution.revalidate_recipe_sources(None);
+        }
+        if !check_resources && !check_recipe_sources {
             self.continue_model_operation_after_revalidation(op_tx, has_external_context)
                 .await;
             return;
@@ -344,30 +353,59 @@ impl RuntimeActor {
         let services = self.services.clone();
         let op_tx = op_tx.clone();
         let task = tokio::spawn(async move {
-            let oracle = services
-                .resource_version_oracle()
-                .expect("captured host oracle");
             let deadline = Instant::now() + REVALIDATION_TIMEOUT;
-            let outcome = revalidate_round(execution, oracle, &query, &priority, deadline).await;
-            let outcome = match outcome {
-                Ok(execution) => {
-                    let bodies = if let Some(workspace) =
-                        services.artifact_workspace().filter(|_| load_reads)
-                    {
-                        tokio::time::timeout_at(
-                            deadline,
-                            load_read_windows(workspace, &execution, &related_paths),
-                        )
-                        .await
-                        .unwrap_or_default()
-                    } else {
-                        Vec::new()
-                    };
-                    Ok(RevalidatedRound { execution, bodies })
+            let resources = async {
+                if let Some(oracle) = services
+                    .resource_version_oracle()
+                    .filter(|_| check_resources)
+                {
+                    revalidate_round(execution, oracle, &query, &priority, deadline).await
+                } else {
+                    Ok(execution)
                 }
-                Err(error) => Err(error),
             };
-            *task_result.lock().await = Some(outcome);
+            let recipe_source = async {
+                if !check_recipe_sources {
+                    return None;
+                }
+                let current = if let Some(workspace) = services.artifact_workspace() {
+                    let root = workspace.root().to_owned();
+                    tokio::time::timeout_at(
+                        deadline,
+                        tokio::task::spawn_blocking(move || {
+                            agent_workspace::Workspace::project_source_digest(&root)
+                        }),
+                    )
+                    .await
+                    .ok()
+                    .and_then(Result::ok)
+                    .and_then(Result::ok)
+                } else {
+                    None
+                };
+                Some(current)
+            };
+            let (execution, recipe_source) = tokio::join!(resources, recipe_source);
+            let bodies = if let (Ok(execution), Some(workspace)) = (
+                &execution,
+                services
+                    .artifact_workspace()
+                    .filter(|_| load_reads && check_resources),
+            ) {
+                tokio::time::timeout_at(
+                    deadline,
+                    load_read_windows(workspace, execution, &related_paths),
+                )
+                .await
+                .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            *task_result.lock().await = Some(RevalidatedRound {
+                execution,
+                bodies,
+                recipe_source,
+            });
             tokio::select! {
                 biased;
                 _ = cancel.cancelled() => {}
@@ -399,14 +437,18 @@ impl RuntimeActor {
         let Some(pending) = self.state.revalidation.take() else {
             return;
         };
-        let outcome = pending
+        let RevalidatedRound {
+            execution,
+            bodies,
+            recipe_source,
+        } = pending
             .result
             .lock()
             .await
             .take()
             .expect("revalidation completion carries result");
-        match outcome {
-            Ok(RevalidatedRound { execution, bodies }) => {
+        match execution {
+            Ok(execution) => {
                 if let Some(turn) = self.state.turn.as_mut() {
                     turn.execution = execution;
                     for (window, body) in bodies.into_iter().rev() {
@@ -423,6 +465,11 @@ impl RuntimeActor {
                     return;
                 }
             }
+        }
+        if let Some(current) = recipe_source
+            && let Some(turn) = self.state.turn.as_mut()
+        {
+            turn.execution.revalidate_recipe_sources(current);
         }
         self.continue_model_operation_after_revalidation(op_tx, pending.has_external_context)
             .await;

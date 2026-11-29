@@ -693,6 +693,8 @@ pub(crate) struct VerificationRecipeObservation {
     pub purpose: Option<String>,
     pub exited: bool,
     pub source_read_only: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_digest: Option<ContentDigest>,
     #[serde(default)]
     pub source_changed: bool,
     /// Links a settled read-only failure to its retained incident.
@@ -707,15 +709,7 @@ pub(crate) struct VerificationRecipeObservation {
 
 impl VerificationRecipeObservation {
     fn is_valid(&self) -> bool {
-        !self.probe.recipe_id.trim().is_empty()
-            && !self.probe.recipe_revision.trim().is_empty()
-            && self.probe.recipe_id.len() <= MAX_TASK_ANCHOR_ITEM_CHARS
-            && self.probe.recipe_revision.len() <= MAX_TASK_ANCHOR_ITEM_CHARS
-            && self
-                .probe
-                .definition_digest
-                .strip_prefix("sha256-")
-                .is_some_and(|digest| digest.parse::<ContentDigest>().is_ok())
+        self.probe.is_valid()
             && self.purpose.as_ref().is_none_or(|purpose| {
                 purpose.len() <= agent_contracts::MAX_VERIFICATION_RECIPE_PURPOSE_BYTES
             })
@@ -778,6 +772,8 @@ impl VerificationFact {
             } else {
                 VerificationProgressState::Failed
             },
+            role: agent_contracts::RecipeVerificationRole::Unbound,
+            current_exact_pass: false,
         })
     }
 }
@@ -1223,6 +1219,10 @@ impl ExecutionState {
             || self.unknown_blocks_current()
             || self.verification.cause == VerificationCause::SpecChanged
             || last.anchor_revision != self.verification.spec_revision
+            || last
+                .recipe_observation
+                .as_deref()
+                .is_some_and(|row| row.source_changed)
         {
             // The last row is bound to a different verification basis than
             // the current one. Authority movement is normally surfaced
@@ -1268,6 +1268,34 @@ impl ExecutionState {
             .iter()
             .rev()
             .find(|fact| fact.recipe_id() == Some(recipe_id))
+    }
+
+    pub(crate) fn has_recipe_source_to_revalidate(&self) -> bool {
+        self.verifications.iter().any(|fact| {
+            fact.workspace_revision == self.workspace_revision
+                && fact.directive_revision == self.directive_revision
+                && fact.anchor_revision == self.verification.spec_revision
+                && fact.recipe_observation.as_deref().is_some_and(|row| {
+                    row.source_read_only && !row.source_changed && row.source_digest.is_some()
+                })
+        })
+    }
+
+    pub(crate) fn revalidate_recipe_sources(&mut self, current: Option<ContentDigest>) {
+        let mut changed = false;
+        for fact in &mut self.verifications {
+            if let Some(row) = fact.recipe_observation.as_deref_mut()
+                && row.source_read_only
+                && !row.source_changed
+                && (current.is_none() || row.source_digest != current)
+            {
+                row.source_changed = true;
+                changed = true;
+            }
+        }
+        if changed {
+            self.refresh_validity();
+        }
     }
 
     fn is_latest_recipe_result(&self, fact: &VerificationFact) -> bool {
@@ -3454,6 +3482,7 @@ impl ExecutionState {
                     purpose: facts.verification_purpose().map(str::to_string),
                     exited,
                     source_read_only: facts.may_mutate_workspace() == Some(false),
+                    source_digest: facts.verification_source_digest(),
                     source_changed: false,
                     read_only_failure_witness,
                     comparable_failure_exit,
