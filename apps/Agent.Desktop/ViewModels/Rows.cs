@@ -105,6 +105,19 @@ public sealed record DiffLineViewModel(
     Avalonia.Media.IBrush Brush)
 {
     public string NumberText => OldNumber.Length == 0 ? "      " + NewNumber : OldNumber;
+
+    /// <summary>双行号：老行号与行号分开显示（设计稿 C2）。</summary>
+    public string OldGutter => OldNumber;
+
+    public string NewGutter => NewNumber;
+
+    /// <summary>增行绿底、删行红底、上下文透明；底色比文字色更淡。</summary>
+    public Avalonia.Media.IBrush BackgroundBrush => Sign switch
+    {
+        "+" => StatusPalette.DiffAddedSurface,
+        "-" => StatusPalette.DiffRemovedSurface,
+        _ => Avalonia.Media.Brushes.Transparent,
+    };
 }
 
 public sealed class ChangeRowViewModel : ObservableObject

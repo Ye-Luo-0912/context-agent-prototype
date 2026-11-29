@@ -1707,17 +1707,7 @@
                                     <ItemsControl ItemsSource="{Binding DiffLines}" IsVisible="{Binding HasDiffLines}">
                                       <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:DiffLineViewModel">
-                                          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6">
-                                            <TextBlock Text="{Binding NumberText}" FontFamily="Consolas,monospace"
-                                                       FontSize="9" Foreground="{StaticResource TextMuted}" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Sign}"
-                                                       FontFamily="Consolas,monospace" FontSize="9"
-                                                       Foreground="{Binding Brush}" />
-                                            <TextBlock Grid.Column="2" Text="{Binding Text}"
-                                                       FontFamily="Consolas,monospace" FontSize="9"
-                                                       Foreground="{Binding Brush}"
-                                                       TextTrimming="CharacterEllipsis" />
-                                          </Grid>
+                                          <Border Background="{Binding BackgroundBrush}" CornerRadius="3" Padding="2,0">                                             <Grid ColumnDefinitions="34,34,Auto,*" ColumnSpacing="6">                                               <TextBlock Text="{Binding OldGutter}" FontFamily="Consolas,monospace" TextAlignment="Right"                                                          FontSize="9" Foreground="{StaticResource TextMuted}" />                                               <TextBlock Grid.Column="1" Text="{Binding NewGutter}" FontFamily="Consolas,monospace" TextAlignment="Right"                                                          FontSize="9" Foreground="{StaticResource TextMuted}" />                                               <TextBlock Grid.Column="2" Text="{Binding Sign}"                                                          FontFamily="Consolas,monospace" FontSize="9"                                                          Foreground="{Binding Brush}" />                                               <TextBlock Grid.Column="3" Text="{Binding Text}"                                                          FontFamily="Consolas,monospace" FontSize="9"                                                          Foreground="{Binding Brush}"                                                          TextTrimming="CharacterEllipsis" />                                             </Grid>                                           </Border>
                                         </DataTemplate>
                                       </ItemsControl.ItemTemplate>
                                     </ItemsControl>

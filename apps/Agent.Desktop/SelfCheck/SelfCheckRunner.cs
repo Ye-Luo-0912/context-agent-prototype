@@ -124,6 +124,22 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // diff 行：双行号 + 增删底色。
+        var addedLine = new DiffLineViewModel("+ 新的一行", "+", string.Empty, "104", StatusPalette.SuccessBright);
+        var removedLine = new DiffLineViewModel("- 旧的一行", "-", "103", string.Empty, StatusPalette.DangerSoft);
+        var contextLine = new DiffLineViewModel("不变", " ", "105", "106", StatusPalette.Muted);
+        bool IsDiffSurface(Avalonia.Media.IBrush a, Avalonia.Media.IBrush b)
+            => a is Avalonia.Media.ISolidColorBrush x && b is Avalonia.Media.ISolidColorBrush y && x.Color == y.Color;
+        report.Expect(
+            "diff行-双行号与增删底色",
+            addedLine.NewGutter == "104" && addedLine.OldGutter.Length == 0
+            && removedLine.OldGutter == "103" && removedLine.NewGutter.Length == 0
+            && IsDiffSurface(addedLine.BackgroundBrush, StatusPalette.DiffAddedSurface)
+            && IsDiffSurface(removedLine.BackgroundBrush, StatusPalette.DiffRemovedSurface)
+            && contextLine.BackgroundBrush is Avalonia.Media.ISolidColorBrush { Color.A: 0 },
+            "增行绿底、删行红底、上下文透明；老/新行号分开",
+            $"增行={addedLine.NewGutter}/{addedLine.BackgroundBrush}，删行={removedLine.OldGutter}/{removedLine.BackgroundBrush}");
+
         // 输入区与侧栏：权限文案「逐次确认」、宿主连接态。
         var chromeVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var originalPermission = chromeVm.PermissionMode;
