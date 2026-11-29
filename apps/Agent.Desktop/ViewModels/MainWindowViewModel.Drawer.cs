@@ -980,6 +980,36 @@ public sealed partial class MainWindowViewModel
     /// <summary>按文件聚合后的变更（变更页渲染用）。</summary>
     public ObservableCollection<ChangeGroupViewModel> ChangeGroups { get; } = [];
 
+    private ChangeRowViewModel? _selectedChange;
+
+    /// <summary>变更页右侧当前选中的变更（左列表 / 右 diff 分栏）。</summary>
+    public ChangeRowViewModel? SelectedChange
+    {
+        get => _selectedChange;
+        private set
+        {
+            if (Set(ref _selectedChange, value))
+            {
+                Raise(nameof(HasSelectedChange));
+            }
+        }
+    }
+
+    public bool HasSelectedChange => _selectedChange is not null;
+
+    /// <summary>选中一条变更；首次选中时按需读取 diff（与行内展开共用同一条加载路径）。</summary>
+    internal async Task SelectChangeAsync(ChangeRowViewModel row)
+    {
+        SelectedChange = row;
+        if (!row.IsDiffLoaded)
+        {
+            await ToggleChangeDiffAsync(row).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>自检用：只设置选中项，不触发读取。</summary>
+    internal void SelectChangeForTests(ChangeRowViewModel row) => SelectedChange = row;
+
     public ObservableCollection<ContextItemRowViewModel> ContextItems { get; } = [];
 
 
@@ -3287,4 +3317,3 @@ public sealed partial class MainWindowViewModel
     }
 
 }
-

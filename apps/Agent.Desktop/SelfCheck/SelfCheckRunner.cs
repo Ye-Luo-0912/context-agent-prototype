@@ -124,6 +124,19 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 变更页分栏：默认未选中，选中后右侧有内容。
+        var changesVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noSelection = !changesVm.HasSelectedChange;
+        var splitRow = new ChangeRowViewModel { KindText = "修改 notes.md", Path = "notes.md" };
+        changesVm.SelectChangeForTests(splitRow);
+        var hasSelection = changesVm.HasSelectedChange && ReferenceEquals(changesVm.SelectedChange, splitRow);
+        ReleaseViewModel(changesVm);
+        report.Expect(
+            "变更页-左右分栏选中态",
+            noSelection && hasSelection,
+            "默认无选中（右侧显示提示）；选中后 SelectedChange 指向该行",
+            $"默认无选中={noSelection}，选中={hasSelection}");
+
         // 设置页分段：常用 / 诊断。
         var settingsVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var generalByDefault = settingsVm.IsGeneralPage && !settingsVm.IsDiagnosticsPage;

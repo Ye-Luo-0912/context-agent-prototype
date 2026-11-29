@@ -1703,6 +1703,23 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void OnSelectChangeClick(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not ChangeRowViewModel row
+            || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        try
+        {
+            await viewModel.SelectChangeAsync(row).ConfigureAwait(true);
+        }
+        catch (Exception failure)
+        {
+            row.DiffStatus = $"读取 diff 失败：{failure.Message}";
+        }
+    }
+
     private void OnToggleChangeGroupClick(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is ChangeGroupViewModel group)
