@@ -124,6 +124,20 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 设置页分段：常用 / 诊断。
+        var settingsVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var generalByDefault = settingsVm.IsGeneralPage && !settingsVm.IsDiagnosticsPage;
+        settingsVm.SettingsPageIndex = 1;
+        var diagnosticsOn = settingsVm.IsDiagnosticsPage && !settingsVm.IsGeneralPage;
+        settingsVm.SettingsPageIndex = 0;
+        var generalAgain = settingsVm.IsGeneralPage;
+        ReleaseViewModel(settingsVm);
+        report.Expect(
+            "设置页-常用与诊断分段",
+            generalByDefault && diagnosticsOn && generalAgain,
+            "默认常用；切到 1 只显示诊断；切回 0 恢复常用",
+            $"默认={generalByDefault}，诊断={diagnosticsOn}，切回={generalAgain}");
+
         // 工件正文：按行拆开并给行号。
         var artifactVm = new MainWindowViewModel(new QueuedUiDispatcher());
         artifactVm.SetArtifactBodyForTests("第一行\n第二行\n第三行");

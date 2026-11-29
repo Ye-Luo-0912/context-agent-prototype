@@ -1832,6 +1832,16 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>设置页分段：常用 / 诊断。</summary>
+    private void OnSettingsPageClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { Tag: string raw } && int.TryParse(raw, out var index)
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.SettingsPageIndex = index;
+        }
+    }
+
     /// <summary>检查抽屉「更多」：跳到低频页签（详情/日志/Context/状态/权限）。</summary>
     private void OnInspectorJumpClick(object? sender, RoutedEventArgs e)
     {

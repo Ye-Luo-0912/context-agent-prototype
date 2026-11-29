@@ -1941,6 +1941,13 @@
             </TabItem>
 <TabItem Header="状态">
               <StackPanel Spacing="0">
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,8,10,0"
+                            AutomationProperties.AutomationId="settings-segments">
+                    <Button Classes="text" Content="常用" Tag="0" Click="OnSettingsPageClick"
+                            AutomationProperties.AutomationId="settings-general" />
+                    <Button Classes="text" Content="诊断" Tag="1" Click="OnSettingsPageClick"
+                            AutomationProperties.AutomationId="settings-diagnostics" />
+                </StackPanel>
               <!-- 外观：切换立即生效并记住（XAML 资源随主题变体重新解析，C# 笔刷由 VM 刷新） -->
               <Border Margin="10,6,10,0" Padding="10,8"
                       Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusSmall}">
@@ -1995,7 +2002,7 @@
                   <Button Content="选择原会话配置并接续…" FontSize="11"
                           Click="OnOpenOperatorSessionClick" />
                 </StackPanel>
-                <Expander Header="诊断（底层传输）" FontSize="10">
+                <Expander Header="诊断（底层传输）" FontSize="10" IsVisible="{Binding IsDiagnosticsPage}">
                   <StackPanel Spacing="4">
                     <TextBlock Text="{Binding Endpoint}" FontSize="9.5"
                                Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
@@ -2026,7 +2033,7 @@
                 <TextBlock Text="本地回放来自本机缓存，不是服务端权威历史。" FontSize="9.5"
                            Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
                 <!-- 运行配置与背压也走键值行，与顶部连接概览一致 -->
-                <Border Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource Stroke}"
+                <Border Background="{StaticResource SurfaceInset}" IsVisible="{Binding IsDiagnosticsPage}" BorderBrush="{StaticResource Stroke}"
                         BorderThickness="1" CornerRadius="{StaticResource RadiusSmall}" Padding="10,8">
                   <StackPanel Spacing="6">
                     <Grid ColumnDefinitions="64,*" ColumnSpacing="8">

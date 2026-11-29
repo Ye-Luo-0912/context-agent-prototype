@@ -379,6 +379,26 @@ public sealed partial class MainWindowViewModel
     }
 
 
+    private int _settingsPageIndex;
+
+    /// <summary>设置页分段：0=常用，1=诊断（设计稿 D1）。</summary>
+    public int SettingsPageIndex
+    {
+        get => _settingsPageIndex;
+        set
+        {
+            if (Set(ref _settingsPageIndex, value))
+            {
+                Raise(nameof(IsGeneralPage));
+                Raise(nameof(IsDiagnosticsPage));
+            }
+        }
+    }
+
+    public bool IsGeneralPage => _settingsPageIndex == 0;
+
+    public bool IsDiagnosticsPage => _settingsPageIndex == 1;
+
     /// <summary>外观选项。切换后需要重启，界面会写明这一点。</summary>
     public IReadOnlyList<string> ThemeModes { get; } = ["深色", "浅色"];
 
