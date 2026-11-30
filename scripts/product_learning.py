@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from contextlib import contextmanager
@@ -289,11 +290,83 @@ def migration_trial_path(root, record):
     return path
 
 
+def paired_delivery_incidents(root, design):
+    """Reassess operator-selected delivery archives from their native records."""
+    from delivery_eval_metrics import audit_arm
+
+    summary = read(child(root, "summary.json"))
+    if summary["design_sha256"] != digest(child(root, "design.json")):
+        raise ValueError("delivery evaluation design digest differs from the completed summary")
+    cases = {case["name"]: case for case in design["cases"]}
+    schedule = [(row["case"], row["arm"]) for row in design["schedule"]]
+    arms = [(row["case"], row["arm"]) for row in summary["arms"]]
+    if len(schedule) != len(set(schedule)) or arms != schedule:
+        raise ValueError("delivery evaluation schedule is incomplete or duplicated")
+    results = []
+    for name, label in schedule:
+        if label not in {"baseline", "candidate"} or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", name):
+            raise ValueError("invalid archived delivery case or arm")
+        spec = cases[name]
+        arm = f"{name}-{label}"
+        arm_dir = child(root, arm)
+        phases = [arm_dir / f"stage-{n}" for n in (1, 2)]
+        for phase in phases:
+            if phase.exists():
+                child(root, phase.relative_to(root))
+                for filename in ("stage.json", "native.jsonl", "review.json", "judge.json"):
+                    entry = phase / filename
+                    if entry.exists():
+                        child(root, entry.relative_to(root))
+        for filename in ("wire.json", "attempts.jsonl"):
+            child(root, f"{arm}/{filename}")
+        cutoffs = [read(phase / "stage.json")["request_cutoff"]
+                   if (phase / "stage.json").is_file() else None for phase in phases]
+        audit = audit_arm(arm_dir, spec["recipe"], phases, request_budget=design["max_requests_per_task"],
+                          phase_ends=cutoffs, expected_test_counts=spec["expected_test_counts"])
+        if audit["usage_status"] != "audited":
+            raise ValueError("delivery evaluation wire ledger could not be audited")
+        for stage, phase, instruction in zip(audit["stages"], phases, spec["instructions"], strict=True):
+            coverage = stage.get("verification_coverage", {}).get("status")
+            reported = stage.get("answer_matches_native_receipt")
+            split = stage["requests_by_verification"]
+            after = split.get("phases", {}).get("acceptance_to_delivery", {}).get("requests")
+            diagnoses = []
+            if coverage == "coverage_mismatch":
+                diagnoses.append(("verification_coverage_gap", "operator"))
+            elif stage.get("native_current_pass") == "current_pass_unconfirmed":
+                diagnoses.append(("verification_source_unconfirmed", "operator"))
+            if reported is False:
+                diagnoses.append(("answer_receipt_mismatch", "workflow"))
+            if stage.get("independently_passed") is False:
+                diagnoses.append(("independent_behavior_failure", "workflow"))
+            if stage.get("qualified") is True and after is not None and after > 1:
+                diagnoses.append(("verified_closeout_repeated", "workflow"))
+            if not diagnoses:
+                continue
+            evidence_paths = ["design.json", "summary.json", f"{arm}/wire.json", f"{arm}/attempts.jsonl"]
+            evidence_paths.extend((phase / filename).relative_to(root).as_posix()
+                                  for filename in ("stage.json", "native.jsonl", "review.json", "judge.json"))
+            refs = {relative: digest(child(root, relative)) for relative in evidence_paths}
+            observation = {
+                "arm": label, "phase": stage["phase"], "recipe": spec["recipe"],
+                "independent_behavior": stage.get("independently_passed"),
+                "answer_matches_native_receipt": reported, "full_suite_coverage": coverage,
+                "native_source_proof": stage.get("native_current_pass"),
+                "post_verification_requests": after,
+            }
+            results.extend(incident(kind, scope, name, instruction, observation, refs) for kind, scope in diagnoses)
+    return results
+
+
 async def collect(binary, archives):
     """Read operator-selected archives offline. Proposals see bounded evidence, never the new judge."""
     results = []
     for root in archives:
         root = root.resolve(strict=True)
+        if (root / "design.json").is_file() and (root / "summary.json").is_file():
+            design = read(child(root, "design.json"))
+            if design.get("schema") == "agent.delivery.pair.v1":
+                results.extend(paired_delivery_incidents(root, design))
         if (root / "migration.json").is_file() and (root / "design.json").is_file():
             migration = read(root / "migration.json")
             if not migration["passed"]:
@@ -834,7 +907,7 @@ def status(root):
 
 
 def unseen_holdout(archives, explicit=None):
-    from product_strategy_trials import case_fingerprint
+    from product_strategy_trials import case_fingerprint, migration_case_family, migration_family
 
     used = set()
     for path in archives:
@@ -843,6 +916,10 @@ def unseen_holdout(archives, explicit=None):
             used.update(design.get("previous_migrations", []))
             if old := design.get("migration"):
                 used.add(old["case_sha256"])
+                if isinstance(old.get("inputs"), dict) and isinstance(old.get("instruction"), str):
+                    used.add(migration_family(old["instruction"], old.get("correction"), old["inputs"]))
+                if old.get("family_sha256"):
+                    used.add(old["family_sha256"])
     queue = {
         "name": "reading-queue",
         "instruction": "Fix take(items,limit) to return the IDs of the first enabled items in input order, up to limit. Disabled items do not consume a slot. A limit of zero returns an empty list. Preserve input records and ordinary enabled-item behavior. Run the project tests and report what was measured.",
@@ -875,7 +952,7 @@ def unseen_holdout(archives, explicit=None):
     }
     for spec in [explicit] if explicit is not None else [None, queue]:
         case, controls = fresh_holdout(spec)
-        if case_fingerprint(case) not in used:
+        if case_fingerprint(case) not in used and migration_case_family(case) not in used:
             return case, controls, sorted(used)
     raise ValueError(
         "all selected migration fixtures were already used; supply a fresh operator-owned holdout"

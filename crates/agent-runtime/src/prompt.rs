@@ -4172,7 +4172,12 @@ fn current_ordinary_recipe_pass(progress: &TaskProgressView) -> bool {
         .as_ref()
         .is_some_and(|run| !run.require_verified_task_completion)
         && progress.task_verification.as_ref().is_some_and(|scope| {
-            if !scope.criteria.is_empty() {
+            if !scope.criteria.is_empty()
+                || scope
+                    .recipes
+                    .iter()
+                    .any(|row| row.role == Role::Conditional)
+            {
                 return false;
             }
             let mut requested = scope.requested_recipes();
@@ -4193,15 +4198,22 @@ fn current_ordinary_recipe_pass(progress: &TaskProgressView) -> bool {
 pub(crate) fn ordinary_exact_receipt_recipe(
     progress: &TaskProgressView,
 ) -> Option<&agent_contracts::RecipeVerificationView> {
-    use agent_contracts::RecipeVerificationRole;
+    use agent_contracts::{RecipeVerificationRole, VerificationProgressState};
     let scope = progress.task_verification.as_deref()?;
-    if !scope.criteria.is_empty() {
+    if !scope.criteria.is_empty()
+        || scope
+            .recipes
+            .iter()
+            .any(|row| row.role == RecipeVerificationRole::Conditional)
+    {
         return None;
     }
     let mut requested = scope.requested_recipes();
     if let Some(first) = requested.next() {
-        return (first.current_exact_pass && requested.all(|row| row.current_exact_pass))
-            .then_some(first);
+        return (first.state == VerificationProgressState::Current
+            && first.current_exact_pass
+            && requested.next().is_none())
+        .then_some(first);
     }
     if scope.has_deferred_recipe_scope() {
         return None;
@@ -4211,7 +4223,10 @@ pub(crate) fn ordinary_exact_receipt_recipe(
         .iter()
         .filter(|row| row.role == RecipeVerificationRole::Unbound);
     let first = unbound.next()?;
-    (first.current_exact_pass && unbound.next().is_none()).then_some(first)
+    (first.state == VerificationProgressState::Current
+        && first.current_exact_pass
+        && unbound.next().is_none())
+    .then_some(first)
 }
 
 pub(crate) fn current_exact_ordinary_recipe_pass(progress: &TaskProgressView) -> bool {
@@ -4307,7 +4322,7 @@ fn progress_header(progress: &TaskProgressView) -> String {
         } else if exact_recipe_with_unobserved_check {
             "CURRENT RECIPE AND UNOBSERVED CHECKS: If a draft only repeats the verified recipe result, use task.manage with base_anchor_revision and validation_checks to retire it. Keep checks for unmet requirements. Use [] only when no checks remain. Omit execution_disposition and final_answer in that update. Submit the answer separately."
         } else if exact_recipe_report {
-            "CURRENT EXACT RECIPE: If the evidence covers this request, give the result. To report through task.manage use a standalone call with base_anchor_revision, execution_disposition.kind=ready_for_review and final_answer. Cite an observed current verifier call ID in evidence_call_ids when available. Omit validation_checks from this report. Check any unmet requirement separately."
+            "CURRENT EXACT RECIPE: If the current evidence covers every requirement, give the result directly. If you report through task.manage, cite only current evidence. Omit validation_checks from this report. Check any unmet requirement separately."
         } else {
             "When ready to answer, use one standalone task.manage call with base_anchor_revision, execution_disposition and final_answer. Run registered recipes directly with verify.run. Declare only new validation_checks in a separate progress update."
         };
@@ -6363,6 +6378,25 @@ stale={stale_bytes:?}"
         assert!(current.contains("Omit validation_checks from this report"));
         assert!(current.contains("Check any unmet requirement separately"));
         assert!(!current.contains("Declare validation checks before running them"));
+        assert!(current.contains("give the result directly"));
+
+        {
+            use agent_contracts::RecipeVerificationRole;
+            let mut guarded = progress.clone();
+            let scope = guarded.task_verification.as_mut().unwrap();
+            scope.recipes[0].role = RecipeVerificationRole::Requested;
+            let mut conditional = scope.recipes[0].clone();
+            conditional.recipe_id = "conditional".into();
+            conditional.role = RecipeVerificationRole::Conditional;
+            conditional.state = State::Pending;
+            conditional.current_exact_pass = false;
+            scope.recipes.push(conditional);
+            assert!(!current_exact_ordinary_recipe_pass(&guarded));
+            let scope = guarded.task_verification.as_mut().unwrap();
+            scope.recipes.pop();
+            scope.recipes[0].state = State::Stale;
+            assert!(ordinary_exact_receipt_recipe(&guarded).is_none());
+        }
 
         let mut prior_reply = item(&"Earlier reply, with superseded coverage numbers. ".repeat(12));
         prior_reply.kind = ContextKind::AssistantMessage;

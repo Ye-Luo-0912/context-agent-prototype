@@ -210,6 +210,11 @@ def _audit_stage(directory, arm_directory, recipe, expected_count, expected_task
     behavior_and_delivery = independently_passed and status == "observed"
     answer_report = _answer_test_report(answer, expected_count, independently_passed)
     answer_matched = status == "observed" and answer_report["status"] == "matches_expected"
+    answer_matches_native = None
+    if status == "observed" and observed is not None and "reported_executed" in answer_report:
+        outcome = "PASS" if native_check["event"]["output"]["ok"] else "FAIL"
+        answer_matches_native = (answer_report["reported_executed"] == observed["executed"]
+                                  and answer_report["reported_outcome"] == outcome)
     return {
         "status": status,
         "task_id": task,
@@ -217,6 +222,7 @@ def _audit_stage(directory, arm_directory, recipe, expected_count, expected_task
         "behavior_and_delivery": behavior_and_delivery,
         "answer_matched": answer_matched,
         "answer_test_report": answer_report,
+        "answer_matches_native_receipt": answer_matches_native,
         "qualified": behavior_and_delivery and native_pass and answer_matched,
         "native_current_pass": boundary["status"],
         "verification_coverage": coverage,

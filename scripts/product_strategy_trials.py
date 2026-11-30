@@ -74,6 +74,18 @@ def case_fingerprint(case):
     return sha256(json.dumps(material, sort_keys=True, ensure_ascii=True).encode()).hexdigest()
 
 
+def migration_family(instruction, correction, inputs):
+    """Identify previously seen migration source and requirements without label or judge changes."""
+    material = [instruction, correction, {name: value for name, value in inputs.items() if name != "package.json"}]
+    return sha256(json.dumps(material, sort_keys=True, ensure_ascii=True).encode()).hexdigest()
+
+
+def migration_case_family(case):
+    return migration_family(case.instruction, case.correction, {
+        name: sha256(content.encode("utf8")).hexdigest() for name, content in case.files.items()
+    })
+
+
 def transfer_case():
     return frozen.Case(
         "parcel-transfer",
@@ -779,6 +791,8 @@ async def ordinary_iteration(binary, root, reference, literal_path, fallback_pat
         gate.controls(root, qualifier, **controls)
         with tempfile.TemporaryDirectory(dir=root) as temp:
             design["migration"] = identity_for(qualifier, Path(temp)/"source")
+        if learning:
+            design["migration"]["family_sha256"] = migration_case_family(qualifier)
         comparator_path = Path(__file__).resolve().parents[1] / "crates/tool-runtime/src/node_comparison.cjs"
         comparator = comparator_path.read_bytes()
         design["migration_evaluator_sha256"] = digest(Path(gate.__file__))

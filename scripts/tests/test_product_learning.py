@@ -260,6 +260,19 @@ class LearningWorkflow(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "fresh"):
                 learning.unseen_holdout([root])
 
+    def test_a_renamed_project_cannot_reenter_the_migration_pool(self):
+        from dataclasses import replace
+        from unittest.mock import patch
+        from product_strategy_trials import identity_for
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first, controls, _ = learning.unseen_holdout([])
+            write_json(root / "design.json", {"migration": identity_for(first, root / "source")})
+            with patch.object(learning, "fresh_holdout", return_value=(replace(first, name="relabeled"), controls)):
+                with self.assertRaisesRegex(ValueError, "fresh"):
+                    learning.unseen_holdout([root], explicit={})
+
     def test_unsealed_job_is_never_replayed_by_resume(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -284,7 +297,7 @@ class LearningWorkflow(unittest.TestCase):
             learning.initialize_cycle(root, binary, archive, archives, None)
             self.assertEqual(learning.status(root)["stage"], "preparing")
             inputs = [learning.incident("suite", "operator", "demo", "Check", {}, {})]
-            case = SimpleNamespace(name="blind")
+            case = SimpleNamespace(name="blind", instruction="Check", correction=None, files={})
             launch = AsyncMock(side_effect=AssertionError("unexpected proposal"))
 
             async def run():

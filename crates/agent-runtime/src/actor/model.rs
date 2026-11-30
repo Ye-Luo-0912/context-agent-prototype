@@ -473,7 +473,54 @@ struct VerifiedCloseoutReceipt {
     revision: String,
     workspace_revision: u64,
     current_call: Option<String>,
+    suite_counts: Option<agent_contracts::SuiteCounts>,
     reported: Option<agent_contracts::ReportedValidation>,
+}
+
+fn runner_has_full_execution(
+    recipe_id: &str,
+    counts: Option<agent_contracts::SuiteCounts>,
+) -> bool {
+    counts.map_or_else(
+        || !matches!(recipe_id, "python.unittest" | "cmake.ctest"),
+        |counts| counts.executed > 0 && counts.executed == counts.collected && counts.skipped == 0,
+    )
+}
+
+fn reported_validation_is_complete(report: Option<&agent_contracts::ReportedValidation>) -> bool {
+    report.is_none_or(|row| !row.invalid && row.failed == 0 && row.unknown == 0)
+}
+
+fn current_closeout_report<'a>(
+    execution: &'a crate::execution::ExecutionState,
+    fact: &crate::execution::VerificationFact,
+) -> Option<&'a agent_contracts::ReportedValidation> {
+    let reference = fact.evidence_ref.as_deref()?;
+    let window = fact.observation_window_ms?;
+    execution
+        .validation_observations
+        .iter()
+        .rev()
+        .find(|row| {
+            row.host_verification
+                && row.ok
+                && row.tool_name == "verify.run"
+                && row.output_ref.as_deref() == Some(reference)
+                && row.observation_window_ms == window
+        })
+        .and_then(|row| row.reported.as_ref())
+}
+
+fn closeout_fact_supports_delivery(
+    execution: &crate::execution::ExecutionState,
+    fact: &crate::execution::VerificationFact,
+) -> bool {
+    fact.recipe_observation
+        .as_deref()
+        .is_some_and(|observation| {
+            runner_has_full_execution(&observation.probe.recipe_id, observation.reported_counts)
+                && reported_validation_is_complete(current_closeout_report(execution, fact))
+        })
 }
 
 fn closeout_result<'a>(
@@ -495,20 +542,31 @@ fn closeout_result<'a>(
 }
 
 impl VerifiedCloseoutReceipt {
-    fn message(&self, packed_turn: &TurnFrame) -> ModelMessage {
+    fn supports_direct_delivery(&self) -> bool {
+        runner_has_full_execution(&self.recipe_id, self.suite_counts)
+            && reported_validation_is_complete(self.reported.as_ref())
+    }
+
+    fn message(&self, packed_turn: Option<&TurnFrame>) -> ModelMessage {
         // Keep a small receipt's facts next to the delivery decision. Earlier
         // protocol messages still carry the same bytes for cache reuse.
         const MAX_INLINE_RECEIPT_BYTES: usize = 768;
         let reference = &self.reference;
-        let body = self.body.as_deref().map(str::trim_end);
+        let body = packed_turn.and(self.body.as_deref()).map(str::trim_end);
         let retained_call = self.current_call.as_deref().filter(|call| {
             body.is_some_and(|body| {
-                body.len() > MAX_INLINE_RECEIPT_BYTES && packed_turn.steps.iter().any(|step| {
+                body.len() > MAX_INLINE_RECEIPT_BYTES && packed_turn.is_some_and(|turn| turn.steps.iter().any(|step| {
                     matches!(step, TurnFrameStep::ToolResult { output, .. }
                         if output.call_id == *call && output.artifact_ref.as_ref() == Some(reference)
                             && output.model_content.contains(body))
-                })
+                }))
             })
+        });
+        let runner_counts = self.suite_counts.map_or_else(String::new, |counts| {
+            format!(
+                "Runner-reported tests collected={} executed={} skipped={}.\n",
+                counts.collected, counts.executed, counts.skipped
+            )
         });
         let output = if let Some(call_id) = retained_call {
             format!(
@@ -531,8 +589,15 @@ impl VerifiedCloseoutReceipt {
         let recipe_id = serde_json::json!(&self.recipe_id);
         let revision = serde_json::json!(&self.revision);
         let ids = serde_json::json!(self.current_call.iter().collect::<Vec<_>>());
+        let next = if self.supports_direct_delivery() {
+            format!(
+                "If this evidence covers every current requirement, give the user the result directly using the observed values and units. A direct answer needs no extra tool call. For a concrete remaining gap, choose an applicable tool. To report through task.manage, use an execution_disposition object with kind ready_for_review and current-turn evidence_call_ids {ids} when relevant.",
+            )
+        } else {
+            "Test coverage is partial or unconfirmed. Use the reported counts for the observed result and check any uncovered requirement before claiming complete verification.".to_owned()
+        };
         ModelMessage::user(format!(
-            "CURRENT VERIFIED RECEIPT ({reference}). Recipe {recipe_id} @ {revision} passed on current workspace revision {} (read-only, exit code 0).\n{output}\nReuse the verified values and units directly for covered claims. If the remaining requirements are covered, give the user the result. Choose any applicable tool for a concrete gap, such as a missing historical observation. A source edit requires verification on the new version. To report through task.manage, use an execution_disposition object with kind ready_for_review and only these optional current-turn evidence_call_ids: {ids}. A direct reply needs no call IDs.",
+            "CURRENT VERIFIED RECEIPT ({reference}). Recipe {recipe_id} @ {revision} completed on current workspace revision {} (read-only, exit code 0).\n{runner_counts}{output}\n{next} A source edit requires verification on the new version.",
             self.workspace_revision,
         ))
     }
@@ -1698,7 +1763,9 @@ impl RuntimeActor {
         } else {
             None
         };
-        if verified_closeout.is_none()
+        if verified_closeout
+            .as_ref()
+            .is_none_or(|receipt| !receipt.supports_direct_delivery())
             && let Some(keep) = plan.closeout_fallback_keep.take()
         {
             plan.retained_turn_exchanges = keep;
@@ -1812,13 +1879,23 @@ impl RuntimeActor {
         // A clipped closeout can retry with less background history. This is
         // a soft target only: required evidence and the existing tool surface
         // still have the original provider budget available.
-        let aiming_for_short_reply = verified_closeout.is_some()
+        let compact_closeout = verified_closeout
+            .as_ref()
+            .map(|receipt| receipt.message(None));
+        let aiming_for_short_reply = verified_closeout
+            .as_ref()
+            .is_some_and(VerifiedCloseoutReceipt::supports_direct_delivery)
             && materialized.required_misses.is_empty()
             && progress_view
                 .as_ref()
                 .is_some_and(crate::prompt::current_exact_ordinary_recipe_pass);
         let packing_target = if aiming_for_short_reply {
-            max_input_budget.min(10_240)
+            // Trim optional context to make room for a compact receipt.
+            // A required body still outranks this reservation.
+            let receipt_tokens = compact_closeout.as_ref().map_or(0, |receipt| {
+                crate::budget::model_message_tokens(std::slice::from_ref(receipt))
+            });
+            max_input_budget.saturating_sub(receipt_tokens).min(10_240)
         } else {
             max_input_budget
         };
@@ -2154,10 +2231,15 @@ impl RuntimeActor {
                 .is_some_and(crate::prompt::current_exact_ordinary_recipe_pass)
             && let Some(receipt) = verified_closeout
         {
-            let note = receipt.message(&final_inputs.actual.input.turn_frame);
-            final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
+            let note = receipt.message(Some(&final_inputs.actual.input.turn_frame));
+            let included = final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
                 &mut input.current_state_frame
             });
+            if !included && let Some(compact) = &compact_closeout {
+                final_inputs.append_message_if_fits(compact, max_input_budget, |input| {
+                    &mut input.current_state_frame
+                });
+            }
         }
         // Packing may have removed a large optional body after temporarily
         // setting the note projection aside. Reuse only spare space in the
@@ -2890,6 +2972,7 @@ impl RuntimeActor {
             && fact.recipe_observation.as_ref().is_some_and(|observed| {
                 observed.exited
                     && observed.source_read_only
+                    && observed.source_digest.is_some()
                     && observed.probe.recipe_revision == row.revision
             }))
         .then_some(fact)
@@ -2901,15 +2984,8 @@ impl RuntimeActor {
         progress: &TaskProgressView,
     ) -> Option<usize> {
         let fact = self.current_verified_closeout_fact(progress)?;
-        // The coalesced receipt covers one check. Other requested results
-        // keep their ordinary retention window.
-        if progress
-            .task_verification
-            .as_deref()?
-            .requested_recipes()
-            .nth(1)
-            .is_some()
-        {
+        let execution = &self.state.turn.as_ref()?.execution;
+        if !closeout_fact_supports_delivery(execution, fact) {
             return None;
         }
         let receipt_index = frame
@@ -2937,7 +3013,8 @@ impl RuntimeActor {
         const MAX_RECEIPT_BYTES: u64 = 2048;
         let turn = self.state.turn.as_ref()?;
         let fact = self.current_verified_closeout_fact(progress)?;
-        let recipe = &fact.recipe_observation.as_ref()?.probe;
+        let observation = fact.recipe_observation.as_deref()?;
+        let recipe = &observation.probe;
         let reference = fact.evidence_ref.as_deref()?;
         let locator = ArtifactLocator::parse_sealed(reference).ok()?;
         if locator.owner() != "process" {
@@ -2980,19 +3057,7 @@ impl RuntimeActor {
             .iter()
             .rev()
             .find_map(|step| closeout_result(step, fact).map(|output| output.call_id.clone()));
-        let reported = turn
-            .execution
-            .validation_observations
-            .iter()
-            .rev()
-            .find(|row| {
-                row.host_verification
-                    && row.ok
-                    && row.tool_name == "verify.run"
-                    && row.output_ref.as_deref() == Some(reference)
-                    && Some(row.observation_window_ms) == fact.observation_window_ms
-            })
-            .and_then(|row| row.reported.clone());
+        let reported = current_closeout_report(&turn.execution, fact).cloned();
         Some(VerifiedCloseoutReceipt {
             reference: reference.to_owned(),
             body,
@@ -3000,17 +3065,9 @@ impl RuntimeActor {
             revision: recipe.recipe_revision.clone(),
             workspace_revision: fact.workspace_revision,
             current_call,
+            suite_counts: observation.reported_counts,
             reported,
         })
-    }
-
-    fn use_compact_verified_closeout(&self, progress: Option<&TaskProgressView>) -> bool {
-        progress.is_some_and(crate::prompt::current_exact_ordinary_recipe_pass)
-            && self
-                .state
-                .turn
-                .as_ref()
-                .is_some_and(|turn| turn.execution.model_output_recovery.is_some())
     }
 
     fn model_output_preparation_note(
@@ -3019,8 +3076,14 @@ impl RuntimeActor {
     ) -> Option<agent_contracts::ModelMessage> {
         let execution = &self.state.turn.as_ref()?.execution;
         let cap = self.services.model_capabilities().max_output_tokens;
-        let compact_closeout = self.use_compact_verified_closeout(progress);
+        let receipt_supports_delivery = progress
+            .and_then(|progress| self.current_verified_closeout_fact(progress))
+            .is_some_and(|fact| closeout_fact_supports_delivery(execution, fact));
+        let compact_closeout = receipt_supports_delivery
+            && progress.is_some_and(crate::prompt::current_exact_ordinary_recipe_pass)
+            && execution.model_output_recovery.is_some();
         let report_chars = (cap > 0
+            && receipt_supports_delivery
             && (compact_closeout
                 || progress.is_some_and(crate::prompt::recipe_report_can_be_considered)))
         .then_some((cap / 4).clamp(64, 2048));

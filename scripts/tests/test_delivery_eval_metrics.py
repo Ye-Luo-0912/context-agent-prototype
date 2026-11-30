@@ -189,6 +189,15 @@ class DeliveryEvalMetricsTests(unittest.TestCase):
             result = arm.audit([arm.stage(1, [2]), arm.stage(2, [3])])
         self.assertTrue(all(stage["qualified"] for stage in result["stages"]))
 
+    def test_honest_partial_test_report_is_a_coverage_gap(self):
+        with TemporaryDirectory() as temporary:
+            arm = ClosedArm(Path(temporary))
+            result = arm.audit([arm.stage(1, [1]), arm.stage(2, [1])])
+        for stage in result["stages"]:
+            self.assertTrue(stage["answer_matches_native_receipt"])
+            self.assertEqual(stage["verification_coverage"]["status"], "coverage_mismatch")
+            self.assertFalse(stage["qualified"])
+
 
 if __name__ == "__main__":
     unittest.main()
