@@ -37,6 +37,17 @@ python -B scripts/product_learning.py check-score --cycle <评测目录> --run <
 
 作用范围为 `project` 的样本进入带修订的项目记忆候选清单，发布沿用现有项目授权。真实 Rust 和 Python 两阶段归档按同一 Task、两次指令、当时的源码和原生运行回执核对，保留后续查证所需的引用。预算和计量异常归入 `operator`。模型接收按稳定顺序抽取的 `workflow` 样本，编写策略文本和可证伪的假设，并在自己的项目中运行演练。正式评测只加载已绑定版本的策略。新项目题面、独立断言及错误实现均在提案前冻结。
 
+## 选择模型可见的改进位置
+
+新的学习周期可用 `--strategy-surface system_prompt`、`--strategy-surface tool_description` 或 `--strategy-surface closeout`。每份候选只选择一个位置。工具说明还使用 `--strategy-tool` 指定已支持的工具，例如 `fs.read` 或 `verify.run`，说明沿用出站工具字段的 96 字符上限。收尾策略在本次请求确实携带场景复核或当前有效验收回执时进入上下文，并计入同一个输入窗口。
+
+```powershell
+python -B scripts/product_iteration.py --suite learning-cycle --strategy-surface closeout --binary <agent-session> --observations <已完成的归档> --reference <冻结回归目录> --out <新的工作树外目录>
+```
+
+包含新题长短证据与重复样本的研究归档也可导入。系统按原 Task 和回合重新核对独立判分、来源版本、内部复核及逐笔计量。候选只看到可归属的诊断和摘要。策略生成后绑定原始候选摘要与原生生效摘要，新任务选择与已有 Task 冷恢复都沿用版本注册表和原采用门槛。普通文本形式的既有策略仍可读取。
+
+
 ## 如何判定晋级
 
 迁移会话只得到新项目和指令。关停后评测方用独立断言核对最终实现，再以模型自选的项目测试及可归因的逐例实测检查错误实现。批量比较里真正通过的单项有自己的证据，整批失败和未解决用例也会保留。未能交付最终答复、必需项未重验、用量未决或迁移不合格时，保留基线。

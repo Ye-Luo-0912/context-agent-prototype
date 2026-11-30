@@ -644,6 +644,17 @@ independent; a stable prefix alone does not establish a cache hit or lower bill.
 
 ## Context policy (engine)
 
+Rolling with a persistent state directory archives suspended task transcripts
+under `context-checkpoint-bodies`. The current task remains inline in the
+checkpoint. Keep the directory with its corresponding checkpoints when
+moving or backing up the session. Older inline checkpoints still load.
+The standalone Rolling service needs the same `--store-dir` when reopening a
+checkpoint with archived bodies. Without a store, the standalone service
+continues to produce inline checkpoints. Corrupt or missing bodies refuse
+the requested task switch. Stored revisions remain available to retained
+checkpoints.
+
+
 `--context` selects the engine: dynamic working set (default, the C
 baseline), append-only (A), rolling summary (B), or the process-boundary
 adapter (`service`, experimental). Retention/GC parameters are frozen
