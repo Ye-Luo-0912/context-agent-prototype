@@ -647,6 +647,8 @@ public sealed class CompactionRowViewModel : ObservableObject
         IsUnknown = usageIdentity == "unknown";
         InputTokens = inputTokens;
         OutputTokens = outputTokens;
+        // 到达时刻用本机时钟：不是宿主时间戳，UI 上如实标注。
+        ArrivedAt = DateTime.Now.ToString("HH:mm:ss");
     }
 
     public string ReasonText { get; }
@@ -659,6 +661,8 @@ public sealed class CompactionRowViewModel : ObservableObject
     public string CachedText { get; }
     public string DetailText { get; }
     public bool IsUnknown { get; }
+    /// <summary>到达时刻（本机时钟，不是宿主时间戳）。</summary>
+    public string ArrivedAt { get; }
 }
 
 /// <summary>GUI-3: the cancel surface's honest phase. <see cref="Requested"/>

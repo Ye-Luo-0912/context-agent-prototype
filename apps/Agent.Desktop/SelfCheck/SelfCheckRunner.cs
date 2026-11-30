@@ -163,6 +163,34 @@ internal static class SelfCheckRunner
             "没有超时配置时代理判断为未启用并说明不是 0 次；有配置时为已启用",
             $"未知=\"{laneUnknown}\"，关=\"{laneOff}\"，开=\"{laneOn}\"");
 
+        // 折叠 + 空态分支 + 时间戳。
+        var collapseVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        collapseVm.ApplyMaintenanceBudget(4, 2000, 30);
+        var laneOnEmpty = collapseVm.CompactionEmptyText;
+        collapseVm.ApplyMaintenanceBudget(4, 2000, null);
+        var laneOffEmpty = collapseVm.CompactionEmptyText;
+        for (var i = 0; i < 5; i++)
+        {
+            collapseVm.ApplyCompactionRowForTests("rolling_fold", 3, 100, 20, "observed", null);
+        }
+        var collapsed = collapseVm.VisibleCompactions.Count;
+        var overflow = collapseVm.HasCompactionOverflow;
+        var toggleText = collapseVm.CompactionToggleText;
+        collapseVm.ToggleCompactionExpanded();
+        var expanded = collapseVm.VisibleCompactions.Count;
+        var collapseText = collapseVm.CompactionToggleText;
+        var arrived = collapseVm.Compactions[0].ArrivedAt;
+        ReleaseViewModel(collapseVm);
+        report.Expect(
+            "压缩折叠与空态",
+            laneOnEmpty.Contains("维护车道已启用", StringComparison.Ordinal)
+            && laneOffEmpty.Contains("压缩不会发生", StringComparison.Ordinal)
+            && collapsed == 3 && overflow && toggleText.Contains("展开全部 5 条", StringComparison.Ordinal)
+            && expanded == 5 && collapseText == "收起"
+            && arrived.Length == 8 && arrived.Contains(':', StringComparison.Ordinal),
+            "空态按车道状态分支；折叠显示最近 3 条、可展开全部；条目带本机到达时刻",
+            $"车道开=\"{laneOnEmpty}\"，车道关=\"{laneOffEmpty}\"，折叠={collapsed}，展开={expanded}，时刻=\"{arrived}\"");
+
         // 压缩条目列表：unknown 不计入合计（未知成本不能当 0）。
         var rowsVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var emptyTotal = rowsVm.CompactionTotalText;

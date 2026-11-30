@@ -1743,6 +1743,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     private void ApplyMaintenanceLane(ulong? timeoutSecs)
     {
         _maintenanceLaneProxyOn = timeoutSecs is not null;
+        Raise(nameof(CompactionEmptyText));
         MaintenanceLaneText = timeoutSecs is { } secs
             ? $"维护车道：已启用（代理判断：有超时配置 {secs}s）；压缩只在这条车道上发生"
             : "维护车道：未启用（代理判断：没有超时配置）；压缩不会发生——这不是「0 次压缩」";
@@ -1929,6 +1930,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         _lastCompactionSummary = sourceItemsU > 0
             ? $"最近一次：{sourceItemsU} 项 · {U64("input_tokens")} → {U64("output_tokens")} token（{reason}）"
             : $"最近一次：{U64("input_tokens")} → {U64("output_tokens")} token（{reason}）";
+        RebuildVisibleCompactions();
         Raise(nameof(HasCompactions));
         Raise(nameof(CompactionTotalText));
         Raise(nameof(CompactionVisibilityText));
@@ -1939,10 +1941,63 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
 
     public bool HasCompactions => Compactions.Count > 0;
 
+    /// <summary>折叠时最多显示最近几条（越界只影响展示，不影响合计）。</summary>
+    private const int CompactionCollapsedCount = 3;
+
+    private bool _isCompactionExpanded;
+
+    /// <summary>展开/收起全部压缩条目。</summary>
+    public bool IsCompactionExpanded
+    {
+        get => _isCompactionExpanded;
+        set
+        {
+            if (Set(ref _isCompactionExpanded, value))
+            {
+                RebuildVisibleCompactions();
+            }
+        }
+    }
+
+    /// <summary>当前展示的条目（折叠时只给最近 N 条）。</summary>
+    public ObservableCollection<CompactionRowViewModel> VisibleCompactions { get; } = new();
+
+    /// <summary>条目多于折叠阈值时才显示展开按钮。</summary>
+    public bool HasCompactionOverflow => Compactions.Count > CompactionCollapsedCount;
+
+    public string CompactionToggleText => _isCompactionExpanded
+        ? "收起"
+        : $"展开全部 {Compactions.Count} 条";
+
+    private void RebuildVisibleCompactions()
+    {
+        VisibleCompactions.Clear();
+        var source = _isCompactionExpanded || Compactions.Count <= CompactionCollapsedCount
+            ? Compactions
+            : Compactions.Skip(Math.Max(0, Compactions.Count - CompactionCollapsedCount));
+        foreach (var row in source)
+        {
+            VisibleCompactions.Add(row);
+        }
+        Raise(nameof(HasCompactionOverflow));
+        Raise(nameof(CompactionToggleText));
+    }
+
+    /// <summary>自检/探针用：切换展开状态。</summary>
+    internal void ToggleCompactionExpanded() => IsCompactionExpanded = !IsCompactionExpanded;
+
     /// <summary>
     /// 压缩合计：只累加 observed/estimated，unknown 单独计数——
     /// 未知成本不能当成 0 参与求和。
     /// </summary>
+    /// <summary>
+    /// 压缩区空态：区分「车道未启用 → 压缩不会发生」与「已启用但本次没收到」。
+    /// 这两种情况对用户的意义完全不同，不能都说成「没有压缩」。
+    /// </summary>
+    public string CompactionEmptyText => _maintenanceLaneProxyOn
+        ? "压缩记录：维护车道已启用，但本次会话还没有收到压缩事件。"
+        : "压缩记录：维护车道未启用，压缩不会发生——这不是「0 次压缩」。";
+
     public string CompactionTotalText
     {
         get
@@ -1973,6 +2028,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     internal void ApplyCompactionRowForTests(string reason, ulong items, ulong input, ulong output, string identity, ulong? cached)
     {
         Compactions.Add(new CompactionRowViewModel(reason, items, input, output, identity, cached, null, null, 1, 0));
+        RebuildVisibleCompactions();
         Raise(nameof(HasCompactions));
         Raise(nameof(CompactionTotalText));
     }
