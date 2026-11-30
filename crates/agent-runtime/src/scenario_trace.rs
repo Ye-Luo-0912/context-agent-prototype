@@ -1,6 +1,7 @@
 use super::record::{
     Calculation, CalculationOperand, Contract as RecordContract, Selection, Table as RecordTable,
 };
+use super::{ScenarioInput, source::ReturnRule};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, value::RawValue};
 use std::collections::{BTreeMap, BTreeSet};
@@ -21,7 +22,7 @@ pub(super) const GUIDE: &str = concat!(
 
 pub(super) const INTEGER_GUIDE: &str = concat!(
     " For numeric results or a record declaration, include input (exact original JSON), steps and fields. ",
-    "Numeric results must be exact signed 64-bit integers for this proof. ",
+    "Use exact signed 64-bit integers for the arithmetic witness and preserve the source return type in cases. ",
     "Each step is [name,op,[operands],claimed_integer]. Operands are integers, ",
     "\"i:/1\" for an input JSON pointer or \"s:name\" for a prior step. ",
     "Ops: copy,add,sub,mul,floor_div,ceil_div,rem,min,max. ",
@@ -54,6 +55,8 @@ pub(super) enum Issue {
         reported: i64,
     },
     UnsupportedNumericResult,
+    UnverifiedNumericRule,
+    SourceResultMismatch,
     UnboundIntegerResults,
     UnconfirmedRecordSelection,
     RecordSourceMissing {
@@ -95,7 +98,7 @@ enum Operand {
     Reference(String),
 }
 
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Operation {
     Copy,
@@ -109,13 +112,20 @@ pub(super) enum Operation {
     Max,
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Evidence<'a> {
+    None,
+    Record(&'a RecordContract, &'a RecordTable),
+    Source(&'a ReturnRule),
+}
+
 pub(super) fn inspect(
-    inputs: &BTreeMap<String, Value>,
+    inputs: &BTreeMap<String, ScenarioInput>,
     rows: &mut [Value],
     raw_cases: Option<&RawValue>,
     mut reviews: Map<String, Value>,
     covered: impl Fn(&str, u32, u32) -> bool,
-    record_evidence: Option<(&RecordContract, &RecordTable)>,
+    evidence: Evidence<'_>,
 ) -> Vec<(String, Issue)> {
     let mut problems = Vec::new();
     if reviews.keys().any(|id| !inputs.contains_key(id)) {
@@ -136,8 +146,8 @@ pub(super) fn inspect(
         });
         let raw_row = raw_rows.as_ref().and_then(|rows| rows.get(index).copied());
         if let Err(issue) = parsed.and_then(|trace| {
-            let result = proof_result(row, raw_row)?;
-            inspect_case(input, row, &result, trace, &covered, record_evidence)?;
+            let mut result = proof_result(row, raw_row)?;
+            inspect_case(input, row, &mut result, trace, &covered, evidence)?;
             row["result"] = result;
             Ok(())
         }) {
@@ -166,24 +176,31 @@ fn proof_result(row: &Value, raw_row: Option<&RawValue>) -> Result<Value, Issue>
         let raw = raw_row
             .and_then(|row| serde_json::from_str::<ResultField<'_>>(row.get()).ok())
             .ok_or(Issue::UnsupportedNumericResult)?;
-        normalize_numbers(&mut result, raw.result).ok_or(Issue::UnsupportedNumericResult)?;
+        convert_numbers(&mut result, raw.result, &|token| {
+            exact_integer(token).map(Value::from)
+        })
+        .ok_or(Issue::UnsupportedNumericResult)?;
     }
     Ok(result)
 }
 
-fn normalize_numbers(value: &mut Value, raw: &RawValue) -> Option<()> {
+fn convert_numbers(
+    value: &mut Value,
+    raw: &RawValue,
+    number: &impl Fn(&str) -> Option<Value>,
+) -> Option<()> {
     match value {
-        Value::Number(_) => *value = Value::from(exact_integer(raw.get())?),
+        Value::Number(_) => *value = number(raw.get())?,
         Value::Array(values) => {
             let items: Vec<&RawValue> = serde_json::from_str(raw.get()).ok()?;
             for (value, item) in values.iter_mut().zip(items) {
-                normalize_numbers(value, item)?;
+                convert_numbers(value, item, number)?;
             }
         }
         Value::Object(values) => {
             let fields: BTreeMap<String, &RawValue> = serde_json::from_str(raw.get()).ok()?;
             for (key, value) in values {
-                normalize_numbers(value, fields.get(key)?)?;
+                convert_numbers(value, fields.get(key)?, number)?;
             }
         }
         _ => {}
@@ -191,7 +208,7 @@ fn normalize_numbers(value: &mut Value, raw: &RawValue) -> Option<()> {
     Some(())
 }
 
-fn exact_integer(number: &str) -> Option<i64> {
+pub(super) fn exact_integer(number: &str) -> Option<i64> {
     // The input is a JSON number token. Parse its decimal scale before any
     // rounding so neither a near-integer fraction nor overflow can pass.
     let negative = number.starts_with('-');
@@ -225,18 +242,22 @@ fn exact_integer(number: &str) -> Option<i64> {
 }
 
 fn inspect_case(
-    input: &Value,
+    input: &ScenarioInput,
     row: &Value,
-    result: &Value,
+    result: &mut Value,
     trace: Trace,
     covered: &impl Fn(&str, u32, u32) -> bool,
-    record_evidence: Option<(&RecordContract, &RecordTable)>,
+    evidence: Evidence<'_>,
 ) -> Result<(), Issue> {
-    let requires_input = record_evidence.is_some()
-        || has_numeric_result(result)
+    let numeric = has_numeric_result(result);
+    let requires_input = !matches!(evidence, Evidence::None)
+        || numeric
         || !trace.steps.is_empty()
         || !trace.fields.is_empty();
-    if trace.input.as_ref().is_some_and(|claimed| claimed != input)
+    if trace
+        .input
+        .as_ref()
+        .is_some_and(|claimed| claimed != &input.value)
         || (requires_input && trace.input.is_none())
     {
         return Err(Issue::InputMismatch);
@@ -259,7 +280,16 @@ fn inspect_case(
         .iter()
         .filter_map(Value::as_str)
         .collect();
-    let selected = if let Some((contract, table)) = record_evidence {
+    // Non-integer input leaves remain unavailable as arithmetic operands.
+    // The input identity above still uses the original JSON representation.
+    let mut exact = input.value.clone();
+    if requires_input {
+        convert_numbers(&mut exact, &input.raw, &|token| {
+            Some(Value::from(exact_integer(token)))
+        })
+        .ok_or(Issue::InputMismatch)?;
+    }
+    let selected = if let Evidence::Record(contract, table) = evidence {
         if !paths.contains(contract.path.as_str()) {
             return Err(Issue::RecordSourceMissing {
                 path: contract.path.clone(),
@@ -275,7 +305,7 @@ fn inspect_case(
             });
         }
         match contract
-            .select(input, table)
+            .select(&exact, table)
             .ok_or(Issue::UnconfirmedRecordSelection)?
         {
             Selection::Record(record) => Some((contract, record)),
@@ -286,17 +316,21 @@ fn inspect_case(
         None
     };
     let mut checked = BTreeSet::new();
-    for (path, start, end) in trace.lines {
+    for (path, start, end) in &trace.lines {
         if !paths.contains(path.as_str()) {
             return Err(Issue::InvalidShape);
         }
-        if start == 0 || end < start || !covered(&path, start, end) {
-            return Err(Issue::UnconfirmedSourceRange { path, start, end });
+        if *start == 0 || end < start || !covered(path, *start, *end) {
+            return Err(Issue::UnconfirmedSourceRange {
+                path: path.clone(),
+                start: *start,
+                end: *end,
+            });
         }
-        checked.insert(path);
+        checked.insert(path.as_str());
     }
     for path in paths {
-        if !checked.contains(path) {
+        if !checked.contains(&path) {
             return Err(Issue::MissingSourceRange { path: path.into() });
         }
     }
@@ -313,7 +347,7 @@ fn inspect_case(
         }
         let resolve = |operand: &Operand| match operand {
             Operand::Literal(value) => Some(BoundInteger::literal(*value)),
-            Operand::Reference(reference) => resolve_reference(input, &steps, selected, reference),
+            Operand::Reference(reference) => resolve_reference(&exact, &steps, selected, reference),
         };
         let expected = match (operation, operands.as_slice()) {
             (Operation::Copy, [operand]) => resolve(operand),
@@ -345,18 +379,18 @@ fn inspect_case(
             let found = result.pointer(pointer).and_then(Value::as_i64);
             found.is_none()
                 || found
-                    != resolve_reference(input, &steps, selected, reference)
+                    != resolve_reference(&exact, &steps, selected, reference)
                         .map(|bound| bound.value)
         })
     {
         return Err(Issue::UnboundIntegerResults);
     }
-    if let Some((contract, _)) = selected {
+    if let Some((contract, record)) = selected {
         for (index, (pointer, field)) in contract.outputs.iter().enumerate() {
             let bound = trace
                 .fields
                 .get(pointer)
-                .and_then(|reference| resolve_reference(input, &steps, selected, reference));
+                .and_then(|reference| resolve_reference(&exact, &steps, selected, reference));
             if !bound.is_some_and(|bound| bound.record_outputs & (1 << index) != 0) {
                 return Err(Issue::UnboundRecordOutput {
                     pointer: pointer.clone(),
@@ -373,8 +407,80 @@ fn inspect_case(
                 });
             }
         }
+        // An output-to-record binding without a calculation proves a direct
+        // field value. All other numeric fields require their own declared rule.
+        for (pointer, reference) in &trace.fields {
+            if contract.calculations.contains_key(pointer) {
+                continue;
+            }
+            let Some(field) = contract.outputs.get(pointer) else {
+                return Err(Issue::UnverifiedNumericRule);
+            };
+            let operand = CalculationOperand::Reference(format!("r:{field}"));
+            if result.pointer(pointer) != record.get(field)
+                || !matches_output(reference, &operand, &trace)
+            {
+                return Err(Issue::CalculationMismatch {
+                    pointer: pointer.clone(),
+                });
+            }
+        }
+    } else if let Evidence::Source(rule) = evidence {
+        let arguments: Vec<&RawValue> =
+            serde_json::from_str(input.raw.get()).map_err(|_| Issue::UnverifiedNumericRule)?;
+        if !rule.accepts(&input.value) {
+            return Err(Issue::UnverifiedNumericRule);
+        }
+        if result
+            .as_object()
+            .is_none_or(|values| values.len() != rule.fields.len())
+        {
+            return Err(Issue::SourceResultMismatch);
+        }
+        for (field, expression) in &rule.fields {
+            let value = expression
+                .evaluate(&input.value, &exact, &arguments)
+                .ok_or(Issue::UnverifiedNumericRule)?;
+            if result.get(field).and_then(Value::as_i64) != Some(value.integer) {
+                return Err(Issue::SourceResultMismatch);
+            }
+            let pointer = format!("/{field}");
+            if !trace
+                .fields
+                .get(&pointer)
+                .is_some_and(|reference| matches_output(reference, &expression.witness(), &trace))
+            {
+                return Err(Issue::CalculationMismatch { pointer });
+            }
+            result[field] = value.json();
+        }
+    } else if numeric && matches!(evidence, Evidence::None) {
+        return Err(Issue::UnverifiedNumericRule);
     }
     Ok(())
+}
+
+fn matches_output(reference: &str, expected: &CalculationOperand, trace: &Trace) -> bool {
+    match expected {
+        CalculationOperand::Step(step) => {
+            matches_calculation(reference, step, &trace.steps, &trace.fields)
+        }
+        leaf => {
+            if let CalculationOperand::Reference(expected) = leaf
+                && reference == expected
+            {
+                return true;
+            }
+            reference.strip_prefix("s:").is_some_and(|name| {
+                trace.steps.iter().any(|(id, op, operands, _)| {
+                    id == name
+                        && *op == Operation::Copy
+                        && matches!(operands.as_slice(), [actual]
+                            if matches_operand(actual, leaf, &trace.steps, &trace.fields))
+                })
+            })
+        }
+    }
 }
 
 /// The arithmetic above ensures every referenced step and value is real
@@ -397,22 +503,29 @@ fn matches_calculation(
         && operands
             .iter()
             .zip(&calculation.operands)
-            .all(|(actual, expected)| match (actual, expected) {
-                (Operand::Literal(actual), CalculationOperand::Literal(expected)) => {
-                    actual == expected
-                }
-                (Operand::Reference(actual), CalculationOperand::Reference(expected)) => {
-                    if let Some(pointer) = expected.strip_prefix("o:") {
-                        fields.get(pointer) == Some(actual)
-                    } else {
-                        actual == expected
-                    }
-                }
-                (Operand::Reference(actual), CalculationOperand::Step(expected)) => {
-                    matches_calculation(actual, expected, steps, fields)
-                }
-                _ => false,
-            })
+            .all(|(actual, expected)| matches_operand(actual, expected, steps, fields))
+}
+
+fn matches_operand(
+    actual: &Operand,
+    expected: &CalculationOperand,
+    steps: &[TraceStep],
+    fields: &BTreeMap<String, String>,
+) -> bool {
+    match (actual, expected) {
+        (Operand::Literal(actual), CalculationOperand::Literal(expected)) => actual == expected,
+        (Operand::Reference(actual), CalculationOperand::Reference(expected)) => {
+            if let Some(pointer) = expected.strip_prefix("o:") {
+                fields.get(pointer) == Some(actual)
+            } else {
+                actual == expected
+            }
+        }
+        (Operand::Reference(actual), CalculationOperand::Step(expected)) => {
+            matches_calculation(actual, expected, steps, fields)
+        }
+        _ => false,
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -480,7 +593,7 @@ impl Operation {
         if *self == Self::Copy { 1 } else { 2 }
     }
 
-    fn calculate(&self, left: i64, right: i64) -> Option<i64> {
+    pub(super) fn calculate(&self, left: i64, right: i64) -> Option<i64> {
         match self {
             Self::Copy => None,
             Self::Add => left.checked_add(right),

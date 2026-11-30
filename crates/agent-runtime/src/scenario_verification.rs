@@ -14,6 +14,8 @@ use std::time::Duration;
 
 #[path = "scenario_record.rs"]
 mod record;
+#[path = "scenario_source.rs"]
+mod source;
 #[path = "scenario_trace.rs"]
 mod trace;
 
@@ -32,9 +34,19 @@ const MAX_COMPACT_RANGES_PER_PATH: usize = 2;
 const SOURCE_CHECK_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub(crate) struct ScenarioRequest {
-    inputs: BTreeMap<String, Value>,
-    entry: Option<String>,
+    inputs: BTreeMap<String, ScenarioInput>,
+    entry: Option<EntryPoint>,
     record: Option<Result<record::Contract, ()>>,
+}
+
+struct ScenarioInput {
+    value: Value,
+    raw: Box<RawValue>,
+}
+
+struct EntryPoint {
+    path: String,
+    symbol: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -193,7 +205,15 @@ impl ScenarioRequest {
             if inputs.is_some() {
                 return None;
             }
-            inputs = Some(scenarios.clone().into_iter().collect());
+            let raw = serde_json::from_str::<BTreeMap<String, Box<RawValue>>>(block).ok()?;
+            let decoded = raw
+                .into_iter()
+                .map(|(id, raw)| {
+                    let value = scenarios.get(&id)?.clone();
+                    Some((id, ScenarioInput { value, raw }))
+                })
+                .collect::<Option<BTreeMap<_, _>>>()?;
+            inputs = Some(decoded);
         }
         guidance.push_str(remainder);
         if !["\"cases\"", "\"id\"", "\"result\"", "\"sources\""]
@@ -343,6 +363,30 @@ impl ScenarioRequest {
         } else {
             None
         };
+        let source_rule = reviewed
+            .then(|| {
+                let entry = self
+                    .entry
+                    .as_ref()
+                    .filter(|entry| entry.path.ends_with(".py"))?;
+                let symbol = entry.symbol.as_deref()?;
+                if self.record.is_some()
+                    || cited_sources.get(&entry.path) != Some(&SourceStatus::CurrentRead)
+                {
+                    return None;
+                }
+                let read = observed.get(entry.path.as_str())?.as_ref()?;
+                let text = record::observed_source(read.complete_output?, read.revision)?;
+                source::ReturnRule::parse(&text, symbol)
+            })
+            .flatten();
+        let evidence = if let Some((contract, table)) = required_record.zip(record_table.as_ref()) {
+            trace::Evidence::Record(contract, table)
+        } else if let Some(rule) = &source_rule {
+            trace::Evidence::Source(rule)
+        } else {
+            trace::Evidence::None
+        };
         if reviewed && let (Some(rows), Some(review)) = (&mut rows, review) {
             if let Value::Object(review) = review {
                 let covered = |path: &str, start, end| {
@@ -358,7 +402,7 @@ impl ScenarioRequest {
                     raw_cases(answer),
                     review,
                     covered,
-                    required_record.zip(record_table.as_ref()),
+                    evidence,
                 ) {
                     findings.push(Finding::ScenarioTrace { id, detail });
                 }
@@ -367,9 +411,8 @@ impl ScenarioRequest {
                         .values()
                         .all(|status| *status == SourceStatus::CurrentRead)
                 {
-                    // Emit the values proved by the integer trace. The
-                    // ordinary public projection still strips review data
-                    // from an unconfirmed reply without changing its values.
+                    // A numeric projection is allowed only after checking
+                    // the result against its source or declared contract.
                     delivery_text = Some(serde_json::json!({"cases": rows}).to_string());
                 }
             } else {
@@ -392,6 +435,7 @@ impl ScenarioRequest {
         let draft =
             public_scenario_answer(answer).and_then(|public| serde_json::from_str(&public).ok());
         let arithmetic_needed = self.record.is_some()
+            || source_rule.is_some()
             || rows
                 .as_ref()
                 .is_none_or(|rows| rows.iter().any(|r| trace::has_numeric_result(&r["result"])));
@@ -499,11 +543,11 @@ impl ScenarioRequest {
             }
         }
         if let Some(entry) = &self.entry
-            && !case_paths.contains(entry.as_str())
+            && !case_paths.contains(entry.path.as_str())
         {
             findings.push(Finding::MissingEntrySource {
                 id: id.into(),
-                path: entry.clone(),
+                path: entry.path.clone(),
             });
         }
     }
@@ -748,8 +792,8 @@ fn valid_citation(path: &str) -> bool {
             .all(|part| !part.is_empty() && part.trim() == part && !part.ends_with('.'))
 }
 
-fn named_entry(instruction: &str) -> Option<String> {
-    let mut paths = instruction
+fn named_entry(instruction: &str) -> Option<EntryPoint> {
+    let mut entries = instruction
         .split('`')
         .skip(1)
         .step_by(2)
@@ -760,10 +804,22 @@ fn named_entry(instruction: &str) -> Option<String> {
                 && valid_citation(path)
                 && !symbol.is_empty()
                 && symbol.chars().all(|ch| ch.is_alphanumeric() || ch == '_'))
-            .then_some(path)
+            .then_some((path, symbol))
         });
-    let entry = paths.next()?;
-    paths.all(|path| path == entry).then(|| entry.into())
+    let (path, first_symbol) = entries.next()?;
+    let mut symbol = Some(first_symbol.to_owned());
+    for (other_path, other_symbol) in entries {
+        if other_path != path {
+            return None;
+        }
+        if other_symbol != first_symbol {
+            symbol = None;
+        }
+    }
+    Some(EntryPoint {
+        path: path.to_owned(),
+        symbol,
+    })
 }
 
 /// Project the public scenario schema from a structured model candidate.
@@ -995,14 +1051,20 @@ mod tests {
             request.inputs.into_keys().collect::<Vec<_>>(),
             ["far", "near"]
         );
-        assert_eq!(request.entry.as_deref(), Some("src/entry.rs"));
+        assert_eq!(
+            request.entry.as_ref().map(|entry| entry.path.as_str()),
+            Some("src/entry.rs")
+        );
         let ambiguous = format!("```json\n{{\"other\":[0]}}\n```\n{INSTRUCTION}");
         assert!(ScenarioRequest::from_instruction(&ambiguous).is_none());
         let (input, schema) = INSTRUCTION.rsplit_once('\n').unwrap();
         let reordered = format!("{schema}\n{input}");
         let request = ScenarioRequest::from_instruction(&reordered).unwrap();
         assert_eq!(request.inputs.keys().collect::<Vec<_>>(), ["far", "near"]);
-        assert_eq!(request.entry.as_deref(), Some("src/entry.rs"));
+        assert_eq!(
+            request.entry.as_ref().map(|entry| entry.path.as_str()),
+            Some("src/entry.rs")
+        );
         let ambiguous = format!("{reordered}\n```json\n{{\"other\":[0]}}\n```");
         assert!(ScenarioRequest::from_instruction(&ambiguous).is_none());
         let only_data = "```json\n{\"sample\": [\"cases\",\"id\",\"result\",\"sources\"]}\n```";
@@ -1337,72 +1399,135 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn binds_numeric_result_spellings_without_rounding_fractions() {
-        let request = ScenarioRequest::from_instruction(concat!(
-            "Trace 'src/entry.rs: estimate'.\n",
-            "```json\n{\"line\":[10]}\n```\n",
-            "Return \"cases\" with \"id\", \"result\" and \"sources\"."
-        ))
-        .unwrap();
+    fn complete_read(path: &str, source: &str) -> (TurnFrame, String) {
+        let digest = agent_contracts::ContentDigest::sha256_bytes(source.as_bytes()).to_string();
         let mut frame = TurnFrame::default();
-        read(&mut frame, "src/entry.rs", "v2", true);
-        let candidate = |number: &str, proof| {
-            let mut answer = json!({
-                "cases":[{"id":"line", "result":{"amount":["TOKEN"]}, "sources":["src/entry.rs"]}],
-                "review":{"line":{"branch":"doubles the quantity", "lines":[["src/entry.rs",1,1]]}},
-            });
-            if proof {
-                let review = &mut answer["review"]["line"];
-                review["input"] = json!([10]);
-                review["steps"] = json!([["amount", "mul", ["i:/0", 2], 20]]);
-                review["fields"] = json!({"/amount/0":"s:amount"});
-            }
-            answer.to_string().replace("\"TOKEN\"", number)
+        read(&mut frame, path, &digest, true);
+        let TurnFrameStep::ToolResult { output, .. } = frame.steps.last_mut().unwrap() else {
+            unreachable!()
         };
-
-        for spelling in ["20", "20.0", "2e1"] {
-            let answer = candidate(spelling, true);
-            let verified = request
-                .verify_reviewed(&answer, &frame.steps, Some(&Oracle))
-                .await;
-            assert!(
-                !verified.has_blockers(),
-                "{spelling}: {:?}",
-                verified.findings
-            );
-            assert!(verified.delivery_text().unwrap().contains("[20]"));
-            assert!(
-                public_scenario_answer(&answer)
-                    .unwrap()
-                    .contains(&format!("[{spelling}]"))
-            );
+        output.metadata = json!({
+            "path":path, "revision":digest, "covers_file":true,
+            "start_line":1, "end_line":source.lines().count(), "line_count":source.lines().count(),
+            "bytes":source.len(), "line_ending":"lf", "eof":"lf",
+        });
+        output.model_content = format!("file={path:?} revision={digest}");
+        for (index, line) in source.lines().enumerate() {
+            output
+                .model_content
+                .push_str(&format!("\n{:>6} | {line}", index + 1));
         }
-        for (spelling, proof, expected) in [
-            ("999", false, "input_mismatch"),
-            ("999.0", false, "input_mismatch"),
-            ("9.99e2", true, "unbound_integer_results"),
-            ("20.0000000000000001", true, "unsupported_numeric_result"),
-            ("20.5", true, "unsupported_numeric_result"),
-            ("9223372036854775808.0", true, "unsupported_numeric_result"),
-            ("1e-400", true, "unsupported_numeric_result"),
+        (frame, digest)
+    }
+
+    #[tokio::test]
+    async fn binds_arithmetic_to_verified_source_and_preserves_return_type() {
+        const PATH: &str = "maths/entry.py";
+        struct SourceOracle(String);
+        #[async_trait::async_trait]
+        impl ResourceVersionOracle for SourceOracle {
+            async fn revision(&self, path: &str) -> AgentResult<Option<String>> {
+                assert_eq!(path, PATH);
+                Ok(Some(self.0.clone()))
+            }
+        }
+
+        for (source, input) in [
+            ("def amount(q):\n    return {'amount': q * 2}\n", "10"),
+            ("def amount(q):\n    return {'amount': q * 2.0}\n", "10"),
+            (
+                "def amount(q):\n    return {'amount': int(q) * 2}\n",
+                "10.0",
+            ),
         ] {
-            let answer = candidate(spelling, proof);
-            let verified = request
-                .verify_reviewed(&answer, &frame.steps, Some(&Oracle))
-                .await;
-            assert!(verified.delivery_text().is_none());
-            assert_eq!(
-                verified.diagnostic_codes(),
-                BTreeMap::from([(expected.into(), 1)]),
-                "{spelling}: {:?}",
-                verified.findings
-            );
+            let (frame, digest) = complete_read(PATH, source);
+            let oracle = SourceOracle(digest);
+            let tick = char::from(96);
+            let request = ScenarioRequest::from_instruction(&format!(
+                "Trace {tick}{PATH}: amount{tick}.\n{tick}{tick}{tick}json\n{{\"line\":[{input}]}}\n{tick}{tick}{tick}\n\
+                 Return \"cases\" with \"id\", \"result\" and \"sources\"."
+            )).unwrap();
+            let candidate = |number: &str, operation: &str, expected: i64, proof: bool| {
+                let mut answer = json!({
+                    "cases":[{"id":"line", "result":{"amount":"TOKEN"}, "sources":[PATH]}],
+                    "review":{"line":{"branch":"amount calculation", "lines":[[PATH,1,2]]}},
+                });
+                if proof {
+                    let review = &mut answer["review"]["line"];
+                    review["input"] = serde_json::from_str(&format!("[{input}]")).unwrap();
+                    review["steps"] = json!([["amount", operation, ["i:/0", 2], expected]]);
+                    review["fields"] = json!({"/amount":"s:amount"});
+                }
+                answer.to_string().replace("\"TOKEN\"", number)
+            };
+
+            for spelling in ["20", "20.0", "2e1"] {
+                let answer = candidate(spelling, "mul", 20, true);
+                let verified = request
+                    .verify_reviewed(&answer, &frame.steps, Some(&oracle))
+                    .await;
+                assert!(
+                    !verified.has_blockers(),
+                    "{spelling}: {:?}",
+                    verified.findings
+                );
+                let public: Value =
+                    serde_json::from_str(verified.delivery_text().unwrap()).unwrap();
+                let value = &public["cases"][0]["result"]["amount"];
+                assert_eq!(
+                    value,
+                    &if source.contains("2.0") {
+                        json!(20.0)
+                    } else {
+                        json!(20)
+                    }
+                );
+                assert!(
+                    public_scenario_answer(&answer)
+                        .unwrap()
+                        .contains(&format!(":{spelling}"))
+                );
+            }
+
+            for (spelling, op, result, proof, expected) in [
+                ("999", "mul", 20, false, "input_mismatch"),
+                ("999.0", "mul", 20, false, "input_mismatch"),
+                ("9.99e2", "mul", 20, true, "unbound_integer_results"),
+                (
+                    "20.0000000000000001",
+                    "mul",
+                    20,
+                    true,
+                    "unsupported_numeric_result",
+                ),
+                ("20.5", "mul", 20, true, "unsupported_numeric_result"),
+                (
+                    "9223372036854775808.0",
+                    "mul",
+                    20,
+                    true,
+                    "unsupported_numeric_result",
+                ),
+                ("1e-400", "mul", 20, true, "unsupported_numeric_result"),
+                ("12", "add", 12, true, "source_result_mismatch"),
+            ] {
+                let answer = candidate(spelling, op, result, proof);
+                let verified = request
+                    .verify_reviewed(&answer, &frame.steps, Some(&oracle))
+                    .await;
+                assert!(verified.delivery_text().is_none());
+                assert_eq!(
+                    verified.diagnostic_codes(),
+                    BTreeMap::from([(expected.into(), 1)]),
+                    "{spelling}: {:?}",
+                    verified.findings
+                );
+            }
         }
     }
 
     #[tokio::test]
-    async fn checks_held_out_integer_trace_ranges_and_early_return_before_delivery() {
+    async fn checks_integer_trace_consistency_and_ranges_without_a_source_rule() {
         let request = ScenarioRequest::from_instruction(concat!(
             "Trace `src/entry.rs: estimate`.\n",
             "```json\n{\"bulk\":[4],\"empty\":[0]}\n```\n",
@@ -1438,9 +1563,15 @@ mod tests {
         let check = request
             .verify_reviewed(&answer.to_string(), &frame.steps, Some(&Oracle))
             .await;
-        assert!(!check.has_blockers(), "{:?}", check.findings);
+        let unverified = Finding::ScenarioTrace {
+            id: "bulk".into(),
+            detail: trace::Issue::UnverifiedNumericRule,
+        };
+        assert_eq!(check.findings, [unverified]);
+        assert!(check.delivery_text().is_none());
         assert_eq!(
-            serde_json::from_str::<Value>(check.delivery_text().unwrap()).unwrap(),
+            serde_json::from_str::<Value>(&public_scenario_answer(&answer.to_string()).unwrap())
+                .unwrap(),
             json!({"cases": answer["cases"]})
         );
 

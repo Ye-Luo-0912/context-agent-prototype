@@ -342,7 +342,16 @@ def check_delivery(probe, fixture, result, events, packets, child_sources):
         require(not result["qualified"], "unreviewed deliberately incomplete answer earned a pass")
     else:
         require(scheduled and charged and reviewed, "review did not reach the final model request")
-        require(result["native_review_confirmed"], "native scenario review did not confirm the final reply")
+        if fixture is CASES[0]:
+            # This general program has no machine-readable numeric rule.
+            # Its public answer still earns an independent business grade.
+            checked = [row["event"] for row in events if row["event"]["type"] == "scenario_review_checked"]
+            require(not result["native_review_confirmed"] and any(
+                event["after_review"] and event["findings"].get("unverified_numeric_rule")
+                for event in checked
+            ), "the ordinary program's numeric witness was treated as source proof")
+        else:
+            require(result["native_review_confirmed"], "native scenario review did not confirm the final reply")
         require(result["delivery"] == "observed" and result["scenarios_passed"] == len(fixture.expected),
                 "reviewed final answer failed native delivery or independent scoring")
     if probe.bad_trace:

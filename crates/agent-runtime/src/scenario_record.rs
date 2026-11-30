@@ -230,7 +230,7 @@ fn early_result(value: &Value) -> bool {
     value.is_object() && value.to_string().len() <= 1024
 }
 
-fn observed_source(output: &ToolOutput, revision: &str) -> Option<String> {
+pub(super) fn observed_source(output: &ToolOutput, revision: &str) -> Option<String> {
     let count = output.metadata["line_count"].as_u64()?;
     let bytes = output.metadata["bytes"].as_u64()?;
     if !(1..=MAX_SOURCE_LINES).contains(&count)
