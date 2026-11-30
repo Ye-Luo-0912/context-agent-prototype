@@ -2481,6 +2481,9 @@ public sealed partial class MainWindowViewModel
     }
 
 
+    /// <summary>探针用：走与发送按钮完全相同的提交路径。</summary>
+    internal Task SubmitForProbeAsync() => SubmitAsync();
+
     private async Task SubmitAsync()
     {
         var connection = _connection;

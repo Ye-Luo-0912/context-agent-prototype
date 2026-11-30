@@ -2331,6 +2331,45 @@ public partial class MainWindow : Window
                 result = close is not null ? "PASS 设置页：整页打开，关闭按钮存在" : "FAIL 设置页未打开";
                 code = close is not null ? 0 : 1;
             }
+            else if (probe == "long-conversation")
+            {
+                // 真实长会话：用发送路径连续提交，看宿主会不会真的发压缩事件。
+                var deadline = DateTime.UtcNow.AddSeconds(40);
+                while (!viewModel.IsConnected && DateTime.UtcNow < deadline)
+                {
+                    await Task.Delay(300).ConfigureAwait(true);
+                }
+                if (!viewModel.IsConnected)
+                {
+                    result = "SKIP 未连接宿主，无法验证压缩";
+                    code = 2;
+                }
+                else
+                {
+                    var compactionsBefore = viewModel.CompactionVisibilityText;
+                    for (var round = 1; round <= 6; round++)
+                    {
+                        viewModel.GoalInput = $"第 {round} 轮：请用三句话说明当前项目里的 notes.md 与本轮目标的关系，并列出你读到的文件。";
+                        await viewModel.SubmitForProbeAsync().ConfigureAwait(true);
+                        var wait = DateTime.UtcNow.AddSeconds(45);
+                        while (viewModel.TurnRunning && DateTime.UtcNow < wait)
+                        {
+                            await Task.Delay(400).ConfigureAwait(true);
+                        }
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        if (viewModel.CompactionVisibilityText != compactionsBefore)
+                        {
+                            break;
+                        }
+                    }
+                    var after = viewModel.CompactionVisibilityText;
+                    var changed = after != compactionsBefore;
+                    result = changed
+                        ? $"PASS 压缩已发生：{after}"
+                        : $"SKIP 6 轮后仍未收到压缩事件（{after}）";
+                    code = changed ? 0 : 2;
+                }
+            }
             else if (probe == "artifact-view")
             {
                 // 供截图：工件页带行号 + 底部分页条。
