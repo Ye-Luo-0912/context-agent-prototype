@@ -124,6 +124,22 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 上下文阈值：≥80% 才提示，且不声称会自动压缩。
+        var pressureVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        pressureVm.ApplyModelIdentity("m", 1000);
+        pressureVm.ApplyModelUsageForTests(500, 10, 0);
+        var calm = !pressureVm.IsContextNearLimit && pressureVm.ContextPressureText.Length == 0;
+        pressureVm.ApplyModelUsageForTests(850, 10, 0);
+        var near = pressureVm.IsContextNearLimit
+            && pressureVm.ContextPressureText.Contains("接近上下文窗口上限", StringComparison.Ordinal)
+            && pressureVm.ContextPressureText.Contains("不会自动压缩", StringComparison.Ordinal);
+        ReleaseViewModel(pressureVm);
+        report.Expect(
+            "上下文阈值-接近上限提示",
+            calm && near,
+            "50% 不提示；85% 提示接近上限并说明不会自动压缩",
+            $"50% 提示={!calm}，85% 提示={near}");
+
         // 回合耗时与首字：本机三个时间点。
         var timingVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var noTurn = timingVm.TurnTimingText;

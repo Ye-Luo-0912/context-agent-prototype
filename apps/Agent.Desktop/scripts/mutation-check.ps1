@@ -228,6 +228,13 @@ $mutations = @(
         期望失败 = '回合耗时-首字与总计'
     }
     [pscustomobject]@{
+        名称 = '上下文阈值'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '    public bool IsContextNearLimit => ContextWindowPercent is >= 80;'
+        改成 = '    public bool IsContextNearLimit => ContextWindowPercent is >= 99;'
+        期望失败 = '上下文阈值-接近上限提示'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

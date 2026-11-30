@@ -2060,8 +2060,9 @@
                     <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
                       <TextBlock Text="上下文用量" FontSize="10" Foreground="{StaticResource TextMuted}" />
                       <TextBlock Grid.Column="1" Text="{Binding ContextUsageText}" FontSize="10"
-                                 Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                                 Foreground="{Binding ContextUsageBrush}" TextWrapping="Wrap" />
                     </Grid>
+                                        <TextBlock Text="{Binding ContextPressureText}" FontSize="9.5" Margin="100,0,0,0"                                                    Foreground="{StaticResource StateWarningBright}" TextWrapping="Wrap"                                                    IsVisible="{Binding IsContextNearLimit}"                                                    AutomationProperties.AutomationId="context-pressure" />
                     <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
                       <TextBlock Text="存储背压" FontSize="10" Foreground="{StaticResource TextMuted}" />
                       <TextBlock Grid.Column="1" Text="{Binding BackpressureValue}" FontSize="10"

@@ -1633,7 +1633,28 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         Raise(nameof(ModelBadgeText));
         Raise(nameof(ModelBadgeTip));
         Raise(nameof(ContextUsageText));
+        Raise(nameof(IsContextNearLimit));
+        Raise(nameof(ContextPressureText));
+        Raise(nameof(ContextUsageBrush));
     }
+
+    /// <summary>本轮上下文占窗口的比例（没有窗口或没有计量时为空）。</summary>
+    private double? ContextWindowPercent => _modelContextWindow is { } window && window > 0 && _hasRoundUsage
+        ? _lastRoundInputTokens * 100.0 / window
+        : null;
+
+    /// <summary>≥80% 视为「接近上限」：只提示，不声称会自动压缩。</summary>
+    public bool IsContextNearLimit => ContextWindowPercent is >= 80;
+
+    /// <summary>接近上限时的说明；平时为空。</summary>
+    public string ContextPressureText => IsContextNearLimit
+        ? $"接近上下文窗口上限（本轮占 {ContextWindowPercent:0.#}%）：建议先收敛任务或换新对话；本机不会自动压缩。"
+        : string.Empty;
+
+    /// <summary>用量文字的颜色：接近上限用警示色。</summary>
+    public Avalonia.Media.IBrush ContextUsageBrush => IsContextNearLimit
+        ? StatusPalette.Warning
+        : StatusPalette.Muted;
 
     /// <summary>自检用：喂一条模型用量事实（正常路径由事件驱动）。</summary>
     internal void ApplyModelUsageForTests(ulong input, ulong output, ulong cached)
@@ -1746,6 +1767,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         CostSummaryText = "成本账目：暂无模型调用。";
         _hasRoundUsage = false;
         Raise(nameof(ContextUsageText));
+        Raise(nameof(IsContextNearLimit));
+        Raise(nameof(ContextPressureText));
+        Raise(nameof(ContextUsageBrush));
     }
 
 
