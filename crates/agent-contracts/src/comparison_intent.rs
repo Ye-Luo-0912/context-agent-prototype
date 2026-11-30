@@ -1,5 +1,5 @@
 use super::{ComparisonCase, ComparisonObservation, NODE_COMPARISON_CANONICAL_REVISION};
-use crate::{ContentDigest, schema_profile::number_in_binary64_domain};
+use crate::{ArgumentDigest, ContentDigest, schema_profile::number_in_binary64_domain};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -92,24 +92,35 @@ pub fn declared_example_status(
         return ExampleStatus::Unconfirmed;
     }
     let mut expected = None;
-    let canonical = row.recipe.recipe_id == "node.compare"
+    let signed_zero = row.recipe.recipe_id == "node.compare"
         && row.recipe.recipe_revision == NODE_COMPARISON_CANONICAL_REVISION;
+    let legacy_jcs =
+        row.recipe.recipe_id == "node.compare" && row.recipe.recipe_revision == "node-compare-v7";
     let mut consider = |case: Example| {
         if case.module != module || case.export != export {
             return true;
         }
-        let input = if canonical {
+        let input = if signed_zero || legacy_jcs {
             if !case.args.iter().all(admissible_number_values)
                 || !admissible_number_values(&case.expected)
             {
                 return true;
             }
-            ComparisonCase::node_input_digest(module, export, &case.args)
+            if signed_zero {
+                ComparisonCase::node_input_digest(module, export, &case.args)
+            } else {
+                let old = ArgumentDigest::from_json(&json!([module, export, case.args]));
+                ContentDigest::from_bytes(*old.as_bytes())
+            }
         } else {
             legacy_input_digest(module, export, &case.args)
         };
         if input == row.case.input {
-            let digest = ComparisonCase::node_value_digest(&case.expected);
+            let digest = if signed_zero {
+                ComparisonCase::node_value_digest(&case.expected)
+            } else {
+                ContentDigest::from_bytes(*ArgumentDigest::from_json(&case.expected).as_bytes())
+            };
             if expected.is_some_and(|old| old != digest) {
                 return false;
             }

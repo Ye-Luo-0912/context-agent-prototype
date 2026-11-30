@@ -71,7 +71,7 @@ fn encode_cases(
     let original = cases.to_string();
     let original_len = original.len();
     let data = if original_len <= MAX_CASE_BYTES && recipe.uses_project_baseline() {
-        agent_contracts::jcs_serialize(cases)
+        agent_contracts::ComparisonCase::node_case_json(cases)
             .map_err(|error| AgentError::InvalidRequest(error.to_string()))?
     } else {
         original

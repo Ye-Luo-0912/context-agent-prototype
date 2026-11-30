@@ -13,7 +13,10 @@ async def run(binary, output):
     output.mkdir(parents=True)
     project = output / "project"
     project.mkdir()
-    (project / "billing.cjs").write_text("exports.amount = (value) => value * 2;\n", encoding="utf-8")
+    (project / "billing.cjs").write_text(
+        "exports.amount = value => value * 2;\n"
+        "exports.echo = value => ({values: [value]});\n", encoding="utf-8"
+    )
     (project / "package.json").write_text('{"name":"input-binding","scripts":{"test":"node --test"}}', encoding="utf-8")
     owner, recipes = await ordinary_project(binary, output, project, timeout_secs=100)
     assert "node.compare" in recipes, recipes
@@ -24,10 +27,16 @@ async def run(binary, output):
              "args": [inp], "expected": expected}
         ]})
 
+    signed_zeros = ("verify_run", {"recipe_id": "node.compare", "cases": [
+        {"module": "billing.cjs", "export": "echo", "mode": "change",
+         "args": [zero], "expected": {"values": [zero]}}
+        for zero in (0, -0.0)
+    ]})
+
     # Different inputs stay distinct. Spellings of the same Node number can
     # use the same receipt, both in the arguments and in the assertion.
     plans = {"repair": ([check(10, 10), check(12, 12), check(11, 11), check(9, 18),
-                         check(10.0, 20), check(11, 22.0)],
+                         check(10.0, 20), check(11, 22.0), signed_zeros],
                         "The original and current outputs were measured. Input 12 still needs review.")}
     with local_model(plans) as (model, endpoint):
         env = {**owner, **provider_environment(endpoint, "local-model")}
@@ -43,7 +52,7 @@ async def run(binary, output):
     measured = [event for event in events if event["type"] == "tool_finished"
                 and event["output"]["tool_name"] == "verify.run"]
     write_json(output / "review.json", review)
-    assert len(measured) == 6, measured
+    assert len(measured) == 7, measured
     cases = review["case_checks"]
     dig = lambda value: sha256(str(value).encode()).hexdigest()
     by_expected = {row["case"]["expected"]: row for row in cases}
@@ -59,6 +68,14 @@ async def run(binary, output):
         assert old["reassessed_by"]["operation_id"] == current["operation_id"] != old["operation_id"], cases
         assert old["declared_example"] == declared and not old["needs_recheck"], old
     assert other["needs_recheck"] and not other.get("reassessed_by"), other
+    positive, negative = [row for row in cases if row["case"]["target"] == "billing.cjs/echo"]
+    assert positive["case"]["input"] != negative["case"]["input"]
+    for row, value in zip((positive, negative), ("0", "-0"), strict=True):
+        expected = sha256(('{"values":[' + value + ']}').encode()).hexdigest()
+        body = row["case"]
+        assert body["outcome"] == "passed" and row["baseline"] and row["source"]
+        assert body["expected"] == body["original_observed"] == body["observed"] == expected
+
     audit = repair_trace(result["events"], review, set())
     assert len(audit["reassessed_against_original"]) == 2, audit
     assert len(audit["unresolved"]) == 1 and ',[12],12]' in audit["unresolved"][0], audit
@@ -68,6 +85,7 @@ async def run(binary, output):
         "previous_wrong_assertion_remeasured": 2,
         "numeric_spellings_share_node_receipts": True,
         "different_input_retained": True,
+        "signed_zero_inputs_and_results_distinct": True,
         "local_model_calls": model["calls"],
     })
 

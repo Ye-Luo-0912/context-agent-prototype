@@ -41,17 +41,26 @@ impl std::error::Error for JcsError {}
 
 /// 把 JSON 值写成 RFC 8785 规范字节（UTF-8 文本）。
 pub fn serialize(value: &Value) -> Result<String, JcsError> {
+    serialize_with_zero_sign(value, false)
+}
+
+/// The Node verifier uses the canonical key order and number spellings
+/// with a distinct representation of the observable ECMAScript negative zero.
+pub(crate) fn serialize_with_zero_sign(
+    value: &Value,
+    preserve_zero_sign: bool,
+) -> Result<String, JcsError> {
     let mut out = String::new();
-    write_value(&mut out, value)?;
+    write_value(&mut out, value, preserve_zero_sign)?;
     Ok(out)
 }
 
-fn write_value(out: &mut String, value: &Value) -> Result<(), JcsError> {
+fn write_value(out: &mut String, value: &Value, preserve_zero_sign: bool) -> Result<(), JcsError> {
     match value {
         Value::Null => out.push_str("null"),
         Value::Bool(true) => out.push_str("true"),
         Value::Bool(false) => out.push_str("false"),
-        Value::Number(number) => write_number(out, number)?,
+        Value::Number(number) => write_number(out, number, preserve_zero_sign)?,
         Value::String(text) => write_string(out, text),
         Value::Array(items) => {
             out.push('[');
@@ -59,16 +68,20 @@ fn write_value(out: &mut String, value: &Value) -> Result<(), JcsError> {
                 if index > 0 {
                     out.push(',');
                 }
-                write_value(out, item)?;
+                write_value(out, item, preserve_zero_sign)?;
             }
             out.push(']');
         }
-        Value::Object(object) => write_object(out, object)?,
+        Value::Object(object) => write_object(out, object, preserve_zero_sign)?,
     }
     Ok(())
 }
 
-fn write_object(out: &mut String, object: &Map<String, Value>) -> Result<(), JcsError> {
+fn write_object(
+    out: &mut String,
+    object: &Map<String, Value>,
+    preserve_zero_sign: bool,
+) -> Result<(), JcsError> {
     let mut keys: Vec<&String> = object.keys().collect();
     keys.sort_by(|left, right| left.encode_utf16().cmp(right.encode_utf16()));
     out.push('{');
@@ -78,7 +91,7 @@ fn write_object(out: &mut String, object: &Map<String, Value>) -> Result<(), Jcs
         }
         write_string(out, key);
         out.push(':');
-        write_value(out, &object[key])?;
+        write_value(out, &object[key], preserve_zero_sign)?;
     }
     out.push('}');
     Ok(())
@@ -111,14 +124,22 @@ fn hex_digit(nibble: u8) -> char {
     char::from(b"0123456789abcdef"[nibble as usize])
 }
 
-fn write_number(out: &mut String, number: &Number) -> Result<(), JcsError> {
+fn write_number(
+    out: &mut String,
+    number: &Number,
+    preserve_zero_sign: bool,
+) -> Result<(), JcsError> {
     let Some(value) = number.as_f64() else {
         return Err(JcsError::new("JSON number is not an IEEE 754 double"));
     };
     if !value.is_finite() {
         return Err(JcsError::new("NaN and Infinity are not permitted in JCS"));
     }
-    out.push_str(&es_number_to_string(value));
+    if preserve_zero_sign && value == 0.0 && value.is_sign_negative() {
+        out.push_str("-0");
+    } else {
+        out.push_str(&es_number_to_string(value));
+    }
     Ok(())
 }
 

@@ -1,6 +1,6 @@
 //! Per-input measurements made by a registered verifier. These observations
 //! do not authorize execution, certify a user requirement or close a task.
-use crate::{ArgumentDigest, ContentDigest, VerificationProbe};
+use crate::{ContentDigest, JcsError, VerificationProbe};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -9,7 +9,7 @@ mod intent;
 pub use intent::{ExampleStatus, declared_example_status};
 
 pub const MAX_COMPARISON_CASES: usize = 12;
-pub const NODE_COMPARISON_CANONICAL_REVISION: &str = "node-compare-v7";
+pub const NODE_COMPARISON_CANONICAL_REVISION: &str = "node-compare-v8";
 const MAX_RECORDED_CASES: usize = 48;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,7 +27,7 @@ pub struct ComparisonCase {
     pub target: String,
     pub mode: String,
     pub expected: Option<ContentDigest>,
-    /// JCS digest of the actual JSON return value, independent of the chosen assertion.
+    /// Digest of the measured JSON return value in the recipe's canonical form.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub observed: Option<ContentDigest>,
     /// Observed return for the same input on the sealed Task baseline.
@@ -46,9 +46,14 @@ impl ComparisonCase {
         Self::node_value_digest(&json!([module, export, args]))
     }
 
-    /// Same JSON canonicalization used by the Node receipt producer.
+    /// Canonical bytes used for Node execution and both measured receipts.
+    pub fn node_case_json(value: &Value) -> Result<String, JcsError> {
+        crate::jcs::serialize_with_zero_sign(value, true)
+    }
+
     pub fn node_value_digest(value: &Value) -> ContentDigest {
-        ContentDigest::from_bytes(*ArgumentDigest::from_json(value).as_bytes())
+        let encoded = Self::node_case_json(value).expect("JSON values have finite numbers");
+        ContentDigest::sha256_bytes(encoded.as_bytes())
     }
 
     pub fn is_valid(&self) -> bool {

@@ -7,6 +7,7 @@ const {MessageChannel, Worker} = require("node:worker_threads");
 const fs = require("node:fs");
 
 function canonical(value) {
+  if (Object.is(value, -0)) return "-0";
   if (Array.isArray(value)) return "["+value.map(canonical).join(",")+"]";
   if (value !== null && typeof value === "object") {
     return "{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+canonical(value[k])).join(",")+"}";
@@ -20,6 +21,8 @@ async function measure({module, export: name, args}) {
   const {pathToFileURL} = require("node:url");
   const stringify = JSON.stringify.bind(JSON);
   const parse = JSON.parse.bind(JSON);
+  const is = Object.is.bind(Object);
+  const rawJSON = JSON.rawJSON?.bind(JSON);
   const asText = String;
   const byteLength = Buffer.byteLength.bind(Buffer);
   const own = Object.hasOwn.bind(Object);
@@ -45,6 +48,10 @@ async function measure({module, export: name, args}) {
       if (typeof item === "function" || typeof item === "undefined" || typeof item === "symbol"
           || (typeof item === "number" && !Number.isFinite(item))) {
         throw new Error("result must be JSON data or a top-level undefined");
+      }
+      if (is(item, -0)) {
+        if (!rawJSON) throw new Error("measuring negative zero requires Node JSON.rawJSON support");
+        return rawJSON("-0");
       }
       return item;
     });
@@ -119,7 +126,7 @@ function checkCases(rows) {
 
 function resultText(result) {
   if (result.kind === "error") return "error: " + result.message;
-  return result.kind === "undefined" ? "undefined" : JSON.stringify(result.value);
+  return result.kind === "undefined" ? "undefined" : canonical(result.value);
 }
 
 async function compare() {
@@ -151,7 +158,7 @@ async function compare() {
     if (row.mode !== "observe") assertions++;
     if (row.mode !== "observe" && !matched) failures++;
     outcomes.push(row.mode === "observe" ? "O" : expected.kind === "error" ? "I" : matched ? "P" : "F");
-    detail.push(`${outcome} ${row.mode} ${row.module}/${row.export} args=${JSON.stringify(row.args).slice(0, 220)} original_or_expected=${resultText(expected).slice(0, 280)} current=${resultText(actual).slice(0, 280)}${row.mode === "change" && baseline ? " original_observed=" + resultText(prior).slice(0, 280) : ""}`);
+    detail.push(`${outcome} ${row.mode} ${row.module}/${row.export} args=${canonical(row.args).slice(0, 220)} original_or_expected=${resultText(expected).slice(0, 280)} current=${resultText(actual).slice(0, 280)}${row.mode === "change" && baseline ? " original_observed=" + resultText(prior).slice(0, 280) : ""}`);
   }
   if (receipt) {
     emit("CASE RECEIPT " + receipt + " " + outcomes.join(""));

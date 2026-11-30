@@ -304,7 +304,9 @@ impl VerificationRecipe {
         let expected = match self.revision.as_str() {
             "node-compare-v4" => NODE_COMPARISON_V4_SHA256,
             "node-compare-v5" => "2e6ec44ae2c338495e04f7e506e4b909a79f884ba63127db9615d57e981df386",
-            "node-compare-v6" => "4c981502e3dc56a4e2752c56b44deecd6f8170904ba1a5a7c68bd0111f94d412",
+            "node-compare-v6" | "node-compare-v7" => {
+                "4c981502e3dc56a4e2752c56b44deecd6f8170904ba1a5a7c68bd0111f94d412"
+            }
             _ => return,
         };
         let Some(script) = self.argv.last() else {
@@ -1707,16 +1709,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn migrates_only_the_packaged_v6_node_comparison() {
-        let Some(current) = VerificationRecipe::node_comparison() else {
+    fn rejects_a_relabeled_node_driver_as_a_migration_source() {
+        let Some(mut previous) = VerificationRecipe::node_comparison() else {
             return;
         };
-        let mut previous = current.clone();
-        previous.revision = "node-compare-v6".into();
-        let migrated = VerificationRecipes::new(vec![previous.clone()]).unwrap();
-        assert_eq!(migrated.get(NODE_COMPARISON_ID), Some(&current));
-
-        previous.description.push_str(" Custom profile.");
+        previous.revision = "node-compare-v7".into();
         let custom = VerificationRecipes::new(vec![previous.clone()]).unwrap();
         assert_eq!(custom.get(NODE_COMPARISON_ID), Some(&previous));
         assert!(
