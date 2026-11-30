@@ -197,6 +197,7 @@ public sealed record Route
     public static Route WorkSubscribeRoute() => new() { Namespace = WorkNamespace, Operation = WorkSubscribe };
     public static Route WorkTaskDetailRoute() => new() { Namespace = WorkNamespace, Operation = WorkTaskDetail };
     public static Route WorkTaskVerificationRoute() => new() { Namespace = WorkNamespace, Operation = WorkTaskVerification };
+    public static Route WorkTaskVerificationV2Route() => new() { Namespace = WorkNamespace, Operation = "task_verification_v2" };
     public static Route WorkTaskCompletionRoute() => new() { Namespace = WorkNamespace, Operation = WorkTaskCompletion };
     public static Route WorkChangesRoute() => new() { Namespace = WorkNamespace, Operation = WorkChanges };
     public static Route WorkArtifactRoute() => new() { Namespace = WorkNamespace, Operation = WorkArtifact };

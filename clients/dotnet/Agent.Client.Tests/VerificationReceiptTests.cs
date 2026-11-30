@@ -36,6 +36,26 @@ public sealed class VerificationReceiptTests
     }
 
     [Fact]
+    public void The_desktop_preserves_required_items_without_a_recipe_observation()
+    {
+        var response = JsonSerializer.Deserialize<WorkTaskVerificationResponse>(Receipt, AgentJson.Options)!;
+        Assert.Null(response.Criteria);
+        var pending = new WorkVerificationCriterion
+        {
+            Index = 1, Description = "Beta remains required", Domain = "beta",
+            State = WorkVerificationState.Pending, Source = WorkVerificationSource.Unconfirmed
+        };
+        var full = response with
+        {
+            Criteria = [pending with { Index = 0, State = WorkVerificationState.Current }, pending],
+        };
+        full.Validate();
+        Assert.Equal("待验收", new VerificationCriterionRow(full.Criteria[1]).Result);
+        Assert.False(new VerificationCriterionRow(full.Criteria[0]).Confirmed);
+        Assert.Throws<AgentContractViolationException>((full with { Criteria = [pending] }).Validate);
+    }
+
+    [Fact]
     public void The_client_rejects_missing_or_inconsistent_runner_counts()
     {
         var missing = Receipt.Replace("\"executed\": 0, ", "");

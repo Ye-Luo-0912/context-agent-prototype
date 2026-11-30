@@ -441,6 +441,15 @@ impl VerificationRecipe {
         Ok(self)
     }
 
+    pub(crate) fn verification_source_scope(&self) -> agent_contracts::VerificationSourceScope {
+        use agent_contracts::VerificationSourceScope;
+        if self.id == "cmake.ctest" && ctest_recipe(true).as_ref() == Some(self) {
+            VerificationSourceScope::CtestBuild
+        } else {
+            VerificationSourceScope::Project
+        }
+    }
+
     /// Declare the coverage domain this recipe proves. Only exact,
     /// source-read-only recipes may join a domain: domain-equivalent reuse
     /// extends exact-current identity, never widens its preconditions.
@@ -936,8 +945,11 @@ impl VerificationRecipes {
         python_override: Option<&str>,
     ) -> Result<(Self, Vec<&'static str>), VerificationDiscoveryError> {
         let mut issues = Vec::new();
-        let has_unittest = python_unittest::has_suite(root);
-        let catalog = Self::discover_project(root, has_unittest, true, || {
+        let unittest = python_unittest::discover_suite(root);
+        if unittest.incomplete {
+            issues.push("python_unittest_discovery_incomplete");
+        }
+        let catalog = Self::discover_project(root, unittest.found, true, || {
             match crate::python::resolve_project_python(root, python_override.map(Into::into)) {
                 Ok(python) => Ok(Some(python)),
                 Err(_) => {
@@ -946,7 +958,10 @@ impl VerificationRecipes {
                 }
             }
         })?;
-        if has_unittest && catalog.get("python.unittest").is_none() && issues.is_empty() {
+        if unittest.found
+            && catalog.get("python.unittest").is_none()
+            && !issues.contains(&"python_interpreter_unavailable")
+        {
             issues.push("python_unittest_runtime_unavailable");
         }
         Ok((catalog, issues))

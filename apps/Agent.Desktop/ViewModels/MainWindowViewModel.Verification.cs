@@ -55,6 +55,7 @@ public sealed partial class MainWindowViewModel
     private long _verificationRead;
 
     public ObservableCollection<VerificationRow> VerificationRows { get; } = [];
+    public ObservableCollection<VerificationCriterionRow> VerificationCriteria { get; } = [];
     public string VerificationStatus
     {
         get => _verificationStatus;
@@ -65,6 +66,7 @@ public sealed partial class MainWindowViewModel
     {
         _verificationRead++;
         VerificationRows.Clear();
+        VerificationCriteria.Clear();
         VerificationStatus = SelectedTask is null ? "请选择要查看验收记录的任务" : "验收记录待刷新";
     }
 
@@ -105,15 +107,24 @@ public sealed partial class MainWindowViewModel
                 throw new AgentContractViolationException("work.task_verification.task_id", "task mismatch");
             }
             VerificationRows.ReplaceWith(result.Checks.Select(check => new VerificationRow(check)));
-            VerificationStatus = result.DirectiveResolved
-                ? (result.Checks.Count == 0 ? "当前任务暂无验收记录" : string.Empty)
-                : "当前要求的完整内容待核对";
+            VerificationCriteria.ReplaceWith((result.Criteria ?? []).Select(criterion => new VerificationCriterionRow(criterion)));
+            var status = new List<string>();
+            if (!result.DirectiveResolved)
+                status.Add("当前要求的完整内容待核对");
+            if (result.Criteria is null)
+                status.Add("宿主未提供必需验收项状态");
+            if (VerificationCriteria.Count > 0)
+                status.Add($"已核对 {VerificationCriteria.Count(row => row.Confirmed)} / {VerificationCriteria.Count} 项必需验收");
+            if (status.Count == 0 && result.Checks.Count == 0)
+                status.Add("当前任务暂无验收记录");
+            VerificationStatus = string.Join(" · ", status);
         }
         catch (Exception failure)
         {
             if (IsCurrent())
             {
                 VerificationRows.Clear();
+                VerificationCriteria.Clear();
                 VerificationStatus = "宿主验收记录不可用";
                 if (!_lifetime.IsCancellationRequested)
                 {
@@ -133,4 +144,19 @@ public sealed partial class MainWindowViewModel
         InspectorTabIndex = ArtifactsTab;
         await ReadArtifactAsync();
     }
+}
+
+public sealed record VerificationCriterionRow(WorkVerificationCriterion Criterion)
+{
+    public string Description => Criterion.Description;
+    public bool Confirmed => Criterion.State == WorkVerificationState.Current
+        && Criterion.Source == WorkVerificationSource.MatchesObservedInputs;
+    public string Result => Criterion.State switch
+    {
+        WorkVerificationState.Current when Confirmed => "已通过",
+        WorkVerificationState.Current => "记录为通过，源码未核对",
+        WorkVerificationState.Stale => "回执已过时",
+        WorkVerificationState.Failed => "验收失败",
+        _ => "待验收",
+    };
 }

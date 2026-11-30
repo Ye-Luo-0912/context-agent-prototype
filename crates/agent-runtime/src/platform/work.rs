@@ -1391,7 +1391,12 @@ impl WorkControlRouter {
                 })
                 .await
             {
-                Ok(value) => PlatformResponse::Success { value },
+                Ok(mut value) => {
+                    if request.route.operation == agent_platform_protocol::WORK_TASK_VERIFICATION {
+                        value.criteria = None;
+                    }
+                    PlatformResponse::Success { value }
+                }
                 Err(error) => PlatformResponse::Error {
                     error: work_runtime_error(error),
                 },

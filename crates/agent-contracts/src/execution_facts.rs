@@ -257,6 +257,8 @@ pub struct ToolExecutionFacts {
     /// Used for offline source comparison, never for approval or PASS reuse.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     verification_source_digest: Option<Box<crate::ContentDigest>>,
+    #[serde(default, skip_serializing_if = "VerificationSourceScope::is_project")]
+    verification_source_scope: VerificationSourceScope,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     comparison: Option<Box<crate::comparison::MeasuredComparison>>,
     /// Optional catalog description for interpreting a multi-recipe result.
@@ -274,6 +276,22 @@ pub struct ToolExecutionFacts {
     observation_window_ms: Option<(u64, u64)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     launch_context: Option<ExecutionLaunchContext>,
+}
+
+/// The host's source inventory for an observed verifier run. This describes
+/// the comparison basis without granting proof reuse or execution authority.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VerificationSourceScope {
+    #[default]
+    Project,
+    CtestBuild,
+}
+
+impl VerificationSourceScope {
+    pub fn is_project(&self) -> bool {
+        *self == Self::Project
+    }
 }
 
 /// Versioned top-level carrier for trusted execution facts on the durable
@@ -525,11 +543,25 @@ impl ToolExecutionFacts {
 
     pub fn with_verification_source_digest(mut self, digest: Option<crate::ContentDigest>) -> Self {
         self.verification_source_digest = digest.map(Box::new);
+        if digest.is_none() {
+            self.verification_source_scope = VerificationSourceScope::Project;
+        }
         self
     }
 
     pub fn verification_source_digest(&self) -> Option<crate::ContentDigest> {
         self.verification_source_digest.as_deref().copied()
+    }
+
+    pub fn with_verification_source_scope(mut self, scope: VerificationSourceScope) -> Self {
+        if self.verification_source_digest.is_some() {
+            self.verification_source_scope = scope;
+        }
+        self
+    }
+
+    pub fn verification_source_scope(&self) -> VerificationSourceScope {
+        self.verification_source_scope
     }
 
     pub fn with_comparison_cases(

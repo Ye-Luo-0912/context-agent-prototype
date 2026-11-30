@@ -56,6 +56,7 @@ pub const WORK_EVENT: &str = "event";
 // B3 read-only operations (run-scoped; never start a model round).
 pub const WORK_TASK_DETAIL: &str = "task_detail";
 pub const WORK_TASK_VERIFICATION: &str = "task_verification";
+pub const WORK_TASK_VERIFICATION_V2: &str = "task_verification_v2";
 /// EXEC-8 (R2-09): read-only cold lookup of one completed task's outcome.
 pub const WORK_TASK_COMPLETION: &str = "task_completion";
 pub const WORK_CHANGES: &str = "changes";
@@ -267,7 +268,11 @@ impl Route {
     }
 
     pub fn is_work_task_verification(&self) -> bool {
-        self.namespace == WORK_NAMESPACE && self.operation == WORK_TASK_VERIFICATION
+        self.namespace == WORK_NAMESPACE
+            && matches!(
+                self.operation.as_str(),
+                WORK_TASK_VERIFICATION | WORK_TASK_VERIFICATION_V2
+            )
     }
 
     /// EXEC-8 (R2-09): read-only route — one completed task's outcome from
@@ -1554,6 +1559,18 @@ pub struct WorkTaskVerificationResponse {
     pub task_id: TaskId,
     pub directive_resolved: bool,
     pub checks: Vec<WorkVerificationCheck>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub criteria: Option<Vec<WorkVerificationCriterion>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkVerificationCriterion {
+    pub index: u32,
+    pub description: String,
+    pub domain: String,
+    pub state: agent_contracts::VerificationProgressState,
+    pub source: WorkVerificationSource,
 }
 
 impl WorkTaskVerificationResponse {
@@ -1568,6 +1585,31 @@ impl WorkTaskVerificationResponse {
             ));
         }
         let mut recipes = std::collections::HashSet::new();
+        if let Some(criteria) = &self.criteria {
+            if criteria.len() > agent_contracts::MAX_TASK_ANCHOR_LIST_ITEMS {
+                return Err(ValidationError::new(FIELD, "invalid criterion count"));
+            }
+            for (index, row) in criteria.iter().enumerate() {
+                validate_text(
+                    FIELD,
+                    &row.description,
+                    agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS,
+                )?;
+                if !row.domain.is_empty() {
+                    validate_text(
+                        FIELD,
+                        &row.domain,
+                        agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS,
+                    )?;
+                }
+                if row.index as usize != index
+                    || (row.source == WorkVerificationSource::SourceChanged
+                        && row.state != agent_contracts::VerificationProgressState::Stale)
+                {
+                    return Err(ValidationError::new(FIELD, "invalid criterion evidence"));
+                }
+            }
+        }
         for row in &self.checks {
             validate_text(
                 FIELD,
@@ -2750,13 +2792,19 @@ pub fn validate_work_task_verification_response(
         response,
         WorkTaskVerificationResponse::validate,
     )?;
-    if let PlatformResponse::Success { value } = &response.payload
-        && value.task_id != request.payload.task_id
-    {
-        return Err(ValidationError::new(
-            "work.task_verification.task_id",
-            "task mismatch",
-        ));
+    if let PlatformResponse::Success { value } = &response.payload {
+        if value.task_id != request.payload.task_id {
+            return Err(ValidationError::new(
+                "work.task_verification.task_id",
+                "task mismatch",
+            ));
+        }
+        if value.criteria.is_some() != (request.route.operation == WORK_TASK_VERIFICATION_V2) {
+            return Err(ValidationError::new(
+                "work.task_verification.criteria",
+                "criterion projection does not match the route",
+            ));
+        }
     }
     Ok(())
 }
@@ -3773,6 +3821,7 @@ mod tests {
         let mut value = WorkTaskVerificationResponse {
             task_id: task_id(),
             directive_resolved: true,
+            criteria: None,
             checks: vec![WorkVerificationCheck {
                 recipe_id: "cmake.ctest".into(),
                 revision: "cmake-ctest-v2".into(),
@@ -3795,6 +3844,38 @@ mod tests {
             &response(&request, value.clone()),
         )
         .unwrap();
+        assert!(
+            serde_json::to_value(&value)
+                .unwrap()
+                .get("criteria")
+                .is_none()
+        );
+        let mut request_v2 = request.clone();
+        request_v2.route.operation = WORK_TASK_VERIFICATION_V2.into();
+        assert!(
+            validate_work_task_verification_response(
+                &profile(),
+                &request_v2,
+                &response(&request_v2, value.clone())
+            )
+            .is_err()
+        );
+        let mut full = value.clone();
+        full.criteria = Some(vec![WorkVerificationCriterion {
+            index: 0,
+            description: "Beta remains required".into(),
+            domain: "beta".into(),
+            state: VerificationProgressState::Pending,
+            source: WorkVerificationSource::Unconfirmed,
+        }]);
+        assert!(
+            validate_work_task_verification_response(
+                &profile(),
+                &request_v2,
+                &response(&request_v2, full)
+            )
+            .is_ok()
+        );
         value.checks[0].reported_counts.as_mut().unwrap().executed = 1;
         assert!(value.validate().is_err());
         value.checks.clear();

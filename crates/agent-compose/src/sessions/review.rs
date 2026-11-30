@@ -13,7 +13,7 @@ use agent_contracts::{
     AutonomousStopReason, ContentDigest, DirectiveSource, ExecutionProcessState, RunId,
     RuntimeCommitKind, RuntimeEvent, RuntimeEventEnvelope, RuntimeFailureClass, SuiteEvidence,
     TaskId, ToolOutput, TurnId, VerificationPassEquivalence, VerificationPassEventKind,
-    VerificationProbe,
+    VerificationProbe, VerificationSourceScope,
 };
 use agent_runtime::work::{WorkTurnOutcome, WorkTurnResult};
 use agent_runtime::{RuntimeCheckpoint, TaskRecordSnapshot, TaskStatus};
@@ -85,6 +85,8 @@ struct Answer {
 #[derive(Clone, Serialize)]
 struct AnswerSource {
     digest: ContentDigest,
+    #[serde(skip_serializing_if = "VerificationSourceScope::is_project")]
+    source_scope: VerificationSourceScope,
     position: Position,
     recipe: VerificationProbe,
     call_id: String,
@@ -176,6 +178,8 @@ struct Check {
     coverage: Value,
     artifact: Option<String>,
     source_digest: Option<ContentDigest>,
+    #[serde(skip_serializing_if = "VerificationSourceScope::is_project")]
+    source_scope: VerificationSourceScope,
     source_status: SourceState,
     runner_evidence: SuiteEvidence,
     call_id: String,
@@ -291,18 +295,39 @@ pub async fn read(
         let needs_source = projected
             .answer
             .as_ref()
-            .is_some_and(|answer| answer.source.is_some())
+            .and_then(|answer| answer.source.as_ref())
+            .is_some_and(|source| source.source_scope.is_project())
             || task.resume.comparisons.is_some()
-            || projected.checks.values().any(|c| c.source_digest.is_some());
+            || projected
+                .checks
+                .values()
+                .any(|check| check.source_digest.is_some() && check.source_scope.is_project());
         let current_source = needs_source
             .then(|| Workspace::project_source_digest(&workspace).ok())
             .flatten();
+        let ctest_scope = VerificationSourceScope::CtestBuild;
+        let needs_ctest_source = projected
+            .answer
+            .as_ref()
+            .and_then(|answer| answer.source.as_ref())
+            .is_some_and(|source| source.source_scope == ctest_scope)
+            || projected
+                .checks
+                .values()
+                .any(|check| check.source_scope == ctest_scope);
+        let current_ctest_source = needs_ctest_source
+            .then(|| Workspace::verification_source_digest(&workspace, ctest_scope).ok())
+            .flatten();
+        let source_in = |scope| match scope {
+            VerificationSourceScope::Project => current_source,
+            VerificationSourceScope::CtestBuild => current_ctest_source,
+        };
         if let Some(source) = projected
             .answer
             .as_mut()
             .and_then(|answer| answer.source.as_mut())
         {
-            source.status = match current_source {
+            source.status = match source_in(source.source_scope) {
                 Some(current) if current == source.digest => SourceState::MatchesObservedInputs,
                 Some(_) => SourceState::SourceChanged,
                 None => SourceState::Unconfirmed,
@@ -382,7 +407,7 @@ pub async fn read(
             check.source_status = match (
                 recipes.get(&check.recipe.recipe_id),
                 check.source_digest,
-                current_source,
+                source_in(check.source_scope),
             ) {
                 (None, _, _) => SourceState::Unconfirmed,
                 (Some(recipe), _, _) if recipes.fault_probe(recipe) != check.recipe => {
@@ -1078,6 +1103,7 @@ impl ReviewRows {
                 if let Some(digest) = facts.verification_source_digest() {
                     *answer_source = Some(AnswerSource {
                         digest,
+                        source_scope: facts.verification_source_scope(),
                         position,
                         recipe: recipe.clone(),
                         call_id: output.call_id.clone(),
@@ -1100,6 +1126,7 @@ impl ReviewRows {
                             .unwrap_or(Value::Null),
                         artifact: output.artifact_ref.clone(),
                         source_digest: facts.verification_source_digest(),
+                        source_scope: facts.verification_source_scope(),
                         source_status: SourceState::Unconfirmed,
                         runner_evidence,
                         call_id: output.call_id.clone(),
@@ -1479,6 +1506,12 @@ impl SessionReview {
                 row.coverage,
                 row.exit_code
             );
+            if row.source_scope == VerificationSourceScope::CtestBuild {
+                let _ = writeln!(
+                    out,
+                    "  Source scope  CTest build inputs, excluding the runner's generated reports"
+                );
+            }
             if let Some(counts) = row.runner_evidence.reported_counts {
                 let _ = writeln!(
                     out,

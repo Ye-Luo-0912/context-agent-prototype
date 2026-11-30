@@ -1758,6 +1758,16 @@
                         <Button Content="刷新验收回执" Click="OnRefreshVerificationClick" />
                         <TextBlock Text="{Binding VerificationStatus}" Foreground="{StaticResource TextMuted}"
                                    TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding VerificationCriteria}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Spacing="2" Margin="0,0,0,8">
+                                        <TextBlock Text="{Binding Description}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Result}" Foreground="{StaticResource TextMuted}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <ItemsControl ItemsSource="{Binding VerificationRows}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>

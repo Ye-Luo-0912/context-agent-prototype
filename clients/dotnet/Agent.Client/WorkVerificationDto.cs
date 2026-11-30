@@ -31,6 +31,7 @@ public sealed record WorkTaskVerificationResponse : IProtocolPayload
     [JsonPropertyName("task_id")] public required string TaskId { get; init; }
     [JsonPropertyName("directive_resolved")] public required bool DirectiveResolved { get; init; }
     [JsonPropertyName("checks")] public required IReadOnlyList<WorkVerificationCheck> Checks { get; init; }
+    [JsonPropertyName("criteria")] public IReadOnlyList<WorkVerificationCriterion>? Criteria { get; init; }
 
     public void Validate()
     {
@@ -39,6 +40,28 @@ public sealed record WorkTaskVerificationResponse : IProtocolPayload
         if (Checks is null || Checks.Count > 32)
         {
             throw new AgentContractViolationException(field, "invalid check count");
+        }
+        if (Criteria is { } criteria)
+        {
+            if (criteria.Count > 32)
+            {
+                throw new AgentContractViolationException(field, "invalid criterion count");
+            }
+            for (var index = 0; index < criteria.Count; index++)
+            {
+                var row = criteria[index];
+                if (row is null || row.Index != index || row.Domain is null
+                    || !Enum.IsDefined(row.State) || !Enum.IsDefined(row.Source)
+                    || (row.Source == WorkVerificationSource.SourceChanged && row.State != WorkVerificationState.Stale))
+                {
+                    throw new AgentContractViolationException(field, "invalid criterion evidence");
+                }
+                ContractText.ValidateText(field, row.Description, 200);
+                if (row.Domain.Length != 0)
+                {
+                    ContractText.ValidateText(field, row.Domain, 200);
+                }
+            }
         }
         var recipes = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in Checks)
@@ -72,4 +95,13 @@ public sealed record WorkTaskVerificationResponse : IProtocolPayload
             }
         }
     }
+}
+
+public sealed record WorkVerificationCriterion
+{
+    [JsonPropertyName("index")] public required uint Index { get; init; }
+    [JsonPropertyName("description")] public required string Description { get; init; }
+    [JsonPropertyName("domain")] public required string Domain { get; init; }
+    [JsonPropertyName("state")] public required WorkVerificationState State { get; init; }
+    [JsonPropertyName("source")] public required WorkVerificationSource Source { get; init; }
 }

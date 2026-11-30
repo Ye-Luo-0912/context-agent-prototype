@@ -8,6 +8,8 @@ use super::{MAX_DISCOVERY_DIR_ENTRIES, VerificationRecipe, VerificationSandbox};
 use crate::PythonInterpreter;
 
 const MAX_TEST_FILE_BYTES: u64 = 128 * 1024;
+const MAX_TEST_PACKAGE_DEPTH: usize = 16;
+const MAX_TEST_PACKAGE_ENTRIES: usize = 4096;
 #[cfg(windows)]
 const LEGACY_DRIVER: &str = r#"import os, sys, unittest
 project = os.getcwd()
@@ -81,21 +83,67 @@ if not executed:
 "#;
 const OPTIONS: [&str; 5] = ["-I", "-S", "-B", "-c", DRIVER];
 
-pub(super) fn has_suite(root: &Path) -> bool {
-    ConfinedDir::open_root(root).is_ok_and(|project| {
-        has_unittest(&project)
-            || project
-                .child_directory(OsStr::new("tests"))
-                .is_ok_and(|tests| has_unittest(&tests))
-    })
+#[derive(Default)]
+pub(super) struct SuiteDiscovery {
+    pub(super) found: bool,
+    pub(super) incomplete: bool,
 }
 
-fn has_unittest(directory: &ConfinedDir) -> bool {
-    let Ok(entries) = std::fs::read_dir(directory.display()) else {
-        return false;
+pub(super) fn discover_suite(root: &Path) -> SuiteDiscovery {
+    let mut result = SuiteDiscovery::default();
+    let Ok(project) = ConfinedDir::open_root(root) else {
+        result.incomplete = true;
+        return result;
     };
-    for entry in entries.take(MAX_DISCOVERY_DIR_ENTRIES).flatten() {
+    let mut remaining = MAX_DISCOVERY_DIR_ENTRIES;
+    scan_unittest(&project, None, &mut remaining, &mut result);
+    if !result.found
+        && let Ok(tests) = project.child_directory(OsStr::new("tests"))
+    {
+        remaining = MAX_TEST_PACKAGE_ENTRIES;
+        scan_unittest(&tests, Some(0), &mut remaining, &mut result);
+    }
+    result
+}
+
+fn scan_unittest(
+    directory: &ConfinedDir,
+    package_depth: Option<usize>,
+    remaining: &mut usize,
+    result: &mut SuiteDiscovery,
+) {
+    let Ok(entries) = std::fs::read_dir(directory.display()) else {
+        result.incomplete = true;
+        return;
+    };
+    for entry in entries {
+        let Some(next) = remaining.checked_sub(1) else {
+            result.incomplete = true;
+            return;
+        };
+        *remaining = next;
+        let Ok(entry) = entry else {
+            result.incomplete = true;
+            continue;
+        };
         let name = entry.file_name();
+        // Mirror unittest discovery below tests/: recurse only into regular
+        // Python packages confined by the same directory handles used for files.
+        if let Some(depth) = package_depth
+            && entry.file_type().is_ok_and(|kind| kind.is_dir())
+            && let Ok(child) = directory.child_directory(&name)
+            && child.child_file(OsStr::new("__init__.py")).is_ok()
+        {
+            if depth == MAX_TEST_PACKAGE_DEPTH {
+                result.incomplete = true;
+            } else {
+                scan_unittest(&child, Some(depth + 1), remaining, result);
+                if result.found {
+                    return;
+                }
+            }
+            continue;
+        }
         if !name
             .to_str()
             .is_some_and(|name| name.starts_with("test") && name.ends_with(".py"))
@@ -120,10 +168,10 @@ fn has_unittest(directory: &ConfinedDir) -> bool {
             })
             && source.contains("TestCase")
         {
-            return true;
+            result.found = true;
+            return;
         }
     }
-    false
 }
 
 pub(super) fn recipe(python: &PythonInterpreter) -> Option<VerificationRecipe> {
@@ -290,15 +338,32 @@ mod tests {
         std::fs::create_dir(&tests).unwrap();
         let case = tests.join("test_demo.py");
         std::fs::write(&case, "def test_demo():\n    assert True\n").unwrap();
-        assert!(!has_suite(project.path()));
+        assert!(!discover_suite(project.path()).found);
         std::fs::write(
             &case,
             "from unittest import TestCase\nclass Demo(TestCase):\n    def test_demo(self): pass\n",
         )
         .unwrap();
-        assert!(has_suite(project.path()));
+        assert!(discover_suite(project.path()).found);
         std::fs::rename(case, project.path().join("test_demo.py")).unwrap();
-        assert!(has_suite(project.path()));
+        assert!(discover_suite(project.path()).found);
+    }
+
+    #[test]
+    fn discovers_tests_in_nested_python_packages() {
+        let project = tempfile::tempdir().unwrap();
+        let suite = project.path().join("tests/unit/math");
+        std::fs::create_dir_all(&suite).unwrap();
+        std::fs::write(
+            suite.join("test_numbers.py"),
+            "import unittest\nclass Numbers(unittest.TestCase):\n    def test_add(self): self.assertEqual(2 + 2, 5)\n",
+        )
+        .unwrap();
+        assert!(!discover_suite(project.path()).found);
+        std::fs::write(project.path().join("tests/unit/__init__.py"), "").unwrap();
+        std::fs::write(suite.join("__init__.py"), "").unwrap();
+        let suite = discover_suite(project.path());
+        assert!(suite.found && !suite.incomplete);
     }
 
     #[test]

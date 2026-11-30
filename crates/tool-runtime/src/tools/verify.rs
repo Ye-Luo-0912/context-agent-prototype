@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_contracts::{
     AgentError, AgentResult, CancellationToken, HostToolPolicy, RunId, ToolExecutionFacts,
-    ToolOutcome, ToolRisk, ToolSemanticRole, ToolSpec,
+    ToolOutcome, ToolRisk, ToolSemanticRole, ToolSpec, VerificationSourceScope,
 };
 use agent_workspace::Workspace;
 use async_trait::async_trait;
@@ -381,7 +381,8 @@ impl Tool for VerificationRunTool {
         } else {
             None
         };
-        let before = project_digest(project.clone()).await;
+        let source_scope = recipe.verification_source_scope();
+        let before = project_digest(project.clone(), source_scope).await;
         if comparison && before.is_none() {
             return Err(AgentError::InvalidRequest(
                 "node.compare could not verify a bounded current project source tree".into(),
@@ -407,7 +408,7 @@ impl Tool for VerificationRunTool {
             .await?;
         let observed_until = observed_ms();
         let source_digest = if before.is_some() && matches!(&outcome, ToolOutcome::Value(_)) {
-            let after = project_digest(project).await;
+            let after = project_digest(project, source_scope).await;
             before.filter(|digest| Some(*digest) == after)
         } else {
             None
@@ -523,6 +524,11 @@ impl Tool for VerificationRunTool {
                     (false, false) => "failed",
                 };
                 output.summary = format!("verification {} {status}: {}", recipe.id, output.summary);
+                if source_scope == VerificationSourceScope::CtestBuild && source_digest.is_some() {
+                    output.model_content.push_str(
+                        "\nObserved source scope includes CTest build inputs and omits the runner's generated reports.",
+                    );
+                }
                 if output.ok && no_executed_tests {
                     output.model_content.push_str(
                         "\nThe process exited successfully. The runner reported zero executed tests.",
@@ -588,6 +594,7 @@ impl Tool for VerificationRunTool {
                 let mut facts = facts
                     .with_verification_probe(self.recipes.fault_probe(recipe))
                     .with_verification_source_digest(source_digest)
+                    .with_verification_source_scope(source_scope)
                     .with_observation_window(started_ms, observed_until)
                     .with_mutation_bound(!recipe.source_read_only);
                 if multiple_recipes {
@@ -601,11 +608,16 @@ impl Tool for VerificationRunTool {
     }
 }
 
-async fn project_digest(root: std::path::PathBuf) -> Option<agent_contracts::ContentDigest> {
-    tokio::task::spawn_blocking(move || Workspace::project_source_digest(&root).ok())
-        .await
-        .ok()
-        .flatten()
+async fn project_digest(
+    root: std::path::PathBuf,
+    source_scope: VerificationSourceScope,
+) -> Option<agent_contracts::ContentDigest> {
+    tokio::task::spawn_blocking(move || {
+        Workspace::verification_source_digest(&root, source_scope).ok()
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 #[cfg(test)]
@@ -1728,6 +1740,21 @@ print('offline-verification-ok')
                 panic!("verify.run must return the process observation");
             };
             assert_eq!(output.ok, process_success, "{}", output.model_content);
+            let facts = output.native_execution_facts().unwrap();
+            assert_eq!(
+                facts.verification_source_scope(),
+                VerificationSourceScope::CtestBuild
+            );
+            assert_eq!(
+                facts.verification_source_digest(),
+                Some(
+                    Workspace::verification_source_digest(
+                        project.path(),
+                        VerificationSourceScope::CtestBuild
+                    )
+                    .unwrap()
+                )
+            );
             assert_eq!(
                 output.metadata["runner_evidence"]["reported_counts"],
                 json!({ "collected": collected, "executed": executed, "skipped": skipped }),

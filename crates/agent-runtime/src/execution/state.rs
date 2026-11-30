@@ -695,6 +695,11 @@ pub(crate) struct VerificationRecipeObservation {
     pub source_read_only: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_digest: Option<ContentDigest>,
+    #[serde(
+        default,
+        skip_serializing_if = "agent_contracts::VerificationSourceScope::is_project"
+    )]
+    pub(crate) source_scope: agent_contracts::VerificationSourceScope,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) reported_counts: Option<agent_contracts::SuiteCounts>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -3503,6 +3508,7 @@ impl ExecutionState {
                     exited,
                     source_read_only: facts.may_mutate_workspace() == Some(false),
                     source_digest: facts.verification_source_digest(),
+                    source_scope: facts.verification_source_scope(),
                     source_changed: false,
                     read_only_failure_witness,
                     comparable_failure_exit,
