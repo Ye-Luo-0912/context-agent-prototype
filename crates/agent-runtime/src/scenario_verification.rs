@@ -692,29 +692,13 @@ pub fn public_scenario_answer(answer: &str) -> Option<String> {
     })
 }
 
-/// Recognize an internal scenario envelope in an old journal or tool draft.
-pub fn is_scenario_review_envelope(answer: &str) -> bool {
-    answer_json(answer).is_some_and(|parsed| {
-        parsed.value.get("review").is_some() && parsed.value.get("cases").is_some()
-    })
-}
-
-/// Project model-call diagnostics for clients. The Core journal retains the
-/// original operation arguments and remains the source of authorization facts.
-pub fn project_public_scenario_event(
-    mut envelope: agent_contracts::RuntimeEventEnvelope,
-) -> agent_contracts::RuntimeEventEnvelope {
-    if let agent_contracts::RuntimeEvent::ToolStarted { call } = &mut envelope.event
-        && call.name == "task.manage"
-        && let Some(args) = call.arguments.as_object_mut()
-        && args
-            .get("final_answer")
-            .and_then(Value::as_str)
-            .is_some_and(is_scenario_review_envelope)
-    {
-        args.remove("final_answer");
-    }
-    envelope
+/// Recognize a supplied internal record within an already identified
+/// scenario turn, including one supplied before the first review request.
+pub(crate) fn contains_internal_review(answer: &str) -> bool {
+    answer.len() <= MAX_ANSWER_BYTES
+        && answer_json(answer).is_some_and(|parsed| {
+            parsed.value.get("cases").is_some() && parsed.value.get("review").is_some()
+        })
 }
 
 fn answer_json(answer: &str) -> Option<UniqueJson> {
@@ -921,6 +905,7 @@ mod tests {
             "```json\n{\"selected\":[\"rush\",3,3],\"blocked\":[\"rush\",3,4],\"absent\":[\"elm\",3,4]}\n```\n",
             "```json\n{\"scenario_review_schema\":\"record.v1\",\"scenario_record\":{\"path\":\"data/rules.py\",\"table\":\"RATES\",",
             "\"key\":\"/0\",\"outputs\":{\"/grams\":\"grams\"},\"on_absent\":{\"error\":\"missing\"},",
+            "\"calculations\":{\"/grams\":{\"op\":\"mul\",\"operands\":[\"r:grams\",\"i:/1\"]}},",
             "\"guard\":{\"input\":\"/2\",\"field\":\"max_zone\",\"op\":\"le\",",
             "\"on_mismatch\":{\"error\":\"blocked\"}}}}\n```\n",
             "Return \"cases\" with \"id\", \"result\" and \"sources\"."
@@ -973,6 +958,28 @@ mod tests {
             .await;
         assert!(!valid.has_blockers(), "{:?}", valid.findings);
         assert!(valid.review_message().content.contains("r:<field>"));
+        for (operation, operands, value) in [
+            ("mul", json!(["r:grams", 4]), 1332),
+            ("mul", json!(["r:grams", "i:/2"]), 999),
+            ("mul", json!(["i:/1", "r:grams"]), 999),
+            ("add", json!(["r:grams", "i:/1"]), 336),
+        ] {
+            let mut wrong = answer.clone();
+            wrong["cases"][0]["result"]["grams"] = json!(value);
+            wrong["review"]["selected"]["steps"][0] = json!(["grams", operation, operands, value]);
+            let checked = request
+                .verify_reviewed(&wrong.to_string(), &frame.steps, Some(&oracle))
+                .await;
+            assert_eq!(
+                checked.findings,
+                [Finding::ScenarioTrace {
+                    id: "selected".into(),
+                    detail: trace::Issue::CalculationMismatch {
+                        pointer: "/grams".into(),
+                    },
+                }]
+            );
+        }
         for use_literal in [true, false] {
             let mut wrong = answer.clone();
             wrong["cases"][0]["result"]["grams"] = json!(1503);

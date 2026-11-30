@@ -295,6 +295,12 @@ pub enum RuntimeEvent {
     ScenarioReviewScheduled {
         turn_id: TurnId,
     },
+    /// The next tool start for this admitted operation contains a draft
+    /// available to the authority journal only.
+    ScenarioReviewDraftPrivate {
+        turn_id: TurnId,
+        operation_id: OperationId,
+    },
     ScenarioReviewFinished {
         task_id: TaskId,
         turn_id: TurnId,

@@ -329,6 +329,7 @@ impl RuntimeActor {
         call: ToolCall,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        let private_final_answer = call.name == "task.manage" && self.active_scenario_delivery();
         if self.services.validate_task_workspace().is_err() {
             self.state.recovery_required = true;
             let _ = self.core.emit_event(RuntimeEvent::RecoveryRequired).await;
@@ -706,7 +707,11 @@ impl RuntimeActor {
                 return;
             }
         };
-        let admitted_permit = admission;
+        let admitted_permit = if private_final_answer {
+            admission.with_private_final_answer()
+        } else {
+            admission
+        };
         turn.op = Some(InFlightOp {
             operation_id,
             turn_id,

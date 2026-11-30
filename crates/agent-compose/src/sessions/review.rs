@@ -15,6 +15,9 @@ use agent_contracts::{
     ScenarioReviewOutcome, SuiteEvidence, TaskId, ToolOutput, TurnId, VerificationPassEquivalence,
     VerificationPassEventKind, VerificationProbe, VerificationSourceScope,
 };
+use agent_runtime::autonomy::{
+    AutonomousRecoveryPhase, DurableBudgetReadback, inspect_durable_budget,
+};
 use agent_runtime::work::{WorkTurnOutcome, WorkTurnResult};
 use agent_runtime::{RuntimeCheckpoint, TaskRecordSnapshot, TaskStatus};
 use agent_storage::FileEventJournal;
@@ -277,6 +280,7 @@ pub async fn read(
     let task = select_task(checkpoint)
         .context("verified checkpoint contains no task")?
         .clone();
+    let durable_budget = inspect_durable_budget(state, checkpoint, task.id).await;
     let name = session.name.clone();
     let (workspace, state) = (workspace.clone(), state.clone());
     let checkpoint_sequence = checkpoint.snapshot_sequence;
@@ -444,17 +448,8 @@ pub async fn read(
             instruction.is_some(),
             effect_debt,
             &latest_turn,
+            durable_budget,
         );
-        if projected
-            .answer
-            .as_ref()
-            .is_some_and(|answer| agent_runtime::is_scenario_review_envelope(&answer.text))
-        {
-            projected.answer = projected.answer.take().and_then(|mut answer| {
-                answer.text = agent_runtime::public_scenario_answer(&answer.text)?;
-                Some(answer)
-            });
-        }
         let delivery = Delivery::from_turn(&latest_turn, projected.answer.as_ref());
         if let Some(draft) = projected.draft.as_mut() {
             draft.basis_status = if !matches_current(Some(&draft.directive), &task) {
@@ -843,6 +838,8 @@ impl ReviewRows {
         let mut answer_source: Option<AnswerSource> = None;
         let mut admitted_draft = None;
         let mut authored_draft = None;
+        let mut private_draft = None;
+        let mut scenario_turn = None;
         let mut ended = false;
         for (index, row) in rows.iter().enumerate() {
             // Legacy or interrupted success without an adjacent, attributed
@@ -886,13 +883,31 @@ impl ReviewRows {
                         }
                     }
                     active = Some((*turn_id, source));
+                    if scenario_turn != Some(*turn_id) {
+                        scenario_turn = None;
+                    }
                     pending_answer = None;
                     admitted_draft = None;
                     authored_draft = None;
+                    private_draft = None;
+                }
+                RuntimeEvent::ScenarioReviewScheduled { turn_id }
+                | RuntimeEvent::ReviewInputDelivery {
+                    turn_id,
+                    scenario_review: Some(_),
+                    ..
+                } if active.is_some_and(|(turn, _)| turn == *turn_id) => {
+                    scenario_turn = Some(*turn_id);
+                    if self.draft.as_ref().is_some_and(|draft| {
+                        draft.position.run_id == row.run_id && draft.turn_id == *turn_id
+                    }) {
+                        self.draft = None;
+                    }
                 }
                 RuntimeEvent::OperationAccepted { snapshot }
                     if snapshot.identity.tool_name == "task.manage" =>
                 {
+                    private_draft = None;
                     let id = &snapshot.identity;
                     admitted_draft = (snapshot.validate().is_ok()
                         && id.run_id == row.run_id
@@ -900,11 +915,23 @@ impl ReviewRows {
                         && active.is_some_and(|(turn, _)| turn == id.turn_id))
                     .then_some(id);
                 }
+                RuntimeEvent::ScenarioReviewDraftPrivate {
+                    turn_id,
+                    operation_id,
+                } if admitted_draft.is_some_and(|identity| {
+                    identity.turn_id == *turn_id && identity.operation_id == *operation_id
+                }) =>
+                {
+                    private_draft = Some(*operation_id);
+                }
                 RuntimeEvent::ToolStarted { call } if call.name == "task.manage" => {
+                    let private = private_draft.take();
                     authored_draft = admitted_draft
                         .take()
                         .filter(|id| {
                             id.call_id == call.id
+                                && private != Some(id.operation_id)
+                                && scenario_turn != Some(id.turn_id)
                                 && id.argument_digest
                                     == agent_contracts::ArgumentDigest::from_json(&call.arguments)
                         })
@@ -916,15 +943,22 @@ impl ReviewRows {
                                 .ok()?;
                             let text = call.arguments.get("final_answer")?.as_str()?;
                             report.validate_final_answer(text).ok()?;
-                            if agent_runtime::is_scenario_review_envelope(text) {
-                                return None;
-                            }
                             Some((&call.id, text, report))
                         });
                 }
                 RuntimeEvent::AssistantMessage { content } if !content.trim().is_empty() => {
                     if let Some((turn, source)) = active {
-                        pending_answer = Some((turn, source, content, answer_source.clone()));
+                        let legacy_scenario = scenario_turn == Some(turn)
+                            && !self.scenario_review.is_some_and(|(run, recorded_turn, _)| {
+                                run == row.run_id && recorded_turn == turn
+                            });
+                        let public = if legacy_scenario {
+                            agent_runtime::public_scenario_answer(content)
+                        } else {
+                            Some(content.clone())
+                        };
+                        pending_answer =
+                            public.map(|text| (turn, source, text, answer_source.clone()));
                     }
                 }
                 RuntimeEvent::ToolFinished { output, facts }
@@ -1010,7 +1044,7 @@ impl ReviewRows {
                                 && c.directive.as_ref() == directive
                                 && c.source_digest.is_some()
                         }) {
-                            for name in c.runner_evidence.coverage_questions(text) {
+                            for name in c.runner_evidence.coverage_questions(&text) {
                                 self.answer_questions.push(json!({"reported_test":name,"call_id":c.call_id,"position":c.position,
                                     "source":c.source_digest,"artifact":c.artifact,"status":"compare_claim_with_test_body"}));
                             }
@@ -1021,7 +1055,7 @@ impl ReviewRows {
                             directive: directive.cloned(),
                             addresses_current_instruction: matches_current(directive, task),
                             source,
-                            text: text.clone(),
+                            text,
                         });
                         self.draft = None;
                     }
@@ -1223,6 +1257,8 @@ struct Continuation {
     command: Option<String>,
     checkpoint_budget: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    durable_budget: Option<DurableBudgetReadback>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     last_budget_refusal: Option<RuntimeFailureClass>,
 }
 
@@ -1287,9 +1323,26 @@ fn continuation(
     has_instruction: bool,
     effect_debt: bool,
     latest: &WorkTurnResult,
+    durable_budget: Option<DurableBudgetReadback>,
 ) -> Continuation {
     use RecoveryAction as Action;
     let budget = task.resume.autonomous_budget.as_deref();
+    let durable = match &durable_budget {
+        Some(DurableBudgetReadback::Verified {
+            view,
+            observed_at_ms,
+            ..
+        }) => Some((view, *observed_at_ms)),
+        _ => None,
+    };
+    let usage_unconfirmed = budget.is_some_and(|b| b.has_unconfirmed_usage())
+        || durable.is_some_and(|(view, _)| {
+            matches!(
+                view.phase,
+                AutonomousRecoveryPhase::UsagePending
+                    | AutonomousRecoveryPhase::EarlierUsageUnknown
+            )
+        });
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| {
@@ -1318,13 +1371,19 @@ fn continuation(
         ("effect_recovery_required", Action::ReconcileEffects)
     } else if !has_instruction {
         ("instruction_unavailable", Action::RecoverInstruction)
-    } else if budget.is_some_and(|b| b.has_unconfirmed_usage()) {
+    } else if usage_unconfirmed {
         ("usage_needs_reconciliation", Action::ReconcileUsage)
-    } else if budget.is_some_and(|b| now < b.observed_at_ms) {
+    } else if durable_budget.is_some() && durable.is_none() {
+        ("durable_budget_unconfirmed", Action::InspectAdmissionWindow)
+    } else if budget.is_some_and(|b| now < b.observed_at_ms)
+        || durable.is_some_and(|(_, observed)| now < observed)
+    {
         ("clock_unconfirmed", Action::CheckClock)
     } else if budget.is_some_and(|b| b.deadline_ms <= now) {
         ("deadline_expired", Action::ReviewTaskBudget)
-    } else if budget.is_some_and(|b| b.decisions_used >= b.decision_limit) {
+    } else if budget.is_some_and(|b| b.decisions_used >= b.decision_limit)
+        || durable.is_some_and(|(view, _)| view.decisions_used >= view.decision_limit)
+    {
         ("decision_budget_exhausted", Action::ReviewTaskBudget)
     } else {
         let action = if last_budget_refusal.is_some() {
@@ -1343,6 +1402,7 @@ fn continuation(
         operator_action: action,
         command: action.can_suggest_continue().then(|| format!("agent-session --session={name} --continue")),
         checkpoint_budget: budget.map(|b| json!({"used": b.decisions_used, "limit": b.decision_limit, "deadline_ms": b.deadline_ms})),
+        durable_budget,
         last_budget_refusal,
     }
 }
@@ -1421,6 +1481,30 @@ impl SessionReview {
             let _ = writeln!(out, "Current workspace source  sha256:{source}");
         }
         let _ = writeln!(out, "Continuation  {}", self.continuation.reason);
+        if let Some(checkpoint) = &self.continuation.checkpoint_budget {
+            let _ = writeln!(
+                out,
+                "  Checkpoint decisions  {}/{}",
+                checkpoint["used"], checkpoint["limit"]
+            );
+        }
+        match &self.continuation.durable_budget {
+            Some(DurableBudgetReadback::Verified { view, .. }) => {
+                let _ = writeln!(
+                    out,
+                    "  Durable decisions  {}/{}  ({})",
+                    view.decisions_used,
+                    view.decision_limit,
+                    label(view.phase)
+                );
+            }
+            Some(
+                DurableBudgetReadback::Unavailable | DurableBudgetReadback::CheckpointMismatch,
+            ) => {
+                out.push_str("  Durable decisions  unconfirmed\n");
+            }
+            None => {}
+        }
         let _ = write!(
             out,
             "Next action  {}",
@@ -1890,24 +1974,66 @@ mod tests {
             },
         };
         let clipped = failed(RuntimeFailureClass::ModelOutputLimit);
-        let ready = continuation("review", &task, true, false, &clipped);
+        let ready = continuation("review", &task, true, false, &clipped, None);
         assert!(matches!(
             ready.operator_action,
             RecoveryAction::ContinueAfterOutputLimit
         ));
         assert!(ready.command.is_some());
-        let blocked = continuation("review", &task, true, true, &clipped);
+        let blocked = continuation("review", &task, true, true, &clipped, None);
         assert!(matches!(
             blocked.operator_action,
             RecoveryAction::ReconcileEffects
         ));
         assert!(blocked.command.is_none());
         let budget = failed(RuntimeFailureClass::RunRequestBudget);
-        let blocked = continuation("review", &task, true, false, &budget);
+        let blocked = continuation("review", &task, true, false, &budget, None);
         assert!(matches!(
             blocked.operator_action,
             RecoveryAction::InspectAdmissionWindow
         ));
         assert!(blocked.command.is_none());
+    }
+
+    #[test]
+    fn offline_review_never_suggests_continue_for_pending_or_unconfirmed_durable_budget() {
+        let task = task();
+        let pending = DurableBudgetReadback::Verified {
+            view: agent_runtime::AutonomousRecoveryView {
+                task_id: task.id,
+                owner_run_id: RunId::new(),
+                dispatch_run_id: None,
+                dispatch_turn_id: None,
+                operation_id: None,
+                phase: AutonomousRecoveryPhase::UsagePending,
+                decisions_used: 3,
+                decision_limit: 16,
+                deadline_ms: u64::MAX,
+            },
+            observed_at_ms: 0,
+            dispatch_checkpoint_sequence: Some(3),
+        };
+        for (budget, reason) in [
+            (pending, "usage_needs_reconciliation"),
+            (
+                DurableBudgetReadback::Unavailable,
+                "durable_budget_unconfirmed",
+            ),
+            (
+                DurableBudgetReadback::CheckpointMismatch,
+                "durable_budget_unconfirmed",
+            ),
+        ] {
+            let result = continuation(
+                "review",
+                &task,
+                true,
+                false,
+                &WorkTurnResult::Unknown,
+                Some(budget),
+            );
+            assert_eq!(result.reason, reason);
+            assert!(result.command.is_none());
+        }
     }
 }

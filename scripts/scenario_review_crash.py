@@ -285,6 +285,21 @@ async def run_case(binary, output, cut):
         if (before_review["task_id"] != task or before_review["instruction"] != INSTRUCTION
                 or before_review["answer"] is not None):
             raise AssertionError("reopen inspection changed the original instruction or invented an answer")
+        continuation = before_review["continuation"]
+        checkpoint_budget = continuation["checkpoint_budget"]
+        durable_budget = continuation["durable_budget"]
+        phase = "usage_pending" if cut == "forwarded" else "usage_accounted"
+        if (checkpoint_budget["used"] != 2 or checkpoint_budget["deadline_ms"] != deadline
+                or durable_budget["coverage"] != "verified"
+                or durable_budget["decisions_used"] != before["physical_requests"]
+                or durable_budget["deadline_ms"] != deadline
+                or durable_budget["operation_id"] != before["latest_admitted_operation"]
+                or durable_budget["phase"] != phase):
+            raise AssertionError(f"offline budget differs from its verified receipt: {continuation}")
+        if cut == "forwarded" and (
+            continuation["operator_action"] != "reconcile_usage" or continuation["command"] is not None
+        ):
+            raise AssertionError("offline review advised continuation while usage was unknown")
         fixture.stage = "reopened"
         reopened = await launch(binary, settings, project, output, "reopened", env)
         try:
@@ -364,6 +379,8 @@ async def run_case(binary, output, cut):
     report = {
         **before, "cut": cut, "reopened_phase": recovery["phase"],
         "reopened_decisions": recovery["decisions_used"], "new_atomically_admitted_operations": len(resumed_admits),
+        "offline_checkpoint_decisions": checkpoint_budget["used"],
+        "offline_durable_budget": durable_budget,
         "final_saved_budget": saved_budget, "reopened_delivery": after_review["delivery"],
     }
     write_json(output / "result.json", report)

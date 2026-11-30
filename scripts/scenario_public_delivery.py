@@ -11,6 +11,7 @@ from pathlib import Path
 import queue
 import socket
 import subprocess
+from tempfile import TemporaryDirectory
 from threading import Thread
 import time
 import uuid
@@ -24,10 +25,46 @@ GOAL = ('Trace `entry.py: value` for the following input. Read source directly.\
         '```json\n{"one":[2]}\n```\n'
         'Return {"cases":[{"id":"scenario id","result":{},"sources":["path"]}]} as one JSON object.')
 PUBLIC = {"cases": [{"id": "one", "result": {"value": 2}, "sources": ["entry.py"]}]}
+ORDINARY_ANSWER = '{\n  "review" : "approved for release",\n  "cases" : ["north", "south"]\n}'
+ORDINARY_GOAL = f"Return this ordinary business object exactly, including its keys.\n{ORDINARY_ANSWER}"
+CASE_CHANNELS = {
+    "confirmed": ("host",),
+    "tool-confirmed": ("cli",),
+    "malformed-review": ("cli",),
+    "no-public-draft": ("cli",),
+    "malformed-tool": ("host", "cli"),
+    "needs-input-envelope": ("host", "cli"),
+    "blocked-envelope": ("host", "cli"),
+    "early-needs-input-envelope": ("host", "cli"),
+    "ordinary-business-json": ("host", "cli"),
+}
+NEEDS_USER_INPUT = {"kind": "needs_user_input", "reason": "Please confirm the requested business scope."}
+TERMINAL_SUBMISSIONS = {
+    "needs-input-envelope": NEEDS_USER_INPUT,
+    "early-needs-input-envelope": NEEDS_USER_INPUT,
+    "blocked-envelope": {
+        "kind": "blocked",
+        "blocker": "external_dependency",
+        "reason": "Missing fixture.",
+        "evidence_call_ids": ["missing-fixture"],
+    },
+}
+TOOL_REVIEW_CASES = {"tool-confirmed", "malformed-tool", *TERMINAL_SUBMISSIONS}
+
+
+def tool_call(name, call_id, arguments):
+    return {"tool_calls": [{"index": 0, "id": call_id, "type": "function",
+                            "function": {"name": name, "arguments": json.dumps(arguments)}}]}
+
+
+def reviewed_answer():
+    trace = {"one": {"input": [2], "branch": MARKER, "lines": [["entry.py", 1, 2]],
+                     "steps": [["v", "copy", ["i:/0"], 2]], "fields": {"/value": "s:v"}}}
+    return json.dumps({**PUBLIC, "review": trace})
 
 
 def responder(case, hosted=False):
-    state = {"active": not hosted, "calls": 0}
+    state = {"active": not hosted, "calls": 0, "private_replies": 0, "missing_read": False}
 
     def reply(_, body):
         reviewed = any(SCENARIO_REVIEW_MARKER in str(message.get("content", ""))
@@ -37,26 +74,33 @@ def responder(case, hosted=False):
             delta = {"content": "Bootstrap checkpoint."}
         else:
             state["calls"] += 1
-            if state["calls"] == 1:
-                delta = {"tool_calls": [{"index": 0, "id": "audit-read", "type": "function",
-                         "function": {"name": "fs_read", "arguments": '{"path":"entry.py"}'}}]}
+            if case == "ordinary-business-json":
+                delta = {"content": ORDINARY_ANSWER}
+            elif state["calls"] == 1:
+                delta = tool_call("fs_read", "audit-read", {"path": "entry.py"})
                 stop = "tool_calls"
-            elif reviewed and case in {"confirmed", "tool-confirmed"}:
-                trace = {"one": {"input": [2], "branch": MARKER, "lines": [["entry.py", 1, 2]],
-                                 "steps": [["v", "copy", ["i:/0"], 2]], "fields": {"/value": "s:v"}}}
-                answer = json.dumps({**PUBLIC, "review": trace})
-                if case == "tool-confirmed":
-                    arguments = {"base_anchor_revision": 0, "final_answer": answer,
-                                 "execution_disposition": {"kind": "ready_for_review", "reason": "Reviewed the source."}}
-                    delta = {"tool_calls": [{"index": 0, "id": "audit-submit", "type": "function",
-                             "function": {"name": "task_manage", "arguments": json.dumps(arguments)}}]}
-                    stop = "tool_calls"
-                else:
-                    delta = {"content": answer}
+            elif reviewed and case == "blocked-envelope" and not state["missing_read"]:
+                state["missing_read"] = True
+                delta = tool_call("fs_read", "missing-fixture", {"path": "missing-fixture.txt"})
+                stop = "tool_calls"
+            elif case in TOOL_REVIEW_CASES and (reviewed or case == "early-needs-input-envelope"):
+                answer = reviewed_answer()
+                if case == "malformed-tool":
+                    answer = answer[:-1]
+                disposition = TERMINAL_SUBMISSIONS.get(case, {
+                    "kind": "ready_for_review", "reason": "Reviewed the source.",
+                })
+                arguments = {"base_anchor_revision": 0, "final_answer": answer,
+                             "execution_disposition": disposition}
+                delta = tool_call("task_manage", f"audit-submit-{state['calls']}", arguments)
+                stop = "tool_calls"
+            elif reviewed and case == "confirmed":
+                delta = {"content": reviewed_answer()}
             elif reviewed or case == "no-public-draft":
                 delta = {"content": json.dumps({"cases": {"pending": True}, "review": {"branch": MARKER}})}
             else:
                 delta = {"content": json.dumps(PUBLIC)}
+        state["private_replies"] += MARKER in json.dumps(delta)
         return {"choices": [{"index": 0, "delta": delta, "finish_reason": stop}],
                 "usage": {"prompt_tokens": 100, "completion_tokens": 42}}
 
@@ -121,24 +165,38 @@ def prepare(directory, url, protocol):
     return project, profile, process_env
 
 
-def check(events, expected, *, has_answer=True):
-    assert all(MARKER not in json.dumps(event) for event in events), "internal review reached a public event"
-    messages = [json.loads(e["content"]) for e in events if e["type"] == "assistant_message"]
-    assert messages == ([PUBLIC] if has_answer else []), messages
+def check(events, expected):
+    leaks = [event["type"] for event in events if MARKER in json.dumps(event)]
+    assert not leaks, f"internal review reached public events: {leaks}"
+    messages = [e["content"] for e in events if e["type"] == "assistant_message"]
     outcomes = [e["outcome"] for e in events if e["type"] == "scenario_review_finished"]
-    assert outcomes == [expected], outcomes
+    assert outcomes == ([expected] if expected else []), outcomes
+    if expected and expected["status"] == "unconfirmed":
+        reasons = [event["reason"] for event in events if event["type"] == "autonomous_execution_stopped"]
+        assert reasons == [expected["reason"]], reasons
+    if expected is None:
+        assert messages == [ORDINARY_ANSWER], messages
+    else:
+        has_answer = expected.get("has_public_answer", True)
+        assert [json.loads(message) for message in messages] == ([PUBLIC] if has_answer else []), messages
+    return messages[0] if messages else None
 
 
-async def check_open(binary, project, profile, process_env, expected, directory, has_answer=True):
+async def check_open(binary, project, profile, process_env, expected, directory, committed):
     review = await inspect(binary, project, profile, "--session=alpha", "--review", "--jsonl",
                            process_env=process_env)
-    assert MARKER not in json.dumps(review), review
-    assert review["scenario_review"] == expected, review
-    if has_answer:
-        assert json.loads(review["answer"]["text"]) == PUBLIC, review
-    else:
-        assert review["delivery"] == "not_delivered" and review["answer"] is None, review
     write_json(directory / "reopened.json", review)
+    assert MARKER not in json.dumps(review), "internal review reached the reopened session"
+    actual = review.get("scenario_review")
+    assert actual == expected, f"reopened review outcome {actual!r} differs from {expected!r}"
+    delivery, answer = review["delivery"], review["answer"]
+    if committed is not None:
+        assert delivery == "delivered", f"reopen changed the committed delivery status to {delivery!r}"
+        assert answer and answer["text"] == committed, "reopened answer differs from the committed bytes"
+    else:
+        assert delivery == "not_delivered" and answer is None, "reopen invented a public answer"
+    if expected and expected["status"] == "unconfirmed":
+        assert review["autonomous_stop"] == expected["reason"], "reopen changed the terminal reason"
 
 
 def connect(stack, endpoint, proc):
@@ -160,12 +218,16 @@ def connect(stack, endpoint, proc):
     raise RuntimeError("public host did not start")
 
 
-def serve_host(host, directory, project, profile, process_env):
-    endpoint = ("focus-agent.delivery." + uuid.uuid4().hex if os.name == "nt"
-                else str(directory / "host.sock"))
-    flag = "--pipe" if os.name == "nt" else "--socket"
+def serve_host(host, directory, project, profile, process_env, goal=GOAL):
     env = {**clean_env(), **process_env, "OPENAI_API_KEY": "local-audit-fixture"}
     with (directory / "host.log").open("wb") as log, ExitStack() as stack:
+        if os.name == "nt":
+            flag, endpoint = "--pipe", "focus-agent.delivery." + uuid.uuid4().hex
+        else:
+            # Keep Unix socket paths under the platform limit even when the
+            # retained evidence directory has a long path.
+            parent = stack.enter_context(TemporaryDirectory(prefix="scenario-delivery-"))
+            flag, endpoint = "--socket", str(Path(parent) / "host.sock")
         proc = subprocess.Popen([str(host), "--settings", str(profile), "--session", "alpha", flag, endpoint],
                                 cwd=project, env=env, stdout=log, stderr=log,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -183,7 +245,7 @@ def serve_host(host, directory, project, profile, process_env):
                     events.put(exc)
 
             Thread(target=receive, daemon=True).start()
-            exchange(control, request("submit", {"goal": GOAL, "client_request_id": "scenario-audit"}))
+            exchange(control, request("submit", {"goal": goal, "client_request_id": "scenario-audit"}))
             delivered = []
             deadline = time.monotonic() + 30
             while True:
@@ -204,47 +266,66 @@ def serve_host(host, directory, project, profile, process_env):
             if proc.poll() is None:
                 proc.terminate()
             proc.wait(timeout=10)
-            if os.name != "nt":
-                Path(endpoint).unlink(missing_ok=True)
 
 
-async def run(session, host, root):
-    expected_ok = {"status": "confirmed"}
-    unconfirmed = {"status": "unconfirmed", "reason": "final_review_limit", "has_public_answer": True}
+def expected_outcome(case):
+    if case == "ordinary-business-json":
+        return None
+    if case in {"confirmed", "tool-confirmed"}:
+        return {"status": "confirmed"}
+    report = TERMINAL_SUBMISSIONS.get(case)
+    reason = f"model_{report['kind']}" if report else "final_review_limit"
+    return {"status": "unconfirmed", "reason": reason,
+            "has_public_answer": case != "no-public-draft"}
+
+
+async def run(session, host, root, protocols, cases):
     outcomes = {}
-    cases = (("confirmed", True), ("tool-confirmed", False),
-             ("malformed-review", False), ("no-public-draft", False))
-    for protocol, case_matrix in (("chat", cases), ("responses", cases)):
-        for case, hosted in case_matrix:
-            result = await run_case(session, host, root / protocol, protocol, case, hosted, expected_ok, unconfirmed)
-            outcomes[f"{protocol}/{case}"] = result
+    failures = {}
+    for protocol in protocols:
+        for case in cases:
+            for channel in CASE_CHANNELS[case]:
+                name = f"{protocol}/{case}" if len(CASE_CHANNELS[case]) == 1 else f"{protocol}/{channel}/{case}"
+                try:
+                    outcomes[name] = await run_case(session, host, root / protocol, protocol, case, channel)
+                except (AssertionError, KeyError, RuntimeError, OSError, ValueError, queue.Empty) as error:
+                    failures[name] = str(error)
+                    print(name, f"failed {error}", flush=True)
     write_json(root / "summary.json", outcomes)
+    if failures:
+        write_json(root / "failures.json", failures)
+    return int(bool(failures))
 
 
-async def run_case(session, host, root, protocol, case, hosted, expected_ok, unconfirmed):
-    directory = root / ("host" if hosted else "cli") / case
+async def run_case(session, host, root, protocol, case, channel):
+    hosted = channel == "host"
+    directory = root / channel / case
     reply, state = responder(case, hosted)
     model = local_responses_model if protocol == "responses" else local_chat_model
+    goal = ORDINARY_GOAL if case == "ordinary-business-json" else GOAL
+    expected = expected_outcome(case)
     with model(reply) as url:
         project, profile, process_env = prepare(directory, url, protocol)
         result = await native_turn(session, directory, project, profile, "local-audit-fixture", "alpha",
-                                   "Prepare the checkpoint." if hosted else GOAL, lambda *_: False,
+                                   "Prepare the checkpoint." if hosted else goal, lambda *_: False,
                                    process_env=process_env, timeout=30)
         if hosted:
             assert result["code"] == 0
             state["active"] = True
-            events = serve_host(host, directory, project, profile, process_env)
-            expected = expected_ok
+            events = serve_host(host, directory, project, profile, process_env, goal)
         else:
             events = [row["event"] for row in result["events"]]
-            expected = (expected_ok if case == "tool-confirmed"
-                        else {**unconfirmed, "has_public_answer": case != "no-public-draft"})
             assert result["code"] == (2 if case == "no-public-draft" else 0), result["code"]
-        check(events, expected, has_answer=expected.get("has_public_answer", True))
-        await check_open(session, project, profile, process_env, expected, directory,
-                         has_answer=expected.get("has_public_answer", True))
-    print(protocol, case, expected["status"], flush=True)
-    return {"model_calls": state["calls"], "scenario_review": expected}
+        if case == "malformed-tool":
+            assert state["private_replies"] == 2, state
+        if case in TERMINAL_SUBMISSIONS:
+            assert state["private_replies"] == 1, state
+        if case == "early-needs-input-envelope":
+            assert not any(e["type"] == "scenario_review_scheduled" for e in events)
+        committed = check(events, expected)
+        await check_open(session, project, profile, process_env, expected, directory, committed)
+    print(protocol, channel, case, expected["status"] if expected else "ordinary", flush=True)
+    return {"model_calls": state["calls"], "private_replies": state["private_replies"], "scenario_review": expected}
 
 
 if __name__ == "__main__":
@@ -252,5 +333,9 @@ if __name__ == "__main__":
     parser.add_argument("--session", type=Path, required=True)
     parser.add_argument("--host", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--protocol", action="append", choices=["chat", "responses"])
+    parser.add_argument("--case", action="append", choices=CASE_CHANNELS)
     args = parser.parse_args()
-    asyncio.run(run(args.session.resolve(strict=True), args.host.resolve(strict=True), args.output.resolve()))
+    raise SystemExit(asyncio.run(run(args.session.resolve(strict=True), args.host.resolve(strict=True),
+                                     args.output.resolve(), args.protocol or ("chat", "responses"),
+                                     args.case or CASE_CHANNELS)))

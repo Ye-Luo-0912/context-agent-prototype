@@ -377,6 +377,16 @@ pub struct CoreToolExecution {
 #[derive(Debug)]
 pub struct AdmittedToolPermit {
     pub(crate) identity: ToolOperationIdentity,
+    pub(crate) private_final_answer: bool,
+}
+
+impl AdmittedToolPermit {
+    /// Keep a scenario draft in the authority journal and omit it from
+    /// subscriber diagnostics. Only the tool start view is affected.
+    pub fn with_private_final_answer(mut self) -> Self {
+        self.private_final_answer = true;
+        self
+    }
 }
 
 /// One-shot proof that the WAL-backed identity and tool start were published.

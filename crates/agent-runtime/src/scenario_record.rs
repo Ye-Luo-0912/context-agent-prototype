@@ -1,5 +1,6 @@
 //! Opt-in checks for static, input-keyed source records. Never execute source.
 
+use super::trace::Operation;
 use super::{UniqueJson, valid_citation};
 use agent_contracts::{ContentDigest, ToolOutput};
 use serde::Deserialize;
@@ -9,11 +10,17 @@ use std::collections::BTreeMap;
 const MAX_SOURCE_BYTES: usize = 16 * 1024;
 const MAX_SOURCE_LINES: u64 = 256;
 const MAX_BINDINGS: usize = 16;
+const MAX_CALCULATION_NODES: usize = 48;
+const MAX_CALCULATION_DEPTH: usize = 8;
 
 pub(super) const GUIDE: &str = concat!(
     "\nCite the complete declared scenario_record file. ",
     "Use r:<field> for record operands in the required output calculation. ",
-    "Use the result prescribed by the missing-record or guard branch."
+    "Use the result prescribed by the missing-record or guard branch. ",
+    "When calculations are declared, follow their operations and operand order. ",
+    "Use i:<pointer> for a declared input operand. For o:<pointer>, use the ",
+    "same step reference as the referenced field. Nested operations require ",
+    "their own steps."
 );
 
 #[derive(Deserialize)]
@@ -23,8 +30,52 @@ pub(super) struct Contract {
     table: Option<String>,
     key: String,
     pub(super) outputs: BTreeMap<String, String>,
+    #[serde(default)]
+    pub(super) calculations: BTreeMap<String, Calculation>,
     on_absent: Option<Value>,
     guard: Option<Guard>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Calculation {
+    pub(super) op: Operation,
+    pub(super) operands: Vec<CalculationOperand>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(super) enum CalculationOperand {
+    Literal(i64),
+    Reference(String),
+    Step(Calculation),
+}
+
+impl Calculation {
+    fn validate(
+        &self,
+        outputs: &BTreeMap<String, Calculation>,
+        nodes: &mut usize,
+        depth: usize,
+    ) -> bool {
+        let Some(remaining) = nodes.checked_sub(1) else {
+            return false;
+        };
+        *nodes = remaining;
+        depth < MAX_CALCULATION_DEPTH
+            && self.operands.len() == self.op.arity()
+            && self.operands.iter().all(|operand| match operand {
+                CalculationOperand::Literal(_) => true,
+                CalculationOperand::Reference(reference) => {
+                    reference.strip_prefix("i:").is_some_and(pointer)
+                        || reference.strip_prefix("r:").is_some_and(identifier)
+                        || reference
+                            .strip_prefix("o:")
+                            .is_some_and(|path| outputs.contains_key(path))
+                }
+                CalculationOperand::Step(step) => step.validate(outputs, nodes, depth + 1),
+            })
+    }
 }
 
 #[derive(Deserialize)]
@@ -63,6 +114,7 @@ impl Contract {
             Some(name) => spec.path.ends_with(".py") && constant_name(name),
             None => spec.path.ends_with(".json"),
         };
+        let mut nodes = MAX_CALCULATION_NODES;
         (valid_citation(&spec.path)
             && valid_file
             && pointer(&spec.key)
@@ -71,6 +123,10 @@ impl Contract {
                 .outputs
                 .iter()
                 .all(|(path, field)| pointer(path) && identifier(field))
+            && spec.calculations.len() <= MAX_BINDINGS
+            && spec.calculations.iter().all(|(path, step)| {
+                pointer(path) && step.validate(&spec.calculations, &mut nodes, 0)
+            })
             && spec.on_absent.as_ref().is_none_or(early_result)
             && spec.guard.as_ref().is_none_or(|guard| {
                 pointer(&guard.input)
@@ -306,6 +362,27 @@ mod tests {
         ] {
             let (output, revision) = observed("stock.py", source);
             assert!(spec.table(&output, &revision).is_none(), "{source}");
+        }
+    }
+
+    #[test]
+    fn calculation_contract_checks_operand_shape_and_output_references() {
+        let mut declaration = json!({
+            "path":"stock.json", "key":"/sku", "outputs":{"/grams":"grams"},
+            "calculations":{
+                "/grams":{"op":"mul","operands":["r:grams","i:/quantity"]},
+                "/charge":{"op":"add","operands":[395,{"op":"ceil_div","operands":["o:/grams",1000]}]},
+            },
+        });
+        assert!(Contract::parse(&declaration).is_some());
+        for wrong in [
+            json!({"op":"mul","operands":["r:grams"]}),
+            json!({"op":"mul","operands":["r:grams","o:/missing"]}),
+            json!({"op":"mul","operands":["r:grams","s:draft"]}),
+            json!({"op":"mul","operands":["r:grams","i:quantity"]}),
+        ] {
+            declaration["calculations"]["/grams"] = wrong;
+            assert!(Contract::parse(&declaration).is_none(), "{declaration}");
         }
     }
 }

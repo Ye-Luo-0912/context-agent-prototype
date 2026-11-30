@@ -460,7 +460,7 @@ impl RuntimeActor {
         Some(
             workspace
                 .state_dir()
-                .join(format!("autonomous-budget-{task_id}.json")),
+                .join(autonomous_budget_store::file_name(task_id)),
         )
     }
 
@@ -1870,6 +1870,17 @@ impl RuntimeActor {
         })
     }
 
+    pub(super) fn active_scenario_delivery(&self) -> bool {
+        self.autonomous_enabled()
+            && self.state.turn.as_ref().is_some_and(|turn| {
+                turn.scenario_review_feedback.is_some()
+                    || crate::scenario_verification::ScenarioRequest::from_instruction(
+                        &turn.turn_frame.user_message,
+                    )
+                    .is_some()
+            })
+    }
+
     async fn scenario_delivery_check(
         &self,
         answer: &str,
@@ -1990,7 +2001,7 @@ impl RuntimeActor {
     }
 
     async fn record_scenario_review_outcome(
-        &self,
+        &mut self,
         outcome: agent_contracts::ScenarioReviewOutcome,
     ) -> AgentResult<()> {
         let (Some(task_id), Some(turn)) = (self.state.task_id, self.state.turn.as_ref()) else {
@@ -2002,7 +2013,39 @@ impl RuntimeActor {
                 turn_id: turn.turn_id,
                 outcome,
             })
-            .await
+            .await?;
+        if let Some(turn) = self.state.turn.as_mut() {
+            turn.scenario_review_feedback = None;
+        }
+        Ok(())
+    }
+
+    /// Some typed stop paths finish the turn without an ordinary review
+    /// response. A pending scenario still owns its private candidate there.
+    pub(super) async fn project_pending_scenario_delivery(
+        &mut self,
+        content: String,
+    ) -> AgentResult<Option<String>> {
+        let Some(turn) = self.state.turn.as_mut() else {
+            return Ok(Some(content));
+        };
+        let Some(review) = turn.scenario_review_feedback.take() else {
+            return Ok(Some(content));
+        };
+        let reason = self
+            .state
+            .task_id
+            .and_then(|task_id| self.state.autonomous_budgets.get(&task_id))
+            .and_then(|budget| budget.stop_reason)
+            .unwrap_or(AutonomousStopReason::CompletionRepair);
+        let answer =
+            crate::scenario_verification::public_scenario_answer(&content).or(review.fallback);
+        self.record_scenario_review_outcome(agent_contracts::ScenarioReviewOutcome::Unconfirmed {
+            reason,
+            has_public_answer: answer.is_some(),
+        })
+        .await?;
+        Ok(answer)
     }
 
     async fn cited_suite_source_matches(&self, report: &ExecutionDispositionReport) -> bool {
@@ -2186,10 +2229,20 @@ impl RuntimeActor {
             let scenario_review_required = scenario_check
                 .as_ref()
                 .is_some_and(|check| !scenario_reviewed || check.has_blockers());
-            let public_candidate = scenario_check.as_ref().and_then(|check| {
-                crate::scenario_verification::public_scenario_answer(content)
-                    .map(|public| check.delivery_text().map_or(public, str::to_owned))
-            });
+            let scenario_delivery = review_active
+                || scenario_check.is_some()
+                || (self.active_scenario_delivery()
+                    && crate::scenario_verification::contains_internal_review(content));
+            let public_candidate = if scenario_delivery {
+                crate::scenario_verification::public_scenario_answer(content).map(|public| {
+                    scenario_check
+                        .as_ref()
+                        .and_then(|check| check.delivery_text())
+                        .map_or(public, str::to_owned)
+                })
+            } else {
+                None
+            };
             // A model's ready declaration cannot bypass the scenario check.
             // The existing review and decision limits still bound all repairs.
             if scenario_review_required {
@@ -2290,7 +2343,7 @@ impl RuntimeActor {
                     )
                     .await;
                 }
-                if scenario_check.is_some() {
+                if scenario_delivery {
                     let answer = public_candidate.or_else(|| {
                         self.state
                             .turn
@@ -2298,14 +2351,16 @@ impl RuntimeActor {
                             .and_then(|turn| turn.scenario_review_feedback.as_ref())
                             .and_then(|review| review.fallback.clone())
                     });
-                    let outcome = if scenario_review_required || answer.is_none() {
-                        agent_contracts::ScenarioReviewOutcome::Unconfirmed {
-                            reason,
-                            has_public_answer: answer.is_some(),
-                        }
-                    } else {
-                        agent_contracts::ScenarioReviewOutcome::Confirmed
-                    };
+                    let outcome =
+                        if scenario_check.is_none() || scenario_review_required || answer.is_none()
+                        {
+                            agent_contracts::ScenarioReviewOutcome::Unconfirmed {
+                                reason,
+                                has_public_answer: answer.is_some(),
+                            }
+                        } else {
+                            agent_contracts::ScenarioReviewOutcome::Confirmed
+                        };
                     if let Err(error) = self.record_scenario_review_outcome(outcome).await {
                         self.fail_round_preparation("scenario_review_outcome", error)
                             .await;

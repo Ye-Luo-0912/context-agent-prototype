@@ -2,6 +2,8 @@
 use agent_contracts::{AutonomousStopReason, OperationId, RunId, TaskId, TurnId};
 use serde::{Deserialize, Serialize};
 
+pub use crate::autonomous_budget_store::inspect_durable_budget;
+
 pub const MAX_AUTONOMOUS_FINAL_REVIEWS: u8 = 8;
 pub const MAX_AUTONOMOUS_DECISIONS: usize = 10_000;
 pub const DEFAULT_AUTONOMOUS_TRANSPORT_RECOVERIES: u8 = 3;
@@ -95,6 +97,21 @@ pub struct AutonomousRecoveryView {
     pub decisions_used: usize,
     pub decision_limit: usize,
     pub deadline_ms: u64,
+}
+
+/// A budget observation bound to the checkpoint being reviewed. Core alone
+/// reconciles the operation journal and decides whether work can continue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "coverage", rename_all = "snake_case")]
+pub enum DurableBudgetReadback {
+    Verified {
+        #[serde(flatten)]
+        view: AutonomousRecoveryView,
+        observed_at_ms: u64,
+        dispatch_checkpoint_sequence: Option<u64>,
+    },
+    Unavailable,
+    CheckpointMismatch,
 }
 
 impl AutonomousRunBudget {

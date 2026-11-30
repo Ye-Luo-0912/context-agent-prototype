@@ -768,7 +768,7 @@ async fn run_headless_inner<W: Write + Send + 'static>(
         }
         outcome.observe(&envelope.event);
         if emit_jsonl_event(&envelope) {
-            let line = serde_json::to_vec(&agent_runtime::project_public_scenario_event(envelope))?;
+            let line = serde_json::to_vec(&envelope)?;
             // U7: `BoundedJsonlSink::write_line` already appends a single
             // newline. Pushing one here produced a duplicate blank line per
             // event; the sink owns the line boundary.
@@ -1012,9 +1012,7 @@ fn drain_buffered_after_actor_stop<W: Write + Send + 'static>(
             Ok(envelope) => {
                 outcome.observe(&envelope.event);
                 if emit_jsonl_event(&envelope) {
-                    sink.write_line(&serde_json::to_vec(
-                        &agent_runtime::project_public_scenario_event(envelope),
-                    )?)?;
+                    sink.write_line(&serde_json::to_vec(&envelope)?)?;
                 }
             }
             Err(broadcast::error::TryRecvError::Lagged(skipped)) => {

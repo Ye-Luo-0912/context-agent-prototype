@@ -77,11 +77,23 @@ impl EventAuthority {
     /// Journal + broadcast one runtime event. A journal failure is surfaced
     /// (the caller fences the turn); a broadcast with no listeners is not.
     pub async fn emit(&self, run_id: RunId, event: RuntimeEvent) -> AgentResult<()> {
+        self.emit_projected(run_id, event, |_| {}).await
+    }
+
+    /// Save the original event for audit, then project its live subscriber view
+    /// at the same sequence. The projection never participates in authority.
+    pub(crate) async fn emit_projected(
+        &self,
+        run_id: RunId,
+        event: RuntimeEvent,
+        project: impl FnOnce(&mut RuntimeEvent) + Send,
+    ) -> AgentResult<()> {
         let _emit = self.emit_gate.lock().await;
-        let envelope = self.envelope(run_id, event);
+        let mut envelope = self.envelope(run_id, event);
         if let Some(journal) = &self.journal {
             journal.append(&envelope).await?;
         }
+        project(&mut envelope.event);
         self.seq.store(envelope.seq, Ordering::Release);
         let _ = self.event_tx.send(envelope);
         Ok(())
@@ -521,6 +533,42 @@ mod tests {
     }
 
     // --- EventAuthority ---
+
+    #[tokio::test]
+    async fn projected_start_retains_original_audit_and_sequence() {
+        let journal = Arc::new(RecordingJournal::default());
+        let (tx, mut live) = broadcast::channel(16);
+        let authority = EventAuthority::new(Some(journal.clone()), tx, Arc::new(AtomicU64::new(0)));
+        let mut draft = call("task.manage");
+        draft.arguments = json!({"final_answer": "{truncated draft", "base_anchor_revision": 2});
+        let run = run();
+        authority
+            .emit_projected(
+                run,
+                RuntimeEvent::ToolStarted {
+                    call: draft.clone(),
+                },
+                |event| {
+                    if let RuntimeEvent::ToolStarted { call } = event {
+                        call.arguments
+                            .as_object_mut()
+                            .unwrap()
+                            .remove("final_answer");
+                    }
+                },
+            )
+            .await
+            .unwrap();
+        let projected = live.recv().await.unwrap();
+        let appended = journal.appended.lock().unwrap();
+        assert_eq!(projected.seq, appended[0].seq);
+        assert_eq!(projected.run_id, appended[0].run_id);
+        assert!(
+            matches!(&appended[0].event, RuntimeEvent::ToolStarted { call } if call.arguments == draft.arguments)
+        );
+        assert!(matches!(projected.event, RuntimeEvent::ToolStarted { call }
+            if call.id == draft.id && call.arguments == json!({"base_anchor_revision": 2})));
+    }
 
     #[tokio::test]
     async fn event_authority_mints_monotonic_sequences_and_journals() {

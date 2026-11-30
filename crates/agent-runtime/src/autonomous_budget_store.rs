@@ -5,12 +5,20 @@ use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 
 use agent_contracts::{AgentError, AgentResult, AuthorityJournalId, ContentDigest, TaskId};
+use agent_workspace::ConfinedDir;
 use serde::{Deserialize, Serialize};
 
-use crate::autonomy::{AutonomousBudgetReceipt, AutonomousRunBudget, DispatchOrigin};
+use crate::autonomy::{
+    AutonomousBudgetReceipt, AutonomousRunBudget, DispatchOrigin, DurableBudgetReadback,
+};
+use crate::checkpoint::RuntimeCheckpoint;
 
 const VERSION: u32 = 1;
 const MAX_BYTES: usize = 8192;
+
+pub(crate) fn file_name(task_id: TaskId) -> String {
+    format!("autonomous-budget-{task_id}.json")
+}
 
 pub(crate) type Publisher = fn(&Path, &Path) -> AgentResult<()>;
 
@@ -194,31 +202,92 @@ pub(crate) async fn load(path: PathBuf, task: TaskId) -> AgentResult<Option<Budg
                 "invalid durable autonomous budget file".into(),
             ));
         }
-        let mut bytes = Vec::new();
-        File::open(path)
-            .map_err(storage_error)?
-            .take(MAX_BYTES as u64 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(storage_error)?;
-        if bytes.len() > MAX_BYTES {
-            return Err(AgentError::RecoveryRequired(
-                "durable autonomous budget exceeds the size limit".into(),
-            ));
-        }
-        let stored: StoredBudget = serde_json::from_slice(&bytes).map_err(|_| {
-            AgentError::RecoveryRequired("unreadable durable autonomous budget".into())
-        })?;
-        let payload = serde_json::to_vec(&stored.record).map_err(storage_error)?;
-        if stored.digest != ContentDigest::sha256_bytes(&payload) {
-            return Err(AgentError::RecoveryRequired(
-                "durable autonomous budget checksum mismatch".into(),
-            ));
-        }
-        stored.record.validate(task)?;
-        Ok(Some(stored.record))
+        decode(File::open(path).map_err(storage_error)?, task).map(Some)
     })
     .await
     .map_err(storage_error)?
+}
+
+fn decode(file: File, task: TaskId) -> AgentResult<BudgetRecord> {
+    let mut bytes = Vec::new();
+    file.take(MAX_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(storage_error)?;
+    if bytes.len() > MAX_BYTES {
+        return Err(AgentError::RecoveryRequired(
+            "durable autonomous budget exceeds the size limit".into(),
+        ));
+    }
+    let stored: StoredBudget = serde_json::from_slice(&bytes)
+        .map_err(|_| AgentError::RecoveryRequired("unreadable durable autonomous budget".into()))?;
+    let payload = serde_json::to_vec(&stored.record).map_err(storage_error)?;
+    if stored.digest != ContentDigest::sha256_bytes(&payload) {
+        return Err(AgentError::RecoveryRequired(
+            "durable autonomous budget checksum mismatch".into(),
+        ));
+    }
+    stored.record.validate(task)?;
+    Ok(stored.record)
+}
+
+/// Inspect the named budget's checksum, identity, and checkpoint lineage
+/// without opening the Core authority journal or reconciling an operation.
+/// A verified result describes the persisted record, including pending usage.
+pub async fn inspect_durable_budget(
+    state_root: &Path,
+    checkpoint: &RuntimeCheckpoint,
+    task_id: TaskId,
+) -> Option<DurableBudgetReadback> {
+    use DurableBudgetReadback as Readback;
+    let task = checkpoint
+        .tasks
+        .tasks
+        .iter()
+        .find(|task| task.id == task_id)?;
+    let observed = task.resume.autonomous_budget.as_deref()?;
+    observed.durable_receipt.as_ref()?;
+    let Some(authority) = &checkpoint.authority else {
+        return Some(Readback::CheckpointMismatch);
+    };
+    let journal_id = authority.journal_id;
+    let profile = checkpoint.run_metadata.provider_profile_digest.clone();
+    let run_id = checkpoint.run_metadata.run_id;
+    let sequence = checkpoint.snapshot_sequence;
+    let state_root = state_root.to_path_buf();
+    let observed = observed.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        let Ok(file) = ConfinedDir::open_root(&state_root)
+            .and_then(|state| state.child_file(file_name(task_id).as_ref()))
+        else {
+            return Readback::Unavailable;
+        };
+        let Ok(record) = decode(file, task_id) else {
+            return Readback::Unavailable;
+        };
+        let exact_receipt = record.budget.durable_receipt == observed.durable_receipt;
+        let next_dispatch = record
+            .settlement_candidate(&observed, sequence)
+            .is_some_and(|(_, origin)| origin.run_id == run_id);
+        if record.binding.journal != journal_id
+            || record.binding.provider_profile != profile
+            || !record.counters_cover(&observed)
+            || !(exact_receipt || next_dispatch)
+        {
+            return Readback::CheckpointMismatch;
+        }
+        Readback::Verified {
+            view: record.budget.recovery_view(task_id),
+            observed_at_ms: record.budget.observed_at_ms,
+            dispatch_checkpoint_sequence: record
+                .budget
+                .durable_receipt
+                .as_ref()
+                .and_then(|receipt| receipt.origin.as_ref())
+                .map(|origin| origin.checkpoint_sequence),
+        }
+    })
+    .await;
+    Some(result.unwrap_or(Readback::Unavailable))
 }
 
 fn storage_error(error: impl std::fmt::Display) -> AgentError {
@@ -228,8 +297,12 @@ fn storage_error(error: impl std::fmt::Display) -> AgentError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::autonomy::AutonomousBudgetReceipt;
-    use agent_contracts::{OperationId, RunId};
+    use crate::autonomy::{AutonomousBudgetReceipt, AutonomousRecoveryPhase};
+    use crate::checkpoint::{RUNTIME_CHECKPOINT_VERSION, RunMetadata, TaskManagerSnapshot};
+    use crate::task::TaskManager;
+    use agent_contracts::{
+        AuthorityCheckpointMarker, AuthorityStateDigest, OperationId, RunId, TurnId,
+    };
 
     fn record() -> BudgetRecord {
         BudgetRecord::new(
@@ -279,6 +352,95 @@ mod tests {
             .unwrap()
             .earlier_usage_unknown = true;
         assert!(!record.covers(&record.budget));
+    }
+
+    #[tokio::test]
+    async fn readback_verifies_pending_dispatch_from_the_selected_checkpoint() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut tasks = TaskManager::new();
+        let (txn, task_id) = tasks.prepare_create("fixture").unwrap();
+        tasks.commit(txn);
+        let mut record = record();
+        record.task_id = task_id;
+        let mut snapshot = TaskManagerSnapshot::from_manager(&tasks);
+        snapshot.tasks[0].resume.autonomous_budget = Some(Box::new(record.budget.clone()));
+        let mut checkpoint = RuntimeCheckpoint {
+            version: RUNTIME_CHECKPOINT_VERSION,
+            run_metadata: RunMetadata {
+                run_id: record.budget.owner_run_id,
+                created_at_ms: 1_000,
+                provider_profile_digest: record.binding.provider_profile.clone(),
+                system_policy_pin: None,
+                task_workspace_binding: None,
+            },
+            tasks: snapshot,
+            current_task_id: Some(task_id),
+            focus_revision: 0,
+            last_surface_revision: 0,
+            context: serde_json::json!({}),
+            capabilities: Vec::new(),
+            authority: Some(AuthorityCheckpointMarker {
+                journal_id: record.binding.journal,
+                generation: 1,
+                authority_epoch: 1,
+                last_seq: 0,
+                state_digest: AuthorityStateDigest::sha256_bytes(b"fixture"),
+            }),
+            snapshot_sequence: 3,
+            capability_generation: 0,
+            unresolved_ack_debts: Vec::new(),
+            event_cover_seq: 0,
+            terminal_commit: false,
+        };
+        assert_eq!(
+            inspect_durable_budget(dir.path(), &checkpoint, task_id).await,
+            Some(DurableBudgetReadback::Unavailable)
+        );
+
+        let op = OperationId::new();
+        let receipt = record.budget.durable_receipt.as_mut().unwrap();
+        let previous_dispatch = receipt.last_dispatch;
+        receipt.last_dispatch = Some(op);
+        receipt.pending_usage = true;
+        receipt.origin = Some(DispatchOrigin {
+            run_id: record.budget.owner_run_id,
+            turn_id: TurnId::new(),
+            decision: 3,
+            checkpoint_sequence: 3,
+            previous_dispatch,
+        });
+        record.budget.decisions_used = 3;
+        persist(
+            dir.path().join(file_name(task_id)),
+            record,
+            agent_storage::publish_synced_file,
+        )
+        .await
+        .unwrap();
+
+        let Some(DurableBudgetReadback::Verified { view, .. }) =
+            inspect_durable_budget(dir.path(), &checkpoint, task_id).await
+        else {
+            panic!("expected bound readback");
+        };
+        assert_eq!(view.phase, AutonomousRecoveryPhase::UsagePending);
+        assert_eq!(view.operation_id, Some(op));
+        assert_eq!(view.decisions_used, 3);
+        assert_eq!(
+            checkpoint.tasks.tasks[0]
+                .resume
+                .autonomous_budget
+                .as_ref()
+                .unwrap()
+                .decisions_used,
+            2
+        );
+
+        checkpoint.snapshot_sequence -= 1;
+        assert_eq!(
+            inspect_durable_budget(dir.path(), &checkpoint, task_id).await,
+            Some(DurableBudgetReadback::CheckpointMismatch)
+        );
     }
 
     #[tokio::test]

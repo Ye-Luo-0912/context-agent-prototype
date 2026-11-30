@@ -1170,7 +1170,6 @@ async fn run(
                             goal_turn_ended=true;
                         }
                         if output.is_some() {
-                            let event = agent_runtime::project_public_scenario_event(event);
                             if let Err(error) = emit(&output, json!({"kind":"event","event":event})) {
                                 break Err(error);
                             }

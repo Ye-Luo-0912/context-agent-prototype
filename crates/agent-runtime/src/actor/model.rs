@@ -3042,14 +3042,7 @@ impl RuntimeActor {
             sink = sink.silence();
             isolated.lane()
         } else {
-            if self.autonomous_enabled()
-                && self.state.turn.as_ref().is_some_and(|turn| {
-                    crate::scenario_verification::ScenarioRequest::from_instruction(
-                        &turn.turn_frame.user_message,
-                    )
-                    .is_some()
-                })
-            {
+            if self.active_scenario_delivery() {
                 // Publish only the projected final answer for scenario turns.
                 sink = sink.buffer_text();
             }

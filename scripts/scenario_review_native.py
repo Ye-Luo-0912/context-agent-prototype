@@ -35,6 +35,11 @@ class RecordCase(Case):
         spec = {"scenario_review_schema": "record.v1", "scenario_record": {
             "path": "pricing/stock.py", "table": "ITEMS", "key": "/0",
             "outputs": {"/grams": "grams", "/shipping": "grams"},
+            "calculations": {
+                "/grams": {"op": "mul", "operands": ["r:grams", "i:/1"]},
+                "/kg": {"op": "ceil_div", "operands": ["o:/grams", 1000]},
+                "/shipping": {"op": "add", "operands": [395, {"op": "mul", "operands": [110, "o:/kg"]}]},
+            },
             "on_absent": {"error": "unlisted"},
             "guard": {"input": "/2", "field": "route", "op": "eq",
                       "on_mismatch": {"error": "blocked"}},
@@ -74,6 +79,7 @@ HELD_OUT = RecordCase(
     },
     scenarios={
         "under_boundary": ("rush", 3, "harbor"),
+        "same_item_above_boundary": ("rush", 4, "harbor"),
         "over_boundary": ("alder", 2, "harbor"),
         "exact_boundary": ("reed", 4, "harbor"),
         "blocked_before_charge": ("rush", 2, "north"),
@@ -82,6 +88,8 @@ HELD_OUT = RecordCase(
     expected={
         "under_boundary": ({"grams": 999, "kg": 1, "shipping": 505},
                            ("dispatch/checkout.py", "pricing/stock.py", "routing/charge.py")),
+        "same_item_above_boundary": ({"grams": 1332, "kg": 2, "shipping": 615},
+                                    ("dispatch/checkout.py", "pricing/stock.py", "routing/charge.py")),
         "over_boundary": ({"grams": 1002, "kg": 2, "shipping": 615},
                           ("dispatch/checkout.py", "pricing/stock.py", "routing/charge.py")),
         "exact_boundary": ({"grams": 1000, "kg": 1, "shipping": 505},
@@ -100,6 +108,7 @@ class Probe:
     change_child_source: bool = False
     may_omit_review: bool = False
     bad_trace: str | None = None
+    bad_answer: str | None = None
     clip_child: bool = False
 
 
@@ -114,6 +123,10 @@ PROBES = (
     Probe("held-out-source-lines", 16000, bad_trace="unconfirmed_source_range"),
     Probe("held-out-wrong-record", 16000, bad_trace="unbound_record_output"),
     Probe("held-out-wrong-guard", 16000, bad_trace="record_early_result_mismatch"),
+    Probe("held-out-wrong-quantity", 16000, bad_trace="calculation_mismatch", bad_answer="wrong-quantity"),
+    Probe("held-out-wrong-operator", 16000, bad_trace="calculation_mismatch", bad_answer="wrong-operator"),
+    Probe("held-out-wrong-slot", 16000, bad_trace="calculation_mismatch", bad_answer="wrong-slot"),
+    Probe("held-out-wrong-unit", 16000, bad_trace="calculation_mismatch", bad_answer="wrong-unit"),
 )
 
 
@@ -142,18 +155,33 @@ def held_out_answer(bad_trace=None):
             if scenario == "blocked_before_charge" and bad_trace == "record_early_result_mismatch":
                 result["error"] = "unlisted"
         else:
+            weight_operands = ["r:grams", "i:/1"]
+            weight_operation = "mul"
+            unit = 1000
             if scenario == "under_boundary" and bad_trace == "incorrect_arithmetic":
                 result.update(kg=2, shipping=615)
-            wrong_record = scenario == "under_boundary" and bad_trace == "unbound_record_output"
-            if wrong_record:
-                result.update(grams=1503, kg=2, shipping=615)
+            if scenario == "under_boundary":
+                if bad_trace == "unbound_record_output":
+                    weight_operands = [501, "i:/1"]
+                    result.update(grams=1503, kg=2, shipping=615)
+                elif bad_trace == "wrong-quantity":
+                    weight_operands = ["r:grams", 4]
+                    result.update(grams=1332, kg=2, shipping=615)
+                elif bad_trace == "wrong-operator":
+                    weight_operation = "add"
+                    result.update(grams=336, kg=1, shipping=505)
+                elif bad_trace == "wrong-slot":
+                    weight_operands.reverse()
+            if scenario == "over_boundary" and bad_trace == "wrong-unit":
+                unit = 1024
+                result.update(kg=1, shipping=505)
             grams, kg, fee = result["grams"], result["kg"], result["shipping"]
             lines.append(["routing/charge.py", 1, 4])
             if scenario == "under_boundary" and bad_trace == "unconfirmed_source_range":
                 lines[-1] = ["routing/charge.py", 200, 201]
             steps = [
-                ["grams", "mul", [501 if wrong_record else "r:grams", "i:/1"], grams],
-                ["kg", "ceil_div", ["s:grams", 1000], kg],
+                ["grams", weight_operation, weight_operands, grams],
+                ["kg", "ceil_div", ["s:grams", unit], kg],
                 ["distance_fee", "mul", [110, "s:kg"], 110 * kg],
                 ["shipping", "add", [395, "s:distance_fee"], fee],
             ]
@@ -330,7 +358,7 @@ async def run_probe(binary, directory, probe):
     plan[2] = ("child", None, REPORT_TEXT)
     if probe.bad_trace:
         plan[-2:] = [
-            ("parent", None, held_out_answer(probe.bad_trace)),
+            ("parent", None, held_out_answer(probe.bad_answer or probe.bad_trace)),
             ("parent", None, held_out_answer()),
         ]
     proposal = next(action[1]["final_answer"] for _, action, _ in plan

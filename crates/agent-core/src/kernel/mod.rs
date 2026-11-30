@@ -1078,7 +1078,10 @@ impl CoreAuthority {
                 };
                 Ok(crate::port::ToolOperationAdmission::Accepted {
                     snapshot: Box::new(snapshot),
-                    permit: crate::port::AdmittedToolPermit { identity },
+                    permit: crate::port::AdmittedToolPermit {
+                        identity,
+                        private_final_answer: false,
+                    },
                 })
             }
             crate::operation::OperationAdmission::Duplicate(snapshot) => {
@@ -1134,8 +1137,35 @@ impl CoreAuthority {
                 error,
             ));
         }
+        let private_final_answer = permit.private_final_answer && call.name == "task.manage";
+        if private_final_answer
+            && let Err(error) = self
+                .emit_event(RuntimeEvent::ScenarioReviewDraftPrivate {
+                    turn_id: identity.turn_id,
+                    operation_id: identity.operation_id,
+                })
+                .await
+        {
+            return Err(self.cancel_after_publication_failure(
+                &identity,
+                "private draft scope",
+                error,
+            ));
+        }
         if let Err(error) = self
-            .emit_event(RuntimeEvent::ToolStarted { call: call.clone() })
+            .event
+            .emit_projected(
+                self.run_id,
+                RuntimeEvent::ToolStarted { call: call.clone() },
+                |event| {
+                    if private_final_answer
+                        && let RuntimeEvent::ToolStarted { call } = event
+                        && let Some(arguments) = call.arguments.as_object_mut()
+                    {
+                        arguments.remove("final_answer");
+                    }
+                },
+            )
             .await
         {
             return Err(self.cancel_after_publication_failure(&identity, "ToolStarted", error));

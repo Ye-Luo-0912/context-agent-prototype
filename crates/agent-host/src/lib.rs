@@ -1090,9 +1090,7 @@ fn event_notification_envelope(
         route: Route::work_event(),
         work: None,
         causality: Causality::root(message_id),
-        payload: WorkEventNotification {
-            envelope: agent_runtime::project_public_scenario_event(envelope),
-        },
+        payload: WorkEventNotification { envelope },
     }
 }
 

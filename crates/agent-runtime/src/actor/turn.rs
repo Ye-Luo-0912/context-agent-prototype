@@ -3200,6 +3200,19 @@ impl RuntimeActor {
         content: String,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        let content = match Box::pin(self.project_pending_scenario_delivery(content)).await {
+            Ok(Some(content)) => content,
+            Ok(None) => {
+                self.settle_failed_turn(RuntimeFailureClass::Model, false)
+                    .await;
+                return;
+            }
+            Err(error) => {
+                self.fail_round_preparation("scenario_review_outcome", error)
+                    .await;
+                return;
+            }
+        };
         if let Some(turn) = self.state.turn.as_ref()
             && let Some(task) = self.state.task_id.and_then(|id| self.state.tasks.get(id))
             && turn.execution.carried_reads != task.resume.carried_reads

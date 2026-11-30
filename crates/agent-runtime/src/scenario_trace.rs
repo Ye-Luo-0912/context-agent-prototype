@@ -1,4 +1,6 @@
-use super::record::{Contract as RecordContract, Selection, Table as RecordTable};
+use super::record::{
+    Calculation, CalculationOperand, Contract as RecordContract, Selection, Table as RecordTable,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -54,6 +56,9 @@ pub(super) enum Issue {
         pointer: String,
         field: String,
     },
+    CalculationMismatch {
+        pointer: String,
+    },
 }
 
 #[derive(Deserialize)]
@@ -62,9 +67,11 @@ struct Trace {
     input: Value,
     branch: String,
     lines: Vec<(String, u32, u32)>,
-    steps: Vec<(String, Operation, Vec<Operand>, i64)>,
+    steps: Vec<TraceStep>,
     fields: BTreeMap<String, String>,
 }
+
+type TraceStep = (String, Operation, Vec<Operand>, i64);
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -73,9 +80,9 @@ enum Operand {
     Reference(String),
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-enum Operation {
+pub(super) enum Operation {
     Copy,
     Add,
     Sub,
@@ -192,12 +199,12 @@ fn inspect_case(
     }
 
     let mut steps = BTreeMap::new();
-    for (index, (name, operation, operands, reported)) in trace.steps.into_iter().enumerate() {
+    for (index, (name, operation, operands, reported)) in trace.steps.iter().enumerate() {
         let invalid = || Issue::InvalidStep { index: index + 1 };
         if name.is_empty()
             || name.len() > MAX_STEP_ID
             || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-            || steps.contains_key(&name)
+            || steps.contains_key(name)
         {
             return Err(invalid());
         }
@@ -205,7 +212,7 @@ fn inspect_case(
             Operand::Literal(value) => Some(BoundInteger::literal(*value)),
             Operand::Reference(reference) => resolve_reference(input, &steps, selected, reference),
         };
-        let expected = match (&operation, operands.as_slice()) {
+        let expected = match (operation, operands.as_slice()) {
             (Operation::Copy, [operand]) => resolve(operand),
             (_, [left, right]) => {
                 let left = resolve(left).ok_or_else(invalid)?;
@@ -220,14 +227,14 @@ fn inspect_case(
             _ => None,
         }
         .ok_or_else(invalid)?;
-        if expected.value != reported {
+        if expected.value != *reported {
             return Err(Issue::IncorrectArithmetic {
-                step: name,
+                step: name.clone(),
                 expected: expected.value,
-                reported,
+                reported: *reported,
             });
         }
-        steps.insert(name, expected);
+        steps.insert(name.clone(), expected);
     }
 
     if integer_leaves(result) != trace.fields.len()
@@ -254,8 +261,55 @@ fn inspect_case(
                 });
             }
         }
+        for (pointer, calculation) in &contract.calculations {
+            if !trace.fields.get(pointer).is_some_and(|reference| {
+                matches_calculation(reference, calculation, &trace.steps, &trace.fields)
+            }) {
+                return Err(Issue::CalculationMismatch {
+                    pointer: pointer.clone(),
+                });
+            }
+        }
     }
     Ok(())
+}
+
+/// The arithmetic above ensures every referenced step and value is real
+/// within this witness. Here compare the declared operations and ordered
+/// operand identities, including equal-valued but distinct inputs.
+fn matches_calculation(
+    reference: &str,
+    calculation: &Calculation,
+    steps: &[TraceStep],
+    fields: &BTreeMap<String, String>,
+) -> bool {
+    let Some(name) = reference.strip_prefix("s:") else {
+        return false;
+    };
+    let Some((_, operation, operands, _)) = steps.iter().find(|step| step.0 == name) else {
+        return false;
+    };
+    *operation == calculation.op
+        && operands.len() == calculation.operands.len()
+        && operands
+            .iter()
+            .zip(&calculation.operands)
+            .all(|(actual, expected)| match (actual, expected) {
+                (Operand::Literal(actual), CalculationOperand::Literal(expected)) => {
+                    actual == expected
+                }
+                (Operand::Reference(actual), CalculationOperand::Reference(expected)) => {
+                    if let Some(pointer) = expected.strip_prefix("o:") {
+                        fields.get(pointer) == Some(actual)
+                    } else {
+                        actual == expected
+                    }
+                }
+                (Operand::Reference(actual), CalculationOperand::Step(expected)) => {
+                    matches_calculation(actual, expected, steps, fields)
+                }
+                _ => false,
+            })
 }
 
 #[derive(Clone, Copy)]
@@ -319,6 +373,10 @@ fn integer_leaves(value: &Value) -> usize {
 }
 
 impl Operation {
+    pub(super) fn arity(&self) -> usize {
+        if *self == Self::Copy { 1 } else { 2 }
+    }
+
     fn calculate(&self, left: i64, right: i64) -> Option<i64> {
         match self {
             Self::Copy => None,

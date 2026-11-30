@@ -1858,6 +1858,7 @@ impl AppState {
                 ));
             }
             RuntimeEvent::ScenarioReviewScheduled { .. }
+            | RuntimeEvent::ScenarioReviewDraftPrivate { .. }
             | RuntimeEvent::ReviewInputDelivery { .. } => {}
             RuntimeEvent::ScenarioReviewFinished { outcome, .. } => {
                 self.push_system(match outcome {
