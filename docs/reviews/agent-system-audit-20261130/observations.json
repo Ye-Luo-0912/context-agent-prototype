@@ -1,0 +1,502 @@
+{
+  "audited_commit": "a18ee3f384967197ea2b6af1b4981e38a27e1962",
+  "implementation_commit": "f481dd65359bd13f6147a5af00ecd5f636003f3e",
+  "remote_main": "81ed256c3f9195ddc1b279298abf16d3964f8c64",
+  "shared_desktop_snapshot": "9ee1d9860bc37e7591b9171294a216f523965d47",
+  "new_supplier_requests": 0,
+  "host_sha256": "7957188e9e28691f67aab695f8a16f5bdb25be211620b608639a2e21c19a8ac2",
+  "task_scope_wire": {
+    "rolling_disjoint": {
+      "independent_task_ids": true,
+      "prior_user_in_new_task": true,
+      "prior_assistant_in_new_task": true,
+      "same_task_followup_keeps_previous_input": true
+    },
+    "dynamic_shared_1": {
+      "independent_task_ids": true,
+      "prior_user_in_new_task": true,
+      "prior_assistant_in_new_task": false,
+      "same_task_followup_keeps_previous_input": true
+    },
+    "dynamic_shared_2": {
+      "independent_task_ids": true,
+      "prior_user_in_new_task": true,
+      "prior_assistant_in_new_task": false,
+      "same_task_followup_keeps_previous_input": true
+    },
+    "dynamic_disjoint": {
+      "independent_task_ids": true,
+      "prior_user_in_new_task": false,
+      "prior_assistant_in_new_task": false,
+      "same_task_followup_keeps_previous_input": true
+    },
+    "dynamic_boilerplate": {
+      "independent_task_ids": true,
+      "prior_user_in_new_task": true,
+      "prior_assistant_in_new_task": false,
+      "same_task_followup_keeps_previous_input": true
+    },
+    "dynamic_only_answer": {
+      "independent_task_ids": true,
+      "prior_user_in_new_task": false,
+      "prior_assistant_in_new_task": false,
+      "same_task_followup_keeps_previous_input": true
+    },
+    "named_dynamic_shared": {
+      "independent_task_ids": true,
+      "prior_user_in_new_task": true,
+      "prior_assistant_in_new_task": false,
+      "same_task_followup_keeps_previous_input": true
+    }
+  },
+  "working_set_locale": {
+    "zh": {
+      "query": "继续处理订单校验超时",
+      "trials": [
+        {
+          "source_order": [
+            "启用订单校验后才能派送",
+            "先预热水壶再泡茶"
+          ],
+          "limit": 10,
+          "items": [
+            {
+              "text": "启用订单校验后才能派送",
+              "focus_match": 0
+            },
+            {
+              "text": "先预热水壶再泡茶",
+              "focus_match": 0
+            }
+          ]
+        },
+        {
+          "source_order": [
+            "启用订单校验后才能派送",
+            "先预热水壶再泡茶"
+          ],
+          "limit": 1,
+          "items": [
+            {
+              "text": "启用订单校验后才能派送",
+              "focus_match": 0
+            }
+          ]
+        },
+        {
+          "source_order": [
+            "先预热水壶再泡茶",
+            "启用订单校验后才能派送"
+          ],
+          "limit": 1,
+          "items": [
+            {
+              "text": "先预热水壶再泡茶",
+              "focus_match": 0
+            }
+          ]
+        }
+      ]
+    },
+    "en": {
+      "query": "continue order validation timeout",
+      "trials": [
+        {
+          "source_order": [
+            "dispatch requires order validation",
+            "heat water for tea"
+          ],
+          "limit": 10,
+          "items": [
+            {
+              "text": "dispatch requires order validation",
+              "focus_match": 0.17000000178813934
+            },
+            {
+              "text": "heat water for tea",
+              "focus_match": 0
+            }
+          ]
+        },
+        {
+          "source_order": [
+            "dispatch requires order validation",
+            "heat water for tea"
+          ],
+          "limit": 1,
+          "items": [
+            {
+              "text": "dispatch requires order validation",
+              "focus_match": 0.17000000178813934
+            }
+          ]
+        },
+        {
+          "source_order": [
+            "heat water for tea",
+            "dispatch requires order validation"
+          ],
+          "limit": 1,
+          "items": [
+            {
+              "text": "dispatch requires order validation",
+              "focus_match": 0.17000000178813934
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "workspace_size_probe": {
+    "windows": {
+      "initial": {
+        "exit": 0,
+        "calls": 4,
+        "verify": [
+          {
+            "ok": true,
+            "summary": "verification python.unittest passed: process completed (exit=0, 8 lines, ~0 KB output, ~0 KB captured)"
+          }
+        ],
+        "checks": [
+          [
+            true,
+            0,
+            "matches_observed_inputs"
+          ]
+        ]
+      },
+      "after_adding_one_byte": [
+        [
+          true,
+          0,
+          "source_changed"
+        ]
+      ],
+      "after_adding_large_file": [
+        [
+          true,
+          0,
+          "unconfirmed"
+        ]
+      ],
+      "new_session_on_large_tree": {
+        "exit": 0,
+        "calls": 4,
+        "verify": [
+          {
+            "ok": false,
+            "summary": "invalid request: task snapshot regular file size limit exceeded"
+          }
+        ],
+        "checks": []
+      },
+      "after_removing_fixture_file": [
+        [
+          true,
+          0,
+          "matches_observed_inputs"
+        ]
+      ],
+      "binary_sha256": "79714efdd125e0fbb370f89fee50b2c137b9e992ccc44fe10f7bafc539eab4e0",
+      "external_requests": 0,
+      "fixture_ignored_by_git": true
+    },
+    "ubuntu": {
+      "initial": {
+        "exit": 0,
+        "calls": 4,
+        "verify": [
+          {
+            "ok": true,
+            "summary": "verification python.unittest passed: process completed (exit=0, 8 lines, ~0 KB output, ~0 KB captured)"
+          }
+        ],
+        "checks": [
+          [
+            true,
+            0,
+            "matches_observed_inputs"
+          ]
+        ]
+      },
+      "after_adding_one_byte": [
+        [
+          true,
+          0,
+          "source_changed"
+        ]
+      ],
+      "after_adding_large_file": [
+        [
+          true,
+          0,
+          "unconfirmed"
+        ]
+      ],
+      "new_session_on_large_tree": {
+        "exit": 0,
+        "calls": 4,
+        "verify": [
+          {
+            "ok": true,
+            "summary": "verification python.unittest passed: process completed (exit=0, 8 lines, ~0 KB output, ~0 KB captured)"
+          }
+        ],
+        "checks": [
+          [
+            true,
+            0,
+            "unconfirmed"
+          ]
+        ]
+      },
+      "after_removing_fixture_file": [
+        [
+          true,
+          0,
+          "matches_observed_inputs"
+        ]
+      ],
+      "binary_sha256": "0d6d7f2ce7874eee38dc5920cde60f794548e4dec8adc91811cf57b510ae2576",
+      "external_requests": 0,
+      "fixture_ignored_by_git": true
+    }
+  },
+  "required_criteria_and_discovery": {
+    "binary_sha256": "79714efdd125e0fbb370f89fee50b2c137b9e992ccc44fe10f7bafc539eab4e0",
+    "host_sha256": "7957188e9e28691f67aab695f8a16f5bdb25be211620b608639a2e21c19a8ac2",
+    "external_requests": 0,
+    "nested": {
+      "direct": {
+        "detected": [
+          "python.unittest"
+        ],
+        "native_test_exit": 1,
+        "test_count": 1,
+        "supplier_calls": 0
+      },
+      "nested": {
+        "detected": [],
+        "native_test_exit": 1,
+        "test_count": 1,
+        "supplier_calls": 0
+      }
+    },
+    "structured": {
+      "task": "5c509ea6-4d39-4259-84d4-0a3f942ce413",
+      "terminal_exit": 2,
+      "model_frames": [
+        [
+          "TASK VERIFICATION required_covered=0/2 required_failed=0"
+        ],
+        [
+          "TASK VERIFICATION required_covered=1/2 required_failed=0"
+        ],
+        [
+          "TASK VERIFICATION required_covered=1/2 required_failed=0"
+        ]
+      ],
+      "anchor_criteria": [
+        "Should pass alpha (requires domain alpha)",
+        "Should pass beta (requires domain beta)"
+      ],
+      "verification": {
+        "checks": [
+          {
+            "artifact": "artifact://v1/cd759d26-c811-413b-9bfa-0a88de65c490/process/c9d7a0682d275afe0a4d41a00294f56d6d82783a4de393ea188806cc8b3ee509",
+            "recipe_id": "report.alpha",
+            "revision": "v1",
+            "role": "unbound",
+            "source": "matches_observed_inputs",
+            "source_digest": "a962a4365f2e1ae2939b3dd0d9dacb61f9392b3d41b95c1b42814cd5b9dea5ad",
+            "state": "current"
+          }
+        ],
+        "directive_resolved": true,
+        "task_id": "5c509ea6-4d39-4259-84d4-0a3f942ce413"
+      }
+    }
+  },
+  "learning": {
+    "supplier_requests": 0,
+    "archive_summary_sha256": "7af4c9801163202794dfa32b5888d8dc22d1791435f67f76eea218cdba0ba40d",
+    "real_import_error": "no evidence-backed incidents found in selected archives",
+    "baseline_parking": [
+      {
+        "answer_last_line": "Tests: 2 PASS",
+        "observed": 2,
+        "expected": 4,
+        "answer_matched": false,
+        "strict_grade": false
+      },
+      {
+        "answer_last_line": "Tests: 2 PASS",
+        "observed": 2,
+        "expected": 6,
+        "answer_matched": false,
+        "strict_grade": false
+      }
+    ],
+    "explicit_positive_count": 1,
+    "unchanged_rejected": true,
+    "same_except_name": true,
+    "renamed_admitted": true,
+    "builtins": [
+      "clockwise-dial",
+      "reading-queue"
+    ],
+    "after_both": "all selected migration fixtures were already used; supply a fresh operator-owned holdout"
+  },
+  "nov29_strategy_trial": {
+    "decision": "retain_baseline",
+    "valid_study": {
+      "requests": 59,
+      "routes": {
+        "workbuddy": {
+          "requests": 59,
+          "debits": {
+            "credit": "10.52"
+          },
+          "reported_debits": 59
+        }
+      }
+    }
+  },
+  "desktop_compaction_and_cache": [
+    {
+      "compactionShown": "压缩记录：宿主未报告（契约没有压缩/维护事件，本机不推断）。",
+      "costAfterFixture": "成本账目：实测 0 轮（输入 0 · 输出 0 · 缓存读 0） · 压缩 1 次（输入 12000 · 输出 800，服务端报告，未带实测身份）"
+    },
+    {
+      "observedCache": 80,
+      "coreCounters": "最近一轮输入 100 · 累计输入 100（缓存读 80） · 输出 4；上下文窗口上限未报告（unavailable）；缓存命中 本轮 80% · 累计 80%",
+      "trend": "缓存命中趋势（最近 1 轮）：80%"
+    },
+    {
+      "observedCache": 0,
+      "coreCounters": "最近一轮输入 100 · 累计输入 200（缓存读 80） · 输出 8；上下文窗口上限未报告（unavailable）；缓存命中 本轮 0% · 累计 40%",
+      "trend": "缓存命中趋势（最近 2 轮）：80% → 0%"
+    },
+    {
+      "pipeEvents": {
+        "focus_changed": 1,
+        "context_maintained": 15,
+        "task_tool_requirements_changed": 1,
+        "user_message_accepted": 12,
+        "protocol_body_cache_stats": 5,
+        "context_prepared": 5,
+        "tool_surface_planned": 5,
+        "model_dispatch_recorded_v1": 5,
+        "model_started": 5,
+        "model_used": 5,
+        "context_consumed": 5,
+        "tool_leases_reconciled": 8,
+        "operation_accepted": 1,
+        "tool_started": 1,
+        "tool_finished": 1,
+        "execution_frontier": 1,
+        "execution_batch_settled": 1,
+        "model_delta": 4,
+        "assistant_message": 4,
+        "context_gc": 4,
+        "turn_completed": 4,
+        "runtime_commit_barrier": 3,
+        "context_compacted": 4
+      },
+      "rounds": 4,
+      "first_compacted": "{\"type\":\"context_compacted\",\"reason\":\"rolling_fold\",\"input_tokens\":0,\"output_tokens\":0,\"source_items\":4,\"usage_identity\":\"observed\",\"attempts\":0,\"retries\":0}"
+    }
+  ],
+  "nov30_historical_paid_trial": {
+    "sha256": "7af4c9801163202794dfa32b5888d8dc22d1791435f67f76eea218cdba0ba40d",
+    "scores": {
+      "baseline": {
+        "stages": 4,
+        "independently_passed": 4,
+        "behavior_and_delivery": 4,
+        "answer_matched": 2,
+        "qualified": 0,
+        "audited_forwards": 22,
+        "arms_without_audited_usage": 0
+      },
+      "candidate": {
+        "stages": 4,
+        "independently_passed": 4,
+        "behavior_and_delivery": 4,
+        "answer_matched": 4,
+        "qualified": 2,
+        "audited_forwards": 30,
+        "arms_without_audited_usage": 0
+      }
+    },
+    "measured_intervals": {
+      "requests_timed": 52,
+      "model_ms": 203596,
+      "tool_ms": 53506,
+      "observed_tools": 65,
+      "read_only_batches": 10,
+      "read_only_batch_tools": 25,
+      "read_only_batch_tool_ms": 252,
+      "ideal_operation_duration_difference_ms": 122
+    }
+  },
+  "probe_hashes": {
+    "context-locale.py": "bfc53c8763308a10f941ac77380b16584c765e1a2fca58a020a59e1582cf9c7c",
+    "context-scope.py": "642e966c6d75154b51608aad7fb80ae45d1651a00b4ceaebe891ffa73289ec9c",
+    "control_fixture.py": "c8b9a4e9bef570774d73b8ed0d01921635cb0548a0bbfafaa4cfb1ec11d7fc92",
+    "DesktopProbe.cs": "e75ba3ce79e6942b7ab22392310435f54563552e9deb9268e2e83452653a0ff0",
+    "DesktopProbe.csproj": "ca227de7edaae778a397994a43774b5e4f677032c860832181e9efb261b302a6",
+    "dynamic_control.py": "0fcc4d82c925dd723e31eb8d5abaee4e14e56d466eef7e2c6ca4a5c32fa4223d",
+    "instrument_fixture.py": "1fef7c2a855f21ba88eb7640b79ea095e4c7e6a0a53c125519d1a9791756cad0",
+    "learning.py": "57ba3cf92c4dedc95e4841dfae1cddbea56e32a7cd6177d395f97c62a4962d60",
+    "source-scope.py": "abf12e267ce181ebc76a4dc0c0c3c1163d625adb918d78043660e5fca925f51b",
+    "suite_counts.py": "a5b91be639f38afa0c795f7ac62d81006b155fc066ded43ed1819a34d05d01c8",
+    "task-acceptance-and-discovery.py": "9655b10f4b844767dd39d246c3c16f083bf6b282ed13cdba6e82cbb38b2e01e8",
+    "timings.py": "0fafa5f2236b8dc942dbc31409e41da46ce07bd92c4d485f2c81c9c3d1f622b4",
+    "wire_summary.py": "08dfaf03a00d752253216f18489f850559406359fb2e2eabee25cd7b2cb87e6e"
+  },
+  "restore_regression": {
+    "test": "context_memory::default_and_dynamic_hosts_resume_with_narrow_context_and_external_change",
+    "window": 12288,
+    "candidate_default_original_test": {
+      "windows": "failed",
+      "ubuntu": "failed",
+      "ubuntu_standalone": "failed"
+    },
+    "ubuntu_baseline_original_test": "passed",
+    "instrumented_fixture": {
+      "candidate_default": {
+        "constraint": true,
+        "stale_note": false,
+        "source_changed": false,
+        "required_context_status": true,
+        "scripted_provider": "refused"
+      },
+      "baseline_default": {
+        "constraint": true,
+        "stale_note": true,
+        "source_changed": true,
+        "required_context_status": true,
+        "independent_judge": "8/8"
+      },
+      "candidate_dynamic": {
+        "constraint": true,
+        "stale_note": true,
+        "source_changed": true,
+        "required_context_status": false,
+        "independent_judge": "8/8"
+      },
+      "candidate_equivalent_import_discovery_control": {
+        "default_judge": "8/8",
+        "dynamic_judge": "8/8"
+      }
+    },
+    "cold_frame_sha256": {
+      "baseline-frame.json": "9d96e6597661329bbd0f33ef17d1abc0cfb597505035c059a82985dd42428052",
+      "candidate-frame.json": "1fa2be31e37b11467f04984fd885d44db81628dd67fd01564188ecef3a0c2b30",
+      "control-frame.json": "f36e4c31e2bd6639faf2b26855f2bb853494c7fbe4c5a724797e0921fbea80ac",
+      "dynamic-frame.json": "52cc5fd43ae91dccca28131560ae7779400390ff6a8138ee69548224359b1f45"
+    }
+  }
+}

@@ -1,0 +1,213 @@
+{
+  "audited_commit": "a18ee3f384967197ea2b6af1b4981e38a27e1962",
+  "cargo": {
+    "windows": {
+      "log_sha256": "26ab093d397e05ecbc1f89729cde861fe6a3eb6a664ab8516f512f6772b10d8a",
+      "harnesses": 162,
+      "passed": 4370,
+      "failed": 1,
+      "ignored": 33,
+      "failing_targets": [
+        {
+          "name": "Running tests\\host_process_variant.rs",
+          "outcome": [
+            10,
+            1,
+            1
+          ]
+        }
+      ],
+      "failing_cases": [
+        "test context_memory::default_and_dynamic_hosts_resume_with_narrow_context_and_external_change ... FAILED"
+      ]
+    },
+    "linux": {
+      "log_sha256": "d4f8860b321afefc348332474b71c07319acf449c733551a4f8ac26b9a1eba27",
+      "harnesses": 162,
+      "passed": 4402,
+      "failed": 1,
+      "ignored": 31,
+      "failing_targets": [
+        {
+          "name": "Running tests/host_process_variant.rs",
+          "outcome": [
+            10,
+            1,
+            1
+          ]
+        }
+      ],
+      "failing_cases": [
+        "test context_memory::default_and_dynamic_hosts_resume_with_narrow_context_and_external_change ... FAILED"
+      ]
+    }
+  },
+  "log_sha256": {
+    "dotnet.log": "2cd3cf84f1ed7dfed970eb551c760203f7640093b5bfe0d615655a4e0f7457fc",
+    "win-clippy.log": "d78d2c9121703c141105f2f7fdb35082428608d1ffb037c0018226848fc7ef6c",
+    "python-main.log": "f276dac52eae7e7704f78db9c5d9fb0fd5c3a47243efb3bf1df4af495955291b",
+    "python-main-repeat.log": "4559f5ff883dadb3437a63fbe48912e741b990ddfc66cc70197769df81e3a7e8",
+    "python-isolated.log": "fe238271947833f005613974dd9e30f63bfa82536cc279b86658d1f3852d3db6",
+    "diag-candidate.log": "15cce6635b719f9e5192c977df1a8b6361e4afa8070b78812a88e7546502a4f0",
+    "diag-baseline.log": "e0f94f078425115ab1c7798ed821071c53625a9f206ce73be5707f4380b066d5",
+    "diag-control.log": "811aa36a734ae84172c49e0df7b6c453a06c5369c5a63dd80b7cdcea0ce442a0",
+    "diag-dynamic.log": "1cd0cf4a7f99a0940a92ef746b5ff914c7fe2ded30561a33fda1e29198d1307e"
+  },
+  "fmt": {
+    "windows": "passed",
+    "ubuntu": "passed"
+  },
+  "clippy_all_workspace_all_targets_warnings_denied": {
+    "windows": "passed",
+    "ubuntu": "passed"
+  },
+  "ci_python": {
+    "suites": [
+      "scripts/tests",
+      "scripts/package_endurance_v3/tests",
+      "scripts/package_endurance_v4/tests",
+      "scripts/billing_endurance"
+    ],
+    "windows_first": {
+      "discovered": 737,
+      "passed": 715,
+      "failed": 0,
+      "skipped": 22
+    },
+    "ubuntu_first": {
+      "discovered": 737,
+      "passed": 698,
+      "failed_or_error": 2,
+      "skipped": 37,
+      "nonpassing": [
+        "test_output_usage_above_request_limit_is_known_and_fences_later_admission",
+        "test_candidate_failure_stays_visible_while_other_batches_succeed"
+      ]
+    },
+    "ubuntu_repeats": {
+      "isolated": "2/2 passed",
+      "main_suite": {
+        "discovered": 637,
+        "passed": 601,
+        "failed": 0,
+        "skipped": 36
+      }
+    }
+  },
+  "dotnet_windows": {
+    "passed": 150,
+    "failed": 0,
+    "skipped": 1,
+    "native_cross_binary": true
+  },
+  "rust_source_layout": {
+    "agent-capability-process": {
+      "src_tree": 4,
+      "integration_tests": 3,
+      "other": 0
+    },
+    "agent-compose": {
+      "src_tree": 24,
+      "integration_tests": 39,
+      "other": 1
+    },
+    "agent-conformance": {
+      "src_tree": 3,
+      "integration_tests": 3,
+      "other": 0
+    },
+    "agent-context-service": {
+      "src_tree": 2,
+      "integration_tests": 2,
+      "other": 0
+    },
+    "agent-contracts": {
+      "src_tree": 51,
+      "integration_tests": 3,
+      "other": 0
+    },
+    "agent-core": {
+      "src_tree": 17,
+      "integration_tests": 1,
+      "other": 0
+    },
+    "agent-eval": {
+      "src_tree": 30,
+      "integration_tests": 0,
+      "other": 60
+    },
+    "agent-host": {
+      "src_tree": 5,
+      "integration_tests": 9,
+      "other": 0
+    },
+    "agent-platform-protocol": {
+      "src_tree": 10,
+      "integration_tests": 1,
+      "other": 0
+    },
+    "agent-process": {
+      "src_tree": 24,
+      "integration_tests": 13,
+      "other": 0
+    },
+    "agent-replay": {
+      "src_tree": 9,
+      "integration_tests": 0,
+      "other": 0
+    },
+    "agent-runtime": {
+      "src_tree": 78,
+      "integration_tests": 99,
+      "other": 4
+    },
+    "agent-storage": {
+      "src_tree": 3,
+      "integration_tests": 0,
+      "other": 0
+    },
+    "agent-tui": {
+      "src_tree": 15,
+      "integration_tests": 8,
+      "other": 0
+    },
+    "agent-workspace": {
+      "src_tree": 19,
+      "integration_tests": 2,
+      "other": 1
+    },
+    "context-baselines": {
+      "src_tree": 4,
+      "integration_tests": 0,
+      "other": 0
+    },
+    "context-contextcore": {
+      "src_tree": 3,
+      "integration_tests": 2,
+      "other": 0
+    },
+    "context-simple": {
+      "src_tree": 76,
+      "integration_tests": 0,
+      "other": 0
+    },
+    "provider-openai": {
+      "src_tree": 22,
+      "integration_tests": 0,
+      "other": 0
+    },
+    "tool-runtime": {
+      "src_tree": 45,
+      "integration_tests": 1,
+      "other": 0
+    }
+  },
+  "inventory": {
+    "rust_files": 696,
+    "rust_lines_including_tests": 491021,
+    "desktop_csharp_files": 39,
+    "client_csharp_files": 31,
+    "python_files_under_scripts": 232
+  },
+  "supplier_requests_this_audit": 0
+}
