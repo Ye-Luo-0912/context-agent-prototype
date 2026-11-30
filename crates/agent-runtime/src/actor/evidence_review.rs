@@ -4,7 +4,9 @@
 //! message sequence containing the receipt, not the parent conversation.
 
 use super::*;
-use agent_contracts::{ExecutionProcessState, ModelMessage, ToolExecutionFacts};
+use agent_contracts::{
+    ExecutionProcessState, ModelMessage, ToolExecutionFacts, VerificationSourceScope,
+};
 use tokio::io::AsyncReadExt;
 
 const RECEIPT_PREVIEW_CHARS: usize = 1200;
@@ -13,14 +15,20 @@ const REVIEW_OUTPUT_TOKENS: usize = 512;
 
 #[derive(Default)]
 pub(super) struct EvidenceReview {
-    started: Option<(OperationId, String)>,
-    report: Option<ModelMessage>,
+    started: Option<(OperationId, ReviewBasis)>,
+    report: Option<String>,
+}
+
+struct ReviewBasis {
+    receipt: String,
+    scope: VerificationSourceScope,
+    digest: ContentDigest,
 }
 
 pub(super) struct ReviewPacket {
     input: ModelInput,
     output_cap: u32,
-    receipt: String,
+    basis: ReviewBasis,
 }
 
 impl RuntimeActor {
@@ -118,7 +126,11 @@ impl RuntimeActor {
         Some(ReviewPacket {
             input,
             output_cap: output_cap as u32,
-            receipt,
+            basis: ReviewBasis {
+                receipt,
+                scope,
+                digest: expected,
+            },
         })
     }
 
@@ -149,7 +161,8 @@ impl RuntimeActor {
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
-        turn.evidence_review.started = Some((operation_id, review.receipt.clone()));
+        let receipt = review.basis.receipt.clone();
+        turn.evidence_review.started = Some((operation_id, review.basis));
         turn.op = Some(InFlightOp {
             operation_id,
             turn_id,
@@ -193,7 +206,7 @@ impl RuntimeActor {
                     "turn_id": turn_id,
                     "operation_id": operation_id,
                     "generation": generation,
-                    "evidence_ref": review.receipt,
+                    "evidence_ref": receipt,
                 }),
                 operation_id,
                 turn_id,
@@ -215,17 +228,17 @@ impl RuntimeActor {
         let Some(turn) = self.state.turn.as_mut() else {
             return false;
         };
-        let Some((started, source)) = turn.evidence_review.started.as_ref() else {
+        let Some((started, _)) = turn.evidence_review.started.as_ref() else {
             return false;
         };
         if *started != operation_id {
             return false;
         }
         if tool_calls.is_empty() && !content.trim().is_empty() {
-            let report = agent_contracts::bounded_preview(content, RECEIPT_PREVIEW_CHARS);
-            turn.evidence_review.report = Some(ModelMessage::user(format!(
-                "INDEPENDENT EVIDENCE REVIEW OF {source}. Advisory observation only.\n{report}"
-            )));
+            turn.evidence_review.report = Some(agent_contracts::bounded_preview(
+                content,
+                RECEIPT_PREVIEW_CHARS,
+            ));
         }
         true
     }
@@ -239,8 +252,37 @@ impl RuntimeActor {
         })
     }
 
-    pub(super) fn take_evidence_review_report(&mut self) -> Option<ModelMessage> {
-        self.state.turn.as_mut()?.evidence_review.report.take()
+    pub(super) async fn take_evidence_review_report(&mut self) -> Option<(ModelMessage, bool)> {
+        let review = &mut self.state.turn.as_mut()?.evidence_review;
+        let report = review.report.take()?;
+        let (_, basis) = review.started.as_ref()?;
+        let receipt = basis.receipt.clone();
+        let scope = basis.scope;
+        let expected = basis.digest;
+        let root = self.services.artifact_workspace()?.root().to_owned();
+        let current = tokio::time::timeout(
+            Duration::from_millis(250),
+            tokio::task::spawn_blocking(move || {
+                agent_workspace::Workspace::verification_source_digest(&root, scope)
+            }),
+        )
+        .await;
+        let matches_source = matches!(current, Ok(Ok(Ok(digest))) if digest == expected);
+        let text = if matches_source {
+            format!(
+                "INDEPENDENT EVIDENCE REVIEW OF {receipt}. Advisory observation for source {expected}.\n{report}"
+            )
+        } else {
+            let status = if matches!(current, Ok(Ok(Ok(_)))) {
+                "source_changed"
+            } else {
+                "source_unconfirmed"
+            };
+            format!(
+                "Evidence review of {receipt} was withheld. Receipt source status: {status}. Verify the current inputs before relying on that receipt."
+            )
+        };
+        Some((ModelMessage::user(text), matches_source))
     }
 }
 

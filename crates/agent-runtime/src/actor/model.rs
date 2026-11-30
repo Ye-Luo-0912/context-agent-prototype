@@ -2240,7 +2240,9 @@ impl RuntimeActor {
             self.spawn_materialization(query, next_plan, op_tx);
             return;
         }
-        if materialized.required_misses.is_empty()
+        let evidence_review = self.take_evidence_review_report().await;
+        if evidence_review.as_ref().is_none_or(|(_, current)| *current)
+            && materialized.required_misses.is_empty()
             && progress_view
                 .as_ref()
                 .is_some_and(crate::prompt::ordinary_receipt_can_be_foregrounded)
@@ -2279,7 +2281,7 @@ impl RuntimeActor {
         }
         // Discovery is optional. It cannot displace packed requirements or
         // turn an otherwise sendable request into an input-budget failure.
-        if let Some(report) = self.take_evidence_review_report() {
+        if let Some((report, _)) = evidence_review {
             final_inputs.append_message_if_fits(&report, max_input_budget, |input| {
                 &mut input.current_state_frame
             });
