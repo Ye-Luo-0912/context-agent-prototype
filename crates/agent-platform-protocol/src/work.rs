@@ -1129,6 +1129,15 @@ pub struct WorkRunConfig {
     /// The provider prompt-cache mode in force, when the provider reports one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt_cache_mode: Option<String>,
+    /// The model identity in force for this run, when the host can name it.
+    /// Absent in demo/mock mode; never derived from the provider digest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_id: Option<String>,
+    /// The declared context window (tokens) of that model, when the provider
+    /// profile states one. Absent means "unreported" — a client must not
+    /// invent a denominator for a usage percentage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_context_window: Option<u64>,
     /// Whether this host serves observation-only sessions.
     pub read_only: bool,
 }
@@ -1169,6 +1178,21 @@ impl WorkRunConfig {
                 mode,
                 MAX_RUN_CONFIG_FIELD_BYTES,
             )?;
+        }
+        if let Some(model) = &self.model_id {
+            validate_opaque(
+                "work.snapshot.effective_config.model_id",
+                model,
+                MAX_RUN_CONFIG_FIELD_BYTES,
+            )?;
+        }
+        // A zero window could never hold a request; a host reporting it is
+        // misconfigured, and treating it as a denominator would divide by zero.
+        if self.model_context_window == Some(0) {
+            return Err(ValidationError::new(
+                "work.snapshot.effective_config.model_context_window",
+                "must be a positive token count when present",
+            ));
         }
         Ok(())
     }
@@ -3528,6 +3552,8 @@ mod tests {
             maintenance_timeout_secs: None,
             provider_profile_digest: None,
             prompt_cache_mode: None,
+            model_id: None,
+            model_context_window: None,
             read_only: false,
         };
         config.validate().unwrap();

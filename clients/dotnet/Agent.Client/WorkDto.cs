@@ -748,6 +748,16 @@ public sealed record WorkRunConfig
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PromptCacheMode { get; init; }
 
+    /// <summary>模型身份（宿主能说出时）；<c>null</c> 表示未报告，客户端不得从摘要猜。</summary>
+    [JsonPropertyName("model_id")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ModelId { get; init; }
+
+    /// <summary>模型的上下文窗口（tokens）。<c>null</c> = 未报告，不能拿来做百分比分母。</summary>
+    [JsonPropertyName("model_context_window")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ulong? ModelContextWindow { get; init; }
+
     /// <summary>Whether this session is observation-only.</summary>
     [JsonPropertyName("read_only")]
     public bool ReadOnly { get; init; }
@@ -774,6 +784,18 @@ public sealed record WorkRunConfig
         {
             ContractText.ValidateIdentifier(
                 "work.snapshot.effective_config.prompt_cache_mode", PromptCacheMode, MaxFieldBytes);
+        }
+        if (ModelId is not null)
+        {
+            ContractText.ValidateOpaque(
+                "work.snapshot.effective_config.model_id", ModelId, MaxFieldBytes);
+        }
+        // 0 不能当分母；宿主报 0 视为契约违约，而不是"未知"。
+        if (ModelContextWindow == 0)
+        {
+            throw new AgentContractViolationException(
+                "work.snapshot.effective_config.model_context_window",
+                "must be a positive token count when present");
         }
     }
 }

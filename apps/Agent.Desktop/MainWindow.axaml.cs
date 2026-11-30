@@ -14,6 +14,7 @@ namespace FocusAgent.Desktop;
 public partial class MainWindow : Window
 {
     private bool _transcriptHooked;
+    private Control? _settingsReturnFocus;
 
     public MainWindow()
     {
@@ -1350,7 +1351,7 @@ public partial class MainWindow : Window
         if (DataContext is MainWindowViewModel viewModel)
         {
             viewModel.IsInspectorOpen = true;
-            viewModel.InspectorTabIndex = 5;
+            viewModel.InspectorTabIndex = 6;
         }
     }
 
@@ -1501,14 +1502,23 @@ public partial class MainWindow : Window
                 e.Handled = true;
             }
         }
+        else if (control && e.Key == Key.OemComma)
+        {
+            // Ctrl+, 打开设置页。
+            if (DataContext is MainWindowViewModel settingsViewModel && !settingsViewModel.IsSettingsPageOpen)
+            {
+                OpenSettingsPage();
+            }
+            e.Handled = true;
+        }
         else if (control && e.Key == Key.J)
         {
             viewModel.IsInspectorOpen = !viewModel.IsInspectorOpen;
             e.Handled = true;
         }
-        else if (control && e.Key is >= Key.D1 and <= Key.D7)
+        else if (control && e.Key is >= Key.D1 and <= Key.D8)
         {
-            // Ctrl+1..7 直接打开抽屉并切到对应页签，页签顺序与界面一致（详情…权限）。
+            // Ctrl+1..8 直接打开抽屉并切到对应页签，页签顺序与界面一致（变更/验收/工件/详情/日志/Context/状态/权限）。
             viewModel.IsInspectorOpen = true;
             viewModel.InspectorTabIndex = e.Key - Key.D1;
             e.Handled = true;
@@ -1557,7 +1567,13 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Escape)
         {
             // Esc 退栈：大图浮层 → 全局搜索 → 会话内搜索 → 抽屉。
-            if (viewModel.IsLightboxOpen)
+            if (viewModel.IsSettingsPageOpen)
+            {
+                // Esc 先关设置整页，与其它浮层同一退栈顺序。
+                CloseSettingsPage();
+                e.Handled = true;
+            }
+            else if (viewModel.IsLightboxOpen)
             {
                 viewModel.CloseLightbox();
                 e.Handled = true;
@@ -1569,7 +1585,17 @@ public partial class MainWindow : Window
             }
             else if (viewModel.IsSearchOpen)
             {
+                // 关闭搜索后焦点不能留在"已消失的搜索框"里：交回对话区（空对话则回输入框）。
                 viewModel.CloseSearch();
+                var target = this.FindControl<ListBox>("TranscriptList");
+                if (target is { ItemCount: > 0 })
+                {
+                    target.Focus();
+                }
+                else
+                {
+                    this.FindControl<TextBox>("ComposerInput")?.Focus();
+                }
                 e.Handled = true;
             }
 
@@ -1693,6 +1719,23 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void OnSelectChangeClick(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not ChangeRowViewModel row
+            || DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        try
+        {
+            await viewModel.SelectChangeAsync(row).ConfigureAwait(true);
+        }
+        catch (Exception failure)
+        {
+            row.DiffStatus = $"读取 diff 失败：{failure.Message}";
+        }
+    }
+
     private void OnToggleChangeGroupClick(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is ChangeGroupViewModel group)
@@ -1740,11 +1783,39 @@ public partial class MainWindow : Window
     /// <summary>「设置与状态」直接打开抽屉的状态页。</summary>
     private void OnOpenSettingsClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel viewModel)
+        OpenSettingsPage();
+    }
+
+    /// <summary>打开设置页并记住打开前的焦点，关闭后还回去。</summary>
+    private void OpenSettingsPage()
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
         {
-            viewModel.InspectorTabIndex = 5;
-            viewModel.IsInspectorOpen = true;
+            return;
         }
+        _settingsReturnFocus = this.FocusManager?.GetFocusedElement() as Control;
+        viewModel.IsSettingsPageOpen = true;
+        this.FindControl<Button>("settings-close")?.Focus();
+    }
+
+    /// <summary>关闭设置独立页，焦点回到打开前的控件（找不到就回输入框）。</summary>
+    private void CloseSettingsPage()
+    {
+        if (DataContext is not MainWindowViewModel viewModel)
+        {
+            return;
+        }
+        viewModel.IsSettingsPageOpen = false;
+        var back = _settingsReturnFocus is { IsEffectivelyVisible: true } target
+            ? target
+            : this.FindControl<TextBox>("ComposerInput");
+        back?.Focus();
+        _settingsReturnFocus = null;
+    }
+
+    private void OnCloseSettingsClick(object? sender, RoutedEventArgs e)
+    {
+        CloseSettingsPage();
     }
 
     private Avalonia.Threading.DispatcherTimer? _followTimer;
@@ -1822,6 +1893,47 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>设置页分段：常用 / 诊断。</summary>
+    private void OnSettingsPageClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { Tag: string raw } && int.TryParse(raw, out var index)
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.SettingsPageIndex = index;
+        }
+    }
+
+    /// <summary>检查抽屉「更多」：跳到低频页签（详情/日志/Context/状态/权限）。</summary>
+    private void OnInspectorJumpClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string raw } && int.TryParse(raw, out var index)
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            viewModel.InspectorTabIndex = index;
+            viewModel.IsInspectorOpen = true;
+        }
+    }
+
+    /// <summary>撤销引用：恢复到插入前的草稿。</summary>
+    private void OnUndoQuoteClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            ShowToast(viewModel.UndoQuote() ? "已撤销引用" : "草稿已改动，无法撤销");
+        }
+    }
+
+    /// <summary>引用按钮：把这条消息的摘要插入草稿。</summary>
+    private void OnQuoteClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string text } && DataContext is MainWindowViewModel viewModel)
+        {
+            ShowToast(viewModel.QuoteIntoDraft(text)
+                ? "已插入引用（普通文本，不建立回复关系）"
+                : "这条消息没有可引用的正文");
+        }
+    }
+
     /// <summary>空状态建议只是填充输入框，提交仍需操作员自己点发送。</summary>
     private void OnSuggestionClick(object? sender, RoutedEventArgs e)
     {
@@ -1871,6 +1983,19 @@ public partial class MainWindow : Window
             }
             return;
         }
+        // Ctrl+Shift+Q：把选中行引用到草稿（纯文本插入）。
+        if (e.Key == Key.Q && e.KeyModifiers.HasFlag(KeyModifiers.Control) && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            if (DataContext is MainWindowViewModel quoteViewModel)
+            {
+                ShowToast(quoteViewModel.QuoteRowIntoDraft(list.SelectedItem)
+                    ? "已插入引用（普通文本，不建立回复关系）"
+                    : "选中的内容没有可引用文本");
+            }
+            e.Handled = true;
+            return;
+        }
+
         // Ctrl+C：复制当前选中行的正文（不选就没有可复制内容，明确提示而不是静默）。
         if (e.Key == Key.C && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
@@ -2005,10 +2130,10 @@ public partial class MainWindow : Window
                 if (check is null)
                 {
                     // 抽屉没停在「日志」页时控件根本不存在，这是前置不满足而不是回归。
-                    result = viewModel.IsInspectorOpen && viewModel.InspectorTabIndex == 3
+                    result = viewModel.IsInspectorOpen && viewModel.InspectorTabIndex == 4
                         ? "FAIL 日志页已打开却找不到过滤勾选框"
-                        : "SKIP 抽屉未停在「日志」页（先把 InspectorTabIndex 设为 3）";
-                    code = viewModel.IsInspectorOpen && viewModel.InspectorTabIndex == 3 ? 1 : 2;
+                        : "SKIP 抽屉未停在「日志」页（先把 InspectorTabIndex 设为 4）";
+                    code = viewModel.IsInspectorOpen && viewModel.InspectorTabIndex == 4 ? 1 : 2;
                 }
                 else
                 {
@@ -2161,6 +2286,119 @@ public partial class MainWindow : Window
                     result = "PASS 权限菜单已打开（用 capture-screen.ps1 截图核对）";
                     code = 0;
                 }
+            }
+            else if (probe == "settings-shortcut")
+            {
+                // Ctrl+, 打开设置；Esc 关闭并把焦点还给打开前的控件。
+                var composer = this.FindControl<TextBox>("ComposerInput");
+                composer?.Focus();
+                await Task.Delay(200).ConfigureAwait(true);
+                var before = this.FocusManager?.GetFocusedElement();
+                var openArgs = new Avalonia.Input.KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Avalonia.Input.Key.OemComma,
+                    KeyModifiers = Avalonia.Input.KeyModifiers.Control,
+                };
+                (before as Control)?.RaiseEvent(openArgs);
+                await Task.Delay(350).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var opened = viewModel.IsSettingsPageOpen;
+                var escArgs = new Avalonia.Input.KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Avalonia.Input.Key.Escape,
+                };
+                (this.FocusManager?.GetFocusedElement() as Control)?.RaiseEvent(escArgs);
+                await Task.Delay(350).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var closed = !viewModel.IsSettingsPageOpen;
+                var focusBack = this.FindControl<TextBox>("ComposerInput")?.IsFocused == true;
+                var ok = opened && closed && focusBack && openArgs.Handled;
+                result = ok
+                    ? "PASS 设置快捷键：Ctrl+, 打开、Esc 关闭、焦点回输入框"
+                    : $"FAIL opened={opened}，closed={closed}，focusBack={focusBack}";
+                code = ok ? 0 : 1;
+            }
+            else if (probe == "settings-view")
+            {
+                // 供截图：独立设置页（常用）。
+                viewModel.IsSettingsPageOpen = true;
+                viewModel.SettingsPageIndex = 0;
+                await Task.Delay(500).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var close = FindById<Button>("settings-close");
+                result = close is not null ? "PASS 设置页：整页打开，关闭按钮存在" : "FAIL 设置页未打开";
+                code = close is not null ? 0 : 1;
+            }
+            else if (probe == "artifact-view")
+            {
+                // 供截图：工件页带行号 + 底部分页条。
+                viewModel.IsInspectorOpen = true;
+                viewModel.InspectorTabIndex = 2;
+                viewModel.SetArtifactBodyForTests("running 2 tests\ntest settles_across_days ... ok\ntest keeps_same_day_rate ... ok\ntest result: ok. 2 passed");
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                result = $"PASS 工件视图：{viewModel.ArtifactLines.Count} 行";
+                code = 0;
+            }
+            else if (probe == "inspector-tabs")
+            {
+                // 检查抽屉：前三个页签必须是 变更/验收/工件，且「更多」入口存在。
+                viewModel.IsInspectorOpen = true;
+                await Task.Delay(500).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var tabs = this.GetVisualDescendants().OfType<TabControl>().FirstOrDefault();
+                var headers = tabs?.Items.OfType<TabItem>().Select(t => t.Header?.ToString() ?? string.Empty).ToList()
+                    ?? new List<string>();
+                var more = FindById<Button>("inspector-more");
+                var ok = headers.Count >= 3
+                    && headers[0] == "变更" && headers[1] == "验收" && headers[2] == "工件"
+                    && more is not null;
+                result = ok
+                    ? $"PASS 检查页签：{string.Join(" / ", headers.Take(3))}（共 {headers.Count}），更多入口存在"
+                    : $"FAIL 页签={string.Join("/", headers)}，更多={more is not null}";
+                code = ok ? 0 : 1;
+            }
+            else if (probe == "delivery-state")
+            {
+                // 供截图：用户消息下的「✓ 已应用」。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var userRow = viewModel.Transcript.OfType<UserMessageRow>().LastOrDefault();
+                if (userRow is not null)
+                {
+                    userRow.DeliveryText = "已应用";
+                }
+                var transcriptList = this.FindControl<ListBox>("TranscriptList");
+                if (transcriptList is not null && transcriptList.ItemCount > 0)
+                {
+                    transcriptList.SelectedIndex = 0;
+                    transcriptList.ScrollIntoView(0);
+                }
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                result = $"PASS 已应用标记：{userRow?.DeliveryGlyph}{userRow?.DeliveryText}";
+                code = 0;
+            }
+            else if (probe == "model-real")
+            {
+                // 真实宿主：不预置样例，等连接后读 effective_config 派生的事实。
+                var deadline = DateTime.UtcNow.AddSeconds(40);
+                while (!viewModel.IsConnected && DateTime.UtcNow < deadline)
+                {
+                    await Task.Delay(300).ConfigureAwait(true);
+                }
+                await Task.Delay(1200).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var badge = viewModel.ModelBadgeText;
+                var usage = viewModel.ContextUsageText;
+                var ok = viewModel.IsConnected && badge != "模型：未报告";
+                result = ok
+                    ? $"PASS 真实宿主：模型徽标=\"{badge}\"，上下文=\"{Trim(usage)}\"，配置=\"{Trim(viewModel.RunConfigText)}\""
+                    : $"FAIL 未连接或模型未报告：badge=\"{badge}\"，connected={viewModel.IsConnected}，配置=\"{viewModel.RunConfigText}\"";
+                code = ok ? 0 : 1;
             }
             else if (probe == "status-detail")
             {
@@ -2439,7 +2677,125 @@ public partial class MainWindow : Window
                         : $"FAIL 行内「…」={(more is null ? "无" : "有")}，菜单项=[{string.Join(",", headers)}]";
                     code = ok ? 0 : 1;
                 }
-            }            else if (probe == "tab-order")
+            }            else if (probe == "undo-quote")
+            {
+                // 引用后按钮出现；点击后草稿恢复。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(500).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                viewModel.GoalInput = "原稿";
+                viewModel.QuoteIntoDraft(viewModel.Transcript.OfType<AssistantMessageRow>().FirstOrDefault()?.Text ?? "内容");
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var undoButton = FindById<Button>("undo-quote");
+                var visible = undoButton?.IsEffectivelyVisible == true;
+                undoButton?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var ok = visible && viewModel.GoalInput == "原稿" && !viewModel.CanUndoQuote;
+                result = ok
+                    ? "PASS 撤销引用：按钮可见，点击后草稿恢复为「原稿」"
+                    : $"FAIL 按钮可见={visible}，草稿=\"{viewModel.GoalInput}\"，仍可撤销={viewModel.CanUndoQuote}";
+                code = ok ? 0 : 1;
+            }
+            else if (probe == "quote-view")
+            {
+                // 供截图：把助手消息引用到草稿，展示引用块与"这是文本"的说明。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var quoted = viewModel.Transcript.OfType<AssistantMessageRow>().FirstOrDefault();
+                viewModel.QuoteIntoDraft(quoted?.Text ?? "（没有可引用的正文）");
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                result = $"PASS 引用视图：草稿长度 {viewModel.GoalInput.Length}，提示=\"{viewModel.ComposerNote}\"";
+                code = 0;
+            }
+            else if (probe == "search-view")
+            {
+                // 供截图：打开搜索并输入关键词，停在当前命中。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                viewModel.OpenSearch();
+                viewModel.SearchQuery = "notes";
+                this.FindControl<TextBox>("ConversationSearchBox")?.Focus();
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                result = $"PASS 搜索视图：{viewModel.SearchStatusText}，命中 {viewModel.Transcript.Count(row => row.IsSearchHit)} 行";
+                code = 0;
+            }
+            else if (probe == "search-esc")
+            {
+                // 搜索框 Esc：关闭搜索、清空查询，焦点回到对话区。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                viewModel.OpenSearch();
+                viewModel.SearchQuery = "notes";
+                var box = this.FindControl<TextBox>("ConversationSearchBox");
+                box?.Focus();
+                await Task.Delay(250).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var wasOpen = viewModel.IsSearchOpen;
+                var escArgs = new Avalonia.Input.KeyEventArgs
+                {
+                    RoutedEvent = InputElement.KeyDownEvent,
+                    Key = Avalonia.Input.Key.Escape,
+                };
+                (this.FocusManager?.GetFocusedElement() as Control)?.RaiseEvent(escArgs);
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var closed = !viewModel.IsSearchOpen && viewModel.SearchQuery.Length == 0;
+                var list = this.FindControl<ListBox>("TranscriptList");
+                var focusBack = list?.IsFocused == true || this.FindControl<TextBox>("ComposerInput")?.IsFocused == true;
+                var ok = wasOpen && closed && focusBack && escArgs.Handled;
+                result = ok
+                    ? $"PASS 搜索 Esc：已关闭、查询已清空、焦点回到{(list?.IsFocused == true ? "对话区" : "输入框")}"
+                    : $"FAIL wasOpen={wasOpen}，closed={closed}，focusBack={focusBack}，handled={escArgs.Handled}";
+                code = ok ? 0 : 1;
+            }
+            else if (probe == "search-nav")
+            {
+                // 搜索取证：计数、首个自动命中、上/下跳转、无匹配、关闭清空。
+                viewModel.SeedRichSampleForProbe();
+                await Task.Delay(600).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                viewModel.OpenSearch();
+                viewModel.SearchQuery = "notes";
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var firstStatus = viewModel.SearchStatusText;
+                var hitRows = viewModel.Transcript.Count(row => row.IsSearchHit);
+                var currentRows = viewModel.Transcript.Count(row => row.IsCurrentSearchHit);
+                var total = hitRows;
+                viewModel.NextSearchHit();
+                await Task.Delay(200).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var nextStatus = viewModel.SearchStatusText;
+                viewModel.PreviousSearchHit();
+                await Task.Delay(200).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var backStatus = viewModel.SearchStatusText;
+                viewModel.SearchQuery = "zzz-not-found-zzz";
+                await Task.Delay(300).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var emptyStatus = viewModel.SearchStatusText;
+                viewModel.CloseSearch();
+                var closed = !viewModel.IsSearchOpen && viewModel.SearchQuery.Length == 0;
+
+                var ok = hitRows > 0 && currentRows == 1
+                    && firstStatus == $"1/{total}"
+                    && (total == 1 || nextStatus == $"2/{total}")
+                    && (total == 1 || backStatus == $"1/{total}")
+                    && emptyStatus == "无匹配"
+                    && closed;
+                result = ok
+                    ? $"PASS 搜索：命中 {total} 行、首个 {firstStatus}、下一 {nextStatus}、回 {backStatus}、无匹配提示、关闭清空"
+                    : $"FAIL hits={hitRows} current={currentRows} status={firstStatus}/{nextStatus}/{backStatus}/{emptyStatus} closed={closed}";
+                code = ok ? 0 : 1;
+            }
+            else if (probe == "tab-order")
             {
                 // Tab 顺序审计：对话区整体只做一个 Tab 停靠点，行内按钮不得逐个进入 Tab 序列。
                 viewModel.SeedRichSampleForProbe();
@@ -2604,13 +2960,36 @@ public partial class MainWindow : Window
                         enterOk = enterArgs.Handled && expandBefore != expandAfter;
                     }
 
-                    // Ctrl+C：选中助手消息后复制，提示文案证明处理器接上了。
+                    // 先找到助手行索引（复制与引用都用它）。
                     var assistantIndex = -1;
-                    if (list.ItemsSource is System.Collections.IEnumerable copySource)
+                    if (list.ItemsSource is System.Collections.IEnumerable quoteSource)
                     {
-                        var copyRows = copySource.Cast<object>().ToList();
-                        assistantIndex = copyRows.FindIndex(item => item is AssistantMessageRow);
+                        var quoteRows = quoteSource.Cast<object>().ToList();
+                        assistantIndex = quoteRows.FindIndex(item => item is AssistantMessageRow);
                     }
+
+                    // Ctrl+Shift+Q：选中助手消息后引用到草稿。
+                    var quoteOk = false;
+                    if (assistantIndex >= 0)
+                    {
+                        list.SelectedIndex = assistantIndex;
+                        viewModel.GoalInput = string.Empty;
+                        var quoteArgs = new Avalonia.Input.KeyEventArgs
+                        {
+                            RoutedEvent = InputElement.KeyDownEvent,
+                            Key = Avalonia.Input.Key.Q,
+                            KeyModifiers = Avalonia.Input.KeyModifiers.Control | Avalonia.Input.KeyModifiers.Shift,
+                        };
+                        list.RaiseEvent(quoteArgs);
+                        await Task.Delay(250).ConfigureAwait(true);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        var quoteToast = this.FindControl<TextBlock>("ToastText")?.Text ?? string.Empty;
+                        quoteOk = quoteArgs.Handled
+                            && viewModel.GoalInput.StartsWith("> ", StringComparison.Ordinal)
+                            && quoteToast.Contains("引用", StringComparison.Ordinal);
+                    }
+
+                    // Ctrl+C：选中助手消息后复制，提示文案证明处理器接上了。
                     var copyOk = false;
                     if (assistantIndex >= 0)
                     {
@@ -2664,9 +3043,9 @@ public partial class MainWindow : Window
                     var composer = this.FindControl<TextBox>("ComposerInput");
                     var escOk = escArgs.Handled && composer?.IsFocused == true;
 
-                    var ok = moveOk && enterOk && turnOk && copyOk && escOk;
+                    var ok = moveOk && enterOk && turnOk && copyOk && quoteOk && escOk;
                     result = ok
-                        ? $"PASS 键盘：↑ 移动 {before}→{after}、Enter 展开、Home/End {homeIndex}/{endIndex}、Ctrl+C 复制、Esc 回输入框"
+                        ? $"PASS 键盘：↑ 移动 {before}→{after}、Enter 展开、Home/End {homeIndex}/{endIndex}、Ctrl+C 复制、Ctrl+Shift+Q 引用、Esc 回输入框"
                         : $"FAIL move={moveOk}，enter={enterOk}，turns={turnOk}，copy={copyOk}，esc={escOk}";
                     code = ok ? 0 : 1;
                 }

@@ -28,6 +28,8 @@
 
   <Color x:Key="PaletteIndigo400">#7C8CFF</Color>
   <Color x:Key="PaletteIndigo600">#4A5180</Color>
+  <Color x:Key="PaletteMint400">#9CE7C5</Color>
+  <Color x:Key="PaletteMint600">#2A4A3F</Color>
   <Color x:Key="PaletteAmber400">#F0C674</Color>
   <Color x:Key="PaletteAmber500">#C9A85E</Color>
   <Color x:Key="PaletteAmber900">#2A2118</Color>
@@ -59,12 +61,12 @@
   <Color x:Key="AliasLabelTertiary">#7A8089</Color>
   <Color x:Key="AliasLabelOnBrand">#10121A</Color>
   <!-- 主操作专用：亮蓝 + 纯白，和参考实现一致；与通用 Accent（淡紫）分开 -->
-  <Color x:Key="AliasActionPrimary">#3D7EFF</Color>
-  <Color x:Key="AliasActionPrimaryPressed">#2F66D8</Color>
-  <Color x:Key="AliasActionOnPrimary">#FFFFFF</Color>
+  <Color x:Key="AliasActionPrimary">#9CE7C5</Color>
+  <Color x:Key="AliasActionPrimaryPressed">#7FD3AE</Color>
+  <Color x:Key="AliasActionOnPrimary">#10121A</Color>
 
   <!-- 品牌与状态 -->
-  <Color x:Key="AliasBrandPrimary">#7C8CFF</Color>
+  <Color x:Key="AliasBrandPrimary">#9CE7C5</Color>
   <Color x:Key="AliasStateWarnPrimary">#C9A85E</Color>
   <Color x:Key="AliasStateWarnLabel">#F0C674</Color>
   <Color x:Key="AliasStateErrorPrimary">#E08A8A</Color>
@@ -96,7 +98,7 @@
   <SolidColorBrush x:Key="ActionPrimary" Color="{DynamicResource AliasActionPrimary}" />
   <SolidColorBrush x:Key="ActionPrimaryPressed" Color="{DynamicResource AliasActionPrimaryPressed}" />
   <SolidColorBrush x:Key="ActionOnPrimary" Color="{DynamicResource AliasActionOnPrimary}" />
-  <SolidColorBrush x:Key="AccentMuted" Color="{DynamicResource PaletteIndigo600}" />
+  <SolidColorBrush x:Key="AccentMuted" Color="{DynamicResource PaletteMint600}" />
   <SolidColorBrush x:Key="StateWarning" Color="{DynamicResource AliasStateWarnPrimary}" />
   <SolidColorBrush x:Key="StateWarningBright" Color="{DynamicResource AliasStateWarnLabel}" />
   <SolidColorBrush x:Key="StateWarningSurface" Color="{DynamicResource PaletteAmber900}" />

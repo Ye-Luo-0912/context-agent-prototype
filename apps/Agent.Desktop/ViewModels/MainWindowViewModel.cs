@@ -147,6 +147,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
                 Raise(nameof(PrimaryActionToolTip));
                 Raise(nameof(SubmitBlockReason));
                 Raise(nameof(CanSubmit));
+                Raise(nameof(HeaderStatusText));
+                Raise(nameof(HeaderStatusBrush));
             }
         }
     }
@@ -196,6 +198,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         Raise(nameof(PermissionModeBrush));
         Raise(nameof(RunStateBadgeBrush));
         Raise(nameof(PruneButtonBrush));
+
+        // 行对象上的笔刷也是 C# 算的：不刷就会停在旧主题的颜色。
+        foreach (var row in Transcript)
+        {
+            row.RefreshThemeBrushes();
+        }
+        foreach (var group in ChangeGroups)
+        {
+            group.RefreshThemeBrushes();
+        }
+        foreach (var row in Changes)
+        {
+            row.RefreshThemeBrushes();
+        }
+        foreach (var row in ContextItems)
+        {
+            row.RefreshThemeBrushes();
+        }
     }
 
     public Avalonia.Media.IBrush PermissionModeBrush => _permissionMode switch
@@ -222,6 +242,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     private string _workspaceRoot = string.Empty;
 
 
+    /// <summary>自检用：直接设工作区根（正常路径由快照写入）。</summary>
+    internal void ApplyWorkspaceForTests(string root) => WorkspaceRoot = root;
+
     /// <summary>宿主绑定的工作区根（快照里的 canonical 投影）；空表示尚未拿到快照。</summary>
     public string WorkspaceRoot
     {
@@ -231,6 +254,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             if (Set(ref _workspaceRoot, value))
             {
                 Raise(nameof(WorkspaceName));
+                Raise(nameof(WindowTitle));
+                Raise(nameof(HeaderBreadcrumb));
                 Raise(nameof(HasWorkspace));
             // 首屏引导依赖工作区状态：不通知就会停在"还没有选择工作区"或反之。
             Raise(nameof(EmptyStateLead));
@@ -705,7 +730,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     {
         1 => "帮我批准",
         2 => "完全访问",
-        _ => "请求批准",
+        _ => "逐次确认",
     };
 
 
@@ -1028,6 +1053,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             {
                 AsyncCommands.RaiseCanExecute();
                 Raise(nameof(CanSubmit));
+                // 草稿一变，"是否还能撤销引用"就可能变（插入后编辑过就不该再撤销）。
+                Raise(nameof(CanUndoQuote));
             }
         }
     }
@@ -1074,7 +1101,36 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
 
 
     /// <summary>顶栏标题：用户目标本身，不带 anchor/修订等内部术语。</summary>
-    public string FocusTitle { get => _focusTitle; private set => Set(ref _focusTitle, value); }
+    public string FocusTitle
+    {
+        get => _focusTitle;
+        private set
+        {
+            if (Set(ref _focusTitle, value))
+            {
+                Raise(nameof(WindowTitle));
+                Raise(nameof(HeaderBreadcrumb));
+            }
+        }
+    }
+
+    /// <summary>窗口标题：Focus Agent ｜ 工作区 - 会话（设计稿 D2）。</summary>
+    public string WindowTitle => $"Focus Agent ｜ {WorkspaceName} - {FocusTitle}";
+
+    /// <summary>顶栏面包屑：项目 / 会话（设计稿 B3）。</summary>
+    public string HeaderBreadcrumb => $"{WorkspaceName}  /  {FocusTitle}";
+
+    /// <summary>
+    /// 顶栏状态芯片：运行中优先，其次待审批，否则用运行态徽标。
+    /// 三个事实都来自快照/计数，不从文字推断。
+    /// </summary>
+    public string HeaderStatusText => TurnRunning
+        ? "运行中"
+        : HasPendingApprovals ? $"待审批 {PendingApprovalCount}" : RunStateBadge;
+
+    public Avalonia.Media.IBrush HeaderStatusBrush => TurnRunning
+        ? StatusPalette.SuccessBright
+        : HasPendingApprovals ? StatusPalette.Warning : StatusPalette.Muted;
 
 
     /// <summary>顶栏用的短徽标；完整判据在 RunStateText（悬停可见）。</summary>
@@ -1453,6 +1509,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     /// path and the shed-row path feed the SAME accumulators exactly once.
     /// </summary>
     private ulong _lastRoundInputTokens;
+    private ulong _lastRoundCachedTokens;
     private ulong _lastRoundOutputTokens;
     private bool _hasRoundUsage;
 
@@ -1460,11 +1517,72 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     /// 上下文用量（本机观察）：最近一轮输入 token 是最接近"当前上下文占多长"的指标。
     /// **窗口上限没有契约字段**——不猜，明确写"未报告"。
     /// </summary>
-    public string ContextUsageText => _hasRoundUsage
-        ? $"最近一轮输入 {_lastRoundInputTokens} · 累计输入 {_costObservedInput}"
-          + (_costObservedCached > 0 ? $"（缓存读 {_costObservedCached}）" : string.Empty)
-          + $" · 输出 {_costObservedOutput}；上下文窗口上限未报告（unavailable）"
-        : "未报告（unavailable）：本轮还没有模型调用计量。";
+    /// <summary>
+    /// 模型身份与窗口上限：来自快照的 effective_config（宿主自报）。
+    /// 没有就是「未报告」——不猜、不用摘要反推。
+    /// </summary>
+    private string _modelId = string.Empty;
+    private ulong? _modelContextWindow;
+
+    /// <summary>顶栏模型徽标：有则显示模型名，无则如实说未报告。</summary>
+    public string ModelBadgeText => _modelId.Length > 0 ? _modelId : "模型：未报告";
+
+    /// <summary>悬停说明：说清这个徽标的来源与边界。</summary>
+    public string ModelBadgeTip => _modelId.Length > 0
+        ? $"本轮模型：{_modelId}（由宿主在运行配置里报告）"
+        : "模型：宿主未报告（unavailable）——契约缺字段时本机不猜。";
+
+    public string ContextUsageText
+    {
+        get
+        {
+            if (!_hasRoundUsage)
+            {
+                // 窗口已知但还没计量：如实说窗口，不编造占比。
+                return _modelContextWindow is { } knownWindow
+                    ? $"上下文窗口 {knownWindow}（本轮还没有模型调用计量）"
+                    : "未报告（unavailable）：本轮还没有模型调用计量。";
+            }
+            var head = $"最近一轮输入 {_lastRoundInputTokens} · 累计输入 {_costObservedInput}"
+                + (_costObservedCached > 0 ? $"（缓存读 {_costObservedCached}）" : string.Empty)
+                + $" · 输出 {_costObservedOutput}";
+            if (_modelContextWindow is { } window && window > 0)
+            {
+                var percent = _lastRoundInputTokens * 100.0 / window;
+                return head + $"；窗口 {window}，本轮占 {percent:0.#}%" + CacheHitSuffix();
+            }
+            return head + "；上下文窗口上限未报告（unavailable）" + CacheHitSuffix();
+        }
+    }
+
+    /// <summary>
+    /// 缓存命中率：每轮 = 本轮缓存读 / 本轮输入；累计 = 累计缓存读 / 累计输入。
+    /// 只有真的出现缓存读才算命中率——0 时不显示百分比，避免把"未报告"说成"0% 命中"。
+    /// </summary>
+    private string CacheHitSuffix()
+    {
+        if (_costObservedCached == 0 && _lastRoundCachedTokens == 0)
+        {
+            return string.Empty;
+        }
+        var roundRate = _lastRoundInputTokens == 0
+            ? "—"
+            : $"{_lastRoundCachedTokens * 100.0 / _lastRoundInputTokens:0.#}%";
+        var totalRate = _costObservedInput == 0
+            ? "—"
+            : $"{_costObservedCached * 100.0 / _costObservedInput:0.#}%";
+        return $"；缓存命中 本轮 {roundRate} · 累计 {totalRate}";
+    }
+
+    /// <summary>自检/快照路径：宿主报告模型与窗口时更新这两个事实。</summary>'
+    internal void ApplyModelIdentity(string? modelId, ulong? contextWindow)
+    {
+        _modelId = modelId?.Trim() ?? string.Empty;
+        _modelContextWindow = contextWindow is > 0 ? contextWindow : null;
+        Raise(nameof(ModelBadgeText));
+        Raise(nameof(ModelBadgeTip));
+        Raise(nameof(ContextUsageText));
+    }
 
     /// <summary>自检用：喂一条模型用量事实（正常路径由事件驱动）。</summary>
     internal void ApplyModelUsageForTests(ulong input, ulong output, ulong cached)
@@ -1475,6 +1593,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         if (usage.InputTokens > 0 || usage.OutputTokens > 0)
         {
             _lastRoundInputTokens = usage.InputTokens;
+            _lastRoundCachedTokens = usage.CachedInputTokens;
             _lastRoundOutputTokens = usage.OutputTokens;
             _hasRoundUsage = true;
         }
@@ -1811,4 +1930,3 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         public void Dispose() => handle.Dispose();
     }
 }
-

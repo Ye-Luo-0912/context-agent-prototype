@@ -379,6 +379,35 @@ public sealed partial class MainWindowViewModel
     }
 
 
+    private bool _isSettingsPageOpen;
+
+    /// <summary>设置独立页是否打开（侧栏「设置」进入）。</summary>
+    public bool IsSettingsPageOpen
+    {
+        get => _isSettingsPageOpen;
+        set => Set(ref _isSettingsPageOpen, value);
+    }
+
+    private int _settingsPageIndex;
+
+    /// <summary>设置页分段：0=常用，1=诊断（设计稿 D1）。</summary>
+    public int SettingsPageIndex
+    {
+        get => _settingsPageIndex;
+        set
+        {
+            if (Set(ref _settingsPageIndex, value))
+            {
+                Raise(nameof(IsGeneralPage));
+                Raise(nameof(IsDiagnosticsPage));
+            }
+        }
+    }
+
+    public bool IsGeneralPage => _settingsPageIndex == 0;
+
+    public bool IsDiagnosticsPage => _settingsPageIndex == 1;
+
     /// <summary>外观选项。切换后需要重启，界面会写明这一点。</summary>
     public IReadOnlyList<string> ThemeModes { get; } = ["深色", "浅色"];
 
@@ -430,6 +459,8 @@ public sealed partial class MainWindowViewModel
             {
                 Raise(nameof(HasPendingApprovals));
                 Raise(nameof(PendingApprovalText));
+                Raise(nameof(HeaderStatusText));
+                Raise(nameof(HeaderStatusBrush));
                 // 徽章文案由 count 派生：漏了这一条，徽章会"可见但空白"（屏幕上是个空琥珀圆）。
                 Raise(nameof(PendingBadgeText));
             }
@@ -958,6 +989,36 @@ public sealed partial class MainWindowViewModel
     /// <summary>按文件聚合后的变更（变更页渲染用）。</summary>
     public ObservableCollection<ChangeGroupViewModel> ChangeGroups { get; } = [];
 
+    private ChangeRowViewModel? _selectedChange;
+
+    /// <summary>变更页右侧当前选中的变更（左列表 / 右 diff 分栏）。</summary>
+    public ChangeRowViewModel? SelectedChange
+    {
+        get => _selectedChange;
+        private set
+        {
+            if (Set(ref _selectedChange, value))
+            {
+                Raise(nameof(HasSelectedChange));
+            }
+        }
+    }
+
+    public bool HasSelectedChange => _selectedChange is not null;
+
+    /// <summary>选中一条变更；首次选中时按需读取 diff（与行内展开共用同一条加载路径）。</summary>
+    internal async Task SelectChangeAsync(ChangeRowViewModel row)
+    {
+        SelectedChange = row;
+        if (!row.IsDiffLoaded)
+        {
+            await ToggleChangeDiffAsync(row).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>自检用：只设置选中项，不触发读取。</summary>
+    internal void SelectChangeForTests(ChangeRowViewModel row) => SelectedChange = row;
+
     public ObservableCollection<ContextItemRowViewModel> ContextItems { get; } = [];
 
 
@@ -1027,6 +1088,28 @@ public sealed partial class MainWindowViewModel
     /// <summary>正文（只显示服务端有界返回的字节解码结果）。</summary>
     public string ArtifactBody => _artifactBody;
 
+    /// <summary>工件正文按行拆开（带行号），供 ItemsControl 渲染。</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ArtifactLineViewModel> ArtifactLines { get; } = [];
+
+    /// <summary>自检用：直接设置工件正文并重建行号。</summary>
+    internal void SetArtifactBodyForTests(string body)
+    {
+        _artifactBody = body;
+        RebuildArtifactLines();
+        Raise(nameof(ArtifactBody));
+        Raise(nameof(HasArtifactBody));
+    }
+
+    private void RebuildArtifactLines()
+    {
+        ArtifactLines.Clear();
+        var lines = _artifactBody.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            ArtifactLines.Add(new ArtifactLineViewModel(i + 1, lines[i]));
+        }
+    }
+
 
     /// <summary>还有后续页时给出下一页起点，否则说明已到末尾。</summary>
     public string ArtifactNextText => ArtifactNextOffset is { } next
@@ -1047,7 +1130,8 @@ public sealed partial class MainWindowViewModel
         {
             if (Set(ref _artifactNextOffset, value))
             {
-                Raise(nameof(ArtifactNextText));
+                RebuildArtifactLines();
+        Raise(nameof(ArtifactNextText));
             }
         }
     }
@@ -2173,6 +2257,9 @@ public sealed partial class MainWindowViewModel
         // 运行态只认快照的 continue_readiness：reason=turn_running 才是「本轮在跑」。
         TurnRunning = snapshot.ContinueReadiness is { Reason: WorkContinueReason.TurnRunning };
         AuthorityFenceText = DescribeContinueBlock(snapshot.ContinueReadiness?.Reason);
+        ApplyModelIdentity(
+            snapshot.EffectiveConfig?.ModelId,
+            snapshot.EffectiveConfig?.ModelContextWindow);
         RunConfigText = snapshot.EffectiveConfig is { } config
             ? $"上下文策略 {config.ContextPolicy} · 模型轮次上限 {config.MaxModelRounds}" +
               $"（{DescribeRoundsSource(config.MaxModelRoundsSource)}）" +
@@ -3066,6 +3153,7 @@ public sealed partial class MainWindowViewModel
         Raise(nameof(ArtifactSizeText));
         Raise(nameof(ArtifactBody));
         Raise(nameof(HasArtifactBody));
+        RebuildArtifactLines();
         Raise(nameof(ArtifactNextText));
         AsyncCommands.RaiseCanExecute();
     }
@@ -3238,4 +3326,3 @@ public sealed partial class MainWindowViewModel
     }
 
 }
-

@@ -365,6 +365,12 @@ pub struct HostRunConfig {
     pub maintenance_timeout_secs: Option<u64>,
     pub provider_profile_digest: Option<String>,
     pub prompt_cache_mode: Option<String>,
+    /// The model identity in force, when the composition root can name it.
+    /// `None` for mock/demo runs; never derived from the provider digest.
+    pub model_id: Option<String>,
+    /// The declared context window of that model (tokens), when the provider
+    /// profile states one. `None` is reported as unreported, never guessed.
+    pub model_context_window: Option<u64>,
     pub read_only: bool,
 }
 
@@ -1169,6 +1175,8 @@ impl WorkControlRouter {
                 maintenance_timeout_secs: config.maintenance_timeout_secs,
                 provider_profile_digest: config.provider_profile_digest.clone(),
                 prompt_cache_mode: config.prompt_cache_mode.clone(),
+                model_id: config.model_id.clone(),
+                model_context_window: config.model_context_window,
                 read_only: config.read_only,
             }),
             // F5 (CTX-8 接线): the store-outage fact, re-served until a clean

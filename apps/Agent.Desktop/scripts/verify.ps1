@@ -84,10 +84,10 @@ if (-not $SkipProbe) {
 
     # 探针需要抽屉停在对应页才有控件可点：用 --probe-tab 让应用自己切页，
     # 不写 ui.json，因此不会改动用户偏好。
-    foreach ($action in @('toggle-change-group','cycle-inspector-width','toggle-log-filter','banner-ttl','code-copy','conversation-more','project-more','copy-last-key','toggle-tools-key','reading-width','transcript-keys','tab-order')) {
+    foreach ($action in @('toggle-change-group','cycle-inspector-width','toggle-log-filter','banner-ttl','code-copy','conversation-more','project-more','copy-last-key','toggle-tools-key','reading-width','transcript-keys','tab-order','search-nav','search-esc','undo-quote','inspector-tabs','settings-shortcut')) {
         switch ($action) {
-            'toggle-change-group' { $tab = 1 }
-            'toggle-log-filter'   { $tab = 3 }
+'toggle-change-group' { $tab = 0 }
+'toggle-log-filter'   { $tab = 4 }
             default               { $tab = 0 }
         }
         $out = Join-Path $env:TEMP "agent-desktop-probe-$action.txt"

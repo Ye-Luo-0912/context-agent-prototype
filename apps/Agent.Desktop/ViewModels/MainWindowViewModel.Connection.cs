@@ -299,10 +299,20 @@ public sealed partial class MainWindowViewModel
                 Raise(nameof(SubmitBlockReason));
                 Raise(nameof(CanSubmit));
                 Raise(nameof(PrimaryActionToolTip));
+                Raise(nameof(HostStateText));
+                Raise(nameof(ConnectionDotBrush));
                 RefreshStaleDrawerPlaceholders();
             }
         }
     }
+
+    /// <summary>侧栏底部的宿主连接态文案（设计稿 B8）。</summary>
+    public string HostStateText => IsConnected ? "本地宿主已连接" : "本地宿主未连接";
+
+    /// <summary>连接态圆点：连接=成功色，未连接=灰。</summary>
+    public Avalonia.Media.IBrush ConnectionDotBrush => IsConnected
+        ? StatusPalette.SuccessBright
+        : StatusPalette.Muted;
 
 
     private string _connectionBaseLabel = "未连接";
