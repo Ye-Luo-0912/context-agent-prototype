@@ -3079,6 +3079,33 @@ SKIP 6 轮后仍未收到压缩事件（压缩记录：宿主未报告（本次�
 ### 结论
 
 **没有触发压缩，也没有截图**。探针本身可用（SKIP 而非假 PASS），下一轮接着定位上面三条。
+
+## Q2 续：第二次尝试（带维护车道环境）（2026-11-27 第一百二十七轮）
+
+### 新取证
+
+压缩不是"到阈值就自动发生"：`crates/agent-compose/src/lib.rs` 里 
+`try_maintenance_transport_from_env()` 只有在 **`MAINTENANCE_TIMEOUT_SECS` 被设置**（且有 provider 凭据）时
+才创建维护车道；`MAINTENANCE_MAX_CALLS_PER_MAINTAIN` / `MAINTENANCE_MAX_TOKENS_PER_MAINTAIN` 控制压缩预算。
+
+### 第二次实测（仍未触发）
+
+环境：`OPENAI_CONTEXT_WINDOW=1200`、`OPENAI_MAX_OUTPUT_TOKENS=256`、
+`MAINTENANCE_TIMEOUT_SECS=30`、`MAINTENANCE_MAX_CALLS_PER_MAINTAIN=4`、`MAINTENANCE_MAX_TOKENS_PER_MAINTAIN=2000`，6 轮真实提交。
+
+```
+SKIP 6 轮后仍未收到压缩事件（压缩记录：宿主未报告（本次会话还没有收到压缩事件）。）
+```
+
+### 剩下三种可能（下一轮逐条排）
+
+1. `rolling` 策略下引擎不做压缩，只有 `dynamic`/`service` 才做；
+2. 维护车道只在空闲/检查点时机运行，不等于"每轮结束"；
+3. `context_compacted` 没有从 runtime 转发到 work 事件流（客户端有处理分支但收不到）。
+
+### 结论
+
+**Q2 仍未完成**：没有触发，也没有截图。探针 `long-conversation` 可用且 SKIP 语义正确。
 ## 后续（未做）
 
 ## 工具行：同一个词说了两遍（2026-11-27 第八十一轮）
