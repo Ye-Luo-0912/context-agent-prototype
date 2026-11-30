@@ -2074,6 +2074,12 @@
                                    Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
                     </Grid>
                     <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="维护车道" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding MaintenanceLaneText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="maintenance-lane" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
                         <TextBlock Text="压缩记录" FontSize="10" Foreground="{StaticResource TextMuted}" />
                         <TextBlock Grid.Column="1" Text="{Binding CompactionVisibilityText}" FontSize="9.5"
                                    Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />

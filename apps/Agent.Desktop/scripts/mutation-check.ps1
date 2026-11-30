@@ -277,6 +277,13 @@ $mutations = @(
         期望失败 = '压缩列表-身份与合计'
     }
     [pscustomobject]@{
+        名称 = '车道代理判断'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        _maintenanceLaneProxyOn = timeoutSecs is not null;'
+        改成 = '        _maintenanceLaneProxyOn = true;'
+        期望失败 = '维护车道-代理判断'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

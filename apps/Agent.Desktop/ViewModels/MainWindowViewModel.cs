@@ -1719,6 +1719,34 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             parts.Add($"超时 {secs}s");
         }
         MaintenanceText = "维护预算：" + string.Join(" · ", parts);
+        ApplyMaintenanceLane(timeoutSecs);
+    }
+
+    private string _maintenanceLaneText = "维护车道：未报告";
+
+    /// <summary>
+    /// 维护车道是否启用。契约里**没有**显式的「车道已启用」布尔，
+    /// 所以这里用 maintenance_timeout_secs 是否存在做**代理判断**，并如实标注。
+    /// 车道不启用时压缩根本不会发生——那不是「0 次压缩」。
+    /// </summary>
+    public string MaintenanceLaneText
+    {
+        get => _maintenanceLaneText;
+        private set => Set(ref _maintenanceLaneText, value);
+    }
+
+    /// <summary>车道是否按代理判断为启用（UI 用它决定空态文案）。</summary>
+    public bool IsMaintenanceLaneLikelyOn => _maintenanceLaneProxyOn;
+
+    private bool _maintenanceLaneProxyOn;
+
+    private void ApplyMaintenanceLane(ulong? timeoutSecs)
+    {
+        _maintenanceLaneProxyOn = timeoutSecs is not null;
+        MaintenanceLaneText = timeoutSecs is { } secs
+            ? $"维护车道：已启用（代理判断：有超时配置 {secs}s）；压缩只在这条车道上发生"
+            : "维护车道：未启用（代理判断：没有超时配置）；压缩不会发生——这不是「0 次压缩」";
+        Raise(nameof(IsMaintenanceLaneLikelyOn));
     }
 
     /// <summary>本轮上下文占窗口的比例（没有窗口或没有计量时为空）。</summary>

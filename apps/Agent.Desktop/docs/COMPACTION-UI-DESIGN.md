@@ -110,7 +110,12 @@
 `attempts/retries/cache write/miss`。**合计排除 unknown 并单独说明**。
 自检 152 → **153 条**，变异 34 → **35 条**（合计含 unknown 即失败）。
 
-**K3/K4 待做**：维护车道状态、回归截图。
+**K3 已完成**：`MaintenanceLaneText` + `IsMaintenanceLaneLikelyOn`。
+有 `maintenance_timeout_secs` → 「维护车道：已启用（**代理判断**：有超时配置 30s）」；
+没有 → 「维护车道：未启用（**代理判断**：没有超时配置）；压缩不会发生——这不是「0 次压缩」」。
+自检 153 → **154 条**，变异 35 → **36 条**。
+
+**K4 待做**：全量变异 + 三套截图。
 
 ## 6. 剩余实施顺序
 

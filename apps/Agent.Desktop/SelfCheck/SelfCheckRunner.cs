@@ -142,6 +142,27 @@ internal static class SelfCheckRunner
             "无计量时隐藏；有计量时给「上下文已用 N%」且环形实线按百分比",
             $"隐藏={hidden}，文案=\"{chipText}\"，几何={chipGeom.GetType().Name}");
 
+        // 维护车道：契约没有显式布尔，用超时配置做代理判断并如实标注。
+        var laneVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var laneUnknown = laneVm.MaintenanceLaneText;
+        laneVm.ApplyMaintenanceBudget(4, 2000, null);
+        var laneOff = laneVm.MaintenanceLaneText;
+        var laneOffFlag = !laneVm.IsMaintenanceLaneLikelyOn;
+        laneVm.ApplyMaintenanceBudget(4, 2000, 30);
+        var laneOn = laneVm.MaintenanceLaneText;
+        var laneOnFlag = laneVm.IsMaintenanceLaneLikelyOn;
+        ReleaseViewModel(laneVm);
+        report.Expect(
+            "维护车道-代理判断",
+            laneUnknown.Contains("未报告", StringComparison.Ordinal)
+            && laneOffFlag && laneOff.Contains("未启用", StringComparison.Ordinal)
+            && laneOff.Contains("代理判断", StringComparison.Ordinal)
+            && laneOff.Contains("不是「0 次压缩」", StringComparison.Ordinal)
+            && laneOnFlag && laneOn.Contains("已启用", StringComparison.Ordinal)
+            && laneOn.Contains("30s", StringComparison.Ordinal),
+            "没有超时配置时代理判断为未启用并说明不是 0 次；有配置时为已启用",
+            $"未知=\"{laneUnknown}\"，关=\"{laneOff}\"，开=\"{laneOn}\"");
+
         // 压缩条目列表：unknown 不计入合计（未知成本不能当 0）。
         var rowsVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var emptyTotal = rowsVm.CompactionTotalText;
