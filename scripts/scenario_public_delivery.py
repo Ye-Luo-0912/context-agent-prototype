@@ -189,7 +189,11 @@ def serve_host(host, directory, project, profile, process_env):
             while True:
                 event = events.get(timeout=max(deadline - time.monotonic(), .01))
                 if isinstance(event, Exception):
-                    raise event
+                    try:
+                        exit_code = proc.wait(timeout=1)
+                    except subprocess.TimeoutExpired:
+                        exit_code = None
+                    raise RuntimeError(f"Host event stream failed (process exit {exit_code})") from event
                 delivered.append(event)
                 if event["type"] == "runtime_commit_barrier" and event.get("kind") == "turn":
                     break
@@ -200,6 +204,8 @@ def serve_host(host, directory, project, profile, process_env):
             if proc.poll() is None:
                 proc.terminate()
             proc.wait(timeout=10)
+            if os.name != "nt":
+                Path(endpoint).unlink(missing_ok=True)
 
 
 async def run(session, host, root):

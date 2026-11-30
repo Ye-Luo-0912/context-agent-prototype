@@ -1397,7 +1397,7 @@ impl SessionReview {
                     let _ = writeln!(
                         out,
                         "Scenario review  unconfirmed ({})  public answer {has_public_answer}",
-                        label(&reason)
+                        label(reason)
                     );
                 }
             }
