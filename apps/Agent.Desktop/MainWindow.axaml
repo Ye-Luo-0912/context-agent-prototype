@@ -2088,6 +2088,11 @@
                         <TextBlock Grid.Column="1" Text="{Binding CompactionVisibilityText}" FontSize="9.5"
                                    Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
                     </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="缓存趋势" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding CacheTrendText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
                   </StackPanel>
                 </Border>
                 <Border Background="{StaticResource SurfaceInset}" CornerRadius="8" Padding="10" Margin="0,4,0,0">

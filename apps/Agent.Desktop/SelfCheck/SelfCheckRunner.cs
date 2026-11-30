@@ -124,6 +124,28 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 缓存趋势：按轮记录最近 8 轮命中率，超出丢最旧。
+        var trendVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var emptyTrend = trendVm.CacheTrendText;
+        trendVm.ApplyModelUsageForTests(100, 5, 40);
+        trendVm.ApplyModelUsageForTests(100, 5, 60);
+        trendVm.ApplyModelUsageForTests(100, 5, 80);
+        var threeRounds = trendVm.CacheTrendText;
+        for (var i = 0; i < 8; i++)
+        {
+            trendVm.ApplyModelUsageForTests(100, 5, 40);
+        }
+        var capped = trendVm.CacheTrendText;
+        ReleaseViewModel(trendVm);
+        report.Expect(
+            "缓存趋势-最近8轮",
+            emptyTrend.Contains("还没有", StringComparison.Ordinal)
+            && threeRounds.Contains("最近 3 轮", StringComparison.Ordinal)
+            && threeRounds.Contains("40% → 60% → 80%", StringComparison.Ordinal)
+            && capped.Contains("最近 8 轮", StringComparison.Ordinal),
+            "无记录时说明；按轮记录百分比；超过 8 轮只保留最近 8 轮",
+            $"空=\"{emptyTrend}\"，三轮=\"{threeRounds}\"，上限=\"{capped}\"");
+
         // 维护预算与压缩可见性：预算来自配置，压缩事件按契约缺口如实说明。
         var maintVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var beforeBudget = maintVm.MaintenanceText;

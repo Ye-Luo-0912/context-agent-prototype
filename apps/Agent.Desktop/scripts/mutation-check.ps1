@@ -249,6 +249,13 @@ $mutations = @(
         期望失败 = '维护预算与压缩可见性'
     }
     [pscustomobject]@{
+        名称 = '缓存趋势上限'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '                while (_cacheHitHistory.Count > CacheHistoryLength)'
+        改成 = '                while (_cacheHitHistory.Count > 3)'
+        期望失败 = '缓存趋势-最近8轮'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

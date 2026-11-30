@@ -1661,6 +1661,25 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         }
     }
 
+    /// <summary>最近若干轮的缓存命中率（本机观测，按轮追加，满了丢最旧的）。</summary>
+    private readonly Queue<double> _cacheHitHistory = new();
+
+    private const int CacheHistoryLength = 8;
+
+    /// <summary>缓存命中率趋势：最近 N 轮的百分比，用箭头连接。</summary>
+    public string CacheTrendText
+    {
+        get
+        {
+            if (_cacheHitHistory.Count == 0)
+            {
+                return "缓存命中趋势：还没有带缓存读的回合。";
+            }
+            var rates = _cacheHitHistory.Select(rate => $"{rate:0}%");
+            return $"缓存命中趋势（最近 {_cacheHitHistory.Count} 轮）：{string.Join(" → ", rates)}";
+        }
+    }
+
     // 维护预算配置（来自运行配置；不是压缩事件）。
     private string _maintenanceText = "维护预算：宿主未报告（unavailable）。";
 
@@ -1716,6 +1735,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         {
             _lastRoundInputTokens = usage.InputTokens;
             _lastRoundCachedTokens = usage.CachedInputTokens;
+            if (usage.InputTokens > 0)
+            {
+                _cacheHitHistory.Enqueue(usage.CachedInputTokens * 100.0 / usage.InputTokens);
+                while (_cacheHitHistory.Count > CacheHistoryLength)
+                {
+                    _cacheHitHistory.Dequeue();
+                }
+                Raise(nameof(CacheTrendText));
+            }
             Raise(nameof(TurnThroughputText));
             _lastRoundOutputTokens = usage.OutputTokens;
             _hasRoundUsage = true;
