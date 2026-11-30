@@ -1827,6 +1827,49 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         Raise(nameof(CompactionVisibilityText));
     }
 
+    private string _maintenanceReportText = "维护报告：还没有收到（宿主未上报维护 pass）。";
+
+    /// <summary>最近一次维护 pass 的审计事实（trigger + 生命周期计数 + 推迟/预算）。</summary>
+    public string MaintenanceReportText
+    {
+        get => _maintenanceReportText;
+        private set => Set(ref _maintenanceReportText, value);
+    }
+
+    internal void ApplyMaintenanceReportForTests(string trigger, int promoted, int cooled, int archived, int tombstoned, int deferred, bool budgetExhausted, int truncated)
+        => ApplyMaintenanceReport(trigger, promoted, cooled, archived, tombstoned, deferred, budgetExhausted, truncated);
+
+    private void ApplyMaintenanceReport(string trigger, int promoted, int cooled, int archived, int tombstoned, int deferred, bool budgetExhausted, int truncated)
+    {
+        var head = $"维护报告（{DescribeTrigger(trigger)}）：晋升 {promoted} · 冷却 {cooled} · 归档 {archived} · 语义终结 {tombstoned}";
+        var parts = new List<string> { head };
+        if (truncated > 0)
+        {
+            parts.Add($"转移记录已省略 {truncated} 行");
+        }
+        if (deferred > 0)
+        {
+            parts.Add($"预算用尽，剩余 {deferred} 项推迟到下次维护");
+        }
+        if (budgetExhausted)
+        {
+            parts.Add("压缩预算已耗尽（本 pass）");
+        }
+        MaintenanceReportText = string.Join("；", parts);
+    }
+
+    private static string DescribeTrigger(string trigger) => trigger switch
+    {
+        "user_input" => "输入后",
+        "before_model" => "模型前",
+        "after_model" => "模型后",
+        "after_tool" => "工具后",
+        "focus_changed" => "焦点变更",
+        "task_completed" => "任务完成",
+        "checkpoint" => "检查点",
+        _ => trigger,
+    };
+
     /// <summary>本轮压缩次数（每轮提交时归零）。</summary>
     private int _roundCompactions;
 

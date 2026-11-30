@@ -124,6 +124,23 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 维护报告：trigger 中文化 + 推迟/预算/截断分开表达。
+        var maintVm2 = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noReport = maintVm2.MaintenanceReportText;
+        maintVm2.ApplyMaintenanceReportForTests("after_tool", 3, 5, 2, 1, 6, true, 12);
+        var reportText = maintVm2.MaintenanceReportText;
+        ReleaseViewModel(maintVm2);
+        report.Expect(
+            "维护报告-触发与推迟",
+            noReport.Contains("还没有收到", StringComparison.Ordinal)
+            && reportText.Contains("维护报告（工具后）", StringComparison.Ordinal)
+            && reportText.Contains("晋升 3 · 冷却 5 · 归档 2 · 语义终结 1", StringComparison.Ordinal)
+            && reportText.Contains("转移记录已省略 12 行", StringComparison.Ordinal)
+            && reportText.Contains("剩余 6 项推迟", StringComparison.Ordinal)
+            && reportText.Contains("压缩预算已耗尽", StringComparison.Ordinal),
+            "无报告时如实说明；有报告时给出触发、四项计数、截断、推迟与预算",
+            $"无=\"{noReport}\"，有=\"{reportText}\"");
+
         // 压缩记录：没有事件时如实未报告；收到事件后给次数与折算。
         var compactionVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var noCompaction = compactionVm.CompactionVisibilityText;

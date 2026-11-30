@@ -47,6 +47,10 @@
 
 ---
 
+## 2.5 上下文交互图
+
+![上下文交互图](assets/context-interaction-diagram.png)
+
 ## 3. 草图
 
 ![压缩与维护面板草图](assets/compaction-panel-sketch.png)
@@ -87,7 +91,15 @@
 
 ---
 
-## 5. 实施顺序（建议）
+## 5. 实施进度
+
+**A 已实现**：`context_maintained` 分支解析 trigger + report 聚合（promoted/cooled/archived/tombstoned、`transitions_truncated`、`deferred_folds`、`compaction_budget_exhausted`），
+渲染成一行「维护报告（工具后）：晋升 3 · 冷却 5 · 归档 2 · 语义终结 1；转移记录已省略 12 行；剩余 6 项推迟；压缩预算已耗尽」。
+自检 150 → **151 条**（`维护报告-触发与推迟`），`verify` 绿。
+
+**B/C/D 待做**：compactions 列表化、身份徽标、车道启用状态。
+
+## 6. 剩余实施顺序
 
 1. **A**：`context_maintained` 分支 + 报告卡（trigger/四个计数/省略数/deferred/budget）
 2. **B**：`context_compacted` 解析成条目列表（含 identity 徽标与 cache 三元组）

@@ -2089,6 +2089,11 @@
                                    Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
                     </Grid>
                     <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="维护报告" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding MaintenanceReportText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
                         <TextBlock Text="缓存趋势" FontSize="10" Foreground="{StaticResource TextMuted}" />
                         <TextBlock Grid.Column="1" Text="{Binding CacheTrendText}" FontSize="9.5"
                                    Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
