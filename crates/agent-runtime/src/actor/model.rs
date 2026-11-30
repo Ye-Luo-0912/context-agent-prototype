@@ -1471,12 +1471,8 @@ impl RuntimeActor {
         // treatment-sized envelope needed to prevent a one-line treatment
         // from indirectly changing context or tool selection.
         let mut budget_progress_view = base_progress_view.clone();
-        // Notes can use spare send capacity after Context has priced the
-        // required bodies. Do not compact fresh protocol or shortchange the
-        // engine's required evidence just to reserve an advisory projection.
-        if let Some(progress) = budget_progress_view.as_mut() {
-            progress.task_notes.clear();
-        }
+        // Note claims can use spare send capacity. The source-check status
+        // is priced separately and survives when the claims are set aside.
         if settlement_packing_projects(
             settlement_candidate,
             project_settlement,
@@ -1521,6 +1517,7 @@ impl RuntimeActor {
                 retained_turn_exchanges,
                 surface_plan.specs().to_vec(),
                 false,
+                false,
                 0,
                 0,
             );
@@ -1554,6 +1551,7 @@ impl RuntimeActor {
                     &turn_frame,
                     segmented,
                     surface_plan.specs().to_vec(),
+                    false,
                     false,
                     0,
                     0,
@@ -1796,6 +1794,7 @@ impl RuntimeActor {
             retained_turn_exchanges,
             surface_plan.specs().to_vec(),
             include_read_feedback,
+            true,
             external_refs_kept,
             restored_body_limit,
             settlement_packing_requires_counterfactual(
@@ -1854,20 +1853,8 @@ impl RuntimeActor {
         } else {
             None
         };
-        if deferred_notes.is_some() {
-            // Keep later reassembly and repacking of this decision consistent.
-            // The execution ledger and task.notes retrieval keep the notes.
-            for progress in [
-                &mut base_progress_view,
-                &mut treatment_progress_view,
-                &mut progress_view,
-                &mut packing_progress_view,
-            ]
-            .into_iter()
-            .flatten()
-            {
-                progress.task_notes.clear();
-            }
+        let include_task_note_claims = deferred_notes.is_none();
+        if !include_task_note_claims {
             packed_now = final_inputs.packed_total();
         }
         let may_trim_external_refs = aiming_for_short_reply
@@ -1907,6 +1894,7 @@ impl RuntimeActor {
                     retained_turn_exchanges,
                     surface_plan.specs().to_vec(),
                     include_read_feedback,
+                    include_task_note_claims,
                     external_refs_kept,
                     smaller,
                     settlement_packing_requires_counterfactual(
@@ -2053,6 +2041,7 @@ impl RuntimeActor {
                 retained_turn_exchanges,
                 surface_plan.specs().to_vec(),
                 include_read_feedback,
+                include_task_note_claims,
                 external_refs_kept,
                 restored_body_limit,
                 settlement_packing_requires_counterfactual(
@@ -2096,6 +2085,7 @@ impl RuntimeActor {
                 retained_turn_exchanges,
                 surface_plan.specs().to_vec(),
                 include_read_feedback,
+                include_task_note_claims,
                 external_refs_kept,
                 restored_body_limit,
                 settlement_packing_requires_counterfactual(
@@ -2368,6 +2358,7 @@ impl RuntimeActor {
                         retained_turn_exchanges,
                         surface_plan.specs().to_vec(),
                         include_read_feedback,
+                        include_task_note_claims,
                         external_refs_kept,
                         restored_body_limit,
                     )
@@ -2852,6 +2843,7 @@ impl RuntimeActor {
         retained_turn_exchanges: usize,
         tools: Vec<ToolSpec>,
         include_read_feedback: bool,
+        include_task_note_claims: bool,
         external_refs_kept: usize,
         restored_body_limit: usize,
     ) -> (ModelInput, crate::prompt::ProtocolBodyAssemblyStats) {
@@ -2873,6 +2865,9 @@ impl RuntimeActor {
         );
         if !include_read_feedback {
             stats.omit_read_feedback(&mut input);
+        }
+        if !include_task_note_claims {
+            let _ = stats.take_task_notes(&mut input);
         }
         if external_refs_kept < history.external.len() {
             stats.limit_external_refs(&mut input, history.external.as_slice(), external_refs_kept);
@@ -3148,6 +3143,7 @@ impl RuntimeActor {
         retained_turn_exchanges: usize,
         tool_specs: Vec<ToolSpec>,
         include_read_feedback: bool,
+        include_task_note_claims: bool,
         external_refs_kept: usize,
         restored_body_limit: usize,
         assemble_counterfactual: bool,
@@ -3162,6 +3158,7 @@ impl RuntimeActor {
             retained_turn_exchanges,
             tool_specs,
             include_read_feedback,
+            include_task_note_claims,
             external_refs_kept,
             restored_body_limit,
         );
@@ -3176,6 +3173,7 @@ impl RuntimeActor {
                 retained_turn_exchanges,
                 specs,
                 include_read_feedback,
+                include_task_note_claims,
                 external_refs_kept,
                 restored_body_limit,
             );

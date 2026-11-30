@@ -9,7 +9,7 @@
 use agent_contracts::{
     AttentionState, ContextDiagnostics, ContextIngress, ContextItemId, ContextItemSummary,
     ContextKind, ContextResidency, ContextRetention, ContextScope, FileBodyWindow,
-    MaterializedItem, SemanticState,
+    MaterializedItem, SemanticState, TaskId,
 };
 
 /// Token estimator shared by the baseline engines. Must match the convention
@@ -38,7 +38,28 @@ pub(crate) struct Record {
     pub created_turn: u64,
     pub source: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<HistoryOwner>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file_window: Option<FileBodyWindow>,
+}
+
+/// A missing owner marks legacy snapshots, which did not record task identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) enum HistoryOwner {
+    Unscoped,
+    Task(TaskId),
+}
+
+impl HistoryOwner {
+    pub(crate) fn current(task: Option<TaskId>) -> Self {
+        task.map_or(Self::Unscoped, Self::Task)
+    }
+}
+
+impl Record {
+    pub(crate) fn visible_in(&self, owner: HistoryOwner) -> bool {
+        self.scope == ContextScope::Pinned || self.owner == Some(owner)
+    }
 }
 
 impl Record {
@@ -71,7 +92,11 @@ impl Record {
 }
 
 /// Map one ingest event to the history records it should append.
-pub(crate) fn records_for_ingress(ingress: &ContextIngress, turn: u64) -> Vec<Record> {
+pub(crate) fn records_for_ingress(
+    ingress: &ContextIngress,
+    turn: u64,
+    owner: HistoryOwner,
+) -> Vec<Record> {
     match ingress {
         ContextIngress::UserMessage { content } => vec![Record {
             id: ContextItemId::new(),
@@ -80,6 +105,7 @@ pub(crate) fn records_for_ingress(ingress: &ContextIngress, turn: u64) -> Vec<Re
             content: content.clone(),
             created_turn: turn,
             source: Some("user message".into()),
+            owner: Some(owner),
             file_window: None,
         }],
         ContextIngress::AssistantMessage { content } => vec![Record {
@@ -89,6 +115,7 @@ pub(crate) fn records_for_ingress(ingress: &ContextIngress, turn: u64) -> Vec<Re
             content: content.clone(),
             created_turn: turn,
             source: Some("assistant message".into()),
+            owner: Some(owner),
             file_window: None,
         }],
         ContextIngress::ToolObservation { output, facts, .. } => {
@@ -119,6 +146,7 @@ pub(crate) fn records_for_ingress(ingress: &ContextIngress, turn: u64) -> Vec<Re
                 content: format!("[{}] {}", output.tool_name, output.model_content),
                 created_turn: turn,
                 source: Some(format!("tool {}", output.tool_name)),
+                owner: Some(owner),
                 file_window,
             }]
         }
@@ -138,15 +166,17 @@ pub(crate) fn records_for_ingress(ingress: &ContextIngress, turn: u64) -> Vec<Re
             content: content.clone(),
             created_turn: turn,
             source: Some("pinned".into()),
+            owner: Some(HistoryOwner::Unscoped),
             file_window: None,
         }],
-        ContextIngress::TaskCompleted { summary, .. } => vec![Record {
+        ContextIngress::TaskCompleted { task_id, summary } => vec![Record {
             id: ContextItemId::new(),
             kind: ContextKind::Summary,
             scope: ContextScope::Task,
             content: format!("TASK COMPLETED: {summary}"),
             created_turn: turn,
             source: Some("task summary".into()),
+            owner: Some(task_id.map_or(owner, HistoryOwner::Task)),
             file_window: None,
         }],
         // Directives modify existing items; they produce no records in the
@@ -240,14 +270,14 @@ pub(crate) fn is_current_user_input(record: &Record, current_turn: u64) -> bool 
 /// history can no longer produce a consumption ACK above the frame cap.
 /// Baseline semantics deliberately ignore the token budget: the unbounded
 /// "everything retained" cost is the point of the A/B/C comparison.
-pub(crate) fn bounded_prior(
-    records: &[Record],
+pub(crate) fn bounded_prior<'a>(
+    records: impl DoubleEndedIterator<Item = &'a Record>,
     current_turn: u64,
     max_selected_items: Option<usize>,
-) -> Vec<&Record> {
+) -> Vec<&'a Record> {
     let cap = max_selected_items.unwrap_or(usize::MAX);
     let mut chosen: Vec<&Record> = Vec::new();
-    for record in records.iter().rev() {
+    for record in records.rev() {
         if chosen.len() >= cap {
             break;
         }

@@ -680,6 +680,9 @@ impl PromptAssembler {
         if let Some(evidence) = validation_evidence.filter(|evidence| !evidence.text.is_empty()) {
             current_state_frame.push(ModelMessage::user(evidence.text));
         }
+        if let Some(source_checks) = task_note_source_checks(task_progress) {
+            current_state_frame.push(source_checks);
+        }
 
         let mut body_stats = ProtocolBodyAssemblyStats {
             eligible: checkpoint_body_demand.len() as u64,
@@ -968,6 +971,44 @@ fn compact_comparison_values(
     }
     compact.push_str(&format!("\nFull output: {artifact}"));
     Some(compact)
+}
+
+/// Host-observed note validity survives omission of the advisory claim text.
+fn task_note_source_checks(progress: Option<&TaskProgressView>) -> Option<ModelMessage> {
+    use agent_contracts::TaskNoteValidity::{NeedsRevalidation, SourceChanged, SourceMissing};
+
+    let mut stale = progress?.task_notes.iter().filter(|row| {
+        matches!(
+            row.validity,
+            SourceChanged | SourceMissing | NeedsRevalidation
+        )
+    });
+    let rows = stale
+        .by_ref()
+        .take(4)
+        .map(|row| {
+            let changed_path = row
+                .changed_resources
+                .first()
+                .filter(|path| path.len() <= 96);
+            serde_json::json!({
+                "id": row.note.id,
+                "source_validity": row.validity,
+                "changed_path": changed_path,
+            })
+        })
+        .collect::<Vec<_>>();
+    if rows.is_empty() {
+        return None;
+    }
+    Some(ModelMessage::user(
+        serde_json::json!({
+            "task_note_source_checks": rows,
+            "more": stale.count(),
+            "full_notes_tool": "task.notes",
+        })
+        .to_string(),
+    ))
 }
 
 /// Notes are compact user-role observations. The original source refs stay
@@ -2556,6 +2597,8 @@ fn runtime_state_tokens(
         // history leaves this small reserve unused; final wire counts remain exact.
         + edited_history_notice(task).map_or(0,agent_contracts::tokens::approx_tokens)
         + user_directive_tokens(task)
+        + task_note_source_checks(progress)
+            .map_or(0, |message| crate::budget::model_message_tokens(&[message]))
         + progress
             .filter(|view| !view.validation_checks.is_empty())
             .map(|view| agent_contracts::tokens::approx_tokens(&render_validation_checks(view)))
@@ -7220,6 +7263,62 @@ stale={stale_bytes:?}"
             || m.content == "policy"
             || m.content.starts_with("runtime_facts/v1")
             || m.content.starts_with("tool_catalog/v1")));
+    }
+
+    #[test]
+    fn task_note_source_checks_survive_optional_prose_removal() {
+        use agent_contracts::{TaskNote, TaskNoteKind, TaskNoteValidity, TaskNoteView};
+
+        let mut note = TaskNoteView {
+            note: TaskNote {
+                task_id: TaskId::new(),
+                id: "parser-diagnosis".into(),
+                revision: 1,
+                kind: TaskNoteKind::Finding,
+                text: "The original parser needs repair.".into(),
+                directive_revision: 0,
+                evidence: Vec::new(),
+                basis: None,
+            },
+            validity: TaskNoteValidity::SourceChanged,
+            changed_resources: vec!["rollup/parse.py".into()],
+            coverage: Default::default(),
+            applicability: Default::default(),
+        };
+        let progress = TaskProgressView {
+            task_notes: vec![note.clone()],
+            ..Default::default()
+        };
+        let assembler = PromptAssembler::new("policy");
+        let (mut input, mut stats) = assembler.assemble_with_protocol_bodies(
+            None,
+            None,
+            Some(&progress),
+            &MaterializedContext::default(),
+            &TurnFrame::new("continue"),
+            Vec::new(),
+            &[],
+            0,
+        );
+        let claim = stats.take_task_notes(&mut input).expect("optional note");
+        assert!(claim.content.contains(&note.note.text));
+        let check = task_note_source_checks(Some(&progress)).expect("source check");
+        assert_eq!(check.role, agent_contracts::ModelRole::User);
+        assert!(check.content.contains("parser-diagnosis"));
+        assert!(check.content.contains("source_changed"));
+        assert!(check.content.contains("rollup/parse.py"));
+        assert!(!check.content.contains(&note.note.text));
+        assert!(input.current_state_frame.contains(&check));
+        assert!(!input.context_frame.contains(&claim));
+
+        note.validity = TaskNoteValidity::SourcesUnchanged;
+        assert!(
+            task_note_source_checks(Some(&TaskProgressView {
+                task_notes: vec![note],
+                ..Default::default()
+            }))
+            .is_none()
+        );
     }
 
     #[test]
