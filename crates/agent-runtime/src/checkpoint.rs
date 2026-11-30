@@ -133,10 +133,9 @@ pub const DEFAULT_MAX_RETAINED_CHECKPOINT_BYTES: u64 = 64 * 1024 * 1024;
 /// Hard row cap for `CheckpointStore::list`; callers may ask for fewer.
 pub const MAX_CHECKPOINT_LIST_ROWS: usize = 64;
 
-/// A store artifact is exactly what the store itself wrote: the
-/// `checkpoint-` naming convention. Foreign `.json` files (manual exports,
-/// editor scratch) sharing the directory are never store state.
-fn is_store_artifact_name(name: &str) -> bool {
+/// Identify files that may own retained checkpoint references.
+/// A matching name requires verification before it can justify deletion.
+pub fn is_store_artifact_name(name: &str) -> bool {
     name.starts_with("checkpoint-") && name.ends_with(".json")
 }
 

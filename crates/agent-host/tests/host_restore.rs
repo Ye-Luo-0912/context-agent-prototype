@@ -383,7 +383,7 @@ async fn rolling_body_collection_preserves_every_retained_revision_and_refuses_i
     let old = composed.instance.checkpoint().await?;
     let second = old.current_task_id.unwrap();
     let store = CheckpointStore::new(named.state_dir().join("checkpoints"));
-    store.write_runtime_checkpoint(&old).await?;
+    let old_manifest = store.write_runtime_checkpoint(&old).await?;
 
     handle.activate_task(first).await?;
     handle
@@ -431,6 +431,12 @@ async fn rolling_body_collection_preserves_every_retained_revision_and_refuses_i
         .collect::<Result<Vec<_>, _>>()?;
     let unrecognized = bodies.join("operator-note");
     std::fs::write(&unrecognized, b"not collector-owned")?;
+    let checkpoint_dir = named.state_dir().join("checkpoints");
+    let old_envelope = std::fs::read(checkpoint_dir.join(&old_manifest.artifact))?;
+    for index in 0..65 {
+        let name = format!("checkpoint-{index}-{}.json", RunId::new());
+        std::fs::write(checkpoint_dir.join(name), &old_envelope)?;
+    }
     let corrupt = named
         .state_dir()
         .join("checkpoints")
@@ -447,7 +453,7 @@ async fn rolling_body_collection_preserves_every_retained_revision_and_refuses_i
 
     std::fs::remove_file(corrupt)?;
     let (retained, report) = named.reclaim_rolling_checkpoint_bodies(&scope).await?;
-    assert!(retained >= 2 && report.deleted > extra_orphans.len());
+    assert!(retained >= 67 && report.deleted > extra_orphans.len());
     assert!(extra_orphans.iter().all(|path| !path.exists()));
     assert!(
         !orphan.exists() && old_body.is_file() && current_body.is_file() && unrecognized.is_file()

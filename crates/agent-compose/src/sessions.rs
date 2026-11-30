@@ -387,25 +387,32 @@ impl NamedSession {
         let directory = state.join("checkpoints");
         verified_dir(&directory, false).await?;
         let store = CheckpointStore::new(&directory);
-        let listing = store.list_with_status(usize::MAX).await?;
-        if !listing.complete || listing.rows.is_empty() {
-            bail!("Rolling body collection requires a complete verified checkpoint inventory");
-        }
+        // Scan all possible owners under the leases. The newest-first
+        // display inventory has a row limit and cannot supply GC roots.
+        let mut entries = tokio::fs::read_dir(&directory).await?;
         let mut protected = std::collections::BTreeSet::new();
-        for row in &listing.rows {
-            let path = directory.join(&row.artifact);
-            let metadata = tokio::fs::symlink_metadata(path).await?;
+        let mut checkpoints = 0;
+        while let Some(entry) = entries.next_entry().await? {
+            let name = entry.file_name();
+            let artifact = name.to_string_lossy();
+            if !agent_runtime::checkpoint::is_store_artifact_name(&artifact) {
+                continue;
+            }
+            let metadata = tokio::fs::symlink_metadata(entry.path()).await?;
             if !metadata.is_file() || reparse(&metadata) {
                 bail!("retained checkpoint is not an ordinary file");
             }
-            let payload = store.load_verified(&row.artifact).await?;
+            let payload = store.load_verified(&artifact).await?;
             let checkpoint = agent_runtime::decode_checkpoint_bytes(&payload)?;
             verify_checkpoint_workspace(&checkpoint, binding.as_ref())?;
             protected.extend(context_baselines::rolling_checkpoint_body_digests(
                 checkpoint.context,
             )?);
+            checkpoints += 1;
         }
-        let checkpoints = listing.rows.len();
+        if checkpoints == 0 {
+            bail!("Rolling body collection requires a complete verified checkpoint inventory");
+        }
         let report = tokio::task::spawn_blocking(move || {
             // A cancelled async caller can leave the blocking sweep running.
             // Keep the named-session lease as well as the body-store lease.
