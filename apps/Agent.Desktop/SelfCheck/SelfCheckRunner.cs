@@ -124,6 +124,24 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 上下文用量 chip：环形虚线按比例、文案带百分比；无计量时不显示。
+        var chipVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var hidden = !chipVm.HasContextPercent;
+        chipVm.ApplyModelIdentity("m", 1000);
+        chipVm.ApplyModelUsageForTests(520, 10, 0);
+        var chipText = chipVm.ContextPercentText;
+        var chipDash = chipVm.ContextRingDash;
+        var shown = chipVm.HasContextPercent;
+        ReleaseViewModel(chipVm);
+        report.Expect(
+            "上下文chip-环形与百分比",
+            hidden && shown
+            && chipText == "上下文已用 52%"
+            && chipDash.Count == 2 && chipDash[0] > 19 && chipDash[0] < 20
+            && !chipVm.ContextUsageText.Contains("未报告", StringComparison.Ordinal),
+            "无计量时隐藏；有计量时给「上下文已用 N%」且环形实线按百分比",
+            $"隐藏={hidden}，文案=\"{chipText}\"，虚线={string.Join(",", chipDash)}");
+
         // 维护报告：trigger 中文化 + 推迟/预算/截断分开表达。
         var maintVm2 = new MainWindowViewModel(new QueuedUiDispatcher());
         var noReport = maintVm2.MaintenanceReportText;

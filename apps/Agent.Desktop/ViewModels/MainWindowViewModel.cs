@@ -1635,9 +1635,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         _modelId = modelId?.Trim() ?? string.Empty;
         _modelContextWindow = contextWindow is > 0 ? contextWindow : null;
         Raise(nameof(ModelBadgeText));
+        Raise(nameof(HasContextPercent));
+        Raise(nameof(ContextPercentText));
+        Raise(nameof(ContextRingDash));
         Raise(nameof(ModelBadgeTip));
         Raise(nameof(ContextUsageText));
         Raise(nameof(IsContextNearLimit));
+        Raise(nameof(HasContextPercent));
+        Raise(nameof(ContextPercentText));
+        Raise(nameof(ContextRingDash));
         Raise(nameof(ContextPressureText));
         Raise(nameof(ContextUsageBrush));
     }
@@ -1719,6 +1725,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     private double? ContextWindowPercent => _modelContextWindow is { } window && window > 0 && _hasRoundUsage
         ? _lastRoundInputTokens * 100.0 / window
         : null;
+
+    /// <summary>是否有可显示的上下文占用百分比（需要窗口 + 本轮计量）。</summary>
+    public bool HasContextPercent => ContextWindowPercent is not null;
+
+    /// <summary>顶栏 chip 文案：上下文已用 N%。</summary>
+    public string ContextPercentText => ContextWindowPercent is { } percent
+        ? $"上下文已用 {percent:0}%"
+        : "上下文用量：未报告";
+
+    /// <summary>环形小图标的虚线参数：周长 ≈ 37.7，按比例取实线长度。</summary>
+    public Avalonia.Collections.AvaloniaList<double> ContextRingDash
+    {
+        get
+        {
+            const double circumference = 37.7;
+            var used = ContextWindowPercent ?? 0;
+            var dash = Math.Clamp(circumference * used / 100.0, 0.01, circumference);
+            return new Avalonia.Collections.AvaloniaList<double> { dash, circumference };
+        }
+    }
 
     /// <summary>≥80% 视为「接近上限」：只提示，不声称会自动压缩。</summary>
     public bool IsContextNearLimit => ContextWindowPercent is >= 80;
@@ -1928,6 +1954,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         _hasRoundUsage = false;
         Raise(nameof(ContextUsageText));
         Raise(nameof(IsContextNearLimit));
+        Raise(nameof(HasContextPercent));
+        Raise(nameof(ContextPercentText));
+        Raise(nameof(ContextRingDash));
         Raise(nameof(ContextPressureText));
         Raise(nameof(ContextUsageBrush));
     }

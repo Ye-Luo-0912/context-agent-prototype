@@ -704,6 +704,20 @@
                                            TextTrimming="CharacterEllipsis"
                                            Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
                             </Border>
+                            <!-- 上下文用量 chip：环形 + 百分比（用户指定样式） -->
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusPill}"
+                                    Padding="9,3" VerticalAlignment="Center"
+                                    AutomationProperties.AutomationId="context-percent-chip"
+                                    ToolTip.Tip="{Binding ContextUsageText}"
+                                    IsVisible="{Binding HasContextPercent}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse Width="12" Height="12" VerticalAlignment="Center"
+                                             Stroke="{Binding ContextUsageBrush}"
+                                             StrokeThickness="2" StrokeDashArray="{Binding ContextRingDash}" />
+                                    <TextBlock Text="{Binding ContextPercentText}" FontSize="10"
+                                               Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
                             <Button Classes="icon" Content="⋯"
                                     VerticalAlignment="Center" ToolTip.Tip="当前对话的更多操作"
                                     IsVisible="{Binding HasCurrentTask}">

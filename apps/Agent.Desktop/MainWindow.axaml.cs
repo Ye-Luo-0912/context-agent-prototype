@@ -2331,6 +2331,16 @@ public partial class MainWindow : Window
                 result = close is not null ? "PASS 设置页：整页打开，关闭按钮存在" : "FAIL 设置页未打开";
                 code = close is not null ? 0 : 1;
             }
+            else if (probe == "context-chip")
+            {
+                // 供截图：环形 + 「上下文已用 52%」。
+                viewModel.ApplyModelIdentity("opencode-go/deepseek-v4.1-flash", 65536);
+                viewModel.ApplyModelUsageForTests(34000, 800, 12000);
+                await Task.Delay(400).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                result = $"PASS 上下文chip：{viewModel.ContextPercentText}";
+                code = 0;
+            }
             else if (probe == "long-conversation")
             {
                 // 真实长会话：用发送路径连续提交，看宿主会不会真的发压缩事件。
