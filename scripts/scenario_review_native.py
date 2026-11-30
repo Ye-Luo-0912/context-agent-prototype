@@ -16,7 +16,7 @@ from subagent_research_cases import Case
 from subagent_research_trial import (
     CASES, CHILD_MARKER, EXCLUDED_TOOLS, FINAL_REVIEWS, HANDOFF_MARKER,
     INPUT_BUDGET, OUTPUT_BUDGET, OUTPUT_TOKENS, REQUESTS, SCENARIO_REVIEW_MARKER,
-    assistant_draft_visible, project_snapshot, read_json, role_attribution, score_native_delivery,
+    assistant_draft_visible, native_review_confirmed, project_snapshot, read_json, role_attribution, score_native_delivery,
     scripted_request_plan, wire_markers,
 )
 from terminal_bench_pilot.credential_relay import CredentialRelay
@@ -261,6 +261,7 @@ def check_delivery(probe, fixture, result, events, packets, child_sources):
         require(not result["qualified"], "unreviewed deliberately incomplete answer earned a pass")
     else:
         require(scheduled and charged and reviewed, "review did not reach the final model request")
+        require(result["native_review_confirmed"], "native scenario review did not confirm the final reply")
         require(result["delivery"] == "observed" and result["scenarios_passed"] == len(fixture.expected),
                 "reviewed final answer failed native delivery or independent scoring")
     if probe.bad_trace:
@@ -378,6 +379,7 @@ async def run_probe(binary, directory, probe):
     native = [json.loads(line) for line in (directory / "native.jsonl").read_text(encoding="utf8").splitlines()]
     delivery, verdict = score_native_delivery(fixture, native, review, turn.get("code"))
     sources_changed = original_sources != project_snapshot(project)
+    roles = role_attribution(turn["events"], read_json(directory / "wire.json"), wire_markers(True))
     result = {
         "delivery": delivery,
         "qualified": verdict["passed"] and not sources_changed,
@@ -385,7 +387,9 @@ async def run_probe(binary, directory, probe):
         "scenarios_passed": sum(row["result_exact"] and not row["missing_sources"] and not row["unrecognized_sources"]
                                 for row in verdict["scenarios"].values()),
         "usage": audited_usage(directory, request_budget=REQUESTS),
-        "roles": role_attribution(turn["events"], read_json(directory / "wire.json"), wire_markers(True)),
+        "roles": roles,
+        "native_review_confirmed": native_review_confirmed(
+            turn["events"], roles["attempts"], review.get("task_id"), (review.get("answer") or {}).get("turn_id")),
     }
     try:
         check_delivery(probe, fixture, result, turn["events"], packets, child_sources)
