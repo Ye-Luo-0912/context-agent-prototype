@@ -378,7 +378,7 @@ def deduction_disclosure(receipt):
             "by_route": dict(routes)}
 
 
-def _first_current_pass(rows, check, task_id, turn_id):
+def _first_current_pass(rows, check, task_id, turn_id, pass_eligible=None):
     """Recover the first surviving native pass from the reviewed receipt's turn."""
     sequence = check["position"]["sequence"]
     if not 0 < sequence <= len(rows):
@@ -422,7 +422,8 @@ def _first_current_pass(rows, check, task_id, turn_id):
         if (output.get("ok") is not True or proc.get("success") is not True
                 or type(proc.get("exit_code")) is not int or proc["exit_code"] != 0
                 or facts.get("verification_source_digest") != check["source_digest"]
-                or not output.get("artifact_ref")):
+                or not output.get("artifact_ref")
+                or (pass_eligible is not None and not pass_eligible(row))):
             first, matched = None, False
             continue
         if first is None:
@@ -468,8 +469,8 @@ def _supplier_attempt_windows(events, attempts):
     return windows
 
 
-def requests_by_verification(events, review, receipt, recipe):
-    """Partition a closed trial using current-source native test and delivery events."""
+def verification_boundary(events, review, recipe, *, pass_eligible=None):
+    """Locate the surviving native pass and committed delivery of the reviewed turn."""
     answer = review.get("answer") or {}
     if review.get("delivery") != "delivered" or answer.get("addresses_current_instruction") is not True:
         return {"status": "delivery_unconfirmed"}
@@ -490,10 +491,27 @@ def requests_by_verification(events, review, receipt, recipe):
     terminal = rows[-1][1]["event"]
     if terminal["type"] != "runtime_commit_barrier" or terminal.get("kind") != "turn":
         return {"status": "native_history_unconfirmed"}
-    boundary = _first_current_pass(rows, check, scope[1], scope[2])
+    boundary = _first_current_pass(rows, check, scope[1], scope[2], pass_eligible)
     if boundary is None:
         return {"status": "current_pass_unconfirmed"}
 
+    return {
+        "status": "observed",
+        "scope": scope,
+        "boundary_index": boundary,
+        "delivery_index": rows[-1][0],
+        "delivery": position,
+    }
+
+
+def requests_by_verification(events, review, receipt, recipe, *, pass_eligible=None):
+    """Partition a closed trial using current-source native test and delivery events."""
+    evidence = verification_boundary(events, review, recipe, pass_eligible=pass_eligible)
+    if evidence["status"] != "observed":
+        return evidence
+    scope = evidence["scope"]
+    boundary = evidence["boundary_index"]
+    delivery = evidence["delivery_index"]
     attempts = receipt["attempts"]
     windows = (_supplier_attempt_windows(events, attempts)
                if receipt.get("relay_closed") is True and receipt.get("active_calls") == 0 else None)
@@ -506,7 +524,7 @@ def requests_by_verification(events, review, receipt, recipe):
     for attempt, (start, end, owner) in zip(attempts, windows, strict=True):
         if owner == scope and end < boundary:
             phase = "through_acceptance"
-        elif owner == scope and boundary < start <= end < rows[-1][0]:
+        elif owner == scope and boundary < start <= end < delivery:
             phase = "acceptance_to_delivery"
         elif owner[1] == scope[1] and owner != scope and end < first_current:
             phase = "earlier_turns"
@@ -517,7 +535,7 @@ def requests_by_verification(events, review, receipt, recipe):
         "status": "observed",
         "recipe": recipe,
         "first_pass": {"run_id": scope[0], "sequence": events[boundary]["seq"]},
-        "delivery": position,
+        "delivery": evidence["delivery"],
         "phases": {
             phase: {
                 "requests": len(forwards),
