@@ -2334,12 +2334,28 @@ public partial class MainWindow : Window
             else if (probe == "context-chip")
             {
                 // 供截图：环形 + 「上下文已用 52%」。
-                viewModel.ApplyModelIdentity("opencode-go/deepseek-v4.1-flash", 65536);
-                viewModel.ApplyModelUsageForTests(34000, 800, 12000);
-                await Task.Delay(400).ConfigureAwait(true);
+                // 先等快照落地（它会用宿主事实覆盖模型/窗口），再喂演示用量，避免被覆盖。
+                var settle = DateTime.UtcNow.AddSeconds(12);
+                while (DateTime.UtcNow < settle)
+                {
+                    await Task.Delay(300).ConfigureAwait(true);
+                    if (viewModel.IsConnected) { break; }
+                }
+                await Task.Delay(1200).ConfigureAwait(true);
+                // 快照可能晚于探针到达并覆盖模型/窗口：持续写，让最后一次落在快照之后。
+                for (var i = 0; i < 12; i++)
+                {
+                    viewModel.ApplyModelIdentity("opencode-go/deepseek-v4.1-flash", 65536);
+                    viewModel.ApplyModelUsageForTests(34000, 800, 12000);
+                    await Task.Delay(300).ConfigureAwait(true);
+                }
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                result = $"PASS 上下文chip：{viewModel.ContextPercentText}";
-                code = 0;
+                var chip = FindById<Border>("context-percent-chip");
+                var vmFlag = viewModel.HasContextPercent;
+                result = chip is null
+                    ? $"FAIL 找不到 chip 控件（文案={viewModel.ContextPercentText}，HasContextPercent={viewModel.HasContextPercent}）"
+                    : $"PASS 上下文chip：{viewModel.ContextPercentText}；可见={chip.IsEffectivelyVisible}，尺寸={chip.Bounds.Width:0}x{chip.Bounds.Height:0}，vm={vmFlag}";
+                code = chip is { IsEffectivelyVisible: true } ? 0 : 1;
             }
             else if (probe == "long-conversation")
             {

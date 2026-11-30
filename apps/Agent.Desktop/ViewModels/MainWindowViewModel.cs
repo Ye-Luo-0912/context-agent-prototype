@@ -1637,13 +1637,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         Raise(nameof(ModelBadgeText));
         Raise(nameof(HasContextPercent));
         Raise(nameof(ContextPercentText));
-        Raise(nameof(ContextRingDash));
+        Raise(nameof(ContextRingGeometry));
         Raise(nameof(ModelBadgeTip));
         Raise(nameof(ContextUsageText));
         Raise(nameof(IsContextNearLimit));
         Raise(nameof(HasContextPercent));
         Raise(nameof(ContextPercentText));
-        Raise(nameof(ContextRingDash));
+        Raise(nameof(ContextRingGeometry));
         Raise(nameof(ContextPressureText));
         Raise(nameof(ContextUsageBrush));
     }
@@ -1734,15 +1734,44 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         ? $"上下文已用 {percent:0}%"
         : "上下文用量：未报告";
 
-    /// <summary>环形小图标的虚线参数：周长 ≈ 37.7，按比例取实线长度。</summary>
-    public Avalonia.Collections.AvaloniaList<double> ContextRingDash
+    /// <summary>
+    /// 环形进度：直接用圆弧几何（从 12 点方向顺时针），避免虚线单位换算的坑。
+    /// 无百分比时画一个完整的空环。
+    /// </summary>
+    public Avalonia.Media.Geometry ContextRingGeometry
     {
         get
         {
-            const double circumference = 37.7;
-            var used = ContextWindowPercent ?? 0;
-            var dash = Math.Clamp(circumference * used / 100.0, 0.01, circumference);
-            return new Avalonia.Collections.AvaloniaList<double> { dash, circumference };
+            const double radius = 4.5;
+            var percent = Math.Clamp(ContextWindowPercent ?? 0, 0, 100);
+            var center = new Avalonia.Point(5.5, 5.5);
+            if (percent >= 99.9)
+            {
+                return new Avalonia.Media.EllipseGeometry(new Avalonia.Rect(1, 1, 9, 9));
+            }
+            var start = -Math.PI / 2;
+            var sweep = 2 * Math.PI * percent / 100.0;
+            var from = new Avalonia.Point(center.X + radius * Math.Cos(start), center.Y + radius * Math.Sin(start));
+            var to = new Avalonia.Point(center.X + radius * Math.Cos(start + sweep), center.Y + radius * Math.Sin(start + sweep));
+            var figure = new Avalonia.Media.PathFigure
+            {
+                StartPoint = from,
+                IsClosed = false,
+                Segments = new Avalonia.Media.PathSegments
+                {
+                    new Avalonia.Media.ArcSegment
+                    {
+                        Point = to,
+                        Size = new Avalonia.Size(radius, radius),
+                        IsLargeArc = percent > 50,
+                        SweepDirection = Avalonia.Media.SweepDirection.Clockwise,
+                    },
+                },
+            };
+            return new Avalonia.Media.PathGeometry
+            {
+                Figures = new Avalonia.Media.PathFigures { figure },
+            };
         }
     }
 
@@ -1768,6 +1797,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         if (usage.InputTokens > 0 || usage.OutputTokens > 0)
         {
             _lastRoundInputTokens = usage.InputTokens;
+        Raise(nameof(HasContextPercent));
+        Raise(nameof(ContextPercentText));
+        Raise(nameof(ContextRingGeometry));
             _lastRoundCachedTokens = usage.CachedInputTokens;
             if (usage.InputTokens > 0)
             {
@@ -1956,7 +1988,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         Raise(nameof(IsContextNearLimit));
         Raise(nameof(HasContextPercent));
         Raise(nameof(ContextPercentText));
-        Raise(nameof(ContextRingDash));
+        Raise(nameof(ContextRingGeometry));
         Raise(nameof(ContextPressureText));
         Raise(nameof(ContextUsageBrush));
     }

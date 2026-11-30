@@ -693,31 +693,6 @@
                                                Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Border>
-                            <!-- 模型徽标：有则显示模型名，没有就如实说未报告（不猜） -->
-                            <Border Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource StrokeSubtle}"
-                                    BorderThickness="1" CornerRadius="{StaticResource RadiusXs}" Padding="8,2"
-                                    VerticalAlignment="Center"
-                                    AutomationProperties.AutomationId="model-badge"
-                                    ToolTip.Tip="{Binding ModelBadgeTip}"
-                                    IsVisible="{Binding !IsSidebarCollapsed}">
-                                <TextBlock Text="{Binding ModelBadgeText}" FontSize="10" MaxWidth="220"
-                                           TextTrimming="CharacterEllipsis"
-                                           Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
-                            </Border>
-                            <!-- 上下文用量 chip：环形 + 百分比（用户指定样式） -->
-                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusPill}"
-                                    Padding="9,3" VerticalAlignment="Center"
-                                    AutomationProperties.AutomationId="context-percent-chip"
-                                    ToolTip.Tip="{Binding ContextUsageText}"
-                                    IsVisible="{Binding HasContextPercent}">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <Ellipse Width="12" Height="12" VerticalAlignment="Center"
-                                             Stroke="{Binding ContextUsageBrush}"
-                                             StrokeThickness="2" StrokeDashArray="{Binding ContextRingDash}" />
-                                    <TextBlock Text="{Binding ContextPercentText}" FontSize="10"
-                                               Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Border>
                             <Button Classes="icon" Content="⋯"
                                     VerticalAlignment="Center" ToolTip.Tip="当前对话的更多操作"
                                     IsVisible="{Binding HasCurrentTask}">
@@ -1530,7 +1505,7 @@
                 </StackPanel>
               </Border>
               <TextBox x:Name="ComposerInput" Classes="composer" Text="{Binding GoalInput}" AcceptsReturn="True"
-                       MinHeight="52" MaxHeight="200" TextWrapping="Wrap" Padding="2" FontSize="13.5"
+                       MinHeight="96" MaxHeight="200" TextWrapping="Wrap" Padding="2" FontSize="13.5"
                        KeyDown="OnComposerKeyDown" TextChanged="OnComposerTextChanged"
                        GotFocus="OnComposerGotFocus" LostFocus="OnComposerLostFocus"
                        PlaceholderText="和 Focus Agent 一起工作"
@@ -1558,6 +1533,7 @@
                     </Button.Flyout>
                   </Button>
                 </StackPanel>
+              <!-- 模型与上下文用量：输入框内独立一行（右对齐），不挤动作按钮 -->               <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" Margin="0,2">                   <Border Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusPill}"                           Padding="8,2" VerticalAlignment="Center"                           AutomationProperties.AutomationId="model-badge"                           ToolTip.Tip="{Binding ModelBadgeTip}">                       <TextBlock Text="{Binding ModelBadgeText}" FontSize="9.5" MaxWidth="170"                                  TextTrimming="CharacterEllipsis"                                  Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />                   </Border>                   <Border Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusPill}"                           Padding="8,2" VerticalAlignment="Center"                           AutomationProperties.AutomationId="context-percent-chip"                           ToolTip.Tip="{Binding ContextUsageText}">                       <StackPanel Orientation="Horizontal" Spacing="5">                           <Path Width="11" Height="11" VerticalAlignment="Center"                                 Stroke="{Binding ContextUsageBrush}" StrokeThickness="2"                                 Data="{Binding ContextRingGeometry}" />                           <TextBlock Text="{Binding ContextPercentText}" FontSize="9.5"                                      Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />                       </StackPanel>                   </Border>               </StackPanel>
                 <!-- 中间留白：动作语义收进各自的悬停提示，不在输入区堆一行说明 -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <!-- 运行状态在顶栏已有徽标：这里不再重复（同一屏两次只会让人以为是两个状态） -->
