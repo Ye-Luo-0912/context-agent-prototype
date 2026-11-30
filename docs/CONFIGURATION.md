@@ -652,7 +652,10 @@ The standalone Rolling service needs the same `--store-dir` when reopening a
 checkpoint with archived bodies. Without a store, the standalone service
 continues to produce inline checkpoints. Corrupt or missing bodies refuse
 the requested task switch. Stored revisions remain available to retained
-checkpoints.
+checkpoints. To sweep a closed named Rolling session, use
+`agent-session --session=<name> --gc-checkpoint-bodies --jsonl`.
+The sweep holds the session and archive ownership locks and verifies the
+complete retained checkpoint set before it reclaims unreferenced bodies.
 
 
 `--context` selects the engine: dynamic working set (default, the C

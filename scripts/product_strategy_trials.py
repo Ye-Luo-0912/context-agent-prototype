@@ -439,7 +439,7 @@ def repair_trace(envelopes, review, source_paths, *, reference=None):
     answer_at = (review.get("answer") or {}).get("position") or {}
     current = {row["source_digest"] for row in review["checks"]
                if row["source_status"] == "matches_observed_inputs" and row.get("source_digest")}
-    calls, failures, passes, measured_inputs = {}, {}, {}, {}
+    calls, failures, passes, measured_inputs, paired_native = {}, {}, {}, {}, {}
     failed_preservations, changed_passes = {}, {}
     edits, invalid_inputs, incomplete = [], [], []
     comparisons = 0
@@ -492,7 +492,14 @@ def repair_trace(envelopes, review, source_paths, *, reference=None):
                     incomplete.append(call["id"])
                     continue
                 key = assertion_key(case)
-                measured_inputs[call["id"], measured["input"], measured.get("expected")] = key
+                receipt_key = (call["id"], measured["input"], measured.get("expected"))
+                measured_inputs[receipt_key] = key
+                if measured.get("original_observed") is not None:
+                    paired_native[receipt_key] = {
+                        "case": measured, "source": stamp, "recipe": facts.get("verification_probe"),
+                        "operation": facts["invocation"]["identity"].get("operation_id"),
+                        "baseline": (facts.get("comparison") or {}).get("baseline"),
+                    }
                 verdict = measured["outcome"]
                 if verdict == "invalid_original":
                     invalid_inputs.append(key)
@@ -539,12 +546,33 @@ def repair_trace(envelopes, review, source_paths, *, reference=None):
     # source can contest a model-proposed change; that decision is disclosed.
     for item in review.get("case_checks") or []:
         basis = item.get("reassessed_by") or {}
-        if (not basis or basis.get("source") not in current or item.get("needs_recheck") is not False
-                or item.get("declared_example")!="matched"):
+        if not basis or basis.get("source") not in current or item.get("needs_recheck") is not False:
             continue
-        key = measured_inputs.get((item["call_id"], item["case"]["input"], item["case"].get("expected")))
-        if key is not None:
+        input_id = item["case"]["input"]
+        receipt_key = (item["call_id"], input_id, item["case"].get("expected"))
+        key = measured_inputs.get(receipt_key)
+        if key is None:
+            continue
+        if item.get("declared_example") == "matched":
             reassessed.add(key)
+        elif basis.get("corrected_unchanged_assertion") is True and item.get("declared_example") == "unconfirmed":
+            before = paired_native.get(receipt_key)
+            value = (before or {}).get("case", {}).get("observed")
+            after = paired_native.get((basis.get("call_id"), input_id, value))
+            if before and after and value is not None and (
+                before["case"]["mode"] == after["case"]["mode"] == "change"
+                and before["case"]["outcome"] == "failed" and after["case"]["outcome"] == "passed"
+                and before["case"]["target"] == after["case"]["target"]
+                and before["recipe"] == after["recipe"]
+                and before["source"] == after["source"] == basis["source"]
+                and before["baseline"] == after["baseline"] == basis.get("baseline") is not None
+                and before["operation"] == item.get("operation_id") is not None
+                and after["operation"] == basis.get("operation_id") is not None
+                and before["operation"] != after["operation"]
+                and before["case"]["original_observed"] == after["case"]["original_observed"]
+                    == after["case"]["observed"] == value
+            ):
+                reassessed.add(key)
     independently_changed={}
     if reference:
         for key,(idx,stamp,input_id,prior) in failed_preservations.items():

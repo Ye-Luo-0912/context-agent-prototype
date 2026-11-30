@@ -4,6 +4,7 @@ import asyncio
 from hashlib import sha256
 from pathlib import Path
 
+from product_strategy_trials import repair_trace
 from product_trial import inspect, native_turn, ordinary_project, permits_paths, provider_environment, write_json
 from smoke_project_session import local_model
 
@@ -52,6 +53,10 @@ async def run(binary, output):
     assert old["reassessed_by"]["operation_id"] == current["operation_id"] != old["operation_id"], cases
     assert old["declared_example"] == "unconfirmed" and not old["needs_recheck"], old
     assert other["needs_recheck"] and not other.get("reassessed_by"), other
+    audit = repair_trace(result["events"], review, set())
+    assert len(audit["reassessed_against_original"]) == 1, audit
+    assert len(audit["unresolved"]) == 1 and ',[12],12]' in audit["unresolved"][0], audit
+    write_json(output / "learning-replay.json", audit)
     write_json(output / "summary.json", {
         "same_input_original_and_current": True,
         "previous_wrong_assertion_remeasured": True,
