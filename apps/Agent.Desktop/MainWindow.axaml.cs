@@ -2331,6 +2331,29 @@ public partial class MainWindow : Window
                 result = close is not null ? "PASS 设置页：整页打开，关闭按钮存在" : "FAIL 设置页未打开";
                 code = close is not null ? 0 : 1;
             }
+            else if (probe == "compaction-panel")
+            {
+                // 供截图/自测：造一份压缩样例（含三态身份与推迟/预算），看设计是否成立。
+                viewModel.IsSettingsPageOpen = true;
+                viewModel.SettingsPageIndex = 1; // 诊断页：压缩/维护区在这里
+                await Task.Delay(700).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                viewModel.ApplyMaintenanceBudget(4, 2000, 30);
+                viewModel.ApplyMaintenanceReportForTests("after_tool", 3, 5, 2, 1, 6, true, 12);
+                viewModel.ApplyCompactionRowForTests("rolling_fold", 12, 1240, 180, "observed", 900);
+                viewModel.ApplyCompactionRowForTests("episode_rotation", 8, 860, 120, "estimated", null);
+                viewModel.ApplyCompactionRowForTests("task_completed", 5, 420, 90, "unknown", null);
+                await Task.Delay(500).ConfigureAwait(true);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var list = FindById<ItemsControl>("compaction-list");
+                var total = FindById<TextBlock>("compaction-total");
+                var lane = FindById<TextBlock>("maintenance-lane");
+                var ok = list is not null && total is not null && lane is not null;
+                result = ok
+                    ? $"PASS 压缩面板：{viewModel.Compactions.Count} 条；合计=\"{total!.Text}\"；车道=\"{lane!.Text}\""
+                    : $"FAIL 缺控件 list={list is not null} total={total is not null} lane={lane is not null}";
+                code = ok ? 0 : 1;
+            }
             else if (probe == "context-chip")
             {
                 // 供截图：环形 + 「上下文已用 52%」。
