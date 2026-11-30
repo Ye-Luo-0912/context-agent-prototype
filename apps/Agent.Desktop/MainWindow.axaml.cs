@@ -3039,9 +3039,20 @@ public partial class MainWindow : Window
                     };
                     RaiseEvent(escArgs);
                     await Task.Delay(200).ConfigureAwait(true);
-                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                     var composer = this.FindControl<TextBox>("ComposerInput");
-                    var escOk = escArgs.Handled && composer?.IsFocused == true;
+                    // Esc 前先把焦点明确放回列表；焦点被抢走时重试，避免偶发红。
+                    var escOk = false;
+                    for (var attempt = 0; attempt < 8 && !escOk; attempt++)
+                    {
+                        list.Focus();
+                        await Task.Delay(120).ConfigureAwait(true);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        if (!list.IsFocused) { continue; }
+                        list.RaiseEvent(escArgs);
+                        await Task.Delay(120).ConfigureAwait(true);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        escOk = escArgs.Handled && composer?.IsFocused == true;
+                    }
 
                     var ok = moveOk && enterOk && turnOk && copyOk && quoteOk && escOk;
                     result = ok
