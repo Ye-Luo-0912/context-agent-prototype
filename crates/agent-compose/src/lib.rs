@@ -24,6 +24,7 @@ use agent_contracts::{
     RuntimeEventEnvelope, ToolDispatcher,
 };
 use agent_core::CoreAuthorityConfig;
+use agent_runtime::research::{ResearchConfig, ResearchMode};
 use agent_runtime::{
     ApprovalModule, ArtifactModule, AuthorityRecoveryServices, CapabilityAwareDispatcher,
     ContextModule, EventModule, ModelModule, ModuleHost, RuntimeCheckpoint, RuntimeHandle,
@@ -1204,6 +1205,30 @@ pub async fn compose_with_prompt_layout_features(
     .await
 }
 
+fn research_from_environment() -> anyhow::Result<Option<ResearchConfig>> {
+    let Some(mode) = std::env::var_os("FOCUS_AGENT_RESEARCH_MODE") else {
+        return Ok(None);
+    };
+    let mode = match mode.to_str() {
+        Some("sequential") => ResearchMode::Sequential,
+        Some("dynamic") => ResearchMode::Dynamic,
+        _ => anyhow::bail!("FOCUS_AGENT_RESEARCH_MODE expects sequential or dynamic"),
+    };
+    let paths = std::env::var("FOCUS_AGENT_RESEARCH_PATHS").map_err(|error| {
+        anyhow::anyhow!("FOCUS_AGENT_RESEARCH_PATHS requires a JSON array: {error}")
+    })?;
+    let paths: Vec<String> = serde_json::from_str(&paths).map_err(|error| {
+        anyhow::anyhow!("FOCUS_AGENT_RESEARCH_PATHS requires a JSON array: {error}")
+    })?;
+    let research = ResearchConfig::new(mode, paths)?;
+    Ok(Some(match mode {
+        ResearchMode::Sequential => research,
+        ResearchMode::Dynamic => research.with_dynamic_engine_factory(Arc::new(|| {
+            Arc::new(SimpleContextEngine::new(SimpleContextConfig::default()))
+        })),
+    }))
+}
+
 async fn compose_runtime(
     config: ComposeConfig,
     prompt_layout: agent_contracts::PromptLayout,
@@ -1211,6 +1236,7 @@ async fn compose_runtime(
     compact_receipts: bool,
     env: SessionEnvironment<'_>,
 ) -> anyhow::Result<ComposedRuntime> {
+    let research = research_from_environment()?;
     let ComposeConfig {
         provider_profile_digest: provider_profile_digest_in,
         cache_routing: cache_routing_in,
@@ -1410,8 +1436,9 @@ async fn compose_runtime(
         authority,
         AuthorityRecoveryServices::new(operation_journal, Some(Arc::new(workspace.clone()))),
     )?;
+    let runtime_workspace = Arc::new(workspace.clone());
     services =
-        services.with_claimed_task_workspace(Arc::new(workspace.clone()), task_runtime_lease)?;
+        services.with_claimed_task_workspace(runtime_workspace.clone(), task_runtime_lease)?;
     services.set_state_file_publisher(agent_storage::publish_synced_file);
     services.set_system_policy_pin(system_policy_pin);
     services =
@@ -1533,6 +1560,9 @@ async fn compose_runtime(
             env.var_os("FOCUS_AGENT_REPLY_SEARCH_REFRESH").as_deref()
                 == Some(std::ffi::OsStr::new("1")),
         );
+    if let Some(research) = research {
+        services = services.with_research(research, runtime_workspace)?;
+    }
     if let Some(artifact_store) = artifact_store_for_services {
         services = services.with_artifact_workspace(artifact_store);
     }

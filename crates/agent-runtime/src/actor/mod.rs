@@ -70,6 +70,7 @@ mod model;
 mod model_attempt;
 mod project_memory;
 mod read_view;
+mod research;
 mod restore;
 #[cfg(test)]
 mod restore_tests;
@@ -534,6 +535,7 @@ struct ActiveTurn {
     /// inflating `event_seq`).
     pending_scope_closes: VecDeque<agent_contracts::ScopeId>,
     evidence_review: evidence_review::EvidenceReview,
+    research: research::ResearchState,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1016,6 +1018,7 @@ mod edit_attempt_tests {
             structurally_empty_retries: 0,
             pending_scope_closes: VecDeque::new(),
             evidence_review: Default::default(),
+            research: Default::default(),
         };
         turn.execution
             .checked_files

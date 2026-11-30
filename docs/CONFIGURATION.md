@@ -15,6 +15,25 @@ lives in [`INSTALL.md`](../INSTALL.md); this is the full reference.
 | `OPENAI_BASE_URL` | URL | `https://api.openai.com/v1` | Blank/empty counts as invalid when set. |
 | `OPENAI_MODEL` | model id | `gpt-4o-mini` | Blank/empty counts as invalid when set. |
 
+## Read-only research child
+
+The operator can opt in for a session with `FOCUS_AGENT_RESEARCH_MODE` and
+`FOCUS_AGENT_RESEARCH_PATHS`. Set the mode to `sequential` for an isolated
+ordered conversation, or `dynamic` for a fresh in-memory Dynamic Context
+engine with a complete latest tool exchange and selected older observations.
+Unset the mode to disable this investigation.
+
+Set the paths to a JSON array of 1–32 distinct workspace-relative text files,
+for example `["src/main.rs","src/pricing.rs","src/shipping.rs"]`. The scope
+supports explicit file names. The child sees the current turn's request and
+this file list. Its only tool reads bounded pages from those files.
+
+Runtime runs at most five child decisions and leaves a decision for the
+parent. The child and parent draw from the same task allowance and deadline.
+The parent can receive advisory findings throughout the same turn. Before
+each presentation, Runtime checks that the observed source digests still
+match. A new turn starts a fresh child investigation.
+
 ## Provider behavior (strict parsing: garbage is a startup error)
 
 Prompt layout is a provider-independent runtime composition choice. The

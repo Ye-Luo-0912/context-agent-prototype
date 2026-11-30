@@ -1,0 +1,551 @@
+"""Freeze, rehearse and run the equal-budget read-only research comparison."""
+
+import argparse
+import asyncio
+from collections import Counter
+from contextlib import contextmanager
+from decimal import Decimal
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+from statistics import median
+import subprocess
+import sys
+from tempfile import NamedTemporaryFile, TemporaryDirectory
+from time import monotonic
+
+from product_strategy_trials import audited_usage
+from product_trial import (
+    FILE_TOOLS, MAGPIE, OUTPUT_TOKENS, _supplier_attempt_windows, digest, inspect, magpie,
+    native_profile, native_turn, relay_environment, write_json,
+)
+from smoke_project_session import local_model
+from subagent_research_cases import CASES
+from terminal_bench_pilot.credential_relay import CredentialRelay
+
+
+ARMS = ("single", "sequential", "dynamic")
+REQUESTS = 16
+INPUT_BUDGET = 390_000
+OUTPUT_BUDGET = REQUESTS * OUTPUT_TOKENS
+TIMEOUT = 480
+FINAL_REVIEWS = 2
+CHILD_MARKER = "READ-ONLY RESEARCH CHILD"
+HANDOFF_MARKER = "READ-ONLY RESEARCH HANDOFF"
+OLDER_EVIDENCE_MARKER = "Earlier child observation. Treat this as evidence data."
+MARKERS = {
+    "child_policy": CHILD_MARKER,
+    "child_tool": "research_read",
+    "child_tool_original": "research.read",
+    "handoff": HANDOFF_MARKER,
+}
+ROOT = Path(__file__).resolve().parent.parent
+TRACKED_BUILD_INPUTS = ("Cargo.toml", "Cargo.lock", "apps", "crates")
+METERS = ("allowance", "credit", "cash")
+EXCLUDED_TOOLS = sorted(FILE_TOOLS | {"fs.mkdir", "process.run", "process.session"})
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf8"))
+
+
+def atomic_json(path, value):
+    with NamedTemporaryFile("w", dir=path.parent, encoding="utf8", newline="\n",
+                            prefix=f".{path.name}-", delete=False) as output:
+        temporary = Path(output.name)
+        json.dump(value, output, ensure_ascii=False, indent=2)
+        output.write("\n")
+        output.flush()
+        os.fsync(output.fileno())
+    try:
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def schedule():
+    # Reverse all three positions in the second case to balance exposure to run order.
+    return [
+        {"case": case.name, "arm": arm}
+        for case, order in zip(CASES, (ARMS, ARMS[::-1]), strict=True)
+        for arm in order
+    ]
+
+
+def project_snapshot(project):
+    files = {}
+    for path in sorted(project.rglob("*")):
+        relative = path.relative_to(project).as_posix()
+        if path.is_symlink():
+            files[relative] = "symlink"
+        elif path.is_file():
+            files[relative] = digest(path)
+    return files
+
+
+def canonical(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def evaluation_inputs():
+    scripts = ROOT / "scripts"
+    paths = (
+        Path(__file__).resolve(), scripts / "subagent_research_cases.py", scripts / "product_trial.py",
+        scripts / "product_strategy_trials.py", scripts / "smoke_project_session.py",
+        scripts / "delivery_eval_metrics.py", scripts / "terminal_bench_pilot" / "credential_relay.py",
+    )
+    return {path.relative_to(ROOT).as_posix(): digest(path) for path in paths}
+
+
+def production_snapshot():
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    changed = subprocess.check_output([
+        "git", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", *TRACKED_BUILD_INPUTS,
+    ], cwd=ROOT)
+    raw_paths = subprocess.check_output([
+        "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *TRACKED_BUILD_INPUTS,
+    ], cwd=ROOT)
+    paths = sorted(set(raw_paths.decode("utf8").split("\0")) - {""})
+    hashes = {path: digest(ROOT / path) for path in paths if (ROOT / path).is_file()}
+    return {"git_head": revision, "build_inputs_dirty": bool(changed), "build_input_count": len(hashes),
+            "build_inputs_sha256": sha256(canonical(hashes).encode()).hexdigest()}
+
+
+def design_for(binary, build_revision):
+    cases = []
+    for case in CASES:
+        with TemporaryDirectory() as directory:
+            project = Path(directory)
+            case.seed(project)
+            cases.append({"name": case.name, "instruction": case.instruction, "scope": case.scope,
+                          "sources": project_snapshot(project),
+                          "oracle_sha256": sha256(canonical(case.expected).encode()).hexdigest()})
+    return {
+        "schema": "agent.read-only-research.triad.v1",
+        "binary": {"label": build_revision, "sha256": digest(binary), **production_snapshot()},
+        "inputs": evaluation_inputs(), "platform": sys.platform, "python": sys.version.split()[0],
+        "supplier_model": MAGPIE, "max_requests_per_arm": REQUESTS, "max_requests_total": REQUESTS * len(schedule()),
+        "input_reservation_per_arm": INPUT_BUDGET, "output_tokens_per_arm": OUTPUT_BUDGET,
+        "provider_output_limit": OUTPUT_TOKENS, "task_timeout_seconds": TIMEOUT, "max_child_decisions": 5,
+        "parent_context": "dynamic", "final_reviews": FINAL_REVIEWS, "schedule": schedule(), "cases": cases,
+    }
+
+
+def freeze(binary, build_revision, output):
+    design = design_for(binary, build_revision)
+    output.mkdir(parents=True)
+    path = output / "design.json"
+    atomic_json(path, design)
+    print(f"{path} sha256={digest(path)}", flush=True)
+
+
+def reject_duplicate_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON property")
+        result[key] = value
+    return result
+
+
+def answer_packet(text):
+    text = text.strip()
+    fence = re.fullmatch(r"```(?:json)?[ \t]*\r?\n(.+)\r?\n```", text, re.DOTALL | re.IGNORECASE)
+    if fence:
+        text = fence.group(1)
+    packet = json.loads(text, object_pairs_hook=reject_duplicate_keys)
+    if not isinstance(packet, dict) or set(packet) != {"cases"} or not isinstance(packet["cases"], list):
+        raise ValueError("expected one cases list")
+    rows = {}
+    for row in packet["cases"]:
+        if (not isinstance(row, dict) or set(row) != {"id", "result", "sources"}
+                or not isinstance(row["id"], str) or row["id"] in rows
+                or not isinstance(row["result"], dict) or not isinstance(row["sources"], list)
+                or any(not isinstance(source, str) for source in row["sources"])
+                or len(set(row["sources"])) != len(row["sources"])):
+            raise ValueError("unexpected or repeated case result")
+        canonical(row["result"])
+        rows[row["id"]] = row
+    return rows
+
+
+def validate_delivery(rows, review, exit_code):
+    if exit_code != 0:
+        return "native_exit_unconfirmed"
+    ready = [row for row in rows if row["kind"] == "session_ready"]
+    starts = [row["value"] for row in rows if row["kind"] == "goal_started"]
+    endings = [row for row in rows if row["kind"] == "session_end"]
+    answer = review.get("answer") or {}
+    position = answer.get("position") or {}
+    if len(ready) != 1 or len(starts) != 1 or ready[0].get("resumed_from_checkpoint") is not False:
+        return "fresh_task_unconfirmed"
+    if not review.get("task_id") or review["task_id"] != starts[0].get("task_id"):
+        return "task_identity_unconfirmed"
+    if (len(endings) != 1 or endings[0].get("checkpoint_ok") is not True
+            or endings[0].get("shutdown_ok") is not True
+            or position.get("run_id") != ready[0]["snapshot"].get("run_id")
+            or review.get("delivery") != "delivered" or answer.get("addresses_current_instruction") is not True):
+        return "current_delivery_unconfirmed"
+    for row in rows:
+        if row["kind"] == "event":
+            envelope = row["event"]
+            event = envelope["event"]
+            if (envelope["run_id"] == position.get("run_id") and envelope["seq"] == position.get("sequence")
+                    and event["type"] == "runtime_commit_barrier" and event.get("kind") == "turn"):
+                return "observed"
+    return "delivery_commit_unconfirmed"
+
+
+def judge(case, text):
+    try:
+        observed = answer_packet(text)
+    except (TypeError, AttributeError, ValueError):
+        return {"passed": False, "status": "result_format_unconfirmed", "scenarios": {}}
+    rows = {}
+    for name, (value, required) in case.expected.items():
+        row = observed.get(name, {})
+        paths = set(row.get("sources", []))
+        rows[name] = {"result_exact": "result" in row and canonical(row["result"]) == canonical(value),
+                      "missing_sources": sorted(set(required) - paths),
+                      "unrecognized_sources": sorted(paths - set(case.scope))}
+    extra = sorted(observed.keys() - case.expected.keys())
+    return {"passed": not extra and all(row["result_exact"] and not row["missing_sources"]
+                                       and not row["unrecognized_sources"] for row in rows.values()),
+            "status": "scored", "unexpected_scenarios": extra, "scenarios": rows}
+
+
+def role_attribution(events, wire):
+    """Identify forwarded work only when final wire surface and native windows agree."""
+    attempts = wire["attempts"]
+    windows = [_supplier_attempt_windows(events, [attempt]) for attempt in attempts]
+    claims = Counter(result[0][0] for result in windows if result)
+    per_attempt = []
+    for index, attempt in enumerate(attempts):
+        markers = attempt.get("context_marker_presence", {})
+        marks_known = set(markers) == set(MARKERS)
+        child_surface = markers.get("child_tool") is True or markers.get("child_tool_original") is True
+        child = (markers.get("child_policy") is True and child_surface
+                 and attempt.get("request_shape", {}).get("tool_count") == 1)
+        ordinary = marks_known and markers.get("child_policy") is False and not child_surface
+        observed = "child" if child else "parent" if ordinary else "unknown"
+        operation = None
+        window = windows[index]
+        if window and claims[window[0][0]] == 1:
+            operation = events[window[0][0]]["event"]["attempt"]["operation_id"]
+        per_attempt.append({
+            "attempt": attempt["attempt"], "wire_role": observed,
+            "role": observed if operation is not None else "unknown", "native_operation_id": operation,
+            "handoff_on_wire": markers.get("handoff"),
+        })
+    counts = Counter(row["role"] for row in per_attempt)
+    return {"status": "native_attempts_matched" if not counts["unknown"] else "native_attempts_partial",
+            "counts": {role: counts[role] for role in ("parent", "child", "unknown")}, "attempts": per_attempt}
+
+
+def scripted_request_plan(case, arm):
+    entry = case.entry.split(": ", 1)[0]
+    dependency = next(path for path in case.scope if path.split("/")[0] != entry.split("/")[0])
+    child_paths = [entry, dependency] if arm != "single" else []
+    plan = [("child", ("research_read", {"path": path, "start_line": 1, "line_count": 100}), None)
+            for path in child_paths]
+    if child_paths:
+        plan.append(("child", None, f"Read {entry}:1 and {dependency}:1. Parent should verify every branch and calculation."))
+    plan.extend(("parent", ("fs_read", {"path": path}), None) for path in case.scope)
+    # A stable candidate answer settles on the first ordinary delivery review.
+    plan.extend(("parent", None, case.sample_answer()) for _ in range(2))
+    return plan
+
+
+@contextmanager
+def loopback(directory, identity, case, arm):
+    plan = scripted_request_plan(case, arm)
+    revisions = project_snapshot(directory / "project")
+    packets = []
+    replies = {}
+
+    def observe(mode, index, request):
+        functions = sorted(tool["function"]["name"] for tool in request.get("tools", []))
+        messages = request.get("messages", [])
+        system = [str(item.get("content", "")) for item in messages if item.get("role") == "system"]
+        user = [str(item.get("content", "")) for item in messages if item.get("role") == "user"]
+        tool = [str(item.get("content", "")) for item in messages if item.get("role") == "tool"]
+        advisory = [text for text in user if HANDOFF_MARKER in text]
+        earlier = [text for text in user if OLDER_EVIDENCE_MARKER in text]
+
+        def revisions_in(carriers):
+            return sorted(path for path, revision in revisions.items()
+                          if any(path in carrier and revision in carrier for carrier in carriers))
+
+        packet = {
+            "round": index + 1, "tools": functions, "child_policy": any(CHILD_MARKER in text for text in system),
+            "handoff_user": bool(advisory), "handoff_verified_revisions": revisions_in(advisory),
+            "handoff_system": any(HANDOFF_MARKER in text for text in system),
+            "tool_messages": len(tool), "tool_verified_revisions": revisions_in(tool),
+            "earlier_user_observation": bool(earlier), "earlier_verified_revisions": revisions_in(earlier),
+        }
+        packets.append(packet)
+        if index >= len(plan):
+            replies[mode] = ([], "Unexpected request after the planned final answer.")
+            return
+        role, action, content = plan[index]
+        packet["expected_role"] = role
+        if action is not None:
+            if action[0] == "research_read" and "research.read" in functions:
+                action = ("research.read", action[1])
+            replies[mode] = ([None] * index + [action], "")
+        else:
+            replies[mode] = ([], content)
+
+    def usage(index, _request):
+        usage = {"prompt_tokens": 150 + index, "completion_tokens": 25 + index}
+        if index % 3 == 0:
+            usage["opencode"] = {"billing_source": "loopback-meter", "allowance": "0.05"}
+        elif index % 3 == 1:
+            usage["opencode"] = {"billing_source": "loopback-meter"}
+        else:
+            usage["credit"] = "0"
+        return usage
+
+    with local_model(replies, inspect_request=observe, usage_for_request=usage) as (_, upstream):
+        relay = CredentialRelay(
+            upstream=upstream, credential="", model="local-model", allow_unauthenticated_loopback=True,
+            max_requests=REQUESTS, max_body_bytes=192 * 1024, max_output_tokens=OUTPUT_TOKENS,
+            max_input_tokens_total=INPUT_BUDGET, max_output_tokens_total=OUTPUT_BUDGET,
+            max_consecutive_unknown_attempts=1, ledger_identity=identity,
+            attempt_ledger_path=directory / "attempts.jsonl", request_context_markers=MARKERS,
+            trace_wire_prefix=True,
+        )
+        try:
+            yield relay, {**relay_environment(relay), "OPENAI_MODEL": "local-model"}, packets
+        finally:
+            relay.close()
+            relay.save_receipt(directory / "wire.json")
+            write_json(directory / "loopback-packets.json", packets)
+
+
+@contextmanager
+def select_relay(mode, directory, identity, case, arm):
+    if mode == "loopback":
+        with loopback(directory, identity, case, arm) as relay:
+            yield relay
+    else:
+        with magpie(directory, identity, request_context_markers=MARKERS, request_budget=REQUESTS,
+                    input_budget=INPUT_BUDGET, output_budget=OUTPUT_BUDGET) as relay:
+            yield relay, relay_environment(relay), None
+
+
+async def run_arm(binary, case, frozen_case, directory, identity, mode, arm):
+    directory.mkdir()
+    project = directory / "project"
+    project.mkdir()
+    case.seed(project)
+    before = project_snapshot(project)
+    if before != frozen_case["sources"]:
+        raise ValueError(f"source seed drift for {case.name}")
+    operator = directory / "operator"
+    operator.mkdir()
+    environment = {"LOCALAPPDATA" if os.name == "nt" else "HOME": str(operator)}
+    turn, review, native_error, review_error = {}, {}, None, None
+    with select_relay(mode, directory, identity, case, arm) as (relay, provider, packets):
+        profile = native_profile(directory, project, relay.base_url, provider["OPENAI_MODEL"],
+                                 extra_tools=("fs.read",))
+        config = read_json(profile)
+        config.update(max_decisions=REQUESTS, timeout_secs=TIMEOUT, final_reviews=FINAL_REVIEWS,
+                      disabled_tools=EXCLUDED_TOOLS, shell_enabled=False, discover_project_recipes=False)
+        write_json(profile, config)
+        mode_env = {} if arm == "single" else {
+            "FOCUS_AGENT_RESEARCH_MODE": arm, "FOCUS_AGENT_RESEARCH_PATHS": canonical(frozen_case["scope"]),
+        }
+        process_env = {**environment, **provider, **mode_env}
+        start = monotonic()
+        try:
+            turn = await native_turn(
+                binary, directory, project, profile, relay.token, "read-only-research",
+                frozen_case["instruction"], lambda _tool, _arguments: False, process_env=process_env,
+                timeout=TIMEOUT + 15,
+            )
+        except (AssertionError, asyncio.TimeoutError, OSError, ValueError, RuntimeError) as exc:
+            native_error = type(exc).__name__
+        elapsed = round(monotonic() - start, 3)
+        try:
+            review = await inspect(
+                binary, project, profile, "--session=read-only-research", "--review", "--jsonl",
+                process_env=process_env,
+            )
+            write_json(directory / "review.json", review)
+        except (asyncio.TimeoutError, OSError, ValueError, RuntimeError) as exc:
+            review_error = type(exc).__name__
+    after = project_snapshot(project)
+    changed = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
+    rows = []
+    if (directory / "native.jsonl").exists():
+        try:
+            rows = [json.loads(line) for line in (directory / "native.jsonl").read_text(encoding="utf8").splitlines()]
+        except ValueError:
+            native_error = "invalid_native_jsonl"
+    events = [row["event"] for row in rows if row["kind"] == "event"]
+    delivery = validate_delivery(rows, review, turn.get("code"))
+    verdict = judge(case, (review.get("answer") or {}).get("text", ""))
+    qualified = delivery == "observed" and verdict["passed"] and not changed
+    verdict.update(qualified=qualified, delivery=delivery, changed_sources=changed)
+    write_json(directory / "judge.json", verdict)
+    usage = audited_usage(directory, request_budget=REQUESTS)
+    roles = role_attribution(events, read_json(directory / "wire.json"))
+    write_json(directory / "metering.json", {"usage": usage, "roles": roles})
+    result = {
+        "qualified": qualified, "delivery": delivery, "scenarios_passed": sum(
+            row["result_exact"] and not row["missing_sources"] and not row["unrecognized_sources"]
+            for row in verdict["scenarios"].values()),
+        "scenarios_total": len(case.expected), "seconds": elapsed, "native_exit_code": turn.get("code"),
+        "task_id": turn.get("task_id"), "denied_approvals": len(turn.get("approvals", [])),
+        "native_error": native_error, "review_error": review_error, "changed_sources": changed,
+        "usage": usage, "roles": roles,
+    }
+    if packets is not None:
+        result["loopback_passed"] = loopback_ok(arm, result, packets, scripted_request_plan(case, arm))
+    atomic_json(directory / "arm.json", result)
+    return result
+
+
+def loopback_ok(arm, result, packets, plan):
+    if (not result["qualified"] or len(packets) != len(plan) or result["usage"]["requests"] != len(plan)
+            or not result["usage"]["usage_complete"] or result["usage"]["unresolved_usage"]
+            or result["roles"]["counts"]["unknown"] or result["native_error"] or result["review_error"]):
+        return False
+    role_counts = Counter(role for role, _, _ in plan)
+    if result["roles"]["counts"]["child"] != role_counts["child"]:
+        return False
+    for packet, (role, _, _) in zip(packets, plan, strict=True):
+        if role == "child":
+            if (not packet["child_policy"] or len(packet["tools"]) != 1
+                    or packet["tools"][0] not in {"research_read", "research.read"}
+                    or packet["handoff_user"] or packet["handoff_system"]):
+                return False
+        elif (packet["child_policy"] or "research_read" in packet["tools"] or "research.read" in packet["tools"]
+              or packet["handoff_system"]):
+            return False
+    parent_packets = [packet for packet, (role, _, _) in zip(packets, plan, strict=True) if role == "parent"]
+    if arm == "single":
+        return not any(packet["handoff_user"] for packet in parent_packets)
+    first, second = [action[1]["path"] for role, action, _ in plan if role == "child" and action]
+    sources = sorted([first, second])
+    if (packets[0]["tool_messages"] != 0 or packets[1]["tool_verified_revisions"] != [first]
+            or not all(packet["handoff_user"] and packet["handoff_verified_revisions"] == sources
+                       for packet in parent_packets)):
+        return False
+    third = packets[2]
+    if arm == "sequential":
+        return (third["tool_messages"] == 2 and third["tool_verified_revisions"] == sources
+                and not third["earlier_user_observation"])
+    return (third["tool_messages"] == 1 and third["tool_verified_revisions"] == [second]
+            and third["earlier_verified_revisions"] == [first])
+
+
+def aggregate(rows):
+    comparison = {}
+    for arm in ARMS:
+        group = [row for row in rows if row["arm"] == arm]
+        routes = {}
+        roles = Counter()
+        for row in group:
+            roles.update(row["roles"]["counts"])
+            for route, coverage in row["usage"]["deduction_disclosure"]["by_route"].items():
+                item = routes.setdefault(route, {"requests": 0, "amount_reported": 0, "amount_missing": 0,
+                                                 "reported_amounts": {}, "meter_receipts": {}})
+                item["requests"] += coverage["settled_requests"]
+                item["amount_reported"] += coverage["amount_reported"]
+                item["amount_missing"] += coverage["amount_missing"]
+                observed = row["usage"]["routes"][route]
+                for meter in METERS:
+                    if meter in observed:
+                        item["reported_amounts"][meter] = (
+                            item["reported_amounts"].get(meter, Decimal(0)) + Decimal(observed[meter]))
+                        item["meter_receipts"][meter] = item["meter_receipts"].get(meter, 0) + observed[meter + "_receipts"]
+        for item in routes.values():
+            item["reported_amounts"] = {key: str(value) for key, value in item["reported_amounts"].items()}
+        unresolved = sum(row["usage"]["unresolved_usage"] for row in group)
+        qualified = sum(row["qualified"] for row in group)
+        comparison[arm] = {
+            "qualified": qualified, "total": len(group), "qualified_rate": qualified / len(group),
+            "median_seconds": round(median(row["seconds"] for row in group), 3),
+            "total_seconds": round(sum(row["seconds"] for row in group), 3),
+            "requests": sum(row["usage"]["requests"] for row in group),
+            "roles": dict(roles), "unresolved_usage": unresolved,
+            "deductions_unknown_requests": unresolved + sum(item["amount_missing"] for item in routes.values()),
+            "deductions_by_route": routes,
+        }
+    return comparison
+
+
+async def execute(binary, design_path, expected_sha, output, mode, offline_summary, authorized_max_requests):
+    actual_sha = digest(design_path)
+    design = read_json(design_path)
+    if expected_sha != actual_sha or design != design_for(binary, design["binary"]["label"]):
+        raise ValueError("design digest, binary, production source, or evaluation inputs drifted")
+    if mode == "magpie":
+        prior = read_json(offline_summary)
+        if (prior.get("design_sha256") != actual_sha or prior.get("mode") != "loopback"
+                or prior.get("preflight_passed") is not True
+                or [row.get("loopback_passed") for row in prior.get("arms", [])] != [True] * len(schedule())):
+            raise ValueError("the identical frozen design requires a passing loopback rehearsal")
+        if authorized_max_requests != design["max_requests_total"]:
+            raise ValueError("explicit authorization matching the frozen physical forward maximum is required")
+    output.mkdir(parents=True)
+    (output / "design.json").write_bytes(design_path.read_bytes())
+    admission = {"mode": mode, "design_sha256": actual_sha,
+                 "physical_forward_maximum": design["max_requests_total"], "directory": str(output)}
+    if mode == "magpie":
+        # A repeated launch cannot spend the same authorized allocation twice.
+        with (design_path.parent / "magpie-claim.json").open("x", encoding="utf8") as claim:
+            json.dump(admission, claim, ensure_ascii=False)
+            claim.write("\n")
+            claim.flush()
+            os.fsync(claim.fileno())
+    atomic_json(output / "admission.json", admission)
+    rows = []
+    cases = {case.name: case for case in CASES}
+    frozen = {case["name"]: case for case in design["cases"]}
+    for index, entry in enumerate(design["schedule"], 1):
+        name, arm = entry["case"], entry["arm"]
+        print(f"{mode} {index}/{len(schedule())} {name}/{arm}", flush=True)
+        result = await run_arm(binary, cases[name], frozen[name], output / f"{name}-{arm}",
+                               f"read-only-research-{mode}-{actual_sha[:12]}-{output.name}-{index}", mode, arm)
+        rows.append({**entry, **result})
+        atomic_json(output / "progress.json", {"arms": rows})
+        print(f"  qualified={result['qualified']} seconds={result['seconds']} requests={result['usage']['requests']}",
+              flush=True)
+    preflight_passed = mode == "loopback" and all(row["loopback_passed"] for row in rows)
+    summary = {"schema": design["schema"], "mode": mode, "design_sha256": actual_sha,
+               "preflight_passed": preflight_passed, "comparison": aggregate(rows), "arms": rows}
+    atomic_json(output / "summary.json", summary)
+    return 0 if mode == "magpie" or preflight_passed else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    freezing, running = commands.add_parser("freeze"), commands.add_parser("run")
+    for command in (freezing, running):
+        command.add_argument("--binary", type=Path, required=True)
+        command.add_argument("--output", type=Path, required=True)
+    freezing.add_argument("--build-revision", required=True)
+    running.add_argument("--design", type=Path, required=True)
+    running.add_argument("--design-sha256", required=True)
+    running.add_argument("--mode", choices=("loopback", "magpie"), default="loopback")
+    running.add_argument("--offline-summary", type=Path)
+    running.add_argument("--authorized-max-requests", type=int)
+    args = parser.parse_args()
+    binary, output = args.binary.resolve(strict=True), args.output.resolve()
+    if args.action == "freeze":
+        freeze(binary, args.build_revision, output)
+        return 0
+    if args.mode == "magpie" and args.offline_summary is None:
+        parser.error("magpie mode requires --offline-summary")
+    return asyncio.run(execute(binary, args.design.resolve(strict=True), args.design_sha256, output,
+                               args.mode, args.offline_summary, args.authorized_max_requests))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

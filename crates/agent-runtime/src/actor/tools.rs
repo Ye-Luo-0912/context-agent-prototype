@@ -1738,6 +1738,19 @@ impl RuntimeActor {
                 {
                     return;
                 }
+                if self.is_research_operation(completion.operation.operation_id) {
+                    if !self.yield_to_steering(0, op_tx).await {
+                        Box::pin(self.accept_research_decision(
+                            content,
+                            tool_calls,
+                            response_state,
+                        ))
+                        .await;
+                        self.advance_turn(op_tx).await;
+                        self.drain_queued_user_input(op_tx).await;
+                    }
+                    return;
+                }
                 if self
                     .settle_evidence_review(
                         completion.operation.operation_id,
@@ -2518,6 +2531,27 @@ impl RuntimeActor {
                 usage,
                 ..
             } => {
+                let failed_research = self.is_research_operation(completion.operation.operation_id);
+                if failed_research {
+                    self.close_research();
+                    if let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch()) {
+                        if !self
+                            .settle_model_round_usage(completion.operation.operation_id, usage)
+                            .await
+                        {
+                            return;
+                        }
+                        let _ = self
+                            .core
+                            .emit_warning(
+                                "Read-only research could not produce an advisory report.".into(),
+                            )
+                            .await;
+                        self.advance_turn(op_tx).await;
+                        self.drain_queued_user_input(op_tx).await;
+                        return;
+                    }
+                }
                 if self.is_evidence_review_operation(completion.operation.operation_id) {
                     self.settle_failed_evidence_review(
                         completion.operation.operation_id,
@@ -2530,7 +2564,9 @@ impl RuntimeActor {
                     return;
                 }
                 use crate::execution::ModelOutputRejection;
-                let rejected_output = if completion.kind == OpKind::Model
+                let rejected_output = if failed_research {
+                    None
+                } else if completion.kind == OpKind::Model
                     && class == RuntimeFailureClass::ModelOutputLimit
                 {
                     Some(ModelOutputRejection::OutputLimit)
@@ -2583,7 +2619,8 @@ impl RuntimeActor {
                         return;
                     }
                 }
-                let retry_transport = if completion.kind == OpKind::Model
+                let retry_transport = if !failed_research
+                    && completion.kind == OpKind::Model
                     && class.is_provider_transport()
                     && retryable
                 {

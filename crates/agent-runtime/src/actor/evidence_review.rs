@@ -1594,28 +1594,11 @@ impl RuntimeActor {
             .await;
             return;
         }
-        let Some(turn) = self.state.turn.as_ref() else {
-            return;
-        };
-        let turn_id = turn.turn_id;
-        let model_round = turn.model_round;
         let operation_id = OperationId::new();
-        let generation = self.state.generation;
-        if let Err(error) = self
-            .admit_durable_autonomous_dispatch(turn_id, operation_id)
-            .await
-        {
-            self.fail_round_preparation("evidence_review_dispatch_budget", error)
-                .await;
-            return;
-        }
-        if self.stop_autonomous_admission_if_needed(true).await {
-            return;
-        }
-        let cancel = CancellationToken::new();
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
+        let operation_id = OperationId::new();
         let receipt = review.basis.receipt.clone();
         turn.evidence_review.report = None;
         turn.evidence_review.included_with = None;
@@ -1625,60 +1608,14 @@ impl RuntimeActor {
             .reviewed_calls
             .push(review.basis.call_id.clone());
         turn.evidence_review.started = Some((operation_id, review.basis));
-        turn.op = Some(InFlightOp {
+        self.dispatch_isolated_model(
             operation_id,
-            turn_id,
-            generation,
-            kind: OpKind::Model,
-            scope_id: None,
-            tool_identity: None,
-            cancel: cancel.clone(),
-            abort: None,
-        });
-        if let Err(error) = self
-            .core
-            .emit_event(RuntimeEvent::ModelStarted {
-                turn_id,
-                operation_id,
-                generation,
-                surface_revision: 0,
-                model_round,
-                turn_checkpoint: Default::default(),
-                prompt_layers: crate::prompt::prompt_layer_costs_from_input(
-                    &self.assembler,
-                    None,
-                    None,
-                    None,
-                    &review.input,
-                    Default::default(),
-                ),
-            })
-            .await
-        {
-            self.fail_round_preparation("evidence_review_model_started", error)
-                .await;
-            return;
-        }
-        self.spawn_accounted_model_request(
-            model::AccountedModelDispatch {
-                input: review.input,
-                metadata: serde_json::json!({
-                    "runtime_model_role": "evidence-review",
-                    "task_id": self.state.task_id,
-                    "turn_id": turn_id,
-                    "operation_id": operation_id,
-                    "generation": generation,
-                    "evidence_ref": receipt,
-                }),
-                operation_id,
-                turn_id,
-                generation,
-                cancel,
-                context_ack: None,
-                review_output_cap: Some(review.output_cap),
-            },
+            review.input,
+            model::IsolatedModel::EvidenceReview(review.output_cap),
+            serde_json::json!({ "evidence_ref": receipt }),
             op_tx,
-        );
+        )
+        .await;
     }
 
     pub(super) async fn settle_evidence_review(

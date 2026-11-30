@@ -826,6 +826,7 @@ impl RuntimeActor {
             structurally_empty_retries: 0,
             pending_scope_closes: VecDeque::new(),
             evidence_review,
+            research: Default::default(),
         });
         self.spawn_maintenance(
             maintenance::MaintenanceContinuation::UserInput(Box::new(
