@@ -223,6 +223,27 @@ def observe_request(request, proposal, child_sources):
     }
 
 
+def answer_from_compact_review(packet, answer, fallback):
+    # This fixture makes the successful reply depend on the data carried in
+    # the actual compact request. Use a carried window for a cited path.
+    try:
+        checks = json.loads(packet["review_text"][0].rsplit("\n", 1)[-1])
+        if "expected_ids" in checks:
+            return answer
+        draft = checks["prior_draft"]
+        windows = checks["source_windows"]
+        candidate = json.loads(answer)
+        lines = candidate["review"][draft["id"]]["lines"]
+        for line, (path, _, _) in enumerate(lines):
+            if path in draft["sources"] and windows.get(path):
+                lo, hi = windows[path][0]
+                lines[line] = [path, lo, hi]
+                return json.dumps(candidate)
+    except (IndexError, KeyError, TypeError, ValueError):
+        pass
+    return fallback
+
+
 @contextmanager
 def local_chat_model(respond):
     request_count = 0
@@ -276,6 +297,7 @@ def check_delivery(probe, fixture, result, events, packets, child_sources):
     compact_handoffs = 0
     full_handoffs = 0
     reviewed_operations = set()
+    compact_review_packets = []
     for attribution, packet in zip(rows, packets, strict=True):
         require(attribution["role"] == ("child" if packet["child"] else "parent"), "request used the wrong lane")
         require(not packet["review_in_system"] and not packet["handoff_in_system"], "file or review data in system role")
@@ -289,6 +311,10 @@ def check_delivery(probe, fixture, result, events, packets, child_sources):
         reviewed += packet["review"]
         if packet["review"]:
             reviewed_operations.add(attribution["native_operation_id"])
+        if fact.get("scenario_review") == "compact":
+            notes = [json.loads(text.rsplit("\n", 1)[-1]) for text in packet["review_text"]]
+            require(len(notes) == 1, "one compact review must reach the actual parent request")
+            compact_review_packets.extend(notes)
         compact_handoffs += fact.get("research_handoff") == "compact"
         full_handoffs += fact.get("research_handoff") == "full"
         if packet["handoff"]:
@@ -340,6 +366,17 @@ def check_delivery(probe, fixture, result, events, packets, child_sources):
         require(result["roles"]["counts"]["child"] == 3, "settled output limit retried child work")
     elif probe.name == "window-8000":
         require(compact_handoffs >= 1, "narrow window did not use the compact child handoff")
+        require(compact_review_packets, "narrow window did not send a compact review")
+        for note in compact_review_packets:
+            draft = note["prior_draft"]
+            require(draft and draft["id"] in fixture.scenarios, "compact review lost the prior case")
+            windows = note["source_windows"]
+            require(1 <= len(windows) <= 2 and set(windows) <= set(fixture.scope)
+                    and bool(set(windows) & set(draft["sources"])),
+                    "compact review lost or misattributed the verified ranges")
+            require(all(1 <= start <= end for ranges in windows.values() for start, end in ranges),
+                    "compact review has an invalid range")
+        result["compact_review_packets"] = compact_review_packets
     elif probe.name == "window-11000":
         require(full_handoffs >= 1, "wide window did not deliver the full child handoff")
     result.update(review_requests=reviewed, reviews_charged=len(charged),
@@ -382,6 +419,8 @@ async def run_probe(binary, directory, probe):
             path = project / next(iter(child_sources))
             path.write_text(path.read_text(encoding="utf8") + "\n# external edit\n", encoding="utf8")
         _, action, answer = plan[min(index, len(plan) - 1)]
+        if probe.name == "window-8000" and packet["review"] and answer:
+            answer = answer_from_compact_review(packet, answer, proposal)
         tokens = {"prompt_tokens": 150 + index, "completion_tokens": 25 + index}
         if action is not None:
             tools = {entry["function"]["name"] for entry in request["tools"]}

@@ -420,6 +420,15 @@ async fn rolling_body_collection_preserves_every_retained_revision_and_refuses_i
     let orphan =
         bodies.join(agent_contracts::ContentDigest::sha256_bytes(b"test orphan").to_string());
     std::fs::write(&orphan, b"test orphan")?;
+    let extra_orphans = (0..2051)
+        .map(|index| {
+            let body = format!("test body {index}");
+            let name = agent_contracts::ContentDigest::sha256_bytes(body.as_bytes());
+            let path = bodies.join(name.to_string());
+            std::fs::write(&path, body)?;
+            Ok::<_, std::io::Error>(path)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     let unrecognized = bodies.join("operator-note");
     std::fs::write(&unrecognized, b"not collector-owned")?;
     let corrupt = named
@@ -434,10 +443,12 @@ async fn rolling_body_collection_preserves_every_retained_revision_and_refuses_i
             .is_err()
     );
     assert!(orphan.is_file() && old_body.is_file() && current_body.is_file());
+    assert!(extra_orphans.iter().all(|path| path.is_file()));
 
     std::fs::remove_file(corrupt)?;
     let (retained, report) = named.reclaim_rolling_checkpoint_bodies(&scope).await?;
-    assert!(retained >= 2 && report.deleted >= 1);
+    assert!(retained >= 2 && report.deleted > extra_orphans.len());
+    assert!(extra_orphans.iter().all(|path| !path.exists()));
     assert!(
         !orphan.exists() && old_body.is_file() && current_body.is_file() && unrecognized.is_file()
     );

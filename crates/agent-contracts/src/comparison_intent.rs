@@ -1,5 +1,5 @@
-use super::ComparisonObservation;
-use crate::{ArgumentDigest, ContentDigest};
+use super::{ComparisonCase, ComparisonObservation, NODE_COMPARISON_CANONICAL_REVISION};
+use crate::{ContentDigest, schema_profile::number_in_binary64_domain};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -21,10 +21,19 @@ struct Example {
     expected: Value,
 }
 
-fn input_digest(module: &str, export: &str, args: &[Value]) -> ContentDigest {
+fn legacy_input_digest(module: &str, export: &str, args: &[Value]) -> ContentDigest {
     let mut input = json!([module, export, args]);
     input.sort_all_objects();
     ContentDigest::sha256_bytes(input.to_string().as_bytes())
+}
+
+fn admissible_number_values(value: &Value) -> bool {
+    match value {
+        Value::Number(number) => number_in_binary64_domain(number),
+        Value::Array(items) => items.iter().all(admissible_number_values),
+        Value::Object(object) => object.values().all(admissible_number_values),
+        _ => true,
+    }
 }
 
 fn plain_value(text: &str) -> Option<Value> {
@@ -83,13 +92,24 @@ pub fn declared_example_status(
         return ExampleStatus::Unconfirmed;
     }
     let mut expected = None;
+    let canonical = row.recipe.recipe_id == "node.compare"
+        && row.recipe.recipe_revision == NODE_COMPARISON_CANONICAL_REVISION;
     let mut consider = |case: Example| {
-        if case.module == module
-            && case.export == export
-            && input_digest(module, export, &case.args) == row.case.input
-        {
-            let digest =
-                ContentDigest::from_bytes(*ArgumentDigest::from_json(&case.expected).as_bytes());
+        if case.module != module || case.export != export {
+            return true;
+        }
+        let input = if canonical {
+            if !case.args.iter().all(admissible_number_values)
+                || !admissible_number_values(&case.expected)
+            {
+                return true;
+            }
+            ComparisonCase::node_input_digest(module, export, &case.args)
+        } else {
+            legacy_input_digest(module, export, &case.args)
+        };
+        if input == row.case.input {
+            let digest = ComparisonCase::node_value_digest(&case.expected);
             if expected.is_some_and(|old| old != digest) {
                 return false;
             }

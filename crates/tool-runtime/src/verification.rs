@@ -10,8 +10,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use agent_contracts::{
-    HostEffectBinding, HostExecRecipe, HostToolPolicy, RuntimeFactsView,
-    VerificationCoverageDeclaration, VerificationReuse,
+    HostEffectBinding, HostExecRecipe, HostToolPolicy, NODE_COMPARISON_CANONICAL_REVISION,
+    RuntimeFactsView, VerificationCoverageDeclaration, VerificationReuse,
 };
 use agent_workspace::Workspace;
 use serde::{Deserialize, Serialize};
@@ -245,7 +245,7 @@ impl VerificationRecipe {
         let mut recipe = Self::new(
             NODE_COMPARISON_ID,
             "Compare selected Node inputs with the Task baseline; use concrete cases and rerun failed assertions after edits.",
-            "node-compare-v6",
+            NODE_COMPARISON_CANONICAL_REVISION,
             vec![
                 "node".into(),
                 "--permission".into(),
@@ -304,6 +304,7 @@ impl VerificationRecipe {
         let expected = match self.revision.as_str() {
             "node-compare-v4" => NODE_COMPARISON_V4_SHA256,
             "node-compare-v5" => "2e6ec44ae2c338495e04f7e506e4b909a79f884ba63127db9615d57e981df386",
+            "node-compare-v6" => "4c981502e3dc56a4e2752c56b44deecd6f8170904ba1a5a7c68bd0111f94d412",
             _ => return,
         };
         let Some(script) = self.argv.last() else {
@@ -1704,6 +1705,27 @@ fn standalone_rust_recipe(relative: &str) -> Option<VerificationRecipe> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn migrates_only_the_packaged_v6_node_comparison() {
+        let Some(current) = VerificationRecipe::node_comparison() else {
+            return;
+        };
+        let mut previous = current.clone();
+        previous.revision = "node-compare-v6".into();
+        let migrated = VerificationRecipes::new(vec![previous.clone()]).unwrap();
+        assert_eq!(migrated.get(NODE_COMPARISON_ID), Some(&current));
+
+        previous.description.push_str(" Custom profile.");
+        let custom = VerificationRecipes::new(vec![previous.clone()]).unwrap();
+        assert_eq!(custom.get(NODE_COMPARISON_ID), Some(&previous));
+        assert!(
+            !custom
+                .get(NODE_COMPARISON_ID)
+                .unwrap()
+                .uses_project_baseline()
+        );
+    }
 
     #[test]
     fn cargo_integration_choices_keep_the_base_execution_profile() {

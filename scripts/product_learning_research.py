@@ -26,6 +26,12 @@ SCHEMAS = {SCHEMA, HOLDOUT_SCHEMA}
 MAX_RECEIPT_BYTES = 16 * 1024 * 1024
 MAX_PROJECT_FILES = 128
 MAX_PROJECT_ENTRIES = 256
+TURN_ONLY_REVIEW_EVENTS = {"scenario_review_scheduled", "review_input_delivery"}
+REVIEW_INCIDENTS = {
+    "dispatched_unconfirmed": ("research_review_unconfirmed", "workflow"),
+    "input_omitted": ("research_review_input_omitted", "workflow"),
+    "delivery_unconfirmed": ("research_review_delivery_unconfirmed", "operator"),
+}
 
 
 def archive_path(root, relative):
@@ -94,8 +100,52 @@ def attributed_turn_events(rows, task_id, instruction):
     if (not task_id or len(applied) != 1 or applied[0].get("task_id") != task_id
             or applied[0].get("digest") != expected or not applied[0].get("turn_id")):
         return []
-    return [event for event in events
-            if event.get("turn_id") == applied[0]["turn_id"] and event.get("task_id") == task_id]
+    turn_id = applied[0]["turn_id"]
+    current = []
+    for event in events:
+        if event["type"] == "model_attempt":
+            identity = event["attempt"]
+            if identity.get("turn_id") == turn_id and identity.get("task_id") == task_id:
+                current.append(event)
+        elif event.get("turn_id") == turn_id and (
+            event.get("task_id") == task_id
+            or ("task_id" not in event and event["type"] in TURN_ONLY_REVIEW_EVENTS)
+        ):
+            current.append(event)
+    return current
+
+
+def reported_output_overruns(current_operations, attempts, wire):
+    for attempt, receipt in zip(attempts, wire["attempts"], strict=True):
+        reserved = receipt.get("output_tokens_reservation")
+        if (attempt["role"] in {"child", "parent"} and attempt["native_operation_id"] in current_operations
+                and receipt["state"] == "completed"
+                and receipt.get("reported_output_limit_exceeded") is True
+                and type(reserved) is int and reserved > 0):
+            reported = receipt["usage"]["completion_tokens"]
+            if type(reported) is int and reported > reserved:
+                yield attempt, reserved, reported
+
+
+def review_stage(current, attempts, confirmed):
+    if confirmed:
+        return "confirmed", []
+    if not current:
+        return "unknown", []
+    terminal = {event["reason"] for event in current if event["type"] == "autonomous_execution_stopped"}
+    review_terminals = sorted({"final_review_limit", "scenario_review_input_budget"} & terminal)
+    inputs = [event for event in current if event["type"] == "review_input_delivery"]
+    sent = {event["operation_id"] for event in inputs
+            if event.get("operation_id") and event.get("scenario_review") in {"full", "compact"}}
+    on_wire = {attempt["native_operation_id"] for attempt in attempts
+               if attempt["role"] == "parent" and attempt.get("scenario_review_on_wire") is True}
+    if sent & on_wire:
+        return "dispatched_unconfirmed", review_terminals
+    if any(event.get("scenario_review") == "omitted_input_budget" for event in inputs):
+        return "input_omitted", review_terminals
+    if review_terminals or any(event["type"] == "scenario_review_scheduled" for event in current):
+        return "delivery_unconfirmed", review_terminals
+    return "not_started", []
 
 
 def read_research_archive(root, design, incident):
@@ -211,10 +261,27 @@ def arm_incidents(root, arm, row, case, spec, receipts, design, incident):
         result.append(incident(kind, scope, case.name, case.instruction,
                                {"arm": row["arm"], **observation}, evidence))
 
+    admitted = {event["attempt"]["operation_id"] for event in current
+                if event["type"] == "model_attempt" and event["state"]["kind"] == "admitted"}
+    overruns = list(reported_output_overruns(admitted, roles["attempts"], wire))
+    for attempt, reserved, reported in overruns:
+        add("research_provider_output_reservation_exceeded", "operator",
+            role=attempt["role"], attempt=attempt["attempt"], reserved_output=reserved, reported_output=reported)
+    provider_budget_stop = bool(overruns) and any(
+        event["type"] == "autonomous_execution_stopped" and event["reason"] == "cumulative_budget"
+        for event in current
+    )
+    review_status = native_review_confirmed(events, roles["attempts"], row["task_id"],
+                                           (review.get("answer") or {}).get("turn_id"))
+    if "native_review_confirmed" in row and row["native_review_confirmed"] is not review_status:
+        raise ValueError("research archive review status differs from the native turn and wire")
+    stage, review_terminals = review_stage(current, roles["attempts"], review_status)
     if changed:
         add("research_source_changed", "operator", files_changed=len(changed))
     if delivery != "observed" or grade["status"] != "scored":
-        add("research_delivery_unconfirmed", "workflow", delivery=delivery, scoring=grade["status"])
+        add("research_delivery_unconfirmed", "operator" if provider_budget_stop else "workflow",
+            delivery=delivery, scoring=grade["status"], parent_requests=roles["counts"]["parent"],
+            review_stage=stage)
     elif not changed:
         answer = answer_packet(review["answer"]["text"])
         scores = grade["scenarios"]
@@ -238,6 +305,7 @@ def arm_incidents(root, arm, row, case, spec, receipts, design, incident):
         attempt["native_operation_id"]
         for attempt, wire_row in zip(roles["attempts"], wire["attempts"], strict=True)
         if usage["usage_complete"] and attempt["role"] == "child" and wire_row["state"] == "completed"
+        and attempt["native_operation_id"] in admitted
     }
     output_limits = [stop for stop in stops if stop.get("reason", {}).get("kind") == "model_failed"
                      and stop["reason"].get("class") == "model_output_limit"]
@@ -246,19 +314,15 @@ def arm_incidents(root, arm, row, case, spec, receipts, design, incident):
             usage_confirmed_stops=sum(
                 stop.get("operation_id") in settled_children
                 and stop["reason"].get("usage_covers_dispatch") is True for stop in output_limits))
-    elif row["arm"] != "single" and not stops and roles["counts"]["child"] and not any(
-        attempt["role"] == "parent" and attempt["handoff_on_wire"] is True for attempt in roles["attempts"]
-    ):
+    elif (current and row["arm"] != "single" and not stops and roles["counts"]["child"]
+          and not (provider_budget_stop and any(attempt["role"] == "child" for attempt, _, _ in overruns))
+          and not any(attempt["role"] == "parent" and attempt["handoff_on_wire"] is True
+                      for attempt in roles["attempts"])):
         add("research_child_report_unconfirmed", "workflow", child_requests=roles["counts"]["child"])
 
-    review_status = native_review_confirmed(events, roles["attempts"], row["task_id"],
-                                           (review.get("answer") or {}).get("turn_id"))
-    if "native_review_confirmed" in row and row["native_review_confirmed"] is not review_status:
-        raise ValueError("research archive review status differs from the native turn and wire")
-    terminal = {event["reason"] for event in current if event["type"] == "autonomous_execution_stopped"}
-    review_terminals = {"final_review_limit", "scenario_review_input_budget"} & terminal
-    if not review_status and (review_terminals or row.get("native_review_confirmed") is False):
-        add("research_review_unconfirmed", "workflow", terminal_reasons=sorted(review_terminals))
+    if stage in REVIEW_INCIDENTS:
+        kind, scope = REVIEW_INCIDENTS[stage]
+        add(kind, scope, terminal_reasons=review_terminals)
 
     disclosure = usage["deduction_disclosure"]
     add("research_usage_attributed" if usage["usage_complete"] and not (

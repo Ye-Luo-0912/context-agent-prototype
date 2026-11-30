@@ -68,8 +68,15 @@ fn encode_cases(
             "cases must be an array of 1–{MAX_CASES} objects"
         )));
     }
-    let data = cases.to_string();
-    if data.len() > MAX_CASE_BYTES {
+    let original = cases.to_string();
+    let original_len = original.len();
+    let data = if original_len <= MAX_CASE_BYTES && recipe.uses_project_baseline() {
+        agent_contracts::jcs_serialize(cases)
+            .map_err(|error| AgentError::InvalidRequest(error.to_string()))?
+    } else {
+        original
+    };
+    if original_len.max(data.len()) > MAX_CASE_BYTES {
         return Err(AgentError::InvalidRequest(format!(
             "cases are limited to {MAX_CASE_BYTES} JSON bytes"
         )));
@@ -83,7 +90,7 @@ fn measured_cases(
     nonce: &str,
     code: i32,
 ) -> Option<Vec<agent_contracts::ComparisonCase>> {
-    use agent_contracts::{ComparisonCase, ComparisonOutcome, ContentDigest};
+    use agent_contracts::{ComparisonCase, ComparisonOutcome};
     let prefix = format!("CASE RECEIPT {nonce} ");
     let mut records = content
         .lines()
@@ -109,10 +116,6 @@ fn measured_cases(
     if originals.next().is_some() || original_digests.len() != cases.len() {
         return None;
     }
-    let hash = |mut value: Value| {
-        value.sort_all_objects();
-        ContentDigest::sha256_bytes(value.to_string().as_bytes())
-    };
     let mut measured = Vec::with_capacity(cases.len());
     for (((row, byte), value), original) in cases
         .iter()
@@ -127,9 +130,11 @@ fn measured_cases(
             b'O' => ComparisonOutcome::Observed,
             _ => return None,
         };
+        let module = row["module"].as_str()?;
+        let export = row["export"].as_str()?;
         let case = ComparisonCase {
-            input: hash(json!([row["module"], row["export"], row["args"]])),
-            target: format!("{}/{}", row["module"].as_str()?, row["export"].as_str()?),
+            input: ComparisonCase::node_input_digest(module, export, row["args"].as_array()?),
+            target: format!("{module}/{export}"),
             mode: row["mode"].as_str()?.to_string(),
             observed: if value == "-" {
                 None
@@ -144,8 +149,7 @@ fn measured_cases(
             expected: row
                 .get("expected")
                 .filter(|_| row["mode"] == "change")
-                .cloned()
-                .map(hash),
+                .map(ComparisonCase::node_value_digest),
             basis: row.get("basis").and_then(Value::as_str).map(str::to_owned),
             reconsiders: match row.get("reconsiders") {
                 Some(v) => Some(v.as_str()?.parse().ok()?),
@@ -482,11 +486,9 @@ impl Tool for VerificationRunTool {
                                     && arg.get("expected").is_some_and(|expected| {
                                         c.outcome == agent_contracts::ComparisonOutcome::Failed
                                             || c.observed.is_some_and(|v| {
-                                                v.as_bytes()
-                                                    != agent_contracts::ArgumentDigest::from_json(
-                                                        expected,
-                                                    )
-                                                    .as_bytes()
+                                                v != agent_contracts::ComparisonCase::node_value_digest(
+                                                    expected,
+                                                )
                                             })
                                     })
                             })

@@ -610,6 +610,8 @@ def audited_usage(path, *, wire_name="wire.json", ledger_name="attempts.jsonl", 
             observed["attempt"] != recorded["attempt"]
             or observed["request_sha256"] != recorded["request_sha256"]
             or observed.get("admitted_at_ms") != recorded.get("admitted_at_ms")
+            or ("output_tokens_reservation" in observed
+                and observed["output_tokens_reservation"] != recorded.get("output_tokens_reservation"))
             or (observed["state"] == "completed") != (recorded["state"] == "completed")
         ):
             raise ValueError(f"wire receipt disagrees with the ledger at {path.name}")

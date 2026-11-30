@@ -24,13 +24,18 @@ async def run(binary, output):
              "args": [inp], "expected": expected}
         ]})
 
-    # Two different failed inputs. A valid correction of 10 must not retire 12.
-    plans = {"repair": ([check(10, 10), check(12, 12), check(9, 18), check(10, 20)],
-                        "The same input 10 produces 20 at both measured source versions. Input 12 still needs review.")}
+    # Different inputs stay distinct. Spellings of the same Node number can
+    # use the same receipt, both in the arguments and in the assertion.
+    plans = {"repair": ([check(10, 10), check(12, 12), check(11, 11), check(9, 18),
+                         check(10.0, 20), check(11, 22.0)],
+                        "The original and current outputs were measured. Input 12 still needs review.")}
     with local_model(plans) as (model, endpoint):
         env = {**owner, **provider_environment(endpoint, "local-model")}
         result = await native_turn(binary, output, project, None, "fixture", "paired-input",
-                                   "Inspect billing.cjs and compare original and current values. Keep the source unchanged.",
+                                   "Inspect billing.cjs and compare original and current values. Keep the source unchanged.\n"
+                                   "```verify-example\n"
+                                   '{"module":"billing.cjs","export":"amount","args":[10.0],"expected":20.0}\n'
+                                   "```",
                                    permits_paths(set(), recipes), process_env=env, timeout=110)
         review = await inspect(binary, project, None, "--session=paired-input", "--review", "--jsonl",
                                process_env=env)
@@ -38,28 +43,30 @@ async def run(binary, output):
     measured = [event for event in events if event["type"] == "tool_finished"
                 and event["output"]["tool_name"] == "verify.run"]
     write_json(output / "review.json", review)
-    assert len(measured) == 4, measured
+    assert len(measured) == 6, measured
     cases = review["case_checks"]
     dig = lambda value: sha256(str(value).encode()).hexdigest()
-    old = next(row for row in cases if row["case"]["expected"] == dig(10))
-    current = next(row for row in cases if row["case"]["expected"] == dig(20))
-    other = next(row for row in cases if row["case"]["expected"] == dig(12))
-    assert old["case"]["input"] == current["case"]["input"] != other["case"]["input"], cases
-    assert old["baseline"] == current["baseline"] and old["baseline"], cases
-    assert old["source"] == current["source"] and old["source"], cases
-    for row in (old, current):
-        assert row["case"]["original_observed"] == row["case"]["observed"] == dig(20), row
-    assert old["reassessed_by"]["corrected_unchanged_assertion"] is True, old
-    assert old["reassessed_by"]["operation_id"] == current["operation_id"] != old["operation_id"], cases
-    assert old["declared_example"] == "unconfirmed" and not old["needs_recheck"], old
+    by_expected = {row["case"]["expected"]: row for row in cases}
+    other = by_expected[dig(12)]
+    for wrong, actual, declared in ((10, 20, "matched"), (11, 22, "unconfirmed")):
+        old, current = by_expected[dig(wrong)], by_expected[dig(actual)]
+        assert old["case"]["input"] == current["case"]["input"] != other["case"]["input"], cases
+        assert old["baseline"] == current["baseline"] and old["baseline"], cases
+        assert old["source"] == current["source"] and old["source"], cases
+        for row in (old, current):
+            assert row["case"]["original_observed"] == row["case"]["observed"] == dig(actual), row
+        assert old["reassessed_by"]["corrected_unchanged_assertion"] is True, old
+        assert old["reassessed_by"]["operation_id"] == current["operation_id"] != old["operation_id"], cases
+        assert old["declared_example"] == declared and not old["needs_recheck"], old
     assert other["needs_recheck"] and not other.get("reassessed_by"), other
     audit = repair_trace(result["events"], review, set())
-    assert len(audit["reassessed_against_original"]) == 1, audit
+    assert len(audit["reassessed_against_original"]) == 2, audit
     assert len(audit["unresolved"]) == 1 and ',[12],12]' in audit["unresolved"][0], audit
     write_json(output / "learning-replay.json", audit)
     write_json(output / "summary.json", {
         "same_input_original_and_current": True,
-        "previous_wrong_assertion_remeasured": True,
+        "previous_wrong_assertion_remeasured": 2,
+        "numeric_spellings_share_node_receipts": True,
         "different_input_retained": True,
         "local_model_calls": model["calls"],
     })

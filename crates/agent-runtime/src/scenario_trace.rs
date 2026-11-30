@@ -2,7 +2,7 @@ use super::record::{
     Calculation, CalculationOperand, Contract as RecordContract, Selection, Table as RecordTable,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, value::RawValue};
 use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_LINES: usize = 32;
@@ -16,11 +16,12 @@ pub(super) const GUIDE: &str = concat!(
     "Use each original case ID exactly once. Its ID binds the exact original input. ",
     "For each case, give a short branch and at least one [path,start,end] for every path in that case's sources, with no other paths. ",
     "Use a verified range from source_windows or read the missing range first. ",
-    "For results without integers and without a record declaration, branch and lines suffice."
+    "For results without numbers and without a record declaration, branch and lines suffice."
 );
 
 pub(super) const INTEGER_GUIDE: &str = concat!(
-    " For integer results or a record declaration, include input (exact original JSON), steps and fields. ",
+    " For numeric results or a record declaration, include input (exact original JSON), steps and fields. ",
+    "Numeric results must be exact signed 64-bit integers for this proof. ",
     "Each step is [name,op,[operands],claimed_integer]. Operands are integers, ",
     "\"i:/1\" for an input JSON pointer or \"s:name\" for a prior step. ",
     "Ops: copy,add,sub,mul,floor_div,ceil_div,rem,min,max. ",
@@ -52,6 +53,7 @@ pub(super) enum Issue {
         expected: i64,
         reported: i64,
     },
+    UnsupportedNumericResult,
     UnboundIntegerResults,
     UnconfirmedRecordSelection,
     RecordSourceMissing {
@@ -109,7 +111,8 @@ pub(super) enum Operation {
 
 pub(super) fn inspect(
     inputs: &BTreeMap<String, Value>,
-    rows: &[Value],
+    rows: &mut [Value],
+    raw_cases: Option<&RawValue>,
     mut reviews: Map<String, Value>,
     covered: impl Fn(&str, u32, u32) -> bool,
     record_evidence: Option<(&RecordContract, &RecordTable)>,
@@ -118,38 +121,119 @@ pub(super) fn inspect(
     if reviews.keys().any(|id| !inputs.contains_key(id)) {
         problems.push((String::new(), Issue::Unexpected));
     }
+    let raw_rows =
+        raw_cases.and_then(|cases| serde_json::from_str::<Vec<&RawValue>>(cases.get()).ok());
     for (id, input) in inputs {
-        let Some(row) = rows
-            .iter()
-            .find(|row| row["id"].as_str() == Some(id.as_str()))
+        let Some((index, row)) = rows
+            .iter_mut()
+            .enumerate()
+            .find(|(_, row)| row["id"].as_str() == Some(id.as_str()))
         else {
             continue; // The delivery verifier records the missing case.
         };
         let parsed = reviews.remove(id).ok_or(Issue::Missing).and_then(|value| {
             serde_json::from_value::<Trace>(value).map_err(|_| Issue::InvalidShape)
         });
-        if let Err(issue) =
-            parsed.and_then(|trace| inspect_case(input, row, trace, &covered, record_evidence))
-        {
+        let raw_row = raw_rows.as_ref().and_then(|rows| rows.get(index).copied());
+        if let Err(issue) = parsed.and_then(|trace| {
+            let result = proof_result(row, raw_row)?;
+            inspect_case(input, row, &result, trace, &covered, record_evidence)?;
+            row["result"] = result;
+            Ok(())
+        }) {
             problems.push((id.clone(), issue));
         }
     }
     problems
 }
 
-pub(super) fn has_integer_result(value: &Value) -> bool {
-    integer_leaves(value) != 0
+pub(super) fn has_numeric_result(value: &Value) -> bool {
+    numeric_leaves(value) != 0
+}
+
+fn proof_result(row: &Value, raw_row: Option<&RawValue>) -> Result<Value, Issue> {
+    #[derive(Deserialize)]
+    struct ResultField<'a> {
+        #[serde(borrow)]
+        result: &'a RawValue,
+    }
+    let mut result = row
+        .get("result")
+        .filter(|v| v.is_object())
+        .ok_or(Issue::InvalidShape)?
+        .clone();
+    if has_numeric_result(&result) {
+        let raw = raw_row
+            .and_then(|row| serde_json::from_str::<ResultField<'_>>(row.get()).ok())
+            .ok_or(Issue::UnsupportedNumericResult)?;
+        normalize_numbers(&mut result, raw.result).ok_or(Issue::UnsupportedNumericResult)?;
+    }
+    Ok(result)
+}
+
+fn normalize_numbers(value: &mut Value, raw: &RawValue) -> Option<()> {
+    match value {
+        Value::Number(_) => *value = Value::from(exact_integer(raw.get())?),
+        Value::Array(values) => {
+            let items: Vec<&RawValue> = serde_json::from_str(raw.get()).ok()?;
+            for (value, item) in values.iter_mut().zip(items) {
+                normalize_numbers(value, item)?;
+            }
+        }
+        Value::Object(values) => {
+            let fields: BTreeMap<String, &RawValue> = serde_json::from_str(raw.get()).ok()?;
+            for (key, value) in values {
+                normalize_numbers(value, fields.get(key)?)?;
+            }
+        }
+        _ => {}
+    }
+    Some(())
+}
+
+fn exact_integer(number: &str) -> Option<i64> {
+    // The input is a JSON number token. Parse its decimal scale before any
+    // rounding so neither a near-integer fraction nor overflow can pass.
+    let negative = number.starts_with('-');
+    let number = number.strip_prefix('-').unwrap_or(number);
+    let (mantissa, exponent) = number.split_once(['e', 'E']).unwrap_or((number, "0"));
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits = format!("{whole}{fraction}");
+    let digits = digits.trim_start_matches('0');
+    if digits.is_empty() {
+        return Some(0);
+    }
+    let significant = digits.trim_end_matches('0');
+    let scale = exponent
+        .parse::<i64>()
+        .ok()?
+        .checked_sub(fraction.len() as i64)?
+        .checked_add((digits.len() - significant.len()) as i64)?;
+    if !(0..=19).contains(&scale) || significant.len() + scale as usize > 19 {
+        return None;
+    }
+    let magnitude = significant
+        .parse::<u64>()
+        .ok()?
+        .checked_mul(10_u64.pow(scale as u32))?;
+    if negative && magnitude == i64::MIN.unsigned_abs() {
+        Some(i64::MIN)
+    } else {
+        let magnitude = i64::try_from(magnitude).ok()?;
+        Some(if negative { -magnitude } else { magnitude })
+    }
 }
 
 fn inspect_case(
     input: &Value,
     row: &Value,
+    result: &Value,
     trace: Trace,
     covered: &impl Fn(&str, u32, u32) -> bool,
     record_evidence: Option<(&RecordContract, &RecordTable)>,
 ) -> Result<(), Issue> {
     let requires_input = record_evidence.is_some()
-        || has_integer_result(&row["result"])
+        || has_numeric_result(result)
         || !trace.steps.is_empty()
         || !trace.fields.is_empty();
     if trace.input.as_ref().is_some_and(|claimed| claimed != input)
@@ -175,10 +259,6 @@ fn inspect_case(
         .iter()
         .filter_map(Value::as_str)
         .collect();
-    let result = row
-        .get("result")
-        .filter(|v| v.is_object())
-        .ok_or(Issue::InvalidShape)?;
     let selected = if let Some((contract, table)) = record_evidence {
         if !paths.contains(contract.path.as_str()) {
             return Err(Issue::RecordSourceMissing {
@@ -260,7 +340,7 @@ fn inspect_case(
         steps.insert(name.clone(), expected);
     }
 
-    if integer_leaves(result) != trace.fields.len()
+    if numeric_leaves(result) != trace.fields.len()
         || trace.fields.iter().any(|(pointer, reference)| {
             let found = result.pointer(pointer).and_then(Value::as_i64);
             found.is_none()
@@ -386,11 +466,11 @@ fn resolve_reference(
     steps.get(reference.strip_prefix("s:")?).copied()
 }
 
-fn integer_leaves(value: &Value) -> usize {
+fn numeric_leaves(value: &Value) -> usize {
     match value {
-        Value::Object(object) => object.values().map(integer_leaves).sum(),
-        Value::Array(values) => values.iter().map(integer_leaves).sum(),
-        Value::Number(number) if number.is_i64() || number.is_u64() => 1,
+        Value::Object(object) => object.values().map(numeric_leaves).sum(),
+        Value::Array(values) => values.iter().map(numeric_leaves).sum(),
+        Value::Number(_) => 1,
         _ => 0,
     }
 }

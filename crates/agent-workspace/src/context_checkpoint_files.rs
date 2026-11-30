@@ -4,7 +4,7 @@ use std::{
     collections::BTreeSet,
     ffi::OsStr,
     fs::File,
-    io::{ErrorKind, Read},
+    io::{BufReader, BufWriter, ErrorKind, Read, Seek, Write},
     path::PathBuf,
     sync::{Arc, OnceLock},
 };
@@ -23,7 +23,7 @@ pub struct ContextCheckpointFiles {
 
 const BODY_DIR: &str = "context-checkpoint-bodies";
 const LEASE_NAME: &str = "context-checkpoint-bodies.lock";
-const MAX_GC_ENTRIES: usize = 65_536;
+const GC_BATCH_SIZE: usize = 2_048;
 
 /// Exclusive offline ownership for a retained-checkpoint scan and sweep.
 pub struct ContextCheckpointBodyGc {
@@ -72,16 +72,12 @@ impl ContextCheckpointBodyGc {
                 .child_file(OsStr::new(&digest.to_string()))
                 .map_err(storage_error)?;
         }
-        let mut candidates = Vec::new();
-        for (index, entry) in std::fs::read_dir(directory.display())
-            .map_err(storage_error)?
-            .enumerate()
-        {
-            if index >= MAX_GC_ENTRIES {
-                return Err(AgentError::Storage(
-                    "context checkpoint body inventory exceeds its bound".into(),
-                ));
-            }
+        // Spool fixed-width digests to an anonymous temporary file. Finish
+        // validating the whole inventory before any unlink, without retaining
+        // an unbounded list or deleting while iterating the live directory.
+        let mut inventory = BufWriter::new(tempfile::tempfile().map_err(storage_error)?);
+        let mut remaining = 0;
+        for entry in std::fs::read_dir(directory.display()).map_err(storage_error)? {
             let name = entry.map_err(storage_error)?.file_name();
             let Some(digest) = name
                 .to_str()
@@ -92,31 +88,51 @@ impl ContextCheckpointBodyGc {
             if name != OsStr::new(&digest.to_string()) || protected.contains(&digest) {
                 continue;
             }
-            // Validate the entire candidate inventory before unlinking.
             directory.child_file(&name).map_err(storage_error)?;
-            candidates.push(name);
-        }
-        if !self
-            .state
-            .still_child_directory(OsStr::new(BODY_DIR), &directory)
-            .map_err(storage_error)?
-        {
-            return Err(AgentError::Storage(
-                "context checkpoint body directory changed during inventory".into(),
-            ));
-        }
-        for name in candidates {
-            let file = directory
-                .open_staged_for_cleanup(&name)
+            inventory
+                .write_all(digest.as_bytes())
                 .map_err(storage_error)?;
-            let bytes = file.metadata().map_err(storage_error)?.len();
-            directory
-                .remove_open_file(&file, &name)
-                .map_err(storage_error)?;
-            report.deleted += 1;
-            report.deleted_bytes = report.deleted_bytes.saturating_add(bytes);
+            remaining += 1;
         }
-        directory.sync_all().map_err(storage_error)?;
+        let mut inventory = inventory
+            .into_inner()
+            .map_err(|error| storage_error(error.into_error()))?;
+        inventory.rewind().map_err(storage_error)?;
+        let mut inventory = BufReader::new(inventory);
+        loop {
+            if !self
+                .state
+                .still_child_directory(OsStr::new(BODY_DIR), &directory)
+                .map_err(storage_error)?
+            {
+                return Err(AgentError::Storage(
+                    "context checkpoint body directory changed during reclamation".into(),
+                ));
+            }
+            if remaining == 0 {
+                break;
+            }
+            let batch = remaining.min(GC_BATCH_SIZE);
+            for _ in 0..batch {
+                let mut digest = [0; 32];
+                inventory.read_exact(&mut digest).map_err(storage_error)?;
+                let digest = ContentDigest::from_bytes(digest).to_string();
+                let name = OsStr::new(&digest);
+                let file = directory
+                    .open_staged_for_cleanup(name)
+                    .map_err(storage_error)?;
+                let bytes = file.metadata().map_err(storage_error)?.len();
+                directory
+                    .remove_open_file(&file, name)
+                    .map_err(storage_error)?;
+                report.deleted += 1;
+                report.deleted_bytes = report.deleted_bytes.saturating_add(bytes);
+            }
+            // The next process rebuilds the root set and visits only entries
+            // still present. No old deletion plan survives a restart.
+            directory.sync_all().map_err(storage_error)?;
+            remaining -= batch;
+        }
         Ok(report)
     }
 }

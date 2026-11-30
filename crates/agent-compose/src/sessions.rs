@@ -378,7 +378,7 @@ impl NamedSession {
         &self,
         scope: &TaskWorkspaceScope,
     ) -> anyhow::Result<(usize, agent_workspace::ContextCheckpointBodyGcReport)> {
-        let _session = self.acquire()?;
+        let session = self.acquire()?;
         let binding = self.isolation_binding(scope).await?;
         let state = binding
             .as_ref()
@@ -406,7 +406,13 @@ impl NamedSession {
             )?);
         }
         let checkpoints = listing.rows.len();
-        let report = tokio::task::spawn_blocking(move || gc.reclaim(&protected)).await??;
+        let report = tokio::task::spawn_blocking(move || {
+            // A cancelled async caller can leave the blocking sweep running.
+            // Keep the named-session lease as well as the body-store lease.
+            let _session = session;
+            gc.reclaim(&protected)
+        })
+        .await??;
         Ok((checkpoints, report))
     }
 

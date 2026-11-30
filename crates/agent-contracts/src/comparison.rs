@@ -1,13 +1,15 @@
 //! Per-input measurements made by a registered verifier. These observations
 //! do not authorize execution, certify a user requirement or close a task.
-use crate::{ContentDigest, VerificationProbe};
+use crate::{ArgumentDigest, ContentDigest, VerificationProbe};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 #[path = "comparison_intent.rs"]
 mod intent;
 pub use intent::{ExampleStatus, declared_example_status};
 
 pub const MAX_COMPARISON_CASES: usize = 12;
+pub const NODE_COMPARISON_CANONICAL_REVISION: &str = "node-compare-v7";
 const MAX_RECORDED_CASES: usize = 48;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -39,6 +41,16 @@ pub struct ComparisonCase {
 }
 
 impl ComparisonCase {
+    /// Identity of the arguments actually presented to both Node trees.
+    pub fn node_input_digest(module: &str, export: &str, args: &[Value]) -> ContentDigest {
+        Self::node_value_digest(&json!([module, export, args]))
+    }
+
+    /// Same JSON canonicalization used by the Node receipt producer.
+    pub fn node_value_digest(value: &Value) -> ContentDigest {
+        ContentDigest::from_bytes(*ArgumentDigest::from_json(value).as_bytes())
+    }
+
     pub fn is_valid(&self) -> bool {
         !self.target.is_empty()
             && self.target.len() <= 353

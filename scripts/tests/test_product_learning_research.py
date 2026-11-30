@@ -13,7 +13,9 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import product_learning as learning
-from product_learning_research import SCHEMA
+from product_learning_research import (
+    SCHEMA, attributed_turn_events, reported_output_overruns, review_stage,
+)
 from subagent_research_trial import (
     CASES, MARKERS, REQUESTS, canonical, judge, project_snapshot, role_attribution, schedule,
 )
@@ -160,7 +162,8 @@ class ResearchArchiveIntake(unittest.TestCase):
         self.assertEqual(by_kind["research_source_chain_gap"], 1)
         self.assertEqual(by_kind["research_child_output_limit"], 1)
         self.assertEqual(by_kind["research_child_report_unconfirmed"], 3)
-        self.assertEqual(by_kind["research_review_unconfirmed"], 2)
+        self.assertEqual(by_kind["research_review_unconfirmed"], 0)
+        self.assertEqual(by_kind["research_review_delivery_unconfirmed"], 2)
         self.assertEqual(by_kind["research_usage_unconfirmed"], 1)
         billed = next(item for item in first if item["kind"] == "research_usage_attributed"
                       and "go" in item["observation"]["routes"])
@@ -177,6 +180,49 @@ class ResearchArchiveIntake(unittest.TestCase):
         payload = json.dumps(first)
         for secret in ("SECRET_WRONG_VALUE", "919191", "fulfill/shipping.py", "alder_island", "Trace the current behavior"):
             self.assertNotIn(secret, payload)
+
+    def test_review_requires_a_wire_bound_parent_operation_in_the_current_turn(self):
+        native = [
+            {"type": "scenario_review_scheduled", "turn_id": "turn"},
+            {"type": "review_input_delivery", "turn_id": "turn", "scenario_review": "compact",
+             "operation_id": "parent"},
+            {"type": "autonomous_execution_stopped", "turn_id": "turn", "task_id": "task",
+             "reason": "final_review_limit"},
+            {"type": "review_input_delivery", "turn_id": "other-turn", "scenario_review": "full",
+             "operation_id": "other-parent"},
+            {"type": "review_input_delivery", "turn_id": "turn", "task_id": "other-task",
+             "scenario_review": "full", "operation_id": "unrelated"},
+        ]
+        case = CASES[0]
+        rows, _, _, _ = native_receipts(case, case.sample_answer(), False, False, False)
+        rows = rows[:4] + [
+            {"kind": "event", "event": {"run_id": "run", "seq": index, "event": event}}
+            for index, event in enumerate(native, 3)
+        ]
+        current = attributed_turn_events(rows, "task", case.instruction)
+        self.assertEqual([event for event in current if event["type"] != "user_message_accepted"], native[:3])
+        attempt = {"role": "parent", "native_operation_id": "other-parent", "scenario_review_on_wire": True}
+        self.assertEqual(review_stage(current, [attempt], False),
+                         ("delivery_unconfirmed", ["final_review_limit"]))
+        attempt["native_operation_id"] = "parent"
+        self.assertEqual(review_stage(current, [attempt], False),
+                         ("dispatched_unconfirmed", ["final_review_limit"]))
+        native[1]["scenario_review"] = "omitted_input_budget"
+        self.assertEqual(review_stage(current, [attempt], False), ("input_omitted", ["final_review_limit"]))
+
+    def test_provider_overrun_without_parent_work_does_not_start_a_review(self):
+        attempt = {"attempt": 5, "role": "child", "native_operation_id": "child",
+                   "scenario_review_on_wire": False}
+        receipt = {"state": "completed", "reported_output_limit_exceeded": True,
+                   "output_tokens_reservation": 768, "usage": {"completion_tokens": 858}}
+        wire = {"attempts": [receipt]}
+        self.assertEqual(list(reported_output_overruns({"child"}, [attempt], wire)), [(attempt, 768, 858)])
+        self.assertFalse(list(reported_output_overruns({"other"}, [attempt], wire)))
+        receipt["usage"]["completion_tokens"] = 768
+        self.assertFalse(list(reported_output_overruns({"child"}, [attempt], wire)))
+        current = [{"type": "autonomous_execution_stopped", "reason": "cumulative_budget"}]
+        self.assertEqual(review_stage(current, [attempt], False), ("not_started", []))
+        self.assertEqual(review_stage([], [attempt], False), ("unknown", []))
 
     def test_rejects_a_review_export_detached_from_the_committed_answer(self):
         review = self.root / "order-checkout-sequential/review.json"

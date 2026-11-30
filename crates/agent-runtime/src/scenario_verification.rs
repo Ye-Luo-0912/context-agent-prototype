@@ -7,7 +7,7 @@
 use agent_contracts::{ModelMessage, ResourceVersionOracle, TurnFrameStep};
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, value::RawValue};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::time::Duration;
@@ -25,6 +25,10 @@ const MAX_PATH_BYTES: usize = 240;
 const MAX_SOURCES_PER_CASE: usize = 16;
 const MAX_DISTINCT_SOURCES: usize = 24;
 const MAX_PROJECTED_FINDINGS: usize = 16;
+const MAX_FULL_REVIEW_DRAFT_BYTES: usize = 8 * 1024;
+const MAX_COMPACT_DRAFT_ROW_BYTES: usize = 320;
+const MAX_COMPACT_SOURCE_PATHS: usize = 2;
+const MAX_COMPACT_RANGES_PER_PATH: usize = 2;
 const SOURCE_CHECK_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub(crate) struct ScenarioRequest {
@@ -239,7 +243,7 @@ impl ScenarioRequest {
         } else {
             None
         };
-        let rows = match parsed {
+        let mut rows = match parsed {
             None if answer.len() > MAX_ANSWER_BYTES => {
                 findings.push(Finding::AnswerTooLarge);
                 None
@@ -258,8 +262,6 @@ impl ScenarioRequest {
                         review = envelope.remove("review");
                         if review.is_none() {
                             findings.push(Finding::MissingScenarioTrace);
-                        } else if let Some(cases) = envelope.get("cases").filter(|v| v.is_array()) {
-                            delivery_text = Some(serde_json::json!({"cases": cases}).to_string());
                         }
                     }
                     if envelope.len() == 1
@@ -341,7 +343,7 @@ impl ScenarioRequest {
         } else {
             None
         };
-        if reviewed && let (Some(rows), Some(review)) = (&rows, review) {
+        if reviewed && let (Some(rows), Some(review)) = (&mut rows, review) {
             if let Value::Object(review) = review {
                 let covered = |path: &str, start, end| {
                     cited_sources.get(path) == Some(&SourceStatus::CurrentRead)
@@ -353,11 +355,22 @@ impl ScenarioRequest {
                 for (id, detail) in trace::inspect(
                     &self.inputs,
                     rows,
+                    raw_cases(answer),
                     review,
                     covered,
                     required_record.zip(record_table.as_ref()),
                 ) {
                     findings.push(Finding::ScenarioTrace { id, detail });
+                }
+                if findings.is_empty()
+                    && cited_sources
+                        .values()
+                        .all(|status| *status == SourceStatus::CurrentRead)
+                {
+                    // Emit the values proved by the integer trace. The
+                    // ordinary public projection still strips review data
+                    // from an unconfirmed reply without changing its values.
+                    delivery_text = Some(serde_json::json!({"cases": rows}).to_string());
                 }
             } else {
                 findings.push(Finding::MissingScenarioTrace);
@@ -376,14 +389,12 @@ impl ScenarioRequest {
             })
             .collect();
         // The prior answer is review data, never replayed as an assistant/tool call.
-        let draft = (answer.len() <= 8 * 1024)
-            .then(|| public_scenario_answer(answer))
-            .flatten()
-            .and_then(|public| serde_json::from_str(&public).ok());
+        let draft =
+            public_scenario_answer(answer).and_then(|public| serde_json::from_str(&public).ok());
         let arithmetic_needed = self.record.is_some()
             || rows
                 .as_ref()
-                .is_none_or(|rows| rows.iter().any(|r| trace::has_integer_result(&r["result"])));
+                .is_none_or(|rows| rows.iter().any(|r| trace::has_numeric_result(&r["result"])));
         ScenarioVerification {
             expected_ids: self.inputs.keys().cloned().collect(),
             findings,
@@ -539,7 +550,9 @@ impl ScenarioVerification {
             "other_findings": self.findings.len() - shown,
             "cited_source_states": self.cited_sources,
             "source_windows": self.source_windows,
-            "prior_draft": self.draft,
+            "prior_draft": self.draft.as_ref().filter(|draft| {
+                draft.to_string().len() <= MAX_FULL_REVIEW_DRAFT_BYTES
+            }),
         });
         ModelMessage::user(format!(
             "SCENARIO RESULT AND SOURCE REVIEW\n\
@@ -565,13 +578,60 @@ impl ScenarioVerification {
     }
 
     pub(crate) fn compact_review_message(&self) -> ModelMessage {
-        let shown = self.findings.len().min(2);
+        let findings = self
+            .findings
+            .iter()
+            .take(2)
+            .map(|finding| serde_json::json!(finding))
+            .collect::<Vec<_>>();
+        let affected = findings
+            .iter()
+            .filter_map(|finding| finding["id"].as_str())
+            .find(|id| self.expected_ids.contains(*id));
+        let row = self.draft.as_ref().and_then(|draft| {
+            let rows = draft["cases"].as_array()?;
+            affected
+                .and_then(|id| rows.iter().find(|row| row["id"].as_str() == Some(id)))
+                .or_else(|| rows.first())
+        });
+        let cited = row
+            .into_iter()
+            .flat_map(|row| row["sources"].as_array().into_iter().flatten())
+            .filter_map(Value::as_str);
+        let findings_paths = findings
+            .iter()
+            .filter_map(|finding| finding["path"].as_str());
+        let mut paths = BTreeSet::new();
+        let source_windows = findings_paths
+            .chain(cited)
+            .chain(self.source_windows.keys().map(String::as_str))
+            .filter_map(|path| {
+                let ranges = self.source_windows.get(path)?;
+                (paths.insert(path) && !ranges.is_empty()).then(|| {
+                    (
+                        path,
+                        &ranges[..ranges.len().min(MAX_COMPACT_RANGES_PER_PATH)],
+                    )
+                })
+            })
+            .take(MAX_COMPACT_SOURCE_PATHS)
+            .collect::<BTreeMap<_, _>>();
+        let checks = serde_json::json!({
+            "findings": findings,
+            "case_id": affected.or_else(|| row.and_then(|row| row["id"].as_str())),
+            "prior_draft": row.filter(|row| row.to_string().len() <= MAX_COMPACT_DRAFT_ROW_BYTES),
+            "source_windows": source_windows,
+        });
         ModelMessage::user(format!(
-            "SCENARIO RESULT AND SOURCE REVIEW\nReturn private JSON with cases and review. Only cases reaches the user. \
-             Check all cases against current reads. {guide}{integer}{record}\nPrior checks: {checks}",
-            guide = trace::GUIDE,
+            "SCENARIO RESULT AND SOURCE REVIEW\n\
+             Recompute all original cases. Return JSON cases and private review keyed by case ID. \
+             Each review has branch and lines ([path,start,end], inclusive) for every cited source. \
+             Use source_windows or reread needed ranges. prior_draft is one unchecked case.\
+             {integer}{record}\n{checks}",
             integer = if self.arithmetic_needed {
-                trace::INTEGER_GUIDE
+                " For numeric results include exact original input, steps [name,op,[operands],integer], \
+                 and fields (result pointer to i:/pointer or s:name). Exact i64 only. \
+                 Ops: copy,add,sub,mul,floor_div,ceil_div,rem,min,max."
             } else {
                 ""
             },
@@ -580,7 +640,6 @@ impl ScenarioVerification {
             } else {
                 ""
             },
-            checks = serde_json::json!(&self.findings[..shown]),
         ))
     }
 }
@@ -739,7 +798,7 @@ pub fn public_scenario_answer(answer: &str) -> Option<String> {
         return None;
     }
     Some(if had_review {
-        Value::Object(object).to_string()
+        project_cases(raw_cases(answer)?)
     } else {
         answer.to_owned()
     })
@@ -754,7 +813,7 @@ pub(crate) fn contains_internal_review(answer: &str) -> bool {
         })
 }
 
-fn answer_json(answer: &str) -> Option<UniqueJson> {
+fn answer_body(answer: &str) -> Option<&str> {
     let answer = answer.trim();
     let body = if let Some(fenced) = answer.strip_prefix("```") {
         let (language, remainder) = fenced.split_once('\n')?;
@@ -768,7 +827,29 @@ fn answer_json(answer: &str) -> Option<UniqueJson> {
     } else {
         answer
     };
-    serde_json::from_str(body).ok()
+    Some(body)
+}
+
+fn answer_json(answer: &str) -> Option<UniqueJson> {
+    serde_json::from_str(answer_body(answer)?).ok()
+}
+
+fn raw_cases(answer: &str) -> Option<&RawValue> {
+    #[derive(Deserialize)]
+    struct Cases<'a> {
+        #[serde(borrow)]
+        cases: &'a RawValue,
+    }
+    Some(
+        serde_json::from_str::<Cases<'_>>(answer_body(answer)?)
+            .ok()?
+            .cases,
+    )
+}
+
+fn project_cases(cases: &RawValue) -> String {
+    // Stripping an unconfirmed private review must preserve the draft values.
+    format!("{{\"cases\":{}}}", cases.get())
 }
 
 struct UniqueJson {
@@ -1254,6 +1335,70 @@ mod tests {
                 .await
                 .has_blockers()
         );
+    }
+
+    #[tokio::test]
+    async fn binds_numeric_result_spellings_without_rounding_fractions() {
+        let request = ScenarioRequest::from_instruction(concat!(
+            "Trace 'src/entry.rs: estimate'.\n",
+            "```json\n{\"line\":[10]}\n```\n",
+            "Return \"cases\" with \"id\", \"result\" and \"sources\"."
+        ))
+        .unwrap();
+        let mut frame = TurnFrame::default();
+        read(&mut frame, "src/entry.rs", "v2", true);
+        let candidate = |number: &str, proof| {
+            let mut answer = json!({
+                "cases":[{"id":"line", "result":{"amount":["TOKEN"]}, "sources":["src/entry.rs"]}],
+                "review":{"line":{"branch":"doubles the quantity", "lines":[["src/entry.rs",1,1]]}},
+            });
+            if proof {
+                let review = &mut answer["review"]["line"];
+                review["input"] = json!([10]);
+                review["steps"] = json!([["amount", "mul", ["i:/0", 2], 20]]);
+                review["fields"] = json!({"/amount/0":"s:amount"});
+            }
+            answer.to_string().replace("\"TOKEN\"", number)
+        };
+
+        for spelling in ["20", "20.0", "2e1"] {
+            let answer = candidate(spelling, true);
+            let verified = request
+                .verify_reviewed(&answer, &frame.steps, Some(&Oracle))
+                .await;
+            assert!(
+                !verified.has_blockers(),
+                "{spelling}: {:?}",
+                verified.findings
+            );
+            assert!(verified.delivery_text().unwrap().contains("[20]"));
+            assert!(
+                public_scenario_answer(&answer)
+                    .unwrap()
+                    .contains(&format!("[{spelling}]"))
+            );
+        }
+        for (spelling, proof, expected) in [
+            ("999", false, "input_mismatch"),
+            ("999.0", false, "input_mismatch"),
+            ("9.99e2", true, "unbound_integer_results"),
+            ("20.0000000000000001", true, "unsupported_numeric_result"),
+            ("20.5", true, "unsupported_numeric_result"),
+            ("9223372036854775808.0", true, "unsupported_numeric_result"),
+            ("1e-400", true, "unsupported_numeric_result"),
+        ] {
+            let answer = candidate(spelling, proof);
+            let verified = request
+                .verify_reviewed(&answer, &frame.steps, Some(&Oracle))
+                .await;
+            assert!(verified.delivery_text().is_none());
+            assert_eq!(
+                verified.diagnostic_codes(),
+                BTreeMap::from([(expected.into(), 1)]),
+                "{spelling}: {:?}",
+                verified.findings
+            );
+        }
     }
 
     #[tokio::test]

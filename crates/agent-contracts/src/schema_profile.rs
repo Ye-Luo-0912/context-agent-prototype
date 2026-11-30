@@ -1131,7 +1131,7 @@ fn lossless_number_expectation() -> &'static str {
 /// spellings are stored as binary64, so they are their own value; integer
 /// spellings are exact and must stay within ±[`MAX_BINARY64_INTEGER`] so
 /// their canonical bytes cannot collide with a different argument.
-fn number_in_binary64_domain(number: &Number) -> bool {
+pub(crate) fn number_in_binary64_domain(number: &Number) -> bool {
     if number.is_f64() {
         return true;
     }
