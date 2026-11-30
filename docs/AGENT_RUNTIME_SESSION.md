@@ -18,7 +18,9 @@
 
 手写配方放在 `recipes`，同名配方优先采用手写定义。显式设置可以通过 `"discover_project_recipes": true` 加入当前项目的自动配方。对于早期默认配置，完整匹配旧生成模板的条目会参与刷新。设置 `"discover_project_recipes": false` 可固定当前手写表。配置进程常驻授权时采用固定表，使批准的命令范围保持可核对。
 
-标准库 `unittest` 发现检查 `tests/test*.py` 和项目根的同类文件。配方执行经 `verify.run` 的 Core 审批，要求至少执行一个未跳过的测试。Windows 受限运行暂存 CPython 解释器及标准库，第三方依赖可通过手写验证配方声明。
+标准库 `unittest` 覆盖项目根和 `tests/` 两个常见入口。同名测试文件可分别运行，已被根发现纳入的包不会重复执行。配方经过 `verify.run` 的 Core 审批，要求至少执行一个未跳过的测试。Windows 受限运行暂存 CPython 解释器及标准库，第三方依赖可通过手写验证配方声明。内置 CTest 配方遇到零用例会返回非零。运行器报告全跳过时，回执保留原进程退出码并注明实际执行零项。
+
+直接点名时可把多项配方写进同一句指令，例如“运行 `python.unittest` 和 `cmake.ctest`”。可识别的条件项会显示为待确认，补充项仍可独立查看。桌面“验收”页通过 `work.task_verification` 读取所选任务的检查状态、源码摘要、运行器报告的计数和原始输出。回执会标出源码变化或未核对。
 
 ### 显式操作员设置
 
@@ -56,9 +58,12 @@ agent-host --workdir D:/work/project --sessions-root D:/agent-state --search-ses
 
 加 `--jsonl` 可读取 `delivery`、`latest_turn`、`answer.source` 和 `continuation`。输出截断显示 `model_output_limit`，已识别的模型协议格式错误显示 `model_output_format`。存在未结算用量、未确认副作用或预算阻碍时，先按审阅提示检查。给出的续跑命令保留本次使用的显式 `--settings`，实际启动仍核验原 Task 的恢复条件。
 
-审阅列出保留窗口中当前 Task 最近的失败回合。用精确的回合 ID 导出供自我迭代使用的样本。
+审阅首屏列出当前 Task 最近的失败回合。长任务可分页查询，也可以按回合 ID 定位和导出。分页游标绑定查询时的检查点。会话继续推进后，需要从第一页重新查询。缺页、断链或超出查询范围时，精确查找会报告待确认。
 
 ```text
+agent-session --session=review --review --failures --jsonl
+agent-session --session=review --review --failures --failures-after=<next_after> --jsonl
+agent-session --session=review --review --turn=<失败回合ID> --jsonl
 agent-session --session=review --review --turn=<失败回合ID> --export-failure=D:/agent-learning/sample
 ```
 

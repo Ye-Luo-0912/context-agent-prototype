@@ -6,15 +6,16 @@ use std::path::{Path, PathBuf};
 use agent_contracts::{
     ArtifactLocator, ContentDigest, DirectiveSource, ModelAttempt, ModelAttemptAccounting,
     ModelAttemptState, ModelCallRole, ModelUsage, OperationId, RuntimeEvent, RuntimeEventEnvelope,
-    RuntimeFailureClass, TurnId, UsageIdentity, VerificationProbe,
+    RuntimeFailureClass, SuiteCounts, SuiteEvidence, TurnId, UsageIdentity, VerificationProbe,
 };
 use anyhow::{Context, bail, ensure};
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use super::failure_history::{FailureReviewBasis, locate_failure};
 use super::{
     FailedTurn, HistoryCoverage, NamedSession, Position, TaskWorkspaceScope, exact_reuse_of_source,
-    invalidates_source, label, select_task, trace_lineage, verification_exit,
+    invalidates_source, label, verification_exit, verification_passed,
 };
 
 const SCHEMA: &str = "agent.session.failed_turn.v1";
@@ -56,6 +57,10 @@ struct VerificationReceipt {
     directive: Option<DirectiveSource>,
     passed: bool,
     exit_code: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reported_counts: Option<SuiteCounts>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reported_selection: Option<String>,
     source_digest: Option<ContentDigest>,
     capture: Option<String>,
 }
@@ -196,57 +201,34 @@ impl UsageCoverage {
     }
 }
 
-/// Export through the same verified checkpoint and history bounds as review.
+/// Export a failure reached through the named session's verified checkpoint.
 pub async fn export_failure(
     session: &NamedSession,
     scope: TaskWorkspaceScope,
     turn_id: TurnId,
     destination: &Path,
 ) -> anyhow::Result<FailureExport> {
-    let plan = session.plan_with_scope(false, scope).await?;
-    let checkpoint = plan
-        .checkpoint
-        .as_ref()
-        .context("session has no verified checkpoint")?;
-    let task_id = select_task(checkpoint)
-        .context("verified checkpoint contains no task")?
-        .id;
-    let position = Position {
-        run_id: checkpoint.run_metadata.run_id,
-        sequence: checkpoint.event_cover_seq,
-    };
-    let state = plan
-        .binding()
-        .map_or(&session.state_dir, |binding| &binding.state_root)
-        .clone();
-    let workspace = plan
-        .binding()
-        .map_or(&session.project, |binding| &binding.workspace_root)
-        .clone();
+    let basis = FailureReviewBasis::open(session, scope).await?;
     let protected = [
         session.project.clone(),
         session.state_dir.clone(),
-        workspace,
-        state.clone(),
+        basis.workspace.clone(),
+        basis.state.clone(),
     ];
     let destination = destination.to_owned();
     tokio::task::spawn_blocking(move || {
-        let (segments, history) = trace_lineage(&state, position);
-        let mut selected = segments.iter().flat_map(|rows| {
-            rows.iter().enumerate().filter_map(|(index, row)| {
-                FailedTurn::from_event(row, task_id)
-                    .filter(|failure| failure.turn_id == turn_id)
-                    .map(|failure| (failure, &rows[..index]))
-            })
-        });
-        let (terminal, events) = selected.next().context(
-            "turn is not a verified failure of the reviewed Task in retained review history",
-        )?;
-        ensure!(
-            selected.next().is_none(),
-            "failed turn identity is ambiguous"
-        );
-        let sample = project_failure(terminal, events, history)?;
+        let (found, history) = locate_failure(&basis, turn_id)?;
+        let found = found.with_context(|| {
+            if history == HistoryCoverage::Complete {
+                "turn is not a verified failure of the reviewed Task".to_owned()
+            } else {
+                format!(
+                    "failed turn could not be confirmed; review history is {}",
+                    label(history)
+                )
+            }
+        })?;
+        let sample = project_failure(found.terminal, &found.events, found.history)?;
         publish_sample(&sample, &destination, &protected)
     })
     .await
@@ -424,12 +406,16 @@ fn project_failure(
                             (locator.owner() == "process" && locator.run_id() == position.run_id)
                                 .then(|| locator.to_string())
                         });
+                        let runner_evidence =
+                            SuiteEvidence::read(&recipe.recipe_id, &output.model_content);
                         receipts.push(VerificationReceipt {
                             position,
                             recipe: recipe.clone(),
                             directive: directive.clone(),
-                            passed: output.ok,
+                            passed: verification_passed(output, &runner_evidence),
                             exit_code,
+                            reported_counts: runner_evidence.reported_counts,
+                            reported_selection: runner_evidence.reported_selection,
                             source_digest: digest,
                             capture,
                         });

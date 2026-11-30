@@ -1752,17 +1752,33 @@
                     </DockPanel>
                 </Grid>
             </TabItem>
-<TabItem Header="验收">
+            <TabItem Header="验收">
                 <ScrollViewer>
-                    <StackPanel Margin="12" Spacing="8">
-                        <TextBlock Text="验收回执" FontSize="12" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextSecondary}" />
-                        <TextBlock Text="宿主未报告验收结果（unavailable）——契约没有验收项字段，本机不推断"
-                                   FontSize="10.5" Foreground="{StaticResource TextMuted}"
+                    <StackPanel Margin="12" Spacing="9">
+                        <Button Content="刷新验收回执" Click="OnRefreshVerificationClick" />
+                        <TextBlock Text="{Binding VerificationStatus}" Foreground="{StaticResource TextMuted}"
                                    TextWrapping="Wrap" />
-                        <TextBlock Text="验收需要：检查项名称、通过/失败、命令与原始输出。字段到位后此页直接绑定。"
-                                   FontSize="10" Foreground="{StaticResource TextMuted}"
-                                   TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding VerificationRows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Spacing="3" Margin="0,0,0,13">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Revision}" FontSize="11"
+                                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Result}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Role}" />
+                                        <TextBlock Text="{Binding CountText}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Selection}" IsVisible="{Binding HasSelection}"
+                                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Source}" Foreground="{StaticResource TextMuted}" />
+                                        <TextBlock Text="{Binding SourceDigest}" IsVisible="{Binding HasSourceDigest}"
+                                                   FontSize="10" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                                        <Button Content="查看原始输出" IsVisible="{Binding HasArtifact}"
+                                                Click="OnVerificationArtifactClick" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

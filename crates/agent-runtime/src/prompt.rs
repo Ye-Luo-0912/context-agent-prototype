@@ -805,10 +805,13 @@ pub(crate) fn latest_reported_suite<'a>(
         if output.tool_name == "verify.run"
             && let Some(probe) = facts.verification_probe()
             && scope.is_none_or(|view| {
-                view.requested_recipes().next().is_none()
-                    || view.requested_recipes().any(|row| {
+                if view.requested_recipes().next().is_some() {
+                    view.requested_recipes().any(|row| {
                         row.recipe_id == probe.recipe_id && row.revision == probe.recipe_revision
                     })
+                } else {
+                    !view.has_deferred_recipe_scope()
+                }
             })
             && facts.verification_source_digest().is_some()
             && facts
@@ -4034,6 +4037,8 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
         format!(
             "TASK VERIFICATION requested_covered={covered}/{requested} requested_failed={failed}. Use requested checks for their stated scope. Supplementary checks can inform your investigation.\n"
         )
+    } else if view.criteria.is_empty() && view.has_deferred_recipe_scope() {
+        "TASK VERIFICATION requested_covered=0/0 requested_failed=0.\n".to_owned()
     } else if view.criteria.is_empty() {
         "TASK VERIFICATION coverage=unbound. Match each recipe to the current request. Check preserved behavior against pre-edit source.\n".to_owned()
     } else {
@@ -4052,6 +4057,22 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
             view.criteria.len()
         )
     };
+    if view
+        .recipes
+        .iter()
+        .any(|row| row.role == RecipeVerificationRole::Conditional)
+    {
+        text.push_str(
+            "Conditional checks need an applicable condition from the current instruction.\n",
+        );
+    }
+    if view
+        .recipes
+        .iter()
+        .any(|row| row.role == RecipeVerificationRole::Withdrawn)
+    {
+        text.push_str("Withdrawn checks are outside the current requested scope.\n");
+    }
     let criteria = view.criteria.iter().map(|row| {
         format!(
             "Required #{} {}={}\n",
@@ -4115,10 +4136,11 @@ fn current_ordinary_recipe_pass(progress: &TaskProgressView) -> bool {
             if let Some(first) = requested.next() {
                 first.state == State::Current && requested.all(|row| row.state == State::Current)
             } else {
-                scope
-                    .recipes
-                    .iter()
-                    .any(|row| row.role == Role::Unbound && row.state == State::Current)
+                !scope.has_deferred_recipe_scope()
+                    && scope
+                        .recipes
+                        .iter()
+                        .any(|row| row.role == Role::Unbound && row.state == State::Current)
             }
         })
 }
@@ -4137,6 +4159,9 @@ pub(crate) fn ordinary_exact_receipt_recipe(
     if let Some(first) = requested.next() {
         return (first.current_exact_pass && requested.all(|row| row.current_exact_pass))
             .then_some(first);
+    }
+    if scope.has_deferred_recipe_scope() {
+        return None;
     }
     let mut unbound = scope
         .recipes
@@ -4332,10 +4357,12 @@ fn progress_header(progress: &TaskProgressView) -> String {
                             scope.criteria.is_empty()
                                 && if requested_scope {
                                     scope.requested_recipes().any(|row| row.state != agent_contracts::VerificationProgressState::Current)
-                                } else {
+                                } else if !scope.has_deferred_recipe_scope() {
                                     scope.recipes.iter().any(|row| {
                                         row.state == agent_contracts::VerificationProgressState::Stale
                                     })
+                                } else {
+                                    false
                                 }
                         }))));
         let check_guidance = if coverage_review {

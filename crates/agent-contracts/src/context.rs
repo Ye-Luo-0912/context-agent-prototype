@@ -1689,6 +1689,8 @@ pub enum RecipeVerificationRole {
     Unbound,
     Requested,
     Supplementary,
+    Conditional,
+    Withdrawn,
 }
 
 impl RecipeVerificationRole {
@@ -1701,6 +1703,8 @@ impl RecipeVerificationRole {
             Self::Unbound => "unbound",
             Self::Requested => "requested",
             Self::Supplementary => "supplementary",
+            Self::Conditional => "conditional",
+            Self::Withdrawn => "withdrawn",
         }
     }
 }
@@ -1732,6 +1736,15 @@ impl TaskVerificationView {
         self.recipes
             .iter()
             .filter(|row| row.role == RecipeVerificationRole::Requested)
+    }
+
+    pub fn has_deferred_recipe_scope(&self) -> bool {
+        self.recipes.iter().any(|row| {
+            matches!(
+                row.role,
+                RecipeVerificationRole::Conditional | RecipeVerificationRole::Withdrawn
+            )
+        })
     }
 }
 

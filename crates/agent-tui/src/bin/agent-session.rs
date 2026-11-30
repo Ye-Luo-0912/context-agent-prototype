@@ -45,6 +45,11 @@ enum DeliveryCommand {
     CheckAcceptance(std::path::PathBuf),
 }
 
+enum FailureReview {
+    Page(Option<String>),
+    Turn(TurnId, Option<std::path::PathBuf>),
+}
+
 struct SessionOptions {
     settings: Option<std::path::PathBuf>,
     goal: Option<String>,
@@ -53,7 +58,7 @@ struct SessionOptions {
     jsonl: bool,
     check_only: bool,
     review: bool,
-    failure_export: Option<(TurnId, std::path::PathBuf)>,
+    failure_review: Option<FailureReview>,
     session: Option<String>,
     isolated: bool,
     list_sessions: bool,
@@ -76,6 +81,8 @@ impl SessionOptions {
         let mut review = false;
         let mut export_failure = None;
         let mut selected_turn = None;
+        let mut list_failures = false;
+        let mut failures_after = None;
         let mut session = None;
         let mut isolated = false;
         let mut list_sessions = false;
@@ -106,6 +113,15 @@ impl SessionOptions {
                 check_only = true;
             } else if arg == "--review" && !review {
                 review = true;
+            } else if arg == "--failures" && !list_failures {
+                list_failures = true;
+            } else if let Some(after) = arg.strip_prefix("--failures-after=") {
+                if after.is_empty()
+                    || after.len() > 160
+                    || failures_after.replace(after.to_owned()).is_some()
+                {
+                    bail!("pass one failed-turn history cursor");
+                }
             } else if let Some(path) = arg.strip_prefix("--export-failure=") {
                 if path.is_empty()
                     || export_failure
@@ -203,10 +219,15 @@ impl SessionOptions {
         if instruction_entry && check_only {
             bail!("--check-settings does not take an instruction");
         }
-        let failure_export = match (selected_turn, export_failure) {
-            (None, None) => None,
-            (Some(turn), Some(path)) if review => Some((turn, path)),
-            _ => bail!("use --review --turn=<failed ID> --export-failure=<new directory> together"),
+        let failure_review = match (list_failures, selected_turn, export_failure) {
+            (false, None, None) if failures_after.is_none() => None,
+            (true, None, None) if review => Some(FailureReview::Page(failures_after)),
+            (false, Some(turn), path) if review && failures_after.is_none() => {
+                Some(FailureReview::Turn(turn, path))
+            }
+            _ => bail!(
+                "use --review with --failures [--failures-after=<cursor>] or --turn=<ID> [--export-failure=<new directory>]"
+            ),
         };
         if review
             && (session.is_none()
@@ -222,7 +243,7 @@ impl SessionOptions {
                 || delivery.is_some())
         {
             bail!(
-                "--review requires an existing named session and only accepts settings, JSONL or failure export options"
+                "--review requires an existing named session and accepts settings, JSONL or failed-turn options"
             );
         }
         if (list_sessions || search_sessions.is_some())
@@ -305,7 +326,7 @@ impl SessionOptions {
             jsonl,
             check_only,
             review,
-            failure_export,
+            failure_review,
             session: session.or_else(|| instruction_entry.then(new_session_name)),
             isolated,
             list_sessions,
@@ -1273,7 +1294,7 @@ fn main() -> anyhow::Result<()> {
             "Use --session=<name> --review [--jsonl] to inspect the latest task and read its committed answer offline."
         );
         println!(
-            "Add --turn=<listed failed ID> --export-failure=<new absolute directory> to export a learning input."
+            "Add --failures [--failures-after=<cursor>] to page through earlier failures or --turn=<failed ID> to find one. Add --export-failure=<new absolute directory> to a selected turn to export a learning input."
         );
         return Ok(());
     }
@@ -1336,14 +1357,39 @@ fn main() -> anyhow::Result<()> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
-        if let Some((turn, destination)) = &options.failure_export {
-            let receipt = runtime.block_on(async {
+        if let Some(query) = options.failure_review {
+            runtime.block_on(async {
                 let named =
                     NamedSession::inspect(&settings.workspace, &settings.state_dir, name).await?;
-                agent_compose::sessions::review::export_failure(&named, scope, *turn, destination)
-                    .await
+                let (after, turn) = match query {
+                    FailureReview::Page(after) => (after, None),
+                    FailureReview::Turn(turn, None) => (None, Some(turn)),
+                    FailureReview::Turn(turn, Some(destination)) => {
+                        let receipt = agent_compose::sessions::review::export_failure(
+                            &named,
+                            scope,
+                            turn,
+                            &destination,
+                        )
+                        .await?;
+                        println!("{}", serde_json::to_string(&receipt)?);
+                        return Ok::<_, anyhow::Error>(());
+                    }
+                };
+                let page = agent_compose::sessions::review::read_failure_history(
+                    &named,
+                    scope,
+                    after.as_deref(),
+                    turn,
+                )
+                .await?;
+                if options.jsonl {
+                    println!("{}", serde_json::to_string(&page)?);
+                } else {
+                    print!("{}", page.text());
+                }
+                Ok(())
             })?;
-            println!("{}", serde_json::to_string(&receipt)?);
             return Ok(());
         }
         let mut report = runtime.block_on(async {
@@ -1551,11 +1597,17 @@ mod tests {
             export.clone(),
         ])
         .unwrap();
-        assert_eq!(options.failure_export, Some((turn, "out".into())));
+        assert!(
+            matches!(options.failure_review, Some(FailureReview::Turn(id, Some(path)))
+            if id == turn && path == std::path::Path::new("out"))
+        );
         assert!(
             SessionOptions::parse(&[session.clone(), selector.clone(), export.clone()]).is_err()
         );
-        assert!(SessionOptions::parse(&[session.clone(), review.clone(), selector]).is_err());
+        let options = SessionOptions::parse(&[session.clone(), review.clone(), selector]).unwrap();
+        assert!(
+            matches!(options.failure_review, Some(FailureReview::Turn(id, None)) if id == turn)
+        );
         assert!(SessionOptions::parse(&[session, review, export]).is_err());
     }
 

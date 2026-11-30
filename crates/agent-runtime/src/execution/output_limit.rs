@@ -234,6 +234,8 @@ mod tests {
             recipe_provenance: None,
             observation_window_ms: Some((1, 2)),
             recipe_observation: Some(Box::new(VerificationRecipeObservation {
+                reported_counts: None,
+                reported_selection: None,
                 probe: VerificationProbe {
                     recipe_id: "billing".into(),
                     recipe_revision: "1".into(),

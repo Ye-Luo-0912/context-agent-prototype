@@ -1,10 +1,113 @@
-use agent_contracts::RecipeVerificationRole::{self, Requested, Supplementary, Unbound};
+use std::collections::BTreeMap;
 
-/// Bind an exact registered identifier in a direct instruction or explicit
-/// role statement. Other language stays available in the original directive.
-pub(super) fn recipe_role(directive: &str, id: &str) -> RecipeVerificationRole {
-    let mut run = false;
-    let mut label = None;
+use agent_contracts::RecipeVerificationRole::{
+    self, Conditional, Requested, Supplementary, Unbound, Withdrawn,
+};
+use agent_contracts::{UserDirectiveView, VerificationProbe};
+
+const CHECK: &[&str] = &[
+    "verify with ",
+    "execute ",
+    "rerun ",
+    "verify ",
+    "check ",
+    "run ",
+    "运行",
+    "执行",
+    "验证",
+    "重跑",
+];
+const WITHDRAW: &[&str] = &[
+    "do not rerun ",
+    "do not execute ",
+    "do not verify ",
+    "do not check ",
+    "do not run ",
+    "don't run ",
+    "skip ",
+    "drop ",
+    "withdraw ",
+    "不再运行",
+    "不要运行",
+    "无需运行",
+    "不要执行",
+    "撤回",
+    "跳过",
+    "取消",
+];
+
+/// Project exact catalog names from the applied user directive. An explicit
+/// withdrawal edits the preceding named list using the retained user sources.
+pub(super) fn recipe_roles<'a>(
+    directive: &str,
+    prior: &[UserDirectiveView],
+    probes: &'a [VerificationProbe],
+) -> BTreeMap<&'a str, RecipeVerificationRole> {
+    let mut roles = directive_roles(directive, probes);
+    if roles.values().any(|role| *role == Withdrawn) {
+        for row in prior.iter().rev() {
+            let earlier = directive_roles(&row.content, probes);
+            let is_correction = earlier.values().any(|role| *role == Withdrawn);
+            for (id, role) in earlier {
+                roles.entry(id).or_insert(role);
+            }
+            if !is_correction {
+                break;
+            }
+        }
+    }
+    roles.retain(|_, role| *role != Unbound);
+    roles
+}
+
+#[derive(Default)]
+struct Mentions {
+    run: bool,
+    conditional: bool,
+    label: Option<RecipeVerificationRole>,
+    conflicting_labels: bool,
+}
+
+#[derive(Clone, Copy)]
+enum Mention {
+    Run,
+    Conditional,
+    Label(RecipeVerificationRole),
+}
+
+impl Mentions {
+    fn observe(&mut self, mention: Mention) {
+        match mention {
+            Mention::Run => self.run = true,
+            Mention::Conditional => self.conditional = true,
+            Mention::Label(Withdrawn) => self.label = Some(Withdrawn),
+            Mention::Label(role) if self.label != Some(Withdrawn) => {
+                self.conflicting_labels |= self.label.is_some_and(|prior| prior != role);
+                self.label = Some(role);
+            }
+            Mention::Label(_) => {}
+        }
+    }
+
+    fn role(self) -> RecipeVerificationRole {
+        if self.conflicting_labels && self.label != Some(Withdrawn) {
+            return Unbound;
+        }
+        self.label.unwrap_or(if self.run {
+            Requested
+        } else if self.conditional {
+            Conditional
+        } else {
+            Unbound
+        })
+    }
+}
+
+fn directive_roles<'a>(
+    directive: &str,
+    probes: &'a [VerificationProbe],
+) -> BTreeMap<&'a str, RecipeVerificationRole> {
+    let mut mentions = BTreeMap::<&str, Mentions>::new();
     let mut start = 0;
     for (end, c) in directive.char_indices().chain([(directive.len(), '\n')]) {
         if !matches!(c, '\n' | ';' | '；' | '。' | '！' | '?' | '？' | '!')
@@ -16,173 +119,341 @@ pub(super) fn recipe_role(directive: &str, id: &str) -> RecipeVerificationRole {
         {
             continue;
         }
-        match statement_role(&directive[start..end], id) {
-            Some(Mention::Run) => run = true,
-            Some(Mention::Label(role)) => {
-                if label.is_some_and(|previous| previous != role) {
-                    return Unbound;
-                }
-                label = Some(role);
+        if let Some((ids, mention)) = statement_roles(&directive[start..end], probes) {
+            for id in ids {
+                mentions.entry(id).or_default().observe(mention);
             }
-            None => {}
         }
         start = end + c.len_utf8();
     }
-    label.unwrap_or(if run { Requested } else { Unbound })
+    mentions
+        .into_iter()
+        .map(|(id, found)| (id, found.role()))
+        .collect()
 }
 
-enum Mention {
-    Run,
-    Label(RecipeVerificationRole),
+fn strip_any<'a>(text: &'a str, prefixes: &[&str]) -> Option<&'a str> {
+    prefixes.iter().find_map(|prefix| {
+        let lead = text.get(..prefix.len())?;
+        lead.eq_ignore_ascii_case(prefix)
+            .then(|| text[prefix.len()..].trim_start())
+    })
 }
 
-fn statement_role(statement: &str, id: &str) -> Option<Mention> {
-    let statement = statement.trim();
-    let statement = statement
-        .strip_prefix("请")
-        .unwrap_or(statement)
-        .trim_start();
-    for (index, _) in statement.match_indices(id) {
-        let (left, right) = (&statement[..index], &statement[index + id.len()..]);
-        let continues_id =
-            |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '/');
-        if left.chars().next_back().is_some_and(continues_id)
-            || right.chars().next().is_some_and(continues_id)
-        {
-            continue;
-        }
-        let prefix = left
-            .trim_end_matches(['`', '"', '\''])
-            .trim()
-            .to_ascii_lowercase();
-        let suffix = right
-            .trim_start_matches(['`', '"', '\''])
-            .trim()
-            .to_ascii_lowercase();
-        if [
-            "next phase",
-            "next stage",
-            "in a later",
-            "下一阶段",
-            "下阶段",
-        ]
-        .iter()
-        .any(|text| suffix.contains(text))
-        {
-            continue;
-        }
-        let imperative = matches!(
-            prefix.strip_prefix("please ").unwrap_or(&prefix),
-            "check"
-                | "run"
-                | "execute"
-                | "rerun"
-                | "verify"
-                | "verify with"
-                | "运行"
-                | "执行"
-                | "验证"
-                | "重跑"
-        );
-        let explicit =
-            imperative || prefix.is_empty() || matches!(prefix.as_str(), "use" | "以" | "用");
-        let label = [
-            "is a ", "is an ", "is the ", "is ", "as a ", "as an ", "as the ", "as ", "(",
-        ]
-        .iter()
-        .find_map(|lead| suffix.strip_prefix(lead))
-        .unwrap_or(&suffix)
-        .split(|c: char| c.is_whitespace() || matches!(c, ')' | ','))
-        .next();
-        if explicit {
-            if matches!(label, Some("supplementary" | "optional"))
-                || [
-                    "作为补充",
-                    "是补充",
-                    "作为辅助",
-                    "仅供参考",
-                    "只作补充",
-                    "为补充",
-                ]
-                .iter()
-                .any(|text| suffix.starts_with(text))
-            {
-                return Some(Mention::Label(Supplementary));
-            }
-            if matches!(label, Some("required" | "primary" | "mandatory"))
-                || ["作为主验收", "是主验收", "为主验收", "作为必需", "必须通过"]
-                    .iter()
-                    .any(|text| suffix.starts_with(text))
-            {
-                return Some(Mention::Label(Requested));
-            }
-        }
-        if imperative
-            && !["if ", "and ", "or ", ",", "，", "、", "和", "或"]
-                .iter()
-                .any(|lead| suffix.starts_with(lead))
-            && ![
-                " if ",
-                " for example",
-                "optionally",
-                "supplementary",
-                "optional",
-                "如需",
-                "可选",
-                "补充",
-            ]
+fn guarded(text: &str) -> bool {
+    text.split(|c: char| !c.is_ascii_alphabetic()).any(|word| {
+        ["if", "unless", "when", "whenever", "provided", "assuming"]
             .iter()
-            .any(|text| suffix.contains(text))
-        {
-            return Some(Mention::Run);
-        }
+            .any(|guard| word.eq_ignore_ascii_case(guard))
+    }) || [
+        "如果",
+        "假如",
+        "若",
+        "如需",
+        "仅当",
+        "除非",
+        "视情况",
+        "的情况下",
+        "时才",
+    ]
+    .iter()
+    .any(|guard| text.contains(guard))
+}
+
+fn label(text: &str) -> Option<RecipeVerificationRole> {
+    let normalized = text.to_ascii_lowercase();
+    let role = strip_any(
+        &normalized,
+        &[
+            "is a ", "is an ", "is the ", "is ", "as a ", "as an ", "as the ", "as ", "(",
+        ],
+    )
+    .unwrap_or(&normalized);
+    let word = role
+        .split(|c: char| c.is_whitespace() || matches!(c, ')' | ','))
+        .next()?;
+    if matches!(word, "supplementary" | "optional")
+        || strip_any(
+            role,
+            &[
+                "作为补充",
+                "是补充",
+                "作为辅助",
+                "仅供参考",
+                "只作补充",
+                "为补充",
+            ],
+        )
+        .is_some()
+    {
+        Some(Supplementary)
+    } else if matches!(word, "required" | "primary" | "mandatory")
+        || strip_any(
+            role,
+            &["作为主验收", "是主验收", "为主验收", "作为必需", "必须通过"],
+        )
+        .is_some()
+    {
+        Some(Requested)
+    } else {
+        None
     }
-    None
+}
+
+fn recipe_start<'a, 'b>(
+    text: &'a str,
+    probes: &'b [VerificationProbe],
+) -> Option<(&'b str, &'a str)> {
+    let quote = text
+        .chars()
+        .next()
+        .filter(|c| matches!(c, '"' | '\'' | '\u{0060}'));
+    let body = quote.map_or(text, |c| &text[c.len_utf8()..]);
+    probes.iter().find_map(|probe| {
+        let id = probe.recipe_id.as_str();
+        let tail = body.strip_prefix(id)?;
+        if let Some(quote) = quote {
+            Some((id, tail.strip_prefix(quote)?))
+        } else {
+            let continues_id =
+                |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '/' | ':');
+            (!tail.chars().next().is_some_and(continues_id)).then_some((id, tail))
+        }
+    })
+}
+
+fn separator(text: &str) -> Option<(&str, bool)> {
+    let list = strip_any(text, &[",", "，", "、"]).unwrap_or(text);
+    if let Some(tail) = strip_any(list, &["or ", "或者", "或"]) {
+        Some((tail, true))
+    } else {
+        strip_any(
+            list,
+            &[
+                "and then ",
+                "and ",
+                "then ",
+                "以及",
+                "然后",
+                "并且",
+                "和",
+                "与",
+                "及",
+                "并",
+            ],
+        )
+        .or_else(|| (list != text).then_some(list))
+        .map(|tail| (tail, false))
+    }
+}
+
+fn statement_roles<'a>(
+    text: &str,
+    probes: &'a [VerificationProbe],
+) -> Option<(Vec<&'a str>, Mention)> {
+    let text = text.trim();
+    // English and Chinese guards may precede a comma. Some Chinese phrases
+    // also directly qualify the following command.
+    let (text, guarded_prefix) = text
+        .split_once([',', '，'])
+        .filter(|(prefix, _)| {
+            strip_any(
+                prefix,
+                &[
+                    "only if ",
+                    "if ",
+                    "unless ",
+                    "when ",
+                    "whenever ",
+                    "assuming ",
+                    "provided ",
+                    "如果",
+                    "假如",
+                    "若",
+                    "如需",
+                    "仅当",
+                    "除非",
+                    "视情况",
+                ],
+            )
+            .is_some()
+        })
+        .map_or_else(
+            || {
+                strip_any(text, &["如需", "如有必要", "视情况"])
+                    .map_or((text, false), |rest| (rest, true))
+            },
+            |(_, rest)| (rest.trim_start(), true),
+        );
+    let text = strip_any(text, &["please ", "请", "instead ", "only ", "仅"]).unwrap_or(text);
+    let withdraw = strip_any(text, WITHDRAW);
+    let check = strip_any(text, CHECK);
+    let label_command = strip_any(text, &["use ", "以", "用"]);
+    let (first, mut tail) =
+        recipe_start(withdraw.or(check).or(label_command).unwrap_or(text), probes)?;
+    let mut ids = vec![first];
+    let mut alternative = false;
+    while let Some((rest, is_alternative)) = separator(tail.trim_start()) {
+        alternative |= is_alternative;
+        let rest = strip_any(rest, CHECK).unwrap_or(rest);
+        let Some((id, remaining)) = recipe_start(rest, probes) else {
+            break;
+        };
+        ids.push(id);
+        tail = remaining;
+    }
+    let suffix = tail.trim_start();
+    let suffix_lower = suffix.to_ascii_lowercase();
+    if [
+        "next phase",
+        "next stage",
+        "in a later",
+        "下一阶段",
+        "下阶段",
+        "for example",
+    ]
+    .iter()
+    .any(|marker| suffix_lower.contains(marker))
+    {
+        return None;
+    }
+    let role = label(suffix);
+    if check.is_none() && withdraw.is_none() && role.is_none() {
+        return None;
+    }
+    let mention = if guarded_prefix || guarded(suffix) || alternative {
+        Mention::Conditional
+    } else if withdraw.is_some() {
+        Mention::Label(Withdrawn)
+    } else if let Some(role) = role {
+        Mention::Label(role)
+    } else if ["optionally", "supplementary", "optional", "可选", "补充"]
+        .iter()
+        .any(|marker| suffix_lower.contains(marker))
+    {
+        Mention::Label(Supplementary)
+    } else {
+        Mention::Run
+    };
+    Some((ids, mention))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use agent_contracts::RuntimeInputId;
 
-    #[test]
-    fn binds_named_checks_from_the_current_user_directive() {
-        for directive in [
-            "Check release.acceptance for the current source. project.smoke is a supplementary check.",
-            "project.smoke is supplementary. Check release.acceptance for the current source.",
-            "请运行`release.acceptance`验收当前源码。project.smoke 作为补充检查。",
-            "The report comes last. `release.acceptance` is the primary check; project.smoke is optional",
-            "Run project.smoke. Run release.acceptance. project.smoke is an optional check.",
-        ] {
-            assert_eq!(recipe_role(directive, "release.acceptance"), Requested);
-            assert_eq!(recipe_role(directive, "project.smoke"), Supplementary);
-            assert_eq!(recipe_role(directive, "release"), Unbound);
-        }
-        assert_eq!(
-            recipe_role(
-                "Run project.smoke. release.acceptance is optional.",
-                "project.smoke"
-            ),
-            Requested
-        );
+    fn catalog() -> [VerificationProbe; 3] {
+        [
+            "release.acceptance",
+            "project.smoke",
+            "rust.integration:observations",
+        ]
+        .map(|id| VerificationProbe {
+            recipe_id: id.into(),
+            recipe_revision: "1".into(),
+            definition_digest: String::new(),
+        })
     }
 
     #[test]
-    fn ambiguous_conditional_or_example_mentions_stay_unbound() {
+    fn binds_named_checks_from_the_current_user_directive() {
+        let probes = catalog();
         for directive in [
-            "Do not run project.smoke.",
+            "Check release.acceptance for the current source. project.smoke is a supplementary check.",
+            "project.smoke is supplementary. Check release.acceptance for the current source.",
+            "请运行\u{0060}release.acceptance\u{0060}验收当前源码。project.smoke 作为补充检查。",
+            "The report comes last. \u{0060}release.acceptance\u{0060} is the primary check; project.smoke is optional",
+            "Run project.smoke. Run release.acceptance. project.smoke is an optional check.",
+        ] {
+            let roles = recipe_roles(directive, &[], &probes);
+            assert_eq!(roles["release.acceptance"], Requested);
+            assert_eq!(roles["project.smoke"], Supplementary);
+        }
+    }
+
+    #[test]
+    fn recognizes_parallel_registered_names_in_both_languages() {
+        let probes = catalog();
+        for directive in [
+            "Run release.acceptance. Run project.smoke. Run rust.integration:observations.",
+            "Please run release.acceptance, project.smoke, and rust.integration:observations.",
+            "Run 'release.acceptance' and run \"project.smoke\", then rust.integration:observations.",
+            "请运行 release.acceptance、project.smoke 以及 rust.integration:observations。",
+            "运行release.acceptance和project.smoke并执行rust.integration:observations。",
+        ] {
+            let roles = recipe_roles(directive, &[], &probes);
+            assert_eq!(roles.len(), 3, "{directive}");
+            assert!(
+                roles.values().all(|role| *role == Requested),
+                "{directive}: {roles:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn preserves_conditions_and_alternatives_without_requesting_them() {
+        let probes = catalog();
+        for directive in [
             "Run project.smoke if useful.",
+            "Run project.smoke unless this is documentation only.",
+            "If useful, run project.smoke.",
+            "Run project.smoke or release.acceptance.",
+            "Run release.acceptance and project.smoke only when the code changes.",
+            "Run project.smoke if useful, then report.",
+            "project.smoke is required if the code changes.",
+            "如果涉及 Python，验证 project.smoke。",
+            "如需运行project.smoke。",
+            "运行 project.smoke，除非只改文档。",
+        ] {
+            let roles = recipe_roles(directive, &[], &probes);
+            assert_eq!(
+                roles.get("project.smoke"),
+                Some(&Conditional),
+                "{directive}"
+            );
+            assert!(
+                roles.values().all(|role| *role == Conditional),
+                "{directive}"
+            );
+        }
+        for directive in [
+            "In the next phase, run project.smoke.",
             "Run project.smoke in the next phase.",
             "For example, check project.smoke.",
             "Check project.smoke.json.",
             "project.smoke is required. project.smoke is optional.",
-            "If useful, run project.smoke.",
-            "Run project.smoke and release.acceptance.",
         ] {
-            assert_eq!(
-                recipe_role(directive, "project.smoke"),
-                Unbound,
+            assert!(
+                recipe_roles(directive, &[], &probes).is_empty(),
                 "{directive}"
             );
         }
+    }
+
+    #[test]
+    fn explicit_withdrawals_apply_to_the_most_recent_named_scope() {
+        let probes = catalog();
+        let prior = [
+            UserDirectiveView {
+                input_id: RuntimeInputId::new(),
+                content: "Run unrelated.".into(),
+            },
+            UserDirectiveView {
+                input_id: RuntimeInputId::new(),
+                content: "Run release.acceptance, project.smoke and rust.integration:observations."
+                    .into(),
+            },
+            UserDirectiveView {
+                input_id: RuntimeInputId::new(),
+                content: "Skip project.smoke.".into(),
+            },
+        ];
+        let roles = recipe_roles("取消 rust.integration:observations。", &prior, &probes);
+        assert_eq!(roles["release.acceptance"], Requested);
+        assert_eq!(roles["project.smoke"], Withdrawn);
+        assert_eq!(roles["rust.integration:observations"], Withdrawn);
+        let roles = recipe_roles("Run project.smoke.", &prior, &probes);
+        assert_eq!(roles, BTreeMap::from([("project.smoke", Requested)]));
     }
 }

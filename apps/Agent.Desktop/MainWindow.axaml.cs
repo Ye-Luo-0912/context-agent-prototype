@@ -711,6 +711,23 @@ public partial class MainWindow : Window
         ShowToast(await viewModel.LoadArtifactAsync(row));
     }
 
+    private async void OnRefreshVerificationClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel viewModel)
+        {
+            await viewModel.RefreshVerificationAsync();
+        }
+    }
+
+    private async void OnVerificationArtifactClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: VerificationRow row }
+            && DataContext is MainWindowViewModel viewModel)
+        {
+            await viewModel.OpenVerificationArtifactAsync(row);
+        }
+    }
+
     /// <summary>打开全局搜索面板并聚焦输入框。</summary>
     private void OnOpenGlobalSearchClick(object? sender, RoutedEventArgs e) => OpenGlobalSearch();
 

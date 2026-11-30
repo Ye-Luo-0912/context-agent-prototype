@@ -693,18 +693,28 @@ const MAX_EDIT_ATTEMPTS: usize = 8;
 const MAX_DIRECTIVE_LOADED_TOOLS: usize = MAX_MODEL_TOOL_CALLS_PER_ROUND;
 
 impl ActiveTurn {
-    fn verification_directive(&self, task: &crate::task::TaskRecord) -> &str {
+    fn verification_directives(
+        &self,
+        task: &crate::task::TaskRecord,
+    ) -> (&str, &[agent_contracts::UserDirectiveView]) {
         // A control-only "continue" can retain the current user instruction.
         // The maintenance lane already resolved and checked its full body.
-        task.current_directive
+        let retained = task
+            .current_directive
             .as_ref()
             .and_then(|directive| directive.input.input_id)
             .and_then(|id| {
                 self.prior_user_directives
                     .iter()
-                    .find(|row| row.input_id == id)
-            })
-            .map_or(&self.turn_frame.user_message, |row| row.content.as_str())
+                    .position(|row| row.input_id == id)
+            });
+        match retained {
+            Some(index) => (
+                &self.prior_user_directives[index].content,
+                &self.prior_user_directives[..index],
+            ),
+            None => (&self.turn_frame.user_message, &self.prior_user_directives),
+        }
     }
 
     /// Whether `call` repeats a deterministic edit refusal whose target

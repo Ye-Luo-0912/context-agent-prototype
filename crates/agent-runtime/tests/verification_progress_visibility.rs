@@ -243,6 +243,72 @@ fn verification_row(request: &ModelRequest) -> &str {
 const TRUSTED_CHECK: &str = "fixture.trusted-check";
 
 #[tokio::test]
+async fn named_scope_reaches_model_after_withdrawal_continuation_and_conditional_change() {
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = Arc::new(agent_workspace::Workspace::open(dir.path()).await.unwrap());
+    let recipes = ["release.acceptance", "project.smoke"]
+        .into_iter()
+        .map(|id| {
+            tool_runtime::VerificationRecipe::new(
+                id,
+                "Named scope visibility fixture",
+                "1",
+                vec!["unused-fixture-executable".into()],
+            )
+            .unwrap()
+        })
+        .collect();
+    let tools = Arc::new(
+        tool_runtime::BuiltinToolDispatcher::with_config_and_verification_recipes(
+            (*workspace).clone(),
+            Default::default(),
+            tool_runtime::VerificationRecipes::new(recipes).unwrap(),
+        ),
+    );
+    let model = Arc::new(VisibilityModel::default());
+    let (_, tools_run) = scenario_with_directives(
+        workspace,
+        model.clone(),
+        tools,
+        &[
+            "Run release.acceptance and project.smoke.",
+            "Skip project.smoke.",
+            "继续",
+            "如果改变公共入口，运行 release.acceptance。",
+        ],
+        true,
+    )
+    .await;
+    assert!(tools_run.is_empty());
+
+    let requests = model.requests.lock().unwrap();
+    assert_eq!(requests.len(), 4);
+    let actual: Vec<Vec<&str>> = requests
+        .iter()
+        .map(|request| {
+            request
+                .messages
+                .iter()
+                .filter(|message| message.role == ModelRole::User)
+                .flat_map(|message| message.content.lines())
+                .filter(|line| line.starts_with("Recipe "))
+                .collect()
+        })
+        .collect();
+    let scope = |id: &str, role: &str| {
+        format!("Recipe \"{id}\" @\"1\" not_run scope=\"unbound\" role={role}")
+    };
+    let release = scope("release.acceptance", "requested");
+    let smoke = scope("project.smoke", "requested");
+    let skipped = scope("project.smoke", "withdrawn");
+    let conditional = scope("release.acceptance", "conditional");
+    assert_eq!(actual[0], [smoke.as_str(), release.as_str()]);
+    assert_eq!(actual[1], [release.as_str(), skipped.as_str()]);
+    assert_eq!(actual[2], actual[1]);
+    assert_eq!(actual[3], [conditional.as_str()]);
+}
+
+#[tokio::test]
 async fn discovery_remains_available_after_eight_and_repeated_queries() {
     let dir = tempfile::tempdir().unwrap();
     let workspace = Arc::new(agent_workspace::Workspace::open(dir.path()).await.unwrap());

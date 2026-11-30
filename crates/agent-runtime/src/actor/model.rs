@@ -3495,11 +3495,13 @@ impl RuntimeActor {
             return;
         };
         let task_verification = task.and_then(|task| {
+            let (directive, prior) = turn.verification_directives(task);
             crate::task::project_task_verification(
                 task,
                 &turn.execution,
                 self.services.verification_coverage_declarations(),
-                turn.verification_directive(task),
+                directive,
+                prior,
                 self.services.verification_recipe_probes(),
             )
         });
@@ -3621,14 +3623,17 @@ impl RuntimeActor {
                 .map(|turn| &turn.execution)
                 .unwrap_or(&task.resume);
             if self.round_snapshot().is_none() {
+                let (directive, prior) = self
+                    .state
+                    .turn
+                    .as_ref()
+                    .map_or(("", &[][..]), |turn| turn.verification_directives(task));
                 progress.task_verification = crate::task::project_task_verification(
                     task,
                     execution,
                     self.services.verification_coverage_declarations(),
-                    self.state
-                        .turn
-                        .as_ref()
-                        .map_or("", |turn| turn.verification_directive(task)),
+                    directive,
+                    prior,
                     self.services.verification_recipe_probes(),
                 );
             }

@@ -455,8 +455,13 @@ async fn real_main(args: Args, settings: Option<Settings>) -> anyhow::Result<()>
         maintenance_cache_key,
     )
     .await?;
+    let (discovered_recipes, recipe_issues) =
+        VerificationRecipes::discover_for_profile(workspace.root(), None)?;
+    for issue in recipe_issues {
+        eprintln!("host: verification discovery {issue}");
+    }
     let verification_recipes = Arc::new(
-        VerificationRecipes::discover(&workspace)?
+        discovered_recipes
             .with_cargo_integration_targets(&args.cargo_test_targets)
             .map_err(anyhow::Error::msg)?,
     );
@@ -635,7 +640,9 @@ async fn real_main(args: Args, settings: Option<Settings>) -> anyhow::Result<()>
         provider_profile_digest,
         prompt_cache_mode,
         // 模型身份与窗口上限：只从 provider profile 取，Mock 模式留空（不猜）。
-        model_id: provider_profile.as_ref().map(|profile| profile.model.clone()),
+        model_id: provider_profile
+            .as_ref()
+            .map(|profile| profile.model.clone()),
         model_context_window: provider_profile
             .as_ref()
             .map(|profile| u64::try_from(profile.context_window).unwrap_or(u64::MAX)),

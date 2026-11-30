@@ -8,7 +8,7 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use agent_contracts::{AgentError, AgentResult};
+use agent_contracts::{AgentError, AgentResult, SuiteCounts, SuiteEvidence};
 use agent_workspace::Workspace;
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +34,19 @@ pub struct DeliveryCheckRun {
     pub elapsed_ms: u64,
     pub stdout_tail: String,
     pub stderr_tail: String,
+}
+
+impl DeliveryCheckRun {
+    pub fn reported_test_counts(&self, recipe_id: &str) -> Option<SuiteCounts> {
+        let (first, second) = match recipe_id {
+            "python.unittest" => (&self.stderr_tail, &self.stdout_tail),
+            "cmake.ctest" => (&self.stdout_tail, &self.stderr_tail),
+            _ => return None,
+        };
+        SuiteEvidence::read(recipe_id, first)
+            .reported_counts
+            .or_else(|| SuiteEvidence::read(recipe_id, second).reported_counts)
+    }
 }
 
 /// Run an operator-declared recipe, preserving the configured environment

@@ -760,6 +760,7 @@ public sealed partial class MainWindowViewModel
             if (value)
             {
                 EnsureTranscriptRoomForInspector();
+                RefreshVisibleVerification();
             }
             UiPreferences.Save(value, _inspectorTabIndex, _inspectorWidth, _permissionMode);
         }
@@ -867,6 +868,10 @@ public sealed partial class MainWindowViewModel
                 else if (value == 4 && RefreshContextCommand.CanExecute(null))
                 {
                     RefreshContextCommand.Execute(null);
+                }
+                else if (value == VerificationTab)
+                {
+                    RefreshVisibleVerification();
                 }
             }
         }
@@ -1036,9 +1041,11 @@ public sealed partial class MainWindowViewModel
                 // ordinal, so a detail read still in flight for the previous
                 // selection is retired and can never paint this one's panel.
                 var selection = Interlocked.Increment(ref _selectionSequence);
+                ClearVerification();
                 if (value is not null)
                 {
                     _ = LoadTaskDetailAsync(value.TaskId, selection);
+                    RefreshVisibleVerification();
                 }
             }
         }
@@ -1789,6 +1796,7 @@ public sealed partial class MainWindowViewModel
                 _turnProducedText = false;
                 FlushTurnChanges();
                 AppendLog($"[{envelope.Seq}] 本轮结束（以快照为准）。");
+                RefreshVisibleVerification();
                 break;
             case "turn_cancelled":
                 // 先给被打断的那一段打标，再关闭流式行：用户能看到「到哪被打断」。
@@ -1801,6 +1809,7 @@ public sealed partial class MainWindowViewModel
                 _turnProducedText = false;
                 FlushTurnChanges();
                 AppendLog($"[{envelope.Seq}] 本轮已取消（以快照为准）。");
+                RefreshVisibleVerification();
                 break;
             case "turn_failed":
                 CloseAssistantRow();
@@ -1811,6 +1820,7 @@ public sealed partial class MainWindowViewModel
                 _turnProducedText = false;
                 FlushTurnChanges();
                 AppendLog($"[{envelope.Seq}] 本轮失败。");
+                RefreshVisibleVerification();
                 break;
             case "task_completed":
                 AppendLog($"[{envelope.Seq}] 任务到达终态（结果与产出以快照为准）。");
