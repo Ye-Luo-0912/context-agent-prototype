@@ -19,6 +19,8 @@ flowchart LR
 
 双项目交付对照归档也可以直接作为 `--observations`。导入会核对固定清单与逐笔结算，再从归档里的原生回执、独立判分和模型答复重新计算诊断。答复是否如实、套件是否跑全、行为是否正确分别记录。已有的严格交付分数保留在原归档中。迁移题按题面、纠正和初始源码识别同一题族，展示名或独立裁判版本变化不会把同一题当成未见题。
 
+仓库登记的 v1 单 Agent、顺序子上下文与 Dynamic 三组真实归档也可通过 `--observations` 导入。导入用同一回合的原生提交正文复核原判分，并核对实际转发、操作身份、账本和来源摘要。业务错误、来源链缺口、子模型限长、复核未确认和计量归属分别记录。候选只接收经过核对的诊断与摘要。
+
 ```powershell
 python -B scripts/product_iteration.py --suite learning-cycle --binary <agent-session> --observations <上一轮归档> --reference <原题冻结目录> --out <新的工作树外目录>
 python -B scripts/product_learning.py status --cycle <评测目录>
