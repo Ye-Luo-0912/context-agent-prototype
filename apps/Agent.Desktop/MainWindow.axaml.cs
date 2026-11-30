@@ -1894,6 +1894,14 @@ public partial class MainWindow : Window
     }
 
     /// <summary>设置页分段：常用 / 诊断。</summary>
+    private void OnToggleCompactionExpandedClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+        {
+            vm.ToggleCompactionExpanded();
+        }
+    }
+
     private void OnSettingsPageClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { Tag: string raw } && int.TryParse(raw, out var index)

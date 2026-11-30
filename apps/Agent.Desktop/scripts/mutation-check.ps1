@@ -284,6 +284,13 @@ $mutations = @(
         期望失败 = '维护车道-代理判断'
     }
     [pscustomobject]@{
+        名称 = '折叠阈值'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '    private const int CompactionCollapsedCount = 3;'
+        改成 = '    private const int CompactionCollapsedCount = 5;'
+        期望失败 = '压缩折叠与空态'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

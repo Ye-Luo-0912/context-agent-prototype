@@ -2293,7 +2293,11 @@
                                    Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
                     </Grid>
                     <!-- 压缩条目列表：每条一行，身份与缓存如实展示 -->
-                    <ItemsControl ItemsSource="{Binding Compactions}" Margin="0,2,0,0"
+                    <TextBlock Text="{Binding CompactionEmptyText}" FontSize="9"
+                               Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
+                               IsVisible="{Binding !HasCompactions}"
+                               AutomationProperties.AutomationId="compaction-empty" />
+                    <ItemsControl ItemsSource="{Binding VisibleCompactions}" Margin="0,2,0,0"
                                   AutomationProperties.AutomationId="compaction-list">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:CompactionRowViewModel">
@@ -2315,6 +2319,10 @@
                                             <TextBlock Text="{Binding CachedText}" FontSize="9"
                                                        Foreground="{StaticResource TextMuted}"
                                                        VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding ArrivedAt}" FontSize="8.5"
+                                                       Foreground="{StaticResource TextMuted}"
+                                                       VerticalAlignment="Center"
+                                                       ToolTip.Tip="到达时刻（本机时钟，不是宿主时间戳）" />
                                         </StackPanel>
                                         <TextBlock Text="{Binding DetailText}" FontSize="8.5"
                                                    Foreground="{StaticResource TextMuted}" />
@@ -2323,9 +2331,17 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Text="{Binding CompactionTotalText}" FontSize="9"
-                               Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"
-                               AutomationProperties.AutomationId="compaction-total" />
+                    <Button Classes="text" Content="{Binding CompactionToggleText}" FontSize="9"
+                            HorizontalAlignment="Left" Margin="0,2,0,0"
+                            IsVisible="{Binding HasCompactionOverflow}"
+                            Click="OnToggleCompactionExpandedClick"
+                            AutomationProperties.AutomationId="compaction-toggle" />
+                    <Border Background="{StaticResource SurfaceInset}" CornerRadius="6"
+                            Padding="8,5" Margin="0,4,0,0">
+                        <TextBlock Text="{Binding CompactionTotalText}" FontSize="9"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="compaction-total" />
+                    </Border>
                     <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
                         <TextBlock Text="维护报告" FontSize="10" Foreground="{StaticResource TextMuted}" />
                         <TextBlock Grid.Column="1" Text="{Binding MaintenanceReportText}" FontSize="9.5"
