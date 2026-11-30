@@ -1169,7 +1169,12 @@ async fn run(
                         if goal_completed.is_some() && matches!(&event.event, RuntimeEvent::TurnCompleted|RuntimeEvent::TurnFailed {..}|RuntimeEvent::TurnCancelled {..}|RuntimeEvent::TaskCompleted {..}) {
                             goal_turn_ended=true;
                         }
-                        if output.is_some() && let Err(error)=emit(&output,json!({"kind":"event","event":event})) {break Err(error);}
+                        if output.is_some() {
+                            let event = agent_runtime::project_public_scenario_event(event);
+                            if let Err(error) = emit(&output, json!({"kind":"event","event":event})) {
+                                break Err(error);
+                            }
+                        }
                     },
                     Ok(_)=>{},
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(count))=> {

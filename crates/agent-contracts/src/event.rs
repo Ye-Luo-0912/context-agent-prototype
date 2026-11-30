@@ -74,6 +74,18 @@ pub enum ReviewInputDelivery {
     OmittedInputBudget,
 }
 
+/// Internal verification outcome for the public answer of one scenario turn.
+/// The turn commit barrier establishes whether an answer was actually saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum ScenarioReviewOutcome {
+    Confirmed,
+    Unconfirmed {
+        reason: crate::AutonomousStopReason,
+        has_public_answer: bool,
+    },
+}
+
 /// Identity of the applied user source governing this model decision.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DirectiveSource {
@@ -282,6 +294,11 @@ pub enum RuntimeEvent {
     },
     ScenarioReviewScheduled {
         turn_id: TurnId,
+    },
+    ScenarioReviewFinished {
+        task_id: TaskId,
+        turn_id: TurnId,
+        outcome: ScenarioReviewOutcome,
     },
     ReviewInputDelivery {
         turn_id: TurnId,

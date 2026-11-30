@@ -1,3 +1,4 @@
+use super::record::{Contract as RecordContract, Selection, Table as RecordTable};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -44,6 +45,15 @@ pub(super) enum Issue {
         reported: i64,
     },
     UnboundIntegerResults,
+    UnconfirmedRecordSelection,
+    RecordSourceMissing {
+        path: String,
+    },
+    RecordEarlyResultMismatch,
+    UnboundRecordOutput {
+        pointer: String,
+        field: String,
+    },
 }
 
 #[derive(Deserialize)]
@@ -82,6 +92,7 @@ pub(super) fn inspect(
     rows: &[Value],
     mut reviews: Map<String, Value>,
     covered: impl Fn(&str, u32, u32) -> bool,
+    record_evidence: Option<(&RecordContract, &RecordTable)>,
 ) -> Vec<(String, Issue)> {
     let mut problems = Vec::new();
     if reviews.keys().any(|id| !inputs.contains_key(id)) {
@@ -97,7 +108,9 @@ pub(super) fn inspect(
         let parsed = reviews.remove(id).ok_or(Issue::Missing).and_then(|value| {
             serde_json::from_value::<Trace>(value).map_err(|_| Issue::InvalidShape)
         });
-        if let Err(issue) = parsed.and_then(|trace| inspect_case(input, row, trace, &covered)) {
+        if let Err(issue) =
+            parsed.and_then(|trace| inspect_case(input, row, trace, &covered, record_evidence))
+        {
             problems.push((id.clone(), issue));
         }
     }
@@ -109,6 +122,7 @@ fn inspect_case(
     row: &Value,
     trace: Trace,
     covered: &impl Fn(&str, u32, u32) -> bool,
+    record_evidence: Option<(&RecordContract, &RecordTable)>,
 ) -> Result<(), Issue> {
     if trace.input != *input {
         return Err(Issue::InputMismatch);
@@ -131,6 +145,36 @@ fn inspect_case(
         .iter()
         .filter_map(Value::as_str)
         .collect();
+    let result = row
+        .get("result")
+        .filter(|v| v.is_object())
+        .ok_or(Issue::InvalidShape)?;
+    let selected = if let Some((contract, table)) = record_evidence {
+        if !paths.contains(contract.path.as_str()) {
+            return Err(Issue::RecordSourceMissing {
+                path: contract.path.clone(),
+            });
+        }
+        if !trace.lines.iter().any(|(path, start, end)| {
+            path == &contract.path && *start == 1 && *end == table.end_line
+        }) {
+            return Err(Issue::UnconfirmedSourceRange {
+                path: contract.path.clone(),
+                start: 1,
+                end: table.end_line,
+            });
+        }
+        match contract
+            .select(input, table)
+            .ok_or(Issue::UnconfirmedRecordSelection)?
+        {
+            Selection::Record(record) => Some((contract, record)),
+            Selection::EarlyResult(expected) if result == expected => None,
+            Selection::EarlyResult(_) => return Err(Issue::RecordEarlyResultMismatch),
+        }
+    } else {
+        None
+    };
     let mut checked = BTreeSet::new();
     for (path, start, end) in trace.lines {
         if !paths.contains(path.as_str()) {
@@ -158,49 +202,109 @@ fn inspect_case(
             return Err(invalid());
         }
         let resolve = |operand: &Operand| match operand {
-            Operand::Literal(value) => Some(*value),
-            Operand::Reference(reference) => resolve_reference(input, &steps, reference),
+            Operand::Literal(value) => Some(BoundInteger::literal(*value)),
+            Operand::Reference(reference) => resolve_reference(input, &steps, selected, reference),
         };
         let expected = match (&operation, operands.as_slice()) {
             (Operation::Copy, [operand]) => resolve(operand),
-            (_, [left, right]) => operation.calculate(
-                resolve(left).ok_or_else(invalid)?,
-                resolve(right).ok_or_else(invalid)?,
-            ),
+            (_, [left, right]) => {
+                let left = resolve(left).ok_or_else(invalid)?;
+                let right = resolve(right).ok_or_else(invalid)?;
+                operation
+                    .calculate(left.value, right.value)
+                    .map(|value| BoundInteger {
+                        value,
+                        record_outputs: left.record_outputs | right.record_outputs,
+                    })
+            }
             _ => None,
         }
         .ok_or_else(invalid)?;
-        if expected != reported {
+        if expected.value != reported {
             return Err(Issue::IncorrectArithmetic {
                 step: name,
-                expected,
+                expected: expected.value,
                 reported,
             });
         }
         steps.insert(name, expected);
     }
 
-    let result = row
-        .get("result")
-        .filter(|v| v.is_object())
-        .ok_or(Issue::InvalidShape)?;
     if integer_leaves(result) != trace.fields.len()
         || trace.fields.iter().any(|(pointer, reference)| {
             let found = result.pointer(pointer).and_then(Value::as_i64);
-            found.is_none() || found != resolve_reference(input, &steps, reference)
+            found.is_none()
+                || found
+                    != resolve_reference(input, &steps, selected, reference)
+                        .map(|bound| bound.value)
         })
     {
         return Err(Issue::UnboundIntegerResults);
     }
+    if let Some((contract, _)) = selected {
+        for (index, (pointer, field)) in contract.outputs.iter().enumerate() {
+            let bound = trace
+                .fields
+                .get(pointer)
+                .and_then(|reference| resolve_reference(input, &steps, selected, reference));
+            if !bound.is_some_and(|bound| bound.record_outputs & (1 << index) != 0) {
+                return Err(Issue::UnboundRecordOutput {
+                    pointer: pointer.clone(),
+                    field: field.clone(),
+                });
+            }
+        }
+    }
     Ok(())
 }
 
-fn resolve_reference(input: &Value, steps: &BTreeMap<String, i64>, reference: &str) -> Option<i64> {
+#[derive(Clone, Copy)]
+struct BoundInteger {
+    value: i64,
+    // Each bit represents a declared output that requires this source field.
+    record_outputs: u32,
+}
+
+impl BoundInteger {
+    fn literal(value: i64) -> Self {
+        Self {
+            value,
+            record_outputs: 0,
+        }
+    }
+}
+
+fn resolve_reference(
+    input: &Value,
+    steps: &BTreeMap<String, BoundInteger>,
+    selected: Option<(&RecordContract, &Map<String, Value>)>,
+    reference: &str,
+) -> Option<BoundInteger> {
     if let Some(pointer) = reference
         .strip_prefix("i:")
         .filter(|pointer| pointer.starts_with('/'))
     {
-        return input.pointer(pointer)?.as_i64();
+        return input.pointer(pointer)?.as_i64().map(BoundInteger::literal);
+    }
+    if let Some(field) = reference.strip_prefix("r:") {
+        let (contract, record) = selected?;
+        let value = record.get(field)?.as_i64()?;
+        let record_outputs =
+            contract
+                .outputs
+                .values()
+                .enumerate()
+                .fold(0, |mask, (index, name)| {
+                    if name == field {
+                        mask | (1 << index)
+                    } else {
+                        mask
+                    }
+                });
+        return Some(BoundInteger {
+            value,
+            record_outputs,
+        });
     }
     steps.get(reference.strip_prefix("s:")?).copied()
 }

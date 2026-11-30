@@ -1,0 +1,246 @@
+"""Read-only, evidence-bound intake for the frozen research triad fixtures."""
+
+from hashlib import sha256
+import json
+from pathlib import Path
+from textwrap import dedent
+
+from product_strategy_trials import audited_usage
+from subagent_research_trial import (
+    CASES,
+    REQUESTS,
+    answer_packet,
+    canonical,
+    native_review_confirmed,
+    reject_duplicate_keys,
+    role_attribution,
+    schedule,
+    score_native_delivery,
+    wire_markers,
+)
+
+
+SCHEMA = "agent.read-only-research.triad.v1"
+MAX_RECEIPT_BYTES = 16 * 1024 * 1024
+MAX_PROJECT_FILES = 128
+MAX_PROJECT_ENTRIES = 256
+
+
+def archive_path(root, relative):
+    path = root / relative
+    resolved = path.resolve(strict=True)
+    if resolved != path or not resolved.is_relative_to(root) or resolved == root:
+        raise ValueError("research archive entry leaves its recorded path")
+    return resolved
+
+
+def archive_bytes(root, relative, *, limit=MAX_RECEIPT_BYTES):
+    path = archive_path(root, relative)
+    if not path.is_file():
+        raise ValueError("research archive entry is not a regular file")
+    with path.open("rb") as source:
+        data = source.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("research archive entry exceeds its intake bound")
+    return data
+
+
+def decode(data):
+    return json.loads(data, object_pairs_hook=reject_duplicate_keys)
+
+
+def source_digests(root, arm):
+    project = archive_path(root, f"{arm}/project")
+    digests = {}
+    for count, entry in enumerate(project.rglob("*"), 1):
+        if count > MAX_PROJECT_ENTRIES:
+            raise ValueError("research project has too many archived entries")
+        path = archive_path(root, entry.relative_to(root))
+        if path.is_file():
+            if len(digests) >= MAX_PROJECT_FILES:
+                raise ValueError("research project has too many archived files")
+            digests[path.relative_to(project).as_posix()] = sha256(
+                archive_bytes(root, entry.relative_to(root), limit=512 * 1024)
+            ).hexdigest()
+    return digests
+
+
+def attributed_turn_events(rows, task_id, instruction):
+    """Keep terminal diagnoses only from the uniquely identified native turn."""
+    expected = sha256(instruction.encode("utf8")).hexdigest()
+    ready = [row for row in rows if row["kind"] == "session_ready"]
+    if len(ready) != 1 or ready[0].get("resumed_from_checkpoint") is not False:
+        return []
+    run = ready[0]["snapshot"]["run_id"]
+    events = []
+    for row in rows:
+        if row["kind"] != "event":
+            continue
+        env = row["event"]
+        if env["run_id"] != run or type(env["seq"]) is not int:
+            return []
+        event = env["event"]
+        if event["type"] in {"model_delta", "model_retrying"}:
+            if env["seq"] != len(events):
+                return []
+            continue
+        if env["seq"] != len(events) + 1:
+            return []
+        events.append(event)
+    applied = [event for event in events
+               if event["type"] == "user_message_accepted" and event.get("lifecycle") == "applied"]
+    if (not task_id or len(applied) != 1 or applied[0].get("task_id") != task_id
+            or applied[0].get("digest") != expected or not applied[0].get("turn_id")):
+        return []
+    return [event for event in events
+            if event.get("turn_id") == applied[0]["turn_id"] and event.get("task_id") == task_id]
+
+
+def read_research_archive(root, design, incident):
+    """Export facts and fingerprints. The original answer, sources and oracle stay local."""
+    root = Path(root).resolve(strict=True)
+    try:
+        return _read_research_archive(root, design, incident)
+    except (AttributeError, KeyError, OSError, TypeError) as error:
+        raise ValueError("research archive metadata is missing or malformed") from error
+
+
+def _read_research_archive(root, design, incident):
+    design_bytes = archive_bytes(root, "design.json")
+    summary_bytes = archive_bytes(root, "summary.json")
+    admission_bytes = archive_bytes(root, "admission.json")
+    summary, admission = decode(summary_bytes), decode(admission_bytes)
+    design_sha = sha256(design_bytes).hexdigest()
+    if (decode(design_bytes) != design or design["schema"] != SCHEMA
+            or summary["schema"] != SCHEMA or summary["mode"] != "magpie"
+            or admission["mode"] != summary["mode"]
+            or summary["design_sha256"] != design_sha or admission["design_sha256"] != design_sha
+            or type(design["max_requests_per_arm"]) is not int or design["max_requests_per_arm"] != REQUESTS
+            or design["max_requests_total"] != REQUESTS * len(schedule())
+            or admission["physical_forward_maximum"] != design["max_requests_total"]):
+        raise ValueError("research archive design or physical admission differs from its receipt")
+    if (design["schedule"] != schedule()
+            or [{"case": row["case"], "arm": row["arm"]} for row in summary["arms"]] != design["schedule"]):
+        raise ValueError("research archive schedule is incomplete or duplicated")
+
+    cases = {case.name: case for case in CASES}
+    if sorted(row["name"] for row in design["cases"]) != sorted(cases):
+        raise ValueError("research archive has an unregistered fixture")
+    specs = {row["name"]: row for row in design["cases"]}
+    for name, case in cases.items():
+        spec = specs[name]
+        expected_sources = {path: sha256(dedent(body).lstrip("\n").encode("utf8")).hexdigest()
+                            for path, body in case.files.items()}
+        if (spec["scope"] != case.scope or spec["sources"] != expected_sources
+                or spec["instruction"] != case.instruction
+                or spec["oracle_sha256"] != sha256(canonical(case.expected).encode()).hexdigest()):
+            raise ValueError("research archive fixture or oracle has changed")
+
+    receipts = {"design.json": design_sha, "summary.json": sha256(summary_bytes).hexdigest(),
+                "admission.json": sha256(admission_bytes).hexdigest()}
+    result = []
+    for row in summary["arms"]:
+        case = cases[row["case"]]
+        arm = f"{case.name}-{row['arm']}"
+        result.extend(arm_incidents(root, arm, row, case, specs[case.name], receipts, design, incident))
+    return result
+
+
+def arm_incidents(root, arm, row, case, spec, receipts, design, incident):
+    files = {name: archive_bytes(root, f"{arm}/{name}") for name in
+             ("arm.json", "native.jsonl", "review.json", "judge.json", "wire.json", "attempts.jsonl")}
+    if decode(files["arm.json"]) != {key: value for key, value in row.items() if key not in {"case", "arm"}}:
+        raise ValueError("research archive arm differs from the completed summary")
+    native = [decode(line) for line in files["native.jsonl"].splitlines()]
+    review, archived_grade, wire = (decode(files[name]) for name in ("review.json", "judge.json", "wire.json"))
+    if review.get("task_id") != row["task_id"]:
+        raise ValueError("research archive native task differs from the completed summary")
+    delivery, grade = score_native_delivery(case, native, review, row["native_exit_code"])
+    sources = source_digests(root, arm)
+    changed = sorted(path for path in spec["sources"].keys() | sources.keys()
+                     if spec["sources"].get(path) != sources.get(path))
+    qualified = delivery == "observed" and grade["passed"] and not changed
+    grade.update(qualified=qualified, delivery=delivery, changed_sources=changed)
+    passed = sum(item["result_exact"] and not item["missing_sources"] and not item["unrecognized_sources"]
+                 for item in grade["scenarios"].values())
+    if (grade != archived_grade or delivery != row["delivery"] or qualified != row["qualified"]
+            or changed != row["changed_sources"] or passed != row["scenarios_passed"]
+            or len(case.expected) != row["scenarios_total"]):
+        raise ValueError("research archive judge differs from the original oracle and committed answer")
+    # The ledger auditor cross-checks the hash-chained ledger against the wire
+    # receipt. Snapshot both inputs again before referencing its result.
+    usage = audited_usage(archive_path(root, arm), request_budget=design["max_requests_per_arm"])
+    if usage != row["usage"] or any(
+        archive_bytes(root, f"{arm}/{name}") != files[name] for name in ("wire.json", "attempts.jsonl")
+    ):
+        raise ValueError("research archive usage differs from the audited ledger")
+    events = [item["event"] for item in native if item["kind"] == "event"]
+    markers = wire_markers(bool(design.get("retest")))
+    roles = role_attribution(events, wire, markers)
+    if roles != row["roles"]:
+        raise ValueError("research archive attribution differs from the native operations and receipts")
+    current = attributed_turn_events(native, row["task_id"], case.instruction)
+    evidence = {**receipts, **{f"{arm}/{name}": sha256(files[name]).hexdigest() for name in
+                ("native.jsonl", "review.json", "judge.json", "wire.json", "attempts.jsonl")}}
+    result = []
+
+    def add(kind, scope, **observation):
+        result.append(incident(kind, scope, case.name, case.instruction,
+                               {"arm": row["arm"], **observation}, evidence))
+
+    if changed:
+        add("research_source_changed", "operator", files_changed=len(changed))
+    if delivery != "observed" or grade["status"] != "scored":
+        add("research_delivery_unconfirmed", "workflow", delivery=delivery, scoring=grade["status"])
+    elif not changed:
+        answer = answer_packet(review["answer"]["text"])
+        scores = grade["scenarios"]
+        incorrect = sum(not check["result_exact"] for scenario, check in scores.items() if scenario in answer)
+        missing = len(scores.keys() - answer.keys())
+        unexpected = len(grade["unexpected_scenarios"])
+        if incorrect or missing or unexpected:
+            add("research_business_result_mismatch", "workflow", incorrect_results=incorrect,
+                missing_scenarios=missing, unexpected_scenarios=unexpected, scenario_count=len(scores))
+        source_gaps = [check for scenario, check in scores.items() if scenario in answer
+                       and (check["missing_sources"] or check["unrecognized_sources"])]
+        if source_gaps:
+            add("research_source_chain_gap", "workflow", affected_scenarios=len(source_gaps),
+                missing_citations=sum(len(check["missing_sources"]) for check in source_gaps),
+                unrecognized_citations=sum(len(check["unrecognized_sources"]) for check in source_gaps))
+
+    stops = [event for event in current if event["type"] == "research_stopped"]
+    if "research_stopped" in row and row["research_stopped"] != stops:
+        raise ValueError("research archive child termination differs from the native turn")
+    settled_children = {
+        attempt["native_operation_id"]
+        for attempt, wire_row in zip(roles["attempts"], wire["attempts"], strict=True)
+        if usage["usage_complete"] and attempt["role"] == "child" and wire_row["state"] == "completed"
+    }
+    output_limits = [stop for stop in stops if stop.get("reason", {}).get("kind") == "model_failed"
+                     and stop["reason"].get("class") == "model_output_limit"]
+    if output_limits:
+        add("research_child_output_limit", "workflow", child_stops=len(output_limits),
+            usage_confirmed_stops=sum(
+                stop.get("operation_id") in settled_children
+                and stop["reason"].get("usage_covers_dispatch") is True for stop in output_limits))
+    elif row["arm"] != "single" and not stops and roles["counts"]["child"] and not any(
+        attempt["role"] == "parent" and attempt["handoff_on_wire"] is True for attempt in roles["attempts"]
+    ):
+        add("research_child_report_unconfirmed", "workflow", child_requests=roles["counts"]["child"])
+
+    review_status = native_review_confirmed(events, roles["attempts"], row["task_id"],
+                                           (review.get("answer") or {}).get("turn_id"))
+    if "native_review_confirmed" in row and row["native_review_confirmed"] is not review_status:
+        raise ValueError("research archive review status differs from the native turn and wire")
+    terminal = {event["reason"] for event in current if event["type"] == "autonomous_execution_stopped"}
+    review_terminals = {"final_review_limit", "scenario_review_input_budget"} & terminal
+    if not review_status and (review_terminals or row.get("native_review_confirmed") is False):
+        add("research_review_unconfirmed", "workflow", terminal_reasons=sorted(review_terminals))
+
+    disclosure = usage["deduction_disclosure"]
+    add("research_usage_attributed" if usage["usage_complete"] and not (
+        disclosure["amount_missing"] or disclosure["route_unattributed"]
+    ) else "research_usage_unconfirmed", "operator", requests=usage["requests"],
+        unresolved_attempts=usage["unresolved_usage"], amount_missing=disclosure["amount_missing"],
+        route_unattributed=disclosure["route_unattributed"], routes=usage["routes"])
+    return result

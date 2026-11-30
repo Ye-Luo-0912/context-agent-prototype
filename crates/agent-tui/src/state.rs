@@ -1859,6 +1859,16 @@ impl AppState {
             }
             RuntimeEvent::ScenarioReviewScheduled { .. }
             | RuntimeEvent::ReviewInputDelivery { .. } => {}
+            RuntimeEvent::ScenarioReviewFinished { outcome, .. } => {
+                self.push_system(match outcome {
+                    agent_contracts::ScenarioReviewOutcome::Confirmed => {
+                        "Scenario review confirmed.".into()
+                    }
+                    agent_contracts::ScenarioReviewOutcome::Unconfirmed { reason, .. } => {
+                        format!("Scenario review unconfirmed ({reason:?}).")
+                    }
+                });
+            }
             RuntimeEvent::AutonomousExecutionContinued {
                 decisions_used,
                 decision_limit,

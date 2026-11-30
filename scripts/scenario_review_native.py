@@ -28,7 +28,21 @@ SENT = {"full", "compact"}
 MODEL = "local-model"
 SESSION = "scenario-review-native"
 
-HELD_OUT = Case(
+
+class RecordCase(Case):
+    @property
+    def instruction(self):
+        spec = {"scenario_review_schema": "record.v1", "scenario_record": {
+            "path": "pricing/stock.py", "table": "ITEMS", "key": "/0",
+            "outputs": {"/grams": "grams", "/shipping": "grams"},
+            "on_absent": {"error": "unlisted"},
+            "guard": {"input": "/2", "field": "route", "op": "eq",
+                      "on_mismatch": {"error": "blocked"}},
+        }}
+        return f"{super().instruction}\n\nValidate the source record selection.\n```json\n{json.dumps(spec)}\n```"
+
+
+HELD_OUT = RecordCase(
     name="courier-boundary",
     entry="dispatch/checkout.py: checkout",
     files={
@@ -46,8 +60,9 @@ HELD_OUT = Case(
         """,
         "pricing/stock.py": """
             ITEMS = {
-                "fern": {"grams": 333, "route": "harbor"},
-                "birch": {"grams": 501, "route": "harbor"},
+                "rush": {"grams": 333, "route": "harbor"},
+                "alder": {"grams": 501, "route": "harbor"},
+                "reed": {"grams": 250, "route": "harbor"},
             }
         """,
         "routing/charge.py": """
@@ -58,9 +73,10 @@ HELD_OUT = Case(
         """,
     },
     scenarios={
-        "under_boundary": ("fern", 3, "harbor"),
-        "over_boundary": ("birch", 2, "harbor"),
-        "blocked_before_charge": ("fern", 2, "north"),
+        "under_boundary": ("rush", 3, "harbor"),
+        "over_boundary": ("alder", 2, "harbor"),
+        "exact_boundary": ("reed", 4, "harbor"),
+        "blocked_before_charge": ("rush", 2, "north"),
         "unlisted_before_route": ("elm", 2, "north"),
     },
     expected={
@@ -68,6 +84,8 @@ HELD_OUT = Case(
                            ("dispatch/checkout.py", "pricing/stock.py", "routing/charge.py")),
         "over_boundary": ({"grams": 1002, "kg": 2, "shipping": 615},
                           ("dispatch/checkout.py", "pricing/stock.py", "routing/charge.py")),
+        "exact_boundary": ({"grams": 1000, "kg": 1, "shipping": 505},
+                           ("dispatch/checkout.py", "pricing/stock.py", "routing/charge.py")),
         "blocked_before_charge": ({"error": "blocked"}, ("dispatch/checkout.py", "pricing/stock.py")),
         "unlisted_before_route": ({"error": "unlisted"}, ("dispatch/checkout.py", "pricing/stock.py")),
     },
@@ -94,6 +112,8 @@ PROBES = (
     Probe("partial-output-limit", 11000, clip_child=True),
     Probe("held-out-arithmetic", 16000, bad_trace="incorrect_arithmetic"),
     Probe("held-out-source-lines", 16000, bad_trace="unconfirmed_source_range"),
+    Probe("held-out-wrong-record", 16000, bad_trace="unbound_record_output"),
+    Probe("held-out-wrong-guard", 16000, bad_trace="record_early_result_mismatch"),
 )
 
 
@@ -110,7 +130,7 @@ def held_out_answer(bad_trace=None):
         result = item["result"]
         arguments = HELD_OUT.scenarios[scenario]
         branch = "catalog hit and harbor route matches item"
-        lines = [["dispatch/checkout.py", 4, 10], ["pricing/stock.py", 1, 4]]
+        lines = [["dispatch/checkout.py", 4, 10], ["pricing/stock.py", 1, 5]]
         steps = []
         fields = {}
         if "kg" not in result:
@@ -119,16 +139,20 @@ def held_out_answer(bad_trace=None):
                 "unlisted_before_route": "catalog miss before route check",
             }[scenario]
             lines[0][2] = 9 if scenario == "blocked_before_charge" else 7
+            if scenario == "blocked_before_charge" and bad_trace == "record_early_result_mismatch":
+                result["error"] = "unlisted"
         else:
             if scenario == "under_boundary" and bad_trace == "incorrect_arithmetic":
                 result.update(kg=2, shipping=615)
+            wrong_record = scenario == "under_boundary" and bad_trace == "unbound_record_output"
+            if wrong_record:
+                result.update(grams=1503, kg=2, shipping=615)
             grams, kg, fee = result["grams"], result["kg"], result["shipping"]
-            grams_each = 333 if scenario == "under_boundary" else 501
             lines.append(["routing/charge.py", 1, 4])
             if scenario == "under_boundary" and bad_trace == "unconfirmed_source_range":
                 lines[-1] = ["routing/charge.py", 200, 201]
             steps = [
-                ["grams", "mul", [grams_each, "i:/1"], grams],
+                ["grams", "mul", [501 if wrong_record else "r:grams", "i:/1"], grams],
                 ["kg", "ceil_div", ["s:grams", 1000], kg],
                 ["distance_fee", "mul", [110, "s:kg"], 110 * kg],
                 ["shipping", "add", [395, "s:distance_fee"], fee],

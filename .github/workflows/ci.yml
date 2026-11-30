@@ -103,6 +103,10 @@ jobs:
           python-version: "3.12"
       - name: Native scenario review and handoff regressions
         run: python -B scripts/scenario_review_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/scenario-review-native"
+      - name: Public scenario delivery and reopen regressions
+        run: python -B scripts/scenario_public_delivery.py --session "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --host "target/debug/agent-host${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/scenario-public-delivery"
+      - name: Scenario review crash boundaries
+        run: python -B scripts/scenario_review_crash.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/scenario-review-crash"
 
   test:
     name: test (${{ matrix.os }}, part ${{ matrix.part }})

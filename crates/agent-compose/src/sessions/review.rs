@@ -11,9 +11,9 @@ use std::path::Path;
 
 use agent_contracts::{
     AutonomousStopReason, ContentDigest, DirectiveSource, ExecutionProcessState, RunId,
-    RuntimeCommitKind, RuntimeEvent, RuntimeEventEnvelope, RuntimeFailureClass, SuiteEvidence,
-    TaskId, ToolOutput, TurnId, VerificationPassEquivalence, VerificationPassEventKind,
-    VerificationProbe, VerificationSourceScope,
+    RuntimeCommitKind, RuntimeEvent, RuntimeEventEnvelope, RuntimeFailureClass,
+    ScenarioReviewOutcome, SuiteEvidence, TaskId, ToolOutput, TurnId, VerificationPassEquivalence,
+    VerificationPassEventKind, VerificationProbe, VerificationSourceScope,
 };
 use agent_runtime::work::{WorkTurnOutcome, WorkTurnResult};
 use agent_runtime::{RuntimeCheckpoint, TaskRecordSnapshot, TaskStatus};
@@ -212,6 +212,7 @@ struct ReviewRows {
     draft: Option<PendingAnswer>,
     terminal: Option<WorkTurnResult>,
     autonomous_stop: Option<AutonomousStopReason>,
+    scenario_review: Option<(RunId, TurnId, ScenarioReviewOutcome)>,
     changes: BTreeMap<String, WriteRecord>,
     checks: BTreeMap<String, Check>,
     unresolved_write_scope: usize,
@@ -240,6 +241,8 @@ pub struct SessionReview {
     rows_truncated: bool,
     pending_answer: Option<PendingAnswer>,
     autonomous_stop: Option<AutonomousStopReason>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scenario_review: Option<ScenarioReviewOutcome>,
     writes: Vec<WriteRecord>,
     unresolved_write_scope: usize,
     checks: Vec<Check>,
@@ -426,6 +429,15 @@ pub async fn read(
             };
         }
         let latest_turn = projected.terminal.unwrap_or(WorkTurnResult::Unknown);
+        let scenario_review = match (&latest_turn, projected.scenario_review) {
+            (
+                WorkTurnResult::Known {
+                    run_id, turn_id, ..
+                },
+                Some((run, turn, outcome)),
+            ) if run == *run_id && turn == *turn_id => Some(outcome),
+            _ => None,
+        };
         let continuation = continuation(
             &name,
             &task,
@@ -433,6 +445,16 @@ pub async fn read(
             effect_debt,
             &latest_turn,
         );
+        if projected
+            .answer
+            .as_ref()
+            .is_some_and(|answer| agent_runtime::is_scenario_review_envelope(&answer.text))
+        {
+            projected.answer = projected.answer.take().and_then(|mut answer| {
+                answer.text = agent_runtime::public_scenario_answer(&answer.text)?;
+                Some(answer)
+            });
+        }
         let delivery = Delivery::from_turn(&latest_turn, projected.answer.as_ref());
         if let Some(draft) = projected.draft.as_mut() {
             draft.basis_status = if !matches_current(Some(&draft.directive), &task) {
@@ -484,6 +506,7 @@ pub async fn read(
             answer: projected.answer,
             pending_answer: projected.draft,
             autonomous_stop: projected.autonomous_stop,
+            scenario_review,
             writes,
             unresolved_write_scope: projected.unresolved_write_scope,
             checks,
@@ -893,6 +916,9 @@ impl ReviewRows {
                                 .ok()?;
                             let text = call.arguments.get("final_answer")?.as_str()?;
                             report.validate_final_answer(text).ok()?;
+                            if agent_runtime::is_scenario_review_envelope(text) {
+                                return None;
+                            }
                             Some((&call.id, text, report))
                         });
                 }
@@ -1016,6 +1042,13 @@ impl ReviewRows {
                     task_id, reason, ..
                 } if *task_id == task.id => {
                     self.autonomous_stop = Some(*reason);
+                }
+                RuntimeEvent::ScenarioReviewFinished {
+                    task_id,
+                    turn_id,
+                    outcome,
+                } if *task_id == task.id => {
+                    self.scenario_review = Some((row.run_id, *turn_id, *outcome));
                 }
                 RuntimeEvent::TurnFailed {
                     task_id,
@@ -1354,6 +1387,21 @@ impl SessionReview {
             WorkTurnResult::Unknown => out.push_str("  terminal unavailable"),
         }
         out.push('\n');
+        if let Some(review) = self.scenario_review {
+            match review {
+                ScenarioReviewOutcome::Confirmed => out.push_str("Scenario review  confirmed\n"),
+                ScenarioReviewOutcome::Unconfirmed {
+                    reason,
+                    has_public_answer,
+                } => {
+                    let _ = writeln!(
+                        out,
+                        "Scenario review  unconfirmed ({})  public answer {has_public_answer}",
+                        label(&reason)
+                    );
+                }
+            }
+        }
         if let Some(answer) = &self.answer {
             let _ = write!(out, "Last committed answer  turn {}", answer.turn_id);
             if let Some(source) = &answer.source {

@@ -1907,7 +1907,7 @@ impl RuntimeActor {
             .as_ref()
             .and_then(|turn| turn.scenario_review_feedback.as_ref());
         let scenario_review_starting =
-            scenario_feedback.is_some_and(|feedback| feedback.draft.is_some());
+            scenario_feedback.is_some_and(|feedback| feedback.pending_dispatch);
         let scenario_cost = scenario_feedback.map_or(0, |feedback| {
             crate::budget::model_message_tokens(std::slice::from_ref(&feedback.compact))
         });
@@ -3042,6 +3042,17 @@ impl RuntimeActor {
             sink = sink.silence();
             isolated.lane()
         } else {
+            if self.autonomous_enabled()
+                && self.state.turn.as_ref().is_some_and(|turn| {
+                    crate::scenario_verification::ScenarioRequest::from_instruction(
+                        &turn.turn_frame.user_message,
+                    )
+                    .is_some()
+                })
+            {
+                // Publish only the projected final answer for scenario turns.
+                sink = sink.buffer_text();
+            }
             "main"
         };
         let op_tx = op_tx.clone();

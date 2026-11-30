@@ -25,6 +25,7 @@ pub(crate) struct LiveSink {
     started_at: Instant,
     first_payload_ms: OnceLock<u64>,
     publish: bool,
+    publish_text: bool,
 }
 
 impl LiveSink {
@@ -46,6 +47,7 @@ impl LiveSink {
             started_at: Instant::now(),
             first_payload_ms: OnceLock::new(),
             publish: true,
+            publish_text: true,
         }
     }
 
@@ -55,6 +57,11 @@ impl LiveSink {
 
     pub(crate) fn silence(mut self) -> Self {
         self.publish = false;
+        self
+    }
+
+    pub(crate) fn buffer_text(mut self) -> Self {
+        self.publish_text = false;
         self
     }
 
@@ -110,12 +117,14 @@ impl ModelEventSink for LiveSink {
         }
         match chunk {
             ModelChunk::TextDelta { delta } => {
-                self.emit_live(RuntimeEvent::ModelDelta {
-                    turn_id: self.turn_id,
-                    operation_id: self.operation_id,
-                    generation: self.generation,
-                    delta,
-                });
+                if self.publish_text {
+                    self.emit_live(RuntimeEvent::ModelDelta {
+                        turn_id: self.turn_id,
+                        operation_id: self.operation_id,
+                        generation: self.generation,
+                        delta,
+                    });
+                }
                 Ok(())
             }
             ModelChunk::Retrying { attempt, delay_ms } => {

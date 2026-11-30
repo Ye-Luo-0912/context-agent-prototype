@@ -76,6 +76,8 @@ pub enum CheckpointDebtReason {
     FailedTurnYield,
     /// Cover the committed answer and settled budget of a named autonomous turn.
     CommittedAutonomousTurn,
+    /// Anchor the fully booked draft before admitting an internal review.
+    ScenarioReviewScheduled,
 }
 
 impl CheckpointDebtReason {
@@ -94,6 +96,7 @@ impl CheckpointDebtReason {
             Self::BudgetStopYield => "budget_stop_yield",
             Self::FailedTurnYield => "failed_turn_yield",
             Self::CommittedAutonomousTurn => "committed_autonomous_turn",
+            Self::ScenarioReviewScheduled => "scenario_review_scheduled",
         }
     }
 }

@@ -32,6 +32,9 @@ mod policy;
 mod prompt;
 pub mod research;
 mod scenario_verification;
+pub use scenario_verification::{
+    is_scenario_review_envelope, project_public_scenario_event, public_scenario_answer,
+};
 mod services;
 mod sink;
 mod surface;

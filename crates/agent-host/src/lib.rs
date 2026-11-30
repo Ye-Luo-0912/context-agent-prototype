@@ -1075,7 +1075,7 @@ impl<W: Write + Send + 'static> ConnectionEvents<W> {
 }
 
 /// Builds the typed notification envelope for one runtime event: the
-/// kernel's own envelope forwarded verbatim on the `work/event` route,
+/// kernel's envelope projected onto the public `work/event` route,
 /// server-initiated (no request correlation, no work identity).
 fn event_notification_envelope(
     identity: &ProtocolIdentity,
@@ -1090,7 +1090,9 @@ fn event_notification_envelope(
         route: Route::work_event(),
         work: None,
         causality: Causality::root(message_id),
-        payload: WorkEventNotification { envelope },
+        payload: WorkEventNotification {
+            envelope: agent_runtime::project_public_scenario_event(envelope),
+        },
     }
 }
 

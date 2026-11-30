@@ -367,6 +367,11 @@ async def collect(binary, archives):
             design = read(child(root, "design.json"))
             if design.get("schema") == "agent.delivery.pair.v1":
                 results.extend(paired_delivery_incidents(root, design))
+            elif design.get("schema") == "agent.read-only-research.triad.v1":
+                from product_learning_research import read_research_archive
+
+                results.extend(read_research_archive(root, design, incident))
+                continue
         if (root / "migration.json").is_file() and (root / "design.json").is_file():
             migration = read(root / "migration.json")
             if not migration["passed"]:

@@ -1515,6 +1515,11 @@ impl RuntimeActor {
                     }
                     return;
                 }
+                if self.state.turn.as_ref().is_some_and(|turn| {
+                    turn.scenario_review_operation == Some(completion.operation.operation_id)
+                }) {
+                    crate::crash::failpoint("scenario-review-after-accounted-response");
+                }
                 if self.settle_evidence_review(
                     completion.operation.operation_id,
                     &content,
