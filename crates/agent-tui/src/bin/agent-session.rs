@@ -13,7 +13,9 @@ use agent_compose::operator_session::{
 };
 use agent_compose::operator_settings;
 use agent_compose::sessions::NamedSession;
-use agent_contracts::{RuntimeEvent, TaskId, ToolSurfaceDemand, ToolSurfaceRequirement, TurnId};
+use agent_contracts::{
+    RuntimeEvent, RuntimeEventEnvelope, TaskId, ToolSurfaceDemand, ToolSurfaceRequirement, TurnId,
+};
 use agent_core::{ApprovalBroker, ApprovalRequest, InteractiveApprovalGate, PolicyApprovalGate};
 use agent_runtime::{
     AcceptanceCriterion, AnchorPatch, CancelOutcome, CheckpointStore, ContinueOutcome,
@@ -759,6 +761,33 @@ fn emit(output: &Output, value: Value) -> anyhow::Result<()> {
         .try_send(bytes)
         .map_err(|_| anyhow::anyhow!("session output blocked or closed"))
 }
+fn emit_event_gap(output: &Output, dropped: u64) -> anyhow::Result<()> {
+    emit(
+        output,
+        json!({"kind":"event_gap","dropped":dropped,"resync_required":true,"authoritative_source":"Core journal and status"}),
+    )
+}
+
+fn flush_pending_events(
+    output: &Output,
+    events: &mut tokio::sync::broadcast::Receiver<RuntimeEventEnvelope>,
+) -> anyhow::Result<()> {
+    use tokio::sync::broadcast::error::TryRecvError;
+    if output.is_none() {
+        return Ok(());
+    }
+    loop {
+        match events.try_recv() {
+            Ok(event) if !event.event.is_live_only() => {
+                emit(output, json!({"kind":"event","event":event}))?;
+            }
+            Ok(_) => {}
+            Err(TryRecvError::Lagged(count)) => emit_event_gap(output, count)?,
+            Err(TryRecvError::Empty | TryRecvError::Closed) => return Ok(()),
+        }
+    }
+}
+
 fn output_worker() -> (
     std_mpsc::SyncSender<Vec<u8>>,
     std_mpsc::Receiver<std::io::Result<()>>,
@@ -1178,7 +1207,7 @@ async fn run(
                     Ok(_)=>{},
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(count))=> {
                         if goal_completed.is_some() {goal_turn_ended=true;}
-                        if let Err(error)=emit(&output,json!({"kind":"event_gap","dropped":count,"resync_required":true,"authoritative_source":"Core journal and status"})) {break Err(error);}
+                        if let Err(error)=emit_event_gap(&output, count) {break Err(error);}
                     },
                     Err(_)=>break Err(anyhow::anyhow!("Runtime event channel closed")),
                 },
@@ -1226,6 +1255,14 @@ async fn run(
     let shutdown = tokio::time::timeout(Duration::from_secs(30), runtime.shutdown()).await;
     let shutdown_ok = matches!(shutdown, Ok(Ok(())));
     let cleanup_ok = cleanup.is_ok();
+    // An idle status can arrive after TurnCompleted while its durable commit
+    // barrier is still queued for this subscriber. Drain the same public
+    // stream after the Runtime has stopped and before either session footer.
+    let output_flush = if shutdown_ok {
+        flush_pending_events(&output, &mut events)
+    } else {
+        Ok(())
+    };
     let answer = match goal_task.zip(answer_run) {
         Some((task, run)) if shutdown_ok => committed_answer(traces, run, task).await,
         _ => Ok(None),
@@ -1255,6 +1292,7 @@ async fn run(
             bail!("session output delivery is incomplete");
         }
     }
+    output_flush?;
     goal_output?;
     outcome?;
     if !cleanup_ok || !shutdown_ok {
@@ -1587,6 +1625,43 @@ fn main() -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pending_turn_commit_is_forwarded_before_the_session_footer() {
+        let (sender, mut events) = tokio::sync::broadcast::channel(4);
+        let (writer, lines) = std_mpsc::sync_channel(4);
+        let output = Some(writer);
+        let run_id = agent_contracts::RunId::new();
+        let committed = agent_contracts::TurnCommitIdentity {
+            task_id: TaskId::new(),
+            turn_id: TurnId::new(),
+        };
+        // The select loop already consumed TurnCompleted. The shutdown
+        // path still owns the next event even after its sender is gone.
+        sender
+            .send(RuntimeEventEnvelope {
+                run_id,
+                seq: 141,
+                timestamp_ms: 1,
+                event: RuntimeEvent::RuntimeCommitBarrier {
+                    kind: agent_contracts::RuntimeCommitKind::Turn,
+                    checkpoint_sequence: None,
+                    turn: Some(committed),
+                },
+            })
+            .unwrap();
+        drop(sender);
+        flush_pending_events(&output, &mut events).unwrap();
+        emit(&output, json!({"kind":"session_end","checkpoint_ok":true})).unwrap();
+        let rows: Vec<Value> = lines
+            .try_iter()
+            .map(|line| serde_json::from_slice(&line).unwrap())
+            .collect();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["event"]["seq"], 141);
+        assert_eq!(rows[0]["event"]["event"]["turn"], json!(committed));
+        assert_eq!(rows[1]["kind"], "session_end");
+    }
+
     #[test]
     fn failure_export_requires_explicit_review_and_selection() {
         let turn = TurnId::new();
