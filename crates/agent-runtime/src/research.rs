@@ -112,6 +112,12 @@ pub(crate) struct ResearchHistory {
     coverage: ResearchCoverage,
 }
 
+pub(crate) enum ResearchReport {
+    Final(String),
+    DecisionLimited,
+    OutputLimited,
+}
+
 pub(crate) struct ResearchCoverage {
     allowed_paths: BTreeSet<String>,
     failed_reads: usize,
@@ -366,7 +372,7 @@ impl ResearchCoverage {
     pub(crate) async fn finish(
         &self,
         workspace: &Workspace,
-        content: Option<&str>,
+        report: &ResearchReport,
     ) -> Result<ResearchMessages, ResearchStopReason> {
         if self.source_changed {
             return Err(ResearchStopReason::SourceVersionChanged);
@@ -376,7 +382,7 @@ impl ResearchCoverage {
                 failed_reads: self.failed_reads,
             });
         }
-        if content.is_some_and(|content| content.trim().is_empty()) {
+        if matches!(report, ResearchReport::Final(content) if content.trim().is_empty()) {
             return Err(ResearchStopReason::EmptyResponse);
         }
         let observed: Vec<_> = self
@@ -398,8 +404,8 @@ impl ResearchCoverage {
         .await
         .map_err(|_| ResearchStopReason::ReadWorkerFailed)??;
 
-        let compact = self.compact_handoff(content.is_none());
-        let Some(content) = content else {
+        let compact = self.compact_handoff(report);
+        let ResearchReport::Final(content) = report else {
             return Ok(ResearchMessages {
                 report: compact,
                 compact: None,
@@ -448,7 +454,7 @@ impl ResearchCoverage {
         })
     }
 
-    fn compact_handoff(&self, output_limited: bool) -> ModelMessage {
+    fn compact_handoff(&self, report: &ResearchReport) -> ModelMessage {
         let mut rows = Vec::new();
         let mut bytes = 2; // JSON outer brackets.
         let mut total_windows = 0;
@@ -471,10 +477,14 @@ impl ResearchCoverage {
                 bytes = next_bytes;
             }
         }
-        let status = if output_limited {
-            "Partial (model_output_limit). Child findings are unresolved."
-        } else {
-            "Coverage only. Consult current sources for findings."
+        let status = match report {
+            ResearchReport::DecisionLimited => {
+                "Partial (child_decision_limit). Child findings are unresolved."
+            }
+            ResearchReport::OutputLimited => {
+                "Partial (model_output_limit). Child findings are unresolved."
+            }
+            ResearchReport::Final(_) => "Coverage only. Consult current sources for findings.",
         };
         ModelMessage::user(format!(
             "READ-ONLY RESEARCH HANDOFF\n\
@@ -847,7 +857,10 @@ mod tests {
         let revision = ContentDigest::sha256_bytes(b"adapter body marker\nwire contract");
         let messages = child
             .coverage
-            .finish(&workspace, Some("Observation at adapter/src.rs:1"))
+            .finish(
+                &workspace,
+                &ResearchReport::Final("Observation at adapter/src.rs:1".into()),
+            )
             .await
             .unwrap();
         let report = messages.report;
@@ -867,12 +880,18 @@ mod tests {
         assert!(matches!(
             child
                 .coverage
-                .finish(&workspace, Some("stale observation"))
+                .finish(
+                    &workspace,
+                    &ResearchReport::Final("stale observation".into())
+                )
                 .await,
             Err(ResearchStopReason::SourceVersionChanged),
         ));
         assert!(matches!(
-            child.coverage.finish(&workspace, None).await,
+            child
+                .coverage
+                .finish(&workspace, &ResearchReport::OutputLimited)
+                .await,
             Err(ResearchStopReason::SourceVersionChanged),
         ));
         let changed = child
@@ -926,7 +945,7 @@ mod tests {
         assert!(matches!(
             child
                 .coverage
-                .finish(&workspace, Some("unread source"))
+                .finish(&workspace, &ResearchReport::Final("unread source".into()))
                 .await,
             Err(ResearchStopReason::NoSuccessfulReads { failed_reads: 2 }),
         ));
@@ -954,7 +973,7 @@ mod tests {
         assert!(matches!(
             child
                 .coverage
-                .finish(&workspace, Some("unread source"))
+                .finish(&workspace, &ResearchReport::Final("unread source".into()))
                 .await,
             Err(ResearchStopReason::NoSuccessfulReads { failed_reads: 1 }),
         ));

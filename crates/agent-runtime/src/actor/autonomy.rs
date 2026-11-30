@@ -2379,8 +2379,13 @@ impl RuntimeActor {
                                 reason,
                                 has_public_answer: answer.is_some(),
                             }
-                        } else {
+                        } else if scenario_check
+                            .as_ref()
+                            .is_some_and(|check| check.result_confirmed())
+                        {
                             agent_contracts::ScenarioReviewOutcome::Confirmed
+                        } else {
+                            agent_contracts::ScenarioReviewOutcome::EvidenceChecked
                         };
                     if let Err(error) = self.record_scenario_review_outcome(outcome).await {
                         self.fail_round_preparation("scenario_review_outcome", error)

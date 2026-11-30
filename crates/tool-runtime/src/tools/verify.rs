@@ -32,7 +32,7 @@ fn cases_schema() -> Value {
                            "description": "Module path relative to the project root."},
                 "export": {"type": "string", "minLength": 1, "maxLength": 96},
                 "args": {"type": "array", "maxItems": 12, "items": {},
-                         "description": "Positional arguments. Put an array-valued argument inside this array."},
+                         "description": "Positional arguments. Node comparison serializes object arguments with canonical key sorting. Put an ordered, array-valued argument inside this array."},
                 "mode": {"type": "string", "enum": ["preserve", "change", "observe"],
                          "description": "preserve measures before and after; change asserts expected; observe displays both."},
                 "expected": {"description": "For change, derive the exact value from the user requirement independently of the implementation. For literal fields vary one input and check its exact position and unchanged surroundings at the consumer."},

@@ -1866,6 +1866,9 @@ impl AppState {
                     agent_contracts::ScenarioReviewOutcome::Confirmed => {
                         "Scenario review confirmed.".into()
                     }
+                    agent_contracts::ScenarioReviewOutcome::EvidenceChecked => {
+                        "Scenario review checked response structure and sources.".into()
+                    }
                     agent_contracts::ScenarioReviewOutcome::Unconfirmed { reason, .. } => {
                         format!("Scenario review unconfirmed ({reason:?}).")
                     }

@@ -2200,23 +2200,18 @@ pub(super) async fn collect_checkpoint_recovery_roots_for(
         return (Vec::new(), true);
     };
     let store = crate::CheckpointStore::new(workspace.state_dir().join("checkpoints"));
-    let Ok(listed) = store
-        .list_with_status(crate::checkpoint::MAX_CHECKPOINT_LIST_ROWS)
-        .await
-    else {
+    let Ok(mut inventory) = store.scan_retained().await else {
         return (Vec::new(), false);
     };
-    let mut complete = listed.complete;
+    let mut complete = true;
     let mut roots = std::collections::HashSet::new();
-    for row in listed.rows {
-        let payload = match store.load_verified(&row.artifact).await {
-            Ok(payload) => payload,
-            Err(_) => {
-                complete = false;
-                continue;
-            }
+    loop {
+        let artifact = match inventory.next_verified().await {
+            Ok(Some(artifact)) => artifact,
+            Ok(None) => break,
+            Err(_) => return (roots.into_iter().collect(), false),
         };
-        let Ok(checkpoint) = crate::checkpoint::decode_checkpoint_bytes(&payload) else {
+        let Ok(checkpoint) = crate::checkpoint::decode_checkpoint_bytes(artifact.payload()) else {
             complete = false;
             continue;
         };

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, value::RawValue};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(super) const MAX_EXACT_FLOAT_INTEGER: u64 = 1 << 53;
 const MAX_LINES: usize = 32;
 const MAX_STEPS: usize = 24;
 const MAX_INTEGER_FIELDS: usize = 32;
@@ -119,6 +120,11 @@ pub(super) enum Evidence<'a> {
     Source(&'a ReturnRule),
 }
 
+pub(super) struct Inspection {
+    pub(super) issues: Vec<(String, Issue)>,
+    pub(super) result_confirmed: bool,
+}
+
 pub(super) fn inspect(
     inputs: &BTreeMap<String, ScenarioInput>,
     rows: &mut [Value],
@@ -126,8 +132,9 @@ pub(super) fn inspect(
     mut reviews: Map<String, Value>,
     covered: impl Fn(&str, u32, u32) -> bool,
     evidence: Evidence<'_>,
-) -> Vec<(String, Issue)> {
+) -> Inspection {
     let mut problems = Vec::new();
+    let mut result_confirmed = true;
     if reviews.keys().any(|id| !inputs.contains_key(id)) {
         problems.push((String::new(), Issue::Unexpected));
     }
@@ -139,22 +146,27 @@ pub(super) fn inspect(
             .enumerate()
             .find(|(_, row)| row["id"].as_str() == Some(id.as_str()))
         else {
+            result_confirmed = false;
             continue; // The delivery verifier records the missing case.
         };
         let parsed = reviews.remove(id).ok_or(Issue::Missing).and_then(|value| {
             serde_json::from_value::<Trace>(value).map_err(|_| Issue::InvalidShape)
         });
         let raw_row = raw_rows.as_ref().and_then(|rows| rows.get(index).copied());
-        if let Err(issue) = parsed.and_then(|trace| {
+        match parsed.and_then(|trace| {
             let mut result = proof_result(row, raw_row)?;
-            inspect_case(input, row, &mut result, trace, &covered, evidence)?;
+            let confirmed = inspect_case(input, row, &mut result, trace, &covered, evidence)?;
             row["result"] = result;
-            Ok(())
+            Ok(confirmed)
         }) {
-            problems.push((id.clone(), issue));
+            Ok(confirmed) => result_confirmed &= confirmed,
+            Err(issue) => problems.push((id.clone(), issue)),
         }
     }
-    problems
+    Inspection {
+        result_confirmed: result_confirmed && problems.is_empty(),
+        issues: problems,
+    }
 }
 
 pub(super) fn has_numeric_result(value: &Value) -> bool {
@@ -248,7 +260,7 @@ fn inspect_case(
     trace: Trace,
     covered: &impl Fn(&str, u32, u32) -> bool,
     evidence: Evidence<'_>,
-) -> Result<(), Issue> {
+) -> Result<bool, Issue> {
     let numeric = has_numeric_result(result);
     let requires_input = !matches!(evidence, Evidence::None)
         || numeric
@@ -285,10 +297,14 @@ fn inspect_case(
     let mut exact = input.value.clone();
     if requires_input {
         convert_numbers(&mut exact, &input.raw, &|token| {
-            Some(Value::from(exact_integer(token)))
+            let exact = exact_integer(token).filter(|value| {
+                !token.contains(['.', 'e', 'E']) || value.unsigned_abs() <= MAX_EXACT_FLOAT_INTEGER
+            });
+            Some(Value::from(exact))
         })
         .ok_or(Issue::InputMismatch)?;
     }
+    let mut early_result_confirmed = false;
     let selected = if let Evidence::Record(contract, table) = evidence {
         if !paths.contains(contract.path.as_str()) {
             return Err(Issue::RecordSourceMissing {
@@ -309,7 +325,10 @@ fn inspect_case(
             .ok_or(Issue::UnconfirmedRecordSelection)?
         {
             Selection::Record(record) => Some((contract, record)),
-            Selection::EarlyResult(expected) if result == expected => None,
+            Selection::EarlyResult(expected) if result == expected => {
+                early_result_confirmed = true;
+                None
+            }
             Selection::EarlyResult(_) => return Err(Issue::RecordEarlyResultMismatch),
         }
     } else {
@@ -425,7 +444,9 @@ fn inspect_case(
                 });
             }
         }
-    } else if let Evidence::Source(rule) = evidence {
+        return Ok(result_fields_bound(result, "", &trace.fields));
+    }
+    if let Evidence::Source(rule) = evidence {
         let arguments: Vec<&RawValue> =
             serde_json::from_str(input.raw.get()).map_err(|_| Issue::UnverifiedNumericRule)?;
         if !rule.accepts(&input.value) {
@@ -454,10 +475,32 @@ fn inspect_case(
             }
             result[field] = value.json();
         }
-    } else if numeric && matches!(evidence, Evidence::None) {
+        return Ok(true);
+    }
+    if numeric && matches!(evidence, Evidence::None) {
         return Err(Issue::UnverifiedNumericRule);
     }
-    Ok(())
+    Ok(early_result_confirmed)
+}
+
+fn result_fields_bound(result: &Value, path: &str, fields: &BTreeMap<String, String>) -> bool {
+    match result {
+        Value::Object(object) => {
+            !object.is_empty()
+                && object.iter().all(|(name, value)| {
+                    let escaped = name.replace('~', "~0").replace('/', "~1");
+                    result_fields_bound(value, &format!("{path}/{escaped}"), fields)
+                })
+        }
+        Value::Array(items) => {
+            !items.is_empty()
+                && items.iter().enumerate().all(|(index, value)| {
+                    result_fields_bound(value, &format!("{path}/{index}"), fields)
+                })
+        }
+        Value::Number(_) => fields.contains_key(path),
+        _ => false,
+    }
 }
 
 fn matches_output(reference: &str, expected: &CalculationOperand, trace: &Trace) -> bool {

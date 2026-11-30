@@ -1,5 +1,5 @@
 use super::*;
-use crate::research::{ResearchCoverage, ResearchHistory, ResearchMessages};
+use crate::research::{ResearchCoverage, ResearchHistory, ResearchMessages, ResearchReport};
 use agent_contracts::{CumulativeBudgetState, ModelResponseState, ModelUsage, ResearchStopReason};
 
 const MAX_CHILD_DECISIONS: usize = 5;
@@ -19,7 +19,7 @@ pub(super) struct ResearchState {
 
 struct ResearchHandoff {
     coverage: ResearchCoverage,
-    content: Option<String>,
+    report: ResearchReport,
 }
 
 impl ResearchState {
@@ -158,7 +158,9 @@ impl RuntimeActor {
     }
 
     pub(super) async fn stop_research(&mut self, reason: ResearchStopReason) {
-        self.close_research(reason, false).await;
+        let report = (reason == ResearchStopReason::ChildDecisionLimit)
+            .then_some(ResearchReport::DecisionLimited);
+        self.close_research(reason, report).await;
     }
 
     pub(super) async fn finish_failed_research(
@@ -179,12 +181,12 @@ impl RuntimeActor {
                 class,
                 usage_covers_dispatch,
             },
-            retain_coverage,
+            retain_coverage.then_some(ResearchReport::OutputLimited),
         )
         .await;
     }
 
-    async fn close_research(&mut self, reason: ResearchStopReason, retain_coverage: bool) {
+    async fn close_research(&mut self, reason: ResearchStopReason, report: Option<ResearchReport>) {
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
@@ -196,20 +198,17 @@ impl RuntimeActor {
             child_decisions: research.decisions,
             reason,
         };
-        let coverage = research
-            .history
-            .take()
-            .filter(|_| retain_coverage)
-            .map(|history| history.into_coverage())
-            .filter(ResearchCoverage::has_reads);
+        let handoff = report.and_then(|report| {
+            let coverage = research.history.take()?.into_coverage();
+            coverage
+                .has_reads()
+                .then_some(ResearchHandoff { coverage, report })
+        });
         research.close();
         if let Err(error) = self.core.emit_event_durable(event).await {
             tracing::warn!(%error, ?reason, "could not persist read-only research stop");
-        } else if let Some(coverage) = coverage {
-            research.handoff = Some(ResearchHandoff {
-                coverage,
-                content: None,
-            });
+        } else {
+            research.handoff = handoff;
         }
     }
 
@@ -255,7 +254,7 @@ impl RuntimeActor {
                 research.closed = true;
                 research.handoff = research.history.take().map(|history| ResearchHandoff {
                     coverage: history.into_coverage(),
-                    content: Some(bounded_preview(&content, MAX_REPORT_CHARS)),
+                    report: ResearchReport::Final(bounded_preview(&content, MAX_REPORT_CHARS)),
                 });
             }
             return;
@@ -312,9 +311,7 @@ impl RuntimeActor {
         };
         let reason = match tokio::time::timeout_at(
             deadline,
-            handoff
-                .coverage
-                .finish(workspace, handoff.content.as_deref()),
+            handoff.coverage.finish(workspace, &handoff.report),
         )
         .await
         {

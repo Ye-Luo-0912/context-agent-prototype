@@ -4,7 +4,7 @@
 //! Determining which branches apply and what values they return still requires
 //! reasoning over the current source.
 
-use agent_contracts::{ModelMessage, ResourceVersionOracle, TurnFrameStep};
+use agent_contracts::{ModelMessage, ResourceVersionOracle, SchemaProfile, TurnFrameStep};
 use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, value::RawValue};
@@ -38,6 +38,7 @@ pub(crate) struct ScenarioRequest {
     inputs: BTreeMap<String, ScenarioInput>,
     entry: Option<EntryPoint>,
     record: Option<Result<record::Contract, ()>>,
+    output_schema: Option<Result<SchemaProfile, ()>>,
 }
 
 struct ScenarioInput {
@@ -94,6 +95,12 @@ enum Finding {
     TooManyDistinctSources,
     MissingScenarioTrace,
     UnsupportedScenarioRecord,
+    UnsupportedOutputSchema,
+    OutputSchemaViolation {
+        pointer: String,
+        expected: String,
+        actual: String,
+    },
     UnconfirmedScenarioRecord {
         path: String,
     },
@@ -128,6 +135,7 @@ pub(crate) struct ScenarioVerification {
     findings: Vec<Finding>,
     cited_sources: BTreeMap<String, SourceStatus>,
     delivery_text: Option<String>,
+    result_confirmed: bool,
     record_requested: bool,
     source_windows: BTreeMap<String, Vec<(u32, u32)>>,
     draft: Option<Value>,
@@ -147,6 +155,7 @@ impl ScenarioRequest {
         let mut guidance = String::new();
         let mut inputs = None;
         let mut record = None;
+        let mut output_schema = None;
         while let Some((before, fenced)) = remainder.split_once("```json\n") {
             let (block, after) = fenced.split_once("\n```")?;
             remainder = after;
@@ -180,24 +189,34 @@ impl ScenarioRequest {
                 );
                 continue;
             }
-            // A separate fenced result example (or JSON Schema) belongs to
-            // the output contract and must not compete with the input map.
+            // The user's explicit output shape applies to the public JSON.
             if scenarios.get("type").and_then(Value::as_str) == Some("object")
                 && scenarios
                     .get("properties")
                     .is_some_and(|properties| properties.get("cases").is_some())
-                || scenarios.len() == 1
-                    && scenarios
-                        .get("cases")
-                        .and_then(Value::as_array)
-                        .is_some_and(|rows| {
-                            !rows.is_empty()
-                                && rows.iter().all(|row| {
-                                    ["id", "result", "sources"]
-                                        .iter()
-                                        .all(|key| row.get(key).is_some())
-                                })
-                        })
+            {
+                output_schema = Some(if output_schema.is_some() || parsed.duplicate_key {
+                    Err(())
+                } else {
+                    SchemaProfile::compile(&parsed.value).map_err(|_| ())
+                });
+                guidance.push_str(block);
+                guidance.push('\n');
+                continue;
+            }
+            // A result example is not another input map.
+            if scenarios.len() == 1
+                && scenarios
+                    .get("cases")
+                    .and_then(Value::as_array)
+                    .is_some_and(|rows| {
+                        !rows.is_empty()
+                            && rows.iter().all(|row| {
+                                ["id", "result", "sources"]
+                                    .iter()
+                                    .all(|key| row.get(key).is_some())
+                            })
+                    })
             {
                 guidance.push_str(block);
                 guidance.push('\n');
@@ -235,6 +254,7 @@ impl ScenarioRequest {
             inputs: inputs?,
             entry: named_entry(&guidance),
             record,
+            output_schema,
         })
     }
 
@@ -265,7 +285,8 @@ impl ScenarioRequest {
     ) -> ScenarioVerification {
         let mut findings = Vec::new();
         let mut sources = BTreeSet::new();
-        let mut delivery_text = None;
+        let mut result_confirmed = false;
+        let mut reviewed_candidate = false;
         let mut review = None;
         let parsed = if answer.len() <= MAX_ANSWER_BYTES {
             answer_json(answer)
@@ -423,29 +444,54 @@ impl ScenarioRequest {
                             .and_then(Option::as_ref)
                             .is_some_and(|read| read.covers(start, end))
                 };
-                for (id, detail) in trace::inspect(
+                let inspection = trace::inspect(
                     &self.inputs,
                     rows,
                     raw_cases(answer),
                     review,
                     covered,
                     evidence,
-                ) {
-                    findings.push(Finding::ScenarioTrace { id, detail });
-                }
-                if findings.is_empty()
-                    && cited_sources
-                        .values()
-                        .all(|status| *status == SourceStatus::CurrentRead)
-                {
-                    // A numeric projection is allowed only after checking
-                    // the result against its source or declared contract.
-                    delivery_text = Some(serde_json::json!({"cases": rows}).to_string());
-                }
+                );
+                reviewed_candidate = true;
+                result_confirmed = inspection.result_confirmed;
+                findings.extend(
+                    inspection
+                        .issues
+                        .into_iter()
+                        .map(|(id, detail)| Finding::ScenarioTrace { id, detail }),
+                );
             } else {
                 findings.push(Finding::MissingScenarioTrace);
             }
         }
+        // Validate the public projection, including proven number types,
+        // without the private review witness.
+        let public = rows.as_ref().map(|rows| serde_json::json!({"cases": rows}));
+        match &self.output_schema {
+            Some(Ok(schema)) => {
+                if let Some(candidate) = &public
+                    && let Err(violation) = schema.validate(candidate)
+                {
+                    findings.push(Finding::OutputSchemaViolation {
+                        pointer: violation.pointer,
+                        expected: violation.expected,
+                        actual: violation.actual,
+                    });
+                }
+            }
+            Some(Err(())) => findings.push(Finding::UnsupportedOutputSchema),
+            None => {}
+        }
+        let delivery_text = if reviewed_candidate
+            && findings.is_empty()
+            && cited_sources
+                .values()
+                .all(|status| *status == SourceStatus::CurrentRead)
+        {
+            public.map(|candidate| candidate.to_string())
+        } else {
+            None
+        };
         let source_windows = observed
             .iter()
             .filter_map(|(path, read)| {
@@ -470,6 +516,7 @@ impl ScenarioRequest {
             expected_ids: self.inputs.keys().cloned().collect(),
             findings,
             cited_sources,
+            result_confirmed: result_confirmed && delivery_text.is_some(),
             delivery_text,
             record_requested: self.record.is_some(),
             source_windows,
@@ -588,6 +635,10 @@ impl ScenarioVerification {
                 .cited_sources
                 .values()
                 .any(|status| *status != SourceStatus::CurrentRead)
+    }
+
+    pub(crate) fn result_confirmed(&self) -> bool {
+        self.result_confirmed
     }
 
     pub(crate) fn delivery_text(&self) -> Option<&str> {

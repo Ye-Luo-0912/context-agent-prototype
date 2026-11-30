@@ -79,7 +79,11 @@ pub enum ReviewInputDelivery {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum ScenarioReviewOutcome {
+    /// The business result was checked against a supported source rule.
     Confirmed,
+    /// The response structure and cited sources passed review, with no
+    /// complete machine-checkable rule for the business result.
+    EvidenceChecked,
     Unconfirmed {
         reason: crate::AutonomousStopReason,
         has_public_answer: bool,

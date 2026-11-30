@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import product_learning as learning
 from product_learning_research import (
+    decision_limit_observation,
     SCHEMA, attributed_turn_events, reported_output_overruns, review_stage,
 )
 from subagent_research_trial import (
@@ -228,6 +229,40 @@ class ResearchArchiveIntake(unittest.TestCase):
         self.assertEqual(rounds[0]["deliveries"][0]["operation_id"], "first")
         self.assertEqual(rounds[0]["remaining_checks"], 1)
         self.assertIsNone(rounds[1]["deliveries"][0]["operation_id"])
+
+    def test_decision_limit_reports_verified_parent_handoff(self):
+        stop = {"type": "research_stopped", "reason": {"kind": "child_decision_limit"},
+                "operation_id": "child", "child_decisions": 5}
+        events = [
+            {"type": "review_input_delivery", "research_handoff": "full", "operation_id": "prior"},
+            stop,
+            {"type": "review_input_delivery", "research_handoff": "compact", "operation_id": "parent"},
+            {"type": "review_input_delivery", "research_handoff": "omitted_input_budget", "operation_id": None},
+        ]
+        attempts = [
+            {"role": "child", "native_operation_id": "child", "handoff_on_wire": False},
+            {"role": "parent", "native_operation_id": "prior", "handoff_on_wire": True},
+            {"role": "parent", "native_operation_id": "parent", "handoff_on_wire": True},
+        ]
+        self.assertEqual(decision_limit_observation(events, attempts, {"child"}), {
+            "child_decisions": 5, "usage_confirmed_stop": True, "child_requests": 1,
+            "verified_compact_requests": 1, "verified_full_requests": 0,
+        })
+        attempts[-1]["handoff_on_wire"] = False
+        fact = decision_limit_observation(events, attempts, set())
+        self.assertEqual(fact["verified_compact_requests"], 0)
+        self.assertFalse(fact["usage_confirmed_stop"])
+
+    def test_completed_source_checks_preserve_review_scope(self):
+        events = [
+            {"type": "scenario_review_scheduled"},
+            {"type": "review_input_delivery", "scenario_review": "full", "operation_id": "parent"},
+            {"type": "scenario_review_finished", "outcome": {"status": "evidence_checked"}},
+        ]
+        attempts = [{"role": "parent", "native_operation_id": "parent", "scenario_review_on_wire": True}]
+        stage, _, rounds = review_stage(events, attempts, True)
+        self.assertEqual(stage, "evidence_checked")
+        self.assertEqual(rounds[0]["stage"], "evidence_checked")
 
     def test_provider_overrun_without_parent_work_does_not_start_a_review(self):
         attempt = {"attempt": 5, "role": "child", "native_operation_id": "child",

@@ -155,10 +155,12 @@ def review_stage(current, attempts, confirmed):
             counts = event.get("findings", {}).values()
             rounds[-1]["remaining_checks"] = sum(count for count in counts if type(count) is int and count > 0)
 
-    if confirmed:
+    outcome = next((event["outcome"]["status"] for event in reversed(current)
+                    if event["type"] == "scenario_review_finished"), "confirmed")
+    if confirmed and outcome in {"confirmed", "evidence_checked"}:
         if rounds and rounds[-1]["stage"] == "dispatched_unconfirmed":
-            rounds[-1]["stage"] = "confirmed"
-        return "confirmed", [], rounds
+            rounds[-1]["stage"] = outcome
+        return outcome, [], rounds
     if not current:
         return "unknown", [], rounds
     if rounds:
@@ -166,6 +168,27 @@ def review_stage(current, attempts, confirmed):
     if review_terminals:
         return "delivery_unconfirmed", review_terminals, rounds
     return "not_started", [], rounds
+
+
+def decision_limit_observation(current, attempts, settled_children):
+    limit = next((idx for idx, event in enumerate(current) if event["type"] == "research_stopped"
+                  and event.get("reason", {}).get("kind") == "child_decision_limit"), None)
+    if limit is None:
+        return None
+    stop = current[limit]
+    handoffs = {event["operation_id"]: event["research_handoff"] for event in current[limit + 1:]
+                if event["type"] == "review_input_delivery" and event.get("operation_id")
+                and event.get("research_handoff") in {"full", "compact"}}
+    delivered = [handoffs[attempt["native_operation_id"]] for attempt in attempts
+                 if attempt["role"] == "parent" and attempt.get("handoff_on_wire") is True
+                 and attempt["native_operation_id"] in handoffs]
+    return {
+        "child_decisions": stop["child_decisions"],
+        "usage_confirmed_stop": stop.get("operation_id") in settled_children,
+        "child_requests": sum(attempt["role"] == "child" for attempt in attempts),
+        "verified_compact_requests": delivered.count("compact"),
+        "verified_full_requests": delivered.count("full"),
+    }
 
 
 def read_research_archive(root, design, incident):
@@ -339,6 +362,10 @@ def arm_incidents(root, arm, row, case, spec, receipts, design, incident):
           and not any(attempt["role"] == "parent" and attempt["handoff_on_wire"] is True
                       for attempt in roles["attempts"])):
         add("research_child_report_unconfirmed", "workflow", child_requests=roles["counts"]["child"])
+
+    decision_limit = decision_limit_observation(current, roles["attempts"], settled_children)
+    if decision_limit is not None:
+        add("research_child_decision_limit", "workflow", **decision_limit)
 
     if stage in REVIEW_INCIDENTS:
         kind, scope = REVIEW_INCIDENTS[stage]

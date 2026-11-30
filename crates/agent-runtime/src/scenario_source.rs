@@ -2,13 +2,12 @@
 //! This deliberately small grammar never invokes the language runtime.
 
 use super::record::{Calculation, CalculationOperand};
-use super::trace::{Operation, exact_integer};
+use super::trace::{MAX_EXACT_FLOAT_INTEGER, Operation, exact_integer};
 use serde_json::{Value, value::RawValue};
 use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_FIELDS: usize = 16;
 const MAX_EXPRESSION_NODES: usize = 24;
-const MAX_EXACT_FLOAT_INTEGER: u64 = 1 << 53;
 
 pub(super) struct ReturnRule {
     pub(super) fields: BTreeMap<String, Expression>,
@@ -17,16 +16,33 @@ pub(super) struct ReturnRule {
 
 impl ReturnRule {
     pub(super) fn parse(source: &str, symbol: &str) -> Option<Self> {
-        if source
-            .bytes()
-            .any(|b| !b.is_ascii() || b.is_ascii_control() && !matches!(b, b'\r' | b'\n'))
-            || source.contains(['\\', '#'])
+        // Leave encoding declarations and syntax outside the tiny grammar
+        // to the language runtime. Ordinary comments cannot affect this rule.
+        if source.contains('\0')
             || source.lines().any(|line| line.contains('\r'))
+            || source.lines().take(2).any(|line| {
+                line.trim_start().starts_with('#')
+                    && (line.contains("coding:") || line.contains("coding="))
+            })
         {
             return None;
         }
-        let mut lines = source.lines().filter(|line| !line.trim().is_empty());
-        let header = lines.next()?.trim_end().strip_prefix("def ")?;
+        let mut lines = source
+            .lines()
+            .map(|line| line.split_once('#').map_or(line, |(code, _)| code))
+            .filter(|line| !line.trim().is_empty());
+        let (header, body) = (lines.next()?, lines.next()?);
+        if lines.next().is_some()
+            || [header, body].iter().any(|line| {
+                line.bytes()
+                    .any(|b| !b.is_ascii() || b.is_ascii_control() || b == b'\\')
+            })
+        {
+            return None;
+        }
+        // A '#' inside a quoted key leaves the quote unterminated here.
+        // Only ASCII identifier-like keys can pass the parser below.
+        let header = header.trim_end().strip_prefix("def ")?;
         let (name, params) = header.strip_suffix("):")?.split_once('(')?;
         if name != symbol || !identifier(name) {
             return None;
@@ -44,8 +60,7 @@ impl ReturnRule {
             return None;
         }
 
-        let body = lines.next()?;
-        if !body.starts_with(' ') || lines.next().is_some() {
+        if !body.starts_with(' ') {
             return None;
         }
         let body = body.trim().strip_prefix("return ")?.trim();

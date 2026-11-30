@@ -101,6 +101,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Native scenario contracts and verified result scope
+        run: python -B scripts/scenario_contract_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/scenario-contract-native"
+      - name: Native Node comparison and signed zero receipts
+        run: python -B scripts/comparison_same_input_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/same-input-native"
       - name: Native scenario review and handoff regressions
         run: python -B scripts/scenario_review_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/scenario-review-native"
       - name: Public scenario delivery and reopen regressions

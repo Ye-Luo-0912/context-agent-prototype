@@ -387,23 +387,11 @@ impl NamedSession {
         let directory = state.join("checkpoints");
         verified_dir(&directory, false).await?;
         let store = CheckpointStore::new(&directory);
-        // Scan all possible owners under the leases. The newest-first
-        // display inventory has a row limit and cannot supply GC roots.
-        let mut entries = tokio::fs::read_dir(&directory).await?;
+        let mut inventory = store.scan_retained().await?;
         let mut protected = std::collections::BTreeSet::new();
         let mut checkpoints = 0;
-        while let Some(entry) = entries.next_entry().await? {
-            let name = entry.file_name();
-            let artifact = name.to_string_lossy();
-            if !agent_runtime::checkpoint::is_store_artifact_name(&artifact) {
-                continue;
-            }
-            let metadata = tokio::fs::symlink_metadata(entry.path()).await?;
-            if !metadata.is_file() || reparse(&metadata) {
-                bail!("retained checkpoint is not an ordinary file");
-            }
-            let payload = store.load_verified(&artifact).await?;
-            let checkpoint = agent_runtime::decode_checkpoint_bytes(&payload)?;
+        while let Some(artifact) = inventory.next_verified().await? {
+            let checkpoint = agent_runtime::decode_checkpoint_bytes(artifact.payload())?;
             verify_checkpoint_workspace(&checkpoint, binding.as_ref())?;
             protected.extend(context_baselines::rolling_checkpoint_body_digests(
                 checkpoint.context,

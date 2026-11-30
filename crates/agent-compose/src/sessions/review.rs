@@ -1450,6 +1450,9 @@ impl SessionReview {
         if let Some(review) = self.scenario_review {
             match review {
                 ScenarioReviewOutcome::Confirmed => out.push_str("Scenario review  confirmed\n"),
+                ScenarioReviewOutcome::EvidenceChecked => {
+                    out.push_str("Scenario review  response structure and sources checked\n");
+                }
                 ScenarioReviewOutcome::Unconfirmed {
                     reason,
                     has_public_answer,

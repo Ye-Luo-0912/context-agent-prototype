@@ -443,6 +443,10 @@ async fn rolling_body_collection_preserves_every_retained_revision_and_refuses_i
         .join(format!("checkpoint-1-{}.json", RunId::new()));
     std::fs::write(&corrupt, b"invalid retained manifest")?;
     assert!(
+        named.plan_with_scope(false, scope.clone()).await.is_err(),
+        "a corrupt retained manifest must block reopen, too"
+    );
+    assert!(
         named
             .reclaim_rolling_checkpoint_bodies(&scope)
             .await
@@ -454,6 +458,13 @@ async fn rolling_body_collection_preserves_every_retained_revision_and_refuses_i
     std::fs::remove_file(corrupt)?;
     let (retained, report) = named.reclaim_rolling_checkpoint_bodies(&scope).await?;
     assert!(retained >= 67 && report.deleted > extra_orphans.len());
+    // The same complete inventory is used by named-session reopen.
+    let reopened = named.plan_with_scope(false, scope.clone()).await?;
+    let restored = reopened
+        .checkpoint
+        .expect("verified checkpoint after sweep");
+    assert_eq!(restored.current_task_id, current.current_task_id);
+    assert_eq!(restored.snapshot_sequence, current.snapshot_sequence);
     assert!(extra_orphans.iter().all(|path| !path.exists()));
     assert!(
         !orphan.exists() && old_body.is_file() && current_body.is_file() && unrecognized.is_file()

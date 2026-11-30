@@ -113,6 +113,8 @@ class Probe:
     clip_child: bool = False
     compact_witness: bool = False
     missing_case: str | None = None
+    child_limit: bool = False
+    mixed_budget: bool = False
 
 
 PROBES = (
@@ -123,6 +125,8 @@ PROBES = (
     Probe("decision-exhausted", 11000, decisions=10),
     Probe("stale-child-source", 11000, change_child_source=True),
     Probe("partial-output-limit", 11000, clip_child=True),
+    Probe("partial-child-decision-limit", 16000, child_limit=True),
+    Probe("review-budget-after-dispatch", 7205, mixed_budget=True),
     Probe("held-out-arithmetic", 16000, bad_trace="incorrect_arithmetic"),
     Probe("held-out-source-lines", 16000, bad_trace="unconfirmed_source_range"),
     Probe("held-out-wrong-record", 16000, bad_trace="unbound_record_output"),
@@ -216,6 +220,10 @@ def observe_request(request, proposal, child_sources):
         "full_handoff": any(" tested finding" * 120 in message for message in handoffs),
         "output_limit_handoff": any(
             "Partial (model_output_limit)" in message and "Child findings are unresolved" in message
+            for message in handoffs
+        ),
+        "decision_limit_handoff": any(
+            "Partial (child_decision_limit)" in message and "Child findings are unresolved" in message
             for message in handoffs
         ),
         "handoff_sources": sorted(
@@ -335,6 +343,18 @@ def check_delivery(probe, fixture, result, events, packets, child_sources):
         require(not charged and not reviewed, "decision exhaustion spent a review")
         require(any(stop["reason"] == "decision_budget" for stop in stopped), "decision exhaustion has no stop reason")
         require(not result["qualified"], "unreviewed deliberately incomplete answer earned a pass")
+    elif probe.mixed_budget:
+        require(len(charged) == reviewed == 1 and len(scheduled) == 2,
+                "terminal omission consumed a second review slot")
+        require([fact["scenario_review"] for fact in delivery if fact.get("scenario_review")] ==
+                ["compact", "omitted_input_budget"], "accepted and omitted reviews were not recorded in order")
+        from product_learning_research import review_stage
+        stage, reasons, rounds = review_stage([row["event"] for row in events], rows, False)
+        require(stage == "input_omitted" and reasons == ["scenario_review_input_budget"],
+                "learning did not attribute the terminal omission")
+        require([item["stage"] for item in rounds] == ["dispatched_unconfirmed", "input_omitted"]
+                and rounds[0].get("remaining_checks") == 1, "learning lost the prior dispatched round")
+        result["review_rounds"] = rounds
     elif probe.may_omit_review and not reviewed:
         require(scheduled and not charged, "unfitted review consumed a slot or never reached the packing stage")
         require(any(fact["scenario_review"] == "omitted_input_budget" and fact["operation_id"] is None
@@ -375,6 +395,22 @@ def check_delivery(probe, fixture, result, events, packets, child_sources):
                 and stop["reason"]["class"] == "model_output_limit"
                 and stop["reason"]["usage_covers_dispatch"], "child output-limit stop does not prove settlement")
         require(result["roles"]["counts"]["child"] == 3, "settled output limit retried child work")
+    elif probe.child_limit:
+        require(compact_handoffs and not full_handoffs and len(research_stops) == 1,
+                "child decision exhaustion did not yield partial coverage")
+        stop = research_stops[0]
+        require(stop["reason"]["kind"] == "child_decision_limit" and stop["child_decisions"] == 5
+                and stop["operation_id"] == rows[4]["native_operation_id"],
+                "child decision limit does not match the last bounded operation")
+        require(result["roles"]["counts"]["child"] == 5 and all(
+            packet["decision_limit_handoff"] for packet in packets if packet["handoff"]
+        ), "partial coverage changed the child budget or overstated its findings")
+        from product_learning_research import decision_limit_observation
+        child_operations = {row["native_operation_id"] for row in rows if row["role"] == "child"}
+        fact = decision_limit_observation([row["event"] for row in events], rows, child_operations)
+        require(fact and fact["usage_confirmed_stop"] and fact["verified_compact_requests"] == compact_handoffs,
+                "the decision limit could not be attributed to actual parent forwards")
+        result["decision_limit"] = fact
     elif probe.missing_case:
         require(compact_review_packets, "no compact packet for the missing case")
         note = compact_review_packets[0]
@@ -410,7 +446,10 @@ def check_delivery(probe, fixture, result, events, packets, child_sources):
 
 async def run_probe(binary, directory, probe):
     directory.mkdir(parents=True)
-    fixture = HOLDOUTS[0] if probe.compact_witness else HELD_OUT if probe.bad_trace else CASES[0]
+    if probe.compact_witness or probe.child_limit or probe.mixed_budget:
+        fixture = HOLDOUTS[0]
+    else:
+        fixture = HELD_OUT if probe.bad_trace else CASES[0]
     project = directory / "project"
     fixture.seed(project)
     original_sources = project_snapshot(project)
@@ -419,6 +458,13 @@ async def run_probe(binary, directory, probe):
     child_sources = {action[1]["path"]: original_sources[action[1]["path"]]
                      for lane, action, _ in plan if lane == "child" and action}
     plan[2] = ("child", None, REPORT_TEXT)
+    if probe.child_limit:
+        first, second = plan[:2]
+        plan[:3] = [first, second, first, second, first]
+    if probe.mixed_budget:
+        public_draft = json.loads(fixture.sample_answer())
+        public_draft["cases"][0]["result"]["draft_amount"] = 10
+        plan[-2] = ("parent", None, json.dumps(public_draft))
     if probe.missing_case:
         prior = json.loads(fixture.sample_answer())
         prior["cases"] = [row for row in prior["cases"] if row["id"] != probe.missing_case]
@@ -517,11 +563,15 @@ async def run_probe(binary, directory, probe):
                                 for row in verdict["scenarios"].values()),
         "usage": audited_usage(directory, request_budget=REQUESTS),
         "roles": roles,
+        "scenario_outcome": review.get("scenario_review"),
         "native_review_confirmed": native_review_confirmed(
             turn["events"], roles["attempts"], review.get("task_id"), (review.get("answer") or {}).get("turn_id")),
     }
     try:
         check_delivery(probe, fixture, result, turn["events"], packets, child_sources)
+        if (probe.compact_witness or probe.child_limit):
+            require(result["scenario_outcome"]["status"] == "evidence_checked",
+                    "checked source ranges were reported as a verified business result")
         if probe.compact_witness:
             checks = [row["event"] for row in turn["events"] if row["event"]["type"] == "scenario_review_checked"]
             require(any(row["after_review"] and row["findings"].get("missing_scenario_trace") == 1
