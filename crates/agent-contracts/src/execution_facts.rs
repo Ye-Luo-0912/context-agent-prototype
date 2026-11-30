@@ -571,7 +571,9 @@ impl ToolExecutionFacts {
     ) -> Self {
         if !cases.is_empty()
             && cases.len() <= crate::MAX_COMPARISON_CASES
-            && cases.iter().all(|c| c.is_valid())
+            && cases
+                .iter()
+                .all(|c| c.is_valid() && (c.original_observed.is_none() || baseline.is_some()))
         {
             self.comparison = Some(Box::new(crate::comparison::MeasuredComparison {
                 cases,

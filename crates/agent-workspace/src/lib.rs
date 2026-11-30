@@ -38,7 +38,9 @@ pub use broker::{
     invalidate_file_read_window_after_body_clip,
 };
 pub use confined::{ConfinedDir, ConfinedFile};
-pub use context_checkpoint_files::ContextCheckpointFiles;
+pub use context_checkpoint_files::{
+    ContextCheckpointBodyGc, ContextCheckpointBodyGcReport, ContextCheckpointFiles,
+};
 pub use handles::{ArtifactStoreHandle, ConfinedWorkspaceHandle};
 pub use isolation::{
     TaskDeliveryCandidate, TaskDeliveryVerification, TaskRuntimeLease, TaskWorkspaceBinding,

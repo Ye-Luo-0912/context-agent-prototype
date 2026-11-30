@@ -1273,10 +1273,19 @@ impl RuntimeActor {
                         "execution_disposition".into(),
                         agent_contracts::ExecutionDispositionReport::input_schema(),
                     );
-                    properties.insert(
-                        "final_answer".into(),
-                        agent_contracts::ExecutionDispositionReport::final_answer_schema(),
-                    );
+                    let mut final_answer =
+                        agent_contracts::ExecutionDispositionReport::final_answer_schema();
+                    if self
+                        .state
+                        .turn
+                        .as_ref()
+                        .is_some_and(|turn| turn.scenario_review_feedback.is_some())
+                    {
+                        final_answer["description"] = serde_json::json!(
+                            "Private scenario review JSON containing cases and review. The host strips review before delivery. Omit optional evidence_call_ids."
+                        );
+                    }
+                    properties.insert("final_answer".into(), final_answer);
                 }
             }
         }

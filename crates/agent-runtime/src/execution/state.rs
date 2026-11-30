@@ -3413,11 +3413,7 @@ impl ExecutionState {
                     recipe: probe.clone(),
                     workspace_revision: self.workspace_revision,
                     source,
-                    baseline: if case.mode == "change" {
-                        None
-                    } else {
-                        facts.comparison_baseline()
-                    },
+                    baseline: facts.comparison_baseline(),
                     call_id: output.call_id.clone(),
                     artifact: output.artifact_ref.clone(),
                     reassessed_by: None,

@@ -887,6 +887,21 @@ impl Workspace {
         .map_err(|e| io_error("join project baseline capture", e))?
     }
 
+    /// Check whether a Task has a sealed baseline. The staging method still
+    /// verifies its bytes, owner, and source identity before use.
+    pub fn has_project_baseline(&self, task_id: TaskId) -> AgentResult<bool> {
+        let seal = self
+            .state_handle
+            .child_directory(OsStr::new(PROJECT_BASELINES))
+            .and_then(|pool| pool.child_directory(OsStr::new(&task_id.to_string())))
+            .and_then(|task| task.child_file(OsStr::new(BASELINE_SEAL)));
+        match seal {
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(io_error("check Task baseline seal", error)),
+        }
+    }
+
     /// Copy only the verified source tree into an empty host-owned verifier
     /// input. The execution sandbox never needs access to session state.
     pub async fn stage_project_baseline(

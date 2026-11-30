@@ -15,7 +15,9 @@ mod rolling;
 mod shared;
 
 pub use append::AppendOnlyEngine;
-pub use rolling::{RollingConfig, RollingSummaryEngine, SUMMARIZER_PRIOR_CAP};
+pub use rolling::{
+    RollingConfig, RollingSummaryEngine, SUMMARIZER_PRIOR_CAP, rolling_checkpoint_body_digests,
+};
 
 #[cfg(test)]
 mod tests {

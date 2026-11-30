@@ -98,12 +98,28 @@ fn measured_cases(
     if values.next().is_some() || digests.len() != cases.len() {
         return None;
     }
+    let original_prefix = format!("CASE ORIGINALS {nonce} ");
+    let mut originals = content
+        .lines()
+        .filter_map(|line| line.strip_prefix(&original_prefix));
+    let original_digests = originals
+        .next()?
+        .split_ascii_whitespace()
+        .collect::<Vec<_>>();
+    if originals.next().is_some() || original_digests.len() != cases.len() {
+        return None;
+    }
     let hash = |mut value: Value| {
         value.sort_all_objects();
         ContentDigest::sha256_bytes(value.to_string().as_bytes())
     };
     let mut measured = Vec::with_capacity(cases.len());
-    for ((row, byte), value) in cases.iter().zip(record.bytes()).zip(digests) {
+    for (((row, byte), value), original) in cases
+        .iter()
+        .zip(record.bytes())
+        .zip(digests)
+        .zip(original_digests)
+    {
         let outcome = match byte {
             b'P' => ComparisonOutcome::Passed,
             b'F' => ComparisonOutcome::Failed,
@@ -119,6 +135,11 @@ fn measured_cases(
                 None
             } else {
                 Some(value.parse().ok()?)
+            },
+            original_observed: if original == "-" {
+                None
+            } else {
+                Some(original.parse().ok()?)
             },
             expected: row
                 .get("expected")
@@ -346,18 +367,22 @@ impl Tool for VerificationRunTool {
                     "node.compare needs the selected cases on each execution".into(),
                 )
             })?;
-            if cases
+            let task = effect_context
+                .as_ref()
+                .and_then(|context| context.identity.task_id);
+            let required = cases
                 .iter()
-                .any(|row| row["mode"].as_str() != Some("change"))
-            {
-                let task = effect_context
-                    .as_ref()
-                    .and_then(|context| context.identity.task_id)
-                    .ok_or_else(|| {
-                        AgentError::InvalidRequest(
-                            "node.compare needs a Task-bound before-edit baseline".into(),
-                        )
-                    })?;
+                .any(|row| row["mode"].as_str() != Some("change"));
+            let available = task
+                .map(|task| self.workspace.has_project_baseline(task))
+                .transpose()?
+                .unwrap_or(false);
+            if required && !available {
+                return Err(AgentError::InvalidRequest(
+                    "node.compare needs a Task-bound before-edit baseline".into(),
+                ));
+            }
+            if let Some(task) = task.filter(|_| available) {
                 let staged = tempfile::Builder::new()
                     .prefix("agent-compare-")
                     .tempdir()
@@ -470,10 +495,15 @@ impl Tool for VerificationRunTool {
                         facts = facts.with_comparison_cases(rows, baseline_digest);
                         let prefix = format!("CASE RECEIPT {nonce} ");
                         let values = format!("CASE VALUES {nonce} ");
+                        let originals = format!("CASE ORIGINALS {nonce} ");
                         output.model_content = output
                             .model_content
                             .lines()
-                            .filter(|l| !l.starts_with(&prefix) && !l.starts_with(&values))
+                            .filter(|l| {
+                                !l.starts_with(&prefix)
+                                    && !l.starts_with(&values)
+                                    && !l.starts_with(&originals)
+                            })
                             .collect::<Vec<_>>()
                             .join("\n");
                         if !mismatched.is_empty() {

@@ -1,7 +1,9 @@
 //! Confined, immutable bodies referenced by context-engine checkpoints.
 
 use std::{
+    collections::BTreeSet,
     ffi::OsStr,
+    fs::File,
     io::{ErrorKind, Read},
     path::PathBuf,
     sync::{Arc, OnceLock},
@@ -16,14 +18,123 @@ use crate::ConfinedDir;
 pub struct ContextCheckpointFiles {
     state_root: PathBuf,
     published_directory: OnceLock<Arc<ConfinedDir>>,
+    _lease: File,
+}
+
+const BODY_DIR: &str = "context-checkpoint-bodies";
+const LEASE_NAME: &str = "context-checkpoint-bodies.lock";
+const MAX_GC_ENTRIES: usize = 65_536;
+
+/// Exclusive offline ownership for a retained-checkpoint scan and sweep.
+pub struct ContextCheckpointBodyGc {
+    state: ConfinedDir,
+    _lease: File,
+}
+
+#[derive(Debug, Default, serde::Serialize)]
+pub struct ContextCheckpointBodyGcReport {
+    pub protected: usize,
+    pub deleted: usize,
+    pub deleted_bytes: u64,
+}
+
+impl ContextCheckpointBodyGc {
+    pub fn acquire(state_dir: &std::path::Path) -> AgentResult<Self> {
+        let state = ConfinedDir::open_root(state_dir).map_err(storage_error)?;
+        let lease = state
+            .lock_state_file(OsStr::new(LEASE_NAME))
+            .map_err(storage_error)?;
+        Ok(Self {
+            state,
+            _lease: lease,
+        })
+    }
+
+    /// The caller supplies a complete manifest inventory gathered under this
+    /// same lease. Only digest-named regular files are owned by this store.
+    pub fn reclaim(
+        self,
+        protected: &BTreeSet<ContentDigest>,
+    ) -> AgentResult<ContextCheckpointBodyGcReport> {
+        let mut report = ContextCheckpointBodyGcReport {
+            protected: protected.len(),
+            ..Default::default()
+        };
+        let directory = match self.state.child_directory(OsStr::new(BODY_DIR)) {
+            Ok(directory) => directory,
+            Err(error) if error.kind() == ErrorKind::NotFound && protected.is_empty() => {
+                return Ok(report);
+            }
+            Err(error) => return Err(storage_error(error)),
+        };
+        for digest in protected {
+            directory
+                .child_file(OsStr::new(&digest.to_string()))
+                .map_err(storage_error)?;
+        }
+        let mut candidates = Vec::new();
+        for (index, entry) in std::fs::read_dir(directory.display())
+            .map_err(storage_error)?
+            .enumerate()
+        {
+            if index >= MAX_GC_ENTRIES {
+                return Err(AgentError::Storage(
+                    "context checkpoint body inventory exceeds its bound".into(),
+                ));
+            }
+            let name = entry.map_err(storage_error)?.file_name();
+            let Some(digest) = name
+                .to_str()
+                .and_then(|name| name.parse::<ContentDigest>().ok())
+            else {
+                continue;
+            };
+            if name != OsStr::new(&digest.to_string()) || protected.contains(&digest) {
+                continue;
+            }
+            // Validate the entire candidate inventory before unlinking.
+            directory.child_file(&name).map_err(storage_error)?;
+            candidates.push(name);
+        }
+        if !self
+            .state
+            .still_child_directory(OsStr::new(BODY_DIR), &directory)
+            .map_err(storage_error)?
+        {
+            return Err(AgentError::Storage(
+                "context checkpoint body directory changed during inventory".into(),
+            ));
+        }
+        for name in candidates {
+            let file = directory
+                .open_staged_for_cleanup(&name)
+                .map_err(storage_error)?;
+            let bytes = file.metadata().map_err(storage_error)?.len();
+            directory
+                .remove_open_file(&file, &name)
+                .map_err(storage_error)?;
+            report.deleted += 1;
+            report.deleted_bytes = report.deleted_bytes.saturating_add(bytes);
+        }
+        directory.sync_all().map_err(storage_error)?;
+        Ok(report)
+    }
 }
 
 impl ContextCheckpointFiles {
-    pub fn new(state_root: PathBuf) -> Self {
-        Self {
+    pub fn open(state_root: PathBuf) -> AgentResult<Self> {
+        let state = ConfinedDir::open_root(&state_root).map_err(storage_error)?;
+        let lease = state
+            .open_or_create_regular_file(OsStr::new(LEASE_NAME))
+            .map_err(storage_error)?;
+        lease
+            .try_lock_shared()
+            .map_err(|error| storage_error(error.into()))?;
+        Ok(Self {
             state_root,
             published_directory: OnceLock::new(),
-        }
+            _lease: lease,
+        })
     }
 
     fn directory(&self, for_write: bool) -> AgentResult<Arc<ConfinedDir>> {
@@ -31,7 +142,7 @@ impl ContextCheckpointFiles {
             return Ok(Arc::clone(directory));
         }
         let root = ConfinedDir::open_root(&self.state_root).map_err(storage_error)?;
-        let name = OsStr::new("context-checkpoint-bodies");
+        let name = OsStr::new(BODY_DIR);
         if !for_write {
             return root
                 .child_directory(name)

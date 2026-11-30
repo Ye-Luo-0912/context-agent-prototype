@@ -128,6 +128,46 @@ pub(super) fn snapshot(
     Ok((encode(&state)?, stored))
 }
 
+/// Parse the Rolling format before using its archive digests as deletion roots.
+pub fn rolling_checkpoint_body_digests(data: serde_json::Value) -> AgentResult<Vec<ContentDigest>> {
+    // An untagged union must not treat an ambiguous archive as resident and
+    // silently omit one of its possible references from the sweep.
+    if data
+        .get("tasks")
+        .and_then(serde_json::Value::as_object)
+        .is_some_and(|tasks| {
+            tasks.values().any(|value| {
+                value
+                    .as_object()
+                    .is_some_and(|row| row.contains_key("archive") && row.len() != 1)
+            })
+        })
+    {
+        return Err(AgentError::Context(
+            "ambiguous retained Rolling archive reference".into(),
+        ));
+    }
+    let state: RollingState = serde_json::from_value(data).map_err(|error| {
+        AgentError::Context(format!("decode retained Rolling checkpoint: {error}"))
+    })?;
+    let focused = state.focus_key();
+    let mut roots = Vec::new();
+    for (key, history) in state.tasks {
+        if let TaskTranscript::Stored { archive } = history {
+            if !archive.valid()
+                || focused.as_ref() == Some(&key)
+                || key.parse::<agent_contracts::TaskId>().is_err()
+            {
+                return Err(AgentError::Context(
+                    "invalid retained Rolling archive reference".into(),
+                ));
+            }
+            roots.push(archive.digest);
+        }
+    }
+    Ok(roots)
+}
+
 pub(super) fn encode(state: &RollingState) -> AgentResult<serde_json::Value> {
     serde_json::to_value(state)
         .map_err(|error| AgentError::Internal(format!("rolling checkpoint: {error}")))

@@ -36,8 +36,8 @@ pub fn build_engine(
     engine: &str,
     store_dir: Option<PathBuf>,
     cold_paging: Option<(usize, usize, usize)>,
-) -> Arc<dyn ContextEngine> {
-    match engine {
+) -> Result<Arc<dyn ContextEngine>, AgentError> {
+    Ok(match engine {
         "dynamic" => Arc::new(SimpleContextEngine::new(SimpleContextConfig {
             context_store_dir: store_dir,
             external_restore_card_batch: cold_paging.map(|(restore, _, _)| restore).unwrap_or(256),
@@ -50,16 +50,17 @@ pub fn build_engine(
             let mut rolling = RollingSummaryEngine::new();
             if let Some(root) = store_dir {
                 rolling = rolling.with_checkpoint_store(Arc::new(
-                    agent_workspace::ContextCheckpointFiles::new(root),
+                    agent_workspace::ContextCheckpointFiles::open(root)?,
                 ));
             }
             Arc::new(rolling)
         }
         other => {
-            eprintln!("unknown engine: {other}");
-            std::process::exit(2);
+            return Err(AgentError::InvalidRequest(format!(
+                "unknown context engine: {other}"
+            )));
         }
-    }
+    })
 }
 
 /// Execute one protocol operation against the engine. The response value is

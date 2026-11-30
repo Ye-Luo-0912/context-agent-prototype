@@ -301,6 +301,12 @@ pub enum RuntimeEvent {
         turn_id: TurnId,
         operation_id: OperationId,
     },
+    /// Bounded checks from a single private draft, without its text or paths.
+    ScenarioReviewChecked {
+        turn_id: TurnId,
+        after_review: bool,
+        findings: std::collections::BTreeMap<String, usize>,
+    },
     ScenarioReviewFinished {
         task_id: TaskId,
         turn_id: TurnId,

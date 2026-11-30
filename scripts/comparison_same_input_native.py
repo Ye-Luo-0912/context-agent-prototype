@@ -1,0 +1,68 @@
+"""Offline native validation of original/current Node receipts and correction."""
+import argparse
+import asyncio
+from hashlib import sha256
+from pathlib import Path
+
+from product_trial import inspect, native_turn, ordinary_project, permits_paths, provider_environment, write_json
+from smoke_project_session import local_model
+
+
+async def run(binary, output):
+    output.mkdir(parents=True)
+    project = output / "project"
+    project.mkdir()
+    (project / "billing.cjs").write_text("exports.amount = (value) => value * 2;\n", encoding="utf-8")
+    (project / "package.json").write_text('{"name":"input-binding","scripts":{"test":"node --test"}}', encoding="utf-8")
+    owner, recipes = await ordinary_project(binary, output, project, timeout_secs=100)
+    assert "node.compare" in recipes, recipes
+
+    def check(inp, expected):
+        return ("verify_run", {"recipe_id": "node.compare", "cases": [
+            {"module": "billing.cjs", "export": "amount", "mode": "change",
+             "args": [inp], "expected": expected}
+        ]})
+
+    # Two different failed inputs. A valid correction of 10 must not retire 12.
+    plans = {"repair": ([check(10, 10), check(12, 12), check(9, 18), check(10, 20)],
+                        "The same input 10 produces 20 at both measured source versions. Input 12 still needs review.")}
+    with local_model(plans) as (model, endpoint):
+        env = {**owner, **provider_environment(endpoint, "local-model")}
+        result = await native_turn(binary, output, project, None, "fixture", "paired-input",
+                                   "Inspect billing.cjs and compare original and current values. Keep the source unchanged.",
+                                   permits_paths(set(), recipes), process_env=env, timeout=110)
+        review = await inspect(binary, project, None, "--session=paired-input", "--review", "--jsonl",
+                               process_env=env)
+    events = [row["event"] for row in result["events"]]
+    measured = [event for event in events if event["type"] == "tool_finished"
+                and event["output"]["tool_name"] == "verify.run"]
+    write_json(output / "review.json", review)
+    assert len(measured) == 4, measured
+    cases = review["case_checks"]
+    dig = lambda value: sha256(str(value).encode()).hexdigest()
+    old = next(row for row in cases if row["case"]["expected"] == dig(10))
+    current = next(row for row in cases if row["case"]["expected"] == dig(20))
+    other = next(row for row in cases if row["case"]["expected"] == dig(12))
+    assert old["case"]["input"] == current["case"]["input"] != other["case"]["input"], cases
+    assert old["baseline"] == current["baseline"] and old["baseline"], cases
+    assert old["source"] == current["source"] and old["source"], cases
+    for row in (old, current):
+        assert row["case"]["original_observed"] == row["case"]["observed"] == dig(20), row
+    assert old["reassessed_by"]["corrected_unchanged_assertion"] is True, old
+    assert old["reassessed_by"]["operation_id"] == current["operation_id"] != old["operation_id"], cases
+    assert old["declared_example"] == "unconfirmed" and not old["needs_recheck"], old
+    assert other["needs_recheck"] and not other.get("reassessed_by"), other
+    write_json(output / "summary.json", {
+        "same_input_original_and_current": True,
+        "previous_wrong_assertion_remeasured": True,
+        "different_input_retained": True,
+        "local_model_calls": model["calls"],
+    })
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    asyncio.run(run(args.binary.resolve(strict=True), args.output.resolve()))

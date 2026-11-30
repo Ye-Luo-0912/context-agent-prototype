@@ -28,6 +28,9 @@ pub struct ComparisonCase {
     /// JCS digest of the actual JSON return value, independent of the chosen assertion.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub observed: Option<ContentDigest>,
+    /// Observed return for the same input on the sealed Task baseline.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original_observed: Option<ContentDigest>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub basis: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -113,6 +116,31 @@ pub struct ComparisonReassessment {
     /// Older records could only be remeasured against the original.
     #[serde(default)]
     pub changed_expectation: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub corrected_unchanged_assertion: bool,
+}
+
+fn corrects_unchanged_assertion(
+    prior: &ComparisonObservation,
+    current: &ComparisonObservation,
+) -> bool {
+    prior.case.mode == "change"
+        && current.case.mode == "change"
+        && prior.case.outcome == ComparisonOutcome::Failed
+        && current.case.outcome == ComparisonOutcome::Passed
+        && prior.case.expected != current.case.expected
+        && prior.source == current.source
+        && prior.baseline.is_some()
+        && prior.baseline == current.baseline
+        && prior.operation_id.is_some()
+        && current.operation_id.is_some()
+        && prior.operation_id != current.operation_id
+        && current.case.observed.is_some_and(|actual| {
+            current.case.expected == Some(actual)
+                && current.case.original_observed == Some(actual)
+                && prior.case.observed == Some(actual)
+                && prior.case.original_observed == Some(actual)
+        })
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -142,14 +170,18 @@ impl ComparisonHistory {
             r.directive_revision == row.directive_revision
                 && r.recipe == row.recipe
                 && r.case.input == row.case.input
+                && r.case.target == row.case.target
                 && r.call_id == proof.call_id
+                && r.workspace_revision == proof.workspace_revision
                 && proof
                     .operation_id
                     .is_none_or(|id| r.operation_id == Some(id))
                 && r.source == proof.source
                 && r.case.outcome == ComparisonOutcome::Passed
                 && !r.needs_recheck()
-                && if proof.changed_expectation {
+                && if proof.corrected_unchanged_assertion {
+                    r.baseline == Some(proof.baseline) && corrects_unchanged_assertion(row, r)
+                } else if proof.changed_expectation {
                     r.case.mode == "change"
                 } else {
                     r.case.mode == "preserve" && r.baseline == Some(proof.baseline)
@@ -162,12 +194,18 @@ impl ComparisonHistory {
         row: &ComparisonObservation,
         directive: Option<&str>,
     ) -> bool {
-        match self
-            .measurement_for(row)
-            .map(|r| declared_example_status(r, directive))
-        {
+        let measured = self.measurement_for(row);
+        match measured.map(|r| declared_example_status(r, directive)) {
             Some(ExampleStatus::Contradicted) => true,
             Some(ExampleStatus::Matched) => false,
+            Some(ExampleStatus::Unconfirmed)
+                if row
+                    .reassessed_by
+                    .as_ref()
+                    .is_some_and(|proof| proof.corrected_unchanged_assertion) =>
+            {
+                false // The stale assertion is corrected; user intent is still unconfirmed.
+            }
             _ => row.reassessed_by.is_some() || row.needs_recheck(),
         }
     }
@@ -202,6 +240,7 @@ impl ComparisonHistory {
             prior.directive_revision == row.directive_revision
                 && prior.recipe == row.recipe
                 && prior.case.input == row.case.input
+                && prior.case.target == row.case.target
         };
         if row.case.outcome == ComparisonOutcome::Passed {
             for prior in &mut self.rows {
@@ -217,7 +256,8 @@ impl ComparisonHistory {
                     && row.source == prior.source
                     && row.case.observed.is_some()
                     && row.case.observed == prior.case.observed;
-                if (original || changed)
+                let corrected = corrects_unchanged_assertion(prior, &row);
+                if (original || changed || corrected)
                     && let Some(baseline) = row.baseline.or(prior.baseline)
                 {
                     prior.reassessed_by = Some(ComparisonReassessment {
@@ -226,7 +266,8 @@ impl ComparisonHistory {
                         workspace_revision: row.workspace_revision,
                         baseline,
                         call_id: row.call_id.clone(),
-                        changed_expectation: changed,
+                        changed_expectation: changed || corrected,
+                        corrected_unchanged_assertion: corrected,
                     });
                 }
             }
@@ -285,6 +326,7 @@ mod tests {
                 .into(),
                 expected: expected.map(digest),
                 observed: None,
+                original_observed: None,
                 basis: None,
                 reconsiders: None,
                 outcome,
@@ -333,6 +375,71 @@ mod tests {
                 .any(|r| r.case.outcome == Failed && r.reassessed_by.is_some())
         );
         assert!(!history.rows.iter().any(|r| r.needs_recheck()));
+    }
+
+    #[test]
+    fn corrects_a_wrong_assertion_only_with_the_same_input_and_two_native_versions() {
+        use ComparisonOutcome::{Failed, Passed};
+        let digest = |n| ContentDigest::from_bytes([n; 32]);
+        let mut prior = observation(1, Some(10), Failed, 4);
+        prior.operation_id = Some(crate::OperationId::new());
+        prior.baseline = Some(digest(3));
+        prior.case.observed = Some(digest(20));
+        prior.case.original_observed = Some(digest(20));
+        let mut corrected = observation(1, Some(20), Passed, 4);
+        corrected.call_id = "native-remeasure".into();
+        corrected.operation_id = Some(crate::OperationId::new());
+        corrected.baseline = prior.baseline;
+        corrected.case.observed = Some(digest(20));
+        corrected.case.original_observed = Some(digest(20));
+
+        for rejected in [
+            {
+                let mut row = corrected.clone();
+                row.case.input = digest(2);
+                row
+            },
+            {
+                let mut row = corrected.clone();
+                row.source = digest(5);
+                row
+            },
+            {
+                let mut row = corrected.clone();
+                row.baseline = Some(digest(6));
+                row
+            },
+            {
+                let mut row = corrected.clone();
+                row.case.original_observed = None;
+                row
+            },
+            {
+                let mut row = corrected.clone();
+                row.operation_id = prior.operation_id;
+                row
+            },
+        ] {
+            let mut history = ComparisonHistory::default();
+            history.record(prior.clone());
+            history.record(rejected);
+            assert!(history.intent_needs_review(&history.rows[0], None));
+        }
+
+        let mut history = ComparisonHistory::default();
+        history.record(prior);
+        history.record(corrected);
+        let failed = &history.rows[0];
+        assert!(
+            failed
+                .reassessed_by
+                .as_ref()
+                .unwrap()
+                .corrected_unchanged_assertion
+        );
+        assert!(!history.intent_needs_review(failed, None));
+        history.rows.pop();
+        assert!(history.intent_needs_review(&history.rows[0], None));
     }
 
     #[test]

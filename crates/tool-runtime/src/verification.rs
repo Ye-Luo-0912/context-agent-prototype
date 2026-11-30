@@ -245,7 +245,7 @@ impl VerificationRecipe {
         let mut recipe = Self::new(
             NODE_COMPARISON_ID,
             "Compare selected Node inputs with the Task baseline; use concrete cases and rerun failed assertions after edits.",
-            "node-compare-v5",
+            "node-compare-v6",
             vec![
                 "node".into(),
                 "--permission".into(),
@@ -298,13 +298,18 @@ impl VerificationRecipe {
     }
 
     fn refresh_packaged_node_comparison(&mut self) {
-        if self.id != NODE_COMPARISON_ID || self.revision != "node-compare-v4" {
+        if self.id != NODE_COMPARISON_ID {
             return;
         }
+        let expected = match self.revision.as_str() {
+            "node-compare-v4" => NODE_COMPARISON_V4_SHA256,
+            "node-compare-v5" => "2e6ec44ae2c338495e04f7e506e4b909a79f884ba63127db9615d57e981df386",
+            _ => return,
+        };
         let Some(script) = self.argv.last() else {
             return;
         };
-        if format!("{:x}", Sha256::digest(script.as_bytes())) != NODE_COMPARISON_V4_SHA256 {
+        if format!("{:x}", Sha256::digest(script.as_bytes())) != expected {
             return;
         }
         let Some(current) = Self::node_comparison() else {

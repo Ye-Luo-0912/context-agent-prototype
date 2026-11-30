@@ -13,11 +13,12 @@ from threading import Thread
 from product_strategy_trials import audited_usage
 from product_trial import inspect, native_profile, native_turn, relay_environment, write_json
 from subagent_research_cases import Case
+from subagent_research_holdouts import HOLDOUTS
 from subagent_research_trial import (
     CASES, CHILD_MARKER, EXCLUDED_TOOLS, FINAL_REVIEWS, HANDOFF_MARKER,
     INPUT_BUDGET, OUTPUT_BUDGET, OUTPUT_TOKENS, REQUESTS, SCENARIO_REVIEW_MARKER,
     assistant_draft_visible, native_review_confirmed, project_snapshot, read_json, role_attribution, score_native_delivery,
-    scripted_request_plan, wire_markers,
+    reviewed_fixture_answer, scripted_request_plan, wire_markers,
 )
 from terminal_bench_pilot.credential_relay import CredentialRelay
 
@@ -110,6 +111,7 @@ class Probe:
     bad_trace: str | None = None
     bad_answer: str | None = None
     clip_child: bool = False
+    compact_witness: bool = False
 
 
 PROBES = (
@@ -127,6 +129,7 @@ PROBES = (
     Probe("held-out-wrong-operator", 16000, bad_trace="calculation_mismatch", bad_answer="wrong-operator"),
     Probe("held-out-wrong-slot", 16000, bad_trace="calculation_mismatch", bad_answer="wrong-slot"),
     Probe("held-out-wrong-unit", 16000, bad_trace="calculation_mismatch", bad_answer="wrong-unit"),
+    Probe("private-compact-repair", 16000, compact_witness=True),
 )
 
 
@@ -347,7 +350,7 @@ def check_delivery(probe, fixture, result, events, packets, child_sources):
 
 async def run_probe(binary, directory, probe):
     directory.mkdir(parents=True)
-    fixture = HELD_OUT if probe.bad_trace else CASES[0]
+    fixture = HOLDOUTS[0] if probe.compact_witness else HELD_OUT if probe.bad_trace else CASES[0]
     project = directory / "project"
     fixture.seed(project)
     original_sources = project_snapshot(project)
@@ -361,6 +364,11 @@ async def run_probe(binary, directory, probe):
             ("parent", None, held_out_answer(probe.bad_answer or probe.bad_trace)),
             ("parent", None, held_out_answer()),
         ]
+    if probe.compact_witness:
+        compact = json.loads(reviewed_fixture_answer(fixture))
+        compact["review"] = {case: {key: item[key] for key in ("branch", "lines")}
+                             for case, item in compact["review"].items()}
+        plan[-2:] = [("parent", None, fixture.sample_answer()), ("parent", None, json.dumps(compact))]
     proposal = next(action[1]["final_answer"] for _, action, _ in plan
                     if action and "final_answer" in action[1])
     if probe.decisions < REQUESTS:
@@ -445,6 +453,16 @@ async def run_probe(binary, directory, probe):
     }
     try:
         check_delivery(probe, fixture, result, turn["events"], packets, child_sources)
+        if probe.compact_witness:
+            checks = [row["event"] for row in turn["events"] if row["event"]["type"] == "scenario_review_checked"]
+            require(any(row["after_review"] and row["findings"].get("missing_scenario_trace") == 1
+                        for row in checks), "a public-only repair escaped the private review gate")
+            require(checks[-1]["after_review"] and not checks[-1]["findings"] and result["qualified"],
+                    "compact branch/range witness did not close the review")
+            carried = [json.loads(note.rsplit("\n", 1)[-1])
+                       for packet in packets for note in packet["review_text"] if "source_windows" in note]
+            require(any(note.get("prior_draft") and note.get("source_windows") for note in carried),
+                    "the bounded draft or current source windows are missing from private review")
     except AssertionError as error:
         result["failure"] = str(error)
         raise

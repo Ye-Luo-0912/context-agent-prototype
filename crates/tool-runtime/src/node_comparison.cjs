@@ -137,25 +137,28 @@ async function compare() {
   const outcomes = [];
   const after = [];
   const detail = [];
+  const originals = [];
   for (const row of cases) {
     const input = {module: row.module, export: row.export, args: row.args};
-    const original = row.mode === "change"
-      ? {kind: "value", value: row.expected}
-      : await runCase(baseline, input);
+    const prior = baseline ? await runCase(baseline, input) : {kind: "error", message: "baseline unavailable"};
+    originals.push(prior);
+    const expected = row.mode === "change" ? {kind: "value", value: row.expected} : prior;
     const actual = await runCase(liveRoot, input);
     after.push(actual);
-    const matched = original.kind !== "error" && actual.kind !== "error"
-      && isDeepStrictEqual(original, actual);
+    const matched = expected.kind !== "error" && actual.kind !== "error"
+      && isDeepStrictEqual(expected, actual);
     const outcome = row.mode === "observe" ? "OBSERVED" : matched ? "PASS" : "FAIL";
     if (row.mode !== "observe") assertions++;
     if (row.mode !== "observe" && !matched) failures++;
-    outcomes.push(row.mode === "observe" ? "O" : original.kind === "error" ? "I" : matched ? "P" : "F");
-    detail.push(`${outcome} ${row.mode} ${row.module}/${row.export} args=${JSON.stringify(row.args).slice(0, 220)} original_or_expected=${resultText(original).slice(0, 280)} current=${resultText(actual).slice(0, 280)}`);
+    outcomes.push(row.mode === "observe" ? "O" : expected.kind === "error" ? "I" : matched ? "P" : "F");
+    detail.push(`${outcome} ${row.mode} ${row.module}/${row.export} args=${JSON.stringify(row.args).slice(0, 220)} original_or_expected=${resultText(expected).slice(0, 280)} current=${resultText(actual).slice(0, 280)}${row.mode === "change" && baseline ? " original_observed=" + resultText(prior).slice(0, 280) : ""}`);
   }
   if (receipt) {
     emit("CASE RECEIPT " + receipt + " " + outcomes.join(""));
-    emit("CASE VALUES " + receipt + " " + after.map(r => r.kind === "value"
-      ? createHash("sha256").update(canonical(r.value)).digest("hex") : "-").join(" "));
+    const digests = results => results.map(r => r.kind === "value"
+      ? createHash("sha256").update(canonical(r.value)).digest("hex") : "-").join(" ");
+    emit("CASE VALUES " + receipt + " " + digests(after));
+    emit("CASE ORIGINALS " + receipt + " " + digests(originals));
   }
   for (const line of detail) emit(line);
   emit(`NODE COMPARISON checked=${cases.length} assertions=${assertions} failed=${failures}`);

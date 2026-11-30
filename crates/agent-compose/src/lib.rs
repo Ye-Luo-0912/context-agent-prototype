@@ -161,7 +161,7 @@ pub async fn build_context_engine(
                 ..RollingConfig::default()
             })
             .with_checkpoint_store(Arc::new(
-                agent_workspace::ContextCheckpointFiles::new(state_dir.to_path_buf()),
+                agent_workspace::ContextCheckpointFiles::open(state_dir.to_path_buf())?,
             ));
             Ok(Arc::new(match compactor {
                 Some(compactor) => engine.with_compactor(compactor),

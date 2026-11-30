@@ -557,6 +557,7 @@ impl CheckpointStore {
                 continue;
             };
             if !metadata.is_file() {
+                complete = false;
                 continue;
             }
             let Some(header) = read_envelope_header(&entry.path()).await else {

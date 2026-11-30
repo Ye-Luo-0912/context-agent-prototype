@@ -1857,7 +1857,8 @@ impl AppState {
                     "autonomous review {review}/{review_limit} after {decisions_used} decisions"
                 ));
             }
-            RuntimeEvent::ScenarioReviewScheduled { .. }
+            RuntimeEvent::ScenarioReviewChecked { .. }
+            | RuntimeEvent::ScenarioReviewScheduled { .. }
             | RuntimeEvent::ScenarioReviewDraftPrivate { .. }
             | RuntimeEvent::ReviewInputDelivery { .. } => {}
             RuntimeEvent::ScenarioReviewFinished { outcome, .. } => {

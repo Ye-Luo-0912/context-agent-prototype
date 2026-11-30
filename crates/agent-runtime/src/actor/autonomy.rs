@@ -2226,6 +2226,27 @@ impl RuntimeActor {
                 .turn
                 .as_ref()
                 .is_some_and(|turn| turn.scenario_review_sent);
+            if let Some(check) = &scenario_check {
+                let turn_id = self
+                    .state
+                    .turn
+                    .as_ref()
+                    .expect("active scenario turn")
+                    .turn_id;
+                if let Err(error) = self
+                    .core
+                    .emit_event_durable(RuntimeEvent::ScenarioReviewChecked {
+                        turn_id,
+                        after_review: scenario_reviewed,
+                        findings: check.diagnostic_codes(),
+                    })
+                    .await
+                {
+                    self.fail_round_preparation("scenario_review_checked", error)
+                        .await;
+                    return true;
+                }
+            }
             let scenario_review_required = scenario_check
                 .as_ref()
                 .is_some_and(|check| !scenario_reviewed || check.has_blockers());

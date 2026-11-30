@@ -109,7 +109,14 @@ async fn main() {
         eprintln!("create rolling checkpoint directory: {error}");
         std::process::exit(1);
     }
-    let engine = build_engine(&engine_name, store_dir.clone(), cold_paging);
+    if !matches!(engine_name.as_str(), "dynamic" | "append" | "rolling") {
+        usage();
+    }
+    let engine =
+        build_engine(&engine_name, store_dir.clone(), cold_paging).unwrap_or_else(|error| {
+            eprintln!("open context engine: {error}");
+            std::process::exit(1);
+        });
     let engine: &dyn ContextEngine = engine.as_ref();
 
     // Startup store reconcile, part of the serve transaction: converge the

@@ -31,6 +31,7 @@ use crate::shared::{
 
 mod checkpoint;
 use checkpoint::TaskTranscript;
+pub use checkpoint::rolling_checkpoint_body_digests;
 
 /// Configuration for the rolling-summary baseline.
 #[derive(Debug, Clone)]

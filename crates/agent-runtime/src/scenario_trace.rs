@@ -12,14 +12,20 @@ const MAX_STEP_ID: usize = 32;
 const MAX_BRANCH_BYTES: usize = 240;
 
 pub(super) const GUIDE: &str = concat!(
-    "Add a top-level review object keyed by each case id alongside cases. ",
-    "Each review has input (exact original JSON), branch (the selected guard or early return), ",
-    "lines ([[path,start,end],...] covering every cited path), steps and fields. ",
+    "Private reply: {\"cases\":[...],\"review\":{\"case-id\":{\"branch\":\"actual guard or return\",\"lines\":[[\"file.py\",1,3]]}}}. ",
+    "Use each original case ID exactly once. Its ID binds the exact original input. ",
+    "For each case, give a short branch and at least one [path,start,end] for every path in that case's sources, with no other paths. ",
+    "Use a verified range from source_windows or read the missing range first. ",
+    "For results without integers and without a record declaration, branch and lines suffice."
+);
+
+pub(super) const INTEGER_GUIDE: &str = concat!(
+    " For integer results or a record declaration, include input (exact original JSON), steps and fields. ",
     "Each step is [name,op,[operands],claimed_integer]. Operands are integers, ",
-    "\"i:/1\" for input JSON pointers, or \"s:name\" for earlier steps. ",
+    "\"i:/1\" for an input JSON pointer or \"s:name\" for a prior step. ",
     "Ops: copy,add,sub,mul,floor_div,ceil_div,rem,min,max. ",
-    "fields maps each integer result JSON pointer to its input or step reference. ",
-    "Use empty steps and fields when no integer calculation or integer output is needed."
+    "fields maps each integer result JSON pointer to an input or step reference. ",
+    "Use empty steps and fields when no integer calculation or output is needed."
 );
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -64,11 +70,18 @@ pub(super) enum Issue {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Trace {
-    input: Value,
+    #[serde(default, deserialize_with = "claimed_input")]
+    input: Option<Value>,
     branch: String,
     lines: Vec<(String, u32, u32)>,
+    #[serde(default)]
     steps: Vec<TraceStep>,
+    #[serde(default)]
     fields: BTreeMap<String, String>,
+}
+
+fn claimed_input<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(d).map(Some)
 }
 
 type TraceStep = (String, Operation, Vec<Operand>, i64);
@@ -124,6 +137,10 @@ pub(super) fn inspect(
     problems
 }
 
+pub(super) fn has_integer_result(value: &Value) -> bool {
+    integer_leaves(value) != 0
+}
+
 fn inspect_case(
     input: &Value,
     row: &Value,
@@ -131,7 +148,13 @@ fn inspect_case(
     covered: &impl Fn(&str, u32, u32) -> bool,
     record_evidence: Option<(&RecordContract, &RecordTable)>,
 ) -> Result<(), Issue> {
-    if trace.input != *input {
+    let requires_input = record_evidence.is_some()
+        || has_integer_result(&row["result"])
+        || !trace.steps.is_empty()
+        || !trace.fields.is_empty();
+    if trace.input.as_ref().is_some_and(|claimed| claimed != input)
+        || (requires_input && trace.input.is_none())
+    {
         return Err(Issue::InputMismatch);
     }
     if trace.branch.trim().is_empty()
