@@ -160,6 +160,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
                     _turnCompletedAt = DateTime.UtcNow;
                 }
                 Raise(nameof(TurnTimingText));
+                Raise(nameof(TurnThroughputText));
             }
         }
     }
@@ -203,6 +204,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         _firstTokenAt = _turnSubmittedAt + TimeSpan.FromSeconds(ttftSeconds);
         _turnCompletedAt = now;
         Raise(nameof(TurnTimingText));
+        Raise(nameof(TurnThroughputText));
     }
 
     /// <summary>
@@ -1638,6 +1640,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         Raise(nameof(ContextUsageBrush));
     }
 
+    /// <summary>
+    /// 有效吞吐：本轮输出 token ÷（结束 − 首字）。
+    /// 只在本机同时观测到首字、结束与输出计量时给值；缺一项就说「未报告」。
+    /// </summary>
+    public string TurnThroughputText
+    {
+        get
+        {
+            if (_turnSubmittedAt is null || _turnCompletedAt is not { } end || _firstTokenAt is not { } first)
+            {
+                return "吞吐：未报告（缺少首字或结束时刻）";
+            }
+            var span = (end - first).TotalSeconds;
+            if (span <= 0 || _lastRoundOutputTokens == 0)
+            {
+                return "吞吐：未报告（没有输出计量）";
+            }
+            return $"吞吐：{_lastRoundOutputTokens / span:0.0} tok/s（{_lastRoundOutputTokens} 输出 ÷ {span:0.00}s）";
+        }
+    }
+
     /// <summary>本轮上下文占窗口的比例（没有窗口或没有计量时为空）。</summary>
     private double? ContextWindowPercent => _modelContextWindow is { } window && window > 0 && _hasRoundUsage
         ? _lastRoundInputTokens * 100.0 / window
@@ -1666,6 +1689,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         {
             _lastRoundInputTokens = usage.InputTokens;
             _lastRoundCachedTokens = usage.CachedInputTokens;
+            Raise(nameof(TurnThroughputText));
             _lastRoundOutputTokens = usage.OutputTokens;
             _hasRoundUsage = true;
         }

@@ -235,6 +235,13 @@ $mutations = @(
         期望失败 = '上下文阈值-接近上限提示'
     }
     [pscustomobject]@{
+        名称 = '吞吐分母'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '            var span = (end - first).TotalSeconds;'
+        改成 = '            var span = (end - _turnSubmittedAt!.Value).TotalSeconds;'
+        期望失败 = '吞吐-有效输出速率'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

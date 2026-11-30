@@ -124,6 +124,21 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 有效吞吐：输出 token ÷（结束 − 首字）；缺观测时如实说未报告。
+        var rateVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noRate = rateVm.TurnThroughputText;
+        rateVm.SetTurnTimingForTests(1.2, 8.0);
+        rateVm.ApplyModelUsageForTests(1000, 100, 0);
+        var withRate = rateVm.TurnThroughputText;
+        ReleaseViewModel(rateVm);
+        report.Expect(
+            "吞吐-有效输出速率",
+            noRate.Contains("未报告", StringComparison.Ordinal)
+            && withRate.Contains("14.7 tok/s", StringComparison.Ordinal)
+            && withRate.Contains("6.80s", StringComparison.Ordinal),
+            "缺首字/结束时不显示数值；有观测时用 输出÷(结束−首字) 计算",
+            $"无观测=\"{noRate}\"，有观测=\"{withRate}\"");
+
         // 上下文阈值：≥80% 才提示，且不声称会自动压缩。
         var pressureVm = new MainWindowViewModel(new QueuedUiDispatcher());
         pressureVm.ApplyModelIdentity("m", 1000);

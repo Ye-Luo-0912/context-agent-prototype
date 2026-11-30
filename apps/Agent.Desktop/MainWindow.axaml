@@ -2068,7 +2068,16 @@
                       <TextBlock Grid.Column="1" Text="{Binding BackpressureValue}" FontSize="10"
                                  Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
                     </Grid>
-                                        <Grid ColumnDefinitions="90,*" ColumnSpacing="10">                                             <TextBlock Text="回合耗时" FontSize="10" Foreground="{StaticResource TextMuted}" />                                             <TextBlock Grid.Column="1" Text="{Binding TurnTimingText}" FontSize="10"                                                        Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />                                         </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="回合耗时" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding TurnTimingText}" FontSize="10"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="吞吐" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding TurnThroughputText}" FontSize="10"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
                   </StackPanel>
                 </Border>
                 <Border Background="{StaticResource SurfaceInset}" CornerRadius="8" Padding="10" Margin="0,4,0,0">
