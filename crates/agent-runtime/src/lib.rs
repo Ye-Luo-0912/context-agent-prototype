@@ -30,6 +30,7 @@ mod platform;
 mod plugin;
 mod policy;
 mod prompt;
+pub mod research;
 mod services;
 mod sink;
 mod surface;

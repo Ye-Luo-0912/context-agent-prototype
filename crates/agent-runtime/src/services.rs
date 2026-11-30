@@ -75,6 +75,7 @@ pub struct RuntimeServices {
     verification_coverage_declarations: Arc<[VerificationCoverageDeclaration]>,
     verification_recipe_probes: Option<Arc<[VerificationProbe]>>,
     evidence_review: bool,
+    research: Option<(crate::research::ResearchConfig, Arc<Workspace>)>,
     /// Optional artifact destination (the run's workspace). When set, the
     /// actor persists each final assistant response in full before the
     /// bounded ContextItem is built, so the raw output survives ContextItem
@@ -311,6 +312,7 @@ impl RuntimeServices {
             verification_coverage_declarations,
             verification_recipe_probes,
             evidence_review: false,
+            research: None,
             artifact_workspace,
             state_file_publisher: None,
             resource_version_oracle: None,
@@ -743,6 +745,36 @@ impl RuntimeServices {
 
     pub(crate) fn evidence_review(&self) -> bool {
         self.evidence_review
+    }
+
+    pub fn with_research(
+        mut self,
+        config: crate::research::ResearchConfig,
+        workspace: Arc<Workspace>,
+    ) -> AgentResult<Self> {
+        if self
+            .task_workspace_binding()
+            .map(|binding| binding.fingerprint())
+            != workspace
+                .task_binding()
+                .map(|binding| binding.fingerprint())
+        {
+            return Err(AgentError::InvalidRequest(
+                "read-only research must use the runtime task workspace".into(),
+            ));
+        }
+        self.research = Some((config, workspace));
+        Ok(self)
+    }
+
+    pub(crate) fn research(&self) -> Option<&crate::research::ResearchConfig> {
+        self.research.as_ref().map(|(config, _)| config)
+    }
+
+    pub(crate) fn research_workspace(&self) -> Option<&Workspace> {
+        self.research
+            .as_ref()
+            .map(|(_, workspace)| workspace.as_ref())
     }
 
     pub fn prompt_layout(&self) -> PromptLayout {

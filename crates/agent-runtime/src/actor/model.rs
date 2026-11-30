@@ -11,7 +11,36 @@ pub(super) struct AccountedModelDispatch {
     pub generation: u64,
     pub cancel: CancellationToken,
     pub context_ack: Option<ContextConsumptionAck>,
-    pub review_output_cap: Option<u32>,
+    pub isolated: Option<IsolatedModel>,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum IsolatedModel {
+    EvidenceReview(u32),
+    ReadOnlyResearch(u32),
+}
+
+impl IsolatedModel {
+    pub(super) fn lane(self) -> &'static str {
+        match self {
+            Self::EvidenceReview(_) => "evidence-review",
+            Self::ReadOnlyResearch(_) => "read-only-research",
+        }
+    }
+
+    fn output_cap(self) -> u32 {
+        match self {
+            Self::EvidenceReview(cap) | Self::ReadOnlyResearch(cap) => cap,
+        }
+    }
+
+    fn time_limit_error(self) -> AgentError {
+        let message = match self {
+            Self::EvidenceReview(_) => "independent evidence review exceeded its time budget",
+            Self::ReadOnlyResearch(_) => "read-only research exceeded its time budget",
+        };
+        AgentError::InvalidRequest(message.into())
+    }
 }
 
 #[cfg(test)]
@@ -880,6 +909,9 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
         has_external_context: bool,
     ) {
+        if Box::pin(self.maybe_dispatch_research(op_tx)).await {
+            return;
+        }
         if let Some(review) = self.prepare_evidence_review().await {
             self.dispatch_evidence_review(review, op_tx).await;
             return;
@@ -923,7 +955,7 @@ impl RuntimeActor {
         // optional schemas into the new directive. Typed/task roots survive;
         // everything else makes a Loaded->Warm transition and remains
         // exactly reloadable.
-        if model_round == 1 {
+        if self.is_first_parent_decision(model_round) {
             let report = self.services.tool_reconcile_leases(&task_roots);
             if report.examined_loaded_optional > 0
                 && let Err(error) = self
@@ -2286,7 +2318,16 @@ impl RuntimeActor {
                 &mut input.current_state_frame
             });
         }
-        let discovery_hint = if model_round == 1 && final_inputs.packed_total() < max_input_budget {
+        let research_report = Box::pin(self.current_research_report())
+            .await
+            .filter(|report| {
+                final_inputs.append_message_if_fits(report, max_input_budget, |input| {
+                    &mut input.current_state_frame
+                })
+            });
+        let discovery_hint = if self.is_first_parent_decision(model_round)
+            && final_inputs.packed_total() < max_input_budget
+        {
             self.project_memory_discovery_hint(&turn_frame.user_message, surface_plan.specs())
                 .await
                 .filter(|hint| {
@@ -2467,6 +2508,9 @@ impl RuntimeActor {
                         restored_body_limit,
                     )
                     .0;
+                if let Some(report) = research_report {
+                    baseline_counterfactual.current_state_frame.push(report);
+                }
                 if let Some(hint) = discovery_hint {
                     baseline_counterfactual.current_state_frame.push(hint);
                 }
@@ -2748,13 +2792,96 @@ impl RuntimeActor {
                 generation,
                 cancel,
                 context_ack: Some(context_ack),
-                review_output_cap: None,
+                isolated: None,
             },
             op_tx,
         );
     }
 
-    pub(super) fn spawn_accounted_model_request(
+    pub(super) async fn dispatch_isolated_model(
+        &mut self,
+        operation_id: OperationId,
+        input: ModelInput,
+        isolated: IsolatedModel,
+        mut metadata: serde_json::Value,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+    ) {
+        let Some(turn) = self.state.turn.as_ref() else {
+            return;
+        };
+        let turn_id = turn.turn_id;
+        let model_round = turn.model_round;
+        let generation = self.state.generation;
+        if let Err(error) = self
+            .admit_durable_autonomous_dispatch(turn_id, operation_id)
+            .await
+        {
+            self.fail_round_preparation("isolated_model_dispatch_budget", error)
+                .await;
+            return;
+        }
+        if self.stop_autonomous_admission_if_needed(op_tx, true).await {
+            return;
+        }
+        let cancel = CancellationToken::new();
+        let Some(turn) = self.state.turn.as_mut() else {
+            return;
+        };
+        turn.op = Some(InFlightOp {
+            operation_id,
+            turn_id,
+            generation,
+            kind: OpKind::Model,
+            scope_id: None,
+            tool_identity: None,
+            cancel: cancel.clone(),
+            abort: None,
+        });
+        if let Err(error) = self
+            .core
+            .emit_event(RuntimeEvent::ModelStarted {
+                turn_id,
+                operation_id,
+                generation,
+                surface_revision: 0,
+                model_round,
+                turn_checkpoint: Default::default(),
+                prompt_layers: crate::prompt::prompt_layer_costs_from_input(
+                    &self.assembler,
+                    None,
+                    None,
+                    None,
+                    &input,
+                    Default::default(),
+                ),
+            })
+            .await
+        {
+            self.fail_round_preparation("isolated_model_started", error)
+                .await;
+            return;
+        }
+        metadata["runtime_model_role"] = serde_json::json!(isolated.lane());
+        metadata["task_id"] = serde_json::json!(self.state.task_id);
+        metadata["turn_id"] = serde_json::json!(turn_id);
+        metadata["operation_id"] = serde_json::json!(operation_id);
+        metadata["generation"] = serde_json::json!(generation);
+        self.spawn_accounted_model_request(
+            AccountedModelDispatch {
+                input,
+                metadata,
+                operation_id,
+                turn_id,
+                generation,
+                cancel,
+                context_ack: None,
+                isolated: Some(isolated),
+            },
+            op_tx,
+        );
+    }
+
+    fn spawn_accounted_model_request(
         &mut self,
         dispatch: AccountedModelDispatch,
         op_tx: &mpsc::Sender<OperationCompletion>,
@@ -2767,7 +2894,7 @@ impl RuntimeActor {
             generation,
             cancel,
             context_ack,
-            review_output_cap,
+            isolated,
         } = dispatch;
         let core = self.core.clone();
         // Keep detached transports independent of tool dispatch and workspace locks.
@@ -2780,9 +2907,9 @@ impl RuntimeActor {
             operation_id,
             generation,
         );
-        let lane = if review_output_cap.is_some() {
+        let lane = if let Some(isolated) = isolated {
             sink = sink.silence();
-            "evidence-review"
+            isolated.lane()
         } else {
             "main"
         };
@@ -2797,7 +2924,7 @@ impl RuntimeActor {
         // across isolation domains — never a per-round identity or a
         // request digest. Keyless compositions keep the historical payload.
         let cache_routing = self.services.cache_routing().cloned();
-        let cache_session = (review_output_cap.is_none() && input.layout.protocol_first())
+        let cache_session = (isolated.is_none() && input.layout.protocol_first())
             .then(|| {
                 task_id
                     .and_then(|id| self.state.tasks.get(id))
@@ -2809,13 +2936,13 @@ impl RuntimeActor {
                 .cache_diagnostics
                 .begin_operation(operation_id, task_id, generation);
         let parent_deadline = self.active_execution_deadline();
-        let review_deadline = review_output_cap
+        let isolated_deadline = isolated
             .map(|_| tokio::time::Instant::now() + Duration::from_secs(45))
             .filter(|local| parent_deadline.is_none_or(|parent| *local < parent));
-        let deadline = review_deadline.or(parent_deadline);
+        let deadline = isolated_deadline.or(parent_deadline);
         tokio::spawn(async move {
             let mut request = input.into_request(metadata, cancel.clone());
-            request.max_output_tokens = review_output_cap;
+            request.max_output_tokens = isolated.map(IsolatedModel::output_cap);
             let attempts = Arc::new(super::model_attempt::AttemptJournal::new(
                 attempt_core,
                 operation_id,
@@ -2840,8 +2967,8 @@ impl RuntimeActor {
                 biased;
                 _ = autonomy::wait_execution_deadline(deadline) => {
                     cancel.cancel();
-                    if review_deadline.is_some() {
-                        Err(AgentError::InvalidRequest("independent evidence review exceeded its time budget".into()))
+                    if let Some(isolated) = isolated.filter(|_| isolated_deadline.is_some()) {
+                        Err(isolated.time_limit_error())
                     } else {
                         Err(AgentError::Cancelled)
                     }
