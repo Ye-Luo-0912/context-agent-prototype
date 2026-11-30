@@ -124,6 +124,23 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 维护预算与压缩可见性：预算来自配置，压缩事件按契约缺口如实说明。
+        var maintVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var beforeBudget = maintVm.MaintenanceText;
+        maintVm.ApplyMaintenanceBudget(4, null, 30);
+        var budgetText = maintVm.MaintenanceText;
+        var compactionText = maintVm.CompactionVisibilityText;
+        ReleaseViewModel(maintVm);
+        report.Expect(
+            "维护预算与压缩可见性",
+            beforeBudget.Contains("未报告", StringComparison.Ordinal)
+            && budgetText.Contains("每次最多 4 次调用", StringComparison.Ordinal)
+            && budgetText.Contains("不限", StringComparison.Ordinal)
+            && budgetText.Contains("超时 30s", StringComparison.Ordinal)
+            && compactionText.Contains("契约没有", StringComparison.Ordinal),
+            "未报告时如实说未报告；有配置时列出上限；压缩事件说明契约缺口",
+            $"默认=\"{beforeBudget}\"，预算=\"{budgetText}\"，压缩=\"{compactionText}\"");
+
         // 有效吞吐：输出 token ÷（结束 − 首字）；缺观测时如实说未报告。
         var rateVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var noRate = rateVm.TurnThroughputText;

@@ -242,6 +242,13 @@ $mutations = @(
         期望失败 = '吞吐-有效输出速率'
     }
     [pscustomobject]@{
+        名称 = '维护预算文案'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        parts.Add(maxTokens is { } tokens ? $"令牌上限 {tokens}" : "令牌上限：不限（宿主明确表示无上限）");'
+        改成 = '        parts.Add(maxTokens is { } tokens ? $"令牌上限 {tokens}" : "令牌上限：未知");'
+        期望失败 = '维护预算与压缩可见性'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

@@ -2078,6 +2078,16 @@
                         <TextBlock Grid.Column="1" Text="{Binding TurnThroughputText}" FontSize="10"
                                    Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
                     </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="维护预算" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding MaintenanceText}" FontSize="10"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="压缩记录" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding CompactionVisibilityText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                    </Grid>
                   </StackPanel>
                 </Border>
                 <Border Background="{StaticResource SurfaceInset}" CornerRadius="8" Padding="10" Margin="0,4,0,0">

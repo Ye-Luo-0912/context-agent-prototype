@@ -1661,6 +1661,33 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         }
     }
 
+    // 维护预算配置（来自运行配置；不是压缩事件）。
+    private string _maintenanceText = "维护预算：宿主未报告（unavailable）。";
+
+    /// <summary>
+    /// 维护/压缩预算：宿主在运行配置里声明的上限。
+    /// 注意：契约里**没有压缩事件**，所以这里只能说"预算"，不能说"本轮压缩过几次"。
+    /// </summary>
+    public string MaintenanceText
+    {
+        get => _maintenanceText;
+        private set => Set(ref _maintenanceText, value);
+    }
+
+    /// <summary>压缩事件的可见性：如实说明契约缺口。</summary>
+    public string CompactionVisibilityText => "压缩记录：宿主未报告（契约没有压缩/维护事件，本机不推断）。";
+
+    internal void ApplyMaintenanceBudget(uint callsPerMaintain, ulong? maxTokens, ulong? timeoutSecs)
+    {
+        var parts = new List<string> { $"每次最多 {callsPerMaintain} 次调用" };
+        parts.Add(maxTokens is { } tokens ? $"令牌上限 {tokens}" : "令牌上限：不限（宿主明确表示无上限）");
+        if (timeoutSecs is { } secs)
+        {
+            parts.Add($"超时 {secs}s");
+        }
+        MaintenanceText = "维护预算：" + string.Join(" · ", parts);
+    }
+
     /// <summary>本轮上下文占窗口的比例（没有窗口或没有计量时为空）。</summary>
     private double? ContextWindowPercent => _modelContextWindow is { } window && window > 0 && _hasRoundUsage
         ? _lastRoundInputTokens * 100.0 / window

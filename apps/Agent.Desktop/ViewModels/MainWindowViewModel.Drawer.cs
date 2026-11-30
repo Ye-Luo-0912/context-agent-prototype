@@ -2260,6 +2260,13 @@ public sealed partial class MainWindowViewModel
         ApplyModelIdentity(
             snapshot.EffectiveConfig?.ModelId,
             snapshot.EffectiveConfig?.ModelContextWindow);
+        if (snapshot.EffectiveConfig is { } runConfig)
+        {
+            ApplyMaintenanceBudget(
+                runConfig.MaintenanceMaxCallsPerMaintain,
+                runConfig.MaintenanceMaxTokensPerMaintain,
+                runConfig.MaintenanceTimeoutSecs);
+        }
         RunConfigText = snapshot.EffectiveConfig is { } config
             ? $"上下文策略 {config.ContextPolicy} · 模型轮次上限 {config.MaxModelRounds}" +
               $"（{DescribeRoundsSource(config.MaxModelRoundsSource)}）" +
