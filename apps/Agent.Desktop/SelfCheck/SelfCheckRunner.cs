@@ -124,6 +124,24 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 缓存命中率：每轮与累计分开算；没有缓存读时不显示百分比。
+        var cacheVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        cacheVm.ApplyModelIdentity("m", 1000);
+        cacheVm.ApplyModelUsageForTests(100, 10, 0);
+        var noCacheText = cacheVm.ContextUsageText;
+        cacheVm.ApplyModelUsageForTests(250, 10, 100);
+        var oneRound = cacheVm.ContextUsageText;
+        cacheVm.ApplyModelUsageForTests(250, 10, 150);
+        var twoRounds = cacheVm.ContextUsageText;
+        ReleaseViewModel(cacheVm);
+        report.Expect(
+            "缓存命中率-每轮与累计",
+            !noCacheText.Contains("缓存命中", StringComparison.Ordinal)
+            && oneRound.Contains("缓存命中 本轮 40% · 累计 28.6%", StringComparison.Ordinal)
+            && twoRounds.Contains("缓存命中 本轮 60% · 累计 41.7%", StringComparison.Ordinal),
+            "无缓存读时不显示命中率；有则分别给出本轮与累计百分比",
+            $"无缓存=\"{noCacheText}\"，一轮=\"{oneRound}\"，两轮=\"{twoRounds}\"");
+
         // 设置独立页开关。
         var pageVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var closedByDefault = !pageVm.IsSettingsPageOpen;

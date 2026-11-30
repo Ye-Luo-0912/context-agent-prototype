@@ -1509,6 +1509,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     /// path and the shed-row path feed the SAME accumulators exactly once.
     /// </summary>
     private ulong _lastRoundInputTokens;
+    private ulong _lastRoundCachedTokens;
     private ulong _lastRoundOutputTokens;
     private bool _hasRoundUsage;
 
@@ -1548,13 +1549,32 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
             if (_modelContextWindow is { } window && window > 0)
             {
                 var percent = _lastRoundInputTokens * 100.0 / window;
-                return head + $"；窗口 {window}，本轮占 {percent:0.#}%";
+                return head + $"；窗口 {window}，本轮占 {percent:0.#}%" + CacheHitSuffix();
             }
-            return head + "；上下文窗口上限未报告（unavailable）";
+            return head + "；上下文窗口上限未报告（unavailable）" + CacheHitSuffix();
         }
     }
 
-    /// <summary>自检/快照路径：宿主报告模型与窗口时更新这两个事实。</summary>
+    /// <summary>
+    /// 缓存命中率：每轮 = 本轮缓存读 / 本轮输入；累计 = 累计缓存读 / 累计输入。
+    /// 只有真的出现缓存读才算命中率——0 时不显示百分比，避免把"未报告"说成"0% 命中"。
+    /// </summary>
+    private string CacheHitSuffix()
+    {
+        if (_costObservedCached == 0 && _lastRoundCachedTokens == 0)
+        {
+            return string.Empty;
+        }
+        var roundRate = _lastRoundInputTokens == 0
+            ? "—"
+            : $"{_lastRoundCachedTokens * 100.0 / _lastRoundInputTokens:0.#}%";
+        var totalRate = _costObservedInput == 0
+            ? "—"
+            : $"{_costObservedCached * 100.0 / _costObservedInput:0.#}%";
+        return $"；缓存命中 本轮 {roundRate} · 累计 {totalRate}";
+    }
+
+    /// <summary>自检/快照路径：宿主报告模型与窗口时更新这两个事实。</summary>'
     internal void ApplyModelIdentity(string? modelId, ulong? contextWindow)
     {
         _modelId = modelId?.Trim() ?? string.Empty;
@@ -1573,6 +1593,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         if (usage.InputTokens > 0 || usage.OutputTokens > 0)
         {
             _lastRoundInputTokens = usage.InputTokens;
+            _lastRoundCachedTokens = usage.CachedInputTokens;
             _lastRoundOutputTokens = usage.OutputTokens;
             _hasRoundUsage = true;
         }
@@ -1909,4 +1930,3 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         public void Dispose() => handle.Dispose();
     }
 }
-

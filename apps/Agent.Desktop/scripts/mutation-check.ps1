@@ -214,6 +214,13 @@ $mutations = @(
         期望失败 = '设置独立页-开关'
     }
     [pscustomobject]@{
+        名称 = '缓存命中率'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '            : $"{_lastRoundCachedTokens * 100.0 / _lastRoundInputTokens:0.#}%";'
+        改成 = '            : $"{_costObservedCached * 100.0 / _costObservedInput:0.#}%";'
+        期望失败 = '缓存命中率-每轮与累计'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'
