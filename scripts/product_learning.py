@@ -367,7 +367,8 @@ async def collect(binary, archives):
             design = read(child(root, "design.json"))
             if design.get("schema") == "agent.delivery.pair.v1":
                 results.extend(paired_delivery_incidents(root, design))
-            elif design.get("schema") == "agent.read-only-research.triad.v1":
+            elif design.get("schema") in {"agent.read-only-research.triad.v1",
+                                            "agent.read-only-research.holdout.v1"}:
                 from product_learning_research import read_research_archive
 
                 results.extend(read_research_archive(root, design, incident))
@@ -401,6 +402,10 @@ async def collect(binary, archives):
                             ).get("unresolved", [])[:3],
                             "qualification": "historical migration decision",
                             "declared_qualified": result.get("qualified"),
+                            "repair_confirmed": (result.get("repair_trace") or {}).get("confirmed"),
+                            "native_comparisons": (result.get("repair_trace") or {}).get("native_comparisons"),
+                            "current_comparison_passes": (result.get("repair_trace") or {}).get("current_comparison_passes"),
+                            "independent_mutants_detected": migration.get("detected", {}),
                         },
                         refs,
                     )
@@ -635,7 +640,7 @@ async def collect(binary, archives):
     return list(unique.values())
 
 
-def initialize_cycle(root, binary, reference, archives, holdout):
+def initialize_cycle(root, binary, reference, archives, holdout, strategy=None):
     """Publish the entry point and its inputs together before any local work."""
     if root.exists():
         raise FileExistsError(root)
@@ -648,6 +653,7 @@ def initialize_cycle(root, binary, reference, archives, holdout):
             "archives": [str(path) for path in archives],
             "reference": str(reference),
             "holdout": holdout,
+            **({"strategy": strategy} if strategy else {}),
         })
         staged.rename(root)
 
@@ -1050,7 +1056,63 @@ test('hypothesis, scope and falsification are recorded',()=>{
 });\n"""
 
 
-async def propose(binary, root, incidents):
+STRATEGY_HEADER = "#!focus-agent-strategy-v1"
+STRATEGY_SURFACES = ("system_prompt", "tool_description", "closeout")
+STRATEGY_TOOLS = ("fs.read", "fs.list", "search.grep", "verify.run", "task.manage")
+
+
+def strategy_target(surface, tool=None):
+    if surface is None and tool is None:
+        return None
+    if surface not in STRATEGY_SURFACES or (
+        tool not in STRATEGY_TOOLS if surface == "tool_description" else tool is not None
+    ):
+        raise ValueError("choose one strategy surface; only a tool description selects a registered tool")
+    return {"surface": surface, **({"tool": tool} if tool else {})}
+
+
+def proposal_contract(strategy=None):
+    if strategy is None:
+        return PROPOSAL, REHEARSAL
+    surface = strategy["surface"]
+    if strategy_target(surface, strategy.get("tool")) != strategy:
+        raise ValueError("invalid strategy target")
+    target = {
+        "system_prompt": "Write a general workflow instruction for the system prompt.",
+        "tool_description": (
+            f"Write one replacement model-facing description for {strategy.get('tool')}. "
+            "Keep the intended use and tool limits clear in at most 96 Unicode characters."
+        ),
+        "closeout": "Write guidance for an already scheduled final review with current evidence.",
+    }[surface]
+    prompt = PROPOSAL.replace("80–1800", "80–1024") + " " + target + (
+        " Keep the change scoped to this surface. Validations, approvals, tool schemas and task "
+        "completion stay governed by their existing policies. Keep the rule portable to unrelated projects."
+    )
+    rehearsal = REHEARSAL.replace("<=1800", "<=1024")
+    if surface == "tool_description":
+        prompt = prompt.replace("80–1024", "20–1024")
+        rehearsal = rehearsal.replace(">=80", ">=20").replace(
+            "assert.ok(Buffer.byteLength", "assert.ok([...g.trim()].length<=96); assert.ok(Buffer.byteLength",
+        )
+    return prompt, rehearsal
+
+
+def strategy_bytes(target, body):
+    guidance = body.decode("utf-8").strip()
+    if target != strategy_target(target["surface"], target.get("tool")):
+        raise ValueError("invalid strategy target")
+    is_tool = target["surface"] == "tool_description"
+    minimum = 20 if is_tool else 80
+    if (is_tool and len(guidance) > 96) or not minimum <= len(guidance.encode("utf-8")) <= 1024 or any(
+        ord(char) < 32 and char != "\n" or 127 <= ord(char) < 160 for char in guidance
+    ):
+        raise ValueError("invalid strategy guidance")
+    value = {"change": {**target, "guidance": guidance}}
+    return (STRATEGY_HEADER + "\n" + json.dumps(value, ensure_ascii=False, sort_keys=True) + "\n").encode("utf-8")
+
+
+async def propose(binary, root, incidents, *, strategy=None):
     from product_strategy_trials import audited_usage
 
     # Select representatives only after restricting their scope. Stable
@@ -1067,6 +1129,7 @@ async def propose(binary, root, incidents):
             {"adoption": "retain_baseline", "reason": "operator_or_project_scope_only"},
         )
         return None
+    instruction, rehearsal = proposal_contract(strategy)
     directory = root / "proposal"
     directory.mkdir()
     project = directory / "source"
@@ -1079,7 +1142,7 @@ async def propose(binary, root, incidents):
             "scripts": {"test": "node --test rehearsal.test.cjs"},
         },
     )
-    (project / "rehearsal.test.cjs").write_text(REHEARSAL, encoding="utf8")
+    (project / "rehearsal.test.cjs").write_text(rehearsal, encoding="utf8")
     (project / "guidance.md").write_text("", encoding="utf8")
     write_json(project / "hypothesis.json", {})
     initial = frozen.source_tree(project)
@@ -1093,7 +1156,7 @@ async def propose(binary, root, incidents):
             None,
             relay.token,
             "proposal",
-            PROPOSAL,
+            instruction,
             permits_paths({"guidance.md", "hypothesis.json"}, recipes),
             process_env={**env, **relay_environment(relay)},
             timeout=680,
@@ -1124,7 +1187,7 @@ async def propose(binary, root, incidents):
     )
     passed = bool(
         turn["code"] == 0
-        and review["instruction"] == PROPOSAL
+        and review["instruction"] == instruction
         and (review.get("answer") or {}).get("addresses_current_instruction")
         and delta == {"guidance.md", "hypothesis.json"}
         and all(writes.get(k) == final[k] for k in delta)
@@ -1132,9 +1195,18 @@ async def propose(binary, root, incidents):
         and meter["usage_complete"]
     )
     target = root / "proposal.md"
+    body = None
+    if passed:
+        body = (project / "guidance.md").read_bytes()
+        if strategy is not None:
+            try:
+                body = strategy_bytes(strategy, body)
+            except ValueError:
+                body = None
+                passed = False
     if passed:
         with target.open("xb") as out:
-            out.write((project / "guidance.md").read_bytes())
+            out.write(body)
             out.flush()
             os.fsync(out.fileno())
     publish(
@@ -1146,7 +1218,8 @@ async def propose(binary, root, incidents):
             "latest_source_suite": suite,
             "committed": bool(review.get("answer")),
             "draft_available": bool(review.get("pending_answer")),
-            "policy_sha256": final.get("guidance.md"),
+            "policy_sha256": digest(target) if passed else final.get("guidance.md") if strategy is None else None,
+            **({"strategy": strategy, "guidance_sha256": final.get("guidance.md")} if strategy else {}),
         },
     )
     return target if passed else None

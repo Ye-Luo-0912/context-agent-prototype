@@ -15,11 +15,11 @@ use std::sync::{Arc, Mutex as StdMutex};
 
 use agent_contracts::{
     AgentError, AgentResult, AttentionState, BoundedCompactor, COMPACTION_SOURCE_CHARS,
-    CompactionOutput, CompactionReason, CompactionRequest, ContextCompaction, ContextDiagnostics,
-    ContextEngine, ContextIngress, ContextKind, ContextMaintenanceReport,
-    ContextMaintenanceTrigger, ContextQuery, ContextScope, ContextSelection,
-    ContextStateTransition, FocusState, MaterializedContext, ScopeId, ScopeKind, ScoreBreakdown,
-    UsageIdentity, bound_compaction_output, bound_compaction_source,
+    CompactionOutput, CompactionReason, CompactionRequest, ContextCheckpointBlobStore,
+    ContextCompaction, ContextDiagnostics, ContextEngine, ContextIngress, ContextKind,
+    ContextMaintenanceReport, ContextMaintenanceTrigger, ContextQuery, ContextScope,
+    ContextSelection, ContextStateTransition, FocusState, MaterializedContext, ScopeId, ScopeKind,
+    ScoreBreakdown, UsageIdentity, bound_compaction_output, bound_compaction_source,
 };
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
@@ -28,6 +28,9 @@ use crate::shared::{
     HistoryOwner, Record, active_diagnostics, approx_tokens, materialized_items,
     records_for_ingress,
 };
+
+mod checkpoint;
+use checkpoint::TaskTranscript;
 
 /// Configuration for the rolling-summary baseline.
 #[derive(Debug, Clone)]
@@ -74,7 +77,7 @@ impl Default for RollingConfig {
 /// 兼容旧名：折叠正文交给压缩器之前的字符上限。
 pub const SUMMARIZER_PRIOR_CAP: usize = COMPACTION_SOURCE_CHARS;
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct RollingTranscript {
     /// Oldest first.
     records: Vec<Record>,
@@ -84,13 +87,17 @@ struct RollingTranscript {
     collapsed: usize,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct RollingState {
     // Keep the previous top-level checkpoint fields for unscoped operation.
     #[serde(flatten)]
     unscoped: RollingTranscript,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    tasks: BTreeMap<String, RollingTranscript>,
+    tasks: BTreeMap<String, TaskTranscript>,
+    #[serde(skip)]
+    pending_folds: usize,
+    #[serde(skip)]
+    restore_generation: Arc<()>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pins: Vec<Record>,
     // Older checkpoints did not identify the owner of individual records.
@@ -152,15 +159,32 @@ impl RollingState {
     fn transcript(&self, owner: HistoryOwner) -> Option<&RollingTranscript> {
         match owner {
             HistoryOwner::Unscoped => Some(&self.unscoped),
-            HistoryOwner::Task(task) => self.tasks.get(&task.to_string()),
+            HistoryOwner::Task(task) => self
+                .tasks
+                .get(&task.to_string())
+                .and_then(TaskTranscript::resident),
         }
     }
 
     fn transcript_mut(&mut self, owner: HistoryOwner) -> &mut RollingTranscript {
         match owner {
             HistoryOwner::Unscoped => &mut self.unscoped,
-            HistoryOwner::Task(task) => self.tasks.entry(task.to_string()).or_default(),
+            HistoryOwner::Task(task) => match self.tasks.entry(task.to_string()).or_default() {
+                TaskTranscript::Resident(transcript) => Arc::make_mut(transcript),
+                TaskTranscript::Stored { .. } => {
+                    unreachable!("focused or folding history is hydrated")
+                }
+            },
         }
+    }
+
+    fn focus_key(&self) -> Option<String> {
+        self.focus.as_ref().map(|focus| focus.task_id.to_string())
+    }
+
+    fn set_focus(&mut self, mut focus: FocusState) {
+        focus.generation += 1;
+        self.focus = Some(focus);
     }
 
     fn quarantine_legacy_records(&mut self) {
@@ -187,7 +211,12 @@ impl RollingState {
 
     fn diagnostics(&self) -> ContextDiagnostics {
         let mut diagnostics = active_diagnostics(&self.pins, None, 0);
-        for history in self.tasks.values().chain(std::iter::once(&self.unscoped)) {
+        let mut hot = self
+            .tasks
+            .values()
+            .filter_map(TaskTranscript::resident)
+            .chain(std::iter::once(&self.unscoped));
+        for history in &mut hot {
             let totals = active_diagnostics(
                 &history.records,
                 history.summary.as_ref(),
@@ -199,6 +228,19 @@ impl RollingState {
             diagnostics.approx_active_tokens += totals.approx_active_tokens;
             diagnostics.resident_items += totals.resident_items;
             diagnostics.resident_bytes += totals.resident_bytes;
+        }
+        for history in self.tasks.values() {
+            if let TaskTranscript::Stored { archive } = history {
+                diagnostics.total_items = diagnostics.total_items.saturating_add(archive.live);
+                diagnostics.active_items = diagnostics.active_items.saturating_add(archive.live);
+                diagnostics.cold_items = diagnostics.cold_items.saturating_add(archive.live);
+                diagnostics.tombstoned_items = diagnostics
+                    .tombstoned_items
+                    .saturating_add(archive.collapsed);
+                diagnostics.approx_active_tokens = diagnostics
+                    .approx_active_tokens
+                    .saturating_add(archive.approximate_tokens);
+            }
         }
         diagnostics.total_items += self.legacy.len();
         diagnostics.archived_items += self.legacy.len();
@@ -225,6 +267,7 @@ pub struct RollingSummaryEngine {
     config: RollingConfig,
     /// 注入后每次折叠走有界压缩器；缺省仍用固定占位标记。
     compactor: Option<Arc<dyn BoundedCompactor>>,
+    checkpoint_store: Option<Arc<dyn ContextCheckpointBlobStore>>,
 }
 
 impl RollingSummaryEngine {
@@ -237,6 +280,7 @@ impl RollingSummaryEngine {
             state: Arc::new(StdMutex::new(RollingState::default())),
             config,
             compactor: None,
+            checkpoint_store: None,
         }
     }
 
@@ -253,6 +297,51 @@ impl RollingSummaryEngine {
     /// COST-8 残余 (R3-13): 只读装箱计划——描述**实际会进入一次折叠
     /// 输入**的内容（整取数＋切分前缀），退避摘要与实际取料共用这一份
     /// 计划。未发送的候选尾部变化不再解除退避；实际输入变化才解除。
+    /// Use the trusted workspace state store for suspended histories. Standalone
+    /// benchmark engines without one keep the self-contained checkpoint format.
+    pub fn with_checkpoint_store(mut self, store: Arc<dyn ContextCheckpointBlobStore>) -> Self {
+        self.checkpoint_store = Some(store);
+        self
+    }
+
+    async fn change_focus(&self, focus: FocusState) -> AgentResult<()> {
+        let key = focus.task_id.to_string();
+        let (archive, generation) = {
+            let mut state = self.state.lock().expect("rolling state poisoned");
+            match state.tasks.get(&key) {
+                Some(TaskTranscript::Stored { archive }) => {
+                    (archive.clone(), Arc::clone(&state.restore_generation))
+                }
+                _ => {
+                    state.set_focus(focus);
+                    return Ok(());
+                }
+            }
+        };
+        let store = self
+            .checkpoint_store
+            .clone()
+            .ok_or_else(checkpoint::stored_without_store)?;
+        let expected = archive.clone();
+        let owner = key.clone();
+        let transcript = tokio::task::spawn_blocking(move || archive.load(&owner, &*store))
+            .await
+            .map_err(|error| AgentError::Context(format!("load rolling transcript: {error}")))??;
+        let mut state = self.state.lock().expect("rolling state poisoned");
+        if !Arc::ptr_eq(&state.restore_generation, &generation)
+            || !matches!(state.tasks.get(&key), Some(TaskTranscript::Stored { archive }) if archive == &expected)
+        {
+            return Err(AgentError::Context(
+                "rolling transcript changed during focus; retry from current state".into(),
+            ));
+        }
+        state
+            .tasks
+            .insert(key, TaskTranscript::Resident(Arc::new(transcript)));
+        state.set_focus(focus);
+        Ok(())
+    }
+
     fn plan_fold_packing(state: &RollingTranscript, config: &RollingConfig) -> Option<FoldPacking> {
         if state.total_tokens() <= config.summary_threshold_tokens {
             return None;
@@ -494,9 +583,11 @@ impl RollingSummaryEngine {
         // ＋切分记录自己的那一条。漏掉切分增量会让折叠失败时 collapsed
         // （诊断里的 tombstoned 总数）永久虚高 1。
         let collapsed_delta = consumed + usize::from(partial.is_some());
+        let collapsed = state.collapsed;
+        locked.pending_folds += 1;
         Some(FoldJob {
             prior: bound_compaction_source(&prior),
-            collapsed: state.collapsed,
+            collapsed,
             folded_now: consumed,
             partial,
             merged_prior_summary,
@@ -599,14 +690,14 @@ impl FoldRestore {
 
 impl Drop for FoldRestore {
     fn drop(&mut self) {
-        if !self.armed || (self.records.is_empty() && self.collapsed_delta == 0) {
-            return;
-        }
         // 锁中毒说明别的线程已在 panic 路径上；守卫不在 Drop 里二次 panic。
         if let Ok(mut state) = self.state.lock() {
-            let state = state.transcript_mut(self.owner);
-            state.records.splice(0..0, self.records.drain(..));
-            state.collapsed = state.collapsed.saturating_sub(self.collapsed_delta);
+            state.pending_folds = state.pending_folds.saturating_sub(1);
+            if self.armed && self.collapsed_delta != 0 {
+                let transcript = state.transcript_mut(self.owner);
+                transcript.records.splice(0..0, self.records.drain(..));
+                transcript.collapsed = transcript.collapsed.saturating_sub(self.collapsed_delta);
+            }
         }
     }
 }
@@ -668,19 +759,15 @@ impl Default for RollingSummaryEngine {
 #[async_trait]
 impl ContextEngine for RollingSummaryEngine {
     async fn ingest(&self, ingress: ContextIngress) -> AgentResult<()> {
+        if let ContextIngress::FocusChanged { focus } = ingress {
+            return self.change_focus(focus).await;
+        }
         let mut state = self.state.lock().expect("rolling state poisoned");
         let owner = state.owner();
         if matches!(ingress, ContextIngress::UserMessage { .. }) {
             state.turn += 1;
         }
-        // ROLLING-FOCUS：只跟踪聚焦身份，不铸造 Goal 历史记录（当前轮
-        // 表示仍归 TurnFrame，见 shared::records_for_ingress 的注释）。
         match &ingress {
-            ContextIngress::FocusChanged { focus } => {
-                let mut focus = focus.clone();
-                focus.generation += 1;
-                state.focus = Some(focus);
-            }
             ContextIngress::FocusCleared => {
                 state.focus = None;
             }
@@ -951,37 +1038,125 @@ impl ContextEngine for RollingSummaryEngine {
     }
 
     async fn inspect(&self, limit: usize) -> AgentResult<Vec<agent_contracts::ContextItemSummary>> {
-        let state = self.state.lock().expect("rolling state poisoned");
-        let mut items: Vec<_> = Vec::new();
-        items.extend(state.pins.iter().map(Record::summary));
-        for history in state.tasks.values().chain(std::iter::once(&state.unscoped)) {
-            if let Some(summary) = &history.summary {
-                items.push(summary.summary());
+        if limit == 0 {
+            return Ok(Vec::new());
+        }
+        let snapshot = self.state.lock().expect("rolling state poisoned").clone();
+        let store = self.checkpoint_store.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut items = Vec::new();
+            items.extend(snapshot.pins.iter().take(limit).map(Record::summary));
+            let append = |items: &mut Vec<_>, history: &RollingTranscript| {
+                items.extend(
+                    history
+                        .summary
+                        .iter()
+                        .chain(&history.records)
+                        .take(limit.saturating_sub(items.len()))
+                        .map(Record::summary),
+                );
+            };
+            for (key, history) in snapshot.tasks {
+                if items.len() == limit {
+                    break;
+                }
+                match history {
+                    TaskTranscript::Resident(history) => append(&mut items, &history),
+                    TaskTranscript::Stored { archive } => {
+                        let store = store
+                            .as_deref()
+                            .ok_or_else(checkpoint::stored_without_store)?;
+                        append(&mut items, &archive.load(&key, store)?);
+                    }
+                }
             }
-            items.extend(history.records.iter().map(Record::summary));
-        }
-        items.extend(state.legacy.iter().map(|record| {
-            let mut item = record.summary();
-            item.attention = AttentionState::Archived;
-            item
-        }));
-        if items.len() > limit {
-            items.truncate(limit);
-        }
-        Ok(items)
+            append(&mut items, &snapshot.unscoped);
+            items.extend(
+                snapshot
+                    .legacy
+                    .iter()
+                    .take(limit.saturating_sub(items.len()))
+                    .map(|record| {
+                        let mut item = record.summary();
+                        item.attention = AttentionState::Archived;
+                        item
+                    }),
+            );
+            Ok(items)
+        })
+        .await
+        .map_err(|error| AgentError::Context(format!("inspect rolling history: {error}")))?
     }
 
     async fn checkpoint(&self) -> AgentResult<serde_json::Value> {
-        let state = self.state.lock().expect("rolling state poisoned");
-        serde_json::to_value(&*state)
-            .map_err(|e| AgentError::Internal(format!("rolling checkpoint: {e}")))
+        let Some(store) = self.checkpoint_store.clone() else {
+            return checkpoint::encode(&self.state.lock().expect("rolling state poisoned"));
+        };
+        let snapshot =
+            {
+                let state = self.state.lock().expect("rolling state poisoned");
+                if state.pending_folds != 0 {
+                    return Err(AgentError::Context("rolling fold has not settled".into()));
+                }
+                let focused = state.focus_key();
+                if !state.tasks.iter().any(|(key, history)| {
+                    focused.as_ref() != Some(key) && history.resident().is_some()
+                }) {
+                    return checkpoint::encode(&state);
+                }
+                state.clone()
+            };
+        let (data, stored) =
+            tokio::task::spawn_blocking(move || checkpoint::snapshot(snapshot, &*store))
+                .await
+                .map_err(|error| {
+                    AgentError::Context(format!("save rolling checkpoint: {error}"))
+                })??;
+
+        // The captured snapshot is already durable. Only evict an unchanged
+        // body that still belongs to a non-focused task in the live engine.
+        let mut state = self.state.lock().expect("rolling state poisoned");
+        if state.pending_folds == 0 {
+            let focused = state.focus_key();
+            for archived in stored {
+                if focused.as_ref() == Some(&archived.key) {
+                    continue;
+                }
+                if let Some(value @ TaskTranscript::Resident(_)) =
+                    state.tasks.get_mut(&archived.key)
+                    && matches!(value, TaskTranscript::Resident(body) if Arc::ptr_eq(body, &archived.original))
+                {
+                    *value = TaskTranscript::Stored {
+                        archive: archived.archive,
+                    };
+                }
+            }
+        }
+        Ok(data)
     }
 
     async fn restore(&self, data: serde_json::Value) -> AgentResult<()> {
         let mut restored: RollingState = serde_json::from_value(data)
             .map_err(|e| AgentError::Internal(format!("rolling restore: {e}")))?;
+        let focused = restored.focus_key();
+        for (key, value) in &restored.tasks {
+            if let TaskTranscript::Stored { archive } = value {
+                if self.checkpoint_store.is_none() {
+                    return Err(checkpoint::stored_without_store());
+                }
+                if !archive.valid() || focused.as_ref() == Some(key) {
+                    return Err(AgentError::Context(
+                        "invalid archived rolling transcript reference".into(),
+                    ));
+                }
+            }
+        }
         restored.quarantine_legacy_records();
-        *self.state.lock().expect("rolling state poisoned") = restored;
+        let mut state = self.state.lock().expect("rolling state poisoned");
+        if state.pending_folds != 0 {
+            return Err(AgentError::Context("rolling fold has not settled".into()));
+        }
+        *state = restored;
         Ok(())
     }
 }

@@ -102,6 +102,13 @@ async fn main() {
         );
         std::process::exit(2);
     }
+    if engine_name == "rolling"
+        && let Some(root) = &store_dir
+        && let Err(error) = std::fs::create_dir_all(root)
+    {
+        eprintln!("create rolling checkpoint directory: {error}");
+        std::process::exit(1);
+    }
     let engine = build_engine(&engine_name, store_dir.clone(), cold_paging);
     let engine: &dyn ContextEngine = engine.as_ref();
 

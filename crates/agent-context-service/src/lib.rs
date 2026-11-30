@@ -46,9 +46,15 @@ pub fn build_engine(
             ..SimpleContextConfig::default()
         })),
         "append" => Arc::new(AppendOnlyEngine::new()),
-        "rolling" => Arc::new(RollingSummaryEngine::with_config(
-            context_baselines::RollingConfig::default(),
-        )),
+        "rolling" => {
+            let mut rolling = RollingSummaryEngine::new();
+            if let Some(root) = store_dir {
+                rolling = rolling.with_checkpoint_store(Arc::new(
+                    agent_workspace::ContextCheckpointFiles::new(root),
+                ));
+            }
+            Arc::new(rolling)
+        }
         other => {
             eprintln!("unknown engine: {other}");
             std::process::exit(2);

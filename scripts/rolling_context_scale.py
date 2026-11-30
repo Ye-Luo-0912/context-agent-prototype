@@ -126,10 +126,11 @@ class ContextService:
 
 
 @asynccontextmanager
-async def service(binary, log_path):
+async def service(binary, log_path, store_dir=None):
+    extra = ("--store-dir", str(store_dir)) if store_dir is not None else ()
     with log_path.open("wb") as log:
         process = await asyncio.create_subprocess_exec(
-            str(binary), "--engine", "rolling", env=clean_env(),
+            str(binary), "--engine", "rolling", *extra, env=clean_env(),
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=log,
             limit=FRAME_CAP + 2,
         )
@@ -238,6 +239,197 @@ async def run(binary, output, counts, body_bytes, samples):
     })
 
 
+async def add_body(service, index, version, body_bytes):
+    marker = f"ROLLING_FIXTURE_TASK_{index:04}_V{version}_"
+    await service.call("ingest", ingress={"type": "user_message", "content": f"record revision {version}"})
+    await service.call("ingest", ingress={
+        "type": "assistant_message", "content": marker.ljust(body_bytes, "x"),
+    })
+    await service.call("maintain", trigger="AfterModel")
+
+
+async def assert_version(service, expected, version):
+    current, _ = await service.call(
+        "materialize", query={"current_input": "inspect current task", "budget_tokens": 2500},
+    )
+    items = json.dumps([current.get("items", []), current.get("foreground", [])])
+    owners = set(MARKER.findall(items))
+    if owners != {f"{expected:04}"} or f"ROLLING_FIXTURE_TASK_{expected:04}_V{version}_" not in items:
+        raise AssertionError(f"focus {expected} did not expose its exact latest revision {version}")
+    return current["diagnostics"]
+
+
+async def persist(service, file):
+    start = perf_counter()
+    snapshot, frame = await service.call("checkpoint")
+    payload = encode(snapshot)
+    checkpoint_ms = (perf_counter() - start) * 1000
+    start = perf_counter()
+    with file.open("wb") as handle:
+        handle.write(payload)
+        handle.flush()
+        os.fsync(handle.fileno())
+    write_ms = (perf_counter() - start) * 1000
+    return snapshot, len(payload), frame, checkpoint_ms, write_ms
+
+
+async def hot_cold(binary, output, counts, body_bytes, samples, hot_tasks, rewrites, legacy_path):
+    output.mkdir(parents=True, exist_ok=False)
+    store = output / "state"
+    store.mkdir()
+    revisions = {}
+    results = []
+    with binary.open("rb") as reader:
+        binary_sha = file_digest(reader, "sha256").hexdigest()
+    async with service(binary, output / "capture.log", store_dir=store) as current:
+        for index in range(max(counts)):
+            await current.focus(index)
+            await add_body(current, index, 0, body_bytes)
+            revisions[index] = 0
+            count = index + 1
+            if count not in counts:
+                continue
+
+            initial_file = output / f"initial-{count}.json"
+            initial, initial_size, _, initial_capture, initial_write = await persist(current, initial_file)
+            assert len(initial["tasks"]) == count
+            file = output / f"active-{count}.json"
+            update_times, capture_times, fsync_times, size_bytes = [], [], [], []
+            for sample in range(samples):
+                focus = index - sample % min(hot_tasks, count)
+                start = perf_counter()
+                await current.focus(focus)
+                for _ in range(rewrites):
+                    revisions[focus] += 1
+                    await add_body(current, focus, revisions[focus], body_bytes)
+                update_times.append((perf_counter() - start) * 1000)
+                await assert_version(current, focus, revisions[focus])
+                checkpoint, size, frame, capture, fsync = await persist(current, file)
+                if len(checkpoint["tasks"]) != count:
+                    raise AssertionError("checkpoint lost task histories")
+                capture_times.append(capture)
+                fsync_times.append(fsync)
+                size_bytes.append(size)
+
+            relevant = sorted({0, count // 2, focus})
+            versions = {task: revisions[task] for task in relevant}
+            cold_count = sum(isinstance(task, dict) and "archive" in task
+                             for task in checkpoint["tasks"].values())
+            diagnostics = await assert_version(current, focus, revisions[focus])
+            store_files = list((store / "context-checkpoint-bodies").glob("*"))
+            results.append({
+                "tasks": count, "hot_workload_tasks": min(hot_tasks, count),
+                "last_focus": focus, "refocus_versions": versions,
+                "cold_transcripts": cold_count, "resident_body_bytes": diagnostics["resident_bytes"],
+                "engine_cold_items": diagnostics["cold_items"],
+                "body_store_objects": len(store_files), "body_store_bytes": sum(path.stat().st_size for path in store_files),
+                "initial": {"checkpoint_bytes": initial_size, "capture_ms": initial_capture, "fsync_ms": initial_write},
+                "latest_checkpoint_bytes": size, "latest_wire_frame_bytes": frame,
+                "latest_checkpoint_sha256": sha256(file.read_bytes()).hexdigest(),
+                "steady_checkpoint_median_bytes": int(median(size_bytes)),
+                "steady_update": timings(update_times), "steady_capture": timings(capture_times),
+                "steady_checkpoint_fsync": timings(fsync_times),
+                "steady_capture_and_fsync": timings([a + b for a, b in zip(capture_times, fsync_times, strict=True)]),
+            })
+
+    for row in results:
+        count = row["tasks"]
+        file = output / f"active-{count}.json"
+        reopen_times, focus_times, rss = [], [], []
+        versions = row["refocus_versions"]
+        for sample in range(samples):
+            start = perf_counter()
+            saved = json.loads(file.read_bytes())
+            async with service(binary, output / f"hot-{count}-{sample}.log", store_dir=store) as fresh:
+                await fresh.call("restore", data=saved)
+                active = row["last_focus"]
+                await assert_version(fresh, active, versions[active])
+                reopen_times.append((perf_counter() - start) * 1000)
+                if (reported := resident_bytes(fresh.process.pid)) is not None:
+                    rss.append(reported)
+                for target in versions.keys() - {active}:
+                    start = perf_counter()
+                    await fresh.focus(target)
+                    await assert_version(fresh, target, versions[target])
+                    focus_times.append((perf_counter() - start) * 1000)
+        row["cold_read_spawn_restore_and_materialize"] = timings(reopen_times)
+        row["refocus_and_materialize"] = timings(focus_times) if focus_times else None
+        row["process_working_set_median"] = int(median(rss)) if rss else None
+        row["reopen_and_isolation_passes"] = samples
+        print(f"{count} tasks, checkpoint {row['latest_checkpoint_bytes']} bytes, "
+              f"cold p95 {row['cold_read_spawn_restore_and_materialize']['p95_ms']} ms, "
+              f"write p95 {row['steady_capture_and_fsync']['p95_ms']} ms", flush=True)
+    controls = await archive_controls(binary, output, counts[-1], legacy_path)
+    write_json(output / "summary.json", {
+        "engine": "rolling", "protocol": "context-service stdio v1", "platform": sys.platform,
+        "binary_sha256": binary_sha, "body_bytes_per_revision": body_bytes,
+        "hot_update_rounds_per_sample": rewrites, "samples_per_scale": samples,
+        "archive_controls": controls,
+        "percentile_method": "nearest-rank p95",
+        "evidence": results,
+    })
+
+
+async def archive_controls(binary, output, count, legacy_path):
+    store = output / "state"
+    result = {}
+    initial = json.loads((output / f"initial-{count}.json").read_bytes())
+    first = str(uuid5(NAMESPACE_OID, "rolling-scale-fixture-0"))
+    archive = initial["tasks"].get(first, {}).get("archive")
+    if archive is not None:
+        body_path = store / "context-checkpoint-bodies" / archive["digest"]
+        original = body_path.read_bytes()
+        if sha256(original).hexdigest() != archive["digest"]:
+            raise AssertionError("stored body differs from the checkpoint digest")
+        async with service(binary, output / "archive-controls.log", store_dir=store) as fresh:
+            await fresh.call("restore", data=initial)
+            await fresh.assert_visible(count - 1)
+
+            async def denied_focus():
+                try:
+                    await fresh.focus(0)
+                except RuntimeError as error:
+                    if "rejected ingest" not in str(error):
+                        raise
+                else:
+                    raise AssertionError("missing or unverified body changed focus")
+                await fresh.assert_visible(count - 1)
+
+            pending = body_path.with_suffix(".retained")
+            body_path.rename(pending)
+            try:
+                await denied_focus()
+            finally:
+                pending.rename(body_path)
+            body_path.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+            try:
+                await denied_focus()
+            finally:
+                body_path.write_bytes(original)
+            await fresh.focus(0)
+            await fresh.assert_visible(0)
+        result.update(missing_rejected=True, changed_rejected=True, restored_exact_bytes=True)
+
+    if legacy_path is not None:
+        old = json.loads(legacy_path.read_bytes())
+        if any("archive" in value for value in old["tasks"].values()):
+            raise AssertionError("legacy input must be self-contained")
+        async with service(binary, output / "legacy-controls.log", store_dir=store) as fresh:
+            await fresh.call("restore", data=old)
+            expected = old["focus"]["task_id"]
+            for i in range(len(old["tasks"])):
+                if str(uuid5(NAMESPACE_OID, f"rolling-scale-fixture-{i}")) == expected:
+                    await fresh.assert_visible(i)
+                    break
+            else:
+                raise AssertionError("legacy focus was not among the seeded tasks")
+            await fresh.focus(0)
+            await fresh.assert_visible(0)
+        result["legacy_checkpoint_restored"] = True
+        result["legacy_checkpoint_sha256"] = sha256(legacy_path.read_bytes()).hexdigest()
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
@@ -245,12 +437,22 @@ def main():
     parser.add_argument("--tasks", type=int, nargs="+", default=[1, 32, 128, 512, 1024])
     parser.add_argument("--samples", type=int, default=12)
     parser.add_argument("--body-bytes", type=int, default=2048)
+    parser.add_argument("--rewrite-rounds", type=int, default=0)
+    parser.add_argument("--hot-tasks", type=int, default=8)
+    parser.add_argument("--legacy-checkpoint", type=Path)
     args = parser.parse_args()
     counts = sorted(set(args.tasks))
     if not (1 <= counts[0] <= counts[-1] <= 2048 and 3 <= args.samples <= 32
             and 128 <= args.body_bytes <= 4096):
         parser.error("tasks 1..2048, samples 3..32 and body bytes 128..4096")
-    asyncio.run(run(args.binary.resolve(strict=True), args.output.resolve(), counts, args.body_bytes, args.samples))
+    if not (0 <= args.rewrite_rounds <= 4 and 1 <= args.hot_tasks <= 64):
+        parser.error("rewrite rounds 0..4, hot tasks 1..64")
+    binary, output = args.binary.resolve(strict=True), args.output.resolve()
+    if args.rewrite_rounds:
+        asyncio.run(hot_cold(binary, output, counts, args.body_bytes, args.samples,
+                             args.hot_tasks, args.rewrite_rounds, args.legacy_checkpoint))
+    else:
+        asyncio.run(run(binary, output, counts, args.body_bytes, args.samples))
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ path = "src/main.rs"
 agent-contracts.workspace = true
 agent-platform-protocol.workspace = true
 agent-process.workspace = true
+agent-workspace.workspace = true
 context-baselines.workspace = true
 context-contextcore.workspace = true
 context-simple.workspace = true

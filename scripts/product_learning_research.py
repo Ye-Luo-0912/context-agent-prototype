@@ -21,6 +21,8 @@ from subagent_research_trial import (
 
 
 SCHEMA = "agent.read-only-research.triad.v1"
+HOLDOUT_SCHEMA = "agent.read-only-research.holdout.v1"
+SCHEMAS = {SCHEMA, HOLDOUT_SCHEMA}
 MAX_RECEIPT_BYTES = 16 * 1024 * 1024
 MAX_PROJECT_FILES = 128
 MAX_PROJECT_ENTRIES = 256
@@ -111,19 +113,36 @@ def _read_research_archive(root, design, incident):
     admission_bytes = archive_bytes(root, "admission.json")
     summary, admission = decode(summary_bytes), decode(admission_bytes)
     design_sha = sha256(design_bytes).hexdigest()
-    if (decode(design_bytes) != design or design["schema"] != SCHEMA
-            or summary["schema"] != SCHEMA or summary["mode"] != "magpie"
+    schema = design.get("schema")
+    if schema == HOLDOUT_SCHEMA:
+        from subagent_research_holdout_trial import MAX_REPETITIONS, case_spec, run_path, schedule as repeated
+        from subagent_research_holdouts import HOLDOUTS
+
+        count = design["repetitions"]
+        if type(count) is not int or not 1 <= count <= MAX_REPETITIONS or design["scenario_review"] is not True:
+            raise ValueError("invalid research archive repetition or review configuration")
+        expected_schedule = repeated(count)
+        cases = {case.name: case for case in HOLDOUTS}
+        if design["cases"] != [case_spec(case) for case in HOLDOUTS]:
+            raise ValueError("research holdout fixture or oracle has changed")
+    else:
+        expected_schedule = schedule()
+        cases = {case.name: case for case in CASES}
+        run_path = ordinary_run_path
+
+    if (decode(design_bytes) != design or schema not in SCHEMAS
+            or summary["schema"] != schema or summary["mode"] != "magpie"
             or admission["mode"] != summary["mode"]
             or summary["design_sha256"] != design_sha or admission["design_sha256"] != design_sha
             or type(design["max_requests_per_arm"]) is not int or design["max_requests_per_arm"] != REQUESTS
-            or design["max_requests_total"] != REQUESTS * len(schedule())
+            or design["max_requests_total"] != REQUESTS * len(expected_schedule)
             or admission["physical_forward_maximum"] != design["max_requests_total"]):
         raise ValueError("research archive design or physical admission differs from its receipt")
-    if (design["schedule"] != schedule()
-            or [{"case": row["case"], "arm": row["arm"]} for row in summary["arms"]] != design["schedule"]):
+    identity_keys = ("case", "arm", "repetition") if schema == HOLDOUT_SCHEMA else ("case", "arm")
+    if (design["schedule"] != expected_schedule
+            or [{key: row[key] for key in identity_keys} for row in summary["arms"]] != expected_schedule):
         raise ValueError("research archive schedule is incomplete or duplicated")
 
-    cases = {case.name: case for case in CASES}
     if sorted(row["name"] for row in design["cases"]) != sorted(cases):
         raise ValueError("research archive has an unregistered fixture")
     specs = {row["name"]: row for row in design["cases"]}
@@ -141,15 +160,19 @@ def _read_research_archive(root, design, incident):
     result = []
     for row in summary["arms"]:
         case = cases[row["case"]]
-        arm = f"{case.name}-{row['arm']}"
+        arm = run_path(row)
         result.extend(arm_incidents(root, arm, row, case, specs[case.name], receipts, design, incident))
     return result
+
+
+def ordinary_run_path(row):
+    return f"{row['case']}-{row['arm']}"
 
 
 def arm_incidents(root, arm, row, case, spec, receipts, design, incident):
     files = {name: archive_bytes(root, f"{arm}/{name}") for name in
              ("arm.json", "native.jsonl", "review.json", "judge.json", "wire.json", "attempts.jsonl")}
-    if decode(files["arm.json"]) != {key: value for key, value in row.items() if key not in {"case", "arm"}}:
+    if decode(files["arm.json"]) != {key: value for key, value in row.items() if key not in {"case", "arm", "repetition"}}:
         raise ValueError("research archive arm differs from the completed summary")
     native = [decode(line) for line in files["native.jsonl"].splitlines()]
     review, archived_grade, wire = (decode(files[name]) for name in ("review.json", "judge.json", "wire.json"))
@@ -175,7 +198,7 @@ def arm_incidents(root, arm, row, case, spec, receipts, design, incident):
     ):
         raise ValueError("research archive usage differs from the audited ledger")
     events = [item["event"] for item in native if item["kind"] == "event"]
-    markers = wire_markers(bool(design.get("retest")))
+    markers = wire_markers(bool(design.get("retest") or design.get("scenario_review")))
     roles = role_attribution(events, wire, markers)
     if roles != row["roles"]:
         raise ValueError("research archive attribution differs from the native operations and receipts")

@@ -520,13 +520,15 @@ def assistant_draft_visible(messages, proposal):
 
 
 @contextmanager
-def loopback(directory, identity, case, arm, retest=False):
+def loopback(directory, identity, case, arm, retest=False, *, observer=None):
     plan = scripted_request_plan(case, arm, retest)
     revisions = project_snapshot(directory / "project")
     packets = []
     replies = {}
 
     def observe(mode, index, request):
+        if observer is not None:
+            observer(index, request)
         functions = sorted(tool["function"]["name"] for tool in request.get("tools", []))
         messages = request.get("messages", [])
         system = [str(item.get("content", "")) for item in messages if item.get("role") == "system"]

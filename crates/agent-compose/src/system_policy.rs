@@ -6,13 +6,22 @@ use std::{
 };
 
 use agent_contracts::{ContentDigest, DEFAULT_AGENT_SYSTEM_PROMPT};
+use agent_runtime::WorkflowStrategy;
 use anyhow::{Context, bail, ensure};
 
 const MAX_OPERATOR_POLICY_BYTES: u64 = 8 * 1024;
+const STRATEGY_HEADER: &str = "#!focus-agent-strategy-v1";
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StrategyDocument {
+    change: WorkflowStrategy,
+}
 
 pub struct SystemPolicy {
     text: String,
     checkpoint_pin: Option<ContentDigest>,
+    strategy: Option<WorkflowStrategy>,
 }
 
 impl Default for SystemPolicy {
@@ -20,6 +29,7 @@ impl Default for SystemPolicy {
         Self {
             text: DEFAULT_AGENT_SYSTEM_PROMPT.into(),
             checkpoint_pin: None,
+            strategy: None,
         }
     }
 }
@@ -73,17 +83,44 @@ impl SystemPolicy {
                     .all(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t')),
             "system policy file must contain nonempty text without control characters"
         );
+        if let Some(json) = text.strip_prefix(STRATEGY_HEADER)
+            && (json.starts_with('\n') || json.starts_with("\r\n") || json.is_empty())
+        {
+            let document: StrategyDocument =
+                serde_json::from_str(json.trim()).context("parse versioned workflow strategy")?;
+            document.change.validate().map_err(anyhow::Error::msg)?;
+            let mut policy = Self::default();
+            if let WorkflowStrategy::SystemPrompt { guidance } = &document.change {
+                policy.text = format!(
+                    "{}\n\nOPERATOR WORKFLOW GUIDANCE\n{guidance}",
+                    DEFAULT_AGENT_SYSTEM_PROMPT.trim_end(),
+                );
+            }
+            policy.strategy = Some(document.change);
+            return Ok(policy.pin_to_checkpoints());
+        }
         Ok(Self {
             text: format!(
                 "{}\n\nOPERATOR WORKFLOW GUIDANCE\n{text}",
                 DEFAULT_AGENT_SYSTEM_PROMPT.trim_end()
             ),
             checkpoint_pin: None,
+            strategy: None,
         })
     }
 
     pub fn digest(&self) -> ContentDigest {
-        ContentDigest::sha256_bytes(self.text.as_bytes())
+        if let Some(strategy) = &self.strategy {
+            let effective = serde_json::to_vec(&(STRATEGY_HEADER, &self.text, strategy))
+                .expect("serializable workflow strategy");
+            ContentDigest::sha256_bytes(&effective)
+        } else {
+            ContentDigest::sha256_bytes(self.text.as_bytes())
+        }
+    }
+
+    pub(crate) fn strategy(&self) -> Option<WorkflowStrategy> {
+        self.strategy.clone()
     }
 
     pub fn pin_to_checkpoints(mut self) -> Self {
@@ -126,6 +163,43 @@ mod tests {
             SystemPolicy::load(None, &[]).unwrap().into_prompt(),
             DEFAULT_AGENT_SYSTEM_PROMPT
         );
+    }
+
+    #[test]
+    fn versioned_strategies_pin_exactly_one_model_surface() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("strategy.md");
+        let put = |change: serde_json::Value| {
+            std::fs::write(
+                &file,
+                format!(
+                    "{STRATEGY_HEADER}\n{}",
+                    serde_json::json!({ "change": change })
+                ),
+            )
+            .unwrap();
+            SystemPolicy::load(Some(&file), &[])
+        };
+        let guide = "Use current evidence.";
+        let prompt =
+            put(serde_json::json!({"surface": "system_prompt", "guidance": guide})).unwrap();
+        let tool = put(serde_json::json!({"surface": "tool_description", "tool": "fs.read", "guidance": guide})).unwrap();
+        let close = put(serde_json::json!({"surface": "closeout", "guidance": guide})).unwrap();
+        assert_eq!(close.checkpoint_pin(), Some(close.digest()));
+        assert_ne!(tool.digest(), close.digest());
+        assert_ne!(prompt.digest(), close.digest());
+        assert!(prompt.into_prompt().ends_with(guide));
+        assert_eq!(tool.into_prompt(), DEFAULT_AGENT_SYSTEM_PROMPT);
+        assert_eq!(close.into_prompt(), DEFAULT_AGENT_SYSTEM_PROMPT);
+
+        for change in [
+            serde_json::json!({"surface": "tool_description", "tool": "process.run", "guidance": guide}),
+            serde_json::json!({"surface": "closeout", "tool": "fs.read", "guidance": guide}),
+            serde_json::json!({"surface": "system_prompt", "guidance": guide, "grants": ["fs.write"]}),
+            serde_json::json!({"surface": "system_prompt", "guidance": "x".repeat(1025)}),
+        ] {
+            assert!(put(change).is_err());
+        }
     }
 
     #[test]

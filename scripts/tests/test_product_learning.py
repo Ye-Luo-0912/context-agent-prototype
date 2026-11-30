@@ -29,6 +29,24 @@ from terminal_bench_pilot.credential_relay import (
 
 
 class LearningWorkflow(unittest.TestCase):
+
+    def test_strategy_encoded_as_one_bounded_model_surface(self):
+        note = "Read source lines at the current revision and confirm exact evidence before citation."
+        tool = learning.strategy_target("tool_description", "fs.read")
+        body = learning.strategy_bytes(tool, note.encode())
+        header, data = body.decode().splitlines()
+        self.assertEqual(header, learning.STRATEGY_HEADER)
+        self.assertEqual(json.loads(data)["change"]["tool"], "fs.read")
+        self.assertIn("<=96", learning.proposal_contract(tool)[1])
+        with self.assertRaises(ValueError):
+            learning.strategy_target("tool_description", "process.run")
+        with self.assertRaises(ValueError):
+            learning.strategy_target("system_prompt", "fs.read")
+        with self.assertRaises(ValueError):
+            learning.strategy_bytes(tool, (chr(0x6587) * 97).encode())
+        with self.assertRaises(ValueError):
+            learning.strategy_bytes(learning.strategy_target("closeout"), bytes(1) + note.encode())
+        self.assertEqual(learning.proposal_contract(), (learning.PROPOSAL, learning.REHEARSAL))
     def test_reported_test_result_requires_current_native_evidence_and_current_claim(self):
         recipe = "python.unittest"
         check = {

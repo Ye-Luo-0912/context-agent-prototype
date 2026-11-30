@@ -24,6 +24,43 @@ use agent_workspace::Workspace;
 
 use crate::host::ServiceRegistry;
 
+/// An operator-selected, model-visible adjustment. It cannot alter schemas,
+/// task obligations, tool grants, or review outcomes.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "surface", rename_all = "snake_case", deny_unknown_fields)]
+pub enum WorkflowStrategy {
+    SystemPrompt { guidance: String },
+    ToolDescription { tool: String, guidance: String },
+    Closeout { guidance: String },
+}
+
+impl WorkflowStrategy {
+    pub fn validate(&self) -> Result<(), &'static str> {
+        let guidance = match self {
+            Self::SystemPrompt { guidance } | Self::Closeout { guidance } => guidance,
+            Self::ToolDescription { tool, guidance } => {
+                if !matches!(
+                    tool.as_str(),
+                    "fs.read" | "fs.list" | "search.grep" | "verify.run" | "task.manage"
+                ) {
+                    return Err("strategy targets an unsupported tool description");
+                }
+                if guidance.chars().count() > agent_contracts::MAX_TOOL_SURFACE_DESCRIPTION_CHARS {
+                    return Err("strategy tool description exceeds the model surface");
+                }
+                guidance
+            }
+        };
+        if guidance.trim().is_empty()
+            || guidance.len() > 1024
+            || guidance.chars().any(|c| c.is_control() && c != '\n')
+        {
+            return Err("strategy guidance must be 1..1024 UTF-8 bytes without control characters");
+        }
+        Ok(())
+    }
+}
+
 /// Host policy for reversible working-set pressure passes in a long turn.
 /// This does not advance semantic age, delete storage or grant effects.
 #[derive(Debug, Clone, Copy)]
@@ -92,6 +129,7 @@ pub struct RuntimeServices {
     task_runtime_lease: Option<Arc<agent_workspace::TaskRuntimeLease>>,
     context_pressure_policy: Option<ContextPressurePolicy>,
     system_policy_pin: Option<agent_contracts::ContentDigest>,
+    workflow_strategy: Option<WorkflowStrategy>,
     /// Key-free serving identity from the composition root, persisted into
     /// every checkpoint's run metadata. Absent when the composition did
     /// not provide one.
@@ -321,6 +359,7 @@ impl RuntimeServices {
             task_runtime_lease: None,
             context_pressure_policy: None,
             system_policy_pin: None,
+            workflow_strategy: None,
             compact_receipts: false,
             provider_profile_digest,
             cache_routing,
@@ -665,6 +704,17 @@ impl RuntimeServices {
 
     pub fn set_system_policy_pin(&mut self, pin: Option<agent_contracts::ContentDigest>) {
         self.system_policy_pin = pin;
+    }
+
+    pub fn set_workflow_strategy(&mut self, strategy: Option<WorkflowStrategy>) {
+        self.workflow_strategy = strategy;
+    }
+
+    pub(crate) fn closeout_guidance(&self) -> Option<&str> {
+        match self.workflow_strategy.as_ref()? {
+            WorkflowStrategy::Closeout { guidance } => Some(guidance),
+            _ => None,
+        }
     }
 
     pub(crate) fn system_policy_pin(&self) -> Option<agent_contracts::ContentDigest> {
@@ -1151,7 +1201,15 @@ impl RuntimeServices {
     }
 
     pub(crate) fn tool_snapshot(&self) -> ToolSurfaceSnapshot {
-        self.tools.snapshot()
+        let mut snapshot = self.tools.snapshot();
+        if let Some(WorkflowStrategy::ToolDescription { tool, guidance }) = &self.workflow_strategy
+            && let Some(spec) = snapshot.specs.iter_mut().find(|spec| &spec.name == tool)
+        {
+            // This narrative field is projected through the existing length
+            // and token budgets. Producer schema annotations remain intact.
+            spec.description.clone_from(guidance);
+        }
+        snapshot
     }
 
     pub(crate) fn tool_may_omit_from_round(&self, name: &str) -> bool {

@@ -2384,6 +2384,7 @@ impl RuntimeActor {
             return;
         }
         let evidence_review = self.take_evidence_review_report().await;
+        let mut closeout_basis = scenario_review.is_some();
         if evidence_review.as_ref().is_none_or(|(_, current)| *current)
             && materialized.required_misses.is_empty()
             && progress_view
@@ -2395,11 +2396,23 @@ impl RuntimeActor {
             let included = final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
                 &mut input.current_state_frame
             });
+            let confirmed = receipt.supports_direct_delivery();
+            closeout_basis |= included && confirmed;
             if !included && let Some(compact) = &compact_closeout {
-                final_inputs.append_message_if_fits(compact, max_input_budget, |input| {
-                    &mut input.current_state_frame
-                });
+                let included =
+                    final_inputs.append_message_if_fits(compact, max_input_budget, |input| {
+                        &mut input.current_state_frame
+                    });
+                closeout_basis |= included && confirmed;
             }
+        }
+        if closeout_basis && let Some(guidance) = self.services.closeout_guidance() {
+            let note = ModelMessage::system(format!(
+                "OPERATOR CLOSEOUT GUIDANCE\nApply only to this review and preserve current requirements and evidence boundaries.\n{guidance}"
+            ));
+            final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
+                &mut input.current_state_frame
+            });
         }
         // Packing may have removed a large optional body after temporarily
         // setting the note projection aside. Reuse only spare space in the

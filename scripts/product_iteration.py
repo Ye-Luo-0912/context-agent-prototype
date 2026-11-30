@@ -418,6 +418,8 @@ async def main():
         help="with --resume-cycle, preserve interrupted regression arms and dispatch only untouched arms",
     )
     parser.add_argument("--holdout",type=Path,help="fresh operator-owned declarative migration fixture")
+    parser.add_argument("--strategy-surface", choices=("system_prompt", "tool_description", "closeout"))
+    parser.add_argument("--strategy-tool", help="registered tool for the tool_description surface")
     parser.add_argument("--release-summary", type=Path)
     parser.add_argument("--candidate", type=Path)
     parser.add_argument("--repair-compatibility", type=Path,
@@ -439,7 +441,8 @@ async def main():
         import product_learning as learning
         if args.candidate or args.proposal_from or args.evaluate_draft_from:
             parser.error("the ordinary agent authors the learning-cycle proposal")
-        if args.resume_cycle and (args.observations or args.holdout or args.reference):
+        if args.resume_cycle and (args.observations or args.holdout or args.reference
+                                  or args.strategy_surface or args.strategy_tool):
             parser.error("a resumed cycle uses its frozen inputs")
         from product_strategy_trials import ordinary_iteration
         with learning.profile_lock(root):
@@ -452,20 +455,26 @@ async def main():
                 archives = [Path(p) for p in prior["archives"]]
                 reference = Path(prior["reference"])
                 holdout = prior["holdout"]
+                strategy = prior.get("strategy")
             else:
                 if not args.observations or not args.reference:
                     parser.error("learning-cycle requires --observations and --reference")
                 archives, reference = args.observations, args.reference
                 holdout = learning.read(args.holdout) if args.holdout else None
+                try:
+                    strategy = learning.strategy_target(args.strategy_surface, args.strategy_tool)
+                except ValueError as error:
+                    parser.error(str(error))
             result = await ordinary_iteration(
                 binary, root, reference.resolve(strict=True), None, None,
                 compatibility_holdout(), cost_vectors,
                 learning_archives=[path.resolve(strict=True) for path in archives],
                 holdout_spec=holdout, resume=args.resume_cycle,
-                resume_unstarted=args.resume_unstarted,
+                resume_unstarted=args.resume_unstarted, strategy=strategy,
             )
         return int(not result["candidate_quality_gate"])
-    if args.observations or args.holdout or args.resume_cycle:parser.error("incident intake and holdout selection require learning-cycle")
+    if args.observations or args.holdout or args.resume_cycle or args.strategy_surface or args.strategy_tool:
+        parser.error("incident intake, strategy surface and holdout selection require learning-cycle")
     if args.suite in ("repair-rounds","transfer-rounds"):
         if args.evaluate_draft_from and (args.suite!="transfer-rounds" or args.proposal_from):
             parser.error("shadow drafts require transfer-rounds and an independent migration check")

@@ -749,7 +749,7 @@ def previous_regression_rows(root, design, registered, versions, *, resume_unsta
 
 async def ordinary_iteration(binary, root, reference, literal_path, fallback_path, registry, cost_vectors,
                              proposal_from=None, *, migration=False, shadow=False, learning_archives=(), holdout_spec=None,
-                             resume=False, resume_unstarted=False):
+                             resume=False, resume_unstarted=False, strategy=None):
     if shadow and (not migration or proposal_from is None):
         raise ValueError("a shadow evaluation requires a recorded draft and an independent migration project")
     if resume and not learning_archives:raise ValueError("only a versioned learning cycle can resume")
@@ -768,7 +768,7 @@ async def ordinary_iteration(binary, root, reference, literal_path, fallback_pat
             if not resume_unstarted and (evidence["usage"]["incomplete_ledgers"] or evidence["interrupted_runs"]):
                 raise ValueError("unsettled evaluation ledger; further admission is suspended")
         else:
-            learning.initialize_cycle(root, binary, reference, learning_archives, holdout_spec)
+            learning.initialize_cycle(root, binary, reference, learning_archives, holdout_spec, strategy)
         if evidence.get("incidents"):
             incidents = read_json(root / "incidents.json")
         else:
@@ -800,7 +800,9 @@ async def ordinary_iteration(binary, root, reference, literal_path, fallback_pat
             design["learning_system_sha256"]=digest(Path(learning.__file__))
             design["incidents_sha256"]=digest(root/"incidents.json")
             design["qualification_controls_sha256"]=learning.identity(controls)
-            design["proposal_contract_sha256"]=learning.identity([learning.PROPOSAL,learning.REHEARSAL])
+            design["proposal_contract_sha256"] = learning.identity(learning.proposal_contract(strategy))
+            if strategy:
+                design["strategy"] = strategy
             design["scoring_sources"] = {
                 path.name: digest(path)
                 for path in (comparator_path, Path(__file__).with_name("product_coverage_trials.py"),
@@ -836,7 +838,8 @@ async def ordinary_iteration(binary, root, reference, literal_path, fallback_pat
             if not audited_usage(root/"proposal")["usage_complete"]: raise ValueError("unsettled proposal")
             candidate=root/"proposal.md" if rec["verified"] else None
             if candidate and digest(candidate)!=rec["policy_sha256"]:raise ValueError("proposal differs from its frozen bytes")
-        else:candidate=await learning.propose(binary,root,incidents)
+        else:
+            candidate = await learning.propose(binary, root, incidents, strategy=strategy)
         witnesses={"literal":{"records":[{"team":"North-East","total":0},{"team":"qa","total":17}]},
                    "fallback":{"view":"__defineGetter__","labels":["N-south","x"]}}
         if candidate is None:
@@ -1006,7 +1009,8 @@ async def ordinary_iteration(binary, root, reference, literal_path, fallback_pat
             row["actual_per_qualified"] = per_qualified if not row.get("interrupted") else None
             row["delivered_but_rejected"] = row["delivered"]-row["passed"]
     if learning:
-        if (digest(Path(learning.__file__))!=design["learning_system_sha256"]
+        if (learning.identity(learning.proposal_contract(strategy)) != design["proposal_contract_sha256"]
+            or digest(Path(learning.__file__))!=design["learning_system_sha256"]
                 or digest(root/"incidents.json")!=design["incidents_sha256"]
                 or any(digest(path) != design["scoring_sources"][path.name] for path in (
                     comparator_path, Path(__file__).with_name("product_coverage_trials.py"),

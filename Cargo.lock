@@ -80,6 +80,7 @@ dependencies = [
  "agent-platform-protocol",
  "agent-process",
  "agent-runtime",
+ "agent-workspace",
  "async-trait",
  "context-baselines",
  "context-contextcore",

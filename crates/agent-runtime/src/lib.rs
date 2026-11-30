@@ -87,7 +87,9 @@ pub use prompt::{
     PromptAssembler, SettlementProjectionPreflight, compare_settlement_projection,
     focus_frame_tokens, focus_frame_tokens_with_input, settlement_projection_preflight,
 };
-pub use services::{AuthorityRecoveryServices, ContextPressurePolicy, RuntimeServices};
+pub use services::{
+    AuthorityRecoveryServices, ContextPressurePolicy, RuntimeServices, WorkflowStrategy,
+};
 pub use task::{
     AcceptanceCoverage, AcceptanceCriterion, AnchorPatch, ContextRootClaim, RootClaimRole,
     RootClaimStrength, TaskAnchor, TaskCompletionPolicy, TaskInfo, TaskManager, TaskRecord,

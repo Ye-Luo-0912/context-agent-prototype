@@ -159,7 +159,10 @@ pub async fn build_context_engine(
                 max_compactor_tokens_per_maintain: budget.max_tokens_per_maintain,
                 compact_failure_backoff_maintains: budget.compact_failure_backoff_maintains,
                 ..RollingConfig::default()
-            });
+            })
+            .with_checkpoint_store(Arc::new(
+                agent_workspace::ContextCheckpointFiles::new(state_dir.to_path_buf()),
+            ));
             Ok(Arc::new(match compactor {
                 Some(compactor) => engine.with_compactor(compactor),
                 None => engine,
@@ -1323,6 +1326,7 @@ async fn compose_runtime(
         .0,
     );
     let system_policy_pin = system_policy.checkpoint_pin();
+    let workflow_strategy = system_policy.strategy();
     let mut authority = CoreAuthorityConfig {
         system_prompt: system_policy.into_prompt(),
         output_broker,
@@ -1351,6 +1355,7 @@ async fn compose_runtime(
         services.with_claimed_task_workspace(runtime_workspace.clone(), task_runtime_lease)?;
     services.set_state_file_publisher(agent_storage::publish_synced_file);
     services.set_system_policy_pin(system_policy_pin);
+    services.set_workflow_strategy(workflow_strategy);
     services =
         services.with_context_pressure_policy(agent_runtime::ContextPressurePolicy::default())?;
     services = services.with_project_task_progress(project_task_progress);

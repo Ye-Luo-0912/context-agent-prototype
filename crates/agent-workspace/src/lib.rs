@@ -20,6 +20,7 @@ use uuid::Uuid;
 
 mod broker;
 mod confined;
+mod context_checkpoint_files;
 #[path = "project_memory/file_revision.rs"]
 pub mod file_revision;
 mod handles;
@@ -37,6 +38,7 @@ pub use broker::{
     invalidate_file_read_window_after_body_clip,
 };
 pub use confined::{ConfinedDir, ConfinedFile};
+pub use context_checkpoint_files::ContextCheckpointFiles;
 pub use handles::{ArtifactStoreHandle, ConfinedWorkspaceHandle};
 pub use isolation::{
     TaskDeliveryCandidate, TaskDeliveryVerification, TaskRuntimeLease, TaskWorkspaceBinding,

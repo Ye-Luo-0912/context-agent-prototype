@@ -236,6 +236,104 @@ async fn restore_latest_resumes_the_saved_task_and_continue_works() -> anyhow::R
     Ok(())
 }
 
+/// The real host composition can reopen the active task without reading a
+/// suspended body, and only a verified body can re-enter the working set.
+#[tokio::test]
+async fn rolling_host_reopens_and_refocuses_archived_task_history() -> anyhow::Result<()> {
+    let temp = tempfile::tempdir()?;
+    let root = temp.path();
+    let composed = compose(host_config(root, demo_model()).await?).await?;
+    let mut events = composed.subscribe();
+    let handle = composed.handle().clone();
+    composed.instance.start().await?;
+
+    handle
+        .set_focus("inspect first workspace history".into())
+        .await?;
+    handle
+        .user_message("FIRST_ONLY_CONTEXT_RECEIPT".into())
+        .await?;
+    wait_for(
+        &mut events,
+        |event| matches!(event, RuntimeEvent::TurnCompleted),
+        "finish first history turn",
+    )
+    .await;
+    let first = composed
+        .instance
+        .checkpoint()
+        .await?
+        .current_task_id
+        .unwrap();
+    handle.suspend_task().await?;
+    handle
+        .set_focus("inspect second workspace history".into())
+        .await?;
+    handle
+        .user_message("SECOND_ONLY_CONTEXT_RECEIPT".into())
+        .await?;
+    wait_for(
+        &mut events,
+        |event| matches!(event, RuntimeEvent::TurnCompleted),
+        "finish second history turn",
+    )
+    .await;
+    let saved = composed.instance.checkpoint().await?;
+    let second = saved.current_task_id.unwrap();
+    assert_ne!(first, second);
+    let first_key = first.to_string();
+    let second_key = second.to_string();
+    let archived = &saved.context["tasks"][&first_key]["archive"];
+    let digest = archived["digest"]
+        .as_str()
+        .expect("first task is archived at the host safe point");
+    assert!(
+        saved.context["tasks"][&second_key]
+            .to_string()
+            .contains("SECOND_ONLY_CONTEXT_RECEIPT")
+    );
+    assert!(
+        !saved
+            .context
+            .to_string()
+            .contains("FIRST_ONLY_CONTEXT_RECEIPT")
+    );
+    let bodies = composed
+        .workspace
+        .state_dir()
+        .join("context-checkpoint-bodies");
+    let archived_body = bodies.join(digest);
+    let held = bodies.join("test-withheld");
+    let store = CheckpointStore::new(composed.workspace.state_dir().join("checkpoints"));
+    store.write_atomic(&serde_json::to_vec(&saved)?).await?;
+    composed.shutdown().await?;
+
+    // A missing suspended body never turns a restored active task empty.
+    std::fs::rename(&archived_body, &held)?;
+    let composed = compose(host_config(root, demo_model()).await?).await?;
+    composed.instance.start().await?;
+    let (snapshot, _) = agent_host::resolve_latest_verified_checkpoint(
+        &composed.workspace.state_dir().join("checkpoints"),
+    )
+    .await?;
+    composed.instance.restore(snapshot).await?;
+    assert!(composed.handle().activate_task(first).await.is_err());
+    let unchanged = composed.instance.checkpoint().await?;
+    assert_eq!(unchanged.current_task_id, Some(second));
+    assert!(unchanged.context["tasks"][&first_key]["archive"].is_object());
+
+    std::fs::rename(held, archived_body)?;
+    composed.handle().activate_task(first).await?;
+    let refocused = composed.instance.checkpoint().await?;
+    assert_eq!(refocused.current_task_id, Some(first));
+    let active = refocused.context["tasks"][&first_key].to_string();
+    assert!(active.contains("FIRST_ONLY_CONTEXT_RECEIPT"));
+    assert!(!active.contains("SECOND_ONLY_CONTEXT_RECEIPT"));
+    assert!(refocused.context["tasks"][&second_key]["archive"].is_object());
+    composed.shutdown().await?;
+    Ok(())
+}
+
 /// A decodable idle checkpoint payload, as any real runtime capture would
 /// serialize it (no active task, no authority marker). Only its transport
 /// matters here: selection and verification semantics, not provenance.
