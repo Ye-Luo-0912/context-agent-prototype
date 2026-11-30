@@ -1628,7 +1628,7 @@ impl RuntimeActor {
         }
         let closeout_fallback_keep = base_progress_view
             .as_ref()
-            .filter(|progress| crate::prompt::current_exact_ordinary_recipe_pass(progress))
+            .filter(|progress| crate::prompt::ordinary_receipt_can_be_foregrounded(progress))
             .and_then(|progress| self.closeout_exchanges_to_keep(&turn_frame, progress))
             .filter(|&keep| keep < retained_turn_exchanges)
             .map(|keep| std::mem::replace(&mut retained_turn_exchanges, keep));
@@ -1753,7 +1753,7 @@ impl RuntimeActor {
             && let Some(progress) = plan
                 .base_progress_view
                 .as_ref()
-                .filter(|progress| crate::prompt::current_exact_ordinary_recipe_pass(progress))
+                .filter(|progress| crate::prompt::ordinary_receipt_can_be_foregrounded(progress))
         {
             let receipt = self.verified_closeout_receipt(progress).await;
             if self.yield_to_steering(0, op_tx).await {
@@ -1888,7 +1888,7 @@ impl RuntimeActor {
             && materialized.required_misses.is_empty()
             && progress_view
                 .as_ref()
-                .is_some_and(crate::prompt::current_exact_ordinary_recipe_pass);
+                .is_some_and(crate::prompt::ordinary_receipt_can_be_foregrounded);
         let packing_target = if aiming_for_short_reply {
             // Trim optional context to make room for a compact receipt.
             // A required body still outranks this reservation.
@@ -2228,7 +2228,7 @@ impl RuntimeActor {
         if materialized.required_misses.is_empty()
             && progress_view
                 .as_ref()
-                .is_some_and(crate::prompt::current_exact_ordinary_recipe_pass)
+                .is_some_and(crate::prompt::ordinary_receipt_can_be_foregrounded)
             && let Some(receipt) = verified_closeout
         {
             let note = receipt.message(Some(&final_inputs.actual.input.turn_frame));
@@ -2964,17 +2964,34 @@ impl RuntimeActor {
         &self,
         progress: &TaskProgressView,
     ) -> Option<&crate::execution::VerificationFact> {
-        let row = crate::prompt::ordinary_exact_receipt_recipe(progress)?;
-        let execution = &self.state.turn.as_ref()?.execution;
-        let fact = execution.latest_recipe_fact(&row.recipe_id)?;
-        (fact.evidence_ref.is_some()
-            && execution.is_current_exact_evidence(fact)
-            && fact.recipe_observation.as_ref().is_some_and(|observed| {
-                observed.exited
-                    && observed.source_read_only
-                    && observed.source_digest.is_some()
-                    && observed.probe.recipe_revision == row.revision
-            }))
+        let row = crate::prompt::ordinary_current_receipt_recipe(progress)?;
+        let turn = self.state.turn.as_ref()?;
+        let fact = turn.execution.latest_recipe_fact(&row.recipe_id)?;
+        let observation = fact.recipe_observation.as_deref()?;
+        let source_digest = observation.source_digest?;
+        if !fact.ok
+            || fact.evidence_ref.is_none()
+            || !observation.exited
+            || !observation.source_read_only
+            || observation.probe.recipe_revision != row.revision
+            || !turn.execution.verification_fact_basis_is_current(fact)
+        {
+            return None;
+        }
+        // A task-scoped recipe may report what it just executed without
+        // granting permission to reuse that PASS in another turn.
+        let current_turn_execution = turn.turn_frame.steps.iter().rev().any(|step| {
+            closeout_result(step, fact).is_some()
+                && matches!(step, TurnFrameStep::ToolResult { facts: Some(facts), .. }
+                    if facts.verification_source_digest() == Some(source_digest)
+                        && facts.invocation().is_some_and(|invocation|
+                            invocation.identity.run_id == self.core.run_id()
+                                && invocation.identity.turn_id == turn.turn_id
+                                && invocation.identity.task_id.is_some()
+                                && invocation.identity.task_id == self.state.task_id))
+        });
+        (current_turn_execution
+            || (row.current_exact_pass && turn.execution.is_current_exact_evidence(fact)))
         .then_some(fact)
     }
 
@@ -3080,7 +3097,7 @@ impl RuntimeActor {
             .and_then(|progress| self.current_verified_closeout_fact(progress))
             .is_some_and(|fact| closeout_fact_supports_delivery(execution, fact));
         let compact_closeout = receipt_supports_delivery
-            && progress.is_some_and(crate::prompt::current_exact_ordinary_recipe_pass)
+            && progress.is_some_and(crate::prompt::ordinary_receipt_can_be_foregrounded)
             && execution.model_output_recovery.is_some();
         let report_chars = (cap > 0
             && receipt_supports_delivery

@@ -4193,9 +4193,9 @@ fn current_ordinary_recipe_pass(progress: &TaskProgressView) -> bool {
         })
 }
 
-/// A deterministic receipt to foreground. When the current user named more
-/// than one check, each needs an exact current pass before giving this cue.
-pub(crate) fn ordinary_exact_receipt_recipe(
+/// A single current recipe whose result can be described separately from
+/// broader acceptance. Runtime checks proof identity before foregrounding it.
+pub(crate) fn ordinary_current_receipt_recipe(
     progress: &TaskProgressView,
 ) -> Option<&agent_contracts::RecipeVerificationView> {
     use agent_contracts::{RecipeVerificationRole, VerificationProgressState};
@@ -4210,10 +4210,8 @@ pub(crate) fn ordinary_exact_receipt_recipe(
     }
     let mut requested = scope.requested_recipes();
     if let Some(first) = requested.next() {
-        return (first.state == VerificationProgressState::Current
-            && first.current_exact_pass
-            && requested.next().is_none())
-        .then_some(first);
+        return (first.state == VerificationProgressState::Current && requested.next().is_none())
+            .then_some(first);
     }
     if scope.has_deferred_recipe_scope() {
         return None;
@@ -4223,19 +4221,22 @@ pub(crate) fn ordinary_exact_receipt_recipe(
         .iter()
         .filter(|row| row.role == RecipeVerificationRole::Unbound);
     let first = unbound.next()?;
-    (first.state == VerificationProgressState::Current
-        && first.current_exact_pass
-        && unbound.next().is_none())
-    .then_some(first)
+    (first.state == VerificationProgressState::Current && unbound.next().is_none()).then_some(first)
 }
 
-pub(crate) fn current_exact_ordinary_recipe_pass(progress: &TaskProgressView) -> bool {
+fn ordinary_exact_receipt_recipe(
+    progress: &TaskProgressView,
+) -> Option<&agent_contracts::RecipeVerificationView> {
+    ordinary_current_receipt_recipe(progress).filter(|row| row.current_exact_pass)
+}
+
+pub(crate) fn ordinary_receipt_can_be_foregrounded(progress: &TaskProgressView) -> bool {
     current_ordinary_recipe_pass(progress)
         && progress
             .autonomous_execution
             .as_ref()
             .is_some_and(|run| run.validation_checks == 0)
-        && ordinary_exact_receipt_recipe(progress).is_some()
+        && ordinary_current_receipt_recipe(progress).is_some()
 }
 
 pub(crate) fn recipe_report_can_be_considered(progress: &TaskProgressView) -> bool {
@@ -6391,10 +6392,16 @@ stale={stale_bytes:?}"
             conditional.state = State::Pending;
             conditional.current_exact_pass = false;
             scope.recipes.push(conditional);
-            assert!(!current_exact_ordinary_recipe_pass(&guarded));
+            assert!(!ordinary_receipt_can_be_foregrounded(&guarded));
             let scope = guarded.task_verification.as_mut().unwrap();
             scope.recipes.pop();
             scope.recipes[0].state = State::Stale;
+            assert!(ordinary_exact_receipt_recipe(&guarded).is_none());
+            assert!(!ordinary_receipt_can_be_foregrounded(&guarded));
+            let scope = guarded.task_verification.as_mut().unwrap();
+            scope.recipes[0].state = State::Current;
+            scope.recipes[0].current_exact_pass = false;
+            assert!(ordinary_receipt_can_be_foregrounded(&guarded));
             assert!(ordinary_exact_receipt_recipe(&guarded).is_none());
         }
 
