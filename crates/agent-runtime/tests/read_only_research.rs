@@ -30,9 +30,16 @@ struct FixtureModel {
     child_entered: Notify,
     release_child: Notify,
     change_source_on_report: Option<PathBuf>,
-    limit_report_output: bool,
+    output_limit: Option<OutputLimitSettlement>,
     parent_read: bool,
     change_source_during_parent: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OutputLimitSettlement {
+    Physical,
+    CountersOnly,
+    Unconfirmed,
 }
 
 fn read(id: &str, path: &str) -> ToolCall {
@@ -56,10 +63,15 @@ impl ModelTransport for FixtureModel {
 
     async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
         let attempt = request.attempt_observer.clone().unwrap();
-        let attempt_number = attempt.admit(ModelAttemptProtocol::ChatCompletions).await?;
         let role = request.metadata["runtime_model_role"].as_str();
         let child_round = request.metadata["research_round"].as_u64();
         let is_child = role == Some("read-only-research");
+        let output_limit = self.output_limit.filter(|_| child_round == Some(3));
+        let attempt_number = if output_limit == Some(OutputLimitSettlement::CountersOnly) {
+            None
+        } else {
+            Some(attempt.admit(ModelAttemptProtocol::ChatCompletions).await?)
+        };
         let request_index = {
             let mut requests = self.requests.lock().unwrap();
             let index = requests.len();
@@ -70,13 +82,22 @@ impl ModelTransport for FixtureModel {
             self.child_entered.notify_one();
             self.release_child.notified().await;
         }
-        if child_round == Some(3) && self.limit_report_output {
+        if child_round == Some(3)
+            && let Some(path) = &self.change_source_on_report
+        {
+            std::fs::write(path, "source updated after child read\n").unwrap();
+        }
+        if let Some(settlement) = output_limit {
             let usage = ModelUsage {
                 input_tokens: Some(40),
                 output_tokens: Some(768),
                 ..Default::default()
             };
-            attempt.settle(attempt_number, Some(&usage)).await?;
+            if settlement == OutputLimitSettlement::Physical {
+                attempt
+                    .settle(attempt_number.unwrap(), Some(&usage))
+                    .await?;
+            }
             return Err(AgentError::failed_with_usage(
                 usage,
                 AgentError::ModelOutputLimit {
@@ -97,9 +118,6 @@ impl ModelTransport for FixtureModel {
             ],
             Some(2) => vec![read("right", RIGHT)],
             Some(3) => {
-                if let Some(path) = &self.change_source_on_report {
-                    std::fs::write(path, "source updated after child read\n").unwrap();
-                }
                 content = "Child conclusion links the interface and implementation.".into();
                 Vec::new()
             }
@@ -123,7 +141,9 @@ impl ModelTransport for FixtureModel {
             output_tokens: Some(9),
             ..Default::default()
         };
-        attempt.settle(attempt_number, Some(&usage)).await?;
+        attempt
+            .settle(attempt_number.unwrap(), Some(&usage))
+            .await?;
         Ok(ModelOutput {
             content,
             tool_calls,
@@ -465,10 +485,10 @@ async fn cancelled_child_keeps_its_late_cost_without_resuming_the_parent() {
 }
 
 #[tokio::test]
-async fn child_output_limit_is_durably_attributed_and_parent_can_deliver() {
+async fn child_output_limit_retains_only_verified_read_coverage_and_settles() {
     let root = tempfile::tempdir().unwrap();
     let model = Arc::new(FixtureModel {
-        limit_report_output: true,
+        output_limit: Some(OutputLimitSettlement::Physical),
         ..Default::default()
     });
     let runtime = setup(root.path(), model.clone(), 4, ResearchMode::Sequential).await;
@@ -489,12 +509,33 @@ async fn child_output_limit_is_durably_attributed_and_parent_can_deliver() {
         let requests = model.requests.lock().unwrap();
         assert_eq!(requests.len(), 4);
         assert!(requests[3].metadata["research_round"].is_null());
-        assert!(
-            requests[3]
-                .messages
-                .iter()
-                .all(|message| !message.content.contains(HANDOFF))
-        );
+        let handoff = requests[3]
+            .messages
+            .iter()
+            .find(|message| message.content.starts_with(HANDOFF))
+            .expect("the parent receives verified evidence after a settled output limit");
+        assert_eq!(handoff.role, ModelRole::User);
+        assert!(handoff.content.contains("Partial (model_output_limit)"));
+        assert!(handoff.content.contains("findings are unresolved"));
+        for path in [LEFT, RIGHT] {
+            let revision = agent_contracts::ContentDigest::sha256_bytes(
+                &std::fs::read(root.path().join(path)).unwrap(),
+            );
+            assert!(
+                handoff
+                    .content
+                    .contains(&json!([path, revision, 1, 1, false]).to_string())
+            );
+        }
+        assert!(handoff.content.contains("Windows shown: 2/2"));
+        for secret in [
+            "PRIVATE_BODY",
+            "PRIVATE_PROVIDER_DETAIL",
+            "outside.txt",
+            "Child conclusion",
+        ] {
+            assert!(!handoff.content.contains(secret));
+        }
         requests[2]
             .attempt_observer
             .as_ref()
@@ -526,4 +567,90 @@ async fn child_output_limit_is_durably_attributed_and_parent_can_deliver() {
         })
     );
     assert!(!fact.to_string().contains("PRIVATE_PROVIDER_DETAIL"));
+}
+
+#[tokio::test]
+async fn output_limited_child_requires_physical_settlement_and_current_sources_for_handoff() {
+    for (settlement, change_source) in [
+        (OutputLimitSettlement::Physical, true),
+        (OutputLimitSettlement::CountersOnly, false),
+    ] {
+        let root = tempfile::tempdir().unwrap();
+        let model = Arc::new(FixtureModel {
+            output_limit: Some(settlement),
+            change_source_on_report: change_source.then(|| root.path().join(LEFT)),
+            ..Default::default()
+        });
+        let runtime = setup(root.path(), model.clone(), 4, ResearchMode::Sequential).await;
+        let mut events = runtime.handle().subscribe();
+        runtime
+            .handle()
+            .user_message("Trace the interface.".into())
+            .await
+            .unwrap();
+        let seen = collect_until(&mut events, |event| {
+            matches!(event, RuntimeEvent::TurnCompleted)
+        })
+        .await;
+        runtime.shutdown().await.unwrap();
+        let requests = model.requests.lock().unwrap();
+        assert_eq!(requests.len(), 4, "the child is not retried");
+        assert!(
+            requests[3]
+                .messages
+                .iter()
+                .all(|message| !message.content.starts_with(HANDOFF))
+        );
+        assert_eq!(
+            seen.iter().any(|event| matches!(
+                event,
+                RuntimeEvent::ResearchStopped {
+                    reason: ResearchStopReason::SourceVersionChanged,
+                    ..
+                }
+            )),
+            change_source
+        );
+    }
+}
+
+#[tokio::test]
+async fn unconfirmed_child_output_limit_cannot_resume_from_read_coverage() {
+    let root = tempfile::tempdir().unwrap();
+    let model = Arc::new(FixtureModel {
+        output_limit: Some(OutputLimitSettlement::Unconfirmed),
+        ..Default::default()
+    });
+    let runtime = setup(root.path(), model.clone(), 4, ResearchMode::Sequential).await;
+    let mut events = runtime.handle().subscribe();
+    runtime
+        .handle()
+        .user_message("Trace the interface.".into())
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let mut stopped = false;
+        loop {
+            match events.recv().await.unwrap().event {
+                RuntimeEvent::ResearchStopped {
+                    reason:
+                        ResearchStopReason::ModelFailed {
+                            class: RuntimeFailureClass::ModelOutputLimit,
+                            usage_covers_dispatch: false,
+                        },
+                    ..
+                } => stopped = true,
+                RuntimeEvent::TurnFailed { .. } => {
+                    assert!(stopped);
+                    break;
+                }
+                RuntimeEvent::TurnCompleted => panic!("unconfirmed work cannot complete"),
+                _ => {}
+            }
+        }
+    })
+    .await
+    .unwrap();
+    runtime.shutdown().await.unwrap();
+    assert_eq!(model.requests.lock().unwrap().len(), 3);
 }

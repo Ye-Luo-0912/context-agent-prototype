@@ -109,6 +109,7 @@ pub enum AutonomousStopReason {
     ModelNeedsUserInput,
     ModelBlocked,
     FinalReviewLimit,
+    ScenarioReviewInputBudget,
     DecisionBudget,
     CumulativeBudget,
     Deadline,

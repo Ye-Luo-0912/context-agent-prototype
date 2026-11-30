@@ -8,8 +8,8 @@ use crate::autonomy::{
 };
 use agent_contracts::{
     AutonomousExecutionView, AutonomousStopReason, ExecutionDispositionKind,
-    ExecutionDispositionReport, ModelAttemptState, ModelCallRole, RuntimeEventEnvelope,
-    RuntimeFailureClass, UsageIdentity,
+    ExecutionDispositionReport, ModelAttemptState, ModelCallRole, ModelMessage,
+    RuntimeEventEnvelope, RuntimeFailureClass, UsageIdentity,
 };
 
 pub(super) struct BoundExecutionReport {
@@ -135,6 +135,13 @@ pub(super) struct ReadReviewBasis {
     workspace_revision: u64,
     source: agent_contracts::ContentDigest,
     reads: std::collections::BTreeMap<String, String>,
+}
+
+pub(super) struct ScenarioReviewFeedback {
+    pub(super) full: ModelMessage,
+    pub(super) compact: ModelMessage,
+    /// Retained until the review can be admitted with its instructions.
+    pub(super) draft: Option<String>,
 }
 
 pub(super) enum AutonomousBatchProgress {
@@ -1870,15 +1877,99 @@ impl RuntimeActor {
         let request = crate::scenario_verification::ScenarioRequest::from_instruction(
             &turn.turn_frame.user_message,
         )?;
-        Some(
-            request
-                .verify(
-                    answer,
-                    &turn.turn_frame.steps,
-                    self.services.resource_version_oracle(),
-                )
-                .await,
-        )
+        let oracle = self.services.resource_version_oracle();
+        let steps = &turn.turn_frame.steps;
+        Some(if turn.scenario_review_sent {
+            request.verify_reviewed(answer, steps, oracle).await
+        } else {
+            request.verify(answer, steps, oracle).await
+        })
+    }
+
+    pub(super) async fn admit_scenario_review(
+        &mut self,
+        turn_id: TurnId,
+        operation_id: OperationId,
+    ) -> AgentResult<()> {
+        let needs_debit = self
+            .state
+            .turn
+            .as_ref()
+            .and_then(|turn| turn.scenario_review_feedback.as_ref())
+            .is_some_and(|review| review.draft.is_some());
+        if needs_debit {
+            let task_id = self.state.task_id.ok_or_else(|| {
+                AgentError::Internal("scenario review admission lost its task".into())
+            })?;
+            let mut budget = self
+                .state
+                .autonomous_budgets
+                .get(&task_id)
+                .filter(|budget| budget.reviews_used < budget.review_limit)
+                .cloned()
+                .ok_or_else(|| {
+                    AgentError::Internal("scenario review admission lost its budget".into())
+                })?;
+            budget.reviews_used += 1;
+            budget.observed_at_ms = budget.observed_at_ms.max(now_ms());
+            let event = RuntimeEvent::AutonomousExecutionReviewed {
+                task_id,
+                turn_id,
+                review: budget.reviews_used,
+                review_limit: budget.review_limit,
+                decisions_used: budget.decisions_used,
+            };
+            self.install_autonomous_budget(task_id, budget).await?;
+            self.core.emit_event_durable(event).await?;
+        }
+        if let Some(turn) = self.state.turn.as_mut()
+            && let Some(review) = turn.scenario_review_feedback.as_mut()
+        {
+            review.draft = None;
+            turn.scenario_review_operation = Some(operation_id);
+        }
+        Ok(())
+    }
+
+    pub(super) async fn finish_unpacked_scenario_review(
+        &mut self,
+        turn_id: TurnId,
+        research_handoff: Option<agent_contracts::ReviewInputDelivery>,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+    ) {
+        let Some(answer) = self
+            .state
+            .turn
+            .as_mut()
+            .and_then(|turn| turn.scenario_review_feedback.take())
+            .and_then(|review| review.draft)
+        else {
+            return;
+        };
+        let event = RuntimeEvent::ReviewInputDelivery {
+            turn_id,
+            operation_id: None,
+            scenario_review: Some(agent_contracts::ReviewInputDelivery::OmittedInputBudget),
+            research_handoff,
+        };
+        if let Err(error) = self.core.emit_event_durable(event).await {
+            self.fail_round_preparation("scenario_review_input_delivery", error)
+                .await;
+            return;
+        }
+        if let Err(error) = self
+            .record_autonomous_stop(AutonomousStopReason::ScenarioReviewInputBudget, None)
+            .await
+        {
+            self.fail_round_preparation("scenario_review_input_budget", error)
+                .await;
+            return;
+        }
+        let _ = self.core.emit_warning(
+            "Scenario delivery review was not dispatched because its instructions could not fit."
+                .into(),
+        ).await;
+        Box::pin(self.finalize_turn(answer, op_tx)).await;
     }
 
     async fn cited_suite_source_matches(&self, report: &ExecutionDispositionReport) -> bool {
@@ -1935,7 +2026,7 @@ impl RuntimeActor {
     /// the caller use the existing ordinary-final commit path.
     pub(super) fn review_autonomous_final<'a>(
         &'a mut self,
-        content: &'a str,
+        content: &'a mut String,
         response_state: Option<&'a agent_contracts::ModelResponseState>,
         op_tx: &'a mpsc::Sender<OperationCompletion>,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send + 'a>> {
@@ -2045,7 +2136,7 @@ impl RuntimeActor {
                     .as_ref()
                     .is_none_or(|report| report.kind == ExecutionDispositionKind::ReadyForReview)
             {
-                self.scenario_delivery_check(content).await
+                Box::pin(self.scenario_delivery_check(content)).await
             } else {
                 None
             };
@@ -2057,6 +2148,12 @@ impl RuntimeActor {
             let scenario_review_required = scenario_check
                 .as_ref()
                 .is_some_and(|check| !scenario_reviewed || check.has_blockers());
+            if let Some(delivery) = scenario_check
+                .as_ref()
+                .and_then(|check| check.delivery_text())
+            {
+                *content = delivery.to_owned();
+            }
             // A model's ready declaration cannot bypass the scenario check.
             // The existing review and decision limits still bound all repairs.
             if scenario_review_required {
@@ -2159,6 +2256,30 @@ impl RuntimeActor {
                 }
                 return false;
             }
+            if let Some(check) = scenario_check {
+                let turn = self.state.turn.as_mut().expect("active turn");
+                turn.autonomous_review_pending = true;
+                turn.autonomous_read_review = None;
+                turn.scenario_review_sent = false;
+                turn.scenario_review_operation = None;
+                turn.scenario_review_feedback = Some(Box::new(ScenarioReviewFeedback {
+                    full: check.review_message(),
+                    compact: check.compact_review_message(),
+                    draft: Some(content.to_owned()),
+                }));
+                let turn_id = turn.turn_id;
+                if let Err(error) = self
+                    .core
+                    .emit_event_durable(RuntimeEvent::ScenarioReviewScheduled { turn_id })
+                    .await
+                {
+                    self.fail_round_preparation("scenario_review_scheduled", error)
+                        .await;
+                    return true;
+                }
+                self.advance_turn(op_tx).await;
+                return true;
+            }
             let mut b = self
                 .state
                 .autonomous_budgets
@@ -2184,17 +2305,11 @@ impl RuntimeActor {
             let turn = self.state.turn.as_mut().expect("active turn");
             turn.autonomous_review_pending = !explicit_continue;
             turn.autonomous_read_review = read_review;
-            if let Some(check) = scenario_check {
-                // Recompute from the original scenarios and source carriers
-                // without anchoring the review on the draft's claimed values.
-                turn.scenario_review_feedback = Some(check.review_message());
-            } else {
-                turn.turn_frame.push_model_response(
-                    content.to_owned(),
-                    Vec::new(),
-                    response_state.cloned(),
-                );
-            }
+            turn.turn_frame.push_model_response(
+                content.to_owned(),
+                Vec::new(),
+                response_state.cloned(),
+            );
             if requested_continue {
                 turn.autonomous_continue_cursor = Some(ContinueCursor {
                     steps: turn.turn_frame.steps.len(),

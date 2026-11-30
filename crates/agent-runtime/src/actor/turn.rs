@@ -642,6 +642,7 @@ impl RuntimeActor {
             autonomous_review_pending: false,
             autonomous_read_review: None,
             scenario_review_feedback: None,
+            scenario_review_operation: None,
             scenario_review_sent: false,
             autonomous_continue_cursor: None,
             autonomous_negative_cursor: None,
@@ -878,9 +879,9 @@ impl RuntimeActor {
         // The model has already paid for and authored this answer. Apply the
         // ordinary final disposition and commit gates before considering the
         // admission or reservation of another provider decision.
-        if let Some(answer) = self.take_disposition_answer() {
+        if let Some(mut answer) = self.take_disposition_answer() {
             if self.settle_terminal_tool_batch().await
-                && !self.review_autonomous_final(&answer, None, op_tx).await
+                && !self.review_autonomous_final(&mut answer, None, op_tx).await
             {
                 Box::pin(self.finalize_turn(answer, op_tx)).await;
             }

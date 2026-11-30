@@ -1428,8 +1428,14 @@ impl RuntimeActor {
             let pending = self.state.materialization.take();
             match pending {
                 Some(pending) => {
-                    self.continue_model_operation_after_materialize(pending.plan, result, op_tx)
-                        .await;
+                    // Final packing holds both the actual and comparison
+                    // inputs. Keep that future off the actor's poll stack.
+                    Box::pin(self.continue_model_operation_after_materialize(
+                        pending.plan,
+                        result,
+                        op_tx,
+                    ))
+                    .await;
                 }
                 None => {
                     // The parked plan is gone (cancelled or superseded
@@ -1467,7 +1473,7 @@ impl RuntimeActor {
         let context_ack = completion.context_ack;
         match completion.operation.outcome {
             OperationOutcome::ModelOutput {
-                content,
+                mut content,
                 tool_calls,
                 usage,
                 response_state,
@@ -1566,6 +1572,10 @@ impl RuntimeActor {
                     return;
                 }
                 if let Some(turn) = self.state.turn.as_mut() {
+                    if turn.scenario_review_operation == Some(completion.operation.operation_id) {
+                        turn.scenario_review_sent = true;
+                        turn.scenario_review_operation = None;
+                    }
                     turn.execution.settle_output_limit_recovery();
                 }
                 self.sync_model_output_recovery();
@@ -1661,7 +1671,7 @@ impl RuntimeActor {
                 } else if tool_calls.is_empty() {
                     if self.autonomous_enabled()
                         && self
-                            .review_autonomous_final(&content, response_state.as_ref(), op_tx)
+                            .review_autonomous_final(&mut content, response_state.as_ref(), op_tx)
                             .await
                     {
                         self.drain_queued_user_input(op_tx).await;
@@ -2180,19 +2190,15 @@ impl RuntimeActor {
             } => {
                 let failed_research = self.is_research_operation(completion.operation.operation_id);
                 if failed_research {
+                    let operation_id = completion.operation.operation_id;
                     let covered_usage = usage.as_ref().filter(|usage| usage.covers_dispatch());
-                    self.stop_research(agent_contracts::ResearchStopReason::ModelFailed {
-                        class,
-                        usage_covers_dispatch: covered_usage.is_some(),
-                    })
-                    .await;
                     if let Some(usage) = covered_usage {
-                        if !self
-                            .settle_model_round_usage(completion.operation.operation_id, usage)
-                            .await
-                        {
+                        if !self.settle_model_round_usage(operation_id, usage).await {
+                            Box::pin(self.finish_failed_research(operation_id, class, None)).await;
                             return;
                         }
+                        Box::pin(self.finish_failed_research(operation_id, class, Some(usage)))
+                            .await;
                         let _ = self
                             .core
                             .emit_warning(
@@ -2203,6 +2209,7 @@ impl RuntimeActor {
                         self.drain_queued_user_input(op_tx).await;
                         return;
                     }
+                    Box::pin(self.finish_failed_research(operation_id, class, None)).await;
                 }
                 if self.is_evidence_review_operation(completion.operation.operation_id)
                     && let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch())

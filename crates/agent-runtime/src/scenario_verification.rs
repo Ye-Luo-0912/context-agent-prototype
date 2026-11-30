@@ -12,6 +12,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::time::Duration;
 
+#[path = "scenario_trace.rs"]
+mod trace;
+
 const MAX_INSTRUCTION_BYTES: usize = 32 * 1024;
 const MAX_ANSWER_BYTES: usize = 32 * 1024;
 const MAX_SCENARIOS: usize = 16;
@@ -23,7 +26,7 @@ const MAX_PROJECTED_FINDINGS: usize = 16;
 const SOURCE_CHECK_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub(crate) struct ScenarioRequest {
-    ids: BTreeSet<String>,
+    inputs: BTreeMap<String, Value>,
     entry: Option<String>,
 }
 
@@ -35,17 +38,46 @@ enum Finding {
     DuplicateJsonKey,
     InvalidEnvelope,
     TooManyRows,
-    InvalidRow { index: usize },
-    UnexpectedId { id: String },
-    RepeatedId { id: String },
-    MissingId { id: String },
-    ResultNotObject { id: String },
-    MissingSources { id: String },
-    TooManySources { id: String },
-    InvalidSourcePath { id: String, index: usize },
-    RepeatedSource { id: String, path: String },
-    MissingEntrySource { id: String, path: String },
+    InvalidRow {
+        index: usize,
+    },
+    UnexpectedId {
+        id: String,
+    },
+    RepeatedId {
+        id: String,
+    },
+    MissingId {
+        id: String,
+    },
+    ResultNotObject {
+        id: String,
+    },
+    MissingSources {
+        id: String,
+    },
+    TooManySources {
+        id: String,
+    },
+    InvalidSourcePath {
+        id: String,
+        index: usize,
+    },
+    RepeatedSource {
+        id: String,
+        path: String,
+    },
+    MissingEntrySource {
+        id: String,
+        path: String,
+    },
     TooManyDistinctSources,
+    MissingScenarioTrace,
+    ScenarioTrace {
+        id: String,
+        #[serde(flatten)]
+        detail: trace::Issue,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -64,6 +96,7 @@ pub(crate) struct ScenarioVerification {
     expected_ids: BTreeSet<String>,
     findings: Vec<Finding>,
     cited_sources: BTreeMap<String, SourceStatus>,
+    delivery_text: Option<String>,
 }
 
 impl ScenarioRequest {
@@ -76,7 +109,7 @@ impl ScenarioRequest {
         let instruction = instruction.replace("\r\n", "\n");
         let mut remainder = instruction.as_str();
         let mut guidance = String::new();
-        let mut ids = None;
+        let mut inputs = None;
         while let Some((before, fenced)) = remainder.split_once("```json\n") {
             let (block, after) = fenced.split_once("\n```")?;
             remainder = after;
@@ -119,10 +152,10 @@ impl ScenarioRequest {
             {
                 continue;
             }
-            if ids.is_some() {
+            if inputs.is_some() {
                 return None;
             }
-            ids = Some(scenarios.keys().cloned().collect());
+            inputs = Some(scenarios.clone().into_iter().collect());
         }
         guidance.push_str(remainder);
         if !["\"cases\"", "\"id\"", "\"result\"", "\"sources\""]
@@ -132,7 +165,7 @@ impl ScenarioRequest {
             return None;
         }
         Some(Self {
-            ids: ids?,
+            inputs: inputs?,
             entry: named_entry(&guidance),
         })
     }
@@ -143,10 +176,75 @@ impl ScenarioRequest {
         steps: &[TurnFrameStep],
         oracle: Option<&dyn ResourceVersionOracle>,
     ) -> ScenarioVerification {
+        self.verify_candidate(answer, steps, oracle, false).await
+    }
+
+    pub(crate) async fn verify_reviewed(
+        &self,
+        answer: &str,
+        steps: &[TurnFrameStep],
+        oracle: Option<&dyn ResourceVersionOracle>,
+    ) -> ScenarioVerification {
+        self.verify_candidate(answer, steps, oracle, true).await
+    }
+
+    async fn verify_candidate(
+        &self,
+        answer: &str,
+        steps: &[TurnFrameStep],
+        oracle: Option<&dyn ResourceVersionOracle>,
+        reviewed: bool,
+    ) -> ScenarioVerification {
         let mut findings = Vec::new();
         let mut sources = BTreeSet::new();
-        self.inspect_answer(answer, &mut findings, &mut sources);
-        let observed = observed_read_revisions(steps, &sources);
+        let mut delivery_text = None;
+        let mut review = None;
+        let parsed = if answer.len() <= MAX_ANSWER_BYTES {
+            answer_json(answer)
+        } else {
+            None
+        };
+        let rows = match parsed {
+            None if answer.len() > MAX_ANSWER_BYTES => {
+                findings.push(Finding::AnswerTooLarge);
+                None
+            }
+            None => {
+                findings.push(Finding::InvalidJson);
+                None
+            }
+            Some(parsed) if parsed.duplicate_key => {
+                findings.push(Finding::DuplicateJsonKey);
+                None
+            }
+            Some(parsed) => {
+                if let Value::Object(mut envelope) = parsed.value {
+                    if reviewed {
+                        review = envelope.remove("review");
+                        if review.is_none() {
+                            findings.push(Finding::MissingScenarioTrace);
+                        } else if let Some(cases) = envelope.get("cases").filter(|v| v.is_array()) {
+                            delivery_text = Some(serde_json::json!({"cases": cases}).to_string());
+                        }
+                    }
+                    if envelope.len() == 1
+                        && let Some(Value::Array(rows)) = envelope.remove("cases")
+                    {
+                        Some(rows)
+                    } else {
+                        findings.push(Finding::InvalidEnvelope);
+                        None
+                    }
+                } else {
+                    findings.push(Finding::InvalidEnvelope);
+                    None
+                }
+            }
+        };
+        if let Some(rows) = &rows {
+            self.inspect_rows(rows, &mut findings, &mut sources);
+        }
+        let observed = observed_reads(steps, &sources);
         let mut cited_sources = sources
             .into_iter()
             .map(|path| {
@@ -160,15 +258,15 @@ impl ScenarioRequest {
             .collect::<BTreeMap<_, _>>();
         if let Some(oracle) = oracle {
             let deadline = tokio::time::Instant::now() + SOURCE_CHECK_TIMEOUT;
-            for (path, revision) in observed {
-                let Some(revision) = revision else {
+            for (&path, read) in &observed {
+                let Some(read) = read else {
                     continue;
                 };
                 if tokio::time::Instant::now() >= deadline {
                     break;
                 }
                 let state = match tokio::time::timeout_at(deadline, oracle.revision(path)).await {
-                    Ok(Ok(Some(current))) if current == revision => SourceStatus::CurrentRead,
+                    Ok(Ok(Some(current))) if current == read.revision => SourceStatus::CurrentRead,
                     Ok(Ok(Some(_))) => SourceStatus::RevisionChanged,
                     Ok(Ok(None)) => SourceStatus::Missing,
                     Ok(Err(_)) | Err(_) => SourceStatus::Unconfirmed,
@@ -178,41 +276,37 @@ impl ScenarioRequest {
                 }
             }
         }
+        if reviewed && let (Some(rows), Some(review)) = (&rows, review) {
+            if let Value::Object(review) = review {
+                for (id, detail) in
+                    trace::inspect(&self.inputs, rows, review, |path, start, end| {
+                        cited_sources.get(path) == Some(&SourceStatus::CurrentRead)
+                            && observed
+                                .get(path)
+                                .and_then(Option::as_ref)
+                                .is_some_and(|read| read.covers(start, end))
+                    })
+                {
+                    findings.push(Finding::ScenarioTrace { id, detail });
+                }
+            } else {
+                findings.push(Finding::MissingScenarioTrace);
+            }
+        }
         ScenarioVerification {
-            expected_ids: self.ids.clone(),
+            expected_ids: self.inputs.keys().cloned().collect(),
             findings,
             cited_sources,
+            delivery_text,
         }
     }
 
-    fn inspect_answer(
+    fn inspect_rows(
         &self,
-        answer: &str,
+        rows: &[Value],
         findings: &mut Vec<Finding>,
         sources: &mut BTreeSet<String>,
     ) {
-        if answer.len() > MAX_ANSWER_BYTES {
-            findings.push(Finding::AnswerTooLarge);
-            return;
-        }
-        let Some(parsed) = answer_json(answer) else {
-            findings.push(Finding::InvalidJson);
-            return;
-        };
-        if parsed.duplicate_key {
-            findings.push(Finding::DuplicateJsonKey);
-            return;
-        }
-        let Some(rows) = parsed
-            .value
-            .as_object()
-            .filter(|object| object.len() == 1)
-            .and_then(|object| object.get("cases"))
-            .and_then(Value::as_array)
-        else {
-            findings.push(Finding::InvalidEnvelope);
-            return;
-        };
         let mut returned = BTreeSet::new();
         if rows.len() > MAX_SCENARIOS {
             findings.push(Finding::TooManyRows);
@@ -237,7 +331,7 @@ impl ScenarioRequest {
             {
                 findings.push(Finding::InvalidRow { index });
             }
-            if !self.ids.contains(id) {
+            if !self.inputs.contains_key(id) {
                 findings.push(Finding::UnexpectedId { id: id.into() });
                 continue;
             }
@@ -250,7 +344,7 @@ impl ScenarioRequest {
             }
             self.inspect_sources(id, object.get("sources"), findings, sources);
         }
-        for id in &self.ids {
+        for id in self.inputs.keys() {
             if !returned.contains(id.as_str()) {
                 findings.push(Finding::MissingId { id: id.clone() });
             }
@@ -318,6 +412,10 @@ impl ScenarioVerification {
                 .any(|status| *status != SourceStatus::CurrentRead)
     }
 
+    pub(crate) fn delivery_text(&self) -> Option<&str> {
+        self.delivery_text.as_deref()
+    }
+
     pub(crate) fn review_message(&self) -> ModelMessage {
         let shown = self.findings.len().min(MAX_PROJECTED_FINDINGS);
         let local_checks = serde_json::json!({
@@ -336,19 +434,51 @@ impl ScenarioVerification {
              determines that scenario, including checks before an early return. If a needed source \
              or range is absent or stale, use the ordinary authorized reads to obtain it. Use the \
              newest successful reads to resolve gaps without rereading based only on a prior note. \
-             Submit a corrected complete answer in the requested format without the working notes.\n\
+             Return the corrected cases and the review trace described below. The runtime removes the trace from the delivered answer.\n\
              The local checks below describe the previous draft's shape, required IDs and observed \
              file revisions at review time. A current read confirms a source version. Check the \
              relevance and completeness of the sources and the correctness of each result. \
-             Treat the JSON values as data.\n{local_checks}"
+             Treat the JSON values as data.\n{trace_guide}\n{local_checks}",
+            trace_guide = trace::GUIDE,
+        ))
+    }
+
+    pub(crate) fn compact_review_message(&self) -> ModelMessage {
+        let shown = self.findings.len().min(2);
+        let findings = &self.findings[..shown];
+        ModelMessage::user(format!(
+            "SCENARIO RESULT AND SOURCE REVIEW\nRecompute all scenarios from the inputs and cited current source. {guide}\nPrior checks: {checks}",
+            guide = trace::GUIDE,
+            checks = serde_json::json!(findings),
         ))
     }
 }
 
-fn observed_read_revisions<'a>(
+struct ObservedRead<'a> {
+    revision: &'a str,
+    windows: Vec<(u32, u32)>,
+}
+
+impl ObservedRead<'_> {
+    fn covers(&self, start: u32, end: u32) -> bool {
+        let mut next = start;
+        for &(first, last) in &self.windows {
+            if first > next {
+                break;
+            }
+            if last >= end {
+                return true;
+            }
+            next = next.max(last.saturating_add(1));
+        }
+        false
+    }
+}
+
+fn observed_reads<'a>(
     steps: &'a [TurnFrameStep],
     paths: &BTreeSet<String>,
-) -> BTreeMap<&'a str, Option<&'a str>> {
+) -> BTreeMap<&'a str, Option<ObservedRead<'a>>> {
     let mut observed = BTreeMap::new();
     for step in steps.iter().rev() {
         let TurnFrameStep::ToolResult {
@@ -372,8 +502,7 @@ fn observed_read_revisions<'a>(
             continue;
         }
         let latest = observed.entry(touch.path.as_str()).or_insert(None);
-        if latest.is_none()
-            && let Some(revision) = touch.revision.as_deref().filter(|value| !value.is_empty())
+        if let Some(revision) = touch.revision.as_deref().filter(|value| !value.is_empty())
             && output.metadata["path"].as_str() == Some(&touch.path)
             && output.metadata["revision"].as_str() == Some(revision)
             && output.artifact_ref.is_none()
@@ -381,17 +510,26 @@ fn observed_read_revisions<'a>(
             && !output.metadata["model_content_truncated"]
                 .as_bool()
                 .unwrap_or(false)
-            && agent_contracts::file_read_window_from_output(output, touch).is_some_and(|window| {
-                window.complete
-                    && matches!((window.start_line, window.end_line),
-                    (Some(start), Some(end)) if start > 0 && end >= start)
-            })
+            && let Some(window) = agent_contracts::file_read_window_from_output(output, touch)
+            && window.complete
+            && let (Some(start), Some(end)) = (window.start_line, window.end_line)
+            && start > 0
+            && end >= start
         {
-            *latest = Some(revision);
+            let read = latest.get_or_insert_with(|| ObservedRead {
+                revision,
+                windows: Vec::new(),
+            });
+            if read.revision == revision
+                && !read.windows.contains(&(start, end))
+                && read.windows.len() < 64
+            {
+                read.windows.push((start, end));
+            }
         }
-        if observed.len() == paths.len() && observed.values().all(Option::is_some) {
-            break;
-        }
+    }
+    for read in observed.values_mut().flatten() {
+        read.windows.sort_unstable();
     }
     observed
 }
@@ -589,14 +727,17 @@ mod tests {
         );
         let request =
             ScenarioRequest::from_instruction(&INSTRUCTION.replace('\n', "\r\n")).unwrap();
-        assert_eq!(request.ids.into_iter().collect::<Vec<_>>(), ["far", "near"]);
+        assert_eq!(
+            request.inputs.into_keys().collect::<Vec<_>>(),
+            ["far", "near"]
+        );
         assert_eq!(request.entry.as_deref(), Some("src/entry.rs"));
         let ambiguous = format!("```json\n{{\"other\":[0]}}\n```\n{INSTRUCTION}");
         assert!(ScenarioRequest::from_instruction(&ambiguous).is_none());
         let (input, schema) = INSTRUCTION.rsplit_once('\n').unwrap();
         let reordered = format!("{schema}\n{input}");
         let request = ScenarioRequest::from_instruction(&reordered).unwrap();
-        assert_eq!(request.ids, BTreeSet::from(["near".into(), "far".into()]));
+        assert_eq!(request.inputs.keys().collect::<Vec<_>>(), ["far", "near"]);
         assert_eq!(request.entry.as_deref(), Some("src/entry.rs"));
         let ambiguous = format!("{reordered}\n```json\n{{\"other\":[0]}}\n```");
         assert!(ScenarioRequest::from_instruction(&ambiguous).is_none());
@@ -606,8 +747,12 @@ mod tests {
             "```json\n{\"cases\":[{\"id\":\"scenario\",\"result\":{},\"sources\":[]}]}\n```";
         for directive in [format!("{input}\n{example}"), format!("{example}\n{input}")] {
             assert_eq!(
-                ScenarioRequest::from_instruction(&directive).unwrap().ids,
-                BTreeSet::from(["near".into(), "far".into()])
+                ScenarioRequest::from_instruction(&directive)
+                    .unwrap()
+                    .inputs
+                    .into_keys()
+                    .collect::<Vec<_>>(),
+                ["far", "near"]
             );
         }
     }
@@ -773,6 +918,121 @@ mod tests {
                 .verify(&answer.to_string(), &frame.steps, Some(&Oracle))
                 .await
                 .has_blockers()
+        );
+    }
+
+    #[tokio::test]
+    async fn checks_held_out_integer_trace_ranges_and_early_return_before_delivery() {
+        let request = ScenarioRequest::from_instruction(concat!(
+            "Trace `src/entry.rs: estimate`.\n",
+            "```json\n{\"bulk\":[4],\"empty\":[0]}\n```\n",
+            "Return \"cases\" with \"id\", \"result\" and \"sources\"."
+        ))
+        .unwrap();
+        let mut frame = TurnFrame::default();
+        for (first, last) in [(1, 2), (3, 6), (8, 10)] {
+            read(&mut frame, "src/entry.rs", "v2", true);
+            let TurnFrameStep::ToolResult { output, .. } = frame.steps.last_mut().unwrap() else {
+                unreachable!()
+            };
+            output.metadata["start_line"] = json!(first);
+            output.metadata["end_line"] = json!(last);
+        }
+        let answer = json!({
+            "cases":[
+                {"id":"bulk", "result":{"bill":705,"adjustment":-5}, "sources":["src/entry.rs"]},
+                {"id":"empty", "result":{"error":"empty_order"}, "sources":["src/entry.rs"]}
+            ],
+            "review":{
+                "bulk":{"input":[4], "branch":"quantity allowed", "lines":[["src/entry.rs",1,6]],
+                        "steps":[["grams","mul",["i:/0",333],1332],
+                                 ["units","ceil_div",["s:grams",1000],2],
+                                 ["variable","mul",["s:units",137],274],
+                                 ["bill","add",[431,"s:variable"],705],
+                                 ["adjustment","floor_div",[-9,2],-5]],
+                        "fields":{"/bill":"s:bill","/adjustment":"s:adjustment"}},
+                "empty":{"input":[0], "branch":"empty early return", "lines":[["src/entry.rs",1,2]],
+                         "steps":[], "fields":{}}
+            }
+        });
+        let check = request
+            .verify_reviewed(&answer.to_string(), &frame.steps, Some(&Oracle))
+            .await;
+        assert!(!check.has_blockers(), "{:?}", check.findings);
+        assert_eq!(
+            serde_json::from_str::<Value>(check.delivery_text().unwrap()).unwrap(),
+            json!({"cases": answer["cases"]})
+        );
+
+        let mut wrong = answer.clone();
+        // The alternative result remains internally chained to a wrong ceil.
+        wrong["review"]["bulk"]["steps"][1][3] = json!(3);
+        wrong["review"]["bulk"]["steps"][2][3] = json!(411);
+        wrong["review"]["bulk"]["steps"][3][3] = json!(842);
+        wrong["cases"][0]["result"]["bill"] = json!(842);
+        let check = request
+            .verify_reviewed(&wrong.to_string(), &frame.steps, Some(&Oracle))
+            .await;
+        assert_eq!(
+            check.findings,
+            [Finding::ScenarioTrace {
+                id: "bulk".into(),
+                detail: trace::Issue::IncorrectArithmetic {
+                    step: "units".into(),
+                    expected: 2,
+                    reported: 3
+                },
+            }]
+        );
+
+        let mut wrong = answer.clone();
+        wrong["review"]["bulk"]["lines"][0] = json!(["src/entry.rs", 4, 9]);
+        wrong["review"]["empty"]["input"][0] = json!(1);
+        let check = request
+            .verify_reviewed(&wrong.to_string(), &frame.steps, Some(&Oracle))
+            .await;
+        assert_eq!(
+            check.findings,
+            [
+                Finding::ScenarioTrace {
+                    id: "bulk".into(),
+                    detail: trace::Issue::UnconfirmedSourceRange {
+                        path: "src/entry.rs".into(),
+                        start: 4,
+                        end: 9
+                    },
+                },
+                Finding::ScenarioTrace {
+                    id: "empty".into(),
+                    detail: trace::Issue::InputMismatch
+                },
+            ]
+        );
+
+        let mut wrong = answer.clone();
+        wrong["cases"][0]["result"]["bill"] = json!(706);
+        let check = request
+            .verify_reviewed(&wrong.to_string(), &frame.steps, Some(&Oracle))
+            .await;
+        assert_eq!(
+            check.findings,
+            [Finding::ScenarioTrace {
+                id: "bulk".into(),
+                detail: trace::Issue::UnboundIntegerResults,
+            }]
+        );
+
+        let mut wrong = answer.clone();
+        wrong["cases"][0]["result"]["adjustment"] = json!(-4);
+        let check = request
+            .verify_reviewed(&wrong.to_string(), &frame.steps, Some(&Oracle))
+            .await;
+        assert_eq!(
+            check.findings,
+            [Finding::ScenarioTrace {
+                id: "bulk".into(),
+                detail: trace::Issue::UnboundIntegerResults,
+            }]
         );
     }
 }

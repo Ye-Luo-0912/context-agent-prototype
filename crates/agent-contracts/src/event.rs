@@ -29,7 +29,7 @@ pub struct ReadExposureFeedbackStats {
     pub packing_omitted: bool,
 }
 
-/// Why read-only research stopped without an advisory, or withdrew an advisory
+/// Why read-only research stopped without a complete advisory, or withdrew one
 /// whose source evidence could no longer be confirmed. These facts contain no
 /// provider message, source path, or report text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,6 +63,15 @@ pub enum ResearchStopReason {
     TurnInterrupted {
         cancellation: crate::TurnCancellationReason,
     },
+}
+
+/// How a control message was projected into an admitted model input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewInputDelivery {
+    Full,
+    Compact,
+    OmittedInputBudget,
 }
 
 /// Identity of the applied user source governing this model decision.
@@ -262,14 +271,23 @@ pub enum RuntimeEvent {
         #[serde(default)]
         materialize_ms: u64,
     },
-    /// A plain final was retained as assistant history and the same live
-    /// turn is taking another bounded decision. No new user input is minted.
+    /// An autonomous final review consumed one allowance on the live turn.
+    /// Scenario reviews report input delivery separately.
     AutonomousExecutionReviewed {
         task_id: TaskId,
         turn_id: TurnId,
         review: u8,
         review_limit: u8,
         decisions_used: usize,
+    },
+    ScenarioReviewScheduled {
+        turn_id: TurnId,
+    },
+    ReviewInputDelivery {
+        turn_id: TurnId,
+        operation_id: Option<OperationId>,
+        scenario_review: Option<ReviewInputDelivery>,
+        research_handoff: Option<ReviewInputDelivery>,
     },
     /// An explicit, current Continue claim retained a final as history and
     /// continued this live turn. It consumes no unclassified-final repair

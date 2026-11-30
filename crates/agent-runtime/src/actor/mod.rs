@@ -404,7 +404,8 @@ struct ActiveTurn {
     autonomous_report: Option<Box<autonomy::BoundExecutionReport>>,
     autonomous_review_pending: bool,
     autonomous_read_review: Option<autonomy::ReadReviewBasis>,
-    scenario_review_feedback: Option<agent_contracts::ModelMessage>,
+    scenario_review_feedback: Option<Box<autonomy::ScenarioReviewFeedback>>,
+    scenario_review_operation: Option<OperationId>,
     scenario_review_sent: bool,
     /// Live-turn cursor for no-work continue/final cycles, not completion evidence.
     autonomous_continue_cursor: Option<autonomy::ContinueCursor>,
@@ -947,6 +948,7 @@ mod edit_attempt_tests {
             autonomous_review_pending: false,
             autonomous_read_review: None,
             scenario_review_feedback: None,
+            scenario_review_operation: None,
             scenario_review_sent: false,
             autonomous_continue_cursor: None,
             autonomous_negative_cursor: None,
@@ -2211,6 +2213,8 @@ pub fn spawn_runtime(services: Arc<RuntimeServices>) -> (RuntimeHandle, JoinHand
     let (proof_tx, proof_rx) = mpsc::channel(8);
     let actor = RuntimeActor::new(core.clone(), services);
     let handle = RuntimeHandle::new(tx, Some(observe_tx), core.event_sender(), core.run_id());
-    let task = tokio::spawn(actor.run(rx, observe_rx, op_tx, op_rx, proof_tx, proof_rx));
+    let task = tokio::spawn(Box::pin(
+        actor.run(rx, observe_rx, op_tx, op_rx, proof_tx, proof_rx),
+    ));
     (handle, task)
 }

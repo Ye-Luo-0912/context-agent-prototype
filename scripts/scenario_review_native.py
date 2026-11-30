@@ -1,0 +1,475 @@
+"""Offline native checks for scenario review and child handoff delivery."""
+
+import argparse
+import asyncio
+from contextlib import contextmanager
+from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+from textwrap import dedent
+from threading import Thread
+
+from product_strategy_trials import audited_usage
+from product_trial import inspect, native_profile, native_turn, relay_environment, write_json
+from subagent_research_cases import Case
+from subagent_research_trial import (
+    CASES, CHILD_MARKER, EXCLUDED_TOOLS, FINAL_REVIEWS, HANDOFF_MARKER,
+    INPUT_BUDGET, OUTPUT_BUDGET, OUTPUT_TOKENS, REQUESTS, SCENARIO_REVIEW_MARKER,
+    assistant_draft_visible, project_snapshot, read_json, role_attribution, score_native_delivery,
+    scripted_request_plan, wire_markers,
+)
+from terminal_bench_pilot.credential_relay import CredentialRelay
+
+
+REPORT_TEXT = "Source coverage reported. " + "matched evidence Q" + " tested finding" * 235
+CLIPPED_DRAFT = "incomplete child draft value must not be carried"
+SENT = {"full", "compact"}
+MODEL = "local-model"
+SESSION = "scenario-review-native"
+
+HELD_OUT = Case(
+    name="courier-boundary",
+    entry="dispatch/checkout.py: checkout",
+    files={
+        "dispatch/checkout.py": """
+            from pricing.stock import ITEMS
+            from routing.charge import charge
+
+            def checkout(label, count, route):
+                item = ITEMS.get(label)
+                if item is None:
+                    return {"error": "unlisted"}
+                if route != item["route"]:
+                    return {"error": "blocked"}
+                return charge(item["grams"], count)
+        """,
+        "pricing/stock.py": """
+            ITEMS = {
+                "fern": {"grams": 333, "route": "harbor"},
+                "birch": {"grams": 501, "route": "harbor"},
+            }
+        """,
+        "routing/charge.py": """
+            def charge(grams_each, count):
+                grams = grams_each * count
+                kg = (grams + 999) // 1000
+                return {"grams": grams, "kg": kg, "shipping": 395 + 110 * kg}
+        """,
+    },
+    scenarios={
+        "under_boundary": ("fern", 3, "harbor"),
+        "over_boundary": ("birch", 2, "harbor"),
+        "blocked_before_charge": ("fern", 2, "north"),
+        "unlisted_before_route": ("elm", 2, "north"),
+    },
+    expected={
+        "under_boundary": ({"grams": 999, "kg": 1, "shipping": 505},
+                           ("dispatch/checkout.py", "pricing/stock.py", "routing/charge.py")),
+        "over_boundary": ({"grams": 1002, "kg": 2, "shipping": 615},
+                          ("dispatch/checkout.py", "pricing/stock.py", "routing/charge.py")),
+        "blocked_before_charge": ({"error": "blocked"}, ("dispatch/checkout.py", "pricing/stock.py")),
+        "unlisted_before_route": ({"error": "unlisted"}, ("dispatch/checkout.py", "pricing/stock.py")),
+    },
+)
+
+
+@dataclass(frozen=True)
+class Probe:
+    name: str
+    window: int
+    decisions: int = REQUESTS
+    change_child_source: bool = False
+    may_omit_review: bool = False
+    bad_trace: str | None = None
+    clip_child: bool = False
+
+
+PROBES = (
+    Probe("window-8000", 8000),
+    Probe("window-11000", 11000),
+    Probe("window-6900", 6900, may_omit_review=True),
+    Probe("decision-exhausted", 11000, decisions=10),
+    Probe("stale-child-source", 11000, change_child_source=True),
+    Probe("partial-output-limit", 11000, clip_child=True),
+    Probe("held-out-arithmetic", 16000, bad_trace="incorrect_arithmetic"),
+    Probe("held-out-source-lines", 16000, bad_trace="unconfirmed_source_range"),
+)
+
+
+def require(condition, description):
+    if not condition:
+        raise AssertionError(description)
+
+
+def held_out_answer(bad_trace=None):
+    answer = json.loads(HELD_OUT.sample_answer())
+    trace = {}
+    for item in answer["cases"]:
+        scenario = item["id"]
+        result = item["result"]
+        arguments = HELD_OUT.scenarios[scenario]
+        branch = "catalog hit and harbor route matches item"
+        lines = [["dispatch/checkout.py", 4, 10], ["pricing/stock.py", 1, 4]]
+        steps = []
+        fields = {}
+        if "kg" not in result:
+            branch = {
+                "blocked_before_charge": "known item, route differs before charge",
+                "unlisted_before_route": "catalog miss before route check",
+            }[scenario]
+            lines[0][2] = 9 if scenario == "blocked_before_charge" else 7
+        else:
+            if scenario == "under_boundary" and bad_trace == "incorrect_arithmetic":
+                result.update(kg=2, shipping=615)
+            grams, kg, fee = result["grams"], result["kg"], result["shipping"]
+            grams_each = 333 if scenario == "under_boundary" else 501
+            lines.append(["routing/charge.py", 1, 4])
+            if scenario == "under_boundary" and bad_trace == "unconfirmed_source_range":
+                lines[-1] = ["routing/charge.py", 200, 201]
+            steps = [
+                ["grams", "mul", [grams_each, "i:/1"], grams],
+                ["kg", "ceil_div", ["s:grams", 1000], kg],
+                ["distance_fee", "mul", [110, "s:kg"], 110 * kg],
+                ["shipping", "add", [395, "s:distance_fee"], fee],
+            ]
+            fields = {"/grams": "s:grams", "/kg": "s:kg", "/shipping": "s:shipping"}
+        trace[scenario] = {
+            "input": arguments, "branch": branch, "lines": lines, "steps": steps, "fields": fields,
+        }
+    answer["review"] = trace
+    return json.dumps(answer)
+
+
+def original_answer(fixture):
+    answer = json.loads(fixture.sample_answer())
+    trace = {}
+    for item in answer["cases"]:
+        scenario = item["id"]
+        result = item["result"]
+        arguments = fixture.scenarios[scenario]
+        steps = []
+        fields = {}
+        if "error" in result:
+            branch = "item is known; island route is unavailable for this item"
+        else:
+            sku, count, _, _, _ = arguments
+            unit_price, grams_each = {"cedar": (1250, 650), "alder": (995, 240)}[sku]
+            subtotal = unit_price * count
+            discount = result["discount"]
+            net = subtotal - discount
+            grams = grams_each * count
+            kg = (grams + 999) // 1000
+            free = result["shipping"] == 0
+            island = result["zone"] == "island"
+            unit_fee, fixed_fee = (125, 500) if island else (75, 300)
+            steps = [
+                ["subtotal", "mul", [unit_price, "i:/1"], subtotal],
+                ["discount", "floor_div", ["s:subtotal", 10], discount] if result["rule"] == "member_bundle"
+                else ["discount", "copy", [240], discount],
+                ["net", "sub", ["s:subtotal", "s:discount"], net],
+                ["grams", "mul", [grams_each, "i:/1"], grams],
+                ["kg", "ceil_div", ["s:grams", 1000], kg],
+            ]
+            if free:
+                steps.append(["shipping", "copy", [0], 0])
+            else:
+                steps.extend([
+                    ["weight_fee", "mul", [unit_fee, "s:kg"], unit_fee * kg],
+                    ["shipping", "add", [fixed_fee, "s:weight_fee"], result["shipping"]],
+                ])
+            steps.append(["total", "add", ["s:net", "s:shipping"], result["total"]])
+            fields = {f"/{key}": f"s:{key}" for key in ("discount", "shipping", "total")}
+            branch = "island shipping" if island else "metro free shipping" if free else "metro paid shipping"
+        lines = [[path, 1, len(dedent(fixture.files[path]).lstrip("\n").splitlines())] for path in item["sources"]]
+        trace[scenario] = {"input": arguments, "branch": branch, "lines": lines, "steps": steps, "fields": fields}
+    answer["review"] = trace
+    return json.dumps(answer)
+
+
+def observe_request(request, proposal, child_sources):
+    messages = request["messages"]
+    users = [str(message.get("content") or "") for message in messages if message["role"] == "user"]
+    system = [str(message.get("content") or "") for message in messages if message["role"] == "system"]
+    handoffs = [message for message in users if HANDOFF_MARKER in message]
+    reviews = [message for message in users if SCENARIO_REVIEW_MARKER in message]
+    return {
+        "child": any(CHILD_MARKER in message for message in system),
+        "handoff": bool(handoffs),
+        "review": bool(reviews),
+        "handoff_in_system": any(HANDOFF_MARKER in message for message in system),
+        "review_in_system": any(SCENARIO_REVIEW_MARKER in message for message in system),
+        "draft_in_review": bool(reviews) and assistant_draft_visible(messages, proposal),
+        "clipped_draft_visible": CLIPPED_DRAFT in json.dumps(request),
+        "review_text": reviews,
+        "full_handoff": any(" tested finding" * 120 in message for message in handoffs),
+        "output_limit_handoff": any(
+            "Partial (model_output_limit)" in message and "Child findings are unresolved" in message
+            for message in handoffs
+        ),
+        "handoff_sources": sorted(
+            path for path, revision in child_sources.items()
+            if any(path in message and revision in message for message in handoffs)
+        ),
+    }
+
+
+@contextmanager
+def local_chat_model(respond):
+    request_count = 0
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_POST(self):
+            nonlocal request_count
+            if self.path != "/v1/chat/completions":
+                self.send_error(404)
+                return
+            request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            current = request_count
+            request_count += 1
+            packet = respond(current, request)
+            if packet is None:
+                self.send_error(400, "expected product tool missing")
+                return
+            body = ("data: " + json.dumps(packet) + "\n\ndata: [DONE]\n\n").encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/v1"
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+def check_delivery(probe, fixture, result, events, packets, child_sources):
+    rows = result["roles"]["attempts"]
+    require(result["usage"]["usage_complete"] and result["usage"]["unresolved_usage"] == 0,
+            "local physical attempts have unsettled usage")
+    require(len(rows) == len(packets) and len(rows) <= probe.decisions, "local attempts exceed the decision ceiling")
+    require(not result["roles"]["counts"]["unknown"], "native operation and wire attribution disagree")
+    delivery_rows = [row for row in events if row["event"]["type"] == "review_input_delivery"]
+    delivery = [row["event"] for row in delivery_rows]
+    scheduled = [row for row in events if row["event"]["type"] == "scenario_review_scheduled"]
+    charged = [row for row in events if row["event"]["type"] == "autonomous_execution_reviewed"]
+    stopped = [row["event"] for row in events if row["event"]["type"] == "autonomous_execution_stopped"]
+    research_stops = [row["event"] for row in events if row["event"]["type"] == "research_stopped"]
+    reviewed = 0
+    compact_handoffs = 0
+    full_handoffs = 0
+    reviewed_operations = set()
+    for attribution, packet in zip(rows, packets, strict=True):
+        require(attribution["role"] == ("child" if packet["child"] else "parent"), "request used the wrong lane")
+        require(not packet["review_in_system"] and not packet["handoff_in_system"], "file or review data in system role")
+        require(not packet["draft_in_review"], "rejected tool draft visible to the reviewer")
+        require(not packet["clipped_draft_visible"], "clipped child response reused as evidence")
+        facts = [fact for fact in delivery if fact["operation_id"] == attribution["native_operation_id"]]
+        require(len(facts) <= 1, "duplicate input delivery record on one operation")
+        fact = facts[0] if facts else {}
+        require(packet["review"] == (fact.get("scenario_review") in SENT), "review telemetry disagrees with Chat wire")
+        require(packet["handoff"] == (fact.get("research_handoff") in SENT), "child handoff telemetry disagrees with Chat wire")
+        reviewed += packet["review"]
+        if packet["review"]:
+            reviewed_operations.add(attribution["native_operation_id"])
+        compact_handoffs += fact.get("research_handoff") == "compact"
+        full_handoffs += fact.get("research_handoff") == "full"
+        if packet["handoff"]:
+            require(packet["handoff_sources"] == sorted(child_sources), "handoff lacks verified source versions")
+            if fact.get("research_handoff") == "compact":
+                require(not packet["full_handoff"], "compact handoff contains the long report")
+    unmatched = reviewed_operations.copy()
+    for charge in charged:
+        fact = next((row["event"] for row in delivery_rows if row["seq"] > charge["seq"]), {})
+        operation = fact.get("operation_id")
+        require(fact.get("turn_id") == charge["event"]["turn_id"] and operation in unmatched,
+                "review charged without a distinct matching request on the wire")
+        unmatched.remove(operation)
+    if probe.decisions < REQUESTS:
+        require(len(rows) == probe.decisions, "script never reached the decision ceiling")
+        require(not charged and not reviewed, "decision exhaustion spent a review")
+        require(any(stop["reason"] == "decision_budget" for stop in stopped), "decision exhaustion has no stop reason")
+        require(not result["qualified"], "unreviewed deliberately incomplete answer earned a pass")
+    elif probe.may_omit_review and not reviewed:
+        require(scheduled and not charged, "unfitted review consumed a slot or never reached the packing stage")
+        require(any(fact["scenario_review"] == "omitted_input_budget" and fact["operation_id"] is None
+                    for fact in delivery), "unfitted review has no typed outcome")
+        require(any(stop["reason"] == "scenario_review_input_budget" for stop in stopped),
+                "unfitted review was not identified on the terminal record")
+        require(not result["qualified"], "unreviewed deliberately incomplete answer earned a pass")
+    else:
+        require(scheduled and charged and reviewed, "review did not reach the final model request")
+        require(result["delivery"] == "observed" and result["scenarios_passed"] == len(fixture.expected),
+                "reviewed final answer failed native delivery or independent scoring")
+    if probe.bad_trace:
+        require(any(probe.bad_trace in review for packet in packets for review in packet["review_text"]),
+                f"runtime did not report the bad witness ({probe.bad_trace})")
+        require(len(charged) == 2, "bad witness did not require the one permitted correction")
+    if probe.change_child_source:
+        require(not compact_handoffs and not full_handoffs, "stale child data reached the parent")
+        require(any(stop["reason"]["kind"] == "source_version_changed" for stop in research_stops),
+                "changed child source did not produce a typed stop")
+    elif probe.clip_child:
+        require(not full_handoffs and compact_handoffs, "child output limit did not yield compact coverage")
+        require(all(packet["output_limit_handoff"] for packet in packets if packet["handoff"]),
+                "compact coverage did not disclose the limited child findings")
+        require(len(research_stops) == 1, "child output limit was not attributed exactly once")
+        stop = research_stops[0]
+        require(stop["operation_id"] == rows[2]["native_operation_id"] and stop["child_decisions"] == 3
+                and stop["reason"]["kind"] == "model_failed"
+                and stop["reason"]["class"] == "model_output_limit"
+                and stop["reason"]["usage_covers_dispatch"], "child output-limit stop does not prove settlement")
+        require(result["roles"]["counts"]["child"] == 3, "settled output limit retried child work")
+    elif probe.name == "window-8000":
+        require(compact_handoffs >= 1, "narrow window did not use the compact child handoff")
+    elif probe.name == "window-11000":
+        require(full_handoffs >= 1, "wide window did not deliver the full child handoff")
+    result.update(review_requests=reviewed, reviews_charged=len(charged),
+                  compact_handoffs=compact_handoffs, full_handoffs=full_handoffs,
+                  stopped_research=research_stops,
+                  review_omitted=any(fact["scenario_review"] == "omitted_input_budget" for fact in delivery))
+
+
+async def run_probe(binary, directory, probe):
+    directory.mkdir(parents=True)
+    fixture = HELD_OUT if probe.bad_trace else CASES[0]
+    project = directory / "project"
+    fixture.seed(project)
+    original_sources = project_snapshot(project)
+    plan = scripted_request_plan(fixture, "sequential", True)
+    child_sources = {action[1]["path"]: original_sources[action[1]["path"]]
+                     for lane, action, _ in plan if lane == "child" and action}
+    plan[2] = ("child", None, REPORT_TEXT)
+    if probe.bad_trace:
+        plan[-2:] = [
+            ("parent", None, held_out_answer(probe.bad_trace)),
+            ("parent", None, held_out_answer()),
+        ]
+    else:
+        plan[-2:] = [("parent", None, original_answer(fixture))] * 2
+    proposal = next(action[1]["final_answer"] for _, action, _ in plan
+                    if action and "final_answer" in action[1])
+    if probe.decisions < REQUESTS:
+        plan[-3] = ("parent", None, proposal)
+    packets = []
+
+    def respond(index, request):
+        packet = observe_request(request, proposal, child_sources)
+        packets.append(packet)
+        if probe.change_child_source and index == 2:
+            path = project / next(iter(child_sources))
+            path.write_text(path.read_text(encoding="utf8") + "\n# external edit\n", encoding="utf8")
+        _, action, answer = plan[min(index, len(plan) - 1)]
+        tokens = {"prompt_tokens": 150 + index, "completion_tokens": 25 + index}
+        if action is not None:
+            tools = {entry["function"]["name"] for entry in request["tools"]}
+            if action[0] == "research_read" and "research.read" in tools:
+                action = ("research.read", action[1])
+            if action[0] not in tools:
+                return None
+            delta = {"tool_calls": [{
+                "index": 0, "id": f"call-scenario-{index}", "type": "function",
+                "function": {"name": action[0], "arguments": json.dumps(action[1])},
+            }]}
+            reason = "tool_calls"
+        elif probe.clip_child and index == 2:
+            delta = {"content": CLIPPED_DRAFT}
+            reason = "length"
+            tokens["completion_tokens"] = request["max_tokens"]
+        else:
+            delta = {"content": answer}
+            reason = "stop"
+        return {"choices": [{"index": 0, "delta": delta, "finish_reason": reason}], "usage": tokens}
+
+    with local_chat_model(respond) as upstream:
+        relay = CredentialRelay(
+            upstream=upstream, credential="", model=MODEL, allow_unauthenticated_loopback=True,
+            max_requests=REQUESTS, max_body_bytes=192 * 1024, max_output_tokens=OUTPUT_TOKENS,
+            max_input_tokens_total=INPUT_BUDGET, max_output_tokens_total=OUTPUT_BUDGET,
+            max_consecutive_unknown_attempts=1, ledger_identity=f"scenario-native-{probe.name}",
+            attempt_ledger_path=directory / "attempts.jsonl", request_context_markers=wire_markers(True),
+        )
+        try:
+            profile = native_profile(directory, project, relay.base_url, MODEL, extra_tools=("fs.read",))
+            config = read_json(profile)
+            config.update(max_decisions=probe.decisions, timeout_secs=60, final_reviews=FINAL_REVIEWS,
+                          disabled_tools=EXCLUDED_TOOLS, shell_enabled=False, discover_project_recipes=False)
+            config["environment"]["OPENAI_CONTEXT_WINDOW"] = str(probe.window)
+            write_json(profile, config)
+            environment = {
+                **relay_environment(relay), "OPENAI_MODEL": MODEL, "OPENAI_CONTEXT_WINDOW": str(probe.window),
+                "FOCUS_AGENT_RESEARCH_MODE": "sequential",
+                "FOCUS_AGENT_RESEARCH_PATHS": json.dumps(fixture.scope),
+            }
+            if os.name == "nt":
+                operator = directory / "operator"
+                operator.mkdir()
+                environment["LOCALAPPDATA"] = str(operator)
+            turn = await native_turn(binary, directory, project, profile, relay.token, SESSION,
+                                     fixture.instruction, lambda *_: False, process_env=environment, timeout=75)
+            review = await inspect(binary, project, profile, f"--session={SESSION}", "--review", "--jsonl",
+                                   process_env=environment)
+            write_json(directory / "review.json", review)
+        finally:
+            relay.close()
+            relay.save_receipt(directory / "wire.json")
+            write_json(directory / "packets.json", packets)
+    native = [json.loads(line) for line in (directory / "native.jsonl").read_text(encoding="utf8").splitlines()]
+    delivery, verdict = score_native_delivery(fixture, native, review, turn.get("code"))
+    sources_changed = original_sources != project_snapshot(project)
+    result = {
+        "delivery": delivery,
+        "qualified": verdict["passed"] and not sources_changed,
+        "sources_changed": sources_changed,
+        "scenarios_passed": sum(row["result_exact"] and not row["missing_sources"] and not row["unrecognized_sources"]
+                                for row in verdict["scenarios"].values()),
+        "usage": audited_usage(directory, request_budget=REQUESTS),
+        "roles": role_attribution(turn["events"], read_json(directory / "wire.json"), wire_markers(True)),
+    }
+    try:
+        check_delivery(probe, fixture, result, turn["events"], packets, child_sources)
+    except AssertionError as error:
+        result["failure"] = str(error)
+        raise
+    finally:
+        write_json(directory / "result.json", result)
+    return result
+
+
+async def run(binary, output, names):
+    output.mkdir(parents=True)
+    results = {}
+    for probe in PROBES:
+        if names and probe.name not in names:
+            continue
+        result = await run_probe(binary, output / probe.name, probe)
+        results[probe.name] = {
+            key: result[key] for key in ("delivery", "qualified", "sources_changed", "scenarios_passed",
+                                         "review_requests", "reviews_charged", "compact_handoffs",
+                                         "full_handoffs", "review_omitted")
+        }
+        print(f"{probe.name}: {result['review_requests']} review requests, "
+              f"{result['compact_handoffs']} compact and {result['full_handoffs']} full handoffs", flush=True)
+    write_json(output / "summary.json", results)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--probe", action="append", choices=[probe.name for probe in PROBES])
+    args = parser.parse_args()
+    asyncio.run(run(args.binary.resolve(strict=True), args.output.resolve(), args.probe))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,8 +1,6 @@
 use super::*;
-use crate::research::ResearchHistory;
-use agent_contracts::{
-    CumulativeBudgetState, ModelMessage, ModelResponseState, ResearchStopReason,
-};
+use crate::research::{ResearchCoverage, ResearchHistory, ResearchMessages};
+use agent_contracts::{CumulativeBudgetState, ModelResponseState, ModelUsage, ResearchStopReason};
 
 const MAX_CHILD_DECISIONS: usize = 5;
 const MAX_CHILD_OUTPUT_TOKENS: usize = 768;
@@ -16,7 +14,12 @@ pub(super) struct ResearchState {
     operation_id: Option<OperationId>,
     last_operation_id: Option<OperationId>,
     closed: bool,
-    report_content: Option<String>,
+    handoff: Option<ResearchHandoff>,
+}
+
+struct ResearchHandoff {
+    coverage: ResearchCoverage,
+    content: Option<String>,
 }
 
 impl ResearchState {
@@ -24,7 +27,7 @@ impl ResearchState {
         self.closed = true;
         self.operation_id = None;
         self.history = None;
-        self.report_content = None;
+        self.handoff = None;
     }
 }
 
@@ -155,6 +158,33 @@ impl RuntimeActor {
     }
 
     pub(super) async fn stop_research(&mut self, reason: ResearchStopReason) {
+        self.close_research(reason, false).await;
+    }
+
+    pub(super) async fn finish_failed_research(
+        &mut self,
+        operation_id: OperationId,
+        class: RuntimeFailureClass,
+        settled_usage: Option<&ModelUsage>,
+    ) {
+        let usage_covers_dispatch = settled_usage.is_some_and(ModelUsage::covers_dispatch);
+        let retain_coverage = class == RuntimeFailureClass::ModelOutputLimit
+            && usage_covers_dispatch
+            && settled_usage
+                .and_then(|usage| usage.attempt_accounting.as_ref())
+                .is_some_and(|trace| trace.operation_id == operation_id && trace.complete())
+            && self.is_research_operation(operation_id);
+        self.close_research(
+            ResearchStopReason::ModelFailed {
+                class,
+                usage_covers_dispatch,
+            },
+            retain_coverage,
+        )
+        .await;
+    }
+
+    async fn close_research(&mut self, reason: ResearchStopReason, retain_coverage: bool) {
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
@@ -166,9 +196,20 @@ impl RuntimeActor {
             child_decisions: research.decisions,
             reason,
         };
+        let coverage = research
+            .history
+            .take()
+            .filter(|_| retain_coverage)
+            .map(|history| history.into_coverage())
+            .filter(ResearchCoverage::has_reads);
         research.close();
         if let Err(error) = self.core.emit_event_durable(event).await {
             tracing::warn!(%error, ?reason, "could not persist read-only research stop");
+        } else if let Some(coverage) = coverage {
+            research.handoff = Some(ResearchHandoff {
+                coverage,
+                content: None,
+            });
         }
     }
 
@@ -212,7 +253,10 @@ impl RuntimeActor {
                 self.stop_research(ResearchStopReason::EmptyResponse).await;
             } else {
                 research.closed = true;
-                research.report_content = Some(bounded_preview(&content, MAX_REPORT_CHARS));
+                research.handoff = research.history.take().map(|history| ResearchHandoff {
+                    coverage: history.into_coverage(),
+                    content: Some(bounded_preview(&content, MAX_REPORT_CHARS)),
+                });
             }
             return;
         }
@@ -258,22 +302,26 @@ impl RuntimeActor {
         }
     }
 
-    pub(super) async fn current_research_report(&mut self) -> Option<ModelMessage> {
+    pub(super) async fn current_research_report(&mut self) -> Option<ResearchMessages> {
         let deadline = self.research_local_deadline();
-        let research = &mut self.state.turn.as_mut()?.research;
-        let content = research.report_content.as_deref()?;
-        let history = research.history.as_ref()?;
+        let handoff = self.state.turn.as_ref()?.research.handoff.as_ref()?;
         let Some(workspace) = self.services.research_workspace() else {
             self.stop_research(ResearchStopReason::MissingWorkspace)
                 .await;
             return None;
         };
-        let reason =
-            match tokio::time::timeout_at(deadline, history.finish(workspace, content)).await {
-                Ok(Ok(report)) => return Some(report),
-                Ok(Err(reason)) => reason,
-                Err(_) => ResearchStopReason::RevalidationTimedOut,
-            };
+        let reason = match tokio::time::timeout_at(
+            deadline,
+            handoff
+                .coverage
+                .finish(workspace, handoff.content.as_deref()),
+        )
+        .await
+        {
+            Ok(Ok(messages)) => return Some(messages),
+            Ok(Err(reason)) => reason,
+            Err(_) => ResearchStopReason::RevalidationTimedOut,
+        };
         self.stop_research(reason).await;
         None
     }

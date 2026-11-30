@@ -717,6 +717,25 @@ impl FinalPackInputs {
         false
     }
 
+    fn append_review_input(
+        &mut self,
+        full: &ModelMessage,
+        compact: Option<&ModelMessage>,
+        full_kind: agent_contracts::ReviewInputDelivery,
+        budget: usize,
+    ) -> (agent_contracts::ReviewInputDelivery, Option<ModelMessage>) {
+        use agent_contracts::ReviewInputDelivery;
+        if self.append_message_if_fits(full, budget, |input| &mut input.current_state_frame) {
+            (full_kind, Some(full.clone()))
+        } else if let Some(compact) = compact
+            && self.append_message_if_fits(compact, budget, |input| &mut input.current_state_frame)
+        {
+            (ReviewInputDelivery::Compact, Some(compact.clone()))
+        } else {
+            (ReviewInputDelivery::OmittedInputBudget, None)
+        }
+    }
+
     // These optional messages have assembler-owned slots and cannot affect
     // selection, file coverage, or the tool surface. Reprice the complete
     // views after editing the slots, without assembling either view again.
@@ -1881,6 +1900,25 @@ impl RuntimeActor {
         // still do not fit is a hard error, never a lifecycle mutation or
         // silently over-budget send.
         let max_input_budget = send_window.saturating_sub(output_reserve);
+        let research_packet = Box::pin(self.current_research_report()).await;
+        let scenario_feedback = self
+            .state
+            .turn
+            .as_ref()
+            .and_then(|turn| turn.scenario_review_feedback.as_ref());
+        let scenario_review_starting =
+            scenario_feedback.is_some_and(|feedback| feedback.draft.is_some());
+        let scenario_cost = scenario_feedback.map_or(0, |feedback| {
+            crate::budget::model_message_tokens(std::slice::from_ref(&feedback.compact))
+        });
+        let research_cost = research_packet.as_ref().map_or(0, |packet| {
+            crate::budget::model_message_tokens(std::slice::from_ref(
+                packet.compact.as_ref().unwrap_or(&packet.report),
+            ))
+        });
+        let control_packing_target = max_input_budget
+            .saturating_sub(scenario_cost)
+            .saturating_sub(research_cost);
         let mut materialized = materialized;
         // A miss discovered by this exact final materialization invalidates
         // the pre-materialization settlement observation for the request
@@ -1972,15 +2010,17 @@ impl RuntimeActor {
             let receipt_tokens = compact_closeout.as_ref().map_or(0, |receipt| {
                 crate::budget::model_message_tokens(std::slice::from_ref(receipt))
             });
-            max_input_budget.saturating_sub(receipt_tokens).min(10_240)
+            control_packing_target
+                .saturating_sub(receipt_tokens)
+                .min(10_240)
         } else {
-            max_input_budget
+            control_packing_target
         };
         // Keep the interval obligations even after their duplicate descriptors
         // leave the frame. Trimming restoration later must preserve the exact
         // coverage that justified those removals.
         let covered_required_windows: std::collections::BTreeSet<_> =
-            if packed_now > max_input_budget && final_inputs.restored_body_count() > 0 {
+            if packed_now > control_packing_target && final_inputs.restored_body_count() > 0 {
                 let windows = &final_inputs.actual.body_cache_stats.file_body_windows;
                 materialized
                     .items
@@ -2017,6 +2057,7 @@ impl RuntimeActor {
         let mut may_trim_restored_bodies = true;
         while packed_now > packing_target {
             let hard_pressure = packed_now > max_input_budget;
+            let control_pressure = packed_now > control_packing_target;
             // Navigation is optional exposure, not stored-body ownership.
             // Keep the engine-ranked prefix before displacing required evidence.
             if may_trim_external_refs && external_refs_kept > 0 {
@@ -2028,12 +2069,12 @@ impl RuntimeActor {
             }
             let candidate = largest_final_pack_candidate(
                 &materialized,
-                hard_pressure
+                control_pressure
                     .then(|| surface_plan.peek_provider_budget_omission_candidate())
                     .flatten(),
                 &final_inputs.actual.body_cache_stats.file_body_windows,
             );
-            if hard_pressure
+            if control_pressure
                 && may_trim_restored_bodies
                 && candidate.as_ref().is_none_or(|row| row.required)
                 && let Some(smaller) = final_inputs.restored_body_count().checked_sub(1)
@@ -2264,7 +2305,8 @@ impl RuntimeActor {
             .required_misses
             .iter()
             .any(|miss| miss.reason == ContextMaterializationMissReason::BudgetExcluded);
-        if (final_inputs.packed_total() > max_input_budget || required_budget_miss)
+        let review_packing_target = max_input_budget.saturating_sub(scenario_cost);
+        if (final_inputs.packed_total() > review_packing_target || required_budget_miss)
             && let Some(next_keep) =
                 next_budget_repack_keep(&turn_frame, retained_turn_exchanges, budget_repack_passes)
         {
@@ -2300,6 +2342,45 @@ impl RuntimeActor {
             };
             let query = self.repacked_context_query(&next_plan);
             self.spawn_materialization(query, next_plan, op_tx);
+            return;
+        }
+        use agent_contracts::ReviewInputDelivery;
+        let scenario_projection = self
+            .state
+            .turn
+            .as_ref()
+            .and_then(|turn| turn.scenario_review_feedback.as_ref())
+            .map(|feedback| {
+                final_inputs.append_review_input(
+                    &feedback.full,
+                    Some(&feedback.compact),
+                    ReviewInputDelivery::Full,
+                    max_input_budget,
+                )
+            });
+        let research_projection = research_packet.as_ref().map(|packet| {
+            final_inputs.append_review_input(
+                &packet.report,
+                packet.compact.as_ref(),
+                if packet.compact_only {
+                    ReviewInputDelivery::Compact
+                } else {
+                    ReviewInputDelivery::Full
+                },
+                max_input_budget,
+            )
+        });
+        let (scenario_kind, scenario_review) = scenario_projection.unzip();
+        let (research_kind, research_report) = research_projection.unzip();
+        let scenario_review = scenario_review.flatten();
+        let research_report = research_report.flatten();
+        if scenario_review_starting && scenario_review.is_none() {
+            Box::pin(self.finish_unpacked_scenario_review(
+                turn_id,
+                research_kind.map(|_| ReviewInputDelivery::OmittedInputBudget),
+                op_tx,
+            ))
+            .await;
             return;
         }
         let evidence_review = self.take_evidence_review_report().await;
@@ -2348,23 +2429,6 @@ impl RuntimeActor {
                 &mut input.current_state_frame
             });
         }
-        let scenario_review = self
-            .state
-            .turn
-            .as_ref()
-            .and_then(|turn| turn.scenario_review_feedback.clone())
-            .filter(|review| {
-                final_inputs.append_message_if_fits(review, max_input_budget, |input| {
-                    &mut input.current_state_frame
-                })
-            });
-        let research_report = Box::pin(self.current_research_report())
-            .await
-            .filter(|report| {
-                final_inputs.append_message_if_fits(report, max_input_budget, |input| {
-                    &mut input.current_state_frame
-                })
-            });
         let discovery_hint = if self.is_first_parent_decision(model_round)
             && final_inputs.packed_total() < max_input_budget
         {
@@ -2402,7 +2466,6 @@ impl RuntimeActor {
         // 以来的累计，drain 后归零。
         // 只记账不设障：事件失败不影响本轮准备。
         if let Some(turn) = self.state.turn.as_mut() {
-            turn.scenario_review_sent |= scenario_review.is_some();
             let deltas = turn.protocol_bodies.drain_deltas();
             let _ = self
                 .core
@@ -2786,6 +2849,30 @@ impl RuntimeActor {
             self.require_effect_recovery(format!("could not record prepared input: {error}"))
                 .await;
             self.settle_aborted_turn().await;
+            return;
+        }
+        if matches!(
+            scenario_kind,
+            Some(ReviewInputDelivery::Full | ReviewInputDelivery::Compact)
+        ) && let Err(error) = Box::pin(self.admit_scenario_review(turn_id, operation_id)).await
+        {
+            self.fail_round_preparation("scenario_review_budget", error)
+                .await;
+            return;
+        }
+        if (scenario_kind.is_some() || research_kind.is_some())
+            && let Err(error) = self
+                .core
+                .emit_event_durable(RuntimeEvent::ReviewInputDelivery {
+                    turn_id,
+                    operation_id: Some(operation_id),
+                    scenario_review: scenario_kind,
+                    research_handoff: research_kind,
+                })
+                .await
+        {
+            self.fail_round_preparation("review_input_delivery", error)
+                .await;
             return;
         }
         // Completion proposals from this operation are evaluated against
