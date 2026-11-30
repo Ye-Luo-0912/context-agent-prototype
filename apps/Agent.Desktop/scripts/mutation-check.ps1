@@ -256,6 +256,13 @@ $mutations = @(
         期望失败 = '缓存趋势-最近8轮'
     }
     [pscustomobject]@{
+        名称 = '压缩次数文案'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        : $"压缩记录：累计 {_costCompactions} 次（本轮 {_roundCompactions} 次）" +'
+        改成 = '        : $"压缩记录：累计 0 次（本轮 {_roundCompactions} 次）" +'
+        期望失败 = '压缩记录-次数与折算'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

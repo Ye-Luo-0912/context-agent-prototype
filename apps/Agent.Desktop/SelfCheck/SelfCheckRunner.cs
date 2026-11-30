@@ -124,6 +124,24 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 压缩记录：没有事件时如实未报告；收到事件后给次数与折算。
+        var compactionVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noCompaction = compactionVm.CompactionVisibilityText;
+        compactionVm.ApplyCompactionForTests(1200, 300, 12, "threshold");
+        var oneCompaction = compactionVm.CompactionVisibilityText;
+        compactionVm.ApplyCompactionForTests(800, 200, 5, "maintenance");
+        var twoCompactions = compactionVm.CompactionVisibilityText;
+        ReleaseViewModel(compactionVm);
+        report.Expect(
+            "压缩记录-次数与折算",
+            noCompaction.Contains("宿主未报告", StringComparison.Ordinal)
+            && oneCompaction.Contains("累计 1 次（本轮 1 次）", StringComparison.Ordinal)
+            && oneCompaction.Contains("12 项 · 1200 → 300 token（threshold）", StringComparison.Ordinal)
+            && twoCompactions.Contains("累计 2 次（本轮 2 次）", StringComparison.Ordinal)
+            && twoCompactions.Contains("5 项 · 800 → 200 token（maintenance）", StringComparison.Ordinal),
+            "无事件时「未报告」；有事件时给出累计/本轮次数与最近一次折算",
+            $"无=\"{noCompaction}\"，一次=\"{oneCompaction}\"，两次=\"{twoCompactions}\"");
+
         // 缓存趋势：按轮记录最近 8 轮命中率，超出丢最旧。
         var trendVm = new MainWindowViewModel(new QueuedUiDispatcher());
         var emptyTrend = trendVm.CacheTrendText;
@@ -159,7 +177,7 @@ internal static class SelfCheckRunner
             && budgetText.Contains("每次最多 4 次调用", StringComparison.Ordinal)
             && budgetText.Contains("不限", StringComparison.Ordinal)
             && budgetText.Contains("超时 30s", StringComparison.Ordinal)
-            && compactionText.Contains("契约没有", StringComparison.Ordinal),
+            && compactionText.Contains("还没有收到压缩事件", StringComparison.Ordinal),
             "未报告时如实说未报告；有配置时列出上限；压缩事件说明契约缺口",
             $"默认=\"{beforeBudget}\"，预算=\"{budgetText}\"，压缩=\"{compactionText}\"");
 

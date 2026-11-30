@@ -154,6 +154,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
                     _turnSubmittedAt = DateTime.UtcNow;
                     _firstTokenAt = null;
                     _turnCompletedAt = null;
+                    _roundCompactions = 0;
+                    Raise(nameof(CompactionVisibilityText));
                 }
                 else if (_turnSubmittedAt is not null)
                 {
@@ -1693,8 +1695,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         private set => Set(ref _maintenanceText, value);
     }
 
-    /// <summary>压缩事件的可见性：如实说明契约缺口。</summary>
-    public string CompactionVisibilityText => "压缩记录：宿主未报告（契约没有压缩/维护事件，本机不推断）。";
+    /// <summary>
+    /// 压缩记录：收到 <c>context_compacted</c> 事件时给出真实次数与折算；
+    /// 没收到就如实说「宿主未报告」——不再假定契约缺事件。
+    /// </summary>
+    public string CompactionVisibilityText => _costCompactions == 0
+        ? "压缩记录：宿主未报告（本次会话还没有收到压缩事件）。"
+        : $"压缩记录：累计 {_costCompactions} 次（本轮 {_roundCompactions} 次）" +
+          (_lastCompactionSummary.Length > 0 ? $"；{_lastCompactionSummary}" : string.Empty);
 
     internal void ApplyMaintenanceBudget(uint callsPerMaintain, ulong? maxTokens, ulong? timeoutSecs)
     {
@@ -1805,6 +1813,36 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         _costCompactions++;
         _costCompactionInput += U64("input_tokens");
         _costCompactionOutput += U64("output_tokens");
+        // 压缩事实真的到达时，界面不再只说「未报告」：给出次数与最近一次的折算。
+        _roundCompactions++;
+        var sourceItems = U64("source_items");
+        var reason = @event.ValueKind == System.Text.Json.JsonValueKind.Object
+            && @event.TryGetProperty("reason", out var reasonElement)
+            && reasonElement.ValueKind == System.Text.Json.JsonValueKind.String
+                ? reasonElement.GetString() ?? "?"
+                : "?";
+        _lastCompactionSummary = sourceItems > 0
+            ? $"最近一次：{sourceItems} 项 · {U64("input_tokens")} → {U64("output_tokens")} token（{reason}）"
+            : $"最近一次：{U64("input_tokens")} → {U64("output_tokens")} token（{reason}）";
+        Raise(nameof(CompactionVisibilityText));
+    }
+
+    /// <summary>本轮压缩次数（每轮提交时归零）。</summary>
+    private int _roundCompactions;
+
+    private string _lastCompactionSummary = string.Empty;
+
+    /// <summary>自检用：不经过 JSON 也能记录一次压缩事实。</summary>
+    internal void ApplyCompactionForTests(ulong input, ulong output, ulong sourceItems, string reason)
+    {
+        _costCompactions++;
+        _costCompactionInput += input;
+        _costCompactionOutput += output;
+        _roundCompactions++;
+        _lastCompactionSummary = sourceItems > 0
+            ? $"最近一次：{sourceItems} 项 · {input} → {output} token（{reason}）"
+            : $"最近一次：{input} → {output} token（{reason}）";
+        Raise(nameof(CompactionVisibilityText));
     }
 
 
