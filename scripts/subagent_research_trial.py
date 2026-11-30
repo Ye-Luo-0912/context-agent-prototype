@@ -282,6 +282,83 @@ def judge(case, text):
             "status": "scored", "unexpected_scenarios": extra, "scenarios": rows}
 
 
+def native_committed_text(rows, review, instruction):
+    """Recover the sole answer committed by this fresh, single-turn trial."""
+    answer = review["answer"]
+    position = answer["position"]
+    turn_id, task_id = answer["turn_id"], review["task_id"]
+    if (not all(isinstance(value, str) and value for value in (turn_id, task_id, position["run_id"]))
+            or review.get("history") != "complete"):
+        return None
+    events = []
+    for row in rows:
+        if row["kind"] != "event":
+            continue
+        envelope = row["event"]
+        seq = envelope["seq"]
+        if envelope["run_id"] != position["run_id"] or type(seq) is not int:
+            return None
+        if envelope["event"]["type"] in {"model_delta", "model_retrying"}:
+            if seq != len(events):
+                return None
+            continue
+        if seq != len(events) + 1:
+            return None
+        events.append(envelope["event"])
+
+    commits = [i for i, e in enumerate(events)
+               if e["type"] == "runtime_commit_barrier" and e.get("kind") == "turn"]
+    messages = [i for i, e in enumerate(events) if e["type"] == "assistant_message"]
+    completed = [i for i, e in enumerate(events) if e["type"] == "turn_completed"]
+    if len(commits) != 1 or len(messages) != 1 or len(completed) != 1:
+        return None
+    commit, message, end = commits[0], messages[0], completed[0]
+    identity = events[commit].get("turn") or {}
+    if (type(position["sequence"]) is not int or commit + 1 != position["sequence"]
+            or message >= end or end + 1 != commit
+            or identity.get("task_id") != task_id or identity.get("turn_id") != turn_id):
+        return None
+
+    # AssistantMessage does not carry a turn ID. Reconstruct the producer
+    # from the last native dispatch and start, as the native review reader does.
+    starts = [i for i, e in enumerate(events[:commit]) if e["type"] == "model_started"]
+    dispatches = [i for i, e in enumerate(events[:commit]) if e["type"] == "model_dispatch_recorded_v1"]
+    if not starts or not dispatches or not dispatches[-1] < starts[-1] < message:
+        return None
+    start, dispatch = events[starts[-1]], events[dispatches[-1]]
+    context, directive = dispatch["context"], dispatch["directive"]
+    if (not start.get("operation_id") or context["operation_id"] != start["operation_id"]
+            or start["turn_id"] != turn_id or context["turn_id"] != turn_id
+            or directive != answer.get("directive") or directive["task_id"] != task_id
+            or directive["digest"] != sha256(instruction.encode("utf8")).hexdigest()):
+        return None
+    applied = [e for e in events[:dispatches[-1]]
+               if e["type"] == "user_message_accepted" and e.get("lifecycle") == "applied"]
+    if (len(applied) != 1 or not directive.get("input_id")
+            or any(applied[0].get(key) != directive[key] for key in ("task_id", "input_id", "digest"))
+            or applied[0].get("turn_id") != turn_id):
+        return None
+    text = events[message].get("content")
+    return text if isinstance(text, str) and text.strip() else None
+
+
+def score_native_delivery(case, rows, review, exit_code):
+    """Run the frozen factual oracle only on a bound native answer."""
+    try:
+        delivery = validate_delivery(rows, review, exit_code)
+        if delivery == "observed":
+            text = native_committed_text(rows, review, case.instruction)
+            if text is None:
+                delivery = "native_answer_unconfirmed"
+            elif text != review["answer"].get("text"):
+                delivery = "native_answer_mismatch"
+            else:
+                return delivery, judge(case, text)
+    except (AttributeError, KeyError, TypeError):
+        delivery = "native_receipt_malformed"
+    return delivery, {"passed": False, "status": delivery, "scenarios": {}}
+
+
 def role_attribution(events, wire, marker_names=MARKERS):
     """Identify forwarded work only when final wire surface and native windows agree."""
     attempts = wire["attempts"]
@@ -333,7 +410,15 @@ def scripted_request_plan(case, arm, retest=False):
         plan.append(("child", None, f"Read {entry}:1 and {dependency}:1. Parent should verify every branch and calculation."))
     plan.extend(("parent", ("fs_read", {"path": path}), None) for path in case.scope)
     if retest:
-        plan.append(("parent", None, adversarial_answer(case)[0]))
+        draft = adversarial_answer(case)[0]
+        if arm == "sequential":
+            plan.append(("parent", ("task_manage", {
+                "base_anchor_revision": 0,
+                "execution_disposition": {"kind": "ready_for_review", "reason": "Source inspection finished."},
+                "final_answer": draft,
+            }), None))
+        else:
+            plan.append(("parent", None, draft))
     # A stable candidate answer settles on the first ordinary delivery review.
     plan.extend(("parent", None, case.sample_answer()) for _ in range(2))
     return plan
@@ -341,6 +426,27 @@ def scripted_request_plan(case, arm, retest=False):
 
 def wire_markers(retest):
     return {**MARKERS, "scenario_review": SCENARIO_REVIEW_MARKER} if retest else MARKERS
+
+
+def assistant_draft_visible(messages, proposal):
+    parsed = answer_packet(proposal)
+    for message in messages:
+        if message.get("role") != "assistant":
+            continue
+        bodies = [message.get("content")]
+        for call in message.get("tool_calls") or []:
+            function = call.get("function") or {}
+            if function.get("name") in {"task_manage", "task.manage"}:
+                arguments = json.loads(function["arguments"])
+                bodies.append(arguments.get("final_answer"))
+        for body in bodies:
+            if isinstance(body, str):
+                try:
+                    if answer_packet(body) == parsed:
+                        return True
+                except ValueError:
+                    pass
+    return False
 
 
 @contextmanager
@@ -373,16 +479,6 @@ def loopback(directory, identity, case, arm, retest=False):
         if retest:
             reviews = [text for text in user if SCENARIO_REVIEW_MARKER in text]
             bad_proposal, missing, entry = adversarial_answer(case)
-            parsed_proposal = answer_packet(bad_proposal)
-            proposal_as_assistant = False
-            for item in messages:
-                if item.get("role") != "assistant":
-                    continue
-                text = str(item.get("content", ""))
-                try:
-                    proposal_as_assistant |= answer_packet(text) == parsed_proposal
-                except (TypeError, ValueError):
-                    continue
             findings = []
             current_sources = set()
             for review in reviews:
@@ -399,7 +495,7 @@ def loopback(directory, identity, case, arm, retest=False):
                                            if state == "current_read")
             packet.update(scenario_review_user=bool(reviews),
                           scenario_review_system=any(SCENARIO_REVIEW_MARKER in text for text in system),
-                          scenario_review_proposal_as_assistant=proposal_as_assistant,
+                          scenario_review_proposal_as_assistant=assistant_draft_visible(messages, bad_proposal),
                           scenario_review_current_sources=sorted(current_sources),
                           scenario_review_missing_id={"issue": "missing_id", "id": missing} in findings,
                           scenario_review_missing_entry={
@@ -411,8 +507,10 @@ def loopback(directory, identity, case, arm, retest=False):
             return
         role, action, content = plan[index]
         packet["expected_role"] = role
-        if retest and role == "parent" and content is not None:
-            packet["scripted_answer_sha256"] = sha256(content.encode()).hexdigest()
+        if retest and role == "parent":
+            draft = action[1].get("final_answer") if action else content
+            if draft is not None:
+                packet["scripted_answer_sha256"] = sha256(draft.encode()).hexdigest()
         if action is not None:
             if action[0] == "research_read" and "research.read" in functions:
                 action = ("research.read", action[1])
@@ -508,8 +606,7 @@ async def run_arm(binary, case, frozen_case, directory, identity, mode, arm, ret
         except ValueError:
             native_error = "invalid_native_jsonl"
     events = [row["event"] for row in rows if row["kind"] == "event"]
-    delivery = validate_delivery(rows, review, turn.get("code"))
-    verdict = judge(case, (review.get("answer") or {}).get("text", ""))
+    delivery, verdict = score_native_delivery(case, rows, review, turn.get("code"))
     qualified = delivery == "observed" and verdict["passed"] and not changed
     verdict.update(qualified=qualified, delivery=delivery, changed_sources=changed)
     write_json(directory / "judge.json", verdict)

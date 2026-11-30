@@ -52,6 +52,7 @@ enum Finding {
 #[serde(rename_all = "snake_case")]
 enum SourceStatus {
     CurrentRead,
+    BodyUnconfirmed,
     NotObserved,
     Missing,
     RevisionChanged,
@@ -74,22 +75,42 @@ impl ScenarioRequest {
         }
         let instruction = instruction.replace("\r\n", "\n");
         let mut remainder = instruction.as_str();
-        let mut request = None;
+        let mut guidance = String::new();
+        let mut ids = None;
         while let Some((before, fenced)) = remainder.split_once("```json\n") {
             let (block, after) = fenced.split_once("\n```")?;
             remainder = after;
-            if !["\"cases\"", "\"id\"", "\"result\"", "\"sources\""]
-                .iter()
-                .all(|key| after.contains(key))
-            {
-                continue;
-            }
+            guidance.push_str(before);
+            guidance.push('\n');
             let Ok(parsed) = serde_json::from_str::<UniqueJson>(block) else {
                 continue;
             };
             let Some(scenarios) = parsed.value.as_object() else {
                 continue;
             };
+            // A separate fenced result example (or JSON Schema) belongs to
+            // the output contract and must not compete with the input map.
+            if scenarios.get("type").and_then(Value::as_str) == Some("object")
+                && scenarios
+                    .get("properties")
+                    .is_some_and(|properties| properties.get("cases").is_some())
+                || scenarios.len() == 1
+                    && scenarios
+                        .get("cases")
+                        .and_then(Value::as_array)
+                        .is_some_and(|rows| {
+                            !rows.is_empty()
+                                && rows.iter().all(|row| {
+                                    ["id", "result", "sources"]
+                                        .iter()
+                                        .all(|key| row.get(key).is_some())
+                                })
+                        })
+            {
+                guidance.push_str(block);
+                guidance.push('\n');
+                continue;
+            }
             if parsed.duplicate_key
                 || !(1..=MAX_SCENARIOS).contains(&scenarios.len())
                 || !scenarios.iter().all(|(id, arguments)| {
@@ -98,15 +119,22 @@ impl ScenarioRequest {
             {
                 continue;
             }
-            if request.is_some() {
+            if ids.is_some() {
                 return None;
             }
-            request = Some(Self {
-                ids: scenarios.keys().cloned().collect(),
-                entry: named_entry(before),
-            });
+            ids = Some(scenarios.keys().cloned().collect());
         }
-        request
+        guidance.push_str(remainder);
+        if !["\"cases\"", "\"id\"", "\"result\"", "\"sources\""]
+            .iter()
+            .all(|key| guidance.contains(key))
+        {
+            return None;
+        }
+        Some(Self {
+            ids: ids?,
+            entry: named_entry(&guidance),
+        })
     }
 
     pub(crate) async fn verify(
@@ -122,10 +150,10 @@ impl ScenarioRequest {
         let mut cited_sources = sources
             .into_iter()
             .map(|path| {
-                let state = if observed.contains_key(path.as_str()) {
-                    SourceStatus::Unconfirmed
-                } else {
-                    SourceStatus::NotObserved
+                let state = match observed.get(path.as_str()) {
+                    Some(Some(_)) => SourceStatus::Unconfirmed,
+                    Some(None) => SourceStatus::BodyUnconfirmed,
+                    None => SourceStatus::NotObserved,
                 };
                 (path, state)
             })
@@ -133,6 +161,9 @@ impl ScenarioRequest {
         if let Some(oracle) = oracle {
             let deadline = tokio::time::Instant::now() + SOURCE_CHECK_TIMEOUT;
             for (path, revision) in observed {
+                let Some(revision) = revision else {
+                    continue;
+                };
                 if tokio::time::Instant::now() >= deadline {
                     break;
                 }
@@ -317,7 +348,7 @@ impl ScenarioVerification {
 fn observed_read_revisions<'a>(
     steps: &'a [TurnFrameStep],
     paths: &BTreeSet<String>,
-) -> BTreeMap<&'a str, &'a str> {
+) -> BTreeMap<&'a str, Option<&'a str>> {
     let mut observed = BTreeMap::new();
     for step in steps.iter().rev() {
         let TurnFrameStep::ToolResult {
@@ -337,12 +368,28 @@ fn observed_read_revisions<'a>(
         let [touch] = facts.resource_touches() else {
             continue;
         };
-        if paths.contains(&touch.path)
-            && let Some(revision) = touch.revision.as_deref().filter(|value| !value.is_empty())
-        {
-            observed.entry(touch.path.as_str()).or_insert(revision);
+        if !paths.contains(&touch.path) {
+            continue;
         }
-        if observed.len() == paths.len() {
+        let latest = observed.entry(touch.path.as_str()).or_insert(None);
+        if latest.is_none()
+            && let Some(revision) = touch.revision.as_deref().filter(|value| !value.is_empty())
+            && output.metadata["path"].as_str() == Some(&touch.path)
+            && output.metadata["revision"].as_str() == Some(revision)
+            && output.artifact_ref.is_none()
+            && !output.model_content.trim().is_empty()
+            && !output.metadata["model_content_truncated"]
+                .as_bool()
+                .unwrap_or(false)
+            && agent_contracts::file_read_window_from_output(output, touch).is_some_and(|window| {
+                window.complete
+                    && matches!((window.start_line, window.end_line),
+                    (Some(start), Some(end)) if start > 0 && end >= start)
+            })
+        {
+            *latest = Some(revision);
+        }
+        if observed.len() == paths.len() && observed.values().all(Option::is_some) {
             break;
         }
     }
@@ -522,9 +569,9 @@ mod tests {
             tool_name: "fs.read".into(),
             ok: true,
             summary: String::new(),
-            model_content: String::new(),
+            model_content: "     1 | fixture source".into(),
             artifact_ref: None,
-            metadata: json!({"path": path, "revision": revision}),
+            metadata: json!({"path": path, "revision": revision, "start_line": 1, "end_line": 1}),
         };
         let facts = if trusted {
             ToolExecutionFacts::from_resource_touches([(path, Some(revision.into()))])
@@ -546,6 +593,23 @@ mod tests {
         assert_eq!(request.entry.as_deref(), Some("src/entry.rs"));
         let ambiguous = format!("```json\n{{\"other\":[0]}}\n```\n{INSTRUCTION}");
         assert!(ScenarioRequest::from_instruction(&ambiguous).is_none());
+        let (input, schema) = INSTRUCTION.rsplit_once('\n').unwrap();
+        let reordered = format!("{schema}\n{input}");
+        let request = ScenarioRequest::from_instruction(&reordered).unwrap();
+        assert_eq!(request.ids, BTreeSet::from(["near".into(), "far".into()]));
+        assert_eq!(request.entry.as_deref(), Some("src/entry.rs"));
+        let ambiguous = format!("{reordered}\n```json\n{{\"other\":[0]}}\n```");
+        assert!(ScenarioRequest::from_instruction(&ambiguous).is_none());
+        let only_data = "```json\n{\"sample\": [\"cases\",\"id\",\"result\",\"sources\"]}\n```";
+        assert!(ScenarioRequest::from_instruction(only_data).is_none());
+        let example =
+            "```json\n{\"cases\":[{\"id\":\"scenario\",\"result\":{},\"sources\":[]}]}\n```";
+        for directive in [format!("{input}\n{example}"), format!("{example}\n{input}")] {
+            assert_eq!(
+                ScenarioRequest::from_instruction(&directive).unwrap().ids,
+                BTreeSet::from(["near".into(), "far".into()])
+            );
+        }
     }
 
     #[tokio::test]
@@ -608,6 +672,54 @@ mod tests {
             )
             .await;
         assert_eq!(check.findings, [Finding::DuplicateJsonKey]);
+    }
+
+    #[tokio::test]
+    async fn a_file_revision_without_a_delivered_page_cannot_satisfy_a_citation() {
+        let request = ScenarioRequest::from_instruction(INSTRUCTION).unwrap();
+        let answer = json!({"cases": [
+            {"id":"near", "result":{}, "sources":["src/entry.rs"]},
+            {"id":"far", "result":{}, "sources":["src/entry.rs"]}
+        ]})
+        .to_string();
+        for metadata in [
+            json!({"start_line":null,"end_line":null,"covers_file":false}),
+            json!({}),
+            json!({"start_line":1,"end_line":1,"window_truncated":true}),
+            json!({"start_line":1,"end_line":1,"model_content_truncated":true}),
+        ] {
+            let mut frame = TurnFrame::default();
+            read(&mut frame, "src/entry.rs", "v2", true);
+            let TurnFrameStep::ToolResult { output, .. } = frame.steps.last_mut().unwrap() else {
+                unreachable!()
+            };
+            output.model_content = "file metadata only".into();
+            output.metadata = metadata;
+            output.metadata["path"] = json!("src/entry.rs");
+            output.metadata["revision"] = json!("v2");
+            let check = request.verify(&answer, &frame.steps, Some(&Oracle)).await;
+            assert_eq!(
+                check.cited_sources["src/entry.rs"],
+                SourceStatus::BodyUnconfirmed
+            );
+            assert!(check.has_blockers());
+        }
+        // A later descriptor-only lookup leaves previously exposed bytes
+        // usable when their independently rechecked revision still matches.
+        let mut frame = TurnFrame::default();
+        read(&mut frame, "src/entry.rs", "v2", true);
+        read(&mut frame, "src/entry.rs", "v2", true);
+        let TurnFrameStep::ToolResult { output, .. } = frame.steps.last_mut().unwrap() else {
+            unreachable!()
+        };
+        output.metadata["start_line"] = Value::Null;
+        output.metadata["end_line"] = Value::Null;
+        assert!(
+            !request
+                .verify(&answer, &frame.steps, Some(&Oracle))
+                .await
+                .has_blockers()
+        );
     }
 
     #[tokio::test]

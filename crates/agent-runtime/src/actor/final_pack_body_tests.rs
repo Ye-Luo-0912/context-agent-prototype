@@ -67,6 +67,52 @@ fn push_exchange(turn: &mut TurnFrame, output: ToolOutput, facts: ToolExecutionF
 }
 
 #[test]
+fn scenario_review_omits_disposition_answer_from_prompt_and_provider_replay() {
+    use agent_contracts::ModelResponseState;
+    use serde_json::json;
+
+    let draft = "unverified candidate value";
+    let args = json!({"base_anchor_revision": 0, "final_answer": draft});
+    let mut turn = TurnFrame::new("Review the source.");
+    turn.push_model_response(
+        draft.into(),
+        vec![
+            ToolCall {
+                id: "report".into(),
+                name: "task.manage".into(),
+                arguments: args.clone(),
+            },
+            ToolCall {
+                id: "read".into(),
+                name: "fs.read".into(),
+                arguments: json!({"path":"src.rs"}),
+            },
+        ],
+        Some(ModelResponseState {
+            protocol: "openai.responses.v1".into(),
+            provider_key: "fixture".into(),
+            items: vec![
+                json!({"type":"function_call","call_id":"report","arguments":args.to_string()}),
+            ],
+            estimated_input_tokens: None,
+            phase: None,
+            omitted_reason: None,
+        }),
+    );
+    let original = turn.messages();
+    let reviewed = parent_prompt_turn_frame(&turn, true).messages();
+    assert!(!serde_json::to_string(&reviewed).unwrap().contains(draft));
+    assert_eq!(reviewed[1].tool_calls[0].id, "report");
+    assert_eq!(
+        reviewed[1].tool_calls[0].arguments,
+        json!({"base_anchor_revision":0})
+    );
+    assert_eq!(reviewed[1].tool_calls[1], original[1].tool_calls[1]);
+    assert_eq!(turn.messages(), original);
+    assert_eq!(parent_prompt_turn_frame(&turn, false).messages(), original);
+}
+
+#[test]
 fn closeout_surfaces_small_complete_receipts_even_when_already_visible() {
     let reference = "artifact://current-receipt";
     let short = "cases_checked=27\nselected_items=2\nbooked_minutes=8";

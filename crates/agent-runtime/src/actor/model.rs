@@ -47,6 +47,36 @@ impl IsolatedModel {
 #[path = "final_pack_body_tests.rs"]
 mod final_pack_body_tests;
 
+fn parent_prompt_turn_frame(frame: &TurnFrame, scenario_review: bool) -> TurnFrame {
+    let mut projected = frame.clone();
+    if scenario_review {
+        for step in &mut projected.steps {
+            let TurnFrameStep::AssistantToolCalls {
+                calls,
+                content,
+                response_state,
+            } = step
+            else {
+                continue;
+            };
+            for call in calls {
+                if call.name == "task.manage"
+                    && let Some(args) = call.arguments.as_object_mut()
+                    && args.remove("final_answer").is_some()
+                {
+                    // The same submission may be present in commentary and
+                    // provider-native replay items alongside the typed call.
+                    content.clear();
+                    *response_state = response_state
+                        .take()
+                        .map(|state| state.omit("scenario_review_draft"));
+                }
+            }
+        }
+    }
+    projected
+}
+
 fn related_foreground_resources(
     progress: Option<&TaskProgressView>,
     fallback: Vec<ResourceKey>,
@@ -924,7 +954,7 @@ impl RuntimeActor {
                 turn.turn_id,
                 turn.model_round,
                 turn.turn_frame.user_message.clone(),
-                turn.turn_frame.clone(),
+                parent_prompt_turn_frame(&turn.turn_frame, turn.scenario_review_feedback.is_some()),
             )
         };
 

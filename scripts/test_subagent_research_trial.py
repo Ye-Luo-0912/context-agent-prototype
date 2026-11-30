@@ -1,6 +1,7 @@
 """Focused regression checks for the research trial and independent scoring."""
 
 import copy
+from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -12,12 +13,67 @@ from unittest.mock import patch
 from subagent_research_cases import CASES
 from subagent_research_trial import (
     ARMS, MARKERS, REQUESTS, TRIAL_SCRIPT, adversarial_answer, aggregate, answer_packet,
-    frozen_arm_protocol, frozen_scoring, judge, role_attribution, schedule,
+    frozen_arm_protocol, frozen_scoring, judge, role_attribution, schedule, score_native_delivery,
     scripted_request_plan, verified_retest,
 )
 
 
 class ResearchTrialTests(unittest.TestCase):
+    def test_scores_only_the_exact_native_answer_of_the_reviewed_turn(self):
+        case = CASES[0]
+        committed = case.sample_answer()
+        directive = {"task_id": "task", "input_id": "input", "revision": 1,
+                     "digest": sha256(case.instruction.encode()).hexdigest()}
+        identity = {"turn_id": "turn", "operation_id": "operation"}
+        events = [
+            {"type": "run_started"},
+            {"type": "user_message_accepted", "lifecycle": "applied", "turn_id": "turn", **directive},
+            {"type": "model_dispatch_recorded_v1", "context": identity, "directive": directive},
+            {"type": "model_started", **identity},
+            {"type": "assistant_message", "content": committed},
+            {"type": "turn_completed"},
+            {"type": "runtime_commit_barrier", "kind": "turn", "turn": {"turn_id": "turn", "task_id": "task"}},
+        ]
+        rows = [{"kind": "session_ready", "resumed_from_checkpoint": False, "snapshot": {"run_id": "run"}},
+                {"kind": "goal_started", "value": {"task_id": "task"}},
+                *[{"kind": "event", "event": {"run_id": "run", "seq": i, "event": event}}
+                  for i, event in enumerate(events, 1)],
+                {"kind": "session_end", "checkpoint_ok": True, "shutdown_ok": True}]
+        answer = {"addresses_current_instruction": True, "text": committed, "turn_id": "turn",
+                  "directive": directive, "position": {"run_id": "run", "sequence": len(events)}}
+        review = {"task_id": "task", "delivery": "delivered", "answer": answer, "history": "complete"}
+        self.assertEqual(score_native_delivery(case, rows, review, 0), ("observed", judge(case, committed)))
+        streamed = rows.copy()
+        streamed.insert(6, {"kind": "event", "event": {"run_id": "run", "seq": 4,
+                                                      "event": {"type": "model_delta", "text": "partial"}}})
+        self.assertEqual(score_native_delivery(case, streamed, review, 0), ("observed", judge(case, committed)))
+
+        def rejected(sample, checked, expected):
+            status, result = score_native_delivery(case, sample, checked, 0)
+            self.assertEqual(status, expected)
+            self.assertFalse(result["passed"])
+            self.assertEqual(result["scenarios"], {})
+
+        rejected(rows, {**review, "answer": {**answer, "text": committed + " "}}, "native_answer_mismatch")
+        replaced = copy.deepcopy(rows)
+        replaced[6]["event"]["event"]["content"] = adversarial_answer(case)[0]
+        rejected(replaced, review, "native_answer_mismatch")
+        rejected(rows, {**review, "answer": {**answer, "turn_id": "other"}}, "native_answer_unconfirmed")
+        for attack in ("wrong_barrier", "wrong_operation", "wrong_directive", "missing_content", "gap"):
+            with self.subTest(attack=attack):
+                sample = copy.deepcopy(rows)
+                if attack == "wrong_barrier":
+                    sample[-2]["event"]["event"]["turn"]["task_id"] = "other"
+                elif attack == "wrong_operation":
+                    sample[5]["event"]["event"]["operation_id"] = "other"
+                elif attack == "wrong_directive":
+                    sample[3]["event"]["event"]["digest"] = "other"
+                elif attack == "missing_content":
+                    del sample[6]["event"]["event"]["content"]
+                else:
+                    sample.pop(4)
+                rejected(sample, review, "native_answer_unconfirmed")
+
     def test_oracles_match_fixture_behavior(self):
         for case in CASES:
             with self.subTest(case=case.name), TemporaryDirectory() as directory:
@@ -107,8 +163,15 @@ class ResearchTrialTests(unittest.TestCase):
             for arm in ARMS:
                 plan = scripted_request_plan(case, arm, retest=True)
                 self.assertLessEqual(len(plan), REQUESTS)
-                self.assertEqual(plan[-3:], [("parent", None, content)] +
-                                 [("parent", None, case.sample_answer())] * 2)
+                role, action, text = plan[-3]
+                self.assertEqual(role, "parent")
+                if arm == "sequential":
+                    self.assertEqual(action[0], "task_manage")
+                    self.assertEqual(action[1]["final_answer"], content)
+                else:
+                    self.assertIsNone(action)
+                    self.assertEqual(text, content)
+                self.assertEqual(plan[-2:], [("parent", None, case.sample_answer())] * 2)
 
     def test_role_requires_an_unambiguous_native_window(self):
         child_markers = {key: key in {"child_policy", "child_tool"} for key in MARKERS}
