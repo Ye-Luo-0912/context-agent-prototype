@@ -26,7 +26,7 @@ SCHEMAS = {SCHEMA, HOLDOUT_SCHEMA}
 MAX_RECEIPT_BYTES = 16 * 1024 * 1024
 MAX_PROJECT_FILES = 128
 MAX_PROJECT_ENTRIES = 256
-TURN_ONLY_REVIEW_EVENTS = {"scenario_review_scheduled", "review_input_delivery"}
+TURN_ONLY_REVIEW_EVENTS = {"scenario_review_scheduled", "review_input_delivery", "scenario_review_checked"}
 REVIEW_INCIDENTS = {
     "dispatched_unconfirmed": ("research_review_unconfirmed", "workflow"),
     "input_omitted": ("research_review_input_omitted", "workflow"),
@@ -128,24 +128,44 @@ def reported_output_overruns(current_operations, attempts, wire):
 
 
 def review_stage(current, attempts, confirmed):
-    if confirmed:
-        return "confirmed", []
-    if not current:
-        return "unknown", []
+    """Attribute dispatch and checks to their scheduled round in native order."""
     terminal = {event["reason"] for event in current if event["type"] == "autonomous_execution_stopped"}
     review_terminals = sorted({"final_review_limit", "scenario_review_input_budget"} & terminal)
-    inputs = [event for event in current if event["type"] == "review_input_delivery"]
-    sent = {event["operation_id"] for event in inputs
-            if event.get("operation_id") and event.get("scenario_review") in {"full", "compact"}}
     on_wire = {attempt["native_operation_id"] for attempt in attempts
                if attempt["role"] == "parent" and attempt.get("scenario_review_on_wire") is True}
-    if sent & on_wire:
-        return "dispatched_unconfirmed", review_terminals
-    if any(event.get("scenario_review") == "omitted_input_budget" for event in inputs):
-        return "input_omitted", review_terminals
-    if review_terminals or any(event["type"] == "scenario_review_scheduled" for event in current):
-        return "delivery_unconfirmed", review_terminals
-    return "not_started", []
+    rounds = []
+    for event in current:
+        kind = event["type"]
+        if kind == "scenario_review_scheduled":
+            rounds.append({"stage": "delivery_unconfirmed", "deliveries": []})
+        elif kind == "review_input_delivery" and event.get("scenario_review") in {"full", "compact", "omitted_input_budget"}:
+            if not rounds:
+                # Older exports can contain a dispatch without the schedule event.
+                rounds.append({"stage": "delivery_unconfirmed", "deliveries": []})
+            operation = event.get("operation_id")
+            projection = event["scenario_review"]
+            if projection == "omitted_input_budget":
+                delivery = "input_omitted" if operation is None else "delivery_unconfirmed"
+            else:
+                delivery = "dispatched_unconfirmed" if operation in on_wire else "delivery_unconfirmed"
+            rounds[-1]["deliveries"].append({"projection": projection, "operation_id": operation, "stage": delivery})
+            rounds[-1]["stage"] = delivery
+        elif (kind == "scenario_review_checked" and event.get("after_review") is True and rounds
+              and rounds[-1]["stage"] == "dispatched_unconfirmed"):
+            counts = event.get("findings", {}).values()
+            rounds[-1]["remaining_checks"] = sum(count for count in counts if type(count) is int and count > 0)
+
+    if confirmed:
+        if rounds and rounds[-1]["stage"] == "dispatched_unconfirmed":
+            rounds[-1]["stage"] = "confirmed"
+        return "confirmed", [], rounds
+    if not current:
+        return "unknown", [], rounds
+    if rounds:
+        return rounds[-1]["stage"], review_terminals, rounds
+    if review_terminals:
+        return "delivery_unconfirmed", review_terminals, rounds
+    return "not_started", [], rounds
 
 
 def read_research_archive(root, design, incident):
@@ -275,13 +295,13 @@ def arm_incidents(root, arm, row, case, spec, receipts, design, incident):
                                            (review.get("answer") or {}).get("turn_id"))
     if "native_review_confirmed" in row and row["native_review_confirmed"] is not review_status:
         raise ValueError("research archive review status differs from the native turn and wire")
-    stage, review_terminals = review_stage(current, roles["attempts"], review_status)
+    stage, review_terminals, review_rounds = review_stage(current, roles["attempts"], review_status)
     if changed:
         add("research_source_changed", "operator", files_changed=len(changed))
     if delivery != "observed" or grade["status"] != "scored":
         add("research_delivery_unconfirmed", "operator" if provider_budget_stop else "workflow",
             delivery=delivery, scoring=grade["status"], parent_requests=roles["counts"]["parent"],
-            review_stage=stage)
+            review_stage=stage, review_rounds=review_rounds)
     elif not changed:
         answer = answer_packet(review["answer"]["text"])
         scores = grade["scenarios"]
@@ -322,7 +342,7 @@ def arm_incidents(root, arm, row, case, spec, receipts, design, incident):
 
     if stage in REVIEW_INCIDENTS:
         kind, scope = REVIEW_INCIDENTS[stage]
-        add(kind, scope, terminal_reasons=review_terminals)
+        add(kind, scope, terminal_reasons=review_terminals, review_rounds=review_rounds)
 
     disclosure = usage["deduction_disclosure"]
     add("research_usage_attributed" if usage["usage_complete"] and not (

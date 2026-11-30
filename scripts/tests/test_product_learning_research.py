@@ -202,13 +202,32 @@ class ResearchArchiveIntake(unittest.TestCase):
         current = attributed_turn_events(rows, "task", case.instruction)
         self.assertEqual([event for event in current if event["type"] != "user_message_accepted"], native[:3])
         attempt = {"role": "parent", "native_operation_id": "other-parent", "scenario_review_on_wire": True}
-        self.assertEqual(review_stage(current, [attempt], False),
+        self.assertEqual(review_stage(current, [attempt], False)[:2],
                          ("delivery_unconfirmed", ["final_review_limit"]))
         attempt["native_operation_id"] = "parent"
-        self.assertEqual(review_stage(current, [attempt], False),
+        self.assertEqual(review_stage(current, [attempt], False)[:2],
                          ("dispatched_unconfirmed", ["final_review_limit"]))
-        native[1]["scenario_review"] = "omitted_input_budget"
-        self.assertEqual(review_stage(current, [attempt], False), ("input_omitted", ["final_review_limit"]))
+        native[1].update(scenario_review="omitted_input_budget", operation_id=None)
+        self.assertEqual(review_stage(current, [attempt], False)[:2], ("input_omitted", ["final_review_limit"]))
+
+    def test_records_a_delivered_round_then_a_budget_omitted_round(self):
+        scheduled = {"type": "scenario_review_scheduled", "turn_id": "turn"}
+        dispatched = {"type": "review_input_delivery", "turn_id": "turn",
+                      "scenario_review": "compact", "operation_id": "first"}
+        checked = {"type": "scenario_review_checked", "turn_id": "turn", "after_review": True,
+                   "findings": {"missing_scenario_trace": 1}}
+        omitted = {"type": "review_input_delivery", "turn_id": "turn",
+                   "scenario_review": "omitted_input_budget", "operation_id": None}
+        terminal = {"type": "autonomous_execution_stopped", "reason": "scenario_review_input_budget"}
+        attempt = {"role": "parent", "native_operation_id": "first", "scenario_review_on_wire": True}
+        state, reasons, rounds = review_stage(
+            [scheduled, dispatched, checked, scheduled, omitted, terminal], [attempt], False
+        )
+        self.assertEqual((state, reasons), ("input_omitted", ["scenario_review_input_budget"]))
+        self.assertEqual([round_["stage"] for round_ in rounds], ["dispatched_unconfirmed", "input_omitted"])
+        self.assertEqual(rounds[0]["deliveries"][0]["operation_id"], "first")
+        self.assertEqual(rounds[0]["remaining_checks"], 1)
+        self.assertIsNone(rounds[1]["deliveries"][0]["operation_id"])
 
     def test_provider_overrun_without_parent_work_does_not_start_a_review(self):
         attempt = {"attempt": 5, "role": "child", "native_operation_id": "child",
@@ -221,8 +240,8 @@ class ResearchArchiveIntake(unittest.TestCase):
         receipt["usage"]["completion_tokens"] = 768
         self.assertFalse(list(reported_output_overruns({"child"}, [attempt], wire)))
         current = [{"type": "autonomous_execution_stopped", "reason": "cumulative_budget"}]
-        self.assertEqual(review_stage(current, [attempt], False), ("not_started", []))
-        self.assertEqual(review_stage([], [attempt], False), ("unknown", []))
+        self.assertEqual(review_stage(current, [attempt], False)[:2], ("not_started", []))
+        self.assertEqual(review_stage([], [attempt], False)[:2], ("unknown", []))
 
     def test_rejects_a_review_export_detached_from_the_committed_answer(self):
         review = self.root / "order-checkout-sequential/review.json"
