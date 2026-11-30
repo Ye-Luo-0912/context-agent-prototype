@@ -1869,6 +1869,15 @@ impl AppState {
                     "autonomous execution yielded: {reason:?}; this does not close the task"
                 ));
             }
+            RuntimeEvent::ResearchStopped {
+                child_decisions,
+                reason,
+                ..
+            } => {
+                self.push_system(format!(
+                    "read-only research stopped after {child_decisions} decisions ({reason:?})"
+                ));
+            }
             RuntimeEvent::ContextFrameShadow { manifest } => {
                 // Shadow measurement: surface a compact line only; the
                 // full manifest lives in the event journal for the gates.

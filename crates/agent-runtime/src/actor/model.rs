@@ -2318,6 +2318,16 @@ impl RuntimeActor {
                 &mut input.current_state_frame
             });
         }
+        let scenario_review = self
+            .state
+            .turn
+            .as_ref()
+            .and_then(|turn| turn.scenario_review_feedback.clone())
+            .filter(|review| {
+                final_inputs.append_message_if_fits(review, max_input_budget, |input| {
+                    &mut input.current_state_frame
+                })
+            });
         let research_report = Box::pin(self.current_research_report())
             .await
             .filter(|report| {
@@ -2362,6 +2372,7 @@ impl RuntimeActor {
         // 以来的累计，drain 后归零。
         // 只记账不设障：事件失败不影响本轮准备。
         if let Some(turn) = self.state.turn.as_mut() {
+            turn.scenario_review_sent |= scenario_review.is_some();
             let deltas = turn.protocol_bodies.drain_deltas();
             let _ = self
                 .core
@@ -2508,6 +2519,9 @@ impl RuntimeActor {
                         restored_body_limit,
                     )
                     .0;
+                if let Some(review) = scenario_review {
+                    baseline_counterfactual.current_state_frame.push(review);
+                }
                 if let Some(report) = research_report {
                     baseline_counterfactual.current_state_frame.push(report);
                 }

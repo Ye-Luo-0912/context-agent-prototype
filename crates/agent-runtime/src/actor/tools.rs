@@ -2180,8 +2180,13 @@ impl RuntimeActor {
             } => {
                 let failed_research = self.is_research_operation(completion.operation.operation_id);
                 if failed_research {
-                    self.close_research();
-                    if let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch()) {
+                    let covered_usage = usage.as_ref().filter(|usage| usage.covers_dispatch());
+                    self.stop_research(agent_contracts::ResearchStopReason::ModelFailed {
+                        class,
+                        usage_covers_dispatch: covered_usage.is_some(),
+                    })
+                    .await;
+                    if let Some(usage) = covered_usage {
                         if !self
                             .settle_model_round_usage(completion.operation.operation_id, usage)
                             .await

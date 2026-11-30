@@ -1862,6 +1862,25 @@ impl RuntimeActor {
         })
     }
 
+    async fn scenario_delivery_check(
+        &self,
+        answer: &str,
+    ) -> Option<crate::scenario_verification::ScenarioVerification> {
+        let turn = self.state.turn.as_ref()?;
+        let request = crate::scenario_verification::ScenarioRequest::from_instruction(
+            &turn.turn_frame.user_message,
+        )?;
+        Some(
+            request
+                .verify(
+                    answer,
+                    &turn.turn_frame.steps,
+                    self.services.resource_version_oracle(),
+                )
+                .await,
+        )
+    }
+
     async fn cited_suite_source_matches(&self, report: &ExecutionDispositionReport) -> bool {
         let Some(turn) = self.state.turn.as_ref() else {
             return false;
@@ -2021,7 +2040,30 @@ impl RuntimeActor {
             {
                 report = None;
             }
-            let read_review = if report.is_none()
+            let scenario_check = if suite.is_none()
+                && report
+                    .as_ref()
+                    .is_none_or(|report| report.kind == ExecutionDispositionKind::ReadyForReview)
+            {
+                self.scenario_delivery_check(content).await
+            } else {
+                None
+            };
+            let scenario_reviewed = self
+                .state
+                .turn
+                .as_ref()
+                .is_some_and(|turn| turn.scenario_review_sent);
+            let scenario_review_required = scenario_check
+                .as_ref()
+                .is_some_and(|check| !scenario_reviewed || check.has_blockers());
+            // A model's ready declaration cannot bypass the scenario check.
+            // The existing review and decision limits still bound all repairs.
+            if scenario_review_required {
+                report = None;
+            }
+            let read_review = if scenario_check.is_none()
+                && report.is_none()
                 && suite.is_none()
                 && budget.is_some_and(|b| b.reviews_used < b.review_limit)
             {
@@ -2040,7 +2082,8 @@ impl RuntimeActor {
             // No model disposition or durable Task closure is synthesized.
             let deliver_reviewed_reply = report.is_none()
                 && (matches!(suite, Some(OrdinarySuiteReceipt::CurrentPass))
-                    || repeated_read_review)
+                    || repeated_read_review
+                    || (scenario_check.is_some() && !scenario_review_required))
                 && budget.is_some_and(|budget| budget.reviews_used > 0)
                 && self
                     .state
@@ -2107,6 +2150,13 @@ impl RuntimeActor {
                         .await;
                     return true;
                 }
+                if scenario_review_required {
+                    let _ = self.core.emit_warning(
+                        "Scenario delivery review ended with unconfirmed result or source checks."
+                            .into(),
+                    )
+                    .await;
+                }
                 return false;
             }
             let mut b = self
@@ -2134,11 +2184,17 @@ impl RuntimeActor {
             let turn = self.state.turn.as_mut().expect("active turn");
             turn.autonomous_review_pending = !explicit_continue;
             turn.autonomous_read_review = read_review;
-            turn.turn_frame.push_model_response(
-                content.to_owned(),
-                Vec::new(),
-                response_state.cloned(),
-            );
+            if let Some(check) = scenario_check {
+                // Recompute from the original scenarios and source carriers
+                // without anchoring the review on the draft's claimed values.
+                turn.scenario_review_feedback = Some(check.review_message());
+            } else {
+                turn.turn_frame.push_model_response(
+                    content.to_owned(),
+                    Vec::new(),
+                    response_state.cloned(),
+                );
+            }
             if requested_continue {
                 turn.autonomous_continue_cursor = Some(ContinueCursor {
                     steps: turn.turn_frame.steps.len(),

@@ -404,6 +404,8 @@ struct ActiveTurn {
     autonomous_report: Option<Box<autonomy::BoundExecutionReport>>,
     autonomous_review_pending: bool,
     autonomous_read_review: Option<autonomy::ReadReviewBasis>,
+    scenario_review_feedback: Option<agent_contracts::ModelMessage>,
+    scenario_review_sent: bool,
     /// Live-turn cursor for no-work continue/final cycles, not completion evidence.
     autonomous_continue_cursor: Option<autonomy::ContinueCursor>,
     autonomous_negative_cursor: Option<autonomy::NegativeReadCursor>,
@@ -944,6 +946,8 @@ mod edit_attempt_tests {
             autonomous_report: None,
             autonomous_review_pending: false,
             autonomous_read_review: None,
+            scenario_review_feedback: None,
+            scenario_review_sent: false,
             autonomous_continue_cursor: None,
             autonomous_negative_cursor: None,
             pressure_gc_passes: 0,

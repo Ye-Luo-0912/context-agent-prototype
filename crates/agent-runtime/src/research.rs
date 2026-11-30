@@ -2,8 +2,9 @@
 
 use agent_contracts::{
     AgentError, AgentResult, ContentDigest, ContextEngine, ContextHints, ContextIngress,
-    ContextQuery, ModelInput, ModelMessage, ModelResponseState, ToolCall, ToolExecutionFacts,
-    ToolOutput, ToolResultDisposition, ToolRisk, ToolSpec, TurnFrame, TurnFrameStep,
+    ContextQuery, ModelInput, ModelMessage, ModelResponseState, ResearchStopReason, ToolCall,
+    ToolExecutionFacts, ToolOutput, ToolResultDisposition, ToolRisk, ToolSpec, TurnFrame,
+    TurnFrameStep,
 };
 use agent_workspace::Workspace;
 use serde::Deserialize;
@@ -214,11 +215,14 @@ impl ResearchHistory {
         calls: Vec<ToolCall>,
         response_state: Option<ModelResponseState>,
         authorize: impl Fn(ToolCall, ToolSpec) -> F + Send + Sync,
-    ) -> AgentResult<()> {
-        if self.source_changed || self.read_batches >= MAX_READ_BATCHES {
-            return Err(invalid("research cannot accept another read batch"));
+    ) -> Result<(), ResearchStopReason> {
+        if self.source_changed {
+            return Err(ResearchStopReason::SourceVersionChanged);
         }
-        validate_batch(&calls)?;
+        if self.read_batches >= MAX_READ_BATCHES {
+            return Err(ResearchStopReason::ReadBatchLimit);
+        }
+        validate_batch(&calls).map_err(|_| ResearchStopReason::InvalidReadBatch)?;
         let mut outputs = Vec::with_capacity(calls.len());
         for call in &calls {
             outputs.push(self.read(workspace, call, &authorize).await?);
@@ -235,7 +239,8 @@ impl ResearchHistory {
                             scope_id: None,
                             facts: None,
                         })
-                        .await?;
+                        .await
+                        .map_err(|_| ResearchStopReason::ContextPreparationFailed)?;
                 }
             }
             self.turn.steps.clear();
@@ -260,7 +265,7 @@ impl ResearchHistory {
         workspace: &Workspace,
         call: &ToolCall,
         authorize: &(impl Fn(ToolCall, ToolSpec) -> F + Send + Sync),
-    ) -> AgentResult<ToolOutput> {
+    ) -> Result<ToolOutput, ResearchStopReason> {
         if call.name != READ_TOOL {
             return Ok(read_error(call, "this child only accepts research.read"));
         }
@@ -288,7 +293,7 @@ impl ResearchHistory {
         let path = args.path.clone();
         let snapshot = tokio::task::spawn_blocking(move || read_source(&workspace, &path))
             .await
-            .map_err(|_| AgentError::Io("research read worker stopped".into()))?;
+            .map_err(|_| ResearchStopReason::ReadWorkerFailed)?;
         let Ok((source, revision)) = snapshot else {
             return Ok(read_error(
                 call,
@@ -299,9 +304,7 @@ impl ResearchHistory {
             && prior.revision != revision
         {
             self.source_changed = true;
-            return Err(AgentError::Context(
-                "research source changed while the child was reading it".into(),
-            ));
+            return Err(ResearchStopReason::SourceVersionChanged);
         }
         let Some((window, next_line, text)) = read_page(&source, args.start_line, args.line_count)
         else {
@@ -340,9 +343,17 @@ impl ResearchHistory {
         &self,
         workspace: &Workspace,
         content: &str,
-    ) -> Option<ModelMessage> {
-        if self.sources.is_empty() || self.source_changed || content.trim().is_empty() {
-            return None;
+    ) -> Result<ModelMessage, ResearchStopReason> {
+        if self.source_changed {
+            return Err(ResearchStopReason::SourceVersionChanged);
+        }
+        if self.sources.is_empty() {
+            return Err(ResearchStopReason::NoSuccessfulReads {
+                failed_reads: self.failed_reads,
+            });
+        }
+        if content.trim().is_empty() {
+            return Err(ResearchStopReason::EmptyResponse);
         }
         let observed: Vec<_> = self
             .sources
@@ -350,16 +361,18 @@ impl ResearchHistory {
             .map(|(path, source)| (path.clone(), source.revision))
             .collect();
         let workspace = workspace.clone();
-        let verified = tokio::task::spawn_blocking(move || {
-            observed.iter().all(|(path, expected)| {
-                read_source(&workspace, path).is_ok_and(|(_, current)| current == *expected)
-            })
+        tokio::task::spawn_blocking(move || {
+            for (path, expected) in observed {
+                let (_, current) = read_source(&workspace, &path)
+                    .map_err(|_| ResearchStopReason::SourceRevalidationFailed)?;
+                if current != expected {
+                    return Err(ResearchStopReason::SourceVersionChanged);
+                }
+            }
+            Ok(())
         })
         .await
-        .ok()?;
-        if !verified {
-            return None;
-        }
+        .map_err(|_| ResearchStopReason::ReadWorkerFailed)??;
 
         let mut coverage = Vec::with_capacity(self.config.paths.len());
         for path in &self.config.paths {
@@ -388,7 +401,7 @@ impl ResearchHistory {
         } else {
             ""
         };
-        Some(ModelMessage::user(format!(
+        Ok(ModelMessage::user(format!(
             "READ-ONLY RESEARCH HANDOFF\n\
              The child analysis is advisory evidence. Assess its claims and citations against the \
              task and source data. Source coverage the Runtime rechecked by digest: {}. \
@@ -769,11 +782,9 @@ mod tests {
                 .contains(r#""path":"worker/src.rs","status":"unread""#)
         );
         fs::write(directory.path().join("adapter/src.rs"), "modified answer").unwrap();
-        assert!(
-            child
-                .finish(&workspace, "stale observation")
-                .await
-                .is_none()
+        assert_eq!(
+            child.finish(&workspace, "stale observation").await,
+            Err(ResearchStopReason::SourceVersionChanged),
         );
         let changed = child
             .record_reads(
@@ -784,7 +795,7 @@ mod tests {
                 allow_read,
             )
             .await;
-        assert!(matches!(changed, Err(AgentError::Context(_))));
+        assert_eq!(changed, Err(ResearchStopReason::SourceVersionChanged));
     }
 
     #[tokio::test]
@@ -823,7 +834,10 @@ mod tests {
             !message.content.contains("UNAPPROVED")
                 && !message.content.contains("adapter body marker")
         }));
-        assert!(child.finish(&workspace, "unread source").await.is_none());
+        assert_eq!(
+            child.finish(&workspace, "unread source").await,
+            Err(ResearchStopReason::NoSuccessfulReads { failed_reads: 2 }),
+        );
     }
 
     #[cfg(unix)]
@@ -845,7 +859,10 @@ mod tests {
             )
             .await
             .unwrap();
-        assert!(child.finish(&workspace, "unread source").await.is_none());
+        assert_eq!(
+            child.finish(&workspace, "unread source").await,
+            Err(ResearchStopReason::NoSuccessfulReads { failed_reads: 1 }),
+        );
         let request = child.input().await.unwrap();
         assert!(
             request

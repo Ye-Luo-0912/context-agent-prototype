@@ -34,6 +34,19 @@ The parent can receive advisory findings throughout the same turn. Before
 each presentation, Runtime checks that the observed source digests still
 match. A new turn starts a fresh child investigation.
 
+The native event journal records `research_stopped` when research ends without
+an advisory or withdraws an advisory it can no longer verify. The event
+identifies the turn and child decision count. Provider failures retain their
+typed class and usage coverage.
+
+For ordinary autonomous tasks that explicitly request a JSON `cases` list
+with `id`, `result` and `sources`, the final review checks the requested
+scenario IDs, answer shape and current revision of the cited file reads.
+The parent receives a User-role request to recompute each result and trace
+its sources using authorized reads. These reviews use the existing task
+and review budgets. Source receipts establish observed file versions. The
+semantic result still depends on review of the source.
+
 ## Provider behavior (strict parsing: garbage is a startup error)
 
 Prompt layout is a provider-independent runtime composition choice. The

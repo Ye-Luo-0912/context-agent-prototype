@@ -29,6 +29,42 @@ pub struct ReadExposureFeedbackStats {
     pub packing_omitted: bool,
 }
 
+/// Why read-only research stopped without an advisory, or withdrew an advisory
+/// whose source evidence could no longer be confirmed. These facts contain no
+/// provider message, source path, or report text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ResearchStopReason {
+    MissingWorkspace,
+    UnsupportedModel,
+    SharedDecisionBudget,
+    SharedProviderBudget,
+    ChildDecisionLimit,
+    InvalidResearchInput,
+    ContextPreparationFailed,
+    ContextWindowExceeded,
+    PreparationTimedOut,
+    EmptyResponse,
+    NonFinalResponse,
+    InvalidReadBatch,
+    ReadBatchLimit,
+    ReadWorkerFailed,
+    ReadTimedOut,
+    NoSuccessfulReads {
+        failed_reads: usize,
+    },
+    SourceVersionChanged,
+    SourceRevalidationFailed,
+    RevalidationTimedOut,
+    ModelFailed {
+        class: RuntimeFailureClass,
+        usage_covers_dispatch: bool,
+    },
+    TurnInterrupted {
+        cancellation: crate::TurnCancellationReason,
+    },
+}
+
 /// Identity of the applied user source governing this model decision.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DirectiveSource {
@@ -394,6 +430,16 @@ pub enum RuntimeEvent {
         /// zero; receipt text never enters the durable event stream.
         #[serde(default)]
         turn_checkpoint: crate::TurnCheckpointStats,
+    },
+    /// A scoped child stopped without an advisory, or withdrew a stale one.
+    /// The operation ID joins the native model attempt ledger when a child
+    /// decision had been scheduled.
+    ResearchStopped {
+        task_id: Option<TaskId>,
+        turn_id: TurnId,
+        operation_id: Option<OperationId>,
+        child_decisions: usize,
+        reason: ResearchStopReason,
     },
     /// Live streamed text delta. Never journaled (the final `AssistantMessage`
     /// carries the complete content); only forwarded to live subscribers.

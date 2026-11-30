@@ -1,6 +1,8 @@
 use super::*;
 use crate::research::ResearchHistory;
-use agent_contracts::{CumulativeBudgetState, ModelMessage, ModelResponseState};
+use agent_contracts::{
+    CumulativeBudgetState, ModelMessage, ModelResponseState, ResearchStopReason,
+};
 
 const MAX_CHILD_DECISIONS: usize = 5;
 const MAX_CHILD_OUTPUT_TOKENS: usize = 768;
@@ -12,6 +14,7 @@ pub(super) struct ResearchState {
     history: Option<Box<ResearchHistory>>,
     decisions: usize,
     operation_id: Option<OperationId>,
+    last_operation_id: Option<OperationId>,
     closed: bool,
     report_content: Option<String>,
 }
@@ -68,30 +71,38 @@ impl RuntimeActor {
         let deadline = self.research_local_deadline();
         // The current decision has already been reserved by the normal turn
         // funnel. Leave at least one subsequent decision for the parent.
-        let admitted = turn.research.decisions < MAX_CHILD_DECISIONS
-            && turn.model_round < self.decision_round_limit()
-            && self.services.research_workspace().is_some()
-            && capabilities.tool_calls
-            && output_cap > 0
-            && remaining.as_ref().is_none_or(|budget| {
-                !budget.exhausted()
-                    && budget
-                        .forward_ceiling
-                        .unwrap_or(budget.request_limit)
-                        .saturating_sub(budget.requests_used)
-                        > 1
-            });
+        let stop = if turn.research.decisions >= MAX_CHILD_DECISIONS {
+            Some(ResearchStopReason::ChildDecisionLimit)
+        } else if turn.model_round >= self.decision_round_limit() {
+            Some(ResearchStopReason::SharedDecisionBudget)
+        } else if self.services.research_workspace().is_none() {
+            Some(ResearchStopReason::MissingWorkspace)
+        } else if !capabilities.tool_calls || output_cap == 0 {
+            Some(ResearchStopReason::UnsupportedModel)
+        } else if remaining.as_ref().is_some_and(|budget| {
+            budget.exhausted()
+                || budget
+                    .forward_ceiling
+                    .unwrap_or(budget.request_limit)
+                    .saturating_sub(budget.requests_used)
+                    <= 1
+        }) {
+            Some(ResearchStopReason::SharedProviderBudget)
+        } else {
+            None
+        };
+        if let Some(reason) = stop {
+            self.stop_research(reason).await;
+            return false;
+        }
         let Some(turn) = self.state.turn.as_mut() else {
             return false;
         };
         let research = &mut turn.research;
-        if !admitted {
-            research.close();
-            return false;
-        }
         if research.history.is_none() {
             let Ok(history) = ResearchHistory::new(config, &turn.turn_frame.user_message) else {
-                research.close();
+                self.stop_research(ResearchStopReason::InvalidResearchInput)
+                    .await;
                 return false;
             };
             research.history = Some(Box::new(history));
@@ -100,18 +111,29 @@ impl RuntimeActor {
             .history
             .as_ref()
             .expect("research history initialized");
-        let Ok(Ok(input)) = tokio::time::timeout_at(deadline, history.input()).await else {
-            research.close();
-            return false;
+        let input = match tokio::time::timeout_at(deadline, history.input()).await {
+            Ok(Ok(input)) => input,
+            Ok(Err(_)) => {
+                self.stop_research(ResearchStopReason::ContextPreparationFailed)
+                    .await;
+                return false;
+            }
+            Err(_) => {
+                self.stop_research(ResearchStopReason::PreparationTimedOut)
+                    .await;
+                return false;
+            }
         };
         let input_tokens = crate::budget::model_message_tokens(&input.into_messages())
             .saturating_add(crate::budget::approx_layer_tokens(&input.tool_schemas));
         if input_tokens.saturating_add(output_cap) > context_window {
-            research.close();
+            self.stop_research(ResearchStopReason::ContextWindowExceeded)
+                .await;
             return false;
         }
         let operation_id = OperationId::new();
         research.operation_id = Some(operation_id);
+        research.last_operation_id = Some(operation_id);
         research.decisions += 1;
         let research_round = research.decisions;
         self.dispatch_isolated_model(
@@ -132,9 +154,33 @@ impl RuntimeActor {
             .is_some_and(|turn| turn.research.operation_id == Some(operation_id))
     }
 
-    pub(super) fn close_research(&mut self) {
-        if let Some(turn) = self.state.turn.as_mut() {
-            turn.research.close();
+    pub(super) async fn stop_research(&mut self, reason: ResearchStopReason) {
+        let Some(turn) = self.state.turn.as_mut() else {
+            return;
+        };
+        let research = &mut turn.research;
+        let event = RuntimeEvent::ResearchStopped {
+            task_id: self.state.task_id,
+            turn_id: turn.turn_id,
+            operation_id: research.last_operation_id,
+            child_decisions: research.decisions,
+            reason,
+        };
+        research.close();
+        if let Err(error) = self.core.emit_event_durable(event).await {
+            tracing::warn!(%error, ?reason, "could not persist read-only research stop");
+        }
+    }
+
+    pub(super) async fn interrupt_research(&mut self, cancellation: TurnCancellationReason) {
+        if self
+            .state
+            .turn
+            .as_ref()
+            .is_some_and(|turn| !turn.research.closed && turn.research.decisions != 0)
+        {
+            self.stop_research(ResearchStopReason::TurnInterrupted { cancellation })
+                .await;
         }
     }
 
@@ -149,25 +195,35 @@ impl RuntimeActor {
         let (Some(turn), Some(workspace)) =
             (self.state.turn.as_mut(), self.services.research_workspace())
         else {
-            self.close_research();
+            self.stop_research(ResearchStopReason::MissingWorkspace)
+                .await;
             return;
         };
         let research = &mut turn.research;
         research.operation_id = None;
         if calls.is_empty() {
-            research.closed = true;
-            if content.trim().is_empty() {
-                research.close();
+            if response_state
+                .as_ref()
+                .is_some_and(|state| state.needs_continuation(&content))
+            {
+                self.stop_research(ResearchStopReason::NonFinalResponse)
+                    .await;
+            } else if content.trim().is_empty() {
+                self.stop_research(ResearchStopReason::EmptyResponse).await;
             } else {
+                research.closed = true;
                 research.report_content = Some(bounded_preview(&content, MAX_REPORT_CHARS));
             }
             return;
         }
         if research.decisions >= MAX_CHILD_DECISIONS {
-            research.close();
+            self.stop_research(ResearchStopReason::ChildDecisionLimit)
+                .await;
             return;
         }
         let Some(history) = research.history.as_mut() else {
+            self.stop_research(ResearchStopReason::InvalidResearchInput)
+                .await;
             return;
         };
         let cancel = CancellationToken::new();
@@ -195,8 +251,10 @@ impl RuntimeActor {
         )
         .await;
         cancel.cancel();
-        if !matches!(read, Ok(Ok(()))) {
-            research.close();
+        match read {
+            Ok(Ok(())) => {}
+            Ok(Err(reason)) => self.stop_research(reason).await,
+            Err(_) => self.stop_research(ResearchStopReason::ReadTimedOut).await,
         }
     }
 
@@ -205,14 +263,18 @@ impl RuntimeActor {
         let research = &mut self.state.turn.as_mut()?.research;
         let content = research.report_content.as_deref()?;
         let history = research.history.as_ref()?;
-        let workspace = self.services.research_workspace()?;
-        let report = tokio::time::timeout_at(deadline, history.finish(workspace, content))
-            .await
-            .ok()
-            .flatten();
-        if report.is_none() {
-            research.close();
-        }
-        report
+        let Some(workspace) = self.services.research_workspace() else {
+            self.stop_research(ResearchStopReason::MissingWorkspace)
+                .await;
+            return None;
+        };
+        let reason =
+            match tokio::time::timeout_at(deadline, history.finish(workspace, content)).await {
+                Ok(Ok(report)) => return Some(report),
+                Ok(Err(reason)) => reason,
+                Err(_) => ResearchStopReason::RevalidationTimedOut,
+            };
+        self.stop_research(reason).await;
+        None
     }
 }

@@ -31,6 +31,7 @@ mod plugin;
 mod policy;
 mod prompt;
 pub mod research;
+mod scenario_verification;
 mod services;
 mod sink;
 mod surface;

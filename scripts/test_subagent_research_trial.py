@@ -7,11 +7,13 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from subagent_research_cases import CASES
 from subagent_research_trial import (
-    ARMS, MARKERS, REQUESTS, aggregate, answer_packet, judge,
-    role_attribution, schedule, scripted_request_plan,
+    ARMS, MARKERS, REQUESTS, TRIAL_SCRIPT, adversarial_answer, aggregate, answer_packet,
+    frozen_arm_protocol, frozen_scoring, judge, role_attribution, schedule,
+    scripted_request_plan, verified_retest,
 )
 
 
@@ -65,6 +67,48 @@ class ResearchTrialTests(unittest.TestCase):
                 child = [action[1]["path"] for role, action, _ in plan if role == "child" and action]
                 self.assertEqual(len(child), 0 if arm == "single" else 2)
                 self.assertEqual(len({path.split("/")[0] for path in child}), len(child))
+
+    def test_frozen_pairing_refuses_fixture_scoring_and_native_setting_drift(self):
+        source = Path(__file__).with_name(Path(TRIAL_SCRIPT).name)
+        contents = source.read_bytes()
+        scoring = frozen_scoring(contents)
+        protocol = frozen_arm_protocol(contents)
+        original = {
+            "binary": {"sha256": "original"}, "inputs": {TRIAL_SCRIPT: "old", "oracle.py": "fixture"},
+            "max_requests_per_arm": REQUESTS, "cases": [{"instruction": "frozen"}],
+        }
+        candidate = {**original, "binary": {"sha256": "new"}, "inputs": {**original["inputs"], TRIAL_SCRIPT: "new"}}
+        def verify(design=candidate):
+            return verified_retest(design, original, "initial", scoring, protocol)
+
+        self.assertTrue(verify()["parent_scenario_verification"])
+        with self.assertRaisesRegex(ValueError, "cases"):
+            verify({**candidate, "cases": [{"instruction": "modified"}]})
+        with self.assertRaisesRegex(ValueError, "fixture"):
+            verify({**candidate, "inputs": {**candidate["inputs"], "oracle.py": "different fixture"}})
+        with patch("subagent_research_trial.frozen_scoring", return_value={"judge": "different"}):
+            with self.assertRaisesRegex(ValueError, "scoring"):
+                verify()
+        with patch("subagent_research_trial.frozen_arm_protocol", return_value="different"):
+            with self.assertRaisesRegex(ValueError, "native settings"):
+                verify()
+        edited = contents.replace(b"shell_enabled=False", b"shell_enabled=True")
+        self.assertNotEqual(frozen_arm_protocol(edited), protocol)
+
+    def test_retest_loopback_proposal_is_well_formed_but_fails_old_judge(self):
+        for case in CASES:
+            content, missing, entry = adversarial_answer(case)
+            score = judge(case, content)
+            self.assertFalse(score["passed"])
+            self.assertEqual(score["status"], "scored")
+            self.assertFalse(score["scenarios"][missing]["result_exact"])
+            first = next(iter(case.expected))
+            self.assertIn(entry, score["scenarios"][first]["missing_sources"])
+            for arm in ARMS:
+                plan = scripted_request_plan(case, arm, retest=True)
+                self.assertLessEqual(len(plan), REQUESTS)
+                self.assertEqual(plan[-3:], [("parent", None, content)] +
+                                 [("parent", None, case.sample_answer())] * 2)
 
     def test_role_requires_an_unambiguous_native_window(self):
         child_markers = {key: key in {"child_policy", "child_tool"} for key in MARKERS}

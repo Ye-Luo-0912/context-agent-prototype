@@ -641,6 +641,8 @@ impl RuntimeActor {
             autonomous_report: None,
             autonomous_review_pending: false,
             autonomous_read_review: None,
+            scenario_review_feedback: None,
+            scenario_review_sent: false,
             autonomous_continue_cursor: None,
             autonomous_negative_cursor: None,
             pressure_gc_passes: 0,
@@ -4226,6 +4228,7 @@ impl RuntimeActor {
         let usage_audit = self
             .emit_cancelled_usage_row(cleanup_kind, operation_id)
             .await;
+        self.interrupt_research(reason).await;
         self.cancel_pending_maintenance().await?;
         // EXEC-7 (R2-08): turn-scoped boundary work (the turn-final GC, an
         // explicit collect) joins under the same bounded cleanup cap;
