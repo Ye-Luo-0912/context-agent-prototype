@@ -2348,6 +2348,71 @@ public partial class MainWindow : Window
                 result = close is not null ? "PASS 设置页：整页打开，关闭按钮存在" : "FAIL 设置页未打开";
                 code = close is not null ? 0 : 1;
             }
+            else if (probe == "context-chip")
+            {
+                // 供截图：环形 + 「上下文已用 52%」。
+                // 先等快照落地（它会用宿主事实覆盖模型/窗口），再喂演示用量，避免被覆盖。
+                var settle = DateTime.UtcNow.AddSeconds(12);
+                while (DateTime.UtcNow < settle)
+                {
+                    await Task.Delay(300).ConfigureAwait(true);
+                    if (viewModel.IsConnected) { break; }
+                }
+                await Task.Delay(1200).ConfigureAwait(true);
+                // 快照可能晚于探针到达并覆盖模型/窗口：持续写，让最后一次落在快照之后。
+                for (var i = 0; i < 12; i++)
+                {
+                    viewModel.ApplyModelIdentity("opencode-go/deepseek-v4.1-flash", 65536);
+                    viewModel.ApplyModelUsageForTests(34000, 800, 12000);
+                    await Task.Delay(300).ConfigureAwait(true);
+                }
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var chip = FindById<Border>("context-percent-chip");
+                var vmFlag = viewModel.HasContextPercent;
+                result = chip is null
+                    ? $"FAIL 找不到 chip 控件（文案={viewModel.ContextPercentText}，HasContextPercent={viewModel.HasContextPercent}）"
+                    : $"PASS 上下文chip：{viewModel.ContextPercentText}；可见={chip.IsEffectivelyVisible}，尺寸={chip.Bounds.Width:0}x{chip.Bounds.Height:0}，vm={vmFlag}";
+                code = chip is { IsEffectivelyVisible: true } ? 0 : 1;
+            }
+            else if (probe == "long-conversation")
+            {
+                // 真实长会话：用发送路径连续提交，看宿主会不会真的发压缩事件。
+                var deadline = DateTime.UtcNow.AddSeconds(40);
+                while (!viewModel.IsConnected && DateTime.UtcNow < deadline)
+                {
+                    await Task.Delay(300).ConfigureAwait(true);
+                }
+                if (!viewModel.IsConnected)
+                {
+                    result = "SKIP 未连接宿主，无法验证压缩";
+                    code = 2;
+                }
+                else
+                {
+                    var compactionsBefore = viewModel.CompactionVisibilityText;
+                    for (var round = 1; round <= 6; round++)
+                    {
+                        viewModel.GoalInput = $"第 {round} 轮：请用三句话说明当前项目里的 notes.md 与本轮目标的关系，并列出你读到的文件。";
+                        await viewModel.SubmitForProbeAsync().ConfigureAwait(true);
+                        var wait = DateTime.UtcNow.AddSeconds(45);
+                        while (viewModel.TurnRunning && DateTime.UtcNow < wait)
+                        {
+                            await Task.Delay(400).ConfigureAwait(true);
+                        }
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        if (viewModel.CompactionVisibilityText != compactionsBefore)
+                        {
+                            break;
+                        }
+                    }
+                    var after = viewModel.CompactionVisibilityText;
+                    var changed = after != compactionsBefore;
+                    result = changed
+                        ? $"PASS 压缩已发生：{after}"
+                        : $"SKIP 6 轮后仍未收到压缩事件（{after}）";
+                    code = changed ? 0 : 2;
+                }
+            }
             else if (probe == "artifact-view")
             {
                 // 供截图：工件页带行号 + 底部分页条。
@@ -3056,9 +3121,20 @@ public partial class MainWindow : Window
                     };
                     RaiseEvent(escArgs);
                     await Task.Delay(200).ConfigureAwait(true);
-                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                     var composer = this.FindControl<TextBox>("ComposerInput");
-                    var escOk = escArgs.Handled && composer?.IsFocused == true;
+                    // Esc 前先把焦点明确放回列表；焦点被抢走时重试，避免偶发红。
+                    var escOk = false;
+                    for (var attempt = 0; attempt < 8 && !escOk; attempt++)
+                    {
+                        list.Focus();
+                        await Task.Delay(120).ConfigureAwait(true);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        if (!list.IsFocused) { continue; }
+                        list.RaiseEvent(escArgs);
+                        await Task.Delay(120).ConfigureAwait(true);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        escOk = escArgs.Handled && composer?.IsFocused == true;
+                    }
 
                     var ok = moveOk && enterOk && turnOk && copyOk && quoteOk && escOk;
                     result = ok

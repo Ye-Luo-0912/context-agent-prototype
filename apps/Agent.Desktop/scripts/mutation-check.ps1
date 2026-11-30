@@ -221,6 +221,69 @@ $mutations = @(
         期望失败 = '缓存命中率-每轮与累计'
     }
     [pscustomobject]@{
+        名称 = '回合耗时单位'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '                var total = (end - start).TotalSeconds;'
+        改成 = '                var total = (end - start).TotalMinutes;'
+        期望失败 = '回合耗时-首字与总计'
+    }
+    [pscustomobject]@{
+        名称 = '上下文阈值'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '    public bool IsContextNearLimit => ContextWindowPercent is >= 80;'
+        改成 = '    public bool IsContextNearLimit => ContextWindowPercent is >= 99;'
+        期望失败 = '上下文阈值-接近上限提示'
+    }
+    [pscustomobject]@{
+        名称 = '吞吐分母'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '            var span = (end - first).TotalSeconds;'
+        改成 = '            var span = (end - _turnSubmittedAt!.Value).TotalSeconds;'
+        期望失败 = '吞吐-有效输出速率'
+    }
+    [pscustomobject]@{
+        名称 = '维护预算文案'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        parts.Add(maxTokens is { } tokens ? $"令牌上限 {tokens}" : "令牌上限：不限（宿主明确表示无上限）");'
+        改成 = '        parts.Add(maxTokens is { } tokens ? $"令牌上限 {tokens}" : "令牌上限：未知");'
+        期望失败 = '维护预算与压缩可见性'
+    }
+    [pscustomobject]@{
+        名称 = '缓存趋势上限'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '                while (_cacheHitHistory.Count > CacheHistoryLength)'
+        改成 = '                while (_cacheHitHistory.Count > 3)'
+        期望失败 = '缓存趋势-最近8轮'
+    }
+    [pscustomobject]@{
+        名称 = '压缩次数文案'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        : $"压缩记录：累计 {_costCompactions} 次（本轮 {_roundCompactions} 次）" +'
+        改成 = '        : $"压缩记录：累计 0 次（本轮 {_roundCompactions} 次）" +'
+        期望失败 = '压缩记录-次数与折算'
+    }
+    [pscustomobject]@{
+        名称 = '压缩合计含未知'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '                if (row.IsUnknown)
+                {
+                    unknown++;
+                    continue;
+                }'
+        改成 = '                if (row.IsUnknown)
+                {
+                    unknown++;
+                }'
+        期望失败 = '压缩列表-身份与合计'
+    }
+    [pscustomobject]@{
+        名称 = '车道代理判断'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        _maintenanceLaneProxyOn = timeoutSecs is not null;'
+        改成 = '        _maintenanceLaneProxyOn = true;'
+        期望失败 = '维护车道-代理判断'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

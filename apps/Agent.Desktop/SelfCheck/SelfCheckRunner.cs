@@ -124,6 +124,190 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 上下文用量 chip：环形虚线按比例、文案带百分比；无计量时不显示。
+        var chipVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var hidden = !chipVm.HasContextPercent;
+        chipVm.ApplyModelIdentity("m", 1000);
+        chipVm.ApplyModelUsageForTests(520, 10, 0);
+        var chipText = chipVm.ContextPercentText;
+        var chipGeom = chipVm.ContextRingGeometry;
+        var shown = chipVm.HasContextPercent;
+        ReleaseViewModel(chipVm);
+        report.Expect(
+            "上下文chip-环形与百分比",
+            hidden && shown
+            && chipText == "上下文已用 52%"
+            && chipGeom is Avalonia.Media.PathGeometry { Figures.Count: 1 }
+            && !chipVm.ContextUsageText.Contains("未报告", StringComparison.Ordinal),
+            "无计量时隐藏；有计量时给「上下文已用 N%」且环形实线按百分比",
+            $"隐藏={hidden}，文案=\"{chipText}\"，几何={chipGeom.GetType().Name}");
+
+        // 维护车道：契约没有显式布尔，用超时配置做代理判断并如实标注。
+        var laneVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var laneUnknown = laneVm.MaintenanceLaneText;
+        laneVm.ApplyMaintenanceBudget(4, 2000, null);
+        var laneOff = laneVm.MaintenanceLaneText;
+        var laneOffFlag = !laneVm.IsMaintenanceLaneLikelyOn;
+        laneVm.ApplyMaintenanceBudget(4, 2000, 30);
+        var laneOn = laneVm.MaintenanceLaneText;
+        var laneOnFlag = laneVm.IsMaintenanceLaneLikelyOn;
+        ReleaseViewModel(laneVm);
+        report.Expect(
+            "维护车道-代理判断",
+            laneUnknown.Contains("未报告", StringComparison.Ordinal)
+            && laneOffFlag && laneOff.Contains("未启用", StringComparison.Ordinal)
+            && laneOff.Contains("代理判断", StringComparison.Ordinal)
+            && laneOff.Contains("不是「0 次压缩」", StringComparison.Ordinal)
+            && laneOnFlag && laneOn.Contains("已启用", StringComparison.Ordinal)
+            && laneOn.Contains("30s", StringComparison.Ordinal),
+            "没有超时配置时代理判断为未启用并说明不是 0 次；有配置时为已启用",
+            $"未知=\"{laneUnknown}\"，关=\"{laneOff}\"，开=\"{laneOn}\"");
+
+        // 压缩条目列表：unknown 不计入合计（未知成本不能当 0）。
+        var rowsVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var emptyTotal = rowsVm.CompactionTotalText;
+        var emptyFlag = !rowsVm.HasCompactions;
+        rowsVm.ApplyCompactionRowForTests("rolling_fold", 12, 1240, 180, "observed", 900);
+        rowsVm.ApplyCompactionRowForTests("episode_rotation", 8, 860, 120, "estimated", null);
+        rowsVm.ApplyCompactionRowForTests("task_completed", 5, 420, 90, "unknown", null);
+        var total = rowsVm.CompactionTotalText;
+        var firstRow = rowsVm.Compactions[0];
+        var thirdRow = rowsVm.Compactions[2];
+        var flagged = rowsVm.HasCompactions;
+        ReleaseViewModel(rowsVm);
+        report.Expect(
+            "压缩列表-身份与合计",
+            emptyFlag && emptyTotal.Contains("还没有压缩条目", StringComparison.Ordinal)
+            && flagged
+            && firstRow.ReasonText == "滚动折叠" && firstRow.IdentityText == "实测"
+            && firstRow.CachedText == "缓存读 900"
+            && thirdRow.IdentityText == "未知" && thirdRow.IsUnknown
+            && thirdRow.CachedText.Contains("未报告", StringComparison.Ordinal)
+            && total.Contains("3 条", StringComparison.Ordinal)
+            && total.Contains("2100 → 300 token", StringComparison.Ordinal)
+            && total.Contains("1 条身份未知，未计入合计", StringComparison.Ordinal),
+            "空态说明；每行有原因/身份/缓存；合计排除 unknown 并单独说明",
+            $"空=\"{emptyTotal}\"，合计=\"{total}\"，首行={firstRow.ReasonText}/{firstRow.IdentityText}/{firstRow.CachedText}");
+
+        // 维护报告：trigger 中文化 + 推迟/预算/截断分开表达。
+        var maintVm2 = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noReport = maintVm2.MaintenanceReportText;
+        maintVm2.ApplyMaintenanceReportForTests("after_tool", 3, 5, 2, 1, 6, true, 12);
+        var reportText = maintVm2.MaintenanceReportText;
+        ReleaseViewModel(maintVm2);
+        report.Expect(
+            "维护报告-触发与推迟",
+            noReport.Contains("还没有收到", StringComparison.Ordinal)
+            && reportText.Contains("维护报告（工具后）", StringComparison.Ordinal)
+            && reportText.Contains("晋升 3 · 冷却 5 · 归档 2 · 语义终结 1", StringComparison.Ordinal)
+            && reportText.Contains("转移记录已省略 12 行", StringComparison.Ordinal)
+            && reportText.Contains("剩余 6 项推迟", StringComparison.Ordinal)
+            && reportText.Contains("压缩预算已耗尽", StringComparison.Ordinal),
+            "无报告时如实说明；有报告时给出触发、四项计数、截断、推迟与预算",
+            $"无=\"{noReport}\"，有=\"{reportText}\"");
+
+        // 压缩记录：没有事件时如实未报告；收到事件后给次数与折算。
+        var compactionVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noCompaction = compactionVm.CompactionVisibilityText;
+        compactionVm.ApplyCompactionForTests(1200, 300, 12, "threshold");
+        var oneCompaction = compactionVm.CompactionVisibilityText;
+        compactionVm.ApplyCompactionForTests(800, 200, 5, "maintenance");
+        var twoCompactions = compactionVm.CompactionVisibilityText;
+        ReleaseViewModel(compactionVm);
+        report.Expect(
+            "压缩记录-次数与折算",
+            noCompaction.Contains("宿主未报告", StringComparison.Ordinal)
+            && oneCompaction.Contains("累计 1 次（本轮 1 次）", StringComparison.Ordinal)
+            && oneCompaction.Contains("12 项 · 1200 → 300 token（threshold）", StringComparison.Ordinal)
+            && twoCompactions.Contains("累计 2 次（本轮 2 次）", StringComparison.Ordinal)
+            && twoCompactions.Contains("5 项 · 800 → 200 token（maintenance）", StringComparison.Ordinal),
+            "无事件时「未报告」；有事件时给出累计/本轮次数与最近一次折算",
+            $"无=\"{noCompaction}\"，一次=\"{oneCompaction}\"，两次=\"{twoCompactions}\"");
+
+        // 缓存趋势：按轮记录最近 8 轮命中率，超出丢最旧。
+        var trendVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var emptyTrend = trendVm.CacheTrendText;
+        trendVm.ApplyModelUsageForTests(100, 5, 40);
+        trendVm.ApplyModelUsageForTests(100, 5, 60);
+        trendVm.ApplyModelUsageForTests(100, 5, 80);
+        var threeRounds = trendVm.CacheTrendText;
+        for (var i = 0; i < 8; i++)
+        {
+            trendVm.ApplyModelUsageForTests(100, 5, 40);
+        }
+        var capped = trendVm.CacheTrendText;
+        ReleaseViewModel(trendVm);
+        report.Expect(
+            "缓存趋势-最近8轮",
+            emptyTrend.Contains("还没有", StringComparison.Ordinal)
+            && threeRounds.Contains("最近 3 轮", StringComparison.Ordinal)
+            && threeRounds.Contains("40% → 60% → 80%", StringComparison.Ordinal)
+            && capped.Contains("最近 8 轮", StringComparison.Ordinal),
+            "无记录时说明；按轮记录百分比；超过 8 轮只保留最近 8 轮",
+            $"空=\"{emptyTrend}\"，三轮=\"{threeRounds}\"，上限=\"{capped}\"");
+
+        // 维护预算与压缩可见性：预算来自配置，压缩事件按契约缺口如实说明。
+        var maintVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var beforeBudget = maintVm.MaintenanceText;
+        maintVm.ApplyMaintenanceBudget(4, null, 30);
+        var budgetText = maintVm.MaintenanceText;
+        var compactionText = maintVm.CompactionVisibilityText;
+        ReleaseViewModel(maintVm);
+        report.Expect(
+            "维护预算与压缩可见性",
+            beforeBudget.Contains("未报告", StringComparison.Ordinal)
+            && budgetText.Contains("每次最多 4 次调用", StringComparison.Ordinal)
+            && budgetText.Contains("不限", StringComparison.Ordinal)
+            && budgetText.Contains("超时 30s", StringComparison.Ordinal)
+            && compactionText.Contains("还没有收到压缩事件", StringComparison.Ordinal),
+            "未报告时如实说未报告；有配置时列出上限；压缩事件说明契约缺口",
+            $"默认=\"{beforeBudget}\"，预算=\"{budgetText}\"，压缩=\"{compactionText}\"");
+
+        // 有效吞吐：输出 token ÷（结束 − 首字）；缺观测时如实说未报告。
+        var rateVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noRate = rateVm.TurnThroughputText;
+        rateVm.SetTurnTimingForTests(1.2, 8.0);
+        rateVm.ApplyModelUsageForTests(1000, 100, 0);
+        var withRate = rateVm.TurnThroughputText;
+        ReleaseViewModel(rateVm);
+        report.Expect(
+            "吞吐-有效输出速率",
+            noRate.Contains("未报告", StringComparison.Ordinal)
+            && withRate.Contains("14.7 tok/s", StringComparison.Ordinal)
+            && withRate.Contains("6.80s", StringComparison.Ordinal),
+            "缺首字/结束时不显示数值；有观测时用 输出÷(结束−首字) 计算",
+            $"无观测=\"{noRate}\"，有观测=\"{withRate}\"");
+
+        // 上下文阈值：≥80% 才提示，且不声称会自动压缩。
+        var pressureVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        pressureVm.ApplyModelIdentity("m", 1000);
+        pressureVm.ApplyModelUsageForTests(500, 10, 0);
+        var calm = !pressureVm.IsContextNearLimit && pressureVm.ContextPressureText.Length == 0;
+        pressureVm.ApplyModelUsageForTests(850, 10, 0);
+        var near = pressureVm.IsContextNearLimit
+            && pressureVm.ContextPressureText.Contains("接近上下文窗口上限", StringComparison.Ordinal)
+            && pressureVm.ContextPressureText.Contains("不会自动压缩", StringComparison.Ordinal);
+        ReleaseViewModel(pressureVm);
+        report.Expect(
+            "上下文阈值-接近上限提示",
+            calm && near,
+            "50% 不提示；85% 提示接近上限并说明不会自动压缩",
+            $"50% 提示={!calm}，85% 提示={near}");
+
+        // 回合耗时与首字：本机三个时间点。
+        var timingVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noTurn = timingVm.TurnTimingText;
+        timingVm.SetTurnTimingForTests(1.2, 8.0);
+        var finished = timingVm.TurnTimingText;
+        ReleaseViewModel(timingVm);
+        report.Expect(
+            "回合耗时-首字与总计",
+            noTurn.Contains("还没有提交过回合", StringComparison.Ordinal)
+            && finished.Contains("首字 1.20s", StringComparison.Ordinal)
+            && finished.Contains("总计 8.0s", StringComparison.Ordinal),
+            "没有回合时说明未提交；有回合时给出首字与总计秒数",
+            $"无回合=\"{noTurn}\"，完成=\"{finished}\"");
+
         // 缓存命中率：每轮与累计分开算；没有缓存读时不显示百分比。
         var cacheVm = new MainWindowViewModel(new QueuedUiDispatcher());
         cacheVm.ApplyModelIdentity("m", 1000);

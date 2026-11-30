@@ -149,10 +149,65 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
                 Raise(nameof(CanSubmit));
                 Raise(nameof(HeaderStatusText));
                 Raise(nameof(HeaderStatusBrush));
+                if (value)
+                {
+                    _turnSubmittedAt = DateTime.UtcNow;
+                    _firstTokenAt = null;
+                    _turnCompletedAt = null;
+                    _roundCompactions = 0;
+                    Raise(nameof(CompactionVisibilityText));
+                }
+                else if (_turnSubmittedAt is not null)
+                {
+                    _turnCompletedAt = DateTime.UtcNow;
+                }
+                Raise(nameof(TurnTimingText));
+                Raise(nameof(TurnThroughputText));
             }
         }
     }
 
+
+    // 三个本机时间点：提交、首个增量到达、回合结束。
+    private DateTime? _turnSubmittedAt;
+    private DateTime? _firstTokenAt;
+    private DateTime? _turnCompletedAt;
+
+    /// <summary>
+    /// 回合耗时与首字延迟。全部是本机观测：
+    /// 「首字」= 首个 assistant 增量到达，不是 provider 的首 token 时刻。
+    /// </summary>
+    public string TurnTimingText
+    {
+        get
+        {
+            if (_turnSubmittedAt is not { } start)
+            {
+                return "回合耗时：还没有提交过回合。";
+            }
+            if (_turnCompletedAt is { } end)
+            {
+                var total = (end - start).TotalSeconds;
+                var ttft = _firstTokenAt is { } first ? (first - start).TotalSeconds : (double?)null;
+                return ttft is { } value
+                    ? $"本轮：首字 {value:0.00}s · 总计 {total:0.0}s"
+                    : $"本轮：总计 {total:0.0}s（没有观测到增量）";
+            }
+            var running = (DateTime.UtcNow - start).TotalSeconds;
+            return $"本轮进行中：已 {running:0.0}s";
+        }
+    }
+
+    /// <summary>自检用：直接给定首字与总计秒数（不依赖真实回合）。</summary>
+    internal void SetTurnTimingForTests(double ttftSeconds, double totalSeconds)
+    {
+        var now = DateTime.UtcNow;
+        _turnSubmittedAt = now - TimeSpan.FromSeconds(totalSeconds);
+        _firstTokenAt = _turnSubmittedAt + TimeSpan.FromSeconds(ttftSeconds);
+        _turnCompletedAt = now;
+        Raise(nameof(TurnTimingText));
+        Raise(nameof(TurnThroughputText));
+    }
 
     /// <summary>
     /// 主操作按钮的图形：空闲是发送箭头，运行中是停止方块。
@@ -1580,9 +1635,186 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         _modelId = modelId?.Trim() ?? string.Empty;
         _modelContextWindow = contextWindow is > 0 ? contextWindow : null;
         Raise(nameof(ModelBadgeText));
+        Raise(nameof(HasContextPercent));
+        Raise(nameof(ContextPercentText));
+        Raise(nameof(ContextRingGeometry));
         Raise(nameof(ModelBadgeTip));
         Raise(nameof(ContextUsageText));
+        Raise(nameof(IsContextNearLimit));
+        Raise(nameof(HasContextPercent));
+        Raise(nameof(ContextPercentText));
+        Raise(nameof(ContextRingGeometry));
+        Raise(nameof(ContextPressureText));
+        Raise(nameof(ContextUsageBrush));
     }
+
+    /// <summary>
+    /// 有效吞吐：本轮输出 token ÷（结束 − 首字）。
+    /// 只在本机同时观测到首字、结束与输出计量时给值；缺一项就说「未报告」。
+    /// </summary>
+    public string TurnThroughputText
+    {
+        get
+        {
+            if (_turnSubmittedAt is null || _turnCompletedAt is not { } end || _firstTokenAt is not { } first)
+            {
+                return "吞吐：未报告（缺少首字或结束时刻）";
+            }
+            var span = (end - first).TotalSeconds;
+            if (span <= 0 || _lastRoundOutputTokens == 0)
+            {
+                return "吞吐：未报告（没有输出计量）";
+            }
+            return $"吞吐：{_lastRoundOutputTokens / span:0.0} tok/s（{_lastRoundOutputTokens} 输出 ÷ {span:0.00}s）";
+        }
+    }
+
+    /// <summary>最近若干轮的缓存命中率（本机观测，按轮追加，满了丢最旧的）。</summary>
+    private readonly Queue<double> _cacheHitHistory = new();
+
+    private const int CacheHistoryLength = 8;
+
+    /// <summary>缓存命中率趋势：最近 N 轮的百分比，用箭头连接。</summary>
+    public string CacheTrendText
+    {
+        get
+        {
+            if (_cacheHitHistory.Count == 0)
+            {
+                return "缓存命中趋势：还没有带缓存读的回合。";
+            }
+            var rates = _cacheHitHistory.Select(rate => $"{rate:0}%");
+            return $"缓存命中趋势（最近 {_cacheHitHistory.Count} 轮）：{string.Join(" → ", rates)}";
+        }
+    }
+
+    // 维护预算配置（来自运行配置；不是压缩事件）。
+    private string _maintenanceText = "维护预算：宿主未报告（unavailable）。";
+
+    /// <summary>
+    /// 维护/压缩预算：宿主在运行配置里声明的上限。
+    /// 注意：契约里**没有压缩事件**，所以这里只能说"预算"，不能说"本轮压缩过几次"。
+    /// </summary>
+    public string MaintenanceText
+    {
+        get => _maintenanceText;
+        private set => Set(ref _maintenanceText, value);
+    }
+
+    /// <summary>
+    /// 压缩记录：收到 <c>context_compacted</c> 事件时给出真实次数与折算；
+    /// 没收到就如实说「宿主未报告」——不再假定契约缺事件。
+    /// </summary>
+    public string CompactionVisibilityText => _costCompactions == 0
+        ? "压缩记录：宿主未报告（本次会话还没有收到压缩事件）。"
+        : $"压缩记录：累计 {_costCompactions} 次（本轮 {_roundCompactions} 次）" +
+          (_lastCompactionSummary.Length > 0 ? $"；{_lastCompactionSummary}" : string.Empty);
+
+    internal void ApplyMaintenanceBudget(uint callsPerMaintain, ulong? maxTokens, ulong? timeoutSecs)
+    {
+        var parts = new List<string> { $"每次最多 {callsPerMaintain} 次调用" };
+        parts.Add(maxTokens is { } tokens ? $"令牌上限 {tokens}" : "令牌上限：不限（宿主明确表示无上限）");
+        if (timeoutSecs is { } secs)
+        {
+            parts.Add($"超时 {secs}s");
+        }
+        MaintenanceText = "维护预算：" + string.Join(" · ", parts);
+        ApplyMaintenanceLane(timeoutSecs);
+    }
+
+    private string _maintenanceLaneText = "维护车道：未报告";
+
+    /// <summary>
+    /// 维护车道是否启用。契约里**没有**显式的「车道已启用」布尔，
+    /// 所以这里用 maintenance_timeout_secs 是否存在做**代理判断**，并如实标注。
+    /// 车道不启用时压缩根本不会发生——那不是「0 次压缩」。
+    /// </summary>
+    public string MaintenanceLaneText
+    {
+        get => _maintenanceLaneText;
+        private set => Set(ref _maintenanceLaneText, value);
+    }
+
+    /// <summary>车道是否按代理判断为启用（UI 用它决定空态文案）。</summary>
+    public bool IsMaintenanceLaneLikelyOn => _maintenanceLaneProxyOn;
+
+    private bool _maintenanceLaneProxyOn;
+
+    private void ApplyMaintenanceLane(ulong? timeoutSecs)
+    {
+        _maintenanceLaneProxyOn = timeoutSecs is not null;
+        MaintenanceLaneText = timeoutSecs is { } secs
+            ? $"维护车道：已启用（代理判断：有超时配置 {secs}s）；压缩只在这条车道上发生"
+            : "维护车道：未启用（代理判断：没有超时配置）；压缩不会发生——这不是「0 次压缩」";
+        Raise(nameof(IsMaintenanceLaneLikelyOn));
+    }
+
+    /// <summary>本轮上下文占窗口的比例（没有窗口或没有计量时为空）。</summary>
+    private double? ContextWindowPercent => _modelContextWindow is { } window && window > 0 && _hasRoundUsage
+        ? _lastRoundInputTokens * 100.0 / window
+        : null;
+
+    /// <summary>是否有可显示的上下文占用百分比（需要窗口 + 本轮计量）。</summary>
+    public bool HasContextPercent => ContextWindowPercent is not null;
+
+    /// <summary>顶栏 chip 文案：上下文已用 N%。</summary>
+    public string ContextPercentText => ContextWindowPercent is { } percent
+        ? $"上下文已用 {percent:0}%"
+        : "上下文用量：未报告";
+
+    /// <summary>
+    /// 环形进度：直接用圆弧几何（从 12 点方向顺时针），避免虚线单位换算的坑。
+    /// 无百分比时画一个完整的空环。
+    /// </summary>
+    public Avalonia.Media.Geometry ContextRingGeometry
+    {
+        get
+        {
+            const double radius = 4.5;
+            var percent = Math.Clamp(ContextWindowPercent ?? 0, 0, 100);
+            var center = new Avalonia.Point(5.5, 5.5);
+            if (percent >= 99.9)
+            {
+                return new Avalonia.Media.EllipseGeometry(new Avalonia.Rect(1, 1, 9, 9));
+            }
+            var start = -Math.PI / 2;
+            var sweep = 2 * Math.PI * percent / 100.0;
+            var from = new Avalonia.Point(center.X + radius * Math.Cos(start), center.Y + radius * Math.Sin(start));
+            var to = new Avalonia.Point(center.X + radius * Math.Cos(start + sweep), center.Y + radius * Math.Sin(start + sweep));
+            var figure = new Avalonia.Media.PathFigure
+            {
+                StartPoint = from,
+                IsClosed = false,
+                Segments = new Avalonia.Media.PathSegments
+                {
+                    new Avalonia.Media.ArcSegment
+                    {
+                        Point = to,
+                        Size = new Avalonia.Size(radius, radius),
+                        IsLargeArc = percent > 50,
+                        SweepDirection = Avalonia.Media.SweepDirection.Clockwise,
+                    },
+                },
+            };
+            return new Avalonia.Media.PathGeometry
+            {
+                Figures = new Avalonia.Media.PathFigures { figure },
+            };
+        }
+    }
+
+    /// <summary>≥80% 视为「接近上限」：只提示，不声称会自动压缩。</summary>
+    public bool IsContextNearLimit => ContextWindowPercent is >= 80;
+
+    /// <summary>接近上限时的说明；平时为空。</summary>
+    public string ContextPressureText => IsContextNearLimit
+        ? $"接近上下文窗口上限（本轮占 {ContextWindowPercent:0.#}%）：建议先收敛任务或换新对话；本机不会自动压缩。"
+        : string.Empty;
+
+    /// <summary>用量文字的颜色：接近上限用警示色。</summary>
+    public Avalonia.Media.IBrush ContextUsageBrush => IsContextNearLimit
+        ? StatusPalette.Warning
+        : StatusPalette.Muted;
 
     /// <summary>自检用：喂一条模型用量事实（正常路径由事件驱动）。</summary>
     internal void ApplyModelUsageForTests(ulong input, ulong output, ulong cached)
@@ -1593,7 +1825,20 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         if (usage.InputTokens > 0 || usage.OutputTokens > 0)
         {
             _lastRoundInputTokens = usage.InputTokens;
+        Raise(nameof(HasContextPercent));
+        Raise(nameof(ContextPercentText));
+        Raise(nameof(ContextRingGeometry));
             _lastRoundCachedTokens = usage.CachedInputTokens;
+            if (usage.InputTokens > 0)
+            {
+                _cacheHitHistory.Enqueue(usage.CachedInputTokens * 100.0 / usage.InputTokens);
+                while (_cacheHitHistory.Count > CacheHistoryLength)
+                {
+                    _cacheHitHistory.Dequeue();
+                }
+                Raise(nameof(CacheTrendText));
+            }
+            Raise(nameof(TurnThroughputText));
             _lastRoundOutputTokens = usage.OutputTokens;
             _hasRoundUsage = true;
         }
@@ -1654,6 +1899,143 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         _costCompactions++;
         _costCompactionInput += U64("input_tokens");
         _costCompactionOutput += U64("output_tokens");
+        // 压缩事实真的到达时，界面不再只说「未报告」：给出次数与最近一次的折算。
+        _roundCompactions++;
+        var reason = @event.ValueKind == System.Text.Json.JsonValueKind.Object
+            && @event.TryGetProperty("reason", out var reasonElement)
+            && reasonElement.ValueKind == System.Text.Json.JsonValueKind.String
+                ? reasonElement.GetString() ?? "?"
+                : "?";
+        ulong? U64Opt(string name) =>
+            @event.ValueKind == System.Text.Json.JsonValueKind.Object
+            && @event.TryGetProperty(name, out var element)
+            && element.TryGetUInt64(out var value) ? value : (ulong?)null;
+        var sourceItemsU = U64("source_items");
+        Compactions.Add(new CompactionRowViewModel(
+            reason: reason,
+            sourceItems: sourceItemsU,
+            inputTokens: U64("input_tokens"),
+            outputTokens: U64("output_tokens"),
+            usageIdentity: @event.ValueKind == System.Text.Json.JsonValueKind.Object
+                && @event.TryGetProperty("usage_identity", out var identityEl)
+                && identityEl.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? identityEl.GetString() ?? "unknown"
+                    : "unknown",
+            cachedInputTokens: U64Opt("cached_input_tokens"),
+            cacheWriteInputTokens: U64Opt("cache_write_input_tokens"),
+            cacheMissInputTokens: U64Opt("cache_miss_input_tokens"),
+            attempts: (uint)U64("attempts"),
+            retries: (uint)U64("retries")));
+        _lastCompactionSummary = sourceItemsU > 0
+            ? $"最近一次：{sourceItemsU} 项 · {U64("input_tokens")} → {U64("output_tokens")} token（{reason}）"
+            : $"最近一次：{U64("input_tokens")} → {U64("output_tokens")} token（{reason}）";
+        Raise(nameof(HasCompactions));
+        Raise(nameof(CompactionTotalText));
+        Raise(nameof(CompactionVisibilityText));
+    }
+
+    /// <summary>压缩条目列表（对应后端 compactions[]），按到达顺序追加。</summary>
+    public ObservableCollection<CompactionRowViewModel> Compactions { get; } = new();
+
+    public bool HasCompactions => Compactions.Count > 0;
+
+    /// <summary>
+    /// 压缩合计：只累加 observed/estimated，unknown 单独计数——
+    /// 未知成本不能当成 0 参与求和。
+    /// </summary>
+    public string CompactionTotalText
+    {
+        get
+        {
+            if (Compactions.Count == 0)
+            {
+                return "压缩合计：还没有压缩条目。";
+            }
+            ulong input = 0, output = 0;
+            var unknown = 0;
+            foreach (var row in Compactions)
+            {
+                if (row.IsUnknown)
+                {
+                    unknown++;
+                    continue;
+                }
+                input += row.InputTokens;
+                output += row.OutputTokens;
+            }
+            var head = $"压缩合计：{Compactions.Count} 条 · {input} → {output} token";
+            return unknown > 0
+                ? head + $"；其中 {unknown} 条身份未知，未计入合计"
+                : head;
+        }
+    }
+
+    internal void ApplyCompactionRowForTests(string reason, ulong items, ulong input, ulong output, string identity, ulong? cached)
+    {
+        Compactions.Add(new CompactionRowViewModel(reason, items, input, output, identity, cached, null, null, 1, 0));
+        Raise(nameof(HasCompactions));
+        Raise(nameof(CompactionTotalText));
+    }
+
+    private string _maintenanceReportText = "维护报告：还没有收到（宿主未上报维护 pass）。";
+
+    /// <summary>最近一次维护 pass 的审计事实（trigger + 生命周期计数 + 推迟/预算）。</summary>
+    public string MaintenanceReportText
+    {
+        get => _maintenanceReportText;
+        private set => Set(ref _maintenanceReportText, value);
+    }
+
+    internal void ApplyMaintenanceReportForTests(string trigger, int promoted, int cooled, int archived, int tombstoned, int deferred, bool budgetExhausted, int truncated)
+        => ApplyMaintenanceReport(trigger, promoted, cooled, archived, tombstoned, deferred, budgetExhausted, truncated);
+
+    private void ApplyMaintenanceReport(string trigger, int promoted, int cooled, int archived, int tombstoned, int deferred, bool budgetExhausted, int truncated)
+    {
+        var head = $"维护报告（{DescribeTrigger(trigger)}）：晋升 {promoted} · 冷却 {cooled} · 归档 {archived} · 语义终结 {tombstoned}";
+        var parts = new List<string> { head };
+        if (truncated > 0)
+        {
+            parts.Add($"转移记录已省略 {truncated} 行");
+        }
+        if (deferred > 0)
+        {
+            parts.Add($"预算用尽，剩余 {deferred} 项推迟到下次维护");
+        }
+        if (budgetExhausted)
+        {
+            parts.Add("压缩预算已耗尽（本 pass）");
+        }
+        MaintenanceReportText = string.Join("；", parts);
+    }
+
+    private static string DescribeTrigger(string trigger) => trigger switch
+    {
+        "user_input" => "输入后",
+        "before_model" => "模型前",
+        "after_model" => "模型后",
+        "after_tool" => "工具后",
+        "focus_changed" => "焦点变更",
+        "task_completed" => "任务完成",
+        "checkpoint" => "检查点",
+        _ => trigger,
+    };
+
+    /// <summary>本轮压缩次数（每轮提交时归零）。</summary>
+    private int _roundCompactions;
+
+    private string _lastCompactionSummary = string.Empty;
+
+    /// <summary>自检用：不经过 JSON 也能记录一次压缩事实。</summary>
+    internal void ApplyCompactionForTests(ulong input, ulong output, ulong sourceItems, string reason)
+    {
+        _costCompactions++;
+        _costCompactionInput += input;
+        _costCompactionOutput += output;
+        _roundCompactions++;
+        _lastCompactionSummary = sourceItems > 0
+            ? $"最近一次：{sourceItems} 项 · {input} → {output} token（{reason}）"
+            : $"最近一次：{input} → {output} token（{reason}）";
+        Raise(nameof(CompactionVisibilityText));
     }
 
 
@@ -1695,6 +2077,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         CostSummaryText = "成本账目：暂无模型调用。";
         _hasRoundUsage = false;
         Raise(nameof(ContextUsageText));
+        Raise(nameof(IsContextNearLimit));
+        Raise(nameof(HasContextPercent));
+        Raise(nameof(ContextPercentText));
+        Raise(nameof(ContextRingGeometry));
+        Raise(nameof(ContextPressureText));
+        Raise(nameof(ContextUsageBrush));
     }
 
 

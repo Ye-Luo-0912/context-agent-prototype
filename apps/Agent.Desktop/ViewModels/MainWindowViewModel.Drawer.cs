@@ -1901,6 +1901,34 @@ public sealed partial class MainWindowViewModel
             case "context_compacted":
                 RecordCompactionCost(envelope.Seq, envelope.Event);
                 break;
+            case "context_maintained":
+            {
+                // 审计事件：trigger + report 的聚合计数（不含正文）。
+                var trigger = envelope.Event.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && envelope.Event.TryGetProperty("trigger", out var triggerElement)
+                    && triggerElement.ValueKind == System.Text.Json.JsonValueKind.String
+                        ? triggerElement.GetString() ?? "?"
+                        : "?";
+                var report = envelope.Event.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && envelope.Event.TryGetProperty("report", out var reportElement)
+                        ? reportElement
+                        : default;
+                long Count(string name) => report.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && report.TryGetProperty(name, out var element) && element.TryGetInt64(out var value) ? value : 0;
+                var budgetExhausted = report.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && report.TryGetProperty("compaction_budget_exhausted", out var exhausted)
+                    && exhausted.ValueKind == System.Text.Json.JsonValueKind.True;
+                ApplyMaintenanceReport(
+                    trigger,
+                    (int)Count("promoted"),
+                    (int)Count("cooled"),
+                    (int)Count("archived"),
+                    (int)Count("tombstoned"),
+                    (int)Count("deferred_folds"),
+                    budgetExhausted,
+                    (int)Count("transitions_truncated"));
+                break;
+            }
             case "context_prepared":
             {
                 // 只读类型化诊断字段，不从散文推断上下文状态。
@@ -2270,6 +2298,13 @@ public sealed partial class MainWindowViewModel
         ApplyModelIdentity(
             snapshot.EffectiveConfig?.ModelId,
             snapshot.EffectiveConfig?.ModelContextWindow);
+        if (snapshot.EffectiveConfig is { } runConfig)
+        {
+            ApplyMaintenanceBudget(
+                runConfig.MaintenanceMaxCallsPerMaintain,
+                runConfig.MaintenanceMaxTokensPerMaintain,
+                runConfig.MaintenanceTimeoutSecs);
+        }
         RunConfigText = snapshot.EffectiveConfig is { } config
             ? $"上下文策略 {config.ContextPolicy} · 模型轮次上限 {config.MaxModelRounds}" +
               $"（{DescribeRoundsSource(config.MaxModelRoundsSource)}）" +
@@ -2483,6 +2518,9 @@ public sealed partial class MainWindowViewModel
         AppendLog(line);
     }
 
+
+    /// <summary>探针用：走与发送按钮完全相同的提交路径。</summary>
+    internal Task SubmitForProbeAsync() => SubmitAsync();
 
     private async Task SubmitAsync()
     {

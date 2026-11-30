@@ -693,17 +693,6 @@
                                                Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </Border>
-                            <!-- 模型徽标：有则显示模型名，没有就如实说未报告（不猜） -->
-                            <Border Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource StrokeSubtle}"
-                                    BorderThickness="1" CornerRadius="{StaticResource RadiusXs}" Padding="8,2"
-                                    VerticalAlignment="Center"
-                                    AutomationProperties.AutomationId="model-badge"
-                                    ToolTip.Tip="{Binding ModelBadgeTip}"
-                                    IsVisible="{Binding !IsSidebarCollapsed}">
-                                <TextBlock Text="{Binding ModelBadgeText}" FontSize="10" MaxWidth="220"
-                                           TextTrimming="CharacterEllipsis"
-                                           Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
-                            </Border>
                             <Button Classes="icon" Content="⋯"
                                     VerticalAlignment="Center" ToolTip.Tip="当前对话的更多操作"
                                     IsVisible="{Binding HasCurrentTask}">
@@ -1516,7 +1505,7 @@
                 </StackPanel>
               </Border>
               <TextBox x:Name="ComposerInput" Classes="composer" Text="{Binding GoalInput}" AcceptsReturn="True"
-                       MinHeight="52" MaxHeight="200" TextWrapping="Wrap" Padding="2" FontSize="13.5"
+                       MinHeight="96" MaxHeight="200" TextWrapping="Wrap" Padding="2" FontSize="13.5"
                        KeyDown="OnComposerKeyDown" TextChanged="OnComposerTextChanged"
                        GotFocus="OnComposerGotFocus" LostFocus="OnComposerLostFocus"
                        PlaceholderText="和 Focus Agent 一起工作"
@@ -1544,6 +1533,7 @@
                     </Button.Flyout>
                   </Button>
                 </StackPanel>
+              <!-- 模型与上下文用量：输入框内独立一行（右对齐），不挤动作按钮 -->               <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" Margin="0,2">                   <Border Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusPill}"                           Padding="8,2" VerticalAlignment="Center"                           AutomationProperties.AutomationId="model-badge"                           ToolTip.Tip="{Binding ModelBadgeTip}">                       <TextBlock Text="{Binding ModelBadgeText}" FontSize="9.5" MaxWidth="170"                                  TextTrimming="CharacterEllipsis"                                  Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />                   </Border>                   <Border Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusPill}"                           Padding="8,2" VerticalAlignment="Center"                           AutomationProperties.AutomationId="context-percent-chip"                           ToolTip.Tip="{Binding ContextUsageText}">                       <StackPanel Orientation="Horizontal" Spacing="5">                           <Path Width="11" Height="11" VerticalAlignment="Center"                                 Stroke="{Binding ContextUsageBrush}" StrokeThickness="2"                                 Data="{Binding ContextRingGeometry}" />                           <TextBlock Text="{Binding ContextPercentText}" FontSize="9.5"                                      Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />                       </StackPanel>                   </Border>               </StackPanel>
                 <!-- 中间留白：动作语义收进各自的悬停提示，不在输入区堆一行说明 -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <!-- 运行状态在顶栏已有徽标：这里不再重复（同一屏两次只会让人以为是两个状态） -->
@@ -2086,12 +2076,83 @@
                     <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
                       <TextBlock Text="上下文用量" FontSize="10" Foreground="{StaticResource TextMuted}" />
                       <TextBlock Grid.Column="1" Text="{Binding ContextUsageText}" FontSize="10"
-                                 Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                                 Foreground="{Binding ContextUsageBrush}" TextWrapping="Wrap" />
                     </Grid>
+                                        <TextBlock Text="{Binding ContextPressureText}" FontSize="9.5" Margin="100,0,0,0"                                                    Foreground="{StaticResource StateWarningBright}" TextWrapping="Wrap"                                                    IsVisible="{Binding IsContextNearLimit}"                                                    AutomationProperties.AutomationId="context-pressure" />
                     <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
                       <TextBlock Text="存储背压" FontSize="10" Foreground="{StaticResource TextMuted}" />
                       <TextBlock Grid.Column="1" Text="{Binding BackpressureValue}" FontSize="10"
                                  Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="回合耗时" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding TurnTimingText}" FontSize="10"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="吞吐" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding TurnThroughputText}" FontSize="10"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="维护预算" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding MaintenanceText}" FontSize="10"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="维护车道" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding MaintenanceLaneText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="maintenance-lane" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="压缩记录" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding CompactionVisibilityText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                    </Grid>
+                    <!-- 压缩条目列表：每条一行，身份与缓存如实展示 -->
+                    <ItemsControl ItemsSource="{Binding Compactions}" Margin="0,2,0,0"
+                                  AutomationProperties.AutomationId="compaction-list">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CompactionRowViewModel">
+                                <Border Background="{StaticResource SurfaceInset}" CornerRadius="6"
+                                        Padding="8,5" Margin="0,0,0,3">
+                                    <StackPanel Spacing="2">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Border Background="{StaticResource SurfaceRaised}" CornerRadius="4" Padding="5,1">
+                                                <TextBlock Text="{Binding ReasonText}" FontSize="9"
+                                                           Foreground="{StaticResource TextSecondary}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding SummaryText}" FontSize="9.5"
+                                                       Foreground="{StaticResource TextPrimary}"
+                                                       VerticalAlignment="Center" />
+                                            <Border Background="{StaticResource SurfaceRaised}" CornerRadius="4" Padding="5,1">
+                                                <TextBlock Text="{Binding IdentityText}" FontSize="9"
+                                                           Foreground="{Binding IdentityBrush}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding CachedText}" FontSize="9"
+                                                       Foreground="{StaticResource TextMuted}"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding DetailText}" FontSize="8.5"
+                                                   Foreground="{StaticResource TextMuted}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding CompactionTotalText}" FontSize="9"
+                               Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"
+                               AutomationProperties.AutomationId="compaction-total" />
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="维护报告" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding MaintenanceReportText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="缓存趋势" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding CacheTrendText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
                     </Grid>
                   </StackPanel>
                 </Border>
