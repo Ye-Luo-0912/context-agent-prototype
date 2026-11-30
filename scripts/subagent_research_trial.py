@@ -417,7 +417,9 @@ def native_review_confirmed(events, attempts, task_id, turn_id):
 
 
 def reviewed_fixture_answer(fixture):
-    """Internal wire reply for the two synthetic rehearsal fixtures."""
+    """Build the internal witness for a registered rehearsal fixture."""
+    if callable(construct := getattr(fixture, "review_answer", None)):
+        return construct()
     answer = json.loads(fixture.sample_answer())
     trace = {}
     for item in answer["cases"]:
