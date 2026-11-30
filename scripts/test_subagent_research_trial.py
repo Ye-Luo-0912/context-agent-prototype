@@ -14,7 +14,7 @@ from subagent_research_cases import CASES
 from subagent_research_trial import (
     ARMS, MARKERS, REQUESTS, TRIAL_SCRIPT, adversarial_answer, aggregate, answer_packet,
     frozen_arm_protocol, frozen_scoring, judge, role_attribution, schedule, score_native_delivery,
-    scripted_request_plan, verified_retest,
+    native_review_confirmed, reviewed_fixture_answer, scripted_request_plan, verified_retest,
 )
 
 
@@ -171,7 +171,27 @@ class ResearchTrialTests(unittest.TestCase):
                 else:
                     self.assertIsNone(action)
                     self.assertEqual(text, content)
-                self.assertEqual(plan[-2:], [("parent", None, case.sample_answer())] * 2)
+                reviewed = reviewed_fixture_answer(case)
+                self.assertEqual(plan[-2:], [("parent", None, reviewed)] * 2)
+                envelope = json.loads(reviewed)
+                self.assertEqual(set(envelope.pop("review")), set(case.scenarios))
+                self.assertEqual(envelope, json.loads(case.sample_answer()))
+
+    def test_correct_scripted_answers_cannot_mask_an_unconfirmed_native_review(self):
+        delivery = {"type": "review_input_delivery", "turn_id": "turn", "operation_id": "op",
+                    "scenario_review": "compact"}
+        stop = {"type": "autonomous_execution_stopped", "turn_id": "turn", "task_id": "task",
+                "reason": "model_ready_for_review"}
+        attempts = [{"role": "parent", "native_operation_id": "op", "scenario_review_on_wire": True}]
+
+        def confirmed(terminal, wire):
+            return native_review_confirmed([{"event": delivery}, {"event": terminal}], wire, "task", "turn")
+
+        self.assertTrue(confirmed(stop, attempts))
+        self.assertFalse(confirmed({**stop, "reason": "final_review_limit"}, attempts))
+        self.assertFalse(confirmed({**stop, "turn_id": "another"}, attempts))
+        self.assertFalse(confirmed(stop, [{**attempts[0], "native_operation_id": "another-op"}]))
+        self.assertFalse(confirmed(stop, []))
 
     def test_role_requires_an_unambiguous_native_window(self):
         child_markers = {key: key in {"child_policy", "child_tool"} for key in MARKERS}

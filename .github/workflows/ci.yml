@@ -44,6 +44,9 @@ jobs:
       # leave the portable runner, transaction and auditor checks on Ubuntu.
       - name: Run local runner and package regressions
         run: python -B -m unittest discover -s ${{ matrix.suite }} -v
+      - name: Scenario trial scoring and metering regressions
+        if: matrix.suite == 'scripts/tests'
+        run: python -B -m unittest discover -s scripts -p test_subagent_research_trial.py -v
 
   check:
     name: fmt / clippy / build (${{ matrix.os }})
@@ -95,6 +98,11 @@ jobs:
       # CARGO_BIN_EXE; the workspace build also covers the shipped service.
       - name: cargo build --workspace
         run: cargo build --workspace
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Native scenario review and handoff regressions
+        run: python -B scripts/scenario_review_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/scenario-review-native"
 
   test:
     name: test (${{ matrix.os }}, part ${{ matrix.part }})

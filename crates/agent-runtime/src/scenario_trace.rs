@@ -205,23 +205,6 @@ fn resolve_reference(input: &Value, steps: &BTreeMap<String, i64>, reference: &s
     steps.get(reference.strip_prefix("s:")?).copied()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::Operation;
-
-    #[test]
-    fn rounds_signed_operands_exactly_and_rejects_undefined_integer_steps() {
-        assert_eq!(Operation::FloorDiv.calculate(-5, 2), Some(-3));
-        assert_eq!(Operation::CeilDiv.calculate(-5, 2), Some(-2));
-        assert_eq!(Operation::FloorDiv.calculate(-5, -2), Some(2));
-        assert_eq!(Operation::CeilDiv.calculate(-5, -2), Some(3));
-        assert_eq!(Operation::Rem.calculate(-5, 2), Some(1));
-        assert_eq!(Operation::CeilDiv.calculate(5, 0), None);
-        assert_eq!(Operation::FloorDiv.calculate(i64::MIN, -1), None);
-        assert_eq!(Operation::Mul.calculate(i64::MAX, 2), None);
-    }
-}
-
 fn integer_leaves(value: &Value) -> usize {
     match value {
         Value::Object(object) => object.values().map(integer_leaves).sum(),
@@ -253,5 +236,22 @@ impl Operation {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Operation;
+
+    #[test]
+    fn rounds_signed_operands_exactly_and_rejects_undefined_integer_steps() {
+        assert_eq!(Operation::FloorDiv.calculate(-5, 2), Some(-3));
+        assert_eq!(Operation::CeilDiv.calculate(-5, 2), Some(-2));
+        assert_eq!(Operation::FloorDiv.calculate(-5, -2), Some(2));
+        assert_eq!(Operation::CeilDiv.calculate(-5, -2), Some(3));
+        assert_eq!(Operation::Rem.calculate(-5, 2), Some(1));
+        assert_eq!(Operation::CeilDiv.calculate(5, 0), None);
+        assert_eq!(Operation::FloorDiv.calculate(i64::MIN, -1), None);
+        assert_eq!(Operation::Mul.calculate(i64::MAX, 2), None);
     }
 }

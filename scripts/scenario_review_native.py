@@ -8,7 +8,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
-from textwrap import dedent
 from threading import Thread
 
 from product_strategy_trials import audited_usage
@@ -138,52 +137,6 @@ def held_out_answer(bad_trace=None):
         trace[scenario] = {
             "input": arguments, "branch": branch, "lines": lines, "steps": steps, "fields": fields,
         }
-    answer["review"] = trace
-    return json.dumps(answer)
-
-
-def original_answer(fixture):
-    answer = json.loads(fixture.sample_answer())
-    trace = {}
-    for item in answer["cases"]:
-        scenario = item["id"]
-        result = item["result"]
-        arguments = fixture.scenarios[scenario]
-        steps = []
-        fields = {}
-        if "error" in result:
-            branch = "item is known; island route is unavailable for this item"
-        else:
-            sku, count, _, _, _ = arguments
-            unit_price, grams_each = {"cedar": (1250, 650), "alder": (995, 240)}[sku]
-            subtotal = unit_price * count
-            discount = result["discount"]
-            net = subtotal - discount
-            grams = grams_each * count
-            kg = (grams + 999) // 1000
-            free = result["shipping"] == 0
-            island = result["zone"] == "island"
-            unit_fee, fixed_fee = (125, 500) if island else (75, 300)
-            steps = [
-                ["subtotal", "mul", [unit_price, "i:/1"], subtotal],
-                ["discount", "floor_div", ["s:subtotal", 10], discount] if result["rule"] == "member_bundle"
-                else ["discount", "copy", [240], discount],
-                ["net", "sub", ["s:subtotal", "s:discount"], net],
-                ["grams", "mul", [grams_each, "i:/1"], grams],
-                ["kg", "ceil_div", ["s:grams", 1000], kg],
-            ]
-            if free:
-                steps.append(["shipping", "copy", [0], 0])
-            else:
-                steps.extend([
-                    ["weight_fee", "mul", [unit_fee, "s:kg"], unit_fee * kg],
-                    ["shipping", "add", [fixed_fee, "s:weight_fee"], result["shipping"]],
-                ])
-            steps.append(["total", "add", ["s:net", "s:shipping"], result["total"]])
-            fields = {f"/{key}": f"s:{key}" for key in ("discount", "shipping", "total")}
-            branch = "island shipping" if island else "metro free shipping" if free else "metro paid shipping"
-        lines = [[path, 1, len(dedent(fixture.files[path]).lstrip("\n").splitlines())] for path in item["sources"]]
-        trace[scenario] = {"input": arguments, "branch": branch, "lines": lines, "steps": steps, "fields": fields}
     answer["review"] = trace
     return json.dumps(answer)
 
@@ -345,7 +298,8 @@ async def run_probe(binary, directory, probe):
     project = directory / "project"
     fixture.seed(project)
     original_sources = project_snapshot(project)
-    plan = scripted_request_plan(fixture, "sequential", True)
+    plan = scripted_request_plan(fixture, "sequential", True,
+                                 reviewed_answer=held_out_answer() if probe.bad_trace else None)
     child_sources = {action[1]["path"]: original_sources[action[1]["path"]]
                      for lane, action, _ in plan if lane == "child" and action}
     plan[2] = ("child", None, REPORT_TEXT)
@@ -354,8 +308,6 @@ async def run_probe(binary, directory, probe):
             ("parent", None, held_out_answer(probe.bad_trace)),
             ("parent", None, held_out_answer()),
         ]
-    else:
-        plan[-2:] = [("parent", None, original_answer(fixture))] * 2
     proposal = next(action[1]["final_answer"] for _, action, _ in plan
                     if action and "final_answer" in action[1])
     if probe.decisions < REQUESTS:

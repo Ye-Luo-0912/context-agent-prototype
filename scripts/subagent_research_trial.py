@@ -15,6 +15,7 @@ from statistics import median
 import subprocess
 import sys
 from tempfile import NamedTemporaryFile, TemporaryDirectory
+from textwrap import dedent
 from time import monotonic
 
 from product_strategy_trials import audited_usage
@@ -400,7 +401,71 @@ def adversarial_answer(case):
     return json.dumps(packet, ensure_ascii=False), missing, entry
 
 
-def scripted_request_plan(case, arm, retest=False):
+def native_review_confirmed(events, attempts, task_id, turn_id):
+    """Bind the final review decision to this turn and its actual parent requests."""
+    if not task_id or not turn_id:
+        return False
+    current = [row["event"] for row in events if row["event"].get("turn_id") == turn_id]
+    stops = [event.get("reason") for event in current
+             if event["type"] == "autonomous_execution_stopped" and event.get("task_id") == task_id]
+    delivered = {event["operation_id"] for event in current
+                 if event["type"] == "review_input_delivery" and event.get("operation_id")
+                 and event.get("scenario_review") in {"full", "compact"}}
+    on_wire = {attempt["native_operation_id"] for attempt in attempts
+               if attempt["role"] == "parent" and attempt.get("scenario_review_on_wire") is True}
+    return stops == ["model_ready_for_review"] and bool(delivered) and delivered == on_wire
+
+
+def reviewed_fixture_answer(fixture):
+    """Internal wire reply for the two synthetic rehearsal fixtures."""
+    answer = json.loads(fixture.sample_answer())
+    trace = {}
+    for item in answer["cases"]:
+        scenario = item["id"]
+        result = item["result"]
+        arguments = fixture.scenarios[scenario]
+        steps = []
+        fields = {}
+        if "status" in result:
+            branch = f"The dispatch rules returned {result['status']} for the requested user and event."
+        elif "error" in result:
+            branch = "item is known; island route is unavailable for this item"
+        else:
+            sku, count, _, _, _ = arguments
+            unit_price, grams_each = {"cedar": (1250, 650), "alder": (995, 240)}[sku]
+            subtotal = unit_price * count
+            discount = result["discount"]
+            net = subtotal - discount
+            grams = grams_each * count
+            kg = (grams + 999) // 1000
+            free = result["shipping"] == 0
+            island = result["zone"] == "island"
+            unit_fee, fixed_fee = (125, 500) if island else (75, 300)
+            steps = [
+                ["subtotal", "mul", [unit_price, "i:/1"], subtotal],
+                ["discount", "floor_div", ["s:subtotal", 10], discount] if result["rule"] == "member_bundle"
+                else ["discount", "copy", [240], discount],
+                ["net", "sub", ["s:subtotal", "s:discount"], net],
+                ["grams", "mul", [grams_each, "i:/1"], grams],
+                ["kg", "ceil_div", ["s:grams", 1000], kg],
+            ]
+            if free:
+                steps.append(["shipping", "copy", [0], 0])
+            else:
+                steps.extend([
+                    ["weight_fee", "mul", [unit_fee, "s:kg"], unit_fee * kg],
+                    ["shipping", "add", [fixed_fee, "s:weight_fee"], result["shipping"]],
+                ])
+            steps.append(["total", "add", ["s:net", "s:shipping"], result["total"]])
+            fields = {f"/{key}": f"s:{key}" for key in ("discount", "shipping", "total")}
+            branch = "island shipping" if island else "metro free shipping" if free else "metro paid shipping"
+        lines = [[path, 1, len(dedent(fixture.files[path]).lstrip("\n").splitlines())] for path in item["sources"]]
+        trace[scenario] = {"input": arguments, "branch": branch, "lines": lines, "steps": steps, "fields": fields}
+    answer["review"] = trace
+    return json.dumps(answer)
+
+
+def scripted_request_plan(case, arm, retest=False, *, reviewed_answer=None):
     entry = case.entry.split(": ", 1)[0]
     dependency = next(path for path in case.scope if path.split("/")[0] != entry.split("/")[0])
     child_paths = [entry, dependency] if arm != "single" else []
@@ -420,7 +485,10 @@ def scripted_request_plan(case, arm, retest=False):
         else:
             plan.append(("parent", None, draft))
     # A stable candidate answer settles on the first ordinary delivery review.
-    plan.extend(("parent", None, case.sample_answer()) for _ in range(2))
+    final = case.sample_answer()
+    if retest:
+        final = reviewed_fixture_answer(case) if reviewed_answer is None else reviewed_answer
+    plan.extend(("parent", None, final) for _ in range(2))
     return plan
 
 
@@ -626,6 +694,8 @@ async def run_arm(binary, case, frozen_case, directory, identity, mode, arm, ret
         result["research_stopped"] = [row["event"] for row in events if row["event"]["type"] == "research_stopped"]
         result["scenario_review_requests"] = sum(row.get("scenario_review_on_wire") is True
                                                  for row in roles["attempts"] if row["role"] == "parent")
+        result["native_review_confirmed"] = native_review_confirmed(
+            events, roles["attempts"], review.get("task_id"), (review.get("answer") or {}).get("turn_id"))
     if packets is not None:
         result["loopback_passed"] = loopback_ok(arm, result, packets, scripted_request_plan(case, arm, retest),
                                                 case if retest else None)
@@ -660,8 +730,8 @@ def loopback_ok(arm, result, packets, plan, case=None):
             return False
         proposal, *reviews = answer_packets
         rejected = sha256(adversarial_answer(case)[0].encode()).hexdigest()
-        corrected = sha256(case.sample_answer().encode()).hexdigest()
-        if (result["research_stopped"]
+        corrected = sha256(reviewed_fixture_answer(case).encode()).hexdigest()
+        if (not result["native_review_confirmed"] or result["research_stopped"]
                 or any(packet["scenario_review_system"] for packet in packets)
                 or any(packet["scenario_review_user"] for packet in packets[:proposal["round"]])
                 or proposal["scripted_answer_sha256"] != rejected
