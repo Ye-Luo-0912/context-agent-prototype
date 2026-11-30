@@ -74,6 +74,7 @@ pub struct RuntimeServices {
     /// fresh snapshot so persisted receipts cannot follow an upgraded table.
     verification_coverage_declarations: Arc<[VerificationCoverageDeclaration]>,
     verification_recipe_probes: Option<Arc<[VerificationProbe]>>,
+    evidence_review: bool,
     /// Optional artifact destination (the run's workspace). When set, the
     /// actor persists each final assistant response in full before the
     /// bounded ContextItem is built, so the raw output survives ContextItem
@@ -309,6 +310,7 @@ impl RuntimeServices {
             event_journal,
             verification_coverage_declarations,
             verification_recipe_probes,
+            evidence_review: false,
             artifact_workspace,
             state_file_publisher: None,
             resource_version_oracle: None,
@@ -732,6 +734,15 @@ impl RuntimeServices {
     pub fn with_compact_verification_receipts(mut self, enabled: bool) -> Self {
         self.compact_receipts = enabled;
         self
+    }
+
+    pub fn with_evidence_review(mut self, enabled: bool) -> Self {
+        self.evidence_review = enabled;
+        self
+    }
+
+    pub(crate) fn evidence_review(&self) -> bool {
+        self.evidence_review
     }
 
     pub fn prompt_layout(&self) -> PromptLayout {

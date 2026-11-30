@@ -1342,6 +1342,10 @@ async fn compose_runtime(
     }
     services = services.with_defer_proof_refresh(defer_proof_refresh);
     services = services.with_shadow_context_frame(shadow_context_frame);
+    services = services.with_evidence_review(
+        std::env::var_os("FOCUS_AGENT_EVIDENCE_REVIEW").as_deref()
+            == Some(std::ffi::OsStr::new("1")),
+    );
     if let Some(artifact_store) = artifact_store_for_services {
         services = services.with_artifact_workspace(artifact_store);
     }

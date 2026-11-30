@@ -1496,6 +1496,17 @@ impl RuntimeActor {
                 {
                     return;
                 }
+                if self.settle_evidence_review(
+                    completion.operation.operation_id,
+                    &content,
+                    &tool_calls,
+                ) {
+                    if !self.yield_to_steering(0, op_tx).await {
+                        self.advance_turn(op_tx).await;
+                        self.drain_queued_user_input(op_tx).await;
+                    }
+                    return;
+                }
                 if let Some(ack) = context_ack
                     && let Err(error) = self.core.acknowledge_context_consumption(ack).await
                 {
@@ -2154,6 +2165,24 @@ impl RuntimeActor {
                 usage,
                 ..
             } => {
+                if self.is_evidence_review_operation(completion.operation.operation_id)
+                    && let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch())
+                {
+                    if !self
+                        .settle_model_round_usage(completion.operation.operation_id, usage)
+                        .await
+                    {
+                        return;
+                    }
+                    let _ = self.core.emit_warning(
+                        "Independent evidence review could not produce a report. The parent still has the original verification receipt.".into()
+                    ).await;
+                    if !self.yield_to_steering(0, op_tx).await {
+                        self.advance_turn(op_tx).await;
+                        self.drain_queued_user_input(op_tx).await;
+                    }
+                    return;
+                }
                 use crate::execution::ModelOutputRejection;
                 let rejected_output = if completion.kind == OpKind::Model
                     && class == RuntimeFailureClass::ModelOutputLimit

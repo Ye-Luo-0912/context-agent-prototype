@@ -77,6 +77,10 @@ agent-session --session=review --review --turn=<失败回合ID> --export-failure
 
 `agent-session --check-settings`、`session_ready` 和 `agent-host` 启动日志都提供 `system_policy_sha256`，可用来核对本次实际采用的规则。编辑文件后，下次启动读取新内容。任务状态和提案继续由 Runtime 作为数据发送，重开会话时仍按原任务、权限和预算检查是否可以续跑。
 
+## 启用独立证据复核
+
+将环境变量 `FOCUS_AGENT_EVIDENCE_REVIEW` 设为 `1` 可在启动 Host 或 CLI 时启用实验性复核。Runtime 会在当前回合取得符合条件的原生通过回执、且给父任务留有一次模型决策时，最多发起一次独立复核。子请求只有有界的原始回执内容、配方与源码身份，使用独立消息历史和空工具集。其报告作为观察给父任务看，父任务负责最终交付。复核与父任务使用同一决策上限、计量账本和取消路径。默认关闭。
+
 ## 为新会话分配独立工作区
 
 ```powershell

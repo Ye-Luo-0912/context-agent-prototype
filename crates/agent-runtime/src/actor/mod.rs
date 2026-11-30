@@ -62,6 +62,7 @@ use crate::task::{
 
 mod autonomy;
 mod commands;
+mod evidence_review;
 mod lifecycle;
 mod maintenance;
 mod model;
@@ -504,6 +505,7 @@ struct ActiveTurn {
     /// whole turn frame every round (O(R²) with repeated no-op closes
     /// inflating `event_seq`).
     pending_scope_closes: VecDeque<agent_contracts::ScopeId>,
+    evidence_review: evidence_review::EvidenceReview,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -973,6 +975,7 @@ mod edit_attempt_tests {
             input_consumed: false,
             structurally_empty_retries: 0,
             pending_scope_closes: VecDeque::new(),
+            evidence_review: Default::default(),
         };
         turn.execution
             .checked_files

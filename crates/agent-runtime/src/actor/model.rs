@@ -3,6 +3,17 @@ use super::*;
 use crate::task::COMPLETION_REPAIR_VIEW_CHARS;
 use agent_contracts::ModelMessage;
 
+pub(super) struct AccountedModelDispatch {
+    pub input: ModelInput,
+    pub metadata: serde_json::Value,
+    pub operation_id: OperationId,
+    pub turn_id: TurnId,
+    pub generation: u64,
+    pub cancel: CancellationToken,
+    pub context_ack: Option<ContextConsumptionAck>,
+    pub review_output_cap: Option<u32>,
+}
+
 #[cfg(test)]
 #[path = "final_pack_body_tests.rs"]
 mod final_pack_body_tests;
@@ -869,6 +880,10 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
         has_external_context: bool,
     ) {
+        if let Some(review) = self.prepare_evidence_review().await {
+            self.dispatch_evidence_review(review, op_tx).await;
+            return;
+        }
         let (turn_id, model_round, current_input, turn_frame) = {
             let Some(turn) = self.state.turn.as_ref() else {
                 return;
@@ -2264,6 +2279,11 @@ impl RuntimeActor {
         }
         // Discovery is optional. It cannot displace packed requirements or
         // turn an otherwise sendable request into an input-budget failure.
+        if let Some(report) = self.take_evidence_review_report() {
+            final_inputs.append_message_if_fits(&report, max_input_budget, |input| {
+                &mut input.current_state_frame
+            });
+        }
         let discovery_hint = if model_round == 1 && final_inputs.packed_total() < max_input_budget {
             self.project_memory_discovery_hint(&turn_frame.user_message, surface_plan.specs())
                 .await
@@ -2682,27 +2702,9 @@ impl RuntimeActor {
         // exactly the final packed frame whose start event is now durable.
         self.record_context_requirement_observation(materialized.required_misses.total());
 
-        let core = self.core.clone();
-        // A provider that is slow to observe cancellation may outlive this
-        // actor. Capture only the transport lane so a stale model future
-        // cannot keep tool dispatchers or workspace locks alive across
-        // shutdown/recomposition.
-        let model = self.services.model_transport();
-        let mut sink = LiveSink::new(
-            core.event_sender(),
-            core.event_sequence(),
-            core.run_id(),
-            turn_id,
-            operation_id,
-            generation,
-        );
-        let op_tx = op_tx.clone();
-        let run_id = core.run_id();
-        let attempt_core = Arc::downgrade(&core);
         let task_id = self.state.task_id;
-        let scope_id = self.state.scope_id;
         let mut request_metadata = model_request_metadata(
-            run_id,
+            self.core.run_id(),
             materialized.selected.len(),
             materialized.approx_tokens,
             model_round,
@@ -2735,15 +2737,65 @@ impl RuntimeActor {
             "serialized_item_bytes":states.iter().map(|state| serde_json::to_vec(&state.items).map_or(0,|bytes| bytes.len())).sum::<usize>(),
             "omitted_carriers":states.iter().filter(|state| state.omitted_reason.is_some()).count(),
         });
+        self.spawn_accounted_model_request(
+            AccountedModelDispatch {
+                input,
+                metadata: request_metadata,
+                operation_id,
+                turn_id,
+                generation,
+                cancel,
+                context_ack: Some(context_ack),
+                review_output_cap: None,
+            },
+            op_tx,
+        );
+    }
+
+    pub(super) fn spawn_accounted_model_request(
+        &mut self,
+        dispatch: AccountedModelDispatch,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+    ) {
+        let AccountedModelDispatch {
+            input,
+            metadata,
+            operation_id,
+            turn_id,
+            generation,
+            cancel,
+            context_ack,
+            review_output_cap,
+        } = dispatch;
+        let core = self.core.clone();
+        // Keep detached transports independent of tool dispatch and workspace locks.
+        let model = self.services.model_transport();
+        let mut sink = LiveSink::new(
+            core.event_sender(),
+            core.event_sequence(),
+            core.run_id(),
+            turn_id,
+            operation_id,
+            generation,
+        );
+        let lane = if review_output_cap.is_some() {
+            sink = sink.silence();
+            "evidence-review"
+        } else {
+            "main"
+        };
+        let op_tx = op_tx.clone();
+        let run_id = core.run_id();
+        let attempt_core = Arc::downgrade(&core);
+        let task_id = self.state.task_id;
+        let scope_id = self.state.scope_id;
         // N04: the composition root's stable routing namespace names this
         // task on the main lane. The key is an opaque routing string —
         // stable across the rounds and restores of one task, different
         // across isolation domains — never a per-round identity or a
         // request digest. Keyless compositions keep the historical payload.
         let cache_routing = self.services.cache_routing().cloned();
-        let cache_session = input
-            .layout
-            .protocol_first()
+        let cache_session = (review_output_cap.is_none() && input.layout.protocol_first())
             .then(|| {
                 task_id
                     .and_then(|id| self.state.tasks.get(id))
@@ -2754,9 +2806,14 @@ impl RuntimeActor {
             self.state
                 .cache_diagnostics
                 .begin_operation(operation_id, task_id, generation);
-        let deadline = self.active_execution_deadline();
+        let parent_deadline = self.active_execution_deadline();
+        let review_deadline = review_output_cap
+            .map(|_| tokio::time::Instant::now() + Duration::from_secs(45))
+            .filter(|local| parent_deadline.is_none_or(|parent| *local < parent));
+        let deadline = review_deadline.or(parent_deadline);
         tokio::spawn(async move {
-            let mut request = input.into_request(request_metadata, cancel.clone());
+            let mut request = input.into_request(metadata, cancel.clone());
+            request.max_output_tokens = review_output_cap;
             let attempts = Arc::new(super::model_attempt::AttemptJournal::new(
                 attempt_core,
                 operation_id,
@@ -2768,20 +2825,24 @@ impl RuntimeActor {
             request.cache_diagnostics = Some(cache_diagnostics);
             request.cache_session = cache_session;
             if request.cache_session.is_some() {
-                request.metadata["cache_lane"] = serde_json::json!("main");
+                request.metadata["cache_lane"] = serde_json::json!(lane);
             }
             if let Some(routing) = cache_routing.as_ref() {
                 let task = task_id
                     .map(|id| id.to_string())
                     .unwrap_or_else(|| "unassigned".to_string());
-                request.prompt_cache_key = Some(routing.key_for(&task, "main"));
+                request.prompt_cache_key = Some(routing.key_for(&task, lane));
             }
             sink.begin_transport();
             let result = tokio::select! {
                 biased;
                 _ = autonomy::wait_execution_deadline(deadline) => {
                     cancel.cancel();
-                    Err(AgentError::Cancelled)
+                    if review_deadline.is_some() {
+                        Err(AgentError::InvalidRequest("independent evidence review exceeded its time budget".into()))
+                    } else {
+                        Err(AgentError::Cancelled)
+                    }
                 }
                 result = model.complete_stream(request, &sink) => result,
             };
@@ -2862,7 +2923,7 @@ impl RuntimeActor {
                     recovery_required: attempt_report.fault,
                     directive: None,
                     disposition: ToolResultDisposition::PersistObservation,
-                    context_ack: Some(context_ack),
+                    context_ack,
                     maintenance: None,
                     materialization: None,
                     gc: None,
