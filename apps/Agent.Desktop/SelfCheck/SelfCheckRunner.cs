@@ -124,6 +124,20 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 回合耗时与首字：本机三个时间点。
+        var timingVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noTurn = timingVm.TurnTimingText;
+        timingVm.SetTurnTimingForTests(1.2, 8.0);
+        var finished = timingVm.TurnTimingText;
+        ReleaseViewModel(timingVm);
+        report.Expect(
+            "回合耗时-首字与总计",
+            noTurn.Contains("还没有提交过回合", StringComparison.Ordinal)
+            && finished.Contains("首字 1.20s", StringComparison.Ordinal)
+            && finished.Contains("总计 8.0s", StringComparison.Ordinal),
+            "没有回合时说明未提交；有回合时给出首字与总计秒数",
+            $"无回合=\"{noTurn}\"，完成=\"{finished}\"");
+
         // 缓存命中率：每轮与累计分开算；没有缓存读时不显示百分比。
         var cacheVm = new MainWindowViewModel(new QueuedUiDispatcher());
         cacheVm.ApplyModelIdentity("m", 1000);

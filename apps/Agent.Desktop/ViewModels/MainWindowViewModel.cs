@@ -149,10 +149,61 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
                 Raise(nameof(CanSubmit));
                 Raise(nameof(HeaderStatusText));
                 Raise(nameof(HeaderStatusBrush));
+                if (value)
+                {
+                    _turnSubmittedAt = DateTime.UtcNow;
+                    _firstTokenAt = null;
+                    _turnCompletedAt = null;
+                }
+                else if (_turnSubmittedAt is not null)
+                {
+                    _turnCompletedAt = DateTime.UtcNow;
+                }
+                Raise(nameof(TurnTimingText));
             }
         }
     }
 
+
+    // 三个本机时间点：提交、首个增量到达、回合结束。
+    private DateTime? _turnSubmittedAt;
+    private DateTime? _firstTokenAt;
+    private DateTime? _turnCompletedAt;
+
+    /// <summary>
+    /// 回合耗时与首字延迟。全部是本机观测：
+    /// 「首字」= 首个 assistant 增量到达，不是 provider 的首 token 时刻。
+    /// </summary>
+    public string TurnTimingText
+    {
+        get
+        {
+            if (_turnSubmittedAt is not { } start)
+            {
+                return "回合耗时：还没有提交过回合。";
+            }
+            if (_turnCompletedAt is { } end)
+            {
+                var total = (end - start).TotalSeconds;
+                var ttft = _firstTokenAt is { } first ? (first - start).TotalSeconds : (double?)null;
+                return ttft is { } value
+                    ? $"本轮：首字 {value:0.00}s · 总计 {total:0.0}s"
+                    : $"本轮：总计 {total:0.0}s（没有观测到增量）";
+            }
+            var running = (DateTime.UtcNow - start).TotalSeconds;
+            return $"本轮进行中：已 {running:0.0}s";
+        }
+    }
+
+    /// <summary>自检用：直接给定首字与总计秒数（不依赖真实回合）。</summary>
+    internal void SetTurnTimingForTests(double ttftSeconds, double totalSeconds)
+    {
+        var now = DateTime.UtcNow;
+        _turnSubmittedAt = now - TimeSpan.FromSeconds(totalSeconds);
+        _firstTokenAt = _turnSubmittedAt + TimeSpan.FromSeconds(ttftSeconds);
+        _turnCompletedAt = now;
+        Raise(nameof(TurnTimingText));
+    }
 
     /// <summary>
     /// 主操作按钮的图形：空闲是发送箭头，运行中是停止方块。

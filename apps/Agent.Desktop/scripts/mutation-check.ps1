@@ -221,6 +221,13 @@ $mutations = @(
         期望失败 = '缓存命中率-每轮与累计'
     }
     [pscustomobject]@{
+        名称 = '回合耗时单位'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '                var total = (end - start).TotalSeconds;'
+        改成 = '                var total = (end - start).TotalMinutes;'
+        期望失败 = '回合耗时-首字与总计'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

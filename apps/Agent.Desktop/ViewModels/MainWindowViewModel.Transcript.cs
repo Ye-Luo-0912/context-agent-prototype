@@ -892,7 +892,10 @@ public sealed partial class MainWindowViewModel
     {
         if (_activeAssistantRow is null)
         {
-            _activeAssistantRow = new AssistantMessageRow();
+            // 首个 assistant 行创建 = 首个增量到达（本机观测的首字时刻）。
+        _firstTokenAt ??= DateTime.UtcNow;
+        Raise(nameof(TurnTimingText));
+        _activeAssistantRow = new AssistantMessageRow();
             AddTranscriptRow(_activeAssistantRow);
             Raise(nameof(HasTranscript));
         Raise(nameof(ShowEmptyState));
