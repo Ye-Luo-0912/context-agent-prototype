@@ -142,6 +142,32 @@ internal static class SelfCheckRunner
             "无计量时隐藏；有计量时给「上下文已用 N%」且环形实线按百分比",
             $"隐藏={hidden}，文案=\"{chipText}\"，几何={chipGeom.GetType().Name}");
 
+        // 压缩条目列表：unknown 不计入合计（未知成本不能当 0）。
+        var rowsVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var emptyTotal = rowsVm.CompactionTotalText;
+        var emptyFlag = !rowsVm.HasCompactions;
+        rowsVm.ApplyCompactionRowForTests("rolling_fold", 12, 1240, 180, "observed", 900);
+        rowsVm.ApplyCompactionRowForTests("episode_rotation", 8, 860, 120, "estimated", null);
+        rowsVm.ApplyCompactionRowForTests("task_completed", 5, 420, 90, "unknown", null);
+        var total = rowsVm.CompactionTotalText;
+        var firstRow = rowsVm.Compactions[0];
+        var thirdRow = rowsVm.Compactions[2];
+        var flagged = rowsVm.HasCompactions;
+        ReleaseViewModel(rowsVm);
+        report.Expect(
+            "压缩列表-身份与合计",
+            emptyFlag && emptyTotal.Contains("还没有压缩条目", StringComparison.Ordinal)
+            && flagged
+            && firstRow.ReasonText == "滚动折叠" && firstRow.IdentityText == "实测"
+            && firstRow.CachedText == "缓存读 900"
+            && thirdRow.IdentityText == "未知" && thirdRow.IsUnknown
+            && thirdRow.CachedText.Contains("未报告", StringComparison.Ordinal)
+            && total.Contains("3 条", StringComparison.Ordinal)
+            && total.Contains("2100 → 300 token", StringComparison.Ordinal)
+            && total.Contains("1 条身份未知，未计入合计", StringComparison.Ordinal),
+            "空态说明；每行有原因/身份/缓存；合计排除 unknown 并单独说明",
+            $"空=\"{emptyTotal}\"，合计=\"{total}\"，首行={firstRow.ReasonText}/{firstRow.IdentityText}/{firstRow.CachedText}");
+
         // 维护报告：trigger 中文化 + 推迟/预算/截断分开表达。
         var maintVm2 = new MainWindowViewModel(new QueuedUiDispatcher());
         var noReport = maintVm2.MaintenanceReportText;

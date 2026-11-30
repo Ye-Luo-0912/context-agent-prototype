@@ -596,6 +596,71 @@ public enum TransportKind
     LayoutPreview = 3,
 }
 
+/// <summary>
+/// 一条压缩事实（对应后端 <c>ContextCompaction</c>）。
+/// 身份三态不能混算：observed 是实测（0 是事实）、estimated 是运行时估算、
+/// unknown 是调用失败（成本不可知，绝不当 0）。
+/// </summary>
+public sealed class CompactionRowViewModel : ObservableObject
+{
+    public CompactionRowViewModel(
+        string reason,
+        ulong sourceItems,
+        ulong inputTokens,
+        ulong outputTokens,
+        string usageIdentity,
+        ulong? cachedInputTokens,
+        ulong? cacheWriteInputTokens,
+        ulong? cacheMissInputTokens,
+        uint attempts,
+        uint retries)
+    {
+        ReasonText = reason switch
+        {
+            "episode_rotation" => "episode 轮换",
+            "task_completed" => "任务完成",
+            "rolling_fold" => "滚动折叠",
+            _ => reason,
+        };
+        SummaryText = sourceItems > 0
+            ? $"{sourceItems} 项 → 1 条摘要 · {inputTokens} → {outputTokens} token"
+            : $"{inputTokens} → {outputTokens} token";
+        IdentityText = usageIdentity switch
+        {
+            "observed" => "实测",
+            "estimated" => "估算",
+            "unknown" => "未知",
+            _ => "未报告",
+        };
+        IdentityBrush = usageIdentity switch
+        {
+            "observed" => StatusPalette.Success,
+            "estimated" => StatusPalette.Warning,
+            "unknown" => StatusPalette.Danger,
+            _ => StatusPalette.Muted,
+        };
+        // 未报告（None）与 0 是两件事：None 显示「未报告」，Some(0) 显示 0。
+        CachedText = cachedInputTokens is { } cached ? $"缓存读 {cached}" : "缓存读 未报告";
+        DetailText = $"attempts {attempts} · retries {retries}"
+            + (cacheWriteInputTokens is { } write ? $" · cache write {write}" : string.Empty)
+            + (cacheMissInputTokens is { } miss ? $" · cache miss {miss}" : string.Empty);
+        IsUnknown = usageIdentity == "unknown";
+        InputTokens = inputTokens;
+        OutputTokens = outputTokens;
+    }
+
+    public string ReasonText { get; }
+    public string SummaryText { get; }
+    /// <summary>原始 token 数（合计用，不解析展示文案）。</summary>
+    public ulong InputTokens { get; }
+    public ulong OutputTokens { get; }
+    public string IdentityText { get; }
+    public IBrush IdentityBrush { get; }
+    public string CachedText { get; }
+    public string DetailText { get; }
+    public bool IsUnknown { get; }
+}
+
 /// <summary>GUI-3: the cancel surface's honest phase. <see cref="Requested"/>
 /// means the cancel request was SENT — not that the turn stopped; only a
 /// typed ack (<c>TurnCancelAckStatus.Cancelled</c>) proves the barrier, a

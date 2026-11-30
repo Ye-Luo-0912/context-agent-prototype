@@ -104,7 +104,13 @@
 > 踩坑记录：Avalonia 的 `StrokeDashArray` 单位是**描边宽度**不是像素，用虚线画环形会把 52% 画成整圈；
 > 改用 `Path` + `ArcSegment` 几何才对。另外 `git checkout -- MainWindow.axaml` 会把同文件里其它未提交改动一起撤掉。
 
-**B/C/D 待做**：compactions 列表化、身份徽标、车道启用状态。
+**K2 已完成**：`CompactionRowViewModel` + `Compactions` 集合 + `CompactionTotalText`。
+真实 `context_compacted` 事件会追加一行；每行含原因徽标（滚动折叠/episode 轮换/任务完成）、
+`12 项 → 1 条摘要 · 1240 → 180 token`、身份徽标（实测/估算/未知）、缓存读（None 显示「未报告」）、
+`attempts/retries/cache write/miss`。**合计排除 unknown 并单独说明**。
+自检 152 → **153 条**，变异 34 → **35 条**（合计含 unknown 即失败）。
+
+**K3/K4 待做**：维护车道状态、回归截图。
 
 ## 6. 剩余实施顺序
 

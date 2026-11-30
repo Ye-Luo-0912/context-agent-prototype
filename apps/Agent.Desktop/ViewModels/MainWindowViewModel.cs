@@ -1873,16 +1873,80 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         _costCompactionOutput += U64("output_tokens");
         // 压缩事实真的到达时，界面不再只说「未报告」：给出次数与最近一次的折算。
         _roundCompactions++;
-        var sourceItems = U64("source_items");
         var reason = @event.ValueKind == System.Text.Json.JsonValueKind.Object
             && @event.TryGetProperty("reason", out var reasonElement)
             && reasonElement.ValueKind == System.Text.Json.JsonValueKind.String
                 ? reasonElement.GetString() ?? "?"
                 : "?";
-        _lastCompactionSummary = sourceItems > 0
-            ? $"最近一次：{sourceItems} 项 · {U64("input_tokens")} → {U64("output_tokens")} token（{reason}）"
+        ulong? U64Opt(string name) =>
+            @event.ValueKind == System.Text.Json.JsonValueKind.Object
+            && @event.TryGetProperty(name, out var element)
+            && element.TryGetUInt64(out var value) ? value : (ulong?)null;
+        var sourceItemsU = U64("source_items");
+        Compactions.Add(new CompactionRowViewModel(
+            reason: reason,
+            sourceItems: sourceItemsU,
+            inputTokens: U64("input_tokens"),
+            outputTokens: U64("output_tokens"),
+            usageIdentity: @event.ValueKind == System.Text.Json.JsonValueKind.Object
+                && @event.TryGetProperty("usage_identity", out var identityEl)
+                && identityEl.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? identityEl.GetString() ?? "unknown"
+                    : "unknown",
+            cachedInputTokens: U64Opt("cached_input_tokens"),
+            cacheWriteInputTokens: U64Opt("cache_write_input_tokens"),
+            cacheMissInputTokens: U64Opt("cache_miss_input_tokens"),
+            attempts: (uint)U64("attempts"),
+            retries: (uint)U64("retries")));
+        _lastCompactionSummary = sourceItemsU > 0
+            ? $"最近一次：{sourceItemsU} 项 · {U64("input_tokens")} → {U64("output_tokens")} token（{reason}）"
             : $"最近一次：{U64("input_tokens")} → {U64("output_tokens")} token（{reason}）";
+        Raise(nameof(HasCompactions));
+        Raise(nameof(CompactionTotalText));
         Raise(nameof(CompactionVisibilityText));
+    }
+
+    /// <summary>压缩条目列表（对应后端 compactions[]），按到达顺序追加。</summary>
+    public ObservableCollection<CompactionRowViewModel> Compactions { get; } = new();
+
+    public bool HasCompactions => Compactions.Count > 0;
+
+    /// <summary>
+    /// 压缩合计：只累加 observed/estimated，unknown 单独计数——
+    /// 未知成本不能当成 0 参与求和。
+    /// </summary>
+    public string CompactionTotalText
+    {
+        get
+        {
+            if (Compactions.Count == 0)
+            {
+                return "压缩合计：还没有压缩条目。";
+            }
+            ulong input = 0, output = 0;
+            var unknown = 0;
+            foreach (var row in Compactions)
+            {
+                if (row.IsUnknown)
+                {
+                    unknown++;
+                    continue;
+                }
+                input += row.InputTokens;
+                output += row.OutputTokens;
+            }
+            var head = $"压缩合计：{Compactions.Count} 条 · {input} → {output} token";
+            return unknown > 0
+                ? head + $"；其中 {unknown} 条身份未知，未计入合计"
+                : head;
+        }
+    }
+
+    internal void ApplyCompactionRowForTests(string reason, ulong items, ulong input, ulong output, string identity, ulong? cached)
+    {
+        Compactions.Add(new CompactionRowViewModel(reason, items, input, output, identity, cached, null, null, 1, 0));
+        Raise(nameof(HasCompactions));
+        Raise(nameof(CompactionTotalText));
     }
 
     private string _maintenanceReportText = "维护报告：还没有收到（宿主未上报维护 pass）。";

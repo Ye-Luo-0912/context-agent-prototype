@@ -263,6 +263,20 @@ $mutations = @(
         期望失败 = '压缩记录-次数与折算'
     }
     [pscustomobject]@{
+        名称 = '压缩合计含未知'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '                if (row.IsUnknown)
+                {
+                    unknown++;
+                    continue;
+                }'
+        改成 = '                if (row.IsUnknown)
+                {
+                    unknown++;
+                }'
+        期望失败 = '压缩列表-身份与合计'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'
