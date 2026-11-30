@@ -112,10 +112,12 @@ class Probe:
     bad_answer: str | None = None
     clip_child: bool = False
     compact_witness: bool = False
+    missing_case: str | None = None
 
 
 PROBES = (
     Probe("window-8000", 8000),
+    Probe("window-8000-missing", 8000, missing_case="cedar_paid"),
     Probe("window-11000", 11000),
     Probe("window-6900", 6900, may_omit_review=True),
     Probe("decision-exhausted", 11000, decisions=10),
@@ -373,6 +375,18 @@ def check_delivery(probe, fixture, result, events, packets, child_sources):
                 and stop["reason"]["class"] == "model_output_limit"
                 and stop["reason"]["usage_covers_dispatch"], "child output-limit stop does not prove settlement")
         require(result["roles"]["counts"]["child"] == 3, "settled output limit retried child work")
+    elif probe.missing_case:
+        require(compact_review_packets, "no compact packet for the missing case")
+        note = compact_review_packets[0]
+        require(note["case_id"] == probe.missing_case and note["prior_draft"] is None,
+                "the missing case was assigned an unrelated draft")
+        missing = note["missing_case"]
+        require(json.loads(missing["original_input_json"]) == list(fixture.scenarios[probe.missing_case]),
+                "the missing case lost its own positional arguments")
+        entry = fixture.entry.split(":", 1)[0]
+        require(missing["entry_path"] == entry and set(note["source_windows"]) == {entry},
+                "the missing case did not carry the verified entry window")
+        result["compact_review_packets"] = compact_review_packets
     elif probe.name == "window-8000":
         require(compact_handoffs >= 1, "narrow window did not use the compact child handoff")
         require(compact_review_packets, "narrow window did not send a compact review")
@@ -405,6 +419,13 @@ async def run_probe(binary, directory, probe):
     child_sources = {action[1]["path"]: original_sources[action[1]["path"]]
                      for lane, action, _ in plan if lane == "child" and action}
     plan[2] = ("child", None, REPORT_TEXT)
+    if probe.missing_case:
+        prior = json.loads(fixture.sample_answer())
+        prior["cases"] = [row for row in prior["cases"] if row["id"] != probe.missing_case]
+        for _, action, _ in plan:
+            if action and "final_answer" in action[1]:
+                action[1]["final_answer"] = json.dumps(prior)
+                break
     if probe.bad_trace:
         plan[-2:] = [
             ("parent", None, held_out_answer(probe.bad_answer or probe.bad_trace)),

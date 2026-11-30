@@ -29,6 +29,7 @@ const MAX_DISTINCT_SOURCES: usize = 24;
 const MAX_PROJECTED_FINDINGS: usize = 16;
 const MAX_FULL_REVIEW_DRAFT_BYTES: usize = 8 * 1024;
 const MAX_COMPACT_DRAFT_ROW_BYTES: usize = 320;
+const MAX_COMPACT_INPUT_BYTES: usize = 320;
 const MAX_COMPACT_SOURCE_PATHS: usize = 2;
 const MAX_COMPACT_RANGES_PER_PATH: usize = 2;
 const SOURCE_CHECK_TIMEOUT: Duration = Duration::from_secs(2);
@@ -115,6 +116,13 @@ enum SourceStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+struct MissingCase {
+    id: String,
+    input_json: Option<String>,
+    entry_path: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ScenarioVerification {
     expected_ids: BTreeSet<String>,
     findings: Vec<Finding>,
@@ -123,6 +131,7 @@ pub(crate) struct ScenarioVerification {
     record_requested: bool,
     source_windows: BTreeMap<String, Vec<(u32, u32)>>,
     draft: Option<Value>,
+    missing_case: Option<MissingCase>,
     arithmetic_needed: bool,
 }
 
@@ -312,6 +321,24 @@ impl ScenarioRequest {
         if let Some(rows) = &rows {
             self.inspect_rows(rows, &mut findings, &mut sources);
         }
+        let missing_case = findings.iter().find_map(|finding| {
+            let Finding::MissingId { id } = finding else {
+                return None;
+            };
+            let raw = self.inputs.get(id)?.raw.get();
+            Some(MissingCase {
+                id: id.clone(),
+                input_json: (raw.len() <= MAX_COMPACT_INPUT_BYTES).then(|| raw.to_owned()),
+                entry_path: self.entry.as_ref().map(|entry| entry.path.clone()),
+            })
+        });
+        if let Some(path) = missing_case
+            .as_ref()
+            .and_then(|case| case.entry_path.as_ref())
+            && sources.len() < MAX_DISTINCT_SOURCES
+        {
+            sources.insert(path.clone());
+        }
         let observed = observed_reads(steps, &sources);
         let mut cited_sources = sources
             .into_iter()
@@ -447,6 +474,7 @@ impl ScenarioRequest {
             record_requested: self.record.is_some(),
             source_windows,
             draft,
+            missing_case,
             arithmetic_needed,
         }
     }
@@ -632,11 +660,20 @@ impl ScenarioVerification {
             .iter()
             .filter_map(|finding| finding["id"].as_str())
             .find(|id| self.expected_ids.contains(*id));
+        let missing = self
+            .missing_case
+            .as_ref()
+            .filter(|case| Some(case.id.as_str()) == affected);
         let row = self.draft.as_ref().and_then(|draft| {
             let rows = draft["cases"].as_array()?;
-            affected
-                .and_then(|id| rows.iter().find(|row| row["id"].as_str() == Some(id)))
-                .or_else(|| rows.first())
+            match affected {
+                Some(id) => rows.iter().find(|row| row["id"].as_str() == Some(id)),
+                None => rows.iter().find(|row| {
+                    row["id"]
+                        .as_str()
+                        .is_some_and(|id| self.expected_ids.contains(id))
+                }),
+            }
         });
         let cited = row
             .into_iter()
@@ -644,11 +681,19 @@ impl ScenarioVerification {
             .filter_map(Value::as_str);
         let findings_paths = findings
             .iter()
+            .filter(|finding| missing.is_none() || finding["id"].as_str() == affected)
             .filter_map(|finding| finding["path"].as_str());
+        let entry = missing.and_then(|case| case.entry_path.as_deref());
+        let fallback_sources = self
+            .source_windows
+            .keys()
+            .map(String::as_str)
+            .filter(|_| missing.is_none());
         let mut paths = BTreeSet::new();
         let source_windows = findings_paths
+            .chain(entry)
             .chain(cited)
-            .chain(self.source_windows.keys().map(String::as_str))
+            .chain(fallback_sources)
             .filter_map(|path| {
                 let ranges = self.source_windows.get(path)?;
                 (paths.insert(path) && !ranges.is_empty()).then(|| {
@@ -660,18 +705,29 @@ impl ScenarioVerification {
             })
             .take(MAX_COMPACT_SOURCE_PATHS)
             .collect::<BTreeMap<_, _>>();
-        let checks = serde_json::json!({
+        let mut checks = serde_json::json!({
             "findings": findings,
             "case_id": affected.or_else(|| row.and_then(|row| row["id"].as_str())),
             "prior_draft": row.filter(|row| row.to_string().len() <= MAX_COMPACT_DRAFT_ROW_BYTES),
             "source_windows": source_windows,
         });
+        if let Some(missing) = missing {
+            checks["missing_case"] = serde_json::json!({
+                "original_input_json": missing.input_json,
+                "entry_path": missing.entry_path,
+            });
+        }
         ModelMessage::user(format!(
             "SCENARIO RESULT AND SOURCE REVIEW\n\
              Recompute all original cases. Return JSON cases and private review keyed by case ID. \
              Each review has branch and lines ([path,start,end], inclusive) for every cited source. \
              Use source_windows or reread needed ranges. prior_draft is one unchecked case.\
-             {integer}{record}\n{checks}",
+             {missing_guide}{integer}{record}\n{checks}",
+            missing_guide = if missing.is_some() {
+                " Add the missing case using missing_case.original_input_json or the original task inputs."
+            } else {
+                ""
+            },
             integer = if self.arithmetic_needed {
                 " For numeric results include exact original input, steps [name,op,[operands],integer], \
                  and fields (result pointer to i:/pointer or s:name). Exact i64 only. \
