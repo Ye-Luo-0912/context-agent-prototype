@@ -327,6 +327,11 @@ async def run_case(binary, output, cut):
                 if (reply["ok"] or recovery["phase"] != "usage_pending"
                         or len(fixture.requests) != before["physical_requests"]):
                     raise AssertionError("unknown usage failed to fence automatic continuation")
+                await reopened.send("renew-budget", "renew_work_window", task_id=task,
+                                    expected_deadline_ms=deadline)
+                renewal = await reopened.reply("renew-budget")
+                if renewal["ok"] or len(fixture.requests) != before["physical_requests"]:
+                    raise AssertionError("renewal bypassed unconfirmed dispatch accounting")
                 saved_budget = None
             else:
                 if not reply["ok"] or reply["value"]["task_id"] != task or recovery["phase"] != "usage_accounted":

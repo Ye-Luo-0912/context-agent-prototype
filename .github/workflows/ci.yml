@@ -108,12 +108,19 @@ jobs:
         run: python -B scripts/scenario_contract_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/scenario-contract-native"
       - name: Native Node comparison and signed zero receipts
         run: python -B scripts/comparison_same_input_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/same-input-native"
+      - name: Native Node comparison under inherited Windows Modify access
+        if: runner.os == 'Windows'
+        run: python -B scripts/comparison_same_input_native.py --binary "target/debug/agent-session.exe" --output "${{ runner.temp }}/same-inherited" --windows-inherited-modify
       - name: Native scenario review and handoff regressions
         run: python -B scripts/scenario_review_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/scenario-review-native"
       - name: Public scenario delivery and reopen regressions
         run: python -B scripts/scenario_public_delivery.py --session "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --host "target/debug/agent-host${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/scenario-public-delivery"
       - name: Scenario review crash boundaries
         run: python -B scripts/scenario_review_crash.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/scenario-review-crash"
+      - name: Native research and work window recovery
+        run: python -B scripts/long_work_recovery_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/work-recovery"
+      - name: Native validation milestone review
+        run: python -B scripts/milestone_review_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/milestones"
 
   test:
     name: test (${{ matrix.os }}, part ${{ matrix.part }})

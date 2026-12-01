@@ -114,6 +114,7 @@ class Probe:
     compact_witness: bool = False
     missing_case: str | None = None
     child_limit: bool = False
+    last_child_read: bool = False
     mixed_budget: bool = False
 
 
@@ -126,6 +127,7 @@ PROBES = (
     Probe("stale-child-source", 11000, change_child_source=True),
     Probe("partial-output-limit", 11000, clip_child=True),
     Probe("partial-child-decision-limit", 16000, child_limit=True),
+    Probe("last-child-read", 16000, child_limit=True, last_child_read=True),
     Probe("review-budget-after-dispatch", 7205, mixed_budget=True),
     Probe("held-out-arithmetic", 16000, bad_trace="incorrect_arithmetic"),
     Probe("held-out-source-lines", 16000, bad_trace="unconfirmed_source_range"),
@@ -405,6 +407,10 @@ def check_delivery(probe, fixture, result, events, packets, child_sources):
         require(result["roles"]["counts"]["child"] == 5 and all(
             packet["decision_limit_handoff"] for packet in packets if packet["handoff"]
         ), "partial coverage changed the child budget or overstated its findings")
+        if probe.last_child_read:
+            require(all(packet["handoff_sources"] == sorted(child_sources)
+                        for packet in packets if packet["handoff"]),
+                    "the final authorized source read was not included in the partial handoff")
         from product_learning_research import decision_limit_observation
         child_operations = {row["native_operation_id"] for row in rows if row["role"] == "child"}
         fact = decision_limit_observation([row["event"] for row in events], rows, child_operations)
@@ -460,7 +466,8 @@ async def run_probe(binary, directory, probe):
     plan[2] = ("child", None, REPORT_TEXT)
     if probe.child_limit:
         first, second = plan[:2]
-        plan[:3] = [first, second, first, second, first]
+        plan[:3] = ([first, first, first, first, second] if probe.last_child_read
+                    else [first, second, first, second, first])
     if probe.mixed_budget:
         public_draft = json.loads(fixture.sample_answer())
         public_draft["cases"][0]["result"]["draft_amount"] = 10

@@ -46,9 +46,20 @@ pub struct AutonomousRunBudget {
     pub deadline_ms: u64,
     pub observed_at_ms: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) previous_work_window: Option<PreviousWorkWindow>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stop_reason: Option<AutonomousStopReason>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub durable_receipt: Option<AutonomousBudgetReceipt>,
+}
+
+/// One explicit operator renewal can land just ahead of its checkpoint.
+/// Keep the immediate predecessor so recovery can link that exact window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PreviousWorkWindow {
+    pub(crate) started_at_ms: u64,
+    pub(crate) deadline_ms: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -191,6 +202,11 @@ impl AutonomousRunBudget {
             || usize::from(self.transport_recoveries_used) > self.decisions_used
             || !(100..=86_400_000).contains(&self.deadline_ms.saturating_sub(self.started_at_ms))
             || self.observed_at_ms < self.started_at_ms
+            || self.previous_work_window.is_some_and(|prior| {
+                prior.deadline_ms > self.started_at_ms
+                    || prior.deadline_ms.saturating_sub(prior.started_at_ms)
+                        != self.deadline_ms - self.started_at_ms
+            })
         {
             return Err("invalid autonomous execution budget observation".into());
         }
@@ -222,6 +238,7 @@ mod closeout_tests {
             started_at_ms: 100,
             deadline_ms: 60_100,
             observed_at_ms: 100,
+            previous_work_window: None,
             stop_reason: None,
             durable_receipt: None,
         };
@@ -278,6 +295,7 @@ mod closeout_tests {
             started_at_ms: 100,
             deadline_ms: 1100,
             observed_at_ms: 100,
+            previous_work_window: None,
             stop_reason: None,
             durable_receipt: None,
         };

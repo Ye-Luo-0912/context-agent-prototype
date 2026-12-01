@@ -169,6 +169,16 @@ impl RuntimeActor {
                 let result = self.configure_autonomous_execution(policy, false);
                 let _ = reply.send(result);
             }
+            RuntimeCommand::RenewAutonomousWorkWindow {
+                task_id,
+                expected_deadline_ms,
+                reply,
+            } => {
+                let result =
+                    Box::pin(self.renew_autonomous_work_window(task_id, expected_deadline_ms))
+                        .await;
+                let _ = reply.send(result);
+            }
             RuntimeCommand::EnableAutonomousVerifiedCompletion { policy, reply } => {
                 let result = self.configure_autonomous_execution(policy, true);
                 let _ = reply.send(result);

@@ -78,6 +78,8 @@ pub enum CheckpointDebtReason {
     CommittedAutonomousTurn,
     /// Anchor the fully booked draft before admitting an internal review.
     ScenarioReviewScheduled,
+    ResearchHandoffPrepared,
+    AutonomousWorkWindow,
 }
 
 impl CheckpointDebtReason {
@@ -97,6 +99,8 @@ impl CheckpointDebtReason {
             Self::FailedTurnYield => "failed_turn_yield",
             Self::CommittedAutonomousTurn => "committed_autonomous_turn",
             Self::ScenarioReviewScheduled => "scenario_review_scheduled",
+            Self::ResearchHandoffPrepared => "research_handoff_prepared",
+            Self::AutonomousWorkWindow => "autonomous_work_window",
         }
     }
 }

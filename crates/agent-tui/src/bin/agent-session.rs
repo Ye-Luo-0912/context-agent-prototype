@@ -408,6 +408,10 @@ enum Command {
     Continue {
         task_id: TaskId,
     },
+    RenewWorkWindow {
+        task_id: TaskId,
+        expected_deadline_ms: u64,
+    },
     Cancel {
         task_id: TaskId,
         #[serde(default)]
@@ -672,6 +676,15 @@ async fn dispatch(
                 Ok(json!({"status":"commit_in_progress","task_id":task_id,"turn_id":turn_id}))
             }
         },
+        Command::RenewWorkWindow {
+            task_id,
+            expected_deadline_ms,
+        } => Ok(serde_json::to_value(
+            runtime
+                .handle()
+                .renew_autonomous_work_window(task_id, expected_deadline_ms)
+                .await?,
+        )?),
         Command::Status {} => Ok(status_value(&runtime.handle().status_snapshot().await?)),
         Command::Approvals {} => {
             let (broker, _) =

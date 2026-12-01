@@ -855,7 +855,8 @@ impl ExecutionState {
         self.validation_check_observations.push(row);
     }
 
-    pub(crate) fn project_validation_checks(
+    /// Read-only view of checkpointed verifier observations and their proposed scopes.
+    pub fn project_validation_checks(
         &self,
         checks: &[ValidationCheckProposal],
     ) -> Vec<ValidationCheckView> {

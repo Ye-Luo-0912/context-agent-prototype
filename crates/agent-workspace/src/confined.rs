@@ -150,6 +150,45 @@ impl ConfinedDir {
         Ok(file)
     }
 
+    /// Observe a previously identified workspace file without opening runtime state.
+    pub fn file_revision(&self, relative: &Path) -> io::Result<agent_contracts::ContentDigest> {
+        use std::path::Component;
+
+        let parts: Vec<_> = relative.components().collect();
+        let (last, parents) = parts.split_last().ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidInput, "expected a workspace file")
+        })?;
+        let normal = |part| match part {
+            Component::Normal(name) => Ok(name),
+            _ => Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected a relative file",
+            )),
+        };
+        let mut directory = None;
+        for part in parents {
+            let name = normal(*part)?;
+            directory = Some(directory.as_ref().unwrap_or(self).child_directory(name)?);
+        }
+        let mut file = directory
+            .as_ref()
+            .unwrap_or(self)
+            .child_file(normal(*last)?)?;
+        let before = file.metadata()?;
+        let (len, revision) =
+            super::bounded_open_file_revision(&mut file, super::MAX_MUTATION_BYTES)?;
+        let after = file.metadata()?;
+        if before.len() != len
+            || before.len() != after.len()
+            || before.modified()? != after.modified()?
+        {
+            return Err(io::Error::other(
+                "workspace file changed while observing its revision",
+            ));
+        }
+        Ok(revision)
+    }
+
     /// Create or open an ordinary state subdirectory.
     pub fn state_directory(&self, name: &OsStr) -> io::Result<Self> {
         require_child_name(name)?;

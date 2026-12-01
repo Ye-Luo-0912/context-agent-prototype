@@ -402,7 +402,7 @@ def adversarial_answer(case):
 
 
 def native_review_confirmed(events, attempts, task_id, turn_id):
-    """Bind the final review decision to this turn and its actual parent requests."""
+    """Legacy metric name for a review round delivered to and concluded by the parent."""
     if not task_id or not turn_id:
         return False
     current = [row["event"] for row in events if row["event"].get("turn_id") == turn_id]
@@ -414,6 +414,14 @@ def native_review_confirmed(events, attempts, task_id, turn_id):
     on_wire = {attempt["native_operation_id"] for attempt in attempts
                if attempt["role"] == "parent" and attempt.get("scenario_review_on_wire") is True}
     return stops == ["model_ready_for_review"] and bool(delivered) and delivered == on_wire
+
+
+def scenario_review_scope(events, turn_id):
+    if turn_id is None:
+        return None
+    return next((event["outcome"]["status"] for row in reversed(events)
+                 if (event := row["event"])["type"] == "scenario_review_finished"
+                 and event.get("turn_id") == turn_id), None)
 
 
 def reviewed_fixture_answer(fixture):
@@ -698,8 +706,10 @@ async def run_arm(binary, case, frozen_case, directory, identity, mode, arm, ret
         result["research_stopped"] = [row["event"] for row in events if row["event"]["type"] == "research_stopped"]
         result["scenario_review_requests"] = sum(row.get("scenario_review_on_wire") is True
                                                  for row in roles["attempts"] if row["role"] == "parent")
-        result["native_review_confirmed"] = native_review_confirmed(
-            events, roles["attempts"], review.get("task_id"), (review.get("answer") or {}).get("turn_id"))
+        turn_id = (review.get("answer") or {}).get("turn_id")
+        result["review_delivery_confirmed"] = native_review_confirmed(
+            events, roles["attempts"], review.get("task_id"), turn_id)
+        result["scenario_review_scope"] = scenario_review_scope(events, turn_id)
     if packets is not None:
         result["loopback_passed"] = loopback_ok(arm, result, packets, scripted_request_plan(case, arm, retest),
                                                 case if retest else None)
@@ -735,7 +745,7 @@ def loopback_ok(arm, result, packets, plan, case=None):
         proposal, *reviews = answer_packets
         rejected = sha256(adversarial_answer(case)[0].encode()).hexdigest()
         corrected = sha256(reviewed_fixture_answer(case).encode()).hexdigest()
-        if (not result["native_review_confirmed"] or result["research_stopped"]
+        if (not result["review_delivery_confirmed"] or result["research_stopped"]
                 or any(packet["scenario_review_system"] for packet in packets)
                 or any(packet["scenario_review_user"] for packet in packets[:proposal["round"]])
                 or proposal["scripted_answer_sha256"] != rejected

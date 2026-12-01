@@ -332,6 +332,13 @@ pub enum RuntimeEvent {
         decision_limit: usize,
     },
     /// A run/turn stop, separate from durable TaskCompleted and Core recovery.
+    AutonomousWorkWindowAuthorized {
+        task_id: TaskId,
+        previous_deadline_ms: u64,
+        deadline_ms: u64,
+        decisions_used: usize,
+        decision_limit: usize,
+    },
     AutonomousExecutionStopped {
         task_id: TaskId,
         turn_id: TurnId,

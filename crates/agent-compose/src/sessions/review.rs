@@ -1,6 +1,7 @@
 //! A read model over a verified named checkpoint and its covered event lineage.
 mod failure_export;
 mod failure_history;
+mod validation_milestones;
 
 pub use failure_export::{FailureExport, export_failure};
 pub use failure_history::{FailureHistoryPage, read_failure_history};
@@ -255,6 +256,8 @@ pub struct SessionReview {
     unconfirmed_checks: usize,
     recipes_without_receipt_in_view: Vec<String>,
     open_items_from_task: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    validation_milestones: Vec<validation_milestones::Milestone>,
 }
 
 pub async fn read(
@@ -288,6 +291,7 @@ pub async fn read(
     let effect_debt = !checkpoint.unresolved_ack_debts.is_empty();
     tokio::task::spawn_blocking(move || {
         let instruction = read_instruction(&state, &task);
+        let validation_milestones = validation_milestones::project(&workspace, &task);
         let mut projected = ReviewRows::default();
         let (segments, history) = trace_lineage(&state, position);
         let failed_turns = segments
@@ -511,6 +515,7 @@ pub async fn read(
             unconfirmed_checks: projected.unconfirmed_checks,
             recipes_without_receipt_in_view,
             open_items_from_task: task.anchor.open_loops,
+            validation_milestones,
         }
     })
     .await
@@ -1482,6 +1487,26 @@ impl SessionReview {
         }
         if let Some(source) = self.workspace_source_digest {
             let _ = writeln!(out, "Current workspace source  sha256:{source}");
+        }
+        if !self.validation_milestones.is_empty() {
+            out.push_str("Validation milestones (recorded observations)\n");
+            for milestone in &self.validation_milestones {
+                let _ = writeln!(
+                    out,
+                    "  {}  {}  sources={}  followup={}  dependencies={}",
+                    milestone.id,
+                    milestone.requirement,
+                    milestone
+                        .sources_match
+                        .map_or("unconfirmed", |matches| if matches {
+                            "match"
+                        } else {
+                            "changed"
+                        }),
+                    milestone.followup.unwrap_or("none reported"),
+                    milestone.dependencies_to_review.join(","),
+                );
+            }
         }
         let _ = writeln!(out, "Continuation  {}", self.continuation.reason);
         if let Some(checkpoint) = &self.continuation.checkpoint_budget {

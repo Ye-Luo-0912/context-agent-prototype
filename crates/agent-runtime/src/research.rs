@@ -7,7 +7,7 @@ use agent_contracts::{
     TurnFrameStep,
 };
 use agent_workspace::Workspace;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
@@ -31,6 +31,7 @@ const MAX_BATCH_CALLS: usize = 4;
 const MAX_READ_BATCHES: usize = 12;
 const MAX_TOOL_CALL_BYTES: usize = 1_024;
 const MAX_REPORT_BYTES: usize = 6_144;
+pub(crate) const MAX_REPORT_CHARS: usize = 3_600;
 const MAX_COMPACT_COVERAGE_BYTES: usize = 640;
 const DYNAMIC_CONTEXT_ITEMS: usize = 6;
 const DYNAMIC_CONTEXT_TOKENS: usize = 1_400;
@@ -44,7 +45,8 @@ const POLICY: &str = "READ-ONLY RESEARCH CHILD\n\
     Return concrete findings with workspace-relative path and line citations, \
     together with missing evidence and questions you could not resolve.";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ResearchMode {
     Sequential,
     Dynamic,
@@ -102,6 +104,10 @@ impl ResearchConfig {
         self.engine_factory = Some(factory);
         self
     }
+
+    pub(crate) fn mode(&self) -> ResearchMode {
+        self.mode
+    }
 }
 
 pub(crate) struct ResearchHistory {
@@ -112,17 +118,76 @@ pub(crate) struct ResearchHistory {
     coverage: ResearchCoverage,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum ResearchReport {
     Final(String),
     DecisionLimited,
     OutputLimited,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct ResearchCoverage {
     allowed_paths: BTreeSet<String>,
     failed_reads: usize,
     sources: BTreeMap<String, SourceRecord>,
     source_changed: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct RetainedResearchHandoff {
+    pub(crate) directive_revision: u64,
+    pub(crate) instruction_digest: ContentDigest,
+    pub(crate) mode: ResearchMode,
+    pub(crate) coverage: ResearchCoverage,
+    pub(crate) report: ResearchReport,
+}
+
+impl RetainedResearchHandoff {
+    pub(crate) fn is_bounded(&self, directive_revision: u64) -> bool {
+        let paths = &self.coverage.allowed_paths;
+        self.directive_revision == directive_revision
+            && self.coverage.has_reads()
+            && !paths.is_empty()
+            && paths.len() <= MAX_SOURCES
+            && paths.iter().all(|path| valid_source_path(path))
+            && self.coverage.failed_reads <= MAX_READ_BATCHES * MAX_BATCH_CALLS
+            && self
+                .coverage
+                .sources
+                .values()
+                .map(|source| source.windows.len())
+                .sum::<usize>()
+                <= MAX_READ_BATCHES * MAX_BATCH_CALLS
+            && self.coverage.sources.iter().all(|(path, source)| {
+                paths.contains(path)
+                    && !source.windows.is_empty()
+                    && source.windows.iter().all(|window| {
+                        window.start > 0
+                            && window.end >= window.start
+                            && (1..=MAX_PAGE_LINES).contains(&window.lines_requested)
+                            && window.end - window.start < window.lines_requested
+                    })
+            })
+            && match &self.report {
+                ResearchReport::Final(report) => {
+                    !report.trim().is_empty() && report.chars().count() <= MAX_REPORT_CHARS
+                }
+                ResearchReport::DecisionLimited | ResearchReport::OutputLimited => true,
+            }
+    }
+
+    pub(crate) fn matches(
+        &self,
+        config: &ResearchConfig,
+        revision: u64,
+        instruction: &str,
+    ) -> bool {
+        self.is_bounded(revision)
+            && self.instruction_digest == ContentDigest::sha256_bytes(instruction.as_bytes())
+            && self.mode == config.mode
+            && self.coverage.allowed_paths == config.paths
+    }
 }
 
 pub(crate) struct ResearchMessages {
@@ -131,16 +196,18 @@ pub(crate) struct ResearchMessages {
     pub(crate) compact_only: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct SourceRecord {
     revision: ContentDigest,
     windows: BTreeSet<SourceWindow>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 struct SourceWindow {
     start: usize,
     end: usize,
     partial_line: bool,
+    lines_requested: usize,
 }
 
 impl ResearchHistory {
@@ -367,6 +434,27 @@ impl ResearchHistory {
 impl ResearchCoverage {
     pub(crate) fn has_reads(&self) -> bool {
         !self.source_changed && !self.sources.is_empty()
+    }
+
+    pub(crate) async fn reauthorize<F: Future<Output = bool> + Send>(
+        &self,
+        authorize: impl Fn(ToolCall, ToolSpec) -> F + Send + Sync,
+    ) -> bool {
+        for (path, source) in &self.sources {
+            for window in &source.windows {
+                let call = ToolCall {
+                    id: format!("research-resume-{}", agent_contracts::OperationId::new()),
+                    name: READ_TOOL.into(),
+                    arguments: json!({
+                        "path": path, "start_line": window.start, "line_count": window.lines_requested,
+                    }),
+                };
+                if !authorize(call, read_tool_spec()).await {
+                    return false;
+                }
+            }
+        }
+        true
     }
 
     pub(crate) async fn finish(
@@ -627,6 +715,7 @@ fn read_page(
         start,
         end: start - 1,
         partial_line: false,
+        lines_requested: lines,
     };
     let mut next_line = None;
     for (index, line) in source.split_terminator('\n').enumerate().skip(start - 1) {

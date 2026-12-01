@@ -1,16 +1,31 @@
 """Offline native validation of original/current Node receipts and correction."""
 import argparse
 import asyncio
+import csv
 from hashlib import sha256
+import os
 from pathlib import Path
+import subprocess
 
 from product_strategy_trials import repair_trace
 from product_trial import inspect, native_turn, ordinary_project, permits_paths, provider_environment, write_json
 from smoke_project_session import local_model
 
 
-async def run(binary, output):
+def restrict_new_windows_fixture(path):
+    identity = subprocess.check_output(["whoami", "/user", "/fo", "csv", "/nh"], text=True)
+    user_sid = next(csv.reader(identity.splitlines()))[1]
+    subprocess.run(
+        ["icacls", str(path), "/inheritance:r", "/grant:r",
+         f"*{user_sid}:(OI)(CI)M", "*S-1-5-18:(OI)(CI)F"],
+        check=True, capture_output=True,
+    )
+
+
+async def run(binary, output, *, windows_inherited_modify=False):
     output.mkdir(parents=True)
+    if windows_inherited_modify:
+        restrict_new_windows_fixture(output)
     project = output / "project"
     project.mkdir()
     (project / "billing.cjs").write_text(
@@ -54,6 +69,7 @@ async def run(binary, output):
     write_json(output / "review.json", review)
     assert len(measured) == 7, measured
     cases = review["case_checks"]
+    assert cases is not None, [event["output"]["summary"] for event in measured]
     dig = lambda value: sha256(str(value).encode()).hexdigest()
     by_expected = {row["case"]["expected"]: row for row in cases}
     other = by_expected[dig(12)]
@@ -94,5 +110,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--windows-inherited-modify", action="store_true")
     args = parser.parse_args()
-    asyncio.run(run(args.binary.resolve(strict=True), args.output.resolve()))
+    if args.windows_inherited_modify and os.name != "nt":
+        parser.error("--windows-inherited-modify requires Windows")
+    asyncio.run(run(args.binary.resolve(strict=True), args.output.resolve(),
+                    windows_inherited_modify=args.windows_inherited_modify))

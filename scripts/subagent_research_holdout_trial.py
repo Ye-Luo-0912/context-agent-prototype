@@ -131,7 +131,8 @@ def checked_preflight(path, expected_sha, design, design_sha):
             or summary.get("preflight_passed") is not True
             or [{k: row.get(k) for k in keys} for row in rows] != design["schedule"]
             or not all(row.get("loopback_passed") is True and row.get("qualified") is True
-                       and row.get("native_review_confirmed") is True for row in rows)):
+                       and row.get("review_delivery_confirmed", row.get("native_review_confirmed")) is True
+                       for row in rows)):
         raise ValueError("offline rehearsal did not pass the complete frozen matrix")
 
 
@@ -177,7 +178,8 @@ async def execute(binary, path, expected_sha, output, mode, offline, offline_sha
         triad.atomic_json(output / "progress.json", {
             "expected": len(design["schedule"]), "completed": len(rows), "arms": rows,
         })
-        print(f"  qualified={result['qualified']} review={result['native_review_confirmed']} "
+        print(f"  qualified={result['qualified']} review_delivered={result['review_delivery_confirmed']} "
+              f"review_scope={result['scenario_review_scope']} "
               f"seconds={result['seconds']} requests={result['usage']['requests']}", flush=True)
     if triad.digest(binary) != design["binary"]["sha256"] or triad.production_snapshot() != {
         k: v for k, v in design["binary"].items() if k not in {"built_from", "sha256"}

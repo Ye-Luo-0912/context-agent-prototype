@@ -472,9 +472,12 @@ impl RuntimeActor {
         self.capture_resume_safe_point(true).await
     }
 
-    pub(super) async fn checkpoint_scenario_review_boundary(&mut self) -> AgentResult<()> {
+    pub(super) async fn checkpoint_evidence_boundary(
+        &mut self,
+        reason: CheckpointDebtReason,
+    ) -> AgentResult<()> {
         self.await_pending_checkpoint().await?;
-        self.accrue_checkpoint_debt(CheckpointDebtReason::ScenarioReviewScheduled);
+        self.accrue_checkpoint_debt(reason);
         self.capture_resume_safe_point(false).await;
         self.continuation_durability_gate().await
     }

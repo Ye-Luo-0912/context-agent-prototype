@@ -60,7 +60,7 @@ impl Reservation {
             quota,
             _lock: lock,
         };
-        fs::create_dir(reservation.path())?;
+        WindowsVerificationContainer::create_private_staging(&reservation.path())?;
         Ok(reservation)
     }
 
@@ -437,10 +437,17 @@ fn stage(
             "Windows verification cannot stage Runtime private state".into(),
         ));
     }
-    fs::create_dir(target)
-        .and_then(|()| container.grant_staging_access(target, false))
+    fs::create_dir(target).map_err(|error| {
+        AgentError::Io(format!(
+            "create Windows verification staging directory: {error}"
+        ))
+    })?;
+    container
+        .grant_staging_access(target, false)
         .map_err(|error| {
-            AgentError::Io(format!("prepare Windows verification staging: {error}"))
+            AgentError::Io(format!(
+                "grant Windows verification staging access: {error}"
+            ))
         })?;
     let staged = match scope {
         Some(scope) => Workspace::stage_scoped_windows_verification_input(

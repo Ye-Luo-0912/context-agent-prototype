@@ -65,7 +65,7 @@ impl BudgetRecord {
         !receipt.pending_usage
             && !receipt.earlier_usage_unknown
             && observed.durable_receipt.as_ref() == Some(receipt)
-            && self.counters_cover(observed)
+            && (self.counters_cover(observed) || self.renewal_covers(observed))
     }
 
     /// Match the entire spent budget and latest receipt. An unknown latest
@@ -101,6 +101,20 @@ impl BudgetRecord {
             && current.decisions_used >= observed.decisions_used
             && current.reviews_used >= observed.reviews_used
             && current.transport_recoveries_used >= observed.transport_recoveries_used
+    }
+
+    fn renewal_covers(&self, observed: &AutonomousRunBudget) -> bool {
+        let current = &self.budget;
+        current.previous_work_window.is_some_and(|previous| {
+            previous.started_at_ms == observed.started_at_ms
+                && previous.deadline_ms == observed.deadline_ms
+        }) && current.owner_run_id == observed.owner_run_id
+            && current.decision_limit == observed.decision_limit
+            && current.review_limit == observed.review_limit
+            && current.observed_at_ms >= observed.observed_at_ms
+            && current.decisions_used == observed.decisions_used
+            && current.reviews_used == observed.reviews_used
+            && current.transport_recoveries_used == observed.transport_recoveries_used
     }
 
     /// Look back one dispatch only when it was admitted from this exact
@@ -270,8 +284,8 @@ pub async fn inspect_durable_budget(
             .is_some_and(|(_, origin)| origin.run_id == run_id);
         if record.binding.journal != journal_id
             || record.binding.provider_profile != profile
-            || !record.counters_cover(&observed)
-            || !(exact_receipt || next_dispatch)
+            || !(record.covers(&observed)
+                || record.counters_cover(&observed) && (exact_receipt || next_dispatch))
         {
             return Readback::CheckpointMismatch;
         }
@@ -323,6 +337,7 @@ mod tests {
                 started_at_ms: 1_000,
                 deadline_ms: 61_000,
                 observed_at_ms: 1_100,
+                previous_work_window: None,
                 stop_reason: None,
                 durable_receipt: Some(AutonomousBudgetReceipt {
                     last_dispatch: Some(OperationId::new()),

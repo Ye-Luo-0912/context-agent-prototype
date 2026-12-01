@@ -220,6 +220,10 @@ pub struct ExecutionState {
     /// materializes a body after checking the current file revision.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carried_reads: Vec<super::body_cache::CarriedReadBody>,
+    /// A bounded advisory child report bound to the current directive and
+    /// exact source revisions. It is reauthorized before reuse.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) research_handoff: Option<Box<crate::research::RetainedResearchHandoff>>,
     /// Observation only: live autonomous admission requires the owning
     /// Actor's monotonic budget record and explicit host opt-in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1137,6 +1141,7 @@ impl ExecutionState {
     pub(crate) fn on_user_directions_changed(&mut self) {
         self.repair_focus = None;
         self.directive_revision = self.directive_revision.saturating_add(1);
+        self.research_handoff = None;
         // A fresh user directive is a new liveness episode. TaskContinuation
         // deliberately bypasses this method and therefore preserves an
         // in-flight repair across checkpoint/restore.
@@ -3948,6 +3953,13 @@ pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), Str
         return Err("comparison history exceeds its bounds".into());
     }
     state.task_notes.validate(None)?;
+    if state
+        .research_handoff
+        .as_ref()
+        .is_some_and(|handoff| !handoff.is_bounded(state.directive_revision))
+    {
+        return Err("invalid retained research handoff".into());
+    }
     if state.next_action_basis.as_ref().is_some_and(|basis| {
         basis.verifier.as_ref().is_some_and(|(id, _)| {
             id.is_empty() || id.chars().count() > agent_contracts::MAX_TASK_ANCHOR_ITEM_CHARS

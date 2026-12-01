@@ -1,10 +1,15 @@
 use super::*;
-use crate::research::{ResearchCoverage, ResearchHistory, ResearchMessages, ResearchReport};
-use agent_contracts::{CumulativeBudgetState, ModelResponseState, ModelUsage, ResearchStopReason};
+use crate::research::{
+    MAX_REPORT_CHARS, ResearchConfig, ResearchCoverage, ResearchHistory, ResearchMessages,
+    ResearchReport, RetainedResearchHandoff,
+};
+use agent_contracts::{
+    ContentDigest, CumulativeBudgetState, InputKind, ModelResponseState, ModelUsage,
+    ResearchStopReason,
+};
 
 const MAX_CHILD_DECISIONS: usize = 5;
 const MAX_CHILD_OUTPUT_TOKENS: usize = 768;
-const MAX_REPORT_CHARS: usize = 3600;
 const LOCAL_WORK_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Default)]
@@ -60,6 +65,10 @@ impl RuntimeActor {
         if turn.research.closed {
             return false;
         }
+        if Box::pin(self.restore_research_handoff(&config)).await {
+            return false;
+        }
+        let turn = self.state.turn.as_ref().expect("research turn is active");
         let transport = self.services.model_transport();
         let capabilities = transport.capabilities();
         let output_cap = capabilities.max_output_tokens.min(MAX_CHILD_OUTPUT_TOKENS);
@@ -150,6 +159,102 @@ impl RuntimeActor {
         true
     }
 
+    async fn restore_research_handoff(&mut self, config: &ResearchConfig) -> bool {
+        let deadline = self.research_local_deadline();
+        let Some(turn) = self.state.turn.as_mut() else {
+            return false;
+        };
+        // A fresh user input always gets its own independent investigation.
+        if turn.research.history.is_some()
+            || !turn
+                .applied_input
+                .as_ref()
+                .is_some_and(|input| input.kind == InputKind::TaskContinuation)
+        {
+            return false;
+        }
+        let Some(retained) = turn.execution.research_handoff.take() else {
+            return false;
+        };
+        if !retained.matches(
+            config,
+            turn.execution.directive_revision,
+            &turn.turn_frame.user_message,
+        ) {
+            return false;
+        }
+        let Some(workspace) = self.services.research_workspace() else {
+            return false;
+        };
+        let workspace = workspace.clone();
+        let core = self.core.clone();
+        let cancel = CancellationToken::new();
+        let authorized = retained.coverage.reauthorize(|call, spec| {
+            let core = core.clone();
+            let cancel = cancel.clone();
+            async move {
+                matches!(
+                    core.authorize(&call, &spec, &cancel).await,
+                    ApprovalVerdict::Allowed
+                ) && !cancel.is_cancelled()
+            }
+        });
+        let reusable = tokio::time::timeout_at(deadline, async {
+            authorized.await
+                && retained
+                    .coverage
+                    .finish(&workspace, &retained.report)
+                    .await
+                    .is_ok()
+        })
+        .await
+            == Ok(true);
+        cancel.cancel();
+        if reusable {
+            turn.research.closed = true;
+            turn.research.handoff = Some(ResearchHandoff {
+                coverage: retained.coverage.clone(),
+                report: retained.report.clone(),
+            });
+            turn.execution.research_handoff = Some(retained);
+        }
+        reusable
+    }
+
+    pub(super) async fn retain_selected_research_handoff(&mut self) -> AgentResult<()> {
+        if self.checkpoint_store().is_none() {
+            return Ok(());
+        }
+        let Some(turn) = self.state.turn.as_mut() else {
+            return Ok(());
+        };
+        if turn.execution.research_handoff.is_some() {
+            return Ok(());
+        }
+        let (Some(handoff), Some(config)) = (&turn.research.handoff, self.services.research())
+        else {
+            return Ok(());
+        };
+        let directive_revision = turn.execution.directive_revision;
+        let retained = RetainedResearchHandoff {
+            directive_revision,
+            instruction_digest: ContentDigest::sha256_bytes(
+                turn.turn_frame.user_message.as_bytes(),
+            ),
+            mode: config.mode(),
+            coverage: handoff.coverage.clone(),
+            report: handoff.report.clone(),
+        };
+        if retained.is_bounded(directive_revision) {
+            turn.execution.research_handoff = Some(Box::new(retained));
+            self.checkpoint_evidence_boundary(
+                crate::checkpoint::CheckpointDebtReason::ResearchHandoffPrepared,
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
     pub(super) fn is_research_operation(&self, operation_id: OperationId) -> bool {
         self.state
             .turn
@@ -190,6 +295,7 @@ impl RuntimeActor {
         let Some(turn) = self.state.turn.as_mut() else {
             return;
         };
+        turn.execution.research_handoff = None;
         let research = &mut turn.research;
         let event = RuntimeEvent::ResearchStopped {
             task_id: self.state.task_id,
@@ -259,11 +365,7 @@ impl RuntimeActor {
             }
             return;
         }
-        if research.decisions >= MAX_CHILD_DECISIONS {
-            self.stop_research(ResearchStopReason::ChildDecisionLimit)
-                .await;
-            return;
-        }
+        let last_decision = research.decisions >= MAX_CHILD_DECISIONS;
         let Some(history) = research.history.as_mut() else {
             self.stop_research(ResearchStopReason::InvalidResearchInput)
                 .await;
@@ -295,6 +397,10 @@ impl RuntimeActor {
         .await;
         cancel.cancel();
         match read {
+            Ok(Ok(())) if last_decision => {
+                self.stop_research(ResearchStopReason::ChildDecisionLimit)
+                    .await;
+            }
             Ok(Ok(())) => {}
             Ok(Err(reason)) => self.stop_research(reason).await,
             Err(_) => self.stop_research(ResearchStopReason::ReadTimedOut).await,

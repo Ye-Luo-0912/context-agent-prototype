@@ -2874,6 +2874,15 @@ impl RuntimeActor {
             return;
         }
         if matches!(
+            research_kind,
+            Some(ReviewInputDelivery::Full | ReviewInputDelivery::Compact)
+        ) && let Err(error) = Box::pin(self.retain_selected_research_handoff()).await
+        {
+            self.fail_round_preparation("research_handoff_checkpoint", error)
+                .await;
+            return;
+        }
+        if matches!(
             scenario_kind,
             Some(ReviewInputDelivery::Full | ReviewInputDelivery::Compact)
         ) && let Err(error) = Box::pin(self.admit_scenario_review(turn_id, operation_id)).await

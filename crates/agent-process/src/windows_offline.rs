@@ -29,14 +29,14 @@ use windows_sys::Win32::Security::Isolation::{
 use windows_sys::Win32::Security::{
     ACL, CONTAINER_INHERIT_ACE, DACL_SECURITY_INFORMATION, DeriveCapabilitySidsFromName, FreeSid,
     GetLengthSid, GetSecurityDescriptorSacl, GetTokenInformation, LABEL_SECURITY_INFORMATION,
-    OBJECT_INHERIT_ACE, PSECURITY_DESCRIPTOR, PSID, SECURITY_CAPABILITIES, SID_AND_ATTRIBUTES,
-    SetTokenInformation, TOKEN_ADJUST_DEFAULT, TOKEN_MANDATORY_LABEL, TOKEN_QUERY, TOKEN_USER,
-    TokenIntegrityLevel, TokenUser,
+    OBJECT_INHERIT_ACE, PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES, SECURITY_CAPABILITIES,
+    SID_AND_ATTRIBUTES, SetTokenInformation, TOKEN_ADJUST_DEFAULT, TOKEN_MANDATORY_LABEL,
+    TOKEN_QUERY, TOKEN_USER, TokenIntegrityLevel, TokenUser,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    CreateFileW, DELETE, FILE_DELETE_CHILD, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED,
-    FILE_GENERIC_EXECUTE, FILE_GENERIC_READ, FILE_GENERIC_WRITE, OPEN_EXISTING,
-    PIPE_ACCESS_INBOUND,
+    CreateDirectoryW, CreateFileW, DELETE, FILE_DELETE_CHILD, FILE_FLAG_FIRST_PIPE_INSTANCE,
+    FILE_FLAG_OVERLAPPED, FILE_GENERIC_EXECUTE, FILE_GENERIC_READ, FILE_GENERIC_WRITE,
+    OPEN_EXISTING, PIPE_ACCESS_INBOUND,
 };
 use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::JobObjects::{
@@ -77,6 +77,31 @@ pub struct WindowsVerificationContainer {
 }
 
 impl WindowsVerificationContainer {
+    /// Create a private root whose copies inherit the host user's security
+    /// rights even when the session volume grants only inherited Modify.
+    pub fn create_private_staging(path: &Path) -> io::Result<()> {
+        let user = current_user_sid()?;
+        let sddl = wide(OsStr::new(&format!(
+            "D:P(A;OICI;FA;;;{user})(A;OICI;FA;;;SY)"
+        )))?;
+        let mut descriptor = LocalMemory::default();
+        check(unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                sddl.as_ptr(),
+                SDDL_REVISION_1,
+                &mut descriptor.0,
+                null_mut(),
+            )
+        })?;
+        let attributes = SECURITY_ATTRIBUTES {
+            nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: descriptor.0,
+            bInheritHandle: 0,
+        };
+        let path = wide(path.as_os_str())?;
+        check(unsafe { CreateDirectoryW(path.as_ptr(), &attributes) })
+    }
+
     pub fn create(identity: uuid::Uuid) -> io::Result<Self> {
         let name = wide(OsStr::new(&windows_verification_profile(identity)))?;
         let mut sid = null_mut();
@@ -325,7 +350,8 @@ impl WindowsVerificationContainer {
                 &mut original.0,
             )
         };
-        check_status(status)?;
+        check_status(status)
+            .map_err(|error| io::Error::other(format!("read staging DACL: {error}")))?;
         let write_access = if writable {
             FILE_GENERIC_WRITE | FILE_DELETE_CHILD | DELETE
         } else {
@@ -358,9 +384,10 @@ impl WindowsVerificationContainer {
                 null(),
             )
         };
-        check_status(result)?;
-        set_staging_integrity(&path, writable)?;
-        Ok(())
+        check_status(result)
+            .map_err(|error| io::Error::other(format!("set staging DACL: {error}")))?;
+        set_staging_integrity(&path, writable)
+            .map_err(|error| io::Error::other(format!("set staging integrity label: {error}")))
     }
 }
 

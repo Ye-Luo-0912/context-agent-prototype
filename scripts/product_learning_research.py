@@ -15,6 +15,7 @@ from subagent_research_trial import (
     reject_duplicate_keys,
     role_attribution,
     schedule,
+    scenario_review_scope,
     score_native_delivery,
     wire_markers,
 )
@@ -314,11 +315,15 @@ def arm_incidents(root, arm, row, case, spec, receipts, design, incident):
         event["type"] == "autonomous_execution_stopped" and event["reason"] == "cumulative_budget"
         for event in current
     )
-    review_status = native_review_confirmed(events, roles["attempts"], row["task_id"],
-                                           (review.get("answer") or {}).get("turn_id"))
-    if "native_review_confirmed" in row and row["native_review_confirmed"] is not review_status:
-        raise ValueError("research archive review status differs from the native turn and wire")
-    stage, review_terminals, review_rounds = review_stage(current, roles["attempts"], review_status)
+    answer_turn = (review.get("answer") or {}).get("turn_id")
+    review_delivered = native_review_confirmed(events, roles["attempts"], row["task_id"], answer_turn)
+    for field in ("native_review_confirmed", "review_delivery_confirmed"):
+        if field in row and row[field] is not review_delivered:
+            raise ValueError("research archive review delivery differs from the native turn and wire")
+    if ("scenario_review_scope" in row
+            and row["scenario_review_scope"] != scenario_review_scope(events, answer_turn)):
+        raise ValueError("research archive review scope differs from the native turn")
+    stage, review_terminals, review_rounds = review_stage(current, roles["attempts"], review_delivered)
     if changed:
         add("research_source_changed", "operator", files_changed=len(changed))
     if delivery != "observed" or grade["status"] != "scored":

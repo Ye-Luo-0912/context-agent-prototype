@@ -678,6 +678,7 @@ async fn failed_budget_receipt_does_not_book_the_same_usage_twice() {
             started_at_ms: 1,
             deadline_ms: 60_001,
             observed_at_ms: 2,
+            previous_work_window: None,
             stop_reason: None,
             durable_receipt: Some(crate::autonomy::AutonomousBudgetReceipt {
                 last_dispatch: Some(operation_id),

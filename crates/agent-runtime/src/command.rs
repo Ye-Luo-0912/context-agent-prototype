@@ -50,6 +50,12 @@ pub enum RuntimeCommand {
         resume_with_unknown_usage: Option<TaskId>,
         reply: Reply<AgentResult<()>>,
     },
+    /// Explicit local operator approval of a fresh time window for the same budget.
+    RenewAutonomousWorkWindow {
+        task_id: TaskId,
+        expected_deadline_ms: u64,
+        reply: Reply<AgentResult<crate::autonomy::AutonomousRecoveryView>>,
+    },
     /// Explicit host policy for a fresh Native execution; never model-routable.
     EnableAutonomousExecution {
         policy: crate::AutonomousExecutionPolicy,
@@ -635,6 +641,20 @@ impl RuntimeHandle {
     pub(crate) async fn checkpoint_for_persistence(&self) -> AgentResult<RuntimeCheckpoint> {
         self.call(|reply| RuntimeCommand::Checkpoint {
             for_persistence: true,
+            reply,
+        })
+        .await
+    }
+
+    /// Renew the expired active Task's work window using its observed deadline.
+    pub async fn renew_autonomous_work_window(
+        &self,
+        task_id: TaskId,
+        expected_deadline_ms: u64,
+    ) -> AgentResult<crate::autonomy::AutonomousRecoveryView> {
+        self.call(|reply| RuntimeCommand::RenewAutonomousWorkWindow {
+            task_id,
+            expected_deadline_ms,
             reply,
         })
         .await

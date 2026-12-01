@@ -1869,9 +1869,10 @@ mod tests {
         let main = Arc::new(CountingMain {
             calls: Arc::clone(&main_calls),
         });
+        let work = tempfile::tempdir().unwrap();
         let engine = build_context_engine(
             ContextPolicy::Rolling,
-            std::path::Path::new("unused-by-rolling"),
+            work.path(),
             Some(main),
             Some(Arc::new(FailingMaintenance)),
             &MaintenanceBudget::default(),
@@ -1956,9 +1957,10 @@ mod maintenance_budget_tests {
             ..budget
         };
         assert!(!zero.allows_calls());
+        let work = tempfile::tempdir().unwrap();
         let engine = build_context_engine(
             ContextPolicy::Rolling,
-            std::path::Path::new("unused-by-rolling"),
+            work.path(),
             Some(Arc::new(ZeroBudgetModel)),
             None,
             &zero,

@@ -4,7 +4,7 @@ use super::*;
 use crate::autonomous_budget_store::{self, BudgetBinding, BudgetRecord};
 use crate::autonomy::{
     AutonomousBudgetReceipt, AutonomousRecoveryPhase, AutonomousRecoveryView, AutonomousRunBudget,
-    DispatchOrigin, MAX_AUTONOMOUS_DECISIONS, now_ms,
+    DispatchOrigin, MAX_AUTONOMOUS_DECISIONS, PreviousWorkWindow, now_ms,
 };
 use agent_contracts::{
     AutonomousExecutionView, AutonomousStopReason, ExecutionDispositionKind,
@@ -541,6 +541,93 @@ impl RuntimeActor {
         Ok(())
     }
 
+    pub(super) async fn renew_autonomous_work_window(
+        &mut self,
+        task_id: TaskId,
+        expected_deadline_ms: u64,
+    ) -> AgentResult<AutonomousRecoveryView> {
+        use crate::checkpoint::CheckpointDebtReason::AutonomousWorkWindow;
+
+        self.ensure_idle()?;
+        if self.state.tasks.active() != Some(task_id) {
+            return Err(AgentError::InvalidRequest(
+                "work window requires the active Task identity".into(),
+            ));
+        }
+        self.ensure_autonomous_budget_recovered()?;
+        if !self.state.unresolved_ack_debts.is_empty()
+            || !matches!(
+                self.core.recovery_status(),
+                agent_contracts::AuthorityRecoveryStatus::Ready
+            )
+        {
+            return Err(AgentError::RecoveryRequired(
+                "settle outstanding tool effects before renewing the work window".into(),
+            ));
+        }
+        let Some(mut budget) = self.state.autonomous_budgets.get(&task_id).cloned() else {
+            return Err(AgentError::InvalidRequest(
+                "work window requires a durable autonomous budget".into(),
+            ));
+        };
+        if budget.durable_receipt.is_none() || self.checkpoint_store().is_none() {
+            return Err(AgentError::InvalidRequest(
+                "work window requires a durable autonomous budget and checkpoint".into(),
+            ));
+        }
+        if budget.has_unconfirmed_usage() {
+            return Err(AgentError::RecoveryRequired(
+                "confirm model usage before renewing the work window".into(),
+            ));
+        }
+        if budget
+            .previous_work_window
+            .is_some_and(|previous| previous.deadline_ms == expected_deadline_ms)
+        {
+            self.continuation_durability_gate().await?;
+            return Ok(budget.recovery_view(task_id));
+        }
+        let now = now_ms();
+        if expected_deadline_ms != budget.deadline_ms
+            || now < budget.deadline_ms
+            || now < budget.observed_at_ms
+            || budget.decisions_used >= budget.decision_limit
+        {
+            return Err(AgentError::InvalidRequest(
+                "work window renewal requires the current expired deadline and remaining decisions"
+                    .into(),
+            ));
+        }
+        // Anchor the exact settled receipt before publishing its successor.
+        self.checkpoint_evidence_boundary(AutonomousWorkWindow)
+            .await?;
+        let start = now_ms().max(now);
+        let duration = budget.deadline_ms - budget.started_at_ms;
+        budget.previous_work_window = Some(PreviousWorkWindow {
+            started_at_ms: budget.started_at_ms,
+            deadline_ms: budget.deadline_ms,
+        });
+        budget.started_at_ms = start;
+        budget.deadline_ms = start.saturating_add(duration);
+        budget.observed_at_ms = start;
+        budget.stop_reason = None;
+        self.core
+            .emit_event_durable(RuntimeEvent::AutonomousWorkWindowAuthorized {
+                task_id,
+                previous_deadline_ms: expected_deadline_ms,
+                deadline_ms: budget.deadline_ms,
+                decisions_used: budget.decisions_used,
+                decision_limit: budget.decision_limit,
+            })
+            .await?;
+        let view = budget.recovery_view(task_id);
+        self.install_autonomous_budget(task_id, budget).await?;
+        crate::crash::failpoint("autonomous-window-after-persist");
+        self.checkpoint_evidence_boundary(AutonomousWorkWindow)
+            .await?;
+        Ok(view)
+    }
+
     pub(super) async fn recover_autonomous_budgets(
         &self,
         checkpoint: &RuntimeCheckpoint,
@@ -592,7 +679,9 @@ impl RuntimeActor {
                             )
                             .await
                     {
-                        if record.budget.decisions_used == observed.decisions_used {
+                        if record.budget.decisions_used == observed.decisions_used
+                            && record.budget.deadline_ms == observed.deadline_ms
+                        {
                             record.budget.stop_reason = observed.stop_reason;
                         }
                         if let Some(event) = retained_usage {
@@ -1059,6 +1148,7 @@ impl RuntimeActor {
             started_at_ms: now,
             deadline_ms: now.saturating_add(policy.max_duration_ms),
             observed_at_ms: now,
+            previous_work_window: None,
             stop_reason: None,
             durable_receipt,
         };
@@ -2419,7 +2509,10 @@ impl RuntimeActor {
                 }));
                 let turn_id = turn.turn_id;
                 if self.state.autonomous_budget_journal.is_some()
-                    && let Err(error) = Box::pin(self.checkpoint_scenario_review_boundary()).await
+                    && let Err(error) = Box::pin(self.checkpoint_evidence_boundary(
+                        crate::checkpoint::CheckpointDebtReason::ScenarioReviewScheduled,
+                    ))
+                    .await
                 {
                     self.fail_round_preparation("scenario_review_checkpoint", error)
                         .await;
