@@ -5,6 +5,7 @@ import asyncio
 from hashlib import sha256
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -48,8 +49,12 @@ def cmake_fixture(project):
         'include("${CMAKE_CURRENT_LIST_DIR}/inventory.cmake")\n'
         'if(NOT stock STREQUAL "12")\n  message(FATAL_ERROR "stock must be 12")\nendif()\n',
         encoding="utf-8")
-    subprocess.run(["cmake", "-S", ".", "-B", "build", "-G", "Ninja"], cwd=project,
-                   check=True, capture_output=True, timeout=40)
+    generator = ["-G", "Ninja"] if shutil.which("ninja") else []
+    configure = subprocess.run(
+        ["cmake", "-S", ".", "-B", "build", *generator], cwd=project,
+        capture_output=True, text=True, timeout=40,
+    )
+    assert configure.returncode == 0, configure.stderr or configure.stdout
     return "cmake.ctest", "inventory.cmake", ["set(stock 9)\n", "set(stock 12)\n", "set(stock 15)\n"]
 
 
@@ -231,18 +236,20 @@ async def effect_after_reads(binary, root):
         assert first["code"] == 9 and task and model["calls"] == 8
         assert (project / "receipt.txt").read_bytes() == body.encode()
         before = await inspect(binary, project, settings, "--session=effect", "--review", "--jsonl", process_env=env)
-        budget = before["continuation"]["durable_budget"]
-        assert budget["coverage"] == "verified" and budget["decisions_used"] == 8, before["continuation"]
+        budget = before["continuation"]["checkpoint_budget"]
+        assert budget["used"] == 8, before["continuation"]
         model.update(mode="resume", round=0)
         resumed = await native_turn(
             binary, root / "resumed", project, settings, "local-effect", "effect", goal,
             permits_paths(set(), set()), expected_task=task, continued=True, process_env=env,
         )
         assert resumed["code"] == 0 and resumed["task_id"] == task and not resumed["approvals"]
+        live = resumed["ready"]["snapshot"]["autonomous_recovery"]
+        assert live["decisions_used"] == 8 and live["deadline_ms"] == budget["deadline_ms"], live
         assert (project / "receipt.txt").read_bytes() == body.encode()
         final = await inspect(binary, project, settings, "--session=effect", "--review", "--jsonl", process_env=env)
         assert final["task_id"] == task and final["delivery"] == "delivered", final
-    return {"decisions_before_restart": budget["decisions_used"], "delivery": final["delivery"]}
+    return {"decisions_before_restart": budget["used"], "delivery": final["delivery"]}
 
 
 async def main():

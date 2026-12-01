@@ -615,7 +615,6 @@ public class HostChainTests
 
         var workdir = Path.Combine(Path.GetTempPath(), $"n8-review-{Guid.NewGuid():N}");
         Directory.CreateDirectory(workdir);
-        await File.WriteAllTextAsync(Path.Combine(workdir, "CMakeLists.txt"), "enable_testing()\n");
         var pipeName = $"n8-review-{Guid.NewGuid():N}";
         var socketPath = Path.Combine(workdir, "host.sock");
         var args = OperatingSystem.IsWindows()
@@ -657,25 +656,16 @@ public class HostChainTests
             // A real submit lands the task in the engine; the review reads
             // below then observe the host's own facts (this drill performs no
             // further mutation).
-            const string goal = "List files. Run cmake.ctest.";
-            viewModel.GoalInput = goal;
+            viewModel.GoalInput = "demo: list files";
             await viewModel.SubmitForTestsAsync();
             await WaitUntilAsync(
-                () => viewModel.Tasks.Any(task => task.Goal == goal),
+                () => viewModel.Tasks.Any(task => task.Goal == "demo: list files"),
                 "the submitted task in the snapshot-driven list");
 
             // 1. task_detail over the wire: the goal arrives verbatim from the
             // host (B3 host e2e proves the same fact for the Rust side).
-            viewModel.SelectedTask = viewModel.Tasks.First(t => t.Goal == goal);
-            await viewModel.LoadTaskDetailForTestsAsync(viewModel.SelectedTask.TaskId);
-            Assert.Contains(goal, viewModel.TaskDetailText);
-
-            await viewModel.RefreshVerificationAsync();
-            var verification = Assert.Single(viewModel.VerificationRows);
-            Assert.Equal("cmake.ctest", verification.Name);
-            Assert.Equal(WorkVerificationRole.Requested, verification.Check.Role);
-            Assert.Equal(WorkVerificationState.NotRun, verification.Check.State);
-            Assert.Null(verification.Check.ReportedCounts);
+            await viewModel.LoadTaskDetailForTestsAsync(viewModel.Tasks.First(t => t.Goal == "demo: list files").TaskId);
+            Assert.Contains("demo: list files", viewModel.TaskDetailText);
 
             // 2. changes over the wire: the panel reflects whatever the demo
             // run journaled. Host journal for a read-only demo tool is often

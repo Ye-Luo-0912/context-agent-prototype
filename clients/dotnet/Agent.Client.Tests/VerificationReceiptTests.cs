@@ -1,5 +1,4 @@
 using System.Text.Json;
-using FocusAgent.Desktop.ViewModels;
 using Xunit;
 
 namespace FocusAgent.Client.Tests;
@@ -24,19 +23,21 @@ public sealed class VerificationReceiptTests
         """;
 
     [Fact]
-    public void The_desktop_keeps_zero_executed_and_unconfirmed_source_visible()
+    public void The_client_preserves_zero_executed_and_unconfirmed_source()
     {
         var response = JsonSerializer.Deserialize<WorkTaskVerificationResponse>(Receipt, AgentJson.Options)!;
         response.Validate();
-        var row = new VerificationRow(Assert.Single(response.Checks));
-        Assert.Equal("没有用例实际执行", row.Result);
-        Assert.Equal("源码未核对", row.Source);
-        Assert.Equal("收集 1 · 执行 0 · 跳过 1", row.CountText);
-        Assert.False(row.HasArtifact);
+        var receipt = Assert.Single(response.Checks);
+        Assert.Equal(WorkVerificationState.Failed, receipt.State);
+        Assert.Equal(WorkVerificationSource.Unconfirmed, receipt.Source);
+        Assert.Equal(1u, receipt.ReportedCounts!.Collected);
+        Assert.Equal(0u, receipt.ReportedCounts.Executed);
+        Assert.Equal(1u, receipt.ReportedCounts.Skipped);
+        Assert.Null(receipt.Artifact);
     }
 
     [Fact]
-    public void The_desktop_preserves_required_items_without_a_recipe_observation()
+    public void The_client_preserves_required_items_without_a_recipe_observation()
     {
         var response = JsonSerializer.Deserialize<WorkTaskVerificationResponse>(Receipt, AgentJson.Options)!;
         Assert.Null(response.Criteria);
@@ -50,8 +51,10 @@ public sealed class VerificationReceiptTests
             Criteria = [pending with { Index = 0, State = WorkVerificationState.Current }, pending],
         };
         full.Validate();
-        Assert.Equal("待验收", new VerificationCriterionRow(full.Criteria[1]).Result);
-        Assert.False(new VerificationCriterionRow(full.Criteria[0]).Confirmed);
+        var projected = JsonSerializer.Deserialize<WorkTaskVerificationResponse>(
+            JsonSerializer.Serialize(full, AgentJson.Options), AgentJson.Options)!;
+        Assert.Equal(WorkVerificationState.Pending, projected.Criteria![1].State);
+        Assert.Equal(WorkVerificationSource.Unconfirmed, projected.Criteria[0].Source);
         Assert.Throws<AgentContractViolationException>((full with { Criteria = [pending] }).Validate);
     }
 
