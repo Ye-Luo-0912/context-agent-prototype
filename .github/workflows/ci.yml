@@ -108,9 +108,9 @@ jobs:
         run: python -B scripts/scenario_contract_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/scenario-contract-native"
       - name: Native Node comparison and signed zero receipts
         run: python -B scripts/comparison_same_input_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/same-input-native"
-      - name: Native Node comparison under inherited Windows Modify access
+      - name: Native Node comparison with a deep Windows session under inherited Modify access
         if: runner.os == 'Windows'
-        run: python -B scripts/comparison_same_input_native.py --binary "target/debug/agent-session.exe" --output "${{ runner.temp }}/same-inherited" --windows-inherited-modify
+        run: python -B scripts/comparison_same_input_native.py --binary "target/debug/agent-session.exe" --output "${{ runner.temp }}/same-inherited" --windows-inherited-modify --windows-long-state
       - name: Native scenario review and handoff regressions
         run: python -B scripts/scenario_review_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/scenario-review-native"
       - name: Public scenario delivery and reopen regressions

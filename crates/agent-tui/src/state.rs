@@ -1881,6 +1881,16 @@ impl AppState {
             } => {
                 self.push_system(format!("autonomous continuation after {decisions_used}/{decision_limit} decisions; task remains open"));
             }
+            RuntimeEvent::AutonomousWorkWindowAuthorized {
+                deadline_ms,
+                decisions_used,
+                decision_limit,
+                ..
+            } => {
+                self.push_system(format!(
+                    "operator approved a new work window ending at {deadline_ms} ms since epoch with {decisions_used}/{decision_limit} decisions used"
+                ));
+            }
             RuntimeEvent::AutonomousExecutionStopped { reason, .. } => {
                 self.push_system(format!(
                     "autonomous execution yielded: {reason:?}; this does not close the task"

@@ -223,7 +223,7 @@ pub struct ExecutionState {
     /// A bounded advisory child report bound to the current directive and
     /// exact source revisions. It is reauthorized before reuse.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) research_handoff: Option<Box<crate::research::RetainedResearchHandoff>>,
+    pub research_handoff: Option<Box<crate::research::RetainedResearchHandoff>>,
     /// Observation only: live autonomous admission requires the owning
     /// Actor's monotonic budget record and explicit host opt-in.
     #[serde(default, skip_serializing_if = "Option::is_none")]

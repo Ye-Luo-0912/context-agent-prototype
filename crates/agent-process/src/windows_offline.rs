@@ -77,6 +77,27 @@ pub struct WindowsVerificationContainer {
 }
 
 impl WindowsVerificationContainer {
+    /// Use the OS account's folder, independent of a session's LOCALAPPDATA override.
+    pub fn local_app_data() -> io::Result<PathBuf> {
+        use windows_sys::Win32::UI::Shell::{FOLDERID_LocalAppData, SHGetKnownFolderPath};
+
+        let mut folder = null_mut();
+        check_hresult(unsafe {
+            SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, null_mut(), &mut folder)
+        })?;
+        if folder.is_null() {
+            return Err(io::Error::other(
+                "Windows returned no local application data path",
+            ));
+        }
+        let length = unsafe { lstrlenW(folder) } as usize;
+        let path = PathBuf::from(OsString::from_wide(unsafe {
+            std::slice::from_raw_parts(folder, length)
+        }));
+        unsafe { CoTaskMemFree(folder.cast()) };
+        Ok(path)
+    }
+
     /// Create a private root whose copies inherit the host user's security
     /// rights even when the session volume grants only inherited Modify.
     pub fn create_private_staging(path: &Path) -> io::Result<()> {

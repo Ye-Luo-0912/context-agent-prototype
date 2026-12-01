@@ -22,10 +22,14 @@ def restrict_new_windows_fixture(path):
     )
 
 
-async def run(binary, output, *, windows_inherited_modify=False):
+async def run(binary, output, *, windows_inherited_modify=False, windows_long_state=False):
     output.mkdir(parents=True)
     if windows_inherited_modify:
         restrict_new_windows_fixture(output)
+    owner_root = output
+    if windows_long_state:
+        owner_root = output / ("long-state-" + "x" * max(32, 155 - len(str(output))))
+        owner_root.mkdir()
     project = output / "project"
     project.mkdir()
     (project / "billing.cjs").write_text(
@@ -33,7 +37,7 @@ async def run(binary, output, *, windows_inherited_modify=False):
         "exports.echo = value => ({values: [value]});\n", encoding="utf-8"
     )
     (project / "package.json").write_text('{"name":"input-binding","scripts":{"test":"node --test"}}', encoding="utf-8")
-    owner, recipes = await ordinary_project(binary, output, project, timeout_secs=100)
+    owner, recipes = await ordinary_project(binary, owner_root, project, timeout_secs=100)
     assert "node.compare" in recipes, recipes
 
     def check(inp, expected):
@@ -111,8 +115,10 @@ if __name__ == "__main__":
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--windows-inherited-modify", action="store_true")
+    parser.add_argument("--windows-long-state", action="store_true")
     args = parser.parse_args()
-    if args.windows_inherited_modify and os.name != "nt":
-        parser.error("--windows-inherited-modify requires Windows")
+    if (args.windows_inherited_modify or args.windows_long_state) and os.name != "nt":
+        parser.error("the Windows comparison options require Windows")
     asyncio.run(run(args.binary.resolve(strict=True), args.output.resolve(),
-                    windows_inherited_modify=args.windows_inherited_modify))
+                    windows_inherited_modify=args.windows_inherited_modify,
+                    windows_long_state=args.windows_long_state))

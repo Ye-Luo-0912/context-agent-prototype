@@ -1371,11 +1371,30 @@ impl RuntimeActor {
                     .tasks
                     .active()
                     .is_some_and(|t| self.state.inbox.paused(t));
+            // A tool can appear after many already-settled model decisions.
+            // Capture that exact reservation before an approved effect can
+            // change the workspace and outlive this process.
+            let rollback_reason = if superseded {
+                Some("superseded by a task input before effect commit".to_owned())
+            } else if self.state.autonomous_budget_journal.is_some()
+                && let Err(error) = Box::pin(self.checkpoint_evidence_boundary(
+                    crate::checkpoint::CheckpointDebtReason::BeforeAutonomousEffect,
+                ))
+                .await
+            {
+                Some(format!("checkpoint before effect commit failed: {error}"))
+            } else if self
+                .active_execution_deadline()
+                .is_some_and(|deadline| deadline <= tokio::time::Instant::now())
+            {
+                Some("execution deadline elapsed before effect commit".to_owned())
+            } else {
+                None
+            };
             let core = self.core.clone();
             let completion = Box::new(completion);
             self.state.effect_commit = Some(tokio::spawn(async move {
-                let result = if superseded {
-                    let reason = "superseded by a task input before effect commit";
+                let result = if let Some(reason) = rollback_reason {
                     let rollback = core
                         .rollback_effect(EffectRollbackRequest {
                             run_id: request.run_id,
@@ -1386,12 +1405,10 @@ impl RuntimeActor {
                             generation: request.generation,
                             lease: request.lease,
                             effect: request.effect,
-                            reason: reason.into(),
+                            reason: reason.clone(),
                         })
                         .await;
-                    let receipt = EffectReceipt::NotApplied {
-                        error: reason.into(),
-                    };
+                    let receipt = EffectReceipt::NotApplied { error: reason };
                     match rollback {
                         Ok(_) => EffectCommitDisposition::Receipt {
                             receipt,

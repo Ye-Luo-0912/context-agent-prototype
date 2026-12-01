@@ -135,7 +135,7 @@ pub(crate) struct ResearchCoverage {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct RetainedResearchHandoff {
+pub struct RetainedResearchHandoff {
     pub(crate) directive_revision: u64,
     pub(crate) instruction_digest: ContentDigest,
     pub(crate) mode: ResearchMode,

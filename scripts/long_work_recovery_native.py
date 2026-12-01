@@ -8,11 +8,12 @@ from pathlib import Path
 import time
 from uuid import uuid4
 
-from product_trial import inspect, native_profile, write_json
+from product_trial import inspect, native_profile, native_turn, permits_paths, write_json
 from scenario_review_crash import (
     DRAFT, FAILPOINTS, INSTRUCTION, PUBLIC, SESSION, SOURCE, TASK_GOAL, USAGE, WITNESS, launch, read_trace,
 )
 from scenario_review_native import local_chat_model
+from smoke_project_session import local_model
 from subagent_research_trial import CHILD_MARKER, HANDOFF_MARKER, SCENARIO_REVIEW_MARKER
 
 ENTRY, RULES = "entry.py", "lib/rules.py"
@@ -204,6 +205,53 @@ async def run_case(binary, output, case, mode):
     return result
 
 
+async def effect_after_reads(binary, output):
+    directory = output / "effect"
+    project = directory / "project"
+    project.mkdir(parents=True)
+    (project / ENTRY).write_text("current revision\n", encoding="utf8")
+    (directory / "operator").mkdir()
+    for name in ("first", "resumed"):
+        (directory / name).mkdir()
+    goal = "Read entry.py, then write the receipt in output.txt and report."
+    source = "prepared and applied once\n"
+    plan = [("fs_read", {"path": ENTRY})] * 7
+    plan.append(("fs_write", {"path": "output.txt", "content": source}))
+    plans = {"repair": (plan, "First process."), "resume": (
+        [("fs_read", {"path": "output.txt"})], "Verified the existing output.")
+    }
+    env = {"LOCALAPPDATA" if os.name == "nt" else "HOME": str(directory / "operator")}
+    with local_model(plans) as (model, endpoint):
+        settings = native_profile(directory, project, endpoint, "local-model",
+                                  extra_tools=("fs.read", "fs.write"))
+        config = json.loads(settings.read_bytes())
+        config.update(max_decisions=20, timeout_secs=120, final_reviews=2, shell_enabled=False)
+        write_json(settings, config)
+        first = await native_turn(binary, directory / "first", project, settings, "local-effect",
+                                  SESSION, goal, permits_paths({"output.txt"}, set()),
+                                  process_env={**env, "FOCUS_AGENT_FAILPOINTS": "effect-applied-before-ack"})
+        task = first["task_id"]
+        assert first["code"] == 9 and task and model["calls"] == 8, first["code"]
+        assert (project / "output.txt").read_bytes() == source.encode()
+        before = await inspect(binary, project, settings, f"--session={SESSION}", "--review", "--jsonl", process_env=env)
+        old = before["continuation"]["durable_budget"]
+        assert old["coverage"] == "verified" and old["decisions_used"] == 8, before["continuation"]
+        model.update(mode="resume", round=0)
+        retry = await native_turn(binary, directory / "resumed", project, settings, "local-effect",
+                                  SESSION, goal, permits_paths(set(), set()),
+                                  expected_task=task, continued=True, process_env=env)
+        assert retry["code"] == 0 and retry["task_id"] == task, retry["code"]
+        assert retry["ready"]["snapshot"]["autonomous_recovery"]["decisions_used"] == 8
+        final = await inspect(binary, project, settings, f"--session={SESSION}", "--review", "--jsonl", process_env=env)
+        assert final["task_id"] == task and (project / "output.txt").read_bytes() == source.encode()
+        assert final["delivery"] == "delivered" and not retry["approvals"]
+    result = {"case": "effect", "task": task, "old_budget": old, "final": final,
+              "local_requests": model["calls"], "binary_sha256": sha(binary)}
+    write_json(directory / "result.json", result)
+    print("effect: eight settled requests recovered, original write read without replay", flush=True)
+    return result
+
+
 async def main(args):
     args.output.mkdir(parents=True, exist_ok=False)
     cases = [("sequential", "sequential"), ("dynamic", "dynamic"), ("changed", "sequential"),
@@ -212,6 +260,8 @@ async def main(args):
         cases = [(case, mode) for case, mode in cases if case in args.case]
     results = [await run_case(args.binary.resolve(strict=True), args.output.resolve(), case, mode)
                for case, mode in cases]
+    if not args.case or "effect" in args.case:
+        results.append(await effect_after_reads(args.binary.resolve(strict=True), args.output.resolve()))
     write_json(args.output / "summary.json", {row["case"]: row for row in results})
 
 
@@ -219,5 +269,5 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--binary", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
-    p.add_argument("--case", action="append", choices=["sequential", "dynamic", "changed", "scope", "renew"])
+    p.add_argument("--case", action="append", choices=["sequential", "dynamic", "changed", "scope", "renew", "effect"])
     asyncio.run(main(p.parse_args()))

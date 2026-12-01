@@ -80,6 +80,7 @@ pub enum CheckpointDebtReason {
     ScenarioReviewScheduled,
     ResearchHandoffPrepared,
     AutonomousWorkWindow,
+    BeforeAutonomousEffect,
 }
 
 impl CheckpointDebtReason {
@@ -101,6 +102,7 @@ impl CheckpointDebtReason {
             Self::ScenarioReviewScheduled => "scenario_review_scheduled",
             Self::ResearchHandoffPrepared => "research_handoff_prepared",
             Self::AutonomousWorkWindow => "autonomous_work_window",
+            Self::BeforeAutonomousEffect => "before_autonomous_effect",
         }
     }
 }
