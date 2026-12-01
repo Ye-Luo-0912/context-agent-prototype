@@ -167,6 +167,7 @@ public sealed record Route
     public const string WorkRestore = "restore";
     // B3 read-only routes (run-scoped; never start a model round).
     public const string WorkTaskDetail = "task_detail";
+    public const string WorkTaskVerification = "task_verification";
     /// <summary>EXEC-8 (R2-09): read-only cold lookup of one completed
     /// task's outcome.</summary>
     public const string WorkTaskCompletion = "task_completion";
@@ -195,6 +196,8 @@ public sealed record Route
     public static Route WorkSnapshotRoute() => new() { Namespace = WorkNamespace, Operation = WorkSnapshot };
     public static Route WorkSubscribeRoute() => new() { Namespace = WorkNamespace, Operation = WorkSubscribe };
     public static Route WorkTaskDetailRoute() => new() { Namespace = WorkNamespace, Operation = WorkTaskDetail };
+    public static Route WorkTaskVerificationRoute() => new() { Namespace = WorkNamespace, Operation = WorkTaskVerification };
+    public static Route WorkTaskVerificationV2Route() => new() { Namespace = WorkNamespace, Operation = "task_verification_v2" };
     public static Route WorkTaskCompletionRoute() => new() { Namespace = WorkNamespace, Operation = WorkTaskCompletion };
     public static Route WorkChangesRoute() => new() { Namespace = WorkNamespace, Operation = WorkChanges };
     public static Route WorkArtifactRoute() => new() { Namespace = WorkNamespace, Operation = WorkArtifact };

@@ -7,6 +7,27 @@ pub struct SuiteEvidence {
     pub reported_tests: Vec<String>,
     pub reported_summaries: Vec<String>,
     pub omitted: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reported_selection: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reported_counts: Option<SuiteCounts>,
+}
+
+/// Bounded counts reported by a recognized runner. Cases may remain
+/// unexecuted after a fixture failure or skip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, Serialize)]
+pub struct SuiteCounts {
+    pub collected: u32,
+    pub executed: u32,
+    pub skipped: u32,
+}
+
+impl SuiteCounts {
+    pub fn is_consistent(self) -> bool {
+        self.executed
+            .checked_add(self.skipped)
+            .is_some_and(|total| total <= self.collected)
+    }
 }
 
 impl SuiteEvidence {
@@ -37,7 +58,13 @@ impl SuiteEvidence {
                     && line
                         .trim_matches('=')
                         .trim_start()
-                        .starts_with(|c: char| c.is_ascii_digit()));
+                        .starts_with(|c: char| c.is_ascii_digit()))
+                || (recipe == "python.unittest"
+                    && (line.starts_with("Ran ") && line.contains(" test")
+                        || line.starts_with("unittest selection: ")
+                        || line.starts_with("unittest counts: ")))
+                || (recipe == "cmake.ctest"
+                    && (line.contains("% tests passed, ") || line == "No tests were found!!!"));
             if summary && line.len() <= 240 && !line.chars().any(char::is_control) {
                 if out.reported_summaries.len() < 8 {
                     out.reported_summaries.push(line.to_owned());
@@ -66,6 +93,15 @@ impl SuiteEvidence {
                     .or_else(|| line.split_once(" FAILED"))
                     .map(|(s, _)| s)
                     .filter(|s| s.contains(".py::"))
+            } else if recipe == "python.unittest" {
+                line.rsplit_once(" ... ")
+                    .filter(|(_, result)| {
+                        matches!(
+                            *result,
+                            "ok" | "FAIL" | "ERROR" | "expected failure" | "unexpected success"
+                        ) || result.starts_with("skipped ")
+                    })
+                    .map(|(name, _)| name)
             } else {
                 None
             };
@@ -76,6 +112,21 @@ impl SuiteEvidence {
                     out.reported_tests.push(n.to_owned());
                 }
             }
+        }
+        if recipe == "python.unittest" {
+            out.reported_selection = body.lines().rev().find_map(|line| {
+                line.trim()
+                    .strip_prefix("unittest selection: ")
+                    .filter(|selection| matches!(*selection, "." | ". and tests/"))
+                    .map(str::to_owned)
+            });
+            out.reported_counts = body
+                .lines()
+                .rev()
+                .find(|line| line.trim_start().starts_with("unittest counts: "))
+                .and_then(unittest_counts);
+        } else if recipe == "cmake.ctest" {
+            out.reported_counts = ctest_counts(body);
         }
         out
     }
@@ -130,6 +181,103 @@ impl SuiteEvidence {
     }
 }
 
+fn unittest_counts(line: &str) -> Option<SuiteCounts> {
+    let (collected, rest) = line
+        .trim()
+        .strip_prefix("unittest counts: collected=")?
+        .split_once(", executed=")?;
+    let (executed, skipped) = rest.split_once(", skipped=")?;
+    let counts = SuiteCounts {
+        collected: collected.parse().ok()?,
+        executed: executed.parse().ok()?,
+        skipped: skipped.parse().ok()?,
+    };
+    counts.is_consistent().then_some(counts)
+}
+
+fn ctest_counts(body: &str) -> Option<SuiteCounts> {
+    ctest_progress_counts(body).or_else(|| ctest_success_summary(body))
+}
+
+fn ctest_progress_counts(body: &str) -> Option<SuiteCounts> {
+    let mut counts = SuiteCounts {
+        collected: 0,
+        executed: 0,
+        skipped: 0,
+    };
+    let mut seen = 0u32;
+    let mut empty = false;
+    for line in body.lines().map(str::trim) {
+        empty |= line == "No tests were found!!!";
+        let Some((progress, outcome)) = line.split_once(" Test #") else {
+            continue;
+        };
+        let Some((position, total)) = progress.split_once('/') else {
+            continue;
+        };
+        let (Ok(position), Ok(total)) = (position.parse::<u32>(), total.parse::<u32>()) else {
+            continue;
+        };
+        if position != seen.checked_add(1)?
+            || total < position
+            || seen != 0 && total != counts.collected
+        {
+            return None;
+        }
+        counts.collected = total;
+        seen = position;
+        let (result, _) = outcome.strip_suffix(" sec")?.trim_end().rsplit_once(' ')?;
+        let result = result.trim_end();
+        if result.ends_with("***Skipped") || result.ends_with("***Not Run (Disabled)") {
+            counts.skipped += 1;
+        } else if !result.contains("***Not Run") {
+            counts.executed += 1;
+        }
+    }
+    // A retained tail can start after any progress row. Require a complete
+    // sequence before claiming any CTest counts, including zero.
+    (seen > 0 && seen == counts.collected || seen == 0 && empty).then_some(counts)
+}
+
+fn ctest_success_summary(body: &str) -> Option<SuiteCounts> {
+    // A long successful run can lose its progress lines from the retained
+    // tail. CTest prints the final skipped/disabled list after the timing
+    // summary and excludes disabled checks from the denominator.
+    let (summary, remaining) = body.rsplit_once("Total Test time (real) = ")?;
+    let active: u32 = summary
+        .lines()
+        .rev()
+        .find_map(|line| {
+            line.trim()
+                .strip_prefix("100% tests passed, 0 tests failed out of ")
+        })?
+        .parse()
+        .ok()?;
+    let mut skipped = 0u32;
+    let mut disabled = 0u32;
+    let mut rows = remaining.lines().map(str::trim);
+    if rows.any(|line| line == "The following tests did not run:") {
+        for row in rows.take_while(|line| !line.is_empty()) {
+            let (_, name_and_status) = row.split_once(" - ")?;
+            if name_and_status.ends_with(" (Skipped)") {
+                skipped = skipped.checked_add(1)?;
+            } else if name_and_status.ends_with(" (Disabled)") {
+                disabled = disabled.checked_add(1)?;
+            } else {
+                return None;
+            }
+        }
+        if skipped == 0 && disabled == 0 {
+            return None;
+        }
+    }
+    Some(SuiteCounts {
+        collected: active.checked_add(disabled)?,
+        executed: active.checked_sub(skipped)?,
+        skipped: skipped.checked_add(disabled)?,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -151,6 +299,71 @@ mod tests {
             SuiteEvidence::read("node.compare", "✔ fake (1ms)")
                 .reported_tests
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn exposes_bounded_unittest_counts_and_selection() {
+        let body = "Ran 2 tests in 0.001s\nunittest selection: . and tests/\n\
+                    unittest counts: collected=2, executed=1, skipped=1\n";
+        let evidence = SuiteEvidence::read("python.unittest", body);
+        assert_eq!(evidence.reported_selection.as_deref(), Some(". and tests/"));
+        assert_eq!(
+            evidence.reported_counts,
+            Some(SuiteCounts {
+                collected: 2,
+                executed: 1,
+                skipped: 1
+            })
+        );
+        assert_eq!(evidence.reported_summaries.len(), 3);
+        assert!(
+            SuiteEvidence::read(
+                "python.unittest",
+                "unittest counts: collected=1, executed=1, skipped=1"
+            )
+            .reported_counts
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn ctest_counts_selection_without_treating_skips_as_execution() {
+        let body = "1/3 Test #1: a ................***Skipped   0.08 sec\n\
+                    2/3 Test #2: b ................***Not Run (Disabled)   0.00 sec\n\
+                    3/3 Test #3: c ................   Passed   0.05 sec";
+        assert_eq!(
+            SuiteEvidence::read("cmake.ctest", body).reported_counts,
+            Some(SuiteCounts {
+                collected: 3,
+                executed: 1,
+                skipped: 2
+            })
+        );
+        assert_eq!(
+            SuiteEvidence::read("cmake.ctest", "No tests were found!!!").reported_counts,
+            Some(SuiteCounts {
+                collected: 0,
+                executed: 0,
+                skipped: 0
+            })
+        );
+        let tail = body.lines().nth(2).unwrap();
+        assert_eq!(
+            SuiteEvidence::read("cmake.ctest", tail).reported_counts,
+            None
+        );
+        let with_summary = format!(
+            "{tail}\n100% tests passed, 0 tests failed out of 2\n\nTotal Test time (real) = 0.20 sec\n\n\
+             The following tests did not run:\n  1 - a (Skipped)\n  2 - b (Disabled)\n"
+        );
+        assert_eq!(
+            SuiteEvidence::read("cmake.ctest", &with_summary).reported_counts,
+            Some(SuiteCounts {
+                collected: 3,
+                executed: 1,
+                skipped: 2
+            })
         );
     }
 }

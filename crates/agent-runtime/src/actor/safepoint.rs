@@ -469,6 +469,17 @@ impl RuntimeActor {
     /// and names the in-flight work whose settlement must re-drive this
     /// capture.
     pub(super) async fn safe_point_resume_commit(&mut self) -> SafepointCapture {
+        self.capture_resume_safe_point(true).await
+    }
+
+    pub(super) async fn checkpoint_before_autonomous_effect(&mut self) -> AgentResult<()> {
+        self.await_pending_checkpoint().await?;
+        self.accrue_checkpoint_debt(CheckpointDebtReason::BeforeAutonomousEffect);
+        self.capture_resume_safe_point(false).await;
+        self.continuation_durability_gate().await
+    }
+
+    async fn capture_resume_safe_point(&mut self, maintain_context: bool) -> SafepointCapture {
         let _ = self.take_settled_checkpoint_write().await;
         if self.state.checkpoint_prepare.is_some() {
             return SafepointCapture::Deferred {
@@ -540,8 +551,14 @@ impl RuntimeActor {
         // mutation after this point accrues fresh debt that this ack can
         // never clear (ACK(S_v) retires only debt frozen into S_v).
         let captured_debt = std::mem::take(&mut self.state.checkpoint_debt);
-        self.schedule_checkpoint_write(sequence, anchor_revision, captured_debt.clone())
-            .await;
+        if maintain_context {
+            self.schedule_checkpoint_write(sequence, anchor_revision, captured_debt.clone())
+                .await;
+        } else {
+            // Capture the effect's restart basis without opening a model maintenance round.
+            self.land_safepoint_write(sequence, anchor_revision, captured_debt.clone(), None)
+                .await;
+        }
         SafepointCapture::Captured {
             sequence,
             debt_basis: captured_debt,

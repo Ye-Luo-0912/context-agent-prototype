@@ -1748,12 +1748,16 @@ impl RuntimeActor {
         if let Some(scope) = self
             .round_snapshot()
             .and_then(|round| round.progress.task_verification.as_deref())
-            && scope.requested_recipes().next().is_some()
         {
-            return scope
-                .requested_recipes()
-                .any(|row| row.state != agent_contracts::VerificationProgressState::Current)
-                .then_some(OrdinarySuiteReceipt::OpenRequestedChecks);
+            if scope.requested_recipes().next().is_some() {
+                return scope
+                    .requested_recipes()
+                    .any(|row| row.state != agent_contracts::VerificationProgressState::Current)
+                    .then_some(OrdinarySuiteReceipt::OpenRequestedChecks);
+            }
+            if scope.has_deferred_recipe_scope() {
+                return None;
+            }
         }
         if turn
             .execution
@@ -1903,8 +1907,9 @@ impl RuntimeActor {
             return false;
         };
         let root = workspace.root().to_owned();
+        let source_scope = facts.verification_source_scope();
         matches!(tokio::time::timeout(super::revalidation::REVALIDATION_TIMEOUT,
-            tokio::task::spawn_blocking(move||agent_workspace::Workspace::project_source_digest(&root))).await,Ok(Ok(Ok(current))) if current==observed)
+            tokio::task::spawn_blocking(move||agent_workspace::Workspace::verification_source_digest(&root, source_scope))).await,Ok(Ok(Ok(current))) if current==observed)
     }
 
     /// true means this final was consumed by a review/failure; false lets

@@ -3,6 +3,17 @@ use super::*;
 use crate::task::COMPLETION_REPAIR_VIEW_CHARS;
 use agent_contracts::ModelMessage;
 
+pub(super) struct AccountedModelDispatch {
+    pub input: ModelInput,
+    pub metadata: serde_json::Value,
+    pub operation_id: OperationId,
+    pub turn_id: TurnId,
+    pub generation: u64,
+    pub cancel: CancellationToken,
+    pub context_ack: Option<ContextConsumptionAck>,
+    pub review_output_cap: Option<u32>,
+}
+
 #[cfg(test)]
 #[path = "final_pack_body_tests.rs"]
 mod final_pack_body_tests;
@@ -473,7 +484,54 @@ struct VerifiedCloseoutReceipt {
     revision: String,
     workspace_revision: u64,
     current_call: Option<String>,
+    suite_counts: Option<agent_contracts::SuiteCounts>,
     reported: Option<agent_contracts::ReportedValidation>,
+}
+
+fn runner_has_full_execution(
+    recipe_id: &str,
+    counts: Option<agent_contracts::SuiteCounts>,
+) -> bool {
+    counts.map_or_else(
+        || !matches!(recipe_id, "python.unittest" | "cmake.ctest"),
+        |counts| counts.executed > 0 && counts.executed == counts.collected && counts.skipped == 0,
+    )
+}
+
+fn reported_validation_is_complete(report: Option<&agent_contracts::ReportedValidation>) -> bool {
+    report.is_none_or(|row| !row.invalid && row.failed == 0 && row.unknown == 0)
+}
+
+fn current_closeout_report<'a>(
+    execution: &'a crate::execution::ExecutionState,
+    fact: &crate::execution::VerificationFact,
+) -> Option<&'a agent_contracts::ReportedValidation> {
+    let reference = fact.evidence_ref.as_deref()?;
+    let window = fact.observation_window_ms?;
+    execution
+        .validation_observations
+        .iter()
+        .rev()
+        .find(|row| {
+            row.host_verification
+                && row.ok
+                && row.tool_name == "verify.run"
+                && row.output_ref.as_deref() == Some(reference)
+                && row.observation_window_ms == window
+        })
+        .and_then(|row| row.reported.as_ref())
+}
+
+fn closeout_fact_supports_delivery(
+    execution: &crate::execution::ExecutionState,
+    fact: &crate::execution::VerificationFact,
+) -> bool {
+    fact.recipe_observation
+        .as_deref()
+        .is_some_and(|observation| {
+            runner_has_full_execution(&observation.probe.recipe_id, observation.reported_counts)
+                && reported_validation_is_complete(current_closeout_report(execution, fact))
+        })
 }
 
 fn closeout_result<'a>(
@@ -495,20 +553,31 @@ fn closeout_result<'a>(
 }
 
 impl VerifiedCloseoutReceipt {
-    fn message(&self, packed_turn: &TurnFrame) -> ModelMessage {
+    fn supports_direct_delivery(&self) -> bool {
+        runner_has_full_execution(&self.recipe_id, self.suite_counts)
+            && reported_validation_is_complete(self.reported.as_ref())
+    }
+
+    fn message(&self, packed_turn: Option<&TurnFrame>) -> ModelMessage {
         // Keep a small receipt's facts next to the delivery decision. Earlier
         // protocol messages still carry the same bytes for cache reuse.
         const MAX_INLINE_RECEIPT_BYTES: usize = 768;
         let reference = &self.reference;
-        let body = self.body.as_deref().map(str::trim_end);
+        let body = packed_turn.and(self.body.as_deref()).map(str::trim_end);
         let retained_call = self.current_call.as_deref().filter(|call| {
             body.is_some_and(|body| {
-                body.len() > MAX_INLINE_RECEIPT_BYTES && packed_turn.steps.iter().any(|step| {
+                body.len() > MAX_INLINE_RECEIPT_BYTES && packed_turn.is_some_and(|turn| turn.steps.iter().any(|step| {
                     matches!(step, TurnFrameStep::ToolResult { output, .. }
                         if output.call_id == *call && output.artifact_ref.as_ref() == Some(reference)
                             && output.model_content.contains(body))
-                })
+                }))
             })
+        });
+        let runner_counts = self.suite_counts.map_or_else(String::new, |counts| {
+            format!(
+                "Runner-reported tests collected={} executed={} skipped={}.\n",
+                counts.collected, counts.executed, counts.skipped
+            )
         });
         let output = if let Some(call_id) = retained_call {
             format!(
@@ -531,8 +600,15 @@ impl VerifiedCloseoutReceipt {
         let recipe_id = serde_json::json!(&self.recipe_id);
         let revision = serde_json::json!(&self.revision);
         let ids = serde_json::json!(self.current_call.iter().collect::<Vec<_>>());
+        let next = if self.supports_direct_delivery() {
+            format!(
+                "If this evidence covers every current requirement, give the user the result directly using the observed values and units. A direct answer needs no extra tool call. For a concrete remaining gap, choose an applicable tool. To report through task.manage, use an execution_disposition object with kind ready_for_review and current-turn evidence_call_ids {ids} when relevant.",
+            )
+        } else {
+            "Test coverage is partial or unconfirmed. Use the reported counts for the observed result and check any uncovered requirement before claiming complete verification.".to_owned()
+        };
         ModelMessage::user(format!(
-            "CURRENT VERIFIED RECEIPT ({reference}). Recipe {recipe_id} @ {revision} passed on current workspace revision {} (read-only, exit code 0).\n{output}\nReuse the verified values and units directly for covered claims. If the remaining requirements are covered, give the user the result. Choose any applicable tool for a concrete gap, such as a missing historical observation. A source edit requires verification on the new version. To report through task.manage, use an execution_disposition object with kind ready_for_review and only these optional current-turn evidence_call_ids: {ids}. A direct reply needs no call IDs.",
+            "CURRENT VERIFIED RECEIPT ({reference}). Recipe {recipe_id} @ {revision} completed on current workspace revision {} (read-only, exit code 0).\n{runner_counts}{output}\n{next} A source edit requires verification on the new version.",
             self.workspace_revision,
         ))
     }
@@ -804,6 +880,10 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
         has_external_context: bool,
     ) {
+        if let Some(review) = self.prepare_evidence_review().await {
+            self.dispatch_evidence_review(review, op_tx).await;
+            return;
+        }
         let (turn_id, model_round, current_input, turn_frame) = {
             let Some(turn) = self.state.turn.as_ref() else {
                 return;
@@ -1471,12 +1551,8 @@ impl RuntimeActor {
         // treatment-sized envelope needed to prevent a one-line treatment
         // from indirectly changing context or tool selection.
         let mut budget_progress_view = base_progress_view.clone();
-        // Notes can use spare send capacity after Context has priced the
-        // required bodies. Do not compact fresh protocol or shortchange the
-        // engine's required evidence just to reserve an advisory projection.
-        if let Some(progress) = budget_progress_view.as_mut() {
-            progress.task_notes.clear();
-        }
+        // Note claims can use spare send capacity. The source-check status
+        // is priced separately and survives when the claims are set aside.
         if settlement_packing_projects(
             settlement_candidate,
             project_settlement,
@@ -1521,6 +1597,7 @@ impl RuntimeActor {
                 retained_turn_exchanges,
                 surface_plan.specs().to_vec(),
                 false,
+                false,
                 0,
                 0,
             );
@@ -1555,6 +1632,7 @@ impl RuntimeActor {
                     segmented,
                     surface_plan.specs().to_vec(),
                     false,
+                    false,
                     0,
                     0,
                 );
@@ -1565,7 +1643,7 @@ impl RuntimeActor {
         }
         let closeout_fallback_keep = base_progress_view
             .as_ref()
-            .filter(|progress| crate::prompt::current_exact_ordinary_recipe_pass(progress))
+            .filter(|progress| crate::prompt::ordinary_receipt_can_be_foregrounded(progress))
             .and_then(|progress| self.closeout_exchanges_to_keep(&turn_frame, progress))
             .filter(|&keep| keep < retained_turn_exchanges)
             .map(|keep| std::mem::replace(&mut retained_turn_exchanges, keep));
@@ -1690,7 +1768,7 @@ impl RuntimeActor {
             && let Some(progress) = plan
                 .base_progress_view
                 .as_ref()
-                .filter(|progress| crate::prompt::current_exact_ordinary_recipe_pass(progress))
+                .filter(|progress| crate::prompt::ordinary_receipt_can_be_foregrounded(progress))
         {
             let receipt = self.verified_closeout_receipt(progress).await;
             if self.yield_to_steering(0, op_tx).await {
@@ -1700,7 +1778,9 @@ impl RuntimeActor {
         } else {
             None
         };
-        if verified_closeout.is_none()
+        if verified_closeout
+            .as_ref()
+            .is_none_or(|receipt| !receipt.supports_direct_delivery())
             && let Some(keep) = plan.closeout_fallback_keep.take()
         {
             plan.retained_turn_exchanges = keep;
@@ -1796,6 +1876,7 @@ impl RuntimeActor {
             retained_turn_exchanges,
             surface_plan.specs().to_vec(),
             include_read_feedback,
+            true,
             external_refs_kept,
             restored_body_limit,
             settlement_packing_requires_counterfactual(
@@ -1813,13 +1894,23 @@ impl RuntimeActor {
         // A clipped closeout can retry with less background history. This is
         // a soft target only: required evidence and the existing tool surface
         // still have the original provider budget available.
-        let aiming_for_short_reply = verified_closeout.is_some()
+        let compact_closeout = verified_closeout
+            .as_ref()
+            .map(|receipt| receipt.message(None));
+        let aiming_for_short_reply = verified_closeout
+            .as_ref()
+            .is_some_and(VerifiedCloseoutReceipt::supports_direct_delivery)
             && materialized.required_misses.is_empty()
             && progress_view
                 .as_ref()
-                .is_some_and(crate::prompt::current_exact_ordinary_recipe_pass);
+                .is_some_and(crate::prompt::ordinary_receipt_can_be_foregrounded);
         let packing_target = if aiming_for_short_reply {
-            max_input_budget.min(10_240)
+            // Trim optional context to make room for a compact receipt.
+            // A required body still outranks this reservation.
+            let receipt_tokens = compact_closeout.as_ref().map_or(0, |receipt| {
+                crate::budget::model_message_tokens(std::slice::from_ref(receipt))
+            });
+            max_input_budget.saturating_sub(receipt_tokens).min(10_240)
         } else {
             max_input_budget
         };
@@ -1854,20 +1945,8 @@ impl RuntimeActor {
         } else {
             None
         };
-        if deferred_notes.is_some() {
-            // Keep later reassembly and repacking of this decision consistent.
-            // The execution ledger and task.notes retrieval keep the notes.
-            for progress in [
-                &mut base_progress_view,
-                &mut treatment_progress_view,
-                &mut progress_view,
-                &mut packing_progress_view,
-            ]
-            .into_iter()
-            .flatten()
-            {
-                progress.task_notes.clear();
-            }
+        let include_task_note_claims = deferred_notes.is_none();
+        if !include_task_note_claims {
             packed_now = final_inputs.packed_total();
         }
         let may_trim_external_refs = aiming_for_short_reply
@@ -1907,6 +1986,7 @@ impl RuntimeActor {
                     retained_turn_exchanges,
                     surface_plan.specs().to_vec(),
                     include_read_feedback,
+                    include_task_note_claims,
                     external_refs_kept,
                     smaller,
                     settlement_packing_requires_counterfactual(
@@ -2053,6 +2133,7 @@ impl RuntimeActor {
                 retained_turn_exchanges,
                 surface_plan.specs().to_vec(),
                 include_read_feedback,
+                include_task_note_claims,
                 external_refs_kept,
                 restored_body_limit,
                 settlement_packing_requires_counterfactual(
@@ -2096,6 +2177,7 @@ impl RuntimeActor {
                 retained_turn_exchanges,
                 surface_plan.specs().to_vec(),
                 include_read_feedback,
+                include_task_note_claims,
                 external_refs_kept,
                 restored_body_limit,
                 settlement_packing_requires_counterfactual(
@@ -2158,16 +2240,23 @@ impl RuntimeActor {
             self.spawn_materialization(query, next_plan, op_tx);
             return;
         }
-        if materialized.required_misses.is_empty()
+        let evidence_review = self.take_evidence_review_report().await;
+        if evidence_review.as_ref().is_none_or(|(_, current)| *current)
+            && materialized.required_misses.is_empty()
             && progress_view
                 .as_ref()
-                .is_some_and(crate::prompt::current_exact_ordinary_recipe_pass)
+                .is_some_and(crate::prompt::ordinary_receipt_can_be_foregrounded)
             && let Some(receipt) = verified_closeout
         {
-            let note = receipt.message(&final_inputs.actual.input.turn_frame);
-            final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
+            let note = receipt.message(Some(&final_inputs.actual.input.turn_frame));
+            let included = final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
                 &mut input.current_state_frame
             });
+            if !included && let Some(compact) = &compact_closeout {
+                final_inputs.append_message_if_fits(compact, max_input_budget, |input| {
+                    &mut input.current_state_frame
+                });
+            }
         }
         // Packing may have removed a large optional body after temporarily
         // setting the note projection aside. Reuse only spare space in the
@@ -2192,6 +2281,11 @@ impl RuntimeActor {
         }
         // Discovery is optional. It cannot displace packed requirements or
         // turn an otherwise sendable request into an input-budget failure.
+        if let Some((report, _)) = evidence_review {
+            final_inputs.append_message_if_fits(&report, max_input_budget, |input| {
+                &mut input.current_state_frame
+            });
+        }
         let discovery_hint = if model_round == 1 && final_inputs.packed_total() < max_input_budget {
             self.project_memory_discovery_hint(&turn_frame.user_message, surface_plan.specs())
                 .await
@@ -2368,6 +2462,7 @@ impl RuntimeActor {
                         retained_turn_exchanges,
                         surface_plan.specs().to_vec(),
                         include_read_feedback,
+                        include_task_note_claims,
                         external_refs_kept,
                         restored_body_limit,
                     )
@@ -2609,27 +2704,9 @@ impl RuntimeActor {
         // exactly the final packed frame whose start event is now durable.
         self.record_context_requirement_observation(materialized.required_misses.total());
 
-        let core = self.core.clone();
-        // A provider that is slow to observe cancellation may outlive this
-        // actor. Capture only the transport lane so a stale model future
-        // cannot keep tool dispatchers or workspace locks alive across
-        // shutdown/recomposition.
-        let model = self.services.model_transport();
-        let mut sink = LiveSink::new(
-            core.event_sender(),
-            core.event_sequence(),
-            core.run_id(),
-            turn_id,
-            operation_id,
-            generation,
-        );
-        let op_tx = op_tx.clone();
-        let run_id = core.run_id();
-        let attempt_core = Arc::downgrade(&core);
         let task_id = self.state.task_id;
-        let scope_id = self.state.scope_id;
         let mut request_metadata = model_request_metadata(
-            run_id,
+            self.core.run_id(),
             materialized.selected.len(),
             materialized.approx_tokens,
             model_round,
@@ -2662,15 +2739,65 @@ impl RuntimeActor {
             "serialized_item_bytes":states.iter().map(|state| serde_json::to_vec(&state.items).map_or(0,|bytes| bytes.len())).sum::<usize>(),
             "omitted_carriers":states.iter().filter(|state| state.omitted_reason.is_some()).count(),
         });
+        self.spawn_accounted_model_request(
+            AccountedModelDispatch {
+                input,
+                metadata: request_metadata,
+                operation_id,
+                turn_id,
+                generation,
+                cancel,
+                context_ack: Some(context_ack),
+                review_output_cap: None,
+            },
+            op_tx,
+        );
+    }
+
+    pub(super) fn spawn_accounted_model_request(
+        &mut self,
+        dispatch: AccountedModelDispatch,
+        op_tx: &mpsc::Sender<OperationCompletion>,
+    ) {
+        let AccountedModelDispatch {
+            input,
+            metadata,
+            operation_id,
+            turn_id,
+            generation,
+            cancel,
+            context_ack,
+            review_output_cap,
+        } = dispatch;
+        let core = self.core.clone();
+        // Keep detached transports independent of tool dispatch and workspace locks.
+        let model = self.services.model_transport();
+        let mut sink = LiveSink::new(
+            core.event_sender(),
+            core.event_sequence(),
+            core.run_id(),
+            turn_id,
+            operation_id,
+            generation,
+        );
+        let lane = if review_output_cap.is_some() {
+            sink = sink.silence();
+            "evidence-review"
+        } else {
+            "main"
+        };
+        let op_tx = op_tx.clone();
+        let run_id = core.run_id();
+        let attempt_core = Arc::downgrade(&core);
+        let task_id = self.state.task_id;
+        let scope_id = self.state.scope_id;
         // N04: the composition root's stable routing namespace names this
         // task on the main lane. The key is an opaque routing string —
         // stable across the rounds and restores of one task, different
         // across isolation domains — never a per-round identity or a
         // request digest. Keyless compositions keep the historical payload.
         let cache_routing = self.services.cache_routing().cloned();
-        let cache_session = input
-            .layout
-            .protocol_first()
+        let cache_session = (review_output_cap.is_none() && input.layout.protocol_first())
             .then(|| {
                 task_id
                     .and_then(|id| self.state.tasks.get(id))
@@ -2681,9 +2808,14 @@ impl RuntimeActor {
             self.state
                 .cache_diagnostics
                 .begin_operation(operation_id, task_id, generation);
-        let deadline = self.active_execution_deadline();
+        let parent_deadline = self.active_execution_deadline();
+        let review_deadline = review_output_cap
+            .map(|_| tokio::time::Instant::now() + Duration::from_secs(45))
+            .filter(|local| parent_deadline.is_none_or(|parent| *local < parent));
+        let deadline = review_deadline.or(parent_deadline);
         tokio::spawn(async move {
-            let mut request = input.into_request(request_metadata, cancel.clone());
+            let mut request = input.into_request(metadata, cancel.clone());
+            request.max_output_tokens = review_output_cap;
             let attempts = Arc::new(super::model_attempt::AttemptJournal::new(
                 attempt_core,
                 operation_id,
@@ -2695,20 +2827,24 @@ impl RuntimeActor {
             request.cache_diagnostics = Some(cache_diagnostics);
             request.cache_session = cache_session;
             if request.cache_session.is_some() {
-                request.metadata["cache_lane"] = serde_json::json!("main");
+                request.metadata["cache_lane"] = serde_json::json!(lane);
             }
             if let Some(routing) = cache_routing.as_ref() {
                 let task = task_id
                     .map(|id| id.to_string())
                     .unwrap_or_else(|| "unassigned".to_string());
-                request.prompt_cache_key = Some(routing.key_for(&task, "main"));
+                request.prompt_cache_key = Some(routing.key_for(&task, lane));
             }
             sink.begin_transport();
             let result = tokio::select! {
                 biased;
                 _ = autonomy::wait_execution_deadline(deadline) => {
                     cancel.cancel();
-                    Err(AgentError::Cancelled)
+                    if review_deadline.is_some() {
+                        Err(AgentError::InvalidRequest("independent evidence review exceeded its time budget".into()))
+                    } else {
+                        Err(AgentError::Cancelled)
+                    }
                 }
                 result = model.complete_stream(request, &sink) => result,
             };
@@ -2789,7 +2925,7 @@ impl RuntimeActor {
                     recovery_required: attempt_report.fault,
                     directive: None,
                     disposition: ToolResultDisposition::PersistObservation,
-                    context_ack: Some(context_ack),
+                    context_ack,
                     maintenance: None,
                     materialization: None,
                     gc: None,
@@ -2852,6 +2988,7 @@ impl RuntimeActor {
         retained_turn_exchanges: usize,
         tools: Vec<ToolSpec>,
         include_read_feedback: bool,
+        include_task_note_claims: bool,
         external_refs_kept: usize,
         restored_body_limit: usize,
     ) -> (ModelInput, crate::prompt::ProtocolBodyAssemblyStats) {
@@ -2874,6 +3011,9 @@ impl RuntimeActor {
         if !include_read_feedback {
             stats.omit_read_feedback(&mut input);
         }
+        if !include_task_note_claims {
+            let _ = stats.take_task_notes(&mut input);
+        }
         if external_refs_kept < history.external.len() {
             stats.limit_external_refs(&mut input, history.external.as_slice(), external_refs_kept);
         }
@@ -2887,16 +3027,34 @@ impl RuntimeActor {
         &self,
         progress: &TaskProgressView,
     ) -> Option<&crate::execution::VerificationFact> {
-        let row = crate::prompt::ordinary_exact_receipt_recipe(progress)?;
-        let execution = &self.state.turn.as_ref()?.execution;
-        let fact = execution.latest_recipe_fact(&row.recipe_id)?;
-        (fact.evidence_ref.is_some()
-            && execution.is_current_exact_evidence(fact)
-            && fact.recipe_observation.as_ref().is_some_and(|observed| {
-                observed.exited
-                    && observed.source_read_only
-                    && observed.probe.recipe_revision == row.revision
-            }))
+        let row = crate::prompt::ordinary_current_receipt_recipe(progress)?;
+        let turn = self.state.turn.as_ref()?;
+        let fact = turn.execution.latest_recipe_fact(&row.recipe_id)?;
+        let observation = fact.recipe_observation.as_deref()?;
+        let source_digest = observation.source_digest?;
+        if !fact.ok
+            || fact.evidence_ref.is_none()
+            || !observation.exited
+            || !observation.source_read_only
+            || observation.probe.recipe_revision != row.revision
+            || !turn.execution.verification_fact_basis_is_current(fact)
+        {
+            return None;
+        }
+        // A task-scoped recipe may report what it just executed without
+        // granting permission to reuse that PASS in another turn.
+        let current_turn_execution = turn.turn_frame.steps.iter().rev().any(|step| {
+            closeout_result(step, fact).is_some()
+                && matches!(step, TurnFrameStep::ToolResult { facts: Some(facts), .. }
+                    if facts.verification_source_digest() == Some(source_digest)
+                        && facts.invocation().is_some_and(|invocation|
+                            invocation.identity.run_id == self.core.run_id()
+                                && invocation.identity.turn_id == turn.turn_id
+                                && invocation.identity.task_id.is_some()
+                                && invocation.identity.task_id == self.state.task_id))
+        });
+        (current_turn_execution
+            || (row.current_exact_pass && turn.execution.is_current_exact_evidence(fact)))
         .then_some(fact)
     }
 
@@ -2906,15 +3064,8 @@ impl RuntimeActor {
         progress: &TaskProgressView,
     ) -> Option<usize> {
         let fact = self.current_verified_closeout_fact(progress)?;
-        // The coalesced receipt covers one check. Other requested results
-        // keep their ordinary retention window.
-        if progress
-            .task_verification
-            .as_deref()?
-            .requested_recipes()
-            .nth(1)
-            .is_some()
-        {
+        let execution = &self.state.turn.as_ref()?.execution;
+        if !closeout_fact_supports_delivery(execution, fact) {
             return None;
         }
         let receipt_index = frame
@@ -2942,7 +3093,8 @@ impl RuntimeActor {
         const MAX_RECEIPT_BYTES: u64 = 2048;
         let turn = self.state.turn.as_ref()?;
         let fact = self.current_verified_closeout_fact(progress)?;
-        let recipe = &fact.recipe_observation.as_ref()?.probe;
+        let observation = fact.recipe_observation.as_deref()?;
+        let recipe = &observation.probe;
         let reference = fact.evidence_ref.as_deref()?;
         let locator = ArtifactLocator::parse_sealed(reference).ok()?;
         if locator.owner() != "process" {
@@ -2985,19 +3137,7 @@ impl RuntimeActor {
             .iter()
             .rev()
             .find_map(|step| closeout_result(step, fact).map(|output| output.call_id.clone()));
-        let reported = turn
-            .execution
-            .validation_observations
-            .iter()
-            .rev()
-            .find(|row| {
-                row.host_verification
-                    && row.ok
-                    && row.tool_name == "verify.run"
-                    && row.output_ref.as_deref() == Some(reference)
-                    && Some(row.observation_window_ms) == fact.observation_window_ms
-            })
-            .and_then(|row| row.reported.clone());
+        let reported = current_closeout_report(&turn.execution, fact).cloned();
         Some(VerifiedCloseoutReceipt {
             reference: reference.to_owned(),
             body,
@@ -3005,17 +3145,9 @@ impl RuntimeActor {
             revision: recipe.recipe_revision.clone(),
             workspace_revision: fact.workspace_revision,
             current_call,
+            suite_counts: observation.reported_counts,
             reported,
         })
-    }
-
-    fn use_compact_verified_closeout(&self, progress: Option<&TaskProgressView>) -> bool {
-        progress.is_some_and(crate::prompt::current_exact_ordinary_recipe_pass)
-            && self
-                .state
-                .turn
-                .as_ref()
-                .is_some_and(|turn| turn.execution.model_output_recovery.is_some())
     }
 
     fn model_output_preparation_note(
@@ -3024,8 +3156,14 @@ impl RuntimeActor {
     ) -> Option<agent_contracts::ModelMessage> {
         let execution = &self.state.turn.as_ref()?.execution;
         let cap = self.services.model_capabilities().max_output_tokens;
-        let compact_closeout = self.use_compact_verified_closeout(progress);
+        let receipt_supports_delivery = progress
+            .and_then(|progress| self.current_verified_closeout_fact(progress))
+            .is_some_and(|fact| closeout_fact_supports_delivery(execution, fact));
+        let compact_closeout = receipt_supports_delivery
+            && progress.is_some_and(crate::prompt::ordinary_receipt_can_be_foregrounded)
+            && execution.model_output_recovery.is_some();
         let report_chars = (cap > 0
+            && receipt_supports_delivery
             && (compact_closeout
                 || progress.is_some_and(crate::prompt::recipe_report_can_be_considered)))
         .then_some((cap / 4).clamp(64, 2048));
@@ -3148,6 +3286,7 @@ impl RuntimeActor {
         retained_turn_exchanges: usize,
         tool_specs: Vec<ToolSpec>,
         include_read_feedback: bool,
+        include_task_note_claims: bool,
         external_refs_kept: usize,
         restored_body_limit: usize,
         assemble_counterfactual: bool,
@@ -3162,6 +3301,7 @@ impl RuntimeActor {
             retained_turn_exchanges,
             tool_specs,
             include_read_feedback,
+            include_task_note_claims,
             external_refs_kept,
             restored_body_limit,
         );
@@ -3176,6 +3316,7 @@ impl RuntimeActor {
                 retained_turn_exchanges,
                 specs,
                 include_read_feedback,
+                include_task_note_claims,
                 external_refs_kept,
                 restored_body_limit,
             );
@@ -3495,11 +3636,13 @@ impl RuntimeActor {
             return;
         };
         let task_verification = task.and_then(|task| {
+            let (directive, prior) = turn.verification_directives(task);
             crate::task::project_task_verification(
                 task,
                 &turn.execution,
                 self.services.verification_coverage_declarations(),
-                turn.verification_directive(task),
+                directive,
+                prior,
                 self.services.verification_recipe_probes(),
             )
         });
@@ -3621,14 +3764,17 @@ impl RuntimeActor {
                 .map(|turn| &turn.execution)
                 .unwrap_or(&task.resume);
             if self.round_snapshot().is_none() {
+                let (directive, prior) = self
+                    .state
+                    .turn
+                    .as_ref()
+                    .map_or(("", &[][..]), |turn| turn.verification_directives(task));
                 progress.task_verification = crate::task::project_task_verification(
                     task,
                     execution,
                     self.services.verification_coverage_declarations(),
-                    self.state
-                        .turn
-                        .as_ref()
-                        .map_or("", |turn| turn.verification_directive(task)),
+                    directive,
+                    prior,
                     self.services.verification_recipe_probes(),
                 );
             }

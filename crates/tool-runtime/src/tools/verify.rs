@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_contracts::{
     AgentError, AgentResult, CancellationToken, HostToolPolicy, RunId, ToolExecutionFacts,
-    ToolOutcome, ToolRisk, ToolSemanticRole, ToolSpec,
+    ToolOutcome, ToolRisk, ToolSemanticRole, ToolSpec, VerificationSourceScope,
 };
 use agent_workspace::Workspace;
 use async_trait::async_trait;
@@ -381,7 +381,8 @@ impl Tool for VerificationRunTool {
         } else {
             None
         };
-        let before = project_digest(project.clone()).await;
+        let source_scope = recipe.verification_source_scope();
+        let before = project_digest(project.clone(), source_scope).await;
         if comparison && before.is_none() {
             return Err(AgentError::InvalidRequest(
                 "node.compare could not verify a bounded current project source tree".into(),
@@ -407,7 +408,7 @@ impl Tool for VerificationRunTool {
             .await?;
         let observed_until = observed_ms();
         let source_digest = if before.is_some() && matches!(&outcome, ToolOutcome::Value(_)) {
-            let after = project_digest(project).await;
+            let after = project_digest(project, source_scope).await;
             before.filter(|digest| Some(*digest) == after)
         } else {
             None
@@ -499,12 +500,40 @@ impl Tool for VerificationRunTool {
                             && p.success == Some(false)
                             && !p.output_pending
                     });
-                output.summary = format!(
-                    "verification {} {}: {}",
-                    recipe.id,
-                    if output.ok { "passed" } else { "failed" },
-                    output.summary
-                );
+                let runner_evidence =
+                    matches!(recipe.id.as_str(), "python.unittest" | "cmake.ctest").then(|| {
+                        agent_contracts::SuiteEvidence::read(&recipe.id, &output.model_content)
+                    });
+                let reported_counts = runner_evidence
+                    .as_ref()
+                    .and_then(|evidence| evidence.reported_counts);
+                let no_executed_tests = reported_counts.is_some_and(|counts| counts.executed == 0);
+                let coverage_unconfirmed = reported_counts.is_none()
+                    && matches!(
+                        (recipe.id.as_str(), recipe.revision.as_str()),
+                        ("python.unittest", "python-unittest-v2")
+                            | ("cmake.ctest", "cmake-ctest-v2")
+                    );
+                let status = match (output.ok, no_executed_tests) {
+                    (true, true) => "completed with no executed tests",
+                    (false, true) => "failed with no executed tests",
+                    (true, false) if coverage_unconfirmed => {
+                        "completed with test coverage unconfirmed"
+                    }
+                    (true, false) => "passed",
+                    (false, false) => "failed",
+                };
+                output.summary = format!("verification {} {status}: {}", recipe.id, output.summary);
+                if source_scope == VerificationSourceScope::CtestBuild && source_digest.is_some() {
+                    output.model_content.push_str(
+                        "\nObserved source scope includes CTest build inputs and omits the runner's generated reports.",
+                    );
+                }
+                if output.ok && no_executed_tests {
+                    output.model_content.push_str(
+                        "\nThe process exited successfully. The runner reported zero executed tests.",
+                    );
+                }
                 if let Some(metadata) = output.metadata.as_object_mut() {
                     // The packaged --eval body is identical on every call. Keep its
                     // exact fingerprint and the argv prefix so the broker can retain
@@ -524,6 +553,17 @@ impl Tool for VerificationRunTool {
                     metadata.insert("recipe_id".into(), json!(recipe.id));
                     metadata.insert("recipe_revision".into(), json!(recipe.revision));
                     metadata.insert("recipe_coverage".into(), json!(recipe.coverage()));
+                    if let Some(evidence) = runner_evidence.filter(|evidence| {
+                        evidence.reported_counts.is_some() || evidence.reported_selection.is_some()
+                    }) {
+                        metadata.insert(
+                            "runner_evidence".into(),
+                            json!({
+                                "reported_counts": evidence.reported_counts,
+                                "reported_selection": evidence.reported_selection,
+                            }),
+                        );
+                    }
                     // Exact recipes assert that build/cache output is confined
                     // to ignored/runtime paths and source inputs are read-only.
                     // General test runners remain conservative Unknown
@@ -554,6 +594,7 @@ impl Tool for VerificationRunTool {
                 let mut facts = facts
                     .with_verification_probe(self.recipes.fault_probe(recipe))
                     .with_verification_source_digest(source_digest)
+                    .with_verification_source_scope(source_scope)
                     .with_observation_window(started_ms, observed_until)
                     .with_mutation_bound(!recipe.source_read_only);
                 if multiple_recipes {
@@ -567,11 +608,16 @@ impl Tool for VerificationRunTool {
     }
 }
 
-async fn project_digest(root: std::path::PathBuf) -> Option<agent_contracts::ContentDigest> {
-    tokio::task::spawn_blocking(move || Workspace::project_source_digest(&root).ok())
-        .await
-        .ok()
-        .flatten()
+async fn project_digest(
+    root: std::path::PathBuf,
+    source_scope: VerificationSourceScope,
+) -> Option<agent_contracts::ContentDigest> {
+    tokio::task::spawn_blocking(move || {
+        Workspace::verification_source_digest(&root, source_scope).ok()
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 #[cfg(test)]
@@ -1639,6 +1685,100 @@ print('offline-verification-ok')
             derived.verification_probe().is_none(),
             "legacy text metadata must not mint a fault probe"
         );
+    }
+
+    #[tokio::test]
+    async fn ctest_distinguishes_empty_skipped_and_executed_suites() {
+        let Ok(help) = std::process::Command::new("ctest").arg("--help").output() else {
+            return;
+        };
+        if !String::from_utf8_lossy(&help.stdout).contains("--no-tests=") {
+            return;
+        }
+        let project = tempfile::tempdir().unwrap();
+        let Ok(cmake) = crate::tools::resolve_program("cmake", project.path(), &Default::default())
+        else {
+            return;
+        };
+        let cmake = cmake.executable().to_string_lossy().replace('\\', "/");
+        std::fs::write(project.path().join("CMakeLists.txt"), "").unwrap();
+        let build = project.path().join("build");
+        std::fs::create_dir(&build).unwrap();
+        let workspace = Workspace::open(project.path()).await.unwrap();
+        let recipes = Arc::new(VerificationRecipes::discover(&workspace).unwrap());
+        let tool =
+            VerificationRunTool::new(workspace.clone(), Arc::clone(&recipes), false).unwrap();
+        let skipped = format!(
+            "add_test(smoke \"{cmake}\" -E false)\nset_tests_properties(smoke PROPERTIES SKIP_RETURN_CODE 1)"
+        );
+        let positive = format!("add_test(smoke \"{cmake}\" -E true)");
+        for (definition, process_success, collected, executed, skipped) in [
+            ("", false, 0, 0, 0),
+            (&skipped, true, 1, 0, 1),
+            (&positive, true, 1, 1, 0),
+        ] {
+            std::fs::write(build.join("CTestTestfile.cmake"), definition).unwrap();
+            let run_id = RunId::new();
+            let arguments = json!({"recipe_id": "cmake.ctest"});
+            let context = crate::tools::test_process_effect_context(
+                run_id,
+                "call-ctest",
+                VERIFY_RUN_TOOL_NAME,
+                &arguments,
+            );
+            let ToolOutcome::Value(output) = tool
+                .execute(
+                    run_id,
+                    "call-ctest",
+                    arguments,
+                    Some(context),
+                    CancellationToken::new(),
+                )
+                .await
+                .unwrap()
+            else {
+                panic!("verify.run must return the process observation");
+            };
+            assert_eq!(output.ok, process_success, "{}", output.model_content);
+            let facts = output.native_execution_facts().unwrap();
+            assert_eq!(
+                facts.verification_source_scope(),
+                VerificationSourceScope::CtestBuild,
+                "{}\n{}",
+                output.summary,
+                output.model_content
+            );
+            assert_eq!(
+                facts.verification_source_digest(),
+                Some(
+                    Workspace::verification_source_digest(
+                        project.path(),
+                        VerificationSourceScope::CtestBuild
+                    )
+                    .unwrap()
+                )
+            );
+            assert_eq!(
+                output.metadata["runner_evidence"]["reported_counts"],
+                json!({ "collected": collected, "executed": executed, "skipped": skipped }),
+                "{}",
+                output.model_content
+            );
+            assert_eq!(output.summary.contains("no executed tests"), executed == 0);
+            let offline =
+                crate::run_delivery_check(&workspace, recipes.get("cmake.ctest").unwrap())
+                    .await
+                    .unwrap();
+            assert_eq!(offline.exit_code == Some(0), process_success);
+            assert_eq!(
+                offline.reported_test_counts("cmake.ctest"),
+                Some(agent_contracts::SuiteCounts {
+                    collected,
+                    executed,
+                    skipped
+                })
+            );
+        }
     }
 
     #[tokio::test]

@@ -4114,7 +4114,8 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
     let catalog = [probe("base"), probe("extra")];
     let source = ContentDigest::sha256_bytes(b"observed source");
     let project = |state: &ExecutionState, directive: &str| {
-        crate::task::project_task_verification(task, state, &[], directive, Some(&catalog)).unwrap()
+        crate::task::project_task_verification(task, state, &[], directive, &[], Some(&catalog))
+            .unwrap()
     };
     let attribution = RuntimeExecutionAttribution {
         host: ToolExecutionAttribution::bounded(
@@ -4192,6 +4193,75 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
                 due,
             );
         }
+        for directive in ["Run base and extra.", "运行 base 和 extra。"] {
+            let view = project(&restored, directive);
+            assert_eq!(view.requested_recipes().count(), 2);
+            assert_eq!(view.recipes[0].recipe_id, "extra");
+            assert_eq!(view.recipes[0].state, VerificationProgressState::Failed);
+            let snapshot = RoundExecutionSnapshot::capture(
+                &mut restored,
+                directive,
+                None,
+                None,
+                false,
+                Some(view),
+            );
+            assert!(snapshot.verification.due);
+        }
+        let conditional = "Run extra unless the change is documentation only.";
+        let view = project(&restored, conditional);
+        assert_eq!(view.requested_recipes().count(), 0);
+        assert_eq!(view.recipes[0].role, RecipeVerificationRole::Conditional);
+        let snapshot = RoundExecutionSnapshot::capture(
+            &mut restored,
+            conditional,
+            None,
+            None,
+            false,
+            Some(view),
+        );
+        assert!(!snapshot.verification.due);
+        assert!(snapshot.failed_recipe.is_none());
+
+        let correction = "Skip extra.";
+        let prior = [agent_contracts::UserDirectiveView {
+            input_id: agent_contracts::RuntimeInputId::new(),
+            content: "Run base and extra.".into(),
+        }];
+        let mut corrected = restored.clone();
+        corrected.on_user_turn(correction);
+        let encoded = serde_json::to_vec(&corrected).unwrap();
+        let mut corrected: ExecutionState = serde_json::from_slice(&encoded).unwrap();
+        corrected.revalidate_recipe_sources(Some(source));
+        let corrected_view = |state: &ExecutionState| {
+            crate::task::project_task_verification(
+                task,
+                state,
+                &[],
+                correction,
+                &prior,
+                Some(&catalog),
+            )
+            .unwrap()
+        };
+        let view = corrected_view(&corrected);
+        assert_eq!(view.recipes[0].recipe_id, "base");
+        assert_eq!(view.recipes[0].state, VerificationProgressState::Stale);
+        assert_eq!(view.recipes[1].role, RecipeVerificationRole::Withdrawn);
+        observe(&mut corrected, "base", true, 3);
+        let view = corrected_view(&corrected);
+        assert_eq!(view.recipes[0].state, VerificationProgressState::Current);
+        let snapshot = RoundExecutionSnapshot::capture(
+            &mut corrected,
+            correction,
+            None,
+            None,
+            false,
+            Some(view),
+        );
+        assert!(!snapshot.verification.due);
+        assert!(snapshot.failed_recipe.is_none());
+
         let recipe_state = |state: &ExecutionState, name| {
             let receipt = state.latest_recipe_fact(name).unwrap();
             receipt
@@ -4222,6 +4292,7 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
             &restored,
             &[],
             "Run base.",
+            &[],
             Some(&changed_catalog),
         )
         .unwrap();

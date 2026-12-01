@@ -7,7 +7,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
-use agent_contracts::{AgentError, AgentResult, TaskId};
+use agent_contracts::{AgentError, AgentResult, TaskId, VerificationSourceScope};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -15,6 +15,8 @@ use crate::{ConfinedDir, Workspace, normalize_canonical};
 
 const MANIFEST: &str = "task-isolation.json";
 const HARD_MANIFEST_BYTES: usize = 8 * 1024 * 1024;
+const MAX_VERIFICATION_FILE_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_VERIFICATION_SOURCE_BYTES: u64 = 128 * 1024 * 1024;
 const EXCLUSIONS: [&str; 4] = [".git", ".focus-agent", "target", "node_modules"];
 
 mod delivery;
@@ -388,27 +390,31 @@ fn names(directory: &ConfinedDir, remaining: usize) -> AgentResult<Vec<OsString>
 }
 
 fn read_file(file: &mut File, limit: u64) -> AgentResult<Vec<u8>> {
+    let mut bytes = Vec::new();
+    read_file_into(file, limit, &mut bytes)?;
+    Ok(bytes)
+}
+
+fn read_file_into(file: &mut File, limit: u64, output: &mut impl Write) -> AgentResult<u64> {
     let before = file.metadata().map_err(|e| io_error("file metadata", e))?;
     if !before.is_file() || before.len() > limit {
         return Err(invalid("task snapshot regular file size limit exceeded"));
     }
     file.seek(SeekFrom::Start(0))
         .map_err(|e| io_error("rewind source", e))?;
-    let mut bytes = Vec::new();
-    file.take(limit + 1)
-        .read_to_end(&mut bytes)
+    let size = std::io::copy(&mut file.take(limit + 1), output)
         .map_err(|e| io_error("read pinned source", e))?;
     let after = file
         .metadata()
         .map_err(|e| io_error("source metadata after read", e))?;
-    if bytes.len() as u64 > limit
-        || before.len() != bytes.len() as u64
+    if size > limit
+        || before.len() != size
         || before.len() != after.len()
         || before.modified().ok() != after.modified().ok()
     {
         return Err(invalid("task snapshot source changed during read"));
     }
-    Ok(bytes)
+    Ok(size)
 }
 
 fn file_identity(file: &File) -> AgentResult<String> {
@@ -458,6 +464,43 @@ struct Inventory {
 struct ScanSelection<'a> {
     scope: Option<&'a TaskWorkspaceScope>,
     excluded_subtree: Option<&'a str>,
+    source_scope: VerificationSourceScope,
+}
+
+const CTEST_REPORT_FILES: &[&str] = &[
+    "build/Testing/Temporary/CTestCostData.txt",
+    "build/Testing/Temporary/LastTest.log",
+    "build/Testing/Temporary/LastTestsFailed.log",
+    "build/Testing/Temporary/LastTestsDisabled.log",
+];
+const CTEST_RUN_STAMP_DIR: &str = "build/Testing/Temporary/LastTestRun";
+const CTEST_REPORT_DIRS: &[&str] = &[
+    "build/Testing",
+    "build/Testing/Temporary",
+    CTEST_RUN_STAMP_DIR,
+];
+
+fn report_path_matches(path: &str, paths: &[&str]) -> bool {
+    paths.iter().any(|expected| {
+        if cfg!(windows) {
+            path.eq_ignore_ascii_case(expected)
+        } else {
+            path == *expected
+        }
+    })
+}
+
+fn is_ctest_run_stamp(path: &str) -> bool {
+    let Some((directory, name)) = path.rsplit_once('/') else {
+        return false;
+    };
+    report_path_matches(directory, &[CTEST_RUN_STAMP_DIR])
+        && name.strip_suffix(".stamp").is_some_and(|id| {
+            id.len() == 32
+                && id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        })
 }
 
 fn write_copy(
@@ -541,6 +584,14 @@ fn scan(
         let metadata = file
             .metadata()
             .map_err(|e| io_error("inspect pinned source entry", e))?;
+        let ctest = selection.source_scope == VerificationSourceScope::CtestBuild;
+        if ctest
+            && metadata.is_file()
+            && (report_path_matches(&path, CTEST_REPORT_FILES) || is_ctest_run_stamp(&path))
+        {
+            inventory.excluded.push(path);
+            continue;
+        }
         if metadata.is_dir() {
             inventory.directories += 1;
             if inventory.directories > limits.max_directories {
@@ -555,13 +606,15 @@ fn scan(
                     .entry_identity()
                     .map_err(|e| io_error("source directory identity", e))?,
             ));
-            inventory.entries.push(SnapshotEntry {
-                path,
-                directory: true,
-                bytes: 0,
-                sha256: String::new(),
-                executable: false,
-            });
+            if !ctest || !report_path_matches(&path, CTEST_REPORT_DIRS) {
+                inventory.entries.push(SnapshotEntry {
+                    path,
+                    directory: true,
+                    bytes: 0,
+                    sha256: String::new(),
+                    executable: false,
+                });
+            }
             let copied_children = if let Some((snapshot, workspace)) = copies {
                 snapshot
                     .create_child_dir(name)
@@ -619,26 +672,33 @@ fn scan(
                 return Err(invalid("task snapshot file count limit exceeded"));
             }
             let identity = file_identity(&file)?;
-            let bytes = read_file(&mut file, limits.max_file_bytes)?;
+            let remaining = limits.max_total_bytes.saturating_sub(inventory.bytes);
+            if metadata.len() > remaining {
+                return Err(invalid("task snapshot total byte limit exceeded"));
+            }
+            let limit = limits.max_file_bytes.min(remaining);
+            let executable = executable_bit(&metadata);
+            let (size, hash) = match copies {
+                Some((snapshot, workspace)) => {
+                    let bytes = read_file(&mut file, limit)?;
+                    write_copy(snapshot, name, &bytes, executable, true)?;
+                    if let Some(workspace) = workspace {
+                        write_copy(workspace, name, &bytes, executable, false)?;
+                    }
+                    (bytes.len() as u64, digest(&bytes))
+                }
+                None => {
+                    let mut hasher = Sha256::new();
+                    let size = read_file_into(&mut file, limit, &mut hasher)?;
+                    (size, format!("{:x}", hasher.finalize()))
+                }
+            };
             inventory.bytes = inventory
                 .bytes
-                .checked_add(bytes.len() as u64)
+                .checked_add(size)
                 .ok_or_else(|| invalid("snapshot byte count overflow"))?;
             if inventory.bytes > limits.max_total_bytes {
                 return Err(invalid("task snapshot total byte limit exceeded"));
-            }
-            #[cfg(unix)]
-            let executable = {
-                use std::os::unix::fs::PermissionsExt;
-                metadata.permissions().mode() & 0o111 != 0
-            };
-            #[cfg(not(unix))]
-            let executable = false;
-            if let Some((snapshot, workspace)) = copies {
-                write_copy(snapshot, name, &bytes, executable, true)?;
-                if let Some(workspace) = workspace {
-                    write_copy(workspace, name, &bytes, executable, false)?;
-                }
             }
             if !source
                 .named_entry_matches_file(name, &file)
@@ -650,8 +710,8 @@ fn scan(
             inventory.entries.push(SnapshotEntry {
                 path,
                 directory: false,
-                bytes: bytes.len() as u64,
-                sha256: digest(&bytes),
+                bytes: size,
+                sha256: hash,
                 executable,
             });
         } else {
@@ -662,6 +722,19 @@ fn scan(
         return Err(invalid("task source inventory changed during snapshot"));
     }
     Ok(())
+}
+
+fn executable_bit(metadata: &std::fs::Metadata) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        metadata.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = metadata;
+        false
+    }
 }
 
 fn snapshot_path(path: &Path) -> AgentResult<String> {
@@ -711,6 +784,14 @@ fn project_inventory(
     directory: &ConfinedDir,
     copy: Option<&ConfinedDir>,
 ) -> AgentResult<Inventory> {
+    project_inventory_in_scope(directory, copy, VerificationSourceScope::Project)
+}
+
+fn project_inventory_in_scope(
+    directory: &ConfinedDir,
+    copy: Option<&ConfinedDir>,
+    source_scope: VerificationSourceScope,
+) -> AgentResult<Inventory> {
     let mut inventory = Inventory::default();
     scan(
         directory,
@@ -719,12 +800,16 @@ fn project_inventory(
         &TaskWorkspaceLimits {
             max_entries: 4096,
             max_files: 4096,
-            max_total_bytes: 16 * 1024 * 1024,
+            max_file_bytes: MAX_VERIFICATION_FILE_BYTES,
+            max_total_bytes: MAX_VERIFICATION_SOURCE_BYTES,
             ..Default::default()
         },
         &mut inventory,
         copy.map(|directory| (directory, None)),
-        ScanSelection::default(),
+        ScanSelection {
+            source_scope,
+            ..Default::default()
+        },
     )?;
     Ok(inventory)
 }
@@ -739,9 +824,24 @@ impl Workspace {
     /// Bounded, read-only project inventory using the source-delivery
     /// exclusions. An incomplete scan never supplies a digest.
     pub fn project_source_digest(root: &Path) -> AgentResult<agent_contracts::ContentDigest> {
+        Self::verification_source_digest(root, VerificationSourceScope::Project)
+    }
+
+    /// Compare the same host-observed inventory before and after a verifier.
+    /// Only the packaged CTest lane omits its known generated reports.
+    pub fn verification_source_digest(
+        root: &Path,
+        source_scope: VerificationSourceScope,
+    ) -> AgentResult<agent_contracts::ContentDigest> {
         let directory =
             ConfinedDir::open_root(root).map_err(|error| io_error("open project source", error))?;
-        project_digest(&project_inventory(&directory, None)?)
+        let digest = project_digest(&project_inventory_in_scope(&directory, None, source_scope)?)?;
+        Ok(match source_scope {
+            VerificationSourceScope::Project => digest,
+            VerificationSourceScope::CtestBuild => agent_contracts::ContentDigest::sha256_bytes(
+                format!("ctest-build-v1:{digest}").as_bytes(),
+            ),
+        })
     }
 
     /// Capture before the host delivers this Task's first instruction. A
@@ -2112,5 +2212,76 @@ mod tests {
             std::fs::read_to_string(outside.path().join("secret.txt")).unwrap(),
             "outside"
         );
+    }
+
+    #[test]
+    fn ctest_source_identity_omits_only_named_runner_output() {
+        let project = tempfile::tempdir().unwrap();
+        let root = project.path();
+        std::fs::create_dir(root.join("build")).unwrap();
+        std::fs::write(root.join("CMakeLists.txt"), "enable_testing()\n").unwrap();
+        std::fs::write(
+            root.join("build/CTestTestfile.cmake"),
+            "schedule original test",
+        )
+        .unwrap();
+        let scope = VerificationSourceScope::CtestBuild;
+        let ctest = Workspace::verification_source_digest(root, scope).unwrap();
+        let whole = Workspace::project_source_digest(root).unwrap();
+        std::fs::create_dir_all(root.join("build/Testing/Temporary")).unwrap();
+        for path in CTEST_REPORT_FILES {
+            std::fs::write(root.join(path), "generated report").unwrap();
+        }
+        let stamp_dir = root.join(CTEST_RUN_STAMP_DIR);
+        std::fs::create_dir(&stamp_dir).unwrap();
+        std::fs::write(stamp_dir.join(format!("{}.stamp", "a".repeat(32))), "").unwrap();
+        assert_eq!(
+            Workspace::verification_source_digest(root, scope).unwrap(),
+            ctest
+        );
+        assert_ne!(Workspace::project_source_digest(root).unwrap(), whole);
+
+        std::fs::write(root.join("build/CTestTestfile.cmake"), "schedule new test").unwrap();
+        let changed = Workspace::verification_source_digest(root, scope).unwrap();
+        assert_ne!(changed, ctest);
+        std::fs::write(
+            root.join("build/Testing/Temporary/custom-input.cmake"),
+            "test input",
+        )
+        .unwrap();
+        let related = Workspace::verification_source_digest(root, scope).unwrap();
+        assert_ne!(related, changed);
+        std::fs::write(stamp_dir.join("custom-input.stamp"), "test input").unwrap();
+        let related_stamp = Workspace::verification_source_digest(root, scope).unwrap();
+        assert_ne!(related_stamp, related);
+        std::fs::write(
+            root.join("CMakeLists.txt"),
+            "enable_testing()\n# configure edit\n",
+        )
+        .unwrap();
+        assert_ne!(
+            Workspace::verification_source_digest(root, scope).unwrap(),
+            related_stamp
+        );
+    }
+
+    #[test]
+    fn verification_hashes_large_assets_and_keeps_a_file_cap() {
+        let project = tempfile::tempdir().unwrap();
+        let asset = project.path().join("asset.bin");
+        let source = File::create(&asset).unwrap();
+        source.set_len(16 * 1024 * 1024 + 1).unwrap();
+        let initial = Workspace::project_source_digest(project.path()).unwrap();
+        let mut source = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&asset)
+            .unwrap();
+        source.write_all(&[1]).unwrap();
+        assert_ne!(
+            Workspace::project_source_digest(project.path()).unwrap(),
+            initial
+        );
+        source.set_len(MAX_VERIFICATION_FILE_BYTES + 1).unwrap();
+        assert!(Workspace::project_source_digest(project.path()).is_err());
     }
 }

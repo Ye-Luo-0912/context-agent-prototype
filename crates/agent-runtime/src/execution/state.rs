@@ -695,6 +695,15 @@ pub(crate) struct VerificationRecipeObservation {
     pub source_read_only: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_digest: Option<ContentDigest>,
+    #[serde(
+        default,
+        skip_serializing_if = "agent_contracts::VerificationSourceScope::is_project"
+    )]
+    pub(crate) source_scope: agent_contracts::VerificationSourceScope,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) reported_counts: Option<agent_contracts::SuiteCounts>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) reported_selection: Option<String>,
     #[serde(default)]
     pub source_changed: bool,
     /// Links a settled read-only failure to its retained incident.
@@ -767,7 +776,11 @@ impl VerificationFact {
                 VerificationProgressState::Stale
             } else if !row.exited {
                 VerificationProgressState::Pending
-            } else if self.ok {
+            } else if self.ok
+                && row
+                    .reported_counts
+                    .is_none_or(|counts| counts.executed != 0)
+            {
                 VerificationProgressState::Current
             } else {
                 VerificationProgressState::Failed
@@ -1384,7 +1397,12 @@ impl ExecutionState {
             && self.is_latest_recipe_result(fact)
             && fact.recipe_observation.as_ref().map_or_else(
                 || self.validity() == VerificationState::Current,
-                |row| row.exited,
+                |row| {
+                    row.exited
+                        && row
+                            .reported_counts
+                            .is_none_or(|counts| counts.executed != 0)
+                },
             )
     }
 
@@ -3433,13 +3451,18 @@ impl ExecutionState {
                 if output.metadata["executed"] == false {
                     return None;
                 }
+                let suite =
+                    agent_contracts::SuiteEvidence::read(&probe.recipe_id, &output.model_content);
+                let no_executed_tests = suite
+                    .reported_counts
+                    .is_some_and(|counts| counts.executed == 0);
                 let exited = facts.process_outcome().is_some_and(|process| {
                     process.state == agent_contracts::ExecutionProcessState::Exited
                         && !process.output_pending
-                        && process.success == Some(output.ok)
-                        && process
-                            .exit_code
-                            .is_some_and(|code| (code == 0) == output.ok)
+                        && process.exit_code.is_some_and(|code| {
+                            process.success == Some(code == 0)
+                                && ((code == 0) == output.ok || (no_executed_tests && !output.ok))
+                        })
                 });
                 let read_only_failure_witness = if exited
                     && !output.ok
@@ -3478,11 +3501,14 @@ impl ExecutionState {
                         .then(|| text.chars().take(MAX_FAILED_RECIPE_EXCERPT_CHARS).collect())
                 });
                 let row = VerificationRecipeObservation {
+                    reported_counts: suite.reported_counts,
+                    reported_selection: suite.reported_selection,
                     probe,
                     purpose: facts.verification_purpose().map(str::to_string),
                     exited,
                     source_read_only: facts.may_mutate_workspace() == Some(false),
                     source_digest: facts.verification_source_digest(),
+                    source_scope: facts.verification_source_scope(),
                     source_changed: false,
                     read_only_failure_witness,
                     comparable_failure_exit,
@@ -4244,10 +4270,20 @@ pub(super) fn is_command_tool(name: &str) -> bool {
 /// Incomplete process observations cannot resolve execution/verification debt.
 pub(super) fn execution_result(output: &ToolOutput) -> Option<bool> {
     let facts = output.native_execution_facts();
-    execution_outcome(
+    let result = execution_outcome(
         output.ok,
         facts.as_ref().and_then(|facts| facts.process_outcome()),
-    )
+    );
+    if result == Some(true)
+        && output.tool_name == "verify.run"
+        && let Some(probe) = facts.as_ref().and_then(|facts| facts.verification_probe())
+        && agent_contracts::SuiteEvidence::read(&probe.recipe_id, &output.model_content)
+            .reported_counts
+            .is_some_and(|counts| counts.executed == 0)
+    {
+        return Some(false);
+    }
+    result
 }
 
 /// One result classifier for live incident admission and restored witnesses.

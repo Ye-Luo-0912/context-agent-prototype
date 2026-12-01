@@ -24,6 +24,7 @@ pub(crate) struct LiveSink {
     generation: u64,
     started_at: Instant,
     first_payload_ms: OnceLock<u64>,
+    publish: bool,
 }
 
 impl LiveSink {
@@ -44,11 +45,17 @@ impl LiveSink {
             generation,
             started_at: Instant::now(),
             first_payload_ms: OnceLock::new(),
+            publish: true,
         }
     }
 
     pub(crate) fn begin_transport(&mut self) {
         self.started_at = Instant::now();
+    }
+
+    pub(crate) fn silence(mut self) -> Self {
+        self.publish = false;
+        self
     }
 
     pub(crate) fn transport_timing(&self) -> ModelTransportTiming {
@@ -66,6 +73,9 @@ impl LiveSink {
     }
 
     fn emit_live(&self, event: RuntimeEvent) {
+        if !self.publish {
+            return;
+        }
         let envelope = RuntimeEventEnvelope {
             run_id: self.run_id,
             seq: self.journal_cursor,
@@ -82,7 +92,7 @@ impl ModelEventSink for LiveSink {
         // Tool-call deltas are parsed internally and never reach subscribers;
         // Done carries no content. A malformed tool call can therefore retry
         // safely until a text delta has actually been published.
-        matches!(chunk, ModelChunk::TextDelta { .. })
+        self.publish && matches!(chunk, ModelChunk::TextDelta { .. })
     }
 
     async fn on_chunk(&self, chunk: ModelChunk) -> AgentResult<()> {

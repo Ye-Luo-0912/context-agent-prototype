@@ -37,7 +37,10 @@ pub(super) fn select(
                             return false;
                         };
                         let dependency = &state.items[index];
-                        if !dependency.semantic.is_live() || is_excluded(dependency) {
+                        if !item_in_working_scope(state, dependency)
+                            || !dependency.semantic.is_live()
+                            || is_excluded(dependency)
+                        {
                             return false;
                         }
                         let breakdown =
@@ -232,7 +235,8 @@ fn expand(
                 continue;
             }
             let item = &state.items[index];
-            if !item.semantic.is_live() || is_excluded(item) {
+            if !item_in_working_scope(state, item) || !item.semantic.is_live() || is_excluded(item)
+            {
                 continue;
             }
             let breakdown = score_item_with_breakdown(item, focus, &state.hot_entities, turn);

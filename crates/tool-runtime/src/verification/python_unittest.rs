@@ -8,7 +8,10 @@ use super::{MAX_DISCOVERY_DIR_ENTRIES, VerificationRecipe, VerificationSandbox};
 use crate::PythonInterpreter;
 
 const MAX_TEST_FILE_BYTES: u64 = 128 * 1024;
-const DRIVER: &str = r#"import os, sys, unittest
+const MAX_TEST_PACKAGE_DEPTH: usize = 16;
+const MAX_TEST_PACKAGE_ENTRIES: usize = 4096;
+#[cfg(windows)]
+const LEGACY_DRIVER: &str = r#"import os, sys, unittest
 project = os.getcwd()
 if os.name == 'nt' and not project.startswith('\\\\?\\'):
     project = '\\\\?\\UNC\\' + project[2:] if project.startswith('\\\\') else '\\\\?\\' + project
@@ -20,24 +23,127 @@ if not suite.countTestCases():
 result = unittest.TextTestRunner(verbosity=2).run(suite)
 sys.exit(0 if result.wasSuccessful() and result.testsRun > len(result.skipped) else 1)
 "#;
+const DRIVER: &str = r#"import os, sys, unittest
+project = os.getcwd()
+if os.name == 'nt' and not project.startswith('\\\\?\\'):
+    project = '\\\\?\\UNC\\' + project[2:] if project.startswith('\\\\') else '\\\\?\\' + project
+sys.path.insert(0, project)
+tests = os.path.join(project, 'tests')
+has_tests = os.path.isdir(tests) and not os.path.islink(tests)
+namespace_tests = has_tests and not os.path.isfile(os.path.join(tests, '__init__.py'))
+if namespace_tests:
+    sys.path.append(tests)
+
+class ProjectLoader(unittest.TestLoader):
+    def _find_test_path(self, path, pattern, *args, **kwargs):
+        if namespace_tests and path == tests:
+            # unittest usually skips non-package subdirectories. Discover the
+            # conventional tests/ root under its namespace, so equal filenames
+            # in the two roots cannot resolve to the same module.
+            return None, True
+        return super()._find_test_path(path, pattern, *args, **kwargs)
+
+class CaseResult(unittest.TextTestResult):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.active = None
+        self.skipped_cases = 0
+
+    def startTest(self, test):
+        super().startTest(test)
+        self.active = test
+
+    def stopTest(self, test):
+        super().stopTest(test)
+        self.active = None
+
+    def addSkip(self, test, reason):
+        super().addSkip(test, reason)
+        if test is self.active:
+            self.skipped_cases += 1
+
+def report(collected, executed, skipped):
+    print('unittest selection: ' + ('. and tests/' if has_tests else '.'), file=sys.stderr)
+    print(f'unittest counts: collected={collected}, executed={executed}, skipped={skipped}', file=sys.stderr)
+
+suite = ProjectLoader().discover(project, pattern='test*.py')
+collected = suite.countTestCases()
+if not collected:
+    report(0, 0, 0)
+    print('unittest discovery selected zero tests', file=sys.stderr)
+    sys.exit(2)
+result = unittest.TextTestRunner(verbosity=2, resultclass=CaseResult).run(suite)
+executed = result.testsRun - result.skipped_cases
+report(collected, executed, result.skipped_cases)
+if not result.wasSuccessful():
+    sys.exit(1)
+if not executed:
+    print('unittest selected tests but executed none', file=sys.stderr)
+    sys.exit(3)
+"#;
 const OPTIONS: [&str; 5] = ["-I", "-S", "-B", "-c", DRIVER];
 
-pub(super) fn test_directory(root: &Path) -> Option<&'static str> {
-    let project = ConfinedDir::open_root(root).ok()?;
-    if let Ok(tests) = project.child_directory(OsStr::new("tests"))
-        && has_unittest(&tests)
-    {
-        return Some("tests");
-    }
-    has_unittest(&project).then_some(".")
+#[derive(Default)]
+pub(super) struct SuiteDiscovery {
+    pub(super) found: bool,
+    pub(super) incomplete: bool,
 }
 
-fn has_unittest(directory: &ConfinedDir) -> bool {
-    let Ok(entries) = std::fs::read_dir(directory.display()) else {
-        return false;
+pub(super) fn discover_suite(root: &Path) -> SuiteDiscovery {
+    let mut result = SuiteDiscovery::default();
+    let Ok(project) = ConfinedDir::open_root(root) else {
+        result.incomplete = true;
+        return result;
     };
-    for entry in entries.take(MAX_DISCOVERY_DIR_ENTRIES).flatten() {
+    let mut remaining = MAX_DISCOVERY_DIR_ENTRIES;
+    scan_unittest(&project, None, &mut remaining, &mut result);
+    if !result.found
+        && let Ok(tests) = project.child_directory(OsStr::new("tests"))
+    {
+        remaining = MAX_TEST_PACKAGE_ENTRIES;
+        scan_unittest(&tests, Some(0), &mut remaining, &mut result);
+    }
+    result
+}
+
+fn scan_unittest(
+    directory: &ConfinedDir,
+    package_depth: Option<usize>,
+    remaining: &mut usize,
+    result: &mut SuiteDiscovery,
+) {
+    let Ok(entries) = std::fs::read_dir(directory.display()) else {
+        result.incomplete = true;
+        return;
+    };
+    for entry in entries {
+        let Some(next) = remaining.checked_sub(1) else {
+            result.incomplete = true;
+            return;
+        };
+        *remaining = next;
+        let Ok(entry) = entry else {
+            result.incomplete = true;
+            continue;
+        };
         let name = entry.file_name();
+        // Mirror unittest discovery below tests/: recurse only into regular
+        // Python packages confined by the same directory handles used for files.
+        if let Some(depth) = package_depth
+            && entry.file_type().is_ok_and(|kind| kind.is_dir())
+            && let Ok(child) = directory.child_directory(&name)
+            && child.child_file(OsStr::new("__init__.py")).is_ok()
+        {
+            if depth == MAX_TEST_PACKAGE_DEPTH {
+                result.incomplete = true;
+            } else {
+                scan_unittest(&child, Some(depth + 1), remaining, result);
+                if result.found {
+                    return;
+                }
+            }
+            continue;
+        }
         if !name
             .to_str()
             .is_some_and(|name| name.starts_with("test") && name.ends_with(".py"))
@@ -62,13 +168,13 @@ fn has_unittest(directory: &ConfinedDir) -> bool {
             })
             && source.contains("TestCase")
         {
-            return true;
+            result.found = true;
+            return;
         }
     }
-    false
 }
 
-pub(super) fn recipe(python: &PythonInterpreter, start: &str) -> Option<VerificationRecipe> {
+pub(super) fn recipe(python: &PythonInterpreter) -> Option<VerificationRecipe> {
     let executable = Path::new(python.executable());
     let parent = executable.parent()?;
     let sandbox = if cfg!(windows) {
@@ -81,9 +187,9 @@ pub(super) fn recipe(python: &PythonInterpreter, start: &str) -> Option<Verifica
     runtime_paths(parent, executable)?;
     let mut recipe = VerificationRecipe::new(
         "python.unittest",
-        "Run the project's standard-library unittest suite in the offline verifier",
-        "python-unittest-v1",
-        python.command_argv(OPTIONS.into_iter().chain([start])),
+        "Run standard-library unittest discovery from the project root, including tests/",
+        "python-unittest-v2",
+        python.command_argv(OPTIONS),
     )
     .ok()?;
     recipe.source_read_only = true;
@@ -103,9 +209,13 @@ pub(super) fn recipe(python: &PythonInterpreter, start: &str) -> Option<Verifica
 #[cfg(windows)]
 pub(crate) fn matches_windows_driver(command: &std::process::Command) -> bool {
     let args = command.get_args().collect::<Vec<_>>();
-    args.len() == 6
-        && args[..5].iter().copied().eq(OPTIONS.map(OsStr::new))
-        && matches!(args[5].to_str(), Some("." | "tests"))
+    args.iter().copied().eq(OPTIONS.map(OsStr::new))
+        || (args.len() == 6
+            && args[..5]
+                .iter()
+                .copied()
+                .eq(["-I", "-S", "-B", "-c", LEGACY_DRIVER].map(OsStr::new))
+            && matches!(args[5].to_str(), Some("." | "tests")))
 }
 
 #[cfg(windows)]
@@ -228,15 +338,91 @@ mod tests {
         std::fs::create_dir(&tests).unwrap();
         let case = tests.join("test_demo.py");
         std::fs::write(&case, "def test_demo():\n    assert True\n").unwrap();
-        assert_eq!(test_directory(project.path()), None);
+        assert!(!discover_suite(project.path()).found);
         std::fs::write(
             &case,
             "from unittest import TestCase\nclass Demo(TestCase):\n    def test_demo(self): pass\n",
         )
         .unwrap();
-        assert_eq!(test_directory(project.path()), Some("tests"));
+        assert!(discover_suite(project.path()).found);
         std::fs::rename(case, project.path().join("test_demo.py")).unwrap();
-        assert_eq!(test_directory(project.path()), Some("."));
+        assert!(discover_suite(project.path()).found);
+    }
+
+    #[test]
+    fn discovers_tests_in_nested_python_packages() {
+        let project = tempfile::tempdir().unwrap();
+        let suite = project.path().join("tests/unit/math");
+        std::fs::create_dir_all(&suite).unwrap();
+        std::fs::write(
+            suite.join("test_numbers.py"),
+            "import unittest\nclass Numbers(unittest.TestCase):\n    def test_add(self): self.assertEqual(2 + 2, 5)\n",
+        )
+        .unwrap();
+        assert!(!discover_suite(project.path()).found);
+        std::fs::write(project.path().join("tests/unit/__init__.py"), "").unwrap();
+        std::fs::write(suite.join("__init__.py"), "").unwrap();
+        let suite = discover_suite(project.path());
+        assert!(suite.found && !suite.incomplete);
+    }
+
+    #[test]
+    fn driver_measures_both_roots_once_and_separates_empty_and_skipped_runs() {
+        let Ok(python) = crate::resolve_python_interpreter(&[]) else {
+            return;
+        };
+        let project = tempfile::tempdir().unwrap();
+        let tests = project.path().join("tests");
+        std::fs::create_dir(&tests).unwrap();
+        let root_case = project.path().join("test_same.py");
+        let tests_case = tests.join("test_same.py");
+        let run = |expected_code, collected, executed, skipped| {
+            let output = std::process::Command::new(python.executable())
+                .args(OPTIONS)
+                .current_dir(project.path())
+                .output()
+                .unwrap();
+            let report = String::from_utf8_lossy(&output.stderr);
+            assert_eq!(output.status.code(), Some(expected_code), "{report}");
+            let evidence = agent_contracts::SuiteEvidence::read("python.unittest", &report);
+            assert_eq!(evidence.reported_selection.as_deref(), Some(". and tests/"));
+            assert_eq!(
+                evidence.reported_counts,
+                Some(agent_contracts::SuiteCounts {
+                    collected,
+                    executed,
+                    skipped
+                }),
+                "{report}"
+            );
+        };
+        run(2, 0, 0, 0);
+        std::fs::write(
+            &root_case,
+            "import unittest\nclass Root(unittest.TestCase):\n    def test_check(self): self.fail('root is red')\n",
+        )
+        .unwrap();
+        std::fs::write(
+            &tests_case,
+            "import unittest\nclass Child(unittest.TestCase):\n    def test_check(self): self.assertTrue(True)\n",
+        )
+        .unwrap();
+        run(1, 2, 2, 0);
+        std::fs::write(tests.join("__init__.py"), "").unwrap();
+        run(1, 2, 2, 0);
+        std::fs::write(
+            &root_case,
+            "import unittest\nclass Root(unittest.TestCase):\n    @classmethod\n    def setUpClass(cls): raise unittest.SkipTest('fixture skipped')\n    def test_check(self): pass\n",
+        )
+        .unwrap();
+        run(0, 2, 1, 0);
+        std::fs::remove_file(root_case).unwrap();
+        std::fs::write(
+            tests_case,
+            "import unittest\nclass Child(unittest.TestCase):\n    @unittest.skip('example')\n    def test_check(self): pass\n",
+        )
+        .unwrap();
+        run(3, 1, 0, 1);
     }
 
     #[cfg(windows)]

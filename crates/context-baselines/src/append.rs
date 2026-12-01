@@ -17,7 +17,8 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
 use crate::shared::{
-    Record, active_diagnostics, approx_tokens, materialized_items, records_for_ingress,
+    HistoryOwner, Record, active_diagnostics, approx_tokens, materialized_items,
+    records_for_ingress,
 };
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -62,6 +63,7 @@ impl Default for AppendOnlyEngine {
 impl ContextEngine for AppendOnlyEngine {
     async fn ingest(&self, ingress: ContextIngress) -> AgentResult<()> {
         let mut state = self.state.lock().expect("append-only state poisoned");
+        let owner = HistoryOwner::current(state.focus_task_id);
         match &ingress {
             ContextIngress::UserMessage { .. } => state.turn += 1,
             ContextIngress::FocusChanged { focus } => state.focus_task_id = Some(focus.task_id),
@@ -73,7 +75,7 @@ impl ContextEngine for AppendOnlyEngine {
             }
             _ => {}
         }
-        let records = records_for_ingress(&ingress, state.turn);
+        let records = records_for_ingress(&ingress, state.turn, owner);
         state.records.extend(records);
         Ok(())
     }
@@ -110,8 +112,12 @@ impl ContextEngine for AppendOnlyEngine {
                 .ok_or_else(|| {
                     AgentError::Internal("context materialization id is exhausted".into())
                 })?;
+        let owner = HistoryOwner::current(state.focus_task_id);
         let prior = crate::shared::bounded_prior(
-            &state.records,
+            state
+                .records
+                .iter()
+                .filter(|record| record.visible_in(owner)),
             state.turn,
             query.hints.max_selected_items,
         );

@@ -18,7 +18,11 @@
 
 手写配方放在 `recipes`，同名配方优先采用手写定义。显式设置可以通过 `"discover_project_recipes": true` 加入当前项目的自动配方。对于早期默认配置，完整匹配旧生成模板的条目会参与刷新。设置 `"discover_project_recipes": false` 可固定当前手写表。配置进程常驻授权时采用固定表，使批准的命令范围保持可核对。
 
-标准库 `unittest` 发现检查 `tests/test*.py` 和项目根的同类文件。配方执行经 `verify.run` 的 Core 审批，要求至少执行一个未跳过的测试。Windows 受限运行暂存 CPython 解释器及标准库，第三方依赖可通过手写验证配方声明。
+标准库 `unittest` 检查项目根和 `tests/` 中已发现的用例，回执区分发现、执行与跳过的用例数。CTest 记录实际选择、执行结果以及生成报告之外的构建输入摘要。Windows 受限运行暂存 CPython 解释器及标准库，第三方依赖可通过手写配方声明。
+
+使用 `agent-session --session=<name> --review --jsonl` 查看原生验证回执，或通过 `work.task_verification_v2` 查询指定 Task 的检查、验收标准和来源状态。冷恢复时保留上次的观察，同时按已记录的范围核对当前输入。
+
+在宿主环境显式设置 `FOCUS_AGENT_EVIDENCE_REVIEW=1` 可开启独立证据复核。复核读取一份有界输入和已经封存的验证结果，使用当前 Task 的决策预算。父回合收到报告前会重新核对来源版本。报告是建议数据，工具执行和任务收尾依照现有授权。
 
 ### 显式操作员设置
 

@@ -33,6 +33,7 @@ use agent_platform_protocol::{
     WorkSubmitRequest, WorkSubmitResponse, WorkSubmitResultDisposition, WorkSubmitResultRequest,
     WorkSubmitResultResponse, WorkSubscribeRequest, WorkSubscribeResponse, WorkSuspendDisposition,
     WorkSuspendRequest, WorkSuspendResponse, WorkTaskDetailRequest, WorkTaskDetailResponse,
+    WorkTaskVerificationResponse,
 };
 use agent_runtime::{RuntimeHandle, WorkControlSessionRegistry};
 use serde_json::json;
@@ -413,6 +414,18 @@ async fn run_e2e(endpoint: LocalEndpoint, label: &str) -> anyhow::Result<()> {
         detail.anchor.revision, detail.anchor_revision,
         "the response's anchor revision and the anchor view must agree"
     );
+    let acceptance = expect_value(exchange::<_, _, WorkTaskVerificationResponse>(
+        &mut stream,
+        &request(
+            "work",
+            "task_verification",
+            WorkTaskDetailRequest {
+                task_id: detail.task_id,
+            },
+        ),
+    )?);
+    assert_eq!(acceptance.task_id, detail.task_id);
+    assert!(acceptance.checks.is_empty());
 
     // B3 4b. changes: seed the real journal through the workspace's own
     // writer, then read it over the wire — newest first, bounded, cursor

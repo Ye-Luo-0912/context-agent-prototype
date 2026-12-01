@@ -1,7 +1,9 @@
 //! A read model over a verified named checkpoint and its covered event lineage.
 mod failure_export;
+mod failure_history;
 
 pub use failure_export::{FailureExport, export_failure};
+pub use failure_history::{FailureHistoryPage, read_failure_history};
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write;
@@ -9,8 +11,9 @@ use std::path::Path;
 
 use agent_contracts::{
     AutonomousStopReason, ContentDigest, DirectiveSource, ExecutionProcessState, RunId,
-    RuntimeCommitKind, RuntimeEvent, RuntimeEventEnvelope, RuntimeFailureClass, TaskId, ToolOutput,
-    TurnId, VerificationPassEquivalence, VerificationPassEventKind, VerificationProbe,
+    RuntimeCommitKind, RuntimeEvent, RuntimeEventEnvelope, RuntimeFailureClass, SuiteEvidence,
+    TaskId, ToolOutput, TurnId, VerificationPassEquivalence, VerificationPassEventKind,
+    VerificationProbe, VerificationSourceScope,
 };
 use agent_runtime::work::{WorkTurnOutcome, WorkTurnResult};
 use agent_runtime::{RuntimeCheckpoint, TaskRecordSnapshot, TaskStatus};
@@ -29,7 +32,7 @@ const MAX_PATHS: usize = 32;
 const MAX_CHECKS: usize = 32;
 const MAX_FAILED_TURNS: usize = 16;
 
-#[derive(Clone, Copy, Serialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 struct Position {
     run_id: RunId,
     sequence: u64,
@@ -82,6 +85,8 @@ struct Answer {
 #[derive(Clone, Serialize)]
 struct AnswerSource {
     digest: ContentDigest,
+    #[serde(skip_serializing_if = "VerificationSourceScope::is_project")]
+    source_scope: VerificationSourceScope,
     position: Position,
     recipe: VerificationProbe,
     call_id: String,
@@ -173,8 +178,10 @@ struct Check {
     coverage: Value,
     artifact: Option<String>,
     source_digest: Option<ContentDigest>,
+    #[serde(skip_serializing_if = "VerificationSourceScope::is_project")]
+    source_scope: VerificationSourceScope,
     source_status: SourceState,
-    runner_evidence: agent_contracts::SuiteEvidence,
+    runner_evidence: SuiteEvidence,
     call_id: String,
 }
 
@@ -188,7 +195,7 @@ struct CaseCheck {
     declared_example: agent_contracts::ExampleStatus,
 }
 
-#[derive(Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum HistoryCoverage {
     Complete,
@@ -288,18 +295,39 @@ pub async fn read(
         let needs_source = projected
             .answer
             .as_ref()
-            .is_some_and(|answer| answer.source.is_some())
+            .and_then(|answer| answer.source.as_ref())
+            .is_some_and(|source| source.source_scope.is_project())
             || task.resume.comparisons.is_some()
-            || projected.checks.values().any(|c| c.source_digest.is_some());
+            || projected
+                .checks
+                .values()
+                .any(|check| check.source_digest.is_some() && check.source_scope.is_project());
         let current_source = needs_source
             .then(|| Workspace::project_source_digest(&workspace).ok())
             .flatten();
+        let ctest_scope = VerificationSourceScope::CtestBuild;
+        let needs_ctest_source = projected
+            .answer
+            .as_ref()
+            .and_then(|answer| answer.source.as_ref())
+            .is_some_and(|source| source.source_scope == ctest_scope)
+            || projected
+                .checks
+                .values()
+                .any(|check| check.source_scope == ctest_scope);
+        let current_ctest_source = needs_ctest_source
+            .then(|| Workspace::verification_source_digest(&workspace, ctest_scope).ok())
+            .flatten();
+        let source_in = |scope| match scope {
+            VerificationSourceScope::Project => current_source,
+            VerificationSourceScope::CtestBuild => current_ctest_source,
+        };
         if let Some(source) = projected
             .answer
             .as_mut()
             .and_then(|answer| answer.source.as_mut())
         {
-            source.status = match current_source {
+            source.status = match source_in(source.source_scope) {
                 Some(current) if current == source.digest => SourceState::MatchesObservedInputs,
                 Some(_) => SourceState::SourceChanged,
                 None => SourceState::Unconfirmed,
@@ -379,7 +407,7 @@ pub async fn read(
             check.source_status = match (
                 recipes.get(&check.recipe.recipe_id),
                 check.source_digest,
-                current_source,
+                source_in(check.source_scope),
             ) {
                 (None, _, _) => SourceState::Unconfirmed,
                 (Some(recipe), _, _) if recipes.fault_probe(recipe) != check.recipe => {
@@ -541,6 +569,13 @@ fn verification_exit<'a>(
         .then_some((recipe, exit_code))
 }
 
+fn verification_passed(output: &ToolOutput, evidence: &SuiteEvidence) -> bool {
+    output.ok
+        && evidence
+            .reported_counts
+            .is_none_or(|counts| counts.executed > 0)
+}
+
 fn invalidates_source(
     output: &ToolOutput,
     facts: Option<&agent_contracts::ToolExecutionFacts>,
@@ -632,7 +667,7 @@ fn exact_reuse_of_source(
     else {
         return None;
     };
-    let (_, exit_code) = verification_exit(
+    let (recipe, _) = verification_exit(
         prior_output,
         &facts.facts,
         observed,
@@ -645,7 +680,10 @@ fn exact_reuse_of_source(
     let origin = exact_pass_identity(&recorded.event, VerificationPassEventKind::Recorded)?;
     let pass = exact_pass_identity(&reused.event, VerificationPassEventKind::Reused)?;
     (facts.validate().is_ok()
-        && exit_code == 0
+        && verification_passed(
+            prior_output,
+            &SuiteEvidence::read(&recipe.recipe_id, &prior_output.model_content),
+        )
         && facts.facts.verification_source_digest().is_some()
         && output.tool_name == "verify.run"
         && output.ok
@@ -670,46 +708,19 @@ fn trace_lineage(
     mut cursor: Position,
 ) -> (Vec<Vec<RuntimeEventEnvelope>>, HistoryCoverage) {
     let mut segments = Vec::new();
-    let traces = match ConfinedDir::open_root(state)
-        .and_then(|directory| directory.child_directory("traces".as_ref()))
-    {
+    let traces = match open_traces(state) {
         Ok(directory) => directory,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return (segments, HistoryCoverage::Missing);
-        }
-        Err(_) => return (segments, HistoryCoverage::Unreadable),
+        Err(gap) => return (segments, gap),
     };
     let mut seen = HashSet::new();
     for _ in 0..MAX_RUNS {
         if cursor.sequence == 0 || !seen.insert((cursor.run_id, cursor.sequence)) {
             return (segments, HistoryCoverage::UnknownBoundary);
         }
-        let filename = format!("{}.jsonl", cursor.run_id);
-        let file = match traces.child_file(filename.as_ref()) {
-            Ok(file) => file,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return (segments, HistoryCoverage::Missing);
-            }
-            Err(_) => return (segments, HistoryCoverage::Unreadable),
+        let (mut events, complete) = match read_trace_window(&traces, cursor, MAX_EVENTS) {
+            Ok(window) => window,
+            Err(gap) => return (segments, gap),
         };
-        let result = FileEventJournal::inspect_open_through(
-            file,
-            traces.display().join(filename),
-            cursor.sequence,
-            MAX_EVENTS,
-        );
-        let (mut events, complete) = match result {
-            Ok(Some(window)) => window,
-            Ok(None) => return (segments, HistoryCoverage::Missing),
-            Err(_) => return (segments, HistoryCoverage::Unreadable),
-        };
-        if events.iter().any(|e| e.run_id != cursor.run_id)
-            || events
-                .windows(2)
-                .any(|pair| pair[0].seq.checked_add(1) != Some(pair[1].seq))
-        {
-            return (segments, HistoryCoverage::Unreadable);
-        }
         let edge = events
             .iter()
             .rposition(|row| matches!(row.event, RuntimeEvent::RuntimeRestored { .. }));
@@ -748,6 +759,57 @@ fn trace_lineage(
         }
     }
     (segments, HistoryCoverage::Bounded)
+}
+
+fn open_traces(state: &Path) -> Result<ConfinedDir, HistoryCoverage> {
+    ConfinedDir::open_root(state)
+        .and_then(|directory| directory.child_directory("traces".as_ref()))
+        .map_err(|error| trace_io_coverage(&error))
+}
+
+fn read_trace_window(
+    traces: &ConfinedDir,
+    at: Position,
+    limit: usize,
+) -> Result<(Vec<RuntimeEventEnvelope>, bool), HistoryCoverage> {
+    let filename = format!("{}.jsonl", at.run_id);
+    let file = traces
+        .child_file(filename.as_ref())
+        .map_err(|error| trace_io_coverage(&error))?;
+    let past_scan_limit = file
+        .metadata()
+        .map_err(|error| trace_io_coverage(&error))?
+        .len()
+        > agent_storage::MAX_TAIL_SCAN_BYTES;
+    let (rows, complete) = FileEventJournal::inspect_open_through(
+        file,
+        traces.display().join(filename),
+        at.sequence,
+        limit,
+    )
+    .map_err(|_| HistoryCoverage::Unreadable)?
+    .ok_or(if past_scan_limit {
+        HistoryCoverage::Bounded
+    } else {
+        HistoryCoverage::Missing
+    })?;
+    if rows.iter().any(|row| row.run_id != at.run_id)
+        || rows.first().is_none_or(|row| row.seq == 0)
+        || rows
+            .windows(2)
+            .any(|pair| pair[0].seq.checked_add(1) != Some(pair[1].seq))
+        || rows.last().is_none_or(|row| row.seq != at.sequence)
+    {
+        return Err(HistoryCoverage::Unreadable);
+    }
+    Ok((rows, complete))
+}
+
+fn trace_io_coverage(error: &std::io::Error) -> HistoryCoverage {
+    match error.kind() {
+        std::io::ErrorKind::NotFound => HistoryCoverage::Missing,
+        _ => HistoryCoverage::Unreadable,
+    }
 }
 
 impl ReviewRows {
@@ -1041,19 +1103,21 @@ impl ReviewRows {
                 if let Some(digest) = facts.verification_source_digest() {
                     *answer_source = Some(AnswerSource {
                         digest,
+                        source_scope: facts.verification_source_scope(),
                         position,
                         recipe: recipe.clone(),
                         call_id: output.call_id.clone(),
                         status: SourceState::Unconfirmed,
                     });
                 }
+                let runner_evidence = SuiteEvidence::read(&recipe.recipe_id, &output.model_content);
                 self.checks.insert(
                     recipe.recipe_id.clone(),
                     Check {
                         position,
                         recipe: recipe.clone(),
                         directive: directive.cloned(),
-                        passed: output.ok,
+                        passed: verification_passed(output, &runner_evidence),
                         exit_code,
                         coverage: output
                             .metadata
@@ -1062,11 +1126,9 @@ impl ReviewRows {
                             .unwrap_or(Value::Null),
                         artifact: output.artifact_ref.clone(),
                         source_digest: facts.verification_source_digest(),
+                        source_scope: facts.verification_source_scope(),
                         source_status: SourceState::Unconfirmed,
-                        runner_evidence: agent_contracts::SuiteEvidence::read(
-                            &recipe.recipe_id,
-                            &output.model_content,
-                        ),
+                        runner_evidence,
                         call_id: output.call_id.clone(),
                     },
                 );
@@ -1424,15 +1486,39 @@ impl SessionReview {
             );
         }
         for row in &self.checks {
-            let outcome = if row.passed { "passed" } else { "failed" };
+            let outcome = if row
+                .runner_evidence
+                .reported_counts
+                .is_some_and(|counts| counts.executed == 0)
+            {
+                "no_tests_executed"
+            } else if row.passed {
+                "passed"
+            } else {
+                "failed"
+            };
             let _ = writeln!(
                 out,
-                "Check {}@{}  {outcome}  {}  {}",
+                "Check {}@{}  {outcome}  {}  {}  exit={}",
                 visible(&row.recipe.recipe_id),
                 visible(&row.recipe.recipe_revision),
                 label(row.source_status),
-                row.coverage
+                row.coverage,
+                row.exit_code
             );
+            if row.source_scope == VerificationSourceScope::CtestBuild {
+                let _ = writeln!(
+                    out,
+                    "  Source scope  CTest build inputs, excluding the runner's generated reports"
+                );
+            }
+            if let Some(counts) = row.runner_evidence.reported_counts {
+                let _ = writeln!(
+                    out,
+                    "  Runner counts  collected={} executed={} skipped={}",
+                    counts.collected, counts.executed, counts.skipped
+                );
+            }
             if !row.runner_evidence.reported_tests.is_empty() {
                 let _ = writeln!(
                     out,
@@ -1489,6 +1575,74 @@ fn visible(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn zero_execution_keeps_the_native_exit_but_is_not_a_passing_suite() {
+        let run = RunId::new();
+        let turn = TurnId::new();
+        let recipe = VerificationProbe {
+            recipe_id: "cmake.ctest".into(),
+            recipe_revision: "r2".into(),
+            definition_digest: format!("sha256-{}", ContentDigest::sha256_bytes(b"recipe")),
+        };
+        let output = ToolOutput {
+            call_id: "ctest-skip".into(),
+            tool_name: "verify.run".into(),
+            ok: true,
+            summary: "raw exit 0".into(),
+            model_content: "1/1 Test #1: only ...........................***Skipped   0.00 sec\n100% tests passed, 0 tests failed out of 1\n".into(),
+            artifact_ref: None,
+            metadata: json!({}),
+        };
+        let facts = agent_contracts::ToolExecutionFacts::empty()
+            .with_invocation(Some(agent_contracts::NativeInvocation {
+                identity: agent_contracts::ToolOperationIdentity {
+                    run_id: run,
+                    task_id: None,
+                    turn_id: turn,
+                    scope_id: None,
+                    operation_id: agent_contracts::OperationId::new(),
+                    generation: 1,
+                    call_id: output.call_id.clone(),
+                    tool_name: output.tool_name.clone(),
+                    argument_digest: agent_contracts::ArgumentDigest::from_json(&json!({})),
+                },
+                resolved_program: "ctest".into(),
+                cwd: ".".into(),
+                paths_partial: false,
+            }))
+            .with_verification_probe(recipe)
+            .with_process_outcome(agent_contracts::ExecutionProcessOutcome {
+                state: ExecutionProcessState::Exited,
+                exit_code: Some(0),
+                success: Some(true),
+                output_pending: false,
+            });
+        let mut rows = ReviewRows::default();
+        rows.tool_row(
+            &output,
+            &facts,
+            Position {
+                run_id: run,
+                sequence: 1,
+            },
+            turn,
+            None,
+            &mut None,
+        );
+        assert_eq!(rows.unconfirmed_checks, 0);
+        let check = &rows.checks["cmake.ctest"];
+        assert!(!check.passed);
+        assert_eq!(check.exit_code, 0);
+        assert_eq!(
+            check.runner_evidence.reported_counts,
+            Some(agent_contracts::SuiteCounts {
+                collected: 1,
+                executed: 0,
+                skipped: 1
+            })
+        );
+    }
 
     #[test]
     fn requires_the_native_receipt_and_matching_exact_reuse_events() {

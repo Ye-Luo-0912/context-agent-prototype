@@ -674,6 +674,7 @@ impl RuntimeActor {
             input_consumed: false,
             structurally_empty_retries: 0,
             pending_scope_closes: VecDeque::new(),
+            evidence_review: Default::default(),
         });
         self.spawn_maintenance(
             maintenance::MaintenanceContinuation::UserInput(Box::new(
@@ -762,7 +763,16 @@ impl RuntimeActor {
 
     /// Spawn the next operation the turn state says should run: a pending
     /// tool call, or the next model round. No-op while one is in flight.
-    pub(super) async fn advance_turn(&mut self, op_tx: &mpsc::Sender<OperationCompletion>) {
+    pub(super) fn advance_turn<'a>(
+        &'a mut self,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+        // Both tool settlement and final review can advance the round.
+        // Keep the next decision's preparation out of their frames.
+        Box::pin(self.advance_turn_inner(op_tx))
+    }
+
+    async fn advance_turn_inner(&mut self, op_tx: &mpsc::Sender<OperationCompletion>) {
         if self.state.stopping || Box::pin(self.expire_active_execution()).await {
             return;
         }

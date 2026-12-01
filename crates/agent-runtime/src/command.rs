@@ -223,6 +223,10 @@ pub enum RuntimeCommand {
         task_id: TaskId,
         reply: Reply<AgentResult<TaskDetailSnapshot>>,
     },
+    TaskVerification {
+        task_id: TaskId,
+        reply: Reply<AgentResult<agent_platform_protocol::WorkTaskVerificationResponse>>,
+    },
     /// EXEC-8 (R2-09): read-only cold lookup of one task's completed
     /// outcome. Hot rows answer `Hot`; retired rows are read back from the
     /// durable journal under a bounded window; the answer distinguishes an
@@ -716,6 +720,14 @@ impl RuntimeHandle {
     /// typed error; reading never mutates state.
     pub async fn task_detail(&self, task_id: TaskId) -> AgentResult<TaskDetailSnapshot> {
         self.call(|reply| RuntimeCommand::TaskDetail { task_id, reply })
+            .await
+    }
+
+    pub async fn task_verification(
+        &self,
+        task_id: TaskId,
+    ) -> AgentResult<agent_platform_protocol::WorkTaskVerificationResponse> {
+        self.call(|reply| RuntimeCommand::TaskVerification { task_id, reply })
             .await
     }
 

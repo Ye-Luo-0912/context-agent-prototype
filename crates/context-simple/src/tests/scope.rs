@@ -101,6 +101,64 @@ async fn task_scope_suspends_when_focus_switches_task() {
 }
 
 #[tokio::test]
+async fn shared_terms_do_not_import_an_old_task_unless_the_evidence_is_explicitly_referenced() {
+    let engine = SimpleContextEngine::new(SimpleContextConfig::default());
+    let old_text = "Answer briefly. VIOLET_9473 belongs to orchard packaging.";
+    open_focus(&engine, old_text).await;
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: old_text.into(),
+        })
+        .await
+        .unwrap();
+    let source = engine
+        .inspect(128)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|item| item.kind == ContextKind::UserMessage)
+        .unwrap()
+        .id;
+    let current = "Answer briefly. LIME_2189 belongs to an ice rink.";
+    open_focus(&engine, current).await;
+    engine
+        .ingest(ContextIngress::UserMessage {
+            content: current.into(),
+        })
+        .await
+        .unwrap();
+    let query = |hints| ContextQuery {
+        current_input: current.into(),
+        budget_tokens: 4000,
+        hints,
+    };
+    let across = engine
+        .materialize(query(ContextHints::default()))
+        .await
+        .unwrap();
+    assert!(!across.items.iter().any(|item| item.item_id == source));
+    let explicit = engine
+        .materialize(query(ContextHints {
+            anchor_roots: vec![agent_contracts::AnchorRootClaim {
+                item_ref: format!("context://run/{source}"),
+                strength: agent_contracts::AnchorRootStrength::PromptRequired,
+                source_field_id: "explicit-handoff".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }))
+        .await
+        .unwrap();
+    assert!(
+        explicit
+            .items
+            .iter()
+            .chain(&explicit.foreground)
+            .any(|item| item.item_id == source && item.content == old_text)
+    );
+}
+
+#[tokio::test]
 async fn tool_scope_lifecycle_is_runtime_driven() {
     // The tool scope is an execution frame: the runtime opens it at tool
     // start (not at observation ingest) and closes it once the model
