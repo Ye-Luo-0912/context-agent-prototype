@@ -11,7 +11,7 @@
 //! rides the tool channel, never the prompt.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use agent_contracts::{
@@ -39,13 +39,6 @@ use serde_json::{Value, json};
 /// (120 chars), so the *full* content can never ride the prompt — only the
 /// bounded preview can — and the fetch is the only way it comes back.
 async fn seed_externalized(engine: &SimpleContextEngine) -> (ContextItemId, String) {
-    let task_id = TaskId::new();
-    engine
-        .ingest(ContextIngress::FocusChanged {
-            focus: FocusState::for_task(task_id, "service layer"),
-        })
-        .await
-        .unwrap();
     engine
         .ingest(ContextIngress::UserMessage {
             content: "work on AuthService.rs".into(),
@@ -375,8 +368,7 @@ impl ModelTransport for PlainModel {
 /// so the turn finalizes. Observations are recorded instead of panicking
 /// inside the model so a regression fails the assertions, not the task.
 struct RecallModel {
-    target_id: ContextItemId,
-    expected_content: String,
+    target: OnceLock<(ContextItemId, String)>,
     round_1: Mutex<Vec<String>>,
     round_1_saw_content: AtomicBool,
     round_2_saw_content: AtomicBool,
@@ -390,6 +382,7 @@ impl ModelTransport for RecallModel {
     }
 
     async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+        let (target_id, expected_content) = self.target.get().expect("seed before the first turn");
         let round = self.calls.fetch_add(1, Ordering::SeqCst);
         let all_text: String = request
             .messages
@@ -409,7 +402,7 @@ impl ModelTransport for RecallModel {
             // than the preview window. That is the "refs only" half of
             // the lifecycle.
             self.round_1.lock().unwrap().extend(ref_lines);
-            if all_text.contains(&self.expected_content) {
+            if all_text.contains(expected_content) {
                 self.round_1_saw_content.store(true, Ordering::SeqCst);
             }
             return Ok(ModelOutput {
@@ -418,7 +411,7 @@ impl ModelTransport for RecallModel {
                     ToolCall {
                         id: "recall-1".into(),
                         name: CONTEXT_MANAGE.into(),
-                        arguments: json!({"op": "fetch", "item_id": self.target_id.to_string()}),
+                        arguments: json!({"op": "fetch", "item_id": target_id.to_string()}),
                     },
                     // Search and inspect are transient reads too: they must
                     // not duplicate the ref under a new observation id.
@@ -430,7 +423,7 @@ impl ModelTransport for RecallModel {
                     ToolCall {
                         id: "recall-3".into(),
                         name: CONTEXT_MANAGE.into(),
-                        arguments: json!({"op": "inspect", "item_id": self.target_id.to_string()}),
+                        arguments: json!({"op": "inspect", "item_id": target_id.to_string()}),
                     },
                 ],
                 usage: Default::default(),
@@ -439,7 +432,7 @@ impl ModelTransport for RecallModel {
         }
 
         // Round 2: the tool result carries the exact content back.
-        if all_text.contains(&self.expected_content) {
+        if all_text.contains(expected_content) {
             self.round_2_saw_content.store(true, Ordering::SeqCst);
         }
         Ok(ModelOutput {
@@ -458,15 +451,35 @@ async fn recall_turn_pulls_external_content_back_without_polluting_the_prompt() 
         gc_buffer_capacity: 1,
         gc_reactivate_per_pass: 8,
         context_store_dir: Some(dir.path().to_path_buf()),
-        // The seed's user message sits in a suspended task scope after the
-        // runtime auto-creates its own task; a long TTL + generation cap
-        // keep it resident so the count assertions measure the turn's
-        // disposition behavior, not the generational GC's staleness.
+        // Keep the seed resident while measuring disposition behavior.
         turn_ttl_ticks: 1000,
         gc_max_generation: 100,
         ..SimpleContextConfig::default()
     }));
+    let model = Arc::new(RecallModel {
+        target: OnceLock::new(),
+        round_1: Mutex::new(Vec::new()),
+        round_1_saw_content: AtomicBool::new(false),
+        round_2_saw_content: AtomicBool::new(false),
+        calls: AtomicUsize::new(0),
+    });
+    let kernel = Arc::new(RuntimeServices::new(
+        CoreAuthorityConfig::default(),
+        engine.clone(),
+        model.clone(),
+        Arc::new(EngineQueryTools),
+        Arc::new(PolicyApprovalGate::read_only()),
+        None,
+    ));
+    let (handle, _runtime_task) = spawn_runtime(kernel);
+    let mut events = handle.subscribe();
+    handle.start().await.unwrap();
+    handle.set_focus("service layer".into()).await.unwrap();
     let (target_id, expected_content) = seed_externalized(&engine).await;
+    model
+        .target
+        .set((target_id, expected_content.clone()))
+        .unwrap();
     let catalog_before = engine.diagnostics().await.unwrap().total_items;
 
     // The prompt never carried the full content: materialize right after
@@ -498,25 +511,6 @@ async fn recall_turn_pulls_external_content_back_without_polluting_the_prompt() 
 
     // The runtime loop pulls it back on demand: model -> tool -> engine
     // query -> kernel -> real engine store read -> model tool result.
-    let model = Arc::new(RecallModel {
-        target_id,
-        expected_content: expected_content.clone(),
-        round_1: Mutex::new(Vec::new()),
-        round_1_saw_content: AtomicBool::new(false),
-        round_2_saw_content: AtomicBool::new(false),
-        calls: AtomicUsize::new(0),
-    });
-    let kernel = Arc::new(RuntimeServices::new(
-        CoreAuthorityConfig::default(),
-        engine.clone(),
-        model.clone(),
-        Arc::new(EngineQueryTools),
-        Arc::new(PolicyApprovalGate::read_only()),
-        None,
-    ));
-    let (handle, _runtime_task) = spawn_runtime(kernel);
-    let mut events = handle.subscribe();
-    handle.start().await.unwrap();
     handle
         .user_message("recall the step-1 observation".into())
         .await
@@ -651,6 +645,12 @@ async fn admit_and_derive_through_the_runtime_never_duplicate_observations() {
         gc_max_generation: 100,
         ..SimpleContextConfig::default()
     }));
+    engine
+        .ingest(ContextIngress::FocusChanged {
+            focus: FocusState::for_task(TaskId::new(), "service layer"),
+        })
+        .await
+        .unwrap();
     let (target_id, _) = seed_externalized(&engine).await;
     let catalog_before = engine.diagnostics().await.unwrap().total_items;
 
