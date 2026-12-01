@@ -1507,11 +1507,14 @@ impl RuntimeActor {
                 {
                     return;
                 }
-                if self.settle_evidence_review(
-                    completion.operation.operation_id,
-                    &content,
-                    &tool_calls,
-                ) {
+                if self
+                    .settle_evidence_review(
+                        completion.operation.operation_id,
+                        &content,
+                        &tool_calls,
+                    )
+                    .await
+                {
                     if !self.yield_to_steering(0, op_tx).await {
                         self.advance_turn(op_tx).await;
                         self.drain_queued_user_input(op_tx).await;

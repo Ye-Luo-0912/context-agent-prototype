@@ -247,6 +247,7 @@ mod tests {
                 source_digest: None,
                 source_scope: Default::default(),
                 source_changed: false,
+                source_unconfirmed: false,
                 read_only_failure_witness: None,
                 failure_excerpt: None,
                 comparable_failure_exit: None,

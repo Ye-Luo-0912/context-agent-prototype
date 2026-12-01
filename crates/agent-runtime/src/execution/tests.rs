@@ -4159,7 +4159,10 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
         }
         let bytes = serde_json::to_vec(&state).unwrap();
         let mut restored: ExecutionState = serde_json::from_slice(&bytes).unwrap();
-        restored.revalidate_recipe_sources(Some(source));
+        restored.revalidate_recipe_sources(
+            agent_contracts::VerificationSourceScope::Project,
+            Some(source),
+        );
         for (directive, wanted, status, due) in [
             (
                 "Run extra. base is supplementary.",
@@ -4232,7 +4235,10 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
         corrected.on_user_turn(correction);
         let encoded = serde_json::to_vec(&corrected).unwrap();
         let mut corrected: ExecutionState = serde_json::from_slice(&encoded).unwrap();
-        corrected.revalidate_recipe_sources(Some(source));
+        corrected.revalidate_recipe_sources(
+            agent_contracts::VerificationSourceScope::Project,
+            Some(source),
+        );
         let corrected_view = |state: &ExecutionState| {
             crate::task::project_task_verification(
                 task,
@@ -4279,7 +4285,29 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
         );
         assert!(restored.trusted_verification_identity().is_none());
         let mut reopened = restored.clone();
-        reopened.revalidate_recipe_sources(Some(ContentDigest::sha256_bytes(b"external change")));
+        let scope = agent_contracts::VerificationSourceScope::Project;
+        reopened.revalidate_recipe_sources(scope, None);
+        assert_ne!(
+            recipe_state(&reopened, "base"),
+            VerificationProgressState::Current
+        );
+        reopened.revalidate_recipe_sources(
+            agent_contracts::VerificationSourceScope::CtestBuild,
+            Some(source),
+        );
+        assert_ne!(
+            recipe_state(&reopened, "base"),
+            VerificationProgressState::Current
+        );
+        reopened.revalidate_recipe_sources(scope, Some(source));
+        assert_eq!(
+            recipe_state(&reopened, "base"),
+            VerificationProgressState::Current
+        );
+        reopened.revalidate_recipe_sources(
+            agent_contracts::VerificationSourceScope::Project,
+            Some(ContentDigest::sha256_bytes(b"external change")),
+        );
         assert_eq!(
             project(&reopened, "Run base. extra is supplementary.").recipes[0].state,
             VerificationProgressState::Stale

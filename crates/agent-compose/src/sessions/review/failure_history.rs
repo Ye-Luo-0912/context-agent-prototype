@@ -274,6 +274,8 @@ struct FailureWalk {
     traces: Option<ConfinedDir>,
     next: Option<Position>,
     seen: HashSet<Position>,
+    buffered: Vec<RuntimeEventEnvelope>,
+    buffer_reaches_start: bool,
     history: HistoryCoverage,
 }
 
@@ -288,6 +290,8 @@ impl FailureWalk {
             traces,
             next,
             seen: HashSet::new(),
+            buffered: Vec::new(),
+            buffer_reaches_start: false,
             history,
         }
     }
@@ -299,14 +303,32 @@ impl FailureWalk {
             self.history = HistoryCoverage::UnknownBoundary;
             return None;
         }
-        let (mut rows, complete) = match read_trace_window(traces, at, PAGE_WINDOW_EVENTS) {
-            Ok(window) => window,
-            Err(gap) => {
-                self.history = gap;
-                return None;
+        if !self
+            .buffered
+            .last()
+            .is_some_and(|row| row.run_id == at.run_id && row.seq == at.sequence)
+        {
+            // Read ahead within one validated trace. A malformed row outside
+            // the current window must not hide a reachable restore edge.
+            let batch = read_trace_window(traces, at, PAGE_WINDOW_EVENTS * WINDOWS_PER_PAGE)
+                .or_else(|_| read_trace_window(traces, at, PAGE_WINDOW_EVENTS));
+            match batch {
+                Ok((rows, complete)) => {
+                    self.buffered = rows;
+                    self.buffer_reaches_start = complete;
+                }
+                Err(gap) => {
+                    self.history = gap;
+                    return None;
+                }
             }
-        };
+        }
+        let mut rows = self
+            .buffered
+            .split_off(self.buffered.len().saturating_sub(PAGE_WINDOW_EVENTS));
+        let complete = self.buffered.is_empty() && self.buffer_reaches_start;
         if let Some(edge) = last_restore(&rows) {
+            self.buffered.clear();
             let row = &rows[edge];
             let RuntimeEvent::RuntimeRestored {
                 restored_run_id,
@@ -471,6 +493,69 @@ mod tests {
 
         basis.checkpoint_sequence += 1;
         assert!(basis.page_number(Some(&cursor)).is_err());
+    }
+
+    #[test]
+    fn read_ahead_does_not_hide_a_valid_restore_after_a_sequence_gap() {
+        let state = tempfile::tempdir().unwrap();
+        let traces = state.path().join("traces");
+        std::fs::create_dir(&traces).unwrap();
+        let task = TaskId::new();
+        let parent = RunId::new();
+        let active = RunId::new();
+        let wanted = TurnId::new();
+        write_run(&traces, parent, [failure(task, wanted)]);
+        write_run(
+            &traces,
+            active,
+            (0..180).map(|_| RuntimeEvent::RunCompleted).chain([
+                restored(active, parent, Some(1)),
+                RuntimeEvent::RunCompleted,
+            ]),
+        );
+        let path = traces.join(format!("{active}.jsonl"));
+        let body = std::fs::read_to_string(&path).unwrap();
+        let mut rows: Vec<_> = body.lines().collect();
+        rows.remove(3);
+        std::fs::write(path, rows.join("\n") + "\n").unwrap();
+        let page = project_page(&basis(state.path(), task, active, 182), 0, None).unwrap();
+        assert_eq!(page.history, HistoryCoverage::Complete);
+        assert_eq!(page.failed_turns[0].turn_id, wanted);
+    }
+
+    #[test]
+    #[ignore = "measures deep failure-history pages on the local filesystem"]
+    fn measure_failure_history_page_depth() {
+        let state = tempfile::tempdir().unwrap();
+        let traces = state.path().join("traces");
+        std::fs::create_dir(&traces).unwrap();
+        let task = TaskId::new();
+        let run = RunId::new();
+        let turn = TurnId::new();
+        let total = MAX_PAGES * WINDOWS_PER_PAGE * PAGE_WINDOW_EVENTS;
+        write_run(
+            &traces,
+            run,
+            std::iter::once(failure(task, turn))
+                .chain((1..total).map(|_| RuntimeEvent::RunCompleted)),
+        );
+        let checkpoint = basis(state.path(), task, run, total as u64);
+        for page in [0, 7, MAX_PAGES - 1] {
+            let mut samples = [0; 3];
+            for sample in &mut samples {
+                let start = std::time::Instant::now();
+                let found = project_page(&checkpoint, page, None).unwrap();
+                *sample = start.elapsed().as_millis();
+                assert_eq!(found.failed_turns.len(), usize::from(page == MAX_PAGES - 1));
+            }
+            samples.sort();
+            println!(
+                "history page={} windows={} median_ms={}",
+                page + 1,
+                (page + 1) * WINDOWS_PER_PAGE,
+                samples[1]
+            );
+        }
     }
 
     #[test]

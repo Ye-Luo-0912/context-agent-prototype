@@ -706,6 +706,8 @@ pub(crate) struct VerificationRecipeObservation {
     pub(crate) reported_selection: Option<String>,
     #[serde(default)]
     pub source_changed: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub source_unconfirmed: bool,
     /// Links a settled read-only failure to its retained incident.
     pub read_only_failure_witness: Option<ContentDigest>,
     /// Set only for an exact, completed process with a full sealed capture.
@@ -772,7 +774,9 @@ impl VerificationFact {
                 .recipe_provenance
                 .as_ref()
                 .and_then(|recipe| recipe.coverage_domain.clone()),
-            state: if !current {
+            state: if !current && row.source_unconfirmed && !row.source_changed {
+                VerificationProgressState::Pending
+            } else if !current {
                 VerificationProgressState::Stale
             } else if !row.exited {
                 VerificationProgressState::Pending
@@ -1243,6 +1247,13 @@ impl ExecutionState {
             // consumer honest if the basis moves without that side effect.
             return VerificationState::Stale;
         }
+        if last
+            .recipe_observation
+            .as_deref()
+            .is_some_and(|row| row.source_unconfirmed)
+        {
+            return VerificationState::Pending;
+        }
         VerificationState::Current
     }
 
@@ -1264,11 +1275,15 @@ impl ExecutionState {
             && fact.workspace_revision == self.workspace_revision
             && match fact.recipe_observation.as_ref() {
                 Some(row) if row.source_read_only => {
-                    !row.source_changed && !self.has_pending_file_revalidation()
+                    !row.source_changed
+                        && !row.source_unconfirmed
+                        && !self.has_pending_file_revalidation()
                 }
                 row => {
                     row.is_none_or(|row| {
-                        !row.source_changed && !self.has_pending_file_revalidation()
+                        !row.source_changed
+                            && !row.source_unconfirmed
+                            && !self.has_pending_file_revalidation()
                     }) && !self.verification.source_changed
                         && !self.unknown_blocks_current()
                         && self.verification.cause != VerificationCause::SpecChanged
@@ -1283,32 +1298,51 @@ impl ExecutionState {
             .find(|fact| fact.recipe_id() == Some(recipe_id))
     }
 
-    pub(crate) fn has_recipe_source_to_revalidate(&self) -> bool {
-        self.verifications.iter().any(|fact| {
-            fact.workspace_revision == self.workspace_revision
-                && fact.directive_revision == self.directive_revision
-                && fact.anchor_revision == self.verification.spec_revision
-                && fact.recipe_observation.as_deref().is_some_and(|row| {
-                    row.source_read_only && !row.source_changed && row.source_digest.is_some()
-                })
-        })
+    /// Verify each distinct source inventory once for the current decision.
+    pub(crate) fn recipe_source_scopes(
+        &self,
+        entering: bool,
+    ) -> std::collections::HashSet<agent_contracts::VerificationSourceScope> {
+        self.verifications
+            .iter()
+            .filter(|fact| {
+                fact.workspace_revision == self.workspace_revision
+                    && fact.directive_revision == self.directive_revision
+                    && fact.anchor_revision == self.verification.spec_revision
+            })
+            .filter_map(|fact| fact.recipe_observation.as_deref())
+            .filter(|row| {
+                !row.source_changed
+                    && (row.source_digest.is_some() || entering && row.source_read_only)
+            })
+            .map(|row| row.source_scope)
+            .collect()
     }
 
-    pub(crate) fn revalidate_recipe_sources(&mut self, current: Option<ContentDigest>) {
-        let mut changed = false;
-        for fact in &mut self.verifications {
-            if let Some(row) = fact.recipe_observation.as_deref_mut()
-                && row.source_read_only
+    pub(crate) fn revalidate_recipe_sources(
+        &mut self,
+        scope: agent_contracts::VerificationSourceScope,
+        current: Option<ContentDigest>,
+    ) {
+        for row in self
+            .verifications
+            .iter_mut()
+            .filter_map(|fact| fact.recipe_observation.as_deref_mut())
+        {
+            if row.source_scope == scope
                 && !row.source_changed
-                && (current.is_none() || row.source_digest != current)
+                && (row.source_digest.is_some() || row.source_read_only)
             {
-                row.source_changed = true;
-                changed = true;
+                match (row.source_digest, current) {
+                    (Some(observed), Some(digest)) => {
+                        row.source_unconfirmed = false;
+                        row.source_changed = observed != digest;
+                    }
+                    _ => row.source_unconfirmed = true,
+                }
             }
         }
-        if changed {
-            self.refresh_validity();
-        }
+        self.refresh_validity();
     }
 
     fn is_latest_recipe_result(&self, fact: &VerificationFact) -> bool {
@@ -1711,7 +1745,7 @@ impl ExecutionState {
                     && fact
                         .recipe_observation
                         .as_ref()
-                        .is_none_or(|row| !row.source_changed)
+                        .is_none_or(|row| !row.source_changed && !row.source_unconfirmed)
             })
             .cloned()
     }
@@ -3500,6 +3534,12 @@ impl ExecutionState {
                     (!text.is_empty())
                         .then(|| text.chars().take(MAX_FAILED_RECIPE_EXCERPT_CHARS).collect())
                 });
+                let source_unconfirmed = facts.verification_source_digest().is_none()
+                    && matches!(
+                        (probe.recipe_id.as_str(), probe.recipe_revision.as_str()),
+                        ("python.unittest", "python-unittest-v2")
+                            | ("cmake.ctest", "cmake-ctest-v2")
+                    );
                 let row = VerificationRecipeObservation {
                     reported_counts: suite.reported_counts,
                     reported_selection: suite.reported_selection,
@@ -3510,6 +3550,7 @@ impl ExecutionState {
                     source_digest: facts.verification_source_digest(),
                     source_scope: facts.verification_source_scope(),
                     source_changed: false,
+                    source_unconfirmed,
                     read_only_failure_witness,
                     comparable_failure_exit,
                     failure_excerpt,

@@ -606,11 +606,11 @@ impl PromptAssembler {
             && (decision.reported_plan_round.is_some()
                 || !decision.unapplied_edits.is_empty()
                 || decision.last_result.as_ref().is_some_and(|result| {
-                    !result.ok
-                        || !matches!(
-                            result.tool.as_str(),
-                            "fs.read" | "fs.list" | "artifact.read"
-                        )
+                    decision_result_needs_projection(
+                        result,
+                        &turn_frame,
+                        progress.workspace_revision,
+                    )
                 }))
         {
             let result_row = |result: &agent_contracts::DecisionResultView| {
@@ -785,6 +785,24 @@ impl PromptAssembler {
             },
             body_stats,
         )
+    }
+}
+
+fn decision_result_needs_projection(
+    result: &agent_contracts::DecisionResultView,
+    turn: &TurnFrame,
+    world: u64,
+) -> bool {
+    if !result.ok {
+        return true;
+    }
+    match result.tool.as_str() {
+        "fs.read" | "fs.list" | "artifact.read" => false,
+        "verify.run" if result.observed_world == world => !matches!(turn.steps.last(),
+            Some(TurnFrameStep::ToolResult { output, .. })
+                if output.ok && output.tool_name == result.tool && output.call_id == result.call_id
+                    && output.artifact_ref.is_some() && output.artifact_ref == result.evidence_ref),
+        _ => true,
     }
 }
 
@@ -4125,7 +4143,7 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
         )
     });
     let recipes = view.recipes.iter().map(|row| {
-        let scope = row.domain.as_deref().unwrap_or("unbound");
+        let scope = row.domain.as_deref().unwrap_or("undeclared");
         let role = if row.role == RecipeVerificationRole::Unbound {
             String::new()
         } else {
@@ -4441,6 +4459,9 @@ fn progress_header(progress: &TaskProgressView) -> String {
             "Open requirements still need evidence. The recipe receipt is available for the covered work."
         } else if exact_recipe_report {
             "Use the existing current recipe evidence for the covered result."
+        } else if requested_scope && progress.workspace_revision == 0 && run.validation_checks == 0
+        {
+            "Report the requested checks and their observed coverage."
         } else if recipe_report {
             "TEST COVERAGE: Match executed assertions to the latest request. Keep measured pre-edit expectations for each explicit preservation condition using the same inputs on both versions. Repair source and rerun those inputs on failure. For new text output, check caller text with template-marker overlap."
         } else if run.validation_checks == 0

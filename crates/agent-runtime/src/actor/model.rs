@@ -506,6 +506,8 @@ struct VerifiedCloseoutReceipt {
     recipe_id: String,
     revision: String,
     workspace_revision: u64,
+    source_digest: ContentDigest,
+    source_scope: agent_contracts::VerificationSourceScope,
     current_call: Option<String>,
     suite_counts: Option<agent_contracts::SuiteCounts>,
     reported: Option<agent_contracts::ReportedValidation>,
@@ -623,6 +625,10 @@ impl VerifiedCloseoutReceipt {
         let recipe_id = serde_json::json!(&self.recipe_id);
         let revision = serde_json::json!(&self.revision);
         let ids = serde_json::json!(self.current_call.iter().collect::<Vec<_>>());
+        let basis = serde_json::json!({
+            "call_id": self.current_call, "source_digest": self.source_digest,
+            "source_scope": self.source_scope,
+        });
         let next = if self.supports_direct_delivery() {
             format!(
                 "If this evidence covers every current requirement, give the user the result directly using the observed values and units. A direct answer needs no extra tool call. For a concrete remaining gap, choose an applicable tool. To report through task.manage, use an execution_disposition object with kind ready_for_review and current-turn evidence_call_ids {ids} when relevant.",
@@ -631,7 +637,7 @@ impl VerifiedCloseoutReceipt {
             "Test coverage is partial or unconfirmed. Use the reported counts for the observed result and check any uncovered requirement before claiming complete verification.".to_owned()
         };
         ModelMessage::user(format!(
-            "CURRENT VERIFIED RECEIPT ({reference}). Recipe {recipe_id} @ {revision} completed on current workspace revision {} (read-only, exit code 0).\n{runner_counts}{output}\n{next} A source edit requires verification on the new version.",
+            "CURRENT VERIFIED RECEIPT ({reference}). Recipe {recipe_id} @ {revision} completed on current workspace revision {} (read-only, exit code 0).\nVerified basis {basis}\n{runner_counts}{output}\n{next} A source edit requires verification on the new version.",
             self.workspace_revision,
         ))
     }
@@ -2268,7 +2274,7 @@ impl RuntimeActor {
             self.spawn_materialization(query, next_plan, op_tx);
             return;
         }
-        let evidence_review = self.current_evidence_review_report().await;
+        let evidence_review = self.current_evidence_review_report();
         if evidence_review.as_ref().is_none_or(|(_, current)| *current)
             && materialized.required_misses.is_empty()
             && progress_view
@@ -2309,11 +2315,11 @@ impl RuntimeActor {
         }
         // Discovery is optional. It cannot displace packed requirements or
         // turn an otherwise sendable request into an input-budget failure.
-        if let Some((report, _)) = evidence_review {
-            final_inputs.append_message_if_fits(&report, max_input_budget, |input| {
+        let review_omitted = evidence_review.is_some_and(|(report, _)| {
+            !final_inputs.append_message_if_fits(&report, max_input_budget, |input| {
                 &mut input.current_state_frame
-            });
-        }
+            })
+        });
         let discovery_hint = if model_round == 1 && final_inputs.packed_total() < max_input_budget {
             self.project_memory_discovery_hint(&turn_frame.user_message, surface_plan.specs())
                 .await
@@ -2421,6 +2427,14 @@ impl RuntimeActor {
         // 组装的真实 checkpoint demand；失效/超限计数是自上一条账目
         // 以来的累计，drain 后归零。
         // 只记账不设障：事件失败不影响本轮准备。
+        if review_omitted {
+            let _ = self
+                .core
+                .emit_warning(
+                    "Evidence review omitted from the parent request: input_budget".into(),
+                )
+                .await;
+        }
         self.clear_packed_evidence_review();
         if let Some(turn) = self.state.turn.as_mut() {
             let deltas = turn.protocol_bodies.drain_deltas();
@@ -3246,6 +3260,8 @@ impl RuntimeActor {
             recipe_id: recipe.recipe_id.clone(),
             revision: recipe.recipe_revision.clone(),
             workspace_revision: fact.workspace_revision,
+            source_digest: observation.source_digest?,
+            source_scope: observation.source_scope,
             current_call,
             suite_counts: observation.reported_counts,
             reported,

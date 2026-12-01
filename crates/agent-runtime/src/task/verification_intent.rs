@@ -119,17 +119,73 @@ fn directive_roles<'a>(
         {
             continue;
         }
-        if let Some((ids, mention)) = statement_roles(&directive[start..end], probes) {
-            for id in ids {
-                mentions.entry(id).or_default().observe(mention);
-            }
-        }
+        observe_statement(&directive[start..end], probes, &mut mentions);
         start = end + c.len_utf8();
     }
     mentions
         .into_iter()
         .map(|(id, found)| (id, found.role()))
         .collect()
+}
+
+const GUARD_PREFIX: &[&str] = &[
+    "only if ",
+    "if ",
+    "unless ",
+    "when ",
+    "whenever ",
+    "assuming ",
+    "provided ",
+    "如果",
+    "假如",
+    "若",
+    "如需",
+    "仅当",
+    "除非",
+    "视情况",
+];
+const OUTCOME_PREFIX: &[&str] = &["通过后", "成功后", "失败后"];
+
+fn action_text(text: &str) -> &str {
+    let text = strip_any(text, &["please ", "请", "instead ", "only ", "仅"]).unwrap_or(text);
+    strip_any(text, &["先", "再", "然后", "first ", "then "]).unwrap_or(text)
+}
+
+fn starts_action(text: &str) -> bool {
+    let text = action_text(text.trim_start());
+    strip_any(text, CHECK).is_some() || strip_any(text, WITHDRAW).is_some()
+}
+
+/// Split a comma list only where a fresh action starts. Keep the comma
+/// between a leading condition and its action in the same clause.
+fn observe_statement<'a>(
+    text: &str,
+    probes: &'a [VerificationProbe],
+    mentions: &mut BTreeMap<&'a str, Mentions>,
+) {
+    let mut observe = |clause: &str| {
+        let Some((ids, mention)) = statement_roles(clause, probes) else {
+            return false;
+        };
+        for id in ids {
+            mentions.entry(id).or_default().observe(mention);
+        }
+        true
+    };
+    let mut start = 0;
+    for (comma, ch) in text.match_indices([',', '，']) {
+        let next = comma + ch.len();
+        let tail = text[next..].trim_start();
+        let outcome = strip_any(tail, OUTCOME_PREFIX).is_some_and(starts_action);
+        let guarded_action = strip_any(tail, GUARD_PREFIX).is_some()
+            && tail
+                .split_once([',', '，'])
+                .is_some_and(|(_, rest)| starts_action(rest));
+        if (outcome || guarded_action || starts_action(tail)) && observe(&text[start..comma]) {
+            start = next;
+        }
+    }
+    observe(&text[start..]);
 }
 
 fn strip_any<'a>(text: &'a str, prefixes: &[&str]) -> Option<&'a str> {
@@ -256,36 +312,16 @@ fn statement_roles<'a>(
     // also directly qualify the following command.
     let (text, guarded_prefix) = text
         .split_once([',', '，'])
-        .filter(|(prefix, _)| {
-            strip_any(
-                prefix,
-                &[
-                    "only if ",
-                    "if ",
-                    "unless ",
-                    "when ",
-                    "whenever ",
-                    "assuming ",
-                    "provided ",
-                    "如果",
-                    "假如",
-                    "若",
-                    "如需",
-                    "仅当",
-                    "除非",
-                    "视情况",
-                ],
-            )
-            .is_some()
-        })
+        .filter(|(prefix, _)| strip_any(prefix, GUARD_PREFIX).is_some())
         .map_or_else(
             || {
-                strip_any(text, &["如需", "如有必要", "视情况"])
+                strip_any(text, OUTCOME_PREFIX)
+                    .or_else(|| strip_any(text, &["如需", "如有必要", "视情况"]))
                     .map_or((text, false), |rest| (rest, true))
             },
             |(_, rest)| (rest.trim_start(), true),
         );
-    let text = strip_any(text, &["please ", "请", "instead ", "only ", "仅"]).unwrap_or(text);
+    let text = action_text(text);
     let withdraw = strip_any(text, WITHDRAW);
     let check = strip_any(text, CHECK);
     let label_command = strip_any(text, &["use ", "以", "用"]);
@@ -429,6 +465,36 @@ mod tests {
                 "{directive}"
             );
         }
+    }
+
+    #[test]
+    fn conditional_followup_does_not_reclassify_its_prerequisite() {
+        let probes = catalog();
+        for directive in [
+            "请运行 release.acceptance。如果通过，运行 project.smoke。",
+            "请运行 release.acceptance，如果通过，再运行 project.smoke。",
+            "先运行 release.acceptance，通过后再运行 project.smoke。",
+            "Run release.acceptance, if it passes, run project.smoke.",
+        ] {
+            let roles = recipe_roles(directive, &[], &probes);
+            assert_eq!(
+                roles.get("release.acceptance"),
+                Some(&Requested),
+                "{directive}"
+            );
+            assert_eq!(
+                roles.get("project.smoke"),
+                Some(&Conditional),
+                "{directive}"
+            );
+        }
+        let roles = recipe_roles(
+            "运行 release.acceptance，不要运行 project.smoke。",
+            &[],
+            &probes,
+        );
+        assert_eq!(roles.get("release.acceptance"), Some(&Requested));
+        assert_eq!(roles.get("project.smoke"), Some(&Withdrawn));
     }
 
     #[test]

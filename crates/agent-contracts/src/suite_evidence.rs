@@ -209,7 +209,10 @@ fn ctest_progress_counts(body: &str) -> Option<SuiteCounts> {
     let mut empty = false;
     for line in body.lines().map(str::trim) {
         empty |= line == "No tests were found!!!";
-        let Some((progress, outcome)) = line.split_once(" Test #") else {
+        let Some((progress, numbered)) = line.split_once(" Test ") else {
+            continue;
+        };
+        let Some(outcome) = numbered.trim_start().strip_prefix('#') else {
             continue;
         };
         let Some((position, total)) = progress.split_once('/') else {
@@ -324,6 +327,27 @@ mod tests {
             )
             .reported_counts
             .is_none()
+        );
+    }
+
+    #[test]
+    fn padded_ctest_ids_preserve_counts_on_failure() {
+        let mut lines: Vec<_> = (1..=9)
+            .map(|n| format!("{n:2}/10 Test  #{n}: case   Passed   0.01 sec"))
+            .collect();
+        lines.push("10/10 Test #10: last   ***Failed   0.01 sec".into());
+        assert_eq!(
+            SuiteEvidence::read("cmake.ctest", &lines.join("\n")).reported_counts,
+            Some(SuiteCounts {
+                collected: 10,
+                executed: 10,
+                skipped: 0
+            })
+        );
+        assert!(
+            SuiteEvidence::read("cmake.ctest", &lines[1..].join("\n"))
+                .reported_counts
+                .is_none()
         );
     }
 

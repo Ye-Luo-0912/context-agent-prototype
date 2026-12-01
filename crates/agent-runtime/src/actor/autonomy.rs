@@ -37,6 +37,53 @@ fn unobserved_draft(row: &agent_contracts::ValidationCheckView) -> bool {
         && row.proposal.runtime_target.is_none()
 }
 
+fn cites_only_invalidated_passes(turn: &ActiveTurn, report: &ExecutionDispositionReport) -> bool {
+    if report.kind != ExecutionDispositionKind::ReadyForReview {
+        return false;
+    }
+    let mut invalidated = false;
+    for step in &turn.turn_frame.steps {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = step
+        else {
+            continue;
+        };
+        if !output.ok
+            || output.tool_name != "verify.run"
+            || !report.evidence_call_ids.contains(&output.call_id)
+        {
+            continue;
+        }
+        let Some(probe) = facts.verification_probe() else {
+            continue;
+        };
+        let Some(window) = facts.observation_window_ms() else {
+            continue;
+        };
+        let Some(fact) = turn.execution.verifications.iter().rev().find(|fact| {
+            fact.observation_window_ms == Some(window)
+                && fact.evidence_ref == output.artifact_ref
+                && fact
+                    .recipe_observation
+                    .as_ref()
+                    .is_some_and(|obs| &obs.probe == probe)
+        }) else {
+            continue;
+        };
+        if turn.execution.verification_fact_basis_is_current(fact) {
+            return false;
+        }
+        invalidated |= fact
+            .recipe_observation
+            .as_ref()
+            .is_some_and(|obs| obs.source_changed || obs.source_unconfirmed);
+    }
+    invalidated
+}
+
 /// Only the original admitted model invocation can author the final reply
 /// and any accompanying narrative progress.
 fn submitted_disposition_answer(
@@ -1734,7 +1781,11 @@ impl RuntimeActor {
             .await
     }
 
-    fn ordinary_suite_receipt(&self, task_id: TaskId) -> Option<OrdinarySuiteReceipt> {
+    fn ordinary_suite_receipt(
+        &self,
+        task_id: TaskId,
+        scope: Option<&agent_contracts::TaskVerificationView>,
+    ) -> Option<OrdinarySuiteReceipt> {
         let task = self.state.tasks.get(task_id)?;
         let turn = self.state.turn.as_ref()?;
         if self.state.autonomous_require_verified_completion
@@ -1745,10 +1796,7 @@ impl RuntimeActor {
         {
             return None;
         }
-        if let Some(scope) = self
-            .round_snapshot()
-            .and_then(|round| round.progress.task_verification.as_deref())
-        {
+        if let Some(scope) = scope {
             if scope.requested_recipes().next().is_some() {
                 return scope
                     .requested_recipes()
@@ -1934,7 +1982,43 @@ impl RuntimeActor {
                 .and_then(|turn| turn.autonomous_report.take())
                 .filter(|bound| self.execution_report_is_current(bound))
                 .map(|bound| bound.report);
-            let mut suite = self.ordinary_suite_receipt(task_id);
+            // An operator can edit while the model is producing its final.
+            // Settle freshness before deciding if a receipt can close this turn.
+            let Some(turn) = self.state.turn.as_ref() else {
+                return false;
+            };
+            let scopes = turn.execution.recipe_source_scopes(false);
+            let sources = super::revalidation::scan_recipe_sources(
+                self.services.artifact_workspace(),
+                scopes,
+                tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT,
+            )
+            .await;
+            let turn = self.state.turn.as_mut().expect("active final review");
+            for (scope, digest) in sources {
+                turn.execution.revalidate_recipe_sources(scope, digest);
+            }
+            let scope = self.state.tasks.get(task_id).and_then(|task| {
+                let (directive, prior) = turn.verification_directives(task);
+                crate::task::project_task_verification(
+                    task,
+                    &turn.execution,
+                    self.services.verification_coverage_declarations(),
+                    directive,
+                    prior,
+                    self.services.verification_recipe_probes(),
+                )
+            });
+            // Preserve the historical process result, but do not fast-close a
+            // ready report on a cited capture whose source is no longer current.
+            if report
+                .as_ref()
+                .is_some_and(|r| cites_only_invalidated_passes(turn, r))
+            {
+                report = None;
+            }
+            let scope = scope.as_deref();
+            let mut suite = self.ordinary_suite_receipt(task_id, scope);
             if matches!(suite, Some(OrdinarySuiteReceipt::StalePass))
                 && let Some(r) = report.as_ref()
                 && self.cited_suite_source_matches(r).await
@@ -1942,9 +2026,6 @@ impl RuntimeActor {
                 suite = Some(OrdinarySuiteReceipt::CurrentPass);
             }
             let budget = self.state.autonomous_budgets.get(&task_id);
-            let scope = self
-                .round_snapshot()
-                .and_then(|round| round.progress.task_verification.as_deref());
             let material_gap = matches!(suite, Some(OrdinarySuiteReceipt::OpenRequestedChecks))
                 || self.state.turn.as_ref().is_some_and(|turn| {
                     crate::prompt::latest_reported_suite(&turn.turn_frame, scope)

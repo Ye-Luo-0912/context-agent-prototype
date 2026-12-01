@@ -32,6 +32,27 @@ def setup_project(root):
         )
 
 
+def matches_native_receipt(note, output, check):
+    facts = output["metadata"]["_execution_facts"]
+    probe = facts["verification_probe"]
+    if (not check or not check["passed"] or check["source_status"] != "matches_observed_inputs"
+            or probe != check["recipe"] or check["artifact"] != output["artifact_ref"]
+            or check["call_id"] != output["call_id"] or not check.get("source_digest")
+            or check["source_digest"] != facts.get("verification_source_digest")
+            or check.get("source_scope", "project") != facts.get("verification_source_scope", "project")):
+        return False
+    header = (f'CURRENT VERIFIED RECEIPT ({output["artifact_ref"]}). Recipe '
+              f'{json.dumps(probe["recipe_id"])} @ {json.dumps(probe["recipe_revision"])} completed on current workspace revision ')
+    if not note.startswith(header):
+        return False
+    lines = note.splitlines()
+    if len(lines) < 2 or not lines[1].startswith("Verified basis "):
+        return False
+    expected = {"call_id": output["call_id"], "source_digest": facts["verification_source_digest"],
+                "source_scope": facts.get("verification_source_scope", "project")}
+    return json.loads(lines[1].removeprefix("Verified basis ")) == expected
+
+
 async def exercise(binary, output, input_limit, *, observe_wire=True, impossible=False):
     output.mkdir(parents=True)
     project = output / "source"
@@ -53,13 +74,16 @@ async def exercise(binary, output, input_limit, *, observe_wire=True, impossible
         "final_answer": ANSWER,
     }))
     messages_seen = []
+    receipt_messages = []
 
     def observe(_, __, request):
         text = "\n".join(message["content"] for message in request["messages"]
                          if isinstance(message.get("content"), str))
+        receipt_messages.append([msg["content"] for msg in request["messages"]
+                                 if msg.get("role") == "user" and isinstance(msg.get("content"), str)
+                                 and msg["content"].startswith("CURRENT VERIFIED RECEIPT (")])
         messages_seen.append({
             "preserves_goal": USER_MARKER in text,
-            "source_receipt": "CURRENT" in text and RECIPE in text and "pass" in text.lower(),
             "advertised_tools": sorted(t["function"]["name"] for t in request["tools"]),
         })
 
@@ -93,6 +117,12 @@ async def exercise(binary, output, input_limit, *, observe_wire=True, impossible
             relay.close()
             relay.save_receipt(output / "wire.json")
     rows = [row["event"] for row in turn["events"]]
+    proofs = [event["output"] for event in rows if event["type"] == "tool_finished"
+              and event["output"]["tool_name"] == "verify.run" and event["output"]["ok"]]
+    check = next((row for row in review["checks"] if row["recipe"]["recipe_id"] == RECIPE), None)
+    for observation, notes in zip(messages_seen, receipt_messages, strict=True):
+        observation["source_receipt"] = any(matches_native_receipt(note, output, check)
+                                            for note in notes for output in proofs)
     repacks = [row["message"] for row in rows if isinstance(row.get("message"), str)
                and row["message"].startswith("cumulative input repack")]
     attempts = inspect_attempt_ledger(output / "attempts.jsonl")
