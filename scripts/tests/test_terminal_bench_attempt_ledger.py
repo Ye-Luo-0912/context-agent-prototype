@@ -39,9 +39,12 @@ def request(base_url, token, prompt='PRIVATE_SYNTHETIC_PROMPT'):
 
 
 class AttemptLedgerTests(unittest.TestCase):
-    def budget_status(self, relay, token=None):
+    def budget_status(self, relay, token=None, wire_reservation=False):
+        headers = {'Authorization': 'Bearer ' + (relay.token if token is None else token)}
+        if wire_reservation:
+            headers['x-focus-input-reservation'] = 'body-bytes-v1'
         request = urllib.request.Request(relay.base_url + '/budget-status',
-            headers={'Authorization': 'Bearer ' + (relay.token if token is None else token)})
+            headers=headers)
         with urllib.request.urlopen(request, timeout=5) as response:
             self.assertEqual(response.headers['Cache-Control'], 'no-store')
             return json.loads(response.read())
@@ -56,6 +59,10 @@ class AttemptLedgerTests(unittest.TestCase):
             first = self.budget_status(relay)
             second = self.budget_status(relay)
             self.assertEqual(first, second)
+            self.assertNotIn('input_reservation_overhead_bytes', first)
+            sized = self.budget_status(relay, wire_reservation=True)
+            self.assertEqual(sized.pop('input_reservation_overhead_bytes'), 4096)
+            self.assertEqual(sized, first)
             self.assertEqual(first['input_committed'], 3)
             self.assertEqual(first['output_committed'], 2)
             self.assertEqual(first['input_reserved'], 0)
@@ -75,6 +82,12 @@ class AttemptLedgerTests(unittest.TestCase):
             self.assertLess(relay.attempts[-1]['input_tokens_reservation'],first['observed_input_reservation_peak'])
             self.assertEqual(smaller['observed_input_reservation_peak'],first['observed_input_reservation_peak'])
         self.exercise(check, max_input_tokens_total=10000, max_output_tokens_total=100)
+
+    def test_relay_with_wire_rewrites_cannot_promise_incoming_body_reservation(self):
+        def check(relay, root, calls, admitted, call):
+            value = self.budget_status(relay, wire_reservation=True)
+            self.assertNotIn('input_reservation_overhead_bytes', value)
+        self.exercise(check, max_input_tokens_total=10000, upstream_model='rewritten')
 
     def test_cumulative_budget_status_keeps_unknown_reservations_and_ledger_failure_is_unavailable(self):
         def check(relay, root, calls, admitted, call):

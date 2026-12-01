@@ -142,7 +142,7 @@ async def stateful_comparisons(binary, root, *, broken):
     write_json(root / "result.json", {"cases": measured, "supplier_calls": 0})
 
 
-async def budget(binary, root, *, contradicts=False, unavailable=False):
+async def budget(binary, root, *, contradicts=False, unavailable=False, wire_reservation=True):
     root.mkdir()
     project = root / "source"
     frozen.seed(project, frozen.CASES[0])
@@ -206,6 +206,11 @@ async def budget(binary, root, *, contradicts=False, unavailable=False):
         )
         if unavailable:
             relay.cumulative_budget_snapshot = lambda **kwargs: None
+        elif not wire_reservation:
+            snapshot = relay.cumulative_budget_snapshot
+            relay.cumulative_budget_snapshot = lambda **kwargs: snapshot(
+                settle_timeout=kwargs.get("settle_timeout", 0),
+            )
         try:
             settings = {**env, **relay_environment(relay), "OPENAI_MODEL": "local"}
             await native_turn(
@@ -248,19 +253,25 @@ async def budget(binary, root, *, contradicts=False, unavailable=False):
             for e in read_phase(root)
             if e["event"]["type"] == "model_attempt"
         }
-        assert (
-            len(ledger["not_forwarded"]) == 1
-            and ledger["not_forwarded"][0]["operation_id"] in ops
-        )
+        if wire_reservation:
+            assert not ledger["not_forwarded"] and not relay.rejections
+            assert any(row["event"]["type"] == "failure"
+                       and row["event"]["class"] == "run_input_budget"
+                       and row["event"]["message"].startswith("cumulative input cannot admit")
+                       for row in read_phase(root))
+        else:
+            assert (
+                len(ledger["not_forwarded"]) == 1
+                and ledger["not_forwarded"][0]["operation_id"] in ops
+                and relay.rejections.get("input_limit") == 1
+            )
         assert (
             not report["answer"]
             and report["pending_answer"]["text"] == text
-            and report["continuation"]["command"]
+            and report["continuation"]["operator_action"] == "inspect_admission_window"
+            and report["continuation"]["command"] is None
         ), report
-        assert (
-            report["latest_turn"]["outcome"]["class"] == "run_input_budget"
-            and relay.rejections.get("input_limit") == 1
-        )
+        assert report["latest_turn"]["outcome"]["class"] == "run_input_budget"
     else:
         assert (
             report["answer"]["text"] == text
@@ -279,6 +290,7 @@ async def run(binary, root):
     await budget(binary, root / "clean")
     await budget(binary, root / "unavailable", unavailable=True)
     await budget(binary, root / "required-review", contradicts=True)
+    await budget(binary, root / "required-review-legacy", contradicts=True, wire_reservation=False)
     await registry_control(binary, root / "registry")
     print(
         "Intent, stateful comparisons, verified draft commit, pending draft, pre-forward settlement, policy adoption and rollback passed locally."

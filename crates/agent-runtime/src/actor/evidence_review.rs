@@ -32,6 +32,12 @@ pub(super) struct ReviewPacket {
 }
 
 impl RuntimeActor {
+    pub(super) fn clear_packed_evidence_review(&mut self) {
+        if let Some(turn) = self.state.turn.as_mut() {
+            turn.evidence_review.report = None;
+        }
+    }
+
     pub(super) async fn prepare_evidence_review(&self) -> Option<ReviewPacket> {
         if !self.services.evidence_review() || self.state.task_id.is_none() {
             return None;
@@ -252,9 +258,9 @@ impl RuntimeActor {
         })
     }
 
-    pub(super) async fn take_evidence_review_report(&mut self) -> Option<(ModelMessage, bool)> {
-        let review = &mut self.state.turn.as_mut()?.evidence_review;
-        let report = review.report.take()?;
+    pub(super) async fn current_evidence_review_report(&self) -> Option<(ModelMessage, bool)> {
+        let review = &self.state.turn.as_ref()?.evidence_review;
+        let report = review.report.as_deref()?;
         let (_, basis) = review.started.as_ref()?;
         let receipt = basis.receipt.clone();
         let scope = basis.scope;
