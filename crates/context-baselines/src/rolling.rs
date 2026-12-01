@@ -10,6 +10,7 @@
 //! scripted digest. Fold work is taken under the mutex, then the
 //! compactor runs without holding it.
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex as StdMutex};
 
 use agent_contracts::{
@@ -24,7 +25,8 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
 use crate::shared::{
-    Record, active_diagnostics, approx_tokens, materialized_items, records_for_ingress,
+    HistoryOwner, Record, active_diagnostics, approx_tokens, materialized_items,
+    records_for_ingress,
 };
 
 /// Configuration for the rolling-summary baseline.
@@ -73,13 +75,28 @@ impl Default for RollingConfig {
 pub const SUMMARIZER_PRIOR_CAP: usize = COMPACTION_SOURCE_CHARS;
 
 #[derive(Debug, Default, Serialize, Deserialize)]
-struct RollingState {
+struct RollingTranscript {
     /// Oldest first.
     records: Vec<Record>,
     /// Running collapse marker (None until the first collapse).
     summary: Option<Record>,
     /// Total number of records folded into the marker.
     collapsed: usize,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct RollingState {
+    // Keep the previous top-level checkpoint fields for unscoped operation.
+    #[serde(flatten)]
+    unscoped: RollingTranscript,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    tasks: BTreeMap<String, RollingTranscript>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pins: Vec<Record>,
+    // Older checkpoints did not identify the owner of individual records.
+    // Preserve them for inspection without automatically reusing their bodies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    legacy: Vec<Record>,
     turn: u64,
     /// ROLLING-FOCUS：runtime 经 FocusChanged 安装的聚焦任务。恢复侧的
     /// focus 权威校验读 `diagnostics.focus_task_id`；不跟踪时默认 profile
@@ -112,7 +129,7 @@ struct FailedFoldBackoff {
     maintains_left: u32,
 }
 
-impl RollingState {
+impl RollingTranscript {
     fn total_tokens(&self) -> usize {
         let records: usize = self
             .records
@@ -125,10 +142,72 @@ impl RollingState {
             .map_or(0, |record| approx_tokens(&record.content));
         records + summary
     }
+}
+
+impl RollingState {
+    fn owner(&self) -> HistoryOwner {
+        HistoryOwner::current(self.focus.as_ref().map(|focus| focus.task_id))
+    }
+
+    fn transcript(&self, owner: HistoryOwner) -> Option<&RollingTranscript> {
+        match owner {
+            HistoryOwner::Unscoped => Some(&self.unscoped),
+            HistoryOwner::Task(task) => self.tasks.get(&task.to_string()),
+        }
+    }
+
+    fn transcript_mut(&mut self, owner: HistoryOwner) -> &mut RollingTranscript {
+        match owner {
+            HistoryOwner::Unscoped => &mut self.unscoped,
+            HistoryOwner::Task(task) => self.tasks.entry(task.to_string()).or_default(),
+        }
+    }
+
+    fn quarantine_legacy_records(&mut self) {
+        let mut records = Vec::new();
+        for record in self.unscoped.records.drain(..) {
+            if record.scope == ContextScope::Pinned {
+                self.pins.push(record);
+            } else if record.owner.is_some() {
+                records.push(record);
+            } else {
+                self.legacy.push(record);
+            }
+        }
+        self.unscoped.records = records;
+        if self
+            .unscoped
+            .summary
+            .as_ref()
+            .is_some_and(|record| record.owner.is_none())
+        {
+            self.legacy.extend(self.unscoped.summary.take());
+        }
+    }
 
     fn diagnostics(&self) -> ContextDiagnostics {
-        let mut diagnostics =
-            active_diagnostics(&self.records, self.summary.as_ref(), self.collapsed);
+        let mut diagnostics = active_diagnostics(&self.pins, None, 0);
+        for history in self.tasks.values().chain(std::iter::once(&self.unscoped)) {
+            let totals = active_diagnostics(
+                &history.records,
+                history.summary.as_ref(),
+                history.collapsed,
+            );
+            diagnostics.total_items += totals.total_items;
+            diagnostics.active_items += totals.active_items;
+            diagnostics.tombstoned_items += totals.tombstoned_items;
+            diagnostics.approx_active_tokens += totals.approx_active_tokens;
+            diagnostics.resident_items += totals.resident_items;
+            diagnostics.resident_bytes += totals.resident_bytes;
+        }
+        diagnostics.total_items += self.legacy.len();
+        diagnostics.archived_items += self.legacy.len();
+        diagnostics.resident_items += self.legacy.len();
+        diagnostics.resident_bytes += self
+            .legacy
+            .iter()
+            .map(|record| record.content.len())
+            .sum::<usize>();
         diagnostics.compaction_input_tokens = self.compaction_input_tokens;
         diagnostics.compaction_output_tokens = self.compaction_output_tokens;
         diagnostics.focus_generation = self.focus.as_ref().map_or(0, |focus| focus.generation);
@@ -174,7 +253,7 @@ impl RollingSummaryEngine {
     /// COST-8 残余 (R3-13): 只读装箱计划——描述**实际会进入一次折叠
     /// 输入**的内容（整取数＋切分前缀），退避摘要与实际取料共用这一份
     /// 计划。未发送的候选尾部变化不再解除退避；实际输入变化才解除。
-    fn plan_fold_packing(state: &RollingState, config: &RollingConfig) -> Option<FoldPacking> {
+    fn plan_fold_packing(state: &RollingTranscript, config: &RollingConfig) -> Option<FoldPacking> {
         if state.total_tokens() <= config.summary_threshold_tokens {
             return None;
         }
@@ -223,7 +302,8 @@ impl RollingSummaryEngine {
     fn fold_request_digest(&self) -> Option<u64> {
         use std::hash::{Hash, Hasher};
         let state = self.state.lock().expect("rolling state poisoned");
-        let packing = Self::plan_fold_packing(&state, &self.config)?;
+        let state = state.transcript(state.owner())?;
+        let packing = Self::plan_fold_packing(state, &self.config)?;
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         if let Some(summary) = &state.summary {
             summary.id.hash(&mut hasher);
@@ -280,6 +360,9 @@ impl RollingSummaryEngine {
 
     fn fold_candidates_pending(&self) -> usize {
         let state = self.state.lock().expect("rolling state poisoned");
+        let Some(state) = state.transcript(state.owner()) else {
+            return 0;
+        };
         if state.total_tokens() <= self.config.summary_threshold_tokens {
             return 0;
         }
@@ -295,7 +378,10 @@ impl RollingSummaryEngine {
     }
 
     fn take_fold_job(&self) -> Option<FoldJob> {
-        let mut state = self.state.lock().expect("rolling state poisoned");
+        let mut locked = self.state.lock().expect("rolling state poisoned");
+        let owner = locked.owner();
+        let turn = locked.turn;
+        let state = locked.transcript_mut(owner);
         if state.total_tokens() <= self.config.summary_threshold_tokens {
             return None;
         }
@@ -322,7 +408,7 @@ impl RollingSummaryEngine {
         // 出工作集"的覆盖声明整体移出；残余始终可见/可恢复。
         // COST-8 残余 (R3-13)：取料与退避共用同一只读装箱计划——
         // 实际发送的 source 由这份计划决定，digest 不再看未发送的候选。
-        let packing = Self::plan_fold_packing(&state, &self.config)?;
+        let packing = Self::plan_fold_packing(state, &self.config)?;
         let mut prior = String::new();
         if let Some(summary) = &state.summary {
             prior.push_str(&summary.content);
@@ -360,7 +446,7 @@ impl RollingSummaryEngine {
                 scope: record.scope,
                 from: AttentionState::Active,
                 to: AttentionState::Archived,
-                turn: state.turn,
+                turn,
                 reason:
                     "collapsed into rolling summary (baseline B, fully consumed by the compactor)"
                         .into(),
@@ -389,7 +475,7 @@ impl RollingSummaryEngine {
                 scope,
                 from: AttentionState::Active,
                 to: AttentionState::Active,
-                turn: state.turn,
+                turn,
                 reason: "partially collapsed into the rolling summary (baseline B, R08): prefix consumed, residual tail kept".into(),
             });
             prior.push_str(&content);
@@ -418,6 +504,7 @@ impl RollingSummaryEngine {
             transitions,
             restore: FoldRestore {
                 state: Arc::clone(&self.state),
+                owner,
                 records: folded_records,
                 collapsed_delta,
                 armed: true,
@@ -497,6 +584,7 @@ fn failed_fold_compaction_row(
 /// `collapsed` 计数；旧摘要只在提交时才被覆盖，因此折叠前状态不丢。
 struct FoldRestore {
     state: Arc<StdMutex<RollingState>>,
+    owner: HistoryOwner,
     /// 本次移出的记录（最旧优先），归还时插回队首。
     records: Vec<Record>,
     collapsed_delta: usize,
@@ -516,6 +604,7 @@ impl Drop for FoldRestore {
         }
         // 锁中毒说明别的线程已在 panic 路径上；守卫不在 Drop 里二次 panic。
         if let Ok(mut state) = self.state.lock() {
+            let state = state.transcript_mut(self.owner);
             state.records.splice(0..0, self.records.drain(..));
             state.collapsed = state.collapsed.saturating_sub(self.collapsed_delta);
         }
@@ -580,6 +669,7 @@ impl Default for RollingSummaryEngine {
 impl ContextEngine for RollingSummaryEngine {
     async fn ingest(&self, ingress: ContextIngress) -> AgentResult<()> {
         let mut state = self.state.lock().expect("rolling state poisoned");
+        let owner = state.owner();
         if matches!(ingress, ContextIngress::UserMessage { .. }) {
             state.turn += 1;
         }
@@ -604,8 +694,13 @@ impl ContextEngine for RollingSummaryEngine {
             }
             _ => {}
         }
-        let records = records_for_ingress(&ingress, state.turn);
-        state.records.extend(records);
+        for record in records_for_ingress(&ingress, state.turn, owner) {
+            if record.scope == ContextScope::Pinned {
+                state.pins.push(record);
+            } else if let Some(owner) = record.owner {
+                state.transcript_mut(owner).records.push(record);
+            }
+        }
         Ok(())
     }
 
@@ -729,11 +824,12 @@ impl ContextEngine for RollingSummaryEngine {
                 state.compaction_output_tokens = state
                     .compaction_output_tokens
                     .saturating_add(compacted.output_tokens);
+                let transcript = state.transcript_mut(job.restore.owner);
                 // R08: 部分消费的记录——前缀已进压缩输入，残余尾部按同 id
                 // 写回工作集（可恢复、不被覆盖声明隐瞒）。只有压缩成功才
                 // 提交这次切分；失败路径守卫原样保留整条记录。
                 if let Some(partial) = &job.partial
-                    && let Some(record) = state.records.get_mut(partial.index)
+                    && let Some(record) = transcript.records.get_mut(partial.index)
                 {
                     record.content = partial.tail.clone();
                     if let Some(window) = &mut record.file_window {
@@ -741,12 +837,13 @@ impl ContextEngine for RollingSummaryEngine {
                         window.covers_file = false;
                     }
                 }
-                state.summary = Some(Record {
+                transcript.summary = Some(Record {
                     id: job.summary_id,
                     kind: ContextKind::Summary,
                     scope: ContextScope::Task,
                     content: compacted.text,
                     created_turn: 0,
+                    owner: Some(job.restore.owner),
                     source: Some(summary_source(
                         job.folded_now,
                         job.partial.is_some(),
@@ -795,18 +892,23 @@ impl ContextEngine for RollingSummaryEngine {
                 .ok_or_else(|| {
                     AgentError::Internal("context materialization id is exhausted".into())
                 })?;
+        let history = state.transcript(state.owner());
         let prior = crate::shared::bounded_prior(
-            &state.records,
+            state
+                .pins
+                .iter()
+                .chain(history.into_iter().flat_map(|value| value.records.iter())),
             state.turn,
             query.hints.max_selected_items,
         );
-        let items = materialized_items(&prior, state.summary.as_ref(), state.turn);
+        let summary = history.and_then(|value| value.summary.as_ref());
+        let items = materialized_items(&prior, summary, state.turn);
         let approx_tokens_total: usize = items
             .iter()
             .map(|item| approx_tokens(&item.content))
             .sum::<usize>();
         let mut selected: Vec<ContextSelection> = Vec::new();
-        if let Some(summary) = &state.summary {
+        if let Some(summary) = summary {
             selected.push(ContextSelection {
                 item_id: summary.id,
                 score: 1.0,
@@ -851,10 +953,18 @@ impl ContextEngine for RollingSummaryEngine {
     async fn inspect(&self, limit: usize) -> AgentResult<Vec<agent_contracts::ContextItemSummary>> {
         let state = self.state.lock().expect("rolling state poisoned");
         let mut items: Vec<_> = Vec::new();
-        if let Some(summary) = &state.summary {
-            items.push(summary.summary());
+        items.extend(state.pins.iter().map(Record::summary));
+        for history in state.tasks.values().chain(std::iter::once(&state.unscoped)) {
+            if let Some(summary) = &history.summary {
+                items.push(summary.summary());
+            }
+            items.extend(history.records.iter().map(Record::summary));
         }
-        items.extend(state.records.iter().map(Record::summary));
+        items.extend(state.legacy.iter().map(|record| {
+            let mut item = record.summary();
+            item.attention = AttentionState::Archived;
+            item
+        }));
         if items.len() > limit {
             items.truncate(limit);
         }
@@ -868,8 +978,9 @@ impl ContextEngine for RollingSummaryEngine {
     }
 
     async fn restore(&self, data: serde_json::Value) -> AgentResult<()> {
-        let restored: RollingState = serde_json::from_value(data)
+        let mut restored: RollingState = serde_json::from_value(data)
             .map_err(|e| AgentError::Internal(format!("rolling restore: {e}")))?;
+        restored.quarantine_legacy_records();
         *self.state.lock().expect("rolling state poisoned") = restored;
         Ok(())
     }

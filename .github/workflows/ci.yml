@@ -96,6 +96,13 @@ jobs:
       - name: cargo build --workspace
         run: cargo build --workspace
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Native verification receipts and cold recovery
+        run: python -B scripts/smoke_delivery_verification.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/delivery-receipts" --candidate
+
   test:
     name: test (${{ matrix.os }}, part ${{ matrix.part }})
     runs-on: ${{ matrix.os }}

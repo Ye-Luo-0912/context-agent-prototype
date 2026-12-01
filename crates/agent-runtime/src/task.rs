@@ -1347,6 +1347,7 @@ pub(crate) fn project_task_verification(
     state: &crate::execution::ExecutionState,
     current_declarations: &[agent_contracts::VerificationCoverageDeclaration],
     current_directive: &str,
+    prior_directives: &[agent_contracts::UserDirectiveView],
     current_probes: Option<&[agent_contracts::VerificationProbe]>,
 ) -> Option<Box<agent_contracts::TaskVerificationView>> {
     use agent_contracts::{
@@ -1397,17 +1398,19 @@ pub(crate) fn project_task_verification(
             }
         })
         .collect::<Vec<_>>();
-    let mut named = std::collections::BTreeMap::new();
-    for probe in current_probes.unwrap_or_default() {
-        let role = if criteria.is_empty() {
-            verification_intent::recipe_role(current_directive, &probe.recipe_id)
-        } else {
-            Role::Unbound
-        };
-        if role != Role::Unbound {
-            named.insert(probe.recipe_id.as_str(), (probe, role));
-        }
-    }
+    let probes = current_probes.unwrap_or_default();
+    let roles = if criteria.is_empty() {
+        verification_intent::recipe_roles(current_directive, prior_directives, probes)
+    } else {
+        std::collections::BTreeMap::new()
+    };
+    let mut named: std::collections::BTreeMap<_, _> = probes
+        .iter()
+        .filter_map(|probe| {
+            let id = probe.recipe_id.as_str();
+            roles.get(id).map(|role| (id, (probe, *role)))
+        })
+        .collect();
     let mut recipes = Vec::new();
     for (id, fact) in latest {
         let Some(observed) = fact.recipe_observation.as_deref() else {
@@ -1447,8 +1450,10 @@ pub(crate) fn project_task_verification(
             (Role::Requested, State::Failed) => 0,
             (Role::Requested, State::Current) => 2,
             (Role::Requested, _) => 1,
-            (Role::Supplementary, _) => 3,
-            (Role::Unbound, _) => 4,
+            (Role::Conditional, _) => 3,
+            (Role::Withdrawn, _) => 4,
+            (Role::Supplementary, _) => 5,
+            (Role::Unbound, _) => 6,
         };
         (priority(left), &left.recipe_id).cmp(&(priority(right), &right.recipe_id))
     });

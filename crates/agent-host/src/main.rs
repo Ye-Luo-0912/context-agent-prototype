@@ -455,8 +455,13 @@ async fn real_main(args: Args, settings: Option<Settings>) -> anyhow::Result<()>
         maintenance_cache_key,
     )
     .await?;
+    let (discovered_recipes, recipe_issues) =
+        VerificationRecipes::discover_for_profile(workspace.root(), None)?;
+    for issue in recipe_issues {
+        eprintln!("host: verification discovery {issue}");
+    }
     let verification_recipes = Arc::new(
-        VerificationRecipes::discover(&workspace)?
+        discovered_recipes
             .with_cargo_integration_targets(&args.cargo_test_targets)
             .map_err(anyhow::Error::msg)?,
     );

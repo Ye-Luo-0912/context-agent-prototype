@@ -178,7 +178,7 @@ fn windows_staging_excludes_private_state_before_reading_its_files() {
     .unwrap();
     std::fs::File::create(private.join("journal.jsonl"))
         .unwrap()
-        .set_len(TaskWorkspaceLimits::default().max_file_bytes + 1)
+        .set_len(super::MAX_VERIFICATION_FILE_BYTES + 1)
         .unwrap();
 
     Workspace::stage_windows_verification_input(&source, &target, Some(&private)).unwrap();
@@ -224,7 +224,10 @@ impl Workspace {
             .map_err(|error| io_error("inspect Windows verification input", error))?;
         let target = ConfinedDir::open_root(destination)
             .map_err(|error| io_error("pin Windows verification staging directory", error))?;
-        let limits = TaskWorkspaceLimits::default();
+        let limits = TaskWorkspaceLimits {
+            max_file_bytes: super::MAX_VERIFICATION_FILE_BYTES,
+            ..TaskWorkspaceLimits::default()
+        };
         if metadata.is_dir() {
             let opened = ConfinedDir::open_readonly_root(source)
                 .map_err(|error| io_error("pin Windows verification input", error))?;
@@ -238,6 +241,7 @@ impl Workspace {
                 super::ScanSelection {
                     scope: (!scope.paths().is_empty()).then_some(scope),
                     excluded_subtree: private.as_deref(),
+                    ..Default::default()
                 },
             )?;
             write_tree(&target, &tree(&entries.entries), |_| &opened)?;

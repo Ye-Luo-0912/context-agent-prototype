@@ -493,6 +493,154 @@ pub struct TaskDetailSnapshot {
     pub anchor: TaskAnchorView,
 }
 
+pub(crate) async fn task_verification_view(
+    task: &crate::task::TaskRecord,
+    services: &crate::services::RuntimeServices,
+) -> agent_platform_protocol::WorkTaskVerificationResponse {
+    use agent_contracts::{VerificationProgressState as State, VerificationSourceScope};
+    use agent_platform_protocol::{
+        WorkTaskVerificationResponse, WorkVerificationCheck, WorkVerificationCriterion,
+        WorkVerificationSource as Source,
+    };
+    let workspace = services.artifact_workspace();
+    let directive = match &task.current_directive {
+        Some(source) => source.resolve(task.id, workspace).await.ok(),
+        None => None,
+    };
+    let prior = task.directive_history.resolve(task.id, workspace).await;
+    let scope = crate::task::project_task_verification(
+        task,
+        &task.resume,
+        services.verification_coverage_declarations(),
+        directive.as_deref().unwrap_or_default(),
+        prior.as_deref().unwrap_or_default(),
+        services.verification_recipe_probes(),
+    );
+    let mut checks = Vec::new();
+    let mut criteria = Vec::new();
+    if let Some(scope) = scope {
+        let basis = crate::task::VerificationBasis {
+            task_id: task.id,
+            verification_revision: task.anchor.verification_revision,
+            directive_revision: task.resume.directive_revision,
+            workspace_revision: task.resume.workspace_revision,
+        };
+        for (row, criterion) in scope
+            .criteria
+            .into_iter()
+            .zip(&task.anchor.acceptance_criteria)
+        {
+            let proof = (row.state == State::Current)
+                .then(|| {
+                    crate::task::acceptance_criterion_fact(
+                        &task.resume,
+                        task,
+                        &basis,
+                        row.index as usize,
+                        criterion,
+                    )
+                })
+                .flatten()
+                .and_then(|fact| fact.recipe_observation.as_deref())
+                .and_then(|observation| {
+                    observation
+                        .source_digest
+                        .map(|digest| (observation.source_scope, digest))
+                });
+            criteria.push((
+                WorkVerificationCriterion {
+                    index: row.index,
+                    description: criterion.description.clone(),
+                    domain: row.domain,
+                    state: row.state,
+                    source: Source::Unconfirmed,
+                },
+                proof,
+            ));
+        }
+        for row in scope.recipes {
+            let fact = task.resume.latest_recipe_fact(&row.recipe_id);
+            let observation = fact.and_then(|fact| fact.recipe_observation.as_deref());
+            checks.push((
+                WorkVerificationCheck {
+                    recipe_id: row.recipe_id,
+                    revision: observation
+                        .map_or(row.revision, |proof| proof.probe.recipe_revision.clone()),
+                    role: row.role,
+                    state: row.state,
+                    source: Source::Unconfirmed,
+                    source_digest: observation.and_then(|proof| proof.source_digest),
+                    artifact: fact
+                        .and_then(|fact| fact.evidence_ref.clone())
+                        .filter(|reference| {
+                            agent_contracts::ArtifactLocator::parse_sealed(reference).is_ok()
+                        }),
+                    reported_selection: observation
+                        .and_then(|proof| proof.reported_selection.clone()),
+                    reported_counts: observation.and_then(|proof| proof.reported_counts),
+                },
+                observation.map_or(VerificationSourceScope::Project, |proof| proof.source_scope),
+            ));
+        }
+    }
+    let scopes: std::collections::HashSet<_> = checks
+        .iter()
+        .filter_map(|(row, scope)| row.source_digest.map(|_| *scope))
+        .chain(
+            criteria
+                .iter()
+                .filter_map(|(_, proof)| proof.map(|(scope, _)| scope)),
+        )
+        .collect();
+    if !scopes.is_empty()
+        && let Some(workspace) = workspace
+    {
+        let root = workspace.root().to_owned();
+        let digests: std::collections::HashMap<_, _> = tokio::task::spawn_blocking(move || {
+            scopes
+                .into_iter()
+                .filter_map(|scope| {
+                    agent_workspace::Workspace::verification_source_digest(&root, scope)
+                        .ok()
+                        .map(|digest| (scope, digest))
+                })
+                .collect()
+        })
+        .await
+        .unwrap_or_default();
+        for (check, scope) in &mut checks {
+            if let Some(observed) = check.source_digest
+                && let Some(digest) = digests.get(scope)
+            {
+                if observed == *digest {
+                    check.source = Source::MatchesObservedInputs;
+                } else {
+                    check.source = Source::SourceChanged;
+                    check.state = agent_contracts::VerificationProgressState::Stale;
+                }
+            }
+        }
+        for (row, proof) in &mut criteria {
+            if let Some((scope, observed)) = proof
+                && let Some(digest) = digests.get(scope)
+            {
+                if observed == digest {
+                    row.source = Source::MatchesObservedInputs;
+                } else {
+                    row.source = Source::SourceChanged;
+                    row.state = State::Stale;
+                }
+            }
+        }
+    }
+    WorkTaskVerificationResponse {
+        task_id: task.id,
+        directive_resolved: directive.is_some() && prior.is_ok(),
+        checks: checks.into_iter().map(|(row, _)| row).collect(),
+        criteria: Some(criteria.into_iter().map(|(row, _)| row).collect()),
+    }
+}
+
 #[cfg(test)]
 mod review_completion_lookup_tests {
     use super::*;

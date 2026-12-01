@@ -15,7 +15,7 @@
 use std::sync::Arc;
 
 use agent_contracts::{
-    AgentError, AgentResult, CancellationToken, ContentDigest, RunId, ToolOutcome,
+    AgentError, AgentResult, CancellationToken, ContentDigest, RunId, SuiteEvidence, ToolOutcome,
     VerificationCoverageDeclaration, VerificationReuse,
 };
 use agent_workspace::Workspace;
@@ -171,9 +171,21 @@ impl RecipeProofRunner {
                 "host verification returned a non-value outcome".into(),
             ));
         };
+        let empty_suite = output.ok
+            && matches!(recipe_id, "python.unittest" | "cmake.ctest")
+            && SuiteEvidence::read(recipe_id, &output.model_content)
+                .reported_counts
+                .is_some_and(|counts| counts.executed == 0);
         Ok(RecipeProofRun {
-            ok: output.ok,
-            summary: output.summary,
+            ok: output.ok && !empty_suite,
+            summary: if empty_suite {
+                format!(
+                    "The runner completed with zero executed tests. {}",
+                    output.summary
+                )
+            } else {
+                output.summary
+            },
             verification_identity,
         })
     }

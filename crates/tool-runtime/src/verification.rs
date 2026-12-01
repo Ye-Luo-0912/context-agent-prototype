@@ -284,6 +284,7 @@ impl VerificationRecipe {
                 .filter(|program| Path::new(program).is_absolute())
                 .and_then(|program| pytest_recipe(program)),
             "node.test.npm" | "node.test.pnpm" | "node.test.yarn" => legacy_node_recipe(self),
+            "cmake.ctest" => ctest_recipe(false),
             _ => manifest_recipe(id).or_else(|| {
                 let relative = id.strip_prefix("rust.compile-tests:")?;
                 let file = relative.strip_prefix("src/")?;
@@ -438,6 +439,15 @@ impl VerificationRecipe {
         self.exact_workspace_snapshot = true;
         self.validate()?;
         Ok(self)
+    }
+
+    pub(crate) fn verification_source_scope(&self) -> agent_contracts::VerificationSourceScope {
+        use agent_contracts::VerificationSourceScope;
+        if self.id == "cmake.ctest" && ctest_recipe(true).as_ref() == Some(self) {
+            VerificationSourceScope::CtestBuild
+        } else {
+            VerificationSourceScope::Project
+        }
     }
 
     /// Declare the coverage domain this recipe proves. Only exact,
@@ -880,7 +890,7 @@ impl VerificationRecipes {
 
     /// Inspect a project before creating a workspace store or starting an agent.
     pub fn discover_at(root: &Path) -> Result<Self, VerificationDiscoveryError> {
-        Self::discover_project(root, None, false, || {
+        Self::discover_project(root, false, false, || {
             resolve_python_interpreter(&[PYTHON_EXECUTABLE_ENV]).map(Some)
         })
     }
@@ -888,7 +898,7 @@ impl VerificationRecipes {
     /// Discover definitions whose catalog can be rebuilt from files alone.
     /// Offline review keeps recorded receipts for tools requiring a probe.
     pub fn discover_without_processes(root: &Path) -> Result<Self, VerificationDiscoveryError> {
-        let mut recipes = Self::discover_project(root, None, false, || Ok(None))?.recipes;
+        let mut recipes = Self::discover_project(root, false, false, || Ok(None))?.recipes;
         if root.join("package.json").is_file()
             && recipes.len() < MAX_VERIFICATION_RECIPES
             && let Some(recipe) = VerificationRecipe::node_comparison()
@@ -923,7 +933,9 @@ impl VerificationRecipes {
     where
         F: FnOnce() -> Result<crate::PythonInterpreter, PythonInterpreterError>,
     {
-        Self::discover_project(workspace.root(), None, false, || resolve_python().map(Some))
+        Self::discover_project(workspace.root(), false, false, || {
+            resolve_python().map(Some)
+        })
     }
 
     /// Rebuild a managed profile's catalog from the current project. A failed
@@ -933,24 +945,23 @@ impl VerificationRecipes {
         python_override: Option<&str>,
     ) -> Result<(Self, Vec<&'static str>), VerificationDiscoveryError> {
         let mut issues = Vec::new();
-        let start = python_unittest::test_directory(root);
-        let catalog =
-            Self::discover_project(
-                root,
-                start,
-                true,
-                || match crate::python::resolve_project_python(
-                    root,
-                    python_override.map(Into::into),
-                ) {
-                    Ok(python) => Ok(Some(python)),
-                    Err(_) => {
-                        issues.push("python_interpreter_unavailable");
-                        Ok(None)
-                    }
-                },
-            )?;
-        if start.is_some() && catalog.get("python.unittest").is_none() && issues.is_empty() {
+        let unittest = python_unittest::discover_suite(root);
+        if unittest.incomplete {
+            issues.push("python_unittest_discovery_incomplete");
+        }
+        let catalog = Self::discover_project(root, unittest.found, true, || {
+            match crate::python::resolve_project_python(root, python_override.map(Into::into)) {
+                Ok(python) => Ok(Some(python)),
+                Err(_) => {
+                    issues.push("python_interpreter_unavailable");
+                    Ok(None)
+                }
+            }
+        })?;
+        if unittest.found
+            && catalog.get("python.unittest").is_none()
+            && !issues.contains(&"python_interpreter_unavailable")
+        {
             issues.push("python_unittest_runtime_unavailable");
         }
         Ok((catalog, issues))
@@ -958,7 +969,7 @@ impl VerificationRecipes {
 
     fn discover_project<F>(
         root: &Path,
-        unittest_start: Option<&str>,
+        has_unittest: bool,
         product_profile: bool,
         resolve_python: F,
     ) -> Result<Self, VerificationDiscoveryError>
@@ -1030,16 +1041,14 @@ impl VerificationRecipes {
         let pytest = root.join("pyproject.toml").is_file()
             || root.join("pytest.ini").is_file()
             || root.join("setup.cfg").is_file();
-        if (pytest || unittest_start.is_some())
+        if (pytest || has_unittest)
             && let Some(python) =
                 resolve_python().map_err(VerificationDiscoveryError::PythonInterpreter)?
         {
             if pytest {
                 recipes.extend(pytest_recipe(python.executable()));
             }
-            if let Some(start) = unittest_start
-                && let Some(recipe) = python_unittest::recipe(&python, start)
-            {
+            if has_unittest && let Some(recipe) = python_unittest::recipe(&python) {
                 recipes.push(recipe);
             }
         }
@@ -1440,11 +1449,7 @@ fn manifest_recipe(id: &str) -> Option<VerificationRecipe> {
             "go-all-v1",
             &["go", "test", "./..."],
         ),
-        "cmake.ctest" => (
-            "Run CTest for the existing build directory",
-            "cmake-ctest-v1",
-            &["ctest", "--test-dir", "build", "--output-on-failure"],
-        ),
+        "cmake.ctest" => return ctest_recipe(true),
         _ => return None,
     };
     VerificationRecipe::new(
@@ -1454,6 +1459,42 @@ fn manifest_recipe(id: &str) -> Option<VerificationRecipe> {
         argv.iter().map(|s| (*s).to_owned()).collect(),
     )
     .ok()
+}
+
+fn ctest_recipe(strict: bool) -> Option<VerificationRecipe> {
+    let mut argv = ["ctest", "--test-dir", "build", "--output-on-failure"]
+        .map(String::from)
+        .to_vec();
+    let revision = if strict {
+        argv.push("--no-tests=error".into());
+        "cmake-ctest-v2"
+    } else {
+        "cmake-ctest-v1"
+    };
+    VerificationRecipe::new(
+        "cmake.ctest",
+        "Run CTest for the existing build directory",
+        revision,
+        argv,
+    )
+    .ok()
+}
+
+#[test]
+fn ctest_discovery_adds_strict_empty_test_policy_without_claiming_custom_legacy_definitions() {
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(project.path().join("CMakeLists.txt"), "").unwrap();
+    let table = VerificationRecipes::discover_without_processes(project.path()).unwrap();
+    let current = table.get("cmake.ctest").unwrap();
+    assert_eq!(current.revision, "cmake-ctest-v2");
+    assert_eq!(current.argv.last().unwrap(), "--no-tests=error");
+    assert!(!current.is_legacy_detected_recipe());
+
+    let legacy = ctest_recipe(false).unwrap();
+    assert!(legacy.is_legacy_detected_recipe());
+    let mut pinned = legacy;
+    pinned.timeout_ms = 1000;
+    assert!(!pinned.is_legacy_detected_recipe());
 }
 
 fn pytest_recipe(program: &str) -> Option<VerificationRecipe> {

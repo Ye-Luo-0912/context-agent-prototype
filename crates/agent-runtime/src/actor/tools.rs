@@ -1366,11 +1366,24 @@ impl RuntimeActor {
                     .tasks
                     .active()
                     .is_some_and(|t| self.state.inbox.paused(t));
+            let rollback_reason = if superseded {
+                Some("superseded by a task input before effect commit".to_owned())
+            } else if self.state.autonomous_budget_journal.is_some()
+                && let Err(error) = Box::pin(self.checkpoint_before_autonomous_effect()).await
+            {
+                Some(format!("checkpoint before effect commit failed: {error}"))
+            } else if self
+                .active_execution_deadline()
+                .is_some_and(|deadline| deadline <= tokio::time::Instant::now())
+            {
+                Some("execution deadline elapsed before effect commit".to_owned())
+            } else {
+                None
+            };
             let core = self.core.clone();
             let completion = Box::new(completion);
             self.state.effect_commit = Some(tokio::spawn(async move {
-                let result = if superseded {
-                    let reason = "superseded by a task input before effect commit";
+                let result = if let Some(reason) = rollback_reason {
                     let rollback = core
                         .rollback_effect(EffectRollbackRequest {
                             run_id: request.run_id,
@@ -1381,12 +1394,10 @@ impl RuntimeActor {
                             generation: request.generation,
                             lease: request.lease,
                             effect: request.effect,
-                            reason: reason.into(),
+                            reason: reason.clone(),
                         })
                         .await;
-                    let receipt = EffectReceipt::NotApplied {
-                        error: reason.into(),
-                    };
+                    let receipt = EffectReceipt::NotApplied { error: reason };
                     match rollback {
                         Ok(_) => EffectCommitDisposition::Receipt {
                             receipt,
@@ -1494,6 +1505,17 @@ impl RuntimeActor {
                     .settle_model_round_usage(completion.operation.operation_id, &usage)
                     .await
                 {
+                    return;
+                }
+                if self.settle_evidence_review(
+                    completion.operation.operation_id,
+                    &content,
+                    &tool_calls,
+                ) {
+                    if !self.yield_to_steering(0, op_tx).await {
+                        self.advance_turn(op_tx).await;
+                        self.drain_queued_user_input(op_tx).await;
+                    }
                     return;
                 }
                 if let Some(ack) = context_ack
@@ -2154,6 +2176,24 @@ impl RuntimeActor {
                 usage,
                 ..
             } => {
+                if self.is_evidence_review_operation(completion.operation.operation_id)
+                    && let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch())
+                {
+                    if !self
+                        .settle_model_round_usage(completion.operation.operation_id, usage)
+                        .await
+                    {
+                        return;
+                    }
+                    let _ = self.core.emit_warning(
+                        "Independent evidence review could not produce a report. The parent still has the original verification receipt.".into()
+                    ).await;
+                    if !self.yield_to_steering(0, op_tx).await {
+                        self.advance_turn(op_tx).await;
+                        self.drain_queued_user_input(op_tx).await;
+                    }
+                    return;
+                }
                 use crate::execution::ModelOutputRejection;
                 let rejected_output = if completion.kind == OpKind::Model
                     && class == RuntimeFailureClass::ModelOutputLimit

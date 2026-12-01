@@ -570,6 +570,10 @@ public sealed class ResumableSession : IAgentConnection, ITaskInputControl, IAsy
         string taskId, CancellationToken cancellationToken = default) =>
         RunQueryAsync((connection, token) => connection.TaskDetailAsync(taskId, token), cancellationToken);
 
+    public Task<WorkTaskVerificationResponse> TaskVerificationAsync(
+        string taskId, CancellationToken cancellationToken = default) =>
+        RunQueryAsync((connection, token) => connection.TaskVerificationAsync(taskId, token), cancellationToken);
+
     /// <summary>EXEC-8 (R2-09): read-only cold completion lookup; a query,
     /// so a faulted connection reconnects once and re-issues.</summary>
     public Task<WorkTaskCompletionResponse> TaskCompletionAsync(

@@ -40,6 +40,21 @@ struct Record {
     detail: Option<String>,
 }
 
+impl Record {
+    fn reject_empty_suite(&mut self) {
+        if self.status == Status::Passed
+            && self
+                .run
+                .as_ref()
+                .and_then(|run| run.reported_test_counts(&self.recipe_id))
+                .is_some_and(|counts| counts.executed == 0)
+        {
+            self.status = Status::Failed;
+            self.detail = Some("The runner completed with zero executed tests.".into());
+        }
+    }
+}
+
 #[derive(Debug, Serialize)]
 pub(crate) struct Report {
     status: Status,
@@ -95,7 +110,7 @@ fn load(path: &Path, recipe_id: &str) -> anyhow::Result<Option<Record>> {
     if bytes.len() as u64 > MAX_RECORD_BYTES {
         bail!("delivery acceptance receipt exceeds its size bound");
     }
-    let record: Record =
+    let mut record: Record =
         serde_json::from_slice(&bytes).context("decode local delivery acceptance receipt")?;
     if record.schema_version != VERSION
         || record.recipe_id != recipe_id
@@ -110,6 +125,7 @@ fn load(path: &Path, recipe_id: &str) -> anyhow::Result<Option<Record>> {
     {
         bail!("delivery acceptance receipt does not match its slot or status");
     }
+    record.reject_empty_suite();
     Ok(Some(record))
 }
 
@@ -212,6 +228,7 @@ pub(crate) async fn validate(
                 Ok(()) => Status::Failed,
             };
             record.run = Some(run);
+            record.reject_empty_suite();
         }
         Err(error) => {
             record.status = Status::Error;
@@ -272,5 +289,45 @@ impl AcceptanceScratch {
             Self::Recoverable(path) if !retain => std::fs::remove_dir_all(path),
             _ => Ok(()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_success_record_with_all_skipped_ctest_keeps_exit_but_fails_acceptance() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("legacy-receipt.json");
+        let task_id = agent_contracts::TaskId::new();
+        let legacy = serde_json::json!({
+            "schema_version": 1,
+            "delivery": {
+                "schema_version": 1,
+                "task_id": task_id,
+                "snapshot_digest": "baseline",
+                "delivery_sha256": "delivery",
+                "resulting_tree_sha256": "tree",
+                "changed_entries": 1,
+            },
+            "recipe_id": "cmake.ctest",
+            "recipe_sha256": "recipe",
+            "status": "passed",
+            "started_at_ms": 1,
+            "finished_at_ms": 2,
+            "run": {
+                "exit_code": 0, "timed_out": false, "elapsed_ms": 1,
+                "stdout_tail": "1/1 Test #1: smoke ................***Skipped   0.00 sec\n",
+                "stderr_tail": "",
+            },
+            "detail": null,
+        });
+        let bytes = serde_json::to_vec(&legacy).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        let review = load(&path, "cmake.ctest").unwrap().unwrap();
+        assert_eq!(review.status, Status::Failed);
+        assert_eq!(review.run.unwrap().exit_code, Some(0));
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
     }
 }

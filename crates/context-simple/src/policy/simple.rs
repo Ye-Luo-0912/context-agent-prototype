@@ -116,16 +116,51 @@ pub(crate) fn lexical_overlap(left: &str, right: &str) -> f32 {
 }
 
 fn tokens(text: &str) -> HashSet<String> {
-    text.split(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '/' | ':' | '\\')))
-        .filter(|s| s.chars().count() >= 2)
-        .map(|s| s.to_lowercase())
-        .collect()
+    let mut terms = HashSet::new();
+    for word in text
+        .split(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '/' | ':' | '\\')))
+    {
+        if word.chars().count() < 2 {
+            continue;
+        }
+        terms.insert(word.to_lowercase());
+        let mut previous = None;
+        for c in word.chars() {
+            if matches!(c, '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' | '\u{20000}'..='\u{2fa1f}')
+            {
+                if let Some(left) = previous {
+                    terms.insert([left, c].into_iter().collect());
+                }
+                previous = Some(c);
+            } else {
+                previous = None;
+            }
+        }
+    }
+    terms
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use agent_contracts::{AttentionState, ContextItemId, ContextKind, SemanticState};
+
+    #[test]
+    fn chinese_query_ranks_related_evidence_and_keeps_close_rewording() {
+        let query = "继续处理订单校验超时";
+        assert!(lexical_overlap("启用订单校验后才能派送", query) > 0.15);
+        assert_eq!(lexical_overlap("先预热水壶再泡茶", query), 0.0);
+        assert!(
+            lexical_overlap(
+                "继续处理订单校验失败的回退规则",
+                "继续处理订单校验失败的重试规则"
+            ) > 0.15
+        );
+        assert_eq!(
+            lexical_overlap("changed src/AuthService.rs", "src/AuthService.rs"),
+            1.0
+        );
+    }
 
     fn tool_item(content: &str, importance: f32) -> ContextItem {
         let entities = crate::index::entity::extract_entities(content);

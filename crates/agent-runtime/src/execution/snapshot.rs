@@ -87,6 +87,9 @@ impl RoundExecutionSnapshot {
                         .requested_recipes()
                         .any(|row| row.state != State::Current);
                 }
+                if view.has_deferred_recipe_scope() {
+                    return false;
+                }
                 let unbound = || {
                     view.recipes
                         .iter()
@@ -147,10 +150,10 @@ fn scoped_recipe_failure(
     let named = scope.criteria.is_empty() && scope.requested_recipes().next().is_some();
     if scope.criteria.is_empty()
         && !named
-        && scope
-            .recipes
-            .iter()
-            .any(|row| row.role == RecipeVerificationRole::Unbound && row.state == State::Current)
+        && (scope.has_deferred_recipe_scope()
+            || scope.recipes.iter().any(|row| {
+                row.role == RecipeVerificationRole::Unbound && row.state == State::Current
+            }))
     {
         return None;
     }

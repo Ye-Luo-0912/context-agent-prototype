@@ -348,6 +348,28 @@ public sealed class AgentConnection : IAgentConnection, ITaskInputControl
         SendAsync<WorkTaskDetailRequest, WorkTaskDetailResponse>(
             Route.WorkTaskDetailRoute(), new WorkTaskDetailRequest { TaskId = taskId }, cancellationToken);
 
+    public async Task<WorkTaskVerificationResponse> TaskVerificationAsync(
+        string taskId, CancellationToken cancellationToken = default)
+    {
+        var request = new WorkTaskDetailRequest { TaskId = taskId };
+        WorkTaskVerificationResponse response;
+        try
+        {
+            response = await SendAsync<WorkTaskDetailRequest, WorkTaskVerificationResponse>(
+                Route.WorkTaskVerificationV2Route(), request, cancellationToken);
+        }
+        catch (AgentProtocolException error) when (error.Error.Code == "route.unsupported")
+        {
+            response = await SendAsync<WorkTaskDetailRequest, WorkTaskVerificationResponse>(
+                Route.WorkTaskVerificationRoute(), request, cancellationToken);
+        }
+        if (!string.Equals(response.TaskId, taskId, StringComparison.Ordinal))
+        {
+            throw new AgentContractViolationException("work.task_verification.task_id", "task mismatch");
+        }
+        return response;
+    }
+
     /// <summary>EXEC-8 (R2-09): read-only cold lookup of one completed
     /// task's outcome (hot window or durable journal). Zero model/tool side
     /// effects.</summary>
