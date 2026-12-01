@@ -17,6 +17,7 @@ pub(super) struct BoundExecutionReport {
     // Only the exact answer from the admitted model call can reach the
     // ordinary turn commit. It is never checkpointed as an accepted reply.
     final_answer: Option<String>,
+    final_answer_taken: bool,
     task_id: TaskId,
     anchor_revision: u64,
     directive_revision: u64,
@@ -1285,13 +1286,10 @@ impl RuntimeActor {
         {
             return None;
         }
-        self.state
-            .turn
-            .as_mut()?
-            .autonomous_report
-            .as_mut()?
-            .final_answer
-            .take()
+        let bound = self.state.turn.as_mut()?.autonomous_report.as_mut()?;
+        let answer = bound.final_answer.take()?;
+        bound.final_answer_taken = true;
+        Some(answer)
     }
 
     /// Existing Runtime observations qualify only the currently proposed
@@ -1566,6 +1564,7 @@ impl RuntimeActor {
                 BoundExecutionReport {
                     report: report.clone(),
                     final_answer,
+                    final_answer_taken: false,
                     task_id,
                     anchor_revision: revision,
                     directive_revision: turn.execution.directive_revision,
@@ -1975,13 +1974,14 @@ impl RuntimeActor {
             let Some(task_id) = self.state.task_id else {
                 return false;
             };
-            let mut report = self
+            let (mut report, final_answer_taken) = self
                 .state
                 .turn
                 .as_mut()
                 .and_then(|turn| turn.autonomous_report.take())
                 .filter(|bound| self.execution_report_is_current(bound))
-                .map(|bound| bound.report);
+                .map(|bound| (Some(bound.report), bound.final_answer_taken))
+                .unwrap_or_default();
             // An operator can edit while the model is producing its final.
             // Settle freshness before deciding if a receipt can close this turn.
             let Some(turn) = self.state.turn.as_ref() else {
@@ -2011,10 +2011,11 @@ impl RuntimeActor {
             });
             // Preserve the historical process result, but do not fast-close a
             // ready report on a cited capture whose source is no longer current.
-            if report
+            let stale_report = report
                 .as_ref()
-                .is_some_and(|r| cites_only_invalidated_passes(turn, r))
-            {
+                .is_some_and(|r| cites_only_invalidated_passes(turn, r));
+            let stale_final_answer = stale_report && final_answer_taken;
+            if stale_report {
                 report = None;
             }
             let scope = scope.as_deref();
@@ -2102,7 +2103,8 @@ impl RuntimeActor {
             {
                 report = None;
             }
-            let read_review = if report.is_none()
+            let read_review = if !stale_final_answer
+                && report.is_none()
                 && suite.is_none()
                 && budget.is_some_and(|b| b.reviews_used < b.review_limit)
             {
@@ -2119,7 +2121,8 @@ impl RuntimeActor {
             });
             // A reviewed plain reply can deliver against current evidence.
             // No model disposition or durable Task closure is synthesized.
-            let deliver_reviewed_reply = report.is_none()
+            let deliver_reviewed_reply = !stale_final_answer
+                && report.is_none()
                 && (matches!(suite, Some(OrdinarySuiteReceipt::CurrentPass))
                     || repeated_read_review)
                 && budget.is_some_and(|budget| budget.reviews_used > 0)
@@ -2186,6 +2189,25 @@ impl RuntimeActor {
                     .await;
                     self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
                         .await;
+                    return true;
+                }
+                if stale_final_answer {
+                    let class = match reason {
+                        AutonomousStopReason::FinalReviewLimit
+                        | AutonomousStopReason::DecisionBudget
+                        | AutonomousStopReason::CumulativeBudget
+                        | AutonomousStopReason::Deadline => RuntimeFailureClass::RunBudget,
+                        _ => RuntimeFailureClass::Runtime,
+                    };
+                    let _ = self
+                        .core
+                        .emit_event(RuntimeEvent::Failure {
+                            class,
+                            retryable: false,
+                            message: "The submitted answer's verification no longer applies to the current source. Recheck the source before submitting an answer.".into(),
+                        })
+                        .await;
+                    self.settle_failed_turn(class, false).await;
                     return true;
                 }
                 return false;
