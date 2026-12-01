@@ -3210,19 +3210,7 @@ async fn maintenance_lane_compaction_settles_on_its_own_lane() {
     )
     .await
     .unwrap();
-    // Cross the fold threshold through the engine's real ingest BEFORE the
-    // run (the seam `cache_routing_wire_acceptance` uses): ~40 records,
-    // ~10k synthetic tokens over the 9k default fold threshold. The FOLD
-    // itself only fires when the actor runs its in-turn maintenance passes.
-    for index in 0..40 {
-        context_engine
-            .ingest(agent_contracts::ContextIngress::AssistantMessage {
-                content: format!("maintenance seed {index}: {}", "detail ".repeat(140)),
-            })
-            .await
-            .unwrap();
-    }
-
+    let task_history = context_engine.clone();
     let composed = lane_production_compose(workspace, &routing, model, context_engine)
         .await
         .unwrap();
@@ -3245,6 +3233,17 @@ async fn maintenance_lane_compaction_settles_on_its_own_lane() {
         .await
         .unwrap();
     let task_id = wait_for_focus(&mut events, "maintenance trajectory").await;
+
+    // Cross the fold threshold using observations owned by this task.
+    // The actor's next in-turn maintenance pass performs the fold.
+    for index in 0..40 {
+        task_history
+            .ingest(agent_contracts::ContextIngress::AssistantMessage {
+                content: format!("maintenance seed {index}: {}", "detail ".repeat(140)),
+            })
+            .await
+            .unwrap();
+    }
 
     for turn in 1..=2 {
         handle
