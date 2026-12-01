@@ -1743,7 +1743,10 @@ print('offline-verification-ok')
             let facts = output.native_execution_facts().unwrap();
             assert_eq!(
                 facts.verification_source_scope(),
-                VerificationSourceScope::CtestBuild
+                VerificationSourceScope::CtestBuild,
+                "{}\n{}",
+                output.summary,
+                output.model_content
             );
             assert_eq!(
                 facts.verification_source_digest(),

@@ -473,7 +473,12 @@ const CTEST_REPORT_FILES: &[&str] = &[
     "build/Testing/Temporary/LastTestsFailed.log",
     "build/Testing/Temporary/LastTestsDisabled.log",
 ];
-const CTEST_REPORT_DIRS: &[&str] = &["build/Testing", "build/Testing/Temporary"];
+const CTEST_RUN_STAMP_DIR: &str = "build/Testing/Temporary/LastTestRun";
+const CTEST_REPORT_DIRS: &[&str] = &[
+    "build/Testing",
+    "build/Testing/Temporary",
+    CTEST_RUN_STAMP_DIR,
+];
 
 fn report_path_matches(path: &str, paths: &[&str]) -> bool {
     paths.iter().any(|expected| {
@@ -483,6 +488,19 @@ fn report_path_matches(path: &str, paths: &[&str]) -> bool {
             path == *expected
         }
     })
+}
+
+fn is_ctest_run_stamp(path: &str) -> bool {
+    let Some((directory, name)) = path.rsplit_once('/') else {
+        return false;
+    };
+    report_path_matches(directory, &[CTEST_RUN_STAMP_DIR])
+        && name.strip_suffix(".stamp").is_some_and(|id| {
+            id.len() == 32
+                && id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        })
 }
 
 fn write_copy(
@@ -567,7 +585,10 @@ fn scan(
             .metadata()
             .map_err(|e| io_error("inspect pinned source entry", e))?;
         let ctest = selection.source_scope == VerificationSourceScope::CtestBuild;
-        if ctest && metadata.is_file() && report_path_matches(&path, CTEST_REPORT_FILES) {
+        if ctest
+            && metadata.is_file()
+            && (report_path_matches(&path, CTEST_REPORT_FILES) || is_ctest_run_stamp(&path))
+        {
             inventory.excluded.push(path);
             continue;
         }
@@ -2211,6 +2232,9 @@ mod tests {
         for path in CTEST_REPORT_FILES {
             std::fs::write(root.join(path), "generated report").unwrap();
         }
+        let stamp_dir = root.join(CTEST_RUN_STAMP_DIR);
+        std::fs::create_dir(&stamp_dir).unwrap();
+        std::fs::write(stamp_dir.join(format!("{}.stamp", "a".repeat(32))), "").unwrap();
         assert_eq!(
             Workspace::verification_source_digest(root, scope).unwrap(),
             ctest
@@ -2227,6 +2251,9 @@ mod tests {
         .unwrap();
         let related = Workspace::verification_source_digest(root, scope).unwrap();
         assert_ne!(related, changed);
+        std::fs::write(stamp_dir.join("custom-input.stamp"), "test input").unwrap();
+        let related_stamp = Workspace::verification_source_digest(root, scope).unwrap();
+        assert_ne!(related_stamp, related);
         std::fs::write(
             root.join("CMakeLists.txt"),
             "enable_testing()\n# configure edit\n",
@@ -2234,7 +2261,7 @@ mod tests {
         .unwrap();
         assert_ne!(
             Workspace::verification_source_digest(root, scope).unwrap(),
-            related
+            related_stamp
         );
     }
 
