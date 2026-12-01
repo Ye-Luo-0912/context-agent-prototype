@@ -68,7 +68,7 @@ struct RevalidatedRound {
 }
 
 pub(crate) async fn scan_recipe_sources(
-    workspace: Option<&agent_workspace::Workspace>,
+    source_root: Option<&std::path::Path>,
     scopes: std::collections::HashSet<agent_contracts::VerificationSourceScope>,
     deadline: Instant,
 ) -> Vec<(
@@ -77,8 +77,8 @@ pub(crate) async fn scan_recipe_sources(
 )> {
     let mut results = Vec::with_capacity(scopes.len());
     for scope in scopes {
-        let digest = if let Some(workspace) = workspace.filter(|_| Instant::now() < deadline) {
-            let root = workspace.root().to_owned();
+        let digest = if let Some(root) = source_root.filter(|_| Instant::now() < deadline) {
+            let root = root.to_owned();
             tokio::time::timeout_at(
                 deadline,
                 tokio::task::spawn_blocking(move || {
@@ -391,7 +391,8 @@ impl RuntimeActor {
                     Ok(execution)
                 }
             };
-            let sources = scan_recipe_sources(services.artifact_workspace(), scopes, deadline);
+            let sources =
+                scan_recipe_sources(services.verification_source_root(), scopes, deadline);
             let (execution, recipe_sources) = tokio::join!(resources, sources);
             let bodies = if let (Ok(execution), Some(workspace)) = (
                 &execution,

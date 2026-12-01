@@ -518,7 +518,7 @@ pub(crate) async fn task_verification_view(
         .map(|row| row.source_scope)
         .collect();
     let digests = crate::actor::scan_recipe_sources(
-        workspace,
+        services.verification_source_root(),
         scopes,
         tokio::time::Instant::now() + crate::actor::REVALIDATION_TIMEOUT,
     )

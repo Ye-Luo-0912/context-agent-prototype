@@ -1950,10 +1950,10 @@ impl RuntimeActor {
         let Some(observed) = facts.verification_source_digest() else {
             return false;
         };
-        let Some(workspace) = self.services.artifact_workspace() else {
+        let Some(root) = self.services.verification_source_root() else {
             return false;
         };
-        let root = workspace.root().to_owned();
+        let root = root.to_owned();
         let source_scope = facts.verification_source_scope();
         matches!(tokio::time::timeout(super::revalidation::REVALIDATION_TIMEOUT,
             tokio::task::spawn_blocking(move||agent_workspace::Workspace::verification_source_digest(&root, source_scope))).await,Ok(Ok(Ok(current))) if current==observed)
@@ -1989,7 +1989,7 @@ impl RuntimeActor {
             };
             let scopes = turn.execution.recipe_source_scopes(false);
             let sources = super::revalidation::scan_recipe_sources(
-                self.services.artifact_workspace(),
+                self.services.verification_source_root(),
                 scopes,
                 tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT,
             )

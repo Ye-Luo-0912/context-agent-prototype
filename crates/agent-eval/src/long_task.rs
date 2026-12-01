@@ -560,7 +560,13 @@ async fn drive_two_phases(root: &Path) -> anyhow::Result<GateReport> {
             }),
         ),
     ]));
-    let journal_path = root.join(".gate").join("operations.log");
+    // Keep journal settlements outside the source inventory shared by both
+    // phases, so recording an observation does not invalidate its proof.
+    let journal_path = agent_workspace::Workspace::open(root)
+        .await?
+        .state_dir()
+        .join("gate")
+        .join("operations.log");
     let instance_a = spawn_instance(root, &journal_path, phase_one_model, false).await?;
     let handle_a = instance_a.handle();
     let mut events_a = handle_a.subscribe();
@@ -990,10 +996,15 @@ async fn drive_opportunity_arm(
     opportunity_switch: bool,
     calls: Vec<ToolCall>,
 ) -> anyhow::Result<OpportunityArmObservation> {
-    let journal = root.join(".gate").join(format!(
-        "{}-operations.log",
-        if opportunity_switch { "on" } else { "off" }
-    ));
+    let journal = agent_workspace::Workspace::open(root)
+        .await?
+        .state_dir()
+        .join("gate")
+        .join(if opportunity_switch {
+            "on-operations.log"
+        } else {
+            "off-operations.log"
+        });
     let instance = spawn_instance(
         root,
         &journal,
