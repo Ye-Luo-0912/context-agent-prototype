@@ -288,8 +288,15 @@ pub(crate) fn write_windows_search_paths(
     staged: &Path,
     program: &OsStr,
     scope: &agent_workspace::TaskWorkspaceScope,
+    staged_project: &Path,
 ) -> std::io::Result<()> {
     let root = staged.canonicalize()?;
+    let project = staged_project.canonicalize()?;
+    if root.parent() != project.parent() || root == project {
+        return Err(std::io::Error::other(
+            "staged Python and project must share one verification reservation",
+        ));
+    }
     let mut search = String::new();
     let mut append = |entry: &str| {
         let full = root.join(entry);
@@ -310,6 +317,17 @@ pub(crate) fn write_windows_search_paths(
             append(entry);
         }
     }
+    // The bootstrap adds its own workspace for discovery. Python children
+    // launched by tests (for example `python -m package`) need the same
+    // workspace while their isolated path file still ignores host imports.
+    let relative_project = Path::new("..").join(project.file_name().expect("staged project leaf"));
+    let project_path = project.to_string_lossy();
+    if project_path.contains('#') {
+        search.push_str(&relative_project.to_string_lossy());
+    } else {
+        search.push_str(&project_path);
+    }
+    search.push('\n');
     // The DLL's path file takes precedence over the executable's. Use the
     // staged verbatim paths for hosts with traditional Windows path limits.
     for program in std::iter::once(Path::new(program)).chain(
@@ -429,7 +447,9 @@ mod tests {
     #[test]
     fn windows_stages_the_standard_library_without_application_packages() {
         let runtime = tempfile::tempdir().unwrap();
-        let root = runtime.path();
+        let root = &runtime.path().join("interpreter");
+        let project = runtime.path().join("project");
+        std::fs::create_dir(&project).unwrap();
         for directory in ["Lib/encodings", "Lib/unittest", "Lib/site-packages", "DLLs"] {
             std::fs::create_dir_all(root.join(directory)).unwrap();
         }
@@ -453,13 +473,17 @@ mod tests {
                 "vcruntime140.dll"
             ]
         );
-        write_windows_search_paths(root, OsStr::new("python.exe"), &scope).unwrap();
+        write_windows_search_paths(root, OsStr::new("python.exe"), &scope, &project).unwrap();
         let paths = std::fs::read_to_string(root.join("python312._pth")).unwrap();
         assert_eq!(
             paths,
             std::fs::read_to_string(root.join("python._pth")).unwrap()
         );
         assert!(paths.lines().all(|path| path.starts_with(r"\\?\")));
+        assert_eq!(
+            paths.lines().last(),
+            project.canonicalize().unwrap().to_str()
+        );
         assert!(!paths.contains("site-packages"));
     }
 }

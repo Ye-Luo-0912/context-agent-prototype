@@ -121,6 +121,8 @@ jobs:
         run: python -B scripts/long_work_recovery_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/work-recovery"
       - name: Native validation milestone review
         run: python -B scripts/milestone_review_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/milestones"
+      - name: Native Python unittest subprocess
+        run: python -B scripts/python_unittest_subprocess_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/python-subprocess"
 
   test:
     name: test (${{ matrix.os }}, part ${{ matrix.part }})

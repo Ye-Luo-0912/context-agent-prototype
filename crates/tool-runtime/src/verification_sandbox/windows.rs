@@ -401,6 +401,7 @@ fn start(
                     &input.1,
                     exe.file_name().expect("canonical program has a leaf"),
                     scope,
+                    &inputs[0].1,
                 )
                 .map_err(|error| {
                     AgentError::Io(format!("configure staged Python search paths: {error}"))
