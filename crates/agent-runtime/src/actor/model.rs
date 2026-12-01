@@ -3300,6 +3300,34 @@ impl RuntimeActor {
         }
         let transport = self.services.model_transport();
         let mut feedback = transport.cumulative_budget_feedback()?.sanitized();
+        if feedback.state == agent_contracts::CumulativeBudgetState::Unavailable {
+            return None;
+        }
+        if feedback.state == agent_contracts::CumulativeBudgetState::Current {
+            feedback
+                .snapshot
+                .as_ref()?
+                .input_reservation_overhead_bytes?;
+        }
+        let serial_tools = self
+            .state
+            .turn
+            .as_ref()
+            .is_some_and(|turn| turn.execution.requests_serial_recovery_tools());
+        let mut request = input.clone().into_request(
+            serde_json::json!({"runtime_serial_tool_recovery": serial_tools}),
+            CancellationToken::new(),
+        );
+        if let Some(routing) = self.services.cache_routing() {
+            let task = self
+                .state
+                .task_id
+                .map(|id| id.to_string())
+                .unwrap_or_else(|| "unassigned".to_string());
+            request.prompt_cache_key = Some(routing.key_for(&task, "main"));
+        }
+        // Other protocols keep their ordinary feedback cycle.
+        let body_bytes = transport.closeout_request_body_bytes(&request)?;
         if feedback.state == agent_contracts::CumulativeBudgetState::Awaiting {
             let cancel = CancellationToken::new();
             let fresh = tokio::time::timeout(
@@ -3323,24 +3351,6 @@ impl RuntimeActor {
             recent_peak: usize::try_from(snapshot.observed_input_reservation_peak)
                 .unwrap_or(usize::MAX),
         };
-        let serial_tools = self
-            .state
-            .turn
-            .as_ref()
-            .is_some_and(|turn| turn.execution.requests_serial_recovery_tools());
-        let mut request = input.clone().into_request(
-            serde_json::json!({"runtime_serial_tool_recovery": serial_tools}),
-            CancellationToken::new(),
-        );
-        if let Some(routing) = self.services.cache_routing() {
-            let task = self
-                .state
-                .task_id
-                .map(|id| id.to_string())
-                .unwrap_or_else(|| "unassigned".to_string());
-            request.prompt_cache_key = Some(routing.key_for(&task, "main"));
-        }
-        let body_bytes = transport.closeout_request_body_bytes(&request)?;
         Some((room, body_bytes))
     }
 
