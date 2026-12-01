@@ -383,6 +383,8 @@ pub(super) struct ModelRoundPlan {
     pub(super) closeout_fallback_keep: Option<usize>,
     /// Local non-consuming preview passes, never provider/tool retries.
     pub(super) budget_repack_passes: u8,
+    /// Optional token packing target derived from actual wire admission.
+    run_input_pack_target: Option<usize>,
     pub(super) runtime_focus: Option<agent_contracts::FocusState>,
     pub(super) task_view: Option<agent_contracts::TaskAnchorView>,
     pub(super) base_progress_view: Option<agent_contracts::TaskProgressView>,
@@ -397,6 +399,27 @@ pub(super) struct ModelRoundPlan {
 }
 
 const MAX_BUDGET_REPACK_PASSES: u8 = 3;
+
+struct RunInputRoom {
+    remaining: usize,
+    overhead: usize,
+    recent_peak: usize,
+}
+
+impl RunInputRoom {
+    fn target_body_bytes(&self) -> usize {
+        let reservation = if self.remaining <= self.recent_peak.saturating_mul(2)
+            && self.remaining / 2 > self.overhead
+        {
+            // Near the limit, try to leave room for another equally compact
+            // decision. Do not omit required evidence to hit this soft target.
+            self.remaining / 2
+        } else {
+            self.remaining
+        };
+        reservation.saturating_sub(self.overhead)
+    }
+}
 
 /// Bounded retry of preparation only. Whole settled exchanges already
 /// have their observations in Context/artifacts; the full audit TurnFrame
@@ -1713,6 +1736,7 @@ impl RuntimeActor {
             retained_turn_exchanges,
             closeout_fallback_keep,
             budget_repack_passes: 0,
+            run_input_pack_target: None,
             runtime_focus,
             task_view,
             base_progress_view,
@@ -1795,6 +1819,7 @@ impl RuntimeActor {
             retained_turn_exchanges,
             closeout_fallback_keep: _,
             budget_repack_passes,
+            run_input_pack_target,
             runtime_focus,
             task_view,
             mut base_progress_view,
@@ -1913,7 +1938,8 @@ impl RuntimeActor {
             max_input_budget.saturating_sub(receipt_tokens).min(10_240)
         } else {
             max_input_budget
-        };
+        }
+        .min(run_input_pack_target.unwrap_or(usize::MAX));
         // Keep the interval obligations even after their duplicate descriptors
         // leave the frame. Trimming restoration later must preserve the exact
         // coverage that justified those removals.
@@ -1950,6 +1976,7 @@ impl RuntimeActor {
             packed_now = final_inputs.packed_total();
         }
         let may_trim_external_refs = aiming_for_short_reply
+            || run_input_pack_target.is_some()
             || next_budget_repack_keep(&turn_frame, retained_turn_exchanges, budget_repack_passes)
                 .is_none();
         let mut may_trim_restored_bodies = true;
@@ -2224,6 +2251,7 @@ impl RuntimeActor {
                 retained_turn_exchanges: next_keep,
                 closeout_fallback_keep: None,
                 budget_repack_passes: next_pass,
+                run_input_pack_target,
                 runtime_focus,
                 task_view,
                 base_progress_view,
@@ -2240,7 +2268,7 @@ impl RuntimeActor {
             self.spawn_materialization(query, next_plan, op_tx);
             return;
         }
-        let evidence_review = self.take_evidence_review_report().await;
+        let evidence_review = self.current_evidence_review_report().await;
         if evidence_review.as_ref().is_none_or(|(_, current)| *current)
             && materialized.required_misses.is_empty()
             && progress_view
@@ -2297,6 +2325,79 @@ impl RuntimeActor {
         } else {
             None
         };
+        if let Some((room, body_bytes)) =
+            Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await
+        {
+            let reservation = body_bytes.saturating_add(room.overhead);
+            let fits = reservation <= room.remaining;
+            let target_bytes = room.target_body_bytes();
+            if body_bytes > target_bytes
+                && (!fits || run_input_pack_target.is_none())
+                && budget_repack_passes < MAX_BUDGET_REPACK_PASSES
+            {
+                let next_keep = next_budget_repack_keep(
+                    &turn_frame,
+                    retained_turn_exchanges,
+                    budget_repack_passes,
+                );
+                let packed_tokens = final_inputs.actual.total;
+                let target_tokens = packed_tokens
+                    .saturating_mul(target_bytes)
+                    .checked_div(body_bytes)
+                    .unwrap_or_default()
+                    .saturating_sub(64)
+                    .min(run_input_pack_target.unwrap_or(usize::MAX));
+                let can_trim =
+                    run_input_pack_target.is_none_or(|previous| target_tokens < previous);
+                if next_keep.is_some() || (!fits && can_trim) {
+                    let next_pass = budget_repack_passes + 1;
+                    if let Err(error) = self.core.emit_warning(format!(
+                        "cumulative input repack {next_pass}/{MAX_BUDGET_REPACK_PASSES}: {reservation} reserved units for this wire body, {} remaining; target body {target_bytes} bytes",
+                        room.remaining,
+                    )).await {
+                        self.fail_round_preparation("run_input_repack_event", error).await;
+                        return;
+                    }
+                    let proof_surface_available = surface_plan
+                        .specs()
+                        .iter()
+                        .any(|spec| spec.name == "verify.run");
+                    let next_plan = ModelRoundPlan {
+                        turn_id,
+                        model_round,
+                        turn_frame,
+                        retained_turn_exchanges: next_keep.unwrap_or(retained_turn_exchanges),
+                        closeout_fallback_keep: None,
+                        budget_repack_passes: next_pass,
+                        run_input_pack_target: Some(target_tokens),
+                        runtime_focus,
+                        task_view,
+                        base_progress_view,
+                        settlement_candidate: candidate_before_materialization,
+                        project_settlement,
+                        settlement_projection_diagnostics,
+                        materialize_started,
+                        output_reserve,
+                        send_window,
+                        surface_plan,
+                        proof_surface_available,
+                    };
+                    let query = self.repacked_context_query(&next_plan);
+                    self.spawn_materialization(query, next_plan, op_tx);
+                    return;
+                }
+            }
+            if !fits {
+                let _ = self.core.emit_event(RuntimeEvent::Failure {
+                    class: RuntimeFailureClass::RunInputBudget,
+                    retryable: false,
+                    message: format!("cumulative input cannot admit this request after bounded packing: {reservation} reserved units, {} remaining", room.remaining),
+                }).await;
+                self.settle_failed_turn(RuntimeFailureClass::RunInputBudget, false)
+                    .await;
+                return;
+            }
+        }
         // COST-3 (D04): the destructured totals ARE the final derivation —
         // no extra message re-serialization for the accounting read, and no
         // branch-local counts that can drift from the published request.
@@ -2320,6 +2421,7 @@ impl RuntimeActor {
         // 组装的真实 checkpoint demand；失效/超限计数是自上一条账目
         // 以来的累计，drain 后归零。
         // 只记账不设障：事件失败不影响本轮准备。
+        self.clear_packed_evidence_review();
         if let Some(turn) = self.state.turn.as_mut() {
             let deltas = turn.protocol_bodies.drain_deltas();
             let _ = self
@@ -3192,6 +3294,56 @@ impl RuntimeActor {
         (!notes.is_empty()).then(|| agent_contracts::ModelMessage::user(notes.join("\n")))
     }
 
+    async fn closeout_wire_room(&self, input: &ModelInput) -> Option<(RunInputRoom, usize)> {
+        if !self.autonomous_enabled() {
+            return None;
+        }
+        let transport = self.services.model_transport();
+        let mut feedback = transport.cumulative_budget_feedback()?.sanitized();
+        if feedback.state == agent_contracts::CumulativeBudgetState::Awaiting {
+            let cancel = CancellationToken::new();
+            let fresh = tokio::time::timeout(
+                Duration::from_millis(220),
+                transport.refresh_closeout_budget(&cancel),
+            )
+            .await;
+            cancel.cancel();
+            feedback = fresh.ok()??.sanitized();
+        }
+        if feedback.state != agent_contracts::CumulativeBudgetState::Current {
+            return None;
+        }
+        let snapshot = feedback.snapshot?;
+        if snapshot.exhausted() {
+            return None;
+        }
+        let room = RunInputRoom {
+            remaining: usize::try_from(snapshot.input_remaining()?).unwrap_or(usize::MAX),
+            overhead: usize::try_from(snapshot.input_reservation_overhead_bytes?).ok()?,
+            recent_peak: usize::try_from(snapshot.observed_input_reservation_peak)
+                .unwrap_or(usize::MAX),
+        };
+        let serial_tools = self
+            .state
+            .turn
+            .as_ref()
+            .is_some_and(|turn| turn.execution.requests_serial_recovery_tools());
+        let mut request = input.clone().into_request(
+            serde_json::json!({"runtime_serial_tool_recovery": serial_tools}),
+            CancellationToken::new(),
+        );
+        if let Some(routing) = self.services.cache_routing() {
+            let task = self
+                .state
+                .task_id
+                .map(|id| id.to_string())
+                .unwrap_or_else(|| "unassigned".to_string());
+            request.prompt_cache_key = Some(routing.key_for(&task, "main"));
+        }
+        let body_bytes = transport.closeout_request_body_bytes(&request)?;
+        Some((room, body_bytes))
+    }
+
     fn closeout_budget_note(&self) -> Option<String> {
         let feedback = self
             .services
@@ -3203,7 +3355,8 @@ impl RuntimeActor {
         }
         let snapshot = feedback.snapshot?;
         let remaining = snapshot
-            .request_limit
+            .forward_ceiling
+            .unwrap_or(snapshot.request_limit)
             .saturating_sub(snapshot.requests_used);
         let headroom = agent_contracts::CLOSEOUT_REQUEST_HEADROOM;
         let low = remaining <= headroom
@@ -3221,7 +3374,7 @@ impl RuntimeActor {
             });
         low.then(|| {
             format!(
-                "RUN BUDGET CLOSEOUT remaining_requests={remaining} remaining_input_tokens={} remaining_output_tokens={}. Use already verified evidence. Prioritize a small authorized deliverable and its most relevant native verification before spending decisions on broad rereads. Report unmet checks explicitly. Existing permissions and hard budget limits still apply.",
+                "RUN BUDGET CLOSEOUT remaining_requests={remaining} remaining_input_tokens={} remaining_output_tokens={}. If the current verification covers the requested deliverable, use its receipt and deliver the final answer now. Reopen a needed result by reference. Spend a new check only on a concrete evidence gap or changed input. Report any unmet requirements accurately. Existing permissions and hard budget limits still apply.",
                 snapshot.input_remaining().map_or_else(|| "unreported".into(), |value| value.to_string()),
                 snapshot.output_remaining().map_or_else(|| "unreported".into(), |value| value.to_string()),
             )

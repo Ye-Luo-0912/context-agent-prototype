@@ -7,6 +7,7 @@ use agent_workspace::Workspace;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, Read, Write};
+use std::os::windows::ffi::OsStrExt;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -20,11 +21,22 @@ const LEGACY_DIRECTORY: &str = "windows-verification";
 const DELIVERY_CANDIDATE: &str = "windows-delivery-candidate";
 const RESERVATION: &[u8] = b"context-agent.windows-verification.v1\n";
 const QUOTA_RESERVATION: &[u8] = b"context-agent.windows-verification.quota.v1\n";
+const SHORT_RESERVATION: &[u8] = b"context-agent.windows-verification.short.v2\n";
+const SHORT_QUOTA_RESERVATION: &[u8] = b"context-agent.windows-verification.short.quota.v2\n";
+const RESERVATION_KINDS: [(&[u8], bool, bool); 4] = [
+    (RESERVATION, false, false),
+    (QUOTA_RESERVATION, true, false),
+    (SHORT_RESERVATION, false, true),
+    (SHORT_QUOTA_RESERVATION, true, true),
+];
+// Leave room for staged executables under the limit for native process launch.
+const STAGING_PATH_BUDGET: usize = 240;
 const MAX_RESERVATIONS: usize = 1024;
 
 pub(super) struct Reservation {
     identity: Uuid,
     base: PathBuf,
+    staging_base: PathBuf,
     marker: PathBuf,
     quota: bool,
     _lock: File,
@@ -40,6 +52,24 @@ impl Reservation {
         }
         let base = plain_directory(&base)?;
         let identity = Uuid::new_v4();
+        let leaf = identity.simple().to_string();
+        let short = base.join(&leaf).as_os_str().encode_wide().count() > STAGING_PATH_BUDGET;
+        let staging_base = if short {
+            short_staging_base(&base, true)?
+        } else {
+            base.clone()
+        };
+        if staging_base.join(&leaf).as_os_str().encode_wide().count() > STAGING_PATH_BUDGET {
+            return Err(io::Error::other(
+                "Windows private verification staging path is too long for process launch",
+            ));
+        }
+        let (kind, _, _) = RESERVATION_KINDS
+            .iter()
+            .find(|(_, with_quota, with_short_base)| {
+                (*with_quota, *with_short_base) == (quota, short)
+            })
+            .expect("all verification reservation kinds are registered");
         let marker = base.join(format!("{}.lock", identity.simple()));
         let mut lock = OpenOptions::new()
             .read(true)
@@ -47,25 +77,22 @@ impl Reservation {
             .create_new(true)
             .open(&marker)?;
         lock.try_lock().map_err(io::Error::from)?;
-        lock.write_all(if quota {
-            QUOTA_RESERVATION
-        } else {
-            RESERVATION
-        })?;
+        lock.write_all(kind)?;
         lock.sync_all()?;
         let reservation = Self {
             identity,
             base,
+            staging_base,
             marker,
             quota,
             _lock: lock,
         };
-        fs::create_dir(reservation.path())?;
+        WindowsVerificationContainer::create_private_staging(&reservation.path())?;
         Ok(reservation)
     }
 
     pub(super) fn path(&self) -> PathBuf {
-        self.base.join(self.identity.simple().to_string())
+        self.staging_base.join(self.identity.simple().to_string())
     }
 
     pub(super) fn finish(self) -> io::Result<()> {
@@ -79,7 +106,7 @@ impl Reservation {
         if self.quota {
             WindowsVerificationContainer::unlink_quota_mount(self.identity)?;
         }
-        remove_owned_directory(&self.base, &self.path(), deadline).map_err(|error| {
+        remove_owned_directory(&self.staging_base, &self.path(), deadline).map_err(|error| {
             io::Error::other(format!("remove Windows verification staging: {error}"))
         })?;
         WindowsVerificationContainer::delete(self.identity).map_err(|error| {
@@ -100,6 +127,33 @@ fn plain_directory(path: &Path) -> io::Result<PathBuf> {
         ));
     }
     path.canonicalize()
+}
+
+fn short_staging_base(reservation_dir: &Path, create: bool) -> io::Result<PathBuf> {
+    let local = WindowsVerificationContainer::local_app_data()?.canonicalize()?;
+    let root = private_staging_subdirectory(local.join(".focus-agent-wv"), create)?;
+    let identity = agent_contracts::ContentDigest::sha256_bytes(
+        reservation_dir.as_os_str().as_encoded_bytes(),
+    );
+    private_staging_subdirectory(root.join(identity.to_string()), create)
+}
+
+fn private_staging_subdirectory(path: PathBuf, create: bool) -> io::Result<PathBuf> {
+    if create {
+        match WindowsVerificationContainer::create_private_staging(&path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    }
+    match plain_directory(&path) {
+        Ok(base) if base == path => Ok(base),
+        Ok(_) => Err(io::Error::other(
+            "Windows staging directory escaped its account folder",
+        )),
+        Err(error) if !create && error.kind() == io::ErrorKind::NotFound => Ok(path),
+        Err(error) => Err(error),
+    }
 }
 
 fn remove_owned_directory(base: &Path, path: &Path, deadline: Instant) -> io::Result<()> {
@@ -217,12 +271,18 @@ fn reconcile_jobs(directory: &Path, deadline: Instant) -> io::Result<usize> {
         }
         let mut content = Vec::new();
         (&mut lock)
-            .take(QUOTA_RESERVATION.len() as u64 + 1)
+            .take(SHORT_QUOTA_RESERVATION.len() as u64 + 1)
             .read_to_end(&mut content)?;
-        if content != RESERVATION && content != QUOTA_RESERVATION {
+        let Some((_, quota, short)) = RESERVATION_KINDS
+            .iter()
+            .copied()
+            .find(|(kind, _, _)| *kind == content)
+        else {
             // No resources start before the ownership marker is durable.
             // A truncated marker alone may be left by an interrupted reserve.
-            if (RESERVATION.starts_with(&content) || QUOTA_RESERVATION.starts_with(&content))
+            if RESERVATION_KINDS
+                .iter()
+                .any(|(kind, _, _)| kind.starts_with(&content))
                 && !base.join(identity.simple().to_string()).try_exists()?
             {
                 remove_marker(&marker)?;
@@ -231,12 +291,17 @@ fn reconcile_jobs(directory: &Path, deadline: Instant) -> io::Result<usize> {
             return Err(io::Error::other(
                 "unrecognized Windows verification reservation",
             ));
-        }
+        };
         Reservation {
             identity,
             base: base.clone(),
+            staging_base: if short {
+                short_staging_base(&base, false)?
+            } else {
+                base.clone()
+            },
             marker,
-            quota: content == QUOTA_RESERVATION,
+            quota,
             _lock: lock,
         }
         .finish_until(deadline)?;
@@ -336,6 +401,7 @@ fn start(
                     &input.1,
                     exe.file_name().expect("canonical program has a leaf"),
                     scope,
+                    &inputs[0].1,
                 )
                 .map_err(|error| {
                     AgentError::Io(format!("configure staged Python search paths: {error}"))
@@ -437,10 +503,17 @@ fn stage(
             "Windows verification cannot stage Runtime private state".into(),
         ));
     }
-    fs::create_dir(target)
-        .and_then(|()| container.grant_staging_access(target, false))
+    fs::create_dir(target).map_err(|error| {
+        AgentError::Io(format!(
+            "create Windows verification staging directory: {error}"
+        ))
+    })?;
+    container
+        .grant_staging_access(target, false)
         .map_err(|error| {
-            AgentError::Io(format!("prepare Windows verification staging: {error}"))
+            AgentError::Io(format!(
+                "grant Windows verification staging access: {error}"
+            ))
         })?;
     let staged = match scope {
         Some(scope) => Workspace::stage_scoped_windows_verification_input(
@@ -654,6 +727,29 @@ mod tests {
         );
         assert!(!marker.exists());
         assert!(!staging.exists());
+    }
+
+    #[test]
+    fn deep_state_uses_a_short_private_reservation_and_recovers_its_staging() {
+        let fixture = tempfile::tempdir().unwrap();
+        let root = fixture.path().join("a".repeat(120)).join("b".repeat(95));
+        let other = fixture.path().join("c".repeat(120)).join("d".repeat(95));
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(&other).unwrap();
+        let reservation = Reservation::create(&root, false).unwrap();
+        let peer = Reservation::create(&other, false).unwrap();
+        let staging = reservation.path();
+        assert_ne!(staging.parent(), Some(reservation.base.as_path()));
+        assert_ne!(staging.parent(), peer.path().parent());
+        assert!(staging.as_os_str().encode_wide().count() <= STAGING_PATH_BUDGET);
+        drop(reservation);
+        assert_eq!(
+            reconcile(&root, Instant::now() + Duration::from_secs(5), false).unwrap(),
+            1
+        );
+        assert!(!staging.exists());
+        assert!(peer.path().exists());
+        peer.finish().unwrap();
     }
 
     #[test]

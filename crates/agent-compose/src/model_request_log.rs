@@ -133,8 +133,17 @@ impl ModelTransport for SharedModelTransport {
     fn cumulative_budget_feedback(&self) -> Option<agent_contracts::CumulativeBudgetFeedback> {
         self.0.cumulative_budget_feedback()
     }
+    async fn refresh_closeout_budget(
+        &self,
+        cancel: &agent_contracts::CancellationToken,
+    ) -> Option<agent_contracts::CumulativeBudgetFeedback> {
+        self.0.refresh_closeout_budget(cancel).await
+    }
     fn prepare_request(&self, request: &mut ModelRequest) -> AgentResult<()> {
         self.0.prepare_request(request)
+    }
+    fn closeout_request_body_bytes(&self, request: &ModelRequest) -> Option<usize> {
+        self.0.closeout_request_body_bytes(request)
     }
     fn capabilities(&self) -> ModelCapabilities {
         self.0.capabilities()
@@ -233,8 +242,17 @@ impl ModelTransport for DebugModelRequestTransport {
     fn cumulative_budget_feedback(&self) -> Option<agent_contracts::CumulativeBudgetFeedback> {
         self.inner.cumulative_budget_feedback()
     }
+    async fn refresh_closeout_budget(
+        &self,
+        cancel: &agent_contracts::CancellationToken,
+    ) -> Option<agent_contracts::CumulativeBudgetFeedback> {
+        self.inner.refresh_closeout_budget(cancel).await
+    }
     fn prepare_request(&self, request: &mut ModelRequest) -> AgentResult<()> {
         self.inner.prepare_request(request)
+    }
+    fn closeout_request_body_bytes(&self, request: &ModelRequest) -> Option<usize> {
+        self.inner.closeout_request_body_bytes(request)
     }
     fn capabilities(&self) -> ModelCapabilities {
         self.inner.capabilities()
