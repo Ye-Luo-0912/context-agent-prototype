@@ -548,6 +548,16 @@ impl ModelTransport for OpenAiProvider {
     fn prepare_request(&self, request: &mut ModelRequest) -> AgentResult<()> {
         self.prepare_adaptive_cache(request)
     }
+    fn closeout_request_body_bytes(&self, request: &ModelRequest) -> Option<usize> {
+        if self.config.protocol != OpenAiProtocol::ChatCompletions || self.adaptive_cache.is_some()
+        {
+            return None;
+        }
+        let codec = ToolNameCodec::from_request(request).ok()?;
+        serde_json::to_vec(&self.chat_payload(request, &codec))
+            .ok()
+            .map(|bytes| bytes.len())
+    }
     fn capabilities(&self) -> ModelCapabilities {
         ModelCapabilities {
             streaming: true,
@@ -1118,6 +1128,15 @@ impl OpenAiProvider {
         Ok(response)
     }
 
+    fn chat_payload(&self, request: &ModelRequest, codec: &ToolNameCodec) -> Value {
+        let mut payload = build_chat_wire_request(request, &self.config, codec);
+        self.prompt_cache_mode
+            .apply_chat_key(&mut payload, request.prompt_cache_key.as_deref());
+        self.chat_thinking.apply(&mut payload);
+        self.service_tier.apply(&mut payload);
+        payload
+    }
+
     async fn complete_chat_stream(
         &self,
         request: &ModelRequest,
@@ -1126,11 +1145,7 @@ impl OpenAiProvider {
         observer: Option<&dyn OpenAiCallObserver>,
         attempt: &mut ProtocolAttempt,
     ) -> Result<ModelOutput, ProtocolError> {
-        let mut payload = build_chat_wire_request(request, &self.config, codec);
-        self.prompt_cache_mode
-            .apply_chat_key(&mut payload, request.prompt_cache_key.as_deref());
-        self.chat_thinking.apply(&mut payload);
-        self.service_tier.apply(&mut payload);
+        let payload = self.chat_payload(request, codec);
         let url = format!(
             "{}/chat/completions",
             self.config.base_url.trim_end_matches('/')

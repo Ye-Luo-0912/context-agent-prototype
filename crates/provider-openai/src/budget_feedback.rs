@@ -150,6 +150,7 @@ impl BudgetFeedbackTracker {
                 .client
                 .get(self.url.clone())
                 .bearer_auth(&self.credential)
+                .header("x-focus-input-reservation", "body-bytes-v1")
                 .send()
                 .await
                 .ok()?;

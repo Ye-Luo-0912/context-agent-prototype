@@ -123,6 +123,8 @@ jobs:
         run: python -B scripts/milestone_review_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/milestones"
       - name: Native Python unittest subprocess
         run: python -B scripts/python_unittest_subprocess_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/python-subprocess"
+      - name: Native cumulative input closeout
+        run: python -B scripts/cumulative_closeout_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/input-closeout"
 
   test:
     name: test (${{ matrix.os }}, part ${{ matrix.part }})

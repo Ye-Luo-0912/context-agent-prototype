@@ -31,6 +31,11 @@ pub struct CumulativeBudgetSnapshot {
     /// Largest admitted reservation in this window, including maintenance.
     pub observed_input_reservation_peak: u64,
     pub observed_output_reservation_peak: u64,
+    /// The ledger reserves the incoming JSON body length in bytes plus this
+    /// margin. Absent when a relay can rewrite the request or uses another
+    /// pricing rule. This is admission metadata, not billed token usage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_reservation_overhead_bytes: Option<u64>,
     pub admission_closed: bool,
 }
 
@@ -51,6 +56,9 @@ impl CumulativeBudgetSnapshot {
                 .forward_ceiling
                 .is_none_or(|n| self.requests_used <= n && n <= self.request_limit)
             && self.unknown_requests <= self.requests_used
+            && self
+                .input_reservation_overhead_bytes
+                .is_none_or(|bytes| bytes <= 65_536)
             && self.unknown_input_reserved <= self.input_reserved
             && self.unknown_output_reserved <= self.output_reserved
             && self.unknown_input_reserved
@@ -79,6 +87,7 @@ impl CumulativeBudgetSnapshot {
             && self.request_limit == previous.request_limit
             && self.input_limit == previous.input_limit
             && self.output_limit == previous.output_limit
+            && self.input_reservation_overhead_bytes == previous.input_reservation_overhead_bytes
             && self.sequence >= previous.sequence
             && (self.forward_ceiling == previous.forward_ceiling
                 || self.sequence > previous.sequence)
@@ -244,5 +253,20 @@ mod tests {
         let mut json = serde_json::to_value(snapshot()).unwrap();
         json.as_object_mut().unwrap().remove("input_limit");
         assert!(serde_json::from_value::<CumulativeBudgetSnapshot>(json).is_err());
+    }
+
+    #[test]
+    fn exact_wire_reservation_rule_is_optional_bounded_and_stable() {
+        let mut initial = snapshot();
+        assert_eq!(initial.input_reservation_overhead_bytes, None);
+        initial.input_reservation_overhead_bytes = Some(4096);
+        assert!(initial.is_valid());
+        let mut next = initial.clone();
+        next.sequence += 1;
+        assert!(next.follows(&initial));
+        next.input_reservation_overhead_bytes = Some(4095);
+        assert!(!next.follows(&initial));
+        next.input_reservation_overhead_bytes = Some(65_537);
+        assert!(!next.is_valid());
     }
 }

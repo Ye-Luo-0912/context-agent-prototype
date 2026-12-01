@@ -1,0 +1,142 @@
+"""Native closeout under a transparent, strictly metered local relay."""
+import argparse
+import asyncio
+import json
+import os
+from pathlib import Path
+
+from product_trial import inspect, native_profile, native_turn, permits_paths, relay_environment, write_json
+from smoke_project_session import local_model
+from terminal_bench_pilot.credential_relay import CredentialRelay, inspect_attempt_ledger
+
+RECIPE = "python.unittest"
+READS = 4
+USAGE = 16000
+USER_MARKER = "PRESERVE_THE_ORIGINAL_TASK_2A71"
+ANSWER = "The current Python suite passed. The checked function returns 4."
+
+
+def setup_project(root):
+    root.mkdir()
+    (root / "calc.py").write_text("def total():\n    return 4\n", encoding="utf8")
+    (root / "test_calc.py").write_text(
+        "import unittest\nfrom calc import total\n"
+        "class Calc(unittest.TestCase):\n    def test_total(self): self.assertEqual(total(), 4)\n",
+        encoding="utf8",
+    )
+    for i in range(READS):
+        (root / f"prior-{i}.txt").write_text(
+            "\n".join(f"Historical optional row {j:03d} for read {i}. " + "artifact audit " * 7
+                      for j in range(62)),
+            encoding="utf8",
+        )
+
+
+async def exercise(binary, output, input_limit, *, observe_wire=True, impossible=False):
+    output.mkdir(parents=True)
+    project = output / "source"
+    setup_project(project)
+    operator = output / "operator"
+    operator.mkdir()
+    env_name = "LOCALAPPDATA" if os.name == "nt" else "HOME"
+    env = {env_name: str(operator)}
+    goal = (f"{USER_MARKER}. Read the supporting notes and verify calc.py using the registered "
+            "Python unit-test suite. Report the value of total and the observed test result.")
+    if impossible:
+        goal += "\nRequired instruction body.\n" + "retain this requirement exactly\n" * 105
+    actions = [("fs_read", {"path": f"prior-{i}.txt"}) for i in range(READS)]
+    actions.append(("verify_run", {"recipe_id": RECIPE}))
+    actions.append(("task_manage", {
+        "base_anchor_revision": 0,
+        "execution_disposition": {"kind": "ready_for_review", "reason": "Current source was tested.",
+                                  "evidence_call_ids": [f"call-repair-{READS}"]},
+        "final_answer": ANSWER,
+    }))
+    messages_seen = []
+
+    def observe(_, __, request):
+        text = "\n".join(message["content"] for message in request["messages"]
+                         if isinstance(message.get("content"), str))
+        messages_seen.append({
+            "preserves_goal": USER_MARKER in text,
+            "source_receipt": "CURRENT" in text and RECIPE in text and "pass" in text.lower(),
+            "advertised_tools": sorted(t["function"]["name"] for t in request["tools"]),
+        })
+
+    with local_model(
+        {"repair": (actions, ANSWER)}, inspect_request=observe,
+        usage_for_request=lambda i, r: {"prompt_tokens": USAGE, "completion_tokens": 20},
+    ) as (model, upstream):
+        relay = CredentialRelay(
+            upstream=upstream, credential="", model="local", allow_unauthenticated_loopback=True,
+            max_requests=24, max_body_bytes=192*1024, max_output_tokens=4096,
+            max_input_tokens_total=input_limit, max_output_tokens_total=98000,
+            ledger_identity="closeout-" + output.name, attempt_ledger_path=output / "attempts.jsonl",
+        )
+        if not observe_wire:
+            snapshot = relay.cumulative_budget_snapshot
+            relay.cumulative_budget_snapshot = lambda **args: snapshot(
+                **{k: v for k, v in args.items() if k != "include_wire_reservation"},
+            )
+        try:
+            settings = native_profile(output, project, relay.base_url, "local",
+                                      extra_tools=("fs.read", "task.manage", "verify.run"))
+            conf = json.loads(settings.read_bytes())
+            conf["discover_project_recipes"] = True
+            write_json(settings, conf)
+            process_env = {**env, **relay_environment(relay), "OPENAI_MODEL": "local"}
+            turn = await native_turn(binary, output, project, settings, relay.token, "closeout",
+                                     goal, permits_paths(set(), {RECIPE}), process_env=process_env, timeout=90)
+            review = await inspect(binary, project, settings, "--session=closeout", "--review", "--jsonl",
+                                   process_env=env)
+        finally:
+            relay.close()
+            relay.save_receipt(output / "wire.json")
+    rows = [row["event"] for row in turn["events"]]
+    repacks = [row["message"] for row in rows if isinstance(row.get("message"), str)
+               and row["message"].startswith("cumulative input repack")]
+    attempts = inspect_attempt_ledger(output / "attempts.jsonl")
+    assert attempts["usage_complete"] and model["calls"] == len(relay.attempts)
+    assert all(row["preserves_goal"] for row in messages_seen)
+    record = {"exit": turn["code"], "outcome": review["latest_turn"]["outcome"],
+              "delivery": review["delivery"], "answer": review["answer"]["text"] if review["answer"] else None,
+              "checks": [r["passed"] for r in review["checks"] if r["recipe"]["recipe_id"] == RECIPE],
+              "forwards": len(relay.attempts), "rejections": dict(relay.rejections),
+              "not_forwarded": len(attempts["not_forwarded"]),
+              "reservations": [row["input_tokens_reservation"] for row in relay.attempts],
+              "repacks": repacks, "messages": messages_seen, "input_limit": input_limit}
+    write_json(output / "result.json", record)
+    return record
+
+
+async def run(args):
+    root = args.output.resolve()
+    root.mkdir()
+    binary = args.binary.resolve(strict=True)
+    legacy = args.baseline.resolve(strict=True) if args.baseline else binary
+    calibration = await exercise(legacy, root / "open", 2_000_000, observe_wire=False)
+    work_decisions = READS + 1
+    used_before_close = work_decisions * USAGE
+    original_close = calibration["reservations"][work_decisions]
+    previous_minimum = max(i * USAGE + cost for i, cost in enumerate(calibration["reservations"][:work_decisions]))
+    limit = max(previous_minimum + 768, used_before_close + original_close - 3000)
+    assert limit + 700 < used_before_close + original_close, calibration["reservations"]
+    baseline = await exercise(legacy, root / "without-wire-contract", limit, observe_wire=False)
+    result = await exercise(binary, root / "bounded", limit)
+    refused = await exercise(binary, root / "unfit", 5000, impossible=True)
+    assert baseline["checks"] == [True] and baseline["delivery"] == "not_delivered", baseline
+    assert baseline["forwards"] == work_decisions and baseline["rejections"] == {"input_limit": 1}, baseline
+    assert result["checks"] == [True] and result["delivery"] == "delivered" and result["answer"] == ANSWER, result
+    assert result["forwards"] == work_decisions + 1 and not result["rejections"] and result["repacks"], result
+    assert result["messages"][-1]["source_receipt"] and "verify_run" in result["messages"][-1]["advertised_tools"]
+    assert refused["outcome"]["class"] == "run_input_budget" and refused["forwards"] == 0 and not refused["rejections"], refused
+    write_json(root / "summary.json", {"baseline": baseline, "candidate": result, "cannot_fit": refused})
+    print(f"Final delivered with {result['forwards']} local forwards and zero relay input refusals", flush=True)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--binary", type=Path, required=True)
+    p.add_argument("--baseline", type=Path)
+    p.add_argument("--output", type=Path, required=True)
+    asyncio.run(run(p.parse_args()))

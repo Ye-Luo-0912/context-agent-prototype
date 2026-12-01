@@ -27,6 +27,8 @@ from decimal import Decimal, InvalidOperation
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+INPUT_RESERVATION_OVERHEAD_BYTES = 4096
+
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -2072,7 +2074,10 @@ class CredentialRelay:
                 parsed = urllib.parse.urlsplit(self.path)
                 query = urllib.parse.parse_qs(parsed.query)
                 if self.path == '/v1/budget-status':
-                    value = relay.cumulative_budget_snapshot(settle_timeout=0.16)
+                    value = relay.cumulative_budget_snapshot(
+                        settle_timeout=0.16,
+                        include_wire_reservation=self.headers.get('x-focus-input-reservation') == 'body-bytes-v1',
+                    )
                     if value is None:
                         self.reject(503)
                         return
@@ -2216,7 +2221,7 @@ class CredentialRelay:
                 # bytes/4 underestimate. DeepSeek does not document a strict
                 # wire-bytes-to-billed-tokens upper bound, so this remains a
                 # conservative admission estimate, not a billing guarantee.
-                input_reservation = len(body) + 4096
+                input_reservation = len(body) + INPUT_RESERVATION_OVERHEAD_BYTES
                 output_reservation = relay.max_reported_output_tokens_per_request or cap
                 with relay.lock:
                     # Chat clients can finish on [DONE] before the previous
@@ -2929,7 +2934,7 @@ class CredentialRelay:
                 raise
             self.operator_forward_ceiling=ceiling
 
-    def cumulative_budget_snapshot(self, *, settle_timeout=0):
+    def cumulative_budget_snapshot(self, *, settle_timeout=0, include_wire_reservation=False):
         """Read-only settled ledger view. Unknown reservations stay debited."""
         with self.idle:
             if self.active_calls and settle_timeout:
@@ -2951,6 +2956,9 @@ class CredentialRelay:
                 observed_input_reservation_peak=max((row['input_tokens_reservation'] for row in self.attempts),default=0),
                 observed_output_reservation_peak=max((row['output_tokens_reservation'] for row in self.attempts),default=0),
                 **({"forward_ceiling":self.operator_forward_ceiling} if self.operator_forward_ceiling!=self.max_requests else {}),
+                **({"input_reservation_overhead_bytes":INPUT_RESERVATION_OVERHEAD_BYTES}
+                   if include_wire_reservation and self.max_input_tokens_total is not None and self.upstream_model is None
+                   and not self.standard_cyber_safeguards and not self.api_safe_tool_names else {}),
                 admission_closed=self.closed or self.budget_exceeded
                     or self.non_retryable_unknown and self._fresh_chat_unknown_candidates() is None)
 

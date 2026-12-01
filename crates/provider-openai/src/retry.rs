@@ -776,6 +776,9 @@ impl<T: ModelTransport> ModelTransport for RetryingTransport<T> {
     ) -> Option<agent_contracts::CumulativeBudgetFeedback> {
         self.inner.refresh_closeout_budget(cancel).await
     }
+    fn closeout_request_body_bytes(&self, request: &ModelRequest) -> Option<usize> {
+        self.inner.closeout_request_body_bytes(request)
+    }
     fn cache_capabilities(&self) -> Option<agent_contracts::ModelCacheCapabilities> {
         self.inner.cache_capabilities()
     }
