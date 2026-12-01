@@ -156,13 +156,28 @@ fn starts_action(text: &str) -> bool {
     strip_any(text, CHECK).is_some() || strip_any(text, WITHDRAW).is_some()
 }
 
+fn guarded_actions(text: &str) -> Option<&str> {
+    if let Some(actions) = strip_any(text, &["如需", "如有必要", "视情况"])
+        && starts_action(actions)
+    {
+        return Some(actions);
+    }
+    if let Some(actions) = strip_any(text, OUTCOME_PREFIX) {
+        return Some(actions.trim_start_matches([',', '，']).trim_start());
+    }
+    text.split_once([',', '，'])
+        .filter(|(prefix, _)| strip_any(prefix, GUARD_PREFIX).is_some())
+        .map(|(_, rest)| rest.trim_start())
+}
+
 /// Split a comma list only where a fresh action starts. Keep the comma
-/// between a leading condition and its action in the same clause.
+/// between a leading condition and its dependent actions in the same group.
 fn observe_statement<'a>(
     text: &str,
     probes: &'a [VerificationProbe],
     mentions: &mut BTreeMap<&'a str, Mentions>,
 ) {
+    let text = text.trim();
     let mut observe = |clause: &str| {
         let Some((ids, mention)) = statement_roles(clause, probes) else {
             return false;
@@ -172,16 +187,31 @@ fn observe_statement<'a>(
         }
         true
     };
+    if guarded_actions(text).is_some() {
+        observe(text);
+        return;
+    }
+    // A trailing guard or an alternative can qualify the whole comma list.
+    // An explicit guarded action can still begin its own clause.
+    let guarded_group = matches!(
+        statement_roles(text, probes),
+        Some((_, Mention::Conditional))
+    );
     let mut start = 0;
     for (comma, ch) in text.match_indices([',', '，']) {
         let next = comma + ch.len();
         let tail = text[next..].trim_start();
-        let outcome = strip_any(tail, OUTCOME_PREFIX).is_some_and(starts_action);
-        let guarded_action = strip_any(tail, GUARD_PREFIX).is_some()
-            && tail
-                .split_once([',', '，'])
-                .is_some_and(|(_, rest)| starts_action(rest));
-        if (outcome || guarded_action || starts_action(tail)) && observe(&text[start..comma]) {
+        let guarded = guarded_actions(tail).is_some_and(starts_action);
+        if guarded || (!guarded_group && starts_action(tail)) {
+            // When this clause cannot stand alone, parse the untouched
+            // group once. Avoid reparsing its growing prefix at every comma.
+            if !observe(&text[start..comma]) {
+                break;
+            }
+            if guarded {
+                observe(tail);
+                return;
+            }
             start = next;
         }
     }
@@ -308,20 +338,8 @@ fn statement_roles<'a>(
     probes: &'a [VerificationProbe],
 ) -> Option<(Vec<&'a str>, Mention)> {
     let text = text.trim();
-    // English and Chinese guards may precede a comma. Some Chinese phrases
-    // also directly qualify the following command.
-    let (text, guarded_prefix) = text
-        .split_once([',', '，'])
-        .filter(|(prefix, _)| strip_any(prefix, GUARD_PREFIX).is_some())
-        .map_or_else(
-            || {
-                strip_any(text, OUTCOME_PREFIX)
-                    .or_else(|| strip_any(text, &["如需", "如有必要", "视情况"]))
-                    .map_or((text, false), |rest| (rest, true))
-            },
-            |(_, rest)| (rest.trim_start(), true),
-        );
-    let text = action_text(text);
+    let actions = guarded_actions(text);
+    let text = action_text(actions.unwrap_or(text));
     let withdraw = strip_any(text, WITHDRAW);
     let check = strip_any(text, CHECK);
     let label_command = strip_any(text, &["use ", "以", "用"]);
@@ -331,6 +349,7 @@ fn statement_roles<'a>(
     let mut alternative = false;
     while let Some((rest, is_alternative)) = separator(tail.trim_start()) {
         alternative |= is_alternative;
+        let rest = action_text(rest);
         let rest = strip_any(rest, CHECK).unwrap_or(rest);
         let Some((id, remaining)) = recipe_start(rest, probes) else {
             break;
@@ -357,7 +376,7 @@ fn statement_roles<'a>(
     if check.is_none() && withdraw.is_none() && role.is_none() {
         return None;
     }
-    let mention = if guarded_prefix || guarded(suffix) || alternative {
+    let mention = if actions.is_some() || guarded(suffix) || alternative {
         Mention::Conditional
     } else if withdraw.is_some() {
         Mention::Label(Withdrawn)
@@ -495,6 +514,37 @@ mod tests {
         );
         assert_eq!(roles.get("release.acceptance"), Some(&Requested));
         assert_eq!(roles.get("project.smoke"), Some(&Withdrawn));
+    }
+
+    #[test]
+    fn comma_separated_actions_keep_shared_conditions() {
+        let probes = catalog();
+        for directive in [
+            "If the API changes, run release.acceptance, then run project.smoke.",
+            "如果修改接口，运行 release.acceptance，再运行 project.smoke。",
+            "Run release.acceptance, run project.smoke, only if needed.",
+            "运行 release.acceptance，再运行 project.smoke，仅当接口有改动。",
+        ] {
+            let roles = recipe_roles(directive, &[], &probes);
+            assert_eq!(roles.len(), 2, "{directive}");
+            assert!(
+                roles.values().all(|role| *role == Conditional),
+                "{directive}: {roles:?}"
+            );
+        }
+        let directive = "Run release.acceptance, if it passes, run project.smoke, only if needed.";
+        let roles = recipe_roles(directive, &[], &probes);
+        assert_eq!(roles.get("release.acceptance"), Some(&Requested));
+        assert_eq!(roles.get("project.smoke"), Some(&Conditional));
+
+        let directive =
+            "Run release.acceptance, run project.smoke, or run rust.integration:observations.";
+        let roles = recipe_roles(directive, &[], &probes);
+        assert_eq!(roles.len(), 3, "{directive}");
+        assert!(
+            roles.values().all(|role| *role == Conditional),
+            "{directive}: {roles:?}"
+        );
     }
 
     #[test]
