@@ -803,9 +803,14 @@ impl RuntimeActor {
         let Some(action) = action else {
             return;
         };
-        match action {
-            Action::Model => self.spawn_next_model_or_end(op_tx).await,
+        let next = match action {
+            Action::Model => tools::ToolDispatchNext::Model,
             Action::Tool(call) => self.spawn_tool_operation(call, op_tx).await,
+        };
+        if next == tools::ToolDispatchNext::Model {
+            // Drop the tool-dispatch future before entering another model
+            // decision on the actor's current polling stack.
+            self.spawn_next_model_or_end(op_tx).await;
         }
     }
 

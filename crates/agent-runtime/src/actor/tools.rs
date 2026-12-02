@@ -170,6 +170,12 @@ pub(super) async fn wait_commit(
     }
 }
 
+#[derive(PartialEq, Eq)]
+pub(super) enum ToolDispatchNext {
+    Model,
+    NoContinuation,
+}
+
 impl RuntimeActor {
     async fn conditional_verification_preflight(
         &mut self,
@@ -437,12 +443,13 @@ impl RuntimeActor {
     /// identity to its authority WAL; only then does Runtime publish
     /// `OperationAccepted` / `ToolStarted` and consume the one-shot dispatch
     /// permit. This makes the event stream a safe discovery surface without
-    /// turning it into operation authority.
+    /// turning it into operation authority. A locally settled batch can
+    /// return control to the model without keeping dispatch on its stack.
     pub(super) async fn spawn_tool_operation(
         &mut self,
         call: ToolCall,
         op_tx: &mpsc::Sender<OperationCompletion>,
-    ) {
+    ) -> ToolDispatchNext {
         if self.services.validate_task_workspace().is_err() {
             self.state.recovery_required = true;
             let _ = self.core.emit_event(RuntimeEvent::RecoveryRequired).await;
@@ -500,8 +507,7 @@ impl RuntimeActor {
                 self.observe_completion_repair_action(&output);
                 self.report_frontier(frontier).await;
             }
-            self.spawn_next_model_or_end(op_tx).await;
-            return;
+            return ToolDispatchNext::Model;
         }
         let mut call = call;
         let (attribution, verification_check) = 'preflight: loop {
@@ -534,8 +540,7 @@ impl RuntimeActor {
                             continue 'preflight;
                         }
                     }
-                    self.spawn_next_model_or_end(op_tx).await;
-                    return;
+                    return ToolDispatchNext::Model;
                 }
             };
             let attribution = self.runtime_execution_attribution(&call);
@@ -578,8 +583,7 @@ impl RuntimeActor {
                                 call = next;
                                 continue 'preflight;
                             }
-                            self.spawn_next_model_or_end(op_tx).await;
-                            return;
+                            return ToolDispatchNext::Model;
                         }
                     }
                     Ok(Some(_)) => {
@@ -678,8 +682,7 @@ impl RuntimeActor {
                         call = next;
                         continue 'preflight;
                     }
-                    self.spawn_next_model_or_end(op_tx).await;
-                    return;
+                    return ToolDispatchNext::Model;
                 }
             }
             // an identical retry of a deterministic edit
@@ -718,8 +721,7 @@ impl RuntimeActor {
                     call = next;
                     continue 'preflight;
                 }
-                self.spawn_next_model_or_end(op_tx).await;
-                return;
+                return ToolDispatchNext::Model;
             }
             // 可证等价的启动失败重试（同参数 + 世界版本未推进）
             // 同样无派发拒绝；超时/退出码等非确定失败永不走这里。
@@ -740,20 +742,19 @@ impl RuntimeActor {
                     call = next;
                     continue 'preflight;
                 }
-                self.spawn_next_model_or_end(op_tx).await;
-                return;
+                return ToolDispatchNext::Model;
             }
             break (attribution, verification_check);
         };
         let Some(turn) = self.state.turn.as_mut() else {
-            return;
+            return ToolDispatchNext::NoContinuation;
         };
         let turn_id = turn.turn_id;
         let surface = turn.tool_surface.clone();
         let Some(mut surface) = surface else {
             // No round has run yet; nothing legitimately queues a tool call
             // before the first model round.
-            return;
+            return ToolDispatchNext::NoContinuation;
         };
         let validation_reference_repair = crate::surface::narrow_validation_reference(
             &mut surface,
@@ -783,7 +784,7 @@ impl RuntimeActor {
                     .await;
                 self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
                     .await;
-                return;
+                return ToolDispatchNext::NoContinuation;
             }
         };
         let cancel = CancellationToken::new();
@@ -828,7 +829,7 @@ impl RuntimeActor {
                     let _ = self.services.context_close_scope(scope_id).await;
                 }
                 self.settle_aborted_turn().await;
-                return;
+                return ToolDispatchNext::NoContinuation;
             }
             Err(error) => {
                 self.state.active_tool = None;
@@ -850,7 +851,7 @@ impl RuntimeActor {
                 }
                 self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
                     .await;
-                return;
+                return ToolDispatchNext::NoContinuation;
             }
         };
         let admitted_permit = admission;
@@ -880,7 +881,7 @@ impl RuntimeActor {
                     ),
                 )
                 .await;
-                return;
+                return ToolDispatchNext::NoContinuation;
             }
         };
         let completion_identity = identity.clone();
@@ -1097,6 +1098,7 @@ impl RuntimeActor {
                 })
                 .await;
         });
+        ToolDispatchNext::NoContinuation
     }
 
     /// Terminalize one WAL-admitted operation whose lifecycle event failed
