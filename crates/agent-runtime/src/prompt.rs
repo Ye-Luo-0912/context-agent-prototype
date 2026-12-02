@@ -1808,9 +1808,9 @@ fn rehydrated_protocol_bodies_from_sources(
         Current(&'a ProtocolBodySource<'a>),
         Carried(&'a ProtocolBodyRow, &'a FileBodyWindow),
     }
+    // The body cache already supplies newest-first rows after revalidation.
     let carried_steps: Vec<_> = protocol_bodies
         .iter()
-        .rev()
         .filter_map(|row| {
             let window = row
                 .window
@@ -8449,6 +8449,42 @@ stale={stale_bytes:?}"
         );
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].body, "required earlier lines");
+    }
+
+    #[test]
+    fn related_carried_restoration_keeps_cache_recency_until_the_body_is_visible() {
+        let window = |start_line| FileBodyWindow {
+            path: "src/required.rs".into(),
+            revision: Some("rev-1".into()),
+            start_line: Some(start_line),
+            end_line: Some(start_line + 1),
+            complete: true,
+            ..Default::default()
+        };
+        let newest = window(10);
+        let mut cache = crate::execution::body_cache::ProtocolBodyCache::default();
+        cache.record_carried(window(1), "older carried source");
+        cache.record_carried(newest.clone(), "newest carried source");
+        let carried = cache.eligible_rows(&[]);
+        assert_eq!(carried[0].body, "newest carried source");
+
+        let progress = TaskProgressView {
+            checked_files: vec!["src/required.rs@rev-1".into()],
+            related_sources: vec![agent_contracts::ResourceKey {
+                path: "src/required.rs".into(),
+                revision: Some("rev-1".into()),
+            }],
+            ..Default::default()
+        };
+        for (retained, expected) in [
+            (&[][..], "newest carried source"),
+            (std::slice::from_ref(&newest), "older carried source"),
+        ] {
+            let restored =
+                rehydrated_protocol_bodies_from_sources(&[], retained, &progress, &carried, 1);
+            assert_eq!(restored.len(), 1);
+            assert_eq!(restored[0].body, expected);
+        }
     }
 
     /// An open turn whose first exchange read `src/auth.rs` L1–100 of

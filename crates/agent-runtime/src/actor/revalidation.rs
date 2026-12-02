@@ -6,13 +6,13 @@ use crate::execution::body_cache::{
     MAX_PROTOCOL_BODY_BYTES, MAX_PROTOCOL_BODY_TOTAL_BYTES,
 };
 use agent_contracts::{ContentDigest, FileBodyWindow, ResourceVersionOracle, ToolExecutionFacts};
-use futures_util::FutureExt;
+use futures_util::{FutureExt, StreamExt};
 use std::panic::AssertUnwindSafe;
-use tokio::io::AsyncReadExt;
 use tokio::time::Instant;
 
 pub(crate) const REVALIDATION_TIMEOUT: Duration = Duration::from_secs(5);
 const REVALIDATION_CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
+const CONCURRENT_CARRIED_ARTIFACT_READS: usize = 2;
 
 async fn revalidate_round(
     mut execution: ExecutionState,
@@ -44,7 +44,10 @@ async fn revalidate_round(
     // deadline without discarding file bodies that are already usable.
     let bodies = match read_demand {
         Some((workspace, relevant)) => {
-            load_read_windows(workspace, &execution, relevant, deadline).await
+            load_read_windows(&execution, relevant, deadline, |read, max_bytes| {
+                retained_read_body(workspace, read, max_bytes)
+            })
+            .await
         }
         None => Vec::new(),
     };
@@ -122,46 +125,59 @@ fn covers_read_window(available: &FileBodyWindow, requested: &FileBodyWindow) ->
         ) && (!requested.covers_file || available.covers_file)
 }
 
-async fn load_read_windows(
-    workspace: &agent_workspace::Workspace,
-    execution: &ExecutionState,
+async fn load_read_windows<'a, F, ReadBody>(
+    execution: &'a ExecutionState,
     relevant: &[String],
     deadline: Instant,
-) -> Vec<(FileBodyWindow, String)> {
-    let mut bodies = Vec::new();
-    let mut total_bytes = 0;
+    mut read_body: F,
+) -> Vec<(FileBodyWindow, String)>
+where
+    F: FnMut(&'a CarriedReadBody, usize) -> ReadBody,
+    ReadBody: Future<Output = Option<String>>,
+{
     // Sealing makes a window recoverable. Only current demand warrants
-    // opening its artifact and spending model input on the body. Preserve
-    // the existing newest-first order among eligible windows.
-    for read in execution
+    // opening its artifact and spending model input on the body.
+    let candidates: Vec<_> = execution
         .carried_reads
         .iter()
-        .filter(|read| relevant.contains(&read.window.path))
-    {
-        if bodies.len() == MAX_PROTOCOL_BODIES
-            || total_bytes == MAX_PROTOCOL_BODY_TOTAL_BYTES
-            || Instant::now() >= deadline
-        {
-            break;
-        }
-        let window = &read.window;
-        if !read.validate()
-            || !execution.checked_files.iter().any(|fact| {
-                fact.path == window.path
-                    && Some(fact.digest.as_str()) == window.revision.as_deref()
-                    && fact.freshness == ResourceFreshness::Fresh
-            })
-        {
-            continue;
-        }
-        let max = (MAX_PROTOCOL_BODY_TOTAL_BYTES - total_bytes).min(MAX_PROTOCOL_BODY_BYTES);
-        match tokio::time::timeout_at(deadline, retained_read_body(workspace, read, max)).await {
-            Ok(Some(body)) => {
-                total_bytes += body.len();
-                bodies.push((window.clone(), body));
+        .enumerate()
+        .filter_map(|(index, read)| {
+            let window = &read.window;
+            (relevant.contains(&window.path)
+                && read.validate()
+                && execution.checked_files.iter().any(|fact| {
+                    fact.path == window.path
+                        && Some(fact.digest.as_str()) == window.revision.as_deref()
+                        && fact.freshness == ResourceFreshness::Fresh
+                }))
+            .then_some(index)
+        })
+        .take(MAX_PROTOCOL_BODIES)
+        .collect();
+    // Stage at most the bounded carried set, once per artifact. Unordered
+    // polling lets a completed read free its slot even while an earlier
+    // one stalls. Only admission below uses newest-first order.
+    let mut ready: Vec<_> = futures_util::stream::iter(candidates)
+        .take_while(|_| std::future::ready(Instant::now() < deadline))
+        .map(|index| {
+            let pending = read_body(&execution.carried_reads[index], MAX_PROTOCOL_BODY_BYTES);
+            async move {
+                let body = tokio::time::timeout_at(deadline, pending).await.ok()??;
+                (!body.is_empty() && body.len() <= MAX_PROTOCOL_BODY_BYTES).then_some((index, body))
             }
-            Ok(None) => {}
-            Err(_) => break,
+        })
+        .buffer_unordered(CONCURRENT_CARRIED_ARTIFACT_READS)
+        .filter_map(std::future::ready)
+        .collect()
+        .await;
+    ready.sort_unstable_by_key(|(index, _)| *index);
+
+    let mut remaining_bytes = MAX_PROTOCOL_BODY_TOTAL_BYTES;
+    let mut bodies = Vec::new();
+    for (index, body) in ready {
+        if let Some(remaining) = remaining_bytes.checked_sub(body.len()) {
+            remaining_bytes = remaining;
+            bodies.push((execution.carried_reads[index].window.clone(), body));
         }
     }
     bodies
@@ -173,20 +189,11 @@ async fn retained_read_body(
     max_bytes: usize,
 ) -> Option<String> {
     let locator = ArtifactLocator::parse_sealed(&read.artifact_ref).ok()?;
-    let (_, file) = workspace
-        .open_artifact_for_run(&read.artifact_ref, locator.run_id())
+    let (bytes, total) = workspace
+        .read_sealed_artifact_prefix_for_run(&read.artifact_ref, locator.run_id(), max_bytes)
         .await
         .ok()?;
-    let mut bytes = Vec::new();
-    file.into_tokio()
-        .take(max_bytes as u64 + 1)
-        .read_to_end(&mut bytes)
-        .await
-        .ok()?;
-    if bytes.is_empty()
-        || bytes.len() > max_bytes
-        || locator.digest() != Some(ContentDigest::sha256_bytes(&bytes))
-    {
+    if bytes.is_empty() || total != bytes.len() as u64 {
         return None;
     }
     String::from_utf8(bytes).ok()

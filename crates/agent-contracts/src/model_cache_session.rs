@@ -453,9 +453,9 @@ impl PromptCacheSession {
         if let Some(history) = &decision.history {
             state.history.clone_from(history);
         }
-        // An endpoint that reports zero reads and zero writes offered no
-        // cache evidence. Keep prior unexpired anchors without renewing them.
-        if feedback.read == 0 && feedback.write == 0 {
+        // A read can cover a shorter prefix than the offered breakpoints.
+        // Keep existing expiry and coverage until a write is observed.
+        if feedback.write == 0 {
             return;
         }
         for point in &decision.endpoints {

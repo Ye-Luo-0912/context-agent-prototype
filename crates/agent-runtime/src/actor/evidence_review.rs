@@ -261,24 +261,20 @@ impl RuntimeActor {
                 return Err("review_context_budget");
             }
             if let Some((room, overhead)) = ledger {
-                let cost = if let Some(overhead) = overhead {
-                    let mut request = input
-                        .clone()
-                        .into_request(Default::default(), CancellationToken::new());
-                    request.max_output_tokens = Some(output_cap as u32);
-                    if let (Some(routing), Some(task)) =
-                        (self.services.cache_routing(), self.state.task_id)
-                    {
-                        request.prompt_cache_key =
-                            Some(routing.key_for(&task.to_string(), "evidence-review"));
-                    }
-                    (transport
-                        .closeout_request_body_bytes(&request)
-                        .ok_or("shared_budget_unconfirmed")? as u64)
-                        .saturating_add(overhead)
-                } else {
-                    estimated as u64
-                };
+                let mut request = input
+                    .clone()
+                    .into_request(Default::default(), CancellationToken::new());
+                request.max_output_tokens = Some(output_cap as u32);
+                if let (Some(routing), Some(task)) =
+                    (self.services.cache_routing(), self.state.task_id)
+                {
+                    request.prompt_cache_key =
+                        Some(routing.key_for(&task.to_string(), "evidence-review"));
+                }
+                let cost = (transport
+                    .closeout_request_body_bytes(&request)
+                    .ok_or("shared_budget_unconfirmed")? as u64)
+                    .saturating_add(overhead);
                 if cost > room {
                     return Err("parent_input_reserved");
                 }
@@ -470,7 +466,7 @@ fn parent_review_room(
     parent_dispatches: u64,
     parent_output: u64,
     review_output: u64,
-) -> Result<Option<(u64, Option<u64>)>, &'static str> {
+) -> Result<Option<(u64, u64)>, &'static str> {
     if snapshot.exhausted()
         || snapshot.remaining_forwards() <= parent_dispatches
         || snapshot.unknown_requests != 0
@@ -489,14 +485,18 @@ fn parent_review_room(
         return Ok(None);
     };
     let reservation = snapshot.observed_input_reservation_peak;
-    // With a finite input budget, a zero observed peak cannot price even
-    // one parent request. The optional reviewer must leave that room alone.
+    // The parent peak alone cannot price the pending review. A rewriting
+    // relay can reserve wire bytes even if its snapshot omits the exact
+    // overhead capability, so a context-window token estimate is insufficient.
+    let overhead = snapshot
+        .input_reservation_overhead_bytes
+        .ok_or("shared_budget_unconfirmed")?;
     if reservation == 0 {
         return Err("shared_budget_unconfirmed");
     }
     Ok(Some((
         remaining.saturating_sub(reservation.saturating_mul(parent_dispatches)),
-        snapshot.input_reservation_overhead_bytes,
+        overhead,
     )))
 }
 
@@ -614,7 +614,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             parent_review_room(&snapshot, 1, 100, 50),
-            Ok(Some((1600, Some(15))))
+            Ok(Some((1600, 15)))
         );
         assert_eq!(
             parent_review_room(&snapshot, 2, 100, 50),
@@ -628,7 +628,7 @@ mod tests {
         snapshot.output_limit = Some(350);
         assert_eq!(
             parent_review_room(&snapshot, 2, 100, 50),
-            Ok(Some((1300, Some(15))))
+            Ok(Some((1300, 15)))
         );
         snapshot.unknown_requests = 1;
         assert_eq!(
@@ -637,6 +637,17 @@ mod tests {
         );
         snapshot.unknown_requests = 0;
         snapshot.observed_input_reservation_peak = 0;
+        assert!(snapshot.is_valid());
+        assert_eq!(
+            parent_review_room(&snapshot, 1, 100, 50),
+            Err("shared_budget_unconfirmed")
+        );
+        snapshot.input_limit = None;
+        assert_eq!(parent_review_room(&snapshot, 1, 100, 50), Ok(None));
+
+        snapshot.input_limit = Some(2_000);
+        snapshot.observed_input_reservation_peak = 300;
+        snapshot.input_reservation_overhead_bytes = None;
         assert!(snapshot.is_valid());
         assert_eq!(
             parent_review_room(&snapshot, 1, 100, 50),

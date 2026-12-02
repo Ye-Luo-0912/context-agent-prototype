@@ -201,6 +201,58 @@ fn settled_zero_read_and_write_do_not_make_a_reusable_anchor() {
 }
 
 #[test]
+fn read_only_feedback_leaves_anchor_coverage_and_expiry_unchanged() {
+    let session = PromptCacheSession::default();
+    let first = prepared(&session, 0, 1);
+    assert!(first.begin_attempt());
+    first.observe_attempt(Some(&usage(0, 500)));
+    first.finish(true, 10);
+
+    let extended = view(1);
+    let request = ModelRequest {
+        cache_session: Some(session.clone()),
+        ..Default::default()
+    };
+    let next = PreparedPromptCache::new(
+        json!({}),
+        &request,
+        extended.profile,
+        policy(),
+        session.plan(&extended, &policy(), 1, 20),
+    );
+    assert_eq!(
+        next.decision
+            .endpoints
+            .iter()
+            .map(|p| p.end)
+            .collect::<Vec<_>>(),
+        [1, 2, 3]
+    );
+    assert!(next.begin_attempt());
+    next.observe_attempt(Some(&usage(1500, 0)));
+    next.finish(true, 30);
+
+    let anchors: Vec<_> = session
+        .0
+        .lock()
+        .unwrap()
+        .anchors
+        .iter()
+        .map(|anchor| (anchor.prefix.end, anchor.expires_ms))
+        .collect();
+    assert_eq!(anchors, [(1, 1_800_010), (2, 1_800_010)]);
+
+    let mut no_new_writes = extended;
+    no_new_writes.growth_allowed = false;
+    assert!(
+        session
+            .plan(&no_new_writes, &policy(), 1, 1_800_010)
+            .endpoints
+            .is_empty()
+    );
+}
+
+#[test]
 fn missing_attempt_usage_preserves_started_retry_reservations_and_pauses() {
     let session = PromptCacheSession::default();
     let call = prepared(&session, 0, 3);

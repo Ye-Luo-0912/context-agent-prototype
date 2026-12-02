@@ -390,3 +390,151 @@ async fn pending_advisory_check_keeps_completed_execution_revalidation() {
     assert_eq!(views[0].validity, TaskNoteValidity::NeedsRevalidation);
     assert_eq!(views[1].validity, TaskNoteValidity::SourcesUnchanged);
 }
+
+#[tokio::test]
+async fn blocked_newest_seal_keeps_fresh_sibling_and_rejects_corrupt_body() {
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = agent_workspace::Workspace::open(dir.path()).await.unwrap();
+    let run_id = RunId::new();
+    let mut state = ExecutionState::default();
+    let mut relevant = Vec::new();
+    for (path, body) in [
+        ("blocked.txt", "blocked load"),
+        ("corrupt.txt", "original body"),
+        ("ready.txt", "verified body"),
+        ("changed.txt", "previous version"),
+    ] {
+        install_carried_artifact(&mut state, &workspace, run_id, path, body).await;
+        if path == "corrupt.txt" {
+            let reference = &state.carried_reads.last().unwrap().artifact_ref;
+            let relative = workspace
+                .artifact_relative_path_for_run(reference, run_id)
+                .unwrap();
+            tokio::fs::write(workspace.root().join(relative), b"tampered body")
+                .await
+                .unwrap();
+        }
+        if path == "changed.txt" {
+            state.checked_files.last_mut().unwrap().digest =
+                ContentDigest::sha256_bytes(b"new version").to_string();
+        }
+        relevant.push(path.into());
+    }
+    let mut started = Vec::new();
+    let bodies = load_read_windows(
+        &state,
+        &relevant,
+        Instant::now() + Duration::from_millis(500),
+        |read, max_bytes| {
+            started.push(read.window.path.clone());
+            let workspace = &workspace;
+            async move {
+                if read.window.path == "blocked.txt" {
+                    return std::future::pending().await;
+                }
+                retained_read_body(workspace, read, max_bytes).await
+            }
+        },
+    )
+    .await;
+
+    assert_eq!(started, ["blocked.txt", "corrupt.txt", "ready.txt"]);
+    assert_eq!(
+        bodies,
+        [(
+            state.carried_reads[2].window.clone(),
+            "verified body".into()
+        )]
+    );
+}
+
+#[tokio::test]
+async fn carried_artifact_completion_order_keeps_original_priority_and_byte_cap() {
+    let dir = tempfile::tempdir().unwrap();
+    let workspace = agent_workspace::Workspace::open(dir.path()).await.unwrap();
+    let run_id = RunId::new();
+    let mut state = ExecutionState::default();
+    let mut relevant = Vec::new();
+    for (path, letter) in [
+        ("newest.txt", "a"),
+        ("middle.txt", "b"),
+        ("oldest.txt", "c"),
+    ] {
+        install_carried_artifact(
+            &mut state,
+            &workspace,
+            run_id,
+            path,
+            &letter.repeat(MAX_PROTOCOL_BODY_BYTES),
+        )
+        .await;
+        relevant.push(path.into());
+    }
+    let oldest_opened = tokio::sync::Notify::new();
+    let bodies = load_read_windows(
+        &state,
+        &relevant,
+        Instant::now() + Duration::from_secs(1),
+        |read, max_bytes| {
+            let workspace = &workspace;
+            let oldest_opened = &oldest_opened;
+            async move {
+                let path = read.window.path.as_str();
+                if path == "newest.txt" {
+                    oldest_opened.notified().await;
+                }
+                let body = retained_read_body(workspace, read, max_bytes).await;
+                if path == "oldest.txt" {
+                    oldest_opened.notify_one();
+                }
+                body
+            }
+        },
+    )
+    .await;
+
+    assert_eq!(
+        bodies
+            .iter()
+            .map(|(window, _)| window.path.as_str())
+            .collect::<Vec<_>>(),
+        ["newest.txt", "middle.txt"]
+    );
+    assert_eq!(
+        bodies.iter().map(|(_, body)| body.len()).sum::<usize>(),
+        MAX_PROTOCOL_BODY_TOTAL_BYTES
+    );
+}
+
+async fn install_carried_artifact(
+    state: &mut ExecutionState,
+    workspace: &agent_workspace::Workspace,
+    run_id: RunId,
+    path: &str,
+    body: &str,
+) {
+    let digest = ContentDigest::sha256_bytes(body.as_bytes()).to_string();
+    let artifact_ref = workspace
+        .write_artifact(run_id, CARRIED_READ_OWNER, "txt", body.as_bytes())
+        .await
+        .unwrap();
+    state.checked_files.push(ResourceFact {
+        path: path.into(),
+        digest: digest.clone(),
+        freshness: ResourceFreshness::Fresh,
+        turn: 1,
+        provenance: ResourceProvenance::Read,
+        kind: ResourceFactKind::FileBody,
+    });
+    state.carried_reads.push(CarriedReadBody {
+        window: FileBodyWindow {
+            path: path.into(),
+            revision: Some(digest),
+            start_line: Some(1),
+            end_line: Some(1),
+            covers_file: true,
+            complete: true,
+        },
+        artifact_ref,
+    });
+}
