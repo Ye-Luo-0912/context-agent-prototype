@@ -4383,9 +4383,16 @@ fn progress_header(progress: &TaskProgressView) -> String {
                         .saturating_sub(snapshot.requests_used)
                 }
             });
+        // Stabilize the model-visible countdown against subsecond jitter
+        // while retaining exact urgency near expiry.
+        let remaining_ms_lower_bound = if run.remaining_ms < 1_000 {
+            run.remaining_ms
+        } else {
+            run.remaining_ms / 1_000 * 1_000
+        };
         header.push_str(&format!(
-            "AUTONOMOUS RUN decisions={}/{} final_reviews={}/{} admission_remaining_ms={} review_pending={} provider_forwards_before_decision={}. {stopping_rule}\n",
-            run.decisions_used, run.decision_limit, run.reviews_used, run.review_limit, run.remaining_ms, run.final_review_pending,
+            "AUTONOMOUS RUN decisions={}/{} final_reviews={}/{} admission_remaining_ms_lower_bound={remaining_ms_lower_bound} review_pending={} provider_forwards_before_decision={}. {stopping_rule}\n",
+            run.decisions_used, run.decision_limit, run.reviews_used, run.review_limit, run.final_review_pending,
             provider_forwards.map_or_else(|| "unknown".to_owned(), |n| n.to_string()),
         ));
         if let Some(feedback) = &run.cumulative_budget {
@@ -8810,6 +8817,45 @@ stale={stale_bytes:?}"
         assert!(text.contains("unfinished deliverables and blockers honestly"));
         assert!(!text.contains("TASK SETTLED"));
         assert!(text.len() <= agent_contracts::MAX_TASK_PROGRESS_PROMPT_CHARS);
+    }
+
+    #[test]
+    fn prompt_deadline_uses_a_stable_lower_bound_and_preserves_subsecond_urgency() {
+        let render = |remaining_ms| {
+            let run = agent_contracts::AutonomousExecutionView {
+                decisions_used: 1,
+                decision_limit: 24,
+                reviews_used: 0,
+                review_limit: 3,
+                remaining_ms,
+                final_review_pending: false,
+                require_verified_task_completion: false,
+                reported_disposition: None,
+                disposition_stale: false,
+                validation_checks: 0,
+                validation_gaps: 0,
+                cumulative_budget: None,
+                convergence: None,
+            };
+            let progress = TaskProgressView {
+                autonomous_execution: Some(Box::new(run)),
+                ..Default::default()
+            };
+            let header = progress_header(&progress);
+            assert_eq!(
+                progress.autonomous_execution.unwrap().remaining_ms,
+                remaining_ms
+            );
+            header
+        };
+        let initial = render(479_925);
+        assert_eq!(initial, render(479_939));
+        assert!(initial.contains("admission_remaining_ms_lower_bound=479000 "));
+        for value in [999, 1, 0] {
+            assert!(
+                render(value).contains(&format!("admission_remaining_ms_lower_bound={value} "))
+            );
+        }
     }
 
     #[test]
