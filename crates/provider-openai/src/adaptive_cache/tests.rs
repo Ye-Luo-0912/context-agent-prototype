@@ -645,6 +645,7 @@ async fn public_commentary_and_paired_call_can_reuse_the_observed_wire_prefix() 
         "extension",
         "changed_text",
         "wrong_args",
+        "duplicate_key",
         "partial",
         "unknown_phase",
         "unfinished_call",
@@ -656,6 +657,9 @@ async fn public_commentary_and_paired_call_can_reuse_the_observed_wire_prefix() 
             "extension" => altered.items[0]["content"][0]["provider_extension"] = json!("unknown"),
             "changed_text" => public_text.push('!'),
             "wrong_args" => altered.items[1]["arguments"] = json!("{\"path\":\"different\"}"),
+            "duplicate_key" => {
+                altered.items[1]["arguments"] = json!(r#"{"path":"shadow","path":"file-0"}"#)
+            }
             "partial" => altered.omitted_reason = Some("input_budget_partial_reasoning".into()),
             "unknown_phase" => altered.items[0]["phase"] = json!("new_phase"),
             "unfinished_call" => altered.items[1]["status"] = json!("in_progress"),
@@ -663,11 +667,19 @@ async fn public_commentary_and_paired_call_can_reuse_the_observed_wire_prefix() 
         }
         let mut req = next(1, &PromptCacheSession::default(), public_text, altered);
         transport.prepare_request(&mut req).unwrap();
-        assert_eq!(
-            points(req.prepared_cache.as_ref().unwrap().payload()),
-            [1, 2],
-            "{variant}"
-        );
+        let body = req.prepared_cache.as_ref().unwrap().payload();
+        assert_eq!(points(body), [1, 2], "{variant}");
+        if variant == "duplicate_key" {
+            let calls: Vec<_> = body["input"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|item| item["type"] == "function_call")
+                .collect();
+            assert_eq!(calls.len(), 1);
+            assert_eq!(calls[0]["arguments"], r#"{"path":"file-0"}"#);
+            assert!(!body.to_string().contains("shadow"));
+        }
     }
 }
 

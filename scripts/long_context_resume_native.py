@@ -91,9 +91,23 @@ def answer_from_wire(observation):
     return None, f"Handler handle_{current[0]}. Incident {incidents[0]}."
 
 
-def reads(events):
-    return [row["event"]["output"] for row in events
-            if row["event"]["type"] == "tool_finished" and row["event"]["output"]["tool_name"] == "fs.read"]
+def native_read_paths(events, project, allowed):
+    paths = []
+    for row in events:
+        event = row["event"]
+        if event["type"] != "tool_finished" or event["output"]["tool_name"] != "fs.read":
+            continue
+        output = event["output"]
+        metadata = output["metadata"]
+        path = metadata.get("path")
+        if not output["ok"] or path not in allowed:
+            raise AssertionError(f"Unexpected native read result for {path!r}")
+        revision = digest(project / path)
+        if (metadata.get("revision") != revision
+                or metadata["_execution_facts"]["resources"] != [{"path": path, "revision": revision}]):
+            raise AssertionError(f"Native read does not match the fixture bytes for {path}")
+        paths.append(path)
+    return paths
 
 
 async def run_arm(binary, root, seed, changed, context):
@@ -140,8 +154,8 @@ async def run_arm(binary, root, seed, changed, context):
             return tool == "fs.read" and args.get("path") in order
         first = await native_turn(binary, root / "warm", project, settings, "loopback",
                                   "refactor", warm_instruction, permit, timeout=100)
-        warm_reads = reads(first["events"])
-        if first["code"] or len(warm_reads) != len(order) or not all(row["ok"] for row in warm_reads):
+        warm_reads = native_read_paths(first["events"], project, order)
+        if first["code"] or warm_reads != order:
             raise AssertionError(f"Warm stage did not complete the {len(order)} native reads")
         seen_noise = {x for row in wire["warm"] for x in row["noise"]}
         if len(seen_noise) != len(NOISE):
@@ -161,23 +175,24 @@ async def run_arm(binary, root, seed, changed, context):
     incident = INCIDENT_ID.search((project / INCIDENT).read_text(encoding="utf8"))
     expected = f"Handler handle_{current[1]}. Incident {incident[1]}."
     rereads = [row["requested_file"] for row in wire["cold"] if row["requested_file"]]
-    cold_reads = reads(second["events"])
+    cold_reads = native_read_paths(second["events"], project, order)
     record = {"context": context, "source_changed": changed, "window": WINDOW, "seed": seed,
-              "task_id": first["task_id"], "warm_reads": len(warm_reads), "cold_reads": rereads,
+              "task_id": first["task_id"], "warm_reads": warm_reads, "cold_reads": cold_reads,
+              "requested_cold_reads": rereads,
               "answer": answer, "expected": expected, "wire": wire, "delivery": review["delivery"]}
     failures = []
     if any(set(row["current_handlers"]) - {current[1]} for row in wire["cold"]):
         failures.append("superseded_handler_presented_as_current")
-    if context == "dynamic" and rereads != ([SOURCE] if changed else []):
+    if context == "dynamic" and cold_reads != ([SOURCE] if changed else []):
         failures.append("unexpected_cold_reads")
     if (second["code"] != 0 or second["task_id"] != first["task_id"]
             or not second["ready"]["resumed_from_checkpoint"] or review["delivery"] != "delivered"
             or not (review.get("answer") or {}).get("addresses_current_instruction")
-            or answer != expected or len(cold_reads) != len(rereads) or not all(row["ok"] for row in cold_reads)):
+            or answer != expected or cold_reads != rereads):
         failures.append("cold_delivery_or_read_evidence_mismatch")
     write_json(root / "evidence.json", {**record, "failures": failures})
     return {"changed": changed, "warm_requests": len(wire["warm"]), "cold_requests": len(wire["cold"]),
-            "warm_final_noise_notes": len(wire["warm"][-1]["noise"]), "cold_reads": rereads,
+            "warm_final_noise_notes": len(wire["warm"][-1]["noise"]), "cold_reads": cold_reads,
             "delivery": review["delivery"], "failures": failures}
 
 

@@ -432,7 +432,7 @@ impl ResponsesAccumulator {
             if let Some(call) = matching {
                 let raw_args = item["arguments"]
                     .as_str()
-                    .and_then(|s| serde_json::from_str::<Value>(s).ok());
+                    .and_then(|s| agent_contracts::parse_arguments_strict(s).ok());
                 mismatch |= raw_args.as_ref() != Some(&call.arguments) || item["name"] != call.name;
             } else {
                 mismatch = true;
@@ -1359,6 +1359,56 @@ mod tests {
             error.to_string().contains("bound name `fs_write`"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn replay_requires_a_strict_terminal_match_even_when_live_arguments_are_valid() {
+        for (snapshot, keep_replay) in [
+            (r#"{ "end":2, "path":"readme" }"#, true),
+            (r#"{"path":"shadow","end":2,"path":"readme"}"#, false),
+        ] {
+            let mut accumulator = ResponsesAccumulator::default();
+            let call_item = |args: &str| {
+                json!({
+                    "type":"function_call", "id":"fc1", "call_id":"call1",
+                    "name":"fs_read", "arguments":args,
+                })
+            };
+            accumulator
+                .apply(&json!({
+                    "type":"response.output_item.added", "output_index":1, "item":call_item("")
+                }))
+                .unwrap();
+            accumulator.apply(&json!({
+                "type":"response.function_call_arguments.delta", "output_index":1, "item_id":"fc1",
+                "delta":r#"{"path":"readme","end":2}"#,
+            })).unwrap();
+            accumulator.apply(&json!({
+                "type":"response.completed","response":{"output":[
+                    {"type":"message","role":"assistant","phase":"commentary","content":[{"type":"output_text","text":"Reading"}]},
+                    call_item(snapshot)
+                ]}
+            })).unwrap();
+            let result = accumulator
+                .finalize_with_state("fixture-provider".into())
+                .unwrap();
+            assert_eq!(result.tool_calls.len(), 1);
+            assert_eq!(
+                result.tool_calls[0].arguments,
+                json!({"end":2,"path":"readme"})
+            );
+            let state = result.response_state.unwrap();
+            if keep_replay {
+                assert_eq!(state.items[1]["arguments"], snapshot);
+                assert!(state.omitted_reason.is_none());
+            } else {
+                assert!(state.items.is_empty());
+                assert_eq!(
+                    state.omitted_reason.as_deref(),
+                    Some("terminal_items_disagree_with_delivered_calls")
+                );
+            }
+        }
     }
 
     #[test]

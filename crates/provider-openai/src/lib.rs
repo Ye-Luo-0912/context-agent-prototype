@@ -1846,7 +1846,7 @@ fn build_responses_wire_mapped(
                             })
                             && item["arguments"]
                                 .as_str()
-                                .and_then(|v| serde_json::from_str::<Value>(v).ok())
+                                .and_then(|v| agent_contracts::parse_arguments_strict(v).ok())
                                 .as_ref()
                                 == Some(&call.arguments)
                     }),
