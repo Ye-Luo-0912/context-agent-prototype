@@ -1832,7 +1832,7 @@ public sealed partial class MainWindowViewModel
                         && id.ValueKind == System.Text.Json.JsonValueKind.String
                         && id.GetString() is { Length: > 0 } verificationId)
                     {
-                        OpenVerificationRow(envelope.RunId, verificationId, DescribeToolTarget(callArgs));
+                        OpenVerificationRow(envelope.RunId, verificationId, DescribeToolTarget(callArgs), envelope.Seq);
                     }
                 }
                 else

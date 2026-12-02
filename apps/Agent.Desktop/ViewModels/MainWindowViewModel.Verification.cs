@@ -5,34 +5,59 @@ namespace FocusAgent.Desktop.ViewModels;
 
 public sealed partial class MainWindowViewModel
 {
-    private readonly Dictionary<(string RunId, string CallId), (ToolCallRow Row, ToolGroupRow Group)>
-        _pendingVerificationRows = new();
+    private const int MaxVerificationRowsPerTurn = 256;
+    private sealed record VerificationRow(
+        ToolCallRow Row, ToolGroupRow Group, ulong Sequence, bool Finished = false, bool Ambiguous = false);
+    private readonly Dictionary<(string RunId, string CallId), VerificationRow> _verificationRows = new();
 
     private static string BoundText(string value, int limit) =>
         value.Length <= limit ? value : value[..limit];
 
-    private void OpenVerificationRow(string runId, string callId, string recipe)
+    private void OpenVerificationRow(string runId, string callId, string recipe, ulong sequence)
     {
         var key = (runId, callId);
-        if (_pendingVerificationRows.ContainsKey(key))
+        if (_verificationRows.TryGetValue(key, out var prior))
         {
+            if (sequence > prior.Sequence)
+            {
+                MarkVerificationIdReused(key, prior, recipe, sequence);
+            }
             return;
         }
-        if (_pendingVerificationRows.Count == 32)
+        var (row, group) = OpenToolRow("verify.run", recipe, awaitingVerification: true);
+        if (_verificationRows.Count == MaxVerificationRowsPerTurn)
         {
-            CloseUnconfirmedVerificationRows();
+            CloseToolRow(row, group, false, "调用身份未确认", "当前回合的验证动作已超出显示追踪上限。");
+            return;
         }
-        _pendingVerificationRows.Add(key, OpenToolRow("verify.run", recipe, awaitingVerification: true));
+        _verificationRows.Add(key, new(row, group, sequence));
+    }
+
+    private void MarkVerificationIdReused(
+        (string RunId, string CallId) key, VerificationRow prior, string recipe, ulong sequence)
+    {
+        const string state = "调用身份有歧义";
+        const string detail = "同一回合重复使用了验证调用标识，无法将结果归属于某一次调用。";
+        prior.Row.ModelContent = string.Empty;
+        prior.Row.ArtifactRef = string.Empty;
+        prior.Row.DurationText = string.Empty;
+        CloseToolRow(prior.Row, prior.Group, false, state, detail);
+        var (row, group) = OpenToolRow("verify.run", BoundText(recipe, 240), awaitingVerification: true);
+        CloseToolRow(row, group, false, state, detail);
+        _verificationRows[key] = new(row, group, sequence, Ambiguous: true);
     }
 
     private void CloseUnconfirmedVerificationRows()
     {
-        foreach (var (row, group) in _pendingVerificationRows.Values)
+        foreach (var entry in _verificationRows.Values)
         {
-            row.State = "启动未确认";
-            group.Refresh();
+            if (!entry.Finished && !entry.Ambiguous)
+            {
+                entry.Row.State = "启动未确认";
+                entry.Group.Refresh();
+            }
         }
-        _pendingVerificationRows.Clear();
+        _verificationRows.Clear();
     }
 
     private void FinishVerificationRow(
@@ -44,10 +69,30 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        var started = _pendingVerificationRows.Remove((envelope.RunId, callId), out var accepted);
+        var key = (envelope.RunId, callId);
+        _verificationRows.TryGetValue(key, out var accepted);
+        if (accepted is not null && envelope.Seq <= accepted.Sequence)
+        {
+            return;
+        }
+        if (accepted is { Ambiguous: true })
+        {
+            _verificationRows[key] = accepted with { Sequence = envelope.Seq };
+            return;
+        }
+        if (accepted is { Finished: true })
+        {
+            MarkVerificationIdReused(key, accepted, ReadString(metadata, "recipe_id"), envelope.Seq);
+            return;
+        }
+        if (accepted is null && _verificationRows.Count == MaxVerificationRowsPerTurn)
+        {
+            return;
+        }
+        var started = accepted is not null;
         var facts = TryEventNested(envelope.Event, "facts", "facts", out var native)
             && native.ValueKind == JsonValueKind.Object ? native : default;
-        var recipe = started ? accepted.Row.Target : string.Empty;
+        var recipe = accepted?.Row.Target ?? string.Empty;
         WorkVerificationActionOutcome outcome = new() { Kind = WorkVerificationActionKind.Unconfirmed };
         var invoked = TryEventNested(facts, "invocation", "identity", out var invocation)
             && invocation.ValueKind == JsonValueKind.Object;
@@ -101,7 +146,9 @@ public sealed partial class MainWindowViewModel
                 }
             }
         }
-        var (row, group) = started ? accepted : OpenToolRow("verify.run", BoundText(recipe, 240), awaitingVerification: true);
+        var (row, group) = accepted is not null ? (accepted.Row, accepted.Group)
+            : OpenToolRow("verify.run", BoundText(recipe, 240), awaitingVerification: true);
+        _verificationRows[key] = new(row, group, envelope.Seq, Finished: true);
         var (state, failed) = DescribeVerificationOutcome(outcome);
         CloseToolRow(row, group, failed, state, detail: BoundText(detail, 1200),
             modelContent: BoundText(modelContent, 8192), artifactRef: artifact);

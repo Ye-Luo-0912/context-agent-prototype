@@ -1,4 +1,6 @@
 //! Read-only, bounded projection of verification actions from trusted runtime events.
+use std::collections::{HashMap, HashSet};
+
 use agent_contracts::{
     ApprovalRefusalKind, ArgumentDigest, ExecutionProcessOutcome, RunId, RuntimeEvent,
     RuntimeEventEnvelope, TaskId, TurnId,
@@ -105,6 +107,8 @@ pub fn project_verification_actions(
     let mut active = None;
     let mut admitted = None;
     let mut bounded = false;
+    let mut accepted_actions = HashMap::new();
+    let mut ambiguous = HashSet::new();
     for row in events {
         match &row.event {
             RuntimeEvent::ModelDispatchRecordedV1 { context, directive } => {
@@ -138,12 +142,17 @@ pub fn project_verification_actions(
                         && id.argument_digest == ArgumentDigest::from_json(&call.arguments)
                 }) && let Some(recipe) = recipe_id(&call.arguments)
                 {
-                    if actions.iter().any(|action| {
-                        action.run_id == row.run_id
-                            && action.turn_id == id.turn_id
-                            && action.call_id == call.id
-                    }) {
+                    let key = (row.run_id, id.turn_id, call.id.as_str());
+                    let prior_start = accepted_actions.insert(key, id).is_some();
+                    let prior_action = actions.iter_mut().find(|action| {
+                        (action.run_id, action.turn_id, action.call_id.as_str()) == key
+                    });
+                    if prior_start || prior_action.is_some() {
                         bounded = true;
+                        ambiguous.insert(key);
+                        if let Some(action) = prior_action {
+                            action.outcome = Outcome::Unconfirmed;
+                        }
                         continue;
                     }
                     if actions.len() == MAX_VERIFICATION_ACTIONS {
@@ -182,9 +191,28 @@ pub fn project_verification_actions(
                 let Some(turn_id) = native_turn.or(active) else {
                     continue;
                 };
-                let position = actions.iter().rposition(|a| {
-                    a.run_id == row.run_id && a.turn_id == turn_id && a.call_id == output.call_id
-                });
+                let key = (row.run_id, turn_id, output.call_id.as_str());
+                if ambiguous.contains(&key) {
+                    continue;
+                }
+                let position = actions
+                    .iter()
+                    .rposition(|a| (a.run_id, a.turn_id, a.call_id.as_str()) == key);
+                if let Some(index) = position
+                    && ((invocation.is_some()
+                        && accepted_actions
+                            .get(&key)
+                            .is_some_and(|id| Some(*id) != invocation))
+                        || facts
+                            .and_then(|f| f.verification_probe())
+                            .is_some_and(|probe| probe.recipe_id != actions[index].recipe_id)
+                        || !matches!(actions[index].outcome, Outcome::AwaitingDispatch))
+                {
+                    bounded = true;
+                    ambiguous.insert(key);
+                    actions[index].outcome = Outcome::Unconfirmed;
+                    continue;
+                }
                 let outcome = if let Some(process) = process.filter(|_| native_turn.is_some()) {
                     Outcome::ProcessObserved {
                         process: process.clone(),
@@ -301,4 +329,123 @@ fn usable_recipe(value: &serde_json::Value) -> Option<&str> {
     value
         .as_str()
         .filter(|value| validate_text("verification_actions.recipe_id", value, 240).is_ok())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agent_contracts::{
+        ContentDigest, ContextConsumptionAck, DirectiveSource, OperationId, OperationSnapshot,
+        OperationState, RuntimeInputId, ToolCall, ToolOperationIdentity, ToolOutput,
+    };
+    use serde_json::json;
+
+    #[test]
+    fn reused_scoped_call_id_cannot_overwrite_an_earlier_receipt() {
+        let run_id = RunId::new();
+        let task = TaskId::new();
+        let turn_id = TurnId::new();
+        let decision = OperationId::new();
+        let mut rows = vec![
+            RuntimeEventEnvelope {
+                run_id,
+                seq: 1,
+                timestamp_ms: 1,
+                event: RuntimeEvent::ModelDispatchRecordedV1 {
+                    context: Box::new(ContextConsumptionAck {
+                        turn_id,
+                        operation_id: decision,
+                        model_round: 1,
+                        materialization_id: 1,
+                        item_ids: Vec::new(),
+                        external_item_ids: Vec::new(),
+                        foreground_item_ids: Vec::new(),
+                        file_body_windows: Vec::new(),
+                    }),
+                    directive: Some(DirectiveSource {
+                        task_id: task,
+                        input_id: RuntimeInputId::new(),
+                        revision: 1,
+                        digest: ContentDigest::sha256_bytes(b"review"),
+                    }),
+                },
+            },
+            RuntimeEventEnvelope {
+                run_id,
+                seq: 2,
+                timestamp_ms: 1,
+                event: RuntimeEvent::ModelStarted {
+                    turn_id,
+                    operation_id: decision,
+                    generation: 1,
+                    surface_revision: 1,
+                    model_round: 1,
+                    prompt_layers: Default::default(),
+                    turn_checkpoint: Default::default(),
+                },
+            },
+        ];
+        for recipe in ["python.unittest", "cmake.ctest"] {
+            let call = ToolCall {
+                id: "same-call".into(),
+                name: "verify.run".into(),
+                arguments: json!({"recipe_id": recipe}),
+            };
+            let identity = ToolOperationIdentity {
+                run_id,
+                task_id: Some(task),
+                turn_id,
+                scope_id: None,
+                operation_id: OperationId::new(),
+                generation: 1,
+                call_id: call.id.clone(),
+                tool_name: call.name.clone(),
+                argument_digest: ArgumentDigest::from_json(&call.arguments),
+            };
+            for event in [
+                RuntimeEvent::OperationAccepted {
+                    snapshot: Box::new(OperationSnapshot {
+                        identity,
+                        state: OperationState::Accepted,
+                    }),
+                },
+                RuntimeEvent::ToolStarted { call: call.clone() },
+                RuntimeEvent::ToolFinished {
+                    output: ToolOutput {
+                        call_id: call.id,
+                        tool_name: call.name,
+                        ok: false,
+                        summary: "prerequisite unconfirmed".into(),
+                        model_content: String::new(),
+                        artifact_ref: None,
+                        metadata: json!({"code": "core.verification_prelaunch_unconfirmed", "executed": false}),
+                    },
+                    facts: None,
+                },
+            ] {
+                rows.push(RuntimeEventEnvelope {
+                    run_id,
+                    seq: rows.len() as u64 + 1,
+                    timestamp_ms: 1,
+                    event,
+                });
+            }
+            if recipe == "python.unittest" {
+                let (actions, incomplete) = project_verification_actions(&rows, task);
+                assert!(!incomplete);
+                assert!(matches!(
+                    actions[0].outcome,
+                    WorkVerificationActionOutcome::NotStarted { .. }
+                ));
+            }
+        }
+        let (actions, incomplete) = project_verification_actions(&rows, task);
+        assert!(incomplete);
+        assert_eq!(actions.len(), 1);
+        assert_eq!(actions[0].recipe_id, "python.unittest");
+        assert_eq!(
+            actions[0].outcome,
+            WorkVerificationActionOutcome::Unconfirmed
+        );
+    }
 }
