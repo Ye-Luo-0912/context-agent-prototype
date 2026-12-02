@@ -97,11 +97,15 @@ pub(super) fn discover_suite(root: &Path) -> SuiteDiscovery {
     };
     let mut remaining = MAX_DISCOVERY_DIR_ENTRIES;
     scan_unittest(&project, None, &mut remaining, &mut result);
+    let mut remaining = MAX_TEST_PACKAGE_ENTRIES;
     if !result.found
         && let Ok(tests) = project.child_directory(OsStr::new("tests"))
     {
-        remaining = MAX_TEST_PACKAGE_ENTRIES;
-        scan_unittest(&tests, Some(0), &mut remaining, &mut result);
+        scan_unittest(&tests, Some(1), &mut remaining, &mut result);
+    }
+    if !result.found {
+        // Reuse the remaining descent budget for importable project packages.
+        scan_unittest(&project, Some(0), &mut remaining, &mut result);
     }
     result
 }
@@ -127,14 +131,17 @@ fn scan_unittest(
             continue;
         };
         let name = entry.file_name();
-        // Mirror unittest discovery below tests/: recurse only into regular
+        if package_depth == Some(0) && name == "tests" {
+            continue;
+        }
+        // Mirror unittest discovery: recurse only into regular
         // Python packages confined by the same directory handles used for files.
         if let Some(depth) = package_depth
             && entry.file_type().is_ok_and(|kind| kind.is_dir())
             && let Ok(child) = directory.child_directory(&name)
             && child.child_file(OsStr::new("__init__.py")).is_ok()
         {
-            if depth == MAX_TEST_PACKAGE_DEPTH {
+            if depth > MAX_TEST_PACKAGE_DEPTH {
                 result.incomplete = true;
             } else {
                 scan_unittest(&child, Some(depth + 1), remaining, result);
@@ -150,23 +157,30 @@ fn scan_unittest(
         {
             continue;
         }
+        if !entry.file_type().is_ok_and(|kind| kind.is_file()) {
+            continue;
+        }
         let Ok(file) = directory.child_file(&name) else {
+            result.incomplete = true;
             continue;
         };
         let mut source = String::new();
         if file
             .take(MAX_TEST_FILE_BYTES + 1)
             .read_to_string(&mut source)
-            .is_ok()
-            && source.len() as u64 <= MAX_TEST_FILE_BYTES
-            && source.lines().any(|line| {
-                let line = line.trim_start();
-                line.starts_with("from unittest import ")
-                    || line.strip_prefix("import unittest").is_some_and(|rest| {
-                        rest.is_empty() || rest.starts_with([' ', '\t', ',', '#'])
-                    })
-            })
-            && source.contains("TestCase")
+            .is_err()
+            || source.len() as u64 > MAX_TEST_FILE_BYTES
+        {
+            result.incomplete = true;
+            continue;
+        }
+        if source.lines().any(|line| {
+            let line = line.trim_start();
+            line.starts_with("from unittest import ")
+                || line
+                    .strip_prefix("import unittest")
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with([' ', '\t', ',', '#']))
+        }) && source.contains("TestCase")
         {
             result.found = true;
             return;
@@ -385,6 +399,21 @@ mod tests {
     }
 
     #[test]
+    fn discovers_colocated_cases_only_inside_importable_packages() {
+        let project = tempfile::tempdir().unwrap();
+        let package = project.path().join("pricing");
+        std::fs::create_dir(&package).unwrap();
+        std::fs::write(
+            package.join("test_values.py"),
+            "import unittest\nclass Price(unittest.TestCase): pass",
+        )
+        .unwrap();
+        assert!(!discover_suite(project.path()).found);
+        std::fs::write(package.join("__init__.py"), "").unwrap();
+        assert!(discover_suite(project.path()).found);
+    }
+
+    #[test]
     fn driver_measures_both_roots_once_and_separates_empty_and_skipped_runs() {
         let Ok(python) = crate::resolve_python_interpreter(&[]) else {
             return;
@@ -409,7 +438,8 @@ mod tests {
                 Some(agent_contracts::SuiteCounts {
                     collected,
                     executed,
-                    skipped
+                    skipped,
+                    ..Default::default()
                 }),
                 "{report}"
             );

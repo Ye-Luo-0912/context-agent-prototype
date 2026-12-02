@@ -60,17 +60,51 @@ impl SettlementEpisodeTerminal {
     }
 }
 
+/// Logical ModelUsed observations for one role. A cancellation placeholder
+/// and its later settlement can be two observations of one dispatch.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct RoleUsageMetrics {
+    pub observations: u64,
+    pub booked_rows: u64,
+    /// Includes placeholders and partial settlements. A later usable row
+    /// does not erase the historical observation.
+    pub incomplete_usage_rows: u64,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    /// Legacy raw read counter. Cache hit measurement uses the validated
+    /// read and input pair in `single_attempt_cache`.
+    pub cached_input_tokens: u64,
+    /// Merged retry counters can cover different sets of physical requests.
+    /// Retain the booked tokens but exclude this group from cache ratios.
+    pub multi_attempt_observations: u64,
+    #[serde(serialize_with = "serialize_cache_observations")]
+    pub single_attempt_cache: agent_contracts::CacheUsageSummary,
+}
+
+fn serialize_cache_observations<S: serde::Serializer>(
+    observed: &agent_contracts::CacheUsageSummary,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serde_json::json!({
+        "reported": observed,
+        "hit_ratio_on_covered_input": observed.hit_ratio_on_covered_input(),
+        "reporting_coverage_on_known_input": observed.reporting_coverage_on_known_input(),
+    })
+    .serialize(serializer)
+}
+
 /// Deterministic per-run measurements aggregated from the event stream.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RunMetrics {
     // Cost.
-    /// Provider-reported input tokens (`ModelUsed`).
+    /// Booked main and evidence-review input. Kept for existing cost reports.
     pub model_input_tokens: u64,
     /// Provider-reported output tokens (`ModelUsed`).
     pub model_output_tokens: u64,
     /// Provider-reported prefix-cached input tokens (`ModelUsed`); 0 when
     /// the provider did not report cache details.
     pub model_cached_input_tokens: u64,
+    pub model_usage_by_role: BTreeMap<&'static str, RoleUsageMetrics>,
     /// Attempts declared by logical usage summaries, including legacy estimates.
     pub model_attempts: u64,
     /// Retries declared by logical usage summaries.
@@ -389,6 +423,7 @@ pub struct RunMetrics {
     pub prompt_task_anchor_tokens: u64,
     pub prompt_task_progress_tokens: u64,
     pub prompt_current_focus_tokens: u64,
+    pub prompt_current_state_tokens: u64,
     pub prompt_historical_context_tokens: u64,
     /// Rehydrated protocol bodies (checkpoint-restored fs.read rows),
     /// recorded independently from selected working-set context.
@@ -1076,6 +1111,9 @@ pub fn aggregate_metrics(events: &[RuntimeEventEnvelope]) -> RunMetrics {
                 metrics.prompt_current_focus_tokens = metrics
                     .prompt_current_focus_tokens
                     .saturating_add(prompt_layers.current_focus_tokens);
+                metrics.prompt_current_state_tokens = metrics
+                    .prompt_current_state_tokens
+                    .saturating_add(prompt_layers.current_state_tokens);
                 metrics.prompt_historical_context_tokens = metrics
                     .prompt_historical_context_tokens
                     .saturating_add(prompt_layers.historical_context_tokens);
@@ -1122,26 +1160,54 @@ pub fn aggregate_metrics(events: &[RuntimeEventEnvelope]) -> RunMetrics {
                 // Tracked summaries include the known portion of an
                 // incomplete bill. Untracked unknowns, including legacy
                 // cancellation placeholders, carry no observed sum.
-                let maintenance = *role == agent_contracts::ModelCallRole::Maintenance;
+                let lane = match role {
+                    agent_contracts::ModelCallRole::Main => "main",
+                    agent_contracts::ModelCallRole::Maintenance => "maintenance",
+                    agent_contracts::ModelCallRole::EvidenceReview => "evidence_review",
+                };
+                let booked = metrics.model_usage_by_role.entry(lane).or_default();
+                booked.observations += 1;
                 let attempt_trace = usage
                     .as_ref()
                     .and_then(|usage| usage.attempt_accounting.as_ref());
+                if *retries > 0
+                    || *attempts > 1
+                    || usage
+                        .as_ref()
+                        .is_some_and(|row| row.retries > 0 || row.attempts > 1)
+                    || attempt_trace.is_some_and(|row| row.admitted > 1)
+                {
+                    booked.multi_attempt_observations += 1;
+                } else {
+                    // Legacy flat counts can prove a positive hit; their zero
+                    // sentinel cannot distinguish a measured miss from omission.
+                    let legacy = (usage.is_none()
+                        && *usage_identity == agent_contracts::UsageIdentity::Observed)
+                        .then(|| agent_contracts::ModelUsage {
+                            input_tokens: Some(*input_tokens),
+                            output_tokens: Some(*output_tokens),
+                            cached_input_tokens: (*cached_input_tokens > 0)
+                                .then_some(*cached_input_tokens),
+                            ..Default::default()
+                        });
+                    booked
+                        .single_attempt_cache
+                        .observe(*usage_identity, usage.as_ref().or(legacy.as_ref()));
+                }
                 if *usage_identity == agent_contracts::UsageIdentity::Observed
                     || attempt_trace.is_some()
                 {
-                    if maintenance {
-                        metrics.maintenance_used_rows += 1;
-                        metrics.maintenance_observed_input_tokens += input_tokens;
-                        metrics.maintenance_observed_output_tokens += output_tokens;
-                    } else {
-                        metrics.model_input_tokens += input_tokens;
-                        metrics.model_output_tokens += output_tokens;
-                        metrics.model_cached_input_tokens += cached_input_tokens;
-                    }
+                    booked.booked_rows += 1;
+                    booked.input_tokens = booked.input_tokens.saturating_add(*input_tokens);
+                    booked.output_tokens = booked.output_tokens.saturating_add(*output_tokens);
+                    booked.cached_input_tokens = booked
+                        .cached_input_tokens
+                        .saturating_add(*cached_input_tokens);
                 }
                 if *usage_identity != agent_contracts::UsageIdentity::Observed
                     || (*retries > 0 && attempt_trace.is_none())
                 {
+                    booked.incomplete_usage_rows += 1;
                     metrics.provider_tokens_lower_bound = true;
                 }
                 let attempts =
@@ -1212,6 +1278,23 @@ pub fn aggregate_metrics(events: &[RuntimeEventEnvelope]) -> RunMetrics {
         }
     }
     finish_catalog_optional_round(&mut metrics, &mut catalog_optional_round);
+    for (role, usage) in &metrics.model_usage_by_role {
+        if *role == "maintenance" {
+            metrics.maintenance_used_rows = usage.booked_rows;
+            metrics.maintenance_observed_input_tokens = usage.input_tokens;
+            metrics.maintenance_observed_output_tokens = usage.output_tokens;
+        } else {
+            metrics.model_input_tokens = metrics
+                .model_input_tokens
+                .saturating_add(usage.input_tokens);
+            metrics.model_output_tokens = metrics
+                .model_output_tokens
+                .saturating_add(usage.output_tokens);
+            metrics.model_cached_input_tokens = metrics
+                .model_cached_input_tokens
+                .saturating_add(usage.cached_input_tokens);
+        }
+    }
     // Keep one episode state machine authoritative for both the compact run
     // totals and the detailed tail report. A second pass is cheap in the eval
     // path and prevents boundary handling from drifting between reports.
@@ -1775,7 +1858,8 @@ fn selection_reason_class(reason: &str) -> &'static str {
 
 /// Human-readable metric block for one run.
 pub fn render_metrics(metrics: &RunMetrics) -> String {
-    format!(
+    use std::fmt::Write as _;
+    let mut output = format!(
         "cost: model_in={} model_out={} cached_in={} attempts={} retries={} provider_attempt_admissions={} tokens_lower_bound={} schema_tokens={} rounds={} turns={} lifecycle_transitions={}\n\
          gc: evictions={} reactivations={} externalizations={}\n\
          materialize: rounds={} selected_items={} selected_tokens={} active_tokens={}\n\
@@ -1789,7 +1873,7 @@ pub fn render_metrics(metrics: &RunMetrics) -> String {
          access: search_hits={} inspects={} fetches={} admits={} acks={}\n\
          reactivation_utility: events={} unique={} selected={} consumed={} tokens(reactivated/selected/consumed)={}/{}/{}\n\
          reactivation_kind: tool_obs selected/consumed={}/{} file_obs selected/consumed={}/{}\n\
-         prompt_layers: system={} facts={} anchor={} progress={} focus={} history={} turn={} tools={} catalog={}\n\
+         prompt_layers: system={} facts={} anchor={} progress={} focus={} current_state={} history={} restored_protocol={} turn={} tools={} catalog={}\n\
          turn_checkpoint: rounds={} compacted_exchanges={} receipts={}\n\
          compaction: in={} out={}\n\
          behavior: tool_calls={} failed_outputs={} spills={} output_chars={} repeated_fs_reads={}\n\
@@ -1876,7 +1960,9 @@ pub fn render_metrics(metrics: &RunMetrics) -> String {
         metrics.prompt_task_anchor_tokens,
         metrics.prompt_task_progress_tokens,
         metrics.prompt_current_focus_tokens,
+        metrics.prompt_current_state_tokens,
         metrics.prompt_historical_context_tokens,
+        metrics.prompt_restored_protocol_tokens,
         metrics.prompt_turn_frame_tokens,
         metrics.prompt_tool_schema_tokens,
         metrics.prompt_tool_catalog_index_tokens,
@@ -1991,7 +2077,26 @@ pub fn render_metrics(metrics: &RunMetrics) -> String {
         metrics.settlement_episode_calls,
         metrics.settlement_episode_failures,
         metrics.settlement_episode_terminals,
-    )
+    );
+    for (role, usage) in &metrics.model_usage_by_role {
+        let cache = &usage.single_attempt_cache;
+        let hit = cache.hit_ratio_on_covered_input().map_or_else(
+            || "unknown".into(),
+            |ratio| format!("{:.1}%", ratio * 100.0),
+        );
+        let _ = writeln!(
+            output,
+            "model_usage {role}: observations={} input={} output={} incomplete_usage_rows={} single_attempt_hit={hit} cached/covered={}/{} multi_attempt_rows={}",
+            usage.observations,
+            usage.input_tokens,
+            usage.output_tokens,
+            usage.incomplete_usage_rows,
+            cache.cache_covered_read_tokens.unwrap_or(0),
+            cache.cache_covered_input_tokens.unwrap_or(0),
+            usage.multi_attempt_observations
+        );
+    }
+    output
 }
 
 #[cfg(test)]
@@ -2231,6 +2336,7 @@ mod tests {
                     task_anchor_tokens: 30,
                     task_progress_tokens: 40,
                     current_focus_tokens: 15,
+                    current_state_tokens: 51,
                     historical_context_tokens: 800,
                     restored_protocol_tokens: 120,
                     turn_frame_tokens: 50,
@@ -2364,6 +2470,7 @@ mod tests {
         assert_eq!(metrics.model_attempts, 1);
         assert!(!metrics.provider_tokens_lower_bound);
         assert_eq!(metrics.prompt_task_progress_tokens, 40);
+        assert_eq!(metrics.prompt_current_state_tokens, 51);
         assert_eq!(metrics.prompt_historical_context_tokens, 800);
         assert_eq!(metrics.prompt_restored_protocol_tokens, 120);
         assert_eq!(metrics.turn_checkpoint_rounds, 1);
@@ -2400,6 +2507,7 @@ mod tests {
 
         let rendered = render_metrics(&metrics);
         assert!(rendered.contains("model_in=9000"));
+        assert!(rendered.contains("current_state=51"));
         assert!(rendered.contains("repeated_fs_reads=1"));
         assert!(rendered.contains("materialize: rounds=2 selected_items=3 selected_tokens=750"));
         assert!(
@@ -3420,9 +3528,81 @@ mod tests {
         assert_eq!(metrics.maintenance_used_rows, 1);
         assert_eq!(metrics.maintenance_observed_input_tokens, 140);
         assert_eq!(metrics.maintenance_observed_output_tokens, 9);
+        let maintenance = &metrics.model_usage_by_role["maintenance"];
+        assert_eq!(maintenance.observations, 2);
+        assert_eq!(maintenance.booked_rows, 1);
+        assert_eq!(maintenance.incomplete_usage_rows, 1);
+        assert_eq!(
+            maintenance.single_attempt_cache.reported_input_tokens,
+            Some(140)
+        );
+        assert_eq!(
+            maintenance.single_attempt_cache.cache_covered_input_tokens,
+            None
+        );
         assert!(
             metrics.provider_tokens_lower_bound,
             "the maintenance unknown row marks the bill incomplete"
+        );
+    }
+
+    #[test]
+    fn reviewer_cache_uses_single_attempt_matched_counters_and_preserves_legacy_totals() {
+        use agent_contracts::{ModelCallRole, ModelUsage, UsageIdentity};
+        let run = RunId::new();
+        let used = |seq, role, input, cached, attempts, invalid| {
+            envelope(
+                run,
+                seq,
+                RuntimeEvent::ModelUsed {
+                    role,
+                    input_tokens: input,
+                    output_tokens: 8,
+                    cached_input_tokens: cached,
+                    attempts,
+                    retries: attempts - 1,
+                    usage_identity: UsageIdentity::Observed,
+                    usage: Some(ModelUsage {
+                        input_tokens: Some(input),
+                        output_tokens: Some(8),
+                        cached_input_tokens: Some(cached),
+                        attempts,
+                        retries: attempts - 1,
+                        cache_accounting_invalid: invalid,
+                        ..Default::default()
+                    }),
+                },
+            )
+        };
+        let metrics = aggregate_metrics(&[
+            used(1, ModelCallRole::Main, 200, 0, 1, false),
+            used(2, ModelCallRole::EvidenceReview, 100, 75, 1, false),
+            used(3, ModelCallRole::EvidenceReview, 300, 40, 2, false),
+            used(4, ModelCallRole::EvidenceReview, 20, 10, 1, true),
+        ]);
+        let main = &metrics.model_usage_by_role["main"];
+        assert_eq!(main.input_tokens, 200);
+        assert_eq!(
+            main.single_attempt_cache.hit_ratio_on_covered_input(),
+            Some(0.0)
+        );
+        let review = &metrics.model_usage_by_role["evidence_review"];
+        assert_eq!(review.observations, 3);
+        assert_eq!((review.input_tokens, review.output_tokens), (420, 24));
+        assert_eq!(review.multi_attempt_observations, 1);
+        assert_eq!(review.incomplete_usage_rows, 1);
+        assert_eq!(review.single_attempt_cache.invalid_cache_observations, 1);
+        assert_eq!(
+            review.single_attempt_cache.hit_ratio_on_covered_input(),
+            Some(0.75)
+        );
+        assert_eq!(
+            review.single_attempt_cache.cache_covered_input_tokens,
+            Some(100)
+        );
+        assert_eq!(
+            (metrics.model_input_tokens, metrics.model_output_tokens),
+            (620, 32)
         );
     }
 

@@ -37,6 +37,23 @@ public sealed class VerificationReceiptTests
     }
 
     [Fact]
+    public void The_client_keeps_todo_and_cancelled_separate_from_skips()
+    {
+        var input = Receipt.Replace(
+            "\"collected\": 1, \"executed\": 0, \"skipped\": 1",
+            "\"collected\": 2, \"executed\": 0, \"skipped\": 0, \"todo\": 1, \"cancelled\": 1");
+        var response = JsonSerializer.Deserialize<WorkTaskVerificationResponse>(input, AgentJson.Options)!;
+        response.Validate();
+        var counts = Assert.Single(response.Checks).ReportedCounts!;
+        Assert.Equal(0u, counts.Skipped);
+        Assert.Equal(1u, counts.Todo);
+        Assert.Equal(1u, counts.Cancelled);
+        var invalid = input.Replace("\"collected\": 2", "\"collected\": 1");
+        Assert.Throws<AgentContractViolationException>(
+            JsonSerializer.Deserialize<WorkTaskVerificationResponse>(invalid, AgentJson.Options)!.Validate);
+    }
+
+    [Fact]
     public void The_client_preserves_required_items_without_a_recipe_observation()
     {
         var response = JsonSerializer.Deserialize<WorkTaskVerificationResponse>(Receipt, AgentJson.Options)!;

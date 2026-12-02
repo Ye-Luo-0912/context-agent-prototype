@@ -715,6 +715,34 @@ impl Tool for FsReadTool {
         // Validation and open are fused into a directory-handle-relative
         // descent; the size check and the content read both go through the
         // pinned handle, so a link swap cannot redirect the read.
+        let supplied = Path::new(&args.path);
+        if supplied.is_absolute()
+            && let Ok(relative) = supplied.strip_prefix(self.workspace.root())
+            && !relative.as_os_str().is_empty()
+            && relative
+                .components()
+                .all(|part| matches!(part, std::path::Component::Normal(_)))
+            && let Some(relative) = relative.to_str()
+            && relative.len() <= MAX_READ_HINT_PATH_BYTES
+            && !ordinary_view_blocked(relative)
+        {
+            let mut retry = json!({"path": relative, "start_line": args.start_line});
+            if let Some(end) = args.end_line {
+                retry["end_line"] = json!(end);
+            }
+            return Ok(ToolOutcome::Value(agent_contracts::tool_failure_output(
+                call_id,
+                "fs.read",
+                agent_contracts::ToolFailureClass::InvalidRequest,
+                "fs.read requires a workspace-relative path",
+                format!(
+                    "This absolute path starts at the workspace root. Supply the relative arguments {retry}."
+                ),
+                json!({"read_performed": false, "argument_value_repair": {
+                    "kind": "workspace_relative_path", "suggestion_only": true, "retry_arguments": retry,
+                }}),
+            )));
+        }
         let confined = match self.workspace.confined_open_read(&args.path).await {
             Ok(confined) => confined,
             Err(error) if is_not_found_error(&error) => {
@@ -2949,6 +2977,43 @@ mod tests {
         );
         assert_eq!(missing.metadata["next_directory"], "missing");
         assert!(missing.model_content.contains("fs.mkdir"));
+    }
+
+    #[tokio::test]
+    async fn absolute_read_reports_relative_arguments_only_for_workspace_children() {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = Workspace::open(dir.path()).await.unwrap();
+        let root = workspace.root().to_owned();
+        let tool = FsReadTool::new(workspace);
+        let run = RunId::new();
+        let execute = |path: &Path| {
+            tool.execute(
+                run,
+                "read",
+                json!({"path": path, "start_line": 2, "end_line": 5}),
+                None,
+                CancellationToken::new(),
+            )
+        };
+        let ToolOutcome::Value(output) = execute(&root.join("input.rs")).await.unwrap() else {
+            panic!("expected a refused read");
+        };
+        assert_eq!(
+            output.failure_class(),
+            Some(ToolFailureClass::InvalidRequest)
+        );
+        assert_eq!(output.metadata["read_performed"], false);
+        assert_eq!(
+            output.metadata["argument_value_repair"]["retry_arguments"],
+            json!({"path": "input.rs", "start_line": 2, "end_line": 5})
+        );
+        for path in [
+            root.join("../outside"),
+            root.join(".git/config"),
+            root.with_extension("other"),
+        ] {
+            assert!(execute(&path).await.is_err(), "{path:?}");
+        }
     }
 
     #[tokio::test]

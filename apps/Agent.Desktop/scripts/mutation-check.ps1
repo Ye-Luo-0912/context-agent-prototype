@@ -158,6 +158,139 @@ $mutations = @(
         期望失败 = '选中行-可复制文本'
     }
     [pscustomobject]@{
+        名称 = '引用到草稿'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Composer.cs'
+        原文 = '        GoalInput = quoted + GoalInput;'
+        改成 = '        GoalInput = GoalInput;'
+        期望失败 = '引用到草稿-纯文本与段落'
+    }
+    [pscustomobject]@{
+        名称 = '复制走纯文本'
+        文件 = 'apps/Agent.Desktop/ViewModels/TranscriptRow.cs'
+        原文 = '    public string CopyText => MarkdownPlainText.Convert(_text);'
+        改成 = '    public string CopyText => _text;'
+        期望失败 = '复制与引用共用纯文本'
+    }
+    [pscustomobject]@{
+        名称 = '撤销引用'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Composer.cs'
+        原文 = '        GoalInput = _quoteUndoDraft;'
+        改成 = '        GoalInput = GoalInput;'
+        期望失败 = '引用可撤销且不覆盖编辑'
+    }
+    [pscustomobject]@{
+        名称 = '抽屉行笔刷'
+        文件 = 'apps/Agent.Desktop/ViewModels/Rows.cs'
+        原文 = '        => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(DeltaBrush)));'
+        改成 = '        => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Path)));'
+        期望失败 = '抽屉行-笔刷可刷新'
+    }
+    [pscustomobject]@{
+        名称 = '顶栏状态芯片'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        : HasPendingApprovals ? $"待审批 {PendingApprovalCount}" : RunStateBadge;'
+        改成 = '        : RunStateBadge;'
+        期望失败 = '顶栏-面包屑与状态芯片'
+    }
+    [pscustomobject]@{
+        名称 = '已应用勾号'
+        文件 = 'apps/Agent.Desktop/ViewModels/TranscriptRow.cs'
+        原文 = '        public string DeliveryGlyph => _deliveryText is "已应用" or "已入账" ? "✓" : string.Empty;'
+        改成 = '        public string DeliveryGlyph => _deliveryText.Length > 0 ? "✓" : string.Empty;'
+        期望失败 = '消息卡-已应用标记'
+    }
+    [pscustomobject]@{
+        名称 = '审批卡问句'
+        文件 = 'apps/Agent.Desktop/ViewModels/Rows.cs'
+        原文 = '            => "允许修改文件？",'
+        改成 = '            => "允许写入？",'
+        期望失败 = '审批卡-按类别问句标题'
+    }
+    [pscustomobject]@{
+        名称 = '设置页开关'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
+        原文 = '        set => Set(ref _isSettingsPageOpen, value);'
+        改成 = '            set => Set(ref _isSettingsPageOpen, false);'
+        期望失败 = '设置独立页-开关'
+    }
+    [pscustomobject]@{
+        名称 = '缓存命中率'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '            : $"{_lastRoundCachedTokens * 100.0 / _lastRoundInputTokens:0.#}%";'
+        改成 = '            : $"{_costObservedCached * 100.0 / _costObservedInput:0.#}%";'
+        期望失败 = '缓存命中率-每轮与累计'
+    }
+    [pscustomobject]@{
+        名称 = '回合耗时单位'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '                var total = (end - start).TotalSeconds;'
+        改成 = '                var total = (end - start).TotalMinutes;'
+        期望失败 = '回合耗时-首字与总计'
+    }
+    [pscustomobject]@{
+        名称 = '上下文阈值'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '    public bool IsContextNearLimit => ContextWindowPercent is >= 80;'
+        改成 = '    public bool IsContextNearLimit => ContextWindowPercent is >= 99;'
+        期望失败 = '上下文阈值-接近上限提示'
+    }
+    [pscustomobject]@{
+        名称 = '吞吐分母'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '            var span = (end - first).TotalSeconds;'
+        改成 = '            var span = (end - _turnSubmittedAt!.Value).TotalSeconds;'
+        期望失败 = '吞吐-有效输出速率'
+    }
+    [pscustomobject]@{
+        名称 = '维护预算文案'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        parts.Add(maxTokens is { } tokens ? $"令牌上限 {tokens}" : "令牌上限：不限（宿主明确表示无上限）");'
+        改成 = '        parts.Add(maxTokens is { } tokens ? $"令牌上限 {tokens}" : "令牌上限：未知");'
+        期望失败 = '维护预算与压缩可见性'
+    }
+    [pscustomobject]@{
+        名称 = '缓存趋势上限'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '                while (_cacheHitHistory.Count > CacheHistoryLength)'
+        改成 = '                while (_cacheHitHistory.Count > 3)'
+        期望失败 = '缓存趋势-最近8轮'
+    }
+    [pscustomobject]@{
+        名称 = '压缩次数文案'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        : $"压缩记录：累计 {_costCompactions} 次（本轮 {_roundCompactions} 次）" +'
+        改成 = '        : $"压缩记录：累计 0 次（本轮 {_roundCompactions} 次）" +'
+        期望失败 = '压缩记录-次数与折算'
+    }
+    [pscustomobject]@{
+        名称 = '压缩合计含未知'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '                if (row.IsUnknown)
+                {
+                    unknown++;
+                    continue;
+                }'
+        改成 = '                if (row.IsUnknown)
+                {
+                    unknown++;
+                }'
+        期望失败 = '压缩列表-身份与合计'
+    }
+    [pscustomobject]@{
+        名称 = '车道代理判断'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '        _maintenanceLaneProxyOn = timeoutSecs is not null;'
+        改成 = '        _maintenanceLaneProxyOn = true;'
+        期望失败 = '维护车道-代理判断'
+    }
+    [pscustomobject]@{
+        名称 = '折叠阈值'
+        文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.cs'
+        原文 = '    private const int CompactionCollapsedCount = 3;'
+        改成 = '    private const int CompactionCollapsedCount = 5;'
+        期望失败 = '压缩折叠与空态'
+    }
+    [pscustomobject]@{
         名称 = '窄窗口让位'
         文件 = 'apps/Agent.Desktop/ViewModels/MainWindowViewModel.Drawer.cs'
         原文 = 'internal const double MinTranscriptWidth = 420;'

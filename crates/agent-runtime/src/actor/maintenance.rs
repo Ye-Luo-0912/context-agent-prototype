@@ -109,6 +109,7 @@ pub(super) struct PendingMaintenance {
 /// state is admitted.
 pub(super) struct PendingMaterialization {
     pub(super) plan: super::model::ModelRoundPlan,
+    pub(super) foreground_budget: usize,
     task: JoinHandle<()>,
 }
 
@@ -370,6 +371,7 @@ impl RuntimeActor {
                         outcome: OperationOutcome::Completed,
                     },
                     kind: OpKind::Maintenance,
+                    model_role: None,
                     malformed_model_tool_call: false,
                     effect: None, lease: None, effect_id: None, argument_digest: None,
                     attribution: None, verification_call: None, tool_identity: None,
@@ -428,6 +430,7 @@ impl RuntimeActor {
             abort: None,
         });
         let context = self.services.context_engine();
+        let foreground_budget = query.foreground_budget_tokens();
         let op_tx = op_tx.clone();
         let task = tokio::spawn(async move {
             let result = match tokio::time::timeout(
@@ -455,6 +458,7 @@ impl RuntimeActor {
                         outcome: OperationOutcome::Completed,
                     },
                     kind: OpKind::Materialize,
+                    model_role: None,
                     malformed_model_tool_call: false,
                     effect: None, lease: None, effect_id: None, argument_digest: None,
                     attribution: None, verification_call: None, tool_identity: None,
@@ -466,7 +470,11 @@ impl RuntimeActor {
             }
         });
         turn.op.as_mut().unwrap().abort = Some(task.abort_handle());
-        self.state.materialization = Some(PendingMaterialization { plan, task });
+        self.state.materialization = Some(PendingMaterialization {
+            plan,
+            foreground_budget,
+            task,
+        });
     }
 
     /// EXEC-1: cancellation boundary for a parked materialization. The
@@ -477,7 +485,7 @@ impl RuntimeActor {
         let Some(pending) = self.state.materialization.take() else {
             return Ok(());
         };
-        let PendingMaterialization { plan: _, mut task } = pending;
+        let PendingMaterialization { mut task, .. } = pending;
         let stopped = match tokio::time::timeout(MATERIALIZATION_CLEANUP_TIMEOUT, &mut task).await {
             Ok(Ok(())) => true,
             Ok(Err(error)) => error.is_cancelled(),
@@ -1264,6 +1272,7 @@ impl RuntimeActor {
                         outcome: OperationOutcome::Completed,
                     },
                     kind: OpKind::Gc,
+                    model_role: None,
                     malformed_model_tool_call: false,
                     effect: None,
                     lease: None,
@@ -1338,6 +1347,7 @@ impl RuntimeActor {
                     outcome: OperationOutcome::Completed,
                 },
                 kind: OpKind::Gc,
+                model_role: None,
                 malformed_model_tool_call: false,
                 effect: None,
                 lease: None,

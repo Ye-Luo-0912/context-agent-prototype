@@ -29,6 +29,8 @@
   <Color x:Key="PaletteInk">#FFFFFF</Color>
   <Color x:Key="PaletteIndigo400">#4B5BD6</Color>
   <Color x:Key="PaletteIndigo600">#C9CFF5</Color>
+  <Color x:Key="PaletteMint400">#3E9C77</Color>
+  <Color x:Key="PaletteMint600">#CFEDE0</Color>
   <Color x:Key="PaletteAmber400">#8A6413</Color>
   <Color x:Key="PaletteAmber500">#8A6413</Color>
   <Color x:Key="PaletteAmber900">#FDF4E1</Color>
@@ -54,10 +56,10 @@
   <Color x:Key="AliasLabelSecondary">#545B66</Color>
   <Color x:Key="AliasLabelTertiary">#6B7280</Color>
   <Color x:Key="AliasLabelOnBrand">#FFFFFF</Color>
-  <Color x:Key="AliasActionPrimary">#2F66D8</Color>
-  <Color x:Key="AliasActionPrimaryPressed">#2450AE</Color>
+  <Color x:Key="AliasActionPrimary">#1F7A57</Color>
+  <Color x:Key="AliasActionPrimaryPressed">#17603F</Color>
   <Color x:Key="AliasActionOnPrimary">#FFFFFF</Color>
-  <Color x:Key="AliasBrandPrimary">#4B5BD6</Color>
+  <Color x:Key="AliasBrandPrimary">#1F7A57</Color>
   <Color x:Key="AliasStateWarnPrimary">#8A6413</Color>
   <Color x:Key="AliasStateWarnLabel">#6E4F0D</Color>
   <Color x:Key="AliasStateErrorPrimary">#B23B3B</Color>
@@ -86,7 +88,7 @@
   <SolidColorBrush x:Key="ActionPrimary" Color="{DynamicResource AliasActionPrimary}" />
   <SolidColorBrush x:Key="ActionPrimaryPressed" Color="{DynamicResource AliasActionPrimaryPressed}" />
   <SolidColorBrush x:Key="ActionOnPrimary" Color="{DynamicResource AliasActionOnPrimary}" />
-  <SolidColorBrush x:Key="AccentMuted" Color="{DynamicResource PaletteIndigo600}" />
+  <SolidColorBrush x:Key="AccentMuted" Color="{DynamicResource PaletteMint600}" />
   <SolidColorBrush x:Key="StateWarning" Color="{DynamicResource AliasStateWarnPrimary}" />
   <SolidColorBrush x:Key="StateWarningBright" Color="{DynamicResource AliasStateWarnLabel}" />
   <SolidColorBrush x:Key="StateWarningSurface" Color="{DynamicResource PaletteAmber900}" />

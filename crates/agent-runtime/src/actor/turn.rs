@@ -659,6 +659,8 @@ impl RuntimeActor {
             action_batch: None,
             tool_surface: None,
             model_finalization: None,
+            suite_reply_basis: None,
+            reply_evidence: Default::default(),
             turn_state: TurnState::Running,
             op: None,
             execution,
@@ -801,9 +803,14 @@ impl RuntimeActor {
         let Some(action) = action else {
             return;
         };
-        match action {
-            Action::Model => self.spawn_next_model_or_end(op_tx).await,
+        let next = match action {
+            Action::Model => tools::ToolDispatchNext::Model,
             Action::Tool(call) => self.spawn_tool_operation(call, op_tx).await,
+        };
+        if next == tools::ToolDispatchNext::Model {
+            // Drop the tool-dispatch future before entering another model
+            // decision on the actor's current polling stack.
+            self.spawn_next_model_or_end(op_tx).await;
         }
     }
 
@@ -907,8 +914,7 @@ impl RuntimeActor {
         let over_budget = self.state.turn.as_ref().is_some_and(|turn| {
             turn.op.is_none() && turn.model_round >= self.decision_round_limit()
         });
-        if self.autonomous_enabled() && self.stop_autonomous_admission_if_needed(op_tx, false).await
-        {
+        if self.autonomous_enabled() && self.stop_autonomous_admission_if_needed(false).await {
             return;
         }
         if let Some(batch) = batch_progress
@@ -3388,6 +3394,9 @@ impl RuntimeActor {
         content: String,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        if Box::pin(self.stop_publication_if_evidence_unconfirmed()).await {
+            return;
+        }
         let assistant_evidence_identity = self
             .state
             .task_id
@@ -3932,7 +3941,9 @@ impl RuntimeActor {
             return Ok(());
         }
         let role = match cleanup_kind {
-            Some(OpKind::Model) => agent_contracts::ModelCallRole::Main,
+            Some(OpKind::Model) => {
+                self.model_call_role(operation_id.expect("model has an identity"))
+            }
             Some(OpKind::Maintenance) => agent_contracts::ModelCallRole::Maintenance,
             _ => return Ok(()),
         };
@@ -4028,8 +4039,9 @@ impl RuntimeActor {
                 "usage audit remains unresolved for this operation".into(),
             ));
         }
+        // The exact pending dispatch is the settlement authority. Role is
+        // an accounting label and does not confer or bar settlement.
         let durable_task = (settled
-            && role == agent_contracts::ModelCallRole::Main
             && usage.covers_dispatch()
             && usage
                 .attempt_accounting
@@ -4094,15 +4106,11 @@ impl RuntimeActor {
     pub(super) async fn settle_model_round_usage(
         &mut self,
         operation_id: OperationId,
+        role: agent_contracts::ModelCallRole,
         usage: &agent_contracts::ModelUsage,
     ) -> bool {
         if let Err(error) = self
-            .record_model_usage(
-                operation_id,
-                agent_contracts::ModelCallRole::Main,
-                usage,
-                true,
-            )
+            .record_model_usage(operation_id, role, usage, true)
             .await
         {
             // The account write failed: this is not a settled booking and

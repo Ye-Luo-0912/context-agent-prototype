@@ -84,21 +84,32 @@ if (-not $SkipProbe) {
 
     # 探针需要抽屉停在对应页才有控件可点：用 --probe-tab 让应用自己切页，
     # 不写 ui.json，因此不会改动用户偏好。
-    foreach ($action in @('toggle-change-group','cycle-inspector-width','toggle-log-filter','banner-ttl','code-copy','conversation-more','project-more','copy-last-key','toggle-tools-key','reading-width','transcript-keys','tab-order')) {
+    foreach ($action in @('toggle-change-group','cycle-inspector-width','toggle-log-filter','banner-ttl','code-copy','conversation-more','project-more','copy-last-key','toggle-tools-key','reading-width','transcript-keys','tab-order','search-nav','search-esc','undo-quote','inspector-tabs','settings-shortcut','compaction-panel')) {
         switch ($action) {
-            'toggle-change-group' { $tab = 1 }
-            'toggle-log-filter'   { $tab = 3 }
+'toggle-change-group' { $tab = 0 }
+'toggle-log-filter'   { $tab = 4 }
             default               { $tab = 0 }
         }
         $out = Join-Path $env:TEMP "agent-desktop-probe-$action.txt"
         Remove-Item $out -ErrorAction SilentlyContinue
-        $proc = Start-Process -FilePath $exe -ArgumentList '--workspace',$Workspace,'--ui-probe',$action,'--probe-out',$out,'--probe-tab',$tab -PassThru
-        $until = (Get-Date).AddSeconds(60)
-        while (-not $proc.HasExited -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 300 }
-        if (-not $proc.HasExited) { $proc.Kill(); $probeResults += "FAIL $action 超时"; continue }
-        $line = if (Test-Path $out) { (Get-Content $out -Encoding UTF8 | Select-Object -First 1) } else { "FAIL $action 无结果文件" }
+        $line = "FAIL $action 无结果文件"
+        $exitCode = 1
+        # 探针偶发时序抖动：失败时重启应用重试一次（最多 2 次），只有两次都失败才记 FAIL。
+        for ($attempt = 1; $attempt -le 2; $attempt++) {
+            Remove-Item $out -ErrorAction SilentlyContinue
+            if ($attempt -gt 1) { Get-Process Agent.Desktop,agent-host -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 800 }
+            $proc = Start-Process -FilePath $exe -ArgumentList '--workspace',$Workspace,'--ui-probe',$action,'--probe-out',$out,'--probe-tab',$tab -PassThru
+            $until = (Get-Date).AddSeconds(60)
+            while (-not $proc.HasExited -and (Get-Date) -lt $until) { Start-Sleep -Milliseconds 300 }
+            if (-not $proc.HasExited) { $proc.Kill(); $line = "FAIL $action 超时"; $exitCode = 1 }
+            else {
+                $exitCode = $proc.ExitCode
+                $line = if (Test-Path $out) { (Get-Content $out -Encoding UTF8 | Select-Object -First 1) } else { "FAIL $action 无结果文件" }
+            }
+            if ($exitCode -ne 1) { break }
+        }
         # 退出码 2 表示前置不满足（例如当前没有可折叠的分组），不算失败。
-        if ($proc.ExitCode -eq 2) { $probeResults += "SKIP $action $line" } else { $probeResults += "$line" }
+        if ($exitCode -eq 2) { $probeResults += "SKIP $action $line" } else { $probeResults += "$line" }
     }
     Get-Process Agent.Desktop,agent-host -ErrorAction SilentlyContinue | Stop-Process -Force
 

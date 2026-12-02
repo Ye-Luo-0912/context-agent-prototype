@@ -22,6 +22,7 @@ use agent_contracts::{
 };
 
 mod verification_intent;
+pub(crate) use verification_intent::{outcome_conditions, report_only_sequence};
 
 /// Lifecycle of a task. `Suspended` tasks keep their scopes in the engine
 /// and resume on activation; `Completed` tasks are closed for good.
@@ -1349,6 +1350,7 @@ pub(crate) fn project_task_verification(
     current_directive: &str,
     prior_directives: &[agent_contracts::UserDirectiveView],
     current_probes: Option<&[agent_contracts::VerificationProbe]>,
+    active_turn: Option<agent_contracts::TurnId>,
 ) -> Option<Box<agent_contracts::TaskVerificationView>> {
     use agent_contracts::{
         CriterionVerificationView, RecipeVerificationRole as Role, RecipeVerificationView,
@@ -1399,11 +1401,18 @@ pub(crate) fn project_task_verification(
         })
         .collect::<Vec<_>>();
     let probes = current_probes.unwrap_or_default();
-    let roles = if criteria.is_empty() {
+    let mut roles = if criteria.is_empty() {
         verification_intent::recipe_roles(current_directive, prior_directives, probes)
     } else {
         std::collections::BTreeMap::new()
     };
+    let conditions = outcome_conditions(current_directive, probes);
+    for id in conditions.keys() {
+        let role = roles.entry(*id).or_insert(Role::Conditional);
+        if *role != Role::Withdrawn {
+            *role = Role::Conditional;
+        }
+    }
     let mut named: std::collections::BTreeMap<_, _> = probes
         .iter()
         .filter_map(|probe| {
@@ -1442,18 +1451,46 @@ pub(crate) fn project_task_verification(
                 domain: None,
                 state: State::NotRun,
                 role,
+                condition: None,
                 current_exact_pass: false,
             }),
     );
+    for row in recipes
+        .iter_mut()
+        .filter(|row| row.role == Role::Conditional)
+    {
+        if let Some(Some((prerequisite, on_pass))) = conditions.get(row.recipe_id.as_str()) {
+            let exit = state.latest_recipe_fact(prerequisite).and_then(|fact| {
+                state.procedural_verification_exit(fact, probes, active_turn, true)
+            });
+            row.condition = Some(agent_contracts::RecipeCondition {
+                prerequisite: (*prerequisite).to_owned(),
+                on_pass: *on_pass,
+                applies: exit.map(|exit| (exit == 0) == *on_pass),
+            });
+        }
+    }
     recipes.sort_by(|left, right| {
-        let priority = |row: &RecipeVerificationView| match (row.role, row.state) {
-            (Role::Requested, State::Failed) => 0,
-            (Role::Requested, State::Current) => 2,
-            (Role::Requested, _) => 1,
-            (Role::Conditional, _) => 3,
-            (Role::Withdrawn, _) => 4,
-            (Role::Supplementary, _) => 5,
-            (Role::Unbound, _) => 6,
+        let priority = |row: &RecipeVerificationView| {
+            let role = if row
+                .condition
+                .as_ref()
+                .and_then(|condition| condition.applies)
+                == Some(true)
+            {
+                Role::Requested
+            } else {
+                row.role
+            };
+            match (role, row.state) {
+                (Role::Requested, State::Failed) => 0,
+                (Role::Requested, State::Current) => 2,
+                (Role::Requested, _) => 1,
+                (Role::Conditional, _) => 3,
+                (Role::Withdrawn, _) => 4,
+                (Role::Supplementary, _) => 5,
+                (Role::Unbound, _) => 6,
+            }
         };
         (priority(left), &left.recipe_id).cmp(&(priority(right), &right.recipe_id))
     });

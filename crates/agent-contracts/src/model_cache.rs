@@ -35,7 +35,12 @@ impl ProtocolReuseBoundary {
         self.stable_end
     }
 
-    fn derive(request: &ModelRequest, static_end: usize, protocol_end: usize) -> Option<Self> {
+    fn derive(
+        request: &ModelRequest,
+        static_end: usize,
+        protocol_end: usize,
+        public_replay: impl Fn(usize) -> bool,
+    ) -> Option<(Self, usize)> {
         if static_end > protocol_end || protocol_end > request.messages.len() {
             return None;
         }
@@ -51,6 +56,7 @@ impl ProtocolReuseBoundary {
         let mut pending = std::collections::BTreeSet::new();
         let mut seen = std::collections::BTreeSet::new();
         let mut stable_end = protocol_end;
+        let mut rendered_end = protocol_end;
         let mut group_start = static_end;
         for (index, message) in prefix.iter().enumerate().skip(static_end) {
             if pending.is_empty() {
@@ -62,6 +68,12 @@ impl ProtocolReuseBoundary {
                 .is_some_and(|s| !s.items.is_empty())
             {
                 stable_end = stable_end.min(group_start);
+                // An empty, retired carrier contributes only the renderer's
+                // public omission notice and the original call. Its former
+                // opaque bytes are no longer in the request.
+                if !public_replay(index) {
+                    rendered_end = rendered_end.min(group_start);
+                }
             }
             match message.role {
                 ModelRole::Assistant => {
@@ -100,13 +112,16 @@ impl ProtocolReuseBoundary {
         let prefix_digest =
             serialized_digest(&(static_end, protocol_end, stable_end, prefix, &request.tools))
                 .ok()?;
-        Some(Self {
-            version: 1,
-            static_end,
-            protocol_end,
-            stable_end,
-            prefix_digest,
-        })
+        Some((
+            Self {
+                version: 1,
+                static_end,
+                protocol_end,
+                stable_end,
+                prefix_digest,
+            },
+            rendered_end,
+        ))
     }
 }
 
@@ -153,12 +168,26 @@ impl PromptReuseBoundary {
 
 impl ModelRequest {
     pub fn protocol_reuse_boundary(&self) -> Option<ProtocolReuseBoundary> {
+        self.protocol_reuse_boundary_for_rendered(|_| false)
+            .map(|(proof, _)| proof)
+    }
+
+    /// The second boundary may include provider replay the adapter verified
+    /// contains only public text and calls from that message. Both boundaries
+    /// stop at complete exchanges and require the original request seal.
+    pub fn protocol_reuse_boundary_for_rendered(
+        &self,
+        public_replay: impl Fn(usize) -> bool,
+    ) -> Option<(ProtocolReuseBoundary, usize)> {
         let proof: ProtocolReuseBoundary =
             serde_json::from_value(self.metadata.get(PROTOCOL_KEY)?.clone()).ok()?;
-        (proof.version == 1
-            && ProtocolReuseBoundary::derive(self, proof.static_end, proof.protocol_end).as_ref()
-                == Some(&proof))
-        .then_some(proof)
+        let (expected, rendered_end) = ProtocolReuseBoundary::derive(
+            self,
+            proof.static_end,
+            proof.protocol_end,
+            public_replay,
+        )?;
+        (expected == proof).then_some((proof, rendered_end))
     }
 
     pub(crate) fn bind_protocol_reuse_boundary(&mut self, static_end: usize, protocol_end: usize) {
@@ -170,7 +199,9 @@ impl ModelRequest {
         };
         metadata.remove(METADATA_KEY);
         metadata.remove(PROTOCOL_KEY);
-        if let Some(proof) = ProtocolReuseBoundary::derive(self, static_end, protocol_end) {
+        if let Some((proof, _)) =
+            ProtocolReuseBoundary::derive(self, static_end, protocol_end, |_| false)
+        {
             self.metadata[PROTOCOL_KEY] =
                 serde_json::to_value(proof).expect("fixed protocol proof");
         }

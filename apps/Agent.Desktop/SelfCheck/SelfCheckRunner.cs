@@ -124,6 +124,591 @@ internal static class SelfCheckRunner
 
         // 窄窗口：抽屉必须让位给对话区（否则 980 宽 + 470 抽屉时正文只剩 186）。
         var narrow = new MainWindowViewModel(new QueuedUiDispatcher());
+        // 上下文用量 chip：环形虚线按比例、文案带百分比；无计量时不显示。
+        var chipVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var hidden = !chipVm.HasContextPercent;
+        chipVm.ApplyModelIdentity("m", 1000);
+        chipVm.ApplyModelUsageForTests(520, 10, 0);
+        var trend = chipVm.CacheTrendText;
+        chipVm.ApplyModelUsageForTests(10, 5, 0, "maintenance");
+        chipVm.ApplyModelUsageForTests(3, 1, 0, "evidence_review");
+        var chipText = chipVm.ContextPercentText;
+        var chipGeom = chipVm.ContextRingGeometry;
+        var shown = chipVm.HasContextPercent;
+        var usageReported = !chipVm.ContextUsageText.Contains("未报告", StringComparison.Ordinal);
+        var mainTrend = chipVm.CacheTrendText;
+        chipVm.ApplyCompactionRowForTests("rolling_fold", 3, 100, 20, "observed", null);
+        await chipVm.DisconnectAsync().ConfigureAwait(false);
+        var cleared = !chipVm.HasContextPercent && !chipVm.HasCompactions && chipVm.VisibleCompactions.Count == 0
+            && !chipVm.CacheTrendText.Contains("最近", StringComparison.Ordinal);
+        ReleaseViewModel(chipVm);
+        report.Expect(
+            "上下文chip-环形与百分比",
+            hidden && shown
+            && chipText == "上下文已用 52%"
+            && chipGeom is Avalonia.Media.PathGeometry { Figures.Count: 1 }
+            && usageReported && trend == mainTrend && cleared,
+            "主模型计量驱动圆环和缓存趋势，断开后清理压缩与用量",
+            $"隐藏={hidden}，文案=\"{chipText}\"，几何={chipGeom.GetType().Name}，断开后清理={cleared}");
+
+        // 维护车道：契约没有显式布尔，用超时配置做代理判断并如实标注。
+        var laneVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var laneUnknown = laneVm.MaintenanceLaneText;
+        laneVm.ApplyMaintenanceBudget(4, 2000, null);
+        var laneOff = laneVm.MaintenanceLaneText;
+        var laneOffFlag = !laneVm.IsMaintenanceLaneLikelyOn;
+        laneVm.ApplyMaintenanceBudget(4, 2000, 30);
+        var laneOn = laneVm.MaintenanceLaneText;
+        var laneOnFlag = laneVm.IsMaintenanceLaneLikelyOn;
+        ReleaseViewModel(laneVm);
+        report.Expect(
+            "维护车道-代理判断",
+            laneUnknown.Contains("未报告", StringComparison.Ordinal)
+            && laneOffFlag && laneOff.Contains("未启用", StringComparison.Ordinal)
+            && laneOff.Contains("代理判断", StringComparison.Ordinal)
+            && laneOff.Contains("不是「0 次压缩」", StringComparison.Ordinal)
+            && laneOnFlag && laneOn.Contains("已启用", StringComparison.Ordinal)
+            && laneOn.Contains("30s", StringComparison.Ordinal),
+            "没有超时配置时代理判断为未启用并说明不是 0 次；有配置时为已启用",
+            $"未知=\"{laneUnknown}\"，关=\"{laneOff}\"，开=\"{laneOn}\"");
+
+        // 折叠 + 空态分支 + 时间戳。
+        var collapseVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        collapseVm.ApplyMaintenanceBudget(4, 2000, 30);
+        var laneOnEmpty = collapseVm.CompactionEmptyText;
+        collapseVm.ApplyMaintenanceBudget(4, 2000, null);
+        var laneOffEmpty = collapseVm.CompactionEmptyText;
+        for (var i = 0; i < 5; i++)
+        {
+            collapseVm.ApplyCompactionRowForTests("rolling_fold", 3, 100, 20, "observed", null);
+        }
+        var collapsed = collapseVm.VisibleCompactions.Count;
+        var overflow = collapseVm.HasCompactionOverflow;
+        var toggleText = collapseVm.CompactionToggleText;
+        collapseVm.ToggleCompactionExpanded();
+        var expanded = collapseVm.VisibleCompactions.Count;
+        var collapseText = collapseVm.CompactionToggleText;
+        var arrived = collapseVm.Compactions[0].ArrivedAt;
+        ReleaseViewModel(collapseVm);
+        report.Expect(
+            "压缩折叠与空态",
+            laneOnEmpty.Contains("维护车道已启用", StringComparison.Ordinal)
+            && laneOffEmpty.Contains("压缩不会发生", StringComparison.Ordinal)
+            && collapsed == 3 && overflow && toggleText.Contains("展开全部 5 条", StringComparison.Ordinal)
+            && expanded == 5 && collapseText == "收起"
+            && arrived.Length == 8 && arrived.Contains(':', StringComparison.Ordinal),
+            "空态按车道状态分支；折叠显示最近 3 条、可展开全部；条目带本机到达时刻",
+            $"车道开=\"{laneOnEmpty}\"，车道关=\"{laneOffEmpty}\"，折叠={collapsed}，展开={expanded}，时刻=\"{arrived}\"");
+
+        // 压缩条目列表：unknown 不计入合计（未知成本不能当 0）。
+        var rowsVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var emptyTotal = rowsVm.CompactionTotalText;
+        var emptyFlag = !rowsVm.HasCompactions;
+        rowsVm.ApplyCompactionRowForTests("rolling_fold", 12, 1240, 180, "observed", 900);
+        rowsVm.ApplyCompactionRowForTests("episode_rotation", 8, 860, 120, "estimated", null);
+        rowsVm.ApplyCompactionRowForTests("task_completed", 5, 420, 90, "unknown", null);
+        var total = rowsVm.CompactionTotalText;
+        var firstRow = rowsVm.Compactions[0];
+        var thirdRow = rowsVm.Compactions[2];
+        var flagged = rowsVm.HasCompactions;
+        ReleaseViewModel(rowsVm);
+        report.Expect(
+            "压缩列表-身份与合计",
+            emptyFlag && emptyTotal.Contains("还没有压缩条目", StringComparison.Ordinal)
+            && flagged
+            && firstRow.ReasonText == "滚动折叠" && firstRow.IdentityText == "实测"
+            && firstRow.CachedText == "缓存读 900"
+            && thirdRow.IdentityText == "未知" && thirdRow.IsUnknown
+            && thirdRow.CachedText.Contains("未报告", StringComparison.Ordinal)
+            && total.Contains("3 条", StringComparison.Ordinal)
+            && total.Contains("2100 → 300 token", StringComparison.Ordinal)
+            && total.Contains("1 条身份未知，未计入合计", StringComparison.Ordinal),
+            "空态说明；每行有原因/身份/缓存；合计排除 unknown 并单独说明",
+            $"空=\"{emptyTotal}\"，合计=\"{total}\"，首行={firstRow.ReasonText}/{firstRow.IdentityText}/{firstRow.CachedText}");
+
+        // 维护报告：trigger 中文化 + 推迟/预算/截断分开表达。
+        var maintVm2 = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noReport = maintVm2.MaintenanceReportText;
+        maintVm2.ApplyMaintenanceReportForTests("after_tool", 3, 5, 2, 1, 6, true, 12);
+        var reportText = maintVm2.MaintenanceReportText;
+        ReleaseViewModel(maintVm2);
+        report.Expect(
+            "维护报告-触发与推迟",
+            noReport.Contains("还没有收到", StringComparison.Ordinal)
+            && reportText.Contains("维护报告（工具后）", StringComparison.Ordinal)
+            && reportText.Contains("晋升 3 · 冷却 5 · 归档 2 · 语义终结 1", StringComparison.Ordinal)
+            && reportText.Contains("转移记录已省略 12 行", StringComparison.Ordinal)
+            && reportText.Contains("剩余 6 项推迟", StringComparison.Ordinal)
+            && reportText.Contains("压缩预算已耗尽", StringComparison.Ordinal),
+            "无报告时如实说明；有报告时给出触发、四项计数、截断、推迟与预算",
+            $"无=\"{noReport}\"，有=\"{reportText}\"");
+
+        // 压缩记录：没有事件时如实未报告；收到事件后给次数与折算。
+        var compactionVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noCompaction = compactionVm.CompactionVisibilityText;
+        compactionVm.ApplyCompactionForTests(1200, 300, 12, "threshold");
+        var oneCompaction = compactionVm.CompactionVisibilityText;
+        compactionVm.ApplyCompactionForTests(800, 200, 5, "maintenance");
+        var twoCompactions = compactionVm.CompactionVisibilityText;
+        ReleaseViewModel(compactionVm);
+        report.Expect(
+            "压缩记录-次数与折算",
+            noCompaction.Contains("宿主未报告", StringComparison.Ordinal)
+            && oneCompaction.Contains("累计 1 次（本轮 1 次）", StringComparison.Ordinal)
+            && oneCompaction.Contains("12 项 · 1200 → 300 token（threshold）", StringComparison.Ordinal)
+            && twoCompactions.Contains("累计 2 次（本轮 2 次）", StringComparison.Ordinal)
+            && twoCompactions.Contains("5 项 · 800 → 200 token（maintenance）", StringComparison.Ordinal),
+            "无事件时「未报告」；有事件时给出累计/本轮次数与最近一次折算",
+            $"无=\"{noCompaction}\"，一次=\"{oneCompaction}\"，两次=\"{twoCompactions}\"");
+
+        // 缓存趋势：按轮记录最近 8 轮命中率，超出丢最旧。
+        var trendVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var emptyTrend = trendVm.CacheTrendText;
+        trendVm.ApplyModelUsageForTests(100, 5, 40);
+        trendVm.ApplyModelUsageForTests(100, 5, 60);
+        trendVm.ApplyModelUsageForTests(100, 5, 80);
+        var threeRounds = trendVm.CacheTrendText;
+        for (var i = 0; i < 8; i++)
+        {
+            trendVm.ApplyModelUsageForTests(100, 5, 40);
+        }
+        var capped = trendVm.CacheTrendText;
+        ReleaseViewModel(trendVm);
+        report.Expect(
+            "缓存趋势-最近8轮",
+            emptyTrend.Contains("还没有", StringComparison.Ordinal)
+            && threeRounds.Contains("最近 3 轮", StringComparison.Ordinal)
+            && threeRounds.Contains("40% → 60% → 80%", StringComparison.Ordinal)
+            && capped.Contains("最近 8 轮", StringComparison.Ordinal),
+            "无记录时说明；按轮记录百分比；超过 8 轮只保留最近 8 轮",
+            $"空=\"{emptyTrend}\"，三轮=\"{threeRounds}\"，上限=\"{capped}\"");
+
+        // 维护预算与压缩可见性：预算来自配置，压缩事件按契约缺口如实说明。
+        var maintVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var beforeBudget = maintVm.MaintenanceText;
+        maintVm.ApplyMaintenanceBudget(4, null, 30);
+        var budgetText = maintVm.MaintenanceText;
+        var compactionText = maintVm.CompactionVisibilityText;
+        ReleaseViewModel(maintVm);
+        report.Expect(
+            "维护预算与压缩可见性",
+            beforeBudget.Contains("未报告", StringComparison.Ordinal)
+            && budgetText.Contains("每次最多 4 次调用", StringComparison.Ordinal)
+            && budgetText.Contains("不限", StringComparison.Ordinal)
+            && budgetText.Contains("超时 30s", StringComparison.Ordinal)
+            && compactionText.Contains("还没有收到压缩事件", StringComparison.Ordinal),
+            "未报告时如实说未报告；有配置时列出上限；压缩事件说明契约缺口",
+            $"默认=\"{beforeBudget}\"，预算=\"{budgetText}\"，压缩=\"{compactionText}\"");
+
+        // 有效吞吐：输出 token ÷（结束 − 首字）；缺观测时如实说未报告。
+        var rateVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noRate = rateVm.TurnThroughputText;
+        rateVm.SetTurnTimingForTests(1.2, 8.0);
+        rateVm.ApplyModelUsageForTests(1000, 100, 0);
+        var withRate = rateVm.TurnThroughputText;
+        ReleaseViewModel(rateVm);
+        report.Expect(
+            "吞吐-有效输出速率",
+            noRate.Contains("未报告", StringComparison.Ordinal)
+            && withRate.Contains("14.7 tok/s", StringComparison.Ordinal)
+            && withRate.Contains("6.80s", StringComparison.Ordinal),
+            "缺首字/结束时不显示数值；有观测时用 输出÷(结束−首字) 计算",
+            $"无观测=\"{noRate}\"，有观测=\"{withRate}\"");
+
+        // 上下文阈值：≥80% 才提示，且不声称会自动压缩。
+        var pressureVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        pressureVm.ApplyModelIdentity("m", 1000);
+        pressureVm.ApplyModelUsageForTests(500, 10, 0);
+        var calm = !pressureVm.IsContextNearLimit && pressureVm.ContextPressureText.Length == 0;
+        pressureVm.ApplyModelUsageForTests(850, 10, 0);
+        var near = pressureVm.IsContextNearLimit
+            && pressureVm.ContextPressureText.Contains("接近上下文窗口上限", StringComparison.Ordinal)
+            && pressureVm.ContextPressureText.Contains("不会自动压缩", StringComparison.Ordinal);
+        ReleaseViewModel(pressureVm);
+        report.Expect(
+            "上下文阈值-接近上限提示",
+            calm && near,
+            "50% 不提示；85% 提示接近上限并说明不会自动压缩",
+            $"50% 提示={!calm}，85% 提示={near}");
+
+        // 回合耗时与首字：本机三个时间点。
+        var timingVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noTurn = timingVm.TurnTimingText;
+        timingVm.SetTurnTimingForTests(1.2, 8.0);
+        var finished = timingVm.TurnTimingText;
+        ReleaseViewModel(timingVm);
+        report.Expect(
+            "回合耗时-首字与总计",
+            noTurn.Contains("还没有提交过回合", StringComparison.Ordinal)
+            && finished.Contains("首字 1.20s", StringComparison.Ordinal)
+            && finished.Contains("总计 8.0s", StringComparison.Ordinal),
+            "没有回合时说明未提交；有回合时给出首字与总计秒数",
+            $"无回合=\"{noTurn}\"，完成=\"{finished}\"");
+
+        // 缓存命中率：每轮与累计分开算；没有缓存读时不显示百分比。
+        var cacheVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        cacheVm.ApplyModelIdentity("m", 1000);
+        cacheVm.ApplyModelUsageForTests(100, 10, 0);
+        var noCacheText = cacheVm.ContextUsageText;
+        cacheVm.ApplyModelUsageForTests(250, 10, 100);
+        var oneRound = cacheVm.ContextUsageText;
+        cacheVm.ApplyModelUsageForTests(250, 10, 150);
+        var twoRounds = cacheVm.ContextUsageText;
+        ReleaseViewModel(cacheVm);
+        report.Expect(
+            "缓存命中率-每轮与累计",
+            !noCacheText.Contains("缓存命中", StringComparison.Ordinal)
+            && oneRound.Contains("缓存命中 本轮 40% · 累计 28.6%", StringComparison.Ordinal)
+            && twoRounds.Contains("缓存命中 本轮 60% · 累计 41.7%", StringComparison.Ordinal),
+            "无缓存读时不显示命中率；有则分别给出本轮与累计百分比",
+            $"无缓存=\"{noCacheText}\"，一轮=\"{oneRound}\"，两轮=\"{twoRounds}\"");
+
+        // 设置独立页开关。
+        var pageVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var closedByDefault = !pageVm.IsSettingsPageOpen;
+        pageVm.IsSettingsPageOpen = true;
+        var opened = pageVm.IsSettingsPageOpen;
+        pageVm.IsSettingsPageOpen = false;
+        var closedAgain = !pageVm.IsSettingsPageOpen;
+        ReleaseViewModel(pageVm);
+        report.Expect(
+            "设置独立页-开关",
+            closedByDefault && opened && closedAgain,
+            "默认关闭；可打开；可关闭",
+            $"默认关={closedByDefault}，打开={opened}，再关={closedAgain}");
+
+        // 变更页分栏：默认未选中，选中后右侧有内容。
+        var changesVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var noSelection = !changesVm.HasSelectedChange;
+        var splitRow = new ChangeRowViewModel { KindText = "修改 notes.md", Path = "notes.md" };
+        changesVm.SelectChangeForTests(splitRow);
+        var hasSelection = changesVm.HasSelectedChange && ReferenceEquals(changesVm.SelectedChange, splitRow);
+        ReleaseViewModel(changesVm);
+        report.Expect(
+            "变更页-左右分栏选中态",
+            noSelection && hasSelection,
+            "默认无选中（右侧显示提示）；选中后 SelectedChange 指向该行",
+            $"默认无选中={noSelection}，选中={hasSelection}");
+
+        // 设置页分段：常用 / 诊断。
+        var settingsVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var generalByDefault = settingsVm.IsGeneralPage && !settingsVm.IsDiagnosticsPage;
+        settingsVm.SettingsPageIndex = 1;
+        var diagnosticsOn = settingsVm.IsDiagnosticsPage && !settingsVm.IsGeneralPage;
+        settingsVm.SettingsPageIndex = 0;
+        var generalAgain = settingsVm.IsGeneralPage;
+        ReleaseViewModel(settingsVm);
+        report.Expect(
+            "设置页-常用与诊断分段",
+            generalByDefault && diagnosticsOn && generalAgain,
+            "默认常用；切到 1 只显示诊断；切回 0 恢复常用",
+            $"默认={generalByDefault}，诊断={diagnosticsOn}，切回={generalAgain}");
+
+        // 工件正文：按行拆开并给行号。
+        var artifactVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        artifactVm.SetArtifactBodyForTests("第一行\n第二行\n第三行");
+        var lineNumbers = artifactVm.ArtifactLines.Select(line => line.NumberText).ToArray();
+        var lineTexts = artifactVm.ArtifactLines.Select(line => line.Text).ToArray();
+        ReleaseViewModel(artifactVm);
+        report.Expect(
+            "工件页-行号与分页",
+            lineNumbers.SequenceEqual(new[] { "1", "2", "3" })
+            && lineTexts.SequenceEqual(new[] { "第一行", "第二行", "第三行" }),
+            "工件正文按行拆开，行号从 1 连续",
+            $"行号={string.Join(",", lineNumbers)}，文本={string.Join("|", lineTexts)}");
+
+        // diff 行：双行号 + 增删底色。
+        var addedLine = new DiffLineViewModel("+ 新的一行", "+", string.Empty, "104", StatusPalette.SuccessBright);
+        var removedLine = new DiffLineViewModel("- 旧的一行", "-", "103", string.Empty, StatusPalette.DangerSoft);
+        var contextLine = new DiffLineViewModel("不变", " ", "105", "106", StatusPalette.Muted);
+        bool IsDiffSurface(Avalonia.Media.IBrush a, Avalonia.Media.IBrush b)
+            => a is Avalonia.Media.ISolidColorBrush x && b is Avalonia.Media.ISolidColorBrush y && x.Color == y.Color;
+        report.Expect(
+            "diff行-双行号与增删底色",
+            addedLine.NewGutter == "104" && addedLine.OldGutter.Length == 0
+            && removedLine.OldGutter == "103" && removedLine.NewGutter.Length == 0
+            && IsDiffSurface(addedLine.BackgroundBrush, StatusPalette.DiffAddedSurface)
+            && IsDiffSurface(removedLine.BackgroundBrush, StatusPalette.DiffRemovedSurface)
+            && contextLine.BackgroundBrush is Avalonia.Media.ISolidColorBrush { Color.A: 0 },
+            "增行绿底、删行红底、上下文透明；老/新行号分开",
+            $"增行={addedLine.NewGutter}/{addedLine.BackgroundBrush}，删行={removedLine.OldGutter}/{removedLine.BackgroundBrush}");
+
+        // 输入区与侧栏：权限文案「逐次确认」、宿主连接态。
+        var chromeVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var originalPermission = chromeVm.PermissionMode;
+        chromeVm.PermissionMode = 0;
+        var permissionIdle = chromeVm.PermissionModeText;
+        // 自检会落盘偏好：跑完恢复，别改用户设置。
+        chromeVm.PermissionMode = originalPermission;
+        chromeVm.SetConnectedForTests(true);
+        var hostConnected = chromeVm.HostStateText;
+        chromeVm.SetConnectedForTests(false);
+        var hostDisconnected = chromeVm.HostStateText;
+        ReleaseViewModel(chromeVm);
+        report.Expect(
+            "输入区与侧栏-权限文案与宿主连接态",
+            permissionIdle == "逐次确认"
+            && hostConnected == "本地宿主已连接"
+            && hostDisconnected == "本地宿主未连接",
+            "默认权限文案「逐次确认」；侧栏连接态随 IsConnected 变化",
+            $"权限=\"{permissionIdle}\"，连接={hostConnected}，断开={hostDisconnected}");
+
+        // 审批卡标题：按工具类别问句，工具名单独一行。
+        string TitleOf(string call) => ApprovalItemViewModel.ForTitleTest(call).Title;
+        var titles = new[] { TitleOf("edit.patch"), TitleOf("shell.exec"), TitleOf("fs.read"), TitleOf("web.search"), TitleOf("unknown.tool") };
+        var toolLine = ApprovalItemViewModel.ForTitleTest("edit.patch").ToolLine;
+        report.Expect(
+            "审批卡-按类别问句标题",
+            titles[0] == "允许修改文件？"
+            && titles[1] == "允许执行命令？"
+            && titles[2] == "允许读取文件？"
+            && titles[3] == "允许联网获取？"
+            && titles[4] == "允许这次操作？"
+            && toolLine == "工具 edit.patch",
+            "edit/shell/read/web 各自出问句，未知工具用通用问句",
+            $"标题={string.Join(" | ", titles)}，工具行=\"{toolLine}\"");
+
+        // 消息卡「已应用」：只在宿主确认的入账事实下打勾。
+        var deliveryApplied = new UserMessageRow { Text = "目标" };
+        deliveryApplied.DeliveryText = "已应用";
+        var appliedGlyph = deliveryApplied.DeliveryGlyph;
+        var appliedBrush = deliveryApplied.DeliveryBrush;
+        deliveryApplied.DeliveryText = "已被模型本轮读取";
+        var readGlyph = deliveryApplied.DeliveryGlyph;
+        report.Expect(
+            "消息卡-已应用标记",
+            appliedGlyph == "✓"
+            && appliedBrush is Avalonia.Media.ISolidColorBrush appliedColor
+            && StatusPalette.SuccessBright is Avalonia.Media.ISolidColorBrush successColor
+            && appliedColor.Color == successColor.Color
+            && readGlyph.Length == 0,
+            "「已应用」显示勾号并用成功色；其它入账状态不打勾",
+            $"已应用=「{appliedGlyph}」，读取=「{readGlyph}」");
+
+        // 顶栏：面包屑 + 状态芯片（待审批优先于运行态徽标）
+        var headerVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        headerVm.ApplyWorkspaceForTests("D:\\agent-lab\\ui-v19\\workspace");
+        var crumb = headerVm.HeaderBreadcrumb;
+        var chipIdle = headerVm.HeaderStatusText;
+        var defaultBadge = headerVm.RunStateBadge;
+        headerVm.SetPendingApprovalCountForTests(2);
+        var chipPending = headerVm.HeaderStatusText;
+        ReleaseViewModel(headerVm);
+        report.Expect(
+            "顶栏-面包屑与状态芯片",
+            crumb.Contains("workspace", StringComparison.Ordinal)
+            && crumb.Contains("新对话", StringComparison.Ordinal)
+            && chipIdle == defaultBadge
+            && chipPending == "待审批 2",
+            "面包屑含工作区与会话；待审批时芯片显示「待审批 N」，否则用运行态徽标",
+            $"面包屑=\"{crumb}\"，空闲=\"{chipIdle}\"，待审批=\"{chipPending}\"");
+
+        // 窗口标题：Focus Agent ｜ 工作区 - 会话
+        var titleVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        titleVm.ApplyWorkspaceForTests("D:\\agent-lab\\ui-v19\\workspace");
+        var windowTitle = titleVm.WindowTitle;
+        ReleaseViewModel(titleVm);
+        report.Expect(
+            "窗口标题-工作区与会话",
+            windowTitle.StartsWith("Focus Agent ｜ ", StringComparison.Ordinal)
+            && windowTitle.Contains("workspace", StringComparison.Ordinal)
+            && windowTitle.EndsWith("- 新对话", StringComparison.Ordinal),
+            "标题为「Focus Agent ｜ 工作区 - 会话」",
+            $"标题=\"{windowTitle}\"");
+
+        // 模型徽标与上下文百分比：宿主没报就如实说未报告，报了才给分母。
+        var modelVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        var badgeUnreported = modelVm.ModelBadgeText;
+        var usageUnreported = modelVm.ContextUsageText;
+        modelVm.ApplyModelIdentity("demo-model", 1000);
+        var usageWindowOnly = modelVm.ContextUsageText;
+        modelVm.ApplyModelUsageForTests(250, 10, 0);
+        var badgeReported = modelVm.ModelBadgeText;
+        var usageWithWindow = modelVm.ContextUsageText;
+        modelVm.ApplyModelIdentity(null, 0);
+        var badgeCleared = modelVm.ModelBadgeText;
+        ReleaseViewModel(modelVm);
+        report.Expect(
+            "模型徽标与上下文百分比",
+            badgeUnreported == "模型：未报告"
+            && usageUnreported.Contains("未报告", StringComparison.Ordinal)
+            && usageWindowOnly.Contains("上下文窗口 1000", StringComparison.Ordinal)
+            && !usageWindowOnly.Contains("%", StringComparison.Ordinal)
+            && badgeReported == "demo-model"
+            && usageWithWindow.Contains("窗口 1000", StringComparison.Ordinal)
+            && usageWithWindow.Contains("25%", StringComparison.Ordinal)
+            && badgeCleared == "模型：未报告",
+            "未报告时说未报告；报告后显示模型名与「窗口/占比」；清空后回到未报告",
+            $"未报={badgeUnreported}，报={badgeReported}，用量=\"{usageWithWindow}\"，清空={badgeCleared}");
+
+        // 抽屉行笔刷也要能刷新：变更分组/变更行/上下文条目三类都要发出 PropertyChanged。
+        var drawerRaised = new List<string>();
+        var groupVm = new ChangeGroupViewModel { Path = "a", TotalDeltaBytes = 1 };
+        groupVm.PropertyChanged += (_, args) => drawerRaised.Add("group:" + (args.PropertyName ?? string.Empty));
+        var changeRow = new ChangeRowViewModel { DeltaText = "+1B" };
+        changeRow.PropertyChanged += (_, args) => drawerRaised.Add("change:" + (args.PropertyName ?? string.Empty));
+        var contextRow = new ContextItemRowViewModel { Id = "c1", FreshnessLabel = "本轮已发送" };
+        contextRow.PropertyChanged += (_, args) => drawerRaised.Add("context:" + (args.PropertyName ?? string.Empty));
+        groupVm.RefreshThemeBrushes();
+        changeRow.RefreshThemeBrushes();
+        contextRow.RefreshThemeBrushes();
+        var drawerBrushesOk = drawerRaised.Contains("group:DeltaBrush")
+            && drawerRaised.Contains("change:DeltaBrush")
+            && drawerRaised.Contains("context:FreshnessBrush");
+        report.Expect(
+            "抽屉行-笔刷可刷新",
+            drawerBrushesOk,
+            "变更分组、变更行、上下文条目都暴露 RefreshThemeBrushes 并发出通知",
+            $"通知={string.Join(",", drawerRaised)}");
+
+        // 引用可撤销：草稿未改动时恢复原文；改动后不许撤销（避免冲掉用户编辑）。
+        var undoVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        undoVm.GoalInput = "原稿";
+        undoVm.QuoteIntoDraft("被引用的内容");
+        var undoAvailable = undoVm.CanUndoQuote;
+        var undoOk = undoVm.UndoQuote();
+        var undoRestored = undoVm.GoalInput;
+        undoVm.QuoteIntoDraft("第二次引用");
+        undoVm.GoalInput += "（用户又改了）";
+        var undoAfterEdit = undoVm.CanUndoQuote;
+        var undoRefused = !undoVm.UndoQuote();
+        ReleaseViewModel(undoVm);
+        report.Expect(
+            "引用可撤销且不覆盖编辑",
+            undoAvailable && undoOk && undoRestored == "原稿" && !undoAfterEdit && undoRefused,
+            "插入后可撤销并恢复原稿；草稿被改动后不可撤销",
+            $"可撤销={undoAvailable}，撤销成功={undoOk}，恢复=\"{undoRestored}\"，改动后可撤销={undoAfterEdit}，拒绝={undoRefused}");
+
+        // 复制与引用共用同一转换：复制得到纯文本，且与 CopyableTextFor 一致。
+        var copyRow = new AssistantMessageRow { Text = "## 小标题\n\n**要点** 与 `code`" };
+        var copyPlain = copyRow.CopyText;
+        var copyViaHelper = new MainWindowViewModel(new QueuedUiDispatcher());
+        var copyHelperText = copyViaHelper.CopyableTextFor(copyRow);
+        ReleaseViewModel(copyViaHelper);
+        var quoteFromSame = MainWindowViewModel.BuildQuoteSummary(copyRow.Text);
+        report.Expect(
+            "复制与引用共用纯文本",
+            copyPlain == copyHelperText
+            && !copyPlain.Contains("##", StringComparison.Ordinal)
+            && !copyPlain.Contains("**", StringComparison.Ordinal)
+            && !copyPlain.Contains("`", StringComparison.Ordinal)
+            && quoteFromSame.Length > 0
+            && !quoteFromSame.Contains("##", StringComparison.Ordinal)
+            && !quoteFromSame.Contains("**", StringComparison.Ordinal),
+            "复制按钮/快捷键/引用摘要都经 MarkdownPlainText，且彼此一致",
+            $"复制=\"{copyPlain.Replace("\n", "\\n")}\"，助手 API 一致={copyPlain == copyHelperText}，引用摘要=\"{quoteFromSame.Replace("\n", "\\n")}\"");
+
+        // Markdown → 纯文本：去掉标记符号，保留段落结构。
+        var md = "# 标题\n\n正文 **加粗** 与 `code`。\n\n- 第一项\n- 第二项\n\n```diff\n- 旧行\n+ 新行\n```\n\n[链接](https://example.com) 结束";
+        var plain = MarkdownPlainText.Convert(md);
+        var plainNoMarkers = !plain.Contains("#", StringComparison.Ordinal)
+            && !plain.Contains("**", StringComparison.Ordinal)
+            && !plain.Contains("```", StringComparison.Ordinal)
+            && !plain.Contains("](", StringComparison.Ordinal);
+        var plainKeepsStructure = plain.Contains("标题", StringComparison.Ordinal)
+            && plain.Contains("第一项", StringComparison.Ordinal)
+            && plain.Contains("旧行", StringComparison.Ordinal)
+            && plain.Contains("链接", StringComparison.Ordinal)
+            && plain.Contains("\n\n", StringComparison.Ordinal);
+        var plainSummary = MarkdownPlainText.Summarize(md, 12);
+        report.Expect(
+            "Markdown纯文本-去标记保结构",
+            plainNoMarkers && plainKeepsStructure
+            && plainSummary.Length <= 13 && plainSummary.EndsWith("…", StringComparison.Ordinal),
+            "去掉 #/**/```/链接语法，保留段落与列表换行；摘要按长度截断并加省略号",
+            $"纯文本=\"{plain.Replace("\n", "\\n")}\"，摘要=\"{plainSummary}\"");
+
+        // 主题切换后，行对象自己算的笔刷要能被刷新（否则颜色停在旧主题）。
+        var brushRow = new ToolCallRow { Name = "fs.read", Target = "notes.md" };
+        var brushNotice = new NoticeRow { Text = "提示" };
+        var brushRaised = new List<string>();
+        brushRow.PropertyChanged += (_, args) => brushRaised.Add(args.PropertyName ?? string.Empty);
+        brushNotice.PropertyChanged += (_, args) => brushRaised.Add("notice:" + (args.PropertyName ?? string.Empty));
+        brushRow.RefreshThemeBrushes();
+        brushNotice.RefreshThemeBrushes();
+        var hasBaseBrush = brushRaised.Contains(nameof(ToolCallRow.SearchBackground));
+        var hasStateBrush = brushRaised.Contains(nameof(ToolCallRow.StateBrush));
+        var hasNoticeBrush = brushRaised.Contains("notice:" + nameof(NoticeRow.TextBrush));
+        report.Expect(
+            "主题切换-行笔刷可刷新",
+            hasBaseBrush && hasStateBrush && hasNoticeBrush,
+            "行对象暴露 RefreshThemeBrushes，覆盖基类与派生类自己的笔刷",
+            $"基类={hasBaseBrush}，状态笔刷={hasStateBrush}，提示行笔刷={hasNoticeBrush}");
+
+        // 引用到草稿：压成一行、截断 120 字、保留原草稿，并说明"这是文本不是回复关系"。
+        var quoteVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        quoteVm.GoalInput = "原有草稿";
+        var quotedOk = quoteVm.QuoteIntoDraft("第一行\n第二行");
+        var quotedDraft = quoteVm.GoalInput;
+        var quotedNote = quoteVm.ComposerNote;
+        // Markdown 源文本引用：符号必须被去掉，段落必须保留。
+        quoteVm.GoalInput = string.Empty;
+        var markdownQuoted = quoteVm.QuoteIntoDraft("### 标题\n\n正文 **加粗** 与 `code`");
+        var markdownDraft = quoteVm.GoalInput;
+        var longSummary = MainWindowViewModel.BuildQuoteSummary(new string('字', 400));
+        var emptyQuote = quoteVm.QuoteIntoDraft("   ");
+        ReleaseViewModel(quoteVm);
+        report.Expect(
+            "引用到草稿-纯文本与段落",
+            quotedOk
+            && quotedDraft.StartsWith("> 第一行\n> 第二行\n\n", StringComparison.Ordinal)
+            && quotedDraft.Contains("原有草稿", StringComparison.Ordinal)
+            && quotedNote.Contains("不是结构化回复关系", StringComparison.Ordinal)
+            && markdownQuoted
+            && !markdownDraft.Contains("###", StringComparison.Ordinal)
+            && !markdownDraft.Contains("**", StringComparison.Ordinal)
+            && !markdownDraft.Contains("`", StringComparison.Ordinal)
+            && markdownDraft.Contains("> 标题", StringComparison.Ordinal)
+            && markdownDraft.Contains("> 正文 加粗 与 code", StringComparison.Ordinal)
+            && longSummary.Length <= 241 && longSummary.EndsWith("…", StringComparison.Ordinal)
+            && !emptyQuote,
+            "引用用纯文本（去 ###/**/`）、保留段落换行、超长截断、空文本不插入",
+            $"草稿=\"{quotedDraft.Replace("\n", "\\n")}\"，Markdown引用=\"{markdownDraft.Replace("\n", "\\n")}\"，摘要长度={longSummary.Length}");
+
+        // 当前命中要与其它命中**看得出区别**：更亮的背景 + 左侧 2px 边框。
+        var emphasisVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        emphasisVm.Transcript.Add(new AssistantMessageRow { Text = "notes 第一处" });
+        emphasisVm.Transcript.Add(new AssistantMessageRow { Text = "中间无关" });
+        emphasisVm.Transcript.Add(new AssistantMessageRow { Text = "notes 第二处" });
+        emphasisVm.OpenSearch();
+        emphasisVm.SearchQuery = "notes";
+        emphasisVm.NextSearchHit();
+        var currentRow = emphasisVm.Transcript[2];
+        var otherRow = emphasisVm.Transcript[0];
+        var backgroundsDiffer = !ReferenceEquals(currentRow.SearchBackground, otherRow.SearchBackground);
+        var borderThickness = currentRow.SearchBorderThickness.Left;
+        var statusAfterNext = emphasisVm.SearchStatusText;
+        // 关闭搜索会清标志位：先把结论取出来再关。
+        var currentIsCurrent = currentRow.IsCurrentSearchHit;
+        var otherIsCurrent = otherRow.IsCurrentSearchHit;
+        emphasisVm.CloseSearch();
+        ReleaseViewModel(emphasisVm);
+        report.Expect(
+            "搜索-当前命中与其它命中可区分",
+            currentIsCurrent && !otherIsCurrent
+            && backgroundsDiffer && borderThickness == 2 && statusAfterNext == "2/2",
+            "当前命中底色不同、左侧 2px 边框；其它命中只有暗色底",
+            $"当前={currentIsCurrent}，其它={otherIsCurrent}，底色不同={backgroundsDiffer}，边框={borderThickness}，状态={statusAfterNext}");
+
+        // 会话内搜索：命中行标记、状态计数、无匹配文案（已有能力，用断言锁住）。
+        var searchVm = new MainWindowViewModel(new QueuedUiDispatcher());
+        searchVm.Transcript.Add(new AssistantMessageRow { Text = "notes.md 第 2 行已修改" });
+        searchVm.Transcript.Add(new AssistantMessageRow { Text = "无关内容" });
+        searchVm.OpenSearch();
+        searchVm.SearchQuery = "notes";
+        var searchHitCount = searchVm.Transcript.Count(row => row.IsSearchHit);
+        var searchStatus = searchVm.SearchStatusText;
+        searchVm.SearchQuery = "zzz-not-found";
+        var searchEmpty = searchVm.SearchStatusText;
+        searchVm.CloseSearch();
+        var searchClosed = !searchVm.IsSearchOpen && searchVm.SearchQuery.Length == 0;
+        ReleaseViewModel(searchVm);
+        report.Expect(
+            "会话内搜索-命中与计数",
+            searchHitCount == 1 && searchStatus == "1/1" && searchEmpty == "无匹配" && searchClosed,
+            "命中行标记、状态 1/1、无匹配提示、关闭清空",
+            $"命中={searchHitCount}，状态=\"{searchStatus}\"，空=\"{searchEmpty}\"，关闭={searchClosed}");
+
         // 选中行复制的文本：各类行取各自正文，未知行给空串（不编造）。
         var copyVm2 = new MainWindowViewModel(new QueuedUiDispatcher());
         var userRowCopy = new UserMessageRow { Text = "用户正文" };

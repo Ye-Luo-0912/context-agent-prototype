@@ -37,6 +37,53 @@ fn service_program() -> String {
 }
 
 #[tokio::test]
+async fn query_sized_foreground_crosses_the_service_boundary() {
+    let engine = connect().await;
+    let path = "sample.txt";
+    let content = "a".repeat(10_000);
+    engine
+        .ingest(ContextIngress::FocusChanged {
+            focus: agent_contracts::FocusState::for_task(
+                agent_contracts::TaskId::new(),
+                "inspect sample.txt",
+            ),
+        })
+        .await
+        .unwrap();
+    engine.ingest(ContextIngress::ToolObservation {
+        output: ToolOutput {
+            call_id: "sample-read".into(), tool_name: "fs.read".into(), ok: true,
+            summary: "read".into(), model_content: content.clone(), artifact_ref: None,
+            metadata: json!({"path":path,"revision":"r1","start_line":1,"end_line":1,"covers_file":true}),
+        },
+        facts: None, scope_id: None,
+    }).await.unwrap();
+    for (limit, expected) in [
+        (None, 10_000),
+        (Some(agent_contracts::MAX_FOREGROUND_TOKENS), 8192),
+    ] {
+        let frame = engine
+            .materialize(ContextQuery {
+                current_input: "inspect sample.txt".into(),
+                budget_tokens: 2500,
+                hints: ContextHints {
+                    foreground_resources: vec![agent_contracts::ResourceKey {
+                        path: path.into(),
+                        revision: Some("r1".into()),
+                    }],
+                    foreground_token_limit: limit,
+                    ..Default::default()
+                },
+            })
+            .await
+            .unwrap();
+        assert_eq!(frame.foreground.len(), 1);
+        assert_eq!(frame.foreground[0].content, content[..expected]);
+        assert_eq!(frame.foreground[0].partial_body, expected < content.len());
+    }
+}
+
+#[tokio::test]
 async fn invalid_frame_bound_is_rejected_before_spawning_the_service() {
     let error = ContextServiceAdapter::connect(&ContextServiceConfig {
         max_frame_bytes: 1,

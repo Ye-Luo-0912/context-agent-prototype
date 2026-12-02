@@ -59,6 +59,7 @@ public sealed partial class MainWindowViewModel
         ExitReplayOnly();
         _activeAssistantRow = null;
         _activeToolRow = null;
+        CloseUnconfirmedVerificationRows();
         _activeToolGroup = null;
         Transcript.Clear();
         GoalInput = string.Empty;
@@ -177,6 +178,7 @@ public sealed partial class MainWindowViewModel
         }
         FlushTranscriptSave();
         _activeToolGroup = null;
+        CloseUnconfirmedVerificationRows();
         Transcript.Clear();
         _activeAssistantRow = null;
         _activeToolRow = null;
@@ -375,7 +377,7 @@ public sealed partial class MainWindowViewModel
     internal string CopyableTextFor(object? row) => row switch
     {
         UserMessageRow user => user.Text,
-        AssistantMessageRow assistant => assistant.Text,
+        AssistantMessageRow assistant => assistant.CopyText,
         NoticeRow notice => notice.Text,
         ToolCallRow tool => tool.CopyText,
         ToolGroupRow group => string.Join("\n",
@@ -676,6 +678,7 @@ public sealed partial class MainWindowViewModel
         _focusGoal = focusGoal;
         RaiseCurrentTask();
         _activeToolGroup = null;
+        CloseUnconfirmedVerificationRows();
         Transcript.Clear();
         _activeAssistantRow = null;
         _activeToolRow = null;
@@ -892,7 +895,10 @@ public sealed partial class MainWindowViewModel
     {
         if (_activeAssistantRow is null)
         {
-            _activeAssistantRow = new AssistantMessageRow();
+            // 首个 assistant 行创建 = 首个增量到达（本机观测的首字时刻）。
+        _firstTokenAt ??= DateTime.UtcNow;
+        Raise(nameof(TurnTimingText));
+        _activeAssistantRow = new AssistantMessageRow();
             AddTranscriptRow(_activeAssistantRow);
             Raise(nameof(HasTranscript));
         Raise(nameof(ShowEmptyState));
@@ -927,7 +933,7 @@ public sealed partial class MainWindowViewModel
     }
 
 
-    private void OpenToolRow(string name, string target)
+    private (ToolCallRow Row, ToolGroupRow Group) OpenToolRow(string name, string target, bool awaitingVerification = false)
     {
         CloseAssistantRow();
         var callName = name.Length == 0 ? "tool" : name;
@@ -945,11 +951,16 @@ public sealed partial class MainWindowViewModel
         {
             Name = callName,
             Target = target,
+            State = awaitingVerification ? "待确认调度" : "运行中",
         };
         group.Children.Add(row);
         group.Refresh();
-        _activeToolRow = row;
+        if (!awaitingVerification)
+        {
+            _activeToolRow = row;
+        }
         AfterTranscriptAppend();
+        return (row, group);
     }
 
 
@@ -1051,6 +1062,7 @@ public sealed partial class MainWindowViewModel
 
     private void FlushTurnChanges()
     {
+        CloseUnconfirmedVerificationRows();
         if (_turnStartedAt is not { } turnStartedAt)
         {
             return;

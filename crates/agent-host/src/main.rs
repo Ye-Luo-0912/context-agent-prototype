@@ -639,6 +639,13 @@ async fn real_main(args: Args, settings: Option<Settings>) -> anyhow::Result<()>
         maintenance_timeout_secs,
         provider_profile_digest,
         prompt_cache_mode,
+        // 模型身份与窗口上限：只从 provider profile 取，Mock 模式留空（不猜）。
+        model_id: provider_profile
+            .as_ref()
+            .map(|profile| profile.model.clone()),
+        model_context_window: provider_profile
+            .as_ref()
+            .map(|profile| u64::try_from(profile.context_window).unwrap_or(u64::MAX)),
         read_only: args.read_only,
     };
 
@@ -676,6 +683,8 @@ async fn serve_operator_session(args: &Args, settings: Settings) -> anyhow::Resu
         runtime: composed,
         provider_profile_digest,
         prompt_cache_mode,
+        model_id,
+        model_context_window,
         ..
     } = compose_operator_session(&settings, approval, Some(&plan), system_policy).await?;
     let _events = composed.subscribe();
@@ -699,6 +708,9 @@ async fn serve_operator_session(args: &Args, settings: Settings) -> anyhow::Resu
         maintenance_timeout_secs: agent_compose::maintenance_timeout_secs_from_env()?,
         provider_profile_digest,
         prompt_cache_mode,
+        // 模型身份与窗口上限来自组合根（Mock 为 None，不猜）。
+        model_id,
+        model_context_window,
         read_only: args.read_only,
     };
     let endpoint = named_session_endpoint(args, &session);

@@ -378,26 +378,14 @@ pub(crate) fn observe_response(
         "prompt_cache_hit_tokens",
         &mut invalid,
     );
-    let cache_read_input_tokens = match (standard_hit, compatible_hit) {
-        (Some(a), Some(b)) if a != b => {
-            invalid.push("conflicting_cache_read_tokens");
-            None
-        }
-        (a, b) => a.or(b),
-    };
-    let cache_read_input_tokens = if protocol != "responses"
-        && crate::sse::ambiguous_chat_cache_read(
-            cache_read_input_tokens,
-            [
-                usage.get("cache_read_input_tokens"),
-                usage.get("cached_tokens"),
-            ],
-        ) {
-        invalid.push("ambiguous_chat_cache_read_aliases");
-        None
-    } else {
-        cache_read_input_tokens
-    };
+    let input_tokens = count(usage.get(input), input, &mut invalid);
+    let cache_read =
+        crate::sse::observe_cache_read_value(usage, input_tokens, protocol == "responses");
+    if matches!((standard_hit, compatible_hit), (Some(a), Some(b)) if a != b) {
+        invalid.push("conflicting_cache_read_tokens");
+    } else if cache_read.invalid {
+        invalid.push("invalid_cache_read_aliases");
+    }
     observer.on_response(WireResponseObservation {
         protocol,
         event,
@@ -410,9 +398,9 @@ pub(crate) fn observe_response(
             "system_fingerprint",
             &mut invalid,
         ),
-        input_tokens: count(usage.get(input), input, &mut invalid),
+        input_tokens,
         output_tokens: count(usage.get(output), output, &mut invalid),
-        cache_read_input_tokens,
+        cache_read_input_tokens: cache_read.tokens.filter(|_| !cache_read.invalid),
         cache_write_input_tokens: count(
             usage[details].get("cache_write_tokens"),
             "cache_write_tokens",

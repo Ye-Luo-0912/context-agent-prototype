@@ -89,6 +89,13 @@ pub type ProjectMemoryPreparer = Box<
         > + Send,
 >;
 
+/// A trusted source check for an admitted verification call. Core runs it
+/// after approval and before reserving an effect or starting the operation.
+pub type VerificationPrelaunchCheck =
+    Box<dyn FnOnce() -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send>> + Send>;
+
+pub const VERIFICATION_PRELAUNCH_UNCONFIRMED: &str = "core.verification_prelaunch_unconfirmed";
+
 /// A request to release a prepared effect without applying it.
 ///
 /// Rollback is cleanup, so Core always attempts it even when request identity
@@ -514,6 +521,15 @@ pub trait CorePort: Send + Sync {
         surface: &ToolSurfaceSnapshot,
     ) -> CoreToolExecution;
 
+    async fn execute_published_checked_verification(
+        &self,
+        permit: PublishedToolPermit,
+        call: ToolCall,
+        cancel: CancellationToken,
+        surface: &ToolSurfaceSnapshot,
+        check: VerificationPrelaunchCheck,
+    ) -> CoreToolExecution;
+
     async fn execute_published_project_memory_write(
         &self,
         permit: PublishedToolPermit,
@@ -679,7 +695,27 @@ impl CorePort for CoreAuthority {
         cancel: CancellationToken,
         surface: &ToolSurfaceSnapshot,
     ) -> CoreToolExecution {
-        CoreAuthority::execute_published_tool(self, permit, call, cancel, surface, None).await
+        CoreAuthority::execute_published_tool(self, permit, call, cancel, surface, None, None).await
+    }
+
+    async fn execute_published_checked_verification(
+        &self,
+        permit: PublishedToolPermit,
+        call: ToolCall,
+        cancel: CancellationToken,
+        surface: &ToolSurfaceSnapshot,
+        check: VerificationPrelaunchCheck,
+    ) -> CoreToolExecution {
+        CoreAuthority::execute_published_tool(
+            self,
+            permit,
+            call,
+            cancel,
+            surface,
+            None,
+            Some(check),
+        )
+        .await
     }
 
     async fn execute_published_project_memory_write(
@@ -690,8 +726,16 @@ impl CorePort for CoreAuthority {
         surface: &ToolSurfaceSnapshot,
         prepare: ProjectMemoryPreparer,
     ) -> CoreToolExecution {
-        CoreAuthority::execute_published_tool(self, permit, call, cancel, surface, Some(prepare))
-            .await
+        CoreAuthority::execute_published_tool(
+            self,
+            permit,
+            call,
+            cancel,
+            surface,
+            Some(prepare),
+            None,
+        )
+        .await
     }
 
     fn query_operation(&self, operation_id: OperationId) -> OperationQueryResult {
@@ -1395,6 +1439,11 @@ mod tests {
 
         async fn execute(&self, request: ToolExecutionRequest) -> AgentResult<ToolOutcome> {
             self.executions.fetch_add(1, Ordering::SeqCst);
+            let metadata = if request.call.name == "verify.run" {
+                serde_json::json!({"code": VERIFICATION_PRELAUNCH_UNCONFIRMED, "executed": false})
+            } else {
+                serde_json::Value::Null
+            };
             Ok(ToolOutcome::Value(ToolOutput {
                 call_id: request.call.id,
                 tool_name: request.call.name,
@@ -1402,7 +1451,7 @@ mod tests {
                 summary: "executed".into(),
                 model_content: "executed".into(),
                 artifact_ref: None,
-                metadata: serde_json::Value::Null,
+                metadata,
             }))
         }
     }
@@ -1446,6 +1495,153 @@ mod tests {
             .expect("fresh test operation publication must succeed");
         port.execute_published_tool(permit, call, cancel, surface)
             .await
+    }
+
+    async fn admitted_verification(
+        approval: Arc<dyn ApprovalGate>,
+    ) -> (
+        Arc<dyn CorePort>,
+        Arc<AtomicUsize>,
+        ToolOperationIdentity,
+        PublishedToolPermit,
+        ToolCall,
+        ToolSurfaceSnapshot,
+    ) {
+        let launches = Arc::new(AtomicUsize::new(0));
+        let tools = Arc::new(CountingTools {
+            executions: launches.clone(),
+        });
+        let mut spec = tools.specs().pop().unwrap();
+        spec.name = "verify.run".into();
+        spec.risk = agent_contracts::ToolRisk::ProcessExecution;
+        let surface = ToolSurfaceSnapshot {
+            specs: vec![spec],
+            ..Default::default()
+        };
+        let port = build_core_port(
+            CoreAuthorityConfig::default(),
+            Arc::new(StubContext),
+            tools,
+            approval,
+            None,
+        );
+        let call = ToolCall {
+            id: "dependent".into(),
+            name: "verify.run".into(),
+            arguments: serde_json::json!({"recipe_id": "dependent"}),
+        };
+        let epoch = port.current_authority_epoch();
+        let identity = operation_identity(&*port, &call, OperationId::new(), epoch);
+        let ToolOperationAdmission::Accepted { permit, .. } = port
+            .admit_tool_operation(identity.clone(), &call, epoch)
+            .unwrap()
+        else {
+            panic!("fresh verification must be admitted");
+        };
+        let permit = port.publish_tool_operation(permit, &call).await.unwrap();
+        (port, launches, identity, permit, call, surface)
+    }
+
+    #[tokio::test]
+    async fn unconfirmed_prelaunch_verification_refuses_without_reserving_an_effect() {
+        let (port, launches, identity, permit, call, surface) =
+            admitted_verification(Arc::new(Allow)).await;
+        let execution = port
+            .execute_published_checked_verification(
+                permit,
+                call,
+                CancellationToken::new(),
+                &surface,
+                Box::new(|| Box::pin(async { false })),
+            )
+            .await;
+        let ToolOutcome::Value(output) = execution.outcome else {
+            panic!("expected refusal")
+        };
+        assert_eq!(output.metadata["code"], VERIFICATION_PRELAUNCH_UNCONFIRMED);
+        assert_eq!(output.metadata["executed"], false);
+        assert!(execution.lease.is_none() && execution.effect_id.is_none());
+        assert!(!execution.value_completion_pending && execution.recovery_required.is_none());
+        assert_eq!(launches.load(Ordering::SeqCst), 0);
+        let OperationQueryResult::Found { snapshot } = port.query_operation(identity.operation_id)
+        else {
+            panic!("missing refused operation")
+        };
+        assert!(matches!(
+            snapshot.state,
+            OperationState::Terminal {
+                terminal: OperationTerminal::Refused { .. },
+                effect_id: None
+            }
+        ));
+    }
+
+    #[tokio::test]
+    async fn cancellation_during_verification_prelaunch_prevents_execution() {
+        let (port, launches, identity, permit, call, surface) =
+            admitted_verification(Arc::new(Allow)).await;
+        let entered = Arc::new(tokio::sync::Notify::new());
+        let release = Arc::new(tokio::sync::Notify::new());
+        let check: VerificationPrelaunchCheck = {
+            let entered = entered.clone();
+            let release = release.clone();
+            Box::new(move || {
+                Box::pin(async move {
+                    entered.notify_one();
+                    release.notified().await;
+                    true
+                })
+            })
+        };
+        let running = {
+            let port = port.clone();
+            tokio::spawn(async move {
+                port.execute_published_checked_verification(
+                    permit,
+                    call,
+                    CancellationToken::new(),
+                    &surface,
+                    check,
+                )
+                .await
+            })
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(2), entered.notified())
+            .await
+            .unwrap();
+        assert!(matches!(port.query_operation(identity.operation_id),
+            OperationQueryResult::Found { snapshot } if snapshot.state == OperationState::Accepted));
+        port.cancel_operation_and_advance(identity.clone(), identity.generation)
+            .unwrap();
+        release.notify_one();
+        let execution = running.await.unwrap();
+        assert!(execution.lease.is_none() && execution.recovery_required.is_none());
+        assert_eq!(launches.load(Ordering::SeqCst), 0);
+        assert!(matches!(port.query_operation(identity.operation_id),
+            OperationQueryResult::Found { snapshot } if matches!(snapshot.state,
+                OperationState::Terminal { terminal: OperationTerminal::CancelledBeforeCommit, effect_id: None })));
+    }
+
+    #[tokio::test]
+    async fn dispatched_verification_cannot_mint_the_prelaunch_refusal_code() {
+        let (port, launches, _, permit, call, surface) =
+            admitted_verification(Arc::new(Allow)).await;
+        let execution = port
+            .execute_published_checked_verification(
+                permit,
+                call,
+                CancellationToken::new(),
+                &surface,
+                Box::new(|| Box::pin(async { true })),
+            )
+            .await;
+        let ToolOutcome::Value(output) = execution.outcome else {
+            panic!("expected a dispatched value")
+        };
+        assert!(output.ok);
+        assert!(output.metadata.get("code").is_none());
+        assert!(execution.value_completion_pending);
+        assert_eq!(launches.load(Ordering::SeqCst), 1);
     }
 
     struct RecordingEffect {

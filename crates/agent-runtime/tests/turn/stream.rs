@@ -538,6 +538,7 @@ async fn cancel_and_late_completion_count_one_cost_exactly_once() {
                 let role_name = match role {
                     agent_contracts::ModelCallRole::Main => "main",
                     agent_contracts::ModelCallRole::Maintenance => "maintenance",
+                    agent_contracts::ModelCallRole::EvidenceReview => "evidence_review",
                 };
                 model_used_rows.push((input_tokens, output_tokens, identity, role_name));
             }

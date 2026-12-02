@@ -190,10 +190,16 @@ fn contains_as_path_token(haystack: &str, needle: &str) -> bool {
             .chars()
             .next_back()
             .is_none_or(is_path_token_boundary_char);
-        let after_ok = haystack[abs + needle.len()..]
+        let suffix = &haystack[abs + needle.len()..];
+        let after_ok = suffix
             .chars()
             .next()
-            .is_none_or(is_path_token_boundary_char);
+            .is_none_or(is_path_token_boundary_char)
+            || suffix.strip_prefix('.').is_some_and(|rest| {
+                // A single final period is common prose. A dotted filename
+                // or directory component still continues the path token.
+                rest.chars().next().is_none_or(char::is_whitespace)
+            });
         if before_ok && after_ok {
             return true;
         }
@@ -1016,6 +1022,15 @@ pub struct ContextQuery {
     pub hints: ContextHints,
 }
 
+impl ContextQuery {
+    /// Named files share the same working-set allocation as other evidence.
+    /// An older caller can only receive its smaller foreground envelope.
+    pub fn foreground_budget_tokens(&self) -> usize {
+        self.budget_tokens
+            .min(self.hints.foreground_token_limit.unwrap_or(usize::MAX))
+    }
+}
+
 /// Runtime knobs for one materialization. Kept open so later policy work can
 /// add per-request guidance without breaking the contract.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -1080,6 +1095,15 @@ pub struct ContextHints {
     /// without changing residency (no Warm→Resident, no Stored Admit).
     #[serde(default)]
     pub foreground_resources: Vec<ResourceKey>,
+    /// An optional caller bound for foreground bodies. Current hosts encode
+    /// None as null to use the query budget. Older hosts omit the field and
+    /// validate replies against the original 2,048-token envelope.
+    #[serde(default = "legacy_foreground_token_limit")]
+    pub foreground_token_limit: Option<usize>,
+}
+
+fn legacy_foreground_token_limit() -> Option<usize> {
+    Some(MAX_FOREGROUND_TOKENS)
 }
 
 pub const MAX_RECEIPT_PROJECTION_COSTS: usize = 64;
@@ -1405,7 +1429,7 @@ pub const MAX_VISIBLE_BODY_HINTS: usize = 16;
 /// Max file bodies in one CURRENT FOREGROUND EVIDENCE projection.
 pub const MAX_FOREGROUND_RESOURCES: usize = 2;
 
-/// Token cap for the combined foreground bodies of one model request.
+/// Foreground envelope understood by callers predating query-sized replies.
 pub const MAX_FOREGROUND_TOKENS: usize = 2048;
 
 /// Bounded prompt projection of a `TaskAnchor`. Raw refs and bodies stay
@@ -1709,6 +1733,13 @@ impl RecipeVerificationRole {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecipeCondition {
+    pub prerequisite: String,
+    pub on_pass: bool,
+    pub applies: Option<bool>,
+}
+
 /// A named check or the latest observed result for one host recipe.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RecipeVerificationView {
@@ -1719,6 +1750,8 @@ pub struct RecipeVerificationView {
     pub state: VerificationProgressState,
     #[serde(default, skip_serializing_if = "RecipeVerificationRole::is_unbound")]
     pub role: RecipeVerificationRole,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub condition: Option<RecipeCondition>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub current_exact_pass: bool,
 }
@@ -1733,9 +1766,15 @@ pub struct TaskVerificationView {
 
 impl TaskVerificationView {
     pub fn requested_recipes(&self) -> impl Iterator<Item = &RecipeVerificationView> {
-        self.recipes
-            .iter()
-            .filter(|row| row.role == RecipeVerificationRole::Requested)
+        self.recipes.iter().filter(|row| {
+            row.role == RecipeVerificationRole::Requested
+                || (row.role == RecipeVerificationRole::Conditional
+                    && row
+                        .condition
+                        .as_ref()
+                        .and_then(|condition| condition.applies)
+                        == Some(true))
+        })
     }
 
     pub fn has_deferred_recipe_scope(&self) -> bool {
@@ -2960,13 +2999,18 @@ impl MaterializedContext {
         Ok(())
     }
 
-    /// Complete materialization validation at the adapter trust boundary,
-    /// run before durable `ContextPrepared` publication or provider
-    /// execution. Counts, uniqueness, id ownership, semantic eligibility
-    /// and the final acknowledgement envelope are bound here so a hostile
-    /// or drifting adapter can never push an oversized or malformed frame
-    /// into the durable event stream and the consumption ack.
+    /// Validate a reply without an originating query, using the legacy
+    /// foreground envelope. Request-aware consumers use
+    /// [`Self::validate_materialization_for_budget`] before publication.
     pub fn validate_materialization(&self) -> AgentResult<()> {
+        self.validate_materialization_for_budget(MAX_FOREGROUND_TOKENS)
+    }
+
+    /// Validate against the budget actually offered by the caller. Small
+    /// requests still accept the legacy bounded preview: the final packer
+    /// can evict optional evidence returned by older adapters. This bound
+    /// validates a preview and never increases the provider send window.
+    pub fn validate_materialization_for_budget(&self, foreground_budget: usize) -> AgentResult<()> {
         self.validate_requirement_status()?;
         if self.items.len() > CONTEXT_CONSUMPTION_ACK_ITEM_CAP {
             return Err(AgentError::InvalidRequest(format!(
@@ -3066,10 +3110,10 @@ impl MaterializedContext {
             foreground_tokens =
                 foreground_tokens.saturating_add(crate::tokens::approx_tokens(&item.content));
         }
-        if foreground_tokens > MAX_FOREGROUND_TOKENS {
+        let envelope = foreground_budget.max(MAX_FOREGROUND_TOKENS);
+        if foreground_tokens > envelope {
             return Err(AgentError::InvalidRequest(format!(
-                "context materialization foreground bodies cost ~{foreground_tokens} tokens, above the {} cap",
-                MAX_FOREGROUND_TOKENS
+                "context materialization foreground bodies cost ~{foreground_tokens} tokens, above the {envelope} cap"
             )));
         }
 
@@ -3924,7 +3968,8 @@ pub trait ContextEngine: Send + Sync {
 
     /// Materialize the working set for one model request: score, budget-pack
     /// and expand the selection, returning structured items. The runtime
-    /// turns them into prompt text via its prompt assembler.
+    /// turns them into prompt text via its prompt assembler. Foreground
+    /// bodies spend the same allocation after required evidence is reserved.
     async fn materialize(&self, query: ContextQuery) -> AgentResult<MaterializedContext>;
 
     /// Commit the exact subset of a materialization preview that a successful
@@ -4587,6 +4632,24 @@ mod tests {
             "file.rs.bak is stale",
             "file.rs"
         ));
+        assert!(path_exactly_in_directive(
+            "Check src/file.rs.",
+            "src/file.rs"
+        ));
+        assert!(path_exactly_in_directive(
+            "Check file.rs. Then stop.",
+            "src/file.rs"
+        ));
+        for directive in [
+            "Check src/file.rs.bak.",
+            "Check file.rs../alt",
+            "Check file.rs./sub",
+        ] {
+            assert!(
+                !path_exactly_in_directive(directive, "src/file.rs"),
+                "{directive}"
+            );
+        }
     }
 
     #[test]
@@ -5116,6 +5179,32 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("foreground"), "{error}");
+        materialized
+            .validate_materialization_for_budget(MAX_FOREGROUND_TOKENS * 2)
+            .unwrap();
+        assert!(
+            materialized
+                .validate_materialization_for_budget(MAX_FOREGROUND_TOKENS * 2 - 1)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn query_sized_foreground_round_trips_and_older_requests_keep_the_legacy_envelope() {
+        let query = ContextQuery {
+            current_input: "inspect file".into(),
+            budget_tokens: 3003,
+            hints: Default::default(),
+        };
+        let mut wire = serde_json::to_value(&query).unwrap();
+        let current: ContextQuery = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(current.foreground_budget_tokens(), query.budget_tokens);
+        wire["hints"]
+            .as_object_mut()
+            .unwrap()
+            .remove("foreground_token_limit");
+        let old: ContextQuery = serde_json::from_value(wire).unwrap();
+        assert_eq!(old.foreground_budget_tokens(), MAX_FOREGROUND_TOKENS);
     }
 
     #[test]

@@ -500,33 +500,50 @@ impl Tool for VerificationRunTool {
                             && p.success == Some(false)
                             && !p.output_pending
                     });
-                let runner_evidence =
-                    matches!(recipe.id.as_str(), "python.unittest" | "cmake.ctest").then(|| {
-                        agent_contracts::SuiteEvidence::read(&recipe.id, &output.model_content)
-                    });
+                let requires_counts =
+                    agent_contracts::SuiteEvidence::requires_counts(&recipe.id, &recipe.revision);
+                let runner_evidence = requires_counts.then(|| {
+                    agent_contracts::SuiteEvidence::for_recipe(
+                        &recipe.id,
+                        &recipe.revision,
+                        &output.model_content,
+                    )
+                });
                 let reported_counts = runner_evidence
                     .as_ref()
                     .and_then(|evidence| evidence.reported_counts);
-                let no_executed_tests = reported_counts.is_some_and(|counts| counts.executed == 0);
-                let coverage_unconfirmed = reported_counts.is_none()
-                    && matches!(
-                        (recipe.id.as_str(), recipe.revision.as_str()),
-                        ("python.unittest", "python-unittest-v2")
-                            | ("cmake.ctest", "cmake-ctest-v2")
-                    );
+                let no_executed_tests = reported_counts
+                    .is_some_and(|counts| counts.executed == 0 && !counts.has_inconclusive());
+                let inconclusive = reported_counts.filter(|counts| counts.has_inconclusive());
+                let coverage_unconfirmed = reported_counts.is_none() && requires_counts;
                 let status = match (output.ok, no_executed_tests) {
                     (true, true) => "completed with no executed tests",
                     (false, true) => "failed with no executed tests",
                     (true, false) if coverage_unconfirmed => {
                         "completed with test coverage unconfirmed"
                     }
+                    (true, false) if inconclusive.is_some() => "completed with inconclusive tests",
                     (true, false) => "passed",
                     (false, false) => "failed",
                 };
                 output.summary = format!("verification {} {status}: {}", recipe.id, output.summary);
+                if let Some(counts) = inconclusive {
+                    output.model_content.insert_str(
+                        0,
+                        &format!(
+                            "Runner counts {counts}. TODO and cancelled statuses do not establish callback execution or an individual pass.\n"
+                        ),
+                    );
+                }
+                if source_digest.is_none() {
+                    output.model_content.insert_str(
+                        0,
+                        "The runner result is recorded. The source inputs could not be confirmed for current coverage.\n",
+                    );
+                }
                 if source_scope == VerificationSourceScope::CtestBuild && source_digest.is_some() {
                     output.model_content.push_str(
-                        "\nObserved source scope includes CTest build inputs and omits the runner's generated reports.",
+                        "\nCTest ran the existing build. The source digest checks the observed project and build inputs. Configure/build freshness relative to the current source was not verified.",
                     );
                 }
                 if output.ok && no_executed_tests {
@@ -1775,7 +1792,8 @@ print('offline-verification-ok')
                 Some(agent_contracts::SuiteCounts {
                     collected,
                     executed,
-                    skipped
+                    skipped,
+                    ..Default::default()
                 })
             );
         }

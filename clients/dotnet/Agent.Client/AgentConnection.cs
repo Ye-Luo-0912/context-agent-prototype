@@ -370,6 +370,18 @@ public sealed class AgentConnection : IAgentConnection, ITaskInputControl
         return response;
     }
 
+    public async Task<WorkTaskVerificationActionsResponse> TaskVerificationActionsAsync(
+        string taskId, CancellationToken cancellationToken = default)
+    {
+        var response = await SendAsync<WorkTaskDetailRequest, WorkTaskVerificationActionsResponse>(
+            Route.WorkTaskVerificationActionsRoute(), new WorkTaskDetailRequest { TaskId = taskId }, cancellationToken);
+        if (!string.Equals(response.TaskId, taskId, StringComparison.Ordinal))
+        {
+            throw new AgentContractViolationException("work.task_verification_actions_v1.task_id", "task mismatch");
+        }
+        return response;
+    }
+
     /// <summary>EXEC-8 (R2-09): read-only cold lookup of one completed
     /// task's outcome (hot window or durable journal). Zero model/tool side
     /// effects.</summary>

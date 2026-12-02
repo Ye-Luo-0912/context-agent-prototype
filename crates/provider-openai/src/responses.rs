@@ -284,7 +284,10 @@ impl ResponsesAccumulator {
         // a malformed counter fails typed instead of being dropped.
         validate_optional_u64(usage, "prompt_cache_hit_tokens", "Responses usage")?;
         validate_optional_u64(usage, "prompt_cache_miss_tokens", "Responses usage")?;
-        if let Some(details) = usage.get("input_tokens_details") {
+        if let Some(details) = usage
+            .get("input_tokens_details")
+            .filter(|details| !details.is_null())
+        {
             if !details.is_object() {
                 return Err(malformed_event(
                     "Responses input_tokens_details must be an object",
@@ -306,7 +309,8 @@ impl ResponsesAccumulator {
             .pointer("/input_tokens_details/cached_tokens")
             .and_then(Value::as_u64);
         let top_level_cached_tokens = usage.get("prompt_cache_hit_tokens").and_then(Value::as_u64);
-        let cached_input_tokens = details_cached_tokens.or(top_level_cached_tokens);
+        let input_tokens = usage.get("input_tokens").and_then(Value::as_u64);
+        let cache_read = crate::sse::observe_cache_read_value(usage, input_tokens, true);
         let cache_read_conflict = self
             .usage
             .as_ref()
@@ -322,9 +326,9 @@ impl ResponsesAccumulator {
             .as_ref()
             .is_some_and(|usage| usage.cache_accounting_invalid);
         self.usage = Some(ModelUsage {
-            input_tokens: usage.get("input_tokens").and_then(Value::as_u64),
+            input_tokens,
             output_tokens: usage.get("output_tokens").and_then(Value::as_u64),
-            cached_input_tokens,
+            cached_input_tokens: cache_read.tokens,
             cache_write_input_tokens: usage
                 .pointer("/input_tokens_details/cache_write_tokens")
                 .and_then(Value::as_u64),
@@ -337,7 +341,9 @@ impl ResponsesAccumulator {
                         ttl_12h_tokens: details.get("ttl_12h_tokens").and_then(Value::as_u64),
                     })
                 }),
-            cache_accounting_invalid: previous_invalid || cache_read_conflict.is_some(),
+            cache_accounting_invalid: previous_invalid
+                || cache_read_conflict.is_some()
+                || cache_read.invalid,
             cache_read_conflict,
             cache_miss_input_tokens: usage
                 .get("prompt_cache_miss_tokens")
@@ -406,20 +412,18 @@ impl ResponsesAccumulator {
         let has_reasoning = items.iter().any(|item| item["type"] == "reasoning");
         let (mut content, calls, usage) = self.finalize()?;
         if content.is_empty() {
-            for item in &items {
-                if item["type"] == "message"
-                    && let Some(parts) = item["content"].as_array()
-                {
-                    for part in parts {
-                        if part["type"] == "output_text"
-                            && let Some(text) = part["text"].as_str()
-                        {
-                            content.push_str(text);
-                        }
-                    }
-                }
+            for part in items
+                .iter()
+                .filter(|item| item["type"] == "message")
+                .filter_map(|item| item["content"].as_array())
+                .flatten()
+                .filter_map(public_text_part)
+            {
+                content.push_str(part);
             }
         }
+        let text_mismatch =
+            has_public_replay_message(&items) && !public_replay_text_matches(&items, &content);
         // The delivered, validated call is authoritative for what Core can
         // execute. A contradictory terminal snapshot cannot be replayed as if
         // that different invocation had executed.
@@ -432,7 +436,7 @@ impl ResponsesAccumulator {
             if let Some(call) = matching {
                 let raw_args = item["arguments"]
                     .as_str()
-                    .and_then(|s| serde_json::from_str::<Value>(s).ok());
+                    .and_then(|s| agent_contracts::parse_arguments_strict(s).ok());
                 mismatch |= raw_args.as_ref() != Some(&call.arguments) || item["name"] != call.name;
             } else {
                 mismatch = true;
@@ -461,13 +465,14 @@ impl ResponsesAccumulator {
                 }
                 .bounded()
             })
-            .map(|mut state| {
+            .map(|state| {
                 if mismatch {
-                    state.items.clear();
-                    state.omitted_reason =
-                        Some("terminal_items_disagree_with_delivered_calls".into());
+                    state.omit("terminal_items_disagree_with_delivered_calls")
+                } else if text_mismatch {
+                    state.omit("terminal_items_disagree_with_public_text")
+                } else {
+                    state
                 }
-                state
             });
         Ok(agent_contracts::ModelOutput {
             content,
@@ -476,6 +481,37 @@ impl ResponsesAccumulator {
             response_state,
         })
     }
+}
+
+fn public_text_part(part: &Value) -> Option<&str> {
+    if part["type"] == "output_text" {
+        part["text"].as_str()
+    } else {
+        None
+    }
+}
+
+pub(crate) fn has_public_replay_message(items: &[Value]) -> bool {
+    items.iter().any(|item| item["type"] == "message")
+}
+
+/// Keep the bytes streamed to the application and the assistant text in a
+/// retained provider snapshot coherent. Ignore any non-text reasoning or
+/// functions, and require complete, ordered public message content.
+pub(crate) fn public_replay_text_matches(items: &[Value], mut remaining: &str) -> bool {
+    for item in items.iter().filter(|item| item["type"] == "message") {
+        let Some(parts) = item["content"].as_array() else {
+            return false;
+        };
+        for part in parts {
+            let Some(rest) = public_text_part(part).and_then(|text| remaining.strip_prefix(text))
+            else {
+                return false;
+            };
+            remaining = rest;
+        }
+    }
+    remaining.is_empty()
 }
 
 fn malformed_event(message: impl Into<String>) -> AgentError {
@@ -710,7 +746,7 @@ fn required_call_id<'a>(value: &'a Value, event_type: &str) -> AgentResult<&'a s
 fn validate_optional_u64(value: &Value, field: &str, owner: &str) -> AgentResult<()> {
     if value
         .get(field)
-        .is_some_and(|value| value.as_u64().is_none())
+        .is_some_and(|value| !value.is_null() && value.as_u64().is_none())
     {
         return Err(malformed_event(format!(
             "{owner} field `{field}` must be an unsigned integer"
@@ -800,6 +836,51 @@ mod tests {
         assert_eq!(state.items[0]["type"], "reasoning");
         assert_eq!(state.items[2]["call_id"], "call-local");
         assert_eq!(output.usage.output_tokens, Some(20));
+    }
+
+    #[test]
+    fn streamed_public_text_controls_terminal_snapshot_replay() {
+        for (terminal_parts, omitted) in [
+            (vec!["Reading ", "blue"], false),
+            (vec!["Reading amber"], true),
+            (vec!["Reading"], true),
+        ] {
+            let mut stream = ResponsesAccumulator::default();
+            for delta in ["Read", "ing blue"] {
+                assert!(matches!(
+                    stream
+                        .apply(&json!({"type":"response.output_text.delta","output_index":0,"delta":delta}))
+                        .unwrap()
+                        .as_slice(),
+                    [ModelChunk::TextDelta { delta: text }] if text == delta
+                ));
+            }
+            let content = terminal_parts
+                .into_iter()
+                .map(|text| json!({"type":"output_text","text":text}))
+                .collect::<Vec<_>>();
+            stream
+                .apply(&json!({"type":"response.completed","response":{"output":[
+                    {"type":"message","role":"assistant","phase":"commentary","content":content},
+                    {"type":"function_call","name":"fs_read","call_id":"call-blue",
+                     "arguments":"{\"path\":\"source.txt\"}"}
+                ]}}))
+                .unwrap();
+            let output = stream.finalize_with_state("local-profile".into()).unwrap();
+            assert_eq!(output.content, "Reading blue");
+            assert_eq!(output.tool_calls[0].id, "call-blue");
+            let state = output.response_state.unwrap();
+            if omitted {
+                assert!(state.items.is_empty());
+                assert_eq!(
+                    state.omitted_reason.as_deref(),
+                    Some("terminal_items_disagree_with_public_text")
+                );
+            } else {
+                assert!(public_replay_text_matches(&state.items, &output.content));
+                assert_eq!(state.items[1]["call_id"], "call-blue");
+            }
+        }
     }
 
     #[test]
@@ -1359,6 +1440,56 @@ mod tests {
             error.to_string().contains("bound name `fs_write`"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn replay_requires_a_strict_terminal_match_even_when_live_arguments_are_valid() {
+        for (snapshot, keep_replay) in [
+            (r#"{ "end":2, "path":"readme" }"#, true),
+            (r#"{"path":"shadow","end":2,"path":"readme"}"#, false),
+        ] {
+            let mut accumulator = ResponsesAccumulator::default();
+            let call_item = |args: &str| {
+                json!({
+                    "type":"function_call", "id":"fc1", "call_id":"call1",
+                    "name":"fs_read", "arguments":args,
+                })
+            };
+            accumulator
+                .apply(&json!({
+                    "type":"response.output_item.added", "output_index":1, "item":call_item("")
+                }))
+                .unwrap();
+            accumulator.apply(&json!({
+                "type":"response.function_call_arguments.delta", "output_index":1, "item_id":"fc1",
+                "delta":r#"{"path":"readme","end":2}"#,
+            })).unwrap();
+            accumulator.apply(&json!({
+                "type":"response.completed","response":{"output":[
+                    {"type":"message","role":"assistant","phase":"commentary","content":[{"type":"output_text","text":"Reading"}]},
+                    call_item(snapshot)
+                ]}
+            })).unwrap();
+            let result = accumulator
+                .finalize_with_state("fixture-provider".into())
+                .unwrap();
+            assert_eq!(result.tool_calls.len(), 1);
+            assert_eq!(
+                result.tool_calls[0].arguments,
+                json!({"end":2,"path":"readme"})
+            );
+            let state = result.response_state.unwrap();
+            if keep_replay {
+                assert_eq!(state.items[1]["arguments"], snapshot);
+                assert!(state.omitted_reason.is_none());
+            } else {
+                assert!(state.items.is_empty());
+                assert_eq!(
+                    state.omitted_reason.as_deref(),
+                    Some("terminal_items_disagree_with_delivered_calls")
+                );
+            }
+        }
     }
 
     #[test]

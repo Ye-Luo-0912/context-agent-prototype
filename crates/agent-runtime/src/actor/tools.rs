@@ -170,7 +170,127 @@ pub(super) async fn wait_commit(
     }
 }
 
+#[derive(PartialEq, Eq)]
+pub(super) enum ToolDispatchNext {
+    Model,
+    NoContinuation,
+}
+
 impl RuntimeActor {
+    async fn conditional_verification_preflight(
+        &mut self,
+        call: &ToolCall,
+    ) -> Result<Option<agent_core::VerificationPrelaunchCheck>, Box<ToolOutput>> {
+        if call.name != "verify.run" {
+            return Ok(None);
+        }
+        let Some(dependent) = call.arguments["recipe_id"].as_str() else {
+            return Ok(None);
+        };
+        let Some(condition) = self
+            .procedural_verification_conditions()
+            .get(dependent)
+            .copied()
+        else {
+            return Ok(None);
+        };
+        let condition = condition.map(|(prerequisite, on_pass)| (prerequisite.to_owned(), on_pass));
+        let prior = condition.as_ref().and_then(|(recipe, on_pass)| {
+            self.current_prerequisite_run(recipe).map(|run| {
+                (
+                    run.call_id.to_owned(),
+                    run.code,
+                    run.scope,
+                    run.digest,
+                    *on_pass,
+                )
+            })
+        });
+        let settled = if let Some((call_id, code, scope, expected, on_pass)) = prior {
+            let deadline = tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT;
+            let deadline = self
+                .active_execution_deadline()
+                .map_or(deadline, |cap| cap.min(deadline));
+            let scans = super::revalidation::scan_recipe_sources(
+                self.services.verification_source_root(),
+                std::collections::HashSet::from([scope]),
+                deadline,
+            )
+            .await;
+            let current = scans.first().and_then(|(_, digest)| *digest);
+            if let Some(turn) = self.state.turn.as_mut() {
+                turn.execution.revalidate_recipe_sources(scope, current);
+            }
+            if current == Some(expected) && (code == 0) == on_pass {
+                let root = self
+                    .services
+                    .verification_source_root()
+                    .map(std::path::Path::to_owned);
+                let execution_deadline = self.active_execution_deadline();
+                // The first scan avoids prompting for an ineligible call.
+                // Check the same captured source again after Core approval.
+                return Ok(Some(Box::new(move || {
+                    Box::pin(async move {
+                        let now = tokio::time::Instant::now();
+                        let deadline = now + super::revalidation::REVALIDATION_TIMEOUT;
+                        let deadline = execution_deadline.map_or(deadline, |cap| cap.min(deadline));
+                        let scanned = super::revalidation::scan_recipe_sources(
+                            root.as_deref(),
+                            std::collections::HashSet::from([scope]),
+                            deadline,
+                        )
+                        .await;
+                        scanned.first().and_then(|(_, digest)| *digest) == Some(expected)
+                    })
+                })));
+            }
+            (current == Some(expected)).then_some((call_id, code))
+        } else {
+            None
+        };
+        let required = condition
+            .as_ref()
+            .map(|(_, on_pass)| if *on_pass { "pass" } else { "fail" });
+        let (code, reason) = match (condition.as_ref(), settled.as_ref()) {
+            (None, _) => (
+                "runtime.verification_prerequisite_unconfirmed",
+                format!(
+                    "Did not run {dependent}. Clarify its conflicting or unresolved condition before trying this check."
+                ),
+            ),
+            (Some((prerequisite, on_pass)), Some((_, exit))) => (
+                "runtime.verification_condition_unmet",
+                format!(
+                    "Skipped {dependent}. {prerequisite} exited with code {exit}, and the user required it to {} before this check.",
+                    if *on_pass { "pass" } else { "fail" },
+                ),
+            ),
+            (Some((prerequisite, _)), None) => (
+                "runtime.verification_prerequisite_unconfirmed",
+                format!(
+                    "Did not run {dependent}. First obtain a confirmed result from {prerequisite} for the current instruction and source."
+                ),
+            ),
+        };
+        Err(Box::new(ToolOutput {
+            call_id: call.id.clone(),
+            tool_name: call.name.clone(),
+            ok: false,
+            summary: "conditional verification was not dispatched".into(),
+            model_content: reason,
+            artifact_ref: None,
+            metadata: serde_json::json!({
+                "code": code,
+                "executed": false,
+                "recipe_id": dependent,
+                "prerequisite_recipe_id": condition.as_ref().map(|(recipe, _)| recipe),
+                "prerequisite_call_id": settled.as_ref().map(|(id, _)| id),
+                "prerequisite_exit_code": settled.as_ref().map(|(_, exit)| exit),
+                "required_outcome": required,
+            }),
+        }))
+    }
+
     /// Combine trusted dispatcher attribution with task-owned authority at
     /// the last pre-dispatch safe point. Exact textual path mentions are
     /// allowed only from current/evolvable task fields; the historical task
@@ -323,12 +443,13 @@ impl RuntimeActor {
     /// identity to its authority WAL; only then does Runtime publish
     /// `OperationAccepted` / `ToolStarted` and consume the one-shot dispatch
     /// permit. This makes the event stream a safe discovery surface without
-    /// turning it into operation authority.
+    /// turning it into operation authority. A locally settled batch can
+    /// return control to the model without keeping dispatch on its stack.
     pub(super) async fn spawn_tool_operation(
         &mut self,
         call: ToolCall,
         op_tx: &mpsc::Sender<OperationCompletion>,
-    ) {
+    ) -> ToolDispatchNext {
         if self.services.validate_task_workspace().is_err() {
             self.state.recovery_required = true;
             let _ = self.core.emit_event(RuntimeEvent::RecoveryRequired).await;
@@ -386,11 +507,42 @@ impl RuntimeActor {
                 self.observe_completion_repair_action(&output);
                 self.report_frontier(frontier).await;
             }
-            self.spawn_next_model_or_end(op_tx).await;
-            return;
+            return ToolDispatchNext::Model;
         }
         let mut call = call;
-        let attribution = 'preflight: loop {
+        let (attribution, verification_check) = 'preflight: loop {
+            let verification_check = match self.conditional_verification_preflight(&call).await {
+                Ok(check) => check,
+                Err(output) => {
+                    let output = *output;
+                    let _ = self
+                        .core
+                        .emit_event(RuntimeEvent::ToolFinished {
+                            output: output.clone(),
+                            facts: None,
+                        })
+                        .await;
+                    self.record_action_result(
+                        &output,
+                        ToolResultDisposition::PersistObservation,
+                        ActionDispatch::Refused,
+                        None,
+                    );
+                    if let Some(turn) = self.state.turn.as_mut() {
+                        turn.turn_frame.steps.push(TurnFrameStep::ToolResult {
+                            output,
+                            scope_id: None,
+                            disposition: ToolResultDisposition::PersistObservation,
+                            facts: None,
+                        });
+                        if let Some(next) = turn.pending_tools.pop_front() {
+                            call = next;
+                            continue 'preflight;
+                        }
+                    }
+                    return ToolDispatchNext::Model;
+                }
+            };
             let attribution = self.runtime_execution_attribution(&call);
             if discovery_search_from_call(&call.name, &call.arguments).is_some() {
                 self.state.discovery_budget.record_attempt();
@@ -431,8 +583,7 @@ impl RuntimeActor {
                                 call = next;
                                 continue 'preflight;
                             }
-                            self.spawn_next_model_or_end(op_tx).await;
-                            return;
+                            return ToolDispatchNext::Model;
                         }
                     }
                     Ok(Some(_)) => {
@@ -531,8 +682,7 @@ impl RuntimeActor {
                         call = next;
                         continue 'preflight;
                     }
-                    self.spawn_next_model_or_end(op_tx).await;
-                    return;
+                    return ToolDispatchNext::Model;
                 }
             }
             // an identical retry of a deterministic edit
@@ -571,8 +721,7 @@ impl RuntimeActor {
                     call = next;
                     continue 'preflight;
                 }
-                self.spawn_next_model_or_end(op_tx).await;
-                return;
+                return ToolDispatchNext::Model;
             }
             // 可证等价的启动失败重试（同参数 + 世界版本未推进）
             // 同样无派发拒绝；超时/退出码等非确定失败永不走这里。
@@ -593,20 +742,19 @@ impl RuntimeActor {
                     call = next;
                     continue 'preflight;
                 }
-                self.spawn_next_model_or_end(op_tx).await;
-                return;
+                return ToolDispatchNext::Model;
             }
-            break attribution;
+            break (attribution, verification_check);
         };
         let Some(turn) = self.state.turn.as_mut() else {
-            return;
+            return ToolDispatchNext::NoContinuation;
         };
         let turn_id = turn.turn_id;
         let surface = turn.tool_surface.clone();
         let Some(mut surface) = surface else {
             // No round has run yet; nothing legitimately queues a tool call
             // before the first model round.
-            return;
+            return ToolDispatchNext::NoContinuation;
         };
         let validation_reference_repair = crate::surface::narrow_validation_reference(
             &mut surface,
@@ -636,7 +784,7 @@ impl RuntimeActor {
                     .await;
                 self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
                     .await;
-                return;
+                return ToolDispatchNext::NoContinuation;
             }
         };
         let cancel = CancellationToken::new();
@@ -681,7 +829,7 @@ impl RuntimeActor {
                     let _ = self.services.context_close_scope(scope_id).await;
                 }
                 self.settle_aborted_turn().await;
-                return;
+                return ToolDispatchNext::NoContinuation;
             }
             Err(error) => {
                 self.state.active_tool = None;
@@ -703,7 +851,7 @@ impl RuntimeActor {
                 }
                 self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
                     .await;
-                return;
+                return ToolDispatchNext::NoContinuation;
             }
         };
         let admitted_permit = admission;
@@ -733,7 +881,7 @@ impl RuntimeActor {
                     ),
                 )
                 .await;
-                return;
+                return ToolDispatchNext::NoContinuation;
             }
         };
         let completion_identity = identity.clone();
@@ -761,6 +909,15 @@ impl RuntimeActor {
                         cancel.clone(),
                         &surface,
                         prepare,
+                    )
+                    .await
+                } else if let Some(check) = verification_check {
+                    core.execute_published_checked_verification(
+                        permit,
+                        call,
+                        cancel.clone(),
+                        &surface,
+                        check,
                     )
                     .await
                 } else {
@@ -919,6 +1076,7 @@ impl RuntimeActor {
                 .send(OperationCompletion {
                     operation,
                     kind: OpKind::Tool,
+                    model_role: None,
                     malformed_model_tool_call: false,
                     effect,
                     lease,
@@ -940,6 +1098,7 @@ impl RuntimeActor {
                 })
                 .await;
         });
+        ToolDispatchNext::NoContinuation
     }
 
     /// Terminalize one WAL-admitted operation whose lifecycle event failed
@@ -1118,6 +1277,7 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
         proof_tx: &mpsc::Sender<turn::DeferredProofRefresh>,
     ) {
+        let model_role = completion.model_role.unwrap_or_default();
         if self.state.effect_commit.is_none() && self.state.pending_task_note.is_none() {
             let _ = self.flush_deferred_input_events().await;
         }
@@ -1196,12 +1356,7 @@ impl RuntimeActor {
             {
                 let operation_id = completion.operation.operation_id;
                 if let Err(error) = self
-                    .record_model_usage(
-                        operation_id,
-                        agent_contracts::ModelCallRole::Main,
-                        usage,
-                        true,
-                    )
+                    .record_model_usage(operation_id, model_role, usage, true)
                     .await
                 {
                     self.require_effect_recovery(format!(
@@ -1439,8 +1594,13 @@ impl RuntimeActor {
             let pending = self.state.materialization.take();
             match pending {
                 Some(pending) => {
-                    self.continue_model_operation_after_materialize(pending.plan, result, op_tx)
-                        .await;
+                    self.continue_model_operation_after_materialize(
+                        pending.plan,
+                        pending.foreground_budget,
+                        result,
+                        op_tx,
+                    )
+                    .await;
                 }
                 None => {
                     // The parked plan is gone (cancelled or superseded
@@ -1476,6 +1636,7 @@ impl RuntimeActor {
     ) {
         let op_scope_id = completion.operation.scope_id;
         let context_ack = completion.context_ack;
+        let model_role = completion.model_role.unwrap_or_default();
         match completion.operation.outcome {
             OperationOutcome::ModelOutput {
                 content,
@@ -1502,21 +1663,27 @@ impl RuntimeActor {
                 // billed this call — the account keeps the reported counters
                 // exactly once through the shared settlement channel.
                 if !self
-                    .settle_model_round_usage(completion.operation.operation_id, &usage)
+                    .settle_model_round_usage(completion.operation.operation_id, model_role, &usage)
                     .await
                 {
                     return;
                 }
-                if self.settle_evidence_review(
-                    completion.operation.operation_id,
-                    &content,
-                    &tool_calls,
-                ) {
+                if self
+                    .settle_evidence_review(
+                        completion.operation.operation_id,
+                        &content,
+                        &tool_calls,
+                    )
+                    .await
+                {
                     if !self.yield_to_steering(0, op_tx).await {
                         self.advance_turn(op_tx).await;
                         self.drain_queued_user_input(op_tx).await;
                     }
                     return;
+                }
+                if !structurally_empty {
+                    self.settle_packed_evidence_review(completion.operation.operation_id);
                 }
                 if let Some(ack) = context_ack
                     && let Err(error) = self.core.acknowledge_context_consumption(ack).await
@@ -1567,6 +1734,30 @@ impl RuntimeActor {
                     turn.execution.settle_output_limit_recovery();
                 }
                 self.sync_model_output_recovery();
+                let suite_reply = self
+                    .state
+                    .turn
+                    .as_ref()
+                    .is_some_and(|turn| turn.suite_reply_basis.is_some());
+                let tool_calls = if suite_reply && !tool_calls.is_empty() {
+                    if content.trim().is_empty() {
+                        self.emit_input_consumed().await;
+                        let _ = self
+                            .core
+                            .emit_warning(
+                                "The test observation reply contained tool calls and no answer."
+                                    .into(),
+                            )
+                            .await;
+                        self.settle_failed_turn(RuntimeFailureClass::Model, false)
+                            .await;
+                        self.drain_queued_user_input(op_tx).await;
+                        return;
+                    }
+                    Vec::new()
+                } else {
+                    tool_calls
+                };
                 let completion_finalization = {
                     let readiness =
                         self.completion_readiness(CompletionIntent::ModelProposal, None);
@@ -2036,7 +2227,11 @@ impl RuntimeActor {
                 self.record_action_result(
                     &output,
                     disposition,
-                    ActionDispatch::Spawned,
+                    if output.metadata["code"] == agent_core::VERIFICATION_PRELAUNCH_UNCONFIRMED {
+                        ActionDispatch::Refused
+                    } else {
+                        ActionDispatch::Spawned
+                    },
                     settled_attribution
                         .as_ref()
                         .map(RuntimeExecutionAttribution::reusable_verification),
@@ -2180,7 +2375,11 @@ impl RuntimeActor {
                     && let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch())
                 {
                     if !self
-                        .settle_model_round_usage(completion.operation.operation_id, usage)
+                        .settle_model_round_usage(
+                            completion.operation.operation_id,
+                            model_role,
+                            usage,
+                        )
                         .await
                     {
                         return;
@@ -2237,7 +2436,7 @@ impl RuntimeActor {
                     if let Err(error) = self
                         .record_model_usage(
                             completion.operation.operation_id,
-                            agent_contracts::ModelCallRole::Main,
+                            model_role,
                             &usage,
                             settled,
                         )
@@ -2352,7 +2551,7 @@ impl RuntimeActor {
                     && let Err(error) = self
                         .record_model_usage(
                             completion.operation.operation_id,
-                            agent_contracts::ModelCallRole::Main,
+                            model_role,
                             &usage,
                             true,
                         )

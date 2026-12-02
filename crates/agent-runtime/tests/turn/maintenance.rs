@@ -1043,22 +1043,47 @@ async fn autonomous_input_runtime(
     (runtime, directory)
 }
 
-async fn completed_events(
+async fn settled_events(
     events: &mut tokio::sync::broadcast::Receiver<agent_contracts::RuntimeEventEnvelope>,
+    expect_budget_stop: bool,
 ) -> Vec<RuntimeEvent> {
     tokio::time::timeout(Duration::from_secs(10), async {
         let mut rows = Vec::new();
         loop {
             let event = events.recv().await.unwrap().event;
-            if matches!(
+            let terminal = matches!(
                 event,
-                RuntimeEvent::TurnFailed { .. } | RuntimeEvent::RecoveryRequired
-            ) {
-                panic!("corrected turn failed: {event:?}; preceding events: {rows:#?}");
+                RuntimeEvent::TurnCompleted
+                    | RuntimeEvent::TurnFailed { .. }
+                    | RuntimeEvent::RecoveryRequired
+            );
+            if terminal {
+                if expect_budget_stop {
+                    assert!(
+                        matches!(
+                            event,
+                            RuntimeEvent::TurnFailed {
+                                class: agent_contracts::RuntimeFailureClass::RunBudget,
+                                retryable: false,
+                                ..
+                            }
+                        ),
+                        "unexpected budget terminal: {event:?}, {rows:#?}"
+                    );
+                    assert!(
+                        !rows
+                            .iter()
+                            .any(|row| matches!(row, RuntimeEvent::AssistantMessage { .. }))
+                    );
+                } else {
+                    assert!(
+                        matches!(event, RuntimeEvent::TurnCompleted),
+                        "{event:?}, {rows:#?}"
+                    );
+                }
             }
-            let completed = matches!(event, RuntimeEvent::TurnCompleted);
             rows.push(event);
-            if completed {
+            if terminal {
                 return rows;
             }
         }
@@ -1157,7 +1182,7 @@ async fn autonomous_maintenance_cancel_preserves_correction_budget_and_recovery_
                 cancelled.unwrap(),
                 agent_contracts::TurnCancelAck::Cancelled { .. }
             ));
-            let observed = completed_events(&mut events).await;
+            let observed = settled_events(&mut events, true).await;
             assert!(observed.iter().any(|event| matches!(
                 event,
                 RuntimeEvent::AutonomousExecutionStopped {
@@ -1194,7 +1219,7 @@ async fn autonomous_maintenance_cancel_preserves_correction_budget_and_recovery_
                 .user_message("after old checkpoint restore".into())
                 .await
                 .unwrap();
-            completed_events(&mut events).await;
+            settled_events(&mut events, true).await;
             let checkpoint = runtime.checkpoint().await.unwrap();
             let budget = checkpoint.tasks.tasks[0]
                 .resume
@@ -1247,7 +1272,7 @@ async fn autonomous_correction_continues_after_cancel_and_restore_without_budget
         *model.budget_feedback.lock().unwrap() = Some(latest.clone());
         engine.enabled.store(false, Ordering::SeqCst);
         handle.cancel_turn().await.unwrap();
-        completed_events(&mut events).await;
+        settled_events(&mut events, false).await;
         {
             let requests = model.requests.lock().unwrap();
             assert_eq!(requests.len(), 3);
@@ -1287,7 +1312,7 @@ async fn autonomous_correction_continues_after_cancel_and_restore_without_budget
             .user_message("after old checkpoint restore".into())
             .await
             .unwrap();
-        let observed = completed_events(&mut events).await;
+        let observed = settled_events(&mut events, false).await;
         assert!(observed.iter().any(|event| matches!(
             event,
             RuntimeEvent::AutonomousExecutionStopped {

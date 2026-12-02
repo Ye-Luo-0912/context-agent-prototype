@@ -23,6 +23,7 @@ pub use input_control::*;
 mod json;
 mod operation;
 mod validation;
+mod verification_actions;
 mod work;
 
 pub use agent_contracts::{
@@ -40,4 +41,5 @@ pub use json::{
 };
 pub use operation::*;
 pub use validation::{ValidationError, ValidationResult};
+pub use verification_actions::*;
 pub use work::*;

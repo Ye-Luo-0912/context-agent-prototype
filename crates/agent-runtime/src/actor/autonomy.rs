@@ -17,6 +17,7 @@ pub(super) struct BoundExecutionReport {
     // Only the exact answer from the admitted model call can reach the
     // ordinary turn commit. It is never checkpointed as an accepted reply.
     final_answer: Option<String>,
+    final_answer_taken: bool,
     task_id: TaskId,
     anchor_revision: u64,
     directive_revision: u64,
@@ -35,6 +36,48 @@ fn unobserved_draft(row: &agent_contracts::ValidationCheckView) -> bool {
         && row.unresolved.is_none()
         && row.basis.is_none()
         && row.proposal.runtime_target.is_none()
+}
+
+fn cites_invalidated_pass(turn: &ActiveTurn, report: &ExecutionDispositionReport) -> bool {
+    if report.kind != ExecutionDispositionKind::ReadyForReview {
+        return false;
+    }
+    for step in &turn.turn_frame.steps {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = step
+        else {
+            continue;
+        };
+        if !output.ok
+            || output.tool_name != "verify.run"
+            || !report.evidence_call_ids.contains(&output.call_id)
+        {
+            continue;
+        }
+        let Some(probe) = facts.verification_probe() else {
+            continue;
+        };
+        let Some(window) = facts.observation_window_ms() else {
+            continue;
+        };
+        let Some(fact) = turn.execution.verifications.iter().rev().find(|fact| {
+            fact.observation_window_ms == Some(window)
+                && fact.evidence_ref == output.artifact_ref
+                && fact
+                    .recipe_observation
+                    .as_ref()
+                    .is_some_and(|obs| &obs.probe == probe)
+        }) else {
+            continue;
+        };
+        if !turn.execution.verification_fact_basis_is_current(fact) {
+            return true;
+        }
+    }
+    false
 }
 
 /// Only the original admitted model invocation can author the final reply
@@ -345,7 +388,7 @@ fn closed_failed_dispatch(
                 }
             }
             RuntimeEvent::ModelUsed {
-                role: ModelCallRole::Main,
+                role: ModelCallRole::Main | ModelCallRole::EvidenceReview,
                 usage,
                 usage_identity,
                 ..
@@ -1153,12 +1196,7 @@ impl RuntimeActor {
                 agent_contracts::CumulativeBudgetState::Current => {
                     if let Some(snapshot) = &feedback.snapshot {
                         let headroom = agent_contracts::CLOSEOUT_REQUEST_HEADROOM;
-                        if snapshot
-                            .forward_ceiling
-                            .unwrap_or(snapshot.request_limit)
-                            .saturating_sub(snapshot.requests_used)
-                            <= headroom
-                        {
+                        if snapshot.remaining_forwards() <= headroom {
                             convergence.push(Reason::ForwardHeadroom);
                         }
                         if snapshot.input_remaining().is_some_and(|remaining| {
@@ -1238,13 +1276,10 @@ impl RuntimeActor {
         {
             return None;
         }
-        self.state
-            .turn
-            .as_mut()?
-            .autonomous_report
-            .as_mut()?
-            .final_answer
-            .take()
+        let bound = self.state.turn.as_mut()?.autonomous_report.as_mut()?;
+        let answer = bound.final_answer.take()?;
+        bound.final_answer_taken = true;
+        Some(answer)
     }
 
     /// Existing Runtime observations qualify only the currently proposed
@@ -1283,63 +1318,92 @@ impl RuntimeActor {
         (task.anchor.validation_checks.len(), gaps)
     }
 
+    fn autonomous_admission_stop_reason(
+        &self,
+        current_decision_reserved: bool,
+    ) -> Option<AutonomousStopReason> {
+        if !self.autonomous_enabled() {
+            return None;
+        }
+        let now = now_ms();
+        let reason = match self
+            .state
+            .task_id
+            .and_then(|id| self.state.autonomous_budgets.get(&id))
+        {
+            None => Some(AutonomousStopReason::BudgetRecoveryRequired),
+            Some(budget) if now < budget.observed_at_ms || now >= budget.deadline_ms => {
+                Some(AutonomousStopReason::Deadline)
+            }
+            Some(budget)
+                if budget
+                    .decisions_used
+                    .saturating_sub(usize::from(current_decision_reserved))
+                    >= self.decision_round_limit() =>
+            {
+                Some(AutonomousStopReason::DecisionBudget)
+            }
+            Some(_) => None,
+        };
+        reason.or_else(|| {
+            self.services
+                .model_transport()
+                .cumulative_budget_feedback()
+                .map(|feedback| feedback.sanitized())
+                .filter(|feedback| {
+                    feedback.state == agent_contracts::CumulativeBudgetState::Current
+                })
+                .and_then(|feedback| feedback.snapshot)
+                .filter(|snapshot| snapshot.exhausted())
+                .map(|_| AutonomousStopReason::CumulativeBudget)
+        })
+    }
+
+    async fn stop_autonomous_without_answer(
+        &mut self,
+        reason: AutonomousStopReason,
+        message: String,
+    ) {
+        if self.record_autonomous_stop(reason, None).await.is_err() {
+            self.require_effect_recovery("autonomous stop audit could not be committed".into())
+                .await;
+            self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
+                .await;
+            return;
+        }
+        let class = if reason == AutonomousStopReason::BudgetRecoveryRequired {
+            RuntimeFailureClass::Runtime
+        } else {
+            RuntimeFailureClass::RunBudget
+        };
+        let _ = self
+            .core
+            .emit_event(RuntimeEvent::Failure {
+                class,
+                retryable: false,
+                message,
+            })
+            .await;
+        self.settle_failed_turn(class, false).await;
+    }
+
     /// Gate a new decision or recheck its reserved admission after preparation.
     /// A dispatch recheck credits only the current reservation for comparison
     /// with the decision limit. The stored debit is never refunded.
-    // Return the boxed future from this boundary: embedding its finalization
-    // states in ordinary model/command futures exceeds small Windows stacks
-    // even when the autonomous branch is disabled.
-    pub(super) fn stop_autonomous_admission_if_needed<'a>(
-        &'a mut self,
-        op_tx: &'a mpsc::Sender<OperationCompletion>,
+    // Box the failure boundary to keep it off the ordinary operation stack.
+    pub(super) fn stop_autonomous_admission_if_needed(
+        &mut self,
         current_decision_reserved: bool,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send + 'a>> {
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send + '_>> {
         Box::pin(async move {
-            if !self.autonomous_enabled() {
-                return false;
-            }
-            let now = now_ms();
-            let reason = match self
-                .state
-                .task_id
-                .and_then(|id| self.state.autonomous_budgets.get(&id))
-            {
-                None => Some(AutonomousStopReason::BudgetRecoveryRequired),
-                Some(b) if now < b.observed_at_ms || now >= b.deadline_ms => {
-                    Some(AutonomousStopReason::Deadline)
-                }
-                Some(b)
-                    if b.decisions_used
-                        .saturating_sub(usize::from(current_decision_reserved))
-                        >= self.decision_round_limit() =>
-                {
-                    Some(AutonomousStopReason::DecisionBudget)
-                }
-                Some(_) => None,
-            };
-            let reason = reason.or_else(|| {
-                self.services
-                    .model_transport()
-                    .cumulative_budget_feedback()
-                    .map(|feedback| feedback.sanitized())
-                    .filter(|feedback| {
-                        feedback.state == agent_contracts::CumulativeBudgetState::Current
-                    })
-                    .and_then(|feedback| feedback.snapshot)
-                    .filter(|snapshot| snapshot.exhausted())
-                    .map(|_| AutonomousStopReason::CumulativeBudget)
-            });
-            let Some(reason) = reason else {
+            let Some(reason) = self.autonomous_admission_stop_reason(current_decision_reserved)
+            else {
                 return false;
             };
-            if self.record_autonomous_stop(reason, None).await.is_err() {
-                self.require_effect_recovery("autonomous stop audit could not be committed".into())
-                    .await;
-                self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
-                    .await;
-            } else {
-                self.finalize_turn(format!("Runtime stopped autonomous execution: {reason:?}. The task remains open; this is not acceptance or effect cleanup."),op_tx).await;
-            }
+            self.stop_autonomous_without_answer(
+                reason,
+                format!("Autonomous execution stopped before an answer could be delivered ({reason:?}). The task remains open."),
+            ).await;
             true
         })
     }
@@ -1519,6 +1583,7 @@ impl RuntimeActor {
                 BoundExecutionReport {
                     report: report.clone(),
                     final_answer,
+                    final_answer_taken: false,
                     task_id,
                     anchor_revision: revision,
                     directive_revision: turn.execution.directive_revision,
@@ -1734,7 +1799,11 @@ impl RuntimeActor {
             .await
     }
 
-    fn ordinary_suite_receipt(&self, task_id: TaskId) -> Option<OrdinarySuiteReceipt> {
+    fn ordinary_suite_receipt(
+        &self,
+        task_id: TaskId,
+        scope: Option<&agent_contracts::TaskVerificationView>,
+    ) -> Option<OrdinarySuiteReceipt> {
         let task = self.state.tasks.get(task_id)?;
         let turn = self.state.turn.as_ref()?;
         if self.state.autonomous_require_verified_completion
@@ -1745,10 +1814,7 @@ impl RuntimeActor {
         {
             return None;
         }
-        if let Some(scope) = self
-            .round_snapshot()
-            .and_then(|round| round.progress.task_verification.as_deref())
-        {
+        if let Some(scope) = scope {
             if scope.requested_recipes().next().is_some() {
                 return scope
                     .requested_recipes()
@@ -1903,13 +1969,67 @@ impl RuntimeActor {
         let Some(observed) = facts.verification_source_digest() else {
             return false;
         };
-        let Some(workspace) = self.services.artifact_workspace() else {
+        let Some(root) = self.services.verification_source_root() else {
             return false;
         };
-        let root = workspace.root().to_owned();
+        let root = root.to_owned();
         let source_scope = facts.verification_source_scope();
         matches!(tokio::time::timeout(super::revalidation::REVALIDATION_TIMEOUT,
             tokio::task::spawn_blocking(move||agent_workspace::Workspace::verification_source_digest(&root, source_scope))).await,Ok(Ok(Ok(current))) if current==observed)
+    }
+
+    async fn refresh_reply_recipe_sources(
+        &mut self,
+        scopes: std::collections::HashSet<agent_contracts::VerificationSourceScope>,
+    ) {
+        let sources = super::revalidation::scan_recipe_sources(
+            self.services.verification_source_root(),
+            scopes,
+            tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT,
+        )
+        .await;
+        if let Some(turn) = self.state.turn.as_mut() {
+            for (scope, digest) in sources {
+                turn.execution.revalidate_recipe_sources(scope, digest);
+            }
+        }
+    }
+
+    async fn stop_unconfirmed_reply(&mut self, message: String) {
+        if let Some(reason) = self.autonomous_admission_stop_reason(false) {
+            self.stop_autonomous_without_answer(reason, message).await;
+        } else {
+            let _ = self
+                .core
+                .emit_event(RuntimeEvent::Failure {
+                    class: RuntimeFailureClass::Runtime,
+                    retryable: false,
+                    message,
+                })
+                .await;
+            self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
+                .await;
+        }
+    }
+
+    /// Recheck after the turn-end checkpoint and maintenance barriers, before
+    /// issuing an assistant observation or naming its sealed evidence.
+    pub(super) async fn stop_publication_if_evidence_unconfirmed(&mut self) -> bool {
+        let suite_scope = self.state.turn.as_ref().and_then(|turn| {
+            turn.suite_reply_basis
+                .as_ref()
+                .map(|basis| basis.source_scope())
+        });
+        if let Some(scope) = suite_scope {
+            self.refresh_reply_recipe_sources([scope].into()).await;
+            self.recheck_suite_reply_basis();
+        }
+        self.recheck_reply_files().await;
+        let Some(message) = self.unconfirmed_reply_message() else {
+            return false;
+        };
+        self.stop_unconfirmed_reply(message).await;
+        true
     }
 
     /// true means this final was consumed by a review/failure; false lets
@@ -1927,14 +2047,87 @@ impl RuntimeActor {
             let Some(task_id) = self.state.task_id else {
                 return false;
             };
-            let mut report = self
+            let (mut report, final_answer_taken) = self
                 .state
                 .turn
                 .as_mut()
                 .and_then(|turn| turn.autonomous_report.take())
                 .filter(|bound| self.execution_report_is_current(bound))
-                .map(|bound| bound.report);
-            let mut suite = self.ordinary_suite_receipt(task_id);
+                .map(|bound| (Some(bound.report), bound.final_answer_taken))
+                .unwrap_or_default();
+            // An operator can edit while the model is producing its final.
+            let Some(turn) = self.state.turn.as_ref() else {
+                return false;
+            };
+            self.refresh_reply_recipe_sources(turn.execution.recipe_source_scopes(false))
+                .await;
+            let suite_changed = self.recheck_suite_reply_basis();
+            let files_changed = self.recheck_reply_files().await;
+            if let Some(message) = self.unconfirmed_reply_message() {
+                if (suite_changed || files_changed)
+                    && self.autonomous_admission_stop_reason(false).is_none()
+                {
+                    // Offer the model one normal decision with the missing
+                    // evidence identified. A second plain final cannot clear
+                    // an unresolved obligation or spend the rest of the
+                    // budget just by repeating the earlier answer.
+                    self.advance_turn(op_tx).await;
+                } else {
+                    self.stop_unconfirmed_reply(message).await;
+                }
+                return true;
+            }
+            let Some(turn) = self.state.turn.as_ref() else {
+                return false;
+            };
+            let unresolved_procedure = self.unresolved_procedural_verification();
+            if turn.suite_reply_basis.is_some() && !unresolved_procedure {
+                let reason = match turn.model_finalization {
+                    Some(crate::surface::TextOnlyFinalizationReason::DecisionBudgetExhausted) => {
+                        AutonomousStopReason::DecisionBudget
+                    }
+                    Some(crate::surface::TextOnlyFinalizationReason::AuthorityGrantExhausted) => {
+                        AutonomousStopReason::AuthorityBoundary
+                    }
+                    Some(crate::surface::TextOnlyFinalizationReason::CompletionRepairTerminal) => {
+                        AutonomousStopReason::CompletionRepair
+                    }
+                    _ => AutonomousStopReason::ModelReadyForReview,
+                };
+                if self.record_autonomous_stop(reason, None).await.is_err() {
+                    self.require_effect_recovery(
+                        "suite observation reply audit could not be committed".into(),
+                    )
+                    .await;
+                    self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
+                        .await;
+                    return true;
+                }
+                return false;
+            }
+            let scope = self.state.tasks.get(task_id).and_then(|task| {
+                let (directive, prior) = turn.verification_directives(task);
+                crate::task::project_task_verification(
+                    task,
+                    &turn.execution,
+                    self.services.verification_coverage_declarations(),
+                    directive,
+                    prior,
+                    self.services.verification_recipe_probes(),
+                    Some(turn.turn_id),
+                )
+            });
+            // Preserve the historical process result, but do not fast-close a
+            // ready report on a cited capture whose source is no longer current.
+            let stale_report = report
+                .as_ref()
+                .is_some_and(|r| cites_invalidated_pass(turn, r));
+            let stale_final_answer = stale_report && final_answer_taken;
+            if stale_report {
+                report = None;
+            }
+            let scope = scope.as_deref();
+            let mut suite = self.ordinary_suite_receipt(task_id, scope);
             if matches!(suite, Some(OrdinarySuiteReceipt::StalePass))
                 && let Some(r) = report.as_ref()
                 && self.cited_suite_source_matches(r).await
@@ -1942,10 +2135,15 @@ impl RuntimeActor {
                 suite = Some(OrdinarySuiteReceipt::CurrentPass);
             }
             let budget = self.state.autonomous_budgets.get(&task_id);
-            let scope = self
-                .round_snapshot()
-                .and_then(|round| round.progress.task_verification.as_deref());
-            let material_gap = matches!(suite, Some(OrdinarySuiteReceipt::OpenRequestedChecks))
+            if unresolved_procedure
+                && report
+                    .as_ref()
+                    .is_some_and(|r| r.kind == ExecutionDispositionKind::ReadyForReview)
+            {
+                report = None;
+            }
+            let material_gap = unresolved_procedure
+                || matches!(suite, Some(OrdinarySuiteReceipt::OpenRequestedChecks))
                 || self.state.turn.as_ref().is_some_and(|turn| {
                     crate::prompt::latest_reported_suite(&turn.turn_frame, scope)
                         .is_some_and(|(_, s)| !s.coverage_questions(content).is_empty())
@@ -1986,11 +2184,7 @@ impl RuntimeActor {
                 f.snapshot.is_some_and(|s| {
                     s.unknown_requests == 0
                         && !s.admission_closed
-                        && (s
-                            .forward_ceiling
-                            .unwrap_or(s.request_limit)
-                            .saturating_sub(s.requests_used)
-                            <= agent_contracts::CLOSEOUT_REQUEST_HEADROOM
+                        && (s.remaining_forwards() <= agent_contracts::CLOSEOUT_REQUEST_HEADROOM
                             || s.input_remaining().is_some_and(|left| {
                                 s.observed_input_reservation_peak > 0
                                     && left <= s.observed_input_reservation_peak.saturating_mul(2)
@@ -2021,7 +2215,8 @@ impl RuntimeActor {
             {
                 report = None;
             }
-            let read_review = if report.is_none()
+            let read_review = if !stale_final_answer
+                && report.is_none()
                 && suite.is_none()
                 && budget.is_some_and(|b| b.reviews_used < b.review_limit)
             {
@@ -2038,7 +2233,9 @@ impl RuntimeActor {
             });
             // A reviewed plain reply can deliver against current evidence.
             // No model disposition or durable Task closure is synthesized.
-            let deliver_reviewed_reply = report.is_none()
+            let deliver_reviewed_reply = !stale_final_answer
+                && !unresolved_procedure
+                && report.is_none()
                 && (matches!(suite, Some(OrdinarySuiteReceipt::CurrentPass))
                     || repeated_read_review)
                 && budget.is_some_and(|budget| budget.reviews_used > 0)
@@ -2057,16 +2254,21 @@ impl RuntimeActor {
                 .turn
                 .as_ref()
                 .and_then(|turn| turn.model_finalization)
-                .map(|reason| match reason {
-                    crate::surface::TextOnlyFinalizationReason::CompletionRepairTerminal => {
-                        AutonomousStopReason::CompletionRepair
-                    }
-                    crate::surface::TextOnlyFinalizationReason::AuthorityGrantExhausted => {
-                        AutonomousStopReason::AuthorityBoundary
-                    }
-                    crate::surface::TextOnlyFinalizationReason::DecisionBudgetExhausted => {
-                        AutonomousStopReason::DecisionBudget
-                    }
+                .and_then(|reason| {
+                    Some(match reason {
+                        crate::surface::TextOnlyFinalizationReason::CompletionRepairTerminal => {
+                            AutonomousStopReason::CompletionRepair
+                        }
+                        crate::surface::TextOnlyFinalizationReason::AuthorityGrantExhausted => {
+                            AutonomousStopReason::AuthorityBoundary
+                        }
+                        crate::surface::TextOnlyFinalizationReason::DecisionBudgetExhausted => {
+                            AutonomousStopReason::DecisionBudget
+                        }
+                        crate::surface::TextOnlyFinalizationReason::SuiteObservationReply => {
+                            return None;
+                        }
+                    })
                 });
             let reason = boundary.or_else(|| match self.state.autonomous_budgets.get(&task_id) {
                 None => Some(AutonomousStopReason::BudgetRecoveryRequired),
@@ -2105,6 +2307,30 @@ impl RuntimeActor {
                     .await;
                     self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
                         .await;
+                    return true;
+                }
+                if stale_final_answer || unresolved_procedure {
+                    let class = match reason {
+                        AutonomousStopReason::FinalReviewLimit
+                        | AutonomousStopReason::DecisionBudget
+                        | AutonomousStopReason::CumulativeBudget
+                        | AutonomousStopReason::Deadline => RuntimeFailureClass::RunBudget,
+                        _ => RuntimeFailureClass::Runtime,
+                    };
+                    let message = if unresolved_procedure {
+                        "The requested conditional verification still lacks a required result. The task remains open."
+                    } else {
+                        "The submitted answer's verification no longer applies to the current source. Recheck the source before submitting an answer."
+                    };
+                    let _ = self
+                        .core
+                        .emit_event(RuntimeEvent::Failure {
+                            class,
+                            retryable: false,
+                            message: message.into(),
+                        })
+                        .await;
+                    self.settle_failed_turn(class, false).await;
                     return true;
                 }
                 return false;

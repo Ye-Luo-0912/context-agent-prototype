@@ -63,6 +63,16 @@ public abstract class TranscriptRow : ObservableObject
         ? new Avalonia.Thickness(2, 0, 0, 0)
         : new Avalonia.Thickness(0);
 
+    /// <summary>
+    /// 主题切换后刷新 C# 算出来的笔刷（StatusPalette 依赖当前主题）。
+    /// 派生类各自 override，把本类的笔刷也带上。
+    /// </summary>
+    internal virtual void RefreshThemeBrushes()
+    {
+        Raise(nameof(SearchBackground));
+        Raise(nameof(SearchBorderBrush));
+    }
+
     private void RaiseHighlight()
     {
         Raise(nameof(SearchBackground));
@@ -87,14 +97,24 @@ public sealed class UserMessageRow : TranscriptRow
         get => _deliveryText;
         set
         {
-            if (Set(ref _deliveryText, value))
-            {
-                Raise(nameof(HasDeliveryText));
+                if (Set(ref _deliveryText, value))
+                {
+                    Raise(nameof(HasDeliveryText));
+                    Raise(nameof(DeliveryGlyph));
+                    Raise(nameof(DeliveryBrush));
+                }
             }
         }
-    }
 
-    public bool HasDeliveryText => _deliveryText.Length > 0;
+        public bool HasDeliveryText => _deliveryText.Length > 0;
+
+        /// <summary>入账事实用勾号；只有宿主确认的「已应用/已入账」才打勾。</summary>
+        public string DeliveryGlyph => _deliveryText is "已应用" or "已入账" ? "✓" : string.Empty;
+
+        /// <summary>勾号与文字的颜色：已应用/已入账=成功色，其余=次要色。</summary>
+        public Avalonia.Media.IBrush DeliveryBrush => _deliveryText is "已应用" or "已入账"
+            ? StatusPalette.SuccessBright
+            : StatusPalette.Muted;
 
     public override string SearchText => Text;
 }
@@ -127,6 +147,12 @@ public sealed class AssistantMessageRow : TranscriptRow
     public bool HasText => _text.Length > 0;
 
     /// <summary>
+    /// 复制/引用用文本：**去掉 Markdown 标记**（复制按钮与 Ctrl+C 都走这里）。
+    /// 与"显示"分离：界面上仍是渲染后的 Markdown，剪贴板里是可读纯文本。
+    /// </summary>
+    public string CopyText => MarkdownPlainText.Convert(_text);
+
+    /// <summary>
     /// 这一段是被用户取消打断的。只标注「被打断」，不推断任务状态，
     /// 也不代表内容无效。
     /// </summary>
@@ -144,6 +170,13 @@ public sealed class AssistantMessageRow : TranscriptRow
 /// <summary>一次工具调用：进行中 / 成功 / 失败，只跟随类型化事件更新。</summary>
 public sealed class ToolCallRow : TranscriptRow
 {
+    internal override void RefreshThemeBrushes()
+    {
+        base.RefreshThemeBrushes();
+        Raise(nameof(StateBrush));
+        Raise(nameof(LineStatBrush));
+    }
+
     private string _detail = string.Empty;
     private string _state = "运行中";
     private bool _failed;
@@ -680,6 +713,12 @@ public sealed class DayDividerRow : TranscriptRow
 /// </summary>
 public sealed class TurnSummaryRow : TranscriptRow
 {
+    internal override void RefreshThemeBrushes()
+    {
+        base.RefreshThemeBrushes();
+        Raise(nameof(OutcomeBrush));
+    }
+
     public required string DurationText { get; init; }
 
     /// <summary>本轮结束 / 本轮取消 / 本轮失败——描述回合，不声称任务完成。</summary>
@@ -795,6 +834,10 @@ public sealed class ToolGroupRow : TranscriptRow
     {
         get
         {
+            if (Children.Count > 0 && Children.All(child => child.Name == "verify.run"))
+            {
+                return $"验证动作 {Count} 项";
+            }
             var running = HasRunning;
             return Kind switch
             {
@@ -967,6 +1010,13 @@ public enum NoticeKind
 
 public sealed class NoticeRow : TranscriptRow
 {
+    internal override void RefreshThemeBrushes()
+    {
+        base.RefreshThemeBrushes();
+        Raise(nameof(TextBrush));
+        Raise(nameof(PanelBrush));
+    }
+
     private string _text = string.Empty;
 
     /// <summary>

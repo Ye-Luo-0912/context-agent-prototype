@@ -86,7 +86,7 @@ pub struct RuntimeServices {
     /// Shared project memory follows the host's task workspace binding.
     /// A separately configured artifact broker cannot select another project.
     project_memory_workspace: Option<Arc<Workspace>>,
-    /// Optional one-task host binding. It allocates files, never task authority.
+    /// Host workspace for source revalidation and optional isolated-task binding.
     task_workspace: Option<Arc<Workspace>>,
     task_runtime_lease: Option<Arc<agent_workspace::TaskRuntimeLease>>,
     context_pressure_policy: Option<ContextPressurePolicy>,
@@ -575,9 +575,7 @@ impl RuntimeServices {
         }
         self.task_runtime_lease = lease.map(Arc::new);
         self.project_memory_workspace = workspace.has_project_memory().then(|| workspace.clone());
-        if workspace.task_binding().is_some() {
-            self.task_workspace = Some(workspace);
-        }
+        self.task_workspace = Some(workspace);
         Ok(self)
     }
 
@@ -830,6 +828,15 @@ impl RuntimeServices {
 
     pub(crate) fn artifact_workspace(&self) -> Option<&Workspace> {
         self.artifact_workspace.as_deref()
+    }
+
+    /// Source inventory access follows the tool workspace even in a
+    /// composition with no artifact store.
+    pub(crate) fn verification_source_root(&self) -> Option<&Path> {
+        self.task_workspace
+            .as_deref()
+            .or_else(|| self.artifact_workspace())
+            .map(Workspace::root)
     }
 
     /// The tool dispatcher lane, for typed execution facts at settlement

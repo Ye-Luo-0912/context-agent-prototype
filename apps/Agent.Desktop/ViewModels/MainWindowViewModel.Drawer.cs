@@ -379,6 +379,35 @@ public sealed partial class MainWindowViewModel
     }
 
 
+    private bool _isSettingsPageOpen;
+
+    /// <summary>设置独立页是否打开（侧栏「设置」进入）。</summary>
+    public bool IsSettingsPageOpen
+    {
+        get => _isSettingsPageOpen;
+        set => Set(ref _isSettingsPageOpen, value);
+    }
+
+    private int _settingsPageIndex;
+
+    /// <summary>设置页分段：0=常用，1=诊断（设计稿 D1）。</summary>
+    public int SettingsPageIndex
+    {
+        get => _settingsPageIndex;
+        set
+        {
+            if (Set(ref _settingsPageIndex, value))
+            {
+                Raise(nameof(IsGeneralPage));
+                Raise(nameof(IsDiagnosticsPage));
+            }
+        }
+    }
+
+    public bool IsGeneralPage => _settingsPageIndex == 0;
+
+    public bool IsDiagnosticsPage => _settingsPageIndex == 1;
+
     /// <summary>外观选项。切换后需要重启，界面会写明这一点。</summary>
     public IReadOnlyList<string> ThemeModes { get; } = ["深色", "浅色"];
 
@@ -430,6 +459,8 @@ public sealed partial class MainWindowViewModel
             {
                 Raise(nameof(HasPendingApprovals));
                 Raise(nameof(PendingApprovalText));
+                Raise(nameof(HeaderStatusText));
+                Raise(nameof(HeaderStatusBrush));
                 // 徽章文案由 count 派生：漏了这一条，徽章会"可见但空白"（屏幕上是个空琥珀圆）。
                 Raise(nameof(PendingBadgeText));
             }
@@ -845,6 +876,7 @@ public sealed partial class MainWindowViewModel
     private void ClearLocalReplay()
     {
         TranscriptStore.ClearAll();
+        CloseUnconfirmedVerificationRows();
         Transcript.Clear();
         _activeAssistantRow = null;
         _activeToolRow = null;
@@ -958,6 +990,36 @@ public sealed partial class MainWindowViewModel
     /// <summary>按文件聚合后的变更（变更页渲染用）。</summary>
     public ObservableCollection<ChangeGroupViewModel> ChangeGroups { get; } = [];
 
+    private ChangeRowViewModel? _selectedChange;
+
+    /// <summary>变更页右侧当前选中的变更（左列表 / 右 diff 分栏）。</summary>
+    public ChangeRowViewModel? SelectedChange
+    {
+        get => _selectedChange;
+        private set
+        {
+            if (Set(ref _selectedChange, value))
+            {
+                Raise(nameof(HasSelectedChange));
+            }
+        }
+    }
+
+    public bool HasSelectedChange => _selectedChange is not null;
+
+    /// <summary>选中一条变更；首次选中时按需读取 diff（与行内展开共用同一条加载路径）。</summary>
+    internal async Task SelectChangeAsync(ChangeRowViewModel row)
+    {
+        SelectedChange = row;
+        if (!row.IsDiffLoaded)
+        {
+            await ToggleChangeDiffAsync(row).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>自检用：只设置选中项，不触发读取。</summary>
+    internal void SelectChangeForTests(ChangeRowViewModel row) => SelectedChange = row;
+
     public ObservableCollection<ContextItemRowViewModel> ContextItems { get; } = [];
 
 
@@ -1027,6 +1089,28 @@ public sealed partial class MainWindowViewModel
     /// <summary>正文（只显示服务端有界返回的字节解码结果）。</summary>
     public string ArtifactBody => _artifactBody;
 
+    /// <summary>工件正文按行拆开（带行号），供 ItemsControl 渲染。</summary>
+    public System.Collections.ObjectModel.ObservableCollection<ArtifactLineViewModel> ArtifactLines { get; } = [];
+
+    /// <summary>自检用：直接设置工件正文并重建行号。</summary>
+    internal void SetArtifactBodyForTests(string body)
+    {
+        _artifactBody = body;
+        RebuildArtifactLines();
+        Raise(nameof(ArtifactBody));
+        Raise(nameof(HasArtifactBody));
+    }
+
+    private void RebuildArtifactLines()
+    {
+        ArtifactLines.Clear();
+        var lines = _artifactBody.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            ArtifactLines.Add(new ArtifactLineViewModel(i + 1, lines[i]));
+        }
+    }
+
 
     /// <summary>还有后续页时给出下一页起点，否则说明已到末尾。</summary>
     public string ArtifactNextText => ArtifactNextOffset is { } next
@@ -1047,7 +1131,8 @@ public sealed partial class MainWindowViewModel
         {
             if (Set(ref _artifactNextOffset, value))
             {
-                Raise(nameof(ArtifactNextText));
+                RebuildArtifactLines();
+        Raise(nameof(ArtifactNextText));
             }
         }
     }
@@ -1058,19 +1143,17 @@ public sealed partial class MainWindowViewModel
 
 
     private void CloseToolRow(
-        bool ok,
+        ToolCallRow row,
+        ToolGroupRow? group,
+        bool failed,
+        string state,
         string detail,
         string modelContent = "",
         string artifactRef = "",
         string editStat = "")
     {
-        var row = _activeToolRow;
-        if (row is null)
-        {
-            return;
-        }
-        row.State = ok ? "完成" : "失败";
-        row.IsFailed = !ok;
+        row.State = state;
+        row.IsFailed = failed;
         if (detail.Length > 0)
         {
             row.Detail = detail;
@@ -1088,8 +1171,11 @@ public sealed partial class MainWindowViewModel
         {
             row.EditStat = editStat;
         }
-        _activeToolRow = null;
-        _activeToolGroup?.Refresh();
+        if (ReferenceEquals(_activeToolRow, row))
+        {
+            _activeToolRow = null;
+        }
+        group?.Refresh();
         TranscriptChanged?.Invoke(this, EventArgs.Empty);
         ScheduleTranscriptSave();
     }
@@ -1740,9 +1826,18 @@ public sealed partial class MainWindowViewModel
                     && callName.ValueKind == System.Text.Json.JsonValueKind.String
                     ? callName.GetString() ?? string.Empty
                     : string.Empty;
-                OpenToolRow(startedName, DescribeToolTarget(callArgs));
-                if (_activeToolRow is { } startedRow)
+                if (startedName == "verify.run")
                 {
+                    if (TryEventNested(envelope.Event, "call", "id", out var id)
+                        && id.ValueKind == System.Text.Json.JsonValueKind.String
+                        && id.GetString() is { Length: > 0 } verificationId)
+                    {
+                        OpenVerificationRow(envelope.RunId, verificationId, DescribeToolTarget(callArgs), envelope.Seq);
+                    }
+                }
+                else
+                {
+                    var (startedRow, _) = OpenToolRow(startedName, DescribeToolTarget(callArgs));
                     // 宿主事件时间戳：计时用它，比本机时钟更贴近真实执行区间。
                     startedRow.StartedAtMs = envelope.TimestampMs;
                     startedRow.StartedLocalUtc = DateTime.UtcNow;
@@ -1775,18 +1870,20 @@ public sealed partial class MainWindowViewModel
                 var editStat = TryEventNested(envelope.Event, "output", "metadata", out var metadataElement)
                     ? DescribeEditStat(toolNameForStat, metadataElement)
                     : string.Empty;
-                if (_activeToolRow is { } closingRow)
+                if (toolNameForStat == "verify.run")
+                {
+                    FinishVerificationRow(envelope, metadataElement, summary, modelContent, artifactRef);
+                    AppendLog($"[{envelope.Seq}] tool_finished。");
+                    break;
+                }
+                var finishedImageRow = _activeToolRow;
+                if (finishedImageRow is { } closingRow)
                 {
                     closingRow.DurationText = DescribeDuration(closingRow, envelope.TimestampMs);
+                    CloseToolRow(
+                        closingRow, _activeToolGroup, reported && !ok, !reported ? "结果未确认" : ok ? "完成" : "失败",
+                        BoundText(summary, 1200), BoundText(modelContent, 8192), artifactRef, editStat);
                 }
-                // 正文/工件/增量都来自 host 的类型化输出：展开就能看到「模型当时看到的东西」。
-                var finishedImageRow = _activeToolRow;
-                CloseToolRow(
-                    reported ? ok : true,
-                    summary.Length > 1200 ? summary[..1200] : summary,
-                    modelContent.Length > 8192 ? modelContent[..8192] : modelContent,
-                    artifactRef,
-                    editStat);
                 // 「查看图片」的结果应当直接看得见：命中图片的文件自动加载本机缩略图，
                 // 不需要用户再点一次。失败只写说明，不弹窗、不影响这一行的其它内容。
                 if (finishedImageRow is { CanPreviewImage: true } imageRow
@@ -1807,6 +1904,34 @@ public sealed partial class MainWindowViewModel
             case "context_compacted":
                 RecordCompactionCost(envelope.Seq, envelope.Event);
                 break;
+            case "context_maintained":
+            {
+                // 审计事件：trigger + report 的聚合计数（不含正文）。
+                var trigger = envelope.Event.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && envelope.Event.TryGetProperty("trigger", out var triggerElement)
+                    && triggerElement.ValueKind == System.Text.Json.JsonValueKind.String
+                        ? triggerElement.GetString() ?? "?"
+                        : "?";
+                var report = envelope.Event.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && envelope.Event.TryGetProperty("report", out var reportElement)
+                        ? reportElement
+                        : default;
+                long Count(string name) => report.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && report.TryGetProperty(name, out var element) && element.TryGetInt64(out var value) ? value : 0;
+                var budgetExhausted = report.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && report.TryGetProperty("compaction_budget_exhausted", out var exhausted)
+                    && exhausted.ValueKind == System.Text.Json.JsonValueKind.True;
+                ApplyMaintenanceReport(
+                    trigger,
+                    (int)Count("promoted"),
+                    (int)Count("cooled"),
+                    (int)Count("archived"),
+                    (int)Count("tombstoned"),
+                    (int)Count("deferred_folds"),
+                    budgetExhausted,
+                    (int)Count("transitions_truncated"));
+                break;
+            }
             case "context_prepared":
             {
                 // 只读类型化诊断字段，不从散文推断上下文状态。
@@ -1995,7 +2120,12 @@ public sealed partial class MainWindowViewModel
         var retryNote = usage.Retries > 0
             ? $" · 含 {usage.Retries} 次重试（失败尝试通常无用量，数值为下界）"
             : string.Empty;
-        var laneNote = usage.Role == "maintenance" ? "维护压缩调用" : "主调用";
+        var laneNote = usage.Role switch
+        {
+            "maintenance" => "维护压缩调用",
+            "evidence_review" => "证据复核",
+            _ => "主调用"
+        };
         switch (usage.UsageIdentity)
         {
             case "observed" when usage.Role == "maintenance":
@@ -2173,6 +2303,16 @@ public sealed partial class MainWindowViewModel
         // 运行态只认快照的 continue_readiness：reason=turn_running 才是「本轮在跑」。
         TurnRunning = snapshot.ContinueReadiness is { Reason: WorkContinueReason.TurnRunning };
         AuthorityFenceText = DescribeContinueBlock(snapshot.ContinueReadiness?.Reason);
+        ApplyModelIdentity(
+            snapshot.EffectiveConfig?.ModelId,
+            snapshot.EffectiveConfig?.ModelContextWindow);
+        if (snapshot.EffectiveConfig is { } runConfig)
+        {
+            ApplyMaintenanceBudget(
+                runConfig.MaintenanceMaxCallsPerMaintain,
+                runConfig.MaintenanceMaxTokensPerMaintain,
+                runConfig.MaintenanceTimeoutSecs);
+        }
         RunConfigText = snapshot.EffectiveConfig is { } config
             ? $"上下文策略 {config.ContextPolicy} · 模型轮次上限 {config.MaxModelRounds}" +
               $"（{DescribeRoundsSource(config.MaxModelRoundsSource)}）" +
@@ -2386,6 +2526,9 @@ public sealed partial class MainWindowViewModel
         AppendLog(line);
     }
 
+
+    /// <summary>探针用：走与发送按钮完全相同的提交路径。</summary>
+    internal Task SubmitForProbeAsync() => SubmitAsync();
 
     private async Task SubmitAsync()
     {
@@ -2689,6 +2832,26 @@ public sealed partial class MainWindowViewModel
         }
         TaskDetailText = RenderTaskDetail(detail);
         ApplyTaskDetail(detail);
+        try
+        {
+            var actions = await connection.TaskVerificationActionsAsync(taskId, _lifetime.Token);
+            if (IsRequestCurrent(era, connection))
+            {
+                TaskDetailText = RenderTaskDetail(detail) + "\n\n" + RenderVerificationActions(actions);
+            }
+        }
+        catch (Exception error)
+        {
+            if (!IsRequestCurrent(era, connection) || _lifetime.IsCancellationRequested)
+            {
+                return;
+            }
+            if (error is not (NotSupportedException or AgentProtocolException { Error.Code: "route.unsupported" }))
+            {
+                AppendLog($"验证动作读取失败：{error.Message}");
+            }
+            TaskDetailText = RenderTaskDetail(detail) + "\n\n验证动作：读取不可用。";
+        }
     }
 
 
@@ -3066,6 +3229,7 @@ public sealed partial class MainWindowViewModel
         Raise(nameof(ArtifactSizeText));
         Raise(nameof(ArtifactBody));
         Raise(nameof(HasArtifactBody));
+        RebuildArtifactLines();
         Raise(nameof(ArtifactNextText));
         AsyncCommands.RaiseCanExecute();
     }
@@ -3238,4 +3402,3 @@ public sealed partial class MainWindowViewModel
     }
 
 }
-

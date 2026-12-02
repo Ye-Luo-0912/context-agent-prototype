@@ -23,6 +23,76 @@ pub struct OpenAiAdaptiveCacheConfig {
     pub routing_key_confirmed: bool,
 }
 
+pub(super) struct RenderedMessage {
+    pub end: usize,
+    pub public_replay: bool,
+}
+
+/// Called only for items already accepted by the real replay renderer,
+/// including its provider identity, call ID, name and argument checks.
+/// Unknown extensions and non-text blocks stay behind the cache boundary.
+pub(super) fn is_public_replay(items: &[Value], mut public_text: &str) -> bool {
+    for item in items {
+        let Some(fields) = item.as_object() else {
+            return false;
+        };
+        if fields
+            .get("status")
+            .is_some_and(|status| status != "completed")
+        {
+            return false;
+        }
+        match item["type"].as_str() {
+            Some("function_call")
+                if fields.iter().all(|(k, v)| {
+                    matches!(
+                        k.as_str(),
+                        "type" | "id" | "status" | "call_id" | "name" | "arguments"
+                    ) && v.is_string()
+                }) => {}
+            Some("message")
+                if item["role"] == "assistant"
+                    && fields.get("phase").is_none_or(|phase| {
+                        matches!(phase.as_str(), Some("commentary" | "final_answer"))
+                    })
+                    && fields.iter().all(|(k, v)| {
+                        k == "content"
+                            || matches!(k.as_str(), "type" | "id" | "status" | "role" | "phase")
+                                && v.is_string()
+                    }) =>
+            {
+                let Some(blocks) = item["content"].as_array() else {
+                    return false;
+                };
+                for block in blocks {
+                    if block["type"] != "output_text"
+                        || !block.as_object().is_some_and(|fields| {
+                            fields.iter().all(|(k, v)| match k.as_str() {
+                                "type" | "text" => v.is_string(),
+                                "annotations" | "logprobs" => {
+                                    v.as_array().is_some_and(Vec::is_empty)
+                                }
+                                _ => false,
+                            })
+                        })
+                    {
+                        return false;
+                    }
+                    let Some(rest) = block["text"]
+                        .as_str()
+                        .and_then(|s| public_text.strip_prefix(s))
+                    else {
+                        return false;
+                    };
+                    public_text = rest;
+                }
+            }
+            _ => return false,
+        }
+    }
+    public_text.is_empty()
+}
+
 impl OpenAiProvider {
     pub fn with_adaptive_prompt_cache(
         mut self,
@@ -96,14 +166,14 @@ impl OpenAiProvider {
         }
         let codec = ToolNameCodec::from_request(request)?;
         let session = request.cache_session.clone();
-        let mut message_ends = Vec::new();
+        let mut rendered_messages = Vec::new();
         // Ignore legacy and caller-supplied naked breakpoints in this mode.
         let mut payload = build_responses_wire_mapped(
             request,
             &self.config,
             &codec,
             OpenAiPromptCacheMode::ProviderDefault,
-            session.is_some().then_some(&mut message_ends),
+            session.is_some().then_some(&mut rendered_messages),
         );
         self.responses_reasoning_effort.apply(&mut payload);
         self.service_tier.apply(&mut payload);
@@ -118,15 +188,19 @@ impl OpenAiProvider {
         {
             payload["prompt_cache_key"] = json!(key);
         }
-        let proof = session
-            .as_ref()
-            .and_then(|_| request.protocol_reuse_boundary());
-        let view = proof.and_then(|proof| {
+        let proof = session.as_ref().and_then(|_| {
+            request.protocol_reuse_boundary_for_rendered(|index| {
+                rendered_messages
+                    .get(index)
+                    .is_some_and(|m| m.public_replay)
+            })
+        });
+        let view = proof.and_then(|(proof, rendered_end)| {
             let end = |count: usize| {
                 if count == 0 {
                     Some(0)
                 } else {
-                    message_ends.get(count - 1).copied()
+                    rendered_messages.get(count - 1).map(|m| m.end)
                 }
             };
             let settings: BTreeMap<_, _> = payload
@@ -153,7 +227,7 @@ impl OpenAiProvider {
                 fingerprint.finish(),
                 end(proof.static_end())?,
                 end(proof.protocol_end())?,
-                end(proof.stable_end())?,
+                end(rendered_end)?,
                 config.policy.max_prefix_bytes,
             )
         });
@@ -227,7 +301,7 @@ fn normalize_text_blocks(payload: &mut Value) {
                 object.remove("prompt_cache_breakpoint");
             }
             for field in ["content", "output"] {
-                if let Some(blocks) = item[field].as_array_mut() {
+                if let Some(blocks) = item.get_mut(field).and_then(Value::as_array_mut) {
                     for block in blocks {
                         if matches!(
                             block["type"].as_str(),

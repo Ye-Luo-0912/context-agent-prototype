@@ -296,7 +296,7 @@ async fn named_scope_reaches_model_after_withdrawal_continuation_and_conditional
         })
         .collect();
     let scope = |id: &str, role: &str| {
-        format!("Recipe \"{id}\" @\"1\" not_run scope=\"unbound\" role={role}")
+        format!("Recipe \"{id}\" @\"1\" not_run scope=\"undeclared\" role={role}")
     };
     let release = scope("release.acceptance", "requested");
     let smoke = scope("project.smoke", "requested");

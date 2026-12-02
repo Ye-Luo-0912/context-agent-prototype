@@ -11,6 +11,10 @@ public sealed record WorkVerificationCounts
     [JsonPropertyName("collected")] public required uint Collected { get; init; }
     [JsonPropertyName("executed")] public required uint Executed { get; init; }
     [JsonPropertyName("skipped")] public required uint Skipped { get; init; }
+    [JsonPropertyName("todo"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public uint Todo { get; init; }
+    [JsonPropertyName("cancelled"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public uint Cancelled { get; init; }
 }
 
 public sealed record WorkVerificationCheck
@@ -76,7 +80,8 @@ public sealed record WorkTaskVerificationResponse : IProtocolPayload
                 || !Enum.IsDefined(row.Source)
                 || (row.SourceDigest is null && row.Source != WorkVerificationSource.Unconfirmed)
                 || (row.Source == WorkVerificationSource.SourceChanged && row.State != WorkVerificationState.Stale)
-                || (row.ReportedCounts is { } counts && (ulong)counts.Executed + counts.Skipped > counts.Collected))
+                || (row.ReportedCounts is { } counts
+                    && (ulong)counts.Executed + counts.Skipped + counts.Todo + counts.Cancelled > counts.Collected))
             {
                 throw new AgentContractViolationException(field, "invalid check evidence");
             }
