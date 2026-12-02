@@ -2146,7 +2146,7 @@ impl RuntimeActor {
                 || matches!(suite, Some(OrdinarySuiteReceipt::OpenRequestedChecks))
                 || self.state.turn.as_ref().is_some_and(|turn| {
                     crate::prompt::latest_reported_suite(&turn.turn_frame, scope)
-                        .is_some_and(|(_, s)| !s.coverage_questions(content).is_empty())
+                        .is_some_and(|suite| !suite.evidence.coverage_questions(content).is_empty())
                         || turn.execution.comparisons.as_ref().is_some_and(|h| {
                             h.rows.iter().any(|r| {
                                 r.directive_revision == turn.execution.directive_revision

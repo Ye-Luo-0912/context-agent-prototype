@@ -604,17 +604,28 @@ impl PromptAssembler {
             current_state_frame.push(state);
         }
         let validation_evidence = task_progress.map(project_validation_evidence);
+        let review_suite = task_progress
+            .filter(|p| {
+                p.autonomous_execution
+                    .as_ref()
+                    .is_some_and(|r| r.final_review_pending)
+            })
+            .and_then(|p| latest_reported_suite(turn, p.task_verification.as_deref()));
+        let suite_in_request = review_suite.as_ref().is_some_and(|suite| {
+            task_progress.is_some_and(|p| suite.retained_for_review(&turn_frame, p))
+        });
         if let Some(progress) = task_progress
             && let Some(decision) = &progress.decision_state
             && (decision.reported_plan_round.is_some()
                 || !decision.unapplied_edits.is_empty()
-                || decision.last_result.as_ref().is_some_and(|result| {
-                    decision_result_needs_projection(
-                        result,
-                        &turn_frame,
-                        progress.workspace_revision,
-                    )
-                }))
+                || !suite_in_request
+                    && decision.last_result.as_ref().is_some_and(|result| {
+                        decision_result_needs_projection(
+                            result,
+                            &turn_frame,
+                            progress.workspace_revision,
+                        )
+                    }))
         {
             let result_row = |result: &agent_contracts::DecisionResultView| {
                 let mut row = serde_json::json!(result);
@@ -744,15 +755,23 @@ impl PromptAssembler {
             body_stats.task_notes_context_index = Some(context_frame.len());
             context_frame.push(notes);
         }
-        if task_progress
-            .and_then(|p| p.autonomous_execution.as_deref())
-            .is_some_and(|r| r.final_review_pending)
-            && let Some((receipt, tests)) = latest_reported_suite(
-                turn,
-                task_progress.and_then(|progress| progress.task_verification.as_deref()),
-            )
-        {
-            current_state_frame.push(ModelMessage::user(format!("Project runner observation {}. Check any statement about tests against the actual file and receipt. Reported test names: {}",receipt,serde_json::to_string(&tests).expect("suite evidence"))));
+        if let Some(suite) = review_suite {
+            let receipt = &suite.output.call_id;
+            let tests = &suite.evidence;
+            let note = if suite_in_request {
+                format!(
+                    "Project runner observation {}. See the retained tool output for test names and summaries. Check coverage claims against the test source. {}",
+                    serde_json::json!(receipt),
+                    serde_json::json!({"reported_selection": tests.reported_selection, "reported_counts": tests.reported_counts}),
+                )
+            } else {
+                format!(
+                    "Project runner observation {}. Check any statement about tests against the actual file and receipt. Reported test names: {}",
+                    receipt,
+                    serde_json::to_string(tests).expect("suite evidence")
+                )
+            };
+            current_state_frame.push(ModelMessage::user(note));
         }
         // C3/R1 + N05: the declared split comes from the TYPED assembly
         // counts, never from scanning content. `context_frame[0]` is the
@@ -811,10 +830,106 @@ fn decision_result_needs_projection(
 
 const MAX_FS_READ_FEEDBACK_ROWS: usize = 2;
 
+pub(crate) struct ReportedSuite<'a> {
+    output: &'a agent_contracts::ToolOutput,
+    facts: &'a agent_contracts::ToolExecutionFacts,
+    pub(crate) evidence: agent_contracts::SuiteEvidence,
+}
+
+impl ReportedSuite<'_> {
+    /// A draft answer can follow a native result without changing it. Only
+    /// reference that result if the exact call and body survived this packing.
+    fn retained_for_review(&self, retained: &TurnFrame, progress: &TaskProgressView) -> bool {
+        use agent_contracts::{ArgumentDigest, ArtifactLocator, ToolResultDisposition};
+
+        let Some(result) = progress
+            .decision_state
+            .as_ref()
+            .and_then(|d| d.last_result.as_ref())
+        else {
+            return false;
+        };
+        let Some(probe) = self.facts.verification_probe() else {
+            return false;
+        };
+        if !result.ok
+            || result.failure.is_some()
+            || !result.targets.is_empty()
+            || result.observed_world != progress.workspace_revision
+            || result.tool != self.output.tool_name
+            || result.call_id != self.output.call_id
+            || result.evidence_ref != self.output.artifact_ref
+            || !ordinary_current_receipt_recipe(progress).is_some_and(|r| {
+                r.recipe_id == probe.recipe_id && r.revision == probe.recipe_revision
+            })
+            || self.evidence.omitted
+            || !self.evidence.reported_counts.is_some_and(|c| {
+                c.executed > 0 && c.executed == c.collected && c.is_fully_classified()
+            })
+        {
+            return false;
+        }
+
+        let mut steps = retained.steps.iter().rev().skip_while(|step|
+            matches!(step, TurnFrameStep::AssistantToolCalls { calls, .. } if calls.is_empty()));
+        let (
+            Some(TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                disposition: ToolResultDisposition::PersistObservation,
+                ..
+            }),
+            Some(TurnFrameStep::AssistantToolCalls { calls, .. }),
+        ) = (steps.next(), steps.next())
+        else {
+            return false;
+        };
+        let ([call], Some(invocation), Some(artifact)) = (
+            calls.as_slice(),
+            facts.invocation(),
+            output.artifact_ref.as_deref(),
+        ) else {
+            return false;
+        };
+        let id = &self.output.call_id;
+        output.ok
+            && output.tool_name == "verify.run"
+            && output.call_id == *id
+            && output.artifact_ref == self.output.artifact_ref
+            && output.model_content == self.output.model_content
+            && output.metadata["artifact_truncated"] == false
+            && output.metadata["pipes_drained"] == true
+            && facts.may_mutate_workspace() == Some(false)
+            && facts.process_outcome().is_some_and(|p| {
+                p.state == agent_contracts::ExecutionProcessState::Exited
+                    && p.success == Some(true)
+                    && p.exit_code == Some(0)
+                    && !p.output_pending
+            })
+            && Some(invocation) == self.facts.invocation()
+            && invocation.identity.tool_name == call.name
+            && invocation.identity.call_id == *id
+            && call.name == output.tool_name
+            && call.id == *id
+            && invocation.identity.argument_digest == ArgumentDigest::from_json(&call.arguments)
+            && facts.verification_probe() == Some(probe)
+            && facts.verification_source_digest() == self.facts.verification_source_digest()
+            && facts.verification_source_scope() == self.facts.verification_source_scope()
+            && ArtifactLocator::parse_sealed(artifact)
+                .is_ok_and(|a| a.owner() == "process" && a.run_id() == invocation.identity.run_id)
+            && !steps.any(|step| match step {
+                TurnFrameStep::ToolResult { output, .. } => output.call_id == *id,
+                TurnFrameStep::AssistantToolCalls { calls, .. } => {
+                    calls.iter().any(|call| call.id == *id)
+                }
+            })
+    }
+}
+
 pub(crate) fn latest_reported_suite<'a>(
     turn: &'a TurnFrame,
     scope: Option<&agent_contracts::TaskVerificationView>,
-) -> Option<(&'a str, agent_contracts::SuiteEvidence)> {
+) -> Option<ReportedSuite<'a>> {
     for step in turn.steps.iter().rev() {
         let TurnFrameStep::ToolResult { output, facts, .. } = step else {
             continue;
@@ -851,7 +966,11 @@ pub(crate) fn latest_reported_suite<'a>(
                 &output.model_content,
             );
             if !evidence.reported_tests.is_empty() || !evidence.reported_summaries.is_empty() {
-                return Some((&output.call_id, evidence));
+                return Some(ReportedSuite {
+                    output,
+                    facts,
+                    evidence,
+                });
             }
         }
         if facts.may_mutate_workspace() != Some(false) {
