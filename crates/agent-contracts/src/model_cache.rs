@@ -68,9 +68,12 @@ impl ProtocolReuseBoundary {
                 .is_some_and(|s| !s.items.is_empty())
             {
                 stable_end = stable_end.min(group_start);
-            }
-            if message.response_state.is_some() && !public_replay(index) {
-                rendered_end = rendered_end.min(group_start);
+                // An empty, retired carrier contributes only the renderer's
+                // public omission notice and the original call. Its former
+                // opaque bytes are no longer in the request.
+                if !public_replay(index) {
+                    rendered_end = rendered_end.min(group_start);
+                }
             }
             match message.role {
                 ModelRole::Assistant => {
