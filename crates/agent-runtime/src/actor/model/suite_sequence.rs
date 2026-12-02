@@ -2,6 +2,7 @@ use super::*;
 use agent_contracts::{
     ExecutionProcessState, SuiteCounts, SuiteEvidence, VerificationProbe, VerificationSourceScope,
 };
+use std::collections::BTreeMap;
 
 pub(in crate::actor) struct ObservedRun<'a> {
     id: &'a str,
@@ -71,11 +72,20 @@ impl SuiteSequence<'_> {
 }
 
 impl RuntimeActor {
-    pub(in crate::actor) fn procedural_verification_sequence(&self) -> Option<(&str, bool, &str)> {
-        let task = self.state.tasks.get(self.state.task_id?)?;
-        let turn = self.state.turn.as_ref()?;
+    pub(in crate::actor) fn procedural_verification_conditions(
+        &self,
+    ) -> BTreeMap<&str, Option<(&str, bool)>> {
+        let (Some(task), Some(turn), Some(probes)) = (
+            self.state
+                .task_id
+                .and_then(|task| self.state.tasks.get(task)),
+            self.state.turn.as_ref(),
+            self.services.verification_recipe_probes(),
+        ) else {
+            return BTreeMap::new();
+        };
         let (directive, _) = turn.verification_directives(task);
-        crate::task::report_only_sequence(directive, self.services.verification_recipe_probes()?)
+        crate::task::outcome_conditions(directive, probes)
     }
 
     /// Use the newest proposed prerequisite call in this turn even when its
@@ -112,22 +122,25 @@ impl RuntimeActor {
         )
     }
 
-    /// Exact procedural requests can use the ordinary reporting route after
-    /// extra work. Its terminal answer still needs the requested actions to
+    /// Ordinary terminal reporting still needs the requested actions to
     /// have settled, or a current prerequisite that disproves the condition.
     pub(in crate::actor) fn unresolved_procedural_verification(&self) -> bool {
-        let Some((first, on_pass, dependent)) = self.procedural_verification_sequence() else {
-            return false;
-        };
-        let Some(prerequisite) = self.latest_sequence_run(first, false) else {
-            return true;
-        };
-        if (prerequisite.code == 0) == on_pass {
-            self.latest_sequence_run(dependent, true)
-                .is_none_or(|run| run.window.0 < prerequisite.window.1)
-        } else {
-            self.current_prerequisite_run(first).is_none()
-        }
+        self.procedural_verification_conditions()
+            .into_iter()
+            .any(|(dependent, condition)| {
+                let Some((first, on_pass)) = condition else {
+                    return true;
+                };
+                let Some(prerequisite) = self.latest_sequence_run(first, false) else {
+                    return true;
+                };
+                if (prerequisite.code == 0) == on_pass {
+                    self.latest_sequence_run(dependent, true)
+                        .is_none_or(|run| run.window.0 < prerequisite.window.1)
+                } else {
+                    self.current_prerequisite_run(first).is_none()
+                }
+            })
     }
 
     pub(super) fn requested_suite_sequence(&self) -> Option<SuiteSequence<'_>> {
@@ -245,13 +258,18 @@ impl RuntimeActor {
         };
         let turn = self.state.turn.as_ref()?;
         let fact = turn.execution.latest_recipe_fact(recipe)?;
+        let code = turn.execution.procedural_verification_exit(
+            fact,
+            probes,
+            Some(turn.turn_id),
+            require_current,
+        )?;
         let observed = fact.recipe_observation.as_deref()?;
         let counts = observed.reported_counts;
         let window = fact.observation_window_ms?;
         let digest = observed.source_digest?;
         let identity = &facts.invocation()?.identity;
         let process = facts.process_outcome()?;
-        let code = process.exit_code?;
         let capture = ArtifactLocator::parse_sealed(output.artifact_ref.as_deref()?).ok()?;
         if call.name != "verify.run"
             || call.arguments != serde_json::json!({"recipe_id": recipe})
@@ -264,16 +282,12 @@ impl RuntimeActor {
             || identity.tool_name != call.name
             || identity.argument_digest
                 != agent_contracts::ArgumentDigest::from_json(&call.arguments)
-            || fact.directive_revision != turn.execution.directive_revision
-            || fact.anchor_revision != turn.execution.verification.spec_revision
             || output.ok != fact.ok
-            || output.ok != (code == 0)
             || process.state != ExecutionProcessState::Exited
             || process.success != Some(code == 0)
+            || process.exit_code != Some(code)
             || process.output_pending
-            || !observed.exited
             || facts.verification_probe() != Some(&observed.probe)
-            || !probes.contains(&observed.probe)
             || facts.observation_window_ms() != Some(window)
             || facts.verification_source_digest() != Some(digest)
             || facts.verification_source_scope() != observed.source_scope
@@ -287,23 +301,6 @@ impl RuntimeActor {
         }
         let requires_counts =
             SuiteEvidence::requires_counts(recipe, &observed.probe.recipe_revision);
-        if counts.map_or(requires_counts, |counts| {
-            !counts.is_fully_classified() || counts.executed == 0 || counts.has_inconclusive()
-        }) {
-            return None;
-        }
-        // Only the last run can speak for the present inputs. A dependent
-        // process can legitimately change the prerequisite's scope (e.g.
-        // CTest writes its logs). This never promotes the earlier observation
-        // into fresh proof. recipe_source_scopes rechecks the last digest at
-        // commit under precisely these current world and directive revisions.
-        if require_current
-            && (fact.workspace_revision != turn.execution.workspace_revision
-                || observed.source_changed
-                || observed.source_unconfirmed)
-        {
-            return None;
-        }
         Some(ObservedRun {
             id: recipe,
             call_id: &output.call_id,

@@ -1381,6 +1381,9 @@ fn dispatch<W: Write + Send + 'static>(
         ("work", "task_verification" | "task_verification_v2") => {
             run_route!(WorkTaskDetailRequest, task_verification)
         }
+        ("work", "task_verification_actions_v1") => {
+            run_route!(WorkTaskDetailRequest, task_verification_actions)
+        }
         ("work", "submit_result") => {
             run_route!(WorkSubmitResultRequest, submit_result)
         }

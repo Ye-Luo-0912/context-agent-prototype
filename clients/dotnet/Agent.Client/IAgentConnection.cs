@@ -92,6 +92,10 @@ public interface IAgentConnection : IAsyncDisposable
         string taskId, CancellationToken cancellationToken = default) =>
         Task.FromException<WorkTaskVerificationResponse>(new NotSupportedException());
 
+    Task<WorkTaskVerificationActionsResponse> TaskVerificationActionsAsync(
+        string taskId, CancellationToken cancellationToken = default) =>
+        Task.FromException<WorkTaskVerificationActionsResponse>(new NotSupportedException());
+
     /// <summary>Reads the workspace change journal, newest first (B3).
     /// Run-scoped read; never starts a model round.</summary>
     Task<WorkTaskCompletionResponse> TaskCompletionAsync(

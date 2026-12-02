@@ -59,6 +59,7 @@ public sealed partial class MainWindowViewModel
         ExitReplayOnly();
         _activeAssistantRow = null;
         _activeToolRow = null;
+        CloseUnconfirmedVerificationRows();
         _activeToolGroup = null;
         Transcript.Clear();
         GoalInput = string.Empty;
@@ -177,6 +178,7 @@ public sealed partial class MainWindowViewModel
         }
         FlushTranscriptSave();
         _activeToolGroup = null;
+        CloseUnconfirmedVerificationRows();
         Transcript.Clear();
         _activeAssistantRow = null;
         _activeToolRow = null;
@@ -676,6 +678,7 @@ public sealed partial class MainWindowViewModel
         _focusGoal = focusGoal;
         RaiseCurrentTask();
         _activeToolGroup = null;
+        CloseUnconfirmedVerificationRows();
         Transcript.Clear();
         _activeAssistantRow = null;
         _activeToolRow = null;
@@ -930,7 +933,7 @@ public sealed partial class MainWindowViewModel
     }
 
 
-    private void OpenToolRow(string name, string target)
+    private (ToolCallRow Row, ToolGroupRow Group) OpenToolRow(string name, string target, bool awaitingVerification = false)
     {
         CloseAssistantRow();
         var callName = name.Length == 0 ? "tool" : name;
@@ -948,11 +951,16 @@ public sealed partial class MainWindowViewModel
         {
             Name = callName,
             Target = target,
+            State = awaitingVerification ? "待确认调度" : "运行中",
         };
         group.Children.Add(row);
         group.Refresh();
-        _activeToolRow = row;
+        if (!awaitingVerification)
+        {
+            _activeToolRow = row;
+        }
         AfterTranscriptAppend();
+        return (row, group);
     }
 
 
@@ -1054,6 +1062,7 @@ public sealed partial class MainWindowViewModel
 
     private void FlushTurnChanges()
     {
+        CloseUnconfirmedVerificationRows();
         if (_turnStartedAt is not { } turnStartedAt)
         {
             return;

@@ -4142,8 +4142,16 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
     let catalog = [probe("base"), probe("extra")];
     let source = ContentDigest::sha256_bytes(b"observed source");
     let project = |state: &ExecutionState, directive: &str| {
-        crate::task::project_task_verification(task, state, &[], directive, &[], Some(&catalog))
-            .unwrap()
+        crate::task::project_task_verification(
+            task,
+            state,
+            &[],
+            directive,
+            &[],
+            Some(&catalog),
+            None,
+        )
+        .unwrap()
     };
     let attribution = RuntimeExecutionAttribution {
         host: ToolExecutionAttribution::bounded(
@@ -4275,6 +4283,7 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
                 correction,
                 &prior,
                 Some(&catalog),
+                None,
             )
             .unwrap()
         };
@@ -4350,6 +4359,7 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
             "Run base.",
             &[],
             Some(&changed_catalog),
+            None,
         )
         .unwrap();
         assert_eq!(

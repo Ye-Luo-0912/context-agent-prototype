@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use agent_contracts::RecipeVerificationRole::{
     self, Conditional, Requested, Supplementary, Unbound, Withdrawn,
@@ -190,7 +190,9 @@ pub(crate) fn report_only_sequence<'a>(
     (first != second).then_some((first, on_pass, second))
 }
 
-pub(super) fn outcome_conditions<'a>(
+/// Parse stated execution conditions independently of reply formatting.
+/// A present entry with no binding is an unresolved instruction, not permission.
+pub(crate) fn outcome_conditions<'a>(
     directive: &str,
     probes: &'a [VerificationProbe],
 ) -> BTreeMap<&'a str, Option<(&'a str, bool)>> {
@@ -199,6 +201,8 @@ pub(super) fn outcome_conditions<'a>(
         _ => None,
     };
     let mut conditions = BTreeMap::new();
+    let mut independent = BTreeSet::new();
+    let mut otherwise_requested = BTreeSet::new();
     let mut previous = None;
     for statement in directive_statements(directive) {
         let start_positions = std::iter::once((0, 0)).chain(
@@ -216,11 +220,11 @@ pub(super) fn outcome_conditions<'a>(
             } else {
                 single_run(&statement[..end])
             };
-            if let Some(id) = prerequisite
-                && let Some((ids, Mention::Run)) = statement_roles(actions, probes)
-            {
-                for dependent in ids.into_iter().filter(|dependent| *dependent != id) {
-                    let condition = Some((id, on_pass));
+            if let Some((ids, mention)) = statement_roles(actions, probes) {
+                for dependent in ids {
+                    let condition = prerequisite
+                        .filter(|id| matches!(mention, Mention::Run) && *id != dependent)
+                        .map(|id| (id, on_pass));
                     conditions
                         .entry(dependent)
                         .and_modify(|existing| {
@@ -234,11 +238,43 @@ pub(super) fn outcome_conditions<'a>(
             previous = None;
         } else {
             previous = single_run(statement);
+            if let Some((ids, mention)) = statement_roles(statement, probes) {
+                if matches!(mention, Mention::Run | Mention::Label(Withdrawn)) {
+                    if matches!(mention, Mention::Run)
+                        && strip_any(
+                            strip_any(statement, ACTION_MODIFIER).unwrap_or(statement),
+                            INDEPENDENT_RUN,
+                        )
+                        .is_some()
+                    {
+                        independent.extend(ids);
+                    } else {
+                        otherwise_requested.extend(ids);
+                    }
+                }
+            }
         }
     }
+    // Only a separately stated independent run removes the condition.
+    // A bare duplicate or an explicit withdrawal leaves a conflict to resolve.
+    conditions.retain(|id, binding| {
+        if otherwise_requested.contains(id) {
+            *binding = None;
+        }
+        !independent.contains(id)
+    });
     conditions
 }
 
+const INDEPENDENT_RUN: &[&str] = &[
+    "also independently ",
+    "independently ",
+    "separately ",
+    "另为诊断单独",
+    "另外单独",
+    "另行",
+    "独立",
+];
 const GUARD_PREFIX: &[&str] = &[
     "only if ",
     "if ",
@@ -256,9 +292,11 @@ const GUARD_PREFIX: &[&str] = &[
     "视情况",
 ];
 const OUTCOME_PREFIX: &[&str] = &["通过后", "成功后", "失败后"];
+const ACTION_MODIFIER: &[&str] = &["please ", "请", "instead ", "only ", "仅"];
 
 fn action_text(text: &str) -> &str {
-    let text = strip_any(text, &["please ", "请", "instead ", "only ", "仅"]).unwrap_or(text);
+    let text = strip_any(text, ACTION_MODIFIER).unwrap_or(text);
+    let text = strip_any(text, INDEPENDENT_RUN).unwrap_or(text);
     strip_any(text, &["先", "再", "然后", "first ", "then "]).unwrap_or(text)
 }
 
@@ -715,13 +753,47 @@ mod tests {
                 "{directive}",
             );
         }
-        for directive in [
-            "Run release.acceptance and project.smoke. If it passes, run rust.integration:observations.",
-            "Run release.acceptance. If needed, run project.smoke.",
+        assert_eq!(
+            outcome_conditions("Run release.acceptance and project.smoke. If it passes, run rust.integration:observations.", &probes)
+                .get("rust.integration:observations"),
+            Some(&None)
+        );
+        assert!(
+            outcome_conditions(
+                "Run release.acceptance. If needed, run project.smoke.",
+                &probes
+            )
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn dispatch_conditions_survive_reporting_and_distinguish_explicit_independent_runs() {
+        let probes = catalog();
+        let mixed =
+            "先运行 release.acceptance，失败后再运行 project.smoke。最后用两句话报告实际执行结果。";
+        assert_eq!(
+            outcome_conditions(mixed, &probes)["project.smoke"],
+            Some(("release.acceptance", false))
+        );
+        assert!(report_only_sequence(mixed, &probes).is_none());
+        for explicit in [
+            "Run release.acceptance, if it fails, run project.smoke. Please independently run project.smoke for diagnosis.",
+            "先运行 release.acceptance，失败后再运行 project.smoke。另为诊断单独运行 project.smoke。",
         ] {
             assert!(
-                outcome_conditions(directive, &probes).is_empty(),
-                "{directive}"
+                !outcome_conditions(explicit, &probes).contains_key("project.smoke"),
+                "{explicit}"
+            );
+        }
+        for ambiguous in [
+            "Run release.acceptance. If it fails, run project.smoke. If it passes, run project.smoke.",
+            "Run release.acceptance. If it fails, run project.smoke. Run project.smoke.",
+        ] {
+            assert_eq!(
+                outcome_conditions(ambiguous, &probes).get("project.smoke"),
+                Some(&None),
+                "{ambiguous}"
             );
         }
     }

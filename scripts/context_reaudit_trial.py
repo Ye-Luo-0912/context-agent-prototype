@@ -98,7 +98,12 @@ def independent_runner(case, work):
 
 
 async def run_case(binary, work, case, label):
-    from product_trial import deduction_disclosure, inspect, magpie, native_profile, native_turn, permits_paths, relay_environment, requests_by_verification, write_json
+    from context_reaudit_judge import required_result_evidence
+    from context_reaudit_trace import read_native_prefix
+    from product_trial import (
+        deduction_disclosure, inspect, magpie, native_profile, native_turn, permits_paths,
+        relay_environment, requests_by_required_result, requests_by_verification, write_json,
+    )
     from terminal_bench_pilot.credential_relay import inspect_attempt_ledger
 
     work.mkdir()
@@ -132,6 +137,22 @@ async def run_case(binary, work, case, label):
     receipt = json.loads((work / "wire.json").read_bytes())
     ledger = inspect_attempt_ledger(work / "attempts.jsonl")
     used = [row["event"] for row in turn["events"] if row["event"]["type"] == "model_used"]
+    # The event stream can end before the durable answer barrier is visible
+    # in stdout. Attribute the new metric to the persisted trace when present.
+    position = (outcome.get("answer") or {}).get("position") or {}
+    run_id = position.get("run_id") or ""
+    state = (turn.get("ready") or {}).get("state_dir")
+    durable_trace = Path(state) / "traces" / f"{run_id}.jsonl" if state and re.fullmatch(
+        r"[0-9a-f-]{36}", run_id,
+    ) else None
+    trace = durable_trace if durable_trace is not None and durable_trace.is_file() else work / "native.jsonl"
+    required = required_result_evidence(case, outcome, oracle, trace)
+    required_events = []
+    if required["status"] == "observed":
+        try:
+            required_events = read_native_prefix(trace, position["sequence"])
+        except (OSError, KeyError, TypeError, ValueError):
+            required = {"status": "native_history_unconfirmed"}
     result = {
         "case": case, "arm": label, "instruction": goal, "decision_limit": decisions, "forward_limit": forwards,
         "exit": turn["code"], "seconds": turn["seconds"], "review": outcome, "oracle": oracle,
@@ -142,6 +163,7 @@ async def run_case(binary, work, case, label):
         "tokens": {field: sum(row.get(field, 0) or 0 for row in used)
                    for field in ("input_tokens", "output_tokens", "cached_input_tokens")},
         "requests_by_verification": requests_by_verification(turn["events"], outcome, receipt, NODE if case.startswith("node_") else PYTHON),
+        "requests_by_required_result": requests_by_required_result(required_events, outcome, receipt, required),
     }
     write_json(work / "result.json", result)
     print(case, label, result["score"], result["requests"], flush=True)

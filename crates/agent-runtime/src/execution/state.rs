@@ -704,6 +704,10 @@ pub(crate) struct VerificationRecipeObservation {
     pub(crate) reported_counts: Option<agent_contracts::SuiteCounts>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) reported_selection: Option<String>,
+    /// A conclusive native exit eligible to satisfy a user outcome condition.
+    /// Older observations without this binding remain unconfirmed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) procedural_receipt: Option<ProceduralVerificationReceipt>,
     #[serde(default)]
     pub source_changed: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -718,6 +722,12 @@ pub(crate) struct VerificationRecipeObservation {
     pub(crate) failure_excerpt: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct ProceduralVerificationReceipt {
+    pub(crate) turn_id: agent_contracts::TurnId,
+    pub(crate) exit_code: i32,
+}
+
 impl VerificationRecipeObservation {
     fn source_inputs_unconfirmed(&self) -> bool {
         self.source_unconfirmed || self.source_digest.is_none()
@@ -729,6 +739,8 @@ impl VerificationRecipeObservation {
                 purpose.len() <= agent_contracts::MAX_VERIFICATION_RECIPE_PURPOSE_BYTES
             })
             && (self.read_only_failure_witness.is_none() || (self.exited && self.source_read_only))
+            && (self.procedural_receipt.is_none()
+                || (self.exited && self.source_digest.is_some() && self.has_conclusive_counts()))
             && self
                 .comparable_failure_exit
                 .is_none_or(|code| code != 0 && self.read_only_failure_witness.is_some())
@@ -737,6 +749,20 @@ impl VerificationRecipeObservation {
                     && !excerpt.is_empty()
                     && excerpt.chars().count() <= MAX_FAILED_RECIPE_EXCERPT_CHARS
             })
+    }
+
+    fn has_conclusive_counts(&self) -> bool {
+        self.reported_counts.map_or_else(
+            || {
+                !agent_contracts::SuiteEvidence::requires_counts(
+                    &self.probe.recipe_id,
+                    &self.probe.recipe_revision,
+                )
+            },
+            |counts| {
+                counts.is_fully_classified() && counts.executed > 0 && !counts.has_inconclusive()
+            },
+        )
     }
 }
 
@@ -1308,6 +1334,30 @@ impl ExecutionState {
             .iter()
             .rev()
             .find(|fact| fact.recipe_id() == Some(recipe_id))
+    }
+
+    /// Native condition eligibility is shared by the dispatch preflight and
+    /// the task projection. A live actor can also demand the current turn's
+    /// invocation. Historical prerequisites only establish the old sequence.
+    pub(crate) fn procedural_verification_exit(
+        &self,
+        fact: &VerificationFact,
+        probes: &[VerificationProbe],
+        turn: Option<agent_contracts::TurnId>,
+        require_current: bool,
+    ) -> Option<i32> {
+        let observation = fact.recipe_observation.as_deref()?;
+        let receipt = observation.procedural_receipt?;
+        (fact.anchor_revision == self.verification.spec_revision
+            && fact.directive_revision == self.directive_revision
+            && probes.contains(&observation.probe)
+            && turn.is_none_or(|turn| receipt.turn_id == turn)
+            && fact.ok == (receipt.exit_code == 0)
+            && (!require_current
+                || (fact.workspace_revision == self.workspace_revision
+                    && !observation.source_changed
+                    && !observation.source_inputs_unconfirmed())))
+        .then_some(receipt.exit_code)
     }
 
     /// Verify each distinct source inventory once for the current decision.
@@ -3555,9 +3605,10 @@ impl ExecutionState {
                     (!text.is_empty())
                         .then(|| text.chars().take(MAX_FAILED_RECIPE_EXCERPT_CHARS).collect())
                 });
-                let row = VerificationRecipeObservation {
+                let mut row = VerificationRecipeObservation {
                     reported_counts: suite.reported_counts,
                     reported_selection: suite.reported_selection,
+                    procedural_receipt: None,
                     probe,
                     purpose: facts.verification_purpose().map(str::to_string),
                     exited,
@@ -3570,6 +3621,35 @@ impl ExecutionState {
                     comparable_failure_exit,
                     failure_excerpt,
                 };
+                if row.exited
+                    && row.source_digest.is_some()
+                    && row.has_conclusive_counts()
+                    && output.metadata["pipes_drained"] == true
+                    && output.metadata["artifact_truncated"] == false
+                    && let Some(identity) = facts.invocation().map(|call| &call.identity)
+                    && let Some(capture) = output
+                        .artifact_ref
+                        .as_deref()
+                        .and_then(|reference| ArtifactLocator::parse_sealed(reference).ok())
+                    && let Some(exit_code) = facts
+                        .process_outcome()
+                        .and_then(|process| process.exit_code)
+                    && capture.owner() == "process"
+                    && capture.run_id() == identity.run_id
+                    && identity.tool_name == output.tool_name
+                    && identity.call_id == output.call_id
+                    && identity.task_id.is_some()
+                    && identity.argument_digest
+                        == agent_contracts::ArgumentDigest::from_json(
+                            &serde_json::json!({"recipe_id": row.probe.recipe_id}),
+                        )
+                    && output.ok == (exit_code == 0)
+                {
+                    row.procedural_receipt = Some(ProceduralVerificationReceipt {
+                        turn_id: identity.turn_id,
+                        exit_code,
+                    });
+                }
                 row.is_valid().then(|| Box::new(row))
             })
         } else {

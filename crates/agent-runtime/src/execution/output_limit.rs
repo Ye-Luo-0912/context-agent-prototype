@@ -236,6 +236,7 @@ mod tests {
             recipe_observation: Some(Box::new(VerificationRecipeObservation {
                 reported_counts: None,
                 reported_selection: None,
+                procedural_receipt: None,
                 probe: VerificationProbe {
                     recipe_id: "billing".into(),
                     recipe_revision: "1".into(),

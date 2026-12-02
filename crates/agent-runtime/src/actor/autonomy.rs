@@ -2114,6 +2114,7 @@ impl RuntimeActor {
                     directive,
                     prior,
                     self.services.verification_recipe_probes(),
+                    Some(turn.turn_id),
                 )
             });
             // Preserve the historical process result, but do not fast-close a

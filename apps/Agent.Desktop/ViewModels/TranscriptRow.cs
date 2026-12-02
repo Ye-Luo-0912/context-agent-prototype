@@ -834,6 +834,10 @@ public sealed class ToolGroupRow : TranscriptRow
     {
         get
         {
+            if (Children.Count > 0 && Children.All(child => child.Name == "verify.run"))
+            {
+                return $"验证动作 {Count} 项";
+            }
             var running = HasRunning;
             return Kind switch
             {

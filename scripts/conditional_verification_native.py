@@ -45,18 +45,31 @@ async def exercise(binary, root, case, scenario, *, budget=8, reviewer=False, fo
     approval_scenario = scenario in ("approval_unchanged", "approval_changed", "approval_denied")
     approval_order = []
     ctest_log = project / "build" / "Testing" / "Temporary" / "LastTest.log"
-    batched = scenario in ("batch", "denied", "compound")
+    batched = scenario in ("batch", "denied", "compound", "reporting_suffix", "conflict")
+    ctest_prerequisite = scenario in ("ctest_failing", "ctest_empty")
+    first, dependent = (CTEST, PYTHON) if ctest_prerequisite else (PYTHON, CTEST)
+    incomplete = ("denied", "early", "changed", "approval_changed", "approval_denied", "conflict", "ctest_empty")
     if scenario == "compound":
-        goal += " Independently run cmake.ctest for diagnosis."
+        goal += "另为诊断单独运行 cmake.ctest。"
+    if scenario in ("reporting_suffix", "reporting_serial"):
+        goal += "最后用两句话报告实际执行结果。"
+    if scenario == "conflict":
+        goal += "通过后再运行 cmake.ctest。"
+    if ctest_prerequisite:
+        goal = "先运行 cmake.ctest，失败后再运行 python.unittest。"
+        if scenario == "ctest_empty":
+            (project / "build" / "CTestTestfile.cmake").write_text("", encoding="utf8")
     if scenario == "actual_failure":
         (project / "calc.py").write_text("def total():\n    return 5\n", encoding="utf8")
     if scenario == "paraphrase":
         goal = "Run python.unittest. If it passes, run cmake.ctest."
-    expect_b = scenario not in ("denied", "early", "changed", "approval_changed", "approval_denied") and (
-        case == "if_pass" or scenario in ("actual_failure", "compound")
+    expect_b = scenario not in incomplete and (
+        case == "if_pass" or scenario in ("actual_failure", "compound", "ctest_failing")
     )
     answer = "Python failed." if scenario == "actual_failure" else "Python passed."
     answer += " CTest failed." if expect_b else " CTest was not run."
+    if ctest_prerequisite:
+        answer = "CTest failed. Python passed."
 
     def observe(_, ordinal, request):
         labels = {tool["function"]["name"] for tool in request["tools"]}
@@ -66,20 +79,23 @@ async def exercise(binary, root, case, scenario, *, budget=8, reviewer=False, fo
         requests.append({"tools": sorted(labels), "conditional_reply": any(
             (m.get("content") or "").startswith("REQUESTED CONDITIONAL RUN OBSERVED.")
             for m in request["messages"]
-        )})
+        ), "conditions": [
+            line for m in request["messages"] if isinstance(m.get("content"), str)
+            for line in m["content"].splitlines() if line.startswith("Recipe ") and " condition=" in line
+        ]})
         recipe = None
         if child:
             content = "One observed Python test passed."
         else:
             content = answer
             if not sent and scenario in ("early", "repair_reversed"):
-                recipe = CTEST
-            elif PYTHON not in sent:
-                recipe = PYTHON
-            elif not batched and CTEST not in sent:
-                recipe = CTEST
-            elif scenario == "repair_reversed" and sent == [CTEST, PYTHON]:
-                recipe = CTEST
+                recipe = dependent
+            elif first not in sent:
+                recipe = first
+            elif not batched and dependent not in sent:
+                recipe = dependent
+            elif scenario == "repair_reversed" and sent == [dependent, first]:
+                recipe = dependent
             if "verify_run" not in labels:
                 recipe = None
             if recipe:
@@ -92,7 +108,7 @@ async def exercise(binary, root, case, scenario, *, budget=8, reviewer=False, fo
         plans["repair"] = (actions, content)
 
     def extra(ordinal, request):
-        return [verify(CTEST)] if batched and ordinal == 0 else []
+        return [verify(dependent)] if batched and ordinal == 0 else []
 
     def permit(name, args):
         recipe = args.get("recipe_id")
@@ -109,7 +125,7 @@ async def exercise(binary, root, case, scenario, *, budget=8, reviewer=False, fo
         return (name == "verify.run" and args.get("recipe_id") in allowed
                 and not (scenario == "denied" and args.get("recipe_id") == PYTHON))
 
-    if scenario in ("early", "changed", "denied", "approval_changed", "approval_denied"):
+    if scenario in incomplete and not ctest_prerequisite:
         answer = "Python passed. CTest failed."  # The terminal fence must reject this claim.
     with local_model(plans, inspect_request=observe, additional_calls_for_request=extra) as (_, url):
         env = {"AGENT_PYTHON": sys.executable, "FOCUS_AGENT_EVIDENCE_REVIEW": str(int(reviewer))}
@@ -158,9 +174,10 @@ async def exercise(binary, root, case, scenario, *, budget=8, reviewer=False, fo
         ctest_id = ctest_calls[0]["id"]
         result["ctest_wal_states"] = operation_states(turn["ready"]["state_dir"], ctest_id)
     write_json(root / "result.json", result)
-    expected = [] if scenario == "denied" else [(PYTHON, 1 if scenario == "actual_failure" else 0)]
+    first_exit = 8 if ctest_prerequisite else 1 if scenario == "actual_failure" else 0
+    expected = [] if scenario == "denied" else [(first, first_exit)]
     if expect_b:
-        expected.append((CTEST, 8))
+        expected.append((dependent, 0 if ctest_prerequisite else 8))
     assert observed == expected, result
     if approval_scenario:
         assert approval_order == [PYTHON, CTEST], result
@@ -182,19 +199,23 @@ async def exercise(binary, root, case, scenario, *, budget=8, reviewer=False, fo
     else:
         assert all(o["metadata"]["executed"] is False and o.get("artifact_ref") is None
                    and not any(c["id"] == o["call_id"] for c in started) for o in refusals), result
-        if scenario in ("denied", "early", "changed", "repair_reversed"):
+        if scenario in ("denied", "early", "changed", "repair_reversed", "conflict", "ctest_empty"):
             assert [o["metadata"]["code"] for o in refusals] == [UNCONFIRMED], result
         elif case == "if_fail" and batched and scenario != "compound":
             assert [o["metadata"]["code"] for o in refusals] == [UNMET], result
         else:
             assert not refusals, result
-    if scenario in ("denied", "early", "changed", "approval_changed", "approval_denied"):
+    if scenario in incomplete:
         assert review["delivery"] == "not_delivered" and not review.get("answer"), result
     else:
         assert review["delivery"] == "delivered" and review["answer"]["text"] == answer, result
     if batched and scenario == "batch":
         assert requests[-1]["conditional_reply"] and requests[-1]["tools"] == [], result
         assert roles == ["main", "main"], result
+    if ctest_prerequisite:
+        state = "met" if expect_b else "unknown"
+        assert any(line.endswith(f"condition={state}") and f'Recipe "{dependent}"' in line
+                   for line in requests[1]["conditions"]), result
     if reviewer:
         assert roles == (["main", "main", "main"] if (forward_limit or budget) == 3
                          else ["main", "reviewer", "main", "main"]), result
@@ -212,7 +233,8 @@ async def main(args):
                  ("if_pass", "early"), ("if_pass", "denied"), ("if_pass", "changed"),
                  ("if_pass", "repair_reversed"), ("if_fail", "compound"), ("if_pass", "paraphrase"),
                  ("if_pass", "approval_unchanged"), ("if_pass", "approval_denied"),
-                 ("if_pass", "approval_changed")]
+                 ("if_pass", "approval_changed"), ("if_fail", "reporting_suffix"),
+                 ("if_fail", "conflict"), ("if_fail", "ctest_failing"), ("if_fail", "ctest_empty")]
     results = {}
     for case, scenario in scenarios:
         name = f"{case}-{scenario}"
@@ -220,6 +242,9 @@ async def main(args):
     for budget in (3, 4):
         name = f"parent-budget-{budget}"
         results[name] = await exercise(binary, work / name, "if_pass", "serial", budget=budget, reviewer=True)
+    results["parent-mixed-budget-3"] = await exercise(
+        binary, work / "parent-mixed-budget-3", "if_pass", "reporting_serial", budget=3, reviewer=True,
+    )
     for forwards in (3, 4):
         name = f"parent-forwards-{forwards}"
         results[name] = await exercise(binary, work / name, "if_pass", "serial", forward_limit=forwards, reviewer=True)

@@ -12,7 +12,10 @@ use agent_contracts::{
 
 use crate::RuntimeHandle;
 use crate::task::TaskInfo;
-pub use agent_platform_protocol::{WorkTurnOutcome, WorkTurnResult};
+pub use agent_platform_protocol::{
+    MAX_VERIFICATION_ACTIONS, WorkTurnOutcome, WorkTurnResult, WorkVerificationAction,
+    WorkVerificationActionOutcome, WorkVerificationNoLaunch, project_verification_actions,
+};
 
 /// Bounded process-lifetime dedup ledger. A retried `client_request_id` older
 /// than this window is simply unknown again — the submission is not durable
@@ -493,9 +496,96 @@ pub struct TaskDetailSnapshot {
     pub anchor: TaskAnchorView,
 }
 
+pub(crate) async fn verification_action_history(
+    journal: Option<&dyn agent_contracts::EventJournal>,
+    task_id: TaskId,
+    mut run: RunId,
+) -> AgentResult<agent_platform_protocol::WorkTaskVerificationActionsResponse> {
+    let mut result = agent_platform_protocol::WorkTaskVerificationActionsResponse {
+        task_id,
+        complete: false,
+        actions: Vec::new(),
+    };
+    let Some(journal) = journal else {
+        return Ok(result);
+    };
+    let mut through = None;
+    let mut complete = true;
+    let mut visited = std::collections::HashSet::new();
+    for _ in 0..8 {
+        if !visited.insert((run, through)) {
+            break;
+        }
+        let window = match through {
+            Some(seq) => journal.read_tail_through(run, seq, 512).await?,
+            None => journal.read_tail(run, 512).await?,
+        };
+        let Some((rows, window_complete)) = window else {
+            break;
+        };
+        if rows.iter().any(|row| row.run_id != run)
+            || rows
+                .windows(2)
+                .any(|p| p[0].seq.checked_add(1) != Some(p[1].seq))
+            || through.is_some_and(|n| rows.last().map(|row| row.seq) != Some(n))
+        {
+            return Err(AgentError::Storage(
+                "verification action history has an invalid boundary".into(),
+            ));
+        }
+        let restore = rows
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(index, row)| match row.event {
+                RuntimeEvent::RuntimeRestored {
+                    restored_run_id,
+                    source_event_cover_seq,
+                    current_run_id,
+                    ..
+                } => Some((
+                    index,
+                    restored_run_id,
+                    source_event_cover_seq,
+                    current_run_id,
+                )),
+                _ => None,
+            });
+        let (mut actions, bounded) = project_verification_actions(
+            restore.map_or(rows.as_slice(), |(index, _, _, _)| &rows[index + 1..]),
+            task_id,
+        );
+        if through.is_some() {
+            for action in &mut actions {
+                if action.outcome == WorkVerificationActionOutcome::AwaitingDispatch {
+                    action.outcome = WorkVerificationActionOutcome::Unconfirmed;
+                }
+            }
+        }
+        result.actions.extend(actions);
+        complete &= window_complete && !bounded && result.actions.len() <= MAX_VERIFICATION_ACTIONS;
+        result.actions.truncate(MAX_VERIFICATION_ACTIONS);
+        match restore {
+            None => {
+                result.complete = complete;
+                break;
+            }
+            Some((index, previous, Some(seq), current))
+                if current == run && seq > 0 && (previous != run || seq < rows[index].seq) =>
+            {
+                run = previous;
+                through = Some(seq);
+            }
+            Some(_) => break,
+        }
+    }
+    Ok(result)
+}
+
 pub(crate) async fn task_verification_view(
     task: &crate::task::TaskRecord,
     services: &crate::services::RuntimeServices,
+    active_turn: Option<TurnId>,
 ) -> agent_platform_protocol::WorkTaskVerificationResponse {
     use agent_platform_protocol::{
         WorkTaskVerificationResponse, WorkVerificationCheck, WorkVerificationCriterion,
@@ -542,6 +632,7 @@ pub(crate) async fn task_verification_view(
         directive.as_deref().unwrap_or_default(),
         prior.as_deref().unwrap_or_default(),
         services.verification_recipe_probes(),
+        active_turn,
     );
     let mut checks = Vec::new();
     let mut criteria = Vec::new();

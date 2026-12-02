@@ -15,7 +15,10 @@ use agent_contracts::{
     TaskId, ToolOutput, TurnId, VerificationPassEquivalence, VerificationPassEventKind,
     VerificationProbe, VerificationSourceScope,
 };
-use agent_runtime::work::{WorkTurnOutcome, WorkTurnResult};
+use agent_runtime::work::{
+    MAX_VERIFICATION_ACTIONS, WorkTurnOutcome, WorkTurnResult, WorkVerificationAction,
+    WorkVerificationActionOutcome, WorkVerificationNoLaunch, project_verification_actions,
+};
 use agent_runtime::{RuntimeCheckpoint, TaskRecordSnapshot, TaskStatus};
 use agent_storage::FileEventJournal;
 use agent_workspace::{ConfinedDir, TaskWorkspaceScope, Workspace};
@@ -252,6 +255,8 @@ pub struct SessionReview {
     writes: Vec<WriteRecord>,
     unresolved_write_scope: usize,
     checks: Vec<Check>,
+    verification_actions: Vec<WorkVerificationAction>,
+    verification_actions_complete: bool,
     case_checks: Option<Vec<CaseCheck>>,
     case_checks_omitted: Option<usize>,
     answer_coverage_questions: Vec<Value>,
@@ -301,6 +306,15 @@ pub async fn read(
         for rows in segments.iter().rev() {
             projected.observe(rows, &task);
         }
+        let mut verification_actions = Vec::new();
+        let mut verification_actions_complete = matches!(history, HistoryCoverage::Complete);
+        for rows in &segments {
+            let (actions, bounded) = project_verification_actions(rows, task.id);
+            verification_actions_complete &= !bounded;
+            verification_actions.extend(actions);
+        }
+        verification_actions_complete &= verification_actions.len() <= MAX_VERIFICATION_ACTIONS;
+        verification_actions.truncate(MAX_VERIFICATION_ACTIONS);
         let needs_source = projected
             .answer
             .as_ref()
@@ -390,7 +404,9 @@ pub async fn read(
         let recipes_without_receipt_in_view = recipes
             .as_slice()
             .iter()
-            .filter(|r| !projected.checks.contains_key(&r.id))
+            .filter(|r| !projected.checks.contains_key(&r.id)
+                && !verification_actions.iter().any(|action| action.recipe_id == r.id
+                    && matches!(action.outcome, WorkVerificationActionOutcome::NotStarted { .. })))
             .map(|r| r.id.clone())
             .collect();
         let (mut writes, mut checks) = (
@@ -443,12 +459,27 @@ pub async fn read(
             };
         }
         let latest_turn = projected.terminal.unwrap_or(WorkTurnResult::Unknown);
+        let needs_current_prerequisite = verification_actions_complete
+            && projected.autonomous_stop == Some(AutonomousStopReason::FinalReviewLimit)
+            && matches!(&latest_turn, WorkTurnResult::Known {
+                run_id, turn_id, outcome: WorkTurnOutcome::Failed { class: RuntimeFailureClass::RunBudget, .. }, ..
+            } if verification_actions.iter().any(|action|
+                action.run_id == *run_id && action.turn_id == *turn_id
+                && matches!(action.outcome, WorkVerificationActionOutcome::NotStarted {
+                    reason: WorkVerificationNoLaunch::PrerequisiteChangedBeforeLaunch
+                })
+                // A subsequent execution of that recipe supersedes this refusal.
+                && !verification_actions.iter().any(|newer| newer.run_id == *run_id
+                    && newer.turn_id == *turn_id && newer.recipe_id == action.recipe_id
+                    && newer.sequence > action.sequence
+                    && matches!(newer.outcome, WorkVerificationActionOutcome::ProcessObserved { .. }))));
         let continuation = continuation(
             &name,
             &task,
             instruction.is_some(),
             effect_debt,
             &latest_turn,
+            needs_current_prerequisite,
         );
         let delivery = Delivery::from_turn(&latest_turn, projected.answer.as_ref());
         if let Some(draft) = projected.draft.as_mut() {
@@ -504,6 +535,8 @@ pub async fn read(
             writes,
             unresolved_write_scope: projected.unresolved_write_scope,
             checks,
+            verification_actions,
+            verification_actions_complete,
             case_checks,
             case_checks_omitted: task.resume.comparisons.as_ref().map(|h| h.omitted),
             answer_coverage_questions,
@@ -1161,7 +1194,7 @@ impl ReviewRows {
                         call_id: output.call_id.clone(),
                     },
                 );
-            } else {
+            } else if facts.approval_refusal().is_none() {
                 self.unconfirmed_checks += 1;
             }
         }
@@ -1234,6 +1267,7 @@ enum RecoveryAction {
     InspectAdmissionWindow,
     ContinueAfterOutputLimit,
     ContinueAfterOutputFormat,
+    RecheckVerificationAndContinue,
     ContinueTask,
 }
 
@@ -1265,6 +1299,9 @@ impl RecoveryAction {
             Self::ContinueAfterOutputFormat => {
                 "Continue the same Task with a fresh response. If malformed output repeats, check the model protocol settings."
             }
+            Self::RecheckVerificationAndContinue => {
+                "Continue the same Task to verify the prerequisite on the current source."
+            }
             Self::ContinueTask => "Continue from this Task's checkpoint and retained instruction.",
         }
     }
@@ -1272,7 +1309,10 @@ impl RecoveryAction {
     fn can_suggest_continue(self) -> bool {
         matches!(
             self,
-            Self::ContinueTask | Self::ContinueAfterOutputLimit | Self::ContinueAfterOutputFormat
+            Self::ContinueTask
+                | Self::ContinueAfterOutputLimit
+                | Self::ContinueAfterOutputFormat
+                | Self::RecheckVerificationAndContinue
         )
     }
 }
@@ -1283,6 +1323,7 @@ fn continuation(
     has_instruction: bool,
     effect_debt: bool,
     latest: &WorkTurnResult,
+    needs_current_prerequisite: bool,
 ) -> Continuation {
     use RecoveryAction as Action;
     let budget = task.resume.autonomous_budget.as_deref();
@@ -1298,6 +1339,7 @@ fn continuation(
         } => Some(*class),
         _ => None,
     };
+    let recheck = needs_current_prerequisite && budget.is_some();
     let last_budget_refusal = failure.filter(|class| {
         matches!(
             class,
@@ -1322,6 +1364,11 @@ fn continuation(
         ("deadline_expired", Action::ReviewTaskBudget)
     } else if budget.is_some_and(|b| b.decisions_used >= b.decision_limit) {
         ("decision_budget_exhausted", Action::ReviewTaskBudget)
+    } else if recheck {
+        (
+            "verification_prerequisite_requires_recheck",
+            Action::RecheckVerificationAndContinue,
+        )
     } else {
         let action = if last_budget_refusal.is_some() {
             Action::InspectAdmissionWindow
@@ -1339,7 +1386,11 @@ fn continuation(
         operator_action: action,
         command: action.can_suggest_continue().then(|| format!("agent-session --session={name} --continue")),
         checkpoint_budget: budget.map(|b| json!({"used": b.decisions_used, "limit": b.decision_limit, "deadline_ms": b.deadline_ms})),
-        last_budget_refusal,
+        last_budget_refusal: if matches!(action, Action::RecheckVerificationAndContinue) {
+            None
+        } else {
+            last_budget_refusal
+        },
     }
 }
 
@@ -1570,6 +1621,31 @@ impl SessionReview {
                     visible(summary)
                 );
             }
+        }
+        for action in &self.verification_actions {
+            use WorkVerificationActionOutcome as Outcome;
+            let label = match &action.outcome {
+                Outcome::NotStarted { reason } => format!("not started ({})", reason.description()),
+                Outcome::AwaitingDispatch => "awaiting dispatch confirmation".into(),
+                Outcome::Unconfirmed => "process outcome unconfirmed".into(),
+                Outcome::ProcessObserved { process } => match process.exit_code {
+                    Some(code) => format!("process exit={code}"),
+                    None => format!("process {}", label(process.state)),
+                },
+            };
+            let _ = writeln!(
+                out,
+                "Verification action {}  {}  call {}",
+                visible(&action.recipe_id),
+                label,
+                visible(&action.call_id),
+            );
+            if let Some(recipe) = &action.prerequisite_recipe_id {
+                let _ = writeln!(out, "  Prerequisite {}", visible(recipe));
+            }
+        }
+        if !self.verification_actions_complete {
+            out.push_str("Verification action history is incomplete.\n");
         }
         if self.unconfirmed_checks > 0 {
             let _ = writeln!(
@@ -1878,20 +1954,20 @@ mod tests {
             },
         };
         let clipped = failed(RuntimeFailureClass::ModelOutputLimit);
-        let ready = continuation("review", &task, true, false, &clipped);
+        let ready = continuation("review", &task, true, false, &clipped, false);
         assert!(matches!(
             ready.operator_action,
             RecoveryAction::ContinueAfterOutputLimit
         ));
         assert!(ready.command.is_some());
-        let blocked = continuation("review", &task, true, true, &clipped);
+        let blocked = continuation("review", &task, true, true, &clipped, false);
         assert!(matches!(
             blocked.operator_action,
             RecoveryAction::ReconcileEffects
         ));
         assert!(blocked.command.is_none());
         let budget = failed(RuntimeFailureClass::RunRequestBudget);
-        let blocked = continuation("review", &task, true, false, &budget);
+        let blocked = continuation("review", &task, true, false, &budget, false);
         assert!(matches!(
             blocked.operator_action,
             RecoveryAction::InspectAdmissionWindow

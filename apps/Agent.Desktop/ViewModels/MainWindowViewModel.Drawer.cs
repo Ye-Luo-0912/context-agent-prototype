@@ -876,6 +876,7 @@ public sealed partial class MainWindowViewModel
     private void ClearLocalReplay()
     {
         TranscriptStore.ClearAll();
+        CloseUnconfirmedVerificationRows();
         Transcript.Clear();
         _activeAssistantRow = null;
         _activeToolRow = null;
@@ -1142,19 +1143,17 @@ public sealed partial class MainWindowViewModel
 
 
     private void CloseToolRow(
-        bool ok,
+        ToolCallRow row,
+        ToolGroupRow? group,
+        bool failed,
+        string state,
         string detail,
         string modelContent = "",
         string artifactRef = "",
         string editStat = "")
     {
-        var row = _activeToolRow;
-        if (row is null)
-        {
-            return;
-        }
-        row.State = ok ? "完成" : "失败";
-        row.IsFailed = !ok;
+        row.State = state;
+        row.IsFailed = failed;
         if (detail.Length > 0)
         {
             row.Detail = detail;
@@ -1172,8 +1171,11 @@ public sealed partial class MainWindowViewModel
         {
             row.EditStat = editStat;
         }
-        _activeToolRow = null;
-        _activeToolGroup?.Refresh();
+        if (ReferenceEquals(_activeToolRow, row))
+        {
+            _activeToolRow = null;
+        }
+        group?.Refresh();
         TranscriptChanged?.Invoke(this, EventArgs.Empty);
         ScheduleTranscriptSave();
     }
@@ -1824,9 +1826,18 @@ public sealed partial class MainWindowViewModel
                     && callName.ValueKind == System.Text.Json.JsonValueKind.String
                     ? callName.GetString() ?? string.Empty
                     : string.Empty;
-                OpenToolRow(startedName, DescribeToolTarget(callArgs));
-                if (_activeToolRow is { } startedRow)
+                if (startedName == "verify.run")
                 {
+                    if (TryEventNested(envelope.Event, "call", "id", out var id)
+                        && id.ValueKind == System.Text.Json.JsonValueKind.String
+                        && id.GetString() is { Length: > 0 } verificationId)
+                    {
+                        OpenVerificationRow(envelope.RunId, verificationId, DescribeToolTarget(callArgs));
+                    }
+                }
+                else
+                {
+                    var (startedRow, _) = OpenToolRow(startedName, DescribeToolTarget(callArgs));
                     // 宿主事件时间戳：计时用它，比本机时钟更贴近真实执行区间。
                     startedRow.StartedAtMs = envelope.TimestampMs;
                     startedRow.StartedLocalUtc = DateTime.UtcNow;
@@ -1859,18 +1870,20 @@ public sealed partial class MainWindowViewModel
                 var editStat = TryEventNested(envelope.Event, "output", "metadata", out var metadataElement)
                     ? DescribeEditStat(toolNameForStat, metadataElement)
                     : string.Empty;
-                if (_activeToolRow is { } closingRow)
+                if (toolNameForStat == "verify.run")
+                {
+                    FinishVerificationRow(envelope, metadataElement, summary, modelContent, artifactRef);
+                    AppendLog($"[{envelope.Seq}] tool_finished。");
+                    break;
+                }
+                var finishedImageRow = _activeToolRow;
+                if (finishedImageRow is { } closingRow)
                 {
                     closingRow.DurationText = DescribeDuration(closingRow, envelope.TimestampMs);
+                    CloseToolRow(
+                        closingRow, _activeToolGroup, reported && !ok, !reported ? "结果未确认" : ok ? "完成" : "失败",
+                        BoundText(summary, 1200), BoundText(modelContent, 8192), artifactRef, editStat);
                 }
-                // 正文/工件/增量都来自 host 的类型化输出：展开就能看到「模型当时看到的东西」。
-                var finishedImageRow = _activeToolRow;
-                CloseToolRow(
-                    reported ? ok : true,
-                    summary.Length > 1200 ? summary[..1200] : summary,
-                    modelContent.Length > 8192 ? modelContent[..8192] : modelContent,
-                    artifactRef,
-                    editStat);
                 // 「查看图片」的结果应当直接看得见：命中图片的文件自动加载本机缩略图，
                 // 不需要用户再点一次。失败只写说明，不弹窗、不影响这一行的其它内容。
                 if (finishedImageRow is { CanPreviewImage: true } imageRow
@@ -2819,6 +2832,26 @@ public sealed partial class MainWindowViewModel
         }
         TaskDetailText = RenderTaskDetail(detail);
         ApplyTaskDetail(detail);
+        try
+        {
+            var actions = await connection.TaskVerificationActionsAsync(taskId, _lifetime.Token);
+            if (IsRequestCurrent(era, connection))
+            {
+                TaskDetailText = RenderTaskDetail(detail) + "\n\n" + RenderVerificationActions(actions);
+            }
+        }
+        catch (Exception error)
+        {
+            if (!IsRequestCurrent(era, connection) || _lifetime.IsCancellationRequested)
+            {
+                return;
+            }
+            if (error is not (NotSupportedException or AgentProtocolException { Error.Code: "route.unsupported" }))
+            {
+                AppendLog($"验证动作读取失败：{error.Message}");
+            }
+            TaskDetailText = RenderTaskDetail(detail) + "\n\n验证动作：读取不可用。";
+        }
     }
 
 

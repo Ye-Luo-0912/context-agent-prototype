@@ -113,8 +113,10 @@ impl RuntimeActor {
         // prerequisite of an exact pass-then-run instruction, the parent
         // still needs a tool-enabled decision and a subsequent report.
         let parent_dispatches = if self
-            .procedural_verification_sequence()
-            .is_some_and(|(first, on_pass, _)| on_pass && first == identity.recipe_id)
+            .procedural_verification_conditions()
+            .into_values()
+            .flatten()
+            .any(|(first, on_pass)| on_pass && first == identity.recipe_id)
         {
             2
         } else {

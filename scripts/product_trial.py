@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 from time import monotonic
 
-from terminal_bench_pilot.credential_relay import CredentialRelay, billing_observation, cache_read_observation
+from terminal_bench_pilot.credential_relay import CredentialRelay, billing_observation, cache_usage_observation
 
 MAGPIE = "auto/deepseek-v4.1-flash"
 REQUESTS = 24
@@ -321,14 +321,18 @@ def _settled_usage(attempt):
         return None
     usage = attempt.get("usage")
     if isinstance(usage, dict):
-        input_tokens, output_tokens = usage["prompt_tokens"], usage["completion_tokens"]
-        return (input_tokens, output_tokens, billing_observation(usage),
-                cache_read_observation(usage, input_tokens, legacy="cache_read" not in attempt))
+        input_tokens, output_tokens = usage.get("prompt_tokens"), usage.get("completion_tokens")
+        if any(type(count) is not int or count < 0 for count in (input_tokens, output_tokens)):
+            return None
+        read, write = cache_usage_observation(usage, input_tokens, legacy="cache_read" not in attempt)
+        return (input_tokens, output_tokens, billing_observation(usage), {**read, "write": write})
     if type(attempt.get("input_tokens")) is int and type(attempt.get("output_tokens")) is int:
         # The relay can publish a verifiable settlement before the wire export.
+        read = attempt.get("cache_read") or {"state": "unknown", "tokens": None}
+        write = attempt.get("cache_write")
         return (attempt["input_tokens"], attempt["output_tokens"],
                 attempt.get("billing") or {"route": "other", "amounts": {}},
-                attempt.get("cache_read") or {"state": "unknown", "tokens": None})
+                {**read, "write": write})
     return None
 
 
@@ -350,6 +354,16 @@ def route_totals(receipt):
         else:
             key = {"conflict": "cache_conflicts", "invalid": "cache_invalid", "unknown": "cache_unknown"}
             row[key[cache_read["state"]]] += 1
+        write = cache_read["write"]
+        if write is None:
+            row["cache_write_unknown"] += 1
+        elif write["state"] == "observed":
+            row["cache_write_reported"] += 1
+            row["cache_write_tokens"] += write["reported_tokens"]
+            for ttl, count in write["ttl_tokens"].items():
+                row["cache_write_" + ttl] += count
+        else:
+            row["cache_write_" + write["state"]] += 1
         for key, value in billing["amounts"].items():
             row[key] += Decimal(value)
             row[key + "_receipts"] += 1
@@ -468,6 +482,36 @@ def _supplier_attempt_windows(events, attempts):
     return windows
 
 
+def _requests_around_native_boundary(events, receipt, scope, boundary, delivery, through, after):
+    attempts = receipt["attempts"]
+    windows = (_supplier_attempt_windows(events, attempts)
+               if receipt.get("relay_closed") is True and receipt.get("active_calls") == 0 else None)
+    if not windows:
+        return None
+    first_current = next((start for start, _, owner in windows if owner == scope), None)
+    if first_current is None:
+        return None
+    phases = {"earlier_turns": [], through: [], after: []}
+    for attempt, (start, end, owner) in zip(attempts, windows, strict=True):
+        if owner == scope and end < boundary:
+            phase = through
+        elif owner == scope and boundary < start <= end < delivery:
+            phase = after
+        elif owner[1] == scope[1] and owner != scope and end < first_current:
+            phase = "earlier_turns"
+        else:
+            return None
+        phases[phase].append(attempt)
+    return {
+        phase: {
+            "requests": len(forwards),
+            "routes": route_totals({"attempts": forwards}),
+            "deduction_disclosure": deduction_disclosure({"attempts": forwards}),
+        }
+        for phase, forwards in phases.items()
+    }
+
+
 def requests_by_verification(events, review, receipt, recipe):
     """Partition a closed trial using current-source native test and delivery events."""
     answer = review.get("answer") or {}
@@ -494,36 +538,53 @@ def requests_by_verification(events, review, receipt, recipe):
     if boundary is None:
         return {"status": "current_pass_unconfirmed"}
 
-    attempts = receipt["attempts"]
-    windows = (_supplier_attempt_windows(events, attempts)
-               if receipt.get("relay_closed") is True and receipt.get("active_calls") == 0 else None)
-    if not windows:
+    phases = _requests_around_native_boundary(
+        events, receipt, scope, boundary, rows[-1][0], "through_acceptance", "acceptance_to_delivery",
+    )
+    if phases is None:
         return {"status": "attempt_mapping_unconfirmed"}
-    first_current = next((start for start, _, owner in windows if owner == scope), None)
-    if first_current is None:
-        return {"status": "attempt_mapping_unconfirmed"}
-    phases = {"earlier_turns": [], "through_acceptance": [], "acceptance_to_delivery": []}
-    for attempt, (start, end, owner) in zip(attempts, windows, strict=True):
-        if owner == scope and end < boundary:
-            phase = "through_acceptance"
-        elif owner == scope and boundary < start <= end < rows[-1][0]:
-            phase = "acceptance_to_delivery"
-        elif owner[1] == scope[1] and owner != scope and end < first_current:
-            phase = "earlier_turns"
-        else:
-            return {"status": "attempt_mapping_unconfirmed"}
-        phases[phase].append(attempt)
     return {
         "status": "observed",
         "recipe": recipe,
         "first_pass": {"run_id": scope[0], "sequence": events[boundary]["seq"]},
         "delivery": position,
-        "phases": {
-            phase: {
-                "requests": len(forwards),
-                "routes": route_totals({"attempts": forwards}),
-                "deduction_disclosure": deduction_disclosure({"attempts": forwards}),
-            }
-            for phase, forwards in phases.items()
-        },
+        "phases": phases,
+    }
+
+
+def requests_by_required_result(events, review, receipt, evidence):
+    """Split the forwards at the attested result used by the delivered turn."""
+    if evidence["status"] != "observed":
+        return evidence
+    answer = review["answer"]
+    position = answer["position"]
+    scope = position["run_id"], review["task_id"], answer["turn_id"]
+    boundary = evidence["position"]
+    if boundary["run_id"] != scope[0] or not 0 < boundary["sequence"] < position["sequence"]:
+        return {"status": "required_result_unconfirmed"}
+    rows = [(i, row) for i, row in enumerate(events)
+            if row["run_id"] == scope[0] and row["seq"] <= position["sequence"]]
+    if len(rows) != position["sequence"] or any(
+        row["seq"] != seq for seq, (_, row) in enumerate(rows, start=1)
+    ):
+        return {"status": "native_history_unconfirmed"}
+    result_event = rows[boundary["sequence"] - 1][1]["event"]
+    terminal = rows[-1][1]["event"]
+    if (terminal["type"] != "runtime_commit_barrier" or terminal.get("kind") != "turn"
+            or terminal.get("turn") != {"task_id": scope[1], "turn_id": scope[2]}
+            or result_event["type"] != "tool_finished"
+            or result_event.get("output", {}).get("call_id") != evidence["call_id"]):
+        return {"status": "native_history_unconfirmed"}
+    phases = _requests_around_native_boundary(
+        events, receipt, scope, rows[boundary["sequence"] - 1][0], rows[-1][0],
+        "through_required_result", "required_result_to_delivery",
+    )
+    if phases is None:
+        return {"status": "attempt_mapping_unconfirmed"}
+    return {
+        "status": "observed",
+        "recipe": evidence["recipe"],
+        "required_result": boundary,
+        "delivery": position,
+        "phases": phases,
     }

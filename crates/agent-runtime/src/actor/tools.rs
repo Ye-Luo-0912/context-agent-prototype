@@ -178,18 +178,29 @@ impl RuntimeActor {
         if call.name != "verify.run" {
             return Ok(None);
         }
-        let Some((prerequisite, on_pass, dependent)) = self.procedural_verification_sequence()
+        let Some(dependent) = call.arguments["recipe_id"].as_str() else {
+            return Ok(None);
+        };
+        let Some(condition) = self
+            .procedural_verification_conditions()
+            .get(dependent)
+            .copied()
         else {
             return Ok(None);
         };
-        if call.arguments["recipe_id"].as_str() != Some(dependent) {
-            return Ok(None);
-        }
-        let (prerequisite, dependent) = (prerequisite.to_owned(), dependent.to_owned());
-        let prior = self
-            .current_prerequisite_run(&prerequisite)
-            .map(|run| (run.call_id.to_owned(), run.code, run.scope, run.digest));
-        let settled = if let Some((call_id, code, scope, expected)) = prior {
+        let condition = condition.map(|(prerequisite, on_pass)| (prerequisite.to_owned(), on_pass));
+        let prior = condition.as_ref().and_then(|(recipe, on_pass)| {
+            self.current_prerequisite_run(recipe).map(|run| {
+                (
+                    run.call_id.to_owned(),
+                    run.code,
+                    run.scope,
+                    run.digest,
+                    *on_pass,
+                )
+            })
+        });
+        let settled = if let Some((call_id, code, scope, expected, on_pass)) = prior {
             let deadline = tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT;
             let deadline = self
                 .active_execution_deadline()
@@ -231,15 +242,24 @@ impl RuntimeActor {
         } else {
             None
         };
-        let required = if on_pass { "pass" } else { "fail" };
-        let (code, reason) = match &settled {
-            Some((_, exit)) => (
-                "runtime.verification_condition_unmet",
+        let required = condition
+            .as_ref()
+            .map(|(_, on_pass)| if *on_pass { "pass" } else { "fail" });
+        let (code, reason) = match (condition.as_ref(), settled.as_ref()) {
+            (None, _) => (
+                "runtime.verification_prerequisite_unconfirmed",
                 format!(
-                    "Skipped {dependent}. {prerequisite} exited with code {exit}, and the user required it to {required} before this check."
+                    "Did not run {dependent}. Clarify its conflicting or unresolved condition before trying this check."
                 ),
             ),
-            None => (
+            (Some((prerequisite, on_pass)), Some((_, exit))) => (
+                "runtime.verification_condition_unmet",
+                format!(
+                    "Skipped {dependent}. {prerequisite} exited with code {exit}, and the user required it to {} before this check.",
+                    if *on_pass { "pass" } else { "fail" },
+                ),
+            ),
+            (Some((prerequisite, _)), None) => (
                 "runtime.verification_prerequisite_unconfirmed",
                 format!(
                     "Did not run {dependent}. First obtain a confirmed result from {prerequisite} for the current instruction and source."
@@ -257,7 +277,7 @@ impl RuntimeActor {
                 "code": code,
                 "executed": false,
                 "recipe_id": dependent,
-                "prerequisite_recipe_id": prerequisite,
+                "prerequisite_recipe_id": condition.as_ref().map(|(recipe, _)| recipe),
                 "prerequisite_call_id": settled.as_ref().map(|(id, _)| id),
                 "prerequisite_exit_code": settled.as_ref().map(|(_, exit)| exit),
                 "required_outcome": required,

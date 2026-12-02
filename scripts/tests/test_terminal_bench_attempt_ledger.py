@@ -177,6 +177,61 @@ class AttemptLedgerTests(unittest.TestCase):
                     ledger_identity='host-ledger-fixture')
         self.exercise(check)
 
+    def test_cache_write_and_ttl_are_durable_and_filter_inconsistent_hit_samples(self):
+        def payload(write=None, ttl=None):
+            details = {"cached_tokens": 1}
+            if write is not None:
+                details["cache_write_tokens"] = write
+            if ttl is not None:
+                details["cache_write_tokens_details"] = dict(zip(("ttl_30m_tokens", "ttl_12h_tokens"), ttl))
+            usage = {"input_tokens": 3, "output_tokens": 2, "input_tokens_details": details, "cost": "0"}
+            return b"data: " + json.dumps({"type": "response.completed", "response": {"usage": usage}}).encode() + b"\n\n"
+
+        def check(relay, root, calls, admitted, call):
+            for _ in range(3):
+                call()
+            relay.close()
+            state = inspect_attempt_ledger(root / "ledger.jsonl", include_attempts=True)
+            self.assertTrue(state["usage_complete"], state)
+            rows = state["attempt_records"]
+            self.assertEqual([row["cache_write"]["reported_tokens"] for row in rows], [None, 0, 2])
+            self.assertEqual(rows[2]["cache_write"]["ttl_tokens"], {"ttl_30m_tokens": 1, "ttl_12h_tokens": 1})
+            self.assertEqual([row["cache_cost_estimate_state"] for row in rows],
+                             ["write_unreported", "complete", "write_price_unconfigured"])
+            totals = route_totals({"attempts": rows})["other"]
+            self.assertEqual((totals["cache_basis"], totals["cache_hits"]), (9, 3))
+            self.assertEqual((totals["cache_write_unknown"], totals["cache_write_reported"]), (1, 2))
+            self.assertEqual(totals["cache_write_tokens"], 2)
+            self.assertEqual(totals["cache_write_ttl_12h_tokens"], 1)
+            relay.save_receipt(root / "snapshot.json")
+            wire = json.loads((root / "snapshot.json").read_bytes())
+            self.assertEqual(route_totals(wire)["other"], totals)
+            self.assertIsNotNone(wire["attempts"][1]["estimated_cost_with_cache_writes_nano_usd"])
+            self.assertIsNone(wire["estimated_cost_with_cache_writes_nano_usd"])
+
+        self.exercise(check, payloads=[payload(), payload(0, (0, 0)), payload(2, (1, 1))])
+
+        def check_invalid(relay, root, calls, admitted, call):
+            call()
+            call()
+            relay.close()
+            state = inspect_attempt_ledger(root / "ledger.jsonl", include_attempts=True)
+            self.assertTrue(state["usage_complete"], state)
+            rows = state["attempt_records"]
+            self.assertEqual([row["cache_write"]["issues"] for row in rows],
+                             [["cache_read_write_partition"], ["cache_write_ttl_total"]])
+            self.assertEqual([row["cache_read"]["state"] for row in rows], ["invalid", "invalid"])
+            totals = route_totals({"attempts": rows})["other"]
+            self.assertNotIn("cache_basis", totals)
+            self.assertEqual(totals["cache_invalid"], 2)
+            self.assertEqual((totals["input"], totals["output"], totals["cash_receipts"]), (6, 4, 2))
+            relay.save_receipt(root / "snapshot.json")
+            wire = json.loads((root / "snapshot.json").read_bytes())
+            self.assertEqual(route_totals(wire)["other"], totals)
+            self.assertIsNone(wire["estimated_cost_with_cache_writes_nano_usd"])
+
+        self.exercise(check_invalid, payloads=[payload(3, (2, 1)), payload(2, (1, 0))])
+
     def test_admission_write_failure_prevents_all_upstream_contact(self):
         def check(relay, root, calls, admitted, call):
             def fail(kind, data): raise OSError('local injected write failure')

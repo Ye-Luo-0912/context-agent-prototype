@@ -1414,6 +1414,48 @@ impl WorkControlRouter {
         )
     }
 
+    /// Read task-bound process and refusal facts from the durable journal.
+    pub async fn task_verification_actions(
+        &self,
+        request: PlatformEnvelope<WorkTaskDetailRequest>,
+    ) -> AgentResult<
+        PlatformEnvelope<
+            PlatformResponse<agent_platform_protocol::WorkTaskVerificationActionsResponse>,
+        >,
+    > {
+        use agent_platform_protocol::{
+            validate_work_task_verification_actions_request,
+            validate_work_task_verification_actions_response,
+        };
+        validate_work_task_verification_actions_request(&self.profile, &request)
+            .map_err(|error| AgentError::InvalidRequest(error.to_string()))?;
+        let started = Instant::now();
+        let payload = if self.is_authorized(WorkControlAction::ReadTaskDetail, &request) {
+            match self
+                .bounded(started, || {
+                    self.runtime
+                        .task_verification_actions(request.payload.task_id)
+                })
+                .await
+            {
+                Ok(value) => PlatformResponse::Success { value },
+                Err(error) => PlatformResponse::Error {
+                    error: work_runtime_error(error),
+                },
+            }
+        } else {
+            PlatformResponse::Error {
+                error: forbidden_error(),
+            }
+        };
+        self.finish(
+            &request,
+            started,
+            payload,
+            validate_work_task_verification_actions_response,
+        )
+    }
+
     /// Read one completed task's outcome from the hot window or durable journal.
     pub async fn task_completion(
         &self,

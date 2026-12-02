@@ -275,6 +275,11 @@ impl Route {
             )
     }
 
+    pub fn is_work_task_verification_actions(&self) -> bool {
+        self.namespace == WORK_NAMESPACE
+            && self.operation == crate::WORK_TASK_VERIFICATION_ACTIONS_V1
+    }
+
     /// EXEC-8 (R2-09): read-only route — one completed task's outcome from
     /// the hot window or the durable journal. Run-scoped, read-only.
     pub fn work_task_completion() -> Self {
@@ -2323,7 +2328,11 @@ pub fn default_socket_path_for(workspace_root: &std::path::Path) -> std::path::P
 /// the three that multi-line development input legitimately contains
 /// (LF, CR, TAB — M17-N3/F11): a pasted multi-line task must not be
 /// refused at the door.
-fn validate_text(field: &'static str, value: &str, max_chars: usize) -> ValidationResult<()> {
+pub(super) fn validate_text(
+    field: &'static str,
+    value: &str,
+    max_chars: usize,
+) -> ValidationResult<()> {
     if value.is_empty() {
         return Err(ValidationError::new(field, "must not be empty"));
     }
@@ -2805,6 +2814,41 @@ pub fn validate_work_task_verification_response(
                 "criterion projection does not match the route",
             ));
         }
+    }
+    Ok(())
+}
+
+pub fn validate_work_task_verification_actions_request(
+    profile: &NegotiatedContractProfile,
+    request: &PlatformEnvelope<WorkTaskDetailRequest>,
+) -> ValidationResult<()> {
+    validate_run_scoped_request(
+        profile,
+        request,
+        Route::is_work_task_verification_actions,
+        WorkTaskDetailRequest::validate,
+    )
+}
+
+pub fn validate_work_task_verification_actions_response(
+    profile: &NegotiatedContractProfile,
+    request: &PlatformEnvelope<WorkTaskDetailRequest>,
+    response: &PlatformEnvelope<PlatformResponse<crate::WorkTaskVerificationActionsResponse>>,
+) -> ValidationResult<()> {
+    validate_work_task_verification_actions_request(profile, request)?;
+    validate_run_scoped_response(
+        profile,
+        request,
+        response,
+        crate::WorkTaskVerificationActionsResponse::validate,
+    )?;
+    if let PlatformResponse::Success { value } = &response.payload
+        && value.task_id != request.payload.task_id
+    {
+        return Err(ValidationError::new(
+            "work.task_verification_actions_v1.task_id",
+            "task mismatch",
+        ));
     }
     Ok(())
 }

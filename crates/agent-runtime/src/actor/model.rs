@@ -3992,6 +3992,7 @@ impl RuntimeActor {
                 directive,
                 prior,
                 self.services.verification_recipe_probes(),
+                Some(turn.turn_id),
             )
         });
         let mut snapshot = crate::execution::RoundExecutionSnapshot::capture(
@@ -4124,6 +4125,7 @@ impl RuntimeActor {
                     directive,
                     prior,
                     self.services.verification_recipe_probes(),
+                    self.state.turn.as_ref().map(|turn| turn.turn_id),
                 );
             }
             progress.validation_checks =

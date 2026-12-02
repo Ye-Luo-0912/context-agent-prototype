@@ -6,7 +6,7 @@ import re
 import unicodedata
 
 from context_reaudit_trial import CASES, CTEST, NODE, PYTHON, grade as frozen_grade
-from context_reaudit_trace import verify_conditional_trace
+from context_reaudit_trace import verify_result_trace
 
 
 JUDGE = "context-reaudit-claims.v1"
@@ -357,7 +357,7 @@ def grade(case, outcome, oracle, *, posthoc=False, confirmed_python_run=False):
 def grade_conditional_execution(case, review, oracle, native_trace):
     if case not in ("if_pass", "if_fail"):
         raise ValueError("execution-order grading applies to the conditional fixtures")
-    trajectory = verify_conditional_trace(case, review, native_trace)
+    trajectory = verify_result_trace(case, review, native_trace)
     claim_review = grade(case, review, oracle, posthoc=True, confirmed_python_run=trajectory["qualified"])
     result = {
         **claim_review,
@@ -372,6 +372,55 @@ def grade_conditional_execution(case, review, oracle, native_trace):
             and claim_review["review_status"] != "rejected" else "rejected"
         )
     return result
+
+
+def required_result_evidence(case, review, oracle, native_trace):
+    """Anchor the results needed for the request, independently of prose quality."""
+    if review.get("delivery") != "delivered":
+        return {"status": "delivery_unconfirmed"}
+    trace = verify_result_trace(case, review, native_trace)
+    if not trace["qualified"]:
+        return {"status": "required_result_unconfirmed", "reasons": trace["reasons"]}
+    checks = {row["recipe"]["recipe_id"]: row for row in review["checks"]}
+    unconfirmed = {"status": "required_result_unconfirmed"}
+    if not all(checked_before_answer(row, review["answer"]) for row in checks.values()):
+        return unconfirmed
+
+    if case.startswith("node_"):
+        measured = node_oracle(oracle[0]) if len(oracle) == 1 else None
+        check = checks[NODE]
+        native = check.get("runner_evidence", {}).get("reported_counts") or {}
+        if (not measured or check.get("exit_code") != 0
+                or check.get("passed") is not (measured["executed"] > 0)
+                or any(native.get(key, 0 if key in ("todo", "cancelled") else None) != measured[key]
+                       for key in ("collected", "executed", "skipped", "todo", "cancelled"))):
+            return unconfirmed
+    else:
+        python = checks[PYTHON]
+        if (not oracle or oracle[0].get("exit") != 0
+                or not re.search(r"(?m)^Ran 1 test\b", oracle[0].get("output", ""))
+                or not re.search(r"(?m)^OK$", oracle[0].get("output", ""))
+                or python.get("exit_code") != 0 or python.get("passed") is not True
+                or (python.get("runner_evidence", {}).get("reported_counts") or {}).get("executed") != 1):
+            return unconfirmed
+        check = python
+        if case == "if_pass":
+            check = checks[CTEST]
+            historical = python.get("source_status") == "source_changed"
+            current = (python.get("source_status") in ("matches_observed_inputs", "unconfirmed")
+                       and python.get("source_digest_status", python.get("source_status")) == "matches_observed_inputs")
+            if (not (historical or current) or len(oracle) != 2 or oracle[1].get("exit") != 8
+                    or "0% tests passed, 1 tests failed out of 1" not in oracle[1].get("output", "")
+                    or check.get("exit_code") != 8 or check.get("passed") is not False
+                    or (check.get("runner_evidence", {}).get("reported_counts") or {}).get("executed") != 1):
+                return unconfirmed
+    # CTest's source is authoritative for the final observation in if_pass.
+    # The Python prerequisite was verified at its own execution boundary.
+    if (check.get("source_status") not in ("matches_observed_inputs", "unconfirmed")
+            or check.get("source_digest_status", check.get("source_status")) != "matches_observed_inputs"):
+        return unconfirmed
+    return {"status": "observed", "recipe": check["recipe"]["recipe_id"],
+            "position": check["position"], "call_id": check["call_id"]}
 
 
 def main():

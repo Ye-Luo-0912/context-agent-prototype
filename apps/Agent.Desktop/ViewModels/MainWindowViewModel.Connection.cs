@@ -504,7 +504,7 @@ public sealed partial class MainWindowViewModel
         {
             return string.Empty;
         }
-        foreach (var key in new[] { "path", "file", "pattern", "query", "reference", "goal" })
+        foreach (var key in new[] { "recipe_id", "path", "file", "pattern", "query", "reference", "goal" })
         {
             if (arguments.TryGetProperty(key, out var value)
                 && value.ValueKind == System.Text.Json.JsonValueKind.String)
