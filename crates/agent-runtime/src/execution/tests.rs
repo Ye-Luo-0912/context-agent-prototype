@@ -1756,7 +1756,7 @@ fn legacy_failed_command_restores_fail_closed_without_typed_identity() {
     );
 }
 
-struct MapOracle(std::collections::HashMap<String, Option<String>>);
+pub(super) struct MapOracle(pub(super) std::collections::HashMap<String, Option<String>>);
 
 #[async_trait::async_trait]
 impl ResourceVersionOracle for MapOracle {

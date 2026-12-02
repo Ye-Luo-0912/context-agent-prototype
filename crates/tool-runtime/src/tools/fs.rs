@@ -649,7 +649,7 @@ impl Tool for FsReadTool {
                 "required": ["path"],
                 "description": "Read an explicit line window. start_line is 1-based; end_line is the absolute inclusive last line, never a line count. Follow next_arguments for later pages; explicit rechecks remain allowed.",
                 "properties": {
-                    "path": {"type": "string", "description": "File path relative to the workspace root"},
+                    "path": {"type": "string"},
                     "start_line": {"type": "integer", "minimum": 1, "description": "First line (1-based); omitted means 1."},
                     "end_line": {
                         "type": "integer", "minimum": 1,

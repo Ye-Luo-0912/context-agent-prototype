@@ -165,18 +165,20 @@ async def run_arm(binary, root, seed, changed, context):
     record = {"context": context, "source_changed": changed, "window": WINDOW, "seed": seed,
               "task_id": first["task_id"], "warm_reads": len(warm_reads), "cold_reads": rereads,
               "answer": answer, "expected": expected, "wire": wire, "delivery": review["delivery"]}
-    write_json(root / "evidence.json", record)
+    failures = []
     if any(set(row["current_handlers"]) - {current[1]} for row in wire["cold"]):
-        raise AssertionError(f"Superseded handler presented as current after restore. See {root / 'evidence.json'}")
+        failures.append("superseded_handler_presented_as_current")
     if context == "dynamic" and rereads != ([SOURCE] if changed else []):
-        raise AssertionError(f"Unexpected cold file reads {rereads!r}. See {root / 'evidence.json'}")
+        failures.append("unexpected_cold_reads")
     if (second["code"] != 0 or second["task_id"] != first["task_id"]
             or not second["ready"]["resumed_from_checkpoint"] or review["delivery"] != "delivered"
             or not (review.get("answer") or {}).get("addresses_current_instruction")
             or answer != expected or len(cold_reads) != len(rereads) or not all(row["ok"] for row in cold_reads)):
-        raise AssertionError(f"Cold answer or read evidence differs from the project. See {root / 'evidence.json'}")
+        failures.append("cold_delivery_or_read_evidence_mismatch")
+    write_json(root / "evidence.json", {**record, "failures": failures})
     return {"changed": changed, "warm_requests": len(wire["warm"]), "cold_requests": len(wire["cold"]),
-            "warm_final_noise_notes": len(wire["warm"][-1]["noise"]), "cold_reads": rereads, "delivery": review["delivery"]}
+            "warm_final_noise_notes": len(wire["warm"][-1]["noise"]), "cold_reads": rereads,
+            "delivery": review["delivery"], "failures": failures}
 
 
 async def main(args):
@@ -190,6 +192,8 @@ async def main(args):
         result["arms"].append(arm)
         write_json(root / "summary.json", result)
         print(json.dumps(arm, ensure_ascii=False), flush=True)
+    if any(arm["failures"] for arm in result["arms"]):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

@@ -674,8 +674,23 @@ mod tests {
         }
     }
 
-    #[test]
-    fn restored_full_ledger_reclaims_only_host_released_unreferenced_history() {
+    async fn recheck_restored_source(state: &mut ExecutionState, check: &ValidationCheckProposal) {
+        assert!(
+            state
+                .validation_source_versions(&check.source_paths)
+                .is_empty()
+        );
+        let oracle =
+            super::super::tests::MapOracle([("service.txt".into(), Some("v1".into()))].into());
+        state.revalidate(&oracle, "service.txt").await;
+        assert_eq!(
+            state.validation_source_versions(&check.source_paths).len(),
+            1
+        );
+    }
+
+    #[tokio::test]
+    async fn restored_full_ledger_reclaims_only_host_released_unreferenced_history() {
         let mut f = Fixture::new();
         let original = full_unlinked_ledger(&f);
         let mut restored: ExecutionState =
@@ -697,6 +712,7 @@ mod tests {
         }));
         f.run = RunId::new();
         let fresh_id = ContextItemId::new();
+        recheck_restored_source(&mut restored, &f.check).await;
         f.observe(&mut restored, &f.receipt("fresh", Some(fresh_id), 2000));
         assert_eq!(restored.runtime_instances.len(), MAX_RUNTIME_INSTANCES);
         assert!(
@@ -806,8 +822,8 @@ mod tests {
         super::super::state::validate_execution_state(&state).unwrap();
     }
 
-    #[test]
-    fn restored_reclamation_preserves_pinned_evidence_and_explicit_historical_targets() {
+    #[tokio::test]
+    async fn restored_reclamation_preserves_pinned_evidence_and_explicit_historical_targets() {
         let mut f = Fixture::new();
         let mut state = ExecutionState::default();
         source(&mut state, "v1");
@@ -831,6 +847,7 @@ mod tests {
         ));
         f.run = RunId::new();
         let fresh_id = ContextItemId::new();
+        recheck_restored_source(&mut state, &f.check).await;
         f.observe(&mut state, &f.receipt("replacement", Some(fresh_id), 2000));
         assert!(
             state
