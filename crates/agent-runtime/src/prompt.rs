@@ -8394,7 +8394,10 @@ stale={stale_bytes:?}"
                 1,
             )
         };
-        assert_eq!(restore(&progress), [carried.clone()]);
+        assert_eq!(
+            restore(&progress).as_slice(),
+            std::slice::from_ref(&carried)
+        );
 
         progress.checked_files.remove(0);
         let fallback = restore(&progress);
