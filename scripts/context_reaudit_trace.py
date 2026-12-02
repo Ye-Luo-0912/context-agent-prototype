@@ -105,6 +105,13 @@ def verification_runs(turn, run_id, task_id, turn_id):
             if call_id not in active:
                 raise ValueError("unpaired verification outcome")
             recipe, start = active.pop(call_id)
+            # Core publishes ToolStarted for the accepted call before
+            # approval. This specific terminal refusal still has no launch.
+            if (metadata.get("code") == "core.verification_prelaunch_unconfirmed"
+                    and metadata.get("executed") is False and not output["ok"]
+                    and not output.get("artifact_ref") and not facts):
+                withheld.append(call_id)
+                continue
             identity = facts["invocation"]["identity"]
             probe, process = facts["verification_probe"], facts["process_outcome"]
             source_digest, artifact = facts["verification_source_digest"], output["artifact_ref"]

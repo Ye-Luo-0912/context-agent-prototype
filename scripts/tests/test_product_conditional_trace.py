@@ -7,6 +7,7 @@ import unittest
 from test_product_reaudit_claims import fixture
 from context_reaudit_judge import grade, grade_conditional_execution
 from context_reaudit_trial import CTEST, PYTHON
+from context_reaudit_trace import verification_runs
 
 
 def case_trace(case, history):
@@ -101,6 +102,21 @@ class ConditionalTraceJudgeTests(unittest.TestCase):
         review["answer"]["text"] = "Python passed. CTest failed. Text changed after commit."
         result = self.grade("if_pass", review, oracle, rows)
         self.assertIn("conditional_trace_unconfirmed", result["reasons"])
+
+    def test_core_prelaunch_refusal_is_not_an_executed_start(self):
+        start = {"type": "tool_started", "call": {"name": "verify.run", "id": "queued",
+                                                  "arguments": {"recipe_id": CTEST}}}
+        end = {"type": "tool_finished", "output": {
+            "tool_name": "verify.run", "call_id": "queued", "ok": False,
+            "metadata": {"code": "core.verification_prelaunch_unconfirmed", "executed": False},
+        }}
+        self.assertEqual(verification_runs([(1, start), (2, end)], "run", "task", "turn"),
+                         ([], ["queued"]))
+        with self.assertRaises(ValueError):
+            verification_runs([(2, end)], "run", "task", "turn")
+        end["facts"] = {"facts": {"process_outcome": {"state": "exited"}}}
+        with self.assertRaises(KeyError):
+            verification_runs([(1, start), (2, end)], "run", "task", "turn")
 
 
 if __name__ == "__main__":

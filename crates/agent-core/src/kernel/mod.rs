@@ -1169,6 +1169,7 @@ impl CoreAuthority {
         cancel: CancellationToken,
         surface: &ToolSurfaceSnapshot,
         prepare_project_memory: Option<crate::port::ProjectMemoryPreparer>,
+        verification_check: Option<crate::port::VerificationPrelaunchCheck>,
     ) -> crate::port::CoreToolExecution {
         let identity = permit.identity;
         let generation = identity.generation;
@@ -1205,6 +1206,17 @@ impl CoreAuthority {
                 )));
             }
             return refused(ToolOutcome::Value(tool_error_output(&call, message)));
+        }
+        if verification_check.is_some() && call.name != "verify.run" {
+            let message = "verification prelaunch check requires verify.run";
+            let error = self
+                .operations
+                .finish_refused(identity.operation_id, message)
+                .err();
+            return refused(ToolOutcome::Value(tool_error_output(
+                &call,
+                error.map_or_else(|| message.into(), |error| error.to_string()),
+            )));
         }
         let current_epoch = self.current_authority_epoch();
         if generation != current_epoch {
@@ -1458,6 +1470,49 @@ impl CoreAuthority {
             )));
         }
 
+        if let Some(check) = verification_check {
+            let confirmed = tokio::select! {
+                biased;
+                _ = cancel.cancelled() => false,
+                confirmed = check() => confirmed,
+            };
+            if cancel.is_cancelled() || generation != self.current_authority_epoch() {
+                let _ = self.operations.cancel(identity.clone());
+                return refused(ToolOutcome::Value(tool_error_output(
+                    &call,
+                    "verification cancelled before launch".into(),
+                )));
+            }
+            if !confirmed {
+                let message = "Verification did not run. Recheck the prerequisite on the current source before trying this dependent check again.";
+                if let Err(error) = self
+                    .operations
+                    .finish_refused(identity.operation_id, message)
+                {
+                    let mut execution = refused(ToolOutcome::Value(tool_error_output(
+                        &call,
+                        error.to_string(),
+                    )));
+                    if matches!(error, AgentError::RecoveryRequired(_)) {
+                        execution.recovery_required = Some(error.to_string());
+                    }
+                    return execution;
+                }
+                return refused(ToolOutcome::Value(ToolOutput {
+                    call_id: call.id.clone(),
+                    tool_name: call.name.clone(),
+                    ok: false,
+                    summary: "verification prerequisite was unconfirmed before launch".into(),
+                    model_content: message.into(),
+                    artifact_ref: None,
+                    metadata: serde_json::json!({
+                        "code": crate::port::VERIFICATION_PRELAUNCH_UNCONFIRMED,
+                        "executed": false,
+                    }),
+                }));
+            }
+        }
+
         // Mint the short-lived authority lease (ACI v2 §6) for
         // side-effecting calls before dispatch: the approved concrete
         // intent, the covering grant (when the v2 shadow gate granted it),
@@ -1597,6 +1652,11 @@ impl CoreAuthority {
         };
         if let Some(metadata) = output.metadata.as_object_mut() {
             metadata.remove("approval_denial");
+            if metadata.get("code").and_then(serde_json::Value::as_str)
+                == Some(crate::port::VERIFICATION_PRELAUNCH_UNCONFIRMED)
+            {
+                metadata.remove("code");
+            }
         }
 
         let (outcome, effect_id, value_completion_pending) = match outcome {
@@ -1732,7 +1792,7 @@ impl CoreAuthority {
                     Ok(permit) => permit,
                     Err(error) => return refused(error.to_string()),
                 };
-                self.execute_published_tool(permit, call, cancel, surface, None)
+                self.execute_published_tool(permit, call, cancel, surface, None, None)
                     .await
             }
             Ok(crate::port::ToolOperationAdmission::AlreadyKnown { snapshot }) => refused(format!(
