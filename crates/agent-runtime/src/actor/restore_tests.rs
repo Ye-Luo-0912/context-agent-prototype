@@ -573,6 +573,7 @@ async fn stale_compaction_audit_failure_is_not_marked_settled_or_replayed() {
             outcome: OperationOutcome::Completed,
         },
         kind: OpKind::Maintenance,
+        model_role: None,
         malformed_model_tool_call: false,
         effect: None,
         lease: None,

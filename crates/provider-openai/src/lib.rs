@@ -1799,7 +1799,7 @@ fn build_responses_wire_mapped(
     config: &OpenAiConfig,
     codec: &ToolNameCodec,
     cache_mode: OpenAiPromptCacheMode,
-    mut message_ends: Option<&mut Vec<usize>>,
+    mut rendered_messages: Option<&mut Vec<adaptive_cache::RenderedMessage>>,
 ) -> Value {
     let confirmed_explicit = cache_mode == OpenAiPromptCacheMode::ResponsesExplicit;
     let boundary_index = confirmed_explicit
@@ -1834,6 +1834,8 @@ fn build_responses_wire_mapped(
                 && state.items.len() <= agent_contracts::MAX_MODEL_RESPONSE_STATE_ITEMS
                 && serde_json::to_vec(&state.items)
                     .is_ok_and(|v| v.len() <= agent_contracts::MAX_MODEL_RESPONSE_STATE_BYTES)
+                && (!responses::has_public_replay_message(&state.items)
+                    || responses::public_replay_text_matches(&state.items, &message.content))
                 && state.items.iter().all(|item| match item["type"].as_str() {
                     Some("reasoning") => {
                         item["encrypted_content"].is_string() || item["summary"].is_array()
@@ -1846,7 +1848,7 @@ fn build_responses_wire_mapped(
                             })
                             && item["arguments"]
                                 .as_str()
-                                .and_then(|v| serde_json::from_str::<Value>(v).ok())
+                                .and_then(|v| agent_contracts::parse_arguments_strict(v).ok())
                                 .as_ref()
                                 == Some(&call.arguments)
                     }),
@@ -1864,7 +1866,25 @@ fn build_responses_wire_mapped(
                 })
         });
         if let Some(state) = replay {
-            input.extend(state.items.iter().cloned());
+            if !message.content.is_empty() && !responses::has_public_replay_message(&state.items) {
+                // Some endpoints stream text and give only reasoning or
+                // calls in the terminal snapshot. Keep the captured tools
+                // and include the missing public text before the first call.
+                let first_call = state
+                    .items
+                    .iter()
+                    .position(|item| item["type"] == "function_call")
+                    .unwrap_or(state.items.len());
+                input.extend(state.items[..first_call].iter().cloned());
+                let mut public = json!({"role":"assistant", "content":message.content});
+                if let Some(phase @ ("commentary" | "final_answer")) = state.phase.as_deref() {
+                    public["phase"] = json!(phase);
+                }
+                input.push(public);
+                input.extend(state.items[first_call..].iter().cloned());
+            } else {
+                input.extend(state.items.iter().cloned());
+            }
         } else {
             if message.response_state.is_some() {
                 input.push(json!({"role":"user", "content":"PROVIDER CONTINUATION: unavailable or omitted for this exchange (bounded state/profile validation). Public commentary and executed call receipts remain; this is not task completion or retry authority."}));
@@ -1956,8 +1976,14 @@ fn build_responses_wire_mapped(
                 );
             }
         }
-        if let Some(ends) = message_ends.as_deref_mut() {
-            ends.push(input.len());
+        if let Some(messages) = rendered_messages.as_deref_mut() {
+            messages.push(adaptive_cache::RenderedMessage {
+                end: input.len(),
+                public_replay: replay.is_some_and(|state| {
+                    state.omitted_reason.is_none()
+                        && adaptive_cache::is_public_replay(&state.items, &message.content)
+                }),
+            });
         }
     }
 
@@ -2514,7 +2540,7 @@ mod tests {
     }
 
     #[test]
-    fn continuation_foreign_profile_bad_call_and_oversize_fall_back_to_public_receipts() {
+    fn invalid_continuation_falls_back_to_public_receipts() {
         let config = dummy_config("https://local.invalid/v1".into());
         let call = agent_contracts::ToolCall {
             id: "call-1".into(),
@@ -2534,7 +2560,7 @@ mod tests {
             phase: Some("commentary".into()),
             omitted_reason: None,
         };
-        for variant in 0..5 {
+        for variant in 0..6 {
             let mut changed = state.clone();
             match variant {
                 1 => changed.provider_key = "foreign-profile".into(),
@@ -2544,6 +2570,11 @@ mod tests {
                     changed.items[0]["encrypted_content"] =
                         json!("x".repeat(agent_contracts::MAX_MODEL_RESPONSE_STATE_BYTES + 1))
                 }
+                5 => changed.items.insert(
+                    1,
+                    json!({"type":"message","role":"assistant",
+                           "content":[{"type":"output_text","text":"different public text"}]}),
+                ),
                 _ => {}
             }
             message.response_state = Some(changed);
@@ -2580,9 +2611,19 @@ mod tests {
                 input.iter().any(|item| item["type"] == "reasoning"),
                 variant == 0
             );
-            if variant != 0 {
-                assert!(input.iter().any(|item| item["role"]=="assistant" && item["content"]=="public plan"));
-            }
+            assert_eq!(
+                input
+                    .iter()
+                    .filter(|item| item["role"] == "assistant")
+                    .count(),
+                1
+            );
+            assert!(
+                input
+                    .iter()
+                    .any(|item| item["role"] == "assistant" && item["content"] == "public plan")
+            );
+            assert!(!wire.to_string().contains("different public text"));
         }
     }
 

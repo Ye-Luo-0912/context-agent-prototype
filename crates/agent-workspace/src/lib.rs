@@ -275,6 +275,7 @@ impl AsyncWrite for ArtifactDraft {
 async fn verify_sealed_digest(
     confined: ConfinedFile,
     expected: ContentDigest,
+    mut observe: impl FnMut(&[u8]),
 ) -> AgentResult<ConfinedFile> {
     use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
@@ -295,6 +296,7 @@ async fn verify_sealed_digest(
             break;
         }
         hasher.update(&buf[..n]);
+        observe(&buf[..n]);
     }
     let actual = ContentDigest::from_bytes(hasher.finalize().into());
     if actual != expected {
@@ -972,6 +974,41 @@ impl Workspace {
         run_id: RunId,
     ) -> AgentResult<(String, ConfinedFile)> {
         let locator = ArtifactLocator::parse(reference)?;
+        let file = self.open_owned_artifact_file(&locator, run_id).await?;
+        let file = match locator.digest() {
+            Some(expected) => verify_sealed_digest(file, expected, |_| {}).await?,
+            None => file,
+        };
+        Ok((locator.to_string(), file))
+    }
+
+    /// Return a bounded prefix and the total byte length from the same
+    /// digest-checked read. No draft or unverified bytes cross this boundary.
+    pub async fn read_sealed_artifact_prefix_for_run(
+        &self,
+        reference: &str,
+        run_id: RunId,
+        max_bytes: usize,
+    ) -> AgentResult<(Vec<u8>, u64)> {
+        let locator = ArtifactLocator::parse_sealed(reference)?;
+        let file = self.open_owned_artifact_file(&locator, run_id).await?;
+        let digest = locator.digest().expect("sealed locator has a digest");
+        let mut prefix = Vec::new();
+        let mut total = 0u64;
+        verify_sealed_digest(file, digest, |chunk| {
+            total += chunk.len() as u64;
+            let take = chunk.len().min(max_bytes - prefix.len());
+            prefix.extend_from_slice(&chunk[..take]);
+        })
+        .await?;
+        Ok((prefix, total))
+    }
+
+    async fn open_owned_artifact_file(
+        &self,
+        locator: &ArtifactLocator,
+        run_id: RunId,
+    ) -> AgentResult<ConfinedFile> {
         if locator.run_id() != run_id
             && !self
                 .artifact_run_lineage_admits(run_id, locator.run_id())
@@ -979,7 +1016,7 @@ impl Workspace {
         {
             locator.ensure_run(run_id)?;
         }
-        let relative = locator_relative_path(&locator);
+        let relative = locator_relative_path(locator);
         let confined = self.confined_open_state_read(&relative).await?;
         let metadata = confined.metadata().map_err(|e| {
             AgentError::Io(format!(
@@ -989,14 +1026,10 @@ impl Workspace {
         })?;
         if !metadata.is_file() {
             return Err(AgentError::InvalidRequest(format!(
-                "artifact reference is not a regular file: {reference:?}"
+                "artifact reference is not a regular file: {locator}"
             )));
         }
-        if let Some(expected) = locator.digest() {
-            let confined = verify_sealed_digest(confined, expected).await?;
-            return Ok((locator.to_string(), confined));
-        }
-        Ok((locator.to_string(), confined))
+        Ok(confined)
     }
 
     /// 登记恢复谱系：`predecessor`（及其自身的谱系）成为 `current` 可读
@@ -4858,6 +4891,18 @@ mod tests {
             .write_artifact(run_id, "stack-regression", "bin", &body)
             .await
             .unwrap();
+        let (prefix, size) = workspace
+            .read_sealed_artifact_prefix_for_run(&reference, run_id, 9)
+            .await
+            .unwrap();
+        assert_eq!(prefix, body[..9]);
+        assert_eq!(size, body.len() as u64);
+        assert!(
+            workspace
+                .read_sealed_artifact_prefix_for_run(&reference, RunId::new(), 9)
+                .await
+                .is_err()
+        );
         let future = workspace.open_artifact_for_run(&reference, run_id);
         // This future is nested in completion, restore and command handlers.
         // A 64KiB inline buffer multiplied their polling stack until default
@@ -4878,6 +4923,10 @@ mod tests {
         tokio::fs::write(workspace.root().join(relative), changed)
             .await
             .unwrap();
+        assert!(matches!(
+            workspace.read_sealed_artifact_prefix_for_run(&reference, run_id, 9).await,
+            Err(AgentError::InvalidRequest(message)) if message.contains("digest mismatch")
+        ));
         assert!(
             matches!(workspace.open_artifact_for_run(&reference,run_id).await,Err(AgentError::InvalidRequest(message)) if message.contains("digest mismatch"))
         );

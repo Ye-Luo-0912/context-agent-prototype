@@ -11,7 +11,7 @@ use std::panic::AssertUnwindSafe;
 use tokio::io::AsyncReadExt;
 use tokio::time::Instant;
 
-pub(super) const REVALIDATION_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const REVALIDATION_TIMEOUT: Duration = Duration::from_secs(5);
 const REVALIDATION_CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
 
 async fn revalidate_round(
@@ -61,8 +61,40 @@ pub(super) struct PendingRevalidation {
 struct RevalidatedRound {
     execution: AgentResult<ExecutionState>,
     bodies: Vec<(FileBodyWindow, String)>,
-    // Some(None) means a scan was due but did not establish freshness.
-    recipe_source: Option<Option<ContentDigest>>,
+    recipe_sources: Vec<(
+        agent_contracts::VerificationSourceScope,
+        Option<ContentDigest>,
+    )>,
+}
+
+pub(crate) async fn scan_recipe_sources(
+    source_root: Option<&std::path::Path>,
+    scopes: std::collections::HashSet<agent_contracts::VerificationSourceScope>,
+    deadline: Instant,
+) -> Vec<(
+    agent_contracts::VerificationSourceScope,
+    Option<ContentDigest>,
+)> {
+    let mut results = Vec::with_capacity(scopes.len());
+    for scope in scopes {
+        let digest = if let Some(root) = source_root.filter(|_| Instant::now() < deadline) {
+            let root = root.to_owned();
+            tokio::time::timeout_at(
+                deadline,
+                tokio::task::spawn_blocking(move || {
+                    agent_workspace::Workspace::verification_source_digest(&root, scope)
+                }),
+            )
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .and_then(Result::ok)
+        } else {
+            None
+        };
+        results.push((scope, digest));
+    }
+    results
 }
 
 fn covers_read_window(available: &FileBodyWindow, requested: &FileBodyWindow) -> bool {
@@ -299,13 +331,8 @@ impl RuntimeActor {
         let check_resources = self.services.resource_version_oracle().is_some()
             && (turn.execution.has_pending_file_revalidation()
                 || turn.execution.task_notes.has_resources());
-        let check_recipe_sources = entering && turn.execution.has_recipe_source_to_revalidate();
-        if entering && !check_recipe_sources {
-            // A legacy checkpoint may have a recipe observation without
-            // the digest needed to re-establish it on this process entry.
-            turn.execution.revalidate_recipe_sources(None);
-        }
-        if !check_resources && !check_recipe_sources {
+        let scopes = turn.execution.recipe_source_scopes(entering);
+        if !check_resources && scopes.is_empty() {
             self.continue_model_operation_after_revalidation(op_tx, has_external_context)
                 .await;
             return;
@@ -364,28 +391,9 @@ impl RuntimeActor {
                     Ok(execution)
                 }
             };
-            let recipe_source = async {
-                if !check_recipe_sources {
-                    return None;
-                }
-                let current = if let Some(workspace) = services.artifact_workspace() {
-                    let root = workspace.root().to_owned();
-                    tokio::time::timeout_at(
-                        deadline,
-                        tokio::task::spawn_blocking(move || {
-                            agent_workspace::Workspace::project_source_digest(&root)
-                        }),
-                    )
-                    .await
-                    .ok()
-                    .and_then(Result::ok)
-                    .and_then(Result::ok)
-                } else {
-                    None
-                };
-                Some(current)
-            };
-            let (execution, recipe_source) = tokio::join!(resources, recipe_source);
+            let sources =
+                scan_recipe_sources(services.verification_source_root(), scopes, deadline);
+            let (execution, recipe_sources) = tokio::join!(resources, sources);
             let bodies = if let (Ok(execution), Some(workspace)) = (
                 &execution,
                 services
@@ -404,14 +412,14 @@ impl RuntimeActor {
             *task_result.lock().await = Some(RevalidatedRound {
                 execution,
                 bodies,
-                recipe_source,
+                recipe_sources,
             });
             tokio::select! {
                 biased;
                 _ = cancel.cancelled() => {}
                 _ = op_tx.send(OperationCompletion {
                     operation: OperationResult {run_id,turn_id,task_id,scope_id,operation_id,generation,outcome:OperationOutcome::Completed},
-                    kind: OpKind::Revalidate, malformed_model_tool_call: false,
+                    kind: OpKind::Revalidate, model_role: None, malformed_model_tool_call: false,
                     effect:None, lease:None, effect_id:None,
                     argument_digest:None, attribution:None, verification_call:None,
                     tool_identity:None, value_completion_pending:false, recovery_required:None,
@@ -440,7 +448,7 @@ impl RuntimeActor {
         let RevalidatedRound {
             execution,
             bodies,
-            recipe_source,
+            recipe_sources,
         } = pending
             .result
             .lock()
@@ -466,10 +474,10 @@ impl RuntimeActor {
                 }
             }
         }
-        if let Some(current) = recipe_source
-            && let Some(turn) = self.state.turn.as_mut()
-        {
-            turn.execution.revalidate_recipe_sources(current);
+        if let Some(turn) = self.state.turn.as_mut() {
+            for (scope, current) in recipe_sources {
+                turn.execution.revalidate_recipe_sources(scope, current);
+            }
         }
         self.continue_model_operation_after_revalidation(op_tx, pending.has_external_context)
             .await;

@@ -1756,7 +1756,7 @@ fn legacy_failed_command_restores_fail_closed_without_typed_identity() {
     );
 }
 
-struct MapOracle(std::collections::HashMap<String, Option<String>>);
+pub(super) struct MapOracle(pub(super) std::collections::HashMap<String, Option<String>>);
 
 #[async_trait::async_trait]
 impl ResourceVersionOracle for MapOracle {
@@ -1817,6 +1817,29 @@ async fn revalidate_changed_hash_marks_verification_stale() {
     );
     assert!(resume.verification_due_now("src/auth.rs"));
     assert!(resume.verification_due_now("run the tests"));
+}
+
+#[tokio::test]
+async fn read_only_checkpoint_requires_a_new_workspace_identity_check() {
+    let mut state = ExecutionState::default();
+    state.observe_tool(&output("fs.read", true, "read auth"), 1, 1);
+    assert!(!state.view().checked_files.is_empty());
+    assert!(state.verifications.is_empty());
+    assert!(state.carried_reads.is_empty());
+
+    state.invalidate_validation_after_restore();
+    assert!(state.view().checked_files.is_empty());
+    let path = "src/auth.rs";
+    state
+        .revalidate(&MapOracle([(path.into(), None)].into()), path)
+        .await;
+    assert_eq!(state.view().missing_files, [path]);
+    state.invalidate_validation_after_restore();
+    assert!(state.view().missing_files.is_empty());
+    state
+        .revalidate(&MapOracle([(path.into(), Some("new".into()))].into()), path)
+        .await;
+    assert_eq!(state.view().checked_files, ["src/auth.rs@new"]);
 }
 
 #[tokio::test]
@@ -3767,6 +3790,9 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
             ToolExecutionFacts::empty()
                 .with_mutation_bound(false)
                 .with_observation_window(10, 11)
+                .with_verification_source_digest(Some(ContentDigest::sha256_bytes(
+                    b"checked source",
+                )))
                 .with_process_outcome(ExecutionProcessOutcome {
                     state: ExecutionProcessState::Exited,
                     success: Some(false),
@@ -3827,6 +3853,7 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
             domain: None,
             state: agent_contracts::VerificationProgressState::Current,
             role: Default::default(),
+            condition: None,
             current_exact_pass: true,
         }],
     };
@@ -3861,6 +3888,7 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
                 domain: Some(domain.into()),
                 state: Failed,
                 role: Default::default(),
+                condition: None,
                 current_exact_pass: false,
             })
             .collect(),
@@ -4114,8 +4142,16 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
     let catalog = [probe("base"), probe("extra")];
     let source = ContentDigest::sha256_bytes(b"observed source");
     let project = |state: &ExecutionState, directive: &str| {
-        crate::task::project_task_verification(task, state, &[], directive, &[], Some(&catalog))
-            .unwrap()
+        crate::task::project_task_verification(
+            task,
+            state,
+            &[],
+            directive,
+            &[],
+            Some(&catalog),
+            None,
+        )
+        .unwrap()
     };
     let attribution = RuntimeExecutionAttribution {
         host: ToolExecutionAttribution::bounded(
@@ -4159,7 +4195,10 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
         }
         let bytes = serde_json::to_vec(&state).unwrap();
         let mut restored: ExecutionState = serde_json::from_slice(&bytes).unwrap();
-        restored.revalidate_recipe_sources(Some(source));
+        restored.revalidate_recipe_sources(
+            agent_contracts::VerificationSourceScope::Project,
+            Some(source),
+        );
         for (directive, wanted, status, due) in [
             (
                 "Run extra. base is supplementary.",
@@ -4232,7 +4271,10 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
         corrected.on_user_turn(correction);
         let encoded = serde_json::to_vec(&corrected).unwrap();
         let mut corrected: ExecutionState = serde_json::from_slice(&encoded).unwrap();
-        corrected.revalidate_recipe_sources(Some(source));
+        corrected.revalidate_recipe_sources(
+            agent_contracts::VerificationSourceScope::Project,
+            Some(source),
+        );
         let corrected_view = |state: &ExecutionState| {
             crate::task::project_task_verification(
                 task,
@@ -4241,6 +4283,7 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
                 correction,
                 &prior,
                 Some(&catalog),
+                None,
             )
             .unwrap()
         };
@@ -4279,7 +4322,29 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
         );
         assert!(restored.trusted_verification_identity().is_none());
         let mut reopened = restored.clone();
-        reopened.revalidate_recipe_sources(Some(ContentDigest::sha256_bytes(b"external change")));
+        let scope = agent_contracts::VerificationSourceScope::Project;
+        reopened.revalidate_recipe_sources(scope, None);
+        assert_ne!(
+            recipe_state(&reopened, "base"),
+            VerificationProgressState::Current
+        );
+        reopened.revalidate_recipe_sources(
+            agent_contracts::VerificationSourceScope::CtestBuild,
+            Some(source),
+        );
+        assert_ne!(
+            recipe_state(&reopened, "base"),
+            VerificationProgressState::Current
+        );
+        reopened.revalidate_recipe_sources(scope, Some(source));
+        assert_eq!(
+            recipe_state(&reopened, "base"),
+            VerificationProgressState::Current
+        );
+        reopened.revalidate_recipe_sources(
+            agent_contracts::VerificationSourceScope::Project,
+            Some(ContentDigest::sha256_bytes(b"external change")),
+        );
         assert_eq!(
             project(&reopened, "Run base. extra is supplementary.").recipes[0].state,
             VerificationProgressState::Stale
@@ -4294,6 +4359,7 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
             "Run base.",
             &[],
             Some(&changed_catalog),
+            None,
         )
         .unwrap();
         assert_eq!(

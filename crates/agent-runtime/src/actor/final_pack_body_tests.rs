@@ -94,6 +94,8 @@ fn closeout_surfaces_small_complete_receipts_even_when_already_visible() {
             recipe_id: "queue.acceptance".into(),
             revision: "frozen".into(),
             workspace_revision: 1,
+            source_digest: ContentDigest::sha256_bytes(b"source"),
+            source_scope: agent_contracts::VerificationSourceScope::Project,
             current_call: Some("current-pass".into()),
             suite_counts: None,
             reported: None,
@@ -120,6 +122,8 @@ fn closeout_keeps_a_reference_when_the_capture_is_not_inlined() {
         recipe_id: "release.acceptance".into(),
         revision: "v1".into(),
         workspace_revision: 3,
+        source_digest: ContentDigest::sha256_bytes(b"source"),
+        source_scope: agent_contracts::VerificationSourceScope::Project,
         current_call: None,
         suite_counts: None,
         reported: Some(agent_contracts::ReportedValidation {
@@ -151,6 +155,7 @@ fn closeout_reports_actual_suite_counts_without_advancing_incomplete_coverage() 
                 collected: 6,
                 executed: 6,
                 skipped: 0,
+                ..Default::default()
             }),
             true,
         ),
@@ -159,6 +164,7 @@ fn closeout_reports_actual_suite_counts_without_advancing_incomplete_coverage() 
                 collected: 6,
                 executed: 4,
                 skipped: 1,
+                ..Default::default()
             }),
             false,
         ),
@@ -167,6 +173,7 @@ fn closeout_reports_actual_suite_counts_without_advancing_incomplete_coverage() 
                 collected: 6,
                 executed: 5,
                 skipped: 1,
+                ..Default::default()
             }),
             false,
         ),
@@ -175,6 +182,7 @@ fn closeout_reports_actual_suite_counts_without_advancing_incomplete_coverage() 
                 collected: 0,
                 executed: 0,
                 skipped: 0,
+                ..Default::default()
             }),
             false,
         ),
@@ -186,6 +194,8 @@ fn closeout_reports_actual_suite_counts_without_advancing_incomplete_coverage() 
             recipe_id: "python.unittest".into(),
             revision: "python-unittest-v2".into(),
             workspace_revision: 3,
+            source_digest: ContentDigest::sha256_bytes(b"source"),
+            source_scope: agent_contracts::VerificationSourceScope::Project,
             current_call: Some("test-suite".into()),
             suite_counts: counts,
             reported: None,
@@ -215,11 +225,14 @@ fn compact_receipt_fits_budget_when_raw_output_does_not() {
         recipe_id: "python.unittest".into(),
         revision: "python-unittest-v2".into(),
         workspace_revision: 3,
+        source_digest: ContentDigest::sha256_bytes(b"source"),
+        source_scope: agent_contracts::VerificationSourceScope::Project,
         current_call: None,
         suite_counts: Some(agent_contracts::SuiteCounts {
             collected: 6,
             executed: 6,
             skipped: 0,
+            ..Default::default()
         }),
         reported: None,
     };

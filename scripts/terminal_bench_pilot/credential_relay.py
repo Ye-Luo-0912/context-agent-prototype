@@ -360,6 +360,111 @@ def cache_read_observation(usage: dict, input_tokens, *, legacy=False) -> dict:
     }
 
 
+_CACHE_WRITE_TTLS = ("ttl_30m_tokens", "ttl_12h_tokens")
+
+
+def cache_usage_observation(usage: dict, input_tokens: int, *, legacy=False):
+    """Return the read and write observations after checking their partition."""
+    read = cache_read_observation(usage, input_tokens, legacy=legacy)
+    writes = set()
+    buckets = {key: set() for key in _CACHE_WRITE_TTLS}
+    issues = []
+
+    def collect(value, target, field):
+        if value is None:
+            return
+        if type(value) is int and 0 <= value <= input_tokens:
+            target.add(value)
+        else:
+            issues.append(field)
+
+    for field in ("input_tokens_details", "prompt_tokens_details"):
+        details = usage.get(field)
+        if not isinstance(details, dict):
+            continue
+        collect(details.get("cache_write_tokens"), writes, "cache_write_tokens")
+        ttl = details.get("cache_write_tokens_details")
+        if ttl is None:
+            continue
+        if not isinstance(ttl, dict):
+            issues.append("cache_write_tokens_details")
+            continue
+        for key in _CACHE_WRITE_TTLS:
+            collect(ttl.get(key), buckets[key], key)
+
+    conflict = len(writes) > 1 or any(len(values) > 1 for values in buckets.values())
+    total = next(iter(writes)) if len(writes) == 1 else None
+    ttl_tokens = {key: next(iter(values)) for key, values in buckets.items() if len(values) == 1}
+    if total is not None:
+        subtotal = sum(ttl_tokens.values())
+        if subtotal > total or len(ttl_tokens) == len(_CACHE_WRITE_TTLS) and subtotal != total:
+            issues.append("cache_write_ttl_total")
+        if (read["tokens"] or 0) + total > input_tokens:
+            issues.append("cache_read_write_partition")
+    miss = usage.get("prompt_cache_miss_tokens")
+    if miss is not None and (type(miss) is not int or not 0 <= miss <= input_tokens):
+        issues.append("prompt_cache_miss_tokens")
+    if (conflict or issues) and read["state"] != "conflict":
+        read = {**read, "state": "invalid", "tokens": None,
+                "invalid_fields": sorted(set(read.get("invalid_fields", []) + issues
+                                             + (["cache_write_conflict"] if conflict else [])))}
+    write = {
+        "state": ("conflict" if conflict else "invalid" if issues
+                  else "observed" if total is not None else "unknown"),
+        "reported_tokens": total,
+        "ttl_tokens": ttl_tokens,
+        "issues": sorted(set(issues)),
+    }
+    return read, write
+
+
+def valid_cache_write_observation(value, input_tokens):
+    if not isinstance(value, dict) or set(value) != {"state", "reported_tokens", "ttl_tokens", "issues"}:
+        return False
+    total, ttl, issues = value["reported_tokens"], value["ttl_tokens"], value["issues"]
+    if ((total is not None and (type(total) is not int or not 0 <= total <= input_tokens))
+            or not isinstance(ttl, dict) or not set(ttl) <= set(_CACHE_WRITE_TTLS)
+            or any(type(count) is not int or not 0 <= count <= input_tokens for count in ttl.values())
+            or not isinstance(issues, list)
+            or any(issue not in ("cache_write_tokens", "cache_write_tokens_details", "cache_write_ttl_total",
+                                 "cache_read_write_partition", "prompt_cache_miss_tokens", *_CACHE_WRITE_TTLS)
+                   for issue in issues)):
+        return False
+    state = value["state"]
+    return (state == "conflict" or state == "invalid" and bool(issues)
+            or state == ("observed" if total is not None else "unknown") and not issues
+            and (total is None or (sum(ttl.values()) <= total
+                                   and (len(ttl) < len(_CACHE_WRITE_TTLS) or sum(ttl.values()) == total))))
+
+
+def cache_cost_estimate_state(read, write):
+    if read["state"] in ("conflict", "invalid") or write["state"] in ("conflict", "invalid"):
+        return "invalid_observation"
+    if write["reported_tokens"] is None:
+        return "write_unreported"
+    if write["reported_tokens"]:
+        return "write_price_unconfigured"
+    return "complete" if read["state"] == "observed" else "read_unreported"
+
+
+def valid_cache_settlement(record):
+    """Check the additive journal projection when write observations exist."""
+    write, read = record["cache_write"], record.get("cache_read")
+    input_tokens = record["input_tokens"]
+    if not valid_cache_write_observation(write, input_tokens) or not isinstance(read, dict):
+        return False
+    state, tokens = read.get("state"), read.get("tokens")
+    booked = record["cached_input_tokens"]
+    if state == "observed":
+        if (type(tokens) is not int or tokens != booked
+                or write["state"] in ("invalid", "conflict")
+                or tokens + (write["reported_tokens"] or 0) > input_tokens):
+            return False
+    elif state not in ("unknown", "invalid", "conflict") or tokens is not None or booked != 0:
+        return False
+    return record.get("cache_cost_estimate_state") == cache_cost_estimate_state(read, write)
+
+
 def _usage_from_event(event: dict, api_protocol: str) -> dict | None:
     usage = event.get("usage")
     if api_protocol == "responses":
@@ -1623,6 +1728,8 @@ def inspect_attempt_ledger(path: Path, *, include_attempts=False) -> dict:
                                 'input_tokens', 'output_tokens', 'cached_input_tokens'))
                                 or data['cached_input_tokens'] > data['input_tokens']):
                             raise ValueError('ledger_usage_invalid')
+                        if "cache_write" in data and not valid_cache_settlement(data):
+                            raise ValueError("ledger_cache_observation_invalid")
                     elif data['state'] != 'usage_unknown':
                         raise ValueError('ledger_state_invalid')
                     if data.get('output_limit_regeneration_allowed') is True:
@@ -2544,14 +2651,16 @@ class CredentialRelay:
                         output_tokens = usage.get("completion_tokens") if isinstance(usage, dict) else None
                         if (type(input_tokens) is int and input_tokens >= 0
                                 and type(output_tokens) is int and output_tokens >= 0):
-                            cache_read = cache_read_observation(usage, input_tokens)
+                            cache_read, cache_write = cache_usage_observation(usage, input_tokens)
+                            estimate_state = cache_cost_estimate_state(cache_read, cache_write)
                             # Use the full input bucket for price estimates when
                             # the response cannot establish a cache discount.
                             cached_input_tokens = cache_read["tokens"] or 0
                             with relay.lock:
                                 record.update(state='completed', input_tokens=input_tokens,
                                     output_tokens=output_tokens, cached_input_tokens=cached_input_tokens,
-                                    cache_read=cache_read, billing=billing_observation(usage),
+                                    cache_read=cache_read, cache_write=cache_write,
+                                    cache_cost_estimate_state=estimate_state, billing=billing_observation(usage),
                                     consecutive_unknown_attempts=0,
                                     finished_at_ms=int(time.time() * 1000))
                                 # A durable settlement must precede releasing
@@ -2606,6 +2715,9 @@ class CredentialRelay:
                                 * relay.cached_input_price_milli_usd_per_million
                                 + output_tokens
                                 * relay.output_price_milli_usd_per_million
+                            )
+                            record["estimated_cost_with_cache_writes_nano_usd"] = (
+                                record["estimated_cost_nano_usd"] if estimate_state == "complete" else None
                             )
                             record["peak_miss_cost_nano_usd"] = (
                                 input_tokens * relay.input_price_milli_usd_per_million
@@ -3080,7 +3192,8 @@ class CredentialRelay:
             'normalized_terminal_alias', 'sse_event_field_type_fallbacks',
             'stream_failure_boundary', 'attempt_elapsed_ms', 'upstream_idle_at_finish_ms',
             'gateway_reported_version', 'gateway_reported_commit',
-            'cached_input_tokens', 'cache_read', 'billing', 'reported_service_tier', 'upstream_status_code', 'response_terminal_event',
+            'cached_input_tokens', 'cache_read', 'cache_write', 'cache_cost_estimate_state',
+            'billing', 'reported_service_tier', 'upstream_status_code', 'response_terminal_event',
             'response_completed', 'local_error_code', 'upstream_error_code_hint',
             'response_incomplete_reason', 'response_incomplete_reason_state', 'response_incomplete_usage_present',
             'response_incomplete_reported_usage', 'response_incomplete_usage_state',
@@ -3165,6 +3278,10 @@ class CredentialRelay:
                 self.input_price_milli_usd_per_million * self.input_tokens_committed
                 + self.output_price_milli_usd_per_million * self.output_tokens_committed
             )
+            complete_cache_cost = bool(self.attempts) and all(
+                attempt.get("state") == "completed" and attempt.get("cache_cost_estimate_state") == "complete"
+                for attempt in self.attempts
+            )
             receipt = {
                 **({'required_service_tier': self.required_service_tier} if self.required_service_tier is not None else {}),
                 **({'logical_model': self.model, 'upstream_model': self.upstream_model}
@@ -3191,6 +3308,8 @@ class CredentialRelay:
                 "cached_input_price_is_assumed": self.cached_input_price_is_assumed,
                 "output_price_milli_usd_per_million": self.output_price_milli_usd_per_million,
                 "estimated_cost_nano_usd": estimated_cost_nano_usd,
+                "estimated_cost_basis": "read_input_and_output",
+                "estimated_cost_with_cache_writes_nano_usd": estimated_cost_nano_usd if complete_cache_cost else None,
                 "peak_miss_cost_nano_usd": peak_miss_cost_nano_usd,
                 "api_safe_tool_names": self.api_safe_tool_names,
                 "prefer_max_completion_tokens": self.prefer_max_completion_tokens,

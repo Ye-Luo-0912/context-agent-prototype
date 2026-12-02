@@ -537,6 +537,158 @@ async fn zero_write_response_without_ttl_buckets_keeps_the_next_wire_prefix_elig
     }
 }
 
+#[tokio::test]
+async fn public_commentary_and_paired_call_can_reuse_the_observed_wire_prefix() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move {
+        let mut bodies = Vec::new();
+        for round in 0..3 {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            bodies.push(read_wire_body(&mut socket).await);
+            let output = if round == 0 {
+                json!([
+                    {"id":"msg-0","type":"message","role":"assistant","phase":"commentary",
+                     "content":[{"type":"output_text","text":"Reading this file.","annotations":[]}]},
+                    {"id":"fc-0","type":"function_call","name":"fs_read","call_id":"call-0",
+                     "arguments":"{\"path\":\"file-0\"}"}
+                ])
+            } else {
+                json!([{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}])
+            };
+            let event = json!({"type":"response.completed","response":{"output":output,
+                "usage":{"input_tokens":4000,"output_tokens":15,"input_tokens_details":{
+                    "cached_tokens":if round == 0 {0} else {1000},"cache_write_tokens":500,
+                    "cache_write_tokens_details":{"ttl_30m_tokens":500,"ttl_12h_tokens":0}}}}});
+            socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {event}\n\n").as_bytes()).await.unwrap();
+            socket.shutdown().await.unwrap();
+        }
+        bodies
+    });
+
+    let transport = provider(&format!("http://{address}/v1"));
+    let session = PromptCacheSession::default();
+    let first = transport.complete(request(0, &session)).await.unwrap();
+    let state = first.response_state.as_ref().unwrap();
+    assert_eq!(state.phase.as_deref(), Some("commentary"));
+    let next = |round, session: &PromptCacheSession, text: String, state: ModelResponseState| {
+        let mut input = input(round);
+        let agent_contracts::TurnFrameStep::AssistantToolCalls {
+            content,
+            calls,
+            response_state,
+        } = &mut input.turn_frame.steps[0]
+        else {
+            unreachable!()
+        };
+        assert_eq!(calls[0].id, first.tool_calls[0].id);
+        *content = text;
+        *calls = first.tool_calls.clone();
+        *response_state = Some(state);
+        let mut req = input.into_request(
+            json!({"task_id":"fixture-task","cache_lane":"main"}),
+            Default::default(),
+        );
+        req.cache_session = Some(session.clone());
+        req
+    };
+    for round in 1..=2 {
+        let req = next(round, &session, first.content.clone(), state.clone());
+        assert_eq!(req.protocol_reuse_boundary().unwrap().stable_end(), 2);
+        transport.complete(req).await.unwrap();
+    }
+    let bodies = server.await.unwrap();
+    let wire: Vec<Value> = bodies
+        .iter()
+        .map(|body| serde_json::from_slice(body).unwrap())
+        .collect();
+    assert_eq!(wire[1]["input"][2], state.items[0]);
+    assert_eq!(wire[1]["input"][3], state.items[1]);
+    assert_eq!(
+        wire[1]["input"][4]["output"][0]["text"],
+        "exact file content 0"
+    );
+    assert!(points(&wire[1]).contains(&5));
+    assert!(points(&wire[2]).contains(&5));
+    let items = wire[1]["input"].as_array().unwrap();
+    let mut previous = wire[1].clone();
+    let mut current = wire[2].clone();
+    normalize_text_blocks(&mut previous);
+    normalize_text_blocks(&mut current);
+    assert_eq!(
+        &previous["input"].as_array().unwrap()[..5],
+        &current["input"].as_array().unwrap()[..5]
+    );
+    eprintln!(
+        "public replay cache marker end 2 -> 5; observed prefix spans {} -> {} serialized input bytes",
+        serde_json::to_vec(&items[..2]).unwrap().len(),
+        serde_json::to_vec(&items[..5]).unwrap().len()
+    );
+
+    // A semantically equivalent replay can be eligible for a new write.
+    // It may only offer the intermediate old anchor on a byte-exact match.
+    for (field, value) in [
+        ("id", "new-call-item"),
+        ("arguments", "{ \"path\": \"file-0\" }"),
+    ] {
+        let mut altered = state.clone();
+        altered.items[1][field] = json!(value);
+        let mut req = next(2, &session, first.content.clone(), altered);
+        transport.prepare_request(&mut req).unwrap();
+        let body = req.prepared_cache.as_ref().unwrap().payload();
+        assert_eq!(body["input"][3][field], value);
+        assert!(!points(body).contains(&5), "{field}");
+    }
+
+    for variant in [
+        "foreign",
+        "extension",
+        "changed_text",
+        "wrong_args",
+        "duplicate_key",
+        "partial",
+        "unknown_phase",
+        "unfinished_call",
+    ] {
+        let mut altered = state.clone();
+        let mut public_text = first.content.clone();
+        match variant {
+            "foreign" => altered.provider_key = "another-account".into(),
+            "extension" => altered.items[0]["content"][0]["provider_extension"] = json!("unknown"),
+            "changed_text" => public_text.push('!'),
+            "wrong_args" => altered.items[1]["arguments"] = json!("{\"path\":\"different\"}"),
+            "duplicate_key" => {
+                altered.items[1]["arguments"] = json!(r#"{"path":"shadow","path":"file-0"}"#)
+            }
+            "partial" => altered.omitted_reason = Some("input_budget_partial_reasoning".into()),
+            "unknown_phase" => altered.items[0]["phase"] = json!("new_phase"),
+            "unfinished_call" => altered.items[1]["status"] = json!("in_progress"),
+            _ => unreachable!(),
+        }
+        let mut req = next(1, &PromptCacheSession::default(), public_text, altered);
+        transport.prepare_request(&mut req).unwrap();
+        let body = req.prepared_cache.as_ref().unwrap().payload();
+        assert_eq!(points(body), [1, 2], "{variant}");
+        if variant == "changed_text" {
+            assert!(body["input"].as_array().unwrap().iter().any(|item| {
+                item["role"] == "assistant" && item["content"] == "Reading this file.!"
+            }));
+            assert_ne!(body["input"][2], state.items[0]);
+        }
+        if variant == "duplicate_key" {
+            let calls: Vec<_> = body["input"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|item| item["type"] == "function_call")
+                .collect();
+            assert_eq!(calls.len(), 1);
+            assert_eq!(calls[0]["arguments"], r#"{"path":"file-0"}"#);
+            assert!(!body.to_string().contains("shadow"));
+        }
+    }
+}
+
 async fn read_wire_body(socket: &mut tokio::net::TcpStream) -> Vec<u8> {
     let mut buffer = Vec::new();
     loop {

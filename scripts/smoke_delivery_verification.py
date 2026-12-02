@@ -150,7 +150,8 @@ async def run_stages(binary, root, project, name, recipe, path, sources, plans, 
     return stages
 
 
-async def evidence_handoff(binary, root, *, change_source):
+async def evidence_handoff(binary, root, *, change_source, reviewer_enabled=True, padding=0,
+                           check_reopen=False, reviewer_usage_known=True):
     project = root / "project"
     project.mkdir(parents=True)
     source = project / "values.py"
@@ -158,7 +159,8 @@ async def evidence_handoff(binary, root, *, change_source):
     (project / "test_values.py").write_text(
         "import unittest\nfrom values import total\n"
         "class Values(unittest.TestCase):\n"
-        "    def test_total(self): self.assertEqual(total, 4)\n",
+        "    def test_total(self):\n        self.assertEqual(total, 4)\n"
+        f"        print('x' * {padding})\n",
         encoding="utf-8",
     )
     env, catalog = await ordinary_project(binary, root, project, discovery_env={"AGENT_PYTHON": sys.executable})
@@ -166,6 +168,7 @@ async def evidence_handoff(binary, root, *, change_source):
     task_marker = "PARENT_ONLY_VERIFICATION_TASK_8E3A"
     report_marker = "ADVISORY_RECEIPT_REVIEW_B57C"
     observations = []
+    reopening = False
     actions = {
         "repair": ([("verify_run", {"recipe_id": "python.unittest"})], "The receipt covers the requested check."),
         "independent": ([], report_marker),
@@ -177,33 +180,89 @@ async def evidence_handoff(binary, root, *, change_source):
         facts = "\n".join(str(msg.get("content") or "") for msg in messages)
         reviewer = any("You are a read-only verification reviewer." in str(msg.get("content"))
                        for msg in messages if msg["role"] == "system")
+        if reopening:
+            assert not reviewer and task_marker in facts
+            model["mode"] = "after"
+            return
         if reviewer:
             model["mode"] = "independent"
             assert not request["tools"] and task_marker not in facts
             assert any(msg["role"] == "user" and "python.unittest" in str(msg["content"])
                        and "artifact://" in str(msg["content"]) for msg in messages)
-            if change_source:
-                source.write_text("total = 5\n", encoding="utf-8")
+            packet = json.loads(next(msg["content"] for msg in messages if msg["role"] == "user"))
+            assert packet["reported_counts"]["executed"] == 1
+            assert packet["excerpt_partial"] is False
+            assert len(packet["excerpt"].encode("utf-8")) == packet["excerpt_bytes"] == packet["capture_bytes"]
+            if padding:
+                assert "x" * padding in packet["excerpt"]
         elif round_no:
             model["mode"] = "after"
             assert task_marker in facts
             assert not any(report_marker in str(msg.get("content")) for msg in messages if msg["role"] == "system")
+        if change_source and (reviewer or not reviewer_enabled and round_no == 1):
+            source.write_text("total = 5\n", encoding="utf-8")
         observations.append({"reviewer": reviewer, "advisory_present": report_marker in facts,
+                             "current_receipt": any(str(msg.get("content", "")).startswith("CURRENT VERIFIED RECEIPT (")
+                                                    for msg in messages if msg["role"] == "user"),
+                             "covered": "TASK VERIFICATION requested_covered=1/1" in facts,
+                             "stale": 'stale scope=' in facts,
                              "source_changed": "Receipt source status: source_changed." in facts})
 
-    with local_model(actions, inspect_request=observe) as (model, endpoint):
+    def usage_for_request(_, __):
+        if not reviewer_usage_known and model["mode"] == "independent":
+            return None
+        return {"prompt_tokens": 100, "completion_tokens": 20}
+
+    with local_model(actions, inspect_request=observe, usage_for_request=usage_for_request) as (model, endpoint):
+        process_env = {**env, **provider_environment(endpoint, "local-evidence"),
+                       "FOCUS_AGENT_EVIDENCE_REVIEW": str(int(reviewer_enabled))}
         result = await native_turn(
             binary, root, project, None, "local-evidence", "review",
             f"{task_marker}. Run python.unittest once and report what it checked.",
             permits_paths(set(), {"python.unittest"}),
-            process_env={**env, **provider_environment(endpoint, "local-evidence"), "FOCUS_AGENT_EVIDENCE_REVIEW": "1"},
+            process_env=process_env,
             timeout=90,
         )
-    assert result["code"] == 0 and sum(x["reviewer"] for x in observations) == 1, observations
+        accounting = None
+        if check_reopen:
+            events = [row["event"] for row in result["events"]]
+            usage = [event for event in events if event["type"] == "model_used"]
+            account = [event["operation_id"] for event in events
+                       if event["type"] == "autonomous_dispatch_accounted"]
+            known = [event["usage"]["attempt_accounting"]["operation_id"]
+                     for event in usage if event["usage_identity"] == "observed"]
+            reviewers = [event for event in usage if event["role"] == "evidence_review"]
+            assert len(reviewers) == int(reviewer_enabled), events
+            assert all(event["usage_identity"] == ("observed" if reviewer_usage_known else "unknown")
+                       for event in reviewers), reviewers
+            assert len(set(account)) == len(account) and set(known) == set(account), (known, account)
+            before = model["calls"]
+            reopening = True
+            cold = root / "cold"
+            cold.mkdir()
+            resumed = await native_turn(
+                binary, cold, project, None, "local-evidence", "review", "",
+                permits_paths(set(), {"python.unittest"}), continued=True,
+                process_env=process_env, timeout=90,
+            )
+            forwards = model["calls"] - before
+            if reviewer_usage_known:
+                assert resumed["code"] == 0 and forwards == 1 and resumed["task_id"] == result["task_id"], resumed
+            else:
+                assert resumed["code"] != 0 and forwards == 0, resumed
+                assert "earlier_usage_unknown" in (cold / "native.jsonl").read_text(encoding="utf8")
+            accounting = {"known": len(known), "accounted": len(account),
+                          "cold_forwards": forwards, "cold_exit": resumed["code"]}
+    assert result["code"] == 0 and sum(x["reviewer"] for x in observations) == int(reviewer_enabled), observations
     parent_after = next(x for x in observations[2:] if not x["reviewer"])
-    assert parent_after["advisory_present"] is not change_source, observations
-    assert parent_after["source_changed"] is change_source, observations
-    return observations
+    assert parent_after["advisory_present"] == (reviewer_enabled and not change_source), observations
+    assert parent_after["source_changed"] == (reviewer_enabled and change_source), observations
+    if change_source:
+        assert all(row["stale"] and not row["current_receipt"] and not row["covered"]
+                   for row in observations[2:] if not row["reviewer"]), observations
+    else:
+        assert parent_after["covered"] and parent_after["current_receipt"], observations
+    return {"requests": observations, "accounting": accounting}
 
 
 async def effect_after_reads(binary, root):
@@ -273,7 +332,15 @@ async def main():
     if args.candidate:
         for changed in (False, True):
             name = "changed" if changed else "unchanged"
-            handoff[name] = await evidence_handoff(binary, root / f"handoff-{name}", change_source=changed)
+            handoff[name] = await evidence_handoff(
+                binary, root / f"handoff-{name}", change_source=changed, check_reopen=not changed)
+        handoff["default_external_edit"] = await evidence_handoff(
+            binary, root / "default-external-edit", change_source=True,
+            reviewer_enabled=False, check_reopen=True)
+        handoff["unknown_review_usage"] = await evidence_handoff(
+            binary, root / "unknown-review-usage", change_source=False,
+            check_reopen=True, reviewer_usage_known=False)
+        handoff["long"] = await evidence_handoff(binary, root / "long-receipt", change_source=False, padding=2800)
         effect = await effect_after_reads(binary, root / "effect")
     result = {"binary_sha256": sha256(binary.read_bytes()).hexdigest(),
               "candidate": args.candidate, "external_requests": 0, "cases": cases,

@@ -797,8 +797,14 @@ async fn run_headless_inner<W: Write + Send + 'static>(
     // turn. Preserve that latest state while keeping the denial and exit 3.
     let settled_turn = outcome.settled_for_retention();
     let cache_recovery_required = outcome.recovery_required;
+    let typed_autonomous_stop = outcome.turn_failed == Some(RuntimeFailureClass::RunBudget)
+        && !outcome.commit_failed
+        && !outcome.recovery_required
+        && !outcome.interrupted
+        && !outcome.turn_cancelled
+        && !outcome.timed_out;
     let mut result = outcome.finish();
-    if result.exit == EXIT_OK {
+    if result.exit == EXIT_OK || typed_autonomous_stop {
         use agent_contracts::AutonomousStopReason;
         match autonomous_stop_reason {
             Some(AutonomousStopReason::FinalReviewLimit) => {

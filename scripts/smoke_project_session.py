@@ -19,7 +19,8 @@ RECIPE = "node.test.npm"
 
 
 @contextmanager
-def local_model(plans=None, *, on_request=None, inspect_request=None, usage_for_request=None):
+def local_model(plans=None, *, on_request=None, inspect_request=None, usage_for_request=None,
+                additional_calls_for_request=None):
     state = {"mode": "repair", "round": 0, "calls": 0}
 
     class Handler(BaseHTTPRequestHandler):
@@ -54,12 +55,19 @@ def local_model(plans=None, *, on_request=None, inspect_request=None, usage_for_
             actions, answer = (plans[state["mode"]] if plans is not None
                                else (default_actions[state["mode"]], default_answers[state["mode"]]))
             if turn < len(actions):
-                name, arguments = actions[turn]
-                if name not in {tool["function"]["name"] for tool in request["tools"]}:
+                selected = [actions[turn]]
+                if additional_calls_for_request is not None:
+                    selected.extend(additional_calls_for_request(turn, request))
+                advertised = {tool["function"]["name"] for tool in request["tools"]}
+                if any(name not in advertised for name, _ in selected):
                     self.send_error(400, "expected product tool missing")
                     return
-                delta = {"tool_calls": [{"index": 0, "id": f"call-{state['mode']}-{turn}", "type": "function",
-                                         "function": {"name": name, "arguments": json.dumps(arguments)}}]}
+                call_id = f"call-{state['mode']}-{turn}"
+                delta = {"tool_calls": [
+                    {"index": index, "id": f"{call_id}-{index}" if index else call_id,
+                     "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
+                    for index, (name, arguments) in enumerate(selected)
+                ]}
                 reason = "tool_calls"
             else:
                 delta = {"content": answer}
@@ -361,16 +369,33 @@ def run(binary):
         host = binary.with_name("agent-host" + binary.suffix)
         if host.is_file():
             host_args = [str(host), "--workdir", str(project), "--review-session", ready["session"]]
-            host_view = subprocess.run(host_args, env=offline_env, capture_output=True, check=True, timeout=30)
-            assert json.loads(host_view.stdout) == reviewed
+            cli_args = [str(binary), f"--session={ready['session']}", "--review", "--jsonl"]
+
+            def compare_views(env):
+                def read(args):
+                    result = subprocess.run(args, cwd=project, env=env, capture_output=True, check=True, timeout=30)
+                    return json.loads(result.stdout)
+                cli_view = read(cli_args)
+                assert read(host_args) == cli_view
+                return cli_view
+
+            assert compare_views(offline_env) == reviewed
+            manifest = project / "package.json"
+            original = manifest.read_bytes()
+            changed_manifest = json.loads(original)
+            changed_manifest["scripts"]["test"] = "node --test"
+            manifest.write_text(json.dumps(changed_manifest), encoding="utf8")
+            try:
+                assert compare_views(offline_env)["checks"][0]["source_status"] == "recipe_changed"
+            finally:
+                manifest.write_bytes(original)
             # Review may rebuild definitions from project files, even when a
             # configured language probe would fail. It never starts one.
             python_marker = project / "pyproject.toml"
             python_marker.write_text("[tool.pytest.ini_options]\n", encoding="utf8")
             try:
-                no_probe = subprocess.run(host_args, env=dict(offline_env, AGENT_PYTHON=str(owner / "missing-python")),
-                                          capture_output=True, check=True, timeout=30)
-                assert json.loads(no_probe.stdout)["checks"][0]["source_status"] == "source_changed"
+                no_probe = compare_views(dict(offline_env, AGENT_PYTHON=str(owner / "missing-python")))
+                assert no_probe["checks"][0]["source_status"] == "source_changed"
             finally:
                 python_marker.unlink()
         assert model["calls"] == before_calls and state_bytes() == before_bytes

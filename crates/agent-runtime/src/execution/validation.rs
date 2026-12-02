@@ -161,12 +161,12 @@ impl ExecutionState {
     }
 
     pub(crate) fn invalidate_validation_after_restore(&mut self) {
-        if self
-            .verifications
-            .iter()
-            .any(|fact| fact.recipe_observation.is_some())
-        {
-            self.mark_facts_needs_revalidation();
+        // File identities survive a checkpoint. The outside workspace may
+        // have changed even when the task only read files. The next native
+        // hash check can confirm a matching body without asking the model
+        // to read it again. A missing path may also have reappeared.
+        for fact in &mut self.checked_files {
+            fact.freshness = ResourceFreshness::NeedsRevalidation;
         }
         for instance in &mut self.runtime_instances {
             instance.continuity_lost = true;

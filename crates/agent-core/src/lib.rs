@@ -39,6 +39,7 @@ pub use port::{
     AdmittedToolPermit, CorePort, CoreToolExecution, EffectAck, EffectBroker,
     EffectCommitDisposition, EffectCommitRejection, EffectCommitRequest, EffectReservation,
     EffectRollbackRequest, LocalEffectBroker, OperationCancelDisposition, ProjectMemoryPreparer,
-    PublishedToolPermit, ReservedEffect, ToolOperationAdmission, build_core_port,
+    PublishedToolPermit, ReservedEffect, ToolOperationAdmission,
+    VERIFICATION_PRELAUNCH_UNCONFIRMED, VerificationPrelaunchCheck, build_core_port,
     try_build_core_port,
 };

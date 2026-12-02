@@ -7,16 +7,23 @@
 /// Estimate the token cost of a text: every four ASCII characters cost one
 /// token, and every non-ASCII, non-whitespace character costs one token.
 pub fn approx_tokens(text: &str) -> usize {
-    let mut ascii = 0usize;
-    let mut non_ascii = 0usize;
+    let mut units = TokenUnits::default();
     for ch in text.chars() {
-        if ch.is_ascii() {
-            ascii += 1;
-        } else if !ch.is_whitespace() {
-            non_ascii += 1;
+        units.count_char(ch);
+    }
+    units.tokens()
+}
+
+/// Largest whole-character prefix that fits the shared text estimate.
+pub fn prefix_within_tokens(text: &str, budget: usize) -> &str {
+    let mut units = TokenUnits::default();
+    for (offset, ch) in text.char_indices() {
+        units.count_char(ch);
+        if units.tokens() > budget {
+            return &text[..offset];
         }
     }
-    ascii.div_ceil(4) + non_ascii
+    text
 }
 
 /// The same convention applied to serialized JSON without allocating a body.
@@ -36,6 +43,14 @@ pub(crate) struct TokenUnits {
     non_ascii: usize,
 }
 impl TokenUnits {
+    fn count_char(&mut self, ch: char) {
+        if ch.is_ascii() {
+            self.ascii += 1;
+        } else if !ch.is_whitespace() {
+            self.non_ascii += 1;
+        }
+    }
+
     pub(crate) fn ascii(count: usize) -> Self {
         Self {
             ascii: count,
@@ -187,6 +202,17 @@ impl std::io::Write for JsonTokenCounter {
 mod tests {
     use super::*;
     use std::io::Write;
+    #[test]
+    fn fitted_prefix_uses_the_longest_whole_character_range_in_budget() {
+        let text = "x中\u{2003}ab🙂\n控z";
+        for budget in 0..=approx_tokens(text) + 1 {
+            let prefix = prefix_within_tokens(text, budget);
+            assert!(approx_tokens(prefix) <= budget);
+            if let Some(next) = text[prefix.len()..].chars().next() {
+                assert!(approx_tokens(&text[..prefix.len() + next.len_utf8()]) > budget);
+            }
+        }
+    }
     #[test]
     fn json_estimate_matches_serialized_unicode_escapes_and_nested_values() {
         let texts = [

@@ -102,6 +102,15 @@ impl CumulativeBudgetSnapshot {
             && (!previous.admission_closed || self.admission_closed)
     }
 
+    /// Remaining slots in the observed request-count allocation. Input,
+    /// output and admission closure are independent. A temporary operator
+    /// allocation can change on a later ledger observation.
+    pub fn remaining_forwards(&self) -> u64 {
+        self.forward_ceiling
+            .unwrap_or(self.request_limit)
+            .saturating_sub(self.requests_used)
+    }
+
     pub fn input_remaining(&self) -> Option<u64> {
         self.input_limit.map(|limit| {
             limit.saturating_sub(self.input_committed.saturating_add(self.input_reserved))
@@ -196,6 +205,20 @@ mod tests {
             "observed_input_reservation_peak":300,"observed_output_reservation_peak":100,"admission_closed":false
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn forward_room_comes_from_the_observed_operator_allocation() {
+        let mut current = snapshot();
+        assert_eq!(current.remaining_forwards(), 7);
+        current.forward_ceiling = Some(current.requests_used + 1);
+        assert_eq!(current.remaining_forwards(), 1);
+        current.forward_ceiling = Some(current.requests_used);
+        assert_eq!(current.remaining_forwards(), 0);
+        assert!(
+            !current.exhausted(),
+            "the operator may extend this allocation within the same ledger"
+        );
     }
 
     #[test]

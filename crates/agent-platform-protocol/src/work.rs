@@ -275,6 +275,11 @@ impl Route {
             )
     }
 
+    pub fn is_work_task_verification_actions(&self) -> bool {
+        self.namespace == WORK_NAMESPACE
+            && self.operation == crate::WORK_TASK_VERIFICATION_ACTIONS_V1
+    }
+
     /// EXEC-8 (R2-09): read-only route — one completed task's outcome from
     /// the hot window or the durable journal. Run-scoped, read-only.
     pub fn work_task_completion() -> Self {
@@ -1146,6 +1151,15 @@ pub struct WorkRunConfig {
     /// The provider prompt-cache mode in force, when the provider reports one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prompt_cache_mode: Option<String>,
+    /// The model identity in force for this run, when the host can name it.
+    /// Absent in demo/mock mode; never derived from the provider digest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_id: Option<String>,
+    /// The declared context window (tokens) of that model, when the provider
+    /// profile states one. Absent means "unreported" — a client must not
+    /// invent a denominator for a usage percentage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_context_window: Option<u64>,
     /// Whether this host serves observation-only sessions.
     pub read_only: bool,
 }
@@ -1186,6 +1200,21 @@ impl WorkRunConfig {
                 mode,
                 MAX_RUN_CONFIG_FIELD_BYTES,
             )?;
+        }
+        if let Some(model) = &self.model_id {
+            validate_opaque(
+                "work.snapshot.effective_config.model_id",
+                model,
+                MAX_RUN_CONFIG_FIELD_BYTES,
+            )?;
+        }
+        // A zero window could never hold a request; a host reporting it is
+        // misconfigured, and treating it as a denominator would divide by zero.
+        if self.model_context_window == Some(0) {
+            return Err(ValidationError::new(
+                "work.snapshot.effective_config.model_context_window",
+                "must be a positive token count when present",
+            ));
         }
         Ok(())
     }
@@ -2299,7 +2328,11 @@ pub fn default_socket_path_for(workspace_root: &std::path::Path) -> std::path::P
 /// the three that multi-line development input legitimately contains
 /// (LF, CR, TAB — M17-N3/F11): a pasted multi-line task must not be
 /// refused at the door.
-fn validate_text(field: &'static str, value: &str, max_chars: usize) -> ValidationResult<()> {
+pub(super) fn validate_text(
+    field: &'static str,
+    value: &str,
+    max_chars: usize,
+) -> ValidationResult<()> {
     if value.is_empty() {
         return Err(ValidationError::new(field, "must not be empty"));
     }
@@ -2781,6 +2814,41 @@ pub fn validate_work_task_verification_response(
                 "criterion projection does not match the route",
             ));
         }
+    }
+    Ok(())
+}
+
+pub fn validate_work_task_verification_actions_request(
+    profile: &NegotiatedContractProfile,
+    request: &PlatformEnvelope<WorkTaskDetailRequest>,
+) -> ValidationResult<()> {
+    validate_run_scoped_request(
+        profile,
+        request,
+        Route::is_work_task_verification_actions,
+        WorkTaskDetailRequest::validate,
+    )
+}
+
+pub fn validate_work_task_verification_actions_response(
+    profile: &NegotiatedContractProfile,
+    request: &PlatformEnvelope<WorkTaskDetailRequest>,
+    response: &PlatformEnvelope<PlatformResponse<crate::WorkTaskVerificationActionsResponse>>,
+) -> ValidationResult<()> {
+    validate_work_task_verification_actions_request(profile, request)?;
+    validate_run_scoped_response(
+        profile,
+        request,
+        response,
+        crate::WorkTaskVerificationActionsResponse::validate,
+    )?;
+    if let PlatformResponse::Success { value } = &response.payload
+        && value.task_id != request.payload.task_id
+    {
+        return Err(ValidationError::new(
+            "work.task_verification_actions_v1.task_id",
+            "task mismatch",
+        ));
     }
     Ok(())
 }
@@ -3705,6 +3773,8 @@ mod tests {
             maintenance_timeout_secs: None,
             provider_profile_digest: None,
             prompt_cache_mode: None,
+            model_id: None,
+            model_context_window: None,
             read_only: false,
         };
         config.validate().unwrap();
@@ -3809,6 +3879,7 @@ mod tests {
                     collected: 1,
                     executed: 0,
                     skipped: 1,
+                    ..Default::default()
                 }),
             }],
         };

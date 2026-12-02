@@ -52,6 +52,10 @@ public sealed class TaskItemViewModel
 /// </summary>
 public sealed class ChangeGroupViewModel
 {
+    /// <summary>主题切换后刷新本类笔刷。</summary>
+    internal void RefreshThemeBrushes()
+        => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(DeltaBrush)));
+
     public string Path { get; init; } = string.Empty;
 
     public IReadOnlyList<ChangeRowViewModel> Items { get; init; } = [];
@@ -93,6 +97,12 @@ public sealed class ChangeGroupViewModel
 }
 
 /// <summary>一行 diff 的展示单元。</summary>
+/// <summary>工件正文的一行：行号 + 文本（设计稿 C3）。</summary>
+public sealed record ArtifactLineViewModel(int Number, string Text)
+{
+    public string NumberText => Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+
 public sealed record DiffLineViewModel(
     string Text,
     string Sign,
@@ -101,10 +111,25 @@ public sealed record DiffLineViewModel(
     Avalonia.Media.IBrush Brush)
 {
     public string NumberText => OldNumber.Length == 0 ? "      " + NewNumber : OldNumber;
+
+    /// <summary>双行号：老行号与行号分开显示（设计稿 C2）。</summary>
+    public string OldGutter => OldNumber;
+
+    public string NewGutter => NewNumber;
+
+    /// <summary>增行绿底、删行红底、上下文透明；底色比文字色更淡。</summary>
+    public Avalonia.Media.IBrush BackgroundBrush => Sign switch
+    {
+        "+" => StatusPalette.DiffAddedSurface,
+        "-" => StatusPalette.DiffRemovedSurface,
+        _ => Avalonia.Media.Brushes.Transparent,
+    };
 }
 
 public sealed class ChangeRowViewModel : ObservableObject
 {
+    internal void RefreshThemeBrushes() => Raise(nameof(DeltaBrush));
+
     /// <summary>宿主给出的「旧内容」工件引用；没有就不能展示 diff。</summary>
     public string OldArtifactRef { get; init; } = string.Empty;
 
@@ -244,8 +269,11 @@ public sealed class ChangeRowViewModel : ObservableObject
 /// type-tagged engine dimensions stay raw labels — the client routes and
 /// bounds context, it never re-interprets engine internals or attention.
 /// </summary>
-public sealed class ContextItemRowViewModel
+public sealed class ContextItemRowViewModel : ObservableObject
 {
+    /// <summary>主题切换后刷新本类笔刷（StatusPalette 依赖当前主题）。</summary>
+    internal void RefreshThemeBrushes() => Raise(nameof(FreshnessBrush));
+
     public string Id { get; init; } = string.Empty;
     public string KindLabel { get; init; } = string.Empty;
     public string Line { get; init; } = string.Empty;
@@ -321,6 +349,7 @@ public sealed class ContextItemRowViewModel
 /// </summary>
 public sealed class ApprovalItemViewModel : ObservableObject
 {
+
     private string _callName = string.Empty;
     private string _riskLine = string.Empty;
     private string _targetLine = string.Empty;
@@ -334,7 +363,27 @@ public sealed class ApprovalItemViewModel : ObservableObject
 
     public string RequestId { get; }
 
-    public string CallName { get => _callName; private set { if (Set(ref _callName, value)) Raise(nameof(Title)); } }
+    public string CallName
+    {
+        get => _callName;
+        private set
+        {
+            if (Set(ref _callName, value))
+            {
+                Raise(nameof(Title));
+                Raise(nameof(ToolLine));
+            }
+        }
+    }
+
+    /// <summary>自检用：只设置工具名以验证标题分派。</summary>
+    internal static ApprovalItemViewModel ForTitleTest(string callName)
+    {
+        var noop = new RelayCommand(() => Task.CompletedTask);
+        return new ApprovalItemViewModel("test-request", noop, noop) { CallNameForTests = callName };
+    }
+
+    internal string CallNameForTests { init => CallName = value; }
 
     public string RiskLine { get => _riskLine; private set => Set(ref _riskLine, value); }
 
@@ -345,7 +394,25 @@ public sealed class ApprovalItemViewModel : ObservableObject
 
     public string TargetText { get; private set; } = string.Empty;
 
-    public string Title => $"权限请求：{CallName}";
+    /// <summary>
+    /// 审批卡标题用「允许…？」的句式（设计稿 B6），按工具类别分派。
+    /// 类别只从工具名判断，不推断风险等级——风险另有宿主标注。
+    /// </summary>
+    public string Title => CallName.ToLowerInvariant() switch
+    {
+        var name when name.Contains("edit") || name.Contains("write") || name.Contains("patch")
+            => "允许修改文件？",
+        var name when name.Contains("shell") || name.Contains("exec") || name.Contains("run") || name.Contains("bash")
+            => "允许执行命令？",
+        var name when name.Contains("read") || name.Contains("list") || name.Contains("glob") || name.Contains("grep")
+            => "允许读取文件？",
+        var name when name.Contains("web") || name.Contains("fetch") || name.Contains("search")
+            => "允许联网获取？",
+        _ => "允许这次操作？",
+    };
+
+    /// <summary>工具名单独一行，标题只放问句。</summary>
+    public string ToolLine => $"工具 {CallName}";
 
     public string RequestIdShort => RequestId.Length > 8 ? RequestId[..8] : RequestId;
 
@@ -529,6 +596,75 @@ public enum TransportKind
     LayoutPreview = 3,
 }
 
+/// <summary>
+/// 一条压缩事实（对应后端 <c>ContextCompaction</c>）。
+/// 身份三态不能混算：observed 是实测（0 是事实）、estimated 是运行时估算、
+/// unknown 是调用失败（成本不可知，绝不当 0）。
+/// </summary>
+public sealed class CompactionRowViewModel : ObservableObject
+{
+    public CompactionRowViewModel(
+        string reason,
+        ulong sourceItems,
+        ulong inputTokens,
+        ulong outputTokens,
+        string usageIdentity,
+        ulong? cachedInputTokens,
+        ulong? cacheWriteInputTokens,
+        ulong? cacheMissInputTokens,
+        uint attempts,
+        uint retries)
+    {
+        ReasonText = reason switch
+        {
+            "episode_rotation" => "episode 轮换",
+            "task_completed" => "任务完成",
+            "rolling_fold" => "滚动折叠",
+            _ => reason,
+        };
+        SummaryText = sourceItems > 0
+            ? $"{sourceItems} 项 → 1 条摘要 · {inputTokens} → {outputTokens} token"
+            : $"{inputTokens} → {outputTokens} token";
+        IdentityText = usageIdentity switch
+        {
+            "observed" => "实测",
+            "estimated" => "估算",
+            "unknown" => "未知",
+            _ => "未报告",
+        };
+        IdentityBrush = usageIdentity switch
+        {
+            "observed" => StatusPalette.Success,
+            "estimated" => StatusPalette.Warning,
+            "unknown" => StatusPalette.Danger,
+            _ => StatusPalette.Muted,
+        };
+        // 未报告（None）与 0 是两件事：None 显示「未报告」，Some(0) 显示 0。
+        CachedText = cachedInputTokens is { } cached ? $"缓存读 {cached}" : "缓存读 未报告";
+        DetailText = $"attempts {attempts} · retries {retries}"
+            + (cacheWriteInputTokens is { } write ? $" · cache write {write}" : string.Empty)
+            + (cacheMissInputTokens is { } miss ? $" · cache miss {miss}" : string.Empty);
+        IsUnknown = usageIdentity == "unknown";
+        InputTokens = inputTokens;
+        OutputTokens = outputTokens;
+        // 到达时刻用本机时钟：不是宿主时间戳，UI 上如实标注。
+        ArrivedAt = DateTime.Now.ToString("HH:mm:ss");
+    }
+
+    public string ReasonText { get; }
+    public string SummaryText { get; }
+    /// <summary>原始 token 数（合计用，不解析展示文案）。</summary>
+    public ulong InputTokens { get; }
+    public ulong OutputTokens { get; }
+    public string IdentityText { get; }
+    public IBrush IdentityBrush { get; }
+    public string CachedText { get; }
+    public string DetailText { get; }
+    public bool IsUnknown { get; }
+    /// <summary>到达时刻（本机时钟，不是宿主时间戳）。</summary>
+    public string ArrivedAt { get; }
+}
+
 /// <summary>GUI-3: the cancel surface's honest phase. <see cref="Requested"/>
 /// means the cancel request was SENT — not that the turn stopped; only a
 /// typed ack (<c>TurnCancelAckStatus.Cancelled</c>) proves the barrier, a
@@ -544,4 +680,3 @@ public enum CancelRequestPhase
     CommitInProgress,
     Unknown,
 }
-

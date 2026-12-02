@@ -4,7 +4,7 @@
         xmlns:views="using:FocusAgent.Desktop.Views"
         x:Class="FocusAgent.Desktop.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="Focus Agent"
+        Title="{Binding WindowTitle}"
         Width="1240" Height="800"
         MinWidth="720" MinHeight="520"
         Background="{DynamicResource SurfacePanel}"
@@ -663,70 +663,73 @@
     </Style>
   </Window.Styles>
 
-  <Grid RowDefinitions="52,*">
+<Grid RowDefinitions="84,*">
 
-    <!-- ═══ 顶栏：任务标题 / 状态 / 检查抽屉 ═══ -->
-    <Border Grid.Row="0" Background="{StaticResource SurfaceTopBar}"
-            BorderBrush="{StaticResource Stroke}" BorderThickness="0,0,0,1"
-            Padding="16,0">
-      <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource Accent}">
-            <TextBlock Text="◆" FontSize="10" Foreground="{StaticResource TextOnAccent}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-          </Border>
-          <TextBlock Text="{Binding FocusTitle}" FontSize="13" FontWeight="SemiBold"
-                     MaxWidth="620" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-          <!-- 紧凑徽标 + 悬停看完整判据；长句不再挤占标题区 -->
-          <Border Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusPill}"
-                  Padding="8,2" VerticalAlignment="Center" Margin="6,0,0,0"
-                  ToolTip.Tip="{Binding RunStateText}"
-                  IsVisible="{Binding !IsSidebarCollapsed}">
-            <StackPanel Orientation="Horizontal" Spacing="5">
-              <Ellipse Width="6" Height="6" VerticalAlignment="Center"
-                       Fill="{Binding RunStateBadgeBrush}" />
-              <TextBlock Text="{Binding RunStateBadge}" FontSize="10"
-                         Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Border>
-          <Button Classes="icon" Content="⋯" 
-                  VerticalAlignment="Center" ToolTip.Tip="当前对话的更多操作"
-                  IsVisible="{Binding HasCurrentTask}">
-            <Button.Flyout>
-              <MenuFlyout>
-                <MenuItem Header="复制任务 ID" Click="OnCopyCurrentTaskIdClick" />
-                <MenuItem Header="复制目标" Click="OnCopyCurrentGoalClick" />
-                <MenuItem Header="设置本机备注…" Click="OnSetCurrentNoteClick" />
-                <Separator />
-                <MenuItem Header="清空本机回放" Click="OnClearCurrentReplayClick" />
-                <MenuItem Header="在检查中查看" Click="OnOpenCurrentInInspectorClick" />
-              </MenuFlyout>
-            </Button.Flyout>
-          </Button>
-        </StackPanel>
+            <!-- ═══ 顶栏：面包屑 / 大标题 / 状态芯片 / 检查（设计稿 B3） ═══ -->
+            <Border Grid.Row="0" Background="{StaticResource SurfaceTopBar}"
+                    BorderBrush="{StaticResource Stroke}" BorderThickness="0,0,0,1"
+                    Padding="16,10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding HeaderBreadcrumb}" FontSize="10"
+                                   Foreground="{StaticResource TextMuted}"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="720" />
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Border Width="22" Height="22" CornerRadius="6" Background="{StaticResource Accent}">
+                                <TextBlock Text="◆" FontSize="10" Foreground="{StaticResource TextOnAccent}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="{Binding FocusTitle}" FontSize="20" FontWeight="Bold"
+                                       MaxWidth="560" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <!-- 状态芯片：运行中 / 待审批 N / 运行态徽标 -->
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusPill}"
+                                    Padding="9,3" VerticalAlignment="Center"
+                                    AutomationProperties.AutomationId="header-status"
+                                    ToolTip.Tip="{Binding RunStateText}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                                             Fill="{Binding HeaderStatusBrush}" />
+                                    <TextBlock Text="{Binding HeaderStatusText}" FontSize="11"
+                                               Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                            <Button Classes="icon" Content="⋯"
+                                    VerticalAlignment="Center" ToolTip.Tip="当前对话的更多操作"
+                                    IsVisible="{Binding HasCurrentTask}">
+                                <Button.Flyout>
+                                    <MenuFlyout>
+                                        <MenuItem Header="复制任务 ID" Click="OnCopyCurrentTaskIdClick" />
+                                        <MenuItem Header="复制目标" Click="OnCopyCurrentGoalClick" />
+                                        <MenuItem Header="设置本机备注…" Click="OnSetCurrentNoteClick" />
+                                        <Separator />
+                                        <MenuItem Header="清空本机回放" Click="OnClearCurrentReplayClick" />
+                                        <MenuItem Header="在检查中查看" Click="OnOpenCurrentInInspectorClick" />
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
 
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Border Background="{StaticResource SurfaceInset}" CornerRadius="999" Padding="10,4">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{StaticResource Accent}" />
-              <TextBlock Text="{Binding ConnectionLabel}" FontSize="11"
-                         Foreground="{StaticResource TextSecondary}" />
-            </StackPanel>
-          </Border>
-          <Border Background="{StaticResource StateWarningSurface}" BorderBrush="{StaticResource StateWarningStroke}" BorderThickness="1"
-                  CornerRadius="999" Padding="10,4"
-                  IsVisible="{Binding HasPendingApprovals}">
-            <TextBlock Text="{Binding PendingApprovalText}" FontSize="11" Foreground="{StaticResource StateWarningBright}" />
-          </Border>
-          <Button Classes="icon" Content="☰" Click="OnToggleSidebarClick"
-                  ToolTip.Tip="折叠 / 展开侧栏" />
-          <Button Classes="icon" Content="⟳" Command="{Binding RefreshCommand}"
-                          ToolTip.Tip="刷新快照与连接状态" />
-          <Button Classes="icon" Content="▥" Click="OnToggleInspectorClick"
-                  ToolTip.Tip="打开/关闭检查抽屉（Ctrl+J）；Ctrl+1…7 切页签" />
-        </StackPanel>
-      </Grid>
-    </Border>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Border Background="{StaticResource SurfaceInset}" CornerRadius="999" Padding="10,4">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{StaticResource Accent}" />
+                                <TextBlock Text="{Binding ConnectionLabel}" FontSize="11"
+                                           Foreground="{StaticResource TextSecondary}" />
+                            </StackPanel>
+                        </Border>
+                        <Button Classes="text" Content="检查" Click="OnToggleInspectorClick"
+                                AutomationProperties.AutomationId="header-inspect"
+                                ToolTip.Tip="打开/关闭检查抽屉（Ctrl+J）" />
+                        <Button Classes="icon" Content="☰" Click="OnToggleSidebarClick"
+                                ToolTip.Tip="折叠 / 展开侧栏" />
+                        <Button Classes="icon" Content="⟳" Command="{Binding RefreshCommand}"
+                                ToolTip.Tip="刷新快照与连接状态" />
+                        <Button Classes="icon" Content="▥" Click="OnToggleInspectorClick"
+                                ToolTip.Tip="打开/关闭检查抽屉（Ctrl+J）；Ctrl+1…7 切页签" />
+                    </StackPanel>
+                </Grid>
+            </Border>
 
     <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto">
 
@@ -842,6 +845,7 @@
             </Button>
           </StackPanel>
 
+          <!-- 本地宿主连接态（设计稿 B8）：绿点 + 文字，未连接时点变灰 -->           <StackPanel Orientation="Horizontal" Spacing="6" Margin="2,0,0,2"                       AutomationProperties.AutomationId="sidebar-host-state">             <Ellipse Width="7" Height="7" VerticalAlignment="Center"                      Fill="{Binding ConnectionDotBrush}" />             <TextBlock Text="{Binding HostStateText}" FontSize="10"                        Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />           </StackPanel>
           <StackPanel DockPanel.Dock="Bottom" Margin="12,6,12,12" Spacing="6">
             <Border Background="{StaticResource SurfaceCard}" CornerRadius="10" Padding="10">
               <StackPanel Spacing="2">
@@ -1064,6 +1068,7 @@
                                     ToolTip.Tip="复制完整请求号（应答时用来核对）" />
                           </StackPanel>
                         </Grid>
+                        <TextBlock Text="{Binding ToolLine}" FontSize="11"                                    Foreground="{StaticResource TextSecondary}" />
                         <StackPanel Orientation="Horizontal" Spacing="6">
                           <Border Background="{StaticResource StateWarningStroke}" CornerRadius="4"
                                   Padding="5,1" VerticalAlignment="Top">
@@ -1208,33 +1213,36 @@
                           </StackPanel>
                         </Border>
                   </DataTemplate>
-                  <DataTemplate DataType="vm:UserMessageRow">
-                                  <Border Background="{Binding SearchBackground}" BorderBrush="{Binding SearchBorderBrush}"
-                                          BorderThickness="{Binding SearchBorderThickness}" CornerRadius="8">
-                                  <Grid Margin="0,10,0,6">
-                                    <Border Background="{StaticResource SurfaceRaised}" CornerRadius="14" Padding="14,10"
-                                            HorizontalAlignment="Right" MaxWidth="620" Classes="userbubble">
-                                      <StackPanel Spacing="4">
+<DataTemplate DataType="vm:UserMessageRow">
+                        <Border Background="{Binding SearchBackground}" BorderBrush="{Binding SearchBorderBrush}"
+                                BorderThickness="{Binding SearchBorderThickness}" CornerRadius="8">
+                            <StackPanel Margin="0,10,0,6" Spacing="4" HorizontalAlignment="Right" MaxWidth="620">
+                                <Border Background="{StaticResource SurfaceRaised}" CornerRadius="14" Padding="14,10"
+                                        Classes="userbubble">
+                                    <StackPanel Spacing="4">
                                         <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap"
                                                              FontSize="13.5" LineHeight="21"
                                                              Foreground="{StaticResource TextPrimary}" />
-                                        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
-                                          <Button Classes="text copy" Content="复制" 
-                                                  HorizontalAlignment="Left" Click="OnCopyClick" Tag="{Binding Text}" />
-                                          <!-- 入账状态只来自 user_message_accepted，不在提交时乐观显示 -->
-                                          <TextBlock Grid.Column="1" Text="{Binding DeliveryText}" FontSize="9.5"
-                                                     Foreground="{StaticResource TextMuted}"
-                                                     IsVisible="{Binding HasDeliveryText}"
-                                                     VerticalAlignment="Center" />
-                                          <TextBlock Grid.Column="3" Text="{Binding TimeLabel}" FontSize="10"
-                                                     Foreground="{StaticResource TextMuted}" />
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                            <Button Classes="text copy" Content="复制"
+                                                    HorizontalAlignment="Left" Click="OnCopyClick" Tag="{Binding Text}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding TimeLabel}" FontSize="10"
+                                                       Foreground="{StaticResource TextMuted}" />
                                         </Grid>
-                                      </StackPanel>
-                                    </Border>
-                                  </Grid>
-                  
-                                  </Border>
-                                </DataTemplate>
+                                    </StackPanel>
+                                </Border>
+                                <!-- 入账状态只来自 user_message_accepted，不在提交时乐观显示 -->
+                                <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right"
+                                            AutomationProperties.AutomationId="delivery-state"
+                                            IsVisible="{Binding HasDeliveryText}">
+                                    <TextBlock Text="{Binding DeliveryGlyph}" FontSize="10"
+                                               Foreground="{Binding DeliveryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding DeliveryText}" FontSize="9.5"
+                                               Foreground="{Binding DeliveryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
                   <DataTemplate DataType="vm:AssistantMessageRow">
                                   <Border Background="{Binding SearchBackground}" BorderBrush="{Binding SearchBorderBrush}"
                                           BorderThickness="{Binding SearchBorderThickness}" CornerRadius="8">
@@ -1247,7 +1255,12 @@
                                       <TextBlock Text="{Binding TimeLabel}" FontSize="10"
                                                  Foreground="{StaticResource TextMuted}" />
                                       <Button Classes="text copy" Content="复制" 
-                                              Click="OnCopyClick" Tag="{Binding Text}" />
+                                              Click="OnCopyClick" Tag="{Binding CopyText}" />
+                                      <!-- 引用：只把摘要插进草稿，不建立"回复某条消息"的结构化关系 -->
+                                      <Button Classes="text copy" Content="引用"
+                                          AutomationProperties.AutomationId="quote-message"
+                                          Click="OnQuoteClick" Tag="{Binding Text}"
+                                          ToolTip.Tip="把这条消息的摘要插入输入框（普通文本，不建立回复关系）" />
                                     </StackPanel>
                                     <views:MarkdownView Text="{Binding Text}" />
                                     <TextBlock Text="▍" FontSize="12" Foreground="{StaticResource Accent}"
@@ -1492,14 +1505,13 @@
                 </StackPanel>
               </Border>
               <TextBox x:Name="ComposerInput" Classes="composer" Text="{Binding GoalInput}" AcceptsReturn="True"
-                       MinHeight="52" MaxHeight="200" TextWrapping="Wrap" Padding="2" FontSize="13.5"
+                       MinHeight="96" MaxHeight="200" TextWrapping="Wrap" Padding="2" FontSize="13.5"
                        KeyDown="OnComposerKeyDown" TextChanged="OnComposerTextChanged"
                        GotFocus="OnComposerGotFocus" LostFocus="OnComposerLostFocus"
                        PlaceholderText="和 Focus Agent 一起工作"
                        ToolTip.Tip="Enter 发送 · Shift+Enter 换行 · 输入 @ 选文件 · 输入 / 看命令" />
               <!-- 来源说明：拖入/选择的只是本机路径，不是宿主工件 -->
-              <TextBlock Text="{Binding ComposerNote}" IsVisible="{Binding IsComposerNoteVisible}"
-                         FontSize="9" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+              <StackPanel Orientation="Horizontal" Spacing="8">                 <TextBlock Text="{Binding ComposerNote}" IsVisible="{Binding IsComposerNoteVisible}"                            FontSize="9" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" VerticalAlignment="Center" />                 <!-- 引用插入后可在草稿未改动时撤销 -->                 <Button Classes="text" Content="撤销引用" FontSize="9"                         AutomationProperties.AutomationId="undo-quote"                         IsVisible="{Binding CanUndoQuote}"                         Click="OnUndoQuoteClick"                         ToolTip.Tip="恢复到插入引用前的草稿（草稿已编辑过则不可撤销）" />               </StackPanel>
               <!-- 输入区底排：左（附件 + 权限口径） · 中（动作说明） · 右（状态 + 圆形主操作） -->
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -1521,6 +1533,7 @@
                     </Button.Flyout>
                   </Button>
                 </StackPanel>
+              <!-- 模型与上下文用量：输入框内独立一行（右对齐），不挤动作按钮 -->               <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" Margin="0,2">                   <Border Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusPill}"                           Padding="8,2" VerticalAlignment="Center"                           AutomationProperties.AutomationId="model-badge"                           ToolTip.Tip="{Binding ModelBadgeTip}">                       <TextBlock Text="{Binding ModelBadgeText}" FontSize="9.5" MaxWidth="170"                                  TextTrimming="CharacterEllipsis"                                  Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />                   </Border>                   <Border Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusPill}"                           Padding="8,2" VerticalAlignment="Center"                           AutomationProperties.AutomationId="context-percent-chip"                           ToolTip.Tip="{Binding ContextUsageText}">                       <StackPanel Orientation="Horizontal" Spacing="5">                           <Path Width="11" Height="11" VerticalAlignment="Center"                                 Stroke="{Binding ContextUsageBrush}" StrokeThickness="2"                                 Data="{Binding ContextRingGeometry}" />                           <TextBlock Text="{Binding ContextPercentText}" FontSize="9.5"                                      Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />                       </StackPanel>                   </Border>               </StackPanel>
                 <!-- 中间留白：动作语义收进各自的悬停提示，不在输入区堆一行说明 -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <!-- 运行状态在顶栏已有徽标：这里不再重复（同一屏两次只会让人以为是两个状态） -->
@@ -1623,13 +1636,171 @@
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="14,10,8,6">
             <TextBlock Text="检查" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2">
+              <!-- 更多：把低频页签收进菜单（设计稿 C1 的「更多」入口） -->               <Button Classes="text" Content="更多 ▾" VerticalAlignment="Center"                       AutomationProperties.AutomationId="inspector-more">                 <Button.Flyout>                   <MenuFlyout>                     <MenuItem Header="详情" Tag="3" Click="OnInspectorJumpClick" />                     <MenuItem Header="日志" Tag="4" Click="OnInspectorJumpClick" />                     <MenuItem Header="Context" Tag="5" Click="OnInspectorJumpClick" />                     <MenuItem Header="状态" Tag="6" Click="OnInspectorJumpClick" />                     <MenuItem Header="权限" Tag="7" Click="OnInspectorJumpClick" />                   </MenuFlyout>                 </Button.Flyout>               </Button>
               <Button Classes="icon" Content="⇔" Click="OnCycleWidthClick" AutomationProperties.AutomationId="inspector-width"
                       ToolTip.Tip="切换抽屉宽度" />
               <Button Classes="icon" Content="✕" Click="OnToggleInspectorClick" />
             </StackPanel>
           </Grid>
           <TabControl SelectedIndex="{Binding InspectorTabIndex}" TabStripPlacement="Left">
-            <TabItem Header="详情">
+<TabItem Header="变更">
+                <Grid ColumnDefinitions="240,1,*" Margin="10,2,10,10">
+                    <!-- 左：文件列表（选中一行，右侧看 diff） -->
+                    <DockPanel Grid.Column="0">
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
+                            <TextBlock Text="{Binding ChangesStatusText}" VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextMuted}" FontSize="10" />
+                            <Button Classes="text" Content="刷新" Command="{Binding RefreshChangesCommand}" />
+                        </StackPanel>
+                        <ScrollViewer>
+                            <ItemsControl ItemsSource="{Binding ChangeGroups}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ChangeGroupViewModel">
+                                        <StackPanel Spacing="1" Margin="0,2">
+                                            <Button Background="Transparent" BorderThickness="0" Padding="2,2"
+                                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                    Click="OnToggleChangeGroupClick"
+                                                    AutomationProperties.AutomationId="change-group-toggle">
+                                                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                                                    <TextBlock Text="{Binding Glyph}" FontSize="9" Foreground="{StaticResource TextMuted}"
+                                                               VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Path}" FontFamily="Consolas,monospace"
+                                                               FontSize="10" Foreground="{StaticResource TextPrimary}"
+                                                               TextTrimming="CharacterEllipsis" MaxWidth="120" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding DeltaText}" IsVisible="{Binding HasDelta}"
+                                                               FontSize="9.5" FontFamily="Consolas,monospace"
+                                                               Foreground="{Binding DeltaBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding CountText}" FontSize="9"
+                                                               Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                                                </Grid>
+                                            </Button>
+                                            <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}" Margin="12,0,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:ChangeRowViewModel">
+                                                        <Button Classes="ghost" Padding="2,2" HorizontalAlignment="Stretch"
+                                                                HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Line}"
+                                                                Click="OnSelectChangeClick"
+                                                                AutomationProperties.AutomationId="change-select">
+                                                            <StackPanel Spacing="1">
+                                                                <TextBlock Text="{Binding KindText}" FontSize="9.5"
+                                                                           Foreground="{StaticResource TextSecondary}"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                    <TextBlock Text="{Binding DeltaText}" FontSize="9"
+                                                                               FontFamily="Consolas,monospace"
+                                                                               Foreground="{Binding DeltaBrush}" />
+                                                                    <TextBlock Text="{Binding TimeText}" FontSize="9"
+                                                                               Foreground="{StaticResource TextMuted}" />
+                                                                </StackPanel>
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                    <Border Grid.Column="1" Background="{StaticResource Stroke}" />
+                    <!-- 右：选中变更的 diff -->
+                    <DockPanel Grid.Column="2" Margin="10,0,0,0">
+                        <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,6"
+                                    IsVisible="{Binding HasSelectedChange}">
+                            <TextBlock Text="{Binding SelectedChange.KindText}" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextSecondary}" />
+                            <TextBlock Text="{Binding SelectedChange.DiffStatus}" FontSize="9"
+                                       Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="从左侧选一条变更查看 diff（旧内容来自宿主工件，新内容读自本机）"
+                                   FontSize="10" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
+                                   IsVisible="{Binding !HasSelectedChange}" />
+                        <ScrollViewer>
+                            <ItemsControl ItemsSource="{Binding SelectedChange.DiffLines}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:DiffLineViewModel">
+                                        <Border Background="{Binding BackgroundBrush}" CornerRadius="3" Padding="2,0">
+                                            <Grid ColumnDefinitions="34,34,Auto,*" ColumnSpacing="6">
+                                                <TextBlock Text="{Binding OldGutter}" FontFamily="Consolas,monospace" TextAlignment="Right"
+                                                           FontSize="9" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding NewGutter}" FontFamily="Consolas,monospace" TextAlignment="Right"
+                                                           FontSize="9" Foreground="{StaticResource TextMuted}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Sign}"
+                                                           FontFamily="Consolas,monospace" FontSize="9"
+                                                           Foreground="{Binding Brush}" />
+                                                <TextBlock Grid.Column="3" Text="{Binding Text}"
+                                                           FontFamily="Consolas,monospace" FontSize="9"
+                                                           Foreground="{Binding Brush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+<TabItem Header="验收">
+                <ScrollViewer>
+                    <StackPanel Margin="12" Spacing="8">
+                        <TextBlock Text="验收回执" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextSecondary}" />
+                        <TextBlock Text="宿主未报告验收结果（unavailable）——契约没有验收项字段，本机不推断"
+                                   FontSize="10.5" Foreground="{StaticResource TextMuted}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="验收需要：检查项名称、通过/失败、命令与原始输出。字段到位后此页直接绑定。"
+                                   FontSize="10" Foreground="{StaticResource TextMuted}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="工件">
+                <DockPanel Margin="10,2,10,10">
+                    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
+                        <TextBox Text="{Binding ArtifactReference}" PlaceholderText="工件引用…" FontSize="10.5" />
+                        <Button Classes="text" Content="读取" Command="{Binding ReadArtifactCommand}"
+                                HorizontalAlignment="Left" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,6">
+                        <TextBlock Text="{Binding ArtifactSummary}" FontSize="9.5"
+                                   Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding ArtifactText}" />
+                        <TextBlock Text="{Binding ArtifactSizeText}" FontSize="9"
+                                   Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <!-- 分页条固定在底部：页码/仍有内容 + 下一页/尾部/复制正文（设计稿 C3） -->
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8"
+                                Margin="0,6,0,0">
+                        <TextBlock Text="{Binding ArtifactNextText}" FontSize="9"
+                                   Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                        <Button Classes="text" Content="下一页" Command="{Binding NextArtifactPageCommand}" />
+                        <Button Classes="text" Content="尾部" Command="{Binding ReadArtifactTailCommand}" />
+                        <Button Classes="ghost" Content="复制正文" FontSize="10"
+                                IsEnabled="{Binding HasArtifactBody}"
+                                Click="OnCopyClick" Tag="{Binding ArtifactBody}" />
+                    </StackPanel>
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding ArtifactLines}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ArtifactLineViewModel">
+                                    <Grid ColumnDefinitions="40,*" ColumnSpacing="8">
+                                        <TextBlock Text="{Binding NumberText}" FontFamily="Consolas,monospace"
+                                                   FontSize="9.5" TextAlignment="Right"
+                                                   Foreground="{StaticResource TextMuted}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Text}"
+                                                   FontFamily="Consolas,monospace" FontSize="10"
+                                                   Foreground="{StaticResource TextSecondary}"
+                                                   TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+<TabItem Header="详情">
               <ScrollViewer Margin="10,2,10,10">
                 <StackPanel Spacing="10">
                   <TextBlock Classes="empty" Text="{Binding TaskDetailText}" IsVisible="{Binding !HasTaskDetail}"
@@ -1716,116 +1887,7 @@
                 </StackPanel>
               </ScrollViewer>
             </TabItem>
-            <TabItem Header="变更">
-              <DockPanel Margin="10,2,10,10">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
-                  <TextBlock Text="{Binding ChangesStatusText}" VerticalAlignment="Center"
-                             Foreground="{StaticResource TextMuted}" FontSize="10" />
-                  <Button Classes="text" Content="刷新" Command="{Binding RefreshChangesCommand}" />
-                </StackPanel>
-                <ScrollViewer>
-                  <ItemsControl ItemsSource="{Binding ChangeGroups}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:ChangeGroupViewModel">
-                        <StackPanel Spacing="1" Margin="0,2">
-                          <Button Background="Transparent" BorderThickness="0" Padding="2,2"
-                                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                                  Click="OnToggleChangeGroupClick"
-                        AutomationProperties.AutomationId="change-group-toggle">
-                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
-                              <TextBlock Text="{Binding Glyph}" FontSize="9" Foreground="{StaticResource TextMuted}"
-                                         VerticalAlignment="Center" />
-                              <TextBlock Grid.Column="1" Text="{Binding Path}" FontFamily="Consolas,monospace"
-                                         FontSize="10" Foreground="{StaticResource TextPrimary}"
-                                         TextTrimming="CharacterEllipsis" MaxWidth="140" VerticalAlignment="Center" />
-                              <TextBlock Grid.Column="2" Text="{Binding DeltaText}" IsVisible="{Binding HasDelta}"
-                                         FontSize="9.5" FontFamily="Consolas,monospace"
-                                         Foreground="{Binding DeltaBrush}" VerticalAlignment="Center" />
-                              <TextBlock Grid.Column="3" Text="{Binding CountText}" FontSize="9"
-                                         Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
-                            </Grid>
-                          </Button>
-                          <ItemsControl ItemsSource="{Binding Items}" IsVisible="{Binding IsExpanded}" Margin="14,0,0,0"
-                                         HorizontalAlignment="Stretch">
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="vm:ChangeRowViewModel">
-                                <StackPanel>
-                                  <Button Classes="ghost" Padding="0,1" HorizontalAlignment="Stretch"
-                                          HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Line}"
-                                          Click="OnToggleChangeDiffClick">
-                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" Margin="0,0,8,0">
-                                      <TextBlock Text="{Binding DiffGlyph}" FontSize="9"
-                                                 Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
-                                      <TextBlock Grid.Column="1" Text="{Binding KindText}" FontSize="9"
-                                                 Foreground="{StaticResource TextMuted}"
-                                                 TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                      <TextBlock Grid.Column="2" Text="{Binding TimeText}" FontSize="9"
-                                                 Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
-                                    </Grid>
-                                  </Button>
-                                  <!-- diff 来源必须写在界面上：旧内容来自宿主 artifact，新内容读自本机 -->
-                                  <StackPanel IsVisible="{Binding IsExpanded}" Margin="10,1,8,6" Spacing="2">
-                                    <TextBlock Text="{Binding DiffStatus}" FontSize="8.5"
-                                               Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
-                                    <ItemsControl ItemsSource="{Binding DiffLines}" IsVisible="{Binding HasDiffLines}">
-                                      <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:DiffLineViewModel">
-                                          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6">
-                                            <TextBlock Text="{Binding NumberText}" FontFamily="Consolas,monospace"
-                                                       FontSize="9" Foreground="{StaticResource TextMuted}" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Sign}"
-                                                       FontFamily="Consolas,monospace" FontSize="9"
-                                                       Foreground="{Binding Brush}" />
-                                            <TextBlock Grid.Column="2" Text="{Binding Text}"
-                                                       FontFamily="Consolas,monospace" FontSize="9"
-                                                       Foreground="{Binding Brush}"
-                                                       TextTrimming="CharacterEllipsis" />
-                                          </Grid>
-                                        </DataTemplate>
-                                      </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                  </StackPanel>
-                                </StackPanel>
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
-                        </StackPanel>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </ScrollViewer>
-              </DockPanel>
-            </TabItem>
-            <TabItem Header="工件">
-              <DockPanel Margin="10,2,10,10">
-                <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
-                  <TextBox Text="{Binding ArtifactReference}" PlaceholderText="工件引用…" FontSize="10.5" />
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Button Classes="text" Content="读取" Command="{Binding ReadArtifactCommand}" />
-                    <Button Classes="text" Content="下一页" Command="{Binding NextArtifactPageCommand}" />
-                    <Button Classes="text" Content="尾部" Command="{Binding ReadArtifactTailCommand}" />
-                    <Button Classes="ghost" Content="复制正文" FontSize="10"
-                            IsEnabled="{Binding HasArtifactBody}"
-                            Click="OnCopyClick" Tag="{Binding ArtifactBody}" />
-                  </StackPanel>
-                </StackPanel>
-                <StackPanel DockPanel.Dock="Top" Spacing="2" Margin="0,0,0,6">
-                  <TextBlock Text="{Binding ArtifactSummary}" FontSize="9.5"
-                             Foreground="{StaticResource TextSecondary}" TextTrimming="CharacterEllipsis"
-                             ToolTip.Tip="{Binding ArtifactText}" />
-                  <TextBlock Text="{Binding ArtifactSizeText}" FontSize="9"
-                             Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="{Binding ArtifactNextText}" FontSize="9"
-                             Foreground="{StaticResource TextMuted}" />
-                </StackPanel>
-                <ScrollViewer>
-                  <SelectableTextBlock Text="{Binding ArtifactBody}" TextWrapping="Wrap"
-                                       FontSize="10" FontFamily="Consolas,monospace"
-                                       Foreground="{StaticResource TextSecondary}" />
-                </ScrollViewer>
-              </DockPanel>
-            </TabItem>
-            <TabItem Header="日志">
+<TabItem Header="日志">
               <DockPanel Margin="10,2,10,10">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,6">
                   <CheckBox Content="只看错误与警告" FontSize="10" AutomationProperties.AutomationId="log-filter"
@@ -1849,7 +1911,7 @@
                 </ScrollViewer>
               </DockPanel>
             </TabItem>
-            <TabItem Header="Context">
+<TabItem Header="Context">
               <DockPanel Margin="10,2,10,10">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="6" Margin="0,0,0,6">
                   <TextBlock Text="{Binding ContextStatusText}" VerticalAlignment="Center"
@@ -1896,22 +1958,16 @@
                 </ScrollViewer>
               </DockPanel>
             </TabItem>
-            <TabItem Header="状态">
+<TabItem Header="状态">
               <StackPanel Spacing="0">
-              <!-- 外观：切换立即生效并记住（XAML 资源随主题变体重新解析，C# 笔刷由 VM 刷新） -->
-              <Border Margin="10,6,10,0" Padding="10,8"
-                      Background="{StaticResource SurfaceInset}" CornerRadius="{StaticResource RadiusSmall}">
-                <StackPanel Spacing="6">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Text="外观" FontSize="10.5" Foreground="{StaticResource TextMuted}"
-                               VerticalAlignment="Center" />
-                    <ComboBox ItemsSource="{Binding ThemeModes}" SelectedIndex="{Binding ThemeIndex}"
-                              MinWidth="180" FontSize="10.5" />
-                  </StackPanel>
-                  <TextBlock Text="{Binding ThemeNote}" FontSize="9"
-                             Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                <!-- 设置页是唯一设置入口；深度诊断（压缩/维护/吞吐）都在设置页 -->                 <Button Classes="text" Content="打开设置页（Ctrl+,）" Click="OnOpenSettingsClick"                         HorizontalAlignment="Left" Margin="10,8,10,0"                         AutomationProperties.AutomationId="open-settings-from-drawer" />
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="10,8,10,0"
+                            AutomationProperties.AutomationId="settings-segments">
+                    <Button Classes="text" Content="常用" Tag="0" Click="OnSettingsPageClick"
+                            AutomationProperties.AutomationId="settings-general" />
+                    <Button Classes="text" Content="诊断" Tag="1" Click="OnSettingsPageClick"
+                            AutomationProperties.AutomationId="settings-diagnostics" />
                 </StackPanel>
-              </Border>
               <StackPanel Margin="10,2,10,10" Spacing="8">
                 <!-- 顶部连接概览：主流写法是「标签 + 值」两列，而不是一串裸文本 -->
                 <Border Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource Stroke}"
@@ -1952,7 +2008,7 @@
                   <Button Content="选择原会话配置并接续…" FontSize="11"
                           Click="OnOpenOperatorSessionClick" />
                 </StackPanel>
-                <Expander Header="诊断（底层传输）" FontSize="10">
+                <Expander Header="诊断（底层传输）" FontSize="10" IsVisible="{Binding IsDiagnosticsPage}">
                   <StackPanel Spacing="4">
                     <TextBlock Text="{Binding Endpoint}" FontSize="9.5"
                                Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
@@ -1983,26 +2039,6 @@
                 <TextBlock Text="本地回放来自本机缓存，不是服务端权威历史。" FontSize="9.5"
                            Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
                 <!-- 运行配置与背压也走键值行，与顶部连接概览一致 -->
-                <Border Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource Stroke}"
-                        BorderThickness="1" CornerRadius="{StaticResource RadiusSmall}" Padding="10,8">
-                  <StackPanel Spacing="6">
-                    <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
-                      <TextBlock Text="运行配置" FontSize="10" Foreground="{StaticResource TextMuted}" />
-                      <TextBlock Grid.Column="1" Text="{Binding RunConfigText}" FontSize="10"
-                                 Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
-                    </Grid>
-                    <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
-                      <TextBlock Text="上下文用量" FontSize="10" Foreground="{StaticResource TextMuted}" />
-                      <TextBlock Grid.Column="1" Text="{Binding ContextUsageText}" FontSize="10"
-                                 Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
-                    </Grid>
-                    <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
-                      <TextBlock Text="存储背压" FontSize="10" Foreground="{StaticResource TextMuted}" />
-                      <TextBlock Grid.Column="1" Text="{Binding BackpressureValue}" FontSize="10"
-                                 Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
-                    </Grid>
-                  </StackPanel>
-                </Border>
                 <Border Background="{StaticResource SurfaceInset}" CornerRadius="8" Padding="10" Margin="0,4,0,0">
                   <StackPanel Spacing="4">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -2049,7 +2085,7 @@
               </StackPanel>
               </StackPanel>
             </TabItem>
-            <TabItem Header="权限">
+<TabItem Header="权限">
               <DockPanel Margin="10,2,10,10">
                 <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
                   <TextBlock Text="{Binding ApprovalAuditText}" FontSize="10"
@@ -2110,7 +2146,7 @@
                 </ScrollViewer>
               </DockPanel>
             </TabItem>
-          </TabControl>
+            </TabControl>
         </DockPanel>
       </Border>
     </Grid>
@@ -2134,5 +2170,194 @@
         <Image Source="{Binding LightboxImage}" Stretch="Uniform" />
       </DockPanel>
     </Border>
+        <!-- 设置独立页：整窗浮层（设计稿 D1/D2），常用/诊断两段 -->
+        <Border Grid.RowSpan="2" Background="{StaticResource SurfaceSidebar}" IsVisible="{Binding IsSettingsPageOpen}">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="24,18,24,8">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="设置与状态" FontSize="20" FontWeight="Bold" />
+                        <TextBlock Text="常用设置与诊断信息分开放，避免把排障项塞进日常界面"
+                                   FontSize="10" Foreground="{StaticResource TextMuted}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="ghost" Content="✕ 关闭（Esc）" VerticalAlignment="Center"
+                            Click="OnCloseSettingsClick" AutomationProperties.AutomationId="settings-close" />
+                </Grid>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="24,0,24,10">
+                    <Button Classes="text" Content="常用" Tag="0" Click="OnSettingsPageClick"
+                            AutomationProperties.AutomationId="settings-general" />
+                    <Button Classes="text" Content="诊断" Tag="1" Click="OnSettingsPageClick"
+                            AutomationProperties.AutomationId="settings-diagnostics" />
+                </StackPanel>
+                <ScrollViewer Margin="24,0,24,24">
+                    <StackPanel Spacing="12" MaxWidth="760" HorizontalAlignment="Left">
+                        <!-- 常用 -->
+                        <StackPanel Spacing="10" IsVisible="{Binding IsGeneralPage}">
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="10" Padding="14,10">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="外观" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <ComboBox ItemsSource="{Binding ThemeModes}" SelectedIndex="{Binding ThemeIndex}"
+                                                  MinWidth="180" FontSize="11" />
+                                        <TextBlock Text="{Binding ThemeNote}" FontSize="9.5"
+                                                   Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="10" Padding="14,10">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="本地宿主" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                    <TextBlock Text="{Binding ConnectionLabel}" FontSize="11" Foreground="{StaticResource TextSecondary}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="重新连接" FontSize="11" Command="{Binding ConnectCommand}" />
+                                        <Button Classes="text" Content="断开" Command="{Binding DisconnectCommand}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding LocalHostText}" FontSize="9.5"
+                                               Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="10" Padding="14,10">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="MCP 外部能力（含 web 搜索）" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                    <TextBlock Text="{Binding McpBadge}" FontSize="11" Foreground="{StaticResource TextSecondary}" />
+                                    <TextBlock Text="MCP 是启动参数，改动后需要重新连接后生效。" FontSize="9.5"
+                                               Foreground="{StaticResource TextMuted}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="10" Padding="14,10">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="审批模式" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                    <ComboBox ItemsSource="{Binding PermissionModes}" SelectedIndex="{Binding PermissionMode}"
+                                              MinWidth="220" FontSize="11" />
+                                    <TextBlock Text="桌面端只能逐次决定，不能建立长期授权；最终授权在宿主 Core。"
+                                               FontSize="9.5" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <!-- 诊断 -->
+                        <StackPanel Spacing="10" IsVisible="{Binding IsDiagnosticsPage}">
+                            <Border Background="{StaticResource SurfaceInset}" CornerRadius="10" Padding="14,10">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="本机数据" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Classes="text" Content="清空回放并刷新" Command="{Binding ClearReplayCommand}" />
+                                        <Button Classes="text" Content="清空本机对话数据" Click="OnClearLocalDataClick" />
+                                        <Button Classes="text" Content="导出历史 JSON…" Click="OnExportHistoryClick" />
+                                    </StackPanel>
+                                    <TextBlock Text="本地回放来自本机缓存，不是服务端权威历史。" FontSize="9.5"
+                                               Foreground="{StaticResource TextMuted}" />
+                                </StackPanel>
+                            </Border>
+                <Border Background="{StaticResource SurfaceInset}" BorderBrush="{StaticResource Stroke}"
+                        BorderThickness="1" CornerRadius="{StaticResource RadiusSmall}" Padding="10,8">
+                  <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
+                      <TextBlock Text="运行配置" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                      <TextBlock Grid.Column="1" Text="{Binding RunConfigText}" FontSize="10"
+                                 Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
+                      <TextBlock Text="上下文用量" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                      <TextBlock Grid.Column="1" Text="{Binding ContextUsageText}" FontSize="10"
+                                 Foreground="{Binding ContextUsageBrush}" TextWrapping="Wrap" />
+                    </Grid>
+                                        <TextBlock Text="{Binding ContextPressureText}" FontSize="9.5" Margin="100,0,0,0"                                                    Foreground="{StaticResource StateWarningBright}" TextWrapping="Wrap"                                                    IsVisible="{Binding IsContextNearLimit}"                                                    AutomationProperties.AutomationId="context-pressure" />
+                    <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
+                      <TextBlock Text="存储背压" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                      <TextBlock Grid.Column="1" Text="{Binding BackpressureValue}" FontSize="10"
+                                 Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="回合耗时" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding TurnTimingText}" FontSize="10"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="吞吐" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding TurnThroughputText}" FontSize="10"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="维护预算" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding MaintenanceText}" FontSize="10"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="维护车道" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding MaintenanceLaneText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="maintenance-lane" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="压缩记录" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding CompactionVisibilityText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                    </Grid>
+                    <!-- 压缩条目列表：每条一行，身份与缓存如实展示 -->
+                    <TextBlock Text="{Binding CompactionEmptyText}" FontSize="9"
+                               Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
+                               IsVisible="{Binding !HasCompactions}"
+                               AutomationProperties.AutomationId="compaction-empty" />
+                    <ItemsControl ItemsSource="{Binding VisibleCompactions}" Margin="0,2,0,0"
+                                  AutomationProperties.AutomationId="compaction-list">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CompactionRowViewModel">
+                                <Border Background="{StaticResource SurfaceInset}" CornerRadius="6"
+                                        Padding="8,5" Margin="0,0,0,3">
+                                    <StackPanel Spacing="2">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Border Background="{StaticResource SurfaceRaised}" CornerRadius="4" Padding="5,1">
+                                                <TextBlock Text="{Binding ReasonText}" FontSize="9"
+                                                           Foreground="{StaticResource TextSecondary}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding SummaryText}" FontSize="9.5"
+                                                       Foreground="{StaticResource TextPrimary}"
+                                                       VerticalAlignment="Center" />
+                                            <Border Background="{StaticResource SurfaceRaised}" CornerRadius="4" Padding="5,1">
+                                                <TextBlock Text="{Binding IdentityText}" FontSize="9"
+                                                           Foreground="{Binding IdentityBrush}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding CachedText}" FontSize="9"
+                                                       Foreground="{StaticResource TextMuted}"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding ArrivedAt}" FontSize="8.5"
+                                                       Foreground="{StaticResource TextMuted}"
+                                                       VerticalAlignment="Center"
+                                                       ToolTip.Tip="到达时刻（本机时钟，不是宿主时间戳）" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding DetailText}" FontSize="8.5"
+                                                   Foreground="{StaticResource TextMuted}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Classes="text" Content="{Binding CompactionToggleText}" FontSize="9"
+                            HorizontalAlignment="Left" Margin="0,2,0,0"
+                            IsVisible="{Binding HasCompactionOverflow}"
+                            Click="OnToggleCompactionExpandedClick"
+                            AutomationProperties.AutomationId="compaction-toggle" />
+                    <Border Background="{StaticResource SurfaceInset}" CornerRadius="6"
+                            Padding="8,5" Margin="0,4,0,0">
+                        <TextBlock Text="{Binding CompactionTotalText}" FontSize="9"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="compaction-total" />
+                    </Border>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="维护报告" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding MaintenanceReportText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Grid ColumnDefinitions="90,*" ColumnSpacing="10">
+                        <TextBlock Text="缓存趋势" FontSize="10" Foreground="{StaticResource TextMuted}" />
+                        <TextBlock Grid.Column="1" Text="{Binding CacheTrendText}" FontSize="9.5"
+                                   Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
   </Grid>
 </Window>

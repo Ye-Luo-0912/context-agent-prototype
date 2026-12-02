@@ -698,15 +698,34 @@ impl RuntimeActor {
                     return;
                 };
                 let mut task = task.clone();
+                let mut active_turn = None;
                 if self.state.task_id == Some(task_id)
                     && let Some(turn) = &self.state.turn
                 {
                     task.resume = turn.execution.clone();
+                    active_turn = Some(turn.turn_id);
                 }
                 let services = self.services.clone();
                 tokio::spawn(async move {
-                    let value = crate::work::task_verification_view(&task, &services).await;
+                    let value =
+                        crate::work::task_verification_view(&task, &services, active_turn).await;
                     let _ = reply.send(Ok(value));
+                });
+            }
+            RuntimeCommand::TaskVerificationActions { task_id, reply } => {
+                if self.state.tasks.get(task_id).is_none() {
+                    let _ = reply.send(Err(AgentError::InvalidRequest(format!(
+                        "task not found: {task_id}"
+                    ))));
+                    return;
+                }
+                let journal = self.services.event_journal();
+                let run = self.core.run_id();
+                tokio::spawn(async move {
+                    let result =
+                        crate::work::verification_action_history(journal.as_deref(), task_id, run)
+                            .await;
+                    let _ = reply.send(result);
                 });
             }
             RuntimeCommand::QueryWorkSubmission {

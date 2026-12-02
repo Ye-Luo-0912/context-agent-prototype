@@ -406,8 +406,11 @@ fn project_failure(
                             (locator.owner() == "process" && locator.run_id() == position.run_id)
                                 .then(|| locator.to_string())
                         });
-                        let runner_evidence =
-                            SuiteEvidence::read(&recipe.recipe_id, &output.model_content);
+                        let runner_evidence = SuiteEvidence::for_recipe(
+                            &recipe.recipe_id,
+                            &recipe.recipe_revision,
+                            &output.model_content,
+                        );
                         receipts.push(VerificationReceipt {
                             position,
                             recipe: recipe.clone(),
