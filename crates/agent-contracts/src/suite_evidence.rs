@@ -15,18 +15,60 @@ pub struct SuiteEvidence {
 
 /// Bounded counts reported by a recognized runner. Cases may remain
 /// unexecuted after a fixture failure or skip.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, Serialize)]
 pub struct SuiteCounts {
     pub collected: u32,
+    /// For Node, tests with a pass or fail disposition. The runner does not
+    /// report callback entry for tests marked TODO or cancelled.
     pub executed: u32,
     pub skipped: u32,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub todo: u32,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub cancelled: u32,
+}
+
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 
 impl SuiteCounts {
     pub fn is_consistent(self) -> bool {
+        self.classified()
+            .is_some_and(|total| total <= self.collected)
+    }
+
+    pub fn is_fully_classified(self) -> bool {
+        self.classified() == Some(self.collected)
+    }
+
+    pub fn has_inconclusive(self) -> bool {
+        self.todo != 0 || self.cancelled != 0
+    }
+
+    fn classified(self) -> Option<u32> {
         self.executed
             .checked_add(self.skipped)
-            .is_some_and(|total| total <= self.collected)
+            .and_then(|total| total.checked_add(self.todo))
+            .and_then(|total| total.checked_add(self.cancelled))
+    }
+}
+
+impl std::fmt::Display for SuiteCounts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.has_inconclusive() {
+            write!(
+                f,
+                "collected={} pass_or_fail={} skipped={} todo={} cancelled={}",
+                self.collected, self.executed, self.skipped, self.todo, self.cancelled
+            )
+        } else {
+            write!(
+                f,
+                "collected={} executed={} skipped={}",
+                self.collected, self.executed, self.skipped
+            )
+        }
     }
 }
 
@@ -240,18 +282,21 @@ fn node_test_counts(body: &str) -> Option<SuiteCounts> {
         (name == field).then_some(value)?.parse().ok()
     };
     let todo = count("todo")?;
-    let skipped = count("skipped")?.checked_add(todo)?;
+    let skipped = count("skipped")?;
     let cancelled = count("cancelled")?;
     let failed = count("fail")?;
     let passed = count("pass")?;
     count("suites")?;
     let collected = count("tests")?;
     let executed = passed.checked_add(failed)?;
-    (executed.checked_add(skipped)?.checked_add(cancelled)? == collected).then_some(SuiteCounts {
+    let counts = SuiteCounts {
         collected,
         executed,
         skipped,
-    })
+        todo,
+        cancelled,
+    };
+    counts.is_fully_classified().then_some(counts)
 }
 
 fn unittest_counts(line: &str) -> Option<SuiteCounts> {
@@ -264,6 +309,7 @@ fn unittest_counts(line: &str) -> Option<SuiteCounts> {
         collected: collected.parse().ok()?,
         executed: executed.parse().ok()?,
         skipped: skipped.parse().ok()?,
+        ..Default::default()
     };
     counts.is_consistent().then_some(counts)
 }
@@ -277,6 +323,7 @@ fn ctest_progress_counts(body: &str) -> Option<SuiteCounts> {
         collected: 0,
         executed: 0,
         skipped: 0,
+        ..Default::default()
     };
     let mut seen = 0u32;
     let mut empty = false;
@@ -351,6 +398,7 @@ fn ctest_success_summary(body: &str) -> Option<SuiteCounts> {
         collected: active.checked_add(disabled)?,
         executed: active.checked_sub(skipped)?,
         skipped: skipped.checked_add(disabled)?,
+        ..Default::default()
     })
 }
 
@@ -378,7 +426,8 @@ mod tests {
                     Some(SuiteCounts {
                         collected: tests,
                         executed: pass,
-                        skipped: skip
+                        skipped: skip,
+                        ..Default::default()
                     })
                 );
                 assert_eq!(evidence.confirms_execution(recipe, revision), pass > 0);
@@ -389,6 +438,36 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn node_todo_and_cancelled_are_not_skips_or_proof_of_execution() {
+        let counts = node_test_counts(
+            "# tests 4\n# suites 0\n# pass 1\n# fail 0\n# cancelled 1\n# skipped 1\n# todo 1\n# duration_ms 12",
+        )
+        .unwrap();
+        assert_eq!(
+            counts,
+            SuiteCounts {
+                collected: 4,
+                executed: 1,
+                skipped: 1,
+                todo: 1,
+                cancelled: 1
+            }
+        );
+        assert!(counts.has_inconclusive());
+        assert_eq!(
+            counts.to_string(),
+            "collected=4 pass_or_fail=1 skipped=1 todo=1 cancelled=1"
+        );
+        assert!(
+            !SuiteCounts {
+                collected: 3,
+                ..counts
+            }
+            .is_consistent()
+        );
     }
     #[test]
     fn observed_test_names_flag_specific_negative_claims() {
@@ -422,7 +501,8 @@ mod tests {
             Some(SuiteCounts {
                 collected: 2,
                 executed: 1,
-                skipped: 1
+                skipped: 1,
+                ..Default::default()
             })
         );
         assert_eq!(evidence.reported_summaries.len(), 3);
@@ -447,7 +527,8 @@ mod tests {
             Some(SuiteCounts {
                 collected: 10,
                 executed: 10,
-                skipped: 0
+                skipped: 0,
+                ..Default::default()
             })
         );
         assert!(
@@ -467,7 +548,8 @@ mod tests {
             Some(SuiteCounts {
                 collected: 3,
                 executed: 1,
-                skipped: 2
+                skipped: 2,
+                ..Default::default()
             })
         );
         assert_eq!(
@@ -475,7 +557,8 @@ mod tests {
             Some(SuiteCounts {
                 collected: 0,
                 executed: 0,
-                skipped: 0
+                skipped: 0,
+                ..Default::default()
             })
         );
         let tail = body.lines().nth(2).unwrap();
@@ -492,7 +575,8 @@ mod tests {
             Some(SuiteCounts {
                 collected: 3,
                 executed: 1,
-                skipped: 2
+                skipped: 2,
+                ..Default::default()
             })
         );
     }

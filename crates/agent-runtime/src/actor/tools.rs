@@ -919,6 +919,7 @@ impl RuntimeActor {
                 .send(OperationCompletion {
                     operation,
                     kind: OpKind::Tool,
+                    model_role: None,
                     malformed_model_tool_call: false,
                     effect,
                     lease,
@@ -1118,6 +1119,7 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
         proof_tx: &mpsc::Sender<turn::DeferredProofRefresh>,
     ) {
+        let model_role = completion.model_role.unwrap_or_default();
         if self.state.effect_commit.is_none() && self.state.pending_task_note.is_none() {
             let _ = self.flush_deferred_input_events().await;
         }
@@ -1196,12 +1198,7 @@ impl RuntimeActor {
             {
                 let operation_id = completion.operation.operation_id;
                 if let Err(error) = self
-                    .record_model_usage(
-                        operation_id,
-                        agent_contracts::ModelCallRole::Main,
-                        usage,
-                        true,
-                    )
+                    .record_model_usage(operation_id, model_role, usage, true)
                     .await
                 {
                     self.require_effect_recovery(format!(
@@ -1481,6 +1478,7 @@ impl RuntimeActor {
     ) {
         let op_scope_id = completion.operation.scope_id;
         let context_ack = completion.context_ack;
+        let model_role = completion.model_role.unwrap_or_default();
         match completion.operation.outcome {
             OperationOutcome::ModelOutput {
                 content,
@@ -1507,7 +1505,7 @@ impl RuntimeActor {
                 // billed this call — the account keeps the reported counters
                 // exactly once through the shared settlement channel.
                 if !self
-                    .settle_model_round_usage(completion.operation.operation_id, &usage)
+                    .settle_model_round_usage(completion.operation.operation_id, model_role, &usage)
                     .await
                 {
                     return;
@@ -1578,10 +1576,11 @@ impl RuntimeActor {
                     turn.execution.settle_output_limit_recovery();
                 }
                 self.sync_model_output_recovery();
-                let suite_reply = self.state.turn.as_ref().is_some_and(|turn| {
-                    turn.model_finalization
-                        == Some(crate::surface::TextOnlyFinalizationReason::SuiteObservationReply)
-                });
+                let suite_reply = self
+                    .state
+                    .turn
+                    .as_ref()
+                    .is_some_and(|turn| turn.suite_reply_basis.is_some());
                 let tool_calls = if suite_reply && !tool_calls.is_empty() {
                     if content.trim().is_empty() {
                         self.emit_input_consumed().await;
@@ -2214,7 +2213,11 @@ impl RuntimeActor {
                     && let Some(usage) = usage.as_ref().filter(|usage| usage.covers_dispatch())
                 {
                     if !self
-                        .settle_model_round_usage(completion.operation.operation_id, usage)
+                        .settle_model_round_usage(
+                            completion.operation.operation_id,
+                            model_role,
+                            usage,
+                        )
                         .await
                     {
                         return;
@@ -2271,7 +2274,7 @@ impl RuntimeActor {
                     if let Err(error) = self
                         .record_model_usage(
                             completion.operation.operation_id,
-                            agent_contracts::ModelCallRole::Main,
+                            model_role,
                             &usage,
                             settled,
                         )
@@ -2386,7 +2389,7 @@ impl RuntimeActor {
                     && let Err(error) = self
                         .record_model_usage(
                             completion.operation.operation_id,
-                            agent_contracts::ModelCallRole::Main,
+                            model_role,
                             &usage,
                             true,
                         )

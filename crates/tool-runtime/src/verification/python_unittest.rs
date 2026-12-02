@@ -438,7 +438,8 @@ mod tests {
                 Some(agent_contracts::SuiteCounts {
                     collected,
                     executed,
-                    skipped
+                    skipped,
+                    ..Default::default()
                 }),
                 "{report}"
             );

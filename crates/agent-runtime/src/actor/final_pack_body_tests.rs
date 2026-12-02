@@ -155,6 +155,7 @@ fn closeout_reports_actual_suite_counts_without_advancing_incomplete_coverage() 
                 collected: 6,
                 executed: 6,
                 skipped: 0,
+                ..Default::default()
             }),
             true,
         ),
@@ -163,6 +164,7 @@ fn closeout_reports_actual_suite_counts_without_advancing_incomplete_coverage() 
                 collected: 6,
                 executed: 4,
                 skipped: 1,
+                ..Default::default()
             }),
             false,
         ),
@@ -171,6 +173,7 @@ fn closeout_reports_actual_suite_counts_without_advancing_incomplete_coverage() 
                 collected: 6,
                 executed: 5,
                 skipped: 1,
+                ..Default::default()
             }),
             false,
         ),
@@ -179,6 +182,7 @@ fn closeout_reports_actual_suite_counts_without_advancing_incomplete_coverage() 
                 collected: 0,
                 executed: 0,
                 skipped: 0,
+                ..Default::default()
             }),
             false,
         ),
@@ -228,6 +232,7 @@ fn compact_receipt_fits_budget_when_raw_output_does_not() {
             collected: 6,
             executed: 6,
             skipped: 0,
+            ..Default::default()
         }),
         reported: None,
     };

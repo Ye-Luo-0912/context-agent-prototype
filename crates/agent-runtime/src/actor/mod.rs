@@ -454,6 +454,9 @@ struct ActiveTurn {
     /// tool lifecycle GC. `None` only before the first round starts.
     tool_surface: Option<ToolSurfaceSnapshot>,
     model_finalization: Option<crate::surface::TextOnlyFinalizationReason>,
+    /// Immutable receipt identity used by the dispatched answer, independent
+    /// of why the round exposes no tools.
+    suite_reply_basis: Option<model::SuiteReplyBasis>,
     /// Where the turn is in its commit lifecycle (see `TurnState`).
     turn_state: TurnState,
     op: Option<InFlightOp>,
@@ -961,6 +964,7 @@ mod edit_attempt_tests {
             action_batch: None,
             tool_surface: None,
             model_finalization: None,
+            suite_reply_basis: None,
             turn_state: TurnState::Running,
             op: None,
             execution: ExecutionState::default(),
@@ -1278,6 +1282,9 @@ impl TurnCommitPhase {
 pub(crate) struct OperationCompletion {
     operation: OperationResult,
     kind: OpKind,
+    /// Dispatch role survives the active turn reaching its cancellation
+    /// barrier before the worker returns usage.
+    model_role: Option<agent_contracts::ModelCallRole>,
     malformed_model_tool_call: bool,
     /// A staged side effect the tool prepared but did not apply. The actor
     /// commits it only after the generation fence passes; a stale operation

@@ -244,7 +244,7 @@ mod tests {
                 purpose: None,
                 exited: true,
                 source_read_only: true,
-                source_digest: None,
+                source_digest: Some(digest),
                 source_scope: Default::default(),
                 source_changed: false,
                 source_unconfirmed: false,

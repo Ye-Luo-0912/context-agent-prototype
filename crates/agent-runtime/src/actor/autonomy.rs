@@ -388,7 +388,7 @@ fn closed_failed_dispatch(
                 }
             }
             RuntimeEvent::ModelUsed {
-                role: ModelCallRole::Main,
+                role: ModelCallRole::Main | ModelCallRole::EvidenceReview,
                 usage,
                 usage_identity,
                 ..
@@ -1318,71 +1318,92 @@ impl RuntimeActor {
         (task.anchor.validation_checks.len(), gaps)
     }
 
+    fn autonomous_admission_stop_reason(
+        &self,
+        current_decision_reserved: bool,
+    ) -> Option<AutonomousStopReason> {
+        if !self.autonomous_enabled() {
+            return None;
+        }
+        let now = now_ms();
+        let reason = match self
+            .state
+            .task_id
+            .and_then(|id| self.state.autonomous_budgets.get(&id))
+        {
+            None => Some(AutonomousStopReason::BudgetRecoveryRequired),
+            Some(budget) if now < budget.observed_at_ms || now >= budget.deadline_ms => {
+                Some(AutonomousStopReason::Deadline)
+            }
+            Some(budget)
+                if budget
+                    .decisions_used
+                    .saturating_sub(usize::from(current_decision_reserved))
+                    >= self.decision_round_limit() =>
+            {
+                Some(AutonomousStopReason::DecisionBudget)
+            }
+            Some(_) => None,
+        };
+        reason.or_else(|| {
+            self.services
+                .model_transport()
+                .cumulative_budget_feedback()
+                .map(|feedback| feedback.sanitized())
+                .filter(|feedback| {
+                    feedback.state == agent_contracts::CumulativeBudgetState::Current
+                })
+                .and_then(|feedback| feedback.snapshot)
+                .filter(|snapshot| snapshot.exhausted())
+                .map(|_| AutonomousStopReason::CumulativeBudget)
+        })
+    }
+
+    async fn stop_autonomous_without_answer(
+        &mut self,
+        reason: AutonomousStopReason,
+        message: String,
+    ) {
+        if self.record_autonomous_stop(reason, None).await.is_err() {
+            self.require_effect_recovery("autonomous stop audit could not be committed".into())
+                .await;
+            self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
+                .await;
+            return;
+        }
+        let class = if reason == AutonomousStopReason::BudgetRecoveryRequired {
+            RuntimeFailureClass::Runtime
+        } else {
+            RuntimeFailureClass::RunBudget
+        };
+        let _ = self
+            .core
+            .emit_event(RuntimeEvent::Failure {
+                class,
+                retryable: false,
+                message,
+            })
+            .await;
+        self.settle_failed_turn(class, false).await;
+    }
+
     /// Gate a new decision or recheck its reserved admission after preparation.
     /// A dispatch recheck credits only the current reservation for comparison
     /// with the decision limit. The stored debit is never refunded.
-    // Return the boxed future from this boundary: embedding its finalization
-    // states in ordinary model/command futures exceeds small Windows stacks
-    // even when the autonomous branch is disabled.
-    pub(super) fn stop_autonomous_admission_if_needed<'a>(
-        &'a mut self,
-        op_tx: &'a mpsc::Sender<OperationCompletion>,
+    // Box the failure boundary to keep it off the ordinary operation stack.
+    pub(super) fn stop_autonomous_admission_if_needed(
+        &mut self,
         current_decision_reserved: bool,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send + 'a>> {
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send + '_>> {
         Box::pin(async move {
-            if !self.autonomous_enabled() {
-                return false;
-            }
-            let now = now_ms();
-            let reason = match self
-                .state
-                .task_id
-                .and_then(|id| self.state.autonomous_budgets.get(&id))
-            {
-                None => Some(AutonomousStopReason::BudgetRecoveryRequired),
-                Some(b) if now < b.observed_at_ms || now >= b.deadline_ms => {
-                    Some(AutonomousStopReason::Deadline)
-                }
-                Some(b)
-                    if b.decisions_used
-                        .saturating_sub(usize::from(current_decision_reserved))
-                        >= self.decision_round_limit() =>
-                {
-                    Some(AutonomousStopReason::DecisionBudget)
-                }
-                Some(_) => None,
-            };
-            let reason = reason.or_else(|| {
-                self.services
-                    .model_transport()
-                    .cumulative_budget_feedback()
-                    .map(|feedback| feedback.sanitized())
-                    .filter(|feedback| {
-                        feedback.state == agent_contracts::CumulativeBudgetState::Current
-                    })
-                    .and_then(|feedback| feedback.snapshot)
-                    .filter(|snapshot| snapshot.exhausted())
-                    .map(|_| AutonomousStopReason::CumulativeBudget)
-            });
-            let Some(reason) = reason else {
+            let Some(reason) = self.autonomous_admission_stop_reason(current_decision_reserved)
+            else {
                 return false;
             };
-            if self.record_autonomous_stop(reason, None).await.is_err() {
-                self.require_effect_recovery("autonomous stop audit could not be committed".into())
-                    .await;
-                self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
-                    .await;
-            } else if reason == AutonomousStopReason::CumulativeBudget {
-                let _ = self.core.emit_event(RuntimeEvent::Failure {
-                    class: RuntimeFailureClass::RunBudget,
-                    retryable: false,
-                    message: "The cumulative model budget was exhausted before an answer could be delivered. The task remains open.".into(),
-                }).await;
-                self.settle_failed_turn(RuntimeFailureClass::RunBudget, false)
-                    .await;
-            } else {
-                self.finalize_turn(format!("Runtime stopped autonomous execution: {reason:?}. The task remains open; this is not acceptance or effect cleanup."),op_tx).await;
-            }
+            self.stop_autonomous_without_answer(
+                reason,
+                format!("Autonomous execution stopped before an answer could be delivered ({reason:?}). The task remains open."),
+            ).await;
             true
         })
     }
@@ -1996,15 +2017,22 @@ impl RuntimeActor {
             for (scope, digest) in sources {
                 turn.execution.revalidate_recipe_sources(scope, digest);
             }
-            if turn.model_finalization
-                == Some(crate::surface::TextOnlyFinalizationReason::SuiteObservationReply)
-            {
-                if self.requested_suite_observation().is_some() {
-                    if self
-                        .record_autonomous_stop(AutonomousStopReason::ModelReadyForReview, None)
-                        .await
-                        .is_err()
-                    {
+            let turn = self.state.turn.as_ref().expect("active final review");
+            if let Some(basis) = turn.suite_reply_basis.as_ref() {
+                if self.current_suite_reply_basis().as_ref() == Some(basis) {
+                    let reason = match turn.model_finalization {
+                        Some(
+                            crate::surface::TextOnlyFinalizationReason::DecisionBudgetExhausted,
+                        ) => AutonomousStopReason::DecisionBudget,
+                        Some(
+                            crate::surface::TextOnlyFinalizationReason::AuthorityGrantExhausted,
+                        ) => AutonomousStopReason::AuthorityBoundary,
+                        Some(
+                            crate::surface::TextOnlyFinalizationReason::CompletionRepairTerminal,
+                        ) => AutonomousStopReason::CompletionRepair,
+                        _ => AutonomousStopReason::ModelReadyForReview,
+                    };
+                    if self.record_autonomous_stop(reason, None).await.is_err() {
                         self.require_effect_recovery(
                             "suite observation reply audit could not be committed".into(),
                         )
@@ -2015,13 +2043,18 @@ impl RuntimeActor {
                     }
                     return false;
                 }
-                // Inputs can change while the model is generating its reply.
-                // Resume normal preparation, with tools available and no
-                // publication of the answer tied to the superseded receipt.
-                self.advance_turn(op_tx).await;
+                // The answer depends on a receipt that changed or could not
+                // be checked. Re-run only through ordinary authorized work.
+                if let Some(reason) = self.autonomous_admission_stop_reason(false) {
+                    self.stop_autonomous_without_answer(
+                        reason,
+                        "The answer's test receipt no longer applies to the current source. Recheck before reporting a current result.".into(),
+                    ).await;
+                } else {
+                    self.advance_turn(op_tx).await;
+                }
                 return true;
             }
-            let turn = self.state.turn.as_ref().expect("active final review");
             let scope = self.state.tasks.get(task_id).and_then(|task| {
                 let (directive, prior) = turn.verification_directives(task);
                 crate::task::project_task_verification(

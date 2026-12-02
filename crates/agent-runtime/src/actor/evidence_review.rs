@@ -275,7 +275,7 @@ impl RuntimeActor {
                 .await;
             return;
         }
-        if self.stop_autonomous_admission_if_needed(op_tx, true).await {
+        if self.stop_autonomous_admission_if_needed(true).await {
             return;
         }
         let cancel = CancellationToken::new();

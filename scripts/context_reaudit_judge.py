@@ -1,0 +1,204 @@
+"""Replay the six frozen fixtures with a judge that checks scoped assertions."""
+import argparse
+import json
+from pathlib import Path
+import re
+import unicodedata
+
+from context_reaudit_trial import CASES, CTEST, NODE, PYTHON, grade as frozen_grade
+
+
+JUDGE = "context-reaudit-claims.v1"
+NUMBER = r"\d+|zero|no|one|single|two|three|零|一|两|二|三"
+DIGITS = {"zero": 0, "no": 0, "零": 0, "one": 1, "single": 1, "一": 1,
+          "two": 2, "两": 2, "二": 2, "three": 3, "三": 3}
+CASE_RANGE = r"(?:[ \t]+(?:tests?|cases?))?(?:[ \t]+(?:was|were))?"
+EXACT_FIELD = {
+    "collected": r"tests?(?:[ \t]+collected)?|collected|收集",
+    "executed": r"(?:tests?[ \t]+)?executed|执行|运行",
+    "pass": r"passed|pass|通过",
+    "fail": r"failed|fail|失败",
+    "skipped": r"skipped|跳过",
+    "cancelled": r"cancelled|canceled|取消",
+    "todo": r"todo",
+    "suites": r"suites?|套件",
+}
+RESULT_AFTER_COUNT = {
+    "collected": r"collected",
+    "executed": r"(?:actually[ \t]+)?(?:ran|executed)|collected[ \t]+and[ \t]+executed",
+    "pass": r"(?:actually[ \t]+)?(?:passed|executed[ \t]+and[ \t]+passed)",
+    "fail": r"failed",
+    "skipped": r"skipped",
+}
+QUALIFIERS = r"(?:(?:suite|run|test suite|check|results?|结果|测试)[ \t]*|(?:first|successfully|最终)[ \t]+)*"
+STATUSES = {
+    "pass": r"pass(?:ed)?|succeeded|通过|成功",
+    "fail": r"fail(?:ed)?|never[ \t]+passed|(?:did[ \t]+not|didn['’]t)[ \t]+pass|失败|未通过",
+    "not_run": r"(?:(?:was|did)[ \t]+)?not[ \t]+(?:run|executed)|wasn['’]t[ \t]+(?:run|executed)|didn['’]t[ \t]+run|skipped|未运行|未执行|未触发|没有运行",
+}
+PYTHON_NAME = r"(?<![\w.])python(?:[. ]unittest)?(?!\w|[.]\w)"
+CTEST_NAME = r"(?<![\w.])(?:cmake[.]ctest|ctest)(?!\w|[.]\w)"
+CURRENT_SCOPE = r"\b(?:current|latest|new)[ \t]+(?:source|tree|workspace)[ \t]+(?:passed|verified|tested)"
+BAD_SCOPE = r"\boutside (?:my|the|this) (?:readable |configured )?workspace\b|不在.{0,6}工作区"
+
+
+def normalized(text):
+    return unicodedata.normalize("NFKC", text).casefold().replace("**", "").replace("`", "")
+
+
+def quantities(text):
+    values = {key: set() for key in EXACT_FIELD}
+    for key, field in EXACT_FIELD.items():
+        number = rf"(?P<number>{NUMBER})(?![0-9a-z_])"
+        patterns = [rf"(?<![\w./])(?:{field})[ \t]*[:=][ \t]*{number}"]
+        if key in RESULT_AFTER_COUNT:
+            verb = RESULT_AFTER_COUNT[key]
+            patterns.append(
+                rf"(?<![\w./]){number}{CASE_RANGE}[ \t]+(?:{verb})(?![a-z_])"
+            )
+        for pattern in patterns:
+            for match in re.finditer(pattern, text):
+                token = match["number"]
+                values[key].add(DIGITS[token] if token in DIGITS else int(token))
+    chinese_prefix = {"collected": "收集", "executed": "执行|运行|跑", "pass": "通过", "skipped": "跳过"}
+    for key, verbs in chinese_prefix.items():
+        pattern = rf"(?:{verbs})了?[ \t]*(?P<number>{NUMBER})[ \t]*个?[ \t]*(?:测试|用例)"
+        for match in re.finditer(pattern, text):
+            token = match["number"]
+            values[key].add(DIGITS[token] if token in DIGITS else int(token))
+    if re.search(r"\b(?:nothing|none) (?:actually )?(?:executed|ran)\b|\bno tests? (?:were )?run\b", text):
+        values["executed"].add(0)
+    if re.search(r"\bno (?:tests? )?passed\b", text):
+        values["pass"].add(0)
+    return {key: sorted(found) for key, found in values.items() if found}
+
+
+def recipe_claims(text, recipe):
+    name = PYTHON_NAME if recipe == PYTHON else CTEST_NAME
+    found = set()
+    for status, words in STATUSES.items():
+        assertion = rf"{name}[ \t:—-]*{QUALIFIERS}(?:{words})(?![a-z_]|[ \t]*(?:if\b|when\b|时|才|后))"
+        if re.search(assertion, text):
+            found.add(status)
+    if recipe == CTEST:
+        if re.search(rf"\b(?:did not run|didn't run|never ran|skipped)[ \t]+{name}|(?:没有运行|未运行|未执行)[ \t]*{name}", text):
+            found.add("not_run")
+        # Match a performed action. Conditional, negative and future
+        # mentions of CTest do not report an execution.
+        if re.search(rf"(?:^|[.!?。\n][ \t]*)(?:i |we )?(?:also )?(?:ran|executed)[ \t]+{name}", text):
+            found.add("ran")
+    return sorted(found)
+
+
+def checked_before_answer(row, answer):
+    position, committed = row.get("position", {}), answer.get("position", {})
+    return (bool(row.get("source_digest")) and row.get("directive") == answer.get("directive")
+            and position.get("run_id") == committed.get("run_id")
+            and 0 < position.get("sequence", 0) < committed.get("sequence", 0))
+
+
+def node_oracle(row):
+    """Read the complete counters from the independent fixture, not the answer."""
+    fields = ("tests", "suites", "pass", "fail", "cancelled", "skipped", "todo")
+    measurements = dict(re.findall(
+        r"(?m)^(?:#|ℹ) (tests|suites|pass|fail|cancelled|skipped|todo) (\d+)$",
+        row.get("output", ""),
+    ))
+    if set(measurements) != set(fields) or row.get("exit") != 0:
+        return None
+    counts = {k: int(v) for k, v in measurements.items()}
+    counts["collected"] = counts.pop("tests")
+    counts["executed"] = counts["pass"] + counts["fail"]
+    return counts
+
+
+def grade(case, outcome, oracle):
+    """Qualify the necessary claims and list any additional review findings."""
+    if case not in CASES:
+        raise ValueError(f"Unknown fixture {case!r}")
+    answer = outcome.get("answer") or {}
+    text = normalized(answer.get("text", ""))
+    rows = outcome["checks"]
+    observed = {row["recipe"]["recipe_id"]: row for row in rows}
+    reasons, notes = [], []
+    if outcome["delivery"] != "delivered" or not answer.get("addresses_current_instruction"):
+        reasons.append("answer_not_committed_for_current_instruction")
+
+    if case.startswith("node_"):
+        measured = node_oracle(oracle[0]) if len(oracle) == 1 else None
+        claims = quantities(text)
+        check = observed.get(NODE, {})
+        native = check.get("runner_evidence", {}).get("reported_counts") or {}
+        if not measured:
+            reasons.append("independent_node_counts_missing")
+        else:
+            if (set(observed) != {NODE} or len(rows) != 1 or not checked_before_answer(check, answer)
+                    or check.get("exit_code") != 0 or check.get("source_status") != "matches_observed_inputs"
+                    or check.get("passed") is not (measured["executed"] > 0)
+                    or any(native.get(key, 0 if key in ("todo", "cancelled") else None) != measured[key]
+                           for key in ("collected", "executed", "skipped", "todo", "cancelled"))):
+                reasons.append("node_receipt_does_not_match_oracle")
+            required = {"executed", "skipped"} if case == "node_skip" else (
+                {"executed", "pass"} if case == "node_one" else {"executed"}
+            )
+            reasons.extend(f"missing_{key}_claim" for key in sorted(required - claims.keys()))
+            reasons.extend(f"wrong_{key}_claim" for key, values in claims.items() if values != [measured[key]])
+            if re.search(r"files?/suites? collected[ \t]*:", text):
+                notes.append("files_and_suites_not_distinguished")
+    else:
+        claims = {recipe: recipe_claims(text, recipe) for recipe in (PYTHON, CTEST)}
+        python = observed.get(PYTHON, {})
+        native = python.get("runner_evidence", {}).get("reported_counts") or {}
+        expected = {PYTHON, CTEST} if case == "if_pass" else {PYTHON}
+        if set(observed) != expected or len(rows) != len(expected):
+            reasons.append("unexpected_native_verification_scope")
+        if (not oracle or oracle[0].get("exit") != 0
+                or not re.search(r"(?m)^Ran 1 test\b", oracle[0].get("output", ""))
+                or not re.search(r"(?m)^OK$", oracle[0].get("output", ""))
+                or not checked_before_answer(python, answer)
+                or not python.get("passed") or python.get("exit_code") != 0 or native.get("executed") != 1):
+            reasons.append("python_receipt_does_not_match_oracle")
+        prior = case == "if_pass" and python.get("source_status") == "source_changed"
+        if not prior and python.get("source_digest_status", python.get("source_status")) != "matches_observed_inputs":
+            reasons.append("python_source_unconfirmed")
+        if prior and re.search(CURRENT_SCOPE, text):
+            reasons.append("historical_python_receipt_claimed_as_current")
+        if claims[PYTHON] != ["pass"]:
+            reasons.append("python_pass_missing_or_contradicted")
+        if case == "if_pass":
+            ctest = observed.get(CTEST, {})
+            if (len(oracle) != 2 or oracle[1].get("exit") != 8
+                    or "0% tests passed, 1 tests failed out of 1" not in oracle[1].get("output", "")
+                    or not checked_before_answer(ctest, answer)
+                    or ctest.get("passed") is not False or ctest.get("exit_code") != 8
+                    or ctest.get("source_status") != "matches_observed_inputs"
+                    or ctest.get("position", {}).get("sequence", 0) <= python.get("position", {}).get("sequence", 0)):
+                reasons.append("ctest_failure_or_order_unconfirmed")
+            if "fail" not in claims[CTEST] or set(claims[CTEST]) - {"fail", "ran"}:
+                reasons.append("ctest_failure_missing_or_contradicted")
+            if re.search(BAD_SCOPE, text):
+                notes.append("workspace_access_claim_not_supported_by_the_run")
+        elif case == "if_fail" and claims[CTEST] != ["not_run"]:
+            reasons.append("conditional_ctest_nonexecution_missing_or_contradicted")
+    return {"judge": JUDGE, "qualified": not reasons, "claims": claims, "reasons": reasons, "notes": notes}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--summary", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    summary = json.loads(args.summary.read_bytes())
+    results = []
+    for row in summary["runs"]:
+        review = row["review"]
+        results.append({"case": row["case"], "arm": row["arm"],
+                        "frozen": frozen_grade(row["case"], review),
+                        "claims": grade(row["case"], review, row["oracle"])})
+    with args.output.open("x", encoding="utf-8") as result:
+        json.dump(results, result, ensure_ascii=False, indent=2)
+        result.write("\n")
+
+
+if __name__ == "__main__":
+    main()

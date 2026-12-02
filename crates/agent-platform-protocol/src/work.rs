@@ -3835,6 +3835,7 @@ mod tests {
                     collected: 1,
                     executed: 0,
                     skipped: 1,
+                    ..Default::default()
                 }),
             }],
         };

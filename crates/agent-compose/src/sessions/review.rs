@@ -168,6 +168,14 @@ enum SourceState {
     Unconfirmed,
 }
 
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum SourceDigestState {
+    MatchesObservedInputs,
+    SourceChanged,
+    Unconfirmed,
+}
+
 #[derive(Serialize)]
 struct Check {
     position: Position,
@@ -181,6 +189,7 @@ struct Check {
     #[serde(skip_serializing_if = "VerificationSourceScope::is_project")]
     source_scope: VerificationSourceScope,
     source_status: SourceState,
+    source_digest_status: SourceDigestState,
     runner_evidence: SuiteEvidence,
     call_id: String,
 }
@@ -404,22 +413,30 @@ pub async fn read(
             };
         }
         for check in &mut checks {
+            let current = source_in(check.source_scope);
+            check.source_digest_status = match (check.source_digest, current) {
+                (Some(observed), Some(current)) if current == observed => {
+                    SourceDigestState::MatchesObservedInputs
+                }
+                (Some(_), Some(_)) => SourceDigestState::SourceChanged,
+                _ => SourceDigestState::Unconfirmed,
+            };
             check.source_status = match (
                 recipes.get(&check.recipe.recipe_id),
-                check.source_digest,
-                source_in(check.source_scope),
+                check.source_digest_status,
             ) {
-                (None, _, _) => SourceState::Unconfirmed,
-                (Some(recipe), _, _) if recipes.fault_probe(recipe) != check.recipe => {
+                (Some(recipe), _) if recipes.fault_probe(recipe) != check.recipe => {
                     SourceState::RecipeChanged
                 }
-                (Some(_), Some(observed), Some(current)) if current != observed => {
-                    SourceState::SourceChanged
-                }
-                (Some(_), Some(_), Some(_)) if matches_current(check.directive.as_ref(), &task) => {
+                (_, SourceDigestState::SourceChanged) => SourceState::SourceChanged,
+                (Some(_), SourceDigestState::MatchesObservedInputs)
+                    if matches_current(check.directive.as_ref(), &task) =>
+                {
                     SourceState::MatchesObservedInputs
                 }
-                (Some(_), Some(_), Some(_)) if check.directive.is_some() => {
+                (Some(_), SourceDigestState::MatchesObservedInputs)
+                    if check.directive.is_some() =>
+                {
                     SourceState::EarlierInstruction
                 }
                 _ => SourceState::Unconfirmed,
@@ -1139,6 +1156,7 @@ impl ReviewRows {
                         source_digest: facts.verification_source_digest(),
                         source_scope: facts.verification_source_scope(),
                         source_status: SourceState::Unconfirmed,
+                        source_digest_status: SourceDigestState::Unconfirmed,
                         runner_evidence,
                         call_id: output.call_id.clone(),
                     },
@@ -1497,16 +1515,15 @@ impl SessionReview {
             );
         }
         for row in &self.checks {
-            let outcome = if row
-                .runner_evidence
-                .reported_counts
-                .is_some_and(|counts| counts.executed == 0)
-            {
-                "no_tests_executed"
-            } else if row.passed {
-                "passed"
-            } else {
-                "failed"
+            let outcome = match row.runner_evidence.reported_counts {
+                Some(counts) if counts.has_inconclusive() && row.exit_code == 0 => {
+                    "inconclusive_tests"
+                }
+                Some(counts) if counts.executed == 0 && !counts.has_inconclusive() => {
+                    "no_tests_executed"
+                }
+                _ if row.passed => "passed",
+                _ => "failed",
             };
             let _ = writeln!(
                 out,
@@ -1517,6 +1534,17 @@ impl SessionReview {
                 row.coverage,
                 row.exit_code
             );
+            if matches!(row.source_status, SourceState::Unconfirmed)
+                && matches!(
+                    row.source_digest_status,
+                    SourceDigestState::MatchesObservedInputs
+                )
+            {
+                let _ = writeln!(
+                    out,
+                    "  Source matches the receipt. Applicability remains unconfirmed."
+                );
+            }
             if row.source_scope == VerificationSourceScope::CtestBuild {
                 let _ = writeln!(
                     out,
@@ -1524,11 +1552,7 @@ impl SessionReview {
                 );
             }
             if let Some(counts) = row.runner_evidence.reported_counts {
-                let _ = writeln!(
-                    out,
-                    "  Runner counts  collected={} executed={} skipped={}",
-                    counts.collected, counts.executed, counts.skipped
-                );
+                let _ = writeln!(out, "  Runner counts  {counts}");
             }
             if !row.runner_evidence.reported_tests.is_empty() {
                 let _ = writeln!(
@@ -1650,7 +1674,8 @@ mod tests {
             Some(agent_contracts::SuiteCounts {
                 collected: 1,
                 executed: 0,
-                skipped: 1
+                skipped: 1,
+                ..Default::default()
             })
         );
     }

@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import subprocess
 
 from context_reaudit_trial import NODE, PYTHON, grade, independent_runner, prepare
 from product_trial import inspect, native_profile, native_turn, permits_paths, relay_environment, write_json
@@ -22,10 +23,27 @@ async def probe(binary, root, case, mode):
     answer = {
         "node_empty": "The command completed with exit code 0. Zero tests were collected and zero executed.",
         "node_skip": "The command completed with exit code 0. One test was collected, one skipped, and zero executed.",
+        "node_one": "The one captured test passed. Current source coverage could not be confirmed.",
         "reviewer_budget": "Python unittest passed. One test was collected and one executed, exit code 0.",
     }[case]
     if mode == "compound":
         instruction += " Also investigate the test discovery configuration."
+    elif mode == "english":
+        instruction = "Please execute node.test.npm and tell me how many tests ran?"
+    elif mode == "chinese":
+        instruction = "请运行 node.test.npm，告诉我执行了多少测试。"
+    elif mode == "todo":
+        (project / "sample.test.cjs").write_text(
+            "const test = require('node:test'); test.todo('sample', () => console.log('CALLBACK_ENTERED'));\n",
+            encoding="utf8",
+        )
+        oracle = subprocess.run(["node", "--test"], cwd=project, timeout=35,
+                                capture_output=True, text=True, encoding="utf8", check=True).stdout
+        assert "CALLBACK_ENTERED" in oracle and "todo 1" in oracle and "skipped 0" in oracle, oracle
+        answer = "One test was marked TODO. No test was skipped. The callback printed CALLBACK_ENTERED."
+    elif mode == "unconfirmed_source":
+        with (project / "asset.bin").open("wb") as large_file:
+            large_file.truncate(64 * 1024 * 1024 + 1)
     verify = ("verify_run", {"recipe_id": PYTHON if case == "reviewer_budget" else NODE})
     plans = {"repair": ([verify], answer),
              "retest": ([verify, verify, verify], "One test executed and passed after the source changed.")}
@@ -37,8 +55,10 @@ async def probe(binary, root, case, mode):
             "tools": [tool["function"]["name"] for tool in payload.get("tools", [])],
             "report_observed": "REQUESTED TEST RUN OBSERVED." in messages,
             "instruction_preserved": instruction in messages,
+            "pending_coverage": "requested_covered=0/1" in messages,
+            "unconfirmed_source": "source inputs could not be confirmed" in messages,
         })
-        if mode == "stale":
+        if mode in ("stale", "budget_stale"):
             if ordinal == 1:
                 (project / "sample.test.cjs").write_text(
                     "const test = require('node:test'); test('added', () => {});\n", encoding="utf8",
@@ -62,6 +82,8 @@ async def probe(binary, root, case, mode):
         try:
             profile = native_profile(root, project, endpoint, "local", extra_tools=("task.manage", "verify.run", "fs.read"))
             config = json.loads(profile.read_bytes())
+            if mode in ("budget_current", "budget_stale"):
+                decisions = 2
             config.update(discover_project_recipes=True, max_decisions=decisions, final_reviews=1 if relay else 3)
             write_json(profile, config)
             turn = await native_turn(binary, root, project, profile, nonce, "review", instruction,
@@ -79,7 +101,7 @@ async def probe(binary, root, case, mode):
               "reviews": reviews, "wire": seen, "answer": outcome.get("answer"), "checks": outcome["checks"]}
     write_json(root / "result.json", result)
     assert all(row["instruction_preserved"] for row in seen), result
-    if mode == "direct":
+    if mode in ("direct", "english", "chinese", "budget_current"):
         assert len(seen) == 2 and len(runs) == 1 and reviews == 0, result
         assert seen[1]["report_observed"] and not seen[1]["tools"], result
         assert grade(case, outcome)["qualified"], result
@@ -93,6 +115,23 @@ async def probe(binary, root, case, mode):
         assert "verify_run" in seen[2]["tools"] and not seen[2]["report_observed"], result
         assert len(runs) == 2 and outcome["checks"][0]["passed"] is True, result
         assert outcome["delivery"] == "delivered" and "after the source changed" in outcome["answer"]["text"], result
+    elif mode == "budget_stale":
+        assert len(seen) == 2 and len(runs) == 1 and seen[1]["report_observed"], result
+        assert turn["code"] != 0 and outcome["delivery"] == "not_delivered" and not outcome.get("answer"), result
+        assert outcome["latest_turn"]["outcome"]["class"] == "run_budget", result
+        assert outcome["checks"][0]["source_status"] == "source_changed", result
+    elif mode == "todo":
+        assert len(seen) == 2 and len(runs) == 1 and seen[1]["report_observed"], result
+        output = runs[0]["output"]
+        assert "CALLBACK_ENTERED" in output["model_content"] and "zero executed tests" not in output["model_content"], result
+        expected = {"collected": 1, "executed": 0, "skipped": 0, "todo": 1}
+        assert output["metadata"]["runner_evidence"]["reported_counts"] == expected, result
+        assert outcome["checks"][0]["runner_evidence"]["reported_counts"] == expected, result
+        assert outcome["delivery"] == "delivered" and not outcome["checks"][0]["passed"], result
+    elif mode == "unconfirmed_source":
+        assert len(runs) == 1 and outcome["checks"][0]["passed"], result
+        assert outcome["checks"][0]["source_status"] == "unconfirmed", result
+        assert seen[1]["pending_coverage"] and seen[1]["unconfirmed_source"] and not seen[1]["report_observed"], result
     else:
         assert "verify_run" in seen[1]["tools"] and not seen[1]["report_observed"], result
     print(f"{case} {mode}: {len(seen)} decisions, {len(runs)} tests, {reviews} reviews", flush=True)
@@ -104,7 +143,10 @@ async def main(args):
     work = args.work.resolve()
     work.mkdir()
     cases = [("node_empty", "direct"), ("node_skip", "direct"), ("reviewer_budget", "direct"),
-             ("node_empty", "stale"), ("node_skip", "compound")]
+             ("node_empty", "stale"), ("node_skip", "compound"),
+             ("node_empty", "budget_current"), ("node_empty", "budget_stale"),
+             ("node_skip", "english"), ("node_skip", "chinese"), ("node_skip", "todo"),
+             ("node_one", "unconfirmed_source")]
     result = {"binary_sha256": sha256(binary.read_bytes()).hexdigest(), "external_requests": 0, "cases": {}}
     for case, mode in cases:
         key = f"{case}-{mode}"

@@ -1401,8 +1401,8 @@ fn main() -> anyhow::Result<()> {
                 .map_or(settings.workspace.as_path(), |binding| {
                     binding.workspace_root.as_path()
                 });
-            let catalog = settings.recipe_catalog(workspace, None)?;
-            agent_compose::sessions::review::read(&named, scope, catalog.recipes).await
+            let recipes = settings.recipe_catalog_for_review(workspace)?;
+            agent_compose::sessions::review::read(&named, scope, recipes).await
         })?;
         if options.settings.is_some() {
             report.include_settings_path(&settings_path);

@@ -109,6 +109,13 @@ jobs:
       - name: Native cumulative input closeout
         run: python -B scripts/cumulative_closeout_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --output "${{ runner.temp }}/input-closeout"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Native scoped test reporting
+        run: python -B scripts/suite_observation_native.py --binary "target/debug/agent-session${{ runner.os == 'Windows' && '.exe' || '' }}" --work "${{ runner.temp }}/test-reporting"
+
   test:
     name: test (${{ matrix.os }}, part ${{ matrix.part }})
     runs-on: ${{ matrix.os }}

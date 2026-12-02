@@ -3767,6 +3767,9 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
             ToolExecutionFacts::empty()
                 .with_mutation_bound(false)
                 .with_observation_window(10, 11)
+                .with_verification_source_digest(Some(ContentDigest::sha256_bytes(
+                    b"checked source",
+                )))
                 .with_process_outcome(ExecutionProcessOutcome {
                     state: ExecutionProcessState::Exited,
                     success: Some(false),

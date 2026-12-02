@@ -419,7 +419,7 @@ impl RuntimeActor {
                 _ = cancel.cancelled() => {}
                 _ = op_tx.send(OperationCompletion {
                     operation: OperationResult {run_id,turn_id,task_id,scope_id,operation_id,generation,outcome:OperationOutcome::Completed},
-                    kind: OpKind::Revalidate, malformed_model_tool_call: false,
+                    kind: OpKind::Revalidate, model_role: None, malformed_model_tool_call: false,
                     effect:None, lease:None, effect_id:None,
                     argument_digest:None, attribution:None, verification_call:None,
                     tool_identity:None, value_completion_pending:false, recovery_required:None,

@@ -381,6 +381,39 @@ impl Settings {
         workspace: &Path,
         python_override: Option<&str>,
     ) -> anyhow::Result<RecipeCatalog> {
+        self.resolve_recipe_catalog(|| {
+            VerificationRecipes::discover_for_profile(
+                workspace,
+                python_override.or_else(|| {
+                    self.environment
+                        .get(tool_runtime::PYTHON_EXECUTABLE_ENV)
+                        .map(String::as_str)
+                }),
+            )
+        })
+    }
+
+    pub fn recipe_catalog_for_review(
+        &self,
+        workspace: &Path,
+    ) -> anyhow::Result<VerificationRecipes> {
+        Ok(self
+            .resolve_recipe_catalog(|| {
+                Ok((
+                    VerificationRecipes::discover_without_processes(workspace)?,
+                    Vec::new(),
+                ))
+            })?
+            .recipes)
+    }
+
+    fn resolve_recipe_catalog(
+        &self,
+        discover: impl FnOnce() -> Result<
+            (VerificationRecipes, Vec<&'static str>),
+            tool_runtime::VerificationDiscoveryError,
+        >,
+    ) -> anyhow::Result<RecipeCatalog> {
         let pinned = self.recipe_table()?;
         let mut discovery = RecipeDiscovery::default();
         if self.discover_project_recipes != Some(true) || self.has_exec_grants() {
@@ -395,14 +428,7 @@ impl Settings {
             });
         }
         discovery.enabled = true;
-        let (available, issues) = VerificationRecipes::discover_for_profile(
-            workspace,
-            python_override.or_else(|| {
-                self.environment
-                    .get(tool_runtime::PYTHON_EXECUTABLE_ENV)
-                    .map(String::as_str)
-            }),
-        )?;
+        let (available, issues) = discover()?;
         discovery.issues = issues;
         let mut merged = pinned.as_slice().to_vec();
         for recipe in available.as_slice() {

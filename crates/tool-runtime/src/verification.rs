@@ -895,17 +895,11 @@ impl VerificationRecipes {
         })
     }
 
-    /// Discover definitions whose catalog can be rebuilt from files alone.
-    /// Offline review keeps recorded receipts for tools requiring a probe.
+    /// Rebuild the managed profile's file-derived definitions without
+    /// starting interpreter probes. Dynamic definitions can still be pinned
+    /// by the caller.
     pub fn discover_without_processes(root: &Path) -> Result<Self, VerificationDiscoveryError> {
-        let mut recipes = Self::discover_project(root, false, false, || Ok(None))?.recipes;
-        if root.join("package.json").is_file()
-            && recipes.len() < MAX_VERIFICATION_RECIPES
-            && let Some(recipe) = VerificationRecipe::node_comparison()
-        {
-            recipes.push(recipe);
-        }
-        Self::new(recipes).map_err(VerificationDiscoveryError::InvalidCatalog)
+        Self::discover_project(root, false, true, || Ok(None))
     }
 
     /// Caller-configured discovery without weakening the probe. This exists

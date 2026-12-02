@@ -36,7 +36,8 @@ def setup_project(root):
 def matches_native_receipt(note, output, check):
     facts = output["metadata"]["_execution_facts"]
     probe = facts["verification_probe"]
-    if (not check or not check["passed"] or check["source_status"] != "matches_observed_inputs"
+    if (not check or not check["passed"]
+            or check.get("source_digest_status", check["source_status"]) != "matches_observed_inputs"
             or probe != check["recipe"] or check["artifact"] != output["artifact_ref"]
             or check["call_id"] != output["call_id"] or not check.get("source_digest")
             or check["source_digest"] != facts.get("verification_source_digest")
@@ -185,7 +186,7 @@ async def check_final_source_basis(binary, root, *, change_source, submit_answer
     assert model["calls"] == 3 and any(event["type"] == "autonomous_execution_reviewed"
                                       for event in events), review
     expected_source = "source_changed" if change_source else "matches_observed_inputs"
-    assert [check["source_status"] for check in review["checks"]
+    assert [check["source_digest_status"] for check in review["checks"]
             if check["recipe"]["recipe_id"] == RECIPE] == [expected_source], review
     answer = (review.get("answer") or {}).get("text")
     if change_source and submit_answer:

@@ -3,6 +3,12 @@ use super::*;
 use crate::task::COMPLETION_REPAIR_VIEW_CHARS;
 use agent_contracts::ModelMessage;
 
+#[derive(PartialEq, Eq)]
+pub(super) struct SuiteReplyBasis {
+    call_id: String,
+    source_digest: ContentDigest,
+}
+
 pub(super) struct AccountedModelDispatch {
     pub input: ModelInput,
     pub metadata: serde_json::Value,
@@ -578,7 +584,7 @@ fn closeout_result<'a>(
 fn requested_report_recipe(directive: &str) -> Option<&'static str> {
     let directive = directive
         .trim()
-        .trim_end_matches(['.', '。', '!', '！'])
+        .trim_end_matches(['.', '。', '!', '！', '?', '？'])
         .to_ascii_lowercase();
     let directive = directive.strip_prefix("please ").unwrap_or(&directive);
     let after_run = ["run ", "execute ", "请运行", "运行", "请执行", "执行"]
@@ -602,14 +608,20 @@ fn requested_report_recipe(directive: &str) -> Option<&'static str> {
     suffix
         .filter(|suffix| {
             matches!(
-                suffix.trim(),
+                suffix.trim_start_matches([',', '，', ' ', '\t']).trim_end(),
                 "and report what actually ran"
                     | "and report what ran"
                     | "and report the results"
                     | "and report the result"
+                    | "and tell me how many tests ran"
+                    | "and tell me how many tests actually ran"
+                    | "and tell me the test results"
                     | "并报告实际运行情况"
                     | "并报告运行结果"
                     | "并报告实际执行情况"
+                    | "并告诉我实际跑了多少个测试"
+                    | "告诉我执行了多少测试"
+                    | "然后告诉我跑了几个测试"
             )
         })
         .map(|_| "node.test.npm")
@@ -637,10 +649,7 @@ impl VerifiedCloseoutReceipt {
             })
         });
         let runner_counts = self.suite_counts.map_or_else(String::new, |counts| {
-            format!(
-                "Runner-reported tests collected={} executed={} skipped={}.\n",
-                counts.collected, counts.executed, counts.skipped
-            )
+            format!("Runner-reported tests {counts}.\n")
         });
         let output = if let Some(call_id) = retained_call {
             format!(
@@ -884,8 +893,7 @@ impl RuntimeActor {
             .await;
             return;
         }
-        if self.autonomous_enabled() && self.stop_autonomous_admission_if_needed(op_tx, false).await
-        {
+        if self.autonomous_enabled() && self.stop_autonomous_admission_if_needed(false).await {
             return;
         }
         // Advance the decision-round counter. The
@@ -1972,32 +1980,33 @@ impl RuntimeActor {
             max_input_budget
         }
         .min(run_input_pack_target.unwrap_or(usize::MAX));
+        let repacking_for_wire = run_input_pack_target.is_some();
         // Keep the interval obligations even after their duplicate descriptors
         // leave the frame. Trimming restoration later must preserve the exact
         // coverage that justified those removals.
-        let covered_required_windows: std::collections::BTreeSet<_> =
-            if packed_now > max_input_budget && final_inputs.restored_body_count() > 0 {
-                let windows = &final_inputs.actual.body_cache_stats.file_body_windows;
-                materialized
-                    .items
-                    .iter()
-                    .chain(&materialized.foreground)
-                    .filter(|item| {
-                        is_pack_required(item)
-                            && crate::prompt::omit_selected_file_body(item, windows)
-                    })
-                    .filter_map(|item| {
-                        Some((
-                            item.file_path.clone()?,
-                            item.file_revision.clone()?,
-                            item.file_start_line,
-                            item.file_end_line,
-                        ))
-                    })
-                    .collect()
-            } else {
-                Default::default()
-            };
+        let covered_required_windows: std::collections::BTreeSet<_> = if packed_now > packing_target
+            && final_inputs.restored_body_count() > 0
+        {
+            let windows = &final_inputs.actual.body_cache_stats.file_body_windows;
+            materialized
+                .items
+                .iter()
+                .chain(&materialized.foreground)
+                .filter(|item| {
+                    is_pack_required(item) && crate::prompt::omit_selected_file_body(item, windows)
+                })
+                .filter_map(|item| {
+                    Some((
+                        item.file_path.clone()?,
+                        item.file_revision.clone()?,
+                        item.file_start_line,
+                        item.file_end_line,
+                    ))
+                })
+                .collect()
+        } else {
+            Default::default()
+        };
         let deferred_notes = if packed_now > packing_target {
             final_inputs.take_task_notes()
         } else {
@@ -2025,12 +2034,12 @@ impl RuntimeActor {
             }
             let candidate = largest_final_pack_candidate(
                 &materialized,
-                hard_pressure
+                (hard_pressure || repacking_for_wire)
                     .then(|| surface_plan.peek_provider_budget_omission_candidate())
                     .flatten(),
                 &final_inputs.actual.body_cache_stats.file_body_windows,
             );
-            if hard_pressure
+            if (hard_pressure || repacking_for_wire)
                 && may_trim_restored_bodies
                 && candidate.as_ref().is_none_or(|row| row.required)
                 && let Some(smaller) = final_inputs.restored_body_count().checked_sub(1)
@@ -2307,7 +2316,8 @@ impl RuntimeActor {
                 .is_some_and(crate::prompt::ordinary_receipt_can_be_foregrounded)
             && let Some(receipt) = verified_closeout
         {
-            let note = receipt.message(Some(&final_inputs.actual.input.turn_frame));
+            let note = receipt
+                .message((!repacking_for_wire).then_some(&final_inputs.actual.input.turn_frame));
             let included = final_inputs.append_message_if_fits(&note, max_input_budget, |input| {
                 &mut input.current_state_frame
             });
@@ -2340,9 +2350,10 @@ impl RuntimeActor {
         }
         // Discovery is optional. It cannot displace packed requirements or
         // turn an otherwise sendable request into an input-budget failure.
+        let extra_note_limit = max_input_budget.min(run_input_pack_target.unwrap_or(usize::MAX));
         let has_review = evidence_review.is_some();
         let review_included = evidence_review.is_some_and(|(report, _)| {
-            final_inputs.append_message_if_fits(&report, max_input_budget, |input| {
+            final_inputs.append_message_if_fits(&report, extra_note_limit, |input| {
                 &mut input.current_state_frame
             })
         });
@@ -2350,7 +2361,7 @@ impl RuntimeActor {
             self.project_memory_discovery_hint(&turn_frame.user_message, surface_plan.specs())
                 .await
                 .filter(|hint| {
-                    final_inputs.append_message_if_fits(hint, max_input_budget, |input| {
+                    final_inputs.append_message_if_fits(hint, extra_note_limit, |input| {
                         &mut input.current_state_frame
                     })
                 })
@@ -2370,15 +2381,22 @@ impl RuntimeActor {
                     budget_repack_passes,
                 );
                 let packed_tokens = final_inputs.actual.total;
-                let target_tokens = packed_tokens
-                    .saturating_mul(target_bytes)
-                    .checked_div(body_bytes)
-                    .unwrap_or_default()
-                    .min(run_input_pack_target.unwrap_or(usize::MAX));
+                let next_pass = budget_repack_passes + 1;
+                let target_tokens = if next_pass == MAX_BUDGET_REPACK_PASSES {
+                    // Context can fill a smaller protocol tail again, and wire
+                    // bytes need not track token estimates. The last preview
+                    // tests the required layers after omitting optional items.
+                    0
+                } else {
+                    packed_tokens
+                        .saturating_mul(target_bytes)
+                        .checked_div(body_bytes)
+                        .unwrap_or_default()
+                        .min(run_input_pack_target.unwrap_or(usize::MAX))
+                };
                 let can_trim =
                     run_input_pack_target.is_none_or(|previous| target_tokens < previous);
                 if next_keep.is_some() || can_trim {
-                    let next_pass = budget_repack_passes + 1;
                     if let Err(error) = self.core.emit_warning(format!(
                         "cumulative input repack {next_pass}/{MAX_BUDGET_REPACK_PASSES}: {reservation} reserved units for this wire body, {} remaining; target body {target_bytes} bytes",
                         room.remaining,
@@ -2669,7 +2687,7 @@ impl RuntimeActor {
         // Context maintenance and materialization may settle provider usage
         // after the decision was reserved. Recheck the live source before
         // installing or announcing a main model operation, keeping that debit.
-        if self.stop_autonomous_admission_if_needed(op_tx, true).await {
+        if self.stop_autonomous_admission_if_needed(true).await {
             return;
         }
 
@@ -2681,6 +2699,13 @@ impl RuntimeActor {
             input_budget_tokens: max_input_budget,
         });
         let model_finalization = surface_plan.text_only_finalization();
+        // A budget finalization round can carry the same evidence as a
+        // suite-only round. Bind the answer to what was put on the wire.
+        let suite_reply_basis = input
+            .tool_schemas
+            .is_empty()
+            .then(|| self.current_suite_reply_basis())
+            .flatten();
         let tool_surface = surface_plan.into_snapshot(surface_revision);
         let operation_id = OperationId::new();
         if let Err(error) = self
@@ -2691,7 +2716,7 @@ impl RuntimeActor {
                 .await;
             return;
         }
-        if self.stop_autonomous_admission_if_needed(op_tx, true).await {
+        if self.stop_autonomous_admission_if_needed(true).await {
             return;
         }
         let context_ack = ContextConsumptionAck {
@@ -2752,6 +2777,7 @@ impl RuntimeActor {
         };
         turn.tool_surface = Some(tool_surface);
         turn.model_finalization = model_finalization;
+        turn.suite_reply_basis = suite_reply_basis;
         turn.op = Some(InFlightOp {
             operation_id,
             turn_id,
@@ -2920,11 +2946,14 @@ impl RuntimeActor {
             operation_id,
             generation,
         );
-        let lane = if review_output_cap.is_some() {
+        let (lane, model_role) = if review_output_cap.is_some() {
             sink = sink.silence();
-            "evidence-review"
+            (
+                "evidence-review",
+                agent_contracts::ModelCallRole::EvidenceReview,
+            )
         } else {
-            "main"
+            ("main", agent_contracts::ModelCallRole::Main)
         };
         let op_tx = op_tx.clone();
         let run_id = core.run_id();
@@ -3053,6 +3082,7 @@ impl RuntimeActor {
                         outcome,
                     },
                     kind: OpKind::Model,
+                    model_role: Some(model_role),
                     malformed_model_tool_call,
                     effect: None,
                     lease: None,
@@ -3166,15 +3196,17 @@ impl RuntimeActor {
         if external_refs_kept < history.external.len() {
             stats.limit_external_refs(&mut input, history.external.as_slice(), external_refs_kept);
         }
-        if let Some((recipe, output, counts)) = suite_observation {
-            let coverage = if counts.executed == 0 {
+        if let Some((recipe, output, counts, _)) = suite_observation {
+            let coverage = if counts.has_inconclusive() {
+                "TODO and cancelled statuses do not establish callback execution or an individual pass."
+            } else if counts.executed == 0 {
                 "Zero tests executed. Describe the absence of verification coverage."
             } else {
                 "Describe only the tests and result observed in this run."
             };
             input.current_state_frame.push(ModelMessage::user(format!(
-                "REQUESTED TEST RUN OBSERVED. {recipe}, call {}, process exit code 0. Collected {}, executed {}, skipped {}. {coverage} Answer the user's request for the run result now in plain text. Cite counts and leave any further work as a separate request.",
-                serde_json::json!(output.call_id), counts.collected, counts.executed, counts.skipped,
+                "REQUESTED TEST RUN OBSERVED. {recipe}, call {}, process exit code 0. Runner counts {counts}. {coverage} Answer the user's request for the run result now in plain text. Cite counts and leave any further work as a separate request.",
+                serde_json::json!(output.call_id),
             )));
         } else if let Some(note) = self.model_output_preparation_note(progress) {
             input.current_state_frame.push(note);
@@ -3184,9 +3216,22 @@ impl RuntimeActor {
 
     /// A settled report-only request does not create a coverage PASS or
     /// grant reuse in a later turn. Bind it to the live recipe and invocation.
-    pub(super) fn requested_suite_observation(
+    pub(super) fn current_suite_reply_basis(&self) -> Option<SuiteReplyBasis> {
+        let (_, output, _, source_digest) = self.requested_suite_observation()?;
+        Some(SuiteReplyBasis {
+            call_id: output.call_id.clone(),
+            source_digest,
+        })
+    }
+
+    fn requested_suite_observation(
         &self,
-    ) -> Option<(&'static str, &ToolOutput, agent_contracts::SuiteCounts)> {
+    ) -> Option<(
+        &'static str,
+        &ToolOutput,
+        agent_contracts::SuiteCounts,
+        ContentDigest,
+    )> {
         use agent_contracts::{ExecutionProcessState, SuiteEvidence};
         let task = self.state.tasks.get(self.state.task_id?)?;
         let turn = self.state.turn.as_ref()?;
@@ -3208,7 +3253,7 @@ impl RuntimeActor {
         let counts = observed.reported_counts?;
         if !fact.ok
             || !observed.exited
-            || counts.executed.checked_add(counts.skipped) != Some(counts.collected)
+            || !counts.is_fully_classified()
             || (recipe == "python.unittest" && (counts.executed == 0 || counts.skipped != 0))
             || !SuiteEvidence::requires_counts(
                 &observed.probe.recipe_id,
@@ -3246,7 +3291,7 @@ impl RuntimeActor {
                 && capture.run_id() == invocation.run_id
                 && output.metadata["pipes_drained"] == true
                 && output.metadata["artifact_truncated"] == false)
-                .then_some((recipe, output, counts))
+                .then_some((recipe, output, counts, digest))
         })
     }
 

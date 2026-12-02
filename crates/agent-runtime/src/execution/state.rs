@@ -719,6 +719,10 @@ pub(crate) struct VerificationRecipeObservation {
 }
 
 impl VerificationRecipeObservation {
+    fn source_inputs_unconfirmed(&self) -> bool {
+        self.source_unconfirmed || self.source_digest.is_none()
+    }
+
     fn is_valid(&self) -> bool {
         self.probe.is_valid()
             && self.purpose.as_ref().is_none_or(|purpose| {
@@ -774,16 +778,20 @@ impl VerificationFact {
                 .recipe_provenance
                 .as_ref()
                 .and_then(|recipe| recipe.coverage_domain.clone()),
-            state: if !current && row.source_unconfirmed && !row.source_changed {
+            state: if !current && row.source_inputs_unconfirmed() && !row.source_changed {
                 VerificationProgressState::Pending
             } else if !current {
                 VerificationProgressState::Stale
             } else if !row.exited
                 || (self.ok
-                    && row.reported_counts.is_none()
-                    && agent_contracts::SuiteEvidence::requires_counts(
-                        &row.probe.recipe_id,
-                        &row.probe.recipe_revision,
+                    && row.reported_counts.map_or_else(
+                        || {
+                            agent_contracts::SuiteEvidence::requires_counts(
+                                &row.probe.recipe_id,
+                                &row.probe.recipe_revision,
+                            )
+                        },
+                        agent_contracts::SuiteCounts::has_inconclusive,
                     ))
             {
                 VerificationProgressState::Pending
@@ -1254,7 +1262,7 @@ impl ExecutionState {
         if last
             .recipe_observation
             .as_deref()
-            .is_some_and(|row| row.source_unconfirmed)
+            .is_some_and(|row| row.source_inputs_unconfirmed())
         {
             return VerificationState::Pending;
         }
@@ -1280,13 +1288,13 @@ impl ExecutionState {
             && match fact.recipe_observation.as_ref() {
                 Some(row) if row.source_read_only => {
                     !row.source_changed
-                        && !row.source_unconfirmed
+                        && !row.source_inputs_unconfirmed()
                         && !self.has_pending_file_revalidation()
                 }
                 row => {
                     row.is_none_or(|row| {
                         !row.source_changed
-                            && !row.source_unconfirmed
+                            && !row.source_inputs_unconfirmed()
                             && !self.has_pending_file_revalidation()
                     }) && !self.verification.source_changed
                         && !self.unknown_blocks_current()
@@ -1755,7 +1763,7 @@ impl ExecutionState {
                     && fact
                         .recipe_observation
                         .as_ref()
-                        .is_none_or(|row| !row.source_changed && !row.source_unconfirmed)
+                        .is_none_or(|row| !row.source_changed && !row.source_inputs_unconfirmed())
             })
             .cloned()
     }
@@ -3547,12 +3555,6 @@ impl ExecutionState {
                     (!text.is_empty())
                         .then(|| text.chars().take(MAX_FAILED_RECIPE_EXCERPT_CHARS).collect())
                 });
-                let source_unconfirmed = facts.verification_source_digest().is_none()
-                    && matches!(
-                        (probe.recipe_id.as_str(), probe.recipe_revision.as_str()),
-                        ("python.unittest", "python-unittest-v2")
-                            | ("cmake.ctest", "cmake-ctest-v2")
-                    );
                 let row = VerificationRecipeObservation {
                     reported_counts: suite.reported_counts,
                     reported_selection: suite.reported_selection,
@@ -3563,7 +3565,7 @@ impl ExecutionState {
                     source_digest: facts.verification_source_digest(),
                     source_scope: facts.verification_source_scope(),
                     source_changed: false,
-                    source_unconfirmed,
+                    source_unconfirmed: false,
                     read_only_failure_witness,
                     comparable_failure_exit,
                     failure_excerpt,
