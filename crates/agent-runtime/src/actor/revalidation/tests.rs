@@ -90,9 +90,11 @@ async fn revalidation_checks_shared_execution_and_note_paths_once_per_round() {
         "review sources",
         &[],
         Instant::now() + REVALIDATION_TIMEOUT,
+        None,
     )
     .await
-    .unwrap();
+    .unwrap()
+    .execution;
     let mut calls = std::mem::take(&mut *oracle.calls.lock().unwrap());
     calls.sort_unstable();
     eprintln!("resource revision queries for three shared paths: {calls:?}");
@@ -116,9 +118,11 @@ async fn revalidation_checks_shared_execution_and_note_paths_once_per_round() {
         "continue",
         &[],
         Instant::now() + REVALIDATION_TIMEOUT,
+        None,
     )
     .await
-    .unwrap();
+    .unwrap()
+    .execution;
     let mut calls = oracle.calls.into_inner().unwrap();
     calls.sort_unstable();
     assert_eq!(calls, paths);
@@ -153,9 +157,11 @@ async fn focused_note_lookup_rechecks_sources_after_the_model_request() {
         "review finding",
         &[],
         Instant::now() + REVALIDATION_TIMEOUT,
+        None,
     )
     .await
-    .unwrap();
+    .unwrap()
+    .execution;
     assert_eq!(
         state.task_notes.views(0)[0].validity,
         TaskNoteValidity::SourcesUnchanged
@@ -219,9 +225,11 @@ async fn note_source_budget_prioritizes_recent_notes_and_allows_a_focused_lookup
         "continue",
         &[],
         Instant::now() + REVALIDATION_TIMEOUT,
+        None,
     )
     .await
-    .unwrap();
+    .unwrap()
+    .execution;
     let calls = std::mem::take(&mut *oracle.calls.lock().unwrap());
     assert_eq!(calls.len(), 32, "automatic note lookups are bounded");
     assert!(calls.iter().all(|path| !path.starts_with("group-0-")));
@@ -291,9 +299,11 @@ async fn request_projection_keeps_the_relevant_older_note_after_source_changes()
         query,
         &[],
         Instant::now() + REVALIDATION_TIMEOUT,
+        None,
     )
     .await
-    .unwrap();
+    .unwrap()
+    .execution;
     let progress = agent_contracts::TaskProgressView {
         task_notes: state.task_notes.views(0),
         ..Default::default()
@@ -321,6 +331,23 @@ async fn pending_advisory_check_keeps_completed_execution_revalidation() {
     let original = ContentDigest::sha256_bytes(b"original").to_string();
     let task_id = TaskId::new();
     let mut state = ExecutionState::default();
+    let window = FileBodyWindow {
+        path: "ready.txt".into(),
+        revision: Some(original.clone()),
+        start_line: Some(1),
+        end_line: Some(1),
+        covers_file: true,
+        complete: true,
+    };
+    let artifact_ref = oracle
+        .workspace
+        .write_artifact(RunId::new(), CARRIED_READ_OWNER, "txt", b"original")
+        .await
+        .unwrap();
+    state.carried_reads.push(CarriedReadBody {
+        window: window.clone(),
+        artifact_ref,
+    });
     state.checked_files.push(ResourceFact {
         path: "ready.txt".into(),
         digest: original.clone(),
@@ -339,24 +366,27 @@ async fn pending_advisory_check_keeps_completed_execution_revalidation() {
             }],
         ));
     }
-    let state = revalidate_round(
+    let deadline = Instant::now() + Duration::from_millis(250);
+    let RevalidatedResources { execution, bodies } = revalidate_round(
         state,
         &oracle,
         "continue",
         &[],
-        Instant::now() + Duration::from_millis(250),
+        deadline,
+        Some((&oracle.workspace, &["ready.txt".into()])),
     )
     .await
     .unwrap();
+    assert_eq!(bodies, [(window, "original".into())]);
     assert_eq!(
         oracle.calls.into_inner().unwrap(),
         ["ready.txt", "slow.txt"]
     );
     assert_eq!(
-        state.fact_for("ready.txt").unwrap().freshness,
+        execution.fact_for("ready.txt").unwrap().freshness,
         ResourceFreshness::Fresh
     );
-    let views = state.task_notes.views(0);
+    let views = execution.task_notes.views(0);
     assert_eq!(views[0].validity, TaskNoteValidity::NeedsRevalidation);
     assert_eq!(views[1].validity, TaskNoteValidity::SourcesUnchanged);
 }

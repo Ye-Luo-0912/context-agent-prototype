@@ -2324,7 +2324,9 @@ impl RuntimeActor {
             return;
         }
         let evidence_review = self.current_evidence_review_report();
-        if evidence_review.as_ref().is_none_or(|(_, current)| *current)
+        if evidence_review
+            .as_ref()
+            .is_none_or(|review| review.source_current)
             && materialized.required_misses.is_empty()
             && progress_view
                 .as_ref()
@@ -2367,9 +2369,11 @@ impl RuntimeActor {
         // turn an otherwise sendable request into an input-budget failure.
         let extra_note_limit = max_input_budget.min(run_input_pack_target.unwrap_or(usize::MAX));
         let has_review = evidence_review.is_some();
-        let review_included = evidence_review.is_some_and(|(report, _)| {
-            final_inputs.append_message_if_fits(&report, extra_note_limit, |input| {
-                &mut input.current_state_frame
+        let review_included = evidence_review.is_some_and(|review| {
+            review.append_if_fits(|report| {
+                final_inputs.append_message_if_fits(report, extra_note_limit, |input| {
+                    &mut input.current_state_frame
+                })
             })
         });
         let discovery_hint = if model_round == 1 && final_inputs.packed_total() < max_input_budget {

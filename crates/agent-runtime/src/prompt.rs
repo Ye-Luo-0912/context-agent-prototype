@@ -1804,15 +1804,45 @@ fn rehydrated_protocol_bodies_from_sources(
     // Stream the bounded open-turn history once, newest first. Only usable,
     // fresh, uncovered bodies consume capacity; neither repeated nor rejected
     // candidates hide later entries behind a candidate-count cutoff.
-    // Related sources each get one newest usable window before unrelated
-    // LRU spill. Identity/range/byte caps remain the same. Unknown or stale
-    // sources cannot be upgraded by a proposal.
-    let related = &progress.related_sources;
-    let related_steps = related.iter().filter_map(|related| {
-        sources.iter().find(|source| {
-            source.needed.path == related.path && source.needed.revision == related.revision
+    enum RestorationSource<'a> {
+        Current(&'a ProtocolBodySource<'a>),
+        Carried(&'a ProtocolBodyRow, &'a FileBodyWindow),
+    }
+    let carried_steps: Vec<_> = protocol_bodies
+        .iter()
+        .rev()
+        .filter_map(|row| {
+            let window = row
+                .window
+                .as_ref()
+                .filter(|window| row.carried && window.complete)?;
+            row_satisfies_demand(row, window).then_some((row, window))
         })
-    });
+        .collect();
+    // Give each named exact source one usable window before speculative
+    // spills. A retained, oversized or stale window does not consume that
+    // chance. Previously sealed and revalidated windows use the same lane.
+    let matches_key = |window: &FileBodyWindow, key: &agent_contracts::ResourceKey| {
+        window.path == key.path && window.revision == key.revision
+    };
+    let related_steps = progress
+        .related_sources
+        .iter()
+        .enumerate()
+        .flat_map(|(index, key)| {
+            let current = sources
+                .iter()
+                .filter(move |source| matches_key(&source.needed, key))
+                .map(RestorationSource::Current);
+            let carried = carried_steps
+                .iter()
+                .copied()
+                .filter(move |(_, window)| matches_key(window, key))
+                .map(|(row, window)| RestorationSource::Carried(row, window));
+            current
+                .chain(carried)
+                .map(move |source| (Some(index), source))
+        });
     // A pure recency queue is scan-polluted: a burst of one-use files
     // evicts the exact current windows repeatedly needed by this workflow.
     // Give recent demonstrated reuse at most half the EXISTING slots;
@@ -1839,24 +1869,51 @@ fn rehydrated_protocol_bodies_from_sources(
     let mut hot: Vec<_> = frequencies.into_values().filter(|row| row.0 > 1).collect();
     hot.sort_by_key(|row| (std::cmp::Reverse(row.0), row.1));
     let hot_steps = hot.iter().take(row_limit / 2).map(|row| row.2);
-    for source in related_steps.chain(hot_steps).chain(sources.iter()) {
-        if !fresh.contains(&source.identity) {
+    let current_steps = hot_steps
+        .chain(sources.iter())
+        .map(|source| (None, RestorationSource::Current(source)));
+    let spare_carried = carried_steps
+        .iter()
+        .copied()
+        .map(|(row, window)| (None, RestorationSource::Carried(row, window)));
+    let mut admitted_related = None;
+    for (related, source) in related_steps.chain(current_steps).chain(spare_carried) {
+        if related.is_some() && related == admitted_related {
             continue;
         }
-        let needed = &source.needed;
-        if window_already_satisfied(retained_windows, needed)
+        let (source_identity, needed) = match source {
+            RestorationSource::Current(source) => (&source.identity, &source.needed),
+            RestorationSource::Carried(row, window) => (&row.identity, window),
+        };
+        if !fresh.contains(source_identity)
+            || window_already_satisfied(retained_windows, needed)
             || restored.iter().any(|row| row_satisfies_demand(row, needed))
         {
             continue;
         }
-        let cached = protocol_bodies
-            .iter()
-            .filter(|row| row_satisfies_demand(row, needed))
-            .filter(|row| row.body.len() < source.body.len())
-            .min_by_key(|row| row.body.len());
-        let identity = cached.map_or(source.identity.as_str(), |row| row.identity.as_str());
-        let window = cached.map_or(source.window.as_ref(), |row| row.window.as_ref());
-        let raw = cached.map_or(source.body.as_ref(), |row| row.body.as_str());
+        let (identity, window, raw, carried, can_dominate) = match source {
+            RestorationSource::Current(source) => {
+                let cached = protocol_bodies
+                    .iter()
+                    .filter(|row| row_satisfies_demand(row, needed))
+                    .filter(|row| row.body.len() < source.body.len())
+                    .min_by_key(|row| row.body.len());
+                (
+                    cached.map_or(source.identity.as_str(), |row| row.identity.as_str()),
+                    cached.map_or(source.window.as_ref(), |row| row.window.as_ref()),
+                    cached.map_or(source.body.as_ref(), |row| row.body.as_str()),
+                    cached.is_some_and(|row| row.carried),
+                    true,
+                )
+            }
+            RestorationSource::Carried(row, window) => (
+                row.identity.as_str(),
+                Some(window),
+                row.body.as_str(),
+                true,
+                false,
+            ),
+        };
         let compacted =
             window.and_then(|window| crate::execution::body_cache::compact_whole_read(window, raw));
         let body_bytes = compacted.as_ref().map_or(raw.len(), String::len);
@@ -1871,7 +1928,8 @@ fn rehydrated_protocol_bodies_from_sources(
             .iter()
             .enumerate()
             .filter_map(|(index, row)| {
-                restoration_window_dominates(identity, window, row).then_some(index)
+                (can_dominate && restoration_window_dominates(identity, window, row))
+                    .then_some(index)
             })
             .collect();
         let released_bytes: usize = dominated
@@ -1888,7 +1946,7 @@ fn rehydrated_protocol_bodies_from_sources(
             identity: identity.to_owned(),
             body: compacted.unwrap_or_else(|| raw.to_owned()),
             window: window.cloned(),
-            carried: cached.is_some_and(|row| row.carried),
+            carried,
         };
         let insert_at = dominated.first().copied().unwrap_or(restored.len());
         for index in dominated.into_iter().rev() {
@@ -1896,31 +1954,11 @@ fn rehydrated_protocol_bodies_from_sources(
         }
         restored.insert(insert_at, row);
         restored_bytes = next_bytes;
+        if related.is_some() {
+            admitted_related = related;
+        }
         // Continue the bounded source scan even when slots are full: a later
         // superset may replace one of them without hiding independent evidence.
-    }
-    // The previous turn has no protocol steps in this frame. Its validated
-    // sealed windows can use spare restoration slots under the same bounds.
-    for row in protocol_bodies.iter().rev().filter(|row| row.carried) {
-        let Some(window) = row.window.as_ref().filter(|window| window.complete) else {
-            continue;
-        };
-        let compacted = crate::execution::body_cache::compact_whole_read(window, &row.body);
-        let body_bytes = compacted.as_ref().map_or(row.body.len(), String::len);
-        if !fresh.contains(&row.identity)
-            || window_already_satisfied(retained_windows, window)
-            || restored.iter().any(|old| row_satisfies_demand(old, window))
-            || restored.len() >= row_limit
-            || restored_bytes + body_bytes
-                > crate::execution::body_cache::MAX_PROTOCOL_BODY_TOTAL_BYTES
-        {
-            continue;
-        }
-        restored_bytes += body_bytes;
-        restored.push(ProtocolBodyRow {
-            body: compacted.unwrap_or_else(|| row.body.clone()),
-            ..row.clone()
-        });
     }
     restored
 }
@@ -8311,6 +8349,103 @@ stale={stale_bytes:?}"
             None,
             agent_contracts::ToolExecutionFacts::empty(),
         );
+    }
+
+    #[test]
+    fn related_restoration_prefers_a_fresh_carried_window_to_an_unrelated_turn_spill() {
+        let mut turn = TurnFrame::new("verify the required source");
+        push_windowed_read(
+            &mut turn,
+            "new-read",
+            "src/unrelated.rs",
+            "rev-1",
+            1,
+            2,
+            "unrelated current-turn read",
+        );
+        let carried = ProtocolBodyRow {
+            carried: true,
+            identity: "src/required.rs@rev-1".into(),
+            body: "required source held across turns".into(),
+            window: Some(FileBodyWindow {
+                path: "src/required.rs".into(),
+                revision: Some("rev-1".into()),
+                start_line: Some(1),
+                end_line: Some(2),
+                complete: true,
+                ..Default::default()
+            }),
+        };
+        let mut progress = TaskProgressView {
+            checked_files: vec![carried.identity.clone(), "src/unrelated.rs@rev-1".into()],
+            related_sources: vec![agent_contracts::ResourceKey {
+                path: "src/required.rs".into(),
+                revision: Some("rev-1".into()),
+            }],
+            ..Default::default()
+        };
+        let sources = protocol_body_sources(&turn);
+        let restore = |progress: &TaskProgressView| {
+            rehydrated_protocol_bodies_from_sources(
+                &sources,
+                &[],
+                progress,
+                std::slice::from_ref(&carried),
+                1,
+            )
+        };
+        assert_eq!(restore(&progress), [carried.clone()]);
+
+        progress.checked_files.remove(0);
+        let fallback = restore(&progress);
+        assert_eq!(fallback.len(), 1);
+        assert_eq!(fallback[0].identity, "src/unrelated.rs@rev-1");
+    }
+
+    #[test]
+    fn related_restoration_tries_an_uncovered_window_when_the_newest_is_visible() {
+        let mut turn = TurnFrame::new("verify the required source");
+        for (call_id, path, start, body) in [
+            (
+                "required-head",
+                "src/required.rs",
+                1,
+                "required earlier lines",
+            ),
+            ("unrelated", "src/unrelated.rs", 1, "newer unrelated lines"),
+            (
+                "required-tail",
+                "src/required.rs",
+                10,
+                "the required tail is already visible",
+            ),
+        ] {
+            push_windowed_read(&mut turn, call_id, path, "rev-1", start, start + 1, body);
+        }
+        let (retained, _) = turn.checkpoint_tail(1);
+        let retained_windows = file_read_body_windows(&retained);
+        assert_eq!(retained_windows.len(), 1);
+        assert_eq!(retained_windows[0].start_line, Some(10));
+        let progress = TaskProgressView {
+            checked_files: vec![
+                "src/required.rs@rev-1".into(),
+                "src/unrelated.rs@rev-1".into(),
+            ],
+            related_sources: vec![agent_contracts::ResourceKey {
+                path: "src/required.rs".into(),
+                revision: Some("rev-1".into()),
+            }],
+            ..Default::default()
+        };
+        let rows = rehydrated_protocol_bodies_from_sources(
+            &protocol_body_sources(&turn),
+            &retained_windows,
+            &progress,
+            &[],
+            1,
+        );
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].body, "required earlier lines");
     }
 
     /// An open turn whose first exchange read `src/auth.rs` L1–100 of

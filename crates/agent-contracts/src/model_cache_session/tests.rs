@@ -148,6 +148,59 @@ fn returned_profile_can_offer_its_exact_prefix_until_expiry() {
 }
 
 #[test]
+fn unforwarded_different_profile_cannot_erase_settled_prefix_survival() {
+    let session = PromptCacheSession::default();
+    for now in 0..6 {
+        let first = prepared(&session, usize::from(now > 0), 1);
+        assert!(first.begin_attempt());
+        first.observe_attempt(Some(&usage(1500, 100)));
+        first.finish(true, now);
+    }
+    assert_eq!(session.ledger().bootstrap_requests, 2);
+
+    let mut discarded = view(0);
+    discarded.profile =
+        ContentDigest::sha256_bytes(b"local repack that never reached the provider");
+    let request = ModelRequest {
+        cache_session: Some(session.clone()),
+        ..Default::default()
+    };
+    drop(PreparedPromptCache::new(
+        json!({}),
+        &request,
+        discarded.profile,
+        policy(),
+        session.plan(&discarded, &policy(), 1, 7),
+    ));
+
+    let extended = session.plan(&view(2), &policy(), 1, 8);
+    assert_eq!(
+        extended.endpoints.iter().map(|p| p.end).collect::<Vec<_>>(),
+        [1, 3, 4],
+        "six settled samples justify continued prefix growth"
+    );
+}
+
+#[test]
+fn settled_zero_read_and_write_do_not_make_a_reusable_anchor() {
+    let session = PromptCacheSession::default();
+    let first = prepared(&session, 0, 1);
+    assert!(!first.decision.endpoints.is_empty());
+    assert!(first.begin_attempt());
+    first.observe_attempt(Some(&usage(0, 0)));
+    first.finish(true, 0);
+
+    let mut no_new_writes = view(0);
+    no_new_writes.growth_allowed = false;
+    assert!(
+        session
+            .plan(&no_new_writes, &policy(), 1, 1)
+            .endpoints
+            .is_empty()
+    );
+}
+
+#[test]
 fn missing_attempt_usage_preserves_started_retry_reservations_and_pauses() {
     let session = PromptCacheSession::default();
     let call = prepared(&session, 0, 3);
@@ -366,7 +419,7 @@ fn long_sequence_metadata_is_bounded_and_price_change_cannot_reset_budget() {
     {
         let s = session.0.lock().unwrap();
         assert!(s.anchors.len() <= 8);
-        assert!(s.survival.len() <= 32);
+        assert!(s.history.survival.len() <= 32);
         assert!(s.costs.len() <= 8);
         assert!(s.ledger.bootstrap_requests <= 2);
     }

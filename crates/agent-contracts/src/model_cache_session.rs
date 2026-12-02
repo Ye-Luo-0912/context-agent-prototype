@@ -103,15 +103,20 @@ struct SessionState {
     ledger: PromptCacheLedger,
     retained_premium_floor: u64,
     anchors: VecDeque<Anchor>,
-    survival: VecDeque<bool>,
-    static_survival: VecDeque<bool>,
-    previous: Option<CachePrefix>,
-    previous_static: Option<CachePrefix>,
-    previous_profile: Option<ContentDigest>,
+    history: PrefixHistory,
     costs: VecDeque<(u64, u64)>,
     write_misses: u8,
     active: bool,
     restored: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+struct PrefixHistory {
+    survival: VecDeque<bool>,
+    static_survival: VecDeque<bool>,
+    previous: Option<CachePrefix>,
+    previous_static: Option<CachePrefix>,
+    profile: Option<ContentDigest>,
 }
 
 /// Owned by one existing Runtime Task. Clones share the live controller;
@@ -126,6 +131,7 @@ pub struct CacheDecision {
     pub reason: &'static str,
     profile: ContentDigest,
     active: bool,
+    history: Option<PrefixHistory>,
 }
 
 fn push_bounded<T>(queue: &mut VecDeque<T>, value: T, cap: usize) {
@@ -204,6 +210,7 @@ impl PromptCacheSession {
             reason,
             profile: view.profile,
             active: false,
+            history: None,
         };
         let Ok(mut state) = self.0.lock() else {
             return empty("state_unavailable");
@@ -240,16 +247,19 @@ impl PromptCacheSession {
         // them when both the profile and the exact prefix match this wire.
         state.anchors.retain(|a| a.expires_ms > now_ms);
         let matches_anchor = |a: &Anchor| a.profile == view.profile && matches(&a.prefix);
-        if state.previous_profile != Some(view.profile) {
-            state.survival.clear();
-            state.static_survival.clear();
+        // Plan against the settled history and the proposed transition.
+        // A candidate rejected during local admission must not become part
+        // of the provider prefix history or erase the last confirmed shape.
+        let mut history = if state.history.profile == Some(view.profile) {
+            state.history.clone()
         } else {
-            if let Some(old) = state.previous.clone() {
-                push_bounded(&mut state.survival, matches(&old), HISTORY);
-            }
-            if let Some(old) = state.previous_static.clone() {
-                push_bounded(&mut state.static_survival, matches(&old), HISTORY);
-            }
+            PrefixHistory::default()
+        };
+        if let Some(old) = &history.previous {
+            push_bounded(&mut history.survival, matches(old), HISTORY);
+        }
+        if let Some(old) = &history.previous_static {
+            push_bounded(&mut history.static_survival, matches(old), HISTORY);
         }
         let static_prefix = view
             .eligible
@@ -290,14 +300,14 @@ impl PromptCacheSession {
         });
         if static_known && read_worthwhile
             || bootstrap
-            || view.growth_allowed && policy.worthwhile(wilson(&state.static_survival))
+            || view.growth_allowed && policy.worthwhile(wilson(&history.static_survival))
         {
             add(static_prefix.clone());
         }
         if read_worthwhile {
             add(old);
         }
-        if bootstrap || view.growth_allowed && policy.worthwhile(wilson(&state.survival)) {
+        if bootstrap || view.growth_allowed && policy.worthwhile(wilson(&history.survival)) {
             add(new_prefix.clone());
         }
         points.sort_by_key(|p| p.end);
@@ -339,15 +349,16 @@ impl PromptCacheSession {
         }
         state.ledger.premium_committed_or_reserved += reserve;
         state.active = true;
-        state.previous = new_prefix;
-        state.previous_static = static_prefix;
-        state.previous_profile = Some(view.profile);
+        history.previous = new_prefix;
+        history.previous_static = static_prefix;
+        history.profile = Some(view.profile);
         CacheDecision {
             endpoints: points,
             reserved_premium: reserve,
             reason,
             profile: view.profile,
             active: true,
+            history: Some(history),
         }
     }
 
@@ -436,21 +447,30 @@ impl PromptCacheSession {
         {
             state.ledger.suspended = true;
         }
-        if success && !state.ledger.suspended {
-            for point in &decision.endpoints {
-                state
-                    .anchors
-                    .retain(|a| a.profile != decision.profile || a.prefix != *point);
-                push_bounded(
-                    &mut state.anchors,
-                    Anchor {
-                        profile: decision.profile,
-                        prefix: point.clone(),
-                        expires_ms: now_ms.saturating_add(1_800_000),
-                    },
-                    ANCHORS,
-                );
-            }
+        if !success || state.ledger.suspended {
+            return;
+        }
+        if let Some(history) = &decision.history {
+            state.history.clone_from(history);
+        }
+        // An endpoint that reports zero reads and zero writes offered no
+        // cache evidence. Keep prior unexpired anchors without renewing them.
+        if feedback.read == 0 && feedback.write == 0 {
+            return;
+        }
+        for point in &decision.endpoints {
+            state
+                .anchors
+                .retain(|a| a.profile != decision.profile || a.prefix != *point);
+            push_bounded(
+                &mut state.anchors,
+                Anchor {
+                    profile: decision.profile,
+                    prefix: point.clone(),
+                    expires_ms: now_ms.saturating_add(1_800_000),
+                },
+                ANCHORS,
+            );
         }
     }
 }
