@@ -360,7 +360,24 @@ def cache_read_observation(usage: dict, input_tokens, *, legacy=False) -> dict:
     }
 
 
-_CACHE_WRITE_TTLS = ("ttl_30m_tokens", "ttl_12h_tokens")
+_OPENAI_CACHE_WRITE_TTLS = ("ttl_30m_tokens", "ttl_12h_tokens")
+_GO_CACHE_WRITE_FIELDS = (("cache_write_5m", "ttl_5m_tokens"), ("cache_write_1h", "ttl_1h_tokens"))
+_GO_CACHE_WRITE_TTLS = tuple(ttl for _, ttl in _GO_CACHE_WRITE_FIELDS)
+_CACHE_WRITE_TTLS = _OPENAI_CACHE_WRITE_TTLS + _GO_CACHE_WRITE_TTLS
+_CACHE_WRITE_ISSUES = (
+    "cache_write_tokens", "cache_write_tokens_details", "cache_write_ttl_total",
+    "cache_read_write_partition", "prompt_cache_miss_tokens", "opencode.tokens",
+    "opencode.tokens.input", *_CACHE_WRITE_TTLS,
+)
+
+
+def _cache_write_ttls_fit_total(ttl, total):
+    # Each protocol can report a complete partition. Partial buckets still
+    # bound the total, and distinct durations cannot each claim the same writes.
+    return sum(ttl.values()) <= total and all(
+        not all(key in ttl for key in group) or sum(ttl[key] for key in group) == total
+        for group in (_OPENAI_CACHE_WRITE_TTLS, _GO_CACHE_WRITE_TTLS)
+    )
 
 
 def cache_usage_observation(usage: dict, input_tokens: int, *, legacy=False):
@@ -372,11 +389,12 @@ def cache_usage_observation(usage: dict, input_tokens: int, *, legacy=False):
 
     def collect(value, target, field):
         if value is None:
-            return
+            return None
         if type(value) is int and 0 <= value <= input_tokens:
             target.add(value)
-        else:
-            issues.append(field)
+            return value
+        issues.append(field)
+        return None
 
     for field in ("input_tokens_details", "prompt_tokens_details"):
         details = usage.get(field)
@@ -389,15 +407,33 @@ def cache_usage_observation(usage: dict, input_tokens: int, *, legacy=False):
         if not isinstance(ttl, dict):
             issues.append("cache_write_tokens_details")
             continue
-        for key in _CACHE_WRITE_TTLS:
+        for key in _OPENAI_CACHE_WRITE_TTLS:
             collect(ttl.get(key), buckets[key], key)
+
+    opencode = usage.get("opencode")
+    if isinstance(opencode, dict) and opencode.get("billing_source") == "go":
+        billed = opencode.get("tokens")
+        if isinstance(billed, dict):
+            reported = [collect(billed.get(field), buckets[ttl], ttl)
+                        for field, ttl in _GO_CACHE_WRITE_FIELDS]
+            uncached, billed_read = billed.get("input"), billed.get("cache_read")
+            if uncached is not None and (type(uncached) is not int or not 0 <= uncached <= input_tokens):
+                issues.append("opencode.tokens.input")
+            elif None not in reported:
+                go_write = sum(reported)
+                collect(go_write, writes, "cache_write_tokens")
+                if uncached is not None and type(billed_read) is int and (
+                    uncached + billed_read + go_write != input_tokens
+                ):
+                    issues.append("cache_read_write_partition")
+        elif billed is not None:
+            issues.append("opencode.tokens")
 
     conflict = len(writes) > 1 or any(len(values) > 1 for values in buckets.values())
     total = next(iter(writes)) if len(writes) == 1 else None
     ttl_tokens = {key: next(iter(values)) for key, values in buckets.items() if len(values) == 1}
     if total is not None:
-        subtotal = sum(ttl_tokens.values())
-        if subtotal > total or len(ttl_tokens) == len(_CACHE_WRITE_TTLS) and subtotal != total:
+        if not _cache_write_ttls_fit_total(ttl_tokens, total):
             issues.append("cache_write_ttl_total")
         if (read["tokens"] or 0) + total > input_tokens:
             issues.append("cache_read_write_partition")
@@ -426,15 +462,12 @@ def valid_cache_write_observation(value, input_tokens):
             or not isinstance(ttl, dict) or not set(ttl) <= set(_CACHE_WRITE_TTLS)
             or any(type(count) is not int or not 0 <= count <= input_tokens for count in ttl.values())
             or not isinstance(issues, list)
-            or any(issue not in ("cache_write_tokens", "cache_write_tokens_details", "cache_write_ttl_total",
-                                 "cache_read_write_partition", "prompt_cache_miss_tokens", *_CACHE_WRITE_TTLS)
-                   for issue in issues)):
+            or any(issue not in _CACHE_WRITE_ISSUES for issue in issues)):
         return False
     state = value["state"]
     return (state == "conflict" or state == "invalid" and bool(issues)
             or state == ("observed" if total is not None else "unknown") and not issues
-            and (total is None or (sum(ttl.values()) <= total
-                                   and (len(ttl) < len(_CACHE_WRITE_TTLS) or sum(ttl.values()) == total))))
+            and (total is None or _cache_write_ttls_fit_total(ttl, total)))
 
 
 def cache_cost_estimate_state(read, write):
@@ -1373,9 +1406,18 @@ class _SseEventEvidence:
                 counts[safe_kind] = counts.get(safe_kind, 0) + 1
                 response = event.get('response')
                 self.record.update(_upstream_error_diagnostic(event))
-                identifier = response.get('id') if isinstance(response, dict) else None
-                if isinstance(identifier, str):
-                    self.record['response_id_sha256'] = hashlib.sha256(identifier.encode()).hexdigest()
+                if self.api_protocol == 'chat':
+                    identifier = event.get('id')
+                    if (isinstance(identifier, str)
+                            and isinstance(event.get('choices'), list)
+                            and re.fullmatch(r'[A-Za-z0-9_.:/-]{1,256}', identifier)
+                            and not self.record.get('response_id_conflict')):
+                        digest = hashlib.sha256(identifier.encode()).hexdigest()
+                        if self.record.setdefault('response_id_sha256', digest) != digest:
+                            self.record.pop('response_id_sha256')
+                            self.record['response_id_conflict'] = True
+                elif isinstance(response, dict) and isinstance(response.get('id'), str):
+                    self.record['response_id_sha256'] = hashlib.sha256(response['id'].encode()).hexdigest()
                 usage = _usage_from_event(event, self.api_protocol)
                 if usage is not None and (self.api_protocol != 'responses' or kind == 'response.completed'):
                     self.record['usage'] = usage
@@ -1721,6 +1763,12 @@ def inspect_attempt_ledger(path: Path, *, include_attempts=False) -> dict:
                     attempt = data['attempt']
                     if attempt not in attempts or attempts[attempt]['finished']:
                         raise ValueError('ledger_settlement_invalid')
+                    if ('response_id_conflict' in data and data['response_id_conflict'] is not True
+                            or 'response_id_sha256' in data and (
+                                'response_id_conflict' in data
+                                or not isinstance(data['response_id_sha256'], str)
+                                or not re.fullmatch(r'[0-9a-f]{64}', data['response_id_sha256']))):
+                        raise ValueError('ledger_response_identity_invalid')
                     if data['state'] == 'completed':
                         if "billing" in data and not valid_billing_observation(data["billing"]):
                             raise ValueError("ledger_billing_observation_invalid")
@@ -1808,6 +1856,8 @@ def inspect_attempt_ledger(path: Path, *, include_attempts=False) -> dict:
 class CredentialRelay:
     def __init__(self, *, upstream: str, credential: str, model: str,
                  upstream_model: str | None = None,
+                 upstream_session_id: str | None = None,
+                 upstream_cache_partition: str | None = None,
                  required_service_tier: str | None = None,
                  bind: str = "127.0.0.1", max_requests: int = 40,
                  max_body_bytes: int = 262144, max_output_tokens: int = 8192,
@@ -1949,14 +1999,27 @@ class CredentialRelay:
             max_requests, max_body_bytes, max_output_tokens
         ) <= 0:
             raise ValueError("credential and positive trial limits are required")
+        target = urllib.parse.urlsplit(upstream)
+        self.local_loopback = (
+            target.scheme == 'http' and target.hostname == '127.0.0.1'
+            and bool(target.port) and target.username is None and target.password is None
+        )
         if allow_unauthenticated_loopback:
-            target = urllib.parse.urlsplit(upstream)
-            if (credential or target.scheme != "http"
-                    or target.hostname != "127.0.0.1" or not target.port
-                    or target.username or target.password):
+            if credential or not self.local_loopback:
                 raise ValueError("anonymous upstream must be HTTP on 127.0.0.1")
+        go_session = (self.local_loopback and api_protocol == 'chat'
+                      and attempt_ledger_path is not None and isinstance(upstream_model, str)
+                      and re.fullmatch(r'opencode-go/[A-Za-z0-9][A-Za-z0-9_.-]{0,95}', upstream_model)
+                      and isinstance(upstream_session_id, str)
+                      and re.fullmatch(r'[A-Za-z0-9_.-]{1,128}', upstream_session_id))
+        if upstream_session_id is not None and not go_session:
+            raise ValueError('a Go session requires a pinned local Chat route and a durable ledger')
+        if upstream_cache_partition is not None and not (
+                go_session and isinstance(upstream_cache_partition, str)
+                and re.fullmatch(r'[0-9a-f]{32}', upstream_cache_partition)):
+            raise ValueError('a test cache partition requires a pinned Go session')
         if upstream_model is not None and not (
-            allow_unauthenticated_loopback
+            (allow_unauthenticated_loopback or go_session)
             and (api_protocol == 'responses' or (api_protocol == 'chat' and attempt_ledger_path is not None))
             and isinstance(upstream_model, str)
             and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}', upstream_model)
@@ -2053,6 +2116,8 @@ class CredentialRelay:
         self.required_service_tier = required_service_tier
         self.credential, self.model = credential, model
         self.upstream_model = upstream_model
+        self.upstream_session_id = upstream_session_id
+        self.upstream_cache_partition = upstream_cache_partition
         self.token = "trial-" + secrets.token_urlsafe(32)
         self._budget_feedback_scope = secrets.token_hex(16)
         self.max_requests, self.max_body_bytes = max_requests, max_body_bytes
@@ -2258,6 +2323,18 @@ class CredentialRelay:
                         # A host-pinned provider prefix is routing metadata,
                         # never a model-supplied switch or retry authority.
                         request['model'] = relay.upstream_model
+                        if relay.upstream_cache_partition is not None:
+                            leading = request.get('messages')
+                            first = leading[0] if isinstance(leading, list) and leading else None
+                            if (not isinstance(first, dict) or first.get('role') not in {'system', 'developer'}
+                                    or not isinstance(first.get('content'), str)):
+                                raise ValueError('Go cache partition requires a leading text instruction')
+                            # Only an operator-owned nonce enters the benchmark prefix. The
+                            # user message, tools, and effective caps are carried verbatim.
+                            first['content'] = (
+                                f"Cache measurement identifier: {relay.upstream_cache_partition}.\n"
+                                + first['content']
+                            )
                         body = json.dumps(request, ensure_ascii=False, separators=(',', ':')).encode()
                     if request.get("stream") is not True:
                         raise ValueError()
@@ -2494,6 +2571,10 @@ class CredentialRelay:
                     headers = {"Content-Type": "application/json"}
                     if relay.credential:
                         headers["Authorization"] = "Bearer " + relay.credential
+                    if relay.upstream_session_id is not None:
+                        headers["User-Agent"] = "focus-agent-benchmark/1.0"
+                        headers["x-opencode-session"] = relay.upstream_session_id
+                        headers["x-magpie-session"] = relay.upstream_session_id
                     upstream = urllib.request.Request(
                         relay.upstream, data=body, headers=headers,
                     )
@@ -2501,7 +2582,7 @@ class CredentialRelay:
                         NoRedirect(),
                         # Local OAuth traffic must stay on loopback even if the
                         # runner process has an HTTP proxy configured.
-                        urllib.request.ProxyHandler({}) if not relay.credential
+                        urllib.request.ProxyHandler({}) if relay.local_loopback
                         else urllib.request.ProxyHandler(),
                     )
                     if not relay._await_upstream_dispatch():
@@ -3157,7 +3238,7 @@ class CredentialRelay:
             'upstream_status_code', 'last_sse_event_type', 'local_error_code',
             'upstream_error_code_hint', 'upstream_error_code_presence', 'upstream_error_type_hint',
             'upstream_error_message_class', 'upstream_error_param_hint',
-            'upstream_error_message_sha256', 'response_id_sha256',
+            'upstream_error_message_sha256', 'response_id_sha256', 'response_id_conflict',
             'response_bytes_seen', 'max_sse_line_bytes_seen',
             'stream_retry_chain_index', 'retry_boundary')
         keys += ('retry_after_seconds', 'logical_request_index', 'request_sha256',
@@ -3194,6 +3275,7 @@ class CredentialRelay:
             'gateway_reported_version', 'gateway_reported_commit',
             'cached_input_tokens', 'cache_read', 'cache_write', 'cache_cost_estimate_state',
             'billing', 'reported_service_tier', 'upstream_status_code', 'response_terminal_event',
+            'response_id_sha256', 'response_id_conflict',
             'response_completed', 'local_error_code', 'upstream_error_code_hint',
             'response_incomplete_reason', 'response_incomplete_reason_state', 'response_incomplete_usage_present',
             'response_incomplete_reported_usage', 'response_incomplete_usage_state',
