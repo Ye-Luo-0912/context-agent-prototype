@@ -690,6 +690,25 @@ impl RuntimeActor {
                 };
                 let _ = reply.send(result);
             }
+            RuntimeCommand::TaskVerification { task_id, reply } => {
+                let Some(task) = self.state.tasks.get(task_id) else {
+                    let _ = reply.send(Err(AgentError::InvalidRequest(format!(
+                        "task not found: {task_id}"
+                    ))));
+                    return;
+                };
+                let mut task = task.clone();
+                if self.state.task_id == Some(task_id)
+                    && let Some(turn) = &self.state.turn
+                {
+                    task.resume = turn.execution.clone();
+                }
+                let services = self.services.clone();
+                tokio::spawn(async move {
+                    let value = crate::work::task_verification_view(&task, &services).await;
+                    let _ = reply.send(Ok(value));
+                });
+            }
             RuntimeCommand::QueryWorkSubmission {
                 client_request_id,
                 payload_digest,

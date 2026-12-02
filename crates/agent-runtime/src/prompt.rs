@@ -606,11 +606,11 @@ impl PromptAssembler {
             && (decision.reported_plan_round.is_some()
                 || !decision.unapplied_edits.is_empty()
                 || decision.last_result.as_ref().is_some_and(|result| {
-                    !result.ok
-                        || !matches!(
-                            result.tool.as_str(),
-                            "fs.read" | "fs.list" | "artifact.read"
-                        )
+                    decision_result_needs_projection(
+                        result,
+                        &turn_frame,
+                        progress.workspace_revision,
+                    )
                 }))
         {
             let result_row = |result: &agent_contracts::DecisionResultView| {
@@ -680,6 +680,9 @@ impl PromptAssembler {
         if let Some(evidence) = validation_evidence.filter(|evidence| !evidence.text.is_empty()) {
             current_state_frame.push(ModelMessage::user(evidence.text));
         }
+        if let Some(source_checks) = task_note_source_checks(task_progress) {
+            current_state_frame.push(source_checks);
+        }
 
         let mut body_stats = ProtocolBodyAssemblyStats {
             eligible: checkpoint_body_demand.len() as u64,
@@ -741,7 +744,10 @@ impl PromptAssembler {
         if task_progress
             .and_then(|p| p.autonomous_execution.as_deref())
             .is_some_and(|r| r.final_review_pending)
-            && let Some((receipt, tests)) = latest_reported_suite(turn)
+            && let Some((receipt, tests)) = latest_reported_suite(
+                turn,
+                task_progress.and_then(|progress| progress.task_verification.as_deref()),
+            )
         {
             current_state_frame.push(ModelMessage::user(format!("Project runner observation {}. Check any statement about tests against the actual file and receipt. Reported test names: {}",receipt,serde_json::to_string(&tests).expect("suite evidence"))));
         }
@@ -782,11 +788,30 @@ impl PromptAssembler {
     }
 }
 
+fn decision_result_needs_projection(
+    result: &agent_contracts::DecisionResultView,
+    turn: &TurnFrame,
+    world: u64,
+) -> bool {
+    if !result.ok {
+        return true;
+    }
+    match result.tool.as_str() {
+        "fs.read" | "fs.list" | "artifact.read" => false,
+        "verify.run" if result.observed_world == world => !matches!(turn.steps.last(),
+            Some(TurnFrameStep::ToolResult { output, .. })
+                if output.ok && output.tool_name == result.tool && output.call_id == result.call_id
+                    && output.artifact_ref.is_some() && output.artifact_ref == result.evidence_ref),
+        _ => true,
+    }
+}
+
 const MAX_FS_READ_FEEDBACK_ROWS: usize = 2;
 
-pub(crate) fn latest_reported_suite(
-    turn: &TurnFrame,
-) -> Option<(&str, agent_contracts::SuiteEvidence)> {
+pub(crate) fn latest_reported_suite<'a>(
+    turn: &'a TurnFrame,
+    scope: Option<&agent_contracts::TaskVerificationView>,
+) -> Option<(&'a str, agent_contracts::SuiteEvidence)> {
     for step in turn.steps.iter().rev() {
         let TurnFrameStep::ToolResult { output, facts, .. } = step else {
             continue;
@@ -800,6 +825,15 @@ pub(crate) fn latest_reported_suite(
         let facts = facts.as_deref()?;
         if output.tool_name == "verify.run"
             && let Some(probe) = facts.verification_probe()
+            && scope.is_none_or(|view| {
+                if view.requested_recipes().next().is_some() {
+                    view.requested_recipes().any(|row| {
+                        row.recipe_id == probe.recipe_id && row.revision == probe.recipe_revision
+                    })
+                } else {
+                    !view.has_deferred_recipe_scope()
+                }
+            })
             && facts.verification_source_digest().is_some()
             && facts
                 .invocation()
@@ -955,6 +989,44 @@ fn compact_comparison_values(
     }
     compact.push_str(&format!("\nFull output: {artifact}"));
     Some(compact)
+}
+
+/// Host-observed note validity survives omission of the advisory claim text.
+fn task_note_source_checks(progress: Option<&TaskProgressView>) -> Option<ModelMessage> {
+    use agent_contracts::TaskNoteValidity::{NeedsRevalidation, SourceChanged, SourceMissing};
+
+    let mut stale = progress?.task_notes.iter().filter(|row| {
+        matches!(
+            row.validity,
+            SourceChanged | SourceMissing | NeedsRevalidation
+        )
+    });
+    let rows = stale
+        .by_ref()
+        .take(4)
+        .map(|row| {
+            let changed_path = row
+                .changed_resources
+                .first()
+                .filter(|path| path.len() <= 96);
+            serde_json::json!({
+                "id": row.note.id,
+                "source_validity": row.validity,
+                "changed_path": changed_path,
+            })
+        })
+        .collect::<Vec<_>>();
+    if rows.is_empty() {
+        return None;
+    }
+    Some(ModelMessage::user(
+        serde_json::json!({
+            "task_note_source_checks": rows,
+            "more": stale.count(),
+            "full_notes_tool": "task.notes",
+        })
+        .to_string(),
+    ))
 }
 
 /// Notes are compact user-role observations. The original source refs stay
@@ -2543,6 +2615,8 @@ fn runtime_state_tokens(
         // history leaves this small reserve unused; final wire counts remain exact.
         + edited_history_notice(task).map_or(0,agent_contracts::tokens::approx_tokens)
         + user_directive_tokens(task)
+        + task_note_source_checks(progress)
+            .map_or(0, |message| crate::budget::model_message_tokens(&[message]))
         + progress
             .filter(|view| !view.validation_checks.is_empty())
             .map(|view| agent_contracts::tokens::approx_tokens(&render_validation_checks(view)))
@@ -4005,13 +4079,28 @@ fn render_validation_lifetime(progress: &TaskProgressView) -> Option<String> {
 }
 
 fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> String {
-    use agent_contracts::VerificationProgressState as State;
+    use agent_contracts::{RecipeVerificationRole, VerificationProgressState as State};
     let result = |state: State| match state {
         State::Current => "pass",
         State::Failed => "fail",
         _ => state.as_str(),
     };
-    let mut text = if view.criteria.is_empty() {
+    let requested = view.requested_recipes().count();
+    let mut text = if requested > 0 {
+        let covered = view
+            .requested_recipes()
+            .filter(|row| row.state == State::Current)
+            .count();
+        let failed = view
+            .requested_recipes()
+            .filter(|row| row.state == State::Failed)
+            .count();
+        format!(
+            "TASK VERIFICATION requested_covered={covered}/{requested} requested_failed={failed}. Use requested checks for their stated scope. Supplementary checks can inform your investigation.\n"
+        )
+    } else if view.criteria.is_empty() && view.has_deferred_recipe_scope() {
+        "TASK VERIFICATION requested_covered=0/0 requested_failed=0.\n".to_owned()
+    } else if view.criteria.is_empty() {
         "TASK VERIFICATION coverage=unbound. Match each recipe to the current request. Check preserved behavior against pre-edit source.\n".to_owned()
     } else {
         let covered = view
@@ -4029,6 +4118,22 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
             view.criteria.len()
         )
     };
+    if view
+        .recipes
+        .iter()
+        .any(|row| row.role == RecipeVerificationRole::Conditional)
+    {
+        text.push_str(
+            "Conditional checks need an applicable condition from the current instruction.\n",
+        );
+    }
+    if view
+        .recipes
+        .iter()
+        .any(|row| row.role == RecipeVerificationRole::Withdrawn)
+    {
+        text.push_str("Withdrawn checks are outside the current requested scope.\n");
+    }
     let criteria = view.criteria.iter().map(|row| {
         format!(
             "Required #{} {}={}\n",
@@ -4038,7 +4143,12 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
         )
     });
     let recipes = view.recipes.iter().map(|row| {
-        let scope = row.domain.as_deref().unwrap_or("unbound");
+        let scope = row.domain.as_deref().unwrap_or("undeclared");
+        let role = if row.role == RecipeVerificationRole::Unbound {
+            String::new()
+        } else {
+            format!(" role={}", row.role.as_str())
+        };
         let purpose = row
             .purpose
             .as_deref()
@@ -4050,7 +4160,7 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
             })
             .unwrap_or_default();
         format!(
-            "Recipe {} @{} {} scope={}{purpose}\n",
+            "Recipe {} @{} {} scope={}{role}{purpose}\n",
             serde_json::json!(row.recipe_id),
             serde_json::json!(row.revision),
             result(row.state),
@@ -4074,17 +4184,77 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
 }
 
 fn current_ordinary_recipe_pass(progress: &TaskProgressView) -> bool {
+    use agent_contracts::{RecipeVerificationRole as Role, VerificationProgressState as State};
     progress
         .autonomous_execution
         .as_ref()
         .is_some_and(|run| !run.require_verified_task_completion)
         && progress.task_verification.as_ref().is_some_and(|scope| {
-            scope.criteria.is_empty()
-                && scope
+            if !scope.criteria.is_empty()
+                || scope
                     .recipes
                     .iter()
-                    .any(|row| row.state == agent_contracts::VerificationProgressState::Current)
+                    .any(|row| row.role == Role::Conditional)
+            {
+                return false;
+            }
+            let mut requested = scope.requested_recipes();
+            if let Some(first) = requested.next() {
+                first.state == State::Current && requested.all(|row| row.state == State::Current)
+            } else {
+                !scope.has_deferred_recipe_scope()
+                    && scope
+                        .recipes
+                        .iter()
+                        .any(|row| row.role == Role::Unbound && row.state == State::Current)
+            }
         })
+}
+
+/// A single current recipe whose result can be described separately from
+/// broader acceptance. Runtime checks proof identity before foregrounding it.
+pub(crate) fn ordinary_current_receipt_recipe(
+    progress: &TaskProgressView,
+) -> Option<&agent_contracts::RecipeVerificationView> {
+    use agent_contracts::{RecipeVerificationRole, VerificationProgressState};
+    let scope = progress.task_verification.as_deref()?;
+    if !scope.criteria.is_empty()
+        || scope
+            .recipes
+            .iter()
+            .any(|row| row.role == RecipeVerificationRole::Conditional)
+    {
+        return None;
+    }
+    let mut requested = scope.requested_recipes();
+    if let Some(first) = requested.next() {
+        return (first.state == VerificationProgressState::Current && requested.next().is_none())
+            .then_some(first);
+    }
+    if scope.has_deferred_recipe_scope() {
+        return None;
+    }
+    let mut unbound = scope
+        .recipes
+        .iter()
+        .filter(|row| row.role == RecipeVerificationRole::Unbound);
+    let first = unbound.next()?;
+    (first.state == VerificationProgressState::Current && unbound.next().is_none()).then_some(first)
+}
+
+fn ordinary_exact_receipt_recipe(
+    progress: &TaskProgressView,
+) -> Option<&agent_contracts::RecipeVerificationView> {
+    ordinary_current_receipt_recipe(progress).filter(|row| row.current_exact_pass)
+}
+
+pub(crate) fn ordinary_receipt_can_be_foregrounded(progress: &TaskProgressView) -> bool {
+    current_ordinary_recipe_pass(progress)
+        && progress
+            .autonomous_execution
+            .as_ref()
+            .is_some_and(|run| run.validation_checks == 0)
+        && ordinary_current_receipt_recipe(progress).is_some()
 }
 
 pub(crate) fn recipe_report_can_be_considered(progress: &TaskProgressView) -> bool {
@@ -4097,10 +4267,7 @@ pub(crate) fn recipe_report_can_be_considered(progress: &TaskProgressView) -> bo
 }
 
 fn exact_recipe_report_can_be_considered(progress: &TaskProgressView) -> bool {
-    recipe_report_can_be_considered(progress)
-        && progress
-            .verification_status
-            .is_some_and(|status| status.current_exact_pass)
+    recipe_report_can_be_considered(progress) && ordinary_exact_receipt_recipe(progress).is_some()
 }
 
 pub(crate) fn recipe_failure_note(
@@ -4152,9 +4319,7 @@ fn progress_header(progress: &TaskProgressView) -> String {
     );
     if let Some(run) = &progress.autonomous_execution {
         let current_recipe = current_ordinary_recipe_pass(progress);
-        let exact_proof = progress
-            .verification_status
-            .is_some_and(|status| status.current_exact_pass);
+        let exact_proof = ordinary_exact_receipt_recipe(progress).is_some();
         let unlinked_proposal = progress
             .validation_checks
             .iter()
@@ -4176,7 +4341,7 @@ fn progress_header(progress: &TaskProgressView) -> String {
         } else if exact_recipe_with_unobserved_check {
             "CURRENT RECIPE AND UNOBSERVED CHECKS: If a draft only repeats the verified recipe result, use task.manage with base_anchor_revision and validation_checks to retire it. Keep checks for unmet requirements. Use [] only when no checks remain. Omit execution_disposition and final_answer in that update. Submit the answer separately."
         } else if exact_recipe_report {
-            "CURRENT EXACT RECIPE: If it covers this request, submit one standalone task.manage with base_anchor_revision, execution_disposition.kind=ready_for_review, the observed verifier call ID in evidence_call_ids, and final_answer. Omit validation_checks from this report. Check any unmet requirement separately."
+            "CURRENT EXACT RECIPE: If the current evidence covers every requirement, give the result directly. If you report through task.manage, cite only current evidence. Omit validation_checks from this report. Check any unmet requirement separately."
         } else {
             "When ready to answer, use one standalone task.manage call with base_anchor_revision, execution_disposition and final_answer. Run registered recipes directly with verify.run. Declare only new validation_checks in a separate progress update."
         };
@@ -4245,10 +4410,19 @@ fn progress_header(progress: &TaskProgressView) -> String {
             Some(agent_contracts::ExecutionDispositionKind::Blocked) => "blocked",
             None => "none",
         };
+        let requested_scope = progress
+            .task_verification
+            .as_ref()
+            .is_some_and(|scope| scope.requested_recipes().next().is_some());
         let failed_suite = progress.task_verification.as_ref().is_some_and(|scope| {
+            use agent_contracts::VerificationProgressState::Failed;
             scope.criteria.is_empty()
-                && scope.recipes.len() == 1
-                && scope.recipes[0].state == agent_contracts::VerificationProgressState::Failed
+                && (scope.requested_recipes().any(|row| row.state == Failed)
+                    || (!requested_scope
+                        && scope.recipes.len() == 1
+                        && scope.recipes[0].role
+                            == agent_contracts::RecipeVerificationRole::Unbound
+                        && scope.recipes[0].state == Failed))
         });
         let coverage_review = run.final_review_pending
             && !exact_proof
@@ -4258,15 +4432,25 @@ fn progress_header(progress: &TaskProgressView) -> String {
                     && (failed_suite
                         || progress.task_verification.as_ref().is_some_and(|scope| {
                             scope.criteria.is_empty()
-                                && scope.recipes.iter().any(|row| {
-                                    row.state == agent_contracts::VerificationProgressState::Stale
-                                })
+                                && if requested_scope {
+                                    scope.requested_recipes().any(|row| row.state != agent_contracts::VerificationProgressState::Current)
+                                } else if !scope.has_deferred_recipe_scope() {
+                                    scope.recipes.iter().any(|row| {
+                                        row.state == agent_contracts::VerificationProgressState::Stale
+                                    })
+                                } else {
+                                    false
+                                }
                         }))));
         let check_guidance = if coverage_review {
             header.push_str(if recipe_report {
                 "FINAL REVIEW: A suite is green.\n"
+            } else if failed_suite && requested_scope {
+                "FINAL REVIEW: A requested check failed. Use its observed result to select the next check or source repair.\n"
             } else if failed_suite {
                 "FINAL REVIEW: The latest registered suite failed. Use its observed failure to select the next check or source repair.\n"
+            } else if requested_scope {
+                "FINAL REVIEW: Check the remaining named requirements on the latest source before reporting.\n"
             } else {
                 "FINAL REVIEW: Recheck the registered suite on the latest source before reporting.\n"
             });
@@ -4275,6 +4459,9 @@ fn progress_header(progress: &TaskProgressView) -> String {
             "Open requirements still need evidence. The recipe receipt is available for the covered work."
         } else if exact_recipe_report {
             "Use the existing current recipe evidence for the covered result."
+        } else if requested_scope && progress.workspace_revision == 0 && run.validation_checks == 0
+        {
+            "Report the requested checks and their observed coverage."
         } else if recipe_report {
             "TEST COVERAGE: Match executed assertions to the latest request. Keep measured pre-edit expectations for each explicit preservation condition using the same inputs on both versions. Repair source and rerun those inputs on failure. For new text output, check caller text with template-marker overlap."
         } else if run.validation_checks == 0
@@ -4324,7 +4511,13 @@ fn progress_header(progress: &TaskProgressView) -> String {
             verification.current_exact_pass
         ));
     }
-    if let Some(row) = progress.validation_observations.last() {
+    if let Some(row) = progress.validation_observations.last().filter(|row| {
+        row.tool_name != "verify.run"
+            || progress
+                .task_verification
+                .as_ref()
+                .is_none_or(|scope| scope.requested_recipes().next().is_none())
+    }) {
         if row.host_verification
             && row.tool_name == "verify.run"
             && row.declared_scope.is_none()
@@ -6139,6 +6332,8 @@ stale={stale_bytes:?}"
                         purpose: None,
                         domain: None,
                         state: State::Current,
+                        role: Default::default(),
+                        current_exact_pass: true,
                     },
                     RecipeVerificationView {
                         recipe_id: "extension".into(),
@@ -6146,6 +6341,8 @@ stale={stale_bytes:?}"
                         purpose: None,
                         domain: None,
                         state: State::Failed,
+                        role: Default::default(),
+                        current_exact_pass: false,
                     },
                 ],
             })),
@@ -6190,12 +6387,44 @@ stale={stale_bytes:?}"
             state: State::Current,
             current_exact_pass: true,
         });
+        assert!(!progress_header(&progress).contains("CURRENT EXACT RECIPE"));
+        progress
+            .task_verification
+            .as_mut()
+            .unwrap()
+            .recipes
+            .remove(1);
         let current = progress_header(&progress);
         assert!(current.contains("CURRENT EXACT RECIPE"));
         assert!(!current.contains(cue));
         assert!(current.contains("Omit validation_checks from this report"));
         assert!(current.contains("Check any unmet requirement separately"));
         assert!(!current.contains("Declare validation checks before running them"));
+        assert!(current.contains("give the result directly"));
+
+        {
+            use agent_contracts::RecipeVerificationRole;
+            let mut guarded = progress.clone();
+            let scope = guarded.task_verification.as_mut().unwrap();
+            scope.recipes[0].role = RecipeVerificationRole::Requested;
+            let mut conditional = scope.recipes[0].clone();
+            conditional.recipe_id = "conditional".into();
+            conditional.role = RecipeVerificationRole::Conditional;
+            conditional.state = State::Pending;
+            conditional.current_exact_pass = false;
+            scope.recipes.push(conditional);
+            assert!(!ordinary_receipt_can_be_foregrounded(&guarded));
+            let scope = guarded.task_verification.as_mut().unwrap();
+            scope.recipes.pop();
+            scope.recipes[0].state = State::Stale;
+            assert!(ordinary_exact_receipt_recipe(&guarded).is_none());
+            assert!(!ordinary_receipt_can_be_foregrounded(&guarded));
+            let scope = guarded.task_verification.as_mut().unwrap();
+            scope.recipes[0].state = State::Current;
+            scope.recipes[0].current_exact_pass = false;
+            assert!(ordinary_receipt_can_be_foregrounded(&guarded));
+            assert!(ordinary_exact_receipt_recipe(&guarded).is_none());
+        }
 
         let mut prior_reply = item(&"Earlier reply, with superseded coverage numbers. ".repeat(12));
         prior_reply.kind = ContextKind::AssistantMessage;
@@ -7096,6 +7325,62 @@ stale={stale_bytes:?}"
             || m.content == "policy"
             || m.content.starts_with("runtime_facts/v1")
             || m.content.starts_with("tool_catalog/v1")));
+    }
+
+    #[test]
+    fn task_note_source_checks_survive_optional_prose_removal() {
+        use agent_contracts::{TaskNote, TaskNoteKind, TaskNoteValidity, TaskNoteView};
+
+        let mut note = TaskNoteView {
+            note: TaskNote {
+                task_id: TaskId::new(),
+                id: "parser-diagnosis".into(),
+                revision: 1,
+                kind: TaskNoteKind::Finding,
+                text: "The original parser needs repair.".into(),
+                directive_revision: 0,
+                evidence: Vec::new(),
+                basis: None,
+            },
+            validity: TaskNoteValidity::SourceChanged,
+            changed_resources: vec!["rollup/parse.py".into()],
+            coverage: Default::default(),
+            applicability: Default::default(),
+        };
+        let progress = TaskProgressView {
+            task_notes: vec![note.clone()],
+            ..Default::default()
+        };
+        let assembler = PromptAssembler::new("policy");
+        let (mut input, mut stats) = assembler.assemble_with_protocol_bodies(
+            None,
+            None,
+            Some(&progress),
+            &MaterializedContext::default(),
+            &TurnFrame::new("continue"),
+            Vec::new(),
+            &[],
+            0,
+        );
+        let claim = stats.take_task_notes(&mut input).expect("optional note");
+        assert!(claim.content.contains(&note.note.text));
+        let check = task_note_source_checks(Some(&progress)).expect("source check");
+        assert_eq!(check.role, agent_contracts::ModelRole::User);
+        assert!(check.content.contains("parser-diagnosis"));
+        assert!(check.content.contains("source_changed"));
+        assert!(check.content.contains("rollup/parse.py"));
+        assert!(!check.content.contains(&note.note.text));
+        assert!(input.current_state_frame.contains(&check));
+        assert!(!input.context_frame.contains(&claim));
+
+        note.validity = TaskNoteValidity::SourcesUnchanged;
+        assert!(
+            task_note_source_checks(Some(&TaskProgressView {
+                task_notes: vec![note],
+                ..Default::default()
+            }))
+            .is_none()
+        );
     }
 
     #[test]

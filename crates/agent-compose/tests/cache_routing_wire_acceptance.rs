@@ -491,8 +491,7 @@ async fn routing_keys_route_by_task_and_lane_on_the_wire() {
         );
         // The round's task is named in its VOLATILE TAIL (current directive
         // and focus, after the last breakpoint) — never by the full input,
-        // whose B1 evidence block legitimately carries earlier turns' ingest
-        // records across tasks.
+        // whose B1 can carry older evidence or creation purpose for this task.
         let positions = breakpoint_positions(body);
         let last_breakpoint = positions.last().map(|(index, _)| *index).unwrap_or(0);
         let tail_text = body["input"]
@@ -543,7 +542,7 @@ async fn routing_keys_route_by_task_and_lane_on_the_wire() {
         "different tasks must route under different keys"
     );
 
-    // ---- Multi-breakpoint mapping: B0 stable policy, B1 declared epoch ----
+    // ---- Multi-breakpoint mapping: B0 stable policy, B1 reusable task prefix ----
     let multi_rounds: Vec<usize> = main_rounds
         .iter()
         .copied()
@@ -551,13 +550,15 @@ async fn routing_keys_route_by_task_and_lane_on_the_wire() {
         .collect();
     assert!(
         !multi_rounds.is_empty(),
-        "once evidence exists, later rounds must declare BOTH breakpoints on the wire"
+        "a reusable task prefix must declare both breakpoints on the wire"
     );
     // The dynamic tail must track the CHANGING turn while the declared
     // boundaries stay put: rounds of turn 1 carry its text after B1, later
     // rounds of the same task carry the NEW turn's text there instead.
     let mut saw_turn_one_tail = false;
     let mut saw_turn_two_tail = false;
+    let mut saw_selected_epoch = false;
+    let mut saw_creation_purpose_only = false;
     for &round in &multi_rounds {
         let body = &parsed[round];
         let positions = breakpoint_positions(body);
@@ -571,11 +572,20 @@ async fn routing_keys_route_by_task_and_lane_on_the_wire() {
             "declared breakpoints map onto content blocks (the official shape)"
         );
         let b1_text = item_text(&input[b1]);
-        assert!(
-            b1_text.contains("SELECTED WORKING CONTEXT"),
-            "B1 marks the declared epoch evidence block: {}",
-            &b1_text[..b1_text.chars().count().min(120)]
-        );
+        let last_selected = input
+            .iter()
+            .rposition(|item| item_text(item).starts_with("SELECTED WORKING CONTEXT"));
+        if let Some(index) = last_selected {
+            assert_eq!(b1, index, "B1 ends at the selected epoch evidence");
+            saw_selected_epoch = true;
+        } else {
+            assert!(
+                b1_text.starts_with("TASK CREATION PURPOSE:"),
+                "without selected evidence B1 ends at the task's creation purpose"
+            );
+            assert_eq!(input[b1]["role"].as_str(), Some("user"));
+            saw_creation_purpose_only = true;
+        }
         let mut tail_text = String::new();
         for (index, item) in input.iter().enumerate().skip(b1 + 1) {
             assert!(
@@ -587,6 +597,7 @@ async fn routing_keys_route_by_task_and_lane_on_the_wire() {
         saw_turn_one_tail |= tail_text.contains(TURN_ONE);
         saw_turn_two_tail |= tail_text.contains(TURN_TWO);
     }
+    assert!(saw_selected_epoch && saw_creation_purpose_only);
     assert!(
         saw_turn_one_tail && saw_turn_two_tail,
         "the text after B1 must follow the changing turn (turn 1 tail: {saw_turn_one_tail}, turn 2 tail: {saw_turn_two_tail})"

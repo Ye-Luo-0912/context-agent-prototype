@@ -12,6 +12,22 @@
 桌面启动器可从包根目录找到 Host。可以用 `agent-session --help` 和
 `agent-host --help` 离线检查入口。
 
+### 默认项目配置与验收配方
+
+在项目根运行 `agent-session "<指令>"` 可自动准备默认配置。也可以先运行 `agent-session --init`，再用 `agent-session --check-settings` 预览本次配方。`recipe_discovery` 列出自动发现的配方，以及相对上次打开或初始化的新增、移除、修订和发现问题。普通会话重开时检查当前项目文件，已有隔离会话按自己的工作区检查。
+
+手写配方放在 `recipes`，同名配方优先采用手写定义。显式设置可以通过 `"discover_project_recipes": true` 加入当前项目的自动配方。对于早期默认配置，完整匹配旧生成模板的条目会参与刷新。设置 `"discover_project_recipes": false` 可固定当前手写表。配置进程常驻授权时采用固定表，使批准的命令范围保持可核对。
+
+标准库 `unittest` 检查项目根和 `tests/` 中已发现的用例，回执区分发现、执行与跳过的用例数。CTest 记录实际选择、执行结果以及生成报告之外的构建输入摘要。Windows 受限运行暂存 CPython 解释器及标准库，第三方依赖可通过手写配方声明。
+
+使用 `agent-session --session=<name> --review --jsonl` 查看原生验证回执，或通过 `work.task_verification_v2` 查询指定 Task 的检查、验收标准和来源状态。冷恢复时保留上次的观察，同时按已记录的范围核对当前输入。
+
+在宿主环境显式设置 `FOCUS_AGENT_EVIDENCE_REVIEW=1` 可开启独立证据复核。复核读取一份有界输入和已经封存的验证结果，使用当前 Task 的决策预算。父回合收到报告前会重新核对来源版本。报告是建议数据，工具执行和任务收尾依照现有授权。
+
+支持请求体预留规则的透明中继会在只读累计预算接口提供准入数据。固定 Chat 适配器使用实际发送构造器量请求体，Runtime 在同一次决策中有限重装包，给收尾留出空间。必要内容仍超预算时会在转发前报告 `run_input_budget`。没有尺寸规则的中继继续使用原有准入路径。
+
+### 显式操作员设置
+
 在工作区外准备操作员设置，例如 `D:/agent-config/project.json`：
 
 ```json
@@ -38,6 +54,21 @@ agent-host --workdir D:/work/project --sessions-root D:/agent-state --search-ses
 ```
 
 两个入口打开同一命名会话时使用同一把锁。重开会话先验证并恢复检查点，再接收新输入。已有会话不接受 `--goal`，避免在重连时重新提交任务；用返回的任务 ID 发 `steer` 或 `continue`。普通模型回答仍不等同于持久任务完成。历史记录、待恢复状态或检查点损坏会给出错误，不能据此静默建立一条新会话。
+
+### 失败后审阅和继续
+
+用 `agent-session --session=review --review` 离线检查命名会话。首屏显示最近回合是否交付、最后一份已提交答复的回合和源码依据，以及下一步恢复动作。源码摘要来自该答复回合里可归属的验证观测。记录不足时显示待确认。
+同一回合内经审计的精确复用沿用原验收回执和源码摘要。答复和失败样本中的出处仍指向实际执行的那一次验收。
+
+加 `--jsonl` 可读取 `delivery`、`latest_turn`、`answer.source` 和 `continuation`。输出截断显示 `model_output_limit`，已识别的模型协议格式错误显示 `model_output_format`。存在未结算用量、未确认副作用或预算阻碍时，先按审阅提示检查。给出的续跑命令保留本次使用的显式 `--settings`，实际启动仍核验原 Task 的恢复条件。
+
+审阅列出保留窗口中当前 Task 最近的失败回合。用精确的回合 ID 导出供自我迭代使用的样本。
+
+```text
+agent-session --session=review --review --turn=<失败回合ID> --export-failure=D:/agent-learning/sample
+```
+
+输出路径须是项目和会话状态之外的新绝对目录。`failure-turn.json` 保留该回合的指令修订及摘要、可归属的源码观测和原生验收回执、失败终态、模型派发与逐次用量。样本使用日志中可核对的证据，缺失或越过窗口的用量保持未确认。供应商扣减需要上游账本凭证。`learning-input.json` 以证据文件的 SHA-256 绑定供学习流程读取的摘要。
 
 ### 启动时加载工作规则
 

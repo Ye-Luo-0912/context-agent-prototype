@@ -17,7 +17,7 @@ use agent_contracts::{
     ModelCapabilities, ModelTransport, PromptLayout, ScopeId, ScopeKind, StorageGcReport,
     StoreReconcileReport, TaskId, ToolCall, ToolCatalogEntry, ToolDispatcher,
     ToolExecutionAttribution, ToolLeaseReconcileReport, ToolSpec, ToolSurfaceSnapshot,
-    VerificationCoverageDeclaration,
+    VerificationCoverageDeclaration, VerificationProbe,
 };
 use agent_core::{CoreAuthorityConfig, CorePort, build_core_port, try_build_core_port};
 use agent_workspace::Workspace;
@@ -73,6 +73,8 @@ pub struct RuntimeServices {
     /// than reaching into a tool implementation, and re-composition takes a
     /// fresh snapshot so persisted receipts cannot follow an upgraded table.
     verification_coverage_declarations: Arc<[VerificationCoverageDeclaration]>,
+    verification_recipe_probes: Option<Arc<[VerificationProbe]>>,
+    evidence_review: bool,
     /// Optional artifact destination (the run's workspace). When set, the
     /// actor persists each final assistant response in full before the
     /// bounded ContextItem is built, so the raw output survives ContextItem
@@ -84,7 +86,7 @@ pub struct RuntimeServices {
     /// Shared project memory follows the host's task workspace binding.
     /// A separately configured artifact broker cannot select another project.
     project_memory_workspace: Option<Arc<Workspace>>,
-    /// Optional one-task host binding. It allocates files, never task authority.
+    /// Host workspace for source revalidation and optional isolated-task binding.
     task_workspace: Option<Arc<Workspace>>,
     task_runtime_lease: Option<Arc<agent_workspace::TaskRuntimeLease>>,
     context_pressure_policy: Option<ContextPressurePolicy>,
@@ -283,6 +285,22 @@ impl RuntimeServices {
             project_completion_opportunity,
             recovery_surface,
         } = experiments;
+        let verification_recipe_probes =
+            tools
+                .verification_recipe_probes()
+                .map(|mut probes| -> Arc<[VerificationProbe]> {
+                    probes.sort_unstable_by(|left, right| left.recipe_id.cmp(&right.recipe_id));
+                    if probes.len() <= agent_contracts::MAX_VERIFICATION_RECIPES
+                        && probes.iter().all(VerificationProbe::is_valid)
+                        && probes
+                            .windows(2)
+                            .all(|pair| pair[0].recipe_id != pair[1].recipe_id)
+                    {
+                        Arc::from(probes)
+                    } else {
+                        Arc::from([])
+                    }
+                });
         Self {
             core,
             kernel_config,
@@ -291,6 +309,8 @@ impl RuntimeServices {
             tools,
             event_journal,
             verification_coverage_declarations,
+            verification_recipe_probes,
+            evidence_review: false,
             artifact_workspace,
             state_file_publisher: None,
             resource_version_oracle: None,
@@ -555,9 +575,7 @@ impl RuntimeServices {
         }
         self.task_runtime_lease = lease.map(Arc::new);
         self.project_memory_workspace = workspace.has_project_memory().then(|| workspace.clone());
-        if workspace.task_binding().is_some() {
-            self.task_workspace = Some(workspace);
-        }
+        self.task_workspace = Some(workspace);
         Ok(self)
     }
 
@@ -716,6 +734,15 @@ impl RuntimeServices {
         self
     }
 
+    pub fn with_evidence_review(mut self, enabled: bool) -> Self {
+        self.evidence_review = enabled;
+        self
+    }
+
+    pub(crate) fn evidence_review(&self) -> bool {
+        self.evidence_review
+    }
+
     pub fn prompt_layout(&self) -> PromptLayout {
         self.prompt_layout
     }
@@ -803,6 +830,15 @@ impl RuntimeServices {
         self.artifact_workspace.as_deref()
     }
 
+    /// Source inventory access follows the tool workspace even in a
+    /// composition with no artifact store.
+    pub(crate) fn verification_source_root(&self) -> Option<&Path> {
+        self.task_workspace
+            .as_deref()
+            .or_else(|| self.artifact_workspace())
+            .map(Workspace::root)
+    }
+
     /// The tool dispatcher lane, for typed execution facts at settlement
     /// time. Dispatch itself stays behind the Core port.
     pub(crate) fn tools(&self) -> Arc<dyn ToolDispatcher> {
@@ -811,6 +847,10 @@ impl RuntimeServices {
 
     pub(crate) fn verification_coverage_declarations(&self) -> &[VerificationCoverageDeclaration] {
         &self.verification_coverage_declarations
+    }
+
+    pub(crate) fn verification_recipe_probes(&self) -> Option<&[VerificationProbe]> {
+        self.verification_recipe_probes.as_deref()
     }
 
     /// Narrow authority port shared by the actor and spawn seam. It exposes

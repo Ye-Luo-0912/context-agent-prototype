@@ -447,8 +447,11 @@ def prepare_billing_stage(workspace, phase, final_audit, task, magpie):
                          scripted_requests=None if magpie else ROUNDS_PER_STAGE)
 
 
-def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, prepare=prepare_billing_stage):
-    stage = output / f"stage-{phase:02d}"
+def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, prepare=prepare_billing_stage,
+              continued=False, retry=0, prior_budget=None, settings_path=None):
+    if continued and task is None:
+        raise ValueError("continuation requires a known Task")
+    stage = output / (f"stage-{phase:02d}" + (f"-retry-{retry}" if retry else ""))
     stage.mkdir()
     inbox = queue.Queue()
     counts = Counter()
@@ -473,9 +476,16 @@ def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, pre
     startup_ms = None
     peak_rss_kib = None
 
+    settings_path = settings_path or output / "settings.json"
+    reserved_local = getattr(relay, "reserved_local", 0)
+    arguments = [str(binary), f"--settings={settings_path}", "--session=billing", "--interactive-approvals"]
+    if reserved_local:
+        if task is None:
+            raise ValueError("a retained local decision requires an existing Task")
+        arguments.append(f"--resume-with-unknown-usage={task}")
     with (stage / "native.jsonl").open("w", encoding="utf8") as journal, (stage / "stderr.log").open("wb") as err:
         proc = subprocess.Popen(
-            [str(binary), f"--settings={output / 'settings.json'}", "--session=billing", "--interactive-approvals"],
+            arguments,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err,
             env=NATIVE_ENV, text=True, encoding="utf8",
         )
@@ -511,11 +521,28 @@ def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, pre
                     protected = fixture.protected_hashes(workspace)
                     relay.script = prepared.script
                     relay.index = 0
-                    text = prepared.instruction
                     if task is None:
-                        send("go", {"op": "start", "goal": "Migrate billing across 32 sources.", "instruction": text})
+                        command = {"op": "start", "goal": "Migrate billing across 32 sources.",
+                                   "instruction": prepared.instruction}
+                    elif continued:
+                        command = {"op": "continue", "task_id": task}
                     else:
-                        send("go", {"op": "steer", "task_id": task, "instruction": text})
+                        command = {"op": "steer", "task_id": task, "instruction": prepared.instruction}
+                    if prior_budget is None:
+                        send("go", command)
+                    else:
+                        send("prior-budget", {"op": "checkpoint"})
+                elif kind == "reply" and row["id"] == "prior-budget":
+                    assert row["ok"], row
+                    budget = next(entry["autonomous_budget"] for entry in row["value"]["budget_observations"]
+                                  if entry["task_id"] == task)
+                    receipt = budget["durable_receipt"]
+                    if reserved_local:
+                        assert receipt["pending_usage"] or receipt["earlier_usage_unknown"]
+                    else:
+                        assert not receipt["pending_usage"] and not receipt["earlier_usage_unknown"]
+                    assert all(budget[key] == count for key, count in prior_budget.items())
+                    send("go", command)
                 elif kind == "approval_requested":
                     request = row["request"]
                     name = request["tool"]
@@ -530,6 +557,8 @@ def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, pre
                     assert row["ok"], row
                     if row["id"] == "go":
                         assert task is None or row["value"]["task_id"] == task
+                        if continued:
+                            assert row["value"]["status"] == "continued"
                         task = row["value"]["task_id"]
                     else:
                         checkpoint = row["value"]
@@ -620,7 +649,7 @@ def run_stage(binary, output, workspace, relay, phase, final_audit, task, *, pre
         assert relay.calls - first_request == prepared.scripted_requests
         assert counts["execution_verification_pass"] == 1
     budget = next(row["autonomous_budget"] for row in checkpoint["budget_observations"] if row["task_id"] == task)
-    assert budget["decisions_used"] == relay.calls and budget["decision_limit"] == relay.limit
+    assert budget["decisions_used"] == relay.calls + reserved_local and budget["decision_limit"] == relay.limit
     return {
         "stage": phase, "task_id": task, "run_id": run_id, "pid": proc.pid,
         "requests": relay.calls, "budget": budget, "checkpoint": checkpoint["artifact"],

@@ -2,7 +2,7 @@
 //! Most receipts are host fixtures. The native instance regression launches
 //! bounded test-owned Python children; no provider or benchmark candidate runs.
 use agent_contracts::{
-    AgentResult, ContextDiagnostics, ContextEngine, ContextHints, ContextIngress,
+    AgentError, AgentResult, ContextDiagnostics, ContextEngine, ContextHints, ContextIngress,
     ContextItemSummary, ContextMaintenanceReport, ContextMaintenanceTrigger, ContextQuery,
     ContextStateTransition, ExecutionProcessOutcome, ExecutionProcessState, MaterializedContext,
     ModelCapabilities, ModelOutput, ModelRequest, ModelTransport, NativeInvocation, RuntimeEvent,
@@ -862,10 +862,21 @@ impl ToolDispatcher for CapturedNativeTools {
 
 struct NativeInstanceModel {
     step: AtomicU64,
+    request_index: AtomicU64,
     python: String,
     outputs: Arc<Mutex<Vec<ToolOutput>>>,
 }
 impl NativeInstanceModel {
+    fn new(outputs: Arc<Mutex<Vec<ToolOutput>>>) -> Self {
+        Self {
+            step: AtomicU64::new(0),
+            request_index: AtomicU64::new(0),
+            python: std::env::var("AGENT_PYTHON")
+                .unwrap_or_else(|_| if cfg!(windows) { "python" } else { "python3" }.into()),
+            outputs,
+        }
+    }
+
     fn session(&self, index: usize) -> String {
         self.outputs
             .lock()
@@ -879,6 +890,37 @@ impl NativeInstanceModel {
             .unwrap()
             .to_owned()
     }
+
+    fn service_ready(&self, index: usize) -> AgentResult<bool> {
+        let session = self.session(index);
+        let marker = if index == 0 { "LOADED:v1" } else { "LOADED:v2" };
+        let outputs = self.outputs.lock().unwrap();
+        let poll = outputs
+            .last()
+            .filter(|output| {
+                output.ok
+                    && output.metadata["action"] == "poll"
+                    && output.metadata["session_id"] == session
+            })
+            .ok_or_else(|| {
+                AgentError::Internal(format!("expected a poll for service {session}"))
+            })?;
+        if poll.metadata["status"] == "running" {
+            if poll.model_content.lines().any(|line| line == marker) {
+                return Ok(true);
+            }
+            if poll.metadata["session_elapsed_ms"]
+                .as_u64()
+                .is_some_and(|ms| ms < 8_000)
+            {
+                return Ok(false);
+            }
+        }
+        Err(AgentError::Internal(format!(
+            "service did not become ready ({marker}): {}",
+            poll.model_content
+        )))
+    }
 }
 #[async_trait::async_trait]
 impl ModelTransport for NativeInstanceModel {
@@ -886,7 +928,14 @@ impl ModelTransport for NativeInstanceModel {
         ModelCapabilities::default()
     }
     async fn complete(&self, _request: ModelRequest) -> AgentResult<ModelOutput> {
-        let step = self.step.fetch_add(1, Ordering::SeqCst);
+        let request_index = self.request_index.fetch_add(1, Ordering::SeqCst);
+        let mut step = self.step.fetch_add(1, Ordering::SeqCst);
+        // Poll wakes on output, including a startup banner. Only the marker
+        // from the expected live service releases the next scripted action.
+        if matches!(step, 4 | 10) && !self.service_ready(usize::from(step == 10))? {
+            self.step.store(step, Ordering::SeqCst);
+            step -= 1;
+        }
         let call = match step {
             0 => Some((
                 "task.manage",
@@ -901,18 +950,7 @@ impl ModelTransport for NativeInstanceModel {
                 "process.session",
                 json!({"action":"poll","session_id":self.session(usize::from(step==9)),"wait_ms":1000}),
             )),
-            4 => {
-                assert!(
-                    self.outputs
-                        .lock()
-                        .unwrap()
-                        .last()
-                        .unwrap()
-                        .model_content
-                        .contains("LOADED:v1")
-                );
-                Some(("fs.write", json!({"path":"service.txt","content":"v2"})))
-            }
+            4 => Some(("fs.write", json!({"path":"service.txt","content":"v2"}))),
             5 | 10 => Some((
                 "process.run",
                 json!({"argv":[self.python,"client.py",if step==5 {"running-one.txt"} else {"running-two.txt"}],"timeout_ms":3000,"validation_check_id":"service"}),
@@ -933,7 +971,7 @@ impl ModelTransport for NativeInstanceModel {
             tool_calls: call
                 .into_iter()
                 .map(|(name, arguments)| ToolCall {
-                    id: format!("native-instance-{step}"),
+                    id: format!("native-instance-{request_index}"),
                     name: name.into(),
                     arguments,
                 })
@@ -976,6 +1014,8 @@ async fn real_native_instance_keeps_loaded_v1_after_source_edit_and_binds_the_v2
     std::fs::write(
         dir.path().join("server.py"),
         r#"import pathlib,sys,time,http.server
+print('STARTING',flush=True)
+time.sleep(1.2)
 value=pathlib.Path('service.txt').read_text()
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -1013,20 +1053,10 @@ print(json.dumps({'workspace':pathlib.Path('service.txt').read_text(),'running':
     ] {
         builtin.load(name).unwrap();
     }
-    let model = Arc::new(NativeInstanceModel {
-        step: AtomicU64::new(0),
-        outputs: outputs.clone(),
-        python: std::env::var("AGENT_PYTHON").unwrap_or_else(|_| {
-            if cfg!(windows) {
-                "python".into()
-            } else {
-                "python3".into()
-            }
-        }),
-    });
+    let model = Arc::new(NativeInstanceModel::new(outputs.clone()));
     let services = RuntimeServices::try_new(
         CoreAuthorityConfig {
-            max_tool_rounds: 12,
+            max_tool_rounds: 16,
             ..Default::default()
         },
         Arc::new(RecordingContext::default()),
@@ -1237,17 +1267,7 @@ print(json.dumps({'schema':'agent.validation.v1','passed':1,'failed':0,'unknown'
         builtin.load(name).unwrap();
     }
     let model = Arc::new(NativeConsumerModel(
-        NativeInstanceModel {
-            step: AtomicU64::new(0),
-            outputs: outputs.clone(),
-            python: std::env::var("AGENT_PYTHON").unwrap_or_else(|_| {
-                if cfg!(windows) {
-                    "python".into()
-                } else {
-                    "python3".into()
-                }
-            }),
-        },
+        NativeInstanceModel::new(outputs.clone()),
         AtomicU64::new(0),
     ));
     let services = RuntimeServices::try_new(

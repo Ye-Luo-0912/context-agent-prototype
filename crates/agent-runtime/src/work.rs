@@ -493,6 +493,134 @@ pub struct TaskDetailSnapshot {
     pub anchor: TaskAnchorView,
 }
 
+pub(crate) async fn task_verification_view(
+    task: &crate::task::TaskRecord,
+    services: &crate::services::RuntimeServices,
+) -> agent_platform_protocol::WorkTaskVerificationResponse {
+    use agent_platform_protocol::{
+        WorkTaskVerificationResponse, WorkVerificationCheck, WorkVerificationCriterion,
+        WorkVerificationSource as Source,
+    };
+    let workspace = services.artifact_workspace();
+    let directive = match &task.current_directive {
+        Some(source) => source.resolve(task.id, workspace).await.ok(),
+        None => None,
+    };
+    let prior = task.directive_history.resolve(task.id, workspace).await;
+    // Build the read-only view from the same scoped observation the actor
+    // uses before decisions. Historical process outcomes remain available.
+    let mut execution = task.resume.clone();
+    let scopes = execution
+        .verifications
+        .iter()
+        .filter_map(|fact| fact.recipe_observation.as_ref())
+        .filter(|row| row.source_digest.is_some() || row.source_read_only)
+        .map(|row| row.source_scope)
+        .collect();
+    let digests = crate::actor::scan_recipe_sources(
+        services.verification_source_root(),
+        scopes,
+        tokio::time::Instant::now() + crate::actor::REVALIDATION_TIMEOUT,
+    )
+    .await;
+    for &(scope, digest) in &digests {
+        execution.revalidate_recipe_sources(scope, digest);
+    }
+    let source_status = |scope, observed| match digests
+        .iter()
+        .find(|(key, _)| *key == scope)
+        .and_then(|(_, digest)| *digest)
+    {
+        Some(digest) if observed == digest => Source::MatchesObservedInputs,
+        Some(_) => Source::SourceChanged,
+        None => Source::Unconfirmed,
+    };
+    let scope = crate::task::project_task_verification(
+        task,
+        &execution,
+        services.verification_coverage_declarations(),
+        directive.as_deref().unwrap_or_default(),
+        prior.as_deref().unwrap_or_default(),
+        services.verification_recipe_probes(),
+    );
+    let mut checks = Vec::new();
+    let mut criteria = Vec::new();
+    if let Some(scope) = scope {
+        let basis = crate::task::VerificationBasis {
+            task_id: task.id,
+            verification_revision: task.anchor.verification_revision,
+            directive_revision: task.resume.directive_revision,
+            workspace_revision: task.resume.workspace_revision,
+        };
+        for (row, criterion) in scope
+            .criteria
+            .into_iter()
+            .zip(&task.anchor.acceptance_criteria)
+        {
+            let proof = {
+                // Retain the identity of a formerly current proof so the view
+                // can explain why the live criterion is now stale.
+                [&execution, &task.resume].into_iter().find_map(|state| {
+                    crate::task::acceptance_criterion_fact(
+                        state,
+                        task,
+                        &basis,
+                        row.index as usize,
+                        criterion,
+                    )
+                })
+            }
+            .and_then(|fact| fact.recipe_observation.as_deref())
+            .and_then(|observation| {
+                observation
+                    .source_digest
+                    .map(|digest| (observation.source_scope, digest))
+            });
+            criteria.push(WorkVerificationCriterion {
+                index: row.index,
+                description: criterion.description.clone(),
+                domain: row.domain,
+                state: row.state,
+                source: proof.map_or(Source::Unconfirmed, |(scope, digest)| {
+                    source_status(scope, digest)
+                }),
+            });
+        }
+        for row in scope.recipes {
+            let fact = execution.latest_recipe_fact(&row.recipe_id);
+            let observation = fact.and_then(|fact| fact.recipe_observation.as_deref());
+            checks.push(WorkVerificationCheck {
+                recipe_id: row.recipe_id,
+                revision: observation
+                    .map_or(row.revision, |proof| proof.probe.recipe_revision.clone()),
+                role: row.role,
+                state: row.state,
+                source: observation
+                    .and_then(|row| {
+                        row.source_digest
+                            .map(|digest| source_status(row.source_scope, digest))
+                    })
+                    .unwrap_or(Source::Unconfirmed),
+                source_digest: observation.and_then(|proof| proof.source_digest),
+                artifact: fact
+                    .and_then(|fact| fact.evidence_ref.clone())
+                    .filter(|reference| {
+                        agent_contracts::ArtifactLocator::parse_sealed(reference).is_ok()
+                    }),
+                reported_selection: observation.and_then(|proof| proof.reported_selection.clone()),
+                reported_counts: observation.and_then(|proof| proof.reported_counts),
+            });
+        }
+    }
+
+    WorkTaskVerificationResponse {
+        task_id: task.id,
+        directive_resolved: directive.is_some() && prior.is_ok(),
+        checks,
+        criteria: Some(criteria),
+    }
+}
+
 #[cfg(test)]
 mod review_completion_lookup_tests {
     use super::*;

@@ -66,6 +66,191 @@ fn push_exchange(turn: &mut TurnFrame, output: ToolOutput, facts: ToolExecutionF
     turn.push_tool_result(output, None, facts);
 }
 
+#[test]
+fn closeout_surfaces_small_complete_receipts_even_when_already_visible() {
+    let reference = "artifact://current-receipt";
+    let short = "cases_checked=27\nselected_items=2\nbooked_minutes=8";
+    for (body, inline) in [
+        (short.to_owned(), true),
+        ("verified output\n".repeat(60), false),
+    ] {
+        let mut turn = TurnFrame::new("Report the verified counts.");
+        push_exchange(
+            &mut turn,
+            ToolOutput {
+                call_id: "current-pass".into(),
+                tool_name: "verify.run".into(),
+                ok: true,
+                summary: "passed".into(),
+                model_content: body.clone(),
+                artifact_ref: Some(reference.into()),
+                metadata: serde_json::json!({}),
+            },
+            ToolExecutionFacts::default(),
+        );
+        let receipt = VerifiedCloseoutReceipt {
+            reference: reference.into(),
+            body: Some(body),
+            recipe_id: "queue.acceptance".into(),
+            revision: "frozen".into(),
+            workspace_revision: 1,
+            source_digest: ContentDigest::sha256_bytes(b"source"),
+            source_scope: agent_contracts::VerificationSourceScope::Project,
+            current_call: Some("current-pass".into()),
+            suite_counts: None,
+            reported: None,
+        };
+        let note = receipt.message(Some(&turn));
+        let body = receipt.body.as_deref().unwrap();
+        assert_eq!(note.role, agent_contracts::ModelRole::User);
+        assert_eq!(note.content.contains(body.trim_end()), inline);
+        assert_eq!(note.content.contains("already in tool result"), !inline);
+        assert!(note.content.contains("execution_disposition object"));
+        let TurnFrameStep::ToolResult { output, .. } = &turn.steps[1] else {
+            panic!("expected the original verification result");
+        };
+        assert_eq!(output.model_content, body);
+    }
+}
+
+#[test]
+fn closeout_keeps_a_reference_when_the_capture_is_not_inlined() {
+    let reference = "artifact://already-verified-capture";
+    let receipt = VerifiedCloseoutReceipt {
+        reference: reference.into(),
+        body: None,
+        recipe_id: "release.acceptance".into(),
+        revision: "v1".into(),
+        workspace_revision: 3,
+        source_digest: ContentDigest::sha256_bytes(b"source"),
+        source_scope: agent_contracts::VerificationSourceScope::Project,
+        current_call: None,
+        suite_counts: None,
+        reported: Some(agent_contracts::ReportedValidation {
+            reports: 1,
+            passed: 7,
+            ..Default::default()
+        }),
+    };
+    let note = receipt.message(Some(&TurnFrame::new("Report on the current release.")));
+    assert!(note.content.contains(reference));
+    assert!(note.content.contains("revision 3"));
+    assert!(note.content.contains("exit code 0"));
+    assert!(note.content.contains("artifact.read"));
+    assert!(note.content.contains("Runner-reported counts passed=7"));
+    assert!(
+        !note
+            .content
+            .contains("Observed read-only verification output:")
+    );
+}
+
+#[test]
+fn closeout_reports_actual_suite_counts_without_advancing_incomplete_coverage() {
+    use agent_contracts::SuiteCounts;
+
+    for (counts, direct) in [
+        (
+            Some(SuiteCounts {
+                collected: 6,
+                executed: 6,
+                skipped: 0,
+            }),
+            true,
+        ),
+        (
+            Some(SuiteCounts {
+                collected: 6,
+                executed: 4,
+                skipped: 1,
+            }),
+            false,
+        ),
+        (
+            Some(SuiteCounts {
+                collected: 6,
+                executed: 5,
+                skipped: 1,
+            }),
+            false,
+        ),
+        (
+            Some(SuiteCounts {
+                collected: 0,
+                executed: 0,
+                skipped: 0,
+            }),
+            false,
+        ),
+        (None, false),
+    ] {
+        let receipt = VerifiedCloseoutReceipt {
+            reference: "artifact://suite".into(),
+            body: Some("verified output".repeat(100)),
+            recipe_id: "python.unittest".into(),
+            revision: "python-unittest-v2".into(),
+            workspace_revision: 3,
+            source_digest: ContentDigest::sha256_bytes(b"source"),
+            source_scope: agent_contracts::VerificationSourceScope::Project,
+            current_call: Some("test-suite".into()),
+            suite_counts: counts,
+            reported: None,
+        };
+        let note = receipt.message(None);
+        assert_eq!(receipt.supports_direct_delivery(), direct);
+        assert_eq!(
+            note.content.contains("give the user the result directly"),
+            direct
+        );
+        assert!(note.content.contains("artifact://suite"));
+        assert!(!note.content.contains("verified outputverified output"));
+        if let Some(counts) = counts {
+            assert!(note.content.contains(&format!(
+                "collected={} executed={} skipped={}",
+                counts.collected, counts.executed, counts.skipped
+            )));
+        }
+    }
+}
+
+#[test]
+fn compact_receipt_fits_budget_when_raw_output_does_not() {
+    let receipt = VerifiedCloseoutReceipt {
+        reference: "artifact://suite".into(),
+        body: Some("verified output ".repeat(100)),
+        recipe_id: "python.unittest".into(),
+        revision: "python-unittest-v2".into(),
+        workspace_revision: 3,
+        source_digest: ContentDigest::sha256_bytes(b"source"),
+        source_scope: agent_contracts::VerificationSourceScope::Project,
+        current_call: None,
+        suite_counts: Some(agent_contracts::SuiteCounts {
+            collected: 6,
+            executed: 6,
+            skipped: 0,
+        }),
+        reported: None,
+    };
+    let turn = TurnFrame::new("Report the observed counts.");
+    let (input, stats) = assemble(&turn, None, &MaterializedContext::default(), 1);
+    let mut views = FinalPackInputs {
+        actual: FinalPackView::new(input, stats),
+        counterfactual: None,
+    };
+    let compact = receipt.message(None);
+    let budget =
+        views.packed_total() + crate::budget::model_message_tokens(std::slice::from_ref(&compact));
+    assert!(
+        !views.append_message_if_fits(&receipt.message(Some(&turn)), budget, |input| {
+            &mut input.current_state_frame
+        })
+    );
+    assert!(
+        views.append_message_if_fits(&compact, budget, |input| { &mut input.current_state_frame })
+    );
+    assert!(views.actual.input.current_state_frame.contains(&compact));
+}
+
 fn assemble(
     turn: &TurnFrame,
     progress: Option<&TaskProgressView>,

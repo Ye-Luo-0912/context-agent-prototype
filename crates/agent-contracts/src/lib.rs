@@ -15,7 +15,7 @@ pub mod event;
 pub mod execution_facts;
 pub use comparison::*;
 mod suite_evidence;
-pub use suite_evidence::SuiteEvidence;
+pub use suite_evidence::{SuiteCounts, SuiteEvidence};
 pub mod file_body;
 pub mod host_policy;
 pub mod ids;

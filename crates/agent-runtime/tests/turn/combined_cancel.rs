@@ -1031,6 +1031,12 @@ async fn cancelling_final_gc_does_not_duplicate_already_persisted_effect_observa
         .start_work(DIRECTIVE.into(), "final-gc".into())
         .await
         .unwrap();
+    let task = handle
+        .status_snapshot()
+        .await
+        .unwrap()
+        .focus_task_id
+        .expect("the work started its own task");
     gate(&context.entered).await;
     assert!(matches!(
         handle.cancel_turn().await.unwrap(),
@@ -1038,18 +1044,23 @@ async fn cancelling_final_gc_does_not_duplicate_already_persisted_effect_observa
     ));
     assert!(context.dropped.load(Ordering::SeqCst));
     let data = context.checkpoint().await.unwrap();
-    assert_eq!(
-        data["records"]
-            .as_array()
-            .unwrap()
+    let records_containing_effect = |rows: &serde_json::Value| {
+        rows.as_array()
+            .expect("rolling records")
             .iter()
-            .filter(|record| record["content"]
-                .as_str()
-                .is_some_and(|content| content.contains(RESUMED)))
-            .count(),
+            .filter(|record| {
+                record["content"]
+                    .as_str()
+                    .is_some_and(|content| content.contains(RESUMED))
+            })
+            .count()
+    };
+    assert_eq!(
+        records_containing_effect(&data["tasks"][task.to_string()]["records"]),
         1,
-        "normal finalization already persisted the observation before GC"
+        "normal finalization persisted one observation in the task before GC"
     );
+    assert_eq!(records_containing_effect(&data["records"]), 0);
     assert_eq!(*ledger.committed.lock().unwrap(), [RESUMED]);
     let mut trace = Vec::new();
     collect_until(&mut events, &mut trace, |event| {

@@ -187,7 +187,7 @@ impl From<RuntimeFailureClass> for CellFailureClass {
             | RuntimeFailureClass::ProviderTimeout
             | RuntimeFailureClass::ProviderIncompleteStream => Self::ProviderTransport,
             RuntimeFailureClass::ModelOutputLimit => Self::ModelOutputLimit,
-            RuntimeFailureClass::Model => Self::Model,
+            RuntimeFailureClass::Model | RuntimeFailureClass::ModelOutputFormat => Self::Model,
             RuntimeFailureClass::InputBudget => Self::InputBudget,
             RuntimeFailureClass::RoundBudget => Self::RoundBudget,
             RuntimeFailureClass::RunInputBudget

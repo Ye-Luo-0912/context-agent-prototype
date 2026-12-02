@@ -7,9 +7,9 @@ use agent_contracts::{
     AttentionState, CONTEXT_CONSUMPTION_ACK_ITEM_CAP, CONTEXT_MAP_VIEW_CAP, ContextHints,
     ContextItem, ContextItemId, ContextMapView, ContextMaterializationIdentity,
     ContextMaterializationMiss, ContextMaterializationMissReason, ContextMaterializationMisses,
-    ContextQuery, ContextRetention, ContextSelection, MAX_FOREGROUND_RESOURCES,
+    ContextQuery, ContextRetention, ContextScope, ContextSelection, MAX_FOREGROUND_RESOURCES,
     MAX_FOREGROUND_TOKENS, MaterializedContext, MaterializedItem, ScopeId, ScopeKind, ScopeState,
-    ScoreBreakdown, checked_files_cover_path, normalize_resource_path,
+    ScoreBreakdown, TaskId, checked_files_cover_path, normalize_resource_path,
 };
 
 use crate::diagnostics;
@@ -25,6 +25,34 @@ use crate::policy::score_item_with_breakdown;
 use crate::store;
 
 mod dependency_packing;
+
+/// One focus owns automatically selected task history. A current scope
+/// also covers an item explicitly admitted there with its original task ID.
+fn in_working_scope(
+    state: &State,
+    scope: ContextScope,
+    task_id: Option<TaskId>,
+    scope_id: Option<ScopeId>,
+) -> bool {
+    if matches!(scope, ContextScope::Session | ContextScope::Pinned) {
+        return true;
+    }
+    let owner = scope_id
+        .and_then(|id| state.scopes.by_id(id))
+        .and_then(|scope| scope.task_id)
+        .or(task_id);
+    owner == state.focus.as_ref().map(|focus| focus.task_id)
+}
+
+fn item_in_working_scope(state: &State, item: &ContextItem) -> bool {
+    item.retention == ContextRetention::Pinned
+        || in_working_scope(state, item.scope, item.task_id, item.scope_id)
+}
+
+fn entry_in_working_scope(state: &State, entry: &agent_contracts::ExternalizedContext) -> bool {
+    entry.retention == ContextRetention::Pinned
+        || in_working_scope(state, entry.scope, entry.task_id, entry.scope_id)
+}
 
 /// Per-snapshot cap on items pulled in by dependency expansion.
 const MAX_EXPANSION_ITEMS: usize = 8;
@@ -188,7 +216,17 @@ pub(crate) fn materialize(
         {
             prompt_required_ids.insert(id);
         }
-        prompt_required_ids.extend(indexes.ids_for_entity(&claim.item_ref).iter().copied());
+        prompt_required_ids.extend(
+            indexes
+                .ids_for_entity(&claim.item_ref)
+                .iter()
+                .copied()
+                .filter(|id| {
+                    indexes
+                        .get(*id)
+                        .is_some_and(|index| item_in_working_scope(state, &state.items[index]))
+                }),
+        );
     }
     if !prompt_required_ids.is_empty() {
         let mut seen: HashSet<ContextItemId> = candidate_ids.iter().copied().collect();
@@ -260,7 +298,8 @@ pub(crate) fn materialize(
             continue;
         };
         let item = &state.items[index];
-        if foreground_satisfied.contains(&item.id)
+        if (!item_in_working_scope(state, item) && !prompt_required_ids.contains(&item.id))
+            || foreground_satisfied.contains(&item.id)
             || !item.semantic.is_live()
             || (item.kind == agent_contracts::ContextKind::UserMessage
                 && turn > 0
@@ -551,7 +590,10 @@ fn external_view(
         if ranked.len() >= MAX_EXTERNAL_REFS {
             break;
         }
-        if !item.semantic.is_live() || seen.contains(&item.id) {
+        if !item_in_working_scope(state, item)
+            || !item.semantic.is_live()
+            || seen.contains(&item.id)
+        {
             continue;
         }
         let hot = !hot_entities.is_empty() && entities_match_exact(&item.entities, hot_entities);
@@ -572,7 +614,10 @@ fn external_view(
         if ranked.len() >= MAX_EXTERNAL_REFS {
             break;
         }
-        if seen.insert(entry.item_id) && crate::store::externally_retrievable(entry) {
+        if entry_in_working_scope(state, entry)
+            && seen.insert(entry.item_id)
+            && crate::store::externally_retrievable(entry)
+        {
             ranked.push(crate::store::prompt_evidence_descriptor(entry.clone()));
         }
     }
@@ -653,6 +698,7 @@ fn push_store_entity_hits(
         }
         if seen.insert(*id)
             && let Some(entry) = state.external.get(*id)
+            && entry_in_working_scope(state, entry)
             && crate::store::externally_retrievable(entry)
         {
             ranked.push(crate::store::prompt_evidence_descriptor(entry.clone()));
@@ -1462,7 +1508,7 @@ pub(crate) fn plan_required_with_resolution(
             continue;
         };
         let identity = pinned_identity(entry.item_id);
-        if !plan_store_required(entry, identity, &mut seen, &mut items, &mut misses) {
+        if !plan_store_required(state, entry, identity, &mut seen, &mut items, &mut misses) {
             break;
         }
     }
@@ -1513,6 +1559,7 @@ pub(crate) fn plan_required_with_resolution(
             } else if let Some(entry) = state.external.get(id) {
                 matched = true;
                 bounded_out = !plan_store_required(
+                    state,
                     entry,
                     claim_identity(claim, Some(id)),
                     &mut seen,
@@ -1526,6 +1573,7 @@ pub(crate) fn plan_required_with_resolution(
                 // authorizes — plan from it instead of a false `Missing`.
                 matched = true;
                 bounded_out = !plan_store_required(
+                    state,
                     entry,
                     claim_identity(claim, Some(id)),
                     &mut seen,
@@ -1586,6 +1634,7 @@ pub(crate) fn plan_required_with_resolution(
             };
             matched = true;
             bounded_out = !plan_store_required(
+                state,
                 entry,
                 claim_identity(claim, Some(entry.item_id)),
                 &mut seen,
@@ -1605,6 +1654,7 @@ pub(crate) fn plan_required_with_resolution(
             }
             matched = true;
             bounded_out = !plan_store_required(
+                state,
                 entry,
                 claim_identity(claim, Some(*id)),
                 &mut seen,
@@ -1649,6 +1699,15 @@ fn plan_memory_required(
     items: &mut Vec<RequiredPlanItem>,
     misses: &mut ContextMaterializationMisses,
 ) -> bool {
+    if !item_in_working_scope(state, item)
+        && ContextItemId::parse_ref(&identity.item_ref).ok() != Some(item.id)
+    {
+        misses.push(context_miss(
+            identity,
+            ContextMaterializationMissReason::PolicyExcluded,
+        ));
+        return true;
+    }
     if seen.contains(&item.id) {
         return true;
     }
@@ -1688,12 +1747,22 @@ fn plan_memory_required(
 }
 
 fn plan_store_required(
+    state: &State,
     entry: &agent_contracts::ExternalizedContext,
     identity: ContextMaterializationIdentity,
     seen: &mut HashSet<ContextItemId>,
     items: &mut Vec<RequiredPlanItem>,
     misses: &mut ContextMaterializationMisses,
 ) -> bool {
+    if !entry_in_working_scope(state, entry)
+        && ContextItemId::parse_ref(&identity.item_ref).ok() != Some(entry.item_id)
+    {
+        misses.push(context_miss(
+            identity,
+            ContextMaterializationMissReason::PolicyExcluded,
+        ));
+        return true;
+    }
     if seen.contains(&entry.item_id) {
         return true;
     }

@@ -627,7 +627,6 @@ impl RuntimeActor {
             .map(|task| task.resume.clone())
             .unwrap_or_default();
         let initial_model_round = self.restore_live_autonomous_budget(&mut execution);
-        let load_carried_reads = !execution.carried_reads.is_empty();
         let autonomous_deadline = execution.autonomous_budget.as_ref().map(|budget| {
             let now = crate::autonomy::now_ms();
             let remaining_ms = if now < budget.observed_at_ms {
@@ -666,7 +665,7 @@ impl RuntimeActor {
             edit_attempts: Vec::new(),
             launch_failures: Vec::new(),
             protocol_bodies: crate::execution::body_cache::ProtocolBodyCache::default(),
-            load_carried_reads,
+            revalidate_entry: true,
             round_snapshot: None,
             pending_completion: None,
             opportunity_lease: None,
@@ -675,6 +674,7 @@ impl RuntimeActor {
             input_consumed: false,
             structurally_empty_retries: 0,
             pending_scope_closes: VecDeque::new(),
+            evidence_review: Default::default(),
         });
         self.spawn_maintenance(
             maintenance::MaintenanceContinuation::UserInput(Box::new(
@@ -763,7 +763,16 @@ impl RuntimeActor {
 
     /// Spawn the next operation the turn state says should run: a pending
     /// tool call, or the next model round. No-op while one is in flight.
-    pub(super) async fn advance_turn(&mut self, op_tx: &mpsc::Sender<OperationCompletion>) {
+    pub(super) fn advance_turn<'a>(
+        &'a mut self,
+        op_tx: &'a mpsc::Sender<OperationCompletion>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + 'a>> {
+        // Both tool settlement and final review can advance the round.
+        // Keep the next decision's preparation out of their frames.
+        Box::pin(self.advance_turn_inner(op_tx))
+    }
+
+    async fn advance_turn_inner(&mut self, op_tx: &mpsc::Sender<OperationCompletion>) {
         if self.state.stopping || Box::pin(self.expire_active_execution()).await {
             return;
         }

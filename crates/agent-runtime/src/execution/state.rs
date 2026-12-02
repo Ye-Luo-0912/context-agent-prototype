@@ -693,8 +693,21 @@ pub(crate) struct VerificationRecipeObservation {
     pub purpose: Option<String>,
     pub exited: bool,
     pub source_read_only: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_digest: Option<ContentDigest>,
+    #[serde(
+        default,
+        skip_serializing_if = "agent_contracts::VerificationSourceScope::is_project"
+    )]
+    pub(crate) source_scope: agent_contracts::VerificationSourceScope,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) reported_counts: Option<agent_contracts::SuiteCounts>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) reported_selection: Option<String>,
     #[serde(default)]
     pub source_changed: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub source_unconfirmed: bool,
     /// Links a settled read-only failure to its retained incident.
     pub read_only_failure_witness: Option<ContentDigest>,
     /// Set only for an exact, completed process with a full sealed capture.
@@ -707,15 +720,7 @@ pub(crate) struct VerificationRecipeObservation {
 
 impl VerificationRecipeObservation {
     fn is_valid(&self) -> bool {
-        !self.probe.recipe_id.trim().is_empty()
-            && !self.probe.recipe_revision.trim().is_empty()
-            && self.probe.recipe_id.len() <= MAX_TASK_ANCHOR_ITEM_CHARS
-            && self.probe.recipe_revision.len() <= MAX_TASK_ANCHOR_ITEM_CHARS
-            && self
-                .probe
-                .definition_digest
-                .strip_prefix("sha256-")
-                .is_some_and(|digest| digest.parse::<ContentDigest>().is_ok())
+        self.probe.is_valid()
             && self.purpose.as_ref().is_none_or(|purpose| {
                 purpose.len() <= agent_contracts::MAX_VERIFICATION_RECIPE_PURPOSE_BYTES
             })
@@ -769,15 +774,23 @@ impl VerificationFact {
                 .recipe_provenance
                 .as_ref()
                 .and_then(|recipe| recipe.coverage_domain.clone()),
-            state: if !current {
+            state: if !current && row.source_unconfirmed && !row.source_changed {
+                VerificationProgressState::Pending
+            } else if !current {
                 VerificationProgressState::Stale
             } else if !row.exited {
                 VerificationProgressState::Pending
-            } else if self.ok {
+            } else if self.ok
+                && row
+                    .reported_counts
+                    .is_none_or(|counts| counts.executed != 0)
+            {
                 VerificationProgressState::Current
             } else {
                 VerificationProgressState::Failed
             },
+            role: agent_contracts::RecipeVerificationRole::Unbound,
+            current_exact_pass: false,
         })
     }
 }
@@ -1223,12 +1236,23 @@ impl ExecutionState {
             || self.unknown_blocks_current()
             || self.verification.cause == VerificationCause::SpecChanged
             || last.anchor_revision != self.verification.spec_revision
+            || last
+                .recipe_observation
+                .as_deref()
+                .is_some_and(|row| row.source_changed)
         {
             // The last row is bound to a different verification basis than
             // the current one. Authority movement is normally surfaced
             // through `SpecChanged`, but this binding check keeps every
             // consumer honest if the basis moves without that side effect.
             return VerificationState::Stale;
+        }
+        if last
+            .recipe_observation
+            .as_deref()
+            .is_some_and(|row| row.source_unconfirmed)
+        {
+            return VerificationState::Pending;
         }
         VerificationState::Current
     }
@@ -1251,11 +1275,15 @@ impl ExecutionState {
             && fact.workspace_revision == self.workspace_revision
             && match fact.recipe_observation.as_ref() {
                 Some(row) if row.source_read_only => {
-                    !row.source_changed && !self.has_pending_file_revalidation()
+                    !row.source_changed
+                        && !row.source_unconfirmed
+                        && !self.has_pending_file_revalidation()
                 }
                 row => {
                     row.is_none_or(|row| {
-                        !row.source_changed && !self.has_pending_file_revalidation()
+                        !row.source_changed
+                            && !row.source_unconfirmed
+                            && !self.has_pending_file_revalidation()
                     }) && !self.verification.source_changed
                         && !self.unknown_blocks_current()
                         && self.verification.cause != VerificationCause::SpecChanged
@@ -1268,6 +1296,53 @@ impl ExecutionState {
             .iter()
             .rev()
             .find(|fact| fact.recipe_id() == Some(recipe_id))
+    }
+
+    /// Verify each distinct source inventory once for the current decision.
+    pub(crate) fn recipe_source_scopes(
+        &self,
+        entering: bool,
+    ) -> std::collections::HashSet<agent_contracts::VerificationSourceScope> {
+        self.verifications
+            .iter()
+            .filter(|fact| {
+                fact.workspace_revision == self.workspace_revision
+                    && fact.directive_revision == self.directive_revision
+                    && fact.anchor_revision == self.verification.spec_revision
+            })
+            .filter_map(|fact| fact.recipe_observation.as_deref())
+            .filter(|row| {
+                !row.source_changed
+                    && (row.source_digest.is_some() || entering && row.source_read_only)
+            })
+            .map(|row| row.source_scope)
+            .collect()
+    }
+
+    pub(crate) fn revalidate_recipe_sources(
+        &mut self,
+        scope: agent_contracts::VerificationSourceScope,
+        current: Option<ContentDigest>,
+    ) {
+        for row in self
+            .verifications
+            .iter_mut()
+            .filter_map(|fact| fact.recipe_observation.as_deref_mut())
+        {
+            if row.source_scope == scope
+                && !row.source_changed
+                && (row.source_digest.is_some() || row.source_read_only)
+            {
+                match (row.source_digest, current) {
+                    (Some(observed), Some(digest)) => {
+                        row.source_unconfirmed = false;
+                        row.source_changed = observed != digest;
+                    }
+                    _ => row.source_unconfirmed = true,
+                }
+            }
+        }
+        self.refresh_validity();
     }
 
     fn is_latest_recipe_result(&self, fact: &VerificationFact) -> bool {
@@ -1356,7 +1431,12 @@ impl ExecutionState {
             && self.is_latest_recipe_result(fact)
             && fact.recipe_observation.as_ref().map_or_else(
                 || self.validity() == VerificationState::Current,
-                |row| row.exited,
+                |row| {
+                    row.exited
+                        && row
+                            .reported_counts
+                            .is_none_or(|counts| counts.executed != 0)
+                },
             )
     }
 
@@ -1665,7 +1745,7 @@ impl ExecutionState {
                     && fact
                         .recipe_observation
                         .as_ref()
-                        .is_none_or(|row| !row.source_changed)
+                        .is_none_or(|row| !row.source_changed && !row.source_unconfirmed)
             })
             .cloned()
     }
@@ -3405,13 +3485,18 @@ impl ExecutionState {
                 if output.metadata["executed"] == false {
                     return None;
                 }
+                let suite =
+                    agent_contracts::SuiteEvidence::read(&probe.recipe_id, &output.model_content);
+                let no_executed_tests = suite
+                    .reported_counts
+                    .is_some_and(|counts| counts.executed == 0);
                 let exited = facts.process_outcome().is_some_and(|process| {
                     process.state == agent_contracts::ExecutionProcessState::Exited
                         && !process.output_pending
-                        && process.success == Some(output.ok)
-                        && process
-                            .exit_code
-                            .is_some_and(|code| (code == 0) == output.ok)
+                        && process.exit_code.is_some_and(|code| {
+                            process.success == Some(code == 0)
+                                && ((code == 0) == output.ok || (no_executed_tests && !output.ok))
+                        })
                 });
                 let read_only_failure_witness = if exited
                     && !output.ok
@@ -3449,12 +3534,23 @@ impl ExecutionState {
                     (!text.is_empty())
                         .then(|| text.chars().take(MAX_FAILED_RECIPE_EXCERPT_CHARS).collect())
                 });
+                let source_unconfirmed = facts.verification_source_digest().is_none()
+                    && matches!(
+                        (probe.recipe_id.as_str(), probe.recipe_revision.as_str()),
+                        ("python.unittest", "python-unittest-v2")
+                            | ("cmake.ctest", "cmake-ctest-v2")
+                    );
                 let row = VerificationRecipeObservation {
+                    reported_counts: suite.reported_counts,
+                    reported_selection: suite.reported_selection,
                     probe,
                     purpose: facts.verification_purpose().map(str::to_string),
                     exited,
                     source_read_only: facts.may_mutate_workspace() == Some(false),
+                    source_digest: facts.verification_source_digest(),
+                    source_scope: facts.verification_source_scope(),
                     source_changed: false,
+                    source_unconfirmed,
                     read_only_failure_witness,
                     comparable_failure_exit,
                     failure_excerpt,
@@ -4215,10 +4311,20 @@ pub(super) fn is_command_tool(name: &str) -> bool {
 /// Incomplete process observations cannot resolve execution/verification debt.
 pub(super) fn execution_result(output: &ToolOutput) -> Option<bool> {
     let facts = output.native_execution_facts();
-    execution_outcome(
+    let result = execution_outcome(
         output.ok,
         facts.as_ref().and_then(|facts| facts.process_outcome()),
-    )
+    );
+    if result == Some(true)
+        && output.tool_name == "verify.run"
+        && let Some(probe) = facts.as_ref().and_then(|facts| facts.verification_probe())
+        && agent_contracts::SuiteEvidence::read(&probe.recipe_id, &output.model_content)
+            .reported_counts
+            .is_some_and(|counts| counts.executed == 0)
+    {
+        return Some(false);
+    }
+    result
 }
 
 /// One result classifier for live incident admission and restored witnesses.

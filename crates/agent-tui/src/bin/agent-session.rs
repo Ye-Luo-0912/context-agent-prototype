@@ -23,8 +23,8 @@ use agent_runtime::{
 use agent_storage::FileEventJournal;
 use agent_workspace::{TaskWorkspaceScope, Workspace};
 use anyhow::{Context, bail};
-use operator_settings::Settings;
-use project_profile::ProjectProfile;
+use operator_settings::{RecipeDiscovery, Settings};
+use project_profile::{ProjectProfile, catalog_report, print_catalog_changes};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
@@ -45,6 +45,11 @@ enum DeliveryCommand {
     CheckAcceptance(std::path::PathBuf),
 }
 
+enum FailureReview {
+    Page(Option<String>),
+    Turn(TurnId, Option<std::path::PathBuf>),
+}
+
 struct SessionOptions {
     settings: Option<std::path::PathBuf>,
     goal: Option<String>,
@@ -53,6 +58,7 @@ struct SessionOptions {
     jsonl: bool,
     check_only: bool,
     review: bool,
+    failure_review: Option<FailureReview>,
     session: Option<String>,
     isolated: bool,
     list_sessions: bool,
@@ -73,6 +79,10 @@ impl SessionOptions {
         let mut jsonl = false;
         let mut check_only = false;
         let mut review = false;
+        let mut export_failure = None;
+        let mut selected_turn = None;
+        let mut list_failures = false;
+        let mut failures_after = None;
         let mut session = None;
         let mut isolated = false;
         let mut list_sessions = false;
@@ -103,6 +113,30 @@ impl SessionOptions {
                 check_only = true;
             } else if arg == "--review" && !review {
                 review = true;
+            } else if arg == "--failures" && !list_failures {
+                list_failures = true;
+            } else if let Some(after) = arg.strip_prefix("--failures-after=") {
+                if after.is_empty()
+                    || after.len() > 160
+                    || failures_after.replace(after.to_owned()).is_some()
+                {
+                    bail!("pass one failed-turn history cursor");
+                }
+            } else if let Some(path) = arg.strip_prefix("--export-failure=") {
+                if path.is_empty()
+                    || export_failure
+                        .replace(std::path::PathBuf::from(path))
+                        .is_some()
+                {
+                    bail!("pass one failure export directory");
+                }
+            } else if let Some(turn) = arg.strip_prefix("--turn=") {
+                let turn = turn
+                    .parse::<TurnId>()
+                    .context("pass the exact failed Turn ID")?;
+                if selected_turn.replace(turn).is_some() {
+                    bail!("pass one failed Turn ID");
+                }
             } else if let Some(value) = arg.strip_prefix("--session=") {
                 if session.replace(value.to_owned()).is_some() {
                     bail!("pass one session name");
@@ -185,6 +219,16 @@ impl SessionOptions {
         if instruction_entry && check_only {
             bail!("--check-settings does not take an instruction");
         }
+        let failure_review = match (list_failures, selected_turn, export_failure) {
+            (false, None, None) if failures_after.is_none() => None,
+            (true, None, None) if review => Some(FailureReview::Page(failures_after)),
+            (false, Some(turn), path) if review && failures_after.is_none() => {
+                Some(FailureReview::Turn(turn, path))
+            }
+            _ => bail!(
+                "use --review with --failures [--failures-after=<cursor>] or --turn=<ID> [--export-failure=<new directory>]"
+            ),
+        };
         if review
             && (session.is_none()
                 || goal.is_some()
@@ -199,7 +243,7 @@ impl SessionOptions {
                 || delivery.is_some())
         {
             bail!(
-                "--review requires the name of an existing session, with optional --settings and --jsonl"
+                "--review requires an existing named session and accepts settings, JSONL or failed-turn options"
             );
         }
         if (list_sessions || search_sessions.is_some())
@@ -282,6 +326,7 @@ impl SessionOptions {
             jsonl,
             check_only,
             review,
+            failure_review,
             session: session.or_else(|| instruction_entry.then(new_session_name)),
             isolated,
             list_sessions,
@@ -822,11 +867,41 @@ fn approval_value(request: &ApprovalRequest) -> Value {
         "risk":request.spec.risk.as_str(),"arguments":request.call.arguments})
 }
 
+fn recipe_report(
+    settings: &Settings,
+    profile: Option<&ProjectProfile>,
+    workspace: &std::path::Path,
+    discovery: &RecipeDiscovery,
+) -> Value {
+    let previous = profile.and_then(|profile| profile.previous_catalog(workspace));
+    let legacy = if workspace == settings.workspace {
+        settings.legacy_recipe_probes()
+    } else {
+        &[]
+    };
+    let mut report = catalog_report(discovery, previous.as_deref().unwrap_or(legacy));
+    report["workspace"] = json!(workspace);
+    report
+}
+
+fn remember_recipe_catalog(
+    profile: Option<&ProjectProfile>,
+    workspace: &std::path::Path,
+    discovery: &RecipeDiscovery,
+) {
+    if let Some(profile) = profile
+        && let Err(error) = profile.record_catalog(workspace, discovery)
+    {
+        eprintln!("Could not record verification inventory: {error}");
+    }
+}
+
 async fn run(
     settings: Settings,
     options: SessionOptions,
     scope: TaskWorkspaceScope,
     interactive_terminal: bool,
+    project_profile: Option<ProjectProfile>,
 ) -> anyhow::Result<Option<bool>> {
     let SessionOptions {
         goal: initial_goal,
@@ -900,6 +975,7 @@ async fn run(
     let OperatorRuntime {
         runtime,
         recipes,
+        recipe_discovery,
         banner,
         grant_recovery,
         ..
@@ -942,10 +1018,22 @@ async fn run(
             )
             .await?;
     }
+    let discovery_report = recipe_report(
+        &settings,
+        project_profile.as_ref(),
+        runtime.workspace.root(),
+        &recipe_discovery,
+    );
+    remember_recipe_catalog(
+        project_profile.as_ref(),
+        runtime.workspace.root(),
+        &recipe_discovery,
+    );
     let (output, output_done) = if plain {
         if let Some(name) = &name {
             eprintln!("Session {name}");
         }
+        print_catalog_changes(&discovery_report);
         (None, None)
     } else {
         let (output, done) = output_worker();
@@ -966,6 +1054,7 @@ async fn run(
         "interactive_approvals":approval.is_some(),
         "withheld_finite_grants":grant_recovery.withheld,"finite_grants":grant_recovery.finite,
         "transport_recoveries":settings.transport_recoveries,"max_decisions":settings.max_decisions,
+        "recipe_discovery":discovery_report,
         "verified_completion_required":settings.require_verified_completion,
         "snapshot":status_value(&runtime.handle().status_snapshot().await?)}),
     );
@@ -1204,11 +1293,22 @@ fn main() -> anyhow::Result<()> {
         println!(
             "Use --session=<name> --review [--jsonl] to inspect the latest task and read its committed answer offline."
         );
+        println!(
+            "Add --failures [--failures-after=<cursor>] to page through earlier failures or --turn=<failed ID> to find one. Add --export-failure=<new absolute directory> to a selected turn to export a learning input."
+        );
         return Ok(());
     }
     if args == ["--init"] {
         let profile = ProjectProfile::current()?;
         let (settings, created) = profile.initialize()?;
+        let catalog = settings.recipe_catalog(&settings.workspace, None)?;
+        print_catalog_changes(&recipe_report(
+            &settings,
+            Some(&profile),
+            &settings.workspace,
+            &catalog.discovery,
+        ));
+        remember_recipe_catalog(Some(&profile), &settings.workspace, &catalog.discovery);
         let action = if created { "Created" } else { "Found" };
         println!("{}", profile.path().display());
         eprintln!("{action} the profile for {}.", settings.workspace.display());
@@ -1228,8 +1328,8 @@ fn main() -> anyhow::Result<()> {
             "foreground approvals need an interactive terminal; JSONL clients can use --jsonl --interactive-approvals"
         );
     }
-    let (settings, settings_path) = match &options.settings {
-        Some(path) => (Settings::load(path)?, path.clone()),
+    let (settings, settings_path, project_profile) = match &options.settings {
+        Some(path) => (Settings::load(path)?, path.clone(), None),
         None => {
             let project = ProjectProfile::current()?;
             let settings = if options.instruction_entry {
@@ -1237,7 +1337,7 @@ fn main() -> anyhow::Result<()> {
             } else {
                 project.load()?
             };
-            (settings, project.path())
+            (settings, project.path(), Some(project))
         }
     };
     if (settings.auto_name_sessions || settings.policy_rollout.is_some())
@@ -1257,11 +1357,56 @@ fn main() -> anyhow::Result<()> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
-        let report = runtime.block_on(async {
+        if let Some(query) = options.failure_review {
+            runtime.block_on(async {
+                let named =
+                    NamedSession::inspect(&settings.workspace, &settings.state_dir, name).await?;
+                let (after, turn) = match query {
+                    FailureReview::Page(after) => (after, None),
+                    FailureReview::Turn(turn, None) => (None, Some(turn)),
+                    FailureReview::Turn(turn, Some(destination)) => {
+                        let receipt = agent_compose::sessions::review::export_failure(
+                            &named,
+                            scope,
+                            turn,
+                            &destination,
+                        )
+                        .await?;
+                        println!("{}", serde_json::to_string(&receipt)?);
+                        return Ok::<_, anyhow::Error>(());
+                    }
+                };
+                let page = agent_compose::sessions::review::read_failure_history(
+                    &named,
+                    scope,
+                    after.as_deref(),
+                    turn,
+                )
+                .await?;
+                if options.jsonl {
+                    println!("{}", serde_json::to_string(&page)?);
+                } else {
+                    print!("{}", page.text());
+                }
+                Ok(())
+            })?;
+            return Ok(());
+        }
+        let mut report = runtime.block_on(async {
             let named =
                 NamedSession::inspect(&settings.workspace, &settings.state_dir, name).await?;
-            agent_compose::sessions::review::read(&named, scope, settings.recipe_table()?).await
+            let binding = named.isolation_binding(&scope).await?;
+            let workspace = binding
+                .as_ref()
+                .map_or(settings.workspace.as_path(), |binding| {
+                    binding.workspace_root.as_path()
+                });
+            let catalog = settings.recipe_catalog(workspace, None)?;
+            agent_compose::sessions::review::read(&named, scope, catalog.recipes).await
         })?;
+        if options.settings.is_some() {
+            report.include_settings_path(&settings_path);
+        }
         if options.jsonl {
             println!("{}", serde_json::to_string(&report)?);
         } else {
@@ -1329,7 +1474,9 @@ fn main() -> anyhow::Result<()> {
                     true,
                 ),
                 DeliveryCommand::Validate(path) | DeliveryCommand::CheckAcceptance(path) => {
-                    let table = settings.recipe_table()?;
+                    let table = settings
+                        .recipe_catalog(&binding.workspace_root, None)?
+                        .recipes;
                     let recipe = table
                         .get(
                             options
@@ -1358,7 +1505,7 @@ fn main() -> anyhow::Result<()> {
     }
     let environment = settings.environment_plan()?;
     if options.check_only {
-        let (session_plan, system_policy) = if let Some(name) = &options.session {
+        let (session_plan, system_policy, workspace) = if let Some(name) = &options.session {
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()?;
@@ -1367,6 +1514,7 @@ fn main() -> anyhow::Result<()> {
                     NamedSession::inspect(&settings.workspace, &settings.state_dir, name).await?;
                 let plan = named.plan_with_scope(options.isolated, scope).await?;
                 let system_policy = settings.system_policy(plan.checkpoint.as_ref())?;
+                let workspace = plan.binding().map_or_else(|| settings.workspace.clone(), |binding| binding.workspace_root.clone());
                 Ok::<_, anyhow::Error>((Some(json!({
                     "name":name,
                     "mode":if plan.isolated() {"isolated"} else {"shared"},
@@ -1375,11 +1523,21 @@ fn main() -> anyhow::Result<()> {
                     "has_autonomous_budget":plan.has_autonomous_budget(),
                     "checkpoint_sequence":plan.checkpoint.as_ref().map(|c| c.snapshot_sequence),
                     "checkpoint_task_id":plan.checkpoint.as_ref().and_then(|c| c.current_task_id)
-                })), system_policy))
+                })), system_policy, workspace))
             })?
         } else {
-            (None, settings.system_policy(None)?)
+            (
+                None,
+                settings.system_policy(None)?,
+                settings.workspace.clone(),
+            )
         };
+        let catalog = settings.recipe_catalog(
+            &workspace,
+            environment
+                .get(tool_runtime::PYTHON_EXECUTABLE_ENV)
+                .map(String::as_str),
+        )?;
         println!(
             "{}",
             json!({"settings_parsed":true,"settings_path":settings_path,"verification_table_valid":true,
@@ -1387,7 +1545,8 @@ fn main() -> anyhow::Result<()> {
             "timeout_secs":settings.timeout_secs,"declared_grants":settings.grants.len(),
             "auto_name_sessions":settings.auto_name_sessions,"terminal_approvals":settings.terminal_approvals,
             "transport_recoveries":settings.transport_recoveries,"initial_goal":options.goal.is_some(),
-            "verification_recipes":settings.recipe_table()?.inventory(),
+            "verification_recipes":catalog.recipes.inventory(),
+            "recipe_discovery":recipe_report(&settings, project_profile.as_ref(), &workspace, &catalog.discovery),
             "instruction_bytes":options.goal.as_ref().map(String::len),
             "system_policy_sha256":system_policy.digest(),
             "session_plan":session_plan,
@@ -1407,7 +1566,13 @@ fn main() -> anyhow::Result<()> {
         runtime_builder.thread_stack_size(8 * 1024 * 1024);
     }
     let runtime = runtime_builder.enable_all().build()?;
-    let result = runtime.block_on(run(settings, options, scope, interactive_terminal));
+    let result = runtime.block_on(run(
+        settings,
+        options,
+        scope,
+        interactive_terminal,
+        project_profile,
+    ));
     runtime.shutdown_timeout(Duration::from_secs(5));
     if result? == Some(false) {
         std::process::exit(2);
@@ -1418,6 +1583,34 @@ fn main() -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn failure_export_requires_explicit_review_and_selection() {
+        let turn = TurnId::new();
+        let selector = format!("--turn={turn}");
+        let export = "--export-failure=out".to_owned();
+        let session = "--session=review".to_owned();
+        let review = "--review".to_owned();
+        let options = SessionOptions::parse(&[
+            session.clone(),
+            review.clone(),
+            selector.clone(),
+            export.clone(),
+        ])
+        .unwrap();
+        assert!(
+            matches!(options.failure_review, Some(FailureReview::Turn(id, Some(path)))
+            if id == turn && path == std::path::Path::new("out"))
+        );
+        assert!(
+            SessionOptions::parse(&[session.clone(), selector.clone(), export.clone()]).is_err()
+        );
+        let options = SessionOptions::parse(&[session.clone(), review.clone(), selector]).unwrap();
+        assert!(
+            matches!(options.failure_review, Some(FailureReview::Turn(id, None)) if id == turn)
+        );
+        assert!(SessionOptions::parse(&[session, review, export]).is_err());
+    }
+
     #[test]
     fn direct_goal_arguments_preserve_the_full_source_and_reject_ambiguous_input() {
         let text = format!(

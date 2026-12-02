@@ -609,13 +609,21 @@ async fn full_directive_survives_live_and_cold_continuation() {
     // Continuation did not re-ingest another user message into Rolling.
     let context_data = context.checkpoint().await.unwrap();
     assert_eq!(
-        context_data["records"]
+        context_data["tasks"][basis.0.to_string()]["records"]
             .as_array()
             .unwrap()
             .iter()
             .filter(|record| record["content"] == body)
             .count(),
         1
+    );
+    assert!(
+        context_data["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|record| record["content"] != body),
+        "the original directive belongs to its Task"
     );
     let checkpoint = source.checkpoint().await.unwrap();
     let store = CheckpointStore::new(dir.path().join("retained-checkpoints"));

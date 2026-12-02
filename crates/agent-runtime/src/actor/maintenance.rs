@@ -268,7 +268,9 @@ impl RuntimeActor {
         };
         let panic_usage_unknown = Arc::new(AtomicBool::new(false));
         let task_panic_usage_unknown = panic_usage_unknown.clone();
-        let task = tokio::spawn(async move {
+        // Receipt reuse can reach this from a settled tool batch. Move the
+        // maintenance future onto the heap before passing it through spawn.
+        let task = tokio::spawn(Box::pin(async move {
             let mut engine_work_started = false;
             let caught = AssertUnwindSafe(async {
                 task_services.validate_task_workspace()?;
@@ -377,7 +379,7 @@ impl RuntimeActor {
                     materialization: None, gc: None, task_note_write: None,
                 }) => {}
             }
-        });
+        }));
         turn.op.as_mut().unwrap().abort = Some(task.abort_handle());
         self.state.maintenance = Some(PendingMaintenance {
             operation_id,

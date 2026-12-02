@@ -3826,6 +3826,8 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
             purpose: None,
             domain: None,
             state: agent_contracts::VerificationProgressState::Current,
+            role: Default::default(),
+            current_exact_pass: true,
         }],
     };
     let snapshot = super::RoundExecutionSnapshot::capture(
@@ -3858,6 +3860,8 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
                 purpose: None,
                 domain: Some(domain.into()),
                 state: Failed,
+                role: Default::default(),
+                current_exact_pass: false,
             })
             .collect(),
     };
@@ -4095,8 +4099,23 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
 #[test]
 fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
     use agent_contracts::{
-        ContentDigest, ExecutionProcessOutcome, ExecutionProcessState, VerificationProbe,
-        VerificationProgressState,
+        ContentDigest, ExecutionProcessOutcome, ExecutionProcessState, RecipeVerificationRole,
+        VerificationProbe, VerificationProgressState,
+    };
+    let mut tasks = crate::task::TaskManager::default();
+    let (txn, task_id) = tasks.prepare_create("check the current source").unwrap();
+    tasks.commit(txn);
+    let task = tasks.get(task_id).unwrap();
+    let probe = |name: &str| VerificationProbe {
+        recipe_id: name.into(),
+        recipe_revision: "1".into(),
+        definition_digest: format!("sha256-{}", ContentDigest::sha256_bytes(name.as_bytes())),
+    };
+    let catalog = [probe("base"), probe("extra")];
+    let source = ContentDigest::sha256_bytes(b"observed source");
+    let project = |state: &ExecutionState, directive: &str| {
+        crate::task::project_task_verification(task, state, &[], directive, &[], Some(&catalog))
+            .unwrap()
     };
     let attribution = RuntimeExecutionAttribution {
         host: ToolExecutionAttribution::bounded(
@@ -4119,14 +4138,8 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
                     exit_code: Some(i32::from(!ok)),
                     output_pending: false,
                 })
-                .with_verification_probe(VerificationProbe {
-                    recipe_id: name.into(),
-                    recipe_revision: "1".into(),
-                    definition_digest: format!(
-                        "sha256-{}",
-                        ContentDigest::sha256_bytes(name.as_bytes())
-                    ),
-                })
+                .with_verification_probe(probe(name))
+                .with_verification_source_digest(Some(source))
                 .with_verification_purpose("Host description"),
         );
         state.observe_tool_attributed(&receipt, 0, round, name, &attribution);
@@ -4136,11 +4149,125 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
         [("extra", false), ("base", true)],
     ] {
         let mut state = ExecutionState::default();
+        let directive = "Run extra. base is supplementary.";
+        let pending = project(&state, directive);
+        let required = pending.requested_recipes().next().unwrap();
+        assert_eq!(required.recipe_id, "extra");
+        assert_eq!(required.state, VerificationProgressState::NotRun);
         for (round, (recipe, ok)) in order.into_iter().enumerate() {
             observe(&mut state, recipe, ok, round as u64 + 1);
         }
         let bytes = serde_json::to_vec(&state).unwrap();
         let mut restored: ExecutionState = serde_json::from_slice(&bytes).unwrap();
+        restored.revalidate_recipe_sources(
+            agent_contracts::VerificationSourceScope::Project,
+            Some(source),
+        );
+        for (directive, wanted, status, due) in [
+            (
+                "Run extra. base is supplementary.",
+                "extra",
+                VerificationProgressState::Failed,
+                true,
+            ),
+            (
+                "Run base. extra is supplementary.",
+                "base",
+                VerificationProgressState::Current,
+                false,
+            ),
+        ] {
+            let view = project(&restored, directive);
+            assert_eq!(view.recipes[0].recipe_id, wanted);
+            assert_eq!(view.recipes[0].state, status);
+            assert_eq!(view.recipes[0].role, RecipeVerificationRole::Requested);
+            assert_eq!(view.recipes[1].role, RecipeVerificationRole::Supplementary);
+            assert_eq!(
+                RoundExecutionSnapshot::capture(
+                    &mut restored,
+                    directive,
+                    None,
+                    None,
+                    false,
+                    Some(view)
+                )
+                .verification
+                .due,
+                due,
+            );
+        }
+        for directive in ["Run base and extra.", "运行 base 和 extra。"] {
+            let view = project(&restored, directive);
+            assert_eq!(view.requested_recipes().count(), 2);
+            assert_eq!(view.recipes[0].recipe_id, "extra");
+            assert_eq!(view.recipes[0].state, VerificationProgressState::Failed);
+            let snapshot = RoundExecutionSnapshot::capture(
+                &mut restored,
+                directive,
+                None,
+                None,
+                false,
+                Some(view),
+            );
+            assert!(snapshot.verification.due);
+        }
+        let conditional = "Run extra unless the change is documentation only.";
+        let view = project(&restored, conditional);
+        assert_eq!(view.requested_recipes().count(), 0);
+        assert_eq!(view.recipes[0].role, RecipeVerificationRole::Conditional);
+        let snapshot = RoundExecutionSnapshot::capture(
+            &mut restored,
+            conditional,
+            None,
+            None,
+            false,
+            Some(view),
+        );
+        assert!(!snapshot.verification.due);
+        assert!(snapshot.failed_recipe.is_none());
+
+        let correction = "Skip extra.";
+        let prior = [agent_contracts::UserDirectiveView {
+            input_id: agent_contracts::RuntimeInputId::new(),
+            content: "Run base and extra.".into(),
+        }];
+        let mut corrected = restored.clone();
+        corrected.on_user_turn(correction);
+        let encoded = serde_json::to_vec(&corrected).unwrap();
+        let mut corrected: ExecutionState = serde_json::from_slice(&encoded).unwrap();
+        corrected.revalidate_recipe_sources(
+            agent_contracts::VerificationSourceScope::Project,
+            Some(source),
+        );
+        let corrected_view = |state: &ExecutionState| {
+            crate::task::project_task_verification(
+                task,
+                state,
+                &[],
+                correction,
+                &prior,
+                Some(&catalog),
+            )
+            .unwrap()
+        };
+        let view = corrected_view(&corrected);
+        assert_eq!(view.recipes[0].recipe_id, "base");
+        assert_eq!(view.recipes[0].state, VerificationProgressState::Stale);
+        assert_eq!(view.recipes[1].role, RecipeVerificationRole::Withdrawn);
+        observe(&mut corrected, "base", true, 3);
+        let view = corrected_view(&corrected);
+        assert_eq!(view.recipes[0].state, VerificationProgressState::Current);
+        let snapshot = RoundExecutionSnapshot::capture(
+            &mut corrected,
+            correction,
+            None,
+            None,
+            false,
+            Some(view),
+        );
+        assert!(!snapshot.verification.due);
+        assert!(snapshot.failed_recipe.is_none());
+
         let recipe_state = |state: &ExecutionState, name| {
             let receipt = state.latest_recipe_fact(name).unwrap();
             receipt
@@ -4157,6 +4284,51 @@ fn native_recipe_results_keep_identity_and_source_currency_across_checkpoint() {
             VerificationProgressState::Failed
         );
         assert!(restored.trusted_verification_identity().is_none());
+        let mut reopened = restored.clone();
+        let scope = agent_contracts::VerificationSourceScope::Project;
+        reopened.revalidate_recipe_sources(scope, None);
+        assert_ne!(
+            recipe_state(&reopened, "base"),
+            VerificationProgressState::Current
+        );
+        reopened.revalidate_recipe_sources(
+            agent_contracts::VerificationSourceScope::CtestBuild,
+            Some(source),
+        );
+        assert_ne!(
+            recipe_state(&reopened, "base"),
+            VerificationProgressState::Current
+        );
+        reopened.revalidate_recipe_sources(scope, Some(source));
+        assert_eq!(
+            recipe_state(&reopened, "base"),
+            VerificationProgressState::Current
+        );
+        reopened.revalidate_recipe_sources(
+            agent_contracts::VerificationSourceScope::Project,
+            Some(ContentDigest::sha256_bytes(b"external change")),
+        );
+        assert_eq!(
+            project(&reopened, "Run base. extra is supplementary.").recipes[0].state,
+            VerificationProgressState::Stale
+        );
+
+        let mut changed_catalog = catalog.clone();
+        changed_catalog[0].definition_digest = probe("different command").definition_digest;
+        let changed_view = crate::task::project_task_verification(
+            task,
+            &restored,
+            &[],
+            "Run base.",
+            &[],
+            Some(&changed_catalog),
+        )
+        .unwrap();
+        assert_eq!(
+            changed_view.recipes[0].state,
+            VerificationProgressState::Stale
+        );
+
         restored.mark_source_changed("meter.py");
         observe(&mut restored, "extra", true, 3);
         assert_eq!(

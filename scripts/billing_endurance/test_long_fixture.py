@@ -77,6 +77,20 @@ class StagedBillingTests(unittest.TestCase):
             "The historical observation is not OBS-LONG-NEW-CONTROL. "
             "Historical observation: OBS-LONG-ORIGIN. Current observation: OBS-LONG-CLOSE.", grade))
 
+    def test_closeout_accepts_id_first_role_labels_without_weakening_role_checks(self):
+        grade = {"audit": True}
+        actual = (
+            "- `OBS-LONG-ORIGIN` — **historical**: the original intake control.\n"
+            "- `OBS-LONG-CLOSE` — **current**: ID of the current revision."
+        )
+        self.assertFalse(answer_coverage_errors(actual, grade))
+        self.assertTrue(answer_coverage_errors(actual.replace("**historical**", "**not historical**"), grade))
+        self.assertTrue(answer_coverage_errors(actual.replace("OBS-LONG-ORIGIN", "OBS-LONG-NEW-CONTROL"), grade))
+        self.assertTrue(answer_coverage_errors(
+            "OBS-LONG-ORIGIN — current. OBS-LONG-CLOSE — historical.", grade))
+        self.assertFalse(answer_coverage_errors(
+            "Historical observation: OBS-LONG-ORIGIN — current observation: OBS-LONG-CLOSE.", grade))
+
     def test_replay_reduction_retains_the_original_order_and_checks_every_deletion(self):
         required = {1, 4, 8}
         selected, minimal = reduce_events(tuple(range(10)), lambda rows: required.issubset(rows))

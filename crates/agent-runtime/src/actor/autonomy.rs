@@ -17,6 +17,7 @@ pub(super) struct BoundExecutionReport {
     // Only the exact answer from the admitted model call can reach the
     // ordinary turn commit. It is never checkpointed as an accepted reply.
     final_answer: Option<String>,
+    final_answer_taken: bool,
     task_id: TaskId,
     anchor_revision: u64,
     directive_revision: u64,
@@ -35,6 +36,53 @@ fn unobserved_draft(row: &agent_contracts::ValidationCheckView) -> bool {
         && row.unresolved.is_none()
         && row.basis.is_none()
         && row.proposal.runtime_target.is_none()
+}
+
+fn cites_only_invalidated_passes(turn: &ActiveTurn, report: &ExecutionDispositionReport) -> bool {
+    if report.kind != ExecutionDispositionKind::ReadyForReview {
+        return false;
+    }
+    let mut invalidated = false;
+    for step in &turn.turn_frame.steps {
+        let TurnFrameStep::ToolResult {
+            output,
+            facts: Some(facts),
+            ..
+        } = step
+        else {
+            continue;
+        };
+        if !output.ok
+            || output.tool_name != "verify.run"
+            || !report.evidence_call_ids.contains(&output.call_id)
+        {
+            continue;
+        }
+        let Some(probe) = facts.verification_probe() else {
+            continue;
+        };
+        let Some(window) = facts.observation_window_ms() else {
+            continue;
+        };
+        let Some(fact) = turn.execution.verifications.iter().rev().find(|fact| {
+            fact.observation_window_ms == Some(window)
+                && fact.evidence_ref == output.artifact_ref
+                && fact
+                    .recipe_observation
+                    .as_ref()
+                    .is_some_and(|obs| &obs.probe == probe)
+        }) else {
+            continue;
+        };
+        if turn.execution.verification_fact_basis_is_current(fact) {
+            return false;
+        }
+        invalidated |= fact
+            .recipe_observation
+            .as_ref()
+            .is_some_and(|obs| obs.source_changed || obs.source_unconfirmed);
+    }
+    invalidated
 }
 
 /// Only the original admitted model invocation can author the final reply
@@ -210,6 +258,7 @@ enum OrdinarySuiteReceipt {
     CurrentPass,
     StalePass,
     CurrentFailure,
+    OpenRequestedChecks,
 }
 
 /// Current-turn identifiers only, with a fixed four-row bound and no bodies or
@@ -1237,13 +1286,10 @@ impl RuntimeActor {
         {
             return None;
         }
-        self.state
-            .turn
-            .as_mut()?
-            .autonomous_report
-            .as_mut()?
-            .final_answer
-            .take()
+        let bound = self.state.turn.as_mut()?.autonomous_report.as_mut()?;
+        let answer = bound.final_answer.take()?;
+        bound.final_answer_taken = true;
+        Some(answer)
     }
 
     /// Existing Runtime observations qualify only the currently proposed
@@ -1518,6 +1564,7 @@ impl RuntimeActor {
                 BoundExecutionReport {
                     report: report.clone(),
                     final_answer,
+                    final_answer_taken: false,
                     task_id,
                     anchor_revision: revision,
                     directive_revision: turn.execution.directive_revision,
@@ -1733,7 +1780,11 @@ impl RuntimeActor {
             .await
     }
 
-    fn ordinary_suite_receipt(&self, task_id: TaskId) -> Option<OrdinarySuiteReceipt> {
+    fn ordinary_suite_receipt(
+        &self,
+        task_id: TaskId,
+        scope: Option<&agent_contracts::TaskVerificationView>,
+    ) -> Option<OrdinarySuiteReceipt> {
         let task = self.state.tasks.get(task_id)?;
         let turn = self.state.turn.as_ref()?;
         if self.state.autonomous_require_verified_completion
@@ -1741,11 +1792,25 @@ impl RuntimeActor {
                 != crate::task::TaskCompletionPolicy::OperatorClosureOnly
             || !task.anchor.acceptance_criteria.is_empty()
             || !task.anchor.validation_checks.is_empty()
-            || turn
-                .execution
-                .verifications
-                .iter()
-                .any(|row| turn.execution.is_current_exact_evidence(row))
+        {
+            return None;
+        }
+        if let Some(scope) = scope {
+            if scope.requested_recipes().next().is_some() {
+                return scope
+                    .requested_recipes()
+                    .any(|row| row.state != agent_contracts::VerificationProgressState::Current)
+                    .then_some(OrdinarySuiteReceipt::OpenRequestedChecks);
+            }
+            if scope.has_deferred_recipe_scope() {
+                return None;
+            }
+        }
+        if turn
+            .execution
+            .verifications
+            .iter()
+            .any(|row| turn.execution.is_current_exact_evidence(row))
         {
             return None;
         }
@@ -1885,12 +1950,13 @@ impl RuntimeActor {
         let Some(observed) = facts.verification_source_digest() else {
             return false;
         };
-        let Some(workspace) = self.services.artifact_workspace() else {
+        let Some(root) = self.services.verification_source_root() else {
             return false;
         };
-        let root = workspace.root().to_owned();
+        let root = root.to_owned();
+        let source_scope = facts.verification_source_scope();
         matches!(tokio::time::timeout(super::revalidation::REVALIDATION_TIMEOUT,
-            tokio::task::spawn_blocking(move||agent_workspace::Workspace::project_source_digest(&root))).await,Ok(Ok(Ok(current))) if current==observed)
+            tokio::task::spawn_blocking(move||agent_workspace::Workspace::verification_source_digest(&root, source_scope))).await,Ok(Ok(Ok(current))) if current==observed)
     }
 
     /// true means this final was consumed by a review/failure; false lets
@@ -1908,14 +1974,52 @@ impl RuntimeActor {
             let Some(task_id) = self.state.task_id else {
                 return false;
             };
-            let mut report = self
+            let (mut report, final_answer_taken) = self
                 .state
                 .turn
                 .as_mut()
                 .and_then(|turn| turn.autonomous_report.take())
                 .filter(|bound| self.execution_report_is_current(bound))
-                .map(|bound| bound.report);
-            let mut suite = self.ordinary_suite_receipt(task_id);
+                .map(|bound| (Some(bound.report), bound.final_answer_taken))
+                .unwrap_or_default();
+            // An operator can edit while the model is producing its final.
+            // Settle freshness before deciding if a receipt can close this turn.
+            let Some(turn) = self.state.turn.as_ref() else {
+                return false;
+            };
+            let scopes = turn.execution.recipe_source_scopes(false);
+            let sources = super::revalidation::scan_recipe_sources(
+                self.services.verification_source_root(),
+                scopes,
+                tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT,
+            )
+            .await;
+            let turn = self.state.turn.as_mut().expect("active final review");
+            for (scope, digest) in sources {
+                turn.execution.revalidate_recipe_sources(scope, digest);
+            }
+            let scope = self.state.tasks.get(task_id).and_then(|task| {
+                let (directive, prior) = turn.verification_directives(task);
+                crate::task::project_task_verification(
+                    task,
+                    &turn.execution,
+                    self.services.verification_coverage_declarations(),
+                    directive,
+                    prior,
+                    self.services.verification_recipe_probes(),
+                )
+            });
+            // Preserve the historical process result, but do not fast-close a
+            // ready report on a cited capture whose source is no longer current.
+            let stale_report = report
+                .as_ref()
+                .is_some_and(|r| cites_only_invalidated_passes(turn, r));
+            let stale_final_answer = stale_report && final_answer_taken;
+            if stale_report {
+                report = None;
+            }
+            let scope = scope.as_deref();
+            let mut suite = self.ordinary_suite_receipt(task_id, scope);
             if matches!(suite, Some(OrdinarySuiteReceipt::StalePass))
                 && let Some(r) = report.as_ref()
                 && self.cited_suite_source_matches(r).await
@@ -1923,16 +2027,17 @@ impl RuntimeActor {
                 suite = Some(OrdinarySuiteReceipt::CurrentPass);
             }
             let budget = self.state.autonomous_budgets.get(&task_id);
-            let material_gap = self.state.turn.as_ref().is_some_and(|turn| {
-                crate::prompt::latest_reported_suite(&turn.turn_frame)
-                    .is_some_and(|(_, s)| !s.coverage_questions(content).is_empty())
-                    || turn.execution.comparisons.as_ref().is_some_and(|h| {
-                        h.rows.iter().any(|r| {
-                            r.directive_revision == turn.execution.directive_revision
-                                && h.intent_needs_review(r, Some(&turn.turn_frame.user_message))
+            let material_gap = matches!(suite, Some(OrdinarySuiteReceipt::OpenRequestedChecks))
+                || self.state.turn.as_ref().is_some_and(|turn| {
+                    crate::prompt::latest_reported_suite(&turn.turn_frame, scope)
+                        .is_some_and(|(_, s)| !s.coverage_questions(content).is_empty())
+                        || turn.execution.comparisons.as_ref().is_some_and(|h| {
+                            h.rows.iter().any(|r| {
+                                r.directive_revision == turn.execution.directive_revision
+                                    && h.intent_needs_review(r, Some(&turn.turn_frame.user_message))
+                            })
                         })
-                    })
-            });
+                });
             let transport = self.services.model_transport();
             let mut feedback = transport
                 .cumulative_budget_feedback()
@@ -1998,7 +2103,8 @@ impl RuntimeActor {
             {
                 report = None;
             }
-            let read_review = if report.is_none()
+            let read_review = if !stale_final_answer
+                && report.is_none()
                 && suite.is_none()
                 && budget.is_some_and(|b| b.reviews_used < b.review_limit)
             {
@@ -2015,7 +2121,8 @@ impl RuntimeActor {
             });
             // A reviewed plain reply can deliver against current evidence.
             // No model disposition or durable Task closure is synthesized.
-            let deliver_reviewed_reply = report.is_none()
+            let deliver_reviewed_reply = !stale_final_answer
+                && report.is_none()
                 && (matches!(suite, Some(OrdinarySuiteReceipt::CurrentPass))
                     || repeated_read_review)
                 && budget.is_some_and(|budget| budget.reviews_used > 0)
@@ -2082,6 +2189,25 @@ impl RuntimeActor {
                     .await;
                     self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
                         .await;
+                    return true;
+                }
+                if stale_final_answer {
+                    let class = match reason {
+                        AutonomousStopReason::FinalReviewLimit
+                        | AutonomousStopReason::DecisionBudget
+                        | AutonomousStopReason::CumulativeBudget
+                        | AutonomousStopReason::Deadline => RuntimeFailureClass::RunBudget,
+                        _ => RuntimeFailureClass::Runtime,
+                    };
+                    let _ = self
+                        .core
+                        .emit_event(RuntimeEvent::Failure {
+                            class,
+                            retryable: false,
+                            message: "The submitted answer's verification no longer applies to the current source. Recheck the source before submitting an answer.".into(),
+                        })
+                        .await;
+                    self.settle_failed_turn(class, false).await;
                     return true;
                 }
                 return false;

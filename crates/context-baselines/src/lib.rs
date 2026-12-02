@@ -274,6 +274,96 @@ mod tests {
         }
     }
 
+    async fn run_owned_history_probe(engine: &dyn ContextEngine, restored: &dyn ContextEngine) {
+        let a = TaskId::new();
+        let b = TaskId::new();
+        let focus = |task_id| ContextIngress::FocusChanged {
+            focus: FocusState::for_task(task_id, "Review independent evidence"),
+        };
+        let query = || ContextQuery {
+            current_input: "Continue".into(),
+            budget_tokens: 40_000,
+            hints: ContextHints::default(),
+        };
+        engine.ingest(focus(a)).await.unwrap();
+        let a_marker = "A-only prior evidence";
+        for _ in 0..5 {
+            run_turn(engine, &a_marker.repeat(4), 0).await;
+        }
+        engine.ingest(focus(b)).await.unwrap();
+        run_turn(engine, "B-only current evidence", 0).await;
+        engine
+            .ingest(ContextIngress::Pin {
+                kind: ContextKind::Note,
+                content: "Explicitly shared handoff".into(),
+            })
+            .await
+            .unwrap();
+        restored
+            .restore(engine.checkpoint().await.unwrap())
+            .await
+            .unwrap();
+        restored
+            .ingest(ContextIngress::UserMessage {
+                content: "Continue".into(),
+            })
+            .await
+            .unwrap();
+        let frame = restored.materialize(query()).await.unwrap();
+        assert!(
+            !frame
+                .items
+                .iter()
+                .any(|item| item.content.contains(a_marker))
+        );
+        assert!(
+            frame
+                .items
+                .iter()
+                .any(|item| item.content.contains("B-only current evidence"))
+        );
+        assert!(
+            frame
+                .items
+                .iter()
+                .any(|item| item.content == "Explicitly shared handoff")
+        );
+
+        restored.ingest(focus(a)).await.unwrap();
+        let frame = restored.materialize(query()).await.unwrap();
+        assert!(
+            frame
+                .items
+                .iter()
+                .any(|item| item.content.contains(a_marker))
+        );
+        assert!(
+            !frame
+                .items
+                .iter()
+                .any(|item| item.content.contains("B-only current evidence"))
+        );
+    }
+
+    #[tokio::test]
+    async fn append_only_preserves_owned_history_after_checkpoint() {
+        run_owned_history_probe(&AppendOnlyEngine::new(), &AppendOnlyEngine::new()).await;
+    }
+
+    #[tokio::test]
+    async fn rolling_preserves_owned_history_and_folded_summary_after_checkpoint() {
+        let engine = || {
+            RollingSummaryEngine::with_config(RollingConfig {
+                summary_threshold_tokens: 45,
+                keep_most_recent_tokens: 15,
+                max_compactor_calls_per_maintain: 1,
+                ..Default::default()
+            })
+            .with_compactor(Arc::new(EchoCompactor))
+        };
+        run_owned_history_probe(&engine(), &engine()).await;
+    }
+
     /// COST-7 (R2-11): an empty summary is a refused fold but a billed
     /// call — the typed error's usage report reaches the maintenance
     /// ledger with its real counters and honest identity instead of

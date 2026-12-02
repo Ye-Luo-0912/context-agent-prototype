@@ -52,6 +52,13 @@ impl ExecutionState {
         .then_some(self.workspace_revision)
     }
 
+    pub(crate) fn record_verified_output_progress(&mut self) {
+        let verified = self.verified_output_workspace();
+        if let Some(state) = self.model_output_recovery.as_mut() {
+            state.advance_verified_window(verified);
+        }
+    }
+
     pub(crate) fn reserve_model_output_recovery(
         &mut self,
         rejection: ModelOutputRejection,
@@ -63,31 +70,14 @@ impl ExecutionState {
         if state.attempts >= crate::autonomy::MAX_AUTONOMOUS_DECISIONS
             || state.consecutive >= MAX_CONSECUTIVE
             || (rejection == ModelOutputRejection::MalformedToolCall
-                && (state.consecutive >= MAX_CONSECUTIVE_MALFORMED
-                    || (state.consecutive != 0
-                        && state.last_rejection != ModelOutputRejection::MalformedToolCall)))
+                && state.consecutive >= MAX_CONSECUTIVE_MALFORMED)
         {
             return false;
         }
-        let opens = verified.filter(|revision| {
-            state
-                .verified_window
-                .as_ref()
-                .is_none_or(|window| *revision > window.workspace_revision)
-        });
-        let window_start = if opens.is_some() {
-            state.attempts
-        } else {
-            state.window_start(verified)
-        };
+        state.advance_verified_window(verified);
+        let window_start = state.window_start(self.workspace_revision);
         if state.attempts.saturating_sub(window_start) >= MAX_WINDOW_ATTEMPTS {
             return false;
-        }
-        if let Some(workspace_revision) = opens {
-            state.verified_window = Some(VerifiedRecoveryWindow {
-                workspace_revision,
-                attempts_at_start: state.attempts,
-            });
         }
         state.attempts += 1;
         state.consecutive += 1;
@@ -153,14 +143,14 @@ impl ExecutionState {
             ));
         }
         let next = report_chars.map_or(
-            "Continue from the accepted observations. Use a complete small response or scoped patch. Split long edits into bounded parts.".into(),
+            "Continue from the accepted observations. Choose one immediate tool step with a small, complete JSON object, or give a short reply. Split long edits into bounded parts.".into(),
             |chars| format!(
-                "If the current recipe results cover the request, submit one standalone ready_for_review with final_answer. Keep the answer text around {chars} characters with the result and requested evidence. Use a small call for any remaining gap.",
+                "If the current recipe results cover the request, give a short final answer now. If the reporting tool is available, one standalone ready_for_review with final_answer is also accepted. Keep the reply around {chars} characters with the result and requested evidence. Use one small tool call if a required check is still missing.",
             ),
         );
         let used = state
             .attempts
-            .saturating_sub(state.window_start(self.verified_output_workspace()));
+            .saturating_sub(state.window_start(self.workspace_revision));
         Some(format!(
             "MODEL OUTPUT LIMIT RECOVERY: attempt {}/{MAX_CONSECUTIVE}, recovery window {}/{MAX_WINDOW_ATTEMPTS}, task recoveries {}. The previous model response reached its output allowance and was rejected. No tool calls from that response were executed. {next} Keep the existing permissions and budgets.",
             state.consecutive, used, state.attempts
@@ -168,9 +158,9 @@ impl ExecutionState {
     }
 
     pub(crate) fn requests_serial_recovery_tools(&self) -> bool {
-        self.model_output_recovery.as_ref().is_some_and(|state| {
-            state.consecutive > 0 && state.last_rejection == ModelOutputRejection::MalformedToolCall
-        })
+        self.model_output_recovery
+            .as_ref()
+            .is_some_and(|state| state.consecutive > 0)
     }
 
     pub(crate) fn validate_output_limit_recovery(&self) -> Result<(), String> {
@@ -184,7 +174,7 @@ impl ExecutionState {
                 || state.verified_window.as_ref().map_or(
                     state.attempts > MAX_WINDOW_ATTEMPTS,
                     |window| {
-                        window.workspace_revision == 0 || window.attempts_at_start >= state.attempts
+                        window.workspace_revision == 0 || window.attempts_at_start > state.attempts
                     },
                 )
         }) {
@@ -195,10 +185,27 @@ impl ExecutionState {
 }
 
 impl ModelOutputRecovery {
-    fn window_start(&self, verified: Option<u64>) -> usize {
+    fn advance_verified_window(&mut self, verified: Option<u64>) {
+        if let Some(workspace_revision) = verified
+            && self
+                .verified_window
+                .as_ref()
+                .is_none_or(|window| workspace_revision > window.workspace_revision)
+        {
+            self.verified_window = Some(VerifiedRecoveryWindow {
+                workspace_revision,
+                attempts_at_start: self.attempts,
+            });
+        }
+    }
+
+    fn window_start(&self, workspace_revision: u64) -> usize {
+        // Earned recovery headroom applies to work after that verification.
+        // Later directives can invalidate the receipt as completion evidence,
+        // while an older restored revision cannot use this headroom.
         self.verified_window
             .as_ref()
-            .filter(|window| Some(window.workspace_revision) == verified)
+            .filter(|window| workspace_revision >= window.workspace_revision)
             .map_or(0, |window| window.attempts_at_start)
     }
 }
@@ -227,6 +234,8 @@ mod tests {
             recipe_provenance: None,
             observation_window_ms: Some((1, 2)),
             recipe_observation: Some(Box::new(VerificationRecipeObservation {
+                reported_counts: None,
+                reported_selection: None,
                 probe: VerificationProbe {
                     recipe_id: "billing".into(),
                     recipe_revision: "1".into(),
@@ -235,7 +244,10 @@ mod tests {
                 purpose: None,
                 exited: true,
                 source_read_only: true,
+                source_digest: None,
+                source_scope: Default::default(),
                 source_changed: false,
+                source_unconfirmed: false,
                 read_only_failure_witness: None,
                 failure_excerpt: None,
                 comparable_failure_exit: None,
@@ -317,6 +329,65 @@ mod tests {
             restored.settle_output_limit_recovery();
         }
         assert!(!restored.reserve_model_output_recovery(MalformedToolCall));
+    }
+
+    #[test]
+    fn mixed_rejections_after_restore_share_one_streak_and_window() {
+        let mut state = ExecutionState::default();
+        assert!(state.reserve_model_output_recovery(OutputLimit));
+        assert!(state.requests_serial_recovery_tools());
+        let mut restored: ExecutionState =
+            serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
+        assert!(restored.reserve_model_output_recovery(MalformedToolCall));
+        assert!(restored.requests_serial_recovery_tools());
+        restored.validate_output_limit_recovery().unwrap();
+        assert!(!restored.reserve_model_output_recovery(MalformedToolCall));
+        assert!(restored.reserve_model_output_recovery(OutputLimit));
+        assert!(!restored.reserve_model_output_recovery(OutputLimit));
+        assert!(!restored.reserve_model_output_recovery(MalformedToolCall));
+        restored.settle_output_limit_recovery();
+        assert!(!restored.requests_serial_recovery_tools());
+        for _ in 3..MAX_WINDOW_ATTEMPTS {
+            assert!(restored.reserve_model_output_recovery(MalformedToolCall));
+            restored.settle_output_limit_recovery();
+        }
+        assert!(!restored.reserve_model_output_recovery(OutputLimit));
+        restored.validate_output_limit_recovery().unwrap();
+    }
+
+    #[test]
+    fn earned_headroom_survives_the_next_directive_and_cold_restore() {
+        let mut state = ExecutionState {
+            workspace_revision: 1,
+            ..Default::default()
+        };
+        for _ in 0..MAX_WINDOW_ATTEMPTS {
+            assert!(state.reserve_model_output_recovery(OutputLimit));
+            state.settle_output_limit_recovery();
+        }
+
+        set_verified_workspace(&mut state, 2);
+        state.record_verified_output_progress();
+        state.validate_output_limit_recovery().unwrap();
+        let mut restored: ExecutionState =
+            serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
+
+        restored.directive_revision += 1;
+        restored.workspace_revision = 3;
+        assert!(restored.verified_output_workspace().is_none());
+        assert!(restored.reserve_model_output_recovery(MalformedToolCall));
+        assert!(restored.reserve_model_output_recovery(MalformedToolCall));
+        assert!(!restored.reserve_model_output_recovery(MalformedToolCall));
+        restored.settle_output_limit_recovery();
+        for _ in 2..MAX_WINDOW_ATTEMPTS {
+            assert!(restored.reserve_model_output_recovery(OutputLimit));
+            restored.settle_output_limit_recovery();
+        }
+        assert!(!restored.reserve_model_output_recovery(MalformedToolCall));
+        assert_eq!(
+            restored.model_output_recovery.unwrap().attempts,
+            2 * MAX_WINDOW_ATTEMPTS,
+        );
     }
 
     #[test]

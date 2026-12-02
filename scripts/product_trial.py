@@ -8,6 +8,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 from time import monotonic
 
 from terminal_bench_pilot.credential_relay import CredentialRelay, billing_observation, cache_read_observation
@@ -25,6 +26,71 @@ def write_json(path, value):
 
 def digest(path):
     return sha256(path.read_bytes()).hexdigest()
+
+
+_TEST_CONTEXT = re.compile(r"\b(?:tests?|verification|unittest)\b")
+_TEST_EXIT = re.compile(r"\bexit(?:\s+(?:code|status))?\s*(?:[=:]\s*)?([+-]?\d{1,10})\b")
+_TEST_PASSED = re.compile(
+    r"\btests?\s+(?:passed|pass|succeeded)\b|\btest suite is green\b|"
+    r"\bran\s+\d+\s+tests?,\s*ok\b|^(?:after|current|result|status)\s*:\s*(?:pass(?:ed)?|ok)\b"
+)
+_TEST_FAILED = re.compile(
+    r"\btests?\s+(?:failed|did not pass)\b|\bnot\s+(?:ok|passed|passing)\b|"
+    r"^(?:after|current|result|status)\s*:\s*fail(?:ed)?\b"
+)
+_HISTORICAL_STATUS = re.compile(
+    r"^(?:(?:on|for|in)\s+)?(?:the\s+)?(?:before|pre[- ]edit|baseline|earlier|previous|old)\b"
+)
+_UNCONFIRMED_STATUS = re.compile(r"\b(?:if|expected|would|should|will|not run|did not run|not exit)\b")
+
+
+def _current_test_pass(review, recipe):
+    receipts = [
+        row for row in review.get("checks", [])
+        if row["recipe"]["recipe_id"] == recipe
+        and row["source_status"] == "matches_observed_inputs"
+        and row["passed"] is True
+        and type(row.get("exit_code")) is int and row["exit_code"] == 0
+    ]
+    return receipts[0] if len(receipts) == 1 else None
+
+
+def reported_test_result(review, recipe):
+    """Match a committed test report to the current native passing receipt."""
+    answer = review.get("answer") or {}
+    if review.get("delivery") != "delivered" or answer.get("addresses_current_instruction") is not True:
+        return {"status": "delivery_unconfirmed"}
+    receipt = _current_test_pass(review, recipe)
+    if receipt is None:
+        return {"status": "current_pass_unconfirmed"}
+
+    in_results = False
+    historical_section = False
+    fenced = False
+    statuses = set()
+    for raw in answer.get("text", "").splitlines():
+        if raw.lstrip().startswith(("\u0060" * 3, "~~~")):
+            fenced = not fenced
+            continue
+        if fenced or raw.lstrip().startswith(">"):
+            continue
+        line = raw.lower().replace("\u0060", "").replace("*", "").strip(" \t-")
+        contextual = bool(_TEST_CONTEXT.search(line)) or recipe.lower() in line
+        if line.startswith("#") or (line.endswith(":") and contextual):
+            historical_section = bool(_HISTORICAL_STATUS.match(line.lstrip("# ")))
+            in_results = contextual
+        if historical_section or _HISTORICAL_STATUS.match(line) or _UNCONFIRMED_STATUS.search(line):
+            continue
+        if not (in_results or contextual):
+            continue
+        statuses.update(int(m.group(1)) == 0 for m in _TEST_EXIT.finditer(line))
+        if _TEST_FAILED.search(line):
+            statuses.add(False)
+        if _TEST_PASSED.search(line):
+            statuses.add(True)
+    status = ("contradicts_receipt" if False in statuses else
+              "matches_receipt" if True in statuses else "report_unconfirmed")
+    return {"status": status, "recipe": recipe, "receipt": receipt["position"], "exit_code": 0}
 
 
 def clean_env():
@@ -250,26 +316,30 @@ def magpie(directory, identity, *, request_context_markers=None, request_budget=
         relay.save_receipt(directory / "wire.json")
 
 
+def _settled_usage(attempt):
+    if attempt.get("state") != "completed":
+        return None
+    usage = attempt.get("usage")
+    if isinstance(usage, dict):
+        input_tokens, output_tokens = usage["prompt_tokens"], usage["completion_tokens"]
+        return (input_tokens, output_tokens, billing_observation(usage),
+                cache_read_observation(usage, input_tokens, legacy="cache_read" not in attempt))
+    if type(attempt.get("input_tokens")) is int and type(attempt.get("output_tokens")) is int:
+        # The relay can publish a verifiable settlement before the wire export.
+        return (attempt["input_tokens"], attempt["output_tokens"],
+                attempt.get("billing") or {"route": "other", "amounts": {}},
+                attempt.get("cache_read") or {"state": "unknown", "tokens": None})
+    return None
+
+
 def route_totals(receipt):
     routes = defaultdict(lambda: defaultdict(int))
     for attempt in receipt["attempts"]:
-        usage = attempt.get("usage")
-        if attempt.get("state") != "completed":
+        settled = _settled_usage(attempt)
+        if settled is None:
             routes["unknown"]["requests"] += 1
             continue
-        if isinstance(usage, dict):
-            input_tokens, output_tokens = usage["prompt_tokens"], usage["completion_tokens"]
-            billing = billing_observation(usage)
-            cache_read = cache_read_observation(usage, input_tokens, legacy="cache_read" not in attempt)
-        elif type(attempt.get("input_tokens")) is int and type(attempt.get("output_tokens")) is int:
-            # An interrupted host can lose the wire export after the relay
-            # has already published an independently verifiable settlement.
-            input_tokens, output_tokens = attempt["input_tokens"], attempt["output_tokens"]
-            billing = attempt.get("billing") or {"route": "other", "amounts": {}}
-            cache_read = attempt.get("cache_read") or {"state": "unknown", "tokens": None}
-        else:
-            routes["unknown"]["requests"] += 1
-            continue
+        input_tokens, output_tokens, billing, cache_read = settled
         row = routes[billing["route"]]
         row["requests"] += 1
         row["input"] += input_tokens
@@ -285,3 +355,175 @@ def route_totals(receipt):
             row[key + "_receipts"] += 1
     return {route: {key: str(value) if isinstance(value, Decimal) else value for key, value in counts.items()}
             for route, counts in routes.items()}
+
+
+def deduction_disclosure(receipt):
+    """Count disclosed amounts independently of token settlement and route attribution."""
+    routes = defaultdict(lambda: {"settled_requests": 0, "amount_reported": 0, "amount_missing": 0})
+    unsettled = 0
+    for attempt in receipt["attempts"]:
+        settled = _settled_usage(attempt)
+        if settled is None:
+            unsettled += 1
+            continue
+        _, _, billing, _ = settled
+        coverage = routes[billing["route"]]
+        coverage["settled_requests"] += 1
+        coverage["amount_reported" if billing["amounts"] else "amount_missing"] += 1
+    return {"settled_requests": sum(row["settled_requests"] for row in routes.values()),
+            "unsettled_requests": unsettled,
+            "amount_reported": sum(row["amount_reported"] for row in routes.values()),
+            "amount_missing": sum(row["amount_missing"] for row in routes.values()),
+            "route_unattributed": routes.get("other", {}).get("settled_requests", 0),
+            "by_route": dict(routes)}
+
+
+def _first_current_pass(rows, check, task_id, turn_id):
+    """Recover the first surviving native pass from the reviewed receipt's turn."""
+    sequence = check["position"]["sequence"]
+    if not 0 < sequence <= len(rows):
+        return None
+    latest = rows[sequence - 1][1]["event"]
+    latest_facts = (latest.get("facts") or {}).get("facts") or {}
+    latest_identity = (latest_facts.get("invocation") or {}).get("identity") or {}
+    arguments = latest_identity.get("argument_digest")
+    if not arguments:
+        return None
+
+    first = None
+    matched = False
+    for index, row in rows:
+        event = row["event"]
+        directive_changed = (event["type"] == "user_message_accepted" and event.get("source") == "user"
+                             and event.get("lifecycle") == "applied" and event.get("task_id") == task_id)
+        world_changed = event["type"] == "execution_frontier" and event.get("delta") in {
+            "observed_world_change", "world_invalidated_unknown",
+        }
+        if directive_changed or world_changed:
+            first, matched = None, False
+        if event["type"] != "tool_finished":
+            continue
+        output = event["output"]
+        recorded_facts = event.get("facts") or {}
+        facts = recorded_facts.get("facts") or {}
+        if facts.get("may_mutate_workspace") is True:
+            first, matched = None, False
+        probe = facts.get("verification_probe") or {}
+        invocation = (facts.get("invocation") or {}).get("identity") or {}
+        if (recorded_facts.get("version") != 1 or probe != check["recipe"]
+                or output.get("tool_name") != "verify.run" or invocation.get("tool_name") != "verify.run"
+                or invocation.get("run_id") != row["run_id"] or invocation.get("turn_id") != turn_id
+                or invocation.get("task_id") != task_id or invocation.get("call_id") != output.get("call_id")
+                or invocation.get("argument_digest") != arguments):
+            continue
+        proc = facts.get("process_outcome") or {}
+        if proc.get("state") != "exited" or proc.get("output_pending") is not False:
+            continue
+        if (output.get("ok") is not True or proc.get("success") is not True
+                or type(proc.get("exit_code")) is not int or proc["exit_code"] != 0
+                or facts.get("verification_source_digest") != check["source_digest"]
+                or not output.get("artifact_ref")):
+            first, matched = None, False
+            continue
+        if first is None:
+            first = index
+        if row["seq"] == sequence:
+            matched = output.get("call_id") == check["call_id"] and output["artifact_ref"] == check["artifact"]
+    return first if matched else None
+
+
+def _supplier_attempt_windows(events, attempts):
+    """Match settled relay forwards to distinct native attempt windows on the same host."""
+    admitted = {}
+    by_usage = defaultdict(list)
+    for index, row in enumerate(events):
+        event = row["event"]
+        if event["type"] != "model_attempt":
+            continue
+        attempt, state = event["attempt"], event["state"]
+        scope = row["run_id"], attempt["task_id"], attempt["turn_id"]
+        identity = (*scope, attempt["operation_id"], attempt["generation"], attempt["number"])
+        if state["kind"] == "admitted":
+            if identity in admitted:
+                return None
+            admitted[identity] = index
+            continue
+        started = admitted.pop(identity, None)
+        if started is not None and state["kind"] == "settled":
+            usage = state.get("usage") or {}
+            by_usage[(usage.get("input_tokens"), usage.get("output_tokens"))].append((started, index, scope))
+    windows = []
+    previous = -1
+    for attempt in attempts:
+        at = attempt.get("admitted_at_ms")
+        settled = _settled_usage(attempt)
+        if type(at) is not int or settled is None:
+            return None
+        matches = [window for window in by_usage[settled[:2]]
+                   if events[window[0]]["timestamp_ms"] <= at <= events[window[1]]["timestamp_ms"]]
+        if len(matches) != 1 or matches[0][0] <= previous:
+            return None
+        windows.append(matches[0])
+        previous = matches[0][1]
+    return windows
+
+
+def requests_by_verification(events, review, receipt, recipe):
+    """Partition a closed trial using current-source native test and delivery events."""
+    answer = review.get("answer") or {}
+    if review.get("delivery") != "delivered" or answer.get("addresses_current_instruction") is not True:
+        return {"status": "delivery_unconfirmed"}
+    check = _current_test_pass(review, recipe)
+    if (check is None or not check.get("source_digest") or not check.get("directive")
+            or check["directive"] != answer.get("directive")):
+        return {"status": "current_pass_unconfirmed"}
+    position = answer["position"]
+    scope = position["run_id"], review["task_id"], answer["turn_id"]
+    if check["position"]["run_id"] != scope[0]:
+        return {"status": "current_pass_unconfirmed"}
+    rows = [(index, row) for index, row in enumerate(events)
+            if row["run_id"] == scope[0] and row["seq"] <= position["sequence"]]
+    if len(rows) != position["sequence"] or not rows or any(
+        row["seq"] != seq for seq, (_, row) in enumerate(rows, start=1)
+    ):
+        return {"status": "native_history_unconfirmed"}
+    terminal = rows[-1][1]["event"]
+    if terminal["type"] != "runtime_commit_barrier" or terminal.get("kind") != "turn":
+        return {"status": "native_history_unconfirmed"}
+    boundary = _first_current_pass(rows, check, scope[1], scope[2])
+    if boundary is None:
+        return {"status": "current_pass_unconfirmed"}
+
+    attempts = receipt["attempts"]
+    windows = (_supplier_attempt_windows(events, attempts)
+               if receipt.get("relay_closed") is True and receipt.get("active_calls") == 0 else None)
+    if not windows:
+        return {"status": "attempt_mapping_unconfirmed"}
+    first_current = next((start for start, _, owner in windows if owner == scope), None)
+    if first_current is None:
+        return {"status": "attempt_mapping_unconfirmed"}
+    phases = {"earlier_turns": [], "through_acceptance": [], "acceptance_to_delivery": []}
+    for attempt, (start, end, owner) in zip(attempts, windows, strict=True):
+        if owner == scope and end < boundary:
+            phase = "through_acceptance"
+        elif owner == scope and boundary < start <= end < rows[-1][0]:
+            phase = "acceptance_to_delivery"
+        elif owner[1] == scope[1] and owner != scope and end < first_current:
+            phase = "earlier_turns"
+        else:
+            return {"status": "attempt_mapping_unconfirmed"}
+        phases[phase].append(attempt)
+    return {
+        "status": "observed",
+        "recipe": recipe,
+        "first_pass": {"run_id": scope[0], "sequence": events[boundary]["seq"]},
+        "delivery": position,
+        "phases": {
+            phase: {
+                "requests": len(forwards),
+                "routes": route_totals({"attempts": forwards}),
+                "deduction_disclosure": deduction_disclosure({"attempts": forwards}),
+            }
+            for phase, forwards in phases.items()
+        },
+    }

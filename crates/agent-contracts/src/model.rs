@@ -1408,6 +1408,12 @@ pub trait ModelTransport: Send + Sync {
         Ok(())
     }
 
+    /// Size of the exact, deterministic outbound streaming body before it
+    /// reaches a transparent relay. No network call or cache preparation.
+    fn closeout_request_body_bytes(&self, _request: &ModelRequest) -> Option<usize> {
+        None
+    }
+
     async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput>;
 
     /// Stream the response into `sink` and return the final assembled output.

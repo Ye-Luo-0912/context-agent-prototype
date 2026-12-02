@@ -373,12 +373,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn forbidden_facts_leak_in_append_only_but_not_in_dynamic() {
+    async fn task_boundaries_isolate_history_and_dynamic_archives_superseded_facts() {
         let config = compare_config();
-        for name in [
-            "task_switch_and_return",
-            "superseded_decisions",
-            "completed_then_unrelated",
+        for (name, expects_superseded_history) in [
+            ("task_switch_and_return", false),
+            ("superseded_decisions", true),
+            ("completed_then_unrelated", false),
         ] {
             let scenario = all_scenarios()
                 .into_iter()
@@ -397,11 +397,13 @@ mod tests {
                 dynamic.2.forbidden_violations, 0,
                 "{name}: the dynamic working set must not leak stale facts"
             );
-            // Append-only keeps everything, so the stale detail stays in
-            // view — the sharpest quality contrast, not just a token one.
-            assert!(
+            // Append-only preserves edits within the active task. Closed
+            // and unrelated task histories stay isolated.
+            assert_eq!(
                 append.2.forbidden_violations > 0,
-                "{name}: append-only must leak the stale fact"
+                expects_superseded_history,
+                "{name}: append-only delivered {} forbidden facts",
+                append.2.forbidden_violations,
             );
             // And the dynamic engine still keeps every required fact.
             assert!(

@@ -37,6 +37,7 @@ class Case:
     write_paths: frozenset
     assertions: str | None = None
     correction: str | None = None
+    require_test_report: bool = False
 
 
 FIX_FILES = {
