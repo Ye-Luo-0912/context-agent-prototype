@@ -138,6 +138,54 @@ fn directive_statements(directive: &str) -> impl Iterator<Item = &str> {
         })
 }
 
+fn outcome_guard(text: &str) -> Option<(&str, bool)> {
+    for (prefixes, on_pass) in [
+        (
+            &[
+                "通过后",
+                "成功后",
+                "如果通过，",
+                "如果通过,",
+                "if it passes,",
+                "if it succeeds,",
+            ][..],
+            true,
+        ),
+        (
+            &["失败后", "如果失败，", "如果失败,", "if it fails,"][..],
+            false,
+        ),
+    ] {
+        if let Some(rest) = strip_any(text, prefixes) {
+            return Some((rest.trim_start_matches([',', '，']).trim_start(), on_pass));
+        }
+    }
+    None
+}
+
+/// The direct reporting lane needs the entire instruction to consist of
+/// exactly these two runs. The general role projection also accepts
+/// larger requests and remains available to those tasks.
+pub(crate) fn report_only_sequence<'a>(
+    directive: &str,
+    probes: &'a [VerificationProbe],
+) -> Option<(&'a str, bool, &'a str)> {
+    let text = directive.trim().trim_end_matches(['.', '。']).trim_end();
+    let (first, guard) = text.split_once([',', '，'])?;
+    let exact_run = |text: &str| {
+        let operand = strip_any(
+            action_text(text.trim()),
+            &["run ", "execute ", "运行", "执行"],
+        )?;
+        let (recipe, tail) = recipe_start(operand, probes)?;
+        tail.trim().is_empty().then_some(recipe)
+    };
+    let first = exact_run(first)?;
+    let (action, on_pass) = outcome_guard(guard.trim_start())?;
+    let second = exact_run(action)?;
+    (first != second).then_some((first, on_pass, second))
+}
+
 pub(super) fn outcome_conditions<'a>(
     directive: &str,
     probes: &'a [VerificationProbe],
@@ -155,33 +203,8 @@ pub(super) fn outcome_conditions<'a>(
                 .map(|(pos, c)| (pos, pos + c.len())),
         );
         let guard = start_positions.into_iter().find_map(|(end, start)| {
-            let text = statement[start..].trim_start();
-            for (prefixes, on_pass) in [
-                (
-                    &[
-                        "通过后",
-                        "成功后",
-                        "如果通过，",
-                        "如果通过,",
-                        "if it passes,",
-                        "if it succeeds,",
-                    ][..],
-                    true,
-                ),
-                (
-                    &["失败后", "如果失败，", "如果失败,", "if it fails,"][..],
-                    false,
-                ),
-            ] {
-                if let Some(actions) = strip_any(text, prefixes) {
-                    return Some((
-                        end,
-                        actions.trim_start_matches([',', '，']).trim_start(),
-                        on_pass,
-                    ));
-                }
-            }
-            None
+            outcome_guard(statement[start..].trim_start())
+                .map(|(actions, on_pass)| (end, actions, on_pass))
         });
         if let Some((end, actions, on_pass)) = guard {
             let prerequisite = if end == 0 {
@@ -493,6 +516,36 @@ mod tests {
             recipe_revision: "1".into(),
             definition_digest: String::new(),
         })
+    }
+
+    #[test]
+    fn only_complete_ordered_run_commands_can_report_directly() {
+        let probes = catalog();
+        for (text, on_pass) in [
+            (
+                "先运行 release.acceptance，通过后再运行 project.smoke。",
+                true,
+            ),
+            (
+                "Run release.acceptance, if it fails, then execute project.smoke.",
+                false,
+            ),
+        ] {
+            assert_eq!(
+                report_only_sequence(text, &probes),
+                Some(("release.acceptance", on_pass, "project.smoke"))
+            );
+        }
+        for text in [
+            "先运行 release.acceptance，通过后再运行 project.smoke。调查失败原因。",
+            "Run release.acceptance, if it passes, run project.smoke and repair any failure.",
+            "Run release.acceptance, if it passes, run project.smoke or rust.integration:observations.",
+            "Run release.acceptance, if it passes, run release.acceptance.",
+            "Run release.acceptance and project.smoke, if it fails, run project.smoke.",
+            "Run release.acceptance, if it passes, run unregistered.suite.",
+        ] {
+            assert!(report_only_sequence(text, &probes).is_none(), "{text}");
+        }
     }
 
     #[test]

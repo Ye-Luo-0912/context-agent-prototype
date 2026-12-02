@@ -3,10 +3,13 @@ use super::*;
 use crate::task::COMPLETION_REPAIR_VIEW_CHARS;
 use agent_contracts::ModelMessage;
 
+mod suite_sequence;
+
 #[derive(PartialEq, Eq)]
 pub(super) struct SuiteReplyBasis {
     call_id: String,
     source_digest: ContentDigest,
+    prerequisite: Option<(String, ContentDigest)>,
 }
 
 pub(super) struct AccountedModelDispatch {
@@ -1352,7 +1355,9 @@ impl RuntimeActor {
             Some(TextOnlyFinalizationReason::AuthorityGrantExhausted)
         } else if self.decision_round_limit() > 1 && model_round >= self.decision_round_limit() {
             Some(TextOnlyFinalizationReason::DecisionBudgetExhausted)
-        } else if self.requested_suite_observation().is_some() {
+        } else if self.requested_suite_observation().is_some()
+            || self.requested_suite_sequence().is_some()
+        {
             Some(TextOnlyFinalizationReason::SuiteObservationReply)
         } else {
             None
@@ -3170,7 +3175,10 @@ impl RuntimeActor {
             .is_empty()
             .then(|| self.requested_suite_observation())
             .flatten();
-        let prompt_progress = if suite_observation.is_some() {
+        let suite_sequence = (tools.is_empty() && suite_observation.is_none())
+            .then(|| self.requested_suite_sequence())
+            .flatten();
+        let prompt_progress = if suite_observation.is_some() || suite_sequence.is_some() {
             None
         } else {
             progress
@@ -3208,6 +3216,8 @@ impl RuntimeActor {
                 "REQUESTED TEST RUN OBSERVED. {recipe}, call {}, process exit code 0. Runner counts {counts}. {coverage} Answer the user's request for the run result now in plain text. Cite counts and leave any further work as a separate request.",
                 serde_json::json!(output.call_id),
             )));
+        } else if let Some(sequence) = suite_sequence {
+            input.current_state_frame.push(sequence.message());
         } else if let Some(note) = self.model_output_preparation_note(progress) {
             input.current_state_frame.push(note);
         }
@@ -3217,22 +3227,18 @@ impl RuntimeActor {
     /// A settled report-only request does not create a coverage PASS or
     /// grant reuse in a later turn. Bind it to the live recipe and invocation.
     pub(super) fn current_suite_reply_basis(&self) -> Option<SuiteReplyBasis> {
-        let (_, output, _, source_digest) = self.requested_suite_observation()?;
-        Some(SuiteReplyBasis {
-            call_id: output.call_id.clone(),
-            source_digest,
-        })
+        if let Some((_, output, _, source_digest)) = self.requested_suite_observation() {
+            return Some(SuiteReplyBasis {
+                call_id: output.call_id.clone(),
+                source_digest,
+                prerequisite: None,
+            });
+        }
+        self.requested_suite_sequence()
+            .map(|sequence| sequence.basis())
     }
 
-    fn requested_suite_observation(
-        &self,
-    ) -> Option<(
-        &'static str,
-        &ToolOutput,
-        agent_contracts::SuiteCounts,
-        ContentDigest,
-    )> {
-        use agent_contracts::{ExecutionProcessState, SuiteEvidence};
+    fn report_only_directive(&self) -> Option<&str> {
         let task = self.state.tasks.get(self.state.task_id?)?;
         let turn = self.state.turn.as_ref()?;
         if !self.autonomous_enabled()
@@ -3246,7 +3252,20 @@ impl RuntimeActor {
         {
             return None;
         }
-        let recipe = requested_report_recipe(turn.verification_directives(task).0)?;
+        Some(turn.verification_directives(task).0)
+    }
+
+    fn requested_suite_observation(
+        &self,
+    ) -> Option<(
+        &'static str,
+        &ToolOutput,
+        agent_contracts::SuiteCounts,
+        ContentDigest,
+    )> {
+        use agent_contracts::{ExecutionProcessState, SuiteEvidence};
+        let recipe = requested_report_recipe(self.report_only_directive()?)?;
+        let turn = self.state.turn.as_ref()?;
         let fact = turn.execution.latest_recipe_fact(recipe)?;
         let observed = fact.recipe_observation.as_deref()?;
         let digest = observed.source_digest?;
@@ -3279,7 +3298,7 @@ impl RuntimeActor {
             let process = facts.process_outcome()?;
             let capture = ArtifactLocator::parse_sealed(output.artifact_ref.as_deref()?).ok()?;
             (invocation.run_id == self.core.run_id()
-                && invocation.task_id == Some(task.id)
+                && invocation.task_id == self.state.task_id
                 && invocation.turn_id == turn.turn_id
                 && invocation.call_id == output.call_id
                 && facts.verification_source_digest() == Some(digest)

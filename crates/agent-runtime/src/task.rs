@@ -22,6 +22,7 @@ use agent_contracts::{
 };
 
 mod verification_intent;
+pub(crate) use verification_intent::report_only_sequence;
 
 /// Lifecycle of a task. `Suspended` tasks keep their scopes in the engine
 /// and resume on activation; `Completed` tasks are closed for good.

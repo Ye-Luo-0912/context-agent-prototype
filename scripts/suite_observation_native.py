@@ -6,8 +6,9 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 
-from context_reaudit_trial import NODE, PYTHON, grade, independent_runner, prepare
+from context_reaudit_trial import CTEST, NODE, PYTHON, grade, independent_runner, prepare
 from product_trial import inspect, native_profile, native_turn, permits_paths, relay_environment, write_json
 from smoke_project_session import local_model
 from terminal_bench_pilot.credential_relay import CredentialRelay
@@ -138,6 +139,73 @@ async def probe(binary, root, case, mode):
     return result
 
 
+async def conditional_probe(binary, root, case, mode):
+    project = root / "project"
+    project.mkdir(parents=True)
+    instruction, recipes, decisions, _ = prepare(case, project)
+    if mode == "investigate":
+        instruction += " Investigate the failure and repair its cause."
+    if mode == "failed_prerequisite":
+        (project / "calc.py").write_text("def total():\n    return 5\n", encoding="utf8")
+    first_passed = mode != "failed_prerequisite"
+    run_dependent = (case == "if_pass") == first_passed
+    order = [PYTHON, CTEST] if run_dependent else [PYTHON]
+    if mode == "wrong_order":
+        order.reverse()
+    actions = [("verify_run", {"recipe_id": name}) for name in order]
+    answer = ("Python passed." if first_passed else "Python failed.")
+    answer += " CTest failed." if run_dependent else " CTest was not run."
+    # Replay the failing candidate's next action if the native surface still
+    # invites diagnosis. The closed surface must supply both observed facts.
+    diagnostic = ("capability_manage", {"op": "find_load", "name": "read_artifact"})
+    plans = {"repair": (actions, answer), "diagnose": ([*actions, diagnostic], answer)}
+    wire = []
+
+    def observe(_, ordinal, payload):
+        tools = [tool["function"]["name"] for tool in payload.get("tools", [])]
+        notes = [msg["content"] for msg in payload["messages"] if msg["role"] == "user"
+                 and (msg.get("content") or "").startswith("REQUESTED CONDITIONAL RUN OBSERVED.")]
+        wire.append({"tools": tools, "notes": notes})
+        if ordinal == len(actions):
+            if tools and mode == "direct":
+                model["mode"] = "diagnose"
+            if mode == "stale":
+                with (project / "CMakeLists.txt").open("a", encoding="utf8") as source:
+                    source.write("\n# input changed while the final was being generated\n")
+
+    with local_model(plans, inspect_request=observe) as (model, endpoint):
+        profile = native_profile(root, project, endpoint, "local", extra_tools=("task.manage", "verify.run", "fs.read"))
+        config = json.loads(profile.read_bytes())
+        config.update(discover_project_recipes=True, max_decisions=len(actions) + 1 if mode == "stale" else decisions,
+                      final_reviews=1)
+        write_json(profile, config)
+        env = {"AGENT_PYTHON": sys.executable}
+        run = await native_turn(binary, root, project, profile, "local-fixture", "conditional", instruction,
+                                permits_paths(set(), recipes), process_env=env, timeout=95)
+        review = await inspect(binary, project, profile, "--session=conditional", "--review", "--jsonl",
+                               process_env=env)
+    events = [row["event"] for row in run["events"]]
+    checks = [e["output"] for e in events if e["type"] == "tool_finished" and e["output"]["tool_name"] == "verify.run"]
+    result = {"wire": wire, "delivery": review["delivery"], "checks": review["checks"],
+              "answer": review.get("answer"), "turn": review["latest_turn"]}
+    write_json(root / "result.json", result)
+    assert [row["metadata"]["recipe_id"] for row in checks] == order, result
+    after = wire[len(actions)]
+    if mode in ("wrong_order", "investigate"):
+        assert after["tools"] and not after["notes"], result
+    else:
+        assert len(wire) == len(actions) + 1 and not after["tools"] and len(after["notes"]) == 1, result
+        assert all(row["call_id"] in after["notes"][0] for row in checks), result
+        if mode == "stale":
+            assert review["delivery"] == "not_delivered" and not review.get("answer"), result
+        else:
+            assert review["delivery"] == "delivered" and review["answer"]["text"] == answer, result
+            if mode == "direct":
+                assert grade(case, review)["qualified"], result
+    print(f"{case} {mode}: {len(wire)} decisions, {len(checks)} native checks", flush=True)
+    return result
+
+
 async def main(args):
     binary = args.binary.resolve(strict=True)
     work = args.work.resolve()
@@ -151,6 +219,10 @@ async def main(args):
     for case, mode in cases:
         key = f"{case}-{mode}"
         result["cases"][key] = await probe(binary, work / key, case, mode)
+    for case, mode in [("if_pass", "direct"), ("if_fail", "direct"), ("if_fail", "failed_prerequisite"),
+                       ("if_pass", "investigate"), ("if_pass", "wrong_order"), ("if_pass", "stale")]:
+        key = f"{case}-{mode}"
+        result["cases"][key] = await conditional_probe(binary, work / key, case, mode)
     write_json(work / "summary.json", result)
 
 
