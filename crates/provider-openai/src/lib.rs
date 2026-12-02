@@ -1799,7 +1799,7 @@ fn build_responses_wire_mapped(
     config: &OpenAiConfig,
     codec: &ToolNameCodec,
     cache_mode: OpenAiPromptCacheMode,
-    mut message_ends: Option<&mut Vec<usize>>,
+    mut rendered_messages: Option<&mut Vec<adaptive_cache::RenderedMessage>>,
 ) -> Value {
     let confirmed_explicit = cache_mode == OpenAiPromptCacheMode::ResponsesExplicit;
     let boundary_index = confirmed_explicit
@@ -1956,8 +1956,14 @@ fn build_responses_wire_mapped(
                 );
             }
         }
-        if let Some(ends) = message_ends.as_deref_mut() {
-            ends.push(input.len());
+        if let Some(messages) = rendered_messages.as_deref_mut() {
+            messages.push(adaptive_cache::RenderedMessage {
+                end: input.len(),
+                public_replay: replay.is_some_and(|state| {
+                    state.omitted_reason.is_none()
+                        && adaptive_cache::is_public_replay(&state.items, &message.content)
+                }),
+            });
         }
     }
 

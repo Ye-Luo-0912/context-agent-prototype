@@ -1820,6 +1820,29 @@ async fn revalidate_changed_hash_marks_verification_stale() {
 }
 
 #[tokio::test]
+async fn read_only_checkpoint_requires_a_new_workspace_identity_check() {
+    let mut state = ExecutionState::default();
+    state.observe_tool(&output("fs.read", true, "read auth"), 1, 1);
+    assert!(!state.view().checked_files.is_empty());
+    assert!(state.verifications.is_empty());
+    assert!(state.carried_reads.is_empty());
+
+    state.invalidate_validation_after_restore();
+    assert!(state.view().checked_files.is_empty());
+    let path = "src/auth.rs";
+    state
+        .revalidate(&MapOracle([(path.into(), None)].into()), path)
+        .await;
+    assert_eq!(state.view().missing_files, [path]);
+    state.invalidate_validation_after_restore();
+    assert!(state.view().missing_files.is_empty());
+    state
+        .revalidate(&MapOracle([(path.into(), Some("new".into()))].into()), path)
+        .await;
+    assert_eq!(state.view().checked_files, ["src/auth.rs@new"]);
+}
+
+#[tokio::test]
 async fn revalidate_missing_path_drops_from_checked_view() {
     let mut resume = ExecutionState::default();
     resume.observe_tool(&output("fs.read", true, "read auth"), 1, 1);

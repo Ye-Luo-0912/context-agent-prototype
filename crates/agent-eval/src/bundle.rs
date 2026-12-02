@@ -953,6 +953,7 @@ fn metrics_json(metrics: &RunMetrics) -> serde_json::Value {
             json!({
                 "model_attempts": metrics.model_attempts,
                 "model_retries": metrics.model_retries,
+                "model_usage_by_role": metrics.model_usage_by_role,
                 "provider_tokens_lower_bound": metrics.provider_tokens_lower_bound,
                 "reactivation_events": metrics.reactivation_events,
                 "unique_reactivated": metrics.unique_reactivated,
@@ -966,6 +967,7 @@ fn metrics_json(metrics: &RunMetrics) -> serde_json::Value {
                 "prompt_task_anchor_tokens": metrics.prompt_task_anchor_tokens,
                 "prompt_task_progress_tokens": metrics.prompt_task_progress_tokens,
                 "prompt_current_focus_tokens": metrics.prompt_current_focus_tokens,
+                "prompt_current_state_tokens": metrics.prompt_current_state_tokens,
                 "prompt_historical_context_tokens": metrics.prompt_historical_context_tokens,
                 "prompt_restored_protocol_tokens": metrics.prompt_restored_protocol_tokens,
                 "prompt_turn_frame_tokens": metrics.prompt_turn_frame_tokens,
@@ -1391,7 +1393,25 @@ mod tests {
                     },
                 },
             ),
-            envelope(4, RuntimeEvent::TurnCompleted),
+            envelope(
+                4,
+                RuntimeEvent::ModelUsed {
+                    role: agent_contracts::ModelCallRole::EvidenceReview,
+                    usage_identity: agent_contracts::UsageIdentity::Observed,
+                    input_tokens: 100,
+                    output_tokens: 10,
+                    cached_input_tokens: 80,
+                    attempts: 1,
+                    retries: 0,
+                    usage: Some(agent_contracts::ModelUsage {
+                        input_tokens: Some(100),
+                        output_tokens: Some(10),
+                        cached_input_tokens: Some(80),
+                        ..Default::default()
+                    }),
+                },
+            ),
+            envelope(5, RuntimeEvent::TurnCompleted),
         ];
         let metrics = crate::metrics::aggregate_metrics(&events);
         let cell = pair.cell_dir("dynamic");
@@ -1408,6 +1428,18 @@ mod tests {
         assert!(summary.passed);
         assert_eq!(summary.tools.len(), 1);
         assert_eq!(summary.tools[0].name, "fs.read");
+        let reviewer = &summary.metrics["model_usage_by_role"]["evidence_review"];
+        assert_eq!(reviewer["input_tokens"], 100);
+        assert_eq!(
+            reviewer["single_attempt_cache"]["hit_ratio_on_covered_input"],
+            0.8
+        );
+        assert_eq!(
+            reviewer["single_attempt_cache"]["reporting_coverage_on_known_input"],
+            1.0
+        );
+        assert_eq!(summary.metrics["provider_tokens_total"], 110);
+        assert_eq!(summary.metrics["prompt_current_state_tokens"], 0);
         let shown = render_cell(&cell).unwrap();
         assert!(shown.contains("fs.read"), "{shown}");
         assert!(shown.contains("compact=0/0"), "{shown}");

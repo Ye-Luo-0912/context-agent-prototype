@@ -190,10 +190,16 @@ fn contains_as_path_token(haystack: &str, needle: &str) -> bool {
             .chars()
             .next_back()
             .is_none_or(is_path_token_boundary_char);
-        let after_ok = haystack[abs + needle.len()..]
+        let suffix = &haystack[abs + needle.len()..];
+        let after_ok = suffix
             .chars()
             .next()
-            .is_none_or(is_path_token_boundary_char);
+            .is_none_or(is_path_token_boundary_char)
+            || suffix.strip_prefix('.').is_some_and(|rest| {
+                // A single final period is common prose. A dotted filename
+                // or directory component still continues the path token.
+                rest.chars().next().is_none_or(char::is_whitespace)
+            });
         if before_ok && after_ok {
             return true;
         }
@@ -4626,6 +4632,24 @@ mod tests {
             "file.rs.bak is stale",
             "file.rs"
         ));
+        assert!(path_exactly_in_directive(
+            "Check src/file.rs.",
+            "src/file.rs"
+        ));
+        assert!(path_exactly_in_directive(
+            "Check file.rs. Then stop.",
+            "src/file.rs"
+        ));
+        for directive in [
+            "Check src/file.rs.bak.",
+            "Check file.rs../alt",
+            "Check file.rs./sub",
+        ] {
+            assert!(
+                !path_exactly_in_directive(directive, "src/file.rs"),
+                "{directive}"
+            );
+        }
     }
 
     #[test]
