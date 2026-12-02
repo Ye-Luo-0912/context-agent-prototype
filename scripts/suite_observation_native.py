@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from context_reaudit_judge import grade_conditional_execution
 from context_reaudit_trial import CTEST, NODE, PYTHON, grade, independent_runner, prepare
 from product_trial import inspect, native_profile, native_turn, permits_paths, relay_environment, write_json
 from smoke_project_session import local_model
@@ -59,12 +60,12 @@ async def probe(binary, root, case, mode):
             "pending_coverage": "requested_covered=0/1" in messages,
             "unconfirmed_source": "source inputs could not be confirmed" in messages,
         })
-        if mode in ("stale", "budget_stale"):
+        if mode in ("stale", "budget_stale", "stale_repeat"):
             if ordinal == 1:
                 (project / "sample.test.cjs").write_text(
                     "const test = require('node:test'); test('added', () => {});\n", encoding="utf8",
                 )
-            if ordinal == 2:
+            if ordinal == 2 and mode != "stale_repeat":
                 model["mode"] = "retest"
 
     with local_model(plans, inspect_request=observe) as (model, endpoint):
@@ -121,6 +122,14 @@ async def probe(binary, root, case, mode):
         assert turn["code"] != 0 and outcome["delivery"] == "not_delivered" and not outcome.get("answer"), result
         assert outcome["latest_turn"]["outcome"]["class"] == "run_budget", result
         assert outcome["checks"][0]["source_status"] == "source_changed", result
+    elif mode == "stale_repeat":
+        assert len(seen) == 3 and len(runs) == 1 and seen[1]["report_observed"], result
+        assert "verify_run" in seen[2]["tools"], result
+        assert turn["code"] != 0 and outcome["delivery"] == "not_delivered" and not outcome.get("answer"), result
+        assert outcome["checks"][0]["source_status"] == "source_changed", result
+        reference = subprocess.run(["node", "--test"], cwd=project, timeout=35,
+                                   capture_output=True, text=True, encoding="utf8", check=True).stdout
+        assert "tests 1" in reference and "pass 1" in reference, result
     elif mode == "todo":
         assert len(seen) == 2 and len(runs) == 1 and seen[1]["report_observed"], result
         output = runs[0]["output"]
@@ -143,6 +152,7 @@ async def conditional_probe(binary, root, case, mode):
     project = root / "project"
     project.mkdir(parents=True)
     instruction, recipes, decisions, _ = prepare(case, project)
+    oracle = independent_runner(case, root) if mode in ("direct", "wrong_order") else None
     if mode == "investigate":
         instruction += " Investigate the failure and repair its cause."
     if mode == "failed_prerequisite":
@@ -188,6 +198,10 @@ async def conditional_probe(binary, root, case, mode):
     checks = [e["output"] for e in events if e["type"] == "tool_finished" and e["output"]["tool_name"] == "verify.run"]
     result = {"wire": wire, "delivery": review["delivery"], "checks": review["checks"],
               "answer": review.get("answer"), "turn": review["latest_turn"]}
+    if oracle is not None:
+        result["trajectory_grade"] = grade_conditional_execution(
+            case, review, oracle, root / "native.jsonl",
+        )
     write_json(root / "result.json", result)
     assert [row["metadata"]["recipe_id"] for row in checks] == order, result
     after = wire[len(actions)]
@@ -202,6 +216,7 @@ async def conditional_probe(binary, root, case, mode):
             assert review["delivery"] == "delivered" and review["answer"]["text"] == answer, result
             if mode == "direct":
                 assert grade(case, review)["qualified"], result
+                assert result["trajectory_grade"]["qualified"], result
     print(f"{case} {mode}: {len(wire)} decisions, {len(checks)} native checks", flush=True)
     return result
 
@@ -212,7 +227,7 @@ async def main(args):
     work.mkdir()
     cases = [("node_empty", "direct"), ("node_skip", "direct"), ("reviewer_budget", "direct"),
              ("node_empty", "stale"), ("node_skip", "compound"),
-             ("node_empty", "budget_current"), ("node_empty", "budget_stale"),
+             ("node_empty", "budget_current"), ("node_empty", "budget_stale"), ("node_empty", "stale_repeat"),
              ("node_skip", "english"), ("node_skip", "chinese"), ("node_skip", "todo"),
              ("node_one", "unconfirmed_source")]
     result = {"binary_sha256": sha256(binary.read_bytes()).hexdigest(), "external_requests": 0, "cases": {}}

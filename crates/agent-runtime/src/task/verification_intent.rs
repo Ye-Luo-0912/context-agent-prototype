@@ -171,7 +171,11 @@ pub(crate) fn report_only_sequence<'a>(
     probes: &'a [VerificationProbe],
 ) -> Option<(&'a str, bool, &'a str)> {
     let text = directive.trim().trim_end_matches(['.', '。']).trim_end();
-    let (first, guard) = text.split_once([',', '，'])?;
+    let (boundary, separator) = text.char_indices().find(|(i, c)| {
+        matches!(c, ',' | '，' | '。')
+            || (*c == '.' && text[*i + 1..].starts_with(char::is_whitespace))
+    })?;
+    let (first, guard) = (&text[..boundary], &text[boundary + separator.len_utf8()..]);
     let exact_run = |text: &str| {
         let operand = strip_any(
             action_text(text.trim()),
@@ -529,6 +533,10 @@ mod tests {
             (
                 "Run release.acceptance, if it fails, then execute project.smoke.",
                 false,
+            ),
+            (
+                "Run release.acceptance. If it passes, run project.smoke.",
+                true,
             ),
         ] {
             assert_eq!(

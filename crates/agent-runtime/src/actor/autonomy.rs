@@ -1978,6 +1978,60 @@ impl RuntimeActor {
             tokio::task::spawn_blocking(move||agent_workspace::Workspace::verification_source_digest(&root, source_scope))).await,Ok(Ok(Ok(current))) if current==observed)
     }
 
+    async fn refresh_reply_recipe_sources(
+        &mut self,
+        scopes: std::collections::HashSet<agent_contracts::VerificationSourceScope>,
+    ) {
+        let sources = super::revalidation::scan_recipe_sources(
+            self.services.verification_source_root(),
+            scopes,
+            tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT,
+        )
+        .await;
+        if let Some(turn) = self.state.turn.as_mut() {
+            for (scope, digest) in sources {
+                turn.execution.revalidate_recipe_sources(scope, digest);
+            }
+        }
+    }
+
+    async fn stop_unconfirmed_reply(&mut self, message: String) {
+        if let Some(reason) = self.autonomous_admission_stop_reason(false) {
+            self.stop_autonomous_without_answer(reason, message).await;
+        } else {
+            let _ = self
+                .core
+                .emit_event(RuntimeEvent::Failure {
+                    class: RuntimeFailureClass::Runtime,
+                    retryable: false,
+                    message,
+                })
+                .await;
+            self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
+                .await;
+        }
+    }
+
+    /// Recheck after the turn-end checkpoint and maintenance barriers, before
+    /// issuing an assistant observation or naming its sealed evidence.
+    pub(super) async fn stop_publication_if_evidence_unconfirmed(&mut self) -> bool {
+        let suite_scope = self.state.turn.as_ref().and_then(|turn| {
+            turn.suite_reply_basis
+                .as_ref()
+                .map(|basis| basis.source_scope())
+        });
+        if let Some(scope) = suite_scope {
+            self.refresh_reply_recipe_sources([scope].into()).await;
+            self.recheck_suite_reply_basis();
+        }
+        self.recheck_reply_files().await;
+        let Some(message) = self.unconfirmed_reply_message() else {
+            return false;
+        };
+        self.stop_unconfirmed_reply(message).await;
+        true
+    }
+
     /// true means this final was consumed by a review/failure; false lets
     /// the caller use the existing ordinary-final commit path.
     pub(super) fn review_autonomous_final<'a>(
@@ -2002,58 +2056,54 @@ impl RuntimeActor {
                 .map(|bound| (Some(bound.report), bound.final_answer_taken))
                 .unwrap_or_default();
             // An operator can edit while the model is producing its final.
-            // Settle freshness before deciding if a receipt can close this turn.
             let Some(turn) = self.state.turn.as_ref() else {
                 return false;
             };
-            let scopes = turn.execution.recipe_source_scopes(false);
-            let sources = super::revalidation::scan_recipe_sources(
-                self.services.verification_source_root(),
-                scopes,
-                tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT,
-            )
-            .await;
-            let turn = self.state.turn.as_mut().expect("active final review");
-            for (scope, digest) in sources {
-                turn.execution.revalidate_recipe_sources(scope, digest);
-            }
-            let turn = self.state.turn.as_ref().expect("active final review");
-            if let Some(basis) = turn.suite_reply_basis.as_ref() {
-                if self.current_suite_reply_basis().as_ref() == Some(basis) {
-                    let reason = match turn.model_finalization {
-                        Some(
-                            crate::surface::TextOnlyFinalizationReason::DecisionBudgetExhausted,
-                        ) => AutonomousStopReason::DecisionBudget,
-                        Some(
-                            crate::surface::TextOnlyFinalizationReason::AuthorityGrantExhausted,
-                        ) => AutonomousStopReason::AuthorityBoundary,
-                        Some(
-                            crate::surface::TextOnlyFinalizationReason::CompletionRepairTerminal,
-                        ) => AutonomousStopReason::CompletionRepair,
-                        _ => AutonomousStopReason::ModelReadyForReview,
-                    };
-                    if self.record_autonomous_stop(reason, None).await.is_err() {
-                        self.require_effect_recovery(
-                            "suite observation reply audit could not be committed".into(),
-                        )
-                        .await;
-                        self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
-                            .await;
-                        return true;
-                    }
-                    return false;
-                }
-                // The answer depends on a receipt that changed or could not
-                // be checked. Re-run only through ordinary authorized work.
-                if let Some(reason) = self.autonomous_admission_stop_reason(false) {
-                    self.stop_autonomous_without_answer(
-                        reason,
-                        "The answer's test receipt no longer applies to the current source. Recheck before reporting a current result.".into(),
-                    ).await;
-                } else {
+            self.refresh_reply_recipe_sources(turn.execution.recipe_source_scopes(false))
+                .await;
+            let suite_changed = self.recheck_suite_reply_basis();
+            let files_changed = self.recheck_reply_files().await;
+            if let Some(message) = self.unconfirmed_reply_message() {
+                if (suite_changed || files_changed)
+                    && self.autonomous_admission_stop_reason(false).is_none()
+                {
+                    // Offer the model one normal decision with the missing
+                    // evidence identified. A second plain final cannot clear
+                    // an unresolved obligation or spend the rest of the
+                    // budget just by repeating the earlier answer.
                     self.advance_turn(op_tx).await;
+                } else {
+                    self.stop_unconfirmed_reply(message).await;
                 }
                 return true;
+            }
+            let Some(turn) = self.state.turn.as_ref() else {
+                return false;
+            };
+            let unresolved_procedure = self.unresolved_procedural_verification();
+            if turn.suite_reply_basis.is_some() && !unresolved_procedure {
+                let reason = match turn.model_finalization {
+                    Some(crate::surface::TextOnlyFinalizationReason::DecisionBudgetExhausted) => {
+                        AutonomousStopReason::DecisionBudget
+                    }
+                    Some(crate::surface::TextOnlyFinalizationReason::AuthorityGrantExhausted) => {
+                        AutonomousStopReason::AuthorityBoundary
+                    }
+                    Some(crate::surface::TextOnlyFinalizationReason::CompletionRepairTerminal) => {
+                        AutonomousStopReason::CompletionRepair
+                    }
+                    _ => AutonomousStopReason::ModelReadyForReview,
+                };
+                if self.record_autonomous_stop(reason, None).await.is_err() {
+                    self.require_effect_recovery(
+                        "suite observation reply audit could not be committed".into(),
+                    )
+                    .await;
+                    self.settle_failed_turn(RuntimeFailureClass::Runtime, false)
+                        .await;
+                    return true;
+                }
+                return false;
             }
             let scope = self.state.tasks.get(task_id).and_then(|task| {
                 let (directive, prior) = turn.verification_directives(task);
@@ -2084,7 +2134,15 @@ impl RuntimeActor {
                 suite = Some(OrdinarySuiteReceipt::CurrentPass);
             }
             let budget = self.state.autonomous_budgets.get(&task_id);
-            let material_gap = matches!(suite, Some(OrdinarySuiteReceipt::OpenRequestedChecks))
+            if unresolved_procedure
+                && report
+                    .as_ref()
+                    .is_some_and(|r| r.kind == ExecutionDispositionKind::ReadyForReview)
+            {
+                report = None;
+            }
+            let material_gap = unresolved_procedure
+                || matches!(suite, Some(OrdinarySuiteReceipt::OpenRequestedChecks))
                 || self.state.turn.as_ref().is_some_and(|turn| {
                     crate::prompt::latest_reported_suite(&turn.turn_frame, scope)
                         .is_some_and(|(_, s)| !s.coverage_questions(content).is_empty())
@@ -2175,6 +2233,7 @@ impl RuntimeActor {
             // A reviewed plain reply can deliver against current evidence.
             // No model disposition or durable Task closure is synthesized.
             let deliver_reviewed_reply = !stale_final_answer
+                && !unresolved_procedure
                 && report.is_none()
                 && (matches!(suite, Some(OrdinarySuiteReceipt::CurrentPass))
                     || repeated_read_review)
@@ -2249,7 +2308,7 @@ impl RuntimeActor {
                         .await;
                     return true;
                 }
-                if stale_final_answer {
+                if stale_final_answer || unresolved_procedure {
                     let class = match reason {
                         AutonomousStopReason::FinalReviewLimit
                         | AutonomousStopReason::DecisionBudget
@@ -2257,12 +2316,17 @@ impl RuntimeActor {
                         | AutonomousStopReason::Deadline => RuntimeFailureClass::RunBudget,
                         _ => RuntimeFailureClass::Runtime,
                     };
+                    let message = if unresolved_procedure {
+                        "The requested conditional verification still lacks a required result. The task remains open."
+                    } else {
+                        "The submitted answer's verification no longer applies to the current source. Recheck the source before submitting an answer."
+                    };
                     let _ = self
                         .core
                         .emit_event(RuntimeEvent::Failure {
                             class,
                             retryable: false,
-                            message: "The submitted answer's verification no longer applies to the current source. Recheck the source before submitting an answer.".into(),
+                            message: message.into(),
                         })
                         .await;
                     self.settle_failed_turn(class, false).await;

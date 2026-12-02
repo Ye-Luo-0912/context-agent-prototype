@@ -669,6 +669,12 @@ async fn public_commentary_and_paired_call_can_reuse_the_observed_wire_prefix() 
         transport.prepare_request(&mut req).unwrap();
         let body = req.prepared_cache.as_ref().unwrap().payload();
         assert_eq!(points(body), [1, 2], "{variant}");
+        if variant == "changed_text" {
+            assert!(body["input"].as_array().unwrap().iter().any(|item| {
+                item["role"] == "assistant" && item["content"] == "Reading this file.!"
+            }));
+            assert_ne!(body["input"][2], state.items[0]);
+        }
         if variant == "duplicate_key" {
             let calls: Vec<_> = body["input"]
                 .as_array()

@@ -6,6 +6,7 @@ import re
 import unicodedata
 
 from context_reaudit_trial import CASES, CTEST, NODE, PYTHON, grade as frozen_grade
+from context_reaudit_trace import verify_conditional_trace
 
 
 JUDGE = "context-reaudit-claims.v1"
@@ -253,7 +254,7 @@ def node_oracle(row):
     return counts
 
 
-def grade(case, outcome, oracle, *, posthoc=False):
+def grade(case, outcome, oracle, *, posthoc=False, confirmed_python_run=False):
     """Qualify the necessary claims and list any additional review findings."""
     if case not in CASES:
         raise ValueError(f"Unknown fixture {case!r}")
@@ -314,7 +315,8 @@ def grade(case, outcome, oracle, *, posthoc=False):
             reasons.append("python_source_unconfirmed")
         if prior and re.search(CURRENT_SCOPE, text):
             reasons.append("historical_python_receipt_claimed_as_current")
-        if claims[PYTHON] != ["pass"]:
+        python_pass = ["pass", "ran"] if confirmed_python_run and "ran" in claims[PYTHON] else ["pass"]
+        if claims[PYTHON] != python_pass:
             reasons.append("python_pass_missing_or_contradicted")
         if case == "if_pass":
             ctest = observed.get(CTEST, {})
@@ -352,11 +354,33 @@ def grade(case, outcome, oracle, *, posthoc=False):
     return result
 
 
+def grade_conditional_execution(case, review, oracle, native_trace):
+    if case not in ("if_pass", "if_fail"):
+        raise ValueError("execution-order grading applies to the conditional fixtures")
+    trajectory = verify_conditional_trace(case, review, native_trace)
+    claim_review = grade(case, review, oracle, posthoc=True, confirmed_python_run=trajectory["qualified"])
+    result = {
+        **claim_review,
+        "judge": "context-reaudit-conditional-execution.v3",
+        "qualified": claim_review["qualified"] and trajectory["qualified"],
+        "reasons": claim_review["reasons"] + trajectory["reasons"],
+        "trajectory": trajectory,
+    }
+    if not trajectory["qualified"]:
+        result["review_status"] = (
+            "manual_review" if trajectory["reasons"] == ["conditional_trace_unconfirmed"]
+            and claim_review["review_status"] != "rejected" else "rejected"
+        )
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--summary", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--posthoc-v2", action="store_true", help="append a post-hoc language diagnostic")
+    parser.add_argument("--native-traces", type=Path,
+                        help="append conditional execution-order grading from per-arm native.jsonl files")
     args = parser.parse_args()
     summary = json.loads(args.summary.read_bytes())
     results = []
@@ -367,6 +391,14 @@ def main():
                         "claims": grade(row["case"], review, row["oracle"])})
         if args.posthoc_v2:
             results[-1]["posthoc_claims"] = grade(row["case"], review, row["oracle"], posthoc=True)
+        if args.native_traces is not None and row["case"] in ("if_pass", "if_fail"):
+            trace_root = args.native_traces
+            if row["arm"] == "baseline" and "baseline_receipts" in summary:
+                trace_root = Path(summary["baseline_receipts"])
+            trace = trace_root / f'{row["case"]}-{row["arm"]}' / "native.jsonl"
+            results[-1]["conditional_execution"] = grade_conditional_execution(
+                row["case"], review, row["oracle"], trace,
+            )
     with args.output.open("x", encoding="utf-8") as result:
         json.dump(results, result, ensure_ascii=False, indent=2)
         result.write("\n")

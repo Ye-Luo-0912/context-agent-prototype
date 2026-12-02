@@ -457,6 +457,7 @@ struct ActiveTurn {
     /// Immutable receipt identity used by the dispatched answer, independent
     /// of why the round exposes no tools.
     suite_reply_basis: Option<model::SuiteReplyBasis>,
+    reply_evidence: model::ReplyEvidence,
     /// Where the turn is in its commit lifecycle (see `TurnState`).
     turn_state: TurnState,
     op: Option<InFlightOp>,
@@ -965,6 +966,7 @@ mod edit_attempt_tests {
             tool_surface: None,
             model_finalization: None,
             suite_reply_basis: None,
+            reply_evidence: Default::default(),
             turn_state: TurnState::Running,
             op: None,
             execution: ExecutionState::default(),

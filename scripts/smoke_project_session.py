@@ -19,7 +19,8 @@ RECIPE = "node.test.npm"
 
 
 @contextmanager
-def local_model(plans=None, *, on_request=None, inspect_request=None, usage_for_request=None):
+def local_model(plans=None, *, on_request=None, inspect_request=None, usage_for_request=None,
+                additional_calls_for_request=None):
     state = {"mode": "repair", "round": 0, "calls": 0}
 
     class Handler(BaseHTTPRequestHandler):
@@ -54,12 +55,19 @@ def local_model(plans=None, *, on_request=None, inspect_request=None, usage_for_
             actions, answer = (plans[state["mode"]] if plans is not None
                                else (default_actions[state["mode"]], default_answers[state["mode"]]))
             if turn < len(actions):
-                name, arguments = actions[turn]
-                if name not in {tool["function"]["name"] for tool in request["tools"]}:
+                selected = [actions[turn]]
+                if additional_calls_for_request is not None:
+                    selected.extend(additional_calls_for_request(turn, request))
+                advertised = {tool["function"]["name"] for tool in request["tools"]}
+                if any(name not in advertised for name, _ in selected):
                     self.send_error(400, "expected product tool missing")
                     return
-                delta = {"tool_calls": [{"index": 0, "id": f"call-{state['mode']}-{turn}", "type": "function",
-                                         "function": {"name": name, "arguments": json.dumps(arguments)}}]}
+                call_id = f"call-{state['mode']}-{turn}"
+                delta = {"tool_calls": [
+                    {"index": index, "id": f"{call_id}-{index}" if index else call_id,
+                     "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
+                    for index, (name, arguments) in enumerate(selected)
+                ]}
                 reason = "tool_calls"
             else:
                 delta = {"content": answer}

@@ -347,19 +347,27 @@ async fn read_body(socket: &mut tokio::net::TcpStream) -> Vec<u8> {
 #[tokio::test]
 async fn cache_alias_conflicts_reach_public_usage_and_never_become_a_hit_ratio() {
     for protocol in [OpenAiProtocol::ChatCompletions, OpenAiProtocol::Responses] {
-        for conflict in [false, true] {
+        for (details, hit, alias, raw, invalid, conflict) in [
+            (Some(80), Some(80), json!(80), Some(80), false, false),
+            (Some(0), Some(80), Value::Null, Some(0), true, true),
+            (Some(80), None, json!(0), Some(80), true, false),
+            (None, None, json!(0), Some(0), false, false),
+            (None, None, Value::Null, None, false, false),
+            (None, None, json!(101), Some(101), true, false),
+            (Some(80), None, json!("unknown"), Some(80), true, false),
+        ] {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let address = listener.local_addr().unwrap();
-            let details = if conflict { 0 } else { 80 };
             let server = tokio::spawn(async move {
                 let (mut socket, _) = listener.accept().await.unwrap();
                 let _request = read_body(&mut socket).await;
                 let event = if protocol == OpenAiProtocol::ChatCompletions {
                     json!({"choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":"stop"}],
-                        "usage":{"prompt_tokens":100,"completion_tokens":5,"prompt_tokens_details":{"cached_tokens":details},"prompt_cache_hit_tokens":80}})
+                        "usage":{"prompt_tokens":100,"completion_tokens":5,"prompt_tokens_details":{"cached_tokens":details},"prompt_cache_hit_tokens":hit,"cache_read_input_tokens":alias}})
                 } else {
-                    json!({"type":"response.completed","response":{"status":"completed","output":[],
-                        "usage":{"input_tokens":100,"output_tokens":5,"input_tokens_details":{"cached_tokens":details},"prompt_cache_hit_tokens":80}}})
+                    json!({"type":"response.completed","response":{"status":"completed",
+                        "output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}],
+                        "usage":{"input_tokens":100,"output_tokens":5,"input_tokens_details":{"cached_tokens":details},"prompt_cache_hit_tokens":hit,"cache_read_input_tokens":alias}}})
                 };
                 let body = format!("data: {event}\n\ndata: [DONE]\n\n");
                 socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).as_bytes()).await.unwrap();
@@ -380,16 +388,29 @@ async fn cache_alias_conflicts_reach_public_usage_and_never_become_a_hit_ratio()
                 },
                 reqwest::Client::builder().no_proxy().build().unwrap(),
             );
+            let recorder = Recorder::default();
             let result = provider
-                .complete(ModelRequest {
-                    messages: vec![ModelMessage::user("local cache accounting fixture")],
-                    ..Default::default()
-                })
+                .complete_stream_observed(
+                    ModelRequest {
+                        messages: vec![ModelMessage::user("local cache accounting fixture")],
+                        ..Default::default()
+                    },
+                    &crate::NoopSink,
+                    &recorder,
+                )
                 .await
                 .unwrap();
             server.await.unwrap();
-            assert_eq!(result.usage.cached_input_tokens, Some(details));
-            assert_eq!(result.usage.cache_accounting_invalid, conflict);
+            assert_eq!(result.content, "ok");
+            assert_eq!(result.usage.input_tokens, Some(100));
+            assert_eq!(result.usage.output_tokens, Some(5));
+            assert_eq!(result.usage.cached_input_tokens, raw);
+            assert_eq!(result.usage.cache_accounting_invalid, invalid);
+            let observed_read = raw.filter(|_| !invalid);
+            let events = recorder.responses.lock().unwrap();
+            assert_eq!(events.len(), 1);
+            assert_eq!(events[0].cache_read_input_tokens, observed_read);
+            assert_eq!(!events[0].invalid_fields.is_empty(), invalid);
             let mut summary = agent_contracts::CacheUsageSummary::default();
             summary.observe(
                 agent_contracts::UsageIdentity::Observed,
@@ -404,12 +425,14 @@ async fn cache_alias_conflicts_reach_public_usage_and_never_become_a_hit_ratio()
                     ),
                     (0, 80)
                 );
-                assert_eq!(summary.invalid_cache_observations, 1);
-                assert!(summary.hit_ratio_on_covered_input().is_none());
             } else {
-                assert_eq!(summary.invalid_cache_observations, 0);
-                assert_eq!(summary.hit_ratio_on_covered_input(), Some(0.8));
+                assert!(result.usage.cache_read_conflict.is_none());
             }
+            assert_eq!(summary.invalid_cache_observations, u64::from(invalid));
+            assert_eq!(
+                summary.hit_ratio_on_covered_input(),
+                observed_read.map(|n| n as f64 / 100.0)
+            );
         }
     }
 }

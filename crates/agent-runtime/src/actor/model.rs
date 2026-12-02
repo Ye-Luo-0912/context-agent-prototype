@@ -3,13 +3,23 @@ use super::*;
 use crate::task::COMPLETION_REPAIR_VIEW_CHARS;
 use agent_contracts::ModelMessage;
 
+mod reply_evidence;
 mod suite_sequence;
 
-#[derive(PartialEq, Eq)]
+pub(super) use reply_evidence::ReplyEvidence;
+
+#[derive(Clone, PartialEq, Eq)]
 pub(super) struct SuiteReplyBasis {
     call_id: String,
     source_digest: ContentDigest,
+    source_scope: agent_contracts::VerificationSourceScope,
     prerequisite: Option<(String, ContentDigest)>,
+}
+
+impl SuiteReplyBasis {
+    pub(super) fn source_scope(&self) -> agent_contracts::VerificationSourceScope {
+        self.source_scope
+    }
 }
 
 pub(super) struct AccountedModelDispatch {
@@ -2711,6 +2721,7 @@ impl RuntimeActor {
             .is_empty()
             .then(|| self.current_suite_reply_basis())
             .flatten();
+        let reply_files = self.current_reply_files(&materialized, &body_cache_stats);
         let tool_surface = surface_plan.into_snapshot(surface_revision);
         let operation_id = OperationId::new();
         if let Err(error) = self
@@ -2783,6 +2794,7 @@ impl RuntimeActor {
         turn.tool_surface = Some(tool_surface);
         turn.model_finalization = model_finalization;
         turn.suite_reply_basis = suite_reply_basis;
+        turn.reply_evidence.set_files(reply_files);
         turn.op = Some(InFlightOp {
             operation_id,
             turn_id,
@@ -3204,7 +3216,7 @@ impl RuntimeActor {
         if external_refs_kept < history.external.len() {
             stats.limit_external_refs(&mut input, history.external.as_slice(), external_refs_kept);
         }
-        if let Some((recipe, output, counts, _)) = suite_observation {
+        if let Some((recipe, output, counts, _, _)) = suite_observation {
             let coverage = if counts.has_inconclusive() {
                 "TODO and cancelled statuses do not establish callback execution or an individual pass."
             } else if counts.executed == 0 {
@@ -3221,16 +3233,27 @@ impl RuntimeActor {
         } else if let Some(note) = self.model_output_preparation_note(progress) {
             input.current_state_frame.push(note);
         }
+        if let Some(note) = self
+            .state
+            .turn
+            .as_ref()
+            .and_then(|turn| turn.reply_evidence.recovery_note())
+        {
+            input.current_state_frame.push(note);
+        }
         (input, stats)
     }
 
     /// A settled report-only request does not create a coverage PASS or
     /// grant reuse in a later turn. Bind it to the live recipe and invocation.
     pub(super) fn current_suite_reply_basis(&self) -> Option<SuiteReplyBasis> {
-        if let Some((_, output, _, source_digest)) = self.requested_suite_observation() {
+        if let Some((_, output, _, source_digest, source_scope)) =
+            self.requested_suite_observation()
+        {
             return Some(SuiteReplyBasis {
                 call_id: output.call_id.clone(),
                 source_digest,
+                source_scope,
                 prerequisite: None,
             });
         }
@@ -3262,6 +3285,7 @@ impl RuntimeActor {
         &ToolOutput,
         agent_contracts::SuiteCounts,
         ContentDigest,
+        agent_contracts::VerificationSourceScope,
     )> {
         use agent_contracts::{ExecutionProcessState, SuiteEvidence};
         let recipe = requested_report_recipe(self.report_only_directive()?)?;
@@ -3270,6 +3294,17 @@ impl RuntimeActor {
         let observed = fact.recipe_observation.as_deref()?;
         let digest = observed.source_digest?;
         let counts = observed.reported_counts?;
+        // A fresh, sealed run can answer what it actually did even while a
+        // separate unknown-effect or coverage obligation keeps the workspace
+        // from being accepted. This recovery applies only to the original
+        // report-only request, after the receipt below has been checked.
+        let current_report_basis = turn.execution.verification_fact_basis_is_current(fact)
+            || (turn.reply_evidence.recovering_suite()
+                && fact.anchor_revision == turn.execution.verification.spec_revision
+                && fact.directive_revision == turn.execution.directive_revision
+                && fact.workspace_revision == turn.execution.workspace_revision
+                && !observed.source_changed
+                && !observed.source_unconfirmed);
         if !fact.ok
             || !observed.exited
             || !counts.is_fully_classified()
@@ -3282,7 +3317,7 @@ impl RuntimeActor {
                 .services
                 .verification_recipe_probes()?
                 .contains(&observed.probe)
-            || !turn.execution.verification_fact_basis_is_current(fact)
+            || !current_report_basis
         {
             return None;
         }
@@ -3302,6 +3337,7 @@ impl RuntimeActor {
                 && invocation.turn_id == turn.turn_id
                 && invocation.call_id == output.call_id
                 && facts.verification_source_digest() == Some(digest)
+                && facts.verification_source_scope() == observed.source_scope
                 && process.state == ExecutionProcessState::Exited
                 && process.exit_code == Some(0)
                 && process.success == Some(true)
@@ -3310,7 +3346,7 @@ impl RuntimeActor {
                 && capture.run_id() == invocation.run_id
                 && output.metadata["pipes_drained"] == true
                 && output.metadata["artifact_truncated"] == false)
-                .then_some((recipe, output, counts, digest))
+                .then_some((recipe, output, counts, digest, observed.source_scope))
         })
     }
 

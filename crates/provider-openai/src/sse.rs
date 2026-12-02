@@ -178,15 +178,90 @@ pub struct WireUsage {
     pub cache_read_input_tokens: Option<Value>,
     #[serde(default)]
     pub cached_tokens: Option<Value>,
+    #[serde(default)]
+    pub cached_input_tokens: Option<Value>,
+    #[serde(default)]
+    pub input_tokens_details: Option<Value>,
+    #[serde(default)]
+    pub opencode: Option<Value>,
 }
 
-pub(crate) fn ambiguous_chat_cache_read(standard: Option<u64>, extra: [Option<&Value>; 2]) -> bool {
-    standard.is_some_and(|known| {
-        extra
+pub(crate) struct CacheReadObservation {
+    pub tokens: Option<u64>,
+    pub invalid: bool,
+}
+
+/// Cache-read aliases are supplemental telemetry. Preserve the preferred
+/// provider count for the raw receipt, but only consistent, in-range counts
+/// can contribute to pricing, adaptive cache feedback or reported hit ratios.
+fn interpret_cache_read(
+    input: Option<u64>,
+    details: Option<u64>,
+    hit: Option<u64>,
+    extra: [Option<&Value>; 3],
+    other_details: Option<&Value>,
+    opencode: Option<&Value>,
+) -> CacheReadObservation {
+    let mut tokens = details.or(hit);
+    let mut invalid = matches!((details, hit), (Some(a), Some(b)) if a != b)
+        || tokens.is_some_and(|value| input.is_none_or(|input| value > input))
+        || hit.is_some_and(|value| input.is_none_or(|input| value > input))
+        || other_details.is_some_and(|details| !details.is_null() && !details.is_object());
+    for alias in extra
+        .into_iter()
+        .chain([
+            other_details.and_then(|details| details.get("cached_tokens")),
+            opencode.and_then(|gateway| gateway.pointer("/tokens/cache_read")),
+        ])
+        .flatten()
+        .filter(|alias| !alias.is_null())
+    {
+        match alias.as_u64() {
+            Some(value) => {
+                let known = *tokens.get_or_insert(value);
+                invalid |= known != value || input.is_none_or(|input| value > input);
+            }
+            None => invalid = true,
+        }
+    }
+    CacheReadObservation { tokens, invalid }
+}
+
+pub(crate) fn observe_cache_read_value(
+    usage: &Value,
+    input: Option<u64>,
+    responses: bool,
+) -> CacheReadObservation {
+    let (details, alternate) = if responses {
+        ("input_tokens_details", "prompt_tokens_details")
+    } else {
+        ("prompt_tokens_details", "input_tokens_details")
+    };
+    let details_container = usage.get(details).filter(|value| !value.is_null());
+    let details_count = details_container
+        .and_then(|value| value.get("cached_tokens"))
+        .filter(|value| !value.is_null());
+    let hit_count = usage
+        .get("prompt_cache_hit_tokens")
+        .filter(|value| !value.is_null());
+    let mut observed = interpret_cache_read(
+        input,
+        details_count.and_then(Value::as_u64),
+        hit_count.and_then(Value::as_u64),
+        [
+            usage.get("cache_read_input_tokens"),
+            usage.get("cached_input_tokens"),
+            usage.get("cached_tokens"),
+        ],
+        usage.get(alternate),
+        usage.get("opencode"),
+    );
+    observed.invalid |= details_container.is_some_and(|value| !value.is_object())
+        || [details_count, hit_count]
             .into_iter()
             .flatten()
-            .any(|value| !value.is_null() && value.as_u64() != Some(known))
-    })
+            .any(|value| !value.is_u64());
+    observed
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -326,13 +401,17 @@ impl StreamAccumulator {
                 .prompt_tokens_details
                 .as_ref()
                 .and_then(|details| details.cached_tokens);
-            let cached_input_tokens = details_cached_tokens.or(usage.prompt_cache_hit_tokens);
-            let ambiguous_read = ambiguous_chat_cache_read(
-                cached_input_tokens,
+            let cache_read = interpret_cache_read(
+                usage.prompt_tokens,
+                details_cached_tokens,
+                usage.prompt_cache_hit_tokens,
                 [
                     usage.cache_read_input_tokens.as_ref(),
+                    usage.cached_input_tokens.as_ref(),
                     usage.cached_tokens.as_ref(),
                 ],
+                usage.input_tokens_details.as_ref(),
+                usage.opencode.as_ref(),
             );
             let cache_read_conflict = self
                 .usage
@@ -351,10 +430,10 @@ impl StreamAccumulator {
             self.usage = Some(ModelUsage {
                 input_tokens: usage.prompt_tokens,
                 output_tokens: usage.completion_tokens,
-                cached_input_tokens,
+                cached_input_tokens: cache_read.tokens,
                 cache_accounting_invalid: previous_invalid
                     || cache_read_conflict.is_some()
-                    || ambiguous_read,
+                    || cache_read.invalid,
                 cache_read_conflict,
                 cache_write_input_tokens: usage
                     .prompt_tokens_details

@@ -660,6 +660,7 @@ impl RuntimeActor {
             tool_surface: None,
             model_finalization: None,
             suite_reply_basis: None,
+            reply_evidence: Default::default(),
             turn_state: TurnState::Running,
             op: None,
             execution,
@@ -3388,6 +3389,9 @@ impl RuntimeActor {
         content: String,
         op_tx: &mpsc::Sender<OperationCompletion>,
     ) {
+        if Box::pin(self.stop_publication_if_evidence_unconfirmed()).await {
+            return;
+        }
         let assistant_evidence_identity = self
             .state
             .task_id

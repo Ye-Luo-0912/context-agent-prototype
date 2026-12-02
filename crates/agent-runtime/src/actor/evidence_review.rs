@@ -96,15 +96,6 @@ impl RuntimeActor {
         facts: Option<&ToolExecutionFacts>,
     ) -> Result<ReviewPacket, &'static str> {
         let turn = self.state.turn.as_ref().ok_or("turn_unavailable")?;
-        if turn.model_round >= self.decision_round_limit()
-            || self
-                .state
-                .task_id
-                .and_then(|id| self.state.autonomous_budgets.get(&id))
-                .is_some_and(|budget| budget.decisions_used >= self.decision_round_limit())
-        {
-            return Err("parent_decision_reserved");
-        }
         let facts = facts.ok_or("native_facts_unavailable")?;
         let identity = facts.verification_probe().ok_or("recipe_unconfirmed")?;
         let receipt = output.artifact_ref.clone().ok_or("capture_unavailable")?;
@@ -117,6 +108,29 @@ impl RuntimeActor {
             || !turn.execution.verification_fact_basis_is_current(current)
         {
             return Err("verification_not_current");
+        }
+        // This review only receives successful checks. When it is the
+        // prerequisite of an exact pass-then-run instruction, the parent
+        // still needs a tool-enabled decision and a subsequent report.
+        let parent_dispatches = if self
+            .procedural_verification_sequence()
+            .is_some_and(|(first, on_pass, _)| on_pass && first == identity.recipe_id)
+        {
+            2
+        } else {
+            1
+        };
+        let used = self
+            .state
+            .task_id
+            .and_then(|id| self.state.autonomous_budgets.get(&id))
+            .map_or(turn.model_round, |budget| {
+                turn.model_round.max(budget.decisions_used)
+            });
+        // The present decision has already been reserved, and would be
+        // consumed by the review if admitted.
+        if self.decision_round_limit().saturating_sub(used) < parent_dispatches as usize {
+            return Err("parent_decision_reserved");
         }
         let mut source = trusted_receipt(output, facts).ok_or("ineligible_capture_or_outcome")?;
         let locator = ArtifactLocator::parse_sealed(&receipt).map_err(|_| "unsealed_capture")?;
@@ -160,29 +174,19 @@ impl RuntimeActor {
         if output_cap == 0 || input_window == 0 {
             return Err("review_context_budget");
         }
-        // Only a configured external ledger imposes a second resource
-        // boundary. The optional review must leave a parent dispatch.
+        // A configured ledger also meters physical forwards and reservations.
         let ledger = if let Some(feedback) = transport.cumulative_budget_feedback() {
             let feedback = feedback.sanitized();
             let snapshot = feedback
                 .snapshot
                 .filter(|_| feedback.state == agent_contracts::CumulativeBudgetState::Current)
                 .ok_or("shared_budget_unconfirmed")?;
-            if snapshot.exhausted()
-                || snapshot.remaining_forwards() < 2
-                || snapshot.unknown_requests != 0
-                || snapshot.output_remaining().is_some_and(|left| {
-                    left < (capabilities.max_output_tokens as u64).saturating_add(output_cap as u64)
-                })
-            {
-                return Err("parent_forward_reserved");
-            }
-            snapshot.input_remaining().map(|remaining| {
-                (
-                    remaining.saturating_sub(snapshot.observed_input_reservation_peak),
-                    snapshot.input_reservation_overhead_bytes,
-                )
-            })
+            parent_review_room(
+                &snapshot,
+                parent_dispatches,
+                capabilities.max_output_tokens as u64,
+                output_cap as u64,
+            )?
         } else {
             None
         };
@@ -424,6 +428,39 @@ impl RuntimeActor {
 /// Try the complete verified text first. If it overflows, retain the
 /// longest UTF-8 prefix that fits the serialized packet, including its
 /// evidence identity, counts and coverage markers.
+fn parent_review_room(
+    snapshot: &agent_contracts::CumulativeBudgetSnapshot,
+    parent_dispatches: u64,
+    parent_output: u64,
+    review_output: u64,
+) -> Result<Option<(u64, Option<u64>)>, &'static str> {
+    if snapshot.exhausted()
+        || snapshot.remaining_forwards() <= parent_dispatches
+        || snapshot.unknown_requests != 0
+    {
+        return Err("parent_forward_reserved");
+    }
+    let parent_output = parent_output.max(snapshot.observed_output_reservation_peak);
+    if snapshot.output_remaining().is_some_and(|left| {
+        left < parent_output
+            .saturating_mul(parent_dispatches)
+            .saturating_add(review_output)
+    }) {
+        return Err("parent_output_reserved");
+    }
+    let Some(remaining) = snapshot.input_remaining() else {
+        return Ok(None);
+    };
+    let reservation = snapshot.observed_input_reservation_peak;
+    if reservation == 0 && parent_dispatches > 1 {
+        return Err("shared_budget_unconfirmed");
+    }
+    Ok(Some((
+        remaining.saturating_sub(reservation.saturating_mul(parent_dispatches)),
+        snapshot.input_reservation_overhead_bytes,
+    )))
+}
+
 fn fit_review_input(
     mut source: serde_json::Value,
     body: Option<&str>,
@@ -508,6 +545,55 @@ mod tests {
     use super::*;
     use agent_contracts::{ExecutionProcessOutcome, VerificationProbe};
     use serde_json::json;
+
+    #[test]
+    fn review_reserves_forwards_and_tokens_for_the_dependent_run_and_report() {
+        let mut snapshot: agent_contracts::CumulativeBudgetSnapshot =
+            serde_json::from_value(json!({
+                "schema": "cumulative_run_budget.v1",
+                "scope": "a".repeat(32),
+                "sequence": 1,
+                "request_limit": 3,
+                "requests_used": 1,
+                "input_limit": 2000,
+                "output_limit": 300,
+                "input_committed": 100,
+                "output_committed": 100,
+                "input_reserved": 0,
+                "output_reserved": 0,
+                "unknown_input_reserved": 0,
+                "unknown_output_reserved": 0,
+                "unknown_requests": 0,
+                "observed_input_reservation_peak": 300,
+                "observed_output_reservation_peak": 100,
+                "input_reservation_overhead_bytes": 15,
+                "admission_closed": false,
+            }))
+            .unwrap();
+        assert_eq!(
+            parent_review_room(&snapshot, 1, 100, 50),
+            Ok(Some((1600, Some(15))))
+        );
+        assert_eq!(
+            parent_review_room(&snapshot, 2, 100, 50),
+            Err("parent_forward_reserved")
+        );
+        snapshot.request_limit = 4;
+        assert_eq!(
+            parent_review_room(&snapshot, 2, 100, 50),
+            Err("parent_output_reserved")
+        );
+        snapshot.output_limit = Some(350);
+        assert_eq!(
+            parent_review_room(&snapshot, 2, 100, 50),
+            Ok(Some((1300, Some(15))))
+        );
+        snapshot.unknown_requests = 1;
+        assert_eq!(
+            parent_review_room(&snapshot, 2, 100, 50),
+            Err("parent_forward_reserved")
+        );
+    }
 
     #[test]
     fn review_keeps_the_full_receipt_or_the_longest_admissible_utf8_prefix() {

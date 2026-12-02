@@ -171,6 +171,72 @@ pub(super) async fn wait_commit(
 }
 
 impl RuntimeActor {
+    async fn conditional_verification_refusal(&mut self, call: &ToolCall) -> Option<ToolOutput> {
+        if call.name != "verify.run" {
+            return None;
+        }
+        let (prerequisite, on_pass, dependent) = self.procedural_verification_sequence()?;
+        if call.arguments["recipe_id"].as_str() != Some(dependent) {
+            return None;
+        }
+        let (prerequisite, dependent) = (prerequisite.to_owned(), dependent.to_owned());
+        let prior = self
+            .current_prerequisite_run(&prerequisite)
+            .map(|run| (run.call_id.to_owned(), run.code, run.scope, run.digest));
+        let settled = if let Some((call_id, code, scope, expected)) = prior {
+            let deadline = tokio::time::Instant::now() + super::revalidation::REVALIDATION_TIMEOUT;
+            let deadline = self
+                .active_execution_deadline()
+                .map_or(deadline, |cap| cap.min(deadline));
+            let scans = super::revalidation::scan_recipe_sources(
+                self.services.verification_source_root(),
+                std::collections::HashSet::from([scope]),
+                deadline,
+            )
+            .await;
+            let current = scans.first().and_then(|(_, digest)| *digest);
+            if let Some(turn) = self.state.turn.as_mut() {
+                turn.execution.revalidate_recipe_sources(scope, current);
+            }
+            (current == Some(expected)).then_some((call_id, code))
+        } else {
+            None
+        };
+        let required = if on_pass { "pass" } else { "fail" };
+        let (code, reason) = match &settled {
+            Some((_, exit)) if (*exit == 0) == on_pass => return None,
+            Some((_, exit)) => (
+                "runtime.verification_condition_unmet",
+                format!(
+                    "Skipped {dependent}. {prerequisite} exited with code {exit}, and the user required it to {required} before this check."
+                ),
+            ),
+            None => (
+                "runtime.verification_prerequisite_unconfirmed",
+                format!(
+                    "Did not run {dependent}. First obtain a confirmed result from {prerequisite} for the current instruction and source."
+                ),
+            ),
+        };
+        Some(ToolOutput {
+            call_id: call.id.clone(),
+            tool_name: call.name.clone(),
+            ok: false,
+            summary: "conditional verification was not dispatched".into(),
+            model_content: reason,
+            artifact_ref: None,
+            metadata: serde_json::json!({
+                "code": code,
+                "executed": false,
+                "recipe_id": dependent,
+                "prerequisite_recipe_id": prerequisite,
+                "prerequisite_call_id": settled.as_ref().map(|(id, _)| id),
+                "prerequisite_exit_code": settled.as_ref().map(|(_, exit)| exit),
+                "required_outcome": required,
+            }),
+        })
+    }
+
     /// Combine trusted dispatcher attribution with task-owned authority at
     /// the last pre-dispatch safe point. Exact textual path mentions are
     /// allowed only from current/evolvable task fields; the historical task
@@ -391,6 +457,35 @@ impl RuntimeActor {
         }
         let mut call = call;
         let attribution = 'preflight: loop {
+            if let Some(output) = self.conditional_verification_refusal(&call).await {
+                let _ = self
+                    .core
+                    .emit_event(RuntimeEvent::ToolFinished {
+                        output: output.clone(),
+                        facts: None,
+                    })
+                    .await;
+                self.record_action_result(
+                    &output,
+                    ToolResultDisposition::PersistObservation,
+                    ActionDispatch::Refused,
+                    None,
+                );
+                if let Some(turn) = self.state.turn.as_mut() {
+                    turn.turn_frame.steps.push(TurnFrameStep::ToolResult {
+                        output,
+                        scope_id: None,
+                        disposition: ToolResultDisposition::PersistObservation,
+                        facts: None,
+                    });
+                    if let Some(next) = turn.pending_tools.pop_front() {
+                        call = next;
+                        continue 'preflight;
+                    }
+                }
+                self.spawn_next_model_or_end(op_tx).await;
+                return;
+            }
             let attribution = self.runtime_execution_attribution(&call);
             if discovery_search_from_call(&call.name, &call.arguments).is_some() {
                 self.state.discovery_budget.record_attempt();

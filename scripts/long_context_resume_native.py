@@ -29,7 +29,7 @@ def fixture(project, seed):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf8", newline="\n")
 
-    # The two arms begin with identical project bytes, including the decoys.
+    # All arms begin with identical project bytes, including the decoys.
     source = {rev: f'pub const ROUTE: &str = "handle_{token(rev)}";\n' for rev in ("v1", "v2")}
     write(SOURCE, source["v1"])
     write(INCIDENT, f"recorded_incident = INC-{token('incident')}\n")
@@ -110,7 +110,7 @@ def native_read_paths(events, project, allowed):
     return paths
 
 
-async def run_arm(binary, root, seed, changed, context):
+async def run_arm(binary, root, seed, changed, context, *, edit_during_answer=False):
     project = root / "project"
     root.mkdir()
     project.mkdir()
@@ -132,6 +132,10 @@ async def run_arm(binary, root, seed, changed, context):
         observation = observe_wire(payload)
         if phase == "cold":
             missing, answer = answer_from_wire(observation)
+            if edit_during_answer and ordinal == 0:
+                if missing or answer is None:
+                    raise AssertionError("The first cold request did not carry the original current value")
+                (project / SOURCE).write_text(sources["v2"], encoding="utf8", newline="\n")
             observation["requested_file"] = missing
             # The responder sees only the actual wire messages and the operator's
             # public file names. A missing fact costs a real native fs.read.
@@ -176,22 +180,28 @@ async def run_arm(binary, root, seed, changed, context):
     expected = f"Handler handle_{current[1]}. Incident {incident[1]}."
     rereads = [row["requested_file"] for row in wire["cold"] if row["requested_file"]]
     cold_reads = native_read_paths(second["events"], project, order)
-    record = {"context": context, "source_changed": changed, "window": WINDOW, "seed": seed,
+    record = {"context": context, "source_changed": changed or edit_during_answer,
+              "edit_during_answer": edit_during_answer, "window": WINDOW, "seed": seed,
               "task_id": first["task_id"], "warm_reads": warm_reads, "cold_reads": cold_reads,
               "requested_cold_reads": rereads,
               "answer": answer, "expected": expected, "wire": wire, "delivery": review["delivery"]}
     failures = []
-    if any(set(row["current_handlers"]) - {current[1]} for row in wire["cold"]):
+    # The first current value in the late-edit case was correct when sent.
+    if any(set(row["current_handlers"]) - {current[1]}
+           for row in wire["cold"][int(edit_during_answer):]):
         failures.append("superseded_handler_presented_as_current")
-    if context == "dynamic" and cold_reads != ([SOURCE] if changed else []):
+    if context == "dynamic" and cold_reads != ([SOURCE] if changed or edit_during_answer else []):
         failures.append("unexpected_cold_reads")
+    if edit_during_answer and context == "dynamic" and len(wire["cold"]) != 3:
+        failures.append("expected_a_replan_read_and_answer_after_the_edit")
     if (second["code"] != 0 or second["task_id"] != first["task_id"]
             or not second["ready"]["resumed_from_checkpoint"] or review["delivery"] != "delivered"
             or not (review.get("answer") or {}).get("addresses_current_instruction")
             or answer != expected or cold_reads != rereads):
         failures.append("cold_delivery_or_read_evidence_mismatch")
     write_json(root / "evidence.json", {**record, "failures": failures})
-    return {"changed": changed, "warm_requests": len(wire["warm"]), "cold_requests": len(wire["cold"]),
+    return {"changed": changed or edit_during_answer, "edit_during_answer": edit_during_answer,
+            "warm_requests": len(wire["warm"]), "cold_requests": len(wire["cold"]),
             "warm_final_noise_notes": len(wire["warm"][-1]["noise"]), "cold_reads": cold_reads,
             "delivery": review["delivery"], "failures": failures}
 
@@ -204,6 +214,12 @@ async def main(args):
     result = {"binary_sha256": digest(binary), "seed": seed, "external_model_calls": 0, "arms": []}
     for changed in (False, True):
         arm = await run_arm(binary, root / ("changed" if changed else "unchanged"), seed, changed, args.context)
+        result["arms"].append(arm)
+        write_json(root / "summary.json", result)
+        print(json.dumps(arm, ensure_ascii=False), flush=True)
+    if args.context == "dynamic":
+        arm = await run_arm(binary, root / "changed-during-answer", seed, False, args.context,
+                            edit_during_answer=True)
         result["arms"].append(arm)
         write_json(root / "summary.json", result)
         print(json.dumps(arm, ensure_ascii=False), flush=True)
