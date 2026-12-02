@@ -3,7 +3,7 @@
 use super::*;
 use crate::execution::body_cache::{
     CARRIED_READ_OWNER, CarriedReadBody, MAX_CARRIED_READS, MAX_PROTOCOL_BODIES,
-    MAX_PROTOCOL_BODY_BYTES, MAX_PROTOCOL_BODY_TOTAL_BYTES,
+    MAX_PROTOCOL_BODY_BYTES, MAX_PROTOCOL_BODY_TOTAL_BYTES, covers_read_window,
 };
 use crate::execution::{ResourceRevisionChecks, revision_checks};
 use agent_contracts::{ContentDigest, FileBodyWindow, ResourceVersionOracle, ToolExecutionFacts};
@@ -21,18 +21,19 @@ async fn revalidate_round(
     query: &str,
     priority: &[String],
     deadline: Instant,
-    read_demand: Option<(&agent_workspace::Workspace, &[String])>,
+    read_demand: Option<(&agent_workspace::Workspace, Vec<usize>)>,
 ) -> AgentResult<RevalidatedResources> {
     let (pending, paths) = execution.plan_file_revalidation(query, priority);
-    let candidates = read_demand.map_or_else(Vec::new, |(_, relevant)| {
-        carried_read_candidates(&execution, relevant)
-    });
+    let (workspace, candidates) = match read_demand {
+        Some((workspace, candidates)) => (Some(workspace), candidates),
+        None => (None, Vec::new()),
+    };
     // Each eligible descriptor is sent at most once. The whole bounded
     // index queue fits here, even if both artifact readers are waiting.
     let (ready_tx, ready_rx) = mpsc::channel(MAX_PROTOCOL_BODIES);
     let versions = observe_file_checks(&execution, oracle, paths, candidates, ready_tx, deadline);
     let reads = async {
-        if let Some((workspace, _)) = read_demand {
+        if let Some(workspace) = workspace {
             let stream = futures_util::stream::unfold(ready_rx, |mut receiver| async move {
                 receiver.recv().await.map(|index| (index, receiver))
             });
@@ -160,17 +161,6 @@ pub(crate) async fn scan_recipe_sources(
         results.push((scope, digest));
     }
     results
-}
-
-fn covers_read_window(available: &FileBodyWindow, requested: &FileBodyWindow) -> bool {
-    available == requested
-        || agent_contracts::visible_body_windows_cover(
-            std::slice::from_ref(available),
-            &requested.path,
-            requested.revision.as_deref(),
-            requested.start_line,
-            requested.end_line,
-        ) && (!requested.covers_file || available.covers_file)
 }
 
 fn carried_read_candidates(execution: &ExecutionState, relevant: &[String]) -> Vec<usize> {
@@ -416,8 +406,9 @@ impl RuntimeActor {
             .map(|read| read.window.path.as_str());
         let directive = &turn.turn_frame.user_message;
         let entering = std::mem::take(&mut turn.revalidate_entry);
-        let load_reads = entering && !turn.execution.carried_reads.is_empty();
-        let groups = if load_reads {
+        let revisit_reads = !turn.execution.carried_reads.is_empty()
+            && (entering || turn.execution.has_pending_file_revalidation());
+        let groups = if revisit_reads {
             agent_contracts::mentioned_file_group_paths(directive, carried_paths.clone())
         } else {
             Default::default()
@@ -433,7 +424,7 @@ impl RuntimeActor {
         let mut unique = std::collections::HashSet::new();
         related_paths.retain(|path| unique.insert(path.clone()));
         turn.execution.task_notes.clear_checks();
-        if load_reads {
+        if entering && revisit_reads {
             for fact in &mut turn.execution.checked_files {
                 if turn.execution.carried_reads.iter().any(|read| {
                     read.window.path == fact.path
@@ -451,6 +442,24 @@ impl RuntimeActor {
             self.continue_model_operation_after_revalidation(op_tx, has_external_context)
                 .await;
             return;
+        }
+        let mut candidates = if check_resources && revisit_reads {
+            carried_read_candidates(&turn.execution, &related_paths)
+        } else {
+            Vec::new()
+        };
+        if !entering {
+            // A previous round can reach its deadline before one requested
+            // version is known. Open its sealed window alongside the retry;
+            // other files and already-resident windows need no disk read.
+            candidates.retain(|&index| {
+                let window = &turn.execution.carried_reads[index].window;
+                turn.execution.checked_files.iter().any(|fact| {
+                    fact.path == window.path
+                        && Some(fact.digest.as_str()) == window.revision.as_deref()
+                        && fact.freshness == ResourceFreshness::NeedsRevalidation
+                }) && !turn.protocol_bodies.has_carried_window(window)
+            });
         }
         debug_assert!(turn.op.is_none() && self.state.revalidation.is_none());
         let execution = turn.execution.clone();
@@ -503,8 +512,8 @@ impl RuntimeActor {
                 {
                     let read_demand = services
                         .artifact_workspace()
-                        .filter(|_| load_reads)
-                        .map(|workspace| (workspace, related_paths.as_slice()));
+                        .filter(|_| !candidates.is_empty())
+                        .map(|workspace| (workspace, candidates));
                     revalidate_round(execution, oracle, &query, &priority, deadline, read_demand)
                         .await
                 } else {

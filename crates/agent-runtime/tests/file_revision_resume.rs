@@ -91,15 +91,33 @@ impl ModelTransport for CapturedModel {
 
 struct StalledOracle {
     workspace: Arc<Workspace>,
+    delay: VersionDelay,
     started: Mutex<Vec<String>>,
     completed: Mutex<Vec<String>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum VersionDelay {
+    None,
+    Always,
+    First,
 }
 
 #[async_trait::async_trait]
 impl ResourceVersionOracle for StalledOracle {
     async fn revision(&self, path: &str) -> AgentResult<Option<String>> {
-        self.started.lock().unwrap().push(path.into());
-        if path == BLOCKED.0 {
+        let stalled = {
+            let mut started = self.started.lock().unwrap();
+            let stalled = path == BLOCKED.0
+                && match self.delay {
+                    VersionDelay::None => false,
+                    VersionDelay::Always => true,
+                    VersionDelay::First => !started.iter().any(|old| old == path),
+                };
+            started.push(path.into());
+            stalled
+        };
+        if stalled {
             return pending().await;
         }
         let revision = self.workspace.revision(path).await;
@@ -110,12 +128,13 @@ impl ResourceVersionOracle for StalledOracle {
 
 async fn runtime(
     root: &Path,
-    model: Arc<CapturedModel>,
-    stall: bool,
+    model: Arc<dyn ModelTransport>,
+    delay: VersionDelay,
 ) -> (RuntimeInstance, Arc<StalledOracle>) {
     let workspace = Arc::new(Workspace::open(root).await.unwrap());
     let oracle = Arc::new(StalledOracle {
         workspace: workspace.clone(),
+        delay,
         started: Mutex::new(Vec::new()),
         completed: Mutex::new(Vec::new()),
     });
@@ -141,7 +160,7 @@ async fn runtime(
     )
     .unwrap()
     .with_artifact_workspace(workspace);
-    if stall {
+    if delay != VersionDelay::None {
         services = services.with_resource_version_oracle(oracle.clone());
     }
 
@@ -174,14 +193,12 @@ async fn read_paths(
     .expect("bounded native turn must complete")
 }
 
-#[tokio::test]
-async fn stalled_revision_does_not_force_a_cold_reread_of_an_unchanged_sibling() {
-    let directory = tempfile::tempdir().unwrap();
+async fn seed_checkpoint(directory: &Path) -> (Vec<u8>, agent_contracts::TaskId, Vec<String>) {
     for (path, body) in [READY, OLD_CHANGED, BLOCKED] {
-        std::fs::write(directory.path().join(path), body).unwrap();
+        std::fs::write(directory.join(path), body).unwrap();
     }
     let warm_model = Arc::new(CapturedModel::new(false));
-    let (warm, _) = runtime(directory.path(), warm_model, false).await;
+    let (warm, _) = runtime(directory, warm_model, VersionDelay::None).await;
     let handle = warm.handle();
     handle.set_focus(DIRECTIVE.into()).await.unwrap();
     let task = handle
@@ -209,10 +226,17 @@ async fn stalled_revision_does_not_force_a_cold_reread_of_an_unchanged_sibling()
     );
     let checkpoint = serde_json::to_vec(&checkpoint).unwrap();
     warm.shutdown().await.unwrap();
+    (checkpoint, task, warm_reads)
+}
+
+#[tokio::test]
+async fn stalled_revision_does_not_force_a_cold_reread_of_an_unchanged_sibling() {
+    let directory = tempfile::tempdir().unwrap();
+    let (checkpoint, task, warm_reads) = seed_checkpoint(directory.path()).await;
 
     std::fs::write(directory.path().join(NEW_CHANGED.0), NEW_CHANGED.1).unwrap();
     let cold_model = Arc::new(CapturedModel::new(true));
-    let (cold, oracle) = runtime(directory.path(), cold_model.clone(), true).await;
+    let (cold, oracle) = runtime(directory.path(), cold_model.clone(), VersionDelay::Always).await;
     cold.restore(serde_json::from_slice(&checkpoint).unwrap())
         .await
         .unwrap();
@@ -281,4 +305,134 @@ async fn stalled_revision_does_not_force_a_cold_reread_of_an_unchanged_sibling()
         "a checked unchanged sibling must avoid a repeated native read"
     );
     assert_eq!(reads, [NEW_CHANGED.0, BLOCKED.0]);
+}
+
+/// Do independently needed work while the last file is pending. Ask for
+/// that file only if the subsequent model request still lacks its body.
+struct DeferredReadModel {
+    expected: &'static str,
+    requests: Mutex<Vec<Vec<ModelMessage>>>,
+}
+
+impl DeferredReadModel {
+    fn restored(messages: &[ModelMessage], text: &str) -> bool {
+        messages.iter().any(|m| {
+            m.role == ModelRole::User
+                && m.content.starts_with(RESTORED_BODIES)
+                && m.content.contains(text)
+        })
+    }
+}
+
+#[async_trait::async_trait]
+impl ModelTransport for DeferredReadModel {
+    fn capabilities(&self) -> ModelCapabilities {
+        ModelCapabilities {
+            context_window: Some(32_000),
+            max_output_tokens: 128,
+            ..Default::default()
+        }
+    }
+
+    async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+        let mut requests = self.requests.lock().unwrap();
+        let round = requests.len();
+        assert!(round < 3);
+        let path = match round {
+            0 => Some(NEW_CHANGED.0),
+            1 if !Self::restored(&request.messages, self.expected) => Some(BLOCKED.0),
+            _ => None,
+        };
+        requests.push(request.messages);
+        Ok(ModelOutput {
+            tool_calls: path
+                .into_iter()
+                .map(|path| ToolCall {
+                    id: format!("deferred-{round}"),
+                    name: "fs.read".into(),
+                    arguments: json!({"path": path}),
+                })
+                .collect(),
+            content: if path.is_none() {
+                "Current evidence is ready for review.".into()
+            } else {
+                String::new()
+            },
+            usage: Default::default(),
+            response_state: None,
+        })
+    }
+}
+
+async fn resume_with_transient_lookup(changed: bool) {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let (checkpoint, task, _) = seed_checkpoint(root).await;
+    std::fs::write(root.join(NEW_CHANGED.0), NEW_CHANGED.1).unwrap();
+    let expected = if changed {
+        let body = "BLOCKED_V2_NATIVE_BODY";
+        std::fs::write(root.join(BLOCKED.0), body).unwrap();
+        body
+    } else {
+        BLOCKED.1
+    };
+    let model = Arc::new(DeferredReadModel {
+        expected,
+        requests: Default::default(),
+    });
+    let (runtime, oracle) = runtime(root, model.clone(), VersionDelay::First).await;
+    runtime
+        .restore(serde_json::from_slice(&checkpoint).unwrap())
+        .await
+        .unwrap();
+    let mut events = runtime.handle().subscribe();
+    assert_eq!(runtime.handle().continue_active_task().await.unwrap(), task);
+    let reads = read_paths(&mut events).await;
+    runtime.shutdown().await.unwrap();
+    let requests = model.requests.lock().unwrap();
+    let recovered = DeferredReadModel::restored(&requests[1], BLOCKED.1);
+    println!(
+        "DEFERRED_FILE_RESUME={}",
+        json!({"changed":changed, "reads":reads, "requests":requests.len(), "restored_on_second_request":recovered, "external_requests":0})
+    );
+    assert!(!DeferredReadModel::restored(&requests[0], BLOCKED.1));
+    assert!(
+        oracle
+            .completed
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|path| path == BLOCKED.0)
+    );
+    assert!(
+        requests[1]
+            .iter()
+            .any(|m| m.role == ModelRole::Tool && m.content.contains(NEW_CHANGED.1))
+    );
+    if changed {
+        assert!(!recovered);
+        assert_eq!(reads, [NEW_CHANGED.0, BLOCKED.0]);
+        assert!(
+            requests[2]
+                .iter()
+                .any(|m| m.role == ModelRole::Tool && m.content.contains(expected))
+        );
+    } else {
+        assert!(
+            recovered,
+            "confirmed on the second round, but its sealed body was not restored"
+        );
+        assert_eq!(reads, [NEW_CHANGED.0]);
+        assert_eq!(requests.len(), 2);
+    }
+}
+
+#[tokio::test]
+async fn deferred_file_resume_reuses_newly_confirmed_body() {
+    resume_with_transient_lookup(false).await;
+}
+
+#[tokio::test]
+async fn deferred_file_resume_reads_a_changed_body() {
+    resume_with_transient_lookup(true).await;
 }

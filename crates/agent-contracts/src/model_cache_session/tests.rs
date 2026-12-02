@@ -204,7 +204,7 @@ fn settled_zero_read_and_write_do_not_make_a_reusable_anchor() {
 fn read_only_feedback_leaves_anchor_coverage_and_expiry_unchanged() {
     let session = PromptCacheSession::default();
     let first = prepared(&session, 0, 1);
-    assert!(first.begin_attempt());
+    assert!(first.begin_attempt_at(10));
     first.observe_attempt(Some(&usage(0, 500)));
     first.finish(true, 10);
 
@@ -269,6 +269,62 @@ fn missing_attempt_usage_preserves_started_retry_reservations_and_pauses() {
     );
     assert!(session.ledger().suspended);
     assert!(prepared(&session, 1, 1).decision.endpoints.is_empty());
+}
+
+#[test]
+fn delayed_read_only_retry_does_not_restart_an_earlier_writes_ttl() {
+    let session = PromptCacheSession::default();
+    let call = prepared(&session, 0, 2);
+    assert!(call.begin_attempt_at(0));
+    call.observe_attempt(Some(&usage(0, 500)));
+    assert!(call.begin_attempt_at(1_800_000));
+    call.observe_attempt(Some(&usage(100, 0)));
+    // The first attempt wrote at the start of this logical request. A
+    // later read-only retry finishes after its whole 30-minute lifetime.
+    call.finish(true, 1_800_001);
+    assert_eq!(
+        session.ledger().premium_committed_or_reserved,
+        500 * 250_000
+    );
+    let mut read_only = view(0);
+    read_only.growth_allowed = false;
+    let next = session.plan(&read_only, &policy(), 1, 1_800_002);
+    assert!(
+        next.endpoints.is_empty(),
+        "expired write offered as a reusable prefix: {:?}",
+        next.endpoints
+    );
+}
+
+#[test]
+fn overlapping_attempts_use_the_earliest_possible_write_start() {
+    let session = PromptCacheSession::default();
+    let call = prepared(&session, 0, 2);
+    assert!(call.begin_attempt_at(10));
+    assert!(call.begin_attempt_at(1_790_000));
+    call.observe_attempt(Some(&usage(0, 500)));
+    call.observe_attempt(Some(&usage(100, 0)));
+    call.finish(true, 1_800_011);
+    assert!(session.0.lock().unwrap().anchors.is_empty());
+    assert_eq!(
+        session.ledger().premium_committed_or_reserved,
+        500 * 250_000
+    );
+}
+
+#[test]
+fn a_confirmed_later_retry_write_uses_its_own_dispatch_time() {
+    let session = PromptCacheSession::default();
+    let call = prepared(&session, 0, 2);
+    assert!(call.begin_attempt_at(10));
+    call.observe_attempt(Some(&usage(0, 500)));
+    assert!(call.begin_attempt_at(1_790_000));
+    call.observe_attempt(Some(&usage(100, 100)));
+    call.finish(true, 1_800_001);
+    let state = session.0.lock().unwrap();
+    assert_eq!(state.anchors.len(), 2);
+    assert!(state.anchors.iter().all(|a| a.expires_ms == 3_590_000));
+    assert_eq!(state.ledger.premium_committed_or_reserved, 600 * 250_000);
 }
 
 #[test]

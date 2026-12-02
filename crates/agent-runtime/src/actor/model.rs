@@ -420,12 +420,17 @@ const MAX_BUDGET_REPACK_PASSES: u8 = 3;
 struct RunInputRoom {
     remaining: usize,
     overhead: usize,
+    body_bytes: usize,
 }
 
 impl RunInputRoom {
     /// The relay charges its declared overhead once for the whole wire body.
     fn available_body_bytes(&self) -> usize {
         self.remaining.saturating_sub(self.overhead)
+    }
+
+    fn admits(&self, body_bytes: usize) -> bool {
+        body_bytes.saturating_add(self.overhead) <= self.remaining
     }
 }
 
@@ -506,6 +511,11 @@ impl FinalPackView {
 struct FinalPackInputs {
     actual: FinalPackView,
     counterfactual: Option<FinalPackView>,
+}
+
+struct PricedStateNote {
+    message: ModelMessage,
+    body_bytes: Option<usize>,
 }
 
 struct VerifiedCloseoutReceipt {
@@ -745,6 +755,69 @@ impl FinalPackInputs {
             view.total = total;
         }
         false
+    }
+
+    /// Price an optional addition to the already chosen parent context.
+    /// Probes never change the context committed to either diagnostic arm.
+    fn price_state_note(
+        &mut self,
+        message: ModelMessage,
+        limit: usize,
+        wire: Option<&RunInputRoom>,
+        wire_bytes: impl FnOnce(&ModelInput) -> Option<usize>,
+    ) -> Option<PricedStateNote> {
+        let remaining = limit.checked_sub(self.actual.total.max(self.packed_total()))?;
+        if wire.is_some_and(|room| !room.admits(room.body_bytes)) {
+            return None;
+        }
+        // A standalone message includes its own array framing and rounding.
+        // For close fits, price it together with the existing messages.
+        let standalone = crate::budget::model_message_tokens(std::slice::from_ref(&message));
+        if standalone > remaining {
+            // The plaintext alone already excludes large candidates. The
+            // note is an ordinary public user message with additional JSON framing.
+            if agent_contracts::tokens::approx_tokens(&message.content) > remaining {
+                return None;
+            }
+            for view in self.views_mut() {
+                view.input.current_state_frame.push(message.clone());
+                let cost = assembled_input_total(&view.input);
+                view.input.current_state_frame.pop();
+                if cost > limit {
+                    return None;
+                }
+            }
+        }
+        let body_bytes = if let Some(room) = wire {
+            self.actual.input.current_state_frame.push(message.clone());
+            let bytes = wire_bytes(&self.actual.input);
+            self.actual.input.current_state_frame.pop();
+            Some(bytes.filter(|&n| room.admits(n))?)
+        } else {
+            None
+        };
+        Some(PricedStateNote {
+            message,
+            body_bytes,
+        })
+    }
+
+    fn append_priced_state_note(
+        &mut self,
+        selected: Option<PricedStateNote>,
+        limit: usize,
+        wire: Option<&mut RunInputRoom>,
+    ) -> bool {
+        let Some(note) = selected else { return false };
+        if !self
+            .append_message_if_fits(&note.message, limit, |input| &mut input.current_state_frame)
+        {
+            return false;
+        }
+        if let (Some(room), Some(bytes)) = (wire, note.body_bytes) {
+            room.body_bytes = bytes;
+        }
+        true
     }
 
     // These optional messages have assembler-owned slots and cannot affect
@@ -2323,10 +2396,11 @@ impl RuntimeActor {
             self.spawn_materialization(query, next_plan, op_tx);
             return;
         }
+        let late_state_start = final_inputs.actual.input.current_state_frame.len();
         let evidence_review = self.current_evidence_review_report();
         if evidence_review
             .as_ref()
-            .is_none_or(|review| review.source_current)
+            .is_none_or(|review| review.source_current())
             && materialized.required_misses.is_empty()
             && progress_view
                 .as_ref()
@@ -2365,33 +2439,36 @@ impl RuntimeActor {
                 &mut input.current_state_frame
             });
         }
-        // Discovery is optional. It cannot displace packed requirements or
-        // turn an otherwise sendable request into an input-budget failure.
+        // Reserve the parent's packed evidence before optional review and
+        // discovery. A trusted wire quote also covers escaping and overhead.
         let extra_note_limit = max_input_budget.min(run_input_pack_target.unwrap_or(usize::MAX));
+        let mut wire = Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await;
         let has_review = evidence_review.is_some();
-        let review_included = evidence_review.is_some_and(|review| {
-            review.append_if_fits(|report| {
-                final_inputs.append_message_if_fits(report, extra_note_limit, |input| {
-                    &mut input.current_state_frame
+        let report = evidence_review.and_then(|review| {
+            review.fit(|note| {
+                final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
                 })
             })
         });
-        let discovery_hint = if model_round == 1 && final_inputs.packed_total() < max_input_budget {
-            self.project_memory_discovery_hint(&turn_frame.user_message, surface_plan.specs())
+        let review_included =
+            final_inputs.append_priced_state_note(report, extra_note_limit, wire.as_mut());
+        if model_round == 1
+            && final_inputs.packed_total() < max_input_budget
+            && let Some(hint) = self
+                .project_memory_discovery_hint(&turn_frame.user_message, surface_plan.specs())
                 .await
-                .filter(|hint| {
-                    final_inputs.append_message_if_fits(hint, extra_note_limit, |input| {
-                        &mut input.current_state_frame
-                    })
-                })
-        } else {
-            None
-        };
-        if let Some((room, body_bytes)) =
-            Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await
         {
+            let hint =
+                final_inputs.price_state_note(hint, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(hint, extra_note_limit, wire.as_mut());
+        }
+        if let Some(room) = wire {
+            let body_bytes = room.body_bytes;
             let reservation = body_bytes.saturating_add(room.overhead);
-            let fits = reservation <= room.remaining;
+            let fits = room.admits(body_bytes);
             if !fits && budget_repack_passes < MAX_BUDGET_REPACK_PASSES {
                 let target_bytes = room.available_body_bytes();
                 let next_keep = next_budget_repack_keep(
@@ -2640,9 +2717,11 @@ impl RuntimeActor {
                         restored_body_limit,
                     )
                     .0;
-                if let Some(hint) = discovery_hint {
-                    baseline_counterfactual.current_state_frame.push(hint);
-                }
+                // Mirror the final receipt, reviewer excerpt and discovery
+                // decisions without replacing independently assembled state.
+                baseline_counterfactual
+                    .current_state_frame
+                    .extend_from_slice(&input.current_state_frame[late_state_start..]);
                 baseline_counterfactual.context_frame.extend(restored_notes);
                 (&baseline_counterfactual, &input)
             } else {
@@ -3487,21 +3566,7 @@ impl RuntimeActor {
         (!notes.is_empty()).then(|| agent_contracts::ModelMessage::user(notes.join("\n")))
     }
 
-    async fn closeout_wire_room(&self, input: &ModelInput) -> Option<(RunInputRoom, usize)> {
-        if !self.autonomous_enabled() {
-            return None;
-        }
-        let transport = self.services.model_transport();
-        let mut feedback = transport.cumulative_budget_feedback()?.sanitized();
-        if feedback.state == agent_contracts::CumulativeBudgetState::Unavailable {
-            return None;
-        }
-        if feedback.state == agent_contracts::CumulativeBudgetState::Current {
-            feedback
-                .snapshot
-                .as_ref()?
-                .input_reservation_overhead_bytes?;
-        }
+    fn closeout_body_bytes(&self, input: &ModelInput) -> Option<usize> {
         let serial_tools = self
             .state
             .turn
@@ -3519,8 +3584,28 @@ impl RuntimeActor {
                 .unwrap_or_else(|| "unassigned".to_string());
             request.prompt_cache_key = Some(routing.key_for(&task, "main"));
         }
+        self.services
+            .model_transport()
+            .closeout_request_body_bytes(&request)
+    }
+
+    async fn closeout_wire_room(&self, input: &ModelInput) -> Option<RunInputRoom> {
+        if !self.autonomous_enabled() {
+            return None;
+        }
+        let transport = self.services.model_transport();
+        let mut feedback = transport.cumulative_budget_feedback()?.sanitized();
+        if feedback.state == agent_contracts::CumulativeBudgetState::Unavailable {
+            return None;
+        }
+        if feedback.state == agent_contracts::CumulativeBudgetState::Current {
+            feedback
+                .snapshot
+                .as_ref()?
+                .input_reservation_overhead_bytes?;
+        }
         // Other protocols keep their ordinary feedback cycle.
-        let body_bytes = transport.closeout_request_body_bytes(&request)?;
+        let body_bytes = self.closeout_body_bytes(input)?;
         if feedback.state == agent_contracts::CumulativeBudgetState::Awaiting {
             let cancel = CancellationToken::new();
             let fresh = tokio::time::timeout(
@@ -3538,11 +3623,11 @@ impl RuntimeActor {
         if snapshot.exhausted() {
             return None;
         }
-        let room = RunInputRoom {
+        Some(RunInputRoom {
             remaining: usize::try_from(snapshot.input_remaining()?).unwrap_or(usize::MAX),
             overhead: usize::try_from(snapshot.input_reservation_overhead_bytes?).ok()?,
-        };
-        Some((room, body_bytes))
+            body_bytes,
+        })
     }
 
     fn closeout_budget_note(&self) -> Option<String> {
@@ -4809,6 +4894,61 @@ mod failure_class_tests {
                 .and_then(|progress| progress.settlement.as_ref())
                 .is_none()
         );
+    }
+
+    #[test]
+    fn optional_state_note_uses_spare_wire_bytes_and_preserves_both_parent_views() {
+        let input = ModelInput {
+            turn_frame: TurnFrame::new("retain the original parent evidence"),
+            ..Default::default()
+        };
+        let quote = |input: &ModelInput| {
+            serde_json::to_vec(&input.into_messages())
+                .ok()
+                .map(|v| v.len())
+        };
+        let base_bytes = quote(&input).unwrap();
+        let mut expected = input.clone();
+        let short = ModelMessage::user("bounded advisory");
+        expected.current_state_frame.push(short.clone());
+        let expected_bytes = quote(&expected).unwrap();
+        let mut wire = Some(RunInputRoom {
+            remaining: expected_bytes + 15,
+            overhead: 15,
+            body_bytes: base_bytes,
+        });
+        let mut inputs = FinalPackInputs {
+            actual: FinalPackView::new(input.clone(), Default::default()),
+            counterfactual: Some(FinalPackView::new(input.clone(), Default::default())),
+        };
+        let expensive = ModelMessage::user("a much larger advisory ".repeat(80));
+        assert!(
+            inputs
+                .price_state_note(expensive, 100_000, wire.as_ref(), quote)
+                .is_none()
+        );
+        assert_eq!(inputs.actual.input.into_messages(), input.into_messages());
+        assert_eq!(
+            inputs
+                .counterfactual
+                .as_ref()
+                .unwrap()
+                .input
+                .into_messages(),
+            input.into_messages()
+        );
+        assert_eq!(wire.as_ref().unwrap().body_bytes, base_bytes);
+        let accepted = inputs.price_state_note(short, 100_000, wire.as_ref(), quote);
+        assert!(inputs.append_priced_state_note(accepted, 100_000, wire.as_mut()));
+        assert_eq!(
+            inputs.actual.input.into_messages(),
+            expected.into_messages()
+        );
+        assert_eq!(
+            inputs.counterfactual.unwrap().input.into_messages(),
+            expected.into_messages()
+        );
+        assert_eq!(wire.unwrap().body_bytes, expected_bytes);
     }
 
     #[test]

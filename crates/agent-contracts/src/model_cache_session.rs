@@ -130,6 +130,7 @@ pub struct CacheDecision {
     pub reserved_premium: u64,
     pub reason: &'static str,
     profile: ContentDigest,
+    planned_at_ms: u64,
     active: bool,
     history: Option<PrefixHistory>,
 }
@@ -209,6 +210,7 @@ impl PromptCacheSession {
             reserved_premium: 0,
             reason,
             profile: view.profile,
+            planned_at_ms: now_ms,
             active: false,
             history: None,
         };
@@ -357,6 +359,7 @@ impl PromptCacheSession {
             reserved_premium: reserve,
             reason,
             profile: view.profile,
+            planned_at_ms: now_ms,
             active: true,
             history: Some(history),
         }
@@ -453,9 +456,13 @@ impl PromptCacheSession {
         if let Some(history) = &decision.history {
             state.history.clone_from(history);
         }
-        // A read can cover a shorter prefix than the offered breakpoints.
-        // Keep existing expiry and coverage until a write is observed.
-        if feedback.write == 0 {
+        // Start the local lifetime at the attempt that reported a write.
+        // A slow response or a later read-only retry can outlive that write.
+        let Some(started_at) = feedback.last_write_started_ms else {
+            return;
+        };
+        let expires_ms = started_at.saturating_add(1_800_000);
+        if started_at > now_ms || expires_ms <= now_ms {
             return;
         }
         for point in &decision.endpoints {
@@ -467,7 +474,7 @@ impl PromptCacheSession {
                 Anchor {
                     profile: decision.profile,
                     prefix: point.clone(),
-                    expires_ms: now_ms.saturating_add(1_800_000),
+                    expires_ms,
                 },
                 ANCHORS,
             );
@@ -479,6 +486,8 @@ impl PromptCacheSession {
 struct AttemptFeedback {
     attempts: u32,
     observed: u32,
+    outstanding_since_ms: u64,
+    last_write_started_ms: Option<u64>,
     complete: bool,
     input: u64,
     read: u64,
@@ -492,6 +501,8 @@ impl Default for AttemptFeedback {
         Self {
             attempts: 0,
             observed: 0,
+            outstanding_since_ms: 0,
+            last_write_started_ms: None,
             complete: true,
             input: 0,
             read: 0,
@@ -558,12 +569,25 @@ impl PreparedPromptCache {
             && self.request_seal == request.cache_binding_digest()
     }
     pub fn begin_attempt(&self) -> bool {
+        self.begin_attempt_at(self.decision.planned_at_ms)
+    }
+
+    /// Record dispatch in the planner's clock domain. Callers without an
+    /// attempt clock use the earlier preparation time via `begin_attempt`.
+    pub fn begin_attempt_at(&self, now_ms: u64) -> bool {
         let Ok(mut f) = self.feedback.lock() else {
             return false;
         };
         if f.finished || f.attempts >= self.attempt_limit {
             return false;
         }
+        // Retry transports ordinarily settle each attempt before the next.
+        // Unpaired callbacks share the earliest possible start of the group.
+        f.outstanding_since_ms = if f.attempts == f.observed {
+            now_ms
+        } else {
+            f.outstanding_since_ms.min(now_ms)
+        };
         f.attempts += 1;
         true
     }
@@ -598,6 +622,9 @@ impl PreparedPromptCache {
             f.write = w;
             f.weighted = c;
             f.premium = p;
+            if write > 0 {
+                f.last_write_started_ms = Some(f.outstanding_since_ms);
+            }
         } else {
             f.complete = false;
         }

@@ -367,6 +367,7 @@ async fn pending_advisory_check_keeps_completed_execution_revalidation() {
         ));
     }
     let deadline = Instant::now() + Duration::from_millis(250);
+    let candidates = carried_read_candidates(&state, &["ready.txt".into()]);
     let RevalidatedResources {
         execution,
         bodies,
@@ -377,7 +378,7 @@ async fn pending_advisory_check_keeps_completed_execution_revalidation() {
         "continue",
         &[],
         deadline,
-        Some((&oracle.workspace, &["ready.txt".into()])),
+        Some((&oracle.workspace, candidates)),
     )
     .await
     .unwrap();
@@ -430,6 +431,7 @@ async fn blocked_file_lookup_preserves_completed_checks_and_matching_sealed_body
     std::fs::remove_file(dir.path().join("missing.txt")).unwrap();
 
     let relevant = paths.map(str::to_owned);
+    let candidates = carried_read_candidates(&state, &relevant);
     let RevalidatedResources {
         execution,
         bodies,
@@ -440,7 +442,7 @@ async fn blocked_file_lookup_preserves_completed_checks_and_matching_sealed_body
         "Review blocked.txt, ready.txt, changed.txt and missing.txt",
         &[],
         Instant::now() + Duration::from_secs(1),
-        Some((&oracle.workspace, &relevant)),
+        Some((&oracle.workspace, candidates)),
     )
     .await
     .expect("one timed-out path must not discard completed checks");
