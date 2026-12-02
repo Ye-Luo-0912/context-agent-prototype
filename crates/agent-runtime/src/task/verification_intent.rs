@@ -238,19 +238,19 @@ pub(crate) fn outcome_conditions<'a>(
             previous = None;
         } else {
             previous = single_run(statement);
-            if let Some((ids, mention)) = statement_roles(statement, probes) {
-                if matches!(mention, Mention::Run | Mention::Label(Withdrawn)) {
-                    if matches!(mention, Mention::Run)
-                        && strip_any(
-                            strip_any(statement, ACTION_MODIFIER).unwrap_or(statement),
-                            INDEPENDENT_RUN,
-                        )
-                        .is_some()
-                    {
-                        independent.extend(ids);
-                    } else {
-                        otherwise_requested.extend(ids);
-                    }
+            if let Some((ids, mention)) = statement_roles(statement, probes)
+                && matches!(mention, Mention::Run | Mention::Label(Withdrawn))
+            {
+                if matches!(mention, Mention::Run)
+                    && strip_any(
+                        strip_any(statement, ACTION_MODIFIER).unwrap_or(statement),
+                        INDEPENDENT_RUN,
+                    )
+                    .is_some()
+                {
+                    independent.extend(ids);
+                } else {
+                    otherwise_requested.extend(ids);
                 }
             }
         }
