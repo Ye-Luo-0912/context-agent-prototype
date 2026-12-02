@@ -31,6 +31,32 @@ impl SuiteCounts {
 }
 
 impl SuiteEvidence {
+    pub fn requires_counts(recipe: &str, revision: &str) -> bool {
+        matches!(
+            (recipe, revision),
+            ("python.unittest", "python-unittest-v2") | ("cmake.ctest", "cmake-ctest-v2")
+        ) || (recipe == "node.test.npm"
+            && matches!(
+                revision.split('+').next(),
+                Some("node-test-windows-native-v1" | "node-test-npm-native-v1")
+            ))
+    }
+
+    pub fn for_recipe(recipe: &str, revision: &str, body: &str) -> Self {
+        let mut evidence = Self::read(recipe, body);
+        if recipe == "node.test.npm" && Self::requires_counts(recipe, revision) {
+            evidence.reported_counts = node_test_counts(body);
+        }
+        evidence
+    }
+
+    pub fn confirms_execution(&self, recipe: &str, revision: &str) -> bool {
+        self.reported_counts.map_or_else(
+            || !Self::requires_counts(recipe, revision),
+            |counts| counts.executed > 0,
+        )
+    }
+
     pub fn read(recipe: &str, body: &str) -> Self {
         let mut out = Self::default();
         for line in body.lines() {
@@ -181,6 +207,53 @@ impl SuiteEvidence {
     }
 }
 
+fn node_test_counts(body: &str) -> Option<SuiteCounts> {
+    // The built-in spec and TAP reporters end with the same seven counters.
+    // Use the complete trailing summary, rather than matching loose lines
+    // inside test output or treating a truncated capture as zero.
+    let runner_body =
+        body.rsplit_once("\n\nFull output: ")
+            .filter(|(_, trailer)| {
+                trailer.lines().next().is_some_and(|reference| {
+                    crate::ArtifactLocator::parse_sealed(reference).is_ok()
+                })
+            })
+            .map_or(body, |(runner, _)| runner);
+    let mut tail = runner_body
+        .lines()
+        .rev()
+        .map(str::trim)
+        .filter(|line| !line.is_empty());
+    let duration = tail.next()?;
+    let prefix = if duration.starts_with("ℹ ") {
+        "ℹ "
+    } else {
+        "# "
+    };
+    duration
+        .strip_prefix(prefix)?
+        .strip_prefix("duration_ms ")?
+        .parse::<f64>()
+        .ok()?;
+    let mut count = |field: &str| -> Option<u32> {
+        let (name, value) = tail.next()?.strip_prefix(prefix)?.split_once(' ')?;
+        (name == field).then_some(value)?.parse().ok()
+    };
+    let todo = count("todo")?;
+    let skipped = count("skipped")?.checked_add(todo)?;
+    let cancelled = count("cancelled")?;
+    let failed = count("fail")?;
+    let passed = count("pass")?;
+    count("suites")?;
+    let collected = count("tests")?;
+    let executed = passed.checked_add(failed)?;
+    (executed.checked_add(skipped)?.checked_add(cancelled)? == collected).then_some(SuiteCounts {
+        collected,
+        executed,
+        skipped,
+    })
+}
+
 fn unittest_counts(line: &str) -> Option<SuiteCounts> {
     let (collected, rest) = line
         .trim()
@@ -284,6 +357,39 @@ fn ctest_success_summary(body: &str) -> Option<SuiteCounts> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_node_counts_keep_zero_skipped_and_pass_distinct() {
+        let artifact = format!(
+            "artifact://v1/{}/process/{}",
+            crate::RunId::new(),
+            "a".repeat(64)
+        );
+        let recipe = "node.test.npm";
+        for (tests, pass, skip) in [(0, 0, 0), (1, 0, 1), (1, 1, 0)] {
+            for marker in ["ℹ", "#"] {
+                let summary = format!(
+                    "{marker} tests {tests}\n{marker} suites 0\n{marker} pass {pass}\n{marker} fail 0\n{marker} cancelled 0\n{marker} skipped {skip}\n{marker} todo 0\n{marker} duration_ms 12\n\nFull output: {artifact}"
+                );
+                let revision = "node-test-windows-native-v1+manifest";
+                let evidence = SuiteEvidence::for_recipe(recipe, revision, &summary);
+                assert_eq!(
+                    evidence.reported_counts,
+                    Some(SuiteCounts {
+                        collected: tests,
+                        executed: pass,
+                        skipped: skip
+                    })
+                );
+                assert_eq!(evidence.confirms_execution(recipe, revision), pass > 0);
+                assert!(
+                    SuiteEvidence::for_recipe(recipe, "node-test-v1", &summary)
+                        .reported_counts
+                        .is_none()
+                );
+            }
+        }
+    }
     #[test]
     fn observed_test_names_flag_specific_negative_claims() {
         let r = SuiteEvidence::read(

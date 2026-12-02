@@ -253,6 +253,7 @@ impl ContextEngine for ContextServiceAdapter {
     }
 
     async fn materialize(&self, query: ContextQuery) -> AgentResult<MaterializedContext> {
+        let foreground_budget = query.foreground_budget_tokens();
         let value = self
             .call(ServiceOp::Materialize {
                 query: Box::new(query),
@@ -264,7 +265,7 @@ impl ContextEngine for ContextServiceAdapter {
         // the service response is re-validated here before it can reach the
         // durable event stream or the provider.
         materialized
-            .validate_materialization()
+            .validate_materialization_for_budget(foreground_budget)
             .map_err(|e| AgentError::Context(format!("materialized context failed: {e}")))?;
         Ok(materialized)
     }

@@ -1442,23 +1442,69 @@ pub(crate) fn project_task_verification(
                 domain: None,
                 state: State::NotRun,
                 role,
+                condition: None,
                 current_exact_pass: false,
             }),
     );
+    let conditions = verification_intent::outcome_conditions(current_directive, probes);
+    let requested_outcomes = recipes
+        .iter()
+        .filter(|row| row.role == Role::Requested)
+        .map(|row| {
+            let outcome = match row.state {
+                State::Current => Some(true),
+                State::Failed if latest_for_condition(state, &row.recipe_id) => Some(false),
+                _ => None,
+            };
+            (row.recipe_id.clone(), outcome)
+        })
+        .collect::<std::collections::BTreeMap<_, _>>();
+    for row in recipes
+        .iter_mut()
+        .filter(|row| row.role == Role::Conditional)
+    {
+        if let Some(Some((prerequisite, on_pass))) = conditions.get(row.recipe_id.as_str())
+            && let Some(outcome) = requested_outcomes.get(*prerequisite)
+        {
+            row.condition = Some(agent_contracts::RecipeCondition {
+                prerequisite: (*prerequisite).to_owned(),
+                on_pass: *on_pass,
+                applies: outcome.map(|passed| passed == *on_pass),
+            });
+        }
+    }
     recipes.sort_by(|left, right| {
-        let priority = |row: &RecipeVerificationView| match (row.role, row.state) {
-            (Role::Requested, State::Failed) => 0,
-            (Role::Requested, State::Current) => 2,
-            (Role::Requested, _) => 1,
-            (Role::Conditional, _) => 3,
-            (Role::Withdrawn, _) => 4,
-            (Role::Supplementary, _) => 5,
-            (Role::Unbound, _) => 6,
+        let priority = |row: &RecipeVerificationView| {
+            let role = if row
+                .condition
+                .as_ref()
+                .and_then(|condition| condition.applies)
+                == Some(true)
+            {
+                Role::Requested
+            } else {
+                row.role
+            };
+            match (role, row.state) {
+                (Role::Requested, State::Failed) => 0,
+                (Role::Requested, State::Current) => 2,
+                (Role::Requested, _) => 1,
+                (Role::Conditional, _) => 3,
+                (Role::Withdrawn, _) => 4,
+                (Role::Supplementary, _) => 5,
+                (Role::Unbound, _) => 6,
+            }
         };
         (priority(left), &left.recipe_id).cmp(&(priority(right), &right.recipe_id))
     });
     (!criteria.is_empty() || !recipes.is_empty())
         .then(|| Box::new(TaskVerificationView { criteria, recipes }))
+}
+
+fn latest_for_condition(state: &crate::execution::ExecutionState, recipe: &str) -> bool {
+    state
+        .latest_recipe_fact(recipe)
+        .is_some_and(|fact| !fact.ok)
 }
 
 fn finish_completion_readiness(

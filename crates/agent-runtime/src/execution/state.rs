@@ -778,18 +778,22 @@ impl VerificationFact {
                 VerificationProgressState::Pending
             } else if !current {
                 VerificationProgressState::Stale
-            } else if !row.exited {
-                VerificationProgressState::Pending
-            } else if self.ok
-                && row
-                    .reported_counts
-                    .is_none_or(|counts| counts.executed != 0)
+            } else if !row.exited
+                || (self.ok
+                    && row.reported_counts.is_none()
+                    && agent_contracts::SuiteEvidence::requires_counts(
+                        &row.probe.recipe_id,
+                        &row.probe.recipe_revision,
+                    ))
             {
+                VerificationProgressState::Pending
+            } else if self.ok && row.reported_counts.is_none_or(|counts| counts.executed > 0) {
                 VerificationProgressState::Current
             } else {
                 VerificationProgressState::Failed
             },
             role: agent_contracts::RecipeVerificationRole::Unbound,
+            condition: None,
             current_exact_pass: false,
         })
     }
@@ -1433,9 +1437,15 @@ impl ExecutionState {
                 || self.validity() == VerificationState::Current,
                 |row| {
                     row.exited
-                        && row
-                            .reported_counts
-                            .is_none_or(|counts| counts.executed != 0)
+                        && row.reported_counts.map_or_else(
+                            || {
+                                !agent_contracts::SuiteEvidence::requires_counts(
+                                    &row.probe.recipe_id,
+                                    &row.probe.recipe_revision,
+                                )
+                            },
+                            |counts| counts.executed > 0,
+                        )
                 },
             )
     }
@@ -3485,8 +3495,11 @@ impl ExecutionState {
                 if output.metadata["executed"] == false {
                     return None;
                 }
-                let suite =
-                    agent_contracts::SuiteEvidence::read(&probe.recipe_id, &output.model_content);
+                let suite = agent_contracts::SuiteEvidence::for_recipe(
+                    &probe.recipe_id,
+                    &probe.recipe_revision,
+                    &output.model_content,
+                );
                 let no_executed_tests = suite
                     .reported_counts
                     .is_some_and(|counts| counts.executed == 0);
@@ -4318,9 +4331,11 @@ pub(super) fn execution_result(output: &ToolOutput) -> Option<bool> {
     if result == Some(true)
         && output.tool_name == "verify.run"
         && let Some(probe) = facts.as_ref().and_then(|facts| facts.verification_probe())
+        // Keep Node's native exit outcome for the repair journal. Its typed
+        // runner counts independently prevent an empty suite becoming proof.
         && agent_contracts::SuiteEvidence::read(&probe.recipe_id, &output.model_content)
-            .reported_counts
-            .is_some_and(|counts| counts.executed == 0)
+        .reported_counts
+        .is_some_and(|counts| counts.executed == 0)
     {
         return Some(false);
     }

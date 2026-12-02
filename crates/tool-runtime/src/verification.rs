@@ -1023,7 +1023,11 @@ impl VerificationRecipes {
                 (description, "node-test-v1", argv)
             };
             #[cfg(not(windows))]
-            let revision = "node-test-v1";
+            let revision = if id == "node.test.npm" && literal_node_test_paths(scripts).is_some() {
+                "node-test-npm-native-v1"
+            } else {
+                "node-test-v1"
+            };
             if let Ok(mut recipe) = VerificationRecipe::new(id, description, revision, argv) {
                 if product_profile {
                     // Stamp the same manifest observation that selected argv.

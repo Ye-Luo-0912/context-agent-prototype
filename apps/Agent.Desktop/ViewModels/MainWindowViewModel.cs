@@ -729,6 +729,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
     private ulong _costMaintenanceInput;
 
     private ulong _costMaintenanceOutput;
+    private int _costReviewRounds;
+    private ulong _costReviewInput;
+    private ulong _costReviewOutput;
     // C4: compaction cost (context_compacted). The event carries NO usage
     // identity, so its counters are service-reported numbers kept OUTSIDE
     // the observed model bill — never upgraded into "measured" by the GUI.
@@ -1818,18 +1821,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         : StatusPalette.Muted;
 
     /// <summary>自检用：喂一条模型用量事实（正常路径由事件驱动）。</summary>
-    internal void ApplyModelUsageForTests(ulong input, ulong output, ulong cached)
-        => AccumulateModelUsage(new RuntimeEventEnvelope.ModelUsageFact(input, output, cached, 1, 0, "observed"));
+    internal void ApplyModelUsageForTests(ulong input, ulong output, ulong cached, string role = "main")
+        => AccumulateModelUsage(new RuntimeEventEnvelope.ModelUsageFact(input, output, cached, 1, 0, "observed", Role: role));
 
     private void AccumulateModelUsage(RuntimeEventEnvelope.ModelUsageFact usage)
     {
-        if (usage.InputTokens > 0 || usage.OutputTokens > 0)
+        if (usage.Role == "main" && usage.IsObserved && (usage.InputTokens > 0 || usage.OutputTokens > 0))
         {
             _lastRoundInputTokens = usage.InputTokens;
-        Raise(nameof(HasContextPercent));
-        Raise(nameof(ContextPercentText));
-        Raise(nameof(ContextRingGeometry));
             _lastRoundCachedTokens = usage.CachedInputTokens;
+            _lastRoundOutputTokens = usage.OutputTokens;
+            _hasRoundUsage = true;
             if (usage.InputTokens > 0)
             {
                 _cacheHitHistory.Enqueue(usage.CachedInputTokens * 100.0 / usage.InputTokens);
@@ -1839,9 +1841,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
                 }
                 Raise(nameof(CacheTrendText));
             }
+            Raise(nameof(HasContextPercent));
+            Raise(nameof(ContextPercentText));
+            Raise(nameof(ContextRingGeometry));
             Raise(nameof(TurnThroughputText));
-            _lastRoundOutputTokens = usage.OutputTokens;
-            _hasRoundUsage = true;
         }
         switch (usage.UsageIdentity)
         {
@@ -1849,6 +1852,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
                 _costMaintenanceRounds++;
                 _costMaintenanceInput += usage.InputTokens;
                 _costMaintenanceOutput += usage.OutputTokens;
+                break;
+            case "observed" when usage.Role == "evidence_review":
+                _costReviewRounds++;
+                _costReviewInput += usage.InputTokens;
+                _costReviewOutput += usage.OutputTokens;
                 break;
             case "observed":
                 _costObservedInput += usage.InputTokens;
@@ -2108,6 +2116,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         (_costMaintenanceRounds > 0
             ? $" · 维护压缩调用 {_costMaintenanceRounds} 轮（输入 {_costMaintenanceInput} · 输出 {_costMaintenanceOutput}）"
             : string.Empty) +
+        (_costReviewRounds > 0
+            ? $" · 证据复核 {_costReviewRounds} 轮（输入 {_costReviewInput} · 输出 {_costReviewOutput}）"
+            : string.Empty) +
         (_costCompactions > 0
             ? $" · 压缩 {_costCompactions} 次（输入 {_costCompactionInput} · 输出 {_costCompactionOutput}，服务端报告，未带实测身份）"
             : string.Empty);
@@ -2126,12 +2137,30 @@ public sealed partial class MainWindowViewModel : ObservableObject, IAsyncDispos
         _costMaintenanceRounds = 0;
         _costMaintenanceInput = 0;
         _costMaintenanceOutput = 0;
+        _costReviewRounds = 0;
+        _costReviewInput = 0;
+        _costReviewOutput = 0;
         _costCompactions = 0;
         _costCompactionInput = 0;
         _costCompactionOutput = 0;
         _costRenderRowsShed = 0;
         CostSummaryText = "成本账目：暂无模型调用。";
         _hasRoundUsage = false;
+        _lastRoundInputTokens = 0;
+        _lastRoundOutputTokens = 0;
+        _lastRoundCachedTokens = 0;
+        _cacheHitHistory.Clear();
+        _roundCompactions = 0;
+        _lastCompactionSummary = string.Empty;
+        Compactions.Clear();
+        _isCompactionExpanded = false;
+        RebuildVisibleCompactions();
+        Raise(nameof(IsCompactionExpanded));
+        Raise(nameof(HasCompactions));
+        Raise(nameof(CompactionTotalText));
+        Raise(nameof(CompactionVisibilityText));
+        Raise(nameof(CacheTrendText));
+        Raise(nameof(TurnThroughputText));
         Raise(nameof(ContextUsageText));
         Raise(nameof(IsContextNearLimit));
         Raise(nameof(HasContextPercent));

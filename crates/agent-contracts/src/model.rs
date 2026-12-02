@@ -934,6 +934,8 @@ pub struct PromptLayerCosts {
     pub task_anchor_tokens: u64,
     pub task_progress_tokens: u64,
     pub current_focus_tokens: u64,
+    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    pub current_state_tokens: u64,
     /// Selected working-set context. Restored protocol bodies are recorded
     /// separately (`restored_protocol_tokens`), so growth in one layer is
     /// not attributed to the other.
@@ -948,6 +950,10 @@ pub struct PromptLayerCosts {
     /// Bounded TOOL CATALOG index (names not on this round's schema surface).
     #[serde(default)]
     pub tool_catalog_index_tokens: u64,
+}
+
+fn is_zero_u64(value: &u64) -> bool {
+    *value == 0
 }
 
 impl PromptLayerCosts {
@@ -966,6 +972,9 @@ impl PromptLayerCosts {
             current_focus_tokens: self
                 .current_focus_tokens
                 .saturating_add(other.current_focus_tokens),
+            current_state_tokens: self
+                .current_state_tokens
+                .saturating_add(other.current_state_tokens),
             historical_context_tokens: self
                 .historical_context_tokens
                 .saturating_add(other.historical_context_tokens),
@@ -1332,6 +1341,7 @@ pub enum ModelCallRole {
     /// A bounded compaction/maintenance call (compressor, distiller) —
     /// possibly on the independent maintenance transport.
     Maintenance,
+    EvidenceReview,
 }
 
 /// Whether a model round is a usable completion or a transport/parser hole.
@@ -2193,6 +2203,7 @@ mod tests {
             task_anchor_tokens: 1,
             task_progress_tokens: 1,
             current_focus_tokens: 1,
+            current_state_tokens: 15,
             historical_context_tokens: 30,
             restored_protocol_tokens: 10,
             turn_frame_tokens: 1,
@@ -2200,6 +2211,7 @@ mod tests {
             tool_catalog_index_tokens: 0,
         };
         let wire = serde_json::to_value(current).unwrap();
+        assert_eq!(wire["current_state_tokens"], 15);
         assert_eq!(wire["restored_protocol_tokens"], 10);
         let back: PromptLayerCosts = serde_json::from_value(wire).unwrap();
         assert_eq!(back, current);

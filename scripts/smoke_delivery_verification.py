@@ -185,8 +185,10 @@ async def evidence_handoff(binary, root, *, change_source, reviewer_enabled=True
                        and "artifact://" in str(msg["content"]) for msg in messages)
             packet = json.loads(next(msg["content"] for msg in messages if msg["role"] == "user"))
             assert packet["reported_counts"]["executed"] == 1
+            assert packet["excerpt_partial"] is False
+            assert len(packet["excerpt"].encode("utf-8")) == packet["excerpt_bytes"] == packet["capture_bytes"]
             if padding:
-                assert packet["excerpt_omitted"] == "capture_size" and "excerpt" not in packet
+                assert "x" * padding in packet["excerpt"]
         elif round_no:
             model["mode"] = "after"
             assert task_marker in facts

@@ -571,9 +571,12 @@ fn verification_exit<'a>(
 
 fn verification_passed(output: &ToolOutput, evidence: &SuiteEvidence) -> bool {
     output.ok
-        && evidence
-            .reported_counts
-            .is_none_or(|counts| counts.executed > 0)
+        && evidence.confirms_execution(
+            output.metadata["recipe_id"].as_str().unwrap_or_default(),
+            output.metadata["recipe_revision"]
+                .as_str()
+                .unwrap_or_default(),
+        )
 }
 
 fn invalidates_source(
@@ -682,7 +685,11 @@ fn exact_reuse_of_source(
     (facts.validate().is_ok()
         && verification_passed(
             prior_output,
-            &SuiteEvidence::read(&recipe.recipe_id, &prior_output.model_content),
+            &SuiteEvidence::for_recipe(
+                &recipe.recipe_id,
+                &recipe.recipe_revision,
+                &prior_output.model_content,
+            ),
         )
         && facts.facts.verification_source_digest().is_some()
         && output.tool_name == "verify.run"
@@ -1110,7 +1117,11 @@ impl ReviewRows {
                         status: SourceState::Unconfirmed,
                     });
                 }
-                let runner_evidence = SuiteEvidence::read(&recipe.recipe_id, &output.model_content);
+                let runner_evidence = SuiteEvidence::for_recipe(
+                    &recipe.recipe_id,
+                    &recipe.recipe_revision,
+                    &output.model_content,
+                );
                 self.checks.insert(
                     recipe.recipe_id.clone(),
                     Check {

@@ -3827,6 +3827,7 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
             domain: None,
             state: agent_contracts::VerificationProgressState::Current,
             role: Default::default(),
+            condition: None,
             current_exact_pass: true,
         }],
     };
@@ -3861,6 +3862,7 @@ fn repeated_recipe_failure_is_bound_to_complete_captures_and_the_current_directi
                 domain: Some(domain.into()),
                 state: Failed,
                 role: Default::default(),
+                condition: None,
                 current_exact_pass: false,
             })
             .collect(),

@@ -2231,6 +2231,7 @@ mod tests {
                     task_anchor_tokens: 30,
                     task_progress_tokens: 40,
                     current_focus_tokens: 15,
+                    current_state_tokens: 0,
                     historical_context_tokens: 800,
                     restored_protocol_tokens: 120,
                     turn_frame_tokens: 50,

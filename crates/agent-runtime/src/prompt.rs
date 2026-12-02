@@ -597,7 +597,10 @@ impl PromptAssembler {
         // C3/R4: the volatile per-item state (currency, attention) renders
         // into the dynamic tail — after the reusable evidence — instead of
         // inside evidence headers.
-        if let Some(state) = render_working_set_state(&history.items, task_progress) {
+        if let Some(state) = render_working_set_state(
+            history.foreground.iter().chain(&history.items),
+            task_progress,
+        ) {
             current_state_frame.push(state);
         }
         let validation_evidence = task_progress.map(project_validation_evidence);
@@ -842,8 +845,11 @@ pub(crate) fn latest_reported_suite<'a>(
                 p.state == agent_contracts::ExecutionProcessState::Exited && !p.output_pending
             })
         {
-            let evidence =
-                agent_contracts::SuiteEvidence::read(&probe.recipe_id, &output.model_content);
+            let evidence = agent_contracts::SuiteEvidence::for_recipe(
+                &probe.recipe_id,
+                &probe.recipe_revision,
+                &output.model_content,
+            );
             if !evidence.reported_tests.is_empty() || !evidence.reported_summaries.is_empty() {
                 return Some((&output.call_id, evidence));
             }
@@ -2709,14 +2715,6 @@ pub(crate) fn prompt_layer_costs_from_input(
             .filter(|view| !view.is_empty())
             .map(|view| {
                 agent_contracts::tokens::approx_tokens(&render_task_progress(view)) as u64
-                    + assembled
-                        .current_state_frame
-                        .iter()
-                        .filter(|message| message.content.starts_with(VALIDATION_EVIDENCE_HEADER))
-                        .map(|message| {
-                            agent_contracts::tokens::approx_tokens(&message.content) as u64
-                        })
-                        .sum::<u64>()
                     + if view.validation_checks.is_empty() {
                         0
                     } else {
@@ -2725,6 +2723,11 @@ pub(crate) fn prompt_layer_costs_from_input(
                     }
             })
             .unwrap_or(0),
+        current_state_tokens: assembled
+            .current_state_frame
+            .iter()
+            .map(|message| agent_contracts::tokens::approx_tokens(&message.content) as u64)
+            .sum(),
         current_focus_tokens: focus
             .map(|focus| {
                 agent_contracts::tokens::approx_tokens(&render_current_focus(
@@ -4096,7 +4099,7 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
             .filter(|row| row.state == State::Failed)
             .count();
         format!(
-            "TASK VERIFICATION requested_covered={covered}/{requested} requested_failed={failed}. Use requested checks for their stated scope. Supplementary checks can inform your investigation.\n"
+            "TASK VERIFICATION requested_covered={covered}/{requested} requested_failed={failed}. Report each check within its observed scope.\n"
         )
     } else if view.criteria.is_empty() && view.has_deferred_recipe_scope() {
         "TASK VERIFICATION requested_covered=0/0 requested_failed=0.\n".to_owned()
@@ -4124,7 +4127,7 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
         .any(|row| row.role == RecipeVerificationRole::Conditional)
     {
         text.push_str(
-            "Conditional checks need an applicable condition from the current instruction.\n",
+            "Conditional checks follow the current instruction and prerequisite result.\n",
         );
     }
     if view
@@ -4152,6 +4155,7 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
         let purpose = row
             .purpose
             .as_deref()
+            .filter(|_| row.role == RecipeVerificationRole::Unbound)
             .map(|purpose| {
                 format!(
                     " {}",
@@ -4159,8 +4163,28 @@ fn render_task_verification(view: &agent_contracts::TaskVerificationView) -> Str
                 )
             })
             .unwrap_or_default();
+        let condition = row
+            .condition
+            .as_ref()
+            .map_or_else(String::new, |condition| {
+                let expected = if condition.on_pass { "pass" } else { "fail" };
+                let applies = match condition.applies {
+                    Some(true) => "met",
+                    Some(false) => "unmet",
+                    None => "unknown",
+                };
+                format!(
+                    " if {}={expected} condition={applies}",
+                    serde_json::json!(condition.prerequisite)
+                )
+            });
+        let build = if row.recipe_id == "cmake.ctest" {
+            " build=existing freshness=unconfirmed"
+        } else {
+            ""
+        };
         format!(
-            "Recipe {} @{} {} scope={}{role}{purpose}\n",
+            "Recipe {} @{} {} scope={}{role}{condition}{build}{purpose}\n",
             serde_json::json!(row.recipe_id),
             serde_json::json!(row.revision),
             result(row.state),
@@ -5271,7 +5295,8 @@ fn render_selected_item(
     user_texts: &HashMap<&str, String>,
 ) -> String {
     let path = render_selected_path(item);
-    let body = if omit_selected_file_body(item, visible_body_windows) {
+    let already_visible = omit_selected_file_body(item, visible_body_windows);
+    let body = if already_visible {
         String::new()
     } else if item.kind != ContextKind::Error
         && !item.partial_body
@@ -5306,8 +5331,22 @@ fn render_selected_item(
     // so a state flip cannot rewrite the evidence block's reusable bytes.
     // `semantic` stays: it only moves on a real terminal transition, which
     // is a legitimate evidence change.
+    let coverage = match (item.file_start_line, item.file_end_line) {
+        (Some(first), Some(last)) => format!(" | source_lines={first}-{last}"),
+        _ => String::new(),
+    };
+    let completeness = if item.partial_body {
+        format!(
+            " | partial_body=true | shown_bytes={} | reread for full source window",
+            body.len()
+        )
+    } else if already_visible {
+        " | body=already_visible_for_this_window".into()
+    } else {
+        String::new()
+    };
     format!(
-        "\n[{:?} | {:?} | id={}{path} | semantic={:?}]\n{body}\n",
+        "\n[{:?} | {:?} | id={}{path}{coverage}{completeness} | semantic={:?}]\n{body}\n",
         item.kind, item.scope, item.item_id, item.semantic
     )
 }
@@ -5315,13 +5354,12 @@ fn render_selected_item(
 /// C3/R4: the identity-referenced dynamic state segment for the selected
 /// working set — currency and attention per item, rendered in the dynamic
 /// tail (after the reusable evidence) instead of inside evidence headers.
-fn render_working_set_state(
-    items: &[MaterializedItem],
+fn render_working_set_state<'a>(
+    items: impl IntoIterator<Item = &'a MaterializedItem>,
     progress: Option<&TaskProgressView>,
 ) -> Option<ModelMessage> {
-    if items.is_empty() {
-        return None;
-    }
+    let mut items = items.into_iter().peekable();
+    items.peek()?;
     let mut state = String::from("WORKING SET STATE (identity-referenced; dynamic)\n");
     for item in items {
         let current = selected_file_currency(item, progress);
@@ -5390,14 +5428,24 @@ fn render_selected_path(item: &MaterializedItem) -> String {
     else {
         return String::new();
     };
+    let label = |text: &str| {
+        if text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"/._-:".contains(&b))
+        {
+            String::from(text)
+        } else {
+            serde_json::json!(text).to_string()
+        }
+    };
     match item
         .file_revision
         .as_deref()
         .map(str::trim)
         .filter(|revision| !revision.is_empty())
     {
-        Some(revision) => format!(" | path={path}@{revision}"),
-        None => format!(" | path={path}"),
+        Some(revision) => format!(" | path={}@{}", label(path), label(revision)),
+        None => format!(" | path={}", label(path)),
     }
 }
 
@@ -6333,6 +6381,7 @@ stale={stale_bytes:?}"
                         domain: None,
                         state: State::Current,
                         role: Default::default(),
+                        condition: None,
                         current_exact_pass: true,
                     },
                     RecipeVerificationView {
@@ -6342,6 +6391,7 @@ stale={stale_bytes:?}"
                         domain: None,
                         state: State::Failed,
                         role: Default::default(),
+                        condition: None,
                         current_exact_pass: false,
                     },
                 ],

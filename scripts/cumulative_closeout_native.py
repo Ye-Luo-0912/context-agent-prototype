@@ -83,8 +83,12 @@ async def exercise(binary, output, input_limit, *, observe_wire=True, impossible
         receipt_messages.append([msg["content"] for msg in request["messages"]
                                  if msg.get("role") == "user" and isinstance(msg.get("content"), str)
                                  and msg["content"].startswith("CURRENT VERIFIED RECEIPT (")])
+        calls = [call["id"] for msg in request["messages"] for call in msg.get("tool_calls", [])]
+        results = [msg["tool_call_id"] for msg in request["messages"] if msg["role"] == "tool"]
+        assert calls == results, "closeout must retain complete protocol exchanges"
         messages_seen.append({
             "preserves_goal": USER_MARKER in text,
+            "retained_tool_results": len(results),
             "advertised_tools": sorted(t["function"]["name"] for t in request["tools"]),
         })
 
@@ -204,6 +208,14 @@ async def run(args):
     previous_minimum = max(i * USAGE + cost for i, cost in enumerate(calibration["reservations"][:work_decisions]))
     limit = max(previous_minimum + 768, used_before_close + original_close - 3000)
     assert limit + 700 < used_before_close + original_close, calibration["reservations"]
+    # The packet still fits even though a second packet of this size would
+    # not. Physical forward slots and the remaining input budget are distinct.
+    current = calibration if binary == legacy else await exercise(binary, root / "current-open", 2_000_000)
+    fit_limit = max(i * USAGE + size for i, size in enumerate(current["reservations"])) + 2048
+    fits = await exercise(binary, root / "fits", fit_limit)
+    assert fits["delivery"] == "delivered" and fits["answer"] == ANSWER and not fits["repacks"], fits
+    assert fits["forwards"] == work_decisions + 1 and not fits["rejections"], fits
+    assert fits["messages"][-1]["retained_tool_results"] == work_decisions, fits
     baseline = await exercise(legacy, root / "without-wire-contract", limit, observe_wire=False)
     result = await exercise(binary, root / "bounded", limit)
     refused = await exercise(binary, root / "unfit", 5000, impossible=True)
@@ -217,7 +229,7 @@ async def run(args):
     for label, changed, submitted in (("stale", True, True), ("current", False, True), ("plain", True, False)):
         final_source[label] = await check_final_source_basis(
             binary, root / f"final-{label}", change_source=changed, submit_answer=submitted)
-    write_json(root / "summary.json", {"baseline": baseline, "candidate": result, "cannot_fit": refused,
+    write_json(root / "summary.json", {"baseline": baseline, "fits": fits, "candidate": result, "cannot_fit": refused,
                                        "final_source": final_source})
     print(f"Final delivered with {result['forwards']} local forwards and zero relay input refusals", flush=True)
 

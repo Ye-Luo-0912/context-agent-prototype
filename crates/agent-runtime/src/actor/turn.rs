@@ -3932,7 +3932,9 @@ impl RuntimeActor {
             return Ok(());
         }
         let role = match cleanup_kind {
-            Some(OpKind::Model) => agent_contracts::ModelCallRole::Main,
+            Some(OpKind::Model) => {
+                self.model_call_role(operation_id.expect("model has an identity"))
+            }
             Some(OpKind::Maintenance) => agent_contracts::ModelCallRole::Maintenance,
             _ => return Ok(()),
         };
@@ -4099,7 +4101,7 @@ impl RuntimeActor {
         if let Err(error) = self
             .record_model_usage(
                 operation_id,
-                agent_contracts::ModelCallRole::Main,
+                self.model_call_role(operation_id),
                 usage,
                 true,
             )

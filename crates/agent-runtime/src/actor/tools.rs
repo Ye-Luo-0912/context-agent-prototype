@@ -1439,8 +1439,13 @@ impl RuntimeActor {
             let pending = self.state.materialization.take();
             match pending {
                 Some(pending) => {
-                    self.continue_model_operation_after_materialize(pending.plan, result, op_tx)
-                        .await;
+                    self.continue_model_operation_after_materialize(
+                        pending.plan,
+                        pending.foreground_budget,
+                        result,
+                        op_tx,
+                    )
+                    .await;
                 }
                 None => {
                     // The parked plan is gone (cancelled or superseded
@@ -1521,6 +1526,9 @@ impl RuntimeActor {
                     }
                     return;
                 }
+                if !structurally_empty {
+                    self.settle_packed_evidence_review(completion.operation.operation_id);
+                }
                 if let Some(ack) = context_ack
                     && let Err(error) = self.core.acknowledge_context_consumption(ack).await
                 {
@@ -1570,6 +1578,29 @@ impl RuntimeActor {
                     turn.execution.settle_output_limit_recovery();
                 }
                 self.sync_model_output_recovery();
+                let suite_reply = self.state.turn.as_ref().is_some_and(|turn| {
+                    turn.model_finalization
+                        == Some(crate::surface::TextOnlyFinalizationReason::SuiteObservationReply)
+                });
+                let tool_calls = if suite_reply && !tool_calls.is_empty() {
+                    if content.trim().is_empty() {
+                        self.emit_input_consumed().await;
+                        let _ = self
+                            .core
+                            .emit_warning(
+                                "The test observation reply contained tool calls and no answer."
+                                    .into(),
+                            )
+                            .await;
+                        self.settle_failed_turn(RuntimeFailureClass::Model, false)
+                            .await;
+                        self.drain_queued_user_input(op_tx).await;
+                        return;
+                    }
+                    Vec::new()
+                } else {
+                    tool_calls
+                };
                 let completion_finalization = {
                     let readiness =
                         self.completion_readiness(CompletionIntent::ModelProposal, None);

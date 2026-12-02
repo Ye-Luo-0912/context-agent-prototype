@@ -41,6 +41,9 @@ pub(crate) enum TextOnlyFinalizationReason {
     /// Repeated calls against a Core-confirmed exhausted grant are closed
     /// with an ordinary answer. Task completion remains operator-owned.
     AuthorityGrantExhausted,
+    /// The requested test run produced a complete observation. Reply on
+    /// that evidence while the task's durable acceptance stays separate.
+    SuiteObservationReply,
 }
 
 /// Mutable only while one round is being prepared. It is consumed into the
@@ -553,6 +556,13 @@ impl RoundSurfacePlan {
         );
     }
 
+    pub(crate) fn force_suite_observation_reply(&mut self) {
+        self.force_text_finalization(
+            TextOnlyFinalizationReason::SuiteObservationReply,
+            ToolSurfaceOmissionReason::SuiteObservationReply,
+        );
+    }
+
     fn force_text_finalization(
         &mut self,
         reason: TextOnlyFinalizationReason,
@@ -751,6 +761,7 @@ impl RoundSurfacePlan {
                     ToolSurfaceOmissionReason::CompletionFinalization
                         | ToolSurfaceOmissionReason::DecisionBudgetFinalization
                         | ToolSurfaceOmissionReason::AuthorityExhaustedFinalization
+                        | ToolSurfaceOmissionReason::SuiteObservationReply
                         | ToolSurfaceOmissionReason::CompletionAuthorityUnavailable
                 )
             };

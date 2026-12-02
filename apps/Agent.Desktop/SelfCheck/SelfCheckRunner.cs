@@ -129,18 +129,27 @@ internal static class SelfCheckRunner
         var hidden = !chipVm.HasContextPercent;
         chipVm.ApplyModelIdentity("m", 1000);
         chipVm.ApplyModelUsageForTests(520, 10, 0);
+        var trend = chipVm.CacheTrendText;
+        chipVm.ApplyModelUsageForTests(10, 5, 0, "maintenance");
+        chipVm.ApplyModelUsageForTests(3, 1, 0, "evidence_review");
         var chipText = chipVm.ContextPercentText;
         var chipGeom = chipVm.ContextRingGeometry;
         var shown = chipVm.HasContextPercent;
+        var usageReported = !chipVm.ContextUsageText.Contains("未报告", StringComparison.Ordinal);
+        var mainTrend = chipVm.CacheTrendText;
+        chipVm.ApplyCompactionRowForTests("rolling_fold", 3, 100, 20, "observed", null);
+        await chipVm.DisconnectAsync().ConfigureAwait(false);
+        var cleared = !chipVm.HasContextPercent && !chipVm.HasCompactions && chipVm.VisibleCompactions.Count == 0
+            && !chipVm.CacheTrendText.Contains("最近", StringComparison.Ordinal);
         ReleaseViewModel(chipVm);
         report.Expect(
             "上下文chip-环形与百分比",
             hidden && shown
             && chipText == "上下文已用 52%"
             && chipGeom is Avalonia.Media.PathGeometry { Figures.Count: 1 }
-            && !chipVm.ContextUsageText.Contains("未报告", StringComparison.Ordinal),
-            "无计量时隐藏；有计量时给「上下文已用 N%」且环形实线按百分比",
-            $"隐藏={hidden}，文案=\"{chipText}\"，几何={chipGeom.GetType().Name}");
+            && usageReported && trend == mainTrend && cleared,
+            "主模型计量驱动圆环和缓存趋势，断开后清理压缩与用量",
+            $"隐藏={hidden}，文案=\"{chipText}\"，几何={chipGeom.GetType().Name}，断开后清理={cleared}");
 
         // 维护车道：契约没有显式布尔，用超时配置做代理判断并如实标注。
         var laneVm = new MainWindowViewModel(new QueuedUiDispatcher());

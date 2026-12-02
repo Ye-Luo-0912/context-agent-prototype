@@ -2431,6 +2431,8 @@ pub enum ToolSurfaceOmissionReason {
     DecisionBudgetFinalization,
     /// Repeated calls need a standing grant that Core says is exhausted.
     AuthorityExhaustedFinalization,
+    /// Reply to an explicit request to report an already observed test run.
+    SuiteObservationReply,
 }
 
 impl ToolSurfaceOmissionReason {
@@ -2444,6 +2446,7 @@ impl ToolSurfaceOmissionReason {
             Self::CompletionFinalization => "completion repair finalization",
             Self::DecisionBudgetFinalization => "decision budget finalization",
             Self::AuthorityExhaustedFinalization => "exhausted grant finalization",
+            Self::SuiteObservationReply => "test run observation reply",
         }
     }
 }

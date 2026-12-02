@@ -3841,7 +3841,8 @@ impl ContextEngine for SimpleContextEngine {
             required_misses.clone(),
         );
         let foreground_budget =
-            materializer::required_preview_budget(&required_preview, query.budget_tokens);
+            materializer::required_preview_budget(&required_preview, query.budget_tokens)
+                .min(query.foreground_budget_tokens());
         let state = self.state.lock().await;
         let foreground_plan =
             materializer::plan_foreground(&state, &query, &required_preview.items, &resolution);
@@ -3898,7 +3899,7 @@ impl ContextEngine for SimpleContextEngine {
             required_misses,
         );
         materializer::remove_duplicate_foreground(&mut materialized);
-        materialized.validate_materialization()?;
+        materialized.validate_materialization_for_budget(foreground_budget)?;
         state.pending_materialization = Some(PendingMaterialization {
             id: materialization_id,
             item_ids: materialized.items.iter().map(|item| item.item_id).collect(),

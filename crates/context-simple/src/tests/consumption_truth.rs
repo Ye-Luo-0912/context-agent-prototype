@@ -194,7 +194,7 @@ async fn clipped_foreground_is_an_explicit_partial_body() {
         let mut body = crate::item::make_item(
             &state,
             &engine.config,
-            "x".repeat(20_000),
+            "x".repeat(12_000),
             agent_contracts::ContextKind::ToolObservation,
             agent_contracts::ContextScope::Session,
             agent_contracts::ContextRetention::Working,
@@ -208,7 +208,7 @@ async fn clipped_foreground_is_an_explicit_partial_body() {
     let materialized = engine
         .materialize(ContextQuery {
             current_input: "Append to src/scratch.md".into(),
-            budget_tokens: 10_000,
+            budget_tokens: 1024,
             hints: ContextHints {
                 foreground_resources: vec![ResourceKey {
                     path: "src/scratch.md".into(),
@@ -226,7 +226,7 @@ async fn clipped_foreground_is_an_explicit_partial_body() {
         "a clipped foreground body must be marked partial"
     );
     assert!(
-        body.content.len() < 20_000,
+        body.content.len() == 4096,
         "the projected body is a prefix, not the full revision"
     );
     assert_eq!(

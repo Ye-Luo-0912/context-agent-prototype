@@ -1,7 +1,7 @@
 use agent_contracts::{
     ContextConsumptionAck, ContextEngine, ContextHints, ContextIngress, ContextKind, ContextQuery,
-    ContextRetention, ContextScope, MAX_FOREGROUND_RESOURCES, MAX_FOREGROUND_TOKENS, OperationId,
-    ResourceKey, ToolOutput, TurnId, tokens,
+    ContextRetention, ContextScope, MAX_FOREGROUND_RESOURCES, OperationId, ResourceKey, ToolOutput,
+    TurnId, tokens,
 };
 use std::sync::Arc;
 use tokio::sync::Notify;
@@ -658,45 +658,64 @@ async fn foreground_caps_at_two_resources() {
 }
 
 #[tokio::test]
-async fn foreground_clips_to_token_budget() {
+async fn foreground_uses_the_spare_query_budget_for_unequal_files_in_either_order() {
     let engine = SimpleContextEngine::new(SimpleContextConfig::default());
-    open_focus(&engine, "append notes").await;
-    {
-        let mut state = engine.state.lock().await;
-        let mut body = crate::item::make_item(
-            &state,
-            &engine.config,
-            "x".repeat(20_000),
-            ContextKind::ToolObservation,
-            ContextScope::Session,
-            ContextRetention::Working,
-            0.5,
-            Some("tool:fs.read".into()),
-        );
-        body.scope_id = None;
-        body.file_path = Some("src/scratch.md".into());
-        state.items.push(body);
+    open_focus(&engine, "inspect both files").await;
+    let large = format!("{}END_OF_FILE", "0123456789".repeat(1200));
+    let small = "s".repeat(200);
+    let files = [("a.rs", large.as_str()), ("b.rs", small.as_str())];
+    for (path, body) in files {
+        engine
+            .ingest(ContextIngress::ToolObservation {
+                output: fs_read_window(path, path, body, "v1", Some((1, 1))),
+                scope_id: None,
+                facts: None,
+            })
+            .await
+            .unwrap();
     }
-    let materialized = engine
-        .materialize(ContextQuery {
-            current_input: "Append to src/scratch.md".into(),
-            budget_tokens: 10_000,
-            hints: ContextHints {
-                checked_files: vec!["src/scratch.md@r".into()],
-                foreground_resources: vec![ResourceKey {
-                    path: "src/scratch.md".into(),
-                    revision: None,
-                }],
-                ..ContextHints::default()
-            },
-        })
-        .await
-        .unwrap();
-    assert_eq!(materialized.foreground.len(), 1);
-    assert!(
-        tokens::approx_tokens(&materialized.foreground[0].content) <= MAX_FOREGROUND_TOKENS,
-        "foreground total must stay within the request cap"
-    );
+    let large_tokens = tokens::approx_tokens(&large);
+    let total = large_tokens + tokens::approx_tokens(&small);
+    for reversed in [false, true] {
+        for (budget_tokens, short_by) in [(total + 100, 0), (total, 0), (total - 1, 1)] {
+            let mut foreground_resources: Vec<_> = files
+                .iter()
+                .map(|(path, _)| ResourceKey {
+                    path: (*path).into(),
+                    revision: Some("v1".into()),
+                })
+                .collect();
+            if reversed {
+                foreground_resources.reverse();
+            }
+            let frame = engine
+                .materialize(ContextQuery {
+                    current_input: "inspect both files".into(),
+                    budget_tokens,
+                    hints: ContextHints {
+                        foreground_resources: foreground_resources.clone(),
+                        ..Default::default()
+                    },
+                })
+                .await
+                .unwrap();
+            assert_eq!(frame.foreground.len(), 2);
+            for (item, key) in frame.foreground.iter().zip(foreground_resources) {
+                assert_eq!(item.file_path.as_ref(), Some(&key.path));
+                if key.path == "b.rs" {
+                    assert_eq!(item.content, small);
+                    assert!(!item.partial_body);
+                } else {
+                    assert_eq!(item.partial_body, short_by != 0);
+                    assert_eq!(
+                        item.content,
+                        &large[..large.len().min((large_tokens - short_by) * 4)]
+                    );
+                }
+            }
+            assert!(frame.approx_tokens <= budget_tokens);
+        }
+    }
 }
 
 #[tokio::test]

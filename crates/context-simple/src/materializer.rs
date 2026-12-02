@@ -8,8 +8,8 @@ use agent_contracts::{
     ContextItem, ContextItemId, ContextMapView, ContextMaterializationIdentity,
     ContextMaterializationMiss, ContextMaterializationMissReason, ContextMaterializationMisses,
     ContextQuery, ContextRetention, ContextScope, ContextSelection, MAX_FOREGROUND_RESOURCES,
-    MAX_FOREGROUND_TOKENS, MaterializedContext, MaterializedItem, ScopeId, ScopeKind, ScopeState,
-    ScoreBreakdown, TaskId, checked_files_cover_path, normalize_resource_path,
+    MaterializedContext, MaterializedItem, ScopeId, ScopeKind, ScopeState, ScoreBreakdown, TaskId,
+    checked_files_cover_path, normalize_resource_path,
 };
 
 use crate::diagnostics;
@@ -1074,13 +1074,10 @@ pub(crate) async fn realize_foreground(
     dir: &Path,
     budget_tokens: usize,
 ) -> (Vec<MaterializedItem>, ContextMaterializationMisses) {
-    let budget_tokens = budget_tokens.min(MAX_FOREGROUND_TOKENS);
-    let mut out = Vec::new();
-    let mut used = 0usize;
+    let mut bodies = Vec::with_capacity(plan.items.len());
     let mut misses = plan.misses;
-    let planned = plan.items.len();
-    for (index, source) in plan.items.into_iter().enumerate() {
-        if out.len() >= MAX_FOREGROUND_RESOURCES || used >= budget_tokens {
+    for source in plan.items {
+        if budget_tokens == 0 {
             let identity = match source {
                 ForegroundPlanItem::Ready { identity, .. }
                 | ForegroundPlanItem::Store { identity, .. } => identity,
@@ -1089,7 +1086,7 @@ pub(crate) async fn realize_foreground(
                 identity,
                 ContextMaterializationMissReason::BudgetExcluded,
             ));
-            break;
+            continue;
         }
         let (item, identity) = match source {
             ForegroundPlanItem::Ready { item, identity } => (*item, identity),
@@ -1116,11 +1113,26 @@ pub(crate) async fn realize_foreground(
             ));
             continue;
         }
-        // A pair gets bounded shares jointly: the first large file cannot
-        // consume the entire foreground budget and hide its consumer/schema.
-        // Clipping remains explicit partial coverage, never a full-file proof.
-        let remaining = budget_tokens.saturating_sub(used) / planned.saturating_sub(index).max(1);
-        let (content, clipped) = clip_to_token_budget(&item.content, remaining);
+        let cost = approx_tokens(&item.content);
+        bodies.push((item, identity, cost));
+    }
+
+    // Reserve space for the actual companion. If both bodies fit, both
+    // remain whole. Under pressure a short companion leaves its spare
+    // share to the larger file; two oversized files still get a share each.
+    let count = bodies.len();
+    let mut later_cost: usize = bodies.iter().map(|(_, _, cost)| cost).sum();
+    let mut remaining = budget_tokens;
+    let mut out = Vec::with_capacity(count);
+    for (index, (item, identity, cost)) in bodies.into_iter().enumerate() {
+        later_cost -= cost;
+        let share = (remaining / (count - index)).max(remaining.saturating_sub(later_cost));
+        let clipped = cost > share;
+        let mut content = item.content;
+        let partial_body = clipped || crate::item::content_was_clipped(&content);
+        if clipped {
+            content.truncate(agent_contracts::tokens::prefix_within_tokens(&content, share).len());
+        }
         if content.is_empty() {
             misses.push(context_miss(
                 identity,
@@ -1128,7 +1140,11 @@ pub(crate) async fn realize_foreground(
             ));
             continue;
         }
-        used = used.saturating_add(approx_tokens(&content));
+        remaining -= if clipped {
+            approx_tokens(&content)
+        } else {
+            cost
+        };
         out.push(MaterializedItem {
             item_id: item.id,
             kind: item.kind,
@@ -1147,7 +1163,7 @@ pub(crate) async fn realize_foreground(
             // ingest: either way it keeps its identity for display but must
             // never be treated as the full revision by required claims or
             // downstream ledgers (RANGE-PARTIAL).
-            partial_body: clipped || crate::item::content_was_clipped(&item.content),
+            partial_body,
         });
     }
     (out, misses)
@@ -2154,29 +2170,4 @@ fn remove_external_descriptor(materialized: &mut MaterializedContext, item_id: C
             .cloned()
             .collect(),
     );
-}
-
-/// Clip `text` to a token budget, returning the prefix plus whether any
-/// content was cut. A cut body is a partial projection; callers must mark
-/// it so it cannot stand in for the full revision.
-fn clip_to_token_budget(text: &str, max_tokens: usize) -> (String, bool) {
-    if max_tokens == 0 {
-        return (String::new(), true);
-    }
-    if approx_tokens(text) <= max_tokens {
-        return (text.to_string(), false);
-    }
-    let chars: Vec<char> = text.chars().collect();
-    let mut lo = 0usize;
-    let mut hi = chars.len();
-    while lo < hi {
-        let mid = (lo + hi).div_ceil(2);
-        let prefix: String = chars[..mid].iter().collect();
-        if approx_tokens(&prefix) <= max_tokens {
-            lo = mid;
-        } else {
-            hi = mid - 1;
-        }
-    }
-    (chars[..lo].iter().collect(), true)
 }

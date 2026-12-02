@@ -108,24 +108,108 @@ fn directive_roles<'a>(
     probes: &'a [VerificationProbe],
 ) -> BTreeMap<&'a str, RecipeVerificationRole> {
     let mut mentions = BTreeMap::<&str, Mentions>::new();
-    let mut start = 0;
-    for (end, c) in directive.char_indices().chain([(directive.len(), '\n')]) {
-        if !matches!(c, '\n' | ';' | '；' | '。' | '！' | '?' | '？' | '!')
-            && !(c == '.'
-                && directive[end + 1..]
-                    .chars()
-                    .next()
-                    .is_none_or(char::is_whitespace))
-        {
-            continue;
-        }
-        observe_statement(&directive[start..end], probes, &mut mentions);
-        start = end + c.len_utf8();
+    for statement in directive_statements(directive) {
+        observe_statement(statement, probes, &mut mentions);
     }
     mentions
         .into_iter()
         .map(|(id, found)| (id, found.role()))
         .collect()
+}
+
+fn directive_statements(directive: &str) -> impl Iterator<Item = &str> {
+    let mut start = 0;
+    directive
+        .char_indices()
+        .chain([(directive.len(), '\n')])
+        .filter_map(move |(end, c)| {
+            if !matches!(c, '\n' | ';' | '；' | '。' | '！' | '?' | '？' | '!')
+                && !(c == '.'
+                    && directive[end + 1..]
+                        .chars()
+                        .next()
+                        .is_none_or(char::is_whitespace))
+            {
+                return None;
+            }
+            let statement = directive[start..end].trim();
+            start = end + c.len_utf8();
+            (!statement.is_empty()).then_some(statement)
+        })
+}
+
+pub(super) fn outcome_conditions<'a>(
+    directive: &str,
+    probes: &'a [VerificationProbe],
+) -> BTreeMap<&'a str, Option<(&'a str, bool)>> {
+    let single_run = |text: &str| match statement_roles(text.trim(), probes) {
+        Some((ids, Mention::Run)) if ids.len() == 1 => Some(ids[0]),
+        _ => None,
+    };
+    let mut conditions = BTreeMap::new();
+    let mut previous = None;
+    for statement in directive_statements(directive) {
+        let start_positions = std::iter::once((0, 0)).chain(
+            statement
+                .match_indices([',', '，'])
+                .map(|(pos, c)| (pos, pos + c.len())),
+        );
+        let guard = start_positions.into_iter().find_map(|(end, start)| {
+            let text = statement[start..].trim_start();
+            for (prefixes, on_pass) in [
+                (
+                    &[
+                        "通过后",
+                        "成功后",
+                        "如果通过，",
+                        "如果通过,",
+                        "if it passes,",
+                        "if it succeeds,",
+                    ][..],
+                    true,
+                ),
+                (
+                    &["失败后", "如果失败，", "如果失败,", "if it fails,"][..],
+                    false,
+                ),
+            ] {
+                if let Some(actions) = strip_any(text, prefixes) {
+                    return Some((
+                        end,
+                        actions.trim_start_matches([',', '，']).trim_start(),
+                        on_pass,
+                    ));
+                }
+            }
+            None
+        });
+        if let Some((end, actions, on_pass)) = guard {
+            let prerequisite = if end == 0 {
+                previous
+            } else {
+                single_run(&statement[..end])
+            };
+            if let Some(id) = prerequisite
+                && let Some((ids, Mention::Run)) = statement_roles(actions, probes)
+            {
+                for dependent in ids.into_iter().filter(|dependent| *dependent != id) {
+                    let condition = Some((id, on_pass));
+                    conditions
+                        .entry(dependent)
+                        .and_modify(|existing| {
+                            if *existing != condition {
+                                *existing = None;
+                            }
+                        })
+                        .or_insert(condition);
+                }
+            }
+            previous = None;
+        } else {
+            previous = single_run(statement);
+        }
+    }
+    conditions
 }
 
 const GUARD_PREFIX: &[&str] = &[
@@ -545,6 +629,40 @@ mod tests {
             roles.values().all(|role| *role == Conditional),
             "{directive}: {roles:?}"
         );
+    }
+
+    #[test]
+    fn binds_only_a_single_observed_prerequisite_for_outcome_conditions() {
+        let probes = catalog();
+        for (directive, on_pass) in [
+            (
+                "先运行 release.acceptance，通过后再运行 project.smoke。",
+                true,
+            ),
+            (
+                "运行 release.acceptance。如果失败，运行 project.smoke。",
+                false,
+            ),
+            (
+                "Run release.acceptance, if it passes, run project.smoke.",
+                true,
+            ),
+        ] {
+            assert_eq!(
+                outcome_conditions(directive, &probes).get("project.smoke"),
+                Some(&Some(("release.acceptance", on_pass))),
+                "{directive}",
+            );
+        }
+        for directive in [
+            "Run release.acceptance and project.smoke. If it passes, run rust.integration:observations.",
+            "Run release.acceptance. If needed, run project.smoke.",
+        ] {
+            assert!(
+                outcome_conditions(directive, &probes).is_empty(),
+                "{directive}"
+            );
+        }
     }
 
     #[test]

@@ -2107,7 +2107,12 @@ public sealed partial class MainWindowViewModel
         var retryNote = usage.Retries > 0
             ? $" · 含 {usage.Retries} 次重试（失败尝试通常无用量，数值为下界）"
             : string.Empty;
-        var laneNote = usage.Role == "maintenance" ? "维护压缩调用" : "主调用";
+        var laneNote = usage.Role switch
+        {
+            "maintenance" => "维护压缩调用",
+            "evidence_review" => "证据复核",
+            _ => "主调用"
+        };
         switch (usage.UsageIdentity)
         {
             case "observed" when usage.Role == "maintenance":
