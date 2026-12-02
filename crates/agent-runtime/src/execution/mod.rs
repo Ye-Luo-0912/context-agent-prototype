@@ -48,7 +48,9 @@
 pub mod body_cache;
 mod classify;
 mod freshness;
-pub(crate) use freshness::{ResourceRevisionChecks, check_resource_revisions_until};
+pub(crate) use freshness::{
+    ResourceRevisionChecks, check_resource_revisions_until, revision_checks,
+};
 mod instances;
 pub mod task_notes;
 pub use instances::{NativeRuntimeHistory, NativeRuntimeInstance, ValidationDispatchContext};

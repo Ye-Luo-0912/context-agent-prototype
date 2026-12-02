@@ -367,7 +367,11 @@ async fn pending_advisory_check_keeps_completed_execution_revalidation() {
         ));
     }
     let deadline = Instant::now() + Duration::from_millis(250);
-    let RevalidatedResources { execution, bodies } = revalidate_round(
+    let RevalidatedResources {
+        execution,
+        bodies,
+        file_queries_timed_out,
+    } = revalidate_round(
         state,
         &oracle,
         "continue",
@@ -377,6 +381,7 @@ async fn pending_advisory_check_keeps_completed_execution_revalidation() {
     )
     .await
     .unwrap();
+    assert!(!file_queries_timed_out);
     assert_eq!(bodies, [(window, "original".into())]);
     assert_eq!(
         oracle.calls.into_inner().unwrap(),
@@ -389,6 +394,128 @@ async fn pending_advisory_check_keeps_completed_execution_revalidation() {
     let views = execution.task_notes.views(0);
     assert_eq!(views[0].validity, TaskNoteValidity::NeedsRevalidation);
     assert_eq!(views[1].validity, TaskNoteValidity::SourcesUnchanged);
+}
+
+#[tokio::test]
+async fn blocked_file_lookup_preserves_completed_checks_and_matching_sealed_body() {
+    let dir = tempfile::tempdir().unwrap();
+    let oracle = CountingOracle {
+        workspace: agent_workspace::Workspace::open(dir.path()).await.unwrap(),
+        calls: Mutex::new(Vec::new()),
+        blocked_path: Some("blocked.txt"),
+    };
+    let run_id = RunId::new();
+    let task_id = TaskId::new();
+    let body = "previously verified text";
+    let original = ContentDigest::sha256_bytes(body.as_bytes()).to_string();
+    let edited = "externally edited text";
+    let edited_digest = ContentDigest::sha256_bytes(edited.as_bytes()).to_string();
+    let mut state = ExecutionState::default();
+    let paths = ["blocked.txt", "ready.txt", "changed.txt", "missing.txt"];
+    for path in paths {
+        std::fs::write(dir.path().join(path), body).unwrap();
+        install_carried_artifact(&mut state, &oracle.workspace, run_id, path, body).await;
+        state.checked_files.last_mut().unwrap().freshness = ResourceFreshness::NeedsRevalidation;
+        state.task_notes.install(note(
+            task_id,
+            path.trim_end_matches(".txt"),
+            vec![ResourceKey {
+                path: path.into(),
+                revision: Some(original.clone()),
+            }],
+        ));
+    }
+    let ready_window = state.carried_reads[1].window.clone();
+    std::fs::write(dir.path().join("changed.txt"), edited).unwrap();
+    std::fs::remove_file(dir.path().join("missing.txt")).unwrap();
+
+    let relevant = paths.map(str::to_owned);
+    let RevalidatedResources {
+        execution,
+        bodies,
+        file_queries_timed_out,
+    } = revalidate_round(
+        state,
+        &oracle,
+        "Review blocked.txt, ready.txt, changed.txt and missing.txt",
+        &[],
+        Instant::now() + Duration::from_secs(1),
+        Some((&oracle.workspace, &relevant)),
+    )
+    .await
+    .expect("one timed-out path must not discard completed checks");
+
+    assert!(file_queries_timed_out);
+    for (path, freshness, digest) in [
+        (
+            "blocked.txt",
+            ResourceFreshness::NeedsRevalidation,
+            &original,
+        ),
+        ("ready.txt", ResourceFreshness::Fresh, &original),
+        ("changed.txt", ResourceFreshness::Fresh, &edited_digest),
+        ("missing.txt", ResourceFreshness::Missing, &original),
+    ] {
+        let fact = execution.fact_for(path).unwrap();
+        assert_eq!(fact.freshness, freshness, "{path}");
+        assert_eq!(&fact.digest, digest, "{path}");
+    }
+    assert_eq!(bodies, [(ready_window, body.into())]);
+    let views = execution.task_notes.views(0);
+    for (id, validity) in [
+        ("blocked", TaskNoteValidity::NeedsRevalidation),
+        ("ready", TaskNoteValidity::SourcesUnchanged),
+        ("changed", TaskNoteValidity::SourceChanged),
+        ("missing", TaskNoteValidity::SourceMissing),
+    ] {
+        let view = views.iter().find(|view| view.note.id == id).unwrap();
+        assert_eq!(view.validity, validity, "{id}");
+    }
+    let mut calls = oracle.calls.into_inner().unwrap();
+    calls.sort_unstable();
+    assert_eq!(
+        calls,
+        ["blocked.txt", "changed.txt", "missing.txt", "ready.txt"]
+    );
+}
+
+#[tokio::test]
+async fn expired_file_check_budget_leaves_facts_pending_without_dispatch() {
+    let dir = tempfile::tempdir().unwrap();
+    let oracle = CountingOracle {
+        workspace: agent_workspace::Workspace::open(dir.path()).await.unwrap(),
+        calls: Mutex::new(Vec::new()),
+        blocked_path: None,
+    };
+    let path = "ready.txt";
+    std::fs::write(dir.path().join(path), b"edited").unwrap();
+    let original = ContentDigest::sha256_bytes(b"original").to_string();
+    let mut state = ExecutionState::default();
+    state.checked_files.push(ResourceFact {
+        path: path.into(),
+        digest: original.clone(),
+        freshness: ResourceFreshness::NeedsRevalidation,
+        turn: 1,
+        provenance: ResourceProvenance::Read,
+        kind: ResourceFactKind::FileBody,
+    });
+
+    let result = revalidate_round(
+        state,
+        &oracle,
+        "Continue reviewing ready.txt",
+        &[],
+        Instant::now() - Duration::from_millis(1),
+        None,
+    )
+    .await
+    .unwrap();
+    assert!(result.file_queries_timed_out);
+    assert!(result.bodies.is_empty());
+    let fact = result.execution.fact_for(path).unwrap();
+    assert_eq!(fact.freshness, ResourceFreshness::NeedsRevalidation);
+    assert_eq!(fact.digest, original);
+    assert!(oracle.calls.into_inner().unwrap().is_empty());
 }
 
 #[tokio::test]

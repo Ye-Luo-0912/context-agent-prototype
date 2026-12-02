@@ -42,7 +42,7 @@ pub(crate) async fn check_resource_revisions_until(
     completed
 }
 
-fn revision_checks(
+pub(crate) fn revision_checks(
     oracle: &dyn ResourceVersionOracle,
     paths: Vec<String>,
 ) -> impl futures_util::Stream<Item = (String, AgentResult<Option<String>>)> + '_ {
@@ -714,6 +714,17 @@ impl ExecutionState {
         query: &str,
         priority_body_identities: &[String],
     ) -> ResourceRevisionChecks {
+        let (pending, paths) = self.plan_file_revalidation(query, priority_body_identities);
+        let checks = check_resource_revisions(oracle, paths).await;
+        self.apply_file_revalidation(pending, &checks);
+        checks
+    }
+
+    pub(crate) fn plan_file_revalidation(
+        &self,
+        query: &str,
+        priority_body_identities: &[String],
+    ) -> (Vec<usize>, Vec<String>) {
         let mut pending: Vec<usize> = self
             .checked_files
             .iter()
@@ -749,8 +760,16 @@ impl ExecutionState {
             .iter()
             .map(|&index| self.checked_files[index].path.clone())
             .collect();
-        let checks = check_resource_revisions(oracle, paths).await;
-        // Apply in the original priority order after independent reads.
+        (pending, paths)
+    }
+
+    pub(crate) fn apply_file_revalidation(
+        &mut self,
+        pending: Vec<usize>,
+        checks: &ResourceRevisionChecks,
+    ) {
+        // Apply completed lookups in the original priority order. A lookup
+        // missing from the batch, or returning an error, stays pending.
         for index in pending {
             let fact = &self.checked_files[index];
             match checks.get(&fact.path) {
@@ -783,7 +802,6 @@ impl ExecutionState {
             self.verification.unknown_pending = false;
         }
         self.refresh_validity();
-        checks
     }
 }
 
