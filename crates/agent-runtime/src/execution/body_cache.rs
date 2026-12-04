@@ -155,6 +155,8 @@ pub(crate) struct ProtocolBodyCacheDeltas {
 pub(crate) struct ProtocolBodyCache {
     entries: VecDeque<ProtocolBodyEntry>,
     pending: ProtocolBodyCacheDeltas,
+    /// Temporary sealed-body failures from the preceding request preparation.
+    pub(crate) carried_read_retries: Vec<String>,
 }
 
 impl ProtocolBodyCache {

@@ -372,13 +372,18 @@ async fn pending_advisory_check_keeps_completed_execution_revalidation() {
         execution,
         bodies,
         file_queries_timed_out,
+        ..
     } = revalidate_round(
         state,
         &oracle,
         "continue",
         &[],
         deadline,
-        Some((&oracle.workspace, candidates)),
+        Some(CarriedReadDemand {
+            workspace: &oracle.workspace,
+            candidates,
+            retrying: Vec::new(),
+        }),
     )
     .await
     .unwrap();
@@ -436,13 +441,18 @@ async fn blocked_file_lookup_preserves_completed_checks_and_matching_sealed_body
         execution,
         bodies,
         file_queries_timed_out,
+        ..
     } = revalidate_round(
         state,
         &oracle,
         "Review blocked.txt, ready.txt, changed.txt and missing.txt",
         &[],
         Instant::now() + Duration::from_secs(1),
-        Some((&oracle.workspace, candidates)),
+        Some(CarriedReadDemand {
+            workspace: &oracle.workspace,
+            candidates,
+            retrying: Vec::new(),
+        }),
     )
     .await
     .expect("one timed-out path must not discard completed checks");
@@ -666,4 +676,52 @@ async fn install_carried_artifact(
         },
         artifact_ref,
     });
+}
+
+#[tokio::test]
+async fn bounded_file_lookups_give_a_healthy_fifth_file_a_slot() {
+    struct Oracle;
+    #[async_trait::async_trait]
+    impl ResourceVersionOracle for Oracle {
+        async fn revision(&self, path: &str) -> AgentResult<Option<String>> {
+            if path == "healthy.txt" {
+                return Ok(Some("digest".into()));
+            }
+            std::future::pending().await
+        }
+    }
+    let paths = ["a.txt", "b.txt", "c.txt", "d.txt", "healthy.txt"];
+    let mut state = ExecutionState::default();
+    state.checked_files = paths
+        .into_iter()
+        .map(|path| ResourceFact {
+            path: path.into(),
+            digest: "digest".into(),
+            freshness: ResourceFreshness::NeedsRevalidation,
+            turn: 1,
+            provenance: ResourceProvenance::Read,
+            kind: ResourceFactKind::FileBody,
+        })
+        .collect();
+    let result = revalidate_round(
+        state,
+        &Oracle,
+        &paths.join(" "),
+        &[],
+        Instant::now() + Duration::from_millis(180),
+        None,
+    )
+    .await
+    .unwrap();
+    assert!(result.file_queries_timed_out);
+    assert_eq!(
+        result.execution.fact_for("healthy.txt").unwrap().freshness,
+        ResourceFreshness::Fresh,
+    );
+    for path in &paths[..4] {
+        assert_eq!(
+            result.execution.fact_for(path).unwrap().freshness,
+            ResourceFreshness::NeedsRevalidation,
+        );
+    }
 }

@@ -131,6 +131,21 @@ async fn runtime(
     model: Arc<dyn ModelTransport>,
     delay: VersionDelay,
 ) -> (RuntimeInstance, Arc<StalledOracle>) {
+    runtime_with_context_budget(
+        root,
+        model,
+        delay,
+        CoreAuthorityConfig::default().context_budget_tokens,
+    )
+    .await
+}
+
+async fn runtime_with_context_budget(
+    root: &Path,
+    model: Arc<dyn ModelTransport>,
+    delay: VersionDelay,
+    context_budget_tokens: usize,
+) -> (RuntimeInstance, Arc<StalledOracle>) {
     let workspace = Arc::new(Workspace::open(root).await.unwrap());
     let oracle = Arc::new(StalledOracle {
         workspace: workspace.clone(),
@@ -141,6 +156,7 @@ async fn runtime(
     let tools = tool_runtime::BuiltinToolDispatcher::new((*workspace).clone()).unwrap();
     let mut services = RuntimeServices::try_new(
         CoreAuthorityConfig {
+            context_budget_tokens,
             host_policies: Some(Arc::new(tool_runtime::BuiltinToolPolicies)),
             ..Default::default()
         },
@@ -194,11 +210,28 @@ async fn read_paths(
 }
 
 async fn seed_checkpoint(directory: &Path) -> (Vec<u8>, agent_contracts::TaskId, Vec<String>) {
+    seed_checkpoint_with_budget(
+        directory,
+        CoreAuthorityConfig::default().context_budget_tokens,
+    )
+    .await
+}
+
+async fn seed_checkpoint_with_budget(
+    directory: &Path,
+    context_budget_tokens: usize,
+) -> (Vec<u8>, agent_contracts::TaskId, Vec<String>) {
     for (path, body) in [READY, OLD_CHANGED, BLOCKED] {
         std::fs::write(directory.join(path), body).unwrap();
     }
     let warm_model = Arc::new(CapturedModel::new(false));
-    let (warm, _) = runtime(directory, warm_model, VersionDelay::None).await;
+    let (warm, _) = runtime_with_context_budget(
+        directory,
+        warm_model,
+        VersionDelay::None,
+        context_budget_tokens,
+    )
+    .await;
     let handle = warm.handle();
     handle.set_focus(DIRECTIVE.into()).await.unwrap();
     let task = handle
@@ -435,4 +468,176 @@ async fn deferred_file_resume_reuses_newly_confirmed_body() {
 #[tokio::test]
 async fn deferred_file_resume_reads_a_changed_body() {
     resume_with_transient_lookup(true).await;
+}
+
+const READY_CHANGED: &str = "READY_V2_NATIVE_BODY";
+const TAMPERED: &str = "READY_UNTRUSTED_ARTIFACT";
+
+#[derive(Debug, Clone, Copy)]
+enum UnavailableArtifact {
+    Returns,
+    ReturnsAfterSourceChange,
+    ReturnsTampered,
+}
+
+struct ArtifactReturnModel {
+    artifact: std::path::PathBuf,
+    displaced: std::path::PathBuf,
+    changed_source: std::path::PathBuf,
+    mode: UnavailableArtifact,
+    requests: Mutex<Vec<Vec<ModelMessage>>>,
+}
+
+#[async_trait::async_trait]
+impl ModelTransport for ArtifactReturnModel {
+    fn capabilities(&self) -> ModelCapabilities {
+        ModelCapabilities {
+            context_window: Some(32_000),
+            max_output_tokens: 128,
+            ..Default::default()
+        }
+    }
+
+    async fn complete(&self, request: ModelRequest) -> AgentResult<ModelOutput> {
+        let mut requests = self.requests.lock().unwrap();
+        let round = requests.len();
+        assert!(round < 3);
+        let path = match round {
+            0 => {
+                std::fs::rename(&self.displaced, &self.artifact).unwrap();
+                match self.mode {
+                    UnavailableArtifact::Returns => {}
+                    UnavailableArtifact::ReturnsAfterSourceChange => {
+                        std::fs::write(&self.changed_source, READY_CHANGED).unwrap();
+                    }
+                    UnavailableArtifact::ReturnsTampered => {
+                        std::fs::write(&self.artifact, TAMPERED).unwrap();
+                    }
+                }
+                Some(NEW_CHANGED.0)
+            }
+            1 if !DeferredReadModel::restored(&request.messages, READY.1) => Some(READY.0),
+            _ => None,
+        };
+        requests.push(request.messages);
+        Ok(ModelOutput {
+            tool_calls: path
+                .into_iter()
+                .map(|path| ToolCall {
+                    id: format!("artifact-return-{round}"),
+                    name: "fs.read".into(),
+                    arguments: json!({"path": path}),
+                })
+                .collect(),
+            content: if path.is_none() {
+                "Current evidence is ready for review.".into()
+            } else {
+                String::new()
+            },
+            usage: Default::default(),
+            response_state: None,
+        })
+    }
+}
+
+#[tokio::test]
+async fn missing_sealed_body_gets_one_verified_followup_before_reread() {
+    for mode in [
+        UnavailableArtifact::Returns,
+        UnavailableArtifact::ReturnsAfterSourceChange,
+        UnavailableArtifact::ReturnsTampered,
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let history_budget = 1200;
+        let (serialized, task, _) = seed_checkpoint_with_budget(root, history_budget).await;
+        let checkpoint: agent_runtime::RuntimeCheckpoint =
+            serde_json::from_slice(&serialized).unwrap();
+        let carried = checkpoint
+            .tasks
+            .tasks
+            .iter()
+            .find(|row| row.id == task)
+            .unwrap()
+            .resume
+            .carried_reads
+            .iter()
+            .find(|row| row.window.path == READY.0)
+            .unwrap();
+        let parsed = agent_contracts::ArtifactLocator::parse_sealed(&carried.artifact_ref).unwrap();
+        let artifact = root
+            .join(".focus-agent/artifacts")
+            .join(carried.artifact_ref.strip_prefix("artifact://v1/").unwrap());
+        assert_eq!(parsed.owner(), "runtime-read-window");
+        assert!(artifact.is_file());
+        let displaced = artifact.with_extension("temporarily-unavailable");
+        std::fs::write(root.join(NEW_CHANGED.0), NEW_CHANGED.1).unwrap();
+        let model = Arc::new(ArtifactReturnModel {
+            artifact: artifact.clone(),
+            displaced: displaced.clone(),
+            changed_source: root.join(READY.0),
+            mode,
+            requests: Default::default(),
+        });
+        let (runtime, oracle) =
+            runtime_with_context_budget(root, model.clone(), VersionDelay::First, history_budget)
+                .await;
+        runtime.restore(checkpoint).await.unwrap();
+        std::fs::rename(artifact, displaced).unwrap();
+        let mut events = runtime.handle().subscribe();
+        assert_eq!(runtime.handle().continue_active_task().await.unwrap(), task);
+        let reads = read_paths(&mut events).await;
+        runtime.shutdown().await.unwrap();
+        let requests = model.requests.lock().unwrap();
+        let recovered = DeferredReadModel::restored(&requests[1], READY.1);
+        assert!(!DeferredReadModel::restored(&requests[0], READY.1));
+        assert!(
+            oracle
+                .completed
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|path| path.as_str() == READY.0)
+                .count()
+                >= 2,
+            "the follow-up must query the exact source again"
+        );
+        let summary = json!({
+            "mode": format!("{mode:?}"),
+            "cold_reads": reads,
+            "requests": requests.len(),
+            "restored_on_second_request": recovered,
+            "history_budget": history_budget,
+        });
+        println!("CARRIED_BODY_RETURN={summary}");
+        match mode {
+            UnavailableArtifact::Returns => {
+                assert!(recovered, "{summary}");
+                assert_eq!(reads, [NEW_CHANGED.0]);
+                assert_eq!(requests.len(), 2);
+            }
+            UnavailableArtifact::ReturnsAfterSourceChange
+            | UnavailableArtifact::ReturnsTampered => {
+                assert!(!recovered, "{summary}");
+                assert_eq!(reads, [NEW_CHANGED.0, READY.0]);
+                assert_eq!(requests.len(), 3);
+                let expected = match mode {
+                    UnavailableArtifact::ReturnsAfterSourceChange => READY_CHANGED,
+                    _ => READY.1,
+                };
+                assert!(
+                    requests[2]
+                        .iter()
+                        .any(|message| message.role == ModelRole::Tool
+                            && message.content.contains(expected))
+                );
+                assert!(
+                    !requests
+                        .iter()
+                        .flatten()
+                        .any(|message| message.content.contains(TAMPERED))
+                );
+            }
+        }
+    }
 }

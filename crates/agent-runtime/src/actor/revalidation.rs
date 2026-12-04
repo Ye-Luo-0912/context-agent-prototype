@@ -15,30 +15,41 @@ pub(crate) const REVALIDATION_TIMEOUT: Duration = Duration::from_secs(5);
 const REVALIDATION_CLEANUP_TIMEOUT: Duration = Duration::from_secs(5);
 const CONCURRENT_CARRIED_ARTIFACT_READS: usize = 2;
 
+struct CarriedReadDemand<'a> {
+    workspace: &'a agent_workspace::Workspace,
+    candidates: Vec<usize>,
+    retrying: Vec<String>,
+}
+
+enum CarriedBodyRead {
+    Ready(String),
+    Retryable,
+    Unusable,
+}
+
 async fn revalidate_round(
     mut execution: ExecutionState,
     oracle: &dyn ResourceVersionOracle,
     query: &str,
     priority: &[String],
     deadline: Instant,
-    read_demand: Option<(&agent_workspace::Workspace, Vec<usize>)>,
+    read_demand: Option<CarriedReadDemand<'_>>,
 ) -> AgentResult<RevalidatedResources> {
     let (pending, paths) = execution.plan_file_revalidation(query, priority);
-    let (workspace, candidates) = match read_demand {
-        Some((workspace, candidates)) => (Some(workspace), candidates),
-        None => (None, Vec::new()),
-    };
+    let candidates = read_demand
+        .as_ref()
+        .map_or(&[][..], |demand| demand.candidates.as_slice());
     // Each eligible descriptor is sent at most once. The whole bounded
     // index queue fits here, even if both artifact readers are waiting.
     let (ready_tx, ready_rx) = mpsc::channel(MAX_PROTOCOL_BODIES);
     let versions = observe_file_checks(&execution, oracle, paths, candidates, ready_tx, deadline);
     let reads = async {
-        if let Some(workspace) = workspace {
+        if let Some(demand) = read_demand.as_ref() {
             let stream = futures_util::stream::unfold(ready_rx, |mut receiver| async move {
                 receiver.recv().await.map(|index| (index, receiver))
             });
             read_carried_candidates(&execution, stream, deadline, |read, max_bytes| {
-                retained_read_body(workspace, read, max_bytes)
+                retained_read_body(demand.workspace, read, max_bytes)
             })
             .await
         } else {
@@ -55,6 +66,27 @@ async fn revalidate_round(
                 )
             })?;
     execution.apply_file_revalidation(pending, &checks);
+    let body_retries = read_demand.map_or_else(Vec::new, |demand| {
+        demand
+            .candidates
+            .into_iter()
+            .filter_map(|index| {
+                let read = &execution.carried_reads[index];
+                if demand.retrying.contains(&read.artifact_ref)
+                    || !carried_window_is_fresh(&execution, &read.window)
+                {
+                    return None;
+                }
+                // The version may settle after the body readers have used their
+                // deadline. Give a queued or temporarily unavailable body one
+                // follow-up while it still belongs to this turn's demand.
+                match ready.iter().find(|(candidate, _)| *candidate == index) {
+                    None | Some((_, CarriedBodyRead::Retryable)) => Some(read.artifact_ref.clone()),
+                    _ => None,
+                }
+            })
+            .collect()
+    });
     let bodies = admit_carried_bodies(&execution, ready);
     execution.task_notes.clear_checks();
     execution
@@ -70,6 +102,7 @@ async fn revalidate_round(
     Ok(RevalidatedResources {
         execution,
         bodies,
+        body_retries,
         file_queries_timed_out,
     })
 }
@@ -78,30 +111,33 @@ async fn observe_file_checks(
     execution: &ExecutionState,
     oracle: &dyn ResourceVersionOracle,
     paths: Vec<String>,
-    candidates: Vec<usize>,
+    candidates: &[usize],
     ready: mpsc::Sender<usize>,
     deadline: Instant,
 ) -> (ResourceRevisionChecks, bool) {
-    for &index in &candidates {
+    for &index in candidates {
         let window = &execution.carried_reads[index].window;
         if !paths.contains(&window.path) && carried_window_is_fresh(execution, window) {
             let _ = ready.try_send(index);
         }
     }
     let expected = paths.iter().collect::<std::collections::HashSet<_>>().len();
-    let mut revisions = std::pin::pin!(revision_checks(oracle, paths));
+    let mut revisions = std::pin::pin!(revision_checks(oracle, paths, Some(deadline)));
     let mut checks = ResourceRevisionChecks::with_capacity(expected);
+    let mut timed_out = false;
     while checks.len() < expected {
         if Instant::now() >= deadline {
             return (checks, true);
         }
-        let (path, result) = match tokio::time::timeout_at(deadline, revisions.next()).await {
-            Ok(Some(pair)) if Instant::now() < deadline => pair,
-            Ok(None) => return (checks, false),
-            _ => return (checks, true),
-        };
+        let (path, result, lookup_timed_out) =
+            match tokio::time::timeout_at(deadline, revisions.next()).await {
+                Ok(Some(pair)) => pair,
+                Ok(None) => break,
+                _ => return (checks, true),
+            };
+        timed_out |= lookup_timed_out;
         if let Ok(Some(revision)) = &result {
-            for &index in &candidates {
+            for &index in candidates {
                 let window = &execution.carried_reads[index].window;
                 if window.path == path && window.revision.as_deref() == Some(revision.as_str()) {
                     let _ = ready.try_send(index);
@@ -110,7 +146,7 @@ async fn observe_file_checks(
         }
         checks.insert(path, result);
     }
-    (checks, false)
+    (checks, timed_out)
 }
 
 pub(super) struct PendingRevalidation {
@@ -122,6 +158,7 @@ pub(super) struct PendingRevalidation {
 struct RevalidatedResources {
     execution: ExecutionState,
     bodies: Vec<(FileBodyWindow, String)>,
+    body_retries: Vec<String>,
     file_queries_timed_out: bool,
 }
 
@@ -189,10 +226,10 @@ async fn read_carried_candidates<'a, F, ReadBody>(
     candidates: impl Stream<Item = usize>,
     deadline: Instant,
     mut read_body: F,
-) -> Vec<(usize, String)>
+) -> Vec<(usize, CarriedBodyRead)>
 where
     F: FnMut(&'a CarriedReadBody, usize) -> ReadBody,
-    ReadBody: Future<Output = Option<String>>,
+    ReadBody: Future<Output = CarriedBodyRead>,
 {
     // Stage at most the bounded carried set, once per artifact. Unordered
     // polling lets a completed read free its slot even while an earlier
@@ -202,25 +239,29 @@ where
         .map(|index| {
             let pending = read_body(&execution.carried_reads[index], MAX_PROTOCOL_BODY_BYTES);
             async move {
-                let body = tokio::time::timeout_at(deadline, pending).await.ok()??;
-                (!body.is_empty() && body.len() <= MAX_PROTOCOL_BODY_BYTES).then_some((index, body))
+                let body = tokio::time::timeout_at(deadline, pending)
+                    .await
+                    .unwrap_or(CarriedBodyRead::Retryable);
+                (index, body)
             }
         })
         .buffer_unordered(CONCURRENT_CARRIED_ARTIFACT_READS)
-        .filter_map(std::future::ready)
         .collect()
         .await
 }
 
 fn admit_carried_bodies(
     execution: &ExecutionState,
-    mut ready: Vec<(usize, String)>,
+    mut ready: Vec<(usize, CarriedBodyRead)>,
 ) -> Vec<(FileBodyWindow, String)> {
     ready.sort_unstable_by_key(|(index, _)| *index);
 
     let mut remaining_bytes = MAX_PROTOCOL_BODY_TOTAL_BYTES;
     let mut bodies = Vec::new();
-    for (index, body) in ready {
+    for (index, result) in ready {
+        let CarriedBodyRead::Ready(body) = result else {
+            continue;
+        };
         let window = &execution.carried_reads[index].window;
         // Only release bytes whose exact revision is Fresh in the final
         // execution projection. Ignore stale bodies before spending room.
@@ -243,7 +284,7 @@ async fn load_read_windows<'a, F, ReadBody>(
 ) -> Vec<(FileBodyWindow, String)>
 where
     F: FnMut(&'a CarriedReadBody, usize) -> ReadBody,
-    ReadBody: Future<Output = Option<String>>,
+    ReadBody: Future<Output = CarriedBodyRead>,
 {
     let candidates = carried_read_candidates(execution, relevant)
         .into_iter()
@@ -263,16 +304,20 @@ async fn retained_read_body(
     workspace: &agent_workspace::Workspace,
     read: &CarriedReadBody,
     max_bytes: usize,
-) -> Option<String> {
-    let locator = ArtifactLocator::parse_sealed(&read.artifact_ref).ok()?;
-    let (bytes, total) = workspace
+) -> CarriedBodyRead {
+    let Ok(locator) = ArtifactLocator::parse_sealed(&read.artifact_ref) else {
+        return CarriedBodyRead::Unusable;
+    };
+    match workspace
         .read_sealed_artifact_prefix_for_run(&read.artifact_ref, locator.run_id(), max_bytes)
         .await
-        .ok()?;
-    if bytes.is_empty() || total != bytes.len() as u64 {
-        return None;
+    {
+        Ok((bytes, total)) if !bytes.is_empty() && total == bytes.len() as u64 => {
+            String::from_utf8(bytes).map_or(CarriedBodyRead::Unusable, CarriedBodyRead::Ready)
+        }
+        Err(AgentError::Io(_)) => CarriedBodyRead::Retryable,
+        _ => CarriedBodyRead::Unusable,
     }
-    String::from_utf8(bytes).ok()
 }
 
 impl RuntimeActor {
@@ -320,12 +365,12 @@ impl RuntimeActor {
             )
             .await
             {
-                Ok(Some(_)) => {
+                Ok(CarriedBodyRead::Ready(_)) => {
                     let previous = existing.remove(index);
                     existing.insert(0, previous);
                     return;
                 }
-                Ok(None) => {
+                Ok(CarriedBodyRead::Retryable | CarriedBodyRead::Unusable) => {
                     existing.remove(index);
                 }
                 Err(_) => return,
@@ -406,8 +451,9 @@ impl RuntimeActor {
             .map(|read| read.window.path.as_str());
         let directive = &turn.turn_frame.user_message;
         let entering = std::mem::take(&mut turn.revalidate_entry);
+        let retrying = &turn.protocol_bodies.carried_read_retries;
         let revisit_reads = !turn.execution.carried_reads.is_empty()
-            && (entering || turn.execution.has_pending_file_revalidation());
+            && (entering || turn.execution.has_pending_file_revalidation() || !retrying.is_empty());
         let groups = if revisit_reads {
             agent_contracts::mentioned_file_group_paths(directive, carried_paths.clone())
         } else {
@@ -434,35 +480,52 @@ impl RuntimeActor {
                 }
             }
         }
-        let check_resources = self.services.resource_version_oracle().is_some()
-            && (turn.execution.has_pending_file_revalidation()
-                || turn.execution.task_notes.has_resources());
-        let scopes = turn.execution.recipe_source_scopes(entering);
-        if !check_resources && scopes.is_empty() {
-            self.continue_model_operation_after_revalidation(op_tx, has_external_context)
-                .await;
-            return;
-        }
-        let mut candidates = if check_resources && revisit_reads {
+        let has_oracle = self.services.resource_version_oracle().is_some();
+        let mut candidates = if has_oracle && revisit_reads {
             carried_read_candidates(&turn.execution, &related_paths)
         } else {
             Vec::new()
         };
         if !entering {
-            // A previous round can reach its deadline before one requested
-            // version is known. Open its sealed window alongside the retry;
-            // other files and already-resident windows need no disk read.
             candidates.retain(|&index| {
-                let window = &turn.execution.carried_reads[index].window;
+                let read = &turn.execution.carried_reads[index];
+                let window = &read.window;
                 turn.execution.checked_files.iter().any(|fact| {
                     fact.path == window.path
                         && Some(fact.digest.as_str()) == window.revision.as_deref()
-                        && fact.freshness == ResourceFreshness::NeedsRevalidation
+                        && (fact.freshness == ResourceFreshness::NeedsRevalidation
+                            || fact.freshness == ResourceFreshness::Fresh
+                                && retrying.contains(&read.artifact_ref))
                 }) && !turn.protocol_bodies.has_carried_window(window)
             });
         }
+        let check_resources = has_oracle
+            && (turn.execution.has_pending_file_revalidation()
+                || turn.execution.task_notes.has_resources()
+                || !candidates.is_empty());
+        let scopes = turn.execution.recipe_source_scopes(entering);
+        if !check_resources && scopes.is_empty() {
+            turn.protocol_bodies.carried_read_retries.clear();
+            self.continue_model_operation_after_revalidation(op_tx, has_external_context)
+                .await;
+            return;
+        }
         debug_assert!(turn.op.is_none() && self.state.revalidation.is_none());
-        let execution = turn.execution.clone();
+        let mut execution = turn.execution.clone();
+        for &index in &candidates {
+            let read = &execution.carried_reads[index];
+            // A file can change between the initial failed body open and
+            // the follow-up. Confirm the exact revision again before use.
+            if retrying.contains(&read.artifact_ref)
+                && let Some(fact) = execution.checked_files.iter_mut().find(|fact| {
+                    fact.path == read.window.path
+                        && Some(fact.digest.as_str()) == read.window.revision.as_deref()
+                })
+            {
+                fact.freshness = ResourceFreshness::NeedsRevalidation;
+            }
+        }
+        let retrying = retrying.clone();
         let query = turn.turn_frame.user_message.clone();
         // Only previously observed identities, under the same eight-hash
         // round cap. A check proposal cannot create a resource fact or PASS.
@@ -513,13 +576,18 @@ impl RuntimeActor {
                     let read_demand = services
                         .artifact_workspace()
                         .filter(|_| !candidates.is_empty())
-                        .map(|workspace| (workspace, candidates));
+                        .map(|workspace| CarriedReadDemand {
+                            workspace,
+                            candidates,
+                            retrying,
+                        });
                     revalidate_round(execution, oracle, &query, &priority, deadline, read_demand)
                         .await
                 } else {
                     Ok(RevalidatedResources {
                         execution,
                         bodies: Vec::new(),
+                        body_retries: Vec::new(),
                         file_queries_timed_out: false,
                     })
                 }
@@ -575,6 +643,7 @@ impl RuntimeActor {
             Ok(RevalidatedResources {
                 execution,
                 bodies,
+                body_retries,
                 file_queries_timed_out,
             }) => {
                 if file_queries_timed_out
@@ -592,6 +661,7 @@ impl RuntimeActor {
                 }
                 if let Some(turn) = self.state.turn.as_mut() {
                     turn.execution = execution;
+                    turn.protocol_bodies.carried_read_retries = body_retries;
                     for (window, body) in bodies.into_iter().rev() {
                         turn.protocol_bodies.record_carried(window, &body);
                     }
