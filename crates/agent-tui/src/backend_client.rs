@@ -541,6 +541,9 @@ impl BackendClient {
             if snap
                 .last_turn_result
                 .is_some_and(|result| accepted.matches(result))
+                || snap
+                    .active_turn_id
+                    .is_some_and(|turn_id| turn_id != accepted.turn_id)
                 || (!is_turn_busy(&snap) && snap.pending_approvals.is_empty())
             {
                 break;

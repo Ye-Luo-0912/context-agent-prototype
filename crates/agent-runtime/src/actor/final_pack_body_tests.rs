@@ -201,7 +201,8 @@ fn closeout_reports_actual_suite_counts_without_advancing_incomplete_coverage() 
         let note = receipt.message(None);
         assert_eq!(receipt.supports_direct_delivery(), direct);
         assert_eq!(
-            note.content.contains("give the user the result directly"),
+            note.content
+                .contains("Report the observed values and units"),
             direct
         );
         assert!(note.content.contains("artifact://suite"));

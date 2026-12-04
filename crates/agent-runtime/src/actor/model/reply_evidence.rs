@@ -123,14 +123,23 @@ fn current_file_mentions<'a>(
         let right = right.split(". ").next().unwrap_or(right);
         let left_cut = COORDINATORS
             .iter()
-            .filter(|_| previous.is_some())
-            .filter_map(|separator| left.rfind(separator).map(|i| i + separator.len()))
+            .filter_map(|separator| {
+                let i = left.rfind(separator)?;
+                (previous.is_some() || contains_file_spelling(&left[..i]))
+                    .then_some(i + separator.len())
+            })
             .max()
             .unwrap_or(0);
         let right_cut = COORDINATORS
             .iter()
-            .filter(|_| next.is_some())
-            .filter_map(|separator| right.find(separator))
+            .filter_map(|separator| {
+                let i = right.find(separator)?;
+                let following = &right[i + separator.len()..];
+                (next.is_some()
+                    || contains_file_spelling(following)
+                    || starts_report_clause(following))
+                .then_some(i)
+            })
             .min()
             .unwrap_or(right.len());
         if [&left[left_cut..], &right[..right_cut]]
@@ -141,6 +150,34 @@ fn current_file_mentions<'a>(
         }
     }
     current
+}
+
+/// An unobserved file can separate two clauses. This heuristic only
+/// finds their boundary, while evidence still requires an exact known path.
+fn contains_file_spelling(prose: &str) -> bool {
+    prose
+        .split(|c: char| c.is_whitespace() || matches!(c, '`' | '"' | '\'' | '(' | ')' | '[' | ']'))
+        .any(|word| {
+            word.trim_end_matches(['.', ',', '，', '。'])
+                .rsplit_once('.')
+                .is_some_and(|(stem, suffix)| {
+                    !stem.is_empty()
+                        && !suffix.is_empty()
+                        && suffix.chars().all(|c| c.is_ascii_alphanumeric())
+                        && suffix.chars().any(|c| c.is_ascii_alphabetic())
+                })
+        })
+}
+
+fn starts_report_clause(text: &str) -> bool {
+    let text = text.trim_start();
+    let text = text.strip_prefix("then ").unwrap_or(text);
+    matches!(
+        text.split_whitespace().next(),
+        Some("report" | "summarize" | "describe" | "tell")
+    ) || ["报告", "汇报", "总结", "说明", "告诉我"]
+        .iter()
+        .any(|verb| text.starts_with(verb))
 }
 
 fn has_current_qualifier(clause: &str) -> bool {
@@ -314,6 +351,7 @@ mod tests {
             "Report the current handler in src/previous.rs together with the recorded incident in reports/previous.txt.",
             "报告 src/previous.rs 当前的处理函数和 reports/previous.txt 中记录的历史事件。",
             "Report the earlier and the current value in src/previous.rs.",
+            "Report the current and earlier values in src/previous.rs.",
             "From reports/previous.txt report the historical event, along with the current value in src/previous.rs.",
         ] {
             assert_eq!(
@@ -330,6 +368,13 @@ mod tests {
             current_file_mentions(
                 "Report the recorded value in src/current.rs.",
                 ["src/current.rs"]
+            )
+            .is_empty()
+        );
+        assert!(
+            current_file_mentions(
+                "Inspect src/previous.rs and report the exact current evidence.",
+                paths
             )
             .is_empty()
         );
