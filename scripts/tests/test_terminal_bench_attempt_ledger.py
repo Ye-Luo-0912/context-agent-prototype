@@ -84,10 +84,25 @@ class AttemptLedgerTests(unittest.TestCase):
         self.exercise(check, max_input_tokens_total=10000, max_output_tokens_total=100)
 
     def test_relay_with_wire_rewrites_cannot_promise_incoming_body_reservation(self):
-        def check(relay, root, calls, admitted, call):
+        def check_unbounded(relay, root, calls, admitted, call):
             value = self.budget_status(relay, wire_reservation=True)
             self.assertNotIn('input_reservation_overhead_bytes', value)
-        self.exercise(check, max_input_tokens_total=10000, upstream_model='rewritten')
+        self.exercise(check_unbounded, max_input_tokens_total=10000, api_safe_tool_names=True)
+
+        def check_bounded_model_route(relay, root, calls, admitted, call):
+            value = self.budget_status(relay, wire_reservation=True)
+            overhead = value.get('input_reservation_overhead_bytes')
+            self.assertIsInstance(overhead, int)
+            self.assertGreaterEqual(overhead, 4096 + 256)
+            call()
+            with relay.idle:
+                self.assertTrue(relay.idle.wait_for(lambda: relay.active_calls == 0, timeout=3))
+            # Reported overhead stays constant across snapshots and strictly bounds
+            # the rewritten reservation relative to incoming wire bytes.
+            after = self.budget_status(relay, wire_reservation=True)
+            self.assertEqual(after.get('input_reservation_overhead_bytes'), overhead)
+            self.assertGreater(relay.attempts[-1]['input_tokens_reservation'], 0)
+        self.exercise(check_bounded_model_route, max_input_tokens_total=10000, upstream_model='rewritten')
 
     def test_cumulative_budget_status_keeps_unknown_reservations_and_ledger_failure_is_unavailable(self):
         def check(relay, root, calls, admitted, call):

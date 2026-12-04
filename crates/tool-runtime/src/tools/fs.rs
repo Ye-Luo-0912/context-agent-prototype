@@ -105,6 +105,12 @@ impl Tool for FsListTool {
                 .page_from_snapshot(run_id, call_id, cursor, limit)
                 .await;
         }
+        if let Some(relative) = workspace_relative_path_hint(&self.workspace, &args.path) {
+            let retry = json!({"path": relative, "limit": limit});
+            return Ok(ToolOutcome::Value(workspace_relative_path_output(
+                call_id, "fs.list", retry, false,
+            )));
+        }
         let path = match self.workspace.resolve_relative(&args.path).await {
             Ok(path) => path,
             Err(error) if is_not_found_error(&error) => {
@@ -715,32 +721,13 @@ impl Tool for FsReadTool {
         // Validation and open are fused into a directory-handle-relative
         // descent; the size check and the content read both go through the
         // pinned handle, so a link swap cannot redirect the read.
-        let supplied = Path::new(&args.path);
-        if supplied.is_absolute()
-            && let Ok(relative) = supplied.strip_prefix(self.workspace.root())
-            && !relative.as_os_str().is_empty()
-            && relative
-                .components()
-                .all(|part| matches!(part, std::path::Component::Normal(_)))
-            && let Some(relative) = relative.to_str()
-            && relative.len() <= MAX_READ_HINT_PATH_BYTES
-            && !ordinary_view_blocked(relative)
-        {
+        if let Some(relative) = workspace_relative_path_hint(&self.workspace, &args.path) {
             let mut retry = json!({"path": relative, "start_line": args.start_line});
             if let Some(end) = args.end_line {
                 retry["end_line"] = json!(end);
             }
-            return Ok(ToolOutcome::Value(agent_contracts::tool_failure_output(
-                call_id,
-                "fs.read",
-                agent_contracts::ToolFailureClass::InvalidRequest,
-                "fs.read requires a workspace-relative path",
-                format!(
-                    "This absolute path starts at the workspace root. Supply the relative arguments {retry}."
-                ),
-                json!({"read_performed": false, "argument_value_repair": {
-                    "kind": "workspace_relative_path", "suggestion_only": true, "retry_arguments": retry,
-                }}),
+            return Ok(ToolOutcome::Value(workspace_relative_path_output(
+                call_id, "fs.read", retry, false,
             )));
         }
         let confined = match self.workspace.confined_open_read(&args.path).await {
@@ -1128,6 +1115,12 @@ impl FsWriteTool {
                 call_id, "fs.write", &args.path,
             )));
         }
+        if let Some(relative) = workspace_relative_path_hint(&self.workspace, &args.path) {
+            let retry = json!({"path": relative});
+            return Ok(ToolOutcome::Value(workspace_relative_path_output(
+                call_id, "fs.write", retry, true,
+            )));
+        }
         let path = self.workspace.resolve_mutation(&args.path).await?;
         let transaction = match self
             .workspace
@@ -1249,6 +1242,12 @@ impl Tool for FsMkdirTool {
                 call_id, "fs.mkdir", &args.path,
             )));
         }
+        if let Some(relative) = workspace_relative_path_hint(&self.workspace, &args.path) {
+            let retry = json!({"path": relative});
+            return Ok(ToolOutcome::Value(workspace_relative_path_output(
+                call_id, "fs.mkdir", retry, true,
+            )));
+        }
         let preparation = match self
             .workspace
             .prepare_directory_creation("fs.mkdir", &args.path, effect_context)
@@ -1366,6 +1365,95 @@ impl Tool for FsWriteTool {
     ) -> AgentResult<ToolOutcome> {
         self.execute_inner(call_id, arguments, effect_context).await
     }
+}
+
+pub(crate) fn workspace_relative_path_hint(workspace: &Workspace, raw: &str) -> Option<String> {
+    let supplied = Path::new(raw);
+    if !supplied.is_absolute() {
+        return None;
+    }
+    let relative = strip_workspace_root(supplied, workspace.root())?;
+    if relative.as_os_str().is_empty()
+        || !relative
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)))
+    {
+        return None;
+    }
+    let relative = relative.to_str()?;
+    let normalized = relative.replace('\\', "/");
+    if normalized.len() > MAX_READ_HINT_PATH_BYTES || ordinary_view_blocked(&normalized) {
+        return None;
+    }
+    Some(normalized)
+}
+
+fn strip_workspace_root(supplied: &Path, root: &Path) -> Option<std::path::PathBuf> {
+    if let Ok(rel) = supplied.strip_prefix(root) {
+        return Some(rel.to_path_buf());
+    }
+    #[cfg(windows)]
+    {
+        // Strip extended-length prefix and compare components case-insensitively on Windows.
+        let norm = |p: &Path| -> Vec<String> {
+            let s = p.to_string_lossy();
+            let trimmed = s.strip_prefix(r"\\?\").unwrap_or(&s);
+            Path::new(trimmed)
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy().to_string())
+                .collect()
+        };
+        let s_parts = norm(supplied);
+        let r_parts = norm(root);
+        if s_parts.len() > r_parts.len()
+            && s_parts
+                .iter()
+                .zip(&r_parts)
+                .all(|(a, b)| a.eq_ignore_ascii_case(b))
+        {
+            let mut out = std::path::PathBuf::new();
+            for part in &s_parts[r_parts.len()..] {
+                out.push(part);
+            }
+            return Some(out);
+        }
+    }
+    None
+}
+
+pub(crate) fn workspace_relative_path_output(
+    call_id: &str,
+    tool_name: &str,
+    retry: Value,
+    mutating_tool: bool,
+) -> ToolOutput {
+    let mut meta = json!({
+        "argument_value_repair": {
+            "kind": "workspace_relative_path",
+            "suggestion_only": true,
+            "retry_arguments": retry,
+        }
+    });
+    if tool_name == "fs.read" {
+        meta["read_performed"] = json!(false);
+    }
+    if mutating_tool {
+        meta["mutates_workspace"] = json!(false);
+    }
+    let mut output = agent_contracts::tool_failure_output(
+        call_id,
+        tool_name,
+        agent_contracts::ToolFailureClass::InvalidRequest,
+        format!("{tool_name} requires a workspace-relative path"),
+        format!(
+            "This absolute path starts at the workspace root. Supply the relative arguments {retry}."
+        ),
+        meta,
+    );
+    if mutating_tool && let Some(facts) = output.native_execution_facts() {
+        output.set_native_execution_facts(facts.with_mutation_bound(false));
+    }
+    output
 }
 
 fn display_relative(workspace: &Workspace, path: &Path) -> String {

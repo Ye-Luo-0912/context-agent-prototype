@@ -488,6 +488,12 @@ impl Tool for SearchGrepTool {
                 &path,
             )));
         }
+        if let Some(relative) = super::fs::workspace_relative_path_hint(&self.workspace, &path) {
+            let retry = json!({"pattern": args.pattern, "path": relative});
+            return Ok(ToolOutcome::Value(
+                super::fs::workspace_relative_path_output(call_id, "search.grep", retry, false),
+            ));
+        }
         let root = match self.workspace.resolve_relative(&path).await {
             Ok(root) => root,
             Err(error) if is_not_found_error(&error) => {

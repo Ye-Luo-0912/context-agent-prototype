@@ -253,20 +253,42 @@ fn node_test_counts(body: &str) -> Option<SuiteCounts> {
     // The built-in spec and TAP reporters end with the same seven counters.
     // Use the complete trailing summary, rather than matching loose lines
     // inside test output or treating a truncated capture as zero.
-    let runner_body =
-        body.rsplit_once("\n\nFull output: ")
-            .filter(|(_, trailer)| {
-                trailer.lines().next().is_some_and(|reference| {
-                    crate::ArtifactLocator::parse_sealed(reference).is_ok()
-                })
-            })
-            .map_or(body, |(runner, _)| runner);
+    const ZERO_TEST_FOOTER: &str =
+        "\nThe process exited successfully. The runner reported zero executed tests.";
+    let runner_body = body.strip_suffix(ZERO_TEST_FOOTER).unwrap_or(body);
+    let runner_body = runner_body
+        .rsplit_once("\n\nFull output: ")
+        .filter(|(_, trailer)| {
+            trailer
+                .lines()
+                .next()
+                .is_some_and(|reference| crate::ArtifactLocator::parse_sealed(reference).is_ok())
+        })
+        .map_or(runner_body, |(runner, _)| runner);
+    let runner_body = runner_body
+        .strip_suffix(ZERO_TEST_FOOTER)
+        .unwrap_or(runner_body);
     let mut tail = runner_body
         .lines()
         .rev()
         .map(str::trim)
         .filter(|line| !line.is_empty());
-    let duration = tail.next()?;
+    // On non-Windows hosts, `npm test` appends bounded `npm error`/`npm ERR!`
+    // lifecycle lines after Node's summary block whenever a test fails.
+    let mut skipped_npm_lines = 0usize;
+    let duration = loop {
+        let line = tail.next()?;
+        let is_npm_footer = line.starts_with("npm error")
+            || line.starts_with("npm ERR!")
+            || line.starts_with("npm notice")
+            || line.starts_with("npm warn")
+            || line.starts_with("npm WARN");
+        if is_npm_footer && skipped_npm_lines < 16 {
+            skipped_npm_lines += 1;
+            continue;
+        }
+        break line;
+    };
     let prefix = if duration.starts_with("ℹ ") {
         "ℹ "
     } else {
@@ -363,24 +385,30 @@ fn ctest_progress_counts(body: &str) -> Option<SuiteCounts> {
 }
 
 fn ctest_success_summary(body: &str) -> Option<SuiteCounts> {
-    // A long successful run can lose its progress lines from the retained
-    // tail. CTest prints the final skipped/disabled list after the timing
-    // summary and excludes disabled checks from the denominator.
+    // A long run (passing or failing) can lose its progress lines from the
+    // retained tail. CTest prints `{pct}% tests passed, {failed} tests failed
+    // out of {active}`, followed by timing and any skipped/disabled rows
+    // (disabled checks are excluded from `active`).
     let (summary, remaining) = body.rsplit_once("Total Test time (real) = ")?;
-    let active: u32 = summary
-        .lines()
-        .rev()
-        .find_map(|line| {
-            line.trim()
-                .strip_prefix("100% tests passed, 0 tests failed out of ")
-        })?
-        .parse()
-        .ok()?;
+    let (failed, active) = summary.lines().rev().find_map(|line| {
+        let line = line.trim();
+        let (pct, rest) = line.split_once("% tests passed, ")?;
+        let pct: u32 = pct.parse().ok()?;
+        if pct > 100 {
+            return None;
+        }
+        let (failed, active) = rest.split_once(" tests failed out of ")?;
+        let failed: u32 = failed.parse().ok()?;
+        let active: u32 = active.parse().ok()?;
+        (failed <= active).then_some((failed, active))
+    })?;
     let mut skipped = 0u32;
     let mut disabled = 0u32;
     let mut rows = remaining.lines().map(str::trim);
     if rows.any(|line| line == "The following tests did not run:") {
-        for row in rows.take_while(|line| !line.is_empty()) {
+        for row in
+            rows.take_while(|line| !line.is_empty() && *line != "The following tests FAILED:")
+        {
             let (_, name_and_status) = row.split_once(" - ")?;
             if name_and_status.ends_with(" (Skipped)") {
                 skipped = skipped.checked_add(1)?;
@@ -394,9 +422,13 @@ fn ctest_success_summary(body: &str) -> Option<SuiteCounts> {
             return None;
         }
     }
+    let executed = active.checked_sub(skipped)?;
+    if executed < failed {
+        return None;
+    }
     Some(SuiteCounts {
         collected: active.checked_add(disabled)?,
-        executed: active.checked_sub(skipped)?,
+        executed,
         skipped: skipped.checked_add(disabled)?,
         ..Default::default()
     })
@@ -578,6 +610,62 @@ mod tests {
                 skipped: 2,
                 ..Default::default()
             })
+        );
+        let failed_summary = format!(
+            "{tail}\n50% tests passed, 1 tests failed out of 2\n\nTotal Test time (real) = 0.20 sec\n\n\
+             The following tests did not run:\n  1 - a (Disabled)\n\n\
+             The following tests FAILED:\n  2 - c (Failed)\n"
+        );
+        assert_eq!(
+            SuiteEvidence::read("cmake.ctest", &failed_summary).reported_counts,
+            Some(SuiteCounts {
+                collected: 3,
+                executed: 2,
+                skipped: 1,
+                ..Default::default()
+            })
+        );
+    }
+
+    #[test]
+    fn node_test_counts_tolerates_npm_error_and_zero_test_footers() {
+        let npm_fail = "ℹ tests 2\nℹ suites 0\nℹ pass 1\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 14.2\nnpm error Lifecycle script `test` failed with error:\nnpm error code 1\nnpm error path /workspace\n";
+        let evidence =
+            SuiteEvidence::for_recipe("node.test.npm", "node-test-npm-native-v1+abc", npm_fail);
+        assert_eq!(
+            evidence.reported_counts,
+            Some(SuiteCounts {
+                collected: 2,
+                executed: 2,
+                skipped: 0,
+                ..Default::default()
+            })
+        );
+        let non_spilled_zero = "# tests 1\n# suites 0\n# pass 0\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 5\nThe process exited successfully. The runner reported zero executed tests.";
+        assert_eq!(
+            SuiteEvidence::for_recipe(
+                "node.test.npm",
+                "node-test-windows-native-v1+abc",
+                non_spilled_zero
+            )
+            .reported_counts,
+            Some(SuiteCounts {
+                collected: 1,
+                executed: 0,
+                skipped: 1,
+                ..Default::default()
+            })
+        );
+        // Arbitrary trailing stdout still fails closed (no spoofing).
+        let arbitrary_tail = "# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 5\nnot an npm line";
+        assert!(
+            SuiteEvidence::for_recipe(
+                "node.test.npm",
+                "node-test-npm-native-v1+abc",
+                arbitrary_tail
+            )
+            .reported_counts
+            .is_none()
         );
     }
 }

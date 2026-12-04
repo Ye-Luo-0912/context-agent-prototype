@@ -602,52 +602,68 @@ fn closeout_result<'a>(
         .then_some(output)
 }
 
-/// Match a complete report-only directive. Additional clauses, corrections
-/// and requests to repair/verify behavior keep the ordinary execution path.
-fn requested_report_recipe(directive: &str) -> Option<&'static str> {
+/// Match a complete report-only directive against any registered recipe probe.
+/// Additional clauses, corrections and requests to repair/verify behavior keep
+/// the ordinary execution path.
+fn requested_report_recipe<'a>(
+    directive: &str,
+    probes: &'a [agent_contracts::VerificationProbe],
+) -> Option<&'a str> {
     let directive = directive
         .trim()
         .trim_end_matches(['.', '。', '!', '！', '?', '？'])
+        .trim_end();
+    let lowered = directive.to_ascii_lowercase();
+    let offset = ["please ", "请"]
+        .into_iter()
+        .find_map(|prefix| lowered.starts_with(prefix).then_some(prefix.len()))
+        .unwrap_or(0);
+    let body = directive[offset..].trim_start();
+    let body_lower = body.to_ascii_lowercase();
+    let run_len = ["run ", "execute ", "verify with ", "运行", "执行", "验证"]
+        .into_iter()
+        .find_map(|prefix| body_lower.starts_with(prefix).then_some(prefix.len()))?;
+    let after_run = body[run_len..].trim_start();
+    let quote = after_run
+        .chars()
+        .next()
+        .filter(|c| matches!(c, '`' | '"' | '\''));
+    let unquoted = quote.map_or(after_run, |c| &after_run[c.len_utf8()..]);
+    let (recipe_id, suffix) = probes.iter().find_map(|probe| {
+        let id = probe.recipe_id.as_str();
+        let rest = unquoted.strip_prefix(id)?;
+        if let Some(q) = quote {
+            Some((id, rest.strip_prefix(q)?))
+        } else {
+            let continues =
+                |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '/' | ':');
+            (!rest.chars().next().is_some_and(continues)).then_some((id, rest))
+        }
+    })?;
+    let normalized_suffix = suffix
+        .trim_start_matches([',', '，', ' ', '\t'])
+        .trim_end()
         .to_ascii_lowercase();
-    let directive = directive.strip_prefix("please ").unwrap_or(&directive);
-    let after_run = ["run ", "execute ", "请运行", "运行", "请执行", "执行"]
-        .into_iter()
-        .find_map(|prefix| directive.strip_prefix(prefix));
-    let after_run = after_run?.trim_start();
-    let python_suffix = after_run
-        .strip_prefix("`python.unittest`")
-        .or_else(|| after_run.strip_prefix("python.unittest"));
-    if python_suffix.is_some_and(|suffix| {
-        matches!(
-            suffix.trim(),
-            "and report the verified result" | "并报告验证结果"
-        )
-    }) {
-        return Some("python.unittest");
-    }
-    let suffix = ["`node.test.npm`", "node.test.npm"]
-        .into_iter()
-        .find_map(|recipe| after_run.strip_prefix(recipe));
-    suffix
-        .filter(|suffix| {
-            matches!(
-                suffix.trim_start_matches([',', '，', ' ', '\t']).trim_end(),
-                "and report what actually ran"
-                    | "and report what ran"
-                    | "and report the results"
-                    | "and report the result"
-                    | "and tell me how many tests ran"
-                    | "and tell me how many tests actually ran"
-                    | "and tell me the test results"
-                    | "并报告实际运行情况"
-                    | "并报告运行结果"
-                    | "并报告实际执行情况"
-                    | "并告诉我实际跑了多少个测试"
-                    | "告诉我执行了多少测试"
-                    | "然后告诉我跑了几个测试"
-            )
-        })
-        .map(|_| "node.test.npm")
+    matches!(
+        normalized_suffix.as_str(),
+        "and report the verified result"
+            | "and report the verified results"
+            | "and report what actually ran"
+            | "and report what ran"
+            | "and report the results"
+            | "and report the result"
+            | "and tell me how many tests ran"
+            | "and tell me how many tests actually ran"
+            | "and tell me the test results"
+            | "并报告验证结果"
+            | "并报告实际运行情况"
+            | "并报告运行结果"
+            | "并报告实际执行情况"
+            | "并告诉我实际跑了多少个测试"
+            | "告诉我执行了多少测试"
+            | "然后告诉我跑了几个测试"
+    )
+    .then_some(recipe_id)
 }
 
 impl VerifiedCloseoutReceipt {
@@ -3364,14 +3380,15 @@ impl RuntimeActor {
     fn requested_suite_observation(
         &self,
     ) -> Option<(
-        &'static str,
+        &str,
         &ToolOutput,
         agent_contracts::SuiteCounts,
         ContentDigest,
         agent_contracts::VerificationSourceScope,
     )> {
         use agent_contracts::{ExecutionProcessState, SuiteEvidence};
-        let recipe = requested_report_recipe(self.report_only_directive()?)?;
+        let probes = self.services.verification_recipe_probes()?;
+        let recipe = requested_report_recipe(self.report_only_directive()?, probes)?;
         let turn = self.state.turn.as_ref()?;
         let fact = turn.execution.latest_recipe_fact(recipe)?;
         let observed = fact.recipe_observation.as_deref()?;

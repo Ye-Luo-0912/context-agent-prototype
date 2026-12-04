@@ -88,15 +88,41 @@ fn asks_for_current_file(directive: &str, path: &str) -> bool {
         .flat_map(|clause| clause.split(['，', ',']))
         .flat_map(|clause| clause.split("以及"))
         .any(|clause| {
-            agent_contracts::path_exactly_in_directive(clause, path)
-                && (clause
-                    .split(|c: char| !c.is_ascii_alphanumeric())
-                    .any(|word| {
-                        word.eq_ignore_ascii_case("current") || word.eq_ignore_ascii_case("latest")
-                    })
-                    || ["当前", "最新", "目前", "现在"]
+            if !agent_contracts::path_exactly_in_directive(clause, path) {
+                return false;
+            }
+            let historical = clause
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|word| {
+                    ["recorded", "earlier", "previous", "original", "historical"]
                         .iter()
-                        .any(|cue| clause.contains(cue)))
+                        .any(|cue| word.eq_ignore_ascii_case(cue))
+                })
+                || ["历史", "之前", "原先", "先前", "旧版"]
+                    .iter()
+                    .any(|cue| clause.contains(cue));
+            if historical {
+                return false;
+            }
+            clause
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|word| {
+                    ["current", "latest", "now", "present", "actual", "updated"]
+                        .iter()
+                        .any(|cue| word.eq_ignore_ascii_case(cue))
+                })
+                || [
+                    "当前",
+                    "最新",
+                    "目前",
+                    "现在",
+                    "现行",
+                    "更新后",
+                    "改动后",
+                    "实际",
+                ]
+                .iter()
+                .any(|cue| clause.contains(cue))
         })
 }
 
@@ -242,6 +268,18 @@ mod tests {
         assert!(!asks_for_current_file(
             "Report the current value in src/router.rs.bak.",
             "src/router.rs"
+        ));
+        assert!(asks_for_current_file(
+            "Check what src/router.rs contains now.",
+            "src/router.rs"
+        ));
+        assert!(asks_for_current_file(
+            "确认改动后 src/router.rs 的配置值。",
+            "src/router.rs"
+        ));
+        assert!(!asks_for_current_file(
+            "Explain the earlier recorded value in reports/old.txt.",
+            "reports/old.txt"
         ));
     }
 }

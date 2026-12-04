@@ -299,6 +299,26 @@ impl ResponsesAccumulator {
                 "cache_write_tokens",
                 "Responses input_tokens_details",
             )?;
+            if let Some(write_details) = details
+                .get("cache_write_tokens_details")
+                .filter(|value| !value.is_null())
+            {
+                if !write_details.is_object() {
+                    return Err(malformed_event(
+                        "Responses cache_write_tokens_details must be an object",
+                    ));
+                }
+                validate_optional_u64(
+                    write_details,
+                    "ttl_30m_tokens",
+                    "Responses cache_write_tokens_details",
+                )?;
+                validate_optional_u64(
+                    write_details,
+                    "ttl_12h_tokens",
+                    "Responses cache_write_tokens_details",
+                )?;
+            }
         }
         // COST-6 (R2-10): the same normalization as the Chat transport. The
         // cache READ prefers the details spelling and falls back to the
@@ -325,25 +345,34 @@ impl ResponsesAccumulator {
             .usage
             .as_ref()
             .is_some_and(|usage| usage.cache_accounting_invalid);
+        let cache_write_input_tokens = usage
+            .pointer("/input_tokens_details/cache_write_tokens")
+            .and_then(Value::as_u64);
+        let cache_write_tokens_by_ttl = usage
+            .pointer("/input_tokens_details/cache_write_tokens_details")
+            .filter(|details| details.is_object())
+            .map(|details| {
+                Box::new(agent_contracts::CacheWriteTokensByTtl {
+                    ttl_30m_tokens: details.get("ttl_30m_tokens").and_then(Value::as_u64),
+                    ttl_12h_tokens: details.get("ttl_12h_tokens").and_then(Value::as_u64),
+                })
+            });
+        let cache_write_invalid = crate::sse::cache_write_accounting_invalid(
+            input_tokens,
+            cache_read.tokens,
+            cache_write_input_tokens,
+            cache_write_tokens_by_ttl.as_deref(),
+        );
         self.usage = Some(ModelUsage {
             input_tokens,
             output_tokens: usage.get("output_tokens").and_then(Value::as_u64),
             cached_input_tokens: cache_read.tokens,
-            cache_write_input_tokens: usage
-                .pointer("/input_tokens_details/cache_write_tokens")
-                .and_then(Value::as_u64),
-            cache_write_tokens_by_ttl: usage
-                .pointer("/input_tokens_details/cache_write_tokens_details")
-                .filter(|details| details.is_object())
-                .map(|details| {
-                    Box::new(agent_contracts::CacheWriteTokensByTtl {
-                        ttl_30m_tokens: details.get("ttl_30m_tokens").and_then(Value::as_u64),
-                        ttl_12h_tokens: details.get("ttl_12h_tokens").and_then(Value::as_u64),
-                    })
-                }),
+            cache_write_input_tokens,
+            cache_write_tokens_by_ttl,
             cache_accounting_invalid: previous_invalid
                 || cache_read_conflict.is_some()
-                || cache_read.invalid,
+                || cache_read.invalid
+                || cache_write_invalid,
             cache_read_conflict,
             cache_miss_input_tokens: usage
                 .get("prompt_cache_miss_tokens")
@@ -1740,5 +1769,112 @@ mod tests {
                 .contains("already the item id of output index 0"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn cache_write_details_are_validated_and_conservation_mismatches_flag_invalid() {
+        let mut bad_type = ResponsesAccumulator::default();
+        let err = bad_type
+            .apply(&json!({
+                "type": "response.completed",
+                "response": {
+                    "status": "completed",
+                    "usage": {
+                        "input_tokens": 100,
+                        "output_tokens": 5,
+                        "input_tokens_details": {
+                            "cache_write_tokens": 40,
+                            "cache_write_tokens_details": "not-an-object"
+                        }
+                    }
+                }
+            }))
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("cache_write_tokens_details"),
+            "{err}"
+        );
+
+        let mut bad_ttl = ResponsesAccumulator::default();
+        let err = bad_ttl
+            .apply(&json!({
+                "type": "response.completed",
+                "response": {
+                    "status": "completed",
+                    "usage": {
+                        "input_tokens": 100,
+                        "output_tokens": 5,
+                        "input_tokens_details": {
+                            "cache_write_tokens": 40,
+                            "cache_write_tokens_details": { "ttl_30m_tokens": -1 }
+                        }
+                    }
+                }
+            }))
+            .unwrap_err();
+        assert!(err.to_string().contains("ttl_30m_tokens"), "{err}");
+
+        // TTL buckets that do not sum to cache_write_tokens keep raw values and flag invalid.
+        let mut mismatch = ResponsesAccumulator::default();
+        mismatch
+            .apply(&json!({
+                "type": "response.completed",
+                "response": {
+                    "status": "completed",
+                    "usage": {
+                        "input_tokens": 100,
+                        "output_tokens": 5,
+                        "input_tokens_details": {
+                            "cached_tokens": 20,
+                            "cache_write_tokens": 40,
+                            "cache_write_tokens_details": { "ttl_30m_tokens": 10, "ttl_12h_tokens": 10 }
+                        }
+                    }
+                }
+            }))
+            .unwrap();
+        let usage = mismatch.usage().unwrap();
+        assert!(usage.cache_accounting_invalid);
+        assert_eq!(usage.cache_write_input_tokens, Some(40));
+
+        // read + write > input_tokens flags invalid.
+        let mut overflow = ResponsesAccumulator::default();
+        overflow
+            .apply(&json!({
+                "type": "response.completed",
+                "response": {
+                    "status": "completed",
+                    "usage": {
+                        "input_tokens": 100,
+                        "output_tokens": 5,
+                        "input_tokens_details": {
+                            "cached_tokens": 70,
+                            "cache_write_tokens": 50
+                        }
+                    }
+                }
+            }))
+            .unwrap();
+        assert!(overflow.usage().unwrap().cache_accounting_invalid);
+
+        // Consistent read + write + TTL stays valid.
+        let mut ok = ResponsesAccumulator::default();
+        ok.apply(&json!({
+            "type": "response.completed",
+            "response": {
+                "status": "completed",
+                "usage": {
+                    "input_tokens": 100,
+                    "output_tokens": 5,
+                    "input_tokens_details": {
+                        "cached_tokens": 60,
+                        "cache_write_tokens": 40,
+                        "cache_write_tokens_details": { "ttl_30m_tokens": 30, "ttl_12h_tokens": 10 }
+                    }
+                }
+            }
+        }))
+        .unwrap();
+        assert!(!ok.usage().unwrap().cache_accounting_invalid);
     }
 }

@@ -240,7 +240,7 @@ async fn open_named(
     home: &Path,
     name: &str,
     model: Arc<Script>,
-) -> (ComposedRuntime, std::fs::File) {
+) -> (ComposedRuntime, agent_workspace::ExclusiveFileLock) {
     open_named_with_model(
         root,
         home,
@@ -261,7 +261,7 @@ pub(super) async fn open_named_with_model(
     memory_enabled: bool,
     decision_limit: usize,
     sandbox: tool_runtime::VerificationSandbox,
-) -> (ComposedRuntime, std::fs::File) {
+) -> (ComposedRuntime, agent_workspace::ExclusiveFileLock) {
     let session = NamedSession::open(&root.join("workspace"), home, name)
         .await
         .unwrap();

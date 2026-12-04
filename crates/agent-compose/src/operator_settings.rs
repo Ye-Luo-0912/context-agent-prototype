@@ -397,14 +397,19 @@ impl Settings {
         &self,
         workspace: &Path,
     ) -> anyhow::Result<VerificationRecipes> {
-        Ok(self
-            .resolve_recipe_catalog(|| {
-                Ok((
-                    VerificationRecipes::discover_without_processes(workspace)?,
-                    Vec::new(),
-                ))
-            })?
-            .recipes)
+        let catalog = self.resolve_recipe_catalog(|| {
+            Ok((
+                VerificationRecipes::discover_without_processes(workspace)?,
+                Vec::new(),
+            ))
+        })?;
+        let python_override = self
+            .environment
+            .get(tool_runtime::PYTHON_EXECUTABLE_ENV)
+            .cloned();
+        Ok(catalog
+            .recipes
+            .with_offline_python_review(catalog.discovery.enabled, python_override))
     }
 
     fn resolve_recipe_catalog(

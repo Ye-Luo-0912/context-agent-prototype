@@ -2310,6 +2310,7 @@ class CredentialRelay:
                     body = self.rfile.read(length)
                     if len(body) != length:
                         raise ValueError()
+                    incoming_body_len = len(body)
                     admission_ids = self.headers.get_all("X-Relay-Admission-Attempt") or []
                     unforwarded = None
                     if len(admission_ids)==1 and re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}",admission_ids[0]):
@@ -2336,6 +2337,13 @@ class CredentialRelay:
                                 + first['content']
                             )
                         body = json.dumps(request, ensure_ascii=False, separators=(',', ':')).encode()
+                        bounded_overhead = relay._input_reservation_overhead_bytes()
+                        if (
+                            bounded_overhead is not None
+                            and len(body) + INPUT_RESERVATION_OVERHEAD_BYTES
+                            > incoming_body_len + bounded_overhead
+                        ):
+                            raise ValueError('rewritten request exceeded bounded reservation margin')
                     if request.get("stream") is not True:
                         raise ValueError()
                     if relay.standard_cyber_safeguards:
@@ -3127,6 +3135,36 @@ class CredentialRelay:
                 raise
             self.operator_forward_ceiling=ceiling
 
+    def _input_reservation_overhead_bytes(self):
+        if (
+            self.max_input_tokens_total is None
+            or self.standard_cyber_safeguards
+            or self.api_safe_tool_names
+        ):
+            return None
+        if self.upstream_model is None:
+            return INPUT_RESERVATION_OVERHEAD_BYTES
+        # Fixed-model and cache-partition routing have an exact, relay-constant
+        # byte growth bound; reserve the worst-case delta plus a JSON re-encoding
+        # margin and reject any request that would exceed it in do_POST.
+        model_delta = max(
+            0,
+            len(json.dumps(self.upstream_model, ensure_ascii=False).encode())
+            - len(json.dumps(self.model, ensure_ascii=False).encode()),
+        )
+        partition_delta = (
+            len(
+                json.dumps(
+                    f"Cache measurement identifier: {self.upstream_cache_partition}.\n",
+                    ensure_ascii=False,
+                ).encode()
+            )
+            if self.upstream_cache_partition is not None
+            else 0
+        )
+        overhead = INPUT_RESERVATION_OVERHEAD_BYTES + model_delta + partition_delta + 256
+        return overhead if overhead <= 65_536 else None
+
     def cumulative_budget_snapshot(self, *, settle_timeout=0, include_wire_reservation=False):
         """Read-only settled ledger view. Unknown reservations stay debited."""
         with self.idle:
@@ -3149,9 +3187,10 @@ class CredentialRelay:
                 observed_input_reservation_peak=max((row['input_tokens_reservation'] for row in self.attempts),default=0),
                 observed_output_reservation_peak=max((row['output_tokens_reservation'] for row in self.attempts),default=0),
                 **({"forward_ceiling":self.operator_forward_ceiling} if self.operator_forward_ceiling!=self.max_requests else {}),
-                **({"input_reservation_overhead_bytes":INPUT_RESERVATION_OVERHEAD_BYTES}
-                   if include_wire_reservation and self.max_input_tokens_total is not None and self.upstream_model is None
-                   and not self.standard_cyber_safeguards and not self.api_safe_tool_names else {}),
+                **({"input_reservation_overhead_bytes": overhead}
+                   if include_wire_reservation
+                   and (overhead := self._input_reservation_overhead_bytes()) is not None
+                   else {}),
                 admission_closed=self.closed or self.budget_exceeded
                     or self.non_retryable_unknown and self._fresh_chat_unknown_candidates() is None)
 

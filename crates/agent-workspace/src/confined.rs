@@ -125,6 +125,49 @@ impl std::fmt::Debug for ConfinedDir {
     }
 }
 
+/// An exclusive OS file lock that explicitly calls [`File::unlock`] on drop.
+///
+/// On Unix, BSD `flock` locks belong to the open file description: if a
+/// concurrent `fork()` briefly inherits the descriptor before `exec`, merely
+/// closing the parent fd does not release the lock until the child exits or
+/// closes it. Calling `unlock()` releases the lock immediately for the whole
+/// open file description.
+#[derive(Debug)]
+pub struct ExclusiveFileLock(std::fs::File);
+
+impl ExclusiveFileLock {
+    /// Wrap a file that already holds an exclusive lock.
+    pub fn from_locked(file: std::fs::File) -> Self {
+        Self(file)
+    }
+
+    /// Acquire a nonblocking exclusive lock on `file`.
+    pub fn try_lock(file: std::fs::File) -> Result<Self, std::fs::TryLockError> {
+        file.try_lock()?;
+        Ok(Self(file))
+    }
+}
+
+impl std::ops::Deref for ExclusiveFileLock {
+    type Target = std::fs::File;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for ExclusiveFileLock {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl Drop for ExclusiveFileLock {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 impl ConfinedDir {
     /// Open one directory entry relative to this handle.
     pub fn child_directory(&self, name: &OsStr) -> io::Result<Self> {
@@ -162,11 +205,10 @@ impl ConfinedDir {
     }
 
     /// Hold a nonblocking lock on a pinned state file for a read/modify/write operation.
-    pub fn lock_state_file(&self, name: &OsStr) -> io::Result<std::fs::File> {
+    pub fn lock_state_file(&self, name: &OsStr) -> io::Result<ExclusiveFileLock> {
         require_child_name(name)?;
         let file = self.open_or_create_regular_file(name)?;
-        file.try_lock()?;
-        Ok(file)
+        ExclusiveFileLock::try_lock(file).map_err(io::Error::from)
     }
 
     /// Publish a state entry via an atomic, handle-relative replacement.

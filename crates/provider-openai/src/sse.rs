@@ -264,6 +264,50 @@ pub(crate) fn observe_cache_read_value(
     observed
 }
 
+/// Validate cache-write counter conservation against `input_tokens`,
+/// `cached_input_tokens`, and optional TTL write breakdown buckets.
+/// Raw counters are preserved verbatim; violations flag `cache_accounting_invalid`.
+pub(crate) fn cache_write_accounting_invalid(
+    input_tokens: Option<u64>,
+    cached_input_tokens: Option<u64>,
+    cache_write_input_tokens: Option<u64>,
+    by_ttl: Option<&agent_contracts::CacheWriteTokensByTtl>,
+) -> bool {
+    if let (Some(input), Some(write)) = (input_tokens, cache_write_input_tokens) {
+        if write > input {
+            return true;
+        }
+        if let Some(read) = cached_input_tokens
+            && read.checked_add(write).is_none_or(|sum| sum > input)
+        {
+            return true;
+        }
+    }
+    if let Some(ttl) = by_ttl {
+        match (ttl.ttl_30m_tokens, ttl.ttl_12h_tokens) {
+            (Some(t30), Some(t12)) => {
+                let Some(sum) = t30.checked_add(t12) else {
+                    return true;
+                };
+                if cache_write_input_tokens.is_some_and(|write| sum != write)
+                    || input_tokens.is_some_and(|input| sum > input)
+                {
+                    return true;
+                }
+            }
+            (Some(part), None) | (None, Some(part)) => {
+                if cache_write_input_tokens.is_some_and(|write| part > write)
+                    || input_tokens.is_some_and(|input| part > input)
+                {
+                    return true;
+                }
+            }
+            (None, None) => {}
+        }
+    }
+    false
+}
+
 #[derive(Debug, Default, Deserialize)]
 pub struct WirePromptTokensDetails {
     #[serde(default)]
@@ -427,18 +471,26 @@ impl StreamAccumulator {
                 .usage
                 .as_ref()
                 .is_some_and(|usage| usage.cache_accounting_invalid);
+            let cache_write_input_tokens = usage
+                .prompt_tokens_details
+                .as_ref()
+                .and_then(|details| details.cache_write_tokens);
+            let cache_write_invalid = cache_write_accounting_invalid(
+                usage.prompt_tokens,
+                cache_read.tokens,
+                cache_write_input_tokens,
+                None,
+            );
             self.usage = Some(ModelUsage {
                 input_tokens: usage.prompt_tokens,
                 output_tokens: usage.completion_tokens,
                 cached_input_tokens: cache_read.tokens,
                 cache_accounting_invalid: previous_invalid
                     || cache_read_conflict.is_some()
-                    || cache_read.invalid,
+                    || cache_read.invalid
+                    || cache_write_invalid,
                 cache_read_conflict,
-                cache_write_input_tokens: usage
-                    .prompt_tokens_details
-                    .as_ref()
-                    .and_then(|details| details.cache_write_tokens),
+                cache_write_input_tokens,
                 cache_miss_input_tokens: usage.prompt_cache_miss_tokens,
                 ..Default::default()
             });

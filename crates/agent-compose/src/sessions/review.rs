@@ -195,6 +195,8 @@ struct Check {
     source_digest_status: SourceDigestState,
     runner_evidence: SuiteEvidence,
     call_id: String,
+    #[serde(skip)]
+    observed_executable: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -356,7 +358,35 @@ pub async fn read(
                 None => SourceState::Unconfirmed,
             };
         }
-        let case_checks = task.resume.comparisons.as_deref().map(|history| {
+        let mut recipes = recipes;
+    if recipes.offline_python_review_enabled() {
+        let python_candidates: Vec<(String, Option<String>)> = projected
+            .checks
+            .values()
+            .filter(|check| {
+                matches!(
+                    check.recipe.recipe_id.as_str(),
+                    "python.unittest" | "python.pytest"
+                )
+            })
+            .map(|check| {
+                (
+                    check.recipe.recipe_id.clone(),
+                    check.observed_executable.clone(),
+                )
+            })
+            .collect();
+        for (recipe_id, observed_exe) in python_candidates {
+            if let Ok(updated) = recipes.clone().with_discovered_python_for_review(
+                &workspace,
+                &recipe_id,
+                observed_exe.as_deref(),
+            ) {
+                recipes = updated;
+            }
+        }
+    }
+    let case_checks = task.resume.comparisons.as_deref().map(|history| {
             history
                 .rows
                 .iter()
@@ -1192,6 +1222,19 @@ impl ReviewRows {
                         source_digest_status: SourceDigestState::Unconfirmed,
                         runner_evidence,
                         call_id: output.call_id.clone(),
+                        observed_executable: facts
+                            .invocation()
+                            .map(|inv| inv.resolved_program.as_str())
+                            .filter(|program| !program.is_empty())
+                            .or_else(|| {
+                                output
+                                    .metadata
+                                    .get("argv")
+                                    .and_then(Value::as_array)
+                                    .and_then(|argv| argv.first())
+                                    .and_then(Value::as_str)
+                            })
+                            .map(str::to_owned),
                     },
                 );
             } else if facts.approval_refusal().is_none() {
