@@ -153,7 +153,8 @@ fn unforwarded_different_profile_cannot_erase_settled_prefix_survival() {
     for now in 0..6 {
         let first = prepared(&session, usize::from(now > 0), 1);
         assert!(first.begin_attempt());
-        first.observe_attempt(Some(&usage(1500, 100)));
+        let read = if now < 2 { 0 } else { 1500 };
+        first.observe_attempt(Some(&usage(read, 100)));
         first.finish(true, now);
     }
     assert_eq!(session.ledger().bootstrap_requests, 2);
@@ -253,6 +254,56 @@ fn read_only_feedback_leaves_anchor_coverage_and_expiry_unchanged() {
 }
 
 #[test]
+fn mixed_aggregate_write_keeps_old_expiry_and_settles_its_cost() {
+    let session = PromptCacheSession::default();
+    let first = prepared(&session, 0, 1);
+    assert!(first.begin_attempt_at(10));
+    first.observe_attempt(Some(&usage(0, 500)));
+    first.finish(true, 10);
+
+    let extended = prepared(&session, 1, 1);
+    assert_eq!(
+        extended
+            .decision
+            .endpoints
+            .iter()
+            .map(|p| p.end)
+            .collect::<Vec<_>>(),
+        [1, 2, 3]
+    );
+    assert!(extended.begin_attempt_at(1_700_000));
+    extended.observe_attempt(Some(&usage(1000, 100)));
+    extended.finish(true, 1_700_000);
+    let anchors: Vec<_> = session
+        .0
+        .lock()
+        .unwrap()
+        .anchors
+        .iter()
+        .map(|a| (a.prefix.end, a.expires_ms))
+        .collect();
+    assert_eq!(anchors, [(1, 1_800_010), (2, 1_800_010)]);
+    assert_eq!(
+        session.ledger().premium_committed_or_reserved,
+        600 * 250_000
+    );
+
+    let mut read_only = view(1);
+    read_only.growth_allowed = false;
+    let after_expiry = session.plan(&read_only, &policy(), 1, 1_800_011);
+    assert!(after_expiry.endpoints.is_empty());
+}
+
+#[test]
+fn cold_empty_ledger_keeps_explicit_writes_paused() {
+    let session = PromptCacheSession::restored(PromptCacheLedger::default());
+    let next = prepared(&session, 0, 1);
+    assert_eq!(next.decision.reason, "writes_suspended");
+    assert!(next.decision.endpoints.is_empty());
+    assert_eq!(session.ledger().premium_committed_or_reserved, 0);
+}
+
+#[test]
 fn missing_attempt_usage_preserves_started_retry_reservations_and_pauses() {
     let session = PromptCacheSession::default();
     let call = prepared(&session, 0, 3);
@@ -319,7 +370,7 @@ fn a_confirmed_later_retry_write_uses_its_own_dispatch_time() {
     assert!(call.begin_attempt_at(10));
     call.observe_attempt(Some(&usage(0, 500)));
     assert!(call.begin_attempt_at(1_790_000));
-    call.observe_attempt(Some(&usage(100, 100)));
+    call.observe_attempt(Some(&usage(0, 100)));
     call.finish(true, 1_800_001);
     let state = session.0.lock().unwrap();
     assert_eq!(state.anchors.len(), 2);

@@ -456,9 +456,10 @@ impl PromptCacheSession {
         if let Some(history) = &decision.history {
             state.history.clone_from(history);
         }
-        // Start the local lifetime at the attempt that reported a write.
-        // A slow response or a later read-only retry can outlive that write.
-        let Some(started_at) = feedback.last_write_started_ms else {
+        // Start the local lifetime at an attempt that reported writes
+        // without a hit. Mixed aggregate feedback has no position for the
+        // write, so it cannot renew or create any individual breakpoint.
+        let Some(started_at) = feedback.last_write_only_started_ms else {
             return;
         };
         let expires_ms = started_at.saturating_add(1_800_000);
@@ -487,7 +488,7 @@ struct AttemptFeedback {
     attempts: u32,
     observed: u32,
     outstanding_since_ms: u64,
-    last_write_started_ms: Option<u64>,
+    last_write_only_started_ms: Option<u64>,
     complete: bool,
     input: u64,
     read: u64,
@@ -502,7 +503,7 @@ impl Default for AttemptFeedback {
             attempts: 0,
             observed: 0,
             outstanding_since_ms: 0,
-            last_write_started_ms: None,
+            last_write_only_started_ms: None,
             complete: true,
             input: 0,
             read: 0,
@@ -622,8 +623,8 @@ impl PreparedPromptCache {
             f.write = w;
             f.weighted = c;
             f.premium = p;
-            if write > 0 {
-                f.last_write_started_ms = Some(f.outstanding_since_ms);
+            if write > 0 && read == 0 {
+                f.last_write_only_started_ms = Some(f.outstanding_since_ms);
             }
         } else {
             f.complete = false;
