@@ -13,9 +13,9 @@ use tool_runtime::{BuiltinToolDispatcher, ToolLifecycleConfig, VerificationRecip
 use crate::operator_settings::{RecipeCatalog, RecipeDiscovery, Settings};
 use crate::sessions::SessionPlan;
 use crate::{
-    ComposeConfig, ComposedRuntime, ContextPolicy, HostToolPolicyRegistry, ModelSelection,
-    SystemPolicy, build_context_engine, maintenance_budget_from_env,
-    try_maintenance_transport_from_env, try_model_from_env,
+    ComposeConfig, ComposedRuntime, ContextPolicy, HostToolPolicyRegistry, MaintenanceBudget,
+    ModelSelection, SessionEnvironment, SystemPolicy, build_context_engine, maintenance_budget,
+    maintenance_timeout_secs, maintenance_transport, model_for_environment,
 };
 
 pub struct OperatorRuntime {
@@ -29,6 +29,8 @@ pub struct OperatorRuntime {
     /// 模型身份与窗口上限：Mock 组合为 None（不猜）。
     pub model_id: Option<String>,
     pub model_context_window: Option<u64>,
+    pub maintenance_budget: MaintenanceBudget,
+    pub maintenance_timeout_secs: Option<u64>,
 }
 
 pub async fn compose_operator_session(
@@ -37,10 +39,30 @@ pub async fn compose_operator_session(
     session_plan: Option<&SessionPlan<'_>>,
     system_policy: SystemPolicy,
 ) -> anyhow::Result<OperatorRuntime> {
+    let environment = settings.environment_plan()?;
+    compose_operator_session_with_environment(
+        settings,
+        base_approval,
+        session_plan,
+        system_policy,
+        &environment,
+    )
+    .await
+}
+
+/// Compose from the same validated environment that the caller bound to the session.
+pub async fn compose_operator_session_with_environment(
+    settings: &Settings,
+    base_approval: Arc<dyn agent_contracts::ApprovalGate>,
+    session_plan: Option<&SessionPlan<'_>>,
+    system_policy: SystemPolicy,
+    values: &std::collections::BTreeMap<String, String>,
+) -> anyhow::Result<OperatorRuntime> {
+    let env = SessionEnvironment::new(values);
     // Validate pinned settings first. Auto-discovery uses the actual opened
     // workspace, including a new or resumed isolated snapshot.
     settings.recipe_table()?;
-    let (model, profile) = match try_model_from_env()? {
+    let (model, profile) = match model_for_environment(env)? {
         ModelSelection::Provider(model, profile) => (model, Some(profile)),
         ModelSelection::Mock(model) => (model, None),
     };
@@ -49,10 +71,11 @@ pub async fn compose_operator_session(
         Some(plan) => plan.open_workspace().await?,
         None => Workspace::open_with_state_dir(&settings.workspace, &settings.state_dir).await?,
     };
+    let python = env.var(tool_runtime::PYTHON_EXECUTABLE_ENV).ok();
     let RecipeCatalog {
         recipes,
         discovery: recipe_discovery,
-    } = settings.recipe_catalog(workspace.root(), None)?;
+    } = settings.recipe_catalog(workspace.root(), python.as_deref())?;
     let recipes = Arc::new(recipes);
     let provider_profile_digest = profile.as_ref().map(|p| p.digest());
     let prompt_cache_mode = profile
@@ -62,21 +85,24 @@ pub async fn compose_operator_session(
     let model_context_window = profile
         .as_ref()
         .map(|p| u64::try_from(p.context_window).unwrap_or(u64::MAX));
-    let cache_routing = crate::runtime_cache_routing(
+    let cache_routing = crate::cache_routing::runtime_cache_routing_for_environment(
         "session",
         session_plan.is_some(),
         &workspace,
         profile.as_ref(),
+        env,
     )?;
     let maintenance_cache_key = cache_routing
         .as_ref()
         .map(|routing| routing.key_for("compaction", "maintenance"));
+    let maintenance_budget = maintenance_budget(env)?;
+    let maintenance_timeout_secs = maintenance_timeout_secs(env)?;
     let context = build_context_engine(
         policy,
         workspace.state_dir(),
         Some(model.clone()),
-        try_maintenance_transport_from_env()?,
-        &maintenance_budget_from_env()?,
+        maintenance_transport(env)?,
+        &maintenance_budget,
         maintenance_cache_key,
     )
     .await?;
@@ -140,13 +166,14 @@ pub async fn compose_operator_session(
             ..Default::default()
         }
     };
-    let mut tools = crate::native_services::install_from_env(
+    let mut tools = crate::native_services::install_from_environment(
         BuiltinToolDispatcher::with_config_recipes_and_host_death_watchdog(
             workspace.clone(),
             lifecycle,
             (*recipes).clone(),
             true,
         ),
+        env,
     )?;
     let mut disabled: std::collections::BTreeSet<_> =
         settings.disabled_tools.iter().map(String::as_str).collect();
@@ -189,11 +216,13 @@ pub async fn compose_operator_session(
     );
     config.verification_recipes = Some(recipes.clone());
     config.project_proof_refresh = !recipes.is_empty();
-    let runtime = crate::compose_session_with_receipt_projection(
+    let runtime = crate::compose_runtime(
         config,
+        crate::prompt_layout(env)?,
         system_policy,
         settings.compact_live_verification_receipts
             || (resumed && settings.compact_restored_verification_receipts),
+        env,
     )
     .await?;
     let banner = profile
@@ -209,6 +238,8 @@ pub async fn compose_operator_session(
         prompt_cache_mode,
         model_id,
         model_context_window,
+        maintenance_budget,
+        maintenance_timeout_secs,
     })
 }
 

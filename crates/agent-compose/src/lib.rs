@@ -424,10 +424,16 @@ fn protocol_name(protocol: OpenAiProtocol) -> &'static str {
 /// provider variable is parsed strictly: an invalid value is a startup
 /// error, never a silent default.
 pub fn try_model_from_env() -> anyhow::Result<ModelSelection> {
-    let demo = std::env::var("AGENT_DEMO")
+    model_for_environment(SessionEnvironment::default())
+}
+
+fn model_for_environment(env: SessionEnvironment<'_>) -> anyhow::Result<ModelSelection> {
+    let demo = env
+        .var("AGENT_DEMO")
         .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
-    let api_key = std::env::var("OPENAI_API_KEY")
+    let api_key = env
+        .var("OPENAI_API_KEY")
         .ok()
         .filter(|key| !key.trim().is_empty());
     match (demo, api_key) {
@@ -436,7 +442,7 @@ pub fn try_model_from_env() -> anyhow::Result<ModelSelection> {
             "no model configured: set OPENAI_API_KEY (plus OPENAI_BASE_URL / OPENAI_MODEL /              OPENAI_API_PROTOCOL as needed), or set AGENT_DEMO=1 for the explicit demo transport"
         )),
         (false, Some(api_key)) => {
-            let (transport, profile) = provider_from_env(api_key)?;
+            let (transport, profile) = provider_for_environment(env, api_key, None)?;
             Ok(ModelSelection::Provider(transport, profile))
         }
     }
@@ -530,7 +536,11 @@ pub fn parse_max_model_rounds(value: &str) -> anyhow::Result<usize> {
 /// [`try_maintenance_transport_from_env`] acts on, so the reported value can
 /// never disagree with the transport that was actually built.
 pub fn maintenance_timeout_secs_from_env() -> anyhow::Result<Option<u64>> {
-    env_checked("MAINTENANCE_TIMEOUT_SECS", |raw| {
+    maintenance_timeout_secs(SessionEnvironment::default())
+}
+
+fn maintenance_timeout_secs(env: SessionEnvironment<'_>) -> anyhow::Result<Option<u64>> {
+    env.checked("MAINTENANCE_TIMEOUT_SECS", |raw| {
         raw.parse::<u64>()
             .map_err(|_| format!("must be an integer >= 1, got '{raw}'"))
     })
@@ -543,20 +553,24 @@ pub fn maintenance_timeout_secs_from_env() -> anyhow::Result<Option<u64>> {
 /// - `MAINTENANCE_MAX_TOKENS_PER_MAINTAIN` (u64, 0 = disable compaction)
 /// - `MAINTENANCE_COMPACT_FAILURE_BACKOFF` (u32 passes, 0 = retry at once)
 pub fn maintenance_budget_from_env() -> anyhow::Result<MaintenanceBudget> {
+    maintenance_budget(SessionEnvironment::default())
+}
+
+fn maintenance_budget(env: SessionEnvironment<'_>) -> anyhow::Result<MaintenanceBudget> {
     let mut budget = MaintenanceBudget::default();
-    if let Some(calls) = env_checked("MAINTENANCE_MAX_CALLS_PER_MAINTAIN", |raw| {
+    if let Some(calls) = env.checked("MAINTENANCE_MAX_CALLS_PER_MAINTAIN", |raw| {
         raw.parse::<usize>()
             .map_err(|_| format!("must be a non-negative integer, got '{raw}'"))
     })? {
         budget.max_calls_per_maintain = calls;
     }
-    if let Some(tokens) = env_checked("MAINTENANCE_MAX_TOKENS_PER_MAINTAIN", |raw| {
+    if let Some(tokens) = env.checked("MAINTENANCE_MAX_TOKENS_PER_MAINTAIN", |raw| {
         raw.parse::<u64>()
             .map_err(|_| format!("must be a non-negative integer, got '{raw}'"))
     })? {
         budget.max_tokens_per_maintain = tokens;
     }
-    if let Some(backoff) = env_checked("MAINTENANCE_COMPACT_FAILURE_BACKOFF", |raw| {
+    if let Some(backoff) = env.checked("MAINTENANCE_COMPACT_FAILURE_BACKOFF", |raw| {
         raw.parse::<u32>()
             .map_err(|_| format!("must be a non-negative integer, got '{raw}'"))
     })? {
@@ -573,7 +587,13 @@ pub fn maintenance_budget_from_env() -> anyhow::Result<MaintenanceBudget> {
 /// model selection stays out until a semantic regression asks for it).
 /// Demo mode never returns a transport: the mock does not bill.
 pub fn try_maintenance_transport_from_env() -> anyhow::Result<Option<Arc<dyn ModelTransport>>> {
-    let timeout_secs = env_checked("MAINTENANCE_TIMEOUT_SECS", |raw| {
+    maintenance_transport(SessionEnvironment::default())
+}
+
+fn maintenance_transport(
+    env: SessionEnvironment<'_>,
+) -> anyhow::Result<Option<Arc<dyn ModelTransport>>> {
+    let timeout_secs = env.checked("MAINTENANCE_TIMEOUT_SECS", |raw| {
         raw.parse::<u64>()
             .map_err(|_| format!("must be an integer >= 1, got '{raw}'"))
     })?;
@@ -583,13 +603,15 @@ pub fn try_maintenance_transport_from_env() -> anyhow::Result<Option<Arc<dyn Mod
     if timeout_secs == 0 {
         return Err(anyhow::anyhow!("MAINTENANCE_TIMEOUT_SECS: must be >= 1"));
     }
-    let demo = std::env::var("AGENT_DEMO")
+    let demo = env
+        .var("AGENT_DEMO")
         .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
         .unwrap_or(false);
     if demo {
         return Ok(None);
     }
-    let api_key = std::env::var("OPENAI_API_KEY")
+    let api_key = env
+        .var("OPENAI_API_KEY")
         .ok()
         .filter(|key| !key.trim().is_empty())
         .ok_or_else(|| {
@@ -597,45 +619,76 @@ pub fn try_maintenance_transport_from_env() -> anyhow::Result<Option<Arc<dyn Mod
                 "MAINTENANCE_TIMEOUT_SECS is set but no provider is configured: set OPENAI_API_KEY"
             )
         })?;
-    let (transport, _profile) = provider_from_env_with_timeout(
+    let (transport, _profile) = provider_for_environment(
+        env,
         api_key,
         Some(std::time::Duration::from_secs(timeout_secs)),
     )?;
     Ok(Some(transport))
 }
 
-/// One optional environment string that must parse when present.
-fn env_checked<T>(
-    name: &str,
-    parse: impl Fn(&str) -> Result<T, String>,
-) -> anyhow::Result<Option<T>> {
-    match std::env::var(name) {
-        Err(_) => Ok(None),
-        Ok(raw) if raw.trim().is_empty() => Err(anyhow::anyhow!(
-            "{name} is set but empty; remove it or give it a value"
-        )),
-        Ok(raw) => parse(raw.trim())
-            .map(Some)
-            .map_err(|error| anyhow::anyhow!("{name}: {error}")),
-    }
+/// Host process defaults with one explicit operator profile applied to
+/// this composition. Concurrent sessions never mutate the process environment.
+#[derive(Clone, Copy, Default)]
+struct SessionEnvironment<'a> {
+    overrides: Option<&'a std::collections::BTreeMap<String, String>>,
 }
 
-fn env_usize(name: &str, default: usize, min: usize) -> anyhow::Result<usize> {
-    Ok(env_checked(name, |raw| {
-        raw.parse::<usize>()
-            .map_err(|_| format!("must be an integer >= {min}, got '{raw}'"))
-    })?
-    .map(|value| {
-        if value < min {
-            Err(anyhow::anyhow!(
-                "{name}: must be an integer >= {min}, got {value}"
-            ))
-        } else {
-            Ok(value)
+impl<'a> SessionEnvironment<'a> {
+    fn new(values: &'a std::collections::BTreeMap<String, String>) -> Self {
+        Self {
+            overrides: Some(values),
         }
-    })
-    .transpose()?
-    .unwrap_or(default))
+    }
+
+    fn var(&self, name: &str) -> Result<String, std::env::VarError> {
+        match self.overrides.and_then(|values| values.get(name)) {
+            Some(value) => Ok(value.clone()),
+            None => std::env::var(name),
+        }
+    }
+
+    fn var_os(&self, name: &str) -> Option<std::ffi::OsString> {
+        self.overrides
+            .and_then(|values| values.get(name))
+            .map(std::ffi::OsString::from)
+            .or_else(|| std::env::var_os(name))
+    }
+    /// One optional environment string that must parse when present.
+    fn checked<T>(
+        &self,
+        name: &str,
+        parse: impl Fn(&str) -> Result<T, String>,
+    ) -> anyhow::Result<Option<T>> {
+        match self.var(name) {
+            Err(_) => Ok(None),
+            Ok(raw) if raw.trim().is_empty() => Err(anyhow::anyhow!(
+                "{name} is set but empty; remove it or give it a value"
+            )),
+            Ok(raw) => parse(raw.trim())
+                .map(Some)
+                .map_err(|error| anyhow::anyhow!("{name}: {error}")),
+        }
+    }
+
+    fn usize(&self, name: &str, default: usize, min: usize) -> anyhow::Result<usize> {
+        Ok(self
+            .checked(name, |raw| {
+                raw.parse::<usize>()
+                    .map_err(|_| format!("must be an integer >= {min}, got '{raw}'"))
+            })?
+            .map(|value| {
+                if value < min {
+                    Err(anyhow::anyhow!(
+                        "{name}: must be an integer >= {min}, got {value}"
+                    ))
+                } else {
+                    Ok(value)
+                }
+            })
+            .transpose()?
+            .unwrap_or(default))
+    }
 }
 
 fn parse_buffered_retry_flag(raw: &str) -> Result<bool, String> {
@@ -656,15 +709,6 @@ fn parse_transport_attempt_limit(raw: &str) -> Result<u32, String> {
     Ok(attempts)
 }
 
-/// Build the retrying provider transport plus its checked identity for an
-/// already-checked key. Invalid configuration fails here, before any
-/// workspace or runtime state exists.
-fn provider_from_env(
-    api_key: String,
-) -> anyhow::Result<(Arc<dyn ModelTransport>, ProviderProfile)> {
-    provider_from_env_with_timeout(api_key, None)
-}
-
 fn parse_main_request_timeout(raw: &str) -> Result<std::time::Duration, String> {
     let seconds = raw
         .parse::<u64>()
@@ -677,27 +721,34 @@ fn parse_main_request_timeout(raw: &str) -> Result<std::time::Duration, String> 
 
 /// COST-4 (D02): `timeout_override` lets the optional maintenance transport
 /// carry its own time bound; the main-model path keeps the profile default.
-fn provider_from_env_with_timeout(
+fn provider_for_environment(
+    env: SessionEnvironment<'_>,
     api_key: String,
     timeout_override: Option<std::time::Duration>,
 ) -> anyhow::Result<(Arc<dyn ModelTransport>, ProviderProfile)> {
-    let base_url = std::env::var("OPENAI_BASE_URL")
+    let base_url = env
+        .var("OPENAI_BASE_URL")
         .ok()
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| "https://api.openai.com/v1".to_string());
-    let model = std::env::var("OPENAI_MODEL")
+    let model = env
+        .var("OPENAI_MODEL")
         .ok()
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| "gpt-4o-mini".to_string());
-    let protocol = env_checked("OPENAI_API_PROTOCOL", OpenAiProtocol::parse)?.unwrap_or_default();
-    let service_tier =
-        env_checked("OPENAI_SERVICE_TIER", OpenAiServiceTier::parse)?.unwrap_or_default();
-    let prompt_cache_mode =
-        env_checked("OPENAI_PROMPT_CACHE_MODE", OpenAiPromptCacheMode::parse)?.unwrap_or_default();
+    let protocol = env
+        .checked("OPENAI_API_PROTOCOL", OpenAiProtocol::parse)?
+        .unwrap_or_default();
+    let service_tier = env
+        .checked("OPENAI_SERVICE_TIER", OpenAiServiceTier::parse)?
+        .unwrap_or_default();
+    let prompt_cache_mode = env
+        .checked("OPENAI_PROMPT_CACHE_MODE", OpenAiPromptCacheMode::parse)?
+        .unwrap_or_default();
     prompt_cache_mode
         .validate_protocol(protocol)
         .map_err(anyhow::Error::msg)?;
-    let adaptive_cache = env_checked("OPENAI_ADAPTIVE_CACHE_CONFIG", |raw| {
+    let adaptive_cache = env.checked("OPENAI_ADAPTIVE_CACHE_CONFIG", |raw| {
         if raw.len() > 4096 {
             return Err("configuration exceeds 4096 bytes".to_string());
         }
@@ -706,46 +757,53 @@ fn provider_from_env_with_timeout(
         config.policy.validate()?;
         Ok(config)
     })?;
-    let responses_reasoning_effort = env_checked(
-        "OPENAI_RESPONSES_REASONING_EFFORT",
-        ResponsesReasoningEffort::parse,
-    )?
-    .unwrap_or_default();
+    let responses_reasoning_effort = env
+        .checked(
+            "OPENAI_RESPONSES_REASONING_EFFORT",
+            ResponsesReasoningEffort::parse,
+        )?
+        .unwrap_or_default();
     responses_reasoning_effort
         .validate_protocol(protocol)
         .map_err(anyhow::Error::msg)?;
-    let chat_thinking =
-        env_checked("OPENAI_CHAT_THINKING", ChatThinkingMode::parse)?.unwrap_or_default();
-    let gateway_session = env_checked(
-        "OPENAI_GATEWAY_SESSION",
-        provider_openai::GatewaySession::parse,
-    )?
-    .unwrap_or_default();
+    let chat_thinking = env
+        .checked("OPENAI_CHAT_THINKING", ChatThinkingMode::parse)?
+        .unwrap_or_default();
+    let gateway_session = env
+        .checked(
+            "OPENAI_GATEWAY_SESSION",
+            provider_openai::GatewaySession::parse,
+        )?
+        .unwrap_or_default();
     chat_thinking
         .validate_protocol(protocol)
         .map_err(anyhow::Error::msg)?;
-    let context_window = env_usize(
+    let context_window = env.usize(
         "OPENAI_CONTEXT_WINDOW",
         provider_openai::DEFAULT_DECLARED_CONTEXT_WINDOW,
         1024,
     )?;
-    let max_output_tokens = env_usize("OPENAI_MAX_OUTPUT_TOKENS", 4096, 1)?;
-    let input_budget_margin_percent = env_usize("OPENAI_INPUT_BUDGET_MARGIN_PERCENT", 0, 0)?;
-    let retry_requires_reported_usage =
-        env_checked("OPENAI_RETRY_REQUIRE_USAGE", parse_buffered_retry_flag)?.unwrap_or(false);
-    let require_relay_retry_authorization = env_checked(
-        "OPENAI_REQUIRE_RELAY_RETRY_AUTHORIZATION",
-        parse_buffered_retry_flag,
-    )?
-    .unwrap_or(false);
-    let trust_relay_stop_reasons =
-        env_checked("OPENAI_TRUST_RELAY_STOP_REASONS", parse_buffered_retry_flag)?.unwrap_or(false);
-    let cumulative_budget_feedback = env_checked(
-        "OPENAI_CUMULATIVE_BUDGET_FEEDBACK",
-        parse_buffered_retry_flag,
-    )?
-    .unwrap_or(false);
-    let cache_capabilities = env_checked("AGENT_MODEL_CACHE_PROFILE", |raw| {
+    let max_output_tokens = env.usize("OPENAI_MAX_OUTPUT_TOKENS", 4096, 1)?;
+    let input_budget_margin_percent = env.usize("OPENAI_INPUT_BUDGET_MARGIN_PERCENT", 0, 0)?;
+    let retry_requires_reported_usage = env
+        .checked("OPENAI_RETRY_REQUIRE_USAGE", parse_buffered_retry_flag)?
+        .unwrap_or(false);
+    let require_relay_retry_authorization = env
+        .checked(
+            "OPENAI_REQUIRE_RELAY_RETRY_AUTHORIZATION",
+            parse_buffered_retry_flag,
+        )?
+        .unwrap_or(false);
+    let trust_relay_stop_reasons = env
+        .checked("OPENAI_TRUST_RELAY_STOP_REASONS", parse_buffered_retry_flag)?
+        .unwrap_or(false);
+    let cumulative_budget_feedback = env
+        .checked(
+            "OPENAI_CUMULATIVE_BUDGET_FEEDBACK",
+            parse_buffered_retry_flag,
+        )?
+        .unwrap_or(false);
+    let cache_capabilities = env.checked("AGENT_MODEL_CACHE_PROFILE", |raw| {
         if raw.len() > 512 {
             return Err("cache profile exceeds 512 bytes".into());
         }
@@ -757,18 +815,19 @@ fn provider_from_env_with_timeout(
         max_output_tokens,
         input_budget_margin_percent,
     )?;
-    let sampling = env_checked("OPENAI_TEMPERATURE", |raw| {
-        let temperature: f32 = raw
-            .parse()
-            .map_err(|_| format!("must be a number between 0.0 and 2.0, got '{raw}'"))?;
-        if !(0.0..=2.0).contains(&temperature) {
-            return Err(format!(
-                "must be a number between 0.0 and 2.0, got {temperature}"
-            ));
-        }
-        Ok(provider_openai::SamplingPolicy::Temperature(temperature))
-    })?
-    .unwrap_or_default();
+    let sampling = env
+        .checked("OPENAI_TEMPERATURE", |raw| {
+            let temperature: f32 = raw
+                .parse()
+                .map_err(|_| format!("must be a number between 0.0 and 2.0, got '{raw}'"))?;
+            if !(0.0..=2.0).contains(&temperature) {
+                return Err(format!(
+                    "must be a number between 0.0 and 2.0, got {temperature}"
+                ));
+            }
+            Ok(provider_openai::SamplingPolicy::Temperature(temperature))
+        })?
+        .unwrap_or_default();
     let profile = ProviderProfile {
         base_url: base_url.clone(),
         model: model.clone(),
@@ -791,7 +850,8 @@ fn provider_from_env_with_timeout(
     };
     let request_timeout = match timeout_override {
         Some(timeout) => timeout,
-        None => env_checked("OPENAI_REQUEST_TIMEOUT_SECS", parse_main_request_timeout)?
+        None => env
+            .checked("OPENAI_REQUEST_TIMEOUT_SECS", parse_main_request_timeout)?
             .unwrap_or(std::time::Duration::from_secs(120)),
     };
     let provider = OpenAiProvider::new(OpenAiConfig {
@@ -828,7 +888,8 @@ fn provider_from_env_with_timeout(
             .map_err(anyhow::Error::msg)?,
         None => provider,
     };
-    let directory = std::env::var_os("AGENT_DEBUG_MODEL_REQUEST_DIR")
+    let directory = env
+        .var_os("AGENT_DEBUG_MODEL_REQUEST_DIR")
         .filter(|value| !value.is_empty())
         .map(std::path::PathBuf::from);
     let provider = model_request_log::SharedModelTransport(with_debug_model_request_log(
@@ -838,12 +899,14 @@ fn provider_from_env_with_timeout(
     // A headless evaluation can buffer the complete response until it is
     // valid. That leaves no externally visible stream to replay after a
     // malformed tool call; interactive runs keep live deltas by default.
-    let buffer_for_retry =
-        env_checked("OPENAI_BUFFER_STREAM_FOR_RETRY", parse_buffered_retry_flag)?.unwrap_or(false);
+    let buffer_for_retry = env
+        .checked("OPENAI_BUFFER_STREAM_FOR_RETRY", parse_buffered_retry_flag)?
+        .unwrap_or(false);
     // The autonomous host derives this from its durable total-request budget;
     // interactive/default callers retain their historical three attempts.
-    let retry_attempt_limit =
-        env_checked("OPENAI_RETRY_ATTEMPT_LIMIT", parse_transport_attempt_limit)?.unwrap_or(3);
+    let retry_attempt_limit = env
+        .checked("OPENAI_RETRY_ATTEMPT_LIMIT", parse_transport_attempt_limit)?
+        .unwrap_or(3);
     let retry = if buffer_for_retry {
         RetryingTransport::new_buffering(
             provider,
@@ -1071,7 +1134,11 @@ impl ComposedRuntime {
 /// Measured on one workspace and task: 0% cached input under
 /// `CurrentStateLast` vs 54.9% under `ProtocolBeforeContext`.
 pub fn prompt_layout_from_env() -> anyhow::Result<agent_contracts::PromptLayout> {
-    Ok(env_checked("AGENT_PROMPT_LAYOUT", |value| match value {
+    prompt_layout(SessionEnvironment::default())
+}
+
+fn prompt_layout(env: SessionEnvironment<'_>) -> anyhow::Result<agent_contracts::PromptLayout> {
+    Ok(env.checked("AGENT_PROMPT_LAYOUT", |value| match value {
         "legacy" => Ok(agent_contracts::PromptLayout::Legacy),
         "current_state_last" => Ok(agent_contracts::PromptLayout::CurrentStateLast),
         "protocol_before_context" => Ok(agent_contracts::PromptLayout::ProtocolBeforeContext),
@@ -1102,6 +1169,7 @@ pub async fn compose_session_with_receipt_projection(
         prompt_layout_from_env()?,
         system_policy,
         compact_receipts,
+        SessionEnvironment::default(),
     )
     .await
 }
@@ -1113,7 +1181,14 @@ pub async fn compose_with_prompt_layout(
     config: ComposeConfig,
     prompt_layout: agent_contracts::PromptLayout,
 ) -> anyhow::Result<ComposedRuntime> {
-    compose_runtime(config, prompt_layout, SystemPolicy::default(), false).await
+    compose_runtime(
+        config,
+        prompt_layout,
+        SystemPolicy::default(),
+        false,
+        SessionEnvironment::default(),
+    )
+    .await
 }
 
 async fn compose_runtime(
@@ -1121,6 +1196,7 @@ async fn compose_runtime(
     prompt_layout: agent_contracts::PromptLayout,
     system_policy: SystemPolicy,
     compact_receipts: bool,
+    env: SessionEnvironment<'_>,
 ) -> anyhow::Result<ComposedRuntime> {
     let ComposeConfig {
         provider_profile_digest: provider_profile_digest_in,
@@ -1344,8 +1420,7 @@ async fn compose_runtime(
     services = services.with_defer_proof_refresh(defer_proof_refresh);
     services = services.with_shadow_context_frame(shadow_context_frame);
     services = services.with_evidence_review(
-        std::env::var_os("FOCUS_AGENT_EVIDENCE_REVIEW").as_deref()
-            == Some(std::ffi::OsStr::new("1")),
+        env.var_os("FOCUS_AGENT_EVIDENCE_REVIEW").as_deref() == Some(std::ffi::OsStr::new("1")),
     );
     if let Some(artifact_store) = artifact_store_for_services {
         services = services.with_artifact_workspace(artifact_store);

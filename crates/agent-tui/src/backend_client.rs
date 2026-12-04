@@ -12,10 +12,11 @@ use std::path::Path;
 use std::time::Duration;
 
 use agent_contracts::{
-    ApprovalDecision, RuntimeCommitKind, RuntimeEvent, RuntimeEventEnvelope, TaskId, TurnId,
+    ApprovalDecision, RunId, RuntimeEvent, RuntimeEventEnvelope, TaskId, TurnId,
 };
 use agent_platform_protocol::{
     ApprovalRespondRequest, TaskSnapshotStatus, WorkContinueReason, WorkSnapshotResponse,
+    WorkTurnOutcome, WorkTurnResult,
 };
 use anyhow::{Context as _, bail};
 use serde_json::{Value, json};
@@ -453,6 +454,7 @@ impl BackendClient {
         resume_with_unknown_usage: Option<TaskId>,
         goal: Option<&str>,
         continue_goal: bool,
+        accept_delivery: bool,
         jsonl: bool,
         interactive_approvals: bool,
     ) -> anyhow::Result<bool> {
@@ -472,17 +474,18 @@ impl BackendClient {
                 json!({"kind": "backend_session", "session": opened})
             )?;
         }
-
-        let mut sse = self.subscribe_events(session_name).await?;
+        let mut sse = Some(self.subscribe_events(session_name).await?);
         let submitted = if continue_goal {
             self.continue_turn(session_name).await?
         } else {
-            let text = goal.context("goal or --continue is required")?;
-            self.submit_turn(session_name, text).await?
+            self.submit_turn(
+                session_name,
+                goal.context("goal or --continue is required")?,
+            )
+            .await?
         };
-        let task_id: Option<TaskId> = submitted
-            .get("task_id")
-            .and_then(|v| serde_json::from_value(v.clone()).ok());
+        let accepted: AcceptedTurn = serde_json::from_value(submitted.clone())
+            .context("backend did not identify the accepted turn")?;
         if jsonl {
             writeln!(
                 std::io::stdout().lock(),
@@ -491,58 +494,33 @@ impl BackendClient {
             )?;
         }
 
-        let mut turn_ended = false;
-        let mut pending_answer: Option<String> = None;
-        let mut committed_answer: Option<String> = None;
-        let mut active_turn_id: Option<TurnId> = None;
-        let mut turn_completed_seen = false;
         let mut last_approval_prompted: Option<String> = None;
-
-        while !turn_ended {
-            match sse.next_frame(SSE_POLL_INTERVAL).await? {
+        loop {
+            let frame = if let Some(stream) = &mut sse {
+                stream.next_frame(SSE_POLL_INTERVAL).await?
+            } else {
+                tokio::time::sleep(SSE_POLL_INTERVAL).await;
+                None
+            };
+            match frame {
                 Some(SseFrame::RuntimeEvent(envelope)) => {
                     if jsonl && !envelope.event.is_live_only() {
                         writeln!(
                             std::io::stdout().lock(),
                             "{}",
-                            json!({"kind": "event", "event": &envelope})
+                            json!({"kind": "event", "event": &envelope}),
                         )?;
                     }
-                    let is_turn_completed = matches!(envelope.event, RuntimeEvent::TurnCompleted);
-                    match &envelope.event {
-                        RuntimeEvent::ModelStarted { turn_id, .. } => {
-                            active_turn_id = Some(*turn_id);
-                            pending_answer = None;
-                        }
-                        RuntimeEvent::AssistantMessage { content }
-                            if !content.trim().is_empty() =>
-                        {
-                            pending_answer = Some(content.clone());
-                        }
-                        RuntimeEvent::RuntimeCommitBarrier {
-                            kind: RuntimeCommitKind::Turn,
-                            turn: Some(identity),
-                            ..
-                        } if turn_completed_seen
-                            && active_turn_id == Some(identity.turn_id)
-                            && (task_id.is_none() || task_id == Some(identity.task_id)) =>
-                        {
-                            committed_answer = pending_answer.take();
-                        }
-                        RuntimeEvent::TurnCompleted
-                        | RuntimeEvent::TurnFailed { .. }
-                        | RuntimeEvent::TurnCancelled { .. }
-                        | RuntimeEvent::TurnCommitFailed { .. }
-                        | RuntimeEvent::TaskCompleted { .. } => {
-                            if is_turn_completed {
-                                turn_completed_seen = true;
-                            }
-                            turn_ended = true;
-                        }
-                        _ => {}
-                    }
-                    if is_turn_completed {
-                        turn_completed_seen = true;
+                    if !matches!(
+                        envelope.event,
+                        RuntimeEvent::RuntimeCommitBarrier { .. }
+                            | RuntimeEvent::TurnCompleted
+                            | RuntimeEvent::TurnFailed { .. }
+                            | RuntimeEvent::TurnCancelled { .. }
+                            | RuntimeEvent::TurnCommitFailed { .. }
+                            | RuntimeEvent::TaskCompleted { .. }
+                    ) {
+                        continue;
                     }
                 }
                 Some(SseFrame::ResyncRequired(payload)) => {
@@ -553,71 +531,67 @@ impl BackendClient {
                             json!({"kind": "event_gap", "resync_required": true, "detail": payload})
                         )?;
                     }
-                    // Resync via authoritative snapshot.
-                    let snap = self.snapshot(session_name).await?;
-                    if !is_turn_busy(&snap) {
-                        turn_ended = true;
-                    }
+                    sse = None;
                 }
-                Some(SseFrame::Subscribed) => {}
-                None => {
-                    // Timeout tick or stream idle: check authoritative snapshot
-                    // for pending interactive approvals or turn completion.
-                    let snap = self.snapshot(session_name).await?;
-                    if interactive_approvals
-                        && let Some(pending) = snap.pending_approvals.first()
-                        && last_approval_prompted.as_deref() != Some(pending.request_id.as_str())
-                    {
-                        last_approval_prompted = Some(pending.request_id.clone());
-                        let decision = prompt_terminal_approval(
-                            &pending.request_id,
-                            &pending.call_name,
-                            pending.risk.as_str(),
-                            pending.target_summary.as_deref(),
-                        )?;
-                        let _ = self
-                            .respond_approval(session_name, pending.request_id.clone(), decision)
-                            .await?;
-                    }
-                    if !is_turn_busy(&snap) && snap.pending_approvals.is_empty() {
-                        turn_ended = true;
-                    }
-                }
+                Some(SseFrame::Closed) => sse = None,
+                Some(SseFrame::Subscribed) => continue,
+                None => {}
             }
-        }
-
-        // Wait briefly for any trailing commit barrier + settle active turn.
-        for _ in 0..20 {
             let snap = self.snapshot(session_name).await?;
-            if !is_turn_busy(&snap) {
+            if snap
+                .last_turn_result
+                .is_some_and(|result| accepted.matches(result))
+                || (!is_turn_busy(&snap) && snap.pending_approvals.is_empty())
+            {
                 break;
             }
-            tokio::time::sleep(Duration::from_millis(50)).await;
+            if interactive_approvals
+                && snap.active_turn_id == Some(accepted.turn_id)
+                && let Some(pending) = snap.pending_approvals.first()
+                && last_approval_prompted.as_deref() != Some(pending.request_id.as_str())
+            {
+                let decision = prompt_terminal_approval(
+                    &pending.request_id,
+                    &pending.call_name,
+                    pending.risk.as_str(),
+                    pending.target_summary.as_deref(),
+                )?;
+                self.respond_approval(session_name, pending.request_id.clone(), decision)
+                    .await?;
+                last_approval_prompted = Some(pending.request_id.clone());
+            }
         }
 
         let checkpoint = self.checkpoint(session_name).await;
         let checkpoint_ok = checkpoint.is_ok();
         let final_snap = self.snapshot(session_name).await?;
-        let completed = task_id.is_some_and(|tid| {
-            final_snap
-                .tasks
-                .iter()
-                .any(|t| t.task_id == tid && t.status == TaskSnapshotStatus::Completed)
-        });
-
-        // Prefer authoritative committed answer from backend review if available.
-        if committed_answer.is_none()
-            && checkpoint_ok
-            && let Ok(review) = self.review_session(session_name, settings).await
-            && let Some(text) = review
-                .get("answer")
-                .and_then(|a| a.get("text"))
-                .and_then(Value::as_str)
-            && !text.trim().is_empty()
-        {
-            committed_answer = Some(text.to_owned());
-        }
+        let review: Option<DeliveryReview> = self
+            .review_session(session_name, settings)
+            .await
+            .ok()
+            .and_then(|raw| serde_json::from_value(raw).ok());
+        let terminal = final_snap
+            .last_turn_result
+            .filter(|outcome| accepted.matches(*outcome))
+            .or_else(|| {
+                review
+                    .as_ref()
+                    .map(|row| row.latest_turn)
+                    .filter(|outcome| accepted.matches(*outcome))
+            });
+        let completed_turn = matches!(terminal, Some(WorkTurnResult::Known {
+            run_id, outcome: WorkTurnOutcome::Completed, ..
+        }) if run_id == final_snap.run_id);
+        let completed = completed_turn
+            && final_snap.tasks.iter().any(|t| {
+                t.task_id == accepted.task_id && t.status == TaskSnapshotStatus::Completed
+            });
+        let committed_answer = review.and_then(|row| row.answer_for(&accepted, final_snap.run_id));
         let delivered = committed_answer.is_some();
+        let verified_completion_required = opened
+            .get("require_verified_completion")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
 
         if jsonl {
             writeln!(
@@ -625,22 +599,88 @@ impl BackendClient {
                 "{}",
                 json!({
                     "kind": "goal_result",
-                    "task_id": task_id,
+                    "task_id": accepted.task_id,
                     "completed": completed,
                     "delivered": delivered,
                     "checkpoint_ok": checkpoint_ok,
+                    "verified_completion_required": verified_completion_required,
                     "checkpoint": checkpoint.ok(),
                 })
             )?;
         } else if let Some(answer) = &committed_answer {
             writeln!(std::io::stdout().lock(), "{answer}")?;
         } else if !completed {
-            eprintln!(
-                "No final answer was committed. The session checkpoint was retained on the backend."
-            );
+            eprintln!("No final answer was committed for this turn.");
         }
+        Ok(checkpoint_ok
+            && (completed || (accept_delivery && !verified_completion_required && delivered)))
+    }
+}
 
-        Ok(completed || delivered)
+#[derive(serde::Deserialize)]
+struct AcceptedTurn {
+    task_id: TaskId,
+    turn_id: TurnId,
+}
+
+impl AcceptedTurn {
+    fn matches(&self, result: WorkTurnResult) -> bool {
+        matches!(result, WorkTurnResult::Known { task_id, turn_id, .. }
+            if task_id == self.task_id && turn_id == self.turn_id)
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct DeliveryReview {
+    latest_turn: WorkTurnResult,
+    delivery: DeliveryStatus,
+    answer: Option<DeliveredAnswer>,
+}
+
+#[derive(PartialEq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum DeliveryStatus {
+    Delivered,
+    NotDelivered,
+    Unconfirmed,
+}
+
+#[derive(serde::Deserialize)]
+struct DeliveredAnswer {
+    turn_id: TurnId,
+    addresses_current_instruction: bool,
+    position: DeliveryPosition,
+    text: String,
+}
+
+#[derive(serde::Deserialize)]
+struct DeliveryPosition {
+    run_id: RunId,
+    sequence: u64,
+}
+
+impl DeliveryReview {
+    fn answer_for(self, accepted: &AcceptedTurn, expected_run: RunId) -> Option<String> {
+        let WorkTurnResult::Known {
+            run_id,
+            turn_id,
+            sequence,
+            outcome: WorkTurnOutcome::Completed,
+            ..
+        } = self.latest_turn
+        else {
+            return None;
+        };
+        let answer = self.answer?;
+        (self.delivery == DeliveryStatus::Delivered
+            && accepted.matches(self.latest_turn)
+            && run_id == expected_run
+            && answer.turn_id == turn_id
+            && answer.position.run_id == run_id
+            && answer.position.sequence == sequence
+            && answer.addresses_current_instruction
+            && !answer.text.trim().is_empty())
+        .then_some(answer.text)
     }
 }
 
@@ -683,6 +723,7 @@ pub enum SseFrame {
     Subscribed,
     RuntimeEvent(Box<RuntimeEventEnvelope>),
     ResyncRequired(Value),
+    Closed,
 }
 
 pub struct SseStream {
@@ -698,7 +739,7 @@ impl SseStream {
             }
             let mut chunk = [0u8; 4096];
             match tokio::time::timeout(timeout, self.stream.read(&mut chunk)).await {
-                Ok(Ok(0)) => return Ok(None),
+                Ok(Ok(0)) => return Ok(Some(SseFrame::Closed)),
                 Ok(Ok(n)) => {
                     if self.buffer.len() + n > MAX_RESPONSE_BYTES {
                         bail!("SSE frame exceeded buffer limit");

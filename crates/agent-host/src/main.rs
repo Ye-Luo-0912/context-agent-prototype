@@ -366,7 +366,7 @@ fn main() -> anyhow::Result<()> {
         }
         // Offline `--review-session` never invokes a provider and must not
         // require provider credentials to be present in the environment.
-        if args.review_session.is_none() {
+        if args.review_session.is_none() && !args.daemon {
             // Apply the explicit provider profile before this binary starts Tokio
             // or creates any other thread that can read the environment.
             for (key, value) in settings.environment_plan()? {

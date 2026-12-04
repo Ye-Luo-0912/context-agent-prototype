@@ -17,7 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use agent_compose::delivery;
 use agent_compose::operator_session::{
-    OperatorRuntime, compose_operator_session, configure_operator_autonomy,
+    OperatorRuntime, compose_operator_session_with_environment, configure_operator_autonomy,
 };
 use agent_compose::operator_settings::Settings;
 use agent_compose::sessions::NamedSession;
@@ -26,14 +26,14 @@ use agent_compose::{
     SystemPolicy, build_context_engine, compose_with_system_policy, maintenance_budget_from_env,
     try_maintenance_transport_from_env, try_model_from_env,
 };
-use agent_contracts::{ModelTransport, TaskId, TurnId};
+use agent_contracts::{ContentDigest, ModelTransport, TaskId, TurnId};
 use agent_core::{ApprovalBroker, InteractiveApprovalGate, PolicyApprovalGate, TaskApprovalGate};
 use agent_runtime::{HostRunConfig, WorkControlSessionRegistry};
 use agent_storage::FileEventJournal;
 use agent_workspace::{ExclusiveFileLock, TaskWorkspaceScope, WorkspaceOutputBroker};
 use anyhow::bail;
 use serde::{Deserialize, Serialize};
-use tokio::sync::RwLock;
+use tokio::sync::{Mutex, RwLock};
 use tool_runtime::{BuiltinToolDispatcher, CargoIntegrationTarget, VerificationRecipes};
 
 use crate::{HostPlane, negotiated_profile};
@@ -84,6 +84,7 @@ pub struct ManagedSessionInfo {
     pub resumed_from_checkpoint: bool,
     pub opened_at_ms: u64,
     pub model_banner: String,
+    pub require_verified_completion: bool,
 }
 
 /// Combined disk + live session listing returned by `GET /v1/sessions`.
@@ -109,11 +110,52 @@ pub struct DaemonHealth {
     pub http_bind: Option<String>,
 }
 
+#[derive(Clone)]
+struct SessionBinding {
+    project: PathBuf,
+    state_home: PathBuf,
+    settings_path: Option<PathBuf>,
+    settings: Option<Arc<Settings>>,
+    scope: TaskWorkspaceScope,
+}
+
+impl SessionBinding {
+    fn check_workspace(&self, requested: Option<&Path>) -> anyhow::Result<()> {
+        if let Some(requested) = requested
+            && requested.canonicalize()? != self.project
+        {
+            bail!("session workspace conflicts with its bound operator profile");
+        }
+        Ok(())
+    }
+
+    fn environment(&self) -> anyhow::Result<BTreeMap<String, String>> {
+        self.settings
+            .as_deref()
+            .map(Settings::environment_plan)
+            .transpose()
+            .map(Option::unwrap_or_default)
+    }
+
+    fn profile_digest(
+        &self,
+        environment: &BTreeMap<String, String>,
+    ) -> anyhow::Result<Option<ContentDigest>> {
+        let Some(settings) = &self.settings else {
+            return Ok(None);
+        };
+        Ok(Some(ContentDigest::sha256_bytes(&serde_json::to_vec(&(
+            settings.source_digest(),
+            environment,
+        ))?)))
+    }
+}
+
 struct ActiveSession {
     info: ManagedSessionInfo,
     plane: HostPlane,
-    settings_path: Option<PathBuf>,
-    isolation_scope: TaskWorkspaceScope,
+    binding: SessionBinding,
+    profile_digest: Option<ContentDigest>,
     /// Keeps the `ComposedRuntime` actor alive for the full managed lifetime;
     /// cleanly shut down on `close_session` / `shutdown_all`.
     runtime: Option<ComposedRuntime>,
@@ -125,6 +167,9 @@ struct ActiveSession {
 pub struct BackendDaemon {
     config: DaemonConfig,
     sessions: RwLock<BTreeMap<String, ActiveSession>>,
+    // Serialize registry transitions while leaving live Runtime actors and
+    // their read APIs independent of another session opening or closing.
+    lifecycle: Mutex<()>,
     model_override: Option<Arc<dyn ModelTransport>>,
 }
 
@@ -133,6 +178,7 @@ impl BackendDaemon {
         Self {
             config,
             sessions: RwLock::new(BTreeMap::new()),
+            lifecycle: Mutex::new(()),
             model_override: None,
         }
     }
@@ -161,7 +207,14 @@ impl BackendDaemon {
         isolation_scope: TaskWorkspaceScope,
         plane: HostPlane,
     ) -> anyhow::Result<()> {
+        let _transition = self.lifecycle.lock().await;
+        let mut binding = self.resolve_binding(None, settings_path.as_deref())?;
+        binding.scope = isolation_scope;
+        let digest = binding.profile_digest(&binding.environment()?)?;
         let mut sessions = self.sessions.write().await;
+        if sessions.contains_key(&name) {
+            bail!("session name is already bound");
+        }
         if sessions.len() >= MAX_ACTIVE_SESSIONS && !sessions.contains_key(&name) {
             bail!("daemon active session cap ({MAX_ACTIVE_SESSIONS}) reached");
         }
@@ -174,14 +227,18 @@ impl BackendDaemon {
             resumed_from_checkpoint,
             opened_at_ms: now_ms(),
             model_banner,
+            require_verified_completion: binding
+                .settings
+                .as_ref()
+                .is_some_and(|s| s.require_verified_completion),
         };
         sessions.insert(
             name,
             ActiveSession {
                 info,
                 plane,
-                settings_path,
-                isolation_scope,
+                binding,
+                profile_digest: digest,
                 runtime: None,
                 _lock: None,
             },
@@ -214,20 +271,34 @@ impl BackendDaemon {
         &self,
         workspace: Option<&Path>,
     ) -> anyhow::Result<Vec<SessionListingItem>> {
-        let root = workspace.unwrap_or(&self.config.default_workspace);
-        let disk = NamedSession::list(root, &self.config.sessions_root).await?;
+        let root = workspace
+            .unwrap_or(&self.config.default_workspace)
+            .canonicalize()?;
         let active = self.sessions.read().await;
-        Ok(disk
-            .into_iter()
-            .map(|session| {
-                let active_info = active.get(&session).map(|entry| entry.info.clone());
+        let mut homes = std::collections::BTreeSet::from([self.config.sessions_root.clone()]);
+        let mut entries = BTreeMap::new();
+        for session in active.values().filter(|s| s.binding.project == root) {
+            homes.insert(session.binding.state_home.clone());
+            entries.insert(
+                session.info.name.clone(),
                 SessionListingItem {
-                    session,
-                    active: active_info.is_some(),
-                    active_info,
-                }
-            })
-            .collect())
+                    session: session.info.name.clone(),
+                    active: true,
+                    active_info: Some(session.info.clone()),
+                },
+            );
+        }
+        drop(active);
+        for home in homes {
+            for name in NamedSession::list(&root, &home).await? {
+                entries.entry(name.clone()).or_insert(SessionListingItem {
+                    session: name,
+                    active: false,
+                    active_info: None,
+                });
+            }
+        }
+        Ok(entries.into_values().collect())
     }
 
     pub async fn search_sessions(
@@ -241,16 +312,80 @@ impl BackendDaemon {
     }
 
     /// Open (or idempotently return) a live managed session owned by this daemon.
+    fn resolve_binding(
+        &self,
+        workspace: Option<&Path>,
+        settings: Option<&Path>,
+    ) -> anyhow::Result<SessionBinding> {
+        let settings_path = settings
+            .or(self.config.default_settings.as_deref())
+            .map(Path::canonicalize)
+            .transpose()?;
+        let settings = settings_path
+            .as_deref()
+            .map(Settings::load)
+            .transpose()?
+            .map(Arc::new);
+        let (project, state_home, scope) = if let Some(settings) = &settings {
+            (
+                settings.workspace.clone(),
+                settings.state_dir.clone(),
+                TaskWorkspaceScope::new(settings.isolation_sources.clone())?,
+            )
+        } else {
+            (
+                workspace
+                    .unwrap_or(&self.config.default_workspace)
+                    .canonicalize()?,
+                self.config.sessions_root.clone(),
+                TaskWorkspaceScope::default(),
+            )
+        };
+        let binding = SessionBinding {
+            project,
+            state_home,
+            scope,
+            settings_path,
+            settings,
+        };
+        binding.check_workspace(workspace)?;
+        Ok(binding)
+    }
+
     pub async fn open_session(
         &self,
         request: OpenSessionRequest,
     ) -> anyhow::Result<ManagedSessionInfo> {
-        if request.name.trim().is_empty() {
-            bail!("session name must not be empty");
+        if !agent_workspace::valid_project_session_name(&request.name) {
+            bail!("session name must be 1–64 lowercase ASCII letters, digits or hyphens");
         }
+        let _transition = self.lifecycle.lock().await;
+        let read_only = self.config.read_only || request.read_only;
         {
             let sessions = self.sessions.read().await;
             if let Some(existing) = sessions.get(&request.name) {
+                existing
+                    .binding
+                    .check_workspace(request.workspace.as_deref())?;
+                if read_only != existing.info.read_only
+                    || request.isolated && !existing.info.isolated
+                {
+                    bail!("requested access or isolation conflicts with the active session");
+                }
+                if let Some(path) = request.settings.as_deref() {
+                    let binding = self.resolve_binding(request.workspace.as_deref(), Some(path))?;
+                    let digest = binding.profile_digest(&binding.environment()?)?;
+                    if binding.settings_path != existing.binding.settings_path
+                        || binding.project != existing.binding.project
+                        || binding.state_home != existing.binding.state_home
+                        || digest != existing.profile_digest
+                    {
+                        bail!("operator profile conflicts with the active session");
+                    }
+                }
+                if request.resume_with_unknown_usage.is_some() {
+                    bail!("unknown usage recovery applies when opening a closed session");
+                }
                 return Ok(existing.info.clone());
             }
             if sessions.len() >= MAX_ACTIVE_SESSIONS {
@@ -258,53 +393,37 @@ impl BackendDaemon {
             }
         }
 
-        let effective_settings_path = request
-            .settings
-            .clone()
-            .or_else(|| self.config.default_settings.clone());
-        let read_only = self.config.read_only || request.read_only;
-
-        let active = if let Some(settings_path) = effective_settings_path {
-            self.compose_settings_session(&request, settings_path, read_only)
+        let binding =
+            self.resolve_binding(request.workspace.as_deref(), request.settings.as_deref())?;
+        let active = if binding.settings.is_some() {
+            self.compose_settings_session(&request, binding, read_only)
                 .await?
         } else {
-            self.compose_workspace_session(&request, read_only).await?
+            self.compose_workspace_session(&request, binding, read_only)
+                .await?
         };
-
         let info = active.info.clone();
-        let mut sessions = self.sessions.write().await;
-        if let Some(existing) = sessions.get(&request.name) {
-            let info = existing.info.clone();
-            drop(sessions);
-            if let Some(runtime) = active.runtime {
-                let _ = runtime.shutdown().await;
-            }
-            return Ok(info);
-        }
-        if sessions.len() >= MAX_ACTIVE_SESSIONS {
-            drop(sessions);
-            if let Some(runtime) = active.runtime {
-                let _ = runtime.shutdown().await;
-            }
-            bail!("daemon active session cap ({MAX_ACTIVE_SESSIONS}) reached");
-        }
-        sessions.insert(request.name, active);
+        self.sessions.write().await.insert(request.name, active);
         Ok(info)
     }
 
     async fn compose_settings_session(
         &self,
         request: &OpenSessionRequest,
-        settings_path: PathBuf,
+        binding: SessionBinding,
         read_only: bool,
     ) -> anyhow::Result<ActiveSession> {
-        let settings = Settings::load(&settings_path)?;
-        let scope = TaskWorkspaceScope::new(settings.isolation_sources.clone())?;
+        let settings = binding
+            .settings
+            .as_deref()
+            .expect("resolved operator profile");
+        let environment = binding.environment()?;
+        let profile_digest = binding.profile_digest(&environment)?;
         let named =
-            NamedSession::open(&settings.workspace, &settings.state_dir, &request.name).await?;
+            NamedSession::open(&binding.project, &binding.state_home, &request.name).await?;
         let lock = named.acquire()?;
         let plan = named
-            .plan_with_scope(request.isolated, scope.clone())
+            .plan_with_scope(request.isolated, binding.scope.clone())
             .await?;
         let resumed = plan.checkpoint.is_some();
         let isolated = request.isolated || plan.binding().is_some();
@@ -323,17 +442,24 @@ impl BackendDaemon {
             prompt_cache_mode,
             model_id,
             model_context_window,
+            maintenance_budget,
+            maintenance_timeout_secs,
             ..
-        } = compose_operator_session(&settings, base_approval, Some(&plan), system_policy).await?;
+        } = compose_operator_session_with_environment(
+            settings,
+            base_approval,
+            Some(&plan),
+            system_policy,
+            &environment,
+        )
+        .await?;
         let _events = runtime.subscribe();
         runtime.instance.start().await?;
-        configure_operator_autonomy(&runtime, &settings, true, request.resume_with_unknown_usage)
+        configure_operator_autonomy(&runtime, settings, true, request.resume_with_unknown_usage)
             .await?;
         named
             .boot(&runtime.instance, &runtime.workspace, plan.checkpoint)
             .await?;
-        let maintenance_budget = maintenance_budget_from_env()?;
-        let maintenance_timeout_secs = agent_compose::maintenance_timeout_secs_from_env()?;
         let run_config = HostRunConfig {
             context_policy: settings.context.clone(),
             max_model_rounds_from_cli: true,
@@ -373,12 +499,13 @@ impl BackendDaemon {
             resumed_from_checkpoint: resumed,
             opened_at_ms: now_ms(),
             model_banner: banner,
+            require_verified_completion: settings.require_verified_completion,
         };
         Ok(ActiveSession {
             info,
             plane,
-            settings_path: Some(settings_path),
-            isolation_scope: scope,
+            binding,
+            profile_digest,
             runtime: Some(runtime),
             _lock: Some(lock),
         })
@@ -387,14 +514,11 @@ impl BackendDaemon {
     async fn compose_workspace_session(
         &self,
         request: &OpenSessionRequest,
+        binding: SessionBinding,
         read_only: bool,
     ) -> anyhow::Result<ActiveSession> {
-        let workspace_root = request
-            .workspace
-            .clone()
-            .unwrap_or_else(|| self.config.default_workspace.clone());
         let named =
-            NamedSession::open(&workspace_root, &self.config.sessions_root, &request.name).await?;
+            NamedSession::open(&binding.project, &binding.state_home, &request.name).await?;
         let lock = named.acquire()?;
         let plan = named.plan(request.isolated).await?;
         if plan.has_autonomous_budget() {
@@ -404,10 +528,7 @@ impl BackendDaemon {
         }
         let resumed = plan.checkpoint.is_some();
         let isolated = request.isolated || plan.binding().is_some();
-        let agent_roots = [
-            workspace_root.as_path(),
-            self.config.sessions_root.as_path(),
-        ];
+        let agent_roots = [binding.project.as_path(), binding.state_home.as_path()];
         let loaded_policy =
             SystemPolicy::load(self.config.system_policy_file.as_deref(), &agent_roots)?;
         let system_policy = if let Some(pin) = plan
@@ -565,18 +686,20 @@ impl BackendDaemon {
             resumed_from_checkpoint: resumed,
             opened_at_ms: now_ms(),
             model_banner: banner,
+            require_verified_completion: false,
         };
         Ok(ActiveSession {
             info,
             plane,
-            settings_path: None,
-            isolation_scope: TaskWorkspaceScope::default(),
+            binding,
+            profile_digest: None,
             runtime: Some(runtime),
             _lock: Some(lock),
         })
     }
 
     pub async fn close_session(&self, name: &str) -> anyhow::Result<bool> {
+        let _transition = self.lifecycle.lock().await;
         let removed = self.sessions.write().await.remove(name);
         let Some(mut session) = removed else {
             return Ok(false);
@@ -590,6 +713,7 @@ impl BackendDaemon {
 
     /// Gracefully shut down every daemon-owned session actor and release locks.
     pub async fn shutdown_all(&self) -> anyhow::Result<()> {
+        let _transition = self.lifecycle.lock().await;
         let drained: Vec<ActiveSession> = {
             let mut sessions = self.sessions.write().await;
             std::mem::take(&mut *sessions).into_values().collect()
@@ -628,40 +752,36 @@ impl BackendDaemon {
         NamedSession,
         PathBuf,
         TaskWorkspaceScope,
-        Option<Settings>,
+        Option<Arc<Settings>>,
         Option<PathBuf>,
     )> {
-        let active_meta = {
-            let sessions = self.sessions.read().await;
-            sessions
-                .get(name)
-                .map(|entry| (entry.settings_path.clone(), entry.isolation_scope.clone()))
-        };
-        let effective_settings_path = settings_override
-            .map(Path::to_path_buf)
-            .or_else(|| active_meta.as_ref().and_then(|(path, _)| path.clone()))
-            .or_else(|| self.config.default_settings.clone());
-
-        if let Some(settings_path) = effective_settings_path {
-            let settings = Settings::load(&settings_path)?;
-            let scope = TaskWorkspaceScope::new(settings.isolation_sources.clone())?;
-            let named =
-                NamedSession::inspect(&settings.workspace, &settings.state_dir, name).await?;
-            let binding = named.isolation_binding(&scope).await?;
-            let workspace = binding
-                .as_ref()
-                .map_or(settings.workspace.clone(), |b| b.workspace_root.clone());
-            Ok((named, workspace, scope, Some(settings), Some(settings_path)))
+        let active_binding = self
+            .sessions
+            .read()
+            .await
+            .get(name)
+            .map(|entry| entry.binding.clone());
+        let binding = if let Some(binding) = active_binding {
+            binding.check_workspace(workspace_override)?;
+            if let Some(path) = settings_override
+                && binding.settings_path.as_ref() != Some(&path.canonicalize()?)
+            {
+                bail!("operator profile conflicts with the active session");
+            }
+            binding
         } else {
-            let root = workspace_override.unwrap_or(&self.config.default_workspace);
-            let named = NamedSession::inspect(root, &self.config.sessions_root, name).await?;
-            let scope = active_meta.map(|(_, scope)| scope).unwrap_or_default();
-            let binding = named.isolation_binding(&scope).await?;
-            let workspace = binding
-                .as_ref()
-                .map_or(root.to_path_buf(), |b| b.workspace_root.clone());
-            Ok((named, workspace, scope, None, None))
-        }
+            self.resolve_binding(workspace_override, settings_override)?
+        };
+        let named = NamedSession::inspect(&binding.project, &binding.state_home, name).await?;
+        let isolated = named.isolation_binding(&binding.scope).await?;
+        let workspace = isolated.map_or(binding.project, |isolated| isolated.workspace_root);
+        Ok((
+            named,
+            workspace,
+            binding.scope,
+            binding.settings,
+            binding.settings_path,
+        ))
     }
 
     pub async fn review_session(

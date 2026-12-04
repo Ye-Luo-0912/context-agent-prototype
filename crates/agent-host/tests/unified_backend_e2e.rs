@@ -143,6 +143,74 @@ fn real_daemon_binary_serves_multi_session_http_sse_and_review() {
         Some(r#"{"name":"s1"}"#),
     );
     assert_eq!(status, 200, "{s1}");
+
+    let other_project = dir.path().join("another-workspace");
+    let other_home = dir.path().join("another-session-home");
+    let profile = dir.path().join("another-profile.json");
+    let model_env = dir.path().join("another-profile.env");
+    std::fs::create_dir(&other_project).unwrap();
+    std::fs::create_dir(&other_home).unwrap();
+    std::fs::write(&model_env, "OPENAI_API_KEY=synthetic-local-key\n").unwrap();
+    std::fs::write(&profile, serde_json::json!({
+        "schema":"agent.session.v1","workspace":other_project,"state_dir":other_home,
+        "env_file":model_env,"max_decisions":4,"timeout_secs":20,"final_reviews":1,
+        "environment":{"AGENT_DEMO":"0","OPENAI_BASE_URL":"http://127.0.0.1:9/v1","OPENAI_MODEL":"another-session-model"}
+    }).to_string()).unwrap();
+    let conflicting = serde_json::json!({"name":"s1","settings":profile}).to_string();
+    let (status, refusal) = http_json(
+        addr,
+        "POST",
+        "/v1/sessions",
+        Some(&token),
+        Some(&conflicting),
+    );
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(refusal["error"], "session_open_failed");
+    let distinct = serde_json::json!({"name":"bound-model","settings":profile}).to_string();
+    let (status, bound) = http_json(addr, "POST", "/v1/sessions", Some(&token), Some(&distinct));
+    assert_eq!(status, 200, "{bound}");
+    let (status, snapshot) = http_json(
+        addr,
+        "GET",
+        "/v1/sessions/bound-model/snapshot",
+        Some(&token),
+        None,
+    );
+    assert_eq!(status, 200, "{snapshot}");
+    assert_eq!(
+        snapshot["effective_config"]["model_id"],
+        "another-session-model"
+    );
+    assert_ne!(bound["workspace"], s1["workspace"]);
+    let encoded_workspace = other_project
+        .to_str()
+        .unwrap()
+        .bytes()
+        .map(|byte| format!("%{byte:02X}"))
+        .collect::<String>();
+    let (status, listed) = http_json(
+        addr,
+        "GET",
+        &format!("/v1/sessions?workspace={encoded_workspace}"),
+        Some(&token),
+        None,
+    );
+    assert_eq!(status, 200, "{listed}");
+    assert_eq!(
+        listed["sessions"][0]["active_info"]["workspace"],
+        bound["workspace"]
+    );
+    assert_eq!(
+        http_json(
+            addr,
+            "DELETE",
+            "/v1/sessions/bound-model",
+            Some(&token),
+            None
+        )
+        .0,
+        200
+    );
     let (status, s2) = http_json(
         addr,
         "POST",

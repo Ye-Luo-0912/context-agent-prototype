@@ -650,7 +650,7 @@ async fn dispatch(
             .continue_active_task_expecting(Some(task_id))
             .await?
         {
-            ContinueOutcome::Continued { task_id } => {
+            ContinueOutcome::Continued { task_id, .. } => {
                 Ok(json!({"status":"continued","task_id":task_id}))
             }
             ContinueOutcome::ExpectedTaskMismatch { active_task_id } => {
@@ -1713,6 +1713,7 @@ fn run_via_backend(options: &SessionOptions, backend_url: &str) -> anyhow::Resul
         options.resume_with_unknown_usage,
         options.goal.as_deref(),
         options.continue_goal,
+        options.instruction_entry || options.continue_goal,
         options.jsonl,
         options.interactive_approvals,
     ))?;

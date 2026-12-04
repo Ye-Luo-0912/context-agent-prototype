@@ -136,6 +136,32 @@ pub fn path_exactly_in_directive(directive: &str, path: &str) -> bool {
         .is_some_and(|name| contains_as_path_token(&directive, name))
 }
 
+/// Byte ranges of exact path mentions, using the same spelling and token
+/// boundaries as `path_exactly_in_directive`. Slash normalization preserves
+/// the offsets in the original directive.
+pub fn path_mentions_in_directive(directive: &str, path: &str) -> Vec<std::ops::Range<usize>> {
+    let path = normalize_resource_path(path);
+    if path.is_empty() {
+        return Vec::new();
+    }
+    let text = directive.replace('\\', "/");
+    let mut ranges: Vec<_> = path_token_mentions(&text, &path).collect();
+    if let Some((_, basename)) = path.rsplit_once('/') {
+        ranges.extend(path_token_mentions(&text, basename).filter(|span| {
+            let prefix = &text[..span.start];
+            !prefix.ends_with('/')
+                || prefix.strip_suffix("./").is_some_and(|before| {
+                    before
+                        .chars()
+                        .next_back()
+                        .is_none_or(|c| c != '/' && is_path_token_boundary_char(c))
+                })
+        }));
+        ranges.sort_unstable_by_key(|range| range.start);
+    }
+    ranges
+}
+
 /// Optional recall for a group the user names, such as "modules" for
 /// `module_01.rs` and `module_02.rs`. Only distinct, already observed paths
 /// count. A filename, extension or repeated window alone cannot name a group.
@@ -174,41 +200,42 @@ pub fn mentioned_file_group_paths<'a>(
 }
 
 fn contains_as_path_token(haystack: &str, needle: &str) -> bool {
-    if needle.is_empty() {
-        return false;
-    }
+    path_token_mentions(haystack, needle).next().is_some()
+}
+
+fn path_token_mentions<'a>(
+    haystack: &'a str,
+    needle: &'a str,
+) -> impl Iterator<Item = std::ops::Range<usize>> + 'a {
     // Walk char boundaries only. A rejected match used to retry at
     // `abs + 1`, which lands inside a multi-byte CJK scalar such as `笔`
     // and panics (`start byte index … is not a char boundary`).
     let mut search_from = 0;
-    while search_from < haystack.len() {
-        let Some(rel) = haystack[search_from..].find(needle) else {
-            break;
-        };
-        let abs = search_from + rel;
-        let before_ok = haystack[..abs]
-            .chars()
-            .next_back()
-            .is_none_or(is_path_token_boundary_char);
-        let suffix = &haystack[abs + needle.len()..];
-        let after_ok = suffix
-            .chars()
-            .next()
-            .is_none_or(is_path_token_boundary_char)
-            || suffix.strip_prefix('.').is_some_and(|rest| {
-                // A single final period is common prose. A dotted filename
-                // or directory component still continues the path token.
-                rest.chars().next().is_none_or(char::is_whitespace)
-            });
-        if before_ok && after_ok {
-            return true;
+    std::iter::from_fn(move || {
+        while !needle.is_empty() && search_from < haystack.len() {
+            let start = search_from + haystack[search_from..].find(needle)?;
+            let end = start + needle.len();
+            search_from = start + haystack[start..].chars().next()?.len_utf8();
+            let before_ok = haystack[..start]
+                .chars()
+                .next_back()
+                .is_none_or(is_path_token_boundary_char);
+            let suffix = &haystack[end..];
+            let after_ok = suffix
+                .chars()
+                .next()
+                .is_none_or(is_path_token_boundary_char)
+                || suffix.strip_prefix('.').is_some_and(|rest| {
+                    // A final period can end a sentence. A dotted filename
+                    // still continues the path token.
+                    rest.chars().next().is_none_or(char::is_whitespace)
+                });
+            if before_ok && after_ok {
+                return Some(start..end);
+            }
         }
-        let Some(advance) = haystack[abs..].chars().next().map(char::len_utf8) else {
-            break;
-        };
-        search_from = abs + advance;
-    }
-    false
+        None
+    })
 }
 
 fn is_path_token_boundary_char(ch: char) -> bool {

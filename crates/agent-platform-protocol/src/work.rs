@@ -407,6 +407,9 @@ pub struct WorkSubmitResponse {
     pub disposition: WorkSubmitDisposition,
     /// The focused task this goal was atomically applied to.
     pub task_id: TaskId,
+    /// Opt-in identity used by the HTTP client to bind a delivery to its admission.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn_id: Option<agent_contracts::TurnId>,
 }
 
 impl WorkSubmitResponse {
@@ -417,7 +420,7 @@ impl WorkSubmitResponse {
                 "must not be a nil UUID",
             ));
         }
-        Ok(())
+        validate_optional_turn_id("work.submit.turn_id", self.turn_id)
     }
 }
 
@@ -475,12 +478,21 @@ pub struct WorkContinueResponse {
     /// caller can re-target instead of retrying blindly.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_task_id: Option<TaskId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn_id: Option<agent_contracts::TurnId>,
 }
 
 impl WorkContinueResponse {
     pub fn validate(&self) -> ValidationResult<()> {
         validate_optional_task_id("work.continue.task_id", self.task_id)?;
         validate_optional_task_id("work.continue.active_task_id", self.active_task_id)?;
+        validate_optional_turn_id("work.continue.turn_id", self.turn_id)?;
+        if self.disposition != WorkContinueDisposition::Continued && self.turn_id.is_some() {
+            return Err(ValidationError::new(
+                "work.continue.turn_id",
+                "requires an accepted continuation",
+            ));
+        }
         match self.disposition {
             WorkContinueDisposition::Continued => {
                 if self.task_id.is_none() {
@@ -1094,6 +1106,9 @@ pub struct WorkSnapshotResponse {
     /// the original snapshot wire shape.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_turn_result: Option<WorkTurnResult>,
+    /// Transient identity used to target interactive actions to an accepted turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_turn_id: Option<agent_contracts::TurnId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -3074,6 +3089,7 @@ mod tests {
             WorkSubmitResponse {
                 disposition: WorkSubmitDisposition::Accepted,
                 task_id: task_id(),
+                turn_id: None,
             },
         );
         validate_work_submit_response(&profile(), &request, &success).unwrap();
@@ -3188,6 +3204,7 @@ mod tests {
             store_backpressure: None,
             continue_readiness: None,
             last_turn_result: None,
+            active_turn_id: None,
         };
         let success = response(&request, snapshot.clone());
         validate_work_snapshot_response(&profile(), &request, &success).unwrap();
@@ -3241,6 +3258,7 @@ mod tests {
             store_backpressure: None,
             continue_readiness: None,
             last_turn_result: None,
+            active_turn_id: None,
         };
         validate_work_snapshot_response(
             &profile(),
@@ -3288,6 +3306,7 @@ mod tests {
             store_backpressure: None,
             continue_readiness: None,
             last_turn_result: None,
+            active_turn_id: None,
         };
         assert!(long.validate().is_err());
         long.workspace_root = "/".repeat(MAX_SNAPSHOT_WORKSPACE_ROOT_BYTES);
@@ -3326,6 +3345,7 @@ mod tests {
             store_backpressure: None,
             continue_readiness: None,
             last_turn_result: None,
+            active_turn_id: None,
         };
         assert!(snapshot.validate().is_err());
 
@@ -3438,6 +3458,7 @@ mod tests {
                 task_id: Some(task_id()),
                 disposition: WorkContinueDisposition::Continued,
                 active_task_id: None,
+                turn_id: None,
             },
         );
         validate_work_continue_response(&profile(), &request, &success).unwrap();
@@ -3579,6 +3600,7 @@ mod tests {
                 task_id: Some(task_id()),
                 disposition: WorkContinueDisposition::Continued,
                 active_task_id: None,
+                turn_id: None,
             })
             .unwrap(),
             format!("{{\"task_id\":\"{}\"}}", task_id())
@@ -3602,6 +3624,7 @@ mod tests {
             task_id: None,
             disposition: WorkContinueDisposition::Continued,
             active_task_id: None,
+            turn_id: None,
         };
         assert_eq!(
             continued_without_task.validate().unwrap_err().field(),
@@ -3614,6 +3637,7 @@ mod tests {
             task_id: Some(task_id()),
             disposition: WorkContinueDisposition::ExpectedTaskMismatch,
             active_task_id: Some(task_id()),
+            turn_id: None,
         };
         assert_eq!(
             rejected_naming_a_continuation

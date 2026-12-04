@@ -27,11 +27,23 @@ fn agent_session_thin_client_delegates_list_turn_sse_and_review() {
 
     let stop = Arc::new(AtomicBool::new(false));
     let stop_srv = Arc::clone(&stop);
+    let continued = Arc::new(AtomicBool::new(false));
+    let continued_srv = Arc::clone(&continued);
     let run_id = RunId::new();
     let task_id = TaskId::new();
     let turn_id = TurnId::new();
+    let failed_turn_id = TurnId::new();
 
     let server = thread::spawn(move || {
+        let latest = || {
+            if continued_srv.load(Ordering::Relaxed) {
+                json!({"status":"known", "task_id":task_id, "run_id":run_id, "turn_id":failed_turn_id,
+                       "sequence":8, "outcome":{"kind":"failed","class":"provider_transport","retryable":false}})
+            } else {
+                json!({"status":"known", "task_id":task_id, "run_id":run_id, "turn_id":turn_id,
+                       "sequence":4, "outcome":{"kind":"completed"}})
+            }
+        };
         while !stop_srv.load(Ordering::Relaxed) {
             let Ok((mut stream, _)) = listener.accept() else {
                 thread::sleep(std::time::Duration::from_millis(10));
@@ -173,12 +185,23 @@ fn agent_session_thin_client_delegates_list_turn_sse_and_review() {
                     let _ = stream.shutdown(std::net::Shutdown::Write);
                 });
             } else if method == "POST" && path == "/v1/sessions/demo/turns" {
-                let body = json!({"disposition": "accepted", "task_id": task_id}).to_string();
+                continued_srv.store(false, Ordering::Relaxed);
+                let body =
+                    json!({"disposition": "accepted", "task_id": task_id, "turn_id": turn_id})
+                        .to_string();
                 let resp = format!(
                     "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                     body.len()
                 );
                 let _ = stream.write_all(resp.as_bytes());
+            } else if method == "POST" && path == "/v1/sessions/demo/continue" {
+                continued_srv.store(true, Ordering::Relaxed);
+                let body = json!({"task_id": task_id, "turn_id": failed_turn_id}).to_string();
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(response.as_bytes());
             } else if method == "GET" && path == "/v1/sessions/demo/snapshot" {
                 let body = json!({
                     "run_started": true,
@@ -197,7 +220,8 @@ fn agent_session_thin_client_delegates_list_turn_sse_and_review() {
                     }],
                     "pending_approvals": [],
                     "resync_required": false,
-                    "continue_readiness": {"can_continue": true, "reason": "ready"}
+                    "continue_readiness": {"can_continue": true, "reason": "ready"},
+                    "last_turn_result": latest()
                 })
                 .to_string();
                 let resp = format!(
@@ -223,7 +247,10 @@ fn agent_session_thin_client_delegates_list_turn_sse_and_review() {
                 let body = json!({
                     "session": "demo",
                     "task_id": task_id,
-                    "answer": {"text": "Hello from unified backend daemon!"}
+                    "delivery": if continued_srv.load(Ordering::Relaxed) { "not_delivered" } else {"delivered"},
+                    "latest_turn": latest(),
+                    "answer": {"text":"Hello from unified backend daemon!", "turn_id":turn_id,
+                               "addresses_current_instruction":true, "position":{"run_id":run_id,"sequence":4}}
                 })
                 .to_string();
                 let resp = format!(
@@ -313,6 +340,38 @@ fn agent_session_thin_client_delegates_list_turn_sse_and_review() {
     );
     let review: Value = serde_json::from_slice(&review_out.stdout).unwrap();
     assert_eq!(review["session"], "demo");
+
+    // The named session can retain a committed answer across a failed
+    // continuation, and an explicit goal still requires task completion.
+    for (entry, delivered) in [("--continue", false), ("--goal=say hi", true)] {
+        let run = Command::new(env!("CARGO_BIN_EXE_agent-session"))
+            .current_dir(&empty_cwd)
+            .args([
+                &format!("--backend-url={base_url}"),
+                &format!("--backend-token-file={}", token_file.display()),
+                "--session=demo",
+                entry,
+                "--jsonl",
+            ])
+            .env_remove("AGENT_SESSION_SETTINGS")
+            .env_remove("AGENT_BACKEND_TOKEN")
+            .output()
+            .unwrap();
+        assert_eq!(
+            run.status.code(),
+            Some(2),
+            "{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        let result = String::from_utf8(run.stdout)
+            .unwrap()
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .find(|row| row["kind"] == "goal_result")
+            .unwrap();
+        assert_eq!(result["completed"], false);
+        assert_eq!(result["delivered"], delivered);
+    }
 
     stop.store(true, Ordering::Relaxed);
     server.join().unwrap();

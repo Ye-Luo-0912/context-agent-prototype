@@ -1059,8 +1059,12 @@ async fn dispatch_live_session_route(
 
     match (method, rest) {
         ("GET", ["snapshot"]) => {
-            let env = build_envelope(profile, Route::work_snapshot(), WorkSnapshotRequest {});
-            unwrap_platform_response(router.snapshot(env).await)
+            let env = build_envelope(
+                profile,
+                static_route("work", "snapshot_with_turn_result"),
+                WorkSnapshotRequest {},
+            );
+            unwrap_platform_response(router.snapshot_with_active_turn(env).await)
         }
         ("POST", ["turns"]) => {
             let body: HttpWorkSubmitBody = match decode_body(&request.body) {
@@ -1074,7 +1078,7 @@ async fn dispatch_live_session_route(
                     .unwrap_or_else(|| RequestId::new().to_string()),
             };
             let env = build_envelope(profile, Route::work_submit(), payload);
-            unwrap_platform_response(router.submit(env).await)
+            unwrap_platform_response(router.submit_with_turn(env).await)
         }
         ("POST", ["turns", "result"]) => {
             let payload: WorkSubmitResultRequest = match decode_body(&request.body) {
@@ -1098,7 +1102,7 @@ async fn dispatch_live_session_route(
                 Err(resp) => return resp,
             };
             let env = build_envelope(profile, Route::work_continue(), payload);
-            unwrap_platform_response(router.continue_work(env).await)
+            unwrap_platform_response(router.continue_work_with_turn(env).await)
         }
         ("POST", ["cancel"]) => {
             let payload: WorkCancelRequest = match decode_body(&request.body) {
