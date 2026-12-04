@@ -43,6 +43,7 @@ use tokio::sync::broadcast;
 mod cache_routing;
 pub use cache_routing::runtime_cache_routing;
 mod compactor;
+pub mod delivery;
 mod host_policies;
 mod mock_model;
 pub mod native_services;
