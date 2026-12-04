@@ -691,18 +691,20 @@ async fn bounded_file_lookups_give_a_healthy_fifth_file_a_slot() {
         }
     }
     let paths = ["a.txt", "b.txt", "c.txt", "d.txt", "healthy.txt"];
-    let mut state = ExecutionState::default();
-    state.checked_files = paths
-        .into_iter()
-        .map(|path| ResourceFact {
-            path: path.into(),
-            digest: "digest".into(),
-            freshness: ResourceFreshness::NeedsRevalidation,
-            turn: 1,
-            provenance: ResourceProvenance::Read,
-            kind: ResourceFactKind::FileBody,
-        })
-        .collect();
+    let state = ExecutionState {
+        checked_files: paths
+            .into_iter()
+            .map(|path| ResourceFact {
+                path: path.into(),
+                digest: "digest".into(),
+                freshness: ResourceFreshness::NeedsRevalidation,
+                turn: 1,
+                provenance: ResourceProvenance::Read,
+                kind: ResourceFactKind::FileBody,
+            })
+            .collect(),
+        ..Default::default()
+    };
     let result = revalidate_round(
         state,
         &Oracle,
@@ -744,18 +746,20 @@ async fn admitted_tail_leaves_slow_lookup_the_rest_of_the_round() {
         }
     }
     let query = "slow.txt b.txt c.txt d.txt tail.txt";
-    let mut state = ExecutionState::default();
-    state.checked_files = query
-        .split_ascii_whitespace()
-        .map(|path| ResourceFact {
-            path: path.into(),
-            digest: "digest".into(),
-            freshness: ResourceFreshness::NeedsRevalidation,
-            turn: 1,
-            provenance: ResourceProvenance::Read,
-            kind: ResourceFactKind::FileBody,
-        })
-        .collect();
+    let state = ExecutionState {
+        checked_files: query
+            .split_ascii_whitespace()
+            .map(|path| ResourceFact {
+                path: path.into(),
+                digest: "digest".into(),
+                freshness: ResourceFreshness::NeedsRevalidation,
+                turn: 1,
+                provenance: ResourceProvenance::Read,
+                kind: ResourceFactKind::FileBody,
+            })
+            .collect(),
+        ..Default::default()
+    };
     let oracle = Oracle(tokio::sync::Notify::new());
     let result = revalidate_round(
         state,
