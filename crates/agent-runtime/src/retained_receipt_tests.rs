@@ -73,6 +73,213 @@ fn assemble(item: MaterializedItem, turn: &TurnFrame, keep: usize) -> ModelInput
         .0
 }
 
+fn final_review_fixture() -> (TurnFrame, TaskProgressView) {
+    use agent_contracts::*;
+    let run = RunId::new();
+    let call = ToolCall {
+        id: "runner".into(),
+        name: "verify.run".into(),
+        arguments: json!({"recipe_id":"python.unittest"}),
+    };
+    let probe = VerificationProbe {
+        recipe_id: "python.unittest".into(),
+        recipe_revision: "python-unittest-v2".into(),
+        definition_digest: format!("sha256-{}", ContentDigest::sha256_bytes(b"definition")),
+    };
+    let invocation = NativeInvocation {
+        identity: ToolOperationIdentity {
+            run_id: run,
+            task_id: None,
+            turn_id: TurnId::new(),
+            scope_id: None,
+            operation_id: OperationId::new(),
+            generation: 1,
+            call_id: call.id.clone(),
+            tool_name: call.name.clone(),
+            argument_digest: ArgumentDigest::from_json(&call.arguments),
+        },
+        resolved_program: "python".into(),
+        cwd: ".".into(),
+        paths_partial: false,
+    };
+    let body = "test_totals (test_calc.Calc.test_totals) ... ok\nRan 1 test in 0.002s\nunittest selection: .\nunittest counts: collected=1, executed=1, skipped=0";
+    let artifact =
+        ArtifactLocator::sealed(run, "process", ContentDigest::sha256_bytes(body.as_bytes()))
+            .unwrap()
+            .to_string();
+    let output = ToolOutput {
+        model_content: format!("{body}\n\nFull output: {artifact}"),
+        artifact_ref: Some(artifact.clone()),
+        metadata: json!({"pipes_drained":true,"artifact_truncated":false}),
+        ..receipt(&call.name, &call.id)
+    };
+    let facts = ToolExecutionFacts::empty()
+        .with_mutation_bound(false)
+        .with_invocation(Some(invocation))
+        .with_verification_probe(probe.clone())
+        .with_verification_source_digest(Some(ContentDigest::sha256_bytes(b"source")))
+        .with_process_outcome(ExecutionProcessOutcome {
+            state: ExecutionProcessState::Exited,
+            exit_code: Some(0),
+            success: Some(true),
+            output_pending: false,
+        });
+    let mut turn = TurnFrame::new("Report the Python verification");
+    turn.push_tool_calls(vec![call.clone()]);
+    turn.push_tool_result(output, None, facts);
+    turn.push_model_response("Draft answer".into(), vec![], None);
+    let progress = TaskProgressView {
+        autonomous_execution: Some(Box::new(serde_json::from_value(json!({
+            "decisions_used":3,"decision_limit":8,"reviews_used":1,"review_limit":1,"remaining_ms":30000,
+            "final_review_pending":true,"reported_disposition":null
+        })).unwrap())),
+        decision_state: Some(ExecutionDecisionView {
+            last_result: Some(DecisionResultView {tool:call.name, call_id:call.id, evidence_ref:Some(artifact),ok:true,..Default::default()}),
+            ..Default::default()
+        }),
+        task_verification: Some(Box::new(TaskVerificationView { criteria: vec![], recipes: vec![RecipeVerificationView {
+            recipe_id:probe.recipe_id, revision:probe.recipe_revision, purpose:None,domain:None,state:VerificationProgressState::Current,
+            role:RecipeVerificationRole::Requested, condition:None,current_exact_pass:false,
+        }]})),
+        ..Default::default()
+    };
+    (turn, progress)
+}
+
+#[test]
+fn final_review_references_the_packed_suite_and_recovers_omitted_evidence() {
+    let (turn, mut progress) = final_review_fixture();
+    let pack = |p: &TaskProgressView, keep| {
+        PromptAssembler::new("policy")
+            .assemble_with_protocol_body_limit(
+                None,
+                None,
+                Some(p),
+                &MaterializedContext::default(),
+                &turn,
+                vec![],
+                &[],
+                keep,
+                0,
+            )
+            .0
+    };
+    let note = |input: &ModelInput| {
+        let message = input
+            .current_state_frame
+            .iter()
+            .find(|m| m.content.starts_with("Project runner observation"))
+            .unwrap();
+        assert_eq!(message.role, ModelRole::User);
+        message.content.clone()
+    };
+    let decision = |input: &ModelInput| {
+        input
+            .current_state_frame
+            .iter()
+            .any(|m| m.content.starts_with("DECISION OBSERVATIONS"))
+    };
+    let full = pack(&progress, 2);
+    let compact = note(&full);
+    assert!(
+        compact.contains("runner")
+            && compact.contains("\"executed\":1")
+            && compact.contains("\"reported_selection\":\".\"")
+    );
+    assert!(!compact.contains("test_totals") && !decision(&full));
+    assert!(
+        full.turn_frame
+            .messages()
+            .iter()
+            .any(|m| m.role == ModelRole::Tool && m.content.contains("test_totals"))
+    );
+    let dropped = pack(&progress, 1);
+    assert!(note(&dropped).contains("test_totals") && decision(&dropped));
+    assert!(
+        dropped
+            .turn_frame
+            .messages()
+            .iter()
+            .all(|m| m.role != ModelRole::Tool)
+    );
+    progress.workspace_revision += 1;
+    let stale = pack(&progress, 2);
+    assert!(note(&stale).contains("test_totals") && decision(&stale));
+    progress.workspace_revision -= 1;
+    progress
+        .decision_state
+        .as_mut()
+        .unwrap()
+        .reported_plan_round = Some(1);
+    assert!(decision(&pack(&progress, 2)));
+    let state = progress.decision_state.as_mut().unwrap();
+    state.reported_plan_round = None;
+    state
+        .unapplied_edits
+        .push(agent_contracts::DecisionResultView {
+            tool: "fs.write".into(),
+            call_id: "refused".into(),
+            ..Default::default()
+        });
+    assert!(decision(&pack(&progress, 2)));
+}
+
+#[test]
+fn final_review_falls_back_on_uncertain_or_ambiguous_retained_results() {
+    let (turn, progress) = final_review_fixture();
+    let suite = latest_reported_suite(&turn, progress.task_verification.as_deref()).unwrap();
+    let mut changed = turn.clone();
+    let TurnFrameStep::ToolResult { output, .. } = &mut changed.steps[1] else {
+        unreachable!()
+    };
+    output.model_content = "older comparison reference".into();
+    assert!(!suite.retained_for_review(&changed, &progress));
+    let mut partial = turn.clone();
+    let TurnFrameStep::ToolResult { output, .. } = &mut partial.steps[1] else {
+        unreachable!()
+    };
+    output.metadata["artifact_truncated"] = json!(true);
+    assert!(!suite.retained_for_review(&partial, &progress));
+    let mut other_source = turn.clone();
+    let TurnFrameStep::ToolResult {
+        facts: Some(facts), ..
+    } = &mut other_source.steps[1]
+    else {
+        unreachable!()
+    };
+    **facts = (**facts)
+        .clone()
+        .with_verification_source_digest(Some(ContentDigest::sha256_bytes(b"changed")));
+    assert!(!suite.retained_for_review(&other_source, &progress));
+    let mut wrong_call = turn.clone();
+    let TurnFrameStep::AssistantToolCalls { calls, .. } = &mut wrong_call.steps[0] else {
+        unreachable!()
+    };
+    calls[0].arguments = json!({"recipe_id":"another-suite"});
+    assert!(!suite.retained_for_review(&wrong_call, &progress));
+    let mut reused = turn.clone();
+    reused.steps.splice(0..0, turn.steps[..2].iter().cloned());
+    assert!(!suite.retained_for_review(&reused, &progress));
+    let mut interrupted = turn.clone();
+    append(&mut interrupted, receipt("status.read", "later"));
+    assert!(!suite.retained_for_review(&interrupted, &progress));
+    for counts in [
+        "collected=0, executed=0, skipped=0",
+        "collected=1, executed=0, skipped=1",
+    ] {
+        let mut no_cases = turn.clone();
+        let TurnFrameStep::ToolResult { output, .. } = &mut no_cases.steps[1] else {
+            unreachable!()
+        };
+        output.model_content = output
+            .model_content
+            .replace("collected=1, executed=1, skipped=0", counts);
+        let skipped =
+            latest_reported_suite(&no_cases, progress.task_verification.as_deref()).unwrap();
+        assert!(!skipped.retained_for_review(&no_cases, &progress));
+    }
+}
+
 #[tokio::test]
 async fn retained_receipt_native_listing_has_one_payload_and_no_new_body_fact() {
     let dir = tempfile::tempdir().unwrap();

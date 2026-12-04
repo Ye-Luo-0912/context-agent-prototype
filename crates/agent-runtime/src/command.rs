@@ -649,7 +649,7 @@ impl RuntimeHandle {
     /// task the directive continues under.
     pub async fn continue_active_task(&self) -> AgentResult<TaskId> {
         match self.continue_active_task_expecting(None).await? {
-            ContinueOutcome::Continued { task_id } => Ok(task_id),
+            ContinueOutcome::Continued { task_id, .. } => Ok(task_id),
             // Unreachable without an expectation: the actor only refuses when
             // the caller named a task. Reported instead of unwrapped so a
             // future change cannot turn into a silent success.

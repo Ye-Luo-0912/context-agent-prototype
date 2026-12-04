@@ -225,6 +225,7 @@ impl RuntimeActor {
                             goal,
                             client_request_id,
                             task_id: submission.task_id,
+                            turn_id: submission.turn_id,
                         };
                         self.set_turn_start_reply(maintenance::TurnStartReply::Work(
                             reply, submission, record,
@@ -598,9 +599,17 @@ impl RuntimeActor {
                     Err(error) => Err(error),
                 };
                 match result {
-                    Ok(task_id) => self.set_turn_start_reply(
-                        maintenance::TurnStartReply::Continue(reply, task_id),
-                    ),
+                    Ok(task_id) => {
+                        let turn_id = self
+                            .state
+                            .turn
+                            .as_ref()
+                            .expect("prepared continuation")
+                            .turn_id;
+                        self.set_turn_start_reply(maintenance::TurnStartReply::Continue(
+                            reply, task_id, turn_id,
+                        ));
+                    }
                     Err(error) => {
                         let _ = reply.send(Err(error));
                     }

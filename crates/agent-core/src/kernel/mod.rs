@@ -1182,11 +1182,18 @@ impl CoreAuthority {
             value_completion_pending: false,
             recovery_required: None,
         };
-        if let Err(error) = self.ensure_mutation_allowed() {
-            return refused(ToolOutcome::Value(tool_error_output(
+        let refused_op_error = |error: AgentError| -> crate::port::CoreToolExecution {
+            let mut execution = refused(ToolOutcome::Value(tool_error_output(
                 &call,
                 error.to_string(),
             )));
+            if matches!(error, AgentError::RecoveryRequired(_)) {
+                execution.recovery_required = Some(error.to_string());
+            }
+            execution
+        };
+        if let Err(error) = self.ensure_mutation_allowed() {
+            return refused_op_error(error);
         }
         if identity.run_id != self.run_id
             || identity.call_id != call.id
@@ -1200,23 +1207,19 @@ impl CoreAuthority {
                 .operations
                 .finish_refused(identity.operation_id, &message)
             {
-                return refused(ToolOutcome::Value(tool_error_output(
-                    &call,
-                    error.to_string(),
-                )));
+                return refused_op_error(error);
             }
             return refused(ToolOutcome::Value(tool_error_output(&call, message)));
         }
         if verification_check.is_some() && call.name != "verify.run" {
             let message = "verification prelaunch check requires verify.run";
-            let error = self
+            if let Err(error) = self
                 .operations
                 .finish_refused(identity.operation_id, message)
-                .err();
-            return refused(ToolOutcome::Value(tool_error_output(
-                &call,
-                error.map_or_else(|| message.into(), |error| error.to_string()),
-            )));
+            {
+                return refused_op_error(error);
+            }
+            return refused(ToolOutcome::Value(tool_error_output(&call, message.into())));
         }
         let current_epoch = self.current_authority_epoch();
         if generation != current_epoch {
@@ -1239,10 +1242,7 @@ impl CoreAuthority {
                 .operations
                 .finish_refused(identity.operation_id, &message)
             {
-                return refused(ToolOutcome::Value(tool_error_output(
-                    &call,
-                    error.to_string(),
-                )));
+                return refused_op_error(error);
             }
             return refused(ToolOutcome::Value(surface_unavailable_output(
                 &call, message,
@@ -1268,10 +1268,7 @@ impl CoreAuthority {
                 .operations
                 .finish_refused(identity.operation_id, &message)
             {
-                return refused(ToolOutcome::Value(tool_error_output(
-                    &call,
-                    error.to_string(),
-                )));
+                return refused_op_error(error);
             }
             return refused(ToolOutcome::Value(schema_mismatch_output(
                 &call,
@@ -1348,10 +1345,7 @@ impl CoreAuthority {
                 .operations
                 .finish_refused(identity.operation_id, message)
             {
-                return refused(ToolOutcome::Value(tool_error_output(
-                    &call,
-                    error.to_string(),
-                )));
+                return refused_op_error(error);
             }
             return refused(ToolOutcome::Value(tool_error_output(&call, message.into())));
         }
@@ -1375,10 +1369,7 @@ impl CoreAuthority {
                     .operations
                     .finish_refused(identity.operation_id, &message)
                 {
-                    return refused(ToolOutcome::Value(tool_error_output(
-                        &call,
-                        error.to_string(),
-                    )));
+                    return refused_op_error(error);
                 }
                 return refused(ToolOutcome::Value(
                     refusal_feedback::approval_refusal_output(
@@ -1396,10 +1387,7 @@ impl CoreAuthority {
                     .operations
                     .finish_refused(identity.operation_id, &message)
                 {
-                    return refused(ToolOutcome::Value(tool_error_output(
-                        &call,
-                        error.to_string(),
-                    )));
+                    return refused_op_error(error);
                 }
                 return refused(ToolOutcome::Value(
                     refusal_feedback::approval_refusal_output(
@@ -1557,10 +1545,7 @@ impl CoreAuthority {
                 .operations
                 .record_lease(identity.operation_id, lease.clone())
             {
-                return refused(ToolOutcome::Value(tool_error_output(
-                    &call,
-                    error.to_string(),
-                )));
+                return refused_op_error(error);
             }
             Some(lease)
         } else {
@@ -1577,10 +1562,7 @@ impl CoreAuthority {
             reserved_effect_id,
         ) {
             let _ = self.operations.cancel(identity.clone());
-            return refused(ToolOutcome::Value(tool_error_output(
-                &call,
-                error.to_string(),
-            )));
+            return refused_op_error(error);
         }
 
         if let Some(lease) = &lease {

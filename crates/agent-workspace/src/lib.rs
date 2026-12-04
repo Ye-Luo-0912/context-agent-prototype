@@ -36,7 +36,7 @@ pub use broker::{
     WINDOW_TRUNCATED_METADATA_KEY, WorkspaceOutputBroker,
     invalidate_file_read_window_after_body_clip,
 };
-pub use confined::{ConfinedDir, ConfinedFile};
+pub use confined::{ConfinedDir, ConfinedFile, ExclusiveFileLock};
 pub use handles::{ArtifactStoreHandle, ConfinedWorkspaceHandle};
 pub use isolation::{
     TaskDeliveryCandidate, TaskDeliveryVerification, TaskRuntimeLease, TaskWorkspaceBinding,

@@ -27,6 +27,17 @@ pub(crate) const MAX_PROTOCOL_BODY_TOTAL_BYTES: usize = 32 * 1024;
 pub(crate) const MAX_CARRIED_READS: usize = 8;
 pub(crate) const CARRIED_READ_OWNER: &str = "runtime-read-window";
 
+pub(crate) fn covers_read_window(available: &FileBodyWindow, requested: &FileBodyWindow) -> bool {
+    available == requested
+        || agent_contracts::visible_body_windows_cover(
+            std::slice::from_ref(available),
+            &requested.path,
+            requested.revision.as_deref(),
+            requested.start_line,
+            requested.end_line,
+        ) && (!requested.covers_file || available.covers_file)
+}
+
 /// Strip transport line numbering only when the resulting whole file
 /// matches the trusted revision byte-for-byte. Ranged and mixed-EOL
 /// observations keep the original renderer and numbering.
@@ -144,6 +155,8 @@ pub(crate) struct ProtocolBodyCacheDeltas {
 pub(crate) struct ProtocolBodyCache {
     entries: VecDeque<ProtocolBodyEntry>,
     pending: ProtocolBodyCacheDeltas,
+    /// Temporary sealed-body failures from the preceding request preparation.
+    pub(crate) carried_read_retries: Vec<String>,
 }
 
 impl ProtocolBodyCache {
@@ -212,6 +225,18 @@ impl ProtocolBodyCache {
         if self.record(&path, &revision, body, Some(window)) == BodyRecordOutcome::Stored {
             self.entries.back_mut().expect("stored read window").carried = true;
         }
+    }
+
+    /// A resident carried window can return directly to the prompt once
+    /// its source is Fresh again. This lookup alone grants no coverage.
+    pub(crate) fn has_carried_window(&self, window: &FileBodyWindow) -> bool {
+        self.entries.iter().any(|entry| {
+            entry.carried
+                && entry
+                    .window
+                    .as_ref()
+                    .is_some_and(|w| covers_read_window(w, window))
+        })
     }
 
     /// Known mutation：这个 path 的旧正文不再是当前身份。返回失效条数。
@@ -299,6 +324,17 @@ mod tests {
             covers_file: false,
             complete: true,
         }
+    }
+
+    #[test]
+    fn resident_carried_bytes_skip_another_open_only_for_the_covered_version() {
+        let mut cache = ProtocolBodyCache::default();
+        cache.record_carried(window("file.rs", "r1", 1, 4), "retained text");
+        cache.suspend_all();
+        assert!(cache.has_carried_window(&window("file.rs", "r1", 2, 3)));
+        assert!(!cache.has_carried_window(&window("file.rs", "r1", 3, 7)));
+        assert!(!cache.has_carried_window(&window("file.rs", "r2", 2, 3)));
+        assert!(cache.eligible_rows(&[]).is_empty());
     }
 
     #[test]

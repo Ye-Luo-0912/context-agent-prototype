@@ -608,7 +608,7 @@ impl OpenAiProvider {
         self.prepare_adaptive_cache(&mut request)?;
         let prepared = request.prepared_cache.clone();
         if let Some(cache) = &prepared
-            && !cache.begin_attempt()
+            && !cache.begin_attempt_at(adaptive_cache::now_ms())
         {
             return Err(AgentError::Model(
                 "prepared cache request attempt limit exceeded".into(),

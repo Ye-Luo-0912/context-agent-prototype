@@ -604,17 +604,28 @@ impl PromptAssembler {
             current_state_frame.push(state);
         }
         let validation_evidence = task_progress.map(project_validation_evidence);
+        let review_suite = task_progress
+            .filter(|p| {
+                p.autonomous_execution
+                    .as_ref()
+                    .is_some_and(|r| r.final_review_pending)
+            })
+            .and_then(|p| latest_reported_suite(turn, p.task_verification.as_deref()));
+        let suite_in_request = review_suite.as_ref().is_some_and(|suite| {
+            task_progress.is_some_and(|p| suite.retained_for_review(&turn_frame, p))
+        });
         if let Some(progress) = task_progress
             && let Some(decision) = &progress.decision_state
             && (decision.reported_plan_round.is_some()
                 || !decision.unapplied_edits.is_empty()
-                || decision.last_result.as_ref().is_some_and(|result| {
-                    decision_result_needs_projection(
-                        result,
-                        &turn_frame,
-                        progress.workspace_revision,
-                    )
-                }))
+                || !suite_in_request
+                    && decision.last_result.as_ref().is_some_and(|result| {
+                        decision_result_needs_projection(
+                            result,
+                            &turn_frame,
+                            progress.workspace_revision,
+                        )
+                    }))
         {
             let result_row = |result: &agent_contracts::DecisionResultView| {
                 let mut row = serde_json::json!(result);
@@ -744,15 +755,23 @@ impl PromptAssembler {
             body_stats.task_notes_context_index = Some(context_frame.len());
             context_frame.push(notes);
         }
-        if task_progress
-            .and_then(|p| p.autonomous_execution.as_deref())
-            .is_some_and(|r| r.final_review_pending)
-            && let Some((receipt, tests)) = latest_reported_suite(
-                turn,
-                task_progress.and_then(|progress| progress.task_verification.as_deref()),
-            )
-        {
-            current_state_frame.push(ModelMessage::user(format!("Project runner observation {}. Check any statement about tests against the actual file and receipt. Reported test names: {}",receipt,serde_json::to_string(&tests).expect("suite evidence"))));
+        if let Some(suite) = review_suite {
+            let receipt = &suite.output.call_id;
+            let tests = &suite.evidence;
+            let note = if suite_in_request {
+                format!(
+                    "Project runner observation {}. See the retained tool output for test names and summaries. Check coverage claims against the test source. {}",
+                    serde_json::json!(receipt),
+                    serde_json::json!({"reported_selection": tests.reported_selection, "reported_counts": tests.reported_counts}),
+                )
+            } else {
+                format!(
+                    "Project runner observation {}. Check any statement about tests against the actual file and receipt. Reported test names: {}",
+                    receipt,
+                    serde_json::to_string(tests).expect("suite evidence")
+                )
+            };
+            current_state_frame.push(ModelMessage::user(note));
         }
         // C3/R1 + N05: the declared split comes from the TYPED assembly
         // counts, never from scanning content. `context_frame[0]` is the
@@ -811,10 +830,106 @@ fn decision_result_needs_projection(
 
 const MAX_FS_READ_FEEDBACK_ROWS: usize = 2;
 
+pub(crate) struct ReportedSuite<'a> {
+    output: &'a agent_contracts::ToolOutput,
+    facts: &'a agent_contracts::ToolExecutionFacts,
+    pub(crate) evidence: agent_contracts::SuiteEvidence,
+}
+
+impl ReportedSuite<'_> {
+    /// A draft answer can follow a native result without changing it. Only
+    /// reference that result if the exact call and body survived this packing.
+    fn retained_for_review(&self, retained: &TurnFrame, progress: &TaskProgressView) -> bool {
+        use agent_contracts::{ArgumentDigest, ArtifactLocator, ToolResultDisposition};
+
+        let Some(result) = progress
+            .decision_state
+            .as_ref()
+            .and_then(|d| d.last_result.as_ref())
+        else {
+            return false;
+        };
+        let Some(probe) = self.facts.verification_probe() else {
+            return false;
+        };
+        if !result.ok
+            || result.failure.is_some()
+            || !result.targets.is_empty()
+            || result.observed_world != progress.workspace_revision
+            || result.tool != self.output.tool_name
+            || result.call_id != self.output.call_id
+            || result.evidence_ref != self.output.artifact_ref
+            || !ordinary_current_receipt_recipe(progress).is_some_and(|r| {
+                r.recipe_id == probe.recipe_id && r.revision == probe.recipe_revision
+            })
+            || self.evidence.omitted
+            || !self.evidence.reported_counts.is_some_and(|c| {
+                c.executed > 0 && c.executed == c.collected && c.is_fully_classified()
+            })
+        {
+            return false;
+        }
+
+        let mut steps = retained.steps.iter().rev().skip_while(|step|
+            matches!(step, TurnFrameStep::AssistantToolCalls { calls, .. } if calls.is_empty()));
+        let (
+            Some(TurnFrameStep::ToolResult {
+                output,
+                facts: Some(facts),
+                disposition: ToolResultDisposition::PersistObservation,
+                ..
+            }),
+            Some(TurnFrameStep::AssistantToolCalls { calls, .. }),
+        ) = (steps.next(), steps.next())
+        else {
+            return false;
+        };
+        let ([call], Some(invocation), Some(artifact)) = (
+            calls.as_slice(),
+            facts.invocation(),
+            output.artifact_ref.as_deref(),
+        ) else {
+            return false;
+        };
+        let id = &self.output.call_id;
+        output.ok
+            && output.tool_name == "verify.run"
+            && output.call_id == *id
+            && output.artifact_ref == self.output.artifact_ref
+            && output.model_content == self.output.model_content
+            && output.metadata["artifact_truncated"] == false
+            && output.metadata["pipes_drained"] == true
+            && facts.may_mutate_workspace() == Some(false)
+            && facts.process_outcome().is_some_and(|p| {
+                p.state == agent_contracts::ExecutionProcessState::Exited
+                    && p.success == Some(true)
+                    && p.exit_code == Some(0)
+                    && !p.output_pending
+            })
+            && Some(invocation) == self.facts.invocation()
+            && invocation.identity.tool_name == call.name
+            && invocation.identity.call_id == *id
+            && call.name == output.tool_name
+            && call.id == *id
+            && invocation.identity.argument_digest == ArgumentDigest::from_json(&call.arguments)
+            && facts.verification_probe() == Some(probe)
+            && facts.verification_source_digest() == self.facts.verification_source_digest()
+            && facts.verification_source_scope() == self.facts.verification_source_scope()
+            && ArtifactLocator::parse_sealed(artifact)
+                .is_ok_and(|a| a.owner() == "process" && a.run_id() == invocation.identity.run_id)
+            && !steps.any(|step| match step {
+                TurnFrameStep::ToolResult { output, .. } => output.call_id == *id,
+                TurnFrameStep::AssistantToolCalls { calls, .. } => {
+                    calls.iter().any(|call| call.id == *id)
+                }
+            })
+    }
+}
+
 pub(crate) fn latest_reported_suite<'a>(
     turn: &'a TurnFrame,
     scope: Option<&agent_contracts::TaskVerificationView>,
-) -> Option<(&'a str, agent_contracts::SuiteEvidence)> {
+) -> Option<ReportedSuite<'a>> {
     for step in turn.steps.iter().rev() {
         let TurnFrameStep::ToolResult { output, facts, .. } = step else {
             continue;
@@ -851,7 +966,11 @@ pub(crate) fn latest_reported_suite<'a>(
                 &output.model_content,
             );
             if !evidence.reported_tests.is_empty() || !evidence.reported_summaries.is_empty() {
-                return Some((&output.call_id, evidence));
+                return Some(ReportedSuite {
+                    output,
+                    facts,
+                    evidence,
+                });
             }
         }
         if facts.may_mutate_workspace() != Some(false) {
@@ -1804,15 +1923,45 @@ fn rehydrated_protocol_bodies_from_sources(
     // Stream the bounded open-turn history once, newest first. Only usable,
     // fresh, uncovered bodies consume capacity; neither repeated nor rejected
     // candidates hide later entries behind a candidate-count cutoff.
-    // Related sources each get one newest usable window before unrelated
-    // LRU spill. Identity/range/byte caps remain the same. Unknown or stale
-    // sources cannot be upgraded by a proposal.
-    let related = &progress.related_sources;
-    let related_steps = related.iter().filter_map(|related| {
-        sources.iter().find(|source| {
-            source.needed.path == related.path && source.needed.revision == related.revision
+    enum RestorationSource<'a> {
+        Current(&'a ProtocolBodySource<'a>),
+        Carried(&'a ProtocolBodyRow, &'a FileBodyWindow),
+    }
+    // The body cache already supplies newest-first rows after revalidation.
+    let carried_steps: Vec<_> = protocol_bodies
+        .iter()
+        .filter_map(|row| {
+            let window = row
+                .window
+                .as_ref()
+                .filter(|window| row.carried && window.complete)?;
+            row_satisfies_demand(row, window).then_some((row, window))
         })
-    });
+        .collect();
+    // Give each named exact source one usable window before speculative
+    // spills. A retained, oversized or stale window does not consume that
+    // chance. Previously sealed and revalidated windows use the same lane.
+    let matches_key = |window: &FileBodyWindow, key: &agent_contracts::ResourceKey| {
+        window.path == key.path && window.revision == key.revision
+    };
+    let related_steps = progress
+        .related_sources
+        .iter()
+        .enumerate()
+        .flat_map(|(index, key)| {
+            let current = sources
+                .iter()
+                .filter(move |source| matches_key(&source.needed, key))
+                .map(RestorationSource::Current);
+            let carried = carried_steps
+                .iter()
+                .copied()
+                .filter(move |(_, window)| matches_key(window, key))
+                .map(|(row, window)| RestorationSource::Carried(row, window));
+            current
+                .chain(carried)
+                .map(move |source| (Some(index), source))
+        });
     // A pure recency queue is scan-polluted: a burst of one-use files
     // evicts the exact current windows repeatedly needed by this workflow.
     // Give recent demonstrated reuse at most half the EXISTING slots;
@@ -1839,24 +1988,51 @@ fn rehydrated_protocol_bodies_from_sources(
     let mut hot: Vec<_> = frequencies.into_values().filter(|row| row.0 > 1).collect();
     hot.sort_by_key(|row| (std::cmp::Reverse(row.0), row.1));
     let hot_steps = hot.iter().take(row_limit / 2).map(|row| row.2);
-    for source in related_steps.chain(hot_steps).chain(sources.iter()) {
-        if !fresh.contains(&source.identity) {
+    let current_steps = hot_steps
+        .chain(sources.iter())
+        .map(|source| (None, RestorationSource::Current(source)));
+    let spare_carried = carried_steps
+        .iter()
+        .copied()
+        .map(|(row, window)| (None, RestorationSource::Carried(row, window)));
+    let mut admitted_related = None;
+    for (related, source) in related_steps.chain(current_steps).chain(spare_carried) {
+        if related.is_some() && related == admitted_related {
             continue;
         }
-        let needed = &source.needed;
-        if window_already_satisfied(retained_windows, needed)
+        let (source_identity, needed) = match source {
+            RestorationSource::Current(source) => (&source.identity, &source.needed),
+            RestorationSource::Carried(row, window) => (&row.identity, window),
+        };
+        if !fresh.contains(source_identity)
+            || window_already_satisfied(retained_windows, needed)
             || restored.iter().any(|row| row_satisfies_demand(row, needed))
         {
             continue;
         }
-        let cached = protocol_bodies
-            .iter()
-            .filter(|row| row_satisfies_demand(row, needed))
-            .filter(|row| row.body.len() < source.body.len())
-            .min_by_key(|row| row.body.len());
-        let identity = cached.map_or(source.identity.as_str(), |row| row.identity.as_str());
-        let window = cached.map_or(source.window.as_ref(), |row| row.window.as_ref());
-        let raw = cached.map_or(source.body.as_ref(), |row| row.body.as_str());
+        let (identity, window, raw, carried, can_dominate) = match source {
+            RestorationSource::Current(source) => {
+                let cached = protocol_bodies
+                    .iter()
+                    .filter(|row| row_satisfies_demand(row, needed))
+                    .filter(|row| row.body.len() < source.body.len())
+                    .min_by_key(|row| row.body.len());
+                (
+                    cached.map_or(source.identity.as_str(), |row| row.identity.as_str()),
+                    cached.map_or(source.window.as_ref(), |row| row.window.as_ref()),
+                    cached.map_or(source.body.as_ref(), |row| row.body.as_str()),
+                    cached.is_some_and(|row| row.carried),
+                    true,
+                )
+            }
+            RestorationSource::Carried(row, window) => (
+                row.identity.as_str(),
+                Some(window),
+                row.body.as_str(),
+                true,
+                false,
+            ),
+        };
         let compacted =
             window.and_then(|window| crate::execution::body_cache::compact_whole_read(window, raw));
         let body_bytes = compacted.as_ref().map_or(raw.len(), String::len);
@@ -1871,7 +2047,8 @@ fn rehydrated_protocol_bodies_from_sources(
             .iter()
             .enumerate()
             .filter_map(|(index, row)| {
-                restoration_window_dominates(identity, window, row).then_some(index)
+                (can_dominate && restoration_window_dominates(identity, window, row))
+                    .then_some(index)
             })
             .collect();
         let released_bytes: usize = dominated
@@ -1888,7 +2065,7 @@ fn rehydrated_protocol_bodies_from_sources(
             identity: identity.to_owned(),
             body: compacted.unwrap_or_else(|| raw.to_owned()),
             window: window.cloned(),
-            carried: cached.is_some_and(|row| row.carried),
+            carried,
         };
         let insert_at = dominated.first().copied().unwrap_or(restored.len());
         for index in dominated.into_iter().rev() {
@@ -1896,31 +2073,11 @@ fn rehydrated_protocol_bodies_from_sources(
         }
         restored.insert(insert_at, row);
         restored_bytes = next_bytes;
+        if related.is_some() {
+            admitted_related = related;
+        }
         // Continue the bounded source scan even when slots are full: a later
         // superset may replace one of them without hiding independent evidence.
-    }
-    // The previous turn has no protocol steps in this frame. Its validated
-    // sealed windows can use spare restoration slots under the same bounds.
-    for row in protocol_bodies.iter().rev().filter(|row| row.carried) {
-        let Some(window) = row.window.as_ref().filter(|window| window.complete) else {
-            continue;
-        };
-        let compacted = crate::execution::body_cache::compact_whole_read(window, &row.body);
-        let body_bytes = compacted.as_ref().map_or(row.body.len(), String::len);
-        if !fresh.contains(&row.identity)
-            || window_already_satisfied(retained_windows, window)
-            || restored.iter().any(|old| row_satisfies_demand(old, window))
-            || restored.len() >= row_limit
-            || restored_bytes + body_bytes
-                > crate::execution::body_cache::MAX_PROTOCOL_BODY_TOTAL_BYTES
-        {
-            continue;
-        }
-        restored_bytes += body_bytes;
-        restored.push(ProtocolBodyRow {
-            body: compacted.unwrap_or_else(|| row.body.clone()),
-            ..row.clone()
-        });
     }
     restored
 }
@@ -4383,9 +4540,16 @@ fn progress_header(progress: &TaskProgressView) -> String {
                         .saturating_sub(snapshot.requests_used)
                 }
             });
+        // Stabilize the model-visible countdown against subsecond jitter
+        // while retaining exact urgency near expiry.
+        let remaining_ms_lower_bound = if run.remaining_ms < 1_000 {
+            run.remaining_ms
+        } else {
+            run.remaining_ms / 1_000 * 1_000
+        };
         header.push_str(&format!(
-            "AUTONOMOUS RUN decisions={}/{} final_reviews={}/{} admission_remaining_ms={} review_pending={} provider_forwards_before_decision={}. {stopping_rule}\n",
-            run.decisions_used, run.decision_limit, run.reviews_used, run.review_limit, run.remaining_ms, run.final_review_pending,
+            "AUTONOMOUS RUN decisions={}/{} final_reviews={}/{} admission_remaining_ms_lower_bound={remaining_ms_lower_bound} review_pending={} provider_forwards_before_decision={}. {stopping_rule}\n",
+            run.decisions_used, run.decision_limit, run.reviews_used, run.review_limit, run.final_review_pending,
             provider_forwards.map_or_else(|| "unknown".to_owned(), |n| n.to_string()),
         ));
         if let Some(feedback) = &run.cumulative_budget {
@@ -8306,6 +8470,142 @@ stale={stale_bytes:?}"
         );
     }
 
+    #[test]
+    fn related_restoration_prefers_a_fresh_carried_window_to_an_unrelated_turn_spill() {
+        let mut turn = TurnFrame::new("verify the required source");
+        push_windowed_read(
+            &mut turn,
+            "new-read",
+            "src/unrelated.rs",
+            "rev-1",
+            1,
+            2,
+            "unrelated current-turn read",
+        );
+        let carried = ProtocolBodyRow {
+            carried: true,
+            identity: "src/required.rs@rev-1".into(),
+            body: "required source held across turns".into(),
+            window: Some(FileBodyWindow {
+                path: "src/required.rs".into(),
+                revision: Some("rev-1".into()),
+                start_line: Some(1),
+                end_line: Some(2),
+                complete: true,
+                ..Default::default()
+            }),
+        };
+        let mut progress = TaskProgressView {
+            checked_files: vec![carried.identity.clone(), "src/unrelated.rs@rev-1".into()],
+            related_sources: vec![agent_contracts::ResourceKey {
+                path: "src/required.rs".into(),
+                revision: Some("rev-1".into()),
+            }],
+            ..Default::default()
+        };
+        let sources = protocol_body_sources(&turn);
+        let restore = |progress: &TaskProgressView| {
+            rehydrated_protocol_bodies_from_sources(
+                &sources,
+                &[],
+                progress,
+                std::slice::from_ref(&carried),
+                1,
+            )
+        };
+        assert_eq!(
+            restore(&progress).as_slice(),
+            std::slice::from_ref(&carried)
+        );
+
+        progress.checked_files.remove(0);
+        let fallback = restore(&progress);
+        assert_eq!(fallback.len(), 1);
+        assert_eq!(fallback[0].identity, "src/unrelated.rs@rev-1");
+    }
+
+    #[test]
+    fn related_restoration_tries_an_uncovered_window_when_the_newest_is_visible() {
+        let mut turn = TurnFrame::new("verify the required source");
+        for (call_id, path, start, body) in [
+            (
+                "required-head",
+                "src/required.rs",
+                1,
+                "required earlier lines",
+            ),
+            ("unrelated", "src/unrelated.rs", 1, "newer unrelated lines"),
+            (
+                "required-tail",
+                "src/required.rs",
+                10,
+                "the required tail is already visible",
+            ),
+        ] {
+            push_windowed_read(&mut turn, call_id, path, "rev-1", start, start + 1, body);
+        }
+        let (retained, _) = turn.checkpoint_tail(1);
+        let retained_windows = file_read_body_windows(&retained);
+        assert_eq!(retained_windows.len(), 1);
+        assert_eq!(retained_windows[0].start_line, Some(10));
+        let progress = TaskProgressView {
+            checked_files: vec![
+                "src/required.rs@rev-1".into(),
+                "src/unrelated.rs@rev-1".into(),
+            ],
+            related_sources: vec![agent_contracts::ResourceKey {
+                path: "src/required.rs".into(),
+                revision: Some("rev-1".into()),
+            }],
+            ..Default::default()
+        };
+        let rows = rehydrated_protocol_bodies_from_sources(
+            &protocol_body_sources(&turn),
+            &retained_windows,
+            &progress,
+            &[],
+            1,
+        );
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].body, "required earlier lines");
+    }
+
+    #[test]
+    fn related_carried_restoration_keeps_cache_recency_until_the_body_is_visible() {
+        let window = |start_line| FileBodyWindow {
+            path: "src/required.rs".into(),
+            revision: Some("rev-1".into()),
+            start_line: Some(start_line),
+            end_line: Some(start_line + 1),
+            complete: true,
+            ..Default::default()
+        };
+        let newest = window(10);
+        let mut cache = crate::execution::body_cache::ProtocolBodyCache::default();
+        cache.record_carried(window(1), "older carried source");
+        cache.record_carried(newest.clone(), "newest carried source");
+        let carried = cache.eligible_rows(&[]);
+        assert_eq!(carried[0].body, "newest carried source");
+
+        let progress = TaskProgressView {
+            checked_files: vec!["src/required.rs@rev-1".into()],
+            related_sources: vec![agent_contracts::ResourceKey {
+                path: "src/required.rs".into(),
+                revision: Some("rev-1".into()),
+            }],
+            ..Default::default()
+        };
+        for (retained, expected) in [
+            (&[][..], "newest carried source"),
+            (std::slice::from_ref(&newest), "older carried source"),
+        ] {
+            let restored =
+                rehydrated_protocol_bodies_from_sources(&[], retained, &progress, &carried, 1);
+            assert_eq!(restored.len(), 1);
+            assert_eq!(restored[0].body, expected);
+        }
+    }
+
     /// An open turn whose first exchange read `src/auth.rs` L1–100 of
     /// `rev-1` and whose last exchange read the given later window of the
     /// same path. Eight exchanges put the first read past the retained tail.
@@ -8810,6 +9110,45 @@ stale={stale_bytes:?}"
         assert!(text.contains("unfinished deliverables and blockers honestly"));
         assert!(!text.contains("TASK SETTLED"));
         assert!(text.len() <= agent_contracts::MAX_TASK_PROGRESS_PROMPT_CHARS);
+    }
+
+    #[test]
+    fn prompt_deadline_uses_a_stable_lower_bound_and_preserves_subsecond_urgency() {
+        let render = |remaining_ms| {
+            let run = agent_contracts::AutonomousExecutionView {
+                decisions_used: 1,
+                decision_limit: 24,
+                reviews_used: 0,
+                review_limit: 3,
+                remaining_ms,
+                final_review_pending: false,
+                require_verified_task_completion: false,
+                reported_disposition: None,
+                disposition_stale: false,
+                validation_checks: 0,
+                validation_gaps: 0,
+                cumulative_budget: None,
+                convergence: None,
+            };
+            let progress = TaskProgressView {
+                autonomous_execution: Some(Box::new(run)),
+                ..Default::default()
+            };
+            let header = progress_header(&progress);
+            assert_eq!(
+                progress.autonomous_execution.unwrap().remaining_ms,
+                remaining_ms
+            );
+            header
+        };
+        let initial = render(479_925);
+        assert_eq!(initial, render(479_939));
+        assert!(initial.contains("admission_remaining_ms_lower_bound=479000 "));
+        for value in [999, 1, 0] {
+            assert!(
+                render(value).contains(&format!("admission_remaining_ms_lower_bound={value} "))
+            );
+        }
     }
 
     #[test]

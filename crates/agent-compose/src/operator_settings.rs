@@ -52,6 +52,8 @@ struct PolicyVersion {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
+    #[serde(skip)]
+    source_digest: Option<agent_contracts::ContentDigest>,
     pub schema: String,
     pub workspace: PathBuf,
     pub state_dir: PathBuf,
@@ -158,6 +160,11 @@ fn provider_key(name: &str) -> bool {
                 | "AGENT_DEBUG_MODEL_REQUEST_DIR"
                 | "MAINTENANCE_MAX_CALLS_PER_MAINTAIN"
                 | "MAINTENANCE_MAX_TOKENS_PER_MAINTAIN"
+                | "MAINTENANCE_COMPACT_FAILURE_BACKOFF"
+                | "MAINTENANCE_TIMEOUT_SECS"
+                | "OPENAI_TRUST_RELAY_STOP_REASONS"
+                | "OPENAI_TEMPERATURE"
+                | "FOCUS_AGENT_EVIDENCE_REVIEW"
                 | "AGENT_DEMO"
         )
 }
@@ -215,8 +222,10 @@ impl Settings {
 
     /// Parse an operator file already opened through a confined native handle.
     pub fn from_file(path: &Path, file: std::fs::File) -> anyhow::Result<Self> {
-        let mut value: Self = serde_json::from_slice(&bounded_bytes(file)?)
-            .context("invalid operator session settings")?;
+        let bytes = bounded_bytes(file)?;
+        let mut value: Self =
+            serde_json::from_slice(&bytes).context("invalid operator session settings")?;
+        value.source_digest = Some(agent_contracts::ContentDigest::sha256_bytes(&bytes));
         value.validate()?;
         value.workspace = effective_path(&value.workspace)?;
         value.state_dir = effective_path(&value.state_dir)?;
@@ -226,6 +235,11 @@ impl Settings {
             bail!("operator settings must be outside the agent workspace and runtime state");
         }
         Ok(value)
+    }
+
+    /// Identity of the exact operator profile read by the confined loader.
+    pub fn source_digest(&self) -> Option<agent_contracts::ContentDigest> {
+        self.source_digest
     }
     pub fn validate(&self) -> anyhow::Result<()> {
         if self.schema != "agent.session.v1" {
@@ -397,14 +411,19 @@ impl Settings {
         &self,
         workspace: &Path,
     ) -> anyhow::Result<VerificationRecipes> {
-        Ok(self
-            .resolve_recipe_catalog(|| {
-                Ok((
-                    VerificationRecipes::discover_without_processes(workspace)?,
-                    Vec::new(),
-                ))
-            })?
-            .recipes)
+        let catalog = self.resolve_recipe_catalog(|| {
+            Ok((
+                VerificationRecipes::discover_without_processes(workspace)?,
+                Vec::new(),
+            ))
+        })?;
+        let python_override = self
+            .environment
+            .get(tool_runtime::PYTHON_EXECUTABLE_ENV)
+            .cloned();
+        Ok(catalog
+            .recipes
+            .with_offline_python_review(catalog.discovery.enabled, python_override))
     }
 
     fn resolve_recipe_catalog(

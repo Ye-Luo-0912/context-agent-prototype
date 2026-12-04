@@ -65,6 +65,8 @@ pub struct WorkSubmission {
     pub disposition: WorkSubmissionDisposition,
     /// The task the goal was atomically applied to.
     pub task_id: TaskId,
+    /// The turn accepted with this request, including idempotent replays.
+    pub turn_id: TurnId,
     /// `task.manage` could not be attached within the bounded requirement set; the
     /// goal was still applied and the turn still started.
     pub task_manage_notice: Option<String>,
@@ -78,6 +80,7 @@ pub(crate) struct WorkSubmissionRecord {
     pub(crate) client_request_id: String,
     pub(crate) goal: String,
     pub(crate) task_id: TaskId,
+    pub(crate) turn_id: TurnId,
     /// Stable digest of the payload this id was admitted for. Kept so a
     /// conflicting retry can be classified as "same id, different content"
     /// without shipping or comparing the original goal text, and so the
@@ -194,6 +197,7 @@ pub enum SuspendOutcome {
 pub enum ContinueOutcome {
     Continued {
         task_id: TaskId,
+        turn_id: TurnId,
     },
     /// The caller named a task the runtime is not on; NO turn was started.
     ExpectedTaskMismatch {

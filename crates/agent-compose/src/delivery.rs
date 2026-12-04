@@ -1,21 +1,30 @@
-//! Local, operator-owned acceptance receipts. A delivery result never
-//! participates in Runtime/Core task completion.
+//! Operator-owned delivery bundle export, verification, and acceptance
+//! receipts shared across `agent-host` (daemon/IPC/HTTP) and `agent-session`.
+//!
+//! A delivery result never participates in Runtime/Core task completion.
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use agent_contracts::{AgentError, ContentDigest};
-use agent_workspace::{TaskDeliveryVerification, TaskWorkspaceBinding, Workspace};
+use agent_workspace::{
+    TaskDeliveryVerification, TaskWorkspaceBinding, TaskWorkspaceScope, Workspace,
+};
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
-use tool_runtime::{DeliveryCheckRun, VerificationRecipe, run_delivery_check_with_resource_state};
+use tool_runtime::{
+    DeliveryCheckRun, VerificationRecipe, VerificationRecipes,
+    run_delivery_check_with_resource_state,
+};
+
+use crate::sessions::NamedSession;
 
 const VERSION: u32 = 1;
 const MAX_RECORD_BYTES: u64 = 64 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Status {
+pub enum Status {
     Missing,
     Stale,
     InProgress,
@@ -28,16 +37,16 @@ enum Status {
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Record {
-    schema_version: u32,
-    delivery: TaskDeliveryVerification,
-    recipe_id: String,
-    recipe_sha256: String,
-    status: Status,
-    started_at_ms: u64,
-    finished_at_ms: Option<u64>,
-    run: Option<DeliveryCheckRun>,
-    detail: Option<String>,
+pub struct Record {
+    pub schema_version: u32,
+    pub delivery: TaskDeliveryVerification,
+    pub recipe_id: String,
+    pub recipe_sha256: String,
+    pub status: Status,
+    pub started_at_ms: u64,
+    pub finished_at_ms: Option<u64>,
+    pub run: Option<DeliveryCheckRun>,
+    pub detail: Option<String>,
 }
 
 impl Record {
@@ -56,16 +65,16 @@ impl Record {
 }
 
 #[derive(Debug, Serialize)]
-pub(crate) struct Report {
-    status: Status,
-    delivery: TaskDeliveryVerification,
-    recipe_id: String,
-    recipe_sha256: String,
-    record: Option<Record>,
+pub struct Report {
+    pub status: Status,
+    pub delivery: TaskDeliveryVerification,
+    pub recipe_id: String,
+    pub recipe_sha256: String,
+    pub record: Option<Record>,
 }
 
 impl Report {
-    pub(crate) fn passed(&self) -> bool {
+    pub fn passed(&self) -> bool {
         self.status == Status::Passed
     }
 }
@@ -144,7 +153,7 @@ fn store(path: &Path, record: &Record) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn report(
+fn build_report(
     delivery: TaskDeliveryVerification,
     recipe: &VerificationRecipe,
     recipe_sha256: String,
@@ -166,7 +175,7 @@ fn report(
     }
 }
 
-pub(crate) async fn check(
+pub async fn check(
     binding: TaskWorkspaceBinding,
     bundle: &Path,
     home: &Path,
@@ -174,10 +183,15 @@ pub(crate) async fn check(
 ) -> anyhow::Result<Report> {
     let delivery = Workspace::verify_task_delivery(binding, bundle).await?;
     let record = load(&slot(home, &recipe.id), &recipe.id)?;
-    Ok(report(delivery, recipe, recipe_digest(recipe)?, record))
+    Ok(build_report(
+        delivery,
+        recipe,
+        recipe_digest(recipe)?,
+        record,
+    ))
 }
 
-pub(crate) async fn validate(
+pub async fn validate(
     binding: TaskWorkspaceBinding,
     bundle: &Path,
     home: &Path,
@@ -246,7 +260,75 @@ pub(crate) async fn validate(
     record.finished_at_ms = Some(timestamp());
     store(&path, &record)?;
     scratch.finish(retain_scratch)?;
-    Ok(report(delivery, recipe, recipe_sha256, Some(record)))
+    Ok(build_report(delivery, recipe, recipe_sha256, Some(record)))
+}
+
+/// High-level session delivery operations shared by `agent-host` and CLI.
+pub async fn export_session_delivery(
+    session: &NamedSession,
+    scope: &TaskWorkspaceScope,
+    destination: &Path,
+) -> anyhow::Result<TaskDeliveryVerification> {
+    let _owner = session.acquire()?;
+    let binding = session
+        .isolation_binding(scope)
+        .await?
+        .context("delivery requires an existing isolated session")?;
+    Workspace::export_task_delivery(binding, destination)
+        .await
+        .map_err(Into::into)
+}
+
+pub async fn verify_session_delivery(
+    session: &NamedSession,
+    scope: &TaskWorkspaceScope,
+    bundle: &Path,
+) -> anyhow::Result<TaskDeliveryVerification> {
+    let binding = session
+        .isolation_binding(scope)
+        .await?
+        .context("delivery requires an existing isolated session")?;
+    Workspace::verify_task_delivery(binding, bundle)
+        .await
+        .map_err(Into::into)
+}
+
+pub async fn validate_session_delivery(
+    session: &NamedSession,
+    scope: &TaskWorkspaceScope,
+    bundle: &Path,
+    recipes: &VerificationRecipes,
+    recipe_id: &str,
+) -> anyhow::Result<Report> {
+    let _owner = session.acquire()?;
+    let binding = session
+        .isolation_binding(scope)
+        .await?
+        .context("delivery requires an existing isolated session")?;
+    tool_runtime::supervision::reconcile_delivery_resources(session.state_dir())?;
+    tool_runtime::supervision::reconcile_verification_resources(&binding.state_root)?;
+    let recipe = recipes
+        .get(recipe_id)
+        .context("acceptance recipe is not declared in the current catalog")?;
+    validate(binding, bundle, session.state_dir(), recipe).await
+}
+
+pub async fn check_session_delivery_acceptance(
+    session: &NamedSession,
+    scope: &TaskWorkspaceScope,
+    bundle: &Path,
+    recipes: &VerificationRecipes,
+    recipe_id: &str,
+) -> anyhow::Result<Report> {
+    let _owner = session.acquire()?;
+    let binding = session
+        .isolation_binding(scope)
+        .await?
+        .context("delivery requires an existing isolated session")?;
+    let recipe = recipes
+        .get(recipe_id)
+        .context("acceptance recipe is not declared in the current catalog")?;
+    check(binding, bundle, session.state_dir(), recipe).await
 }
 
 enum AcceptanceScratch {

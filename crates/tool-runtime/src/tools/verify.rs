@@ -590,6 +590,13 @@ impl Tool for VerificationRunTool {
                     if let Some(digest) = baseline_digest {
                         metadata.insert("baseline_source_digest".into(), json!(digest));
                     }
+                    #[cfg(windows)]
+                    if facts.process_outcome().and_then(|p| p.exit_code) == Some(-1_073_741_502) {
+                        metadata.insert(
+                            "windows_status_hint".into(),
+                            json!("STATUS_DLL_INIT_FAILED (0xC0000142): Windows AppContainer/Low-IL verification child could not initialize system DLLs in a non-interactive Windows session."),
+                        );
+                    }
                     if scoped_failure
                         && metadata
                             .get(agent_contracts::TOOL_RECOVERY_HINT_KEY)

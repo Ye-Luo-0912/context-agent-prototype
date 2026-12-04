@@ -77,27 +77,130 @@ impl ReplyEvidence {
     }
 }
 
-/// Recognize concrete current-value clauses naming a file. Do not bind a
-/// separately requested historical observation (e.g. "the recorded incident")
-/// merely because the request also asks for a current value.
-fn asks_for_current_file(directive: &str, path: &str) -> bool {
-    directive
-        .split(['\n', ';', '；', '。', '?', '？', '!', '！'])
-        .flat_map(|sentence| sentence.split(". "))
-        .flat_map(|sentence| sentence.split(" and "))
-        .flat_map(|clause| clause.split(['，', ',']))
-        .flat_map(|clause| clause.split("以及"))
-        .any(|clause| {
-            agent_contracts::path_exactly_in_directive(clause, path)
-                && (clause
-                    .split(|c: char| !c.is_ascii_alphanumeric())
-                    .any(|word| {
-                        word.eq_ignore_ascii_case("current") || word.eq_ignore_ascii_case("latest")
-                    })
-                    || ["当前", "最新", "目前", "现在"]
-                        .iter()
-                        .any(|cue| clause.contains(cue)))
+/// Attach a freshness requirement to a named file's own clause. Resolve
+/// path spans before reading time qualifiers so filenames are opaque and
+/// a separate historical observation cannot veto a current dependency.
+fn current_file_mentions<'a>(
+    directive: &str,
+    paths: impl IntoIterator<Item = &'a str>,
+) -> BTreeSet<&'a str> {
+    const SENTENCE: &[char] = &['\n', ';', '；', '。', '?', '？', '!', '！'];
+    const COORDINATORS: &[&str] = &[
+        " and ",
+        " together with ",
+        " along with ",
+        " as well as ",
+        ",",
+        "，",
+        "以及",
+        "和",
+        "与",
+    ];
+    let mut mentions: Vec<_> = paths
+        .into_iter()
+        .flat_map(|path| {
+            agent_contracts::path_mentions_in_directive(directive, path)
+                .into_iter()
+                .map(move |span| (span, path))
         })
+        .collect();
+    mentions.sort_unstable_by_key(|(span, _)| (span.start, std::cmp::Reverse(span.end)));
+    let prose = directive.to_ascii_lowercase();
+    let mut current = BTreeSet::new();
+    for (index, (span, path)) in mentions.iter().enumerate() {
+        let previous = mentions[..index]
+            .iter()
+            .rev()
+            .find(|(other, _)| other.end <= span.start);
+        let next = mentions[index + 1..]
+            .iter()
+            .find(|(other, _)| other.start >= span.end);
+        let left = &prose[previous.map_or(0, |(other, _)| other.end)..span.start];
+        let right = &prose[span.end..next.map_or(prose.len(), |(other, _)| other.start)];
+        let left = left.rsplit(SENTENCE).next().unwrap_or(left);
+        let left = left.rsplit(". ").next().unwrap_or(left);
+        let right = right.split(SENTENCE).next().unwrap_or(right);
+        let right = right.split(". ").next().unwrap_or(right);
+        let left_cut = COORDINATORS
+            .iter()
+            .filter_map(|separator| {
+                let i = left.rfind(separator)?;
+                (previous.is_some() || contains_file_spelling(&left[..i]))
+                    .then_some(i + separator.len())
+            })
+            .max()
+            .unwrap_or(0);
+        let right_cut = COORDINATORS
+            .iter()
+            .filter_map(|separator| {
+                let i = right.find(separator)?;
+                let following = &right[i + separator.len()..];
+                (next.is_some()
+                    || contains_file_spelling(following)
+                    || starts_report_clause(following))
+                .then_some(i)
+            })
+            .min()
+            .unwrap_or(right.len());
+        if [&left[left_cut..], &right[..right_cut]]
+            .into_iter()
+            .any(has_current_qualifier)
+        {
+            current.insert(*path);
+        }
+    }
+    current
+}
+
+/// An unobserved file can separate two clauses. This heuristic only
+/// finds their boundary, while evidence still requires an exact known path.
+fn contains_file_spelling(prose: &str) -> bool {
+    prose
+        .split(|c: char| c.is_whitespace() || matches!(c, '`' | '"' | '\'' | '(' | ')' | '[' | ']'))
+        .any(|word| {
+            word.trim_end_matches(['.', ',', '，', '。'])
+                .rsplit_once('.')
+                .is_some_and(|(stem, suffix)| {
+                    !stem.is_empty()
+                        && !suffix.is_empty()
+                        && suffix.chars().all(|c| c.is_ascii_alphanumeric())
+                        && suffix.chars().any(|c| c.is_ascii_alphabetic())
+                })
+        })
+}
+
+fn starts_report_clause(text: &str) -> bool {
+    let text = text.trim_start();
+    let text = text.strip_prefix("then ").unwrap_or(text);
+    matches!(
+        text.split_whitespace().next(),
+        Some("report" | "summarize" | "describe" | "tell")
+    ) || ["报告", "汇报", "总结", "说明", "告诉我"]
+        .iter()
+        .any(|verb| text.starts_with(verb))
+}
+
+fn has_current_qualifier(clause: &str) -> bool {
+    clause
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|word| {
+            matches!(
+                word,
+                "current" | "latest" | "now" | "present" | "actual" | "updated"
+            )
+        })
+        || [
+            "当前",
+            "最新",
+            "目前",
+            "现在",
+            "现行",
+            "更新后",
+            "改动后",
+            "实际",
+        ]
+        .iter()
+        .any(|cue| clause.contains(cue))
 }
 
 impl RuntimeActor {
@@ -120,6 +223,13 @@ impl RuntimeActor {
             .map_or(turn.turn_frame.user_message.as_str(), |task| {
                 turn.verification_directives(task).0
             });
+        let current_files = current_file_mentions(
+            directive,
+            turn.execution
+                .checked_files
+                .iter()
+                .map(|fact| fact.path.as_str()),
+        );
         let visible_file = |path: &str, digest: &str| {
             stats
                 .file_body_windows
@@ -140,7 +250,7 @@ impl RuntimeActor {
                 fact.kind == ResourceFactKind::FileBody
                     && fact.freshness == ResourceFreshness::Fresh
                     && agent_contracts::file_body_identity(&fact.path, &fact.digest).is_some()
-                    && asks_for_current_file(directive, &fact.path)
+                    && current_files.contains(fact.path.as_str())
                     && visible_file(&fact.path, &fact.digest)
             })
             .map(|fact| (fact.path.clone(), fact.digest.clone()))
@@ -228,7 +338,47 @@ impl RuntimeActor {
 
 #[cfg(test)]
 mod tests {
-    use super::asks_for_current_file;
+    use super::current_file_mentions;
+
+    fn asks_for_current_file(directive: &str, path: &str) -> bool {
+        current_file_mentions(directive, [path]).contains(path)
+    }
+
+    #[test]
+    fn mixed_current_and_historical_mentions_keep_their_own_source() {
+        let paths = ["src/previous.rs", "reports/previous.txt"];
+        for directive in [
+            "Report the current handler in src/previous.rs together with the recorded incident in reports/previous.txt.",
+            "报告 src/previous.rs 当前的处理函数和 reports/previous.txt 中记录的历史事件。",
+            "Report the earlier and the current value in src/previous.rs.",
+            "Report the current and earlier values in src/previous.rs.",
+            "From reports/previous.txt report the historical event, along with the current value in src/previous.rs.",
+        ] {
+            assert_eq!(
+                current_file_mentions(directive, paths),
+                ["src/previous.rs"].into_iter().collect(),
+                "{directive}"
+            );
+        }
+        assert!(
+            current_file_mentions("Report the recorded event in reports/previous.txt.", paths)
+                .is_empty()
+        );
+        assert!(
+            current_file_mentions(
+                "Report the recorded value in src/current.rs.",
+                ["src/current.rs"]
+            )
+            .is_empty()
+        );
+        assert!(
+            current_file_mentions(
+                "Inspect src/previous.rs and report the exact current evidence.",
+                paths
+            )
+            .is_empty()
+        );
+    }
 
     #[test]
     fn current_value_scope_keeps_the_explicit_historical_clause_separate() {
@@ -242,6 +392,18 @@ mod tests {
         assert!(!asks_for_current_file(
             "Report the current value in src/router.rs.bak.",
             "src/router.rs"
+        ));
+        assert!(asks_for_current_file(
+            "Check what src/router.rs contains now.",
+            "src/router.rs"
+        ));
+        assert!(asks_for_current_file(
+            "确认改动后 src/router.rs 的配置值。",
+            "src/router.rs"
+        ));
+        assert!(!asks_for_current_file(
+            "Explain the earlier recorded value in reports/old.txt.",
+            "reports/old.txt"
         ));
     }
 }

@@ -409,6 +409,7 @@ impl RuntimeActor {
                 return Ok(WorkSubmission {
                     disposition: WorkSubmissionDisposition::AlreadyAccepted,
                     task_id: existing.task_id,
+                    turn_id: existing.turn_id,
                     task_manage_notice: None,
                 });
             }
@@ -465,6 +466,12 @@ impl RuntimeActor {
         Ok(WorkSubmission {
             disposition: WorkSubmissionDisposition::Accepted,
             task_id,
+            turn_id: self
+                .state
+                .turn
+                .as_ref()
+                .expect("prepared work turn")
+                .turn_id,
             task_manage_notice,
         })
     }

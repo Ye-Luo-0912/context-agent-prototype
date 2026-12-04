@@ -420,12 +420,17 @@ const MAX_BUDGET_REPACK_PASSES: u8 = 3;
 struct RunInputRoom {
     remaining: usize,
     overhead: usize,
+    body_bytes: usize,
 }
 
 impl RunInputRoom {
     /// The relay charges its declared overhead once for the whole wire body.
     fn available_body_bytes(&self) -> usize {
         self.remaining.saturating_sub(self.overhead)
+    }
+
+    fn admits(&self, body_bytes: usize) -> bool {
+        body_bytes.saturating_add(self.overhead) <= self.remaining
     }
 }
 
@@ -480,7 +485,7 @@ fn next_budget_repack_keep(frame: &TurnFrame, keep: usize, passes: u8) -> Option
 /// form of the final message list plus the wire form of its tool schemas.
 /// Ciphertext continuation is planned using completed-response estimates;
 /// public bytes/schemas retain the shared estimator. This is not billing.
-fn assembled_input_total(input: &ModelInput) -> usize {
+pub(super) fn assembled_input_total(input: &ModelInput) -> usize {
     crate::budget::model_message_tokens(&input.into_messages())
         .saturating_add(approx_layer_tokens(&input.tool_schemas))
 }
@@ -506,6 +511,11 @@ impl FinalPackView {
 struct FinalPackInputs {
     actual: FinalPackView,
     counterfactual: Option<FinalPackView>,
+}
+
+struct PricedStateNote {
+    message: ModelMessage,
+    body_bytes: Option<usize>,
 }
 
 struct VerifiedCloseoutReceipt {
@@ -592,52 +602,68 @@ fn closeout_result<'a>(
         .then_some(output)
 }
 
-/// Match a complete report-only directive. Additional clauses, corrections
-/// and requests to repair/verify behavior keep the ordinary execution path.
-fn requested_report_recipe(directive: &str) -> Option<&'static str> {
+/// Match a complete report-only directive against any registered recipe probe.
+/// Additional clauses, corrections and requests to repair/verify behavior keep
+/// the ordinary execution path.
+fn requested_report_recipe<'a>(
+    directive: &str,
+    probes: &'a [agent_contracts::VerificationProbe],
+) -> Option<&'a str> {
     let directive = directive
         .trim()
         .trim_end_matches(['.', '。', '!', '！', '?', '？'])
+        .trim_end();
+    let lowered = directive.to_ascii_lowercase();
+    let offset = ["please ", "请"]
+        .into_iter()
+        .find_map(|prefix| lowered.starts_with(prefix).then_some(prefix.len()))
+        .unwrap_or(0);
+    let body = directive[offset..].trim_start();
+    let body_lower = body.to_ascii_lowercase();
+    let run_len = ["run ", "execute ", "verify with ", "运行", "执行", "验证"]
+        .into_iter()
+        .find_map(|prefix| body_lower.starts_with(prefix).then_some(prefix.len()))?;
+    let after_run = body[run_len..].trim_start();
+    let quote = after_run
+        .chars()
+        .next()
+        .filter(|c| matches!(c, '`' | '"' | '\''));
+    let unquoted = quote.map_or(after_run, |c| &after_run[c.len_utf8()..]);
+    let (recipe_id, suffix) = probes.iter().find_map(|probe| {
+        let id = probe.recipe_id.as_str();
+        let rest = unquoted.strip_prefix(id)?;
+        if let Some(q) = quote {
+            Some((id, rest.strip_prefix(q)?))
+        } else {
+            let continues =
+                |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '/' | ':');
+            (!rest.chars().next().is_some_and(continues)).then_some((id, rest))
+        }
+    })?;
+    let normalized_suffix = suffix
+        .trim_start_matches([',', '，', ' ', '\t'])
+        .trim_end()
         .to_ascii_lowercase();
-    let directive = directive.strip_prefix("please ").unwrap_or(&directive);
-    let after_run = ["run ", "execute ", "请运行", "运行", "请执行", "执行"]
-        .into_iter()
-        .find_map(|prefix| directive.strip_prefix(prefix));
-    let after_run = after_run?.trim_start();
-    let python_suffix = after_run
-        .strip_prefix("`python.unittest`")
-        .or_else(|| after_run.strip_prefix("python.unittest"));
-    if python_suffix.is_some_and(|suffix| {
-        matches!(
-            suffix.trim(),
-            "and report the verified result" | "并报告验证结果"
-        )
-    }) {
-        return Some("python.unittest");
-    }
-    let suffix = ["`node.test.npm`", "node.test.npm"]
-        .into_iter()
-        .find_map(|recipe| after_run.strip_prefix(recipe));
-    suffix
-        .filter(|suffix| {
-            matches!(
-                suffix.trim_start_matches([',', '，', ' ', '\t']).trim_end(),
-                "and report what actually ran"
-                    | "and report what ran"
-                    | "and report the results"
-                    | "and report the result"
-                    | "and tell me how many tests ran"
-                    | "and tell me how many tests actually ran"
-                    | "and tell me the test results"
-                    | "并报告实际运行情况"
-                    | "并报告运行结果"
-                    | "并报告实际执行情况"
-                    | "并告诉我实际跑了多少个测试"
-                    | "告诉我执行了多少测试"
-                    | "然后告诉我跑了几个测试"
-            )
-        })
-        .map(|_| "node.test.npm")
+    matches!(
+        normalized_suffix.as_str(),
+        "and report the verified result"
+            | "and report the verified results"
+            | "and report what actually ran"
+            | "and report what ran"
+            | "and report the results"
+            | "and report the result"
+            | "and tell me how many tests ran"
+            | "and tell me how many tests actually ran"
+            | "and tell me the test results"
+            | "并报告验证结果"
+            | "并报告实际运行情况"
+            | "并报告运行结果"
+            | "并报告实际执行情况"
+            | "并告诉我实际跑了多少个测试"
+            | "告诉我执行了多少测试"
+            | "然后告诉我跑了几个测试"
+    )
+    .then_some(recipe_id)
 }
 
 impl VerifiedCloseoutReceipt {
@@ -647,19 +673,40 @@ impl VerifiedCloseoutReceipt {
     }
 
     fn message(&self, packed_turn: Option<&TurnFrame>) -> ModelMessage {
-        // Keep a small receipt's facts next to the delivery decision. Earlier
-        // protocol messages still carry the same bytes for cache reuse.
-        const MAX_INLINE_RECEIPT_BYTES: usize = 768;
         let reference = &self.reference;
         let body = packed_turn.and(self.body.as_deref()).map(str::trim_end);
         let retained_call = self.current_call.as_deref().filter(|call| {
-            body.is_some_and(|body| {
-                body.len() > MAX_INLINE_RECEIPT_BYTES && packed_turn.is_some_and(|turn| turn.steps.iter().any(|step| {
-                    matches!(step, TurnFrameStep::ToolResult { output, .. }
-                        if output.call_id == *call && output.artifact_ref.as_ref() == Some(reference)
-                            && output.model_content.contains(body))
-                }))
-            })
+            let (Some(turn), Some(body)) = (packed_turn, body) else {
+                return false;
+            };
+            let mut results = turn.steps.iter().filter_map(|step| match step {
+                TurnFrameStep::ToolResult { output, .. } if output.call_id == *call => Some(output),
+                _ => None,
+            });
+            let Some(output) = results.next() else {
+                return false;
+            };
+            if results.next().is_some()
+                || !output.ok
+                || output.tool_name != "verify.run"
+                || output.artifact_ref.as_ref() != Some(reference)
+                || !turn.steps.iter().any(|step| {
+                    matches!(step, TurnFrameStep::AssistantToolCalls { calls, .. }
+                    if calls.iter().any(|entry| entry.id == *call && entry.name == "verify.run"))
+                })
+            {
+                return false;
+            }
+            let sealed_output = output.model_content.trim_end();
+            let receipt_suffix = format!("\n\nFull output: {reference}");
+            // The native process formatter can normalize CRLF in the
+            // exposed tool message. Require every line in the sealed body.
+            sealed_output
+                .strip_suffix(&receipt_suffix)
+                .unwrap_or(sealed_output)
+                .trim_end()
+                .lines()
+                .eq(body.lines())
         });
         let runner_counts = self.suite_counts.map_or_else(String::new, |counts| {
             format!("Runner-reported tests {counts}.\n")
@@ -691,7 +738,7 @@ impl VerifiedCloseoutReceipt {
         });
         let next = if self.supports_direct_delivery() {
             format!(
-                "If this evidence covers every current requirement, give the user the result directly using the observed values and units. A direct answer needs no extra tool call. For a concrete remaining gap, choose an applicable tool. To report through task.manage, use an execution_disposition object with kind ready_for_review and current-turn evidence_call_ids {ids} when relevant.",
+                "Report the observed values and units if this covers the request. For a remaining gap, use a permitted check. With task.manage, use an execution_disposition object with kind ready_for_review and current-turn evidence_call_ids {ids}.",
             )
         } else {
             "Test coverage is partial or unconfirmed. Use the reported counts for the observed result and check any uncovered requirement before claiming complete verification.".to_owned()
@@ -745,6 +792,69 @@ impl FinalPackInputs {
             view.total = total;
         }
         false
+    }
+
+    /// Price an optional addition to the already chosen parent context.
+    /// Probes never change the context committed to either diagnostic arm.
+    fn price_state_note(
+        &mut self,
+        message: ModelMessage,
+        limit: usize,
+        wire: Option<&RunInputRoom>,
+        wire_bytes: impl FnOnce(&ModelInput) -> Option<usize>,
+    ) -> Option<PricedStateNote> {
+        let remaining = limit.checked_sub(self.actual.total.max(self.packed_total()))?;
+        if wire.is_some_and(|room| !room.admits(room.body_bytes)) {
+            return None;
+        }
+        // A standalone message includes its own array framing and rounding.
+        // For close fits, price it together with the existing messages.
+        let standalone = crate::budget::model_message_tokens(std::slice::from_ref(&message));
+        if standalone > remaining {
+            // The plaintext alone already excludes large candidates. The
+            // note is an ordinary public user message with additional JSON framing.
+            if agent_contracts::tokens::approx_tokens(&message.content) > remaining {
+                return None;
+            }
+            for view in self.views_mut() {
+                view.input.current_state_frame.push(message.clone());
+                let cost = assembled_input_total(&view.input);
+                view.input.current_state_frame.pop();
+                if cost > limit {
+                    return None;
+                }
+            }
+        }
+        let body_bytes = if let Some(room) = wire {
+            self.actual.input.current_state_frame.push(message.clone());
+            let bytes = wire_bytes(&self.actual.input);
+            self.actual.input.current_state_frame.pop();
+            Some(bytes.filter(|&n| room.admits(n))?)
+        } else {
+            None
+        };
+        Some(PricedStateNote {
+            message,
+            body_bytes,
+        })
+    }
+
+    fn append_priced_state_note(
+        &mut self,
+        selected: Option<PricedStateNote>,
+        limit: usize,
+        wire: Option<&mut RunInputRoom>,
+    ) -> bool {
+        let Some(note) = selected else { return false };
+        if !self
+            .append_message_if_fits(&note.message, limit, |input| &mut input.current_state_frame)
+        {
+            return false;
+        }
+        if let (Some(room), Some(bytes)) = (wire, note.body_bytes) {
+            room.body_bytes = bytes;
+        }
+        true
     }
 
     // These optional messages have assembler-owned slots and cannot affect
@@ -968,10 +1078,6 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
         has_external_context: bool,
     ) {
-        if let Some(review) = self.prepare_evidence_review().await {
-            self.dispatch_evidence_review(review, op_tx).await;
-            return;
-        }
         let (turn_id, model_round, current_input, turn_frame) = {
             let Some(turn) = self.state.turn.as_ref() else {
                 return;
@@ -2323,8 +2429,11 @@ impl RuntimeActor {
             self.spawn_materialization(query, next_plan, op_tx);
             return;
         }
+        let late_state_start = final_inputs.actual.input.current_state_frame.len();
         let evidence_review = self.current_evidence_review_report();
-        if evidence_review.as_ref().is_none_or(|(_, current)| *current)
+        if evidence_review
+            .as_ref()
+            .is_none_or(|review| review.source_current())
             && materialized.required_misses.is_empty()
             && progress_view
                 .as_ref()
@@ -2363,31 +2472,49 @@ impl RuntimeActor {
                 &mut input.current_state_frame
             });
         }
-        // Discovery is optional. It cannot displace packed requirements or
-        // turn an otherwise sendable request into an input-budget failure.
+        // Reserve the parent's packed evidence before optional review and
+        // discovery. A trusted wire quote also covers escaping and overhead.
         let extra_note_limit = max_input_budget.min(run_input_pack_target.unwrap_or(usize::MAX));
+        let mut wire = Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await;
+        // Quote the already packed parent and its minimum advisory before
+        // spending a decision on the child. Materialization stays a preview
+        // until an actual parent request consumes it.
+        if materialized.required_misses.is_empty()
+            && let Some(review) =
+                Box::pin(self.prepare_evidence_review(&final_inputs.actual.input, extra_note_limit))
+                    .await
+        {
+            if !self.yield_to_steering(0, op_tx).await {
+                self.dispatch_evidence_review(review, op_tx).await;
+            }
+            return;
+        }
         let has_review = evidence_review.is_some();
-        let review_included = evidence_review.is_some_and(|(report, _)| {
-            final_inputs.append_message_if_fits(&report, extra_note_limit, |input| {
-                &mut input.current_state_frame
+        let report = evidence_review.and_then(|review| {
+            review.fit(|note| {
+                final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                })
             })
         });
-        let discovery_hint = if model_round == 1 && final_inputs.packed_total() < max_input_budget {
-            self.project_memory_discovery_hint(&turn_frame.user_message, surface_plan.specs())
+        let review_included =
+            final_inputs.append_priced_state_note(report, extra_note_limit, wire.as_mut());
+        if model_round == 1
+            && final_inputs.packed_total() < max_input_budget
+            && let Some(hint) = self
+                .project_memory_discovery_hint(&turn_frame.user_message, surface_plan.specs())
                 .await
-                .filter(|hint| {
-                    final_inputs.append_message_if_fits(hint, extra_note_limit, |input| {
-                        &mut input.current_state_frame
-                    })
-                })
-        } else {
-            None
-        };
-        if let Some((room, body_bytes)) =
-            Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await
         {
+            let hint =
+                final_inputs.price_state_note(hint, extra_note_limit, wire.as_ref(), |input| {
+                    self.closeout_body_bytes(input)
+                });
+            final_inputs.append_priced_state_note(hint, extra_note_limit, wire.as_mut());
+        }
+        if let Some(room) = wire {
+            let body_bytes = room.body_bytes;
             let reservation = body_bytes.saturating_add(room.overhead);
-            let fits = reservation <= room.remaining;
+            let fits = room.admits(body_bytes);
             if !fits && budget_repack_passes < MAX_BUDGET_REPACK_PASSES {
                 let target_bytes = room.available_body_bytes();
                 let next_keep = next_budget_repack_keep(
@@ -2636,9 +2763,11 @@ impl RuntimeActor {
                         restored_body_limit,
                     )
                     .0;
-                if let Some(hint) = discovery_hint {
-                    baseline_counterfactual.current_state_frame.push(hint);
-                }
+                // Mirror the final receipt, reviewer excerpt and discovery
+                // decisions without replacing independently assembled state.
+                baseline_counterfactual
+                    .current_state_frame
+                    .extend_from_slice(&input.current_state_frame[late_state_start..]);
                 baseline_counterfactual.context_frame.extend(restored_notes);
                 (&baseline_counterfactual, &input)
             } else {
@@ -3281,14 +3410,15 @@ impl RuntimeActor {
     fn requested_suite_observation(
         &self,
     ) -> Option<(
-        &'static str,
+        &str,
         &ToolOutput,
         agent_contracts::SuiteCounts,
         ContentDigest,
         agent_contracts::VerificationSourceScope,
     )> {
         use agent_contracts::{ExecutionProcessState, SuiteEvidence};
-        let recipe = requested_report_recipe(self.report_only_directive()?)?;
+        let probes = self.services.verification_recipe_probes()?;
+        let recipe = requested_report_recipe(self.report_only_directive()?, probes)?;
         let turn = self.state.turn.as_ref()?;
         let fact = turn.execution.latest_recipe_fact(recipe)?;
         let observed = fact.recipe_observation.as_deref()?;
@@ -3404,8 +3534,8 @@ impl RuntimeActor {
         }
         let workspace = self.services.artifact_workspace()?;
         let run_id = self.core.run_id();
-        // The parent already has its retained protocol and can fetch the
-        // sealed capture. Only a short complete body is repeated in its note.
+        // Reopen a bounded complete capture. A retained exact tool result
+        // can carry the body for this request without a second copy.
         let (bytes, size) = tokio::time::timeout(
             std::time::Duration::from_millis(150),
             workspace.read_sealed_artifact_prefix_for_run(reference, run_id, MAX_RECEIPT_BYTES),
@@ -3463,11 +3593,19 @@ impl RuntimeActor {
                 "CURRENT SOURCE VERIFIED. If this covers the current request, give a short final answer with the result and required references. If a requirement still needs work, choose the next tool to check or complete it.".to_owned()
             })
         });
+        let ready_receipt = receipt_supports_delivery
+            && progress.is_some_and(crate::prompt::ordinary_receipt_can_be_foregrounded);
         let planning = if self.autonomous_enabled() && cap > 0 && !compact_closeout {
             let chars = (cap / 4).clamp(64, 2048);
-            Some(format!(
-                "MODEL OUTPUT BUDGET max_tokens={cap} target_new_text_chars={chars} per decision. Tool JSON and response text share the output cap. For long code or reports, persist small complete parts with revision-checked edits; carry the returned revision and preserve prior content. The character target is conservative planning guidance, not a tokenizer guarantee. Clipped arguments never execute. Existing permissions and total budgets still apply."
-            ))
+            Some(if ready_receipt {
+                format!(
+                    "MODEL OUTPUT BUDGET max_tokens={cap} target_new_text_chars={chars} per decision. Tool arguments and answer text share the limit."
+                )
+            } else {
+                format!(
+                    "MODEL OUTPUT BUDGET max_tokens={cap} target_new_text_chars={chars} per decision. Tool JSON and response text share the output cap. For long code or reports, persist small complete parts with revision-checked edits; carry the returned revision and preserve prior content. The character target is conservative planning guidance, not a tokenizer guarantee. Clipped arguments never execute. Existing permissions and total budgets still apply."
+                )
+            })
         } else {
             None
         };
@@ -3483,21 +3621,7 @@ impl RuntimeActor {
         (!notes.is_empty()).then(|| agent_contracts::ModelMessage::user(notes.join("\n")))
     }
 
-    async fn closeout_wire_room(&self, input: &ModelInput) -> Option<(RunInputRoom, usize)> {
-        if !self.autonomous_enabled() {
-            return None;
-        }
-        let transport = self.services.model_transport();
-        let mut feedback = transport.cumulative_budget_feedback()?.sanitized();
-        if feedback.state == agent_contracts::CumulativeBudgetState::Unavailable {
-            return None;
-        }
-        if feedback.state == agent_contracts::CumulativeBudgetState::Current {
-            feedback
-                .snapshot
-                .as_ref()?
-                .input_reservation_overhead_bytes?;
-        }
+    pub(super) fn closeout_body_bytes(&self, input: &ModelInput) -> Option<usize> {
         let serial_tools = self
             .state
             .turn
@@ -3515,8 +3639,28 @@ impl RuntimeActor {
                 .unwrap_or_else(|| "unassigned".to_string());
             request.prompt_cache_key = Some(routing.key_for(&task, "main"));
         }
+        self.services
+            .model_transport()
+            .closeout_request_body_bytes(&request)
+    }
+
+    async fn closeout_wire_room(&self, input: &ModelInput) -> Option<RunInputRoom> {
+        if !self.autonomous_enabled() {
+            return None;
+        }
+        let transport = self.services.model_transport();
+        let mut feedback = transport.cumulative_budget_feedback()?.sanitized();
+        if feedback.state == agent_contracts::CumulativeBudgetState::Unavailable {
+            return None;
+        }
+        if feedback.state == agent_contracts::CumulativeBudgetState::Current {
+            feedback
+                .snapshot
+                .as_ref()?
+                .input_reservation_overhead_bytes?;
+        }
         // Other protocols keep their ordinary feedback cycle.
-        let body_bytes = transport.closeout_request_body_bytes(&request)?;
+        let body_bytes = self.closeout_body_bytes(input)?;
         if feedback.state == agent_contracts::CumulativeBudgetState::Awaiting {
             let cancel = CancellationToken::new();
             let fresh = tokio::time::timeout(
@@ -3534,11 +3678,11 @@ impl RuntimeActor {
         if snapshot.exhausted() {
             return None;
         }
-        let room = RunInputRoom {
+        Some(RunInputRoom {
             remaining: usize::try_from(snapshot.input_remaining()?).unwrap_or(usize::MAX),
             overhead: usize::try_from(snapshot.input_reservation_overhead_bytes?).ok()?,
-        };
-        Some((room, body_bytes))
+            body_bytes,
+        })
     }
 
     fn closeout_budget_note(&self) -> Option<String> {
@@ -4805,6 +4949,61 @@ mod failure_class_tests {
                 .and_then(|progress| progress.settlement.as_ref())
                 .is_none()
         );
+    }
+
+    #[test]
+    fn optional_state_note_uses_spare_wire_bytes_and_preserves_both_parent_views() {
+        let input = ModelInput {
+            turn_frame: TurnFrame::new("retain the original parent evidence"),
+            ..Default::default()
+        };
+        let quote = |input: &ModelInput| {
+            serde_json::to_vec(&input.into_messages())
+                .ok()
+                .map(|v| v.len())
+        };
+        let base_bytes = quote(&input).unwrap();
+        let mut expected = input.clone();
+        let short = ModelMessage::user("bounded advisory");
+        expected.current_state_frame.push(short.clone());
+        let expected_bytes = quote(&expected).unwrap();
+        let mut wire = Some(RunInputRoom {
+            remaining: expected_bytes + 15,
+            overhead: 15,
+            body_bytes: base_bytes,
+        });
+        let mut inputs = FinalPackInputs {
+            actual: FinalPackView::new(input.clone(), Default::default()),
+            counterfactual: Some(FinalPackView::new(input.clone(), Default::default())),
+        };
+        let expensive = ModelMessage::user("a much larger advisory ".repeat(80));
+        assert!(
+            inputs
+                .price_state_note(expensive, 100_000, wire.as_ref(), quote)
+                .is_none()
+        );
+        assert_eq!(inputs.actual.input.into_messages(), input.into_messages());
+        assert_eq!(
+            inputs
+                .counterfactual
+                .as_ref()
+                .unwrap()
+                .input
+                .into_messages(),
+            input.into_messages()
+        );
+        assert_eq!(wire.as_ref().unwrap().body_bytes, base_bytes);
+        let accepted = inputs.price_state_note(short, 100_000, wire.as_ref(), quote);
+        assert!(inputs.append_priced_state_note(accepted, 100_000, wire.as_mut()));
+        assert_eq!(
+            inputs.actual.input.into_messages(),
+            expected.into_messages()
+        );
+        assert_eq!(
+            inputs.counterfactual.unwrap().input.into_messages(),
+            expected.into_messages()
+        );
+        assert_eq!(wire.unwrap().body_bytes, expected_bytes);
     }
 
     #[test]

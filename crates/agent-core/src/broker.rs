@@ -127,6 +127,12 @@ struct JournalState {
     failed: Option<String>,
 }
 
+impl Drop for JournalState {
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
+}
+
 /// 预留日志：追加式、每帧校验和、序号连续、fold 校验、撕裂尾修复。
 /// 这是协调器契约的持久面：进程内包装与进程外宿主共用同一份。
 pub struct ReservationJournal {

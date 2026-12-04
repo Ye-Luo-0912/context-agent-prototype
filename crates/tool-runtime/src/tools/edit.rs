@@ -101,6 +101,13 @@ impl Tool for EditReplaceTool {
                 &args.path,
             )));
         }
+        if let Some(relative) = super::fs::workspace_relative_path_hint(&self.workspace, &args.path)
+        {
+            let retry = json!({"path": relative});
+            return Ok(ToolOutcome::Value(
+                super::fs::workspace_relative_path_output(call_id, "edit.replace", retry, true),
+            ));
+        }
 
         // Acquire the path lease first, then read one exact bounded snapshot
         // that the returned transaction owns through commit/rollback. This

@@ -85,7 +85,7 @@ struct RecoveryState {
 }
 
 struct WriterState {
-    file: File,
+    file: crate::ExclusiveFileLock,
     recovery: RecoveryState,
     failed: Option<String>,
 }
@@ -111,7 +111,7 @@ impl RemoteEffectJournal {
         let existed = authority_dir
             .open_existing(OsStr::new("remote-effects.jsonl"))
             .is_ok();
-        let mut file = authority_dir
+        let file = authority_dir
             .open_or_create_regular_file(OsStr::new("remote-effects.jsonl"))
             .map_err(|error| {
                 AgentError::Storage(format!(
@@ -119,12 +119,30 @@ impl RemoteEffectJournal {
                     path.display()
                 ))
             })?;
-        file.try_lock().map_err(|error| {
-            AgentError::Storage(format!(
+        const LOCK_RETRY_ATTEMPTS: u32 = 20;
+        const LOCK_RETRY_DELAY: std::time::Duration = std::time::Duration::from_millis(50);
+        let mut lock_error = None;
+        for attempt in 0..LOCK_RETRY_ATTEMPTS {
+            match file.try_lock() {
+                Ok(()) => {
+                    lock_error = None;
+                    break;
+                }
+                Err(error) => {
+                    lock_error = Some(error);
+                    if attempt + 1 < LOCK_RETRY_ATTEMPTS {
+                        std::thread::sleep(LOCK_RETRY_DELAY);
+                    }
+                }
+            }
+        }
+        if let Some(error) = lock_error {
+            return Err(AgentError::Storage(format!(
                 "lock remote effect journal {} exclusively: {error}",
                 path.display()
-            ))
-        })?;
+            )));
+        }
+        let mut file = crate::ExclusiveFileLock::from_locked(file);
         if !existed {
             file.sync_all().map_err(|error| {
                 AgentError::Storage(format!(

@@ -16,8 +16,25 @@ use crate::{ConfinedDir, Workspace, normalize_canonical};
 const MANIFEST: &str = "task-isolation.json";
 const HARD_MANIFEST_BYTES: usize = 8 * 1024 * 1024;
 const MAX_VERIFICATION_FILE_BYTES: u64 = 64 * 1024 * 1024;
-const MAX_VERIFICATION_SOURCE_BYTES: u64 = 128 * 1024 * 1024;
+const MAX_VERIFICATION_SOURCE_BYTES: u64 = 512 * 1024 * 1024;
+const MAX_VERIFICATION_FILES: usize = 32_768;
 const EXCLUSIONS: [&str; 4] = [".git", ".focus-agent", "target", "node_modules"];
+/// Additional build/cache directories excluded from read-only verification
+/// source digests (while keeping `EXCLUSIONS` stable for `task-isolation.json`
+/// manifests and preserving `build/` for CTest build-scope checks).
+const VERIFICATION_EXTRA_EXCLUSIONS: [&str; 11] = [
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    "dist",
+    "bin",
+    "obj",
+    ".next",
+    ".turbo",
+];
 
 mod delivery;
 pub use delivery::{TaskDeliveryCandidate, TaskDeliveryVerification};
@@ -127,6 +144,13 @@ fn excluded(name: &str) -> bool {
         .any(|entry| name.eq_ignore_ascii_case(entry))
 }
 
+fn verification_excluded(name: &str) -> bool {
+    excluded(name)
+        || VERIFICATION_EXTRA_EXCLUSIONS
+            .iter()
+            .any(|entry| name.eq_ignore_ascii_case(entry))
+}
+
 fn validate_relative_path(path: &str) -> AgentResult<()> {
     if path.len() > 4096
         || path.split('/').any(|name| {
@@ -232,7 +256,7 @@ struct IsolationManifest {
 /// the lock file, journals, checkpoint or any evidence.
 #[derive(Debug)]
 pub struct TaskRuntimeLease {
-    _file: File,
+    _file: crate::ExclusiveFileLock,
     binding: TaskWorkspaceBinding,
     _directories: [ConfinedDir; 4],
     directory_identities: [String; 4],
@@ -465,6 +489,7 @@ struct ScanSelection<'a> {
     scope: Option<&'a TaskWorkspaceScope>,
     excluded_subtree: Option<&'a str>,
     source_scope: VerificationSourceScope,
+    verification_only: bool,
 }
 
 const CTEST_REPORT_FILES: &[&str] = &[
@@ -570,7 +595,12 @@ fn scan(
         if path.len() > 4096 {
             return Err(invalid("task snapshot path limit exceeded"));
         }
-        if excluded(name_text)
+        let is_excluded = if selection.verification_only {
+            verification_excluded(name_text)
+        } else {
+            excluded(name_text)
+        };
+        if is_excluded
             || selection
                 .excluded_subtree
                 .is_some_and(|root| path.eq_ignore_ascii_case(root))
@@ -798,8 +828,8 @@ fn project_inventory_in_scope(
         Path::new(""),
         0,
         &TaskWorkspaceLimits {
-            max_entries: 4096,
-            max_files: 4096,
+            max_entries: MAX_VERIFICATION_FILES,
+            max_files: MAX_VERIFICATION_FILES,
             max_file_bytes: MAX_VERIFICATION_FILE_BYTES,
             max_total_bytes: MAX_VERIFICATION_SOURCE_BYTES,
             ..Default::default()
@@ -808,6 +838,7 @@ fn project_inventory_in_scope(
         copy.map(|directory| (directory, None)),
         ScanSelection {
             source_scope,
+            verification_only: true,
             ..Default::default()
         },
     )?;
@@ -1421,7 +1452,7 @@ fn claim_verified_task(manifest: &IsolationManifest) -> AgentResult<TaskRuntimeL
     let snapshot = task
         .open_child_dir(OsStr::new("snapshot"))
         .map_err(|e| io_error("hold admitted snapshot", e))?;
-    let mut file = state
+    let file = state
         .open_existing(OsStr::new("task-runtime.lock"))
         .map_err(|e| io_error("open bound runtime owner lock", e))?;
     if file_identity(&file)? != manifest.runtime_lock_identity {
@@ -1433,6 +1464,7 @@ fn claim_verified_task(manifest: &IsolationManifest) -> AgentResult<TaskRuntimeL
             e,
         )
     })?;
+    let mut file = crate::ExclusiveFileLock::from_locked(file);
     let bytes = read_file(&mut file, 256)?;
     let identity = format!("task-runtime-v1:{}", binding.task_id);
     if bytes != identity.as_bytes() {
@@ -2283,5 +2315,21 @@ mod tests {
         );
         source.set_len(MAX_VERIFICATION_FILE_BYTES + 1).unwrap();
         assert!(Workspace::project_source_digest(project.path()).is_err());
+    }
+
+    #[test]
+    fn verification_source_digest_excludes_venv_pycache_and_dist_caches() {
+        let project = tempfile::tempdir().unwrap();
+        std::fs::write(project.path().join("app.py"), "print('ok')\n").unwrap();
+        let baseline = Workspace::project_source_digest(project.path()).unwrap();
+        for dir_name in [".venv", "__pycache__", "dist", "obj", ".pytest_cache"] {
+            let dir = project.path().join(dir_name);
+            std::fs::create_dir(&dir).unwrap();
+            std::fs::write(dir.join("artifact.bin"), b"ignored").unwrap();
+        }
+        assert_eq!(
+            Workspace::project_source_digest(project.path()).unwrap(),
+            baseline
+        );
     }
 }

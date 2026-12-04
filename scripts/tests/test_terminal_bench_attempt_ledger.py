@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
-from terminal_bench_pilot.credential_relay import CredentialRelay, inspect_attempt_ledger
+from terminal_bench_pilot.credential_relay import CredentialRelay, cache_usage_observation, inspect_attempt_ledger
 from product_trial import route_totals
 
 
@@ -83,11 +83,26 @@ class AttemptLedgerTests(unittest.TestCase):
             self.assertEqual(smaller['observed_input_reservation_peak'],first['observed_input_reservation_peak'])
         self.exercise(check, max_input_tokens_total=10000, max_output_tokens_total=100)
 
-    def test_relay_with_wire_rewrites_cannot_promise_incoming_body_reservation(self):
-        def check(relay, root, calls, admitted, call):
+    def test_only_byte_preserving_route_rewrites_can_quote_the_reservation(self):
+        def check_unbounded(relay, root, calls, admitted, call):
             value = self.budget_status(relay, wire_reservation=True)
             self.assertNotIn('input_reservation_overhead_bytes', value)
-        self.exercise(check, max_input_tokens_total=10000, upstream_model='rewritten')
+        self.exercise(check_unbounded, max_input_tokens_total=10000, api_safe_tool_names=True)
+
+        def check_bounded_model_route(relay, root, calls, admitted, call):
+            value = self.budget_status(relay, wire_reservation=True)
+            overhead = value.get('input_reservation_overhead_bytes')
+            self.assertIsInstance(overhead, int)
+            self.assertEqual(overhead, 4096 + len("rewritten") - len(relay.model))
+            call()
+            with relay.idle:
+                self.assertTrue(relay.idle.wait_for(lambda: relay.active_calls == 0, timeout=3))
+            # Reported overhead stays constant across snapshots and strictly bounds
+            # the rewritten reservation relative to incoming wire bytes.
+            after = self.budget_status(relay, wire_reservation=True)
+            self.assertEqual(after.get('input_reservation_overhead_bytes'), overhead)
+            self.assertGreater(relay.attempts[-1]['input_tokens_reservation'], 0)
+        self.exercise(check_bounded_model_route, max_input_tokens_total=10000, upstream_model='rewritten')
 
     def test_cumulative_budget_status_keeps_unknown_reservations_and_ledger_failure_is_unavailable(self):
         def check(relay, root, calls, admitted, call):
@@ -231,6 +246,73 @@ class AttemptLedgerTests(unittest.TestCase):
             self.assertIsNone(wire["estimated_cost_with_cache_writes_nano_usd"])
 
         self.exercise(check_invalid, payloads=[payload(3, (2, 1)), payload(2, (1, 0))])
+
+    def test_go_cache_writes_use_gateway_ttl_buckets_in_durable_settlement(self):
+        def payload(tokens):
+            usage = {"input_tokens": 3, "output_tokens": 2,
+                     "opencode": {"billing_source": "go", "tokens": tokens}}
+            return b"data: " + json.dumps({"type": "response.completed", "response": {"usage": usage}}).encode() + b"\n\n"
+
+        def check(relay, root, calls, admitted, call):
+            for _ in range(3):
+                call()
+            relay.close()
+            state = inspect_attempt_ledger(root / "ledger.jsonl", include_attempts=True)
+            self.assertTrue(state["usage_complete"], state)
+            rows = state["attempt_records"]
+            self.assertEqual([row["cache_read"]["tokens"] for row in rows], [1, 1, 1])
+            self.assertEqual([row["cache_write"]["reported_tokens"] for row in rows], [0, 2, None])
+            self.assertEqual([row["cache_write"]["ttl_tokens"] for row in rows], [
+                {"ttl_5m_tokens": 0, "ttl_1h_tokens": 0},
+                {"ttl_5m_tokens": 1, "ttl_1h_tokens": 1},
+                {"ttl_5m_tokens": 1},
+            ])
+            self.assertEqual([row["cache_cost_estimate_state"] for row in rows],
+                             ["complete", "write_price_unconfigured", "write_unreported"])
+            totals = route_totals({"attempts": rows})["go"]
+            self.assertEqual((totals["cache_basis"], totals["cache_hits"]), (9, 3))
+            self.assertEqual((totals["cache_write_reported"], totals["cache_write_unknown"]), (2, 1))
+            self.assertEqual((totals["cache_write_ttl_5m_tokens"], totals["cache_write_ttl_1h_tokens"]), (1, 1))
+            relay.save_receipt(root / "snapshot.json")
+            wire = json.loads((root / "snapshot.json").read_bytes())
+            self.assertEqual(route_totals(wire)["go"], totals)
+
+        self.exercise(check, payloads=[
+            payload({"input": 2, "cache_read": 1, "cache_write_5m": 0, "cache_write_1h": 0}),
+            payload({"input": 0, "cache_read": 1, "cache_write_5m": 1, "cache_write_1h": 1}),
+            payload({"input": 1, "cache_read": 1, "cache_write_5m": 1}),
+        ])
+
+    def test_go_cache_observation_rejects_inconsistency_without_claiming_other_routes(self):
+        tokens = {"input": 1, "cache_read": 1, "cache_write_5m": 1, "cache_write_1h": 0}
+        usage = {"prompt_tokens_details": {"cached_tokens": 1},
+                 "opencode": {"billing_source": "go", "tokens": tokens}}
+        read, write = cache_usage_observation(usage, 3)
+        self.assertEqual((read["state"], read["tokens"]), ("observed", 1))
+        self.assertEqual((write["state"], write["reported_tokens"]), ("observed", 1))
+
+        for altered, issues in [
+            ({"cache_write_5m": True}, ["ttl_5m_tokens"]),
+            ({"input": 2}, ["cache_read_write_partition"]),
+            ({"input": "1"}, ["opencode.tokens.input"]),
+        ]:
+            with self.subTest(altered=altered):
+                read, write = cache_usage_observation(
+                    {**usage, "opencode": {"billing_source": "go", "tokens": {**tokens, **altered}}}, 3)
+                self.assertEqual((read["state"], write["state"]), ("invalid", "invalid"))
+                self.assertEqual(write["issues"], issues)
+        read, write = cache_usage_observation({**usage, "opencode": {"billing_source": "go", "tokens": []}}, 3)
+        self.assertEqual((read["state"], write["state"], write["issues"]),
+                         ("invalid", "invalid", ["opencode.tokens"]))
+
+        read, write = cache_usage_observation(
+            {**usage, "prompt_tokens_details": {"cached_tokens": 1, "cache_write_tokens": 0}}, 3)
+        self.assertEqual((read["state"], write["state"]), ("invalid", "conflict"))
+        read, write = cache_usage_observation({**usage, "prompt_tokens_details": {"cached_tokens": 2}}, 3)
+        self.assertEqual((read["state"], write["state"]), ("conflict", "observed"))
+
+        read, write = cache_usage_observation({**usage, "opencode": {"billing_source": "free", "tokens": tokens}}, 3)
+        self.assertEqual((read["state"], write["state"], write["ttl_tokens"]), ("observed", "unknown", {}))
 
     def test_admission_write_failure_prevents_all_upstream_contact(self):
         def check(relay, root, calls, admitted, call):

@@ -320,12 +320,19 @@ impl NativeToolProvider for Services {
 }
 
 pub fn install_from_env(
-    mut dispatcher: BuiltinToolDispatcher,
+    dispatcher: BuiltinToolDispatcher,
 ) -> anyhow::Result<BuiltinToolDispatcher> {
-    if let Some(path) = std::env::var_os(tool_runtime::SEMANTIC_INDEX_ENV) {
+    install_from_environment(dispatcher, crate::SessionEnvironment::default())
+}
+
+pub(super) fn install_from_environment(
+    mut dispatcher: BuiltinToolDispatcher,
+    env: crate::SessionEnvironment<'_>,
+) -> anyhow::Result<BuiltinToolDispatcher> {
+    if let Some(path) = env.var_os(tool_runtime::SEMANTIC_INDEX_ENV) {
         dispatcher = dispatcher.with_semantic_index(path.into())?;
     }
-    let services = Services::from_lookup(|key| std::env::var(key).ok(), Duration::from_secs(75))?;
+    let services = Services::from_lookup(|key| env.var(key).ok(), Duration::from_secs(75))?;
     Ok(match services {
         Some(services) => dispatcher.with_native_provider(Arc::new(services)),
         None => dispatcher,

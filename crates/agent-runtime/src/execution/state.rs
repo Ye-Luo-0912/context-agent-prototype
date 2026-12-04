@@ -244,6 +244,9 @@ pub struct ExecutionState {
     #[serde(default)]
     pub workspace_revision: u64,
     pub checked_files: Vec<ResourceFact>,
+    /// Scheduling hint for pending hashes. It carries no freshness evidence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_revalidation_cursor: Option<String>,
     pub verifications: Vec<VerificationFact>,
     /// Bounded diagnostic history for ordinary verification and cold review.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1178,6 +1181,7 @@ impl ExecutionState {
 
     pub(crate) fn on_user_directions_changed(&mut self) {
         self.repair_focus = None;
+        self.file_revalidation_cursor = None;
         self.directive_revision = self.directive_revision.saturating_add(1);
         // A fresh user directive is a new liveness episode. TaskContinuation
         // deliberately bypasses this method and therefore preserves an
@@ -4152,6 +4156,10 @@ pub(crate) fn validate_execution_state(state: &ExecutionState) -> Result<(), Str
         }
     }
     if state.checked_files.len() > MAX_RESUME_FILES
+        || state
+            .file_revalidation_cursor
+            .as_ref()
+            .is_some_and(|path| path.chars().count() > MAX_TASK_ANCHOR_ITEM_CHARS)
         || state.verifications.len() > MAX_VERIFICATION_FACTS
         || state.failed_commands.len() > MAX_RESUME_FAILURES
         || state.negative_facts.len() > MAX_NEGATIVE_FACTS

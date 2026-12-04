@@ -1,7 +1,8 @@
 //! Persistent command entry for one explicitly configured project/session.
 //! RuntimeActor remains the sole orchestrator; this is a local stdin client.
-#[path = "../delivery_acceptance.rs"]
-mod delivery_acceptance;
+use agent_compose::delivery as delivery_acceptance;
+#[path = "../backend_client.rs"]
+mod backend_client;
 #[path = "../project_profile.rs"]
 mod project_profile;
 #[path = "../session_terminal.rs"]
@@ -68,6 +69,8 @@ struct SessionOptions {
     resume_with_unknown_usage: Option<TaskId>,
     delivery: Option<DeliveryCommand>,
     recipe: Option<String>,
+    backend_url: Option<String>,
+    backend_token_file: Option<std::path::PathBuf>,
 }
 impl SessionOptions {
     fn parse(args: &[String]) -> anyhow::Result<Self> {
@@ -92,6 +95,8 @@ impl SessionOptions {
         let mut resume_with_unknown_usage = None;
         let mut delivery = None;
         let mut recipe = None;
+        let mut backend_url = None;
+        let mut backend_token_file = None;
         for arg in args {
             if let Some(value) = arg.strip_prefix("--settings=") {
                 if settings.replace(std::path::PathBuf::from(value)).is_some() {
@@ -193,6 +198,18 @@ impl SessionOptions {
             } else if let Some(id) = arg.strip_prefix("--recipe=") {
                 if id.is_empty() || recipe.replace(id.to_owned()).is_some() {
                     bail!("pass one non-empty acceptance recipe ID");
+                }
+            } else if let Some(url) = arg.strip_prefix("--backend-url=") {
+                if url.is_empty() || backend_url.replace(url.to_owned()).is_some() {
+                    bail!("pass one --backend-url=http://127.0.0.1:PORT");
+                }
+            } else if let Some(path) = arg.strip_prefix("--backend-token-file=") {
+                if path.is_empty()
+                    || backend_token_file
+                        .replace(std::path::PathBuf::from(path))
+                        .is_some()
+                {
+                    bail!("pass one --backend-token-file path");
                 }
             } else if !arg.starts_with('-') && goal.is_none() {
                 goal = Some(arg.to_owned());
@@ -317,6 +334,14 @@ impl SessionOptions {
         {
             bail!("goal must be non-empty and within the input limit");
         }
+        if backend_token_file.is_some() && backend_url.is_none() {
+            bail!("--backend-token-file requires --backend-url");
+        }
+        if backend_url.is_some() && check_only {
+            bail!(
+                "--check-settings is a local profile check and cannot be combined with --backend-url"
+            );
+        }
         Ok(Self {
             settings: settings
                 .or_else(|| std::env::var_os("AGENT_SESSION_SETTINGS").map(Into::into)),
@@ -336,6 +361,8 @@ impl SessionOptions {
             resume_with_unknown_usage,
             delivery,
             recipe,
+            backend_url,
+            backend_token_file,
         })
     }
 }
@@ -623,7 +650,7 @@ async fn dispatch(
             .continue_active_task_expecting(Some(task_id))
             .await?
         {
-            ContinueOutcome::Continued { task_id } => {
+            ContinueOutcome::Continued { task_id, .. } => {
                 Ok(json!({"status":"continued","task_id":task_id}))
             }
             ContinueOutcome::ExpectedTaskMismatch { active_task_id } => {
@@ -1296,6 +1323,9 @@ fn main() -> anyhow::Result<()> {
         println!(
             "Add --failures [--failures-after=<cursor>] to page through earlier failures or --turn=<failed ID> to find one. Add --export-failure=<new absolute directory> to a selected turn to export a learning input."
         );
+        println!(
+            "Thin-client mode: pass --backend-url=http://127.0.0.1:PORT [--backend-token-file=<path>] (or AGENT_BACKEND_TOKEN) to delegate sessions, streaming turns, review, failures, and delivery to a running `agent-host --daemon`."
+        );
         return Ok(());
     }
     if args == ["--init"] {
@@ -1318,6 +1348,9 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
     let mut options = SessionOptions::parse(&args)?;
+    if let Some(backend_url) = options.backend_url.as_deref() {
+        return run_via_backend(&options, backend_url);
+    }
     let interactive_terminal = std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
     if options.interactive_approvals
         && (options.instruction_entry || options.continue_goal)
@@ -1575,6 +1608,116 @@ fn main() -> anyhow::Result<()> {
     ));
     runtime.shutdown_timeout(Duration::from_secs(5));
     if result? == Some(false) {
+        std::process::exit(2);
+    }
+    Ok(())
+}
+
+fn run_via_backend(options: &SessionOptions, backend_url: &str) -> anyhow::Result<()> {
+    let token =
+        backend_client::BackendClient::resolve_token(options.backend_token_file.as_deref())?;
+    let client = backend_client::BackendClient::new(backend_url, token)?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
+    let settings = options.settings.as_deref();
+
+    if options.list_sessions {
+        let result = runtime.block_on(client.list_sessions(None))?;
+        println!("{result}");
+        return Ok(());
+    }
+    if let Some(query) = &options.search_sessions {
+        let result = runtime.block_on(client.search_sessions(
+            None,
+            query,
+            options.sessions_after.as_deref(),
+        ))?;
+        println!("{result}");
+        return Ok(());
+    }
+    if options.review {
+        let name = options
+            .session
+            .as_deref()
+            .context("--review requires --session=<name>")?;
+        let result = match &options.failure_review {
+            Some(FailureReview::Page(after)) => {
+                runtime.block_on(client.failure_history(name, settings, after.as_deref(), None))?
+            }
+            Some(FailureReview::Turn(turn, None)) => {
+                runtime.block_on(client.failure_history(name, settings, None, Some(*turn)))?
+            }
+            Some(FailureReview::Turn(turn, Some(dest))) => {
+                runtime.block_on(client.export_failure(name, settings, *turn, dest))?
+            }
+            None => runtime.block_on(client.review_session(name, settings))?,
+        };
+        println!("{result}");
+        return Ok(());
+    }
+    if let Some(delivery) = &options.delivery {
+        let name = options
+            .session
+            .as_deref()
+            .context("delivery command requires --session=<name>")?;
+        let (result, passed) = match delivery {
+            DeliveryCommand::Export(dest) => (
+                runtime.block_on(client.delivery_path_action(name, "export", settings, dest))?,
+                true,
+            ),
+            DeliveryCommand::Verify(bundle) => (
+                runtime.block_on(client.delivery_path_action(name, "verify", settings, bundle))?,
+                true,
+            ),
+            DeliveryCommand::Validate(bundle) => {
+                let recipe = options
+                    .recipe
+                    .as_deref()
+                    .context("--validate-delivery requires --recipe=<id>")?;
+                let res =
+                    runtime
+                        .block_on(client.delivery_acceptance_action(
+                            name, "validate", settings, bundle, recipe,
+                        ))?;
+                let ok = res.get("passed").and_then(Value::as_bool).unwrap_or(false);
+                (res, ok)
+            }
+            DeliveryCommand::CheckAcceptance(bundle) => {
+                let recipe = options
+                    .recipe
+                    .as_deref()
+                    .context("--check-delivery-acceptance requires --recipe=<id>")?;
+                let res = runtime.block_on(client.delivery_acceptance_action(
+                    name,
+                    "acceptance",
+                    settings,
+                    bundle,
+                    recipe,
+                ))?;
+                let ok = res.get("passed").and_then(Value::as_bool).unwrap_or(false);
+                (res, ok)
+            }
+        };
+        println!("{result}");
+        if !passed {
+            std::process::exit(2);
+        }
+        return Ok(());
+    }
+    let session_name = options.session.clone().unwrap_or_else(new_session_name);
+    let succeeded = runtime.block_on(client.run_turn(
+        &session_name,
+        settings,
+        options.isolated,
+        options.resume_with_unknown_usage,
+        options.goal.as_deref(),
+        options.continue_goal,
+        options.instruction_entry || options.continue_goal,
+        options.jsonl,
+        options.interactive_approvals,
+    ))?;
+    if !succeeded {
         std::process::exit(2);
     }
     Ok(())

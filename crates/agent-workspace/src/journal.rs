@@ -144,7 +144,7 @@ struct RecoveryState {
 }
 
 struct WriterState {
-    file: File,
+    file: crate::ExclusiveFileLock,
     recovery: RecoveryState,
     failed: Option<String>,
 }
@@ -178,7 +178,7 @@ impl WorkspaceEffectJournal {
         let existed = authority_dir
             .open_existing(OsStr::new("workspace-effects.jsonl"))
             .is_ok();
-        let mut file = authority_dir
+        let file = authority_dir
             .open_or_create_regular_file(OsStr::new("workspace-effects.jsonl"))
             .map_err(|error| {
                 AgentError::Storage(format!(
@@ -209,6 +209,7 @@ impl WorkspaceEffectJournal {
                 Self::LOCK_RETRY_ATTEMPTS
             )));
         }
+        let mut file = crate::ExclusiveFileLock::from_locked(file);
         if !existed {
             file.sync_all().map_err(|error| {
                 AgentError::Storage(format!(

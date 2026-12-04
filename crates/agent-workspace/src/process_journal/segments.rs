@@ -34,7 +34,17 @@ const RETIRED_ANCHOR: &[u8] = b"\n";
 
 pub(super) struct Segments {
     directory: ConfinedDir,
-    _anchor: File,
+    anchor: OwnerAnchor,
+}
+
+struct OwnerAnchor(File);
+
+impl Drop for OwnerAnchor {
+    fn drop(&mut self) {
+        // Release the lock when the writer closes, even if a concurrent
+        // fork still holds an inherited copy of this descriptor.
+        let _ = self.0.unlock();
+    }
 }
 
 pub(super) struct ActiveSegment {
@@ -83,8 +93,9 @@ impl Segments {
             Err(error) => return Err(storage(error)),
         };
         anchor.try_lock().map_err(storage)?;
+        let anchor = OwnerAnchor(anchor);
         if created {
-            anchor.sync_all().map_err(storage)?;
+            anchor.0.sync_all().map_err(storage)?;
             directory.sync_all().map_err(storage)?;
         }
 
@@ -117,7 +128,7 @@ impl Segments {
                 continue;
             }
             let file = if number == 0 {
-                anchor.try_clone().map_err(storage)?
+                anchor.0.try_clone().map_err(storage)?
             } else {
                 match directory.open_existing_journal(&name) {
                     Ok(file) => file,
@@ -184,10 +195,7 @@ impl Segments {
                 "retained trace repeats a retired process identity",
             ));
         }
-        let segments = Self {
-            directory,
-            _anchor: anchor,
-        };
+        let segments = Self { directory, anchor };
         // A previously compacted journal awaits Core admission before it
         // can mutate, including recycling the last segment.
         if retirement.verified {
@@ -236,7 +244,7 @@ impl Segments {
     fn remove_retired(&self, number: u64, cut: &ArchiveCut) -> AgentResult<bool> {
         let name = segment_name(number);
         let mut file = if number == 0 {
-            self._anchor.try_clone().map_err(storage)?
+            self.anchor.0.try_clone().map_err(storage)?
         } else {
             match self.directory.open_staged_for_cleanup(&name) {
                 Ok(file) => file,
@@ -706,6 +714,22 @@ mod tests {
             ));
             assert_eq!(successor.exists(), !remove_segment);
         }
+    }
+
+    #[test]
+    fn released_owner_can_be_reopened_with_a_surviving_descriptor() {
+        let dir = tempfile::tempdir().unwrap();
+        let (segments, mut active, mut state) = open(dir.path()).unwrap();
+        let effect = append_spawn(&mut active, &mut state);
+        segments.rotate(&mut active, &mut state.last_seq).unwrap();
+        let inherited = segments.anchor.0.try_clone().unwrap();
+        assert!(open(dir.path()).is_err());
+        drop((active, segments));
+
+        let (_next, active, recovered) = open(dir.path()).unwrap();
+        assert_eq!(active.number, 1);
+        assert!(recovered.spawns.contains_key(&effect));
+        drop(inherited);
     }
 
     #[test]
