@@ -2257,9 +2257,11 @@ mod tests {
         assert!(base.offline_python_review_enabled());
         assert!(base.get("python.unittest").is_none());
 
+        // Pin the fixture explicitly because the host may set AGENT_PYTHON.
         let with_unittest = base
             .clone()
-            .with_discovered_python_for_review(&project, "python.unittest", Some(&fake_str))
+            .with_offline_python_review(true, Some(fake_str.clone()))
+            .with_discovered_python_for_review(&project, "python.unittest", None)
             .unwrap();
         let unittest = with_unittest
             .get("python.unittest")
@@ -2267,7 +2269,7 @@ mod tests {
         assert_eq!(unittest.argv[0], fake_str);
 
         let with_pytest = with_unittest
-            .with_discovered_python_for_review(&project, "python.pytest", Some(&fake_str))
+            .with_discovered_python_for_review(&project, "python.pytest", None)
             .unwrap();
         let pytest = with_pytest
             .get("python.pytest")
