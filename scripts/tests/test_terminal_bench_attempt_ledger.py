@@ -83,7 +83,7 @@ class AttemptLedgerTests(unittest.TestCase):
             self.assertEqual(smaller['observed_input_reservation_peak'],first['observed_input_reservation_peak'])
         self.exercise(check, max_input_tokens_total=10000, max_output_tokens_total=100)
 
-    def test_relay_with_wire_rewrites_cannot_promise_incoming_body_reservation(self):
+    def test_only_byte_preserving_route_rewrites_can_quote_the_reservation(self):
         def check_unbounded(relay, root, calls, admitted, call):
             value = self.budget_status(relay, wire_reservation=True)
             self.assertNotIn('input_reservation_overhead_bytes', value)
@@ -93,7 +93,7 @@ class AttemptLedgerTests(unittest.TestCase):
             value = self.budget_status(relay, wire_reservation=True)
             overhead = value.get('input_reservation_overhead_bytes')
             self.assertIsInstance(overhead, int)
-            self.assertGreaterEqual(overhead, 4096 + 256)
+            self.assertEqual(overhead, 4096 + len("rewritten") - len(relay.model))
             call()
             with relay.idle:
                 self.assertTrue(relay.idle.wait_for(lambda: relay.active_calls == 0, timeout=3))

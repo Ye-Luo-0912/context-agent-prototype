@@ -485,7 +485,7 @@ fn next_budget_repack_keep(frame: &TurnFrame, keep: usize, passes: u8) -> Option
 /// form of the final message list plus the wire form of its tool schemas.
 /// Ciphertext continuation is planned using completed-response estimates;
 /// public bytes/schemas retain the shared estimator. This is not billing.
-fn assembled_input_total(input: &ModelInput) -> usize {
+pub(super) fn assembled_input_total(input: &ModelInput) -> usize {
     crate::budget::model_message_tokens(&input.into_messages())
         .saturating_add(approx_layer_tokens(&input.tool_schemas))
 }
@@ -673,19 +673,40 @@ impl VerifiedCloseoutReceipt {
     }
 
     fn message(&self, packed_turn: Option<&TurnFrame>) -> ModelMessage {
-        // Keep a small receipt's facts next to the delivery decision. Earlier
-        // protocol messages still carry the same bytes for cache reuse.
-        const MAX_INLINE_RECEIPT_BYTES: usize = 768;
         let reference = &self.reference;
         let body = packed_turn.and(self.body.as_deref()).map(str::trim_end);
         let retained_call = self.current_call.as_deref().filter(|call| {
-            body.is_some_and(|body| {
-                body.len() > MAX_INLINE_RECEIPT_BYTES && packed_turn.is_some_and(|turn| turn.steps.iter().any(|step| {
-                    matches!(step, TurnFrameStep::ToolResult { output, .. }
-                        if output.call_id == *call && output.artifact_ref.as_ref() == Some(reference)
-                            && output.model_content.contains(body))
-                }))
-            })
+            let (Some(turn), Some(body)) = (packed_turn, body) else {
+                return false;
+            };
+            let mut results = turn.steps.iter().filter_map(|step| match step {
+                TurnFrameStep::ToolResult { output, .. } if output.call_id == *call => Some(output),
+                _ => None,
+            });
+            let Some(output) = results.next() else {
+                return false;
+            };
+            if results.next().is_some()
+                || !output.ok
+                || output.tool_name != "verify.run"
+                || output.artifact_ref.as_ref() != Some(reference)
+                || !turn.steps.iter().any(|step| {
+                    matches!(step, TurnFrameStep::AssistantToolCalls { calls, .. }
+                    if calls.iter().any(|entry| entry.id == *call && entry.name == "verify.run"))
+                })
+            {
+                return false;
+            }
+            let sealed_output = output.model_content.trim_end();
+            let receipt_suffix = format!("\n\nFull output: {reference}");
+            // The native process formatter can normalize CRLF in the
+            // exposed tool message. Require every line in the sealed body.
+            sealed_output
+                .strip_suffix(&receipt_suffix)
+                .unwrap_or(sealed_output)
+                .trim_end()
+                .lines()
+                .eq(body.lines())
         });
         let runner_counts = self.suite_counts.map_or_else(String::new, |counts| {
             format!("Runner-reported tests {counts}.\n")
@@ -717,7 +738,7 @@ impl VerifiedCloseoutReceipt {
         });
         let next = if self.supports_direct_delivery() {
             format!(
-                "If this evidence covers every current requirement, give the user the result directly using the observed values and units. A direct answer needs no extra tool call. For a concrete remaining gap, choose an applicable tool. To report through task.manage, use an execution_disposition object with kind ready_for_review and current-turn evidence_call_ids {ids} when relevant.",
+                "Report the observed values and units if this covers the request. For a remaining gap, use a permitted check. With task.manage, use an execution_disposition object with kind ready_for_review and current-turn evidence_call_ids {ids}.",
             )
         } else {
             "Test coverage is partial or unconfirmed. Use the reported counts for the observed result and check any uncovered requirement before claiming complete verification.".to_owned()
@@ -1057,10 +1078,6 @@ impl RuntimeActor {
         op_tx: &mpsc::Sender<OperationCompletion>,
         has_external_context: bool,
     ) {
-        if let Some(review) = self.prepare_evidence_review().await {
-            self.dispatch_evidence_review(review, op_tx).await;
-            return;
-        }
         let (turn_id, model_round, current_input, turn_frame) = {
             let Some(turn) = self.state.turn.as_ref() else {
                 return;
@@ -2459,6 +2476,19 @@ impl RuntimeActor {
         // discovery. A trusted wire quote also covers escaping and overhead.
         let extra_note_limit = max_input_budget.min(run_input_pack_target.unwrap_or(usize::MAX));
         let mut wire = Box::pin(self.closeout_wire_room(&final_inputs.actual.input)).await;
+        // Quote the already packed parent and its minimum advisory before
+        // spending a decision on the child. Materialization stays a preview
+        // until an actual parent request consumes it.
+        if materialized.required_misses.is_empty()
+            && let Some(review) =
+                Box::pin(self.prepare_evidence_review(&final_inputs.actual.input, extra_note_limit))
+                    .await
+        {
+            if !self.yield_to_steering(0, op_tx).await {
+                self.dispatch_evidence_review(review, op_tx).await;
+            }
+            return;
+        }
         let has_review = evidence_review.is_some();
         let report = evidence_review.and_then(|review| {
             review.fit(|note| {
@@ -3504,8 +3534,8 @@ impl RuntimeActor {
         }
         let workspace = self.services.artifact_workspace()?;
         let run_id = self.core.run_id();
-        // The parent already has its retained protocol and can fetch the
-        // sealed capture. Only a short complete body is repeated in its note.
+        // Reopen a bounded complete capture. A retained exact tool result
+        // can carry the body for this request without a second copy.
         let (bytes, size) = tokio::time::timeout(
             std::time::Duration::from_millis(150),
             workspace.read_sealed_artifact_prefix_for_run(reference, run_id, MAX_RECEIPT_BYTES),
@@ -3563,11 +3593,19 @@ impl RuntimeActor {
                 "CURRENT SOURCE VERIFIED. If this covers the current request, give a short final answer with the result and required references. If a requirement still needs work, choose the next tool to check or complete it.".to_owned()
             })
         });
+        let ready_receipt = receipt_supports_delivery
+            && progress.is_some_and(crate::prompt::ordinary_receipt_can_be_foregrounded);
         let planning = if self.autonomous_enabled() && cap > 0 && !compact_closeout {
             let chars = (cap / 4).clamp(64, 2048);
-            Some(format!(
-                "MODEL OUTPUT BUDGET max_tokens={cap} target_new_text_chars={chars} per decision. Tool JSON and response text share the output cap. For long code or reports, persist small complete parts with revision-checked edits; carry the returned revision and preserve prior content. The character target is conservative planning guidance, not a tokenizer guarantee. Clipped arguments never execute. Existing permissions and total budgets still apply."
-            ))
+            Some(if ready_receipt {
+                format!(
+                    "MODEL OUTPUT BUDGET max_tokens={cap} target_new_text_chars={chars} per decision. Tool arguments and answer text share the limit."
+                )
+            } else {
+                format!(
+                    "MODEL OUTPUT BUDGET max_tokens={cap} target_new_text_chars={chars} per decision. Tool JSON and response text share the output cap. For long code or reports, persist small complete parts with revision-checked edits; carry the returned revision and preserve prior content. The character target is conservative planning guidance, not a tokenizer guarantee. Clipped arguments never execute. Existing permissions and total budgets still apply."
+                )
+            })
         } else {
             None
         };
@@ -3583,7 +3621,7 @@ impl RuntimeActor {
         (!notes.is_empty()).then(|| agent_contracts::ModelMessage::user(notes.join("\n")))
     }
 
-    fn closeout_body_bytes(&self, input: &ModelInput) -> Option<usize> {
+    pub(super) fn closeout_body_bytes(&self, input: &ModelInput) -> Option<usize> {
         let serial_tools = self
             .state
             .turn

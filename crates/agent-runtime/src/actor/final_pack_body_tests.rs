@@ -67,13 +67,10 @@ fn push_exchange(turn: &mut TurnFrame, output: ToolOutput, facts: ToolExecutionF
 }
 
 #[test]
-fn closeout_surfaces_small_complete_receipts_even_when_already_visible() {
+fn closeout_references_exact_retained_receipts_and_inlines_missing_copies() {
     let reference = "artifact://current-receipt";
     let short = "cases_checked=27\nselected_items=2\nbooked_minutes=8";
-    for (body, inline) in [
-        (short.to_owned(), true),
-        ("verified output\n".repeat(60), false),
-    ] {
+    for body in [short.replace('\n', "\r\n"), "verified output\n".repeat(60)] {
         let mut turn = TurnFrame::new("Report the verified counts.");
         push_exchange(
             &mut turn,
@@ -82,7 +79,7 @@ fn closeout_surfaces_small_complete_receipts_even_when_already_visible() {
                 tool_name: "verify.run".into(),
                 ok: true,
                 summary: "passed".into(),
-                model_content: body.clone(),
+                model_content: body.replace("\r\n", "\n"),
                 artifact_ref: Some(reference.into()),
                 metadata: serde_json::json!({}),
             },
@@ -103,13 +100,14 @@ fn closeout_surfaces_small_complete_receipts_even_when_already_visible() {
         let note = receipt.message(Some(&turn));
         let body = receipt.body.as_deref().unwrap();
         assert_eq!(note.role, agent_contracts::ModelRole::User);
-        assert_eq!(note.content.contains(body.trim_end()), inline);
-        assert_eq!(note.content.contains("already in tool result"), !inline);
+        assert!(note.content.contains("already in tool result"));
         assert!(note.content.contains("execution_disposition object"));
         let TurnFrameStep::ToolResult { output, .. } = &turn.steps[1] else {
             panic!("expected the original verification result");
         };
-        assert_eq!(output.model_content, body);
+        assert!(output.model_content.lines().eq(body.lines()));
+        let separate = receipt.message(Some(&TurnFrame::new("No retained exchange.")));
+        assert!(separate.content.contains(body.trim_end()));
     }
 }
 

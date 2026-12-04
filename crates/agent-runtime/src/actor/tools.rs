@@ -1688,9 +1688,12 @@ impl RuntimeActor {
                         && !response_state
                             .as_ref()
                             .is_some_and(|state| state.needs_continuation(&content));
+                    let submitted_answer = matches!(tool_calls.as_slice(), [call]
+                        if call.name == "task.manage"
+                            && call.arguments["final_answer"].as_str().is_some_and(|text| !text.trim().is_empty()));
                     self.settle_packed_evidence_review(
                         completion.operation.operation_id,
-                        plain_answer,
+                        plain_answer || submitted_answer,
                     );
                 }
                 if let Some(ack) = context_ack

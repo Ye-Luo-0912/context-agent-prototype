@@ -1853,6 +1853,68 @@ def inspect_attempt_ledger(path: Path, *, include_attempts=False) -> dict:
         **({'attempt_records': list(attempts.values())} if include_attempts else {})}
 
 
+def _json_nonspace(text, start):
+    while start < len(text) and text[start] in " \t\r\n":
+        start += 1
+    return start
+
+
+def _json_member_spans(text, start, wanted):
+    """Find the exact value spans of the routing fields in a JSON object."""
+    decoder = json.JSONDecoder()
+    index = _json_nonspace(text, start)
+    if text[index:index + 1] != "{":
+        raise ValueError("routing fields require a JSON object")
+    index = _json_nonspace(text, index + 1)
+    found = {}
+    while text[index:index + 1] != "}":
+        key, end = decoder.raw_decode(text, index)
+        colon = _json_nonspace(text, end)
+        if not isinstance(key, str) or text[colon:colon + 1] != ":":
+            raise ValueError("invalid routing object")
+        value_start = _json_nonspace(text, colon + 1)
+        _, value_end = decoder.raw_decode(text, value_start)
+        if key in wanted:
+            if key in found:
+                raise ValueError("duplicate routing field")
+            found[key] = (value_start, value_end)
+        index = _json_nonspace(text, value_end)
+        if text[index:index + 1] == "}":
+            break
+        if text[index:index + 1] != ",":
+            raise ValueError("invalid routing object separator")
+        index = _json_nonspace(text, index + 1)
+    if found.keys() != wanted:
+        raise ValueError("missing routing field")
+    return found
+
+
+def _rewrite_pinned_route(body, request, model, partition):
+    """Rewrite only the quoted model and leading prefix on the incoming wire."""
+    text = body.decode("utf-8-sig")
+    fields = {"model", "messages"} if partition is not None else {"model"}
+    spans = _json_member_spans(text, 0, fields)
+    edits = [(*spans["model"], json.dumps(model, ensure_ascii=False))]
+    request["model"] = model
+    if partition is not None:
+        leading = request.get("messages")
+        first = leading[0] if isinstance(leading, list) and leading else None
+        if (not isinstance(first, dict) or first.get("role") not in {"system", "developer"}
+                or not isinstance(first.get("content"), str)):
+            raise ValueError("Go cache partition requires a leading text instruction")
+        start = spans["messages"][0]
+        if text[start:start + 1] != "[":
+            raise ValueError("Go cache partition requires messages")
+        content = _json_member_spans(text, start + 1, {"content", "role"})["content"][0]
+        if text[content:content + 1] != '"':
+            raise ValueError("Go cache partition requires a JSON string")
+        edits.append((content + 1, content + 1, json.dumps(partition, ensure_ascii=False)[1:-1]))
+        first["content"] = partition + first["content"]
+    for begin, end, replacement in sorted(edits, reverse=True):
+        text = text[:begin] + replacement + text[end:]
+    return text.encode("utf-8")
+
+
 class CredentialRelay:
     def __init__(self, *, upstream: str, credential: str, model: str,
                  upstream_model: str | None = None,
@@ -2118,6 +2180,10 @@ class CredentialRelay:
         self.upstream_model = upstream_model
         self.upstream_session_id = upstream_session_id
         self.upstream_cache_partition = upstream_cache_partition
+        self._cache_prefix = (
+            f"Cache measurement identifier: {upstream_cache_partition}.\n"
+            if upstream_cache_partition is not None else None
+        )
         self.token = "trial-" + secrets.token_urlsafe(32)
         self._budget_feedback_scope = secrets.token_hex(16)
         self.max_requests, self.max_body_bytes = max_requests, max_body_bytes
@@ -2323,20 +2389,7 @@ class CredentialRelay:
                     if relay.upstream_model is not None:
                         # A host-pinned provider prefix is routing metadata,
                         # never a model-supplied switch or retry authority.
-                        request['model'] = relay.upstream_model
-                        if relay.upstream_cache_partition is not None:
-                            leading = request.get('messages')
-                            first = leading[0] if isinstance(leading, list) and leading else None
-                            if (not isinstance(first, dict) or first.get('role') not in {'system', 'developer'}
-                                    or not isinstance(first.get('content'), str)):
-                                raise ValueError('Go cache partition requires a leading text instruction')
-                            # Only an operator-owned nonce enters the benchmark prefix. The
-                            # user message, tools, and effective caps are carried verbatim.
-                            first['content'] = (
-                                f"Cache measurement identifier: {relay.upstream_cache_partition}.\n"
-                                + first['content']
-                            )
-                        body = json.dumps(request, ensure_ascii=False, separators=(',', ':')).encode()
+                        body = _rewrite_pinned_route(body, request, relay.upstream_model, relay._cache_prefix)
                         bounded_overhead = relay._input_reservation_overhead_bytes()
                         if (
                             bounded_overhead is not None
@@ -3144,25 +3197,19 @@ class CredentialRelay:
             return None
         if self.upstream_model is None:
             return INPUT_RESERVATION_OVERHEAD_BYTES
-        # Fixed-model and cache-partition routing have an exact, relay-constant
-        # byte growth bound; reserve the worst-case delta plus a JSON re-encoding
-        # margin and reject any request that would exceed it in do_POST.
+        # Only two string spans can grow. The incoming model might use extra
+        # escapes, so charge at most the difference between minimal spellings.
         model_delta = max(
             0,
             len(json.dumps(self.upstream_model, ensure_ascii=False).encode())
             - len(json.dumps(self.model, ensure_ascii=False).encode()),
         )
         partition_delta = (
-            len(
-                json.dumps(
-                    f"Cache measurement identifier: {self.upstream_cache_partition}.\n",
-                    ensure_ascii=False,
-                ).encode()
-            )
-            if self.upstream_cache_partition is not None
+            len(json.dumps(self._cache_prefix, ensure_ascii=False)[1:-1].encode())
+            if self._cache_prefix is not None
             else 0
         )
-        overhead = INPUT_RESERVATION_OVERHEAD_BYTES + model_delta + partition_delta + 256
+        overhead = INPUT_RESERVATION_OVERHEAD_BYTES + model_delta + partition_delta
         return overhead if overhead <= 65_536 else None
 
     def cumulative_budget_snapshot(self, *, settle_timeout=0, include_wire_reservation=False):

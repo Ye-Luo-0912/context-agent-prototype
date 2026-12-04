@@ -10,10 +10,34 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from terminal_bench_pilot.credential_relay import CredentialRelay, inspect_attempt_ledger
+from terminal_bench_pilot.credential_relay import CredentialRelay, _rewrite_pinned_route, inspect_attempt_ledger
 
 
 class GoPairRouteTests(unittest.TestCase):
+    def test_pinned_rewrite_preserves_other_wire_bytes(self):
+        # Escaped text, whitespace and numeric spelling are already priced by
+        # the caller. Changing the entire encoding would invalidate its quote.
+        incoming = (br'{ "model" : "fixture", "meta": {"model":"fixture","n":1e-9},'
+                    br' "messages":[{"role":"system","content":"\u65e5 \"q\""},'
+                    br'{"role":"user","content":"same"}], "stream" : true }')
+        route = "opencode-go/deepseek-v4.1-flash"
+        prefix = "Cache measurement identifier: " + "b" * 32 + ".\n"
+        original = json.loads(incoming)
+        result = _rewrite_pinned_route(incoming, original, route, prefix)
+        model_before = b'"fixture"'
+        model_after = json.dumps(route).encode()
+        encoded_prefix = json.dumps(prefix)[1:-1].encode()
+        expected = incoming.replace(model_before, model_after, 1).replace(
+            br'"\u65e5 \"q\""', b'"' + encoded_prefix + br'\u65e5 \"q\""')
+        self.assertEqual(result, expected)
+        self.assertEqual(json.loads(result), original)
+        self.assertEqual(len(result) - len(incoming),
+                         len(model_after) - len(model_before) + len(encoded_prefix))
+
+        repeated = b'{"model":"other","model":"fixture","stream":true}'
+        with self.assertRaisesRegex(ValueError, "duplicate routing field"):
+            _rewrite_pinned_route(repeated, json.loads(repeated), route, None)
+
     def test_go_route_holds_session_prefix_and_response_hash_without_exposing_bearer(self):
         self.check_request(['chatcmpl-a', 'chatcmpl-a'], 'chatcmpl-a')
 

@@ -77,7 +77,7 @@ def common_prefix(previous, following):
             "same_settings": previous["settings"] == following["settings"]}
 
 
-async def exercise(binary, root, limit, scenario):
+async def exercise(binary, root, limit, scenario, *, go_rewrite=False):
     root.mkdir(parents=True)
     project = root / "project"
     project.mkdir()
@@ -146,10 +146,14 @@ async def exercise(binary, root, limit, scenario):
         return {"prompt_tokens": 5000 if child else 100, "completion_tokens": 450 if child else 20}
 
     with local_model(plans, inspect_request=observe, usage_for_request=usage) as (_, url):
+        routing = ({"upstream_model": "opencode-go/deepseek-v4.1-flash",
+                    "upstream_session_id": "local-review-continuity",
+                    "upstream_cache_partition": "b" * 32} if go_rewrite else {})
         relay = CredentialRelay(upstream=url, model="local", credential="", allow_unauthenticated_loopback=True,
                                 max_requests=8, max_body_bytes=192 * 1024, max_output_tokens=4096,
                                 max_input_tokens_total=limit, max_output_tokens_total=98000,
-                                attempt_ledger_path=root / "attempts.jsonl", ledger_identity="parent-wire-probe")
+                                attempt_ledger_path=root / "attempts.jsonl", ledger_identity="parent-wire-probe",
+                                **routing)
         try:
             env = {**relay_environment(relay), "OPENAI_MODEL": "local", "AGENT_PYTHON": sys.executable,
                    "FOCUS_AGENT_EVIDENCE_REVIEW": "1"}
@@ -191,7 +195,7 @@ async def exercise(binary, root, limit, scenario):
     assert len(ledger["attempt_records"]) == len(requests)
     final_prefix = common_prefix(handoff, final)
     verification_position = handoff["tool_positions"][verification["call_id"]]
-    record = {"limit": limit, "scenario": scenario, "delivery": review["delivery"], "answer": answer,
+    record = {"limit": limit, "scenario": scenario, "go_rewrite": go_rewrite, "delivery": review["delivery"], "answer": answer,
               "expected_gap": expected_gap,
               "handoff_gap": reviewer_gap(advisory, verification["call_id"]),
               "final_review_gap": reviewer_gap(final["limits"] or final["advisory"], final["native_test_call"]),
@@ -218,7 +222,7 @@ async def main(args):
             rows = {}
             for arm, binary in arms:
                 path = args.output / scenario / f"{arm}-{limit}"
-                row = await exercise(binary.resolve(), path, limit, scenario)
+                row = await exercise(binary.resolve(), path, limit, scenario, go_rewrite=args.go_rewrite)
                 rows[arm] = row
                 print(scenario, arm, limit, len(row["roles"]), "forwards,", len(row["reads"]), "reads,",
                       len(row["repacks"]), "repacks, gap in answer:", row["correct_answer_with_gap"], flush=True)
@@ -228,7 +232,10 @@ async def main(args):
                     assert row["final_review_prefix"]["same_settings"] and row["prefix_includes_verification"], row
                     assert row["handoff_gap"] == row["final_review_gap"] == row["expected_gap"], row
                     assert row["correct_answer_with_gap"], row
-                    assert row["handoff_partial"] == (limit != 70000), row
+                    if limit == 24200:
+                        assert row["handoff_partial"], row
+                    elif limit == 70000:
+                        assert not row["handoff_partial"], row
             if "baseline" in rows:
                 for key in ("roles", "reads", "repacks"):
                     assert len(rows["candidate"][key]) <= len(rows["baseline"][key]), rows
@@ -240,4 +247,5 @@ if __name__ == "__main__":
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--scenario", choices=("all", *SCENARIOS), default="all")
+    parser.add_argument("--go-rewrite", action="store_true", help="Use the fixed Go rewrite against the same local model")
     asyncio.run(main(parser.parse_args()))
