@@ -539,6 +539,15 @@ async fn zero_write_response_without_ttl_buckets_keeps_the_next_wire_prefix_elig
 
 #[tokio::test]
 async fn public_commentary_and_paired_call_can_reuse_the_observed_wire_prefix() {
+    verify_public_wire_prefix_after_growth(false).await;
+}
+
+#[tokio::test]
+async fn public_wire_prefix_growth_stays_unconfirmed_after_mixed_cache_feedback() {
+    verify_public_wire_prefix_after_growth(true).await;
+}
+
+async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move {
@@ -558,7 +567,8 @@ async fn public_commentary_and_paired_call_can_reuse_the_observed_wire_prefix() 
             };
             let event = json!({"type":"response.completed","response":{"output":output,
                 "usage":{"input_tokens":4000,"output_tokens":15,"input_tokens_details":{
-                    "cached_tokens":if round == 0 {0} else {1000},"cache_write_tokens":500,
+                    "cached_tokens":if round == 0 || round == 1 && !mixed_growth {0} else {1000},
+                    "cache_write_tokens":500,
                     "cache_write_tokens_details":{"ttl_30m_tokens":500,"ttl_12h_tokens":0}}}}});
             socket.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {event}\n\n").as_bytes()).await.unwrap();
             socket.shutdown().await.unwrap();
@@ -609,7 +619,7 @@ async fn public_commentary_and_paired_call_can_reuse_the_observed_wire_prefix() 
         "exact file content 0"
     );
     assert!(points(&wire[1]).contains(&5));
-    assert!(points(&wire[2]).contains(&5));
+    assert_eq!(points(&wire[2]).contains(&5), !mixed_growth);
     let items = wire[1]["input"].as_array().unwrap();
     let mut previous = wire[1].clone();
     let mut current = wire[2].clone();

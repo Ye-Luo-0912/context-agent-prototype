@@ -6,6 +6,10 @@
 //! `path@revision` facts and marks them `NeedsRevalidation`.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
 
 use agent_contracts::{
     AgentError, AgentResult, FrontierDelta, MutationFootprint, ResourceFreshness,
@@ -61,23 +65,31 @@ pub(crate) fn revision_checks(
     // Give queued paths a turn even if every initial lookup stalls. With a
     // single wave the caller's deadline is sufficient. The spare slice lets
     // the last wave settle before that deadline rather than racing it.
-    let slice = deadline
-        .filter(|_| waves > 1)
-        .map(|deadline| deadline.saturating_duration_since(Instant::now()) / (waves as u32 + 1));
-    let checks = paths.into_iter().map(move |path| async move {
-        let revision = oracle.revision(&path);
-        if let Some(slice) = slice {
-            match tokio::time::timeout(slice, revision).await {
-                Ok(result) => (path, result, false),
-                Err(_) => (
-                    path,
-                    Err(AgentError::Io("file version lookup timed out".into())),
-                    true,
-                ),
-            }
-        } else {
-            let result = revision.await;
-            (path, result, false)
+    let shared = deadline.filter(|_| waves > 1).map(|deadline| {
+        let slice = deadline.saturating_duration_since(Instant::now()) / (waves as u32 + 1);
+        (slice, Arc::new(AtomicUsize::new(paths.len())))
+    });
+    let checks = paths.into_iter().map(move |path| {
+        let shared = shared.clone();
+        async move {
+            let (result, timed_out) = if let Some((slice, not_started)) = shared {
+                not_started.fetch_sub(1, Ordering::Relaxed);
+                let mut revision = std::pin::pin!(oracle.revision(&path));
+                match tokio::time::timeout(slice, revision.as_mut()).await {
+                    Ok(result) => (result, false),
+                    // Waiting paths may already have started after a fast
+                    // lookup finished. Keep the remaining round budget in
+                    // that case instead of cancelling a useful slow lookup.
+                    Err(_) if not_started.load(Ordering::Relaxed) == 0 => (revision.await, false),
+                    Err(_) => (
+                        Err(AgentError::Io("file version lookup timed out".into())),
+                        true,
+                    ),
+                }
+            } else {
+                (oracle.revision(&path).await, false)
+            };
+            (path, result, timed_out)
         }
     });
     futures_util::stream::iter(checks).buffer_unordered(CONCURRENT_CHECKS)

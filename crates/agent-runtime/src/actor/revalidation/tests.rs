@@ -725,3 +725,54 @@ async fn bounded_file_lookups_give_a_healthy_fifth_file_a_slot() {
         );
     }
 }
+
+#[tokio::test]
+async fn admitted_tail_leaves_slow_lookup_the_rest_of_the_round() {
+    struct Oracle(tokio::sync::Notify);
+    #[async_trait::async_trait]
+    impl ResourceVersionOracle for Oracle {
+        async fn revision(&self, path: &str) -> AgentResult<Option<String>> {
+            match path {
+                "slow.txt" => {
+                    self.0.notified().await;
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                }
+                "tail.txt" => self.0.notify_one(),
+                _ => {}
+            }
+            Ok(Some("digest".into()))
+        }
+    }
+    let query = "slow.txt b.txt c.txt d.txt tail.txt";
+    let mut state = ExecutionState::default();
+    state.checked_files = query
+        .split_ascii_whitespace()
+        .map(|path| ResourceFact {
+            path: path.into(),
+            digest: "digest".into(),
+            freshness: ResourceFreshness::NeedsRevalidation,
+            turn: 1,
+            provenance: ResourceProvenance::Read,
+            kind: ResourceFactKind::FileBody,
+        })
+        .collect();
+    let oracle = Oracle(tokio::sync::Notify::new());
+    let result = revalidate_round(
+        state,
+        &oracle,
+        query,
+        &[],
+        Instant::now() + Duration::from_millis(450),
+        None,
+    )
+    .await
+    .unwrap();
+    assert!(!result.file_queries_timed_out);
+    assert!(
+        result
+            .execution
+            .checked_files
+            .iter()
+            .all(|f| f.freshness == ResourceFreshness::Fresh)
+    );
+}
