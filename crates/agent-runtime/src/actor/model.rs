@@ -2490,6 +2490,9 @@ impl RuntimeActor {
             return;
         }
         let has_review = evidence_review.is_some();
+        let review_source_current = evidence_review
+            .as_ref()
+            .is_some_and(|review| review.source_current());
         let report = evidence_review.and_then(|review| {
             review.fit(|note| {
                 final_inputs.price_state_note(note, extra_note_limit, wire.as_ref(), |input| {
@@ -3028,7 +3031,10 @@ impl RuntimeActor {
         request_metadata["turn_id"] = serde_json::json!(turn_id);
         request_metadata["operation_id"] = serde_json::json!(operation_id);
         request_metadata["generation"] = serde_json::json!(generation);
-        if review_included && let Some(child) = self.mark_packed_evidence_review(operation_id) {
+        if review_included
+            && review_source_current
+            && let Some(child) = self.mark_packed_evidence_review(operation_id)
+        {
             request_metadata["evidence_review_operation_id"] = serde_json::json!(child);
             tracing::debug!(%operation_id, %child, "packed evidence review for parent request");
         }
