@@ -174,7 +174,13 @@ fn adaptive_prefix_scope_tracks_emitted_routes() {
         );
         complete(&first, 0, 2000);
 
-        let mut second = request(2, &session);
+        // Use the remaining bootstrap opportunity on a shorter request.
+        // The next call measures route-bound reuse without proposing growth.
+        let mut shorter = request(0, &session);
+        provider.prepare_request(&mut shorter).unwrap();
+        complete(&shorter, 0, 0);
+
+        let mut second = request(1, &session);
         second.prompt_cache_key = Some("another-route".into());
         provider.prepare_request(&mut second).unwrap();
         let payload = second.prepared_cache.as_ref().unwrap().payload();
@@ -580,7 +586,16 @@ async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
         bodies
     });
 
-    let transport = provider(&format!("http://{address}/v1"));
+    let mut transport = provider(&format!("http://{address}/v1"));
+    // Allow the two bootstrap requests. With two settled samples the
+    // lower bound is still below the growth threshold, so the last wire
+    // distinguishes a confirmed point from a new speculative write.
+    transport
+        .adaptive_cache
+        .as_mut()
+        .unwrap()
+        .policy
+        .hit_probability_lower_ppm = 500_000;
     let session = PromptCacheSession::default();
     let first = transport.complete(request(0, &session)).await.unwrap();
     let state = first.response_state.as_ref().unwrap();
@@ -606,8 +621,8 @@ async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
         req.cache_session = Some(session.clone());
         req
     };
-    for round in 1..=2 {
-        let req = next(round, &session, first.content.clone(), state.clone());
+    for _ in 0..2 {
+        let req = next(1, &session, first.content.clone(), state.clone());
         assert_eq!(req.protocol_reuse_boundary().unwrap().stable_end(), 2);
         transport.complete(req).await.unwrap();
     }
@@ -623,7 +638,12 @@ async fn verify_public_wire_prefix_after_growth(mixed_growth: bool) {
         "exact file content 0"
     );
     assert!(points(&wire[1]).contains(&5));
-    assert_eq!(points(&wire[2]).contains(&5), !mixed_growth);
+    assert_eq!(
+        points(&wire[2]).contains(&5),
+        !mixed_growth,
+        "wire markers: {:?}",
+        wire.iter().map(points).collect::<Vec<_>>()
+    );
     let items = wire[1]["input"].as_array().unwrap();
     let mut previous = wire[1].clone();
     let mut current = wire[2].clone();

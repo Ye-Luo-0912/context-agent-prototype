@@ -738,7 +738,7 @@ impl VerifiedCloseoutReceipt {
         });
         let next = if self.supports_direct_delivery() {
             format!(
-                "Report the observed values and gaps. For ready_for_review in task.manage, cite evidence_call_ids {ids}.",
+                "Report the observed values and units and any gaps. In task.manage use an execution_disposition object with kind ready_for_review and evidence_call_ids {ids}.",
             )
         } else {
             "Test coverage is partial or unconfirmed. Use the reported counts for the observed result and check any uncovered requirement before claiming complete verification.".to_owned()
