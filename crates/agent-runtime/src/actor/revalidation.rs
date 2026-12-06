@@ -193,6 +193,16 @@ impl Drop for ActiveRecipeScan {
     }
 }
 
+struct RecipeScanJob(tokio::task::JoinHandle<AgentResult<ContentDigest>>);
+
+impl Drop for RecipeScanJob {
+    fn drop(&mut self) {
+        // A queued job can be cancelled. A running job owns its scope
+        // permit until completion, even if this caller has timed out.
+        self.0.abort();
+    }
+}
+
 pub(crate) async fn scan_recipe_sources(
     source_root: Option<&std::path::Path>,
     scopes: std::collections::HashSet<agent_contracts::VerificationSourceScope>,
@@ -237,12 +247,11 @@ async fn scan_recipe_sources_with(
             let Some(flight) = ActiveRecipeScan::try_start((root.to_owned(), scope)) else {
                 return (scope, None);
             };
-            let job =
-                tokio_util::task::AbortOnDropHandle::new(tokio::task::spawn_blocking(move || {
-                    let active = flight;
-                    read(&active.0.0, scope)
-                }));
-            let digest = tokio::time::timeout_at(deadline, job)
+            let mut job = RecipeScanJob(tokio::task::spawn_blocking(move || {
+                let active = flight;
+                read(&active.0.0, scope)
+            }));
+            let digest = tokio::time::timeout_at(deadline, &mut job.0)
                 .await
                 .ok()
                 .and_then(Result::ok)
